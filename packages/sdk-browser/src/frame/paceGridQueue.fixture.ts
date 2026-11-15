@@ -10,6 +10,8 @@
 // - A canvas texture taken in a refresh's task is handed over as that task ends, and shown at the
 //   first refresh after the task once the work that wrote it has ended (`showAll`). Of two images
 //   ready by one refresh the later is shown and the earlier is never seen.
+// - The GPU timer samples an image as the engine's does (`sampled`).
+import { READER_EVERY } from '../diagnostic/time/gpu/cadence.ts'
 
 /** A present's own GPU time, ms: the display colour composed onto the canvas, a full-screen pass
  *  that the image's own timed work leaves out. */
@@ -69,8 +71,12 @@ export type Shot = {
   after: number
   refresh: number | null
   due: number
-  /** Whether its GPU time is filed through the engine's timer cadence. */
+  /** Whether its GPU time is filed through the engine's timer cadence; whether its frame was drawn
+   *  as one of the pace's paced frames (`ScaleControl.paced`), its time the pace's; whether the
+   *  pace read its costs rising as it began (`ScaleControl.rising`). */
   sampled: boolean
+  paced: boolean
+  rising: boolean
   /** Whether its frame held its submit, and how long past its CPU time it was sent, ms. */
   held: boolean
   heldMs: number
@@ -106,6 +112,8 @@ export const shotOf = (
   refresh,
   due: NaN,
   sampled: false,
+  paced: false,
+  rising: false,
   held: false,
   heldMs: 0,
   cpuEnd: NaN,
@@ -117,6 +125,30 @@ export const shotOf = (
   order: 0,
   shown: NaN,
 })
+
+/** Whether image `i` is sampled, the last one sampled `clock.sampled`: while its costs are `wanted`,
+ *  `READER_EVERY` images after the last, or the one right after it
+ *  (`../diagnostic/time/gpu/admission.ts`) — `every` one where they are asked so
+ *  (`prepare/timing.ts`). */
+export function sampled(clock: { sampled: number }, i: number, wanted: boolean, every: boolean) {
+  if (!wanted) return false
+  if (every || i - clock.sampled >= READER_EVERY) {
+    clock.sampled = i
+    return true
+  }
+  return i === clock.sampled + 1
+}
+
+/** The images whose work may still run on the device, scanned back from the last drawn. */
+export const RECENT = 16
+
+/** The loop's images whose work was submitted before `now` ms and still runs. */
+export function inFlight(shots: readonly Shot[], now: number) {
+  let n = 0
+  for (let i = shots.length - 1; i >= 0 && i >= shots.length - RECENT; i--)
+    if (shots[i].workAt < now && shots[i].workEnd > now) n++
+  return n
+}
 
 /** The device's one queue: when its work ends, ms, and the puts on the canvas so far. */
 export const createQueue = () => ({ free: 0, puts: 0 })

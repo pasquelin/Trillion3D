@@ -13,6 +13,7 @@ import { recutMain, recutView, type DagRuntimeState } from './runtime/runtimeSta
 import type { CutTablesAt } from './uniforms.ts'
 import type { DagResources } from './resources.ts'
 import { spliceAll } from '../../../../math/src/sequence/lists.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
 /**
  * THE CUT'S TABLES MADE AGAIN BETWEEN TWO FRAMES, behind the readbacks in flight: its flags laid
@@ -141,7 +142,13 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   state.reshape = undefined
   state.growList = 0
   state.growVisible = 0
-  state.growing = true
+  // Held as the cut's growth till it ends, settled once its tables are in place or refused: a join
+  // that lands meanwhile waits for it (`cutAhead`) and never takes its failure, which stays the
+  // owner's work (`behind`, `state.pending`) that a drain and a landing await, as before. The work
+  // handed back is taken here too, its failure left in `state.pending`: no drain asked, it would be
+  // a rejection no one handles, which ends the process under the platform's default.
+  const ended = createDeferred<void>()
+  state.growing = ended.promise
   void behind(state, async () => {
     try {
       // Every view's cut in hand stood on the old lists: each cuts again.
@@ -158,12 +165,13 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
       if (await growDagList(resources, () => state.disposed, ranks)) return
       if (ranks > resources.listCap) state.refusedList = ranks
     } finally {
-      state.growing = false
+      state.growing = undefined
+      ended.resolve()
       recutMain(owner, state)
       if (reshape || visible > resources.visibleCap)
         owner.cuts.forEach((_, v) => recutView(owner, v + 1))
     }
-  })
+  }).catch(() => {})
 }
 
 /** The lists laid out for `asked` (`made`), its caps the cut's from now; or refused, their caps

@@ -7,6 +7,18 @@ import { DISTORTION_GROUP, type TransmitPipelines } from './stagePipelines.ts'
 import { drawsDistortion } from './distortionDrawn.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 
+/** The image (`run.frame`) each backdrop's offsets were last drawn for (`encodeDistortion`): its
+ *  target is cleared only by an image that draws, and keeps an older image's offsets else. */
+const drawnFor = new WeakMap<object, number>()
+
+/** The offsets the refracting layers bent the opaque scene by in this image (`encodeDistortion`), which
+ *  the temporal pass follows the scene seen through by (`TaaInputs.distortion`); none where this image
+ *  drew none — the target then holds another image's. */
+export function distortedThisImage(rt: WebgpuPagesRuntime) {
+  const backdrop = rt.gpu.backdrop
+  return backdrop && drawnFor.get(backdrop) === rt.run.frame ? backdrop.distortionView : undefined
+}
+
 const distortionTarget = heldColour({ loadOp: 'clear', clearValue: [0, 0, 0, 0], storeOp: 'store' })
 const distortionDepth = { depthReadOnly: true } as GPURenderPassDepthStencilAttachment
 const DISTORTION: GPURenderPassDescriptor = frameRecord({
@@ -67,5 +79,6 @@ export function encodeDistortion(
   )
   apply.draw(3)
   apply.end()
+  drawnFor.set(backdrop, rt.run.frame)
   return encoded + 1
 }

@@ -225,14 +225,15 @@ export const VOLUMETRIC_LIGHTMAP_CELL_TEXELS = 125
  * Version of the world-roots products; what each version changed is told in `docs/FORMAT.md`
  * (World HLOD).
  */
-export const WORLD_ROOTS_VERSION = 39
+export const WORLD_ROOTS_VERSION = 40
 
 /**
  * Bytes a row takes in its cell's rows bundle (`lay_rows`), little-endian: its mesh's published
- * rank and the item of the animation banks it plays (`u32::MAX` for none), as `u32`s, then its
- * world matrix as sixteen `f64`.
+ * rank, the item of the animation banks it plays and the core node it hangs under (`u32::MAX` for
+ * none: the scene root, its matrix its world), and its flags (bit 0: that node's host mesh is its
+ * animation source), as `u32`s, then its matrix as sixteen `f64`.
  */
-export const WORLD_ROOTS_ROW_BYTES = 136
+export const WORLD_ROOTS_ROW_BYTES = 144
 
 /**
  * The most bytes of one streaming page — the unit a runtime reads, installs, keeps and drops, one

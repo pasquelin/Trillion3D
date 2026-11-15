@@ -9,6 +9,10 @@ Two benches, one per question:
 - **Images: the Chrome harness** (`bench/runner/`, this folder). Playwright drives the system Chrome:
   the engine's image proofs, the screen error of what is drawn, and the published reports. It reads no
   time.
+- **Cadence: a site page in Chrome** (`bench/runner/sitePlay/`). An example page of the site played
+  in the system's Chrome on the real display, its numbers read off the engine's own stats panel: the
+  frame interval a viewer sees, which the bench's virtual clock cannot give
+  ([Site pages in Chrome](#site-pages-in-chrome)).
 
 The measurement rules (same input and budgets, `null` for the unmeasured, CPU and GPU never added):
 [CONTRIBUTING.md](../../CONTRIBUTING.md#measure-before-optimising). The CPU benchmarks of
@@ -17,18 +21,83 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
 ## The GPU bench on Dawn
 
     node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|<file.json>] [--repeat 3]
+    node bench/dawn/run.ts <page> --engine <commit> …     # a commit, exported for the run alone
     node bench/dawn/suite.ts [<page[:scenario]>,…]        # at most 5 scenes, never more
-    node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>]
-    node bench/dawn/run.ts <page> --ab <checkout A> <checkout B> [--rounds 6] [--least 0.05]
+    node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>] [--dissect-cut <cut>]
+    node bench/dawn/run.ts <page> --ab <checkout or commit A> <checkout or commit B> [--rounds 6] [--least 0.05]
     node bench/dawn/run.ts <page> --ab <setting>[=<A>,<B>] [--ab-rounds 2]   # one play, A B B A; --rounds, --least, --repeat refused
+    node bench/dawn/run.ts <page> --world '{"indirectLight":{…}}' [--view indirect-diffuse]   # the page's settings overridden
+    node bench/dawn/run.ts <page> --ab '{}' '{"indirectLight":{…}}' [--ab-images --view …]   # two overrides: rounds, or images
+    node bench/dawn/run.ts <page> --ghost-aa --scenario <path> [--step-ms 25]   # two live plays at a step of the page's
     node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
     node bench/dawn/run.ts <page> --scenario <s> --truth-from <dir>            # FLIP against the truths
+    BENCH_QUALITY=<preset> node bench/dawn/run.ts <page> --scenario <path.json> --ghost      # a path's references
+    BENCH_QUALITY=<preset> node bench/dawn/run.ts <page> --scenario <path.json> --ghost-from <dir> [--ghost-tighten]
+    BENCH_QUALITY=<preset> node bench/dawn/run.ts <page> --scenario <path.json> --ghost-aa   # two plays, one world
     pnpm run test:gpu                  # the GPU proofs on Dawn (bench/dawn/proofs.ts)
     pnpm run test:chrome               # the proofs Dawn cannot run, in Chrome
 
 `<page>` is a bench scene's name (`bench/kit/scenes/`), a path, or a held-out validation page's prefix
 (`v06`) with `TRILLION3D_VALIDATION_DIR` set. Each run plays `--repeat` fresh processes; `--engine
-<checkout>` measures another clean checkout. **One scene carries the whole bench**: its own scene
+<checkout>` measures another clean checkout, as it is on disk; `--engine <commit>` (any word that is
+no directory: a hash, a branch, `HEAD~2`) measures a commit of this repository while sessions write
+in the checkout: its packages, the bench's kit and the scale laws' world are exported out of git
+(`git archive`, no checkout made, `bench/dawn/page/engineRoot.ts` `benchEngine`, the one exporter the
+site play shares) into `.mesure/engine/<pid>-<ref>/` (the ref as named, `HEAD~2` as `HEAD-2`),
+which every play of the run reads and no one writes, removed when the run ends, a failure or a
+catchable signal included; a run killed outright (SIGKILL, as a bound kills its group) leaves it,
+and the next run with a commit sweeps every export whose process is no live bench
+(`sweepExports`); the report, the A/B and the
+ghost references' folder name that commit and its subject, and `--dirty` is refused with it. The
+same holds for each side of `--ab`, for `--dissect` and for `--ghost`, `--ghost-from`, `--ghost-aa`.
+A run reads its scenario once and writes it beside its report, every play reading that file; each
+side of an A/B plays a bench scene from its own tree (a commit's export), and a page's bytes are
+checked unchanged around every play (`BENCH_INPUT_MOVED`, `bench/dawn/runs/runInputs.ts`); the
+report says the page, its commit and digest, and the scenario's source (`What the plays read`).
+What the export does not hold is read from the checkout: `node_modules` by walking up from
+`.mesure/`; a bench scene's models and their caches (`tests/fixtures/scenes`, built by `pnpm run
+compile:caches`, never in git) through a link, so a scene plays the checkout's caches; the bench's
+own instrument, today's: `bench/dawn/`, and its Node browser's file reads and workers in
+`bench/kit/` (`fileFetch.ts`, `worker.ts`, `workerBoot.ts`, `answers.ts`), with every engine module
+it imports by path, found by following its imports (`bench/dawn/page/instrumentReads.ts`: the
+ghost mask's projection, the pass labels and timing, the reader's cadence, the quality names). The
+report says those the bench's tree holds otherwise than the measured commit, by their contents
+(the commit's blobs against the tree's files hashed, through no index), and the tree's own changes
+to `bench/dawn/`, `bench/kit/` and `bench/runner/`; a run held to references (`--ghost-from`) whose
+mask reads a module the references' commit holds otherwise is refused, whichever engine it plays
+(`BENCH_INSTRUMENT_MOVED`): run the bench from a tree at that commit. A site page given by its
+path loads its assets beside itself, as before. The in-browser compiler's module
+(`trillion3d-compiler.wasm`) is built, never committed: an export has none. A frame begins once the
+files and the workers' answers the frames before it asked have landed (`bench/kit/answers.ts`). A
+deterministic play's frame (`bench/dawn/capture/stand.ts`, `settleBefore`) waits for the device's
+too — programs compiled aside, maps, work done (`bench/dawn/machine/deviceAnswers.ts`,
+`BENCH_DEVICE_ANSWERS` past 120 s) —, in rounds until one asked nothing more, its workers as long
+as its reads (`BENCH_WORKERS` past 30 s), its image as long as its answers move, the same frame
+seeing the same answers on every play; a timed play keeps the device's own latency, a program
+compiled aside still holding frames. A ghost run's worlds play on the engine's deterministic mode,
+and so do those of a run drawn in a view (`--view`) (`fixedTimeStep` of the display's 8.33 ms, or
+of `--step-ms`, `BENCH_FIXED_STEP_MS`, said on the play's first lines), standing from their first
+frame while the bench's clock stands: a cell's merge, a geometry turned static, the distance field's
+updates, the frame's main-thread budget, the residency queue's installs and the pages served from
+memory then read its frames, never the wall clock (`createFrameGate`, `standServed`); a path drawn
+at another rate is refused (`BENCH_GHOST_STEP`); the loading's grace for textures is counted in
+images. At the scenario's start the play's image sequences restart
+(`world.diagnostic.restartSequences()`: the view cut, the noise clock new) and every history then
+ages the run's warm frames on every play; each capture says its phase — the pages landed, the tiles
+served, the image number, the real and the world's clocks, the noise, the jitter, the history and
+the feedback (`world.diagnostic.sequences()`, `[bench] phase <shot>: …`) —, and live plays drawn at
+two phases end by name before any capture is judged, counted by the first index that differs
+(`BENCH_GHOST_PHASE`, `bench/dawn/capture/phase.ts`).
+A page's script that waits on its world's own time
+(`await` of a few seconds through `world.onFrame`) runs to its end once its loads have landed, at a
+running clock, a counted and printed number of frames the same at every play, refused by name past
+1200 (`bench/dawn/page/pageScript.ts`). `BENCH_QUALITY` pins the preset over the page's (a preset's name, or `auto`: the
+hardware benchmark in Node); `BENCH_QUALITY_GROUPS='{"shadows":"fine",…}'` sets the levels a browser
+ran some groups at over it, as a page sets one (`bench/dawn/runs/benchQuality.ts`), which no
+benchmark changes; a play prints every group's level it ran at (`[bench] quality: … levels`). The
+site play prints both for the levels a page ran at in Chrome, a line to paste ("Site pages in
+Chrome", the report's levels).
+**One scene carries the whole bench**: its own scene
 `an-open-world-of-every-cost` (`bench/kit/scenes/`), played by the scenario `world`: an open world of
 textured blocks, a dense pebble bed under a low sun, transmissive glass, the engine's water with
 bodies floating on its waves, Jolt bodies stirred in a bin, skinned trees in the wind, the engine's two
@@ -81,7 +150,12 @@ segment:
 - the ranking: each pass by its own span, its booked time beside it and flagged as in the table, with
   what it encoded (workgroups, threads, vertices, bound and stored MiB, read from the calls the engine
   makes), its **floor** (its stores at the attachment rate, its threads at the launch rate, its fixed
-  cost; and the ceiling were every bound byte moved), its gain (at most, and at least) and its source;
+  cost; and the ceiling were every bound byte moved), its gain (at most, and at least) and its source.
+  A compute pass that sets several programs is their time together, never one shader's: the steps of
+  a compute run (`ComputeRun`: the temporal pass's, up to nine from the nearest velocity to the resolve)
+  dispatch in one pass timed under its first step's label, and each binding counts once though
+  several steps read it, so its row rules nothing out, explains nothing and says to time the steps
+  apart (`BENCH_SPLIT_DISPATCH=1`) before one is dissected;
 - the machine's limits, measured once per adapter and kept in `~/.trillion3d/machine/` beside the
   bench lock, shared by every checkout (`--recalibrate` measures again, in the first play only; a
   machine measured while the GPU is busy with others serves its run and is not kept): read, write,
@@ -117,8 +191,11 @@ adds a pass's launch: they give the shares of the steps inside a pass, never its
 `--dissect <pass>` takes a pass's shader apart by itself: a shader holds `// @cut <name> keep:
 <statement>` lines (`bench/dawn/passes/shaderCuts.ts`); the bench makes one variant per cut, in
 memory, stopped there, plays each on the frame, and tells the cost of each step between two plays of
-the shader whole (their drift is the noise floor). `--ab` plays two checkouts' engines on the bench's
-own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
+the shader whole (their drift is the noise floor). It cuts the module the pass sets most; where the
+pass runs several kernels, each with its own cuts, `--dissect-cut <cut>` cuts the one whose cuts
+hold that name (the one set most of those), refused by name where none does (`BENCH_DISSECT_CUT`,
+the modules' cuts said). `--ab` plays two engines — checkouts or commits —
+on the bench's own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
 and a verdict: gain, loss, or noise. A round where either side held a frame of a segment empty (its
 report's `HELD EMPTY`) gives that segment no time: the round is left out of its verdict, and its
 row's `rounds` column says the rounds read of those played and the plays of each side that held
@@ -135,7 +212,24 @@ and left out of the verdict where it stays so; one that held a frame empty, drew
 whole is left out too, said by why. At each captured pose, the two sides' held images are compared
 pixel by pixel. A setting's name that is also a checkout, or followed by one, is refused by name;
 `--ab benchPlantCost=off,<pass label>` plants a known GPU cost into the passes so labelled, the
-bench's own proof that the A/B finds a cost where it lies. The proofs,
+bench's own proof that the A/B finds a cost where it lies. `--world '<json>'` writes the world's
+settings over the page's own once its script has run, before the warm-up, what they open anew
+loaded at a standing clock — an object of the world's accessors (`{"indirectLight":{…}}`), each
+setting checked to be its family's (`BENCH_WORLD_OVERRIDE`), a member with no setter refused
+(`BENCH_SCENARIO`); a family written whole sets its other settings back to their level, so an
+override names the page's own settings of that family it keeps (`bench/dawn/runs/worldOverride.ts`).
+A side of `--ab` that is such an object is that override on the run's engine: `--ab '{}' '{…}'`
+times the two in rounds, `--ab-images` plays each once with its images; an A/B is of two engines or
+of two overrides, never a mix (`BENCH_AB`). The override is one variant of `BENCH_VARIANTS`' own
+mechanism: a setting the session reads as it opens is refused (`BENCH_VARIANTS`, use
+`BENCH_WORLD`), each written is read back, and what the world holds after is said. `--view
+indirect-diffuse` draws every frame of the play in that view from its first
+(`world.diagnostic.mode`, `bench/dawn/capture/views.ts`, `BENCH_VIEW` for one the engine draws
+not), each capture read from the frame the play drew, at the scenario's planned frames (`shots`)
+as a ghost run takes them: a capture draws no frame of its own, and several views are several
+runs, each reaching the same instants. It is refused with a ghost run, a timed A/B without its
+images, a dissect, a CPU profile, `--no-capture` and a path at a rate of its own. The override and
+the view are said on the run's first lines and in its report (`What the plays read`). The proofs,
 their discovery rule and what is excluded:
 [docs/TESTS.md](../../docs/TESTS.md#gpu-proofs-on-dawn).
 
@@ -154,6 +248,74 @@ truths before any play, refuses one drawn for another page, scenario, display or
 per camera the mean LDR-FLIP of each play against its truth, their median and the spread between plays
 (the A/A spread a change must pass; n/a with one play), beside the truth's commit: judge a change
 against the truth of its base commit, drawn on the same display and `--features-off`.
+
+**The ghost measure** (#1598: `bench/dawn/runs/shots.ts`, `report/ghostRun.ts`, the judge
+`bench/dawn/ghost/`): how much the live image keeps a memory of what moved. A path is played twice at
+a fixed step and seed. `--ghost` plays it once in the engine's reference mode at the play's own
+quality (`BENCH_QUALITY`, required by every ghost run, so the two plays draw one level) and settings
+(`BENCH_WORLD`), render scale 1, 64 samples a pixel, no history of the image: at each frame its plan
+captures, the world stands and the reference of that instant is written with its record — the
+world's poses (`capture/poses.ts`), the camera, and at each window's first frame and the one before
+it the engine's opaque depth in metres (`capture/depth.ts`, read from its target at 32 bits, no
+engine change) — under `.mesure/ghost/<page>-<scenario>/<display>/<commit>`, kept and reused by
+every later live play of the path on that display. `--ghost-from <dir>` plays it live
+(`--repeat`, `--scale page`) and holds each captured frame to the reference of the same instant;
+`--ghost-aa` holds two live plays to each other. A path is a scenario (`bench/dawn/runs/ghost/`,
+the mission's eight): a page's control pressed by its name at a frame (`press`: the page's own
+code runs, `bench/kit/controls.ts`), a camera turned (`camera.turns`), a still view whose world's
+clock stands (`stand`, its frames captured each, never held to a reference) settled then captured
+at the path's start and end, and the moving segment's plan (`shots`): windows of ten frames — the
+one before a disocclusion, its own and the eight after — and one frame every so many, both
+overridden by `--ghost-windows` and `--ghost-every`. A reference costs about
+`(H + 64) · t₁ + r` (the frames the view takes to hold, its samples, one frame's time at scale 1,
+the read back): the plans hold some 45 a path, about a quarter of an hour at 3131 × 2107; each
+record says its `framesToHold` and seconds. The run refuses a play whose world differs from the
+reference's or the first play's at any capture (`BENCH_GHOST_POSES`): the bench's proof it plays a
+path the same twice, the physics worker included. A reference is the instant it is taken at: its
+capture draws no frame of the world, and the reference play says each capture's poses before and
+after it, ending by name where they differ (`BENCH_TRUTH_MOVED`). Beside a path's thresholds its
+anchor (`bench/dawn/runs/ghost/<page>-<path>.anchor.json`, `bench/dawn/report/ghostAnchor.ts`)
+keeps the look of its first, middle and last instants — a 48 × 32 grid of the references' mean
+colour, display-referred — and what the engine drew there (its census: the scene's nodes, what the
+world could not draw — `world.diagnostic.refused`, a session refused at its opening —, clusters,
+triangles, pages, transparents, lights, draw calls, tiles, and the tiles and pages it could not
+hold). Every ghost run first ends by name where its world could not draw what the anchor's drew,
+anything where the path has none (`BENCH_WORLD_REFUSED`, as do a `--view` play and an A/B whose world
+could not draw anything), then holds the images it judges by to it — the references it reads or
+draws, an A/A's first play by its look and the census words no scale moves —: past 2 % of the cells moved by more than 8
+levels, a mean shifted by 2.5 % (an exposure 10 % off), or a census word moved, the run ends
+(`BENCH_GHOST_ANCHOR`), naming the instant, the share, the worst cell and the words, the two grids
+and their difference written side by side. The run that sets the thresholds writes it; a change of
+look is anchored again by `--ghost-from <refs> --ghost-anchor write` alone, which plays nothing and
+says what moved; a path with none says so in its first lines and the report's title, which leads
+with the anchor's verdict. Every segment's row says the scene drawn (nodes · clusters · triangles
+· could not draw), and an A/B says each side's census by segment, ending where they differ
+(`BENCH_AB_CENSUS`). A live play may live several
+display intervals a frame (`--step-ms 25`, the page's real spacing; a whole number of 8.33 ms): it
+draws every third of the scenario's frames, the same instants — the scenario is written in the
+display's frames —, captures the plan's instants that fall on them, named by their instant, and is
+judged against the references of those instants, a reference having no history; references are
+drawn at the display's step alone, and the report says the step. Once the live plays are over, the
+run prints `[bench] plays over: …` and judges on the CPU's threads, the bench lock held until the
+judge ends — a measure waiting for it would run on a loaded CPU — (`bench/dawn/ghost/judgePool.ts`,
+every core but one, as many as half the memory holds, `BENCH_JUDGE_THREADS` to say fewer), each
+capture's pictures decoded and read by LDR-FLIP once,
+its reference once for every play, its mask once, the numbers the same bit for bit on any count of
+threads, each capture said as it is judged (`[bench] ghost judged <shot>, <k> of <n>, …`). The
+report's ghost section gives, per frame, the LDR-FLIP mean, 95th percentile and worst pixel against
+the reference and the mean inside the mask
+of what the frame uncovered (window's first frame); per path, `frame.<n>.<mean|p95|worst>` spreads
+over the frames, `window.<mean|worst>.<k>` the error inside each window's mask k frames later, the
+still views' `still.over<3|10|25>` (share of pixels whose second difference passes those levels);
+each number per play, its median and spread; the first play's four worst frames kept as pictures
+(live, reference, error on a fixed scale, mask) beside the report; the A/A floor, what two plays of
+one path differ by (0 expected): each capture of a play past the first held to the first play's as
+a live image to its reference, its differing pixels and the mean and 95th percentile of its image
+error, then over every capture their mean and their largest with the capture and play it is at, the
+captures that differ most listed — an error under the floor is no measure. The medians are held to
+the path's thresholds
+(`bench/dawn/runs/ghost/<page>-<scenario>.thresholds.json`), set by its first judged run, then
+failing the run by name where passed; `--ghost-tighten` lowers them to a better run, never raises.
 
 The tools beside it, each a command of its own under the same lock:
 
@@ -421,3 +583,112 @@ Measurement, export and staging are separate; the report's format is the bench's
 `formatVersion: 1` holds runs and readings, original PNGs and public source JSON (no filesystem paths
 or commands); null stays distinct from zero, timing methods stay apart, no GPU pass sum stands for a
 frame, and no speedup verdict is drawn without repeated runs.
+
+## Site pages in Chrome
+
+    node bench/runner/sitePlay/sitePlay.ts --page <example> [--paths <step>,…] [--passes 3] [--warm 10]
+         [--engine site|<checkout> [--dirty]|<commit>] [--reload] [--details] [--lock <file>] [--lang fr]
+         [--width 1566 --height 1054 --dpr 2] [--turn <canvas heights>] [--timeout 1800]
+         [--view <view>,… --series <everyMs>,<forMs> [--definition 720|native]]
+         [--on-battery] [--alloc-gap <GB>|off] [--port 0] [--isolation on|off] [--site <dir>] [--out <dir>]
+
+The frame cadence a viewer judges exists only in a browser on its display: the Dawn bench's clock is
+virtual. This command plays one example page of the site (`<site>/dist/site/examples/<page>.html`,
+the site's checkout `--site`, else `$TRILLION3D_SITE`, else `Trillion3D-Site` beside the main
+checkout) in the system's Chrome, visible, in ONE tab sized to the boss's display by default (the
+page's canvas fills its viewport: 1566 × 1054 CSS px at ratio 2), opened once with
+`?workbench&lang=<lang>`: the stats panel opens on its why tab and publishes its instruments
+(`window.__workbench`, the site's `site/examples/kit/stats.ts`). The details window is then open,
+so the GPU is timed on every image, as when a viewer opens Details.
+
+- **The engine.** `site` (the default) serves the site's built tree as it stands, read only. A
+  checkout (`--engine <dir>`, refused with changed engine files unless `--dirty`) or a commit of this
+  repository (read out of git, no worktree made) is played from a scratch tree under
+  `.mesure/site-play/<stamp>/pages`: every entry of the built site linked, never copied, beside a
+  `runtime/` built from that engine the site's way (`sitePlay/runtime.ts` reads the site's
+  `scripts/docs/build-runtime.ts`; the portal is left out); removed at the end. The site's repository
+  is never written, its `.engine` never repointed. The site must be built (`dist/site`).
+- **The machine.** Refused on battery (`pmset -g batt`; `--on-battery` plays), or when the GPU
+  driver's allocation passes its use by more than 24 GB (`ioreg`; `--alloc-gap <GB>|off`): this
+  machine's driver wedged at 28 to 34 GB after device losses. The others' GPU use is read and
+  printed, `DISTURBED` past 30 %. The bench's GPU lock and `--lock <file>` are held throughout and
+  released on every exit; the page is served on a port of its own (4220, the site session's, is
+  refused), cross-origin isolated as the site serves it.
+- **Ready, warm.** The page is ready at the panel's own `ok` (mounted, no fault, its world drawn, its
+  time reader reading, a window read: 3 minutes at most), then warmed 10 s (`--warm`).
+- **Paths.** `--paths`, comma separated, each name once (default `idle`):
+  `<control>[:<seconds>]` presses the page's control of that key, found by its label in the page's
+  words (`examples/i18n/<lang>.json`), read 10 s by default; `<control>:moving` reads while the view
+  moves, for a camera path whose length on the clock is its frames over the frame rate (a
+  long-district path steps 1/60 s a frame), ended at the first panel window whose main images none
+  moved (`viewMoved`), 300 s at most; `turn[:<seconds>]` turns the view a full turn in its first
+  second by a pointer drag (one canvas height on an orbit, two on a person's head, in strokes that
+  stay on the canvas with the pointer lock refused meanwhile; another camera needs `--turn <canvas
+heights>`), read 2 s by default; `idle[:<seconds>]` does nothing. Each path begins with the panel's
+  reset (↺): its windows hold that path alone.
+- **Passes.** Every path in turn, `--passes` times (3), all in the one page load (`--reload` loads the
+  page again before each later pass). A device loss (`WEBGPU_LOST` on the console), a crash,
+  `--timeout` or any refusal stops the play at once: what was read is written, the panel's report of
+  that moment as `stopped.json`, the page never reloaded. The tab is parked on the server's blank
+  page before Chrome closes.
+- **Pictures.** `--view <view>,… --series <everyMs>,<forMs>`: after the timed passes, one pass per
+  view, chosen in the panel's view list (a view the panel does not offer is refused before the first
+  pass), each path played again with the panel's own series running from its start (a picture every
+  `everyMs` for `forMs`, at `--definition`, 720 by default); the PNGs and their `index.json` under
+  `<run>/pictures/pictures-<view>-<path>/`. `--passes 0` takes the pictures alone. A pass of pictures
+  costs frames: its figures are no cadence reading.
+
+The mission's pages (`<main>` the main checkout; `--engine .worktrees/<branch>` plays a branch):
+
+    # long-district, its five camera paths, each read while it moves
+    node bench/runner/sitePlay/sitePlay.ts --page long-district --lock <main>/.loop/gpu.lock \
+      --paths forwardRun:moving,fastStrafe:moving,slowPan:moving,rotation:moving,highOrbit:moving
+    # its view turned a full turn in a second, read 3 s
+    node bench/runner/sitePlay/sitePlay.ts --page long-district --paths turn:3 --lock <main>/.loop/gpu.lock
+    # ragdoll-wall-slide: a shove read 6 s; then the wall in five views during a shove
+    node bench/runner/sitePlay/sitePlay.ts --page ragdoll-wall-slide --paths push:6 --lock <main>/.loop/gpu.lock
+    node bench/runner/sitePlay/sitePlay.ts --page ragdoll-wall-slide --paths push:6 --passes 0 \
+      --view shadows,taa-validity,taa-motion,indirect-diffuse,frame-difference --series 100,3000 \
+      --lock <main>/.loop/gpu.lock
+    # ragdoll-bump-and-sweep: its blow played by its `go` control
+    node bench/runner/sitePlay/sitePlay.ts --page ragdoll-bump-and-sweep --paths go:6 --lock <main>/.loop/gpu.lock
+
+**The report**, `.mesure/out/site-play/<stamp>-<page>.md` and `.json`, beside the folder
+`<stamp>-<page>/`: the panel's JSON per path and pass (`pass<k>-<path>.json`, what its JSON button
+saves), `stopped.json`, the pictures. The Markdown gives the setup (engine and its commit, site,
+Chrome, display, machine), then **the levels** the play ran at: what the panel's report says its
+world draws at (`quality`, schema `trillion3d-stats/3`: the preset, `auto` or `custom` included,
+what the hardware benchmark found, each group's level, the resolution asked, the last image's size
+and render scale), read as each path begins and as it ends, the reads set by set; under each set,
+the Node bench's line that draws its levels, to paste before `node bench/dawn/run.ts …` — the level
+most groups are at as `BENCH_QUALITY` (the coarsest among equals), the other groups over it in
+`BENCH_QUALITY_GROUPS`, each group then at the browser's level whatever the benchmark finds in Node
+(the bench's resolution stays its own: `--scale`, `--display`). The play prints these lines last
+on its console; its JSON (`trillion3d-site-play/2`) holds each read's `quality` as it began and
+ended, and the sets (`levels`, each with its `bench` line). Then per path a row per pass:
+
+- `images read`: the images of the path, in the seconds read. A path's images are those drawn from
+  its press to its end on the world's clock (`TimeImage.atMs`); the world's start on the page's clock
+  is bounded from the panel's windows, so a path's edges are exact within a frame or two;
+- `interval p50`, `p95`, `max`: the frame interval of the drawn images (a held image draws none);
+  `images/s`: 1000 over the mean interval, as the panel says it;
+- `GPU p50`, `GPU p95`, `CPU p50`, `CPU p95`: the images that measured them, side by side, never
+  added;
+- `limited by`: what the panel said limited the frame in each second of the path, counted over its
+  windows (`frame.bound`: the GPU, the CPU, or what the loop counted leaving refreshes out);
+  `refreshes`, `wait`: the panel's own rule over the whole path (`explainWindow`:
+  refreshes of the median interval, the mean interval less the busier processor's mean);
+- `kinds`: the images by verdict (drawn, still, held on an answer, …); `end read`: whether the panel's
+  window holding the path's end landed (if not, its last images are missing);
+- `median (spread)`: each figure's median over the passes and their spread, the lowest to the
+  highest over the median. **REPLAY** flags a path whose interval median or 95th percentile spreads
+  past 5 %: play it again before reading it;
+- the levels of each set of passes (groups and resolution asked: another preset or benchmark that
+  gives the same levels is one reading). Passes at different levels, or a pass whose levels changed
+  while it played, are **REFUSED** by name (`SITE_PLAY_LEVELS`): no median, no spread, no replay
+  flag — a level's change is never read as noise; the JSON's `across` is then `null`. An engine
+  whose report holds no quality (`trillion3d-stats/2`) is compared as before, said **LEVELS
+  UNREAD**;
+- the fields beyond: every field of the panel's images and windows the play does not read by name
+  (the pace's state, as the engine adds it), summarised per pass where it stands, by its path: a
+  number's median, 95th percentile and sum over the pass's images or windows, a word's counts.

@@ -1,13 +1,14 @@
 //! The walk's stack: a tree is written only if a walk of it holds the stack the shader has, the
-//! compiler splits in halves a tree whose cheapest cuts need more, and the need is the one the
-//! shader's traversal has (`wideTraversalWgsl.ts`).
+//! compiler splits in halves a tree whose cheapest cuts need more, opened level by level where the
+//! halves need more still, and the need is the one the shader's traversal has
+//! (`wideTraversalWgsl.ts`).
 use super::{soup, wide_of};
 use crate::ray_tracing::abi::{RAY_TRACING_STACK, RAY_TRACING_WIDTH};
 use crate::ray_tracing::attributes::{TRIANGLE_ATTRIBUTE_BYTES, TRIANGLE_MASK_BYTES};
 use crate::ray_tracing::bvh::{build, Item};
 use crate::ray_tracing::cut::CutTriangle;
 use crate::ray_tracing::tree::within_stack;
-use crate::ray_tracing::wide::{collapse, stack_need, Slot, Wide, WideNode};
+use crate::ray_tracing::wide::{collapse, stack_need, Opening, Slot, Wide, WideNode};
 
 /// A wide tree of the shape `children`: `children[k]` is the number of internal children of node
 /// `k`, whose internal children are the next nodes in order, as the collapse lays them.
@@ -59,10 +60,13 @@ fn a_tree_the_compiler_writes_needs_no_more_than_the_shader_stack_holds() {
     }
     // Split in halves, 20 000 triangles need no more than the stack the shader holds.
     let balanced = |count: usize| {
-        let wide = collapse(&build(
-            &soup(count, 9).iter().map(Item::of).collect::<Vec<_>>(),
-            true,
-        ));
+        let wide = collapse(
+            &build(
+                &soup(count, 9).iter().map(Item::of).collect::<Vec<_>>(),
+                true,
+            ),
+            Opening::Widest,
+        );
         stack_need(&wide)
     };
     assert!(balanced(20_000) <= RAY_TRACING_STACK);
@@ -95,7 +99,7 @@ fn a_tree_needing_more_is_split_in_halves_or_refused() {
         })
         .collect();
     let [deepest, halves] =
-        [false, true].map(|halved| stack_need(&collapse(&build(&line, halved))));
+        [false, true].map(|halved| stack_need(&collapse(&build(&line, halved), Opening::Widest)));
     assert!(halves < deepest, "halves {halves}, cheapest {deepest}");
     let (binary, wide) = within_stack(&line, halves).expect("room for the halves");
     assert_eq!(stack_need(&wide), halves);
@@ -110,4 +114,22 @@ fn a_tree_needing_more_is_split_in_halves_or_refused() {
         "{}",
         refused.message
     );
+}
+
+#[test]
+fn coincident_triangles_split_in_halves_are_opened_level_by_level_within_the_stack() {
+    // 3 · 2^15 triangles in one place: no cut parts centres that coincide, so the cheapest cuts are
+    // the halves, fifteen levels deep, whose children, of one surface, open down the first one: a
+    // walk would keep 68 nodes, past the 64 the shader holds.
+    let count = 3 << 15;
+    let items: Vec<Item> = (0..count)
+        .map(|_| Item::of_bounds(([0.0; 3], [1.0, 1.0, 0.0])))
+        .collect();
+    let halves = build(&items, true);
+    assert_eq!(stack_need(&collapse(&halves, Opening::Widest)), 68);
+    // Opened level by level, a node's eight children lie three levels under it: the nodes at levels
+    // 0, 3, 6 and 9 keep seven each, those at level 12 none, their children leaves.
+    let (binary, wide) = within_stack(&items, RAY_TRACING_STACK).expect("within the stack");
+    assert_eq!(stack_need(&wide), 7 * 4);
+    assert_eq!(binary.nodes.len(), halves.nodes.len());
 }

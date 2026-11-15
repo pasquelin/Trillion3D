@@ -109,10 +109,12 @@ export const DFSH_BINDING = {
   objects: 16,
 } as const
 
-/** The tiles a volume whose bounding sphere has radius `radius` (centimetres) is listed in, along
+/** The tiles a volume whose bounding sphere is `sphere` (its radius in centimetres) is listed in, along
  *  a side: its radius over the tile's world size `tileSize` (centimetres) and one more, at most
- *  `DFSH_MAX_TILES`, rounded up to a multiple of `DFSH_TILE_ALIGN`. */
-export function shadowTileSide(radius: number, tileSize: number) {
-  const tiles = Math.trunc(Math.min(radius / tileSize + 1, DFSH_MAX_TILES))
-  return ceilDiv(tiles, DFSH_TILE_ALIGN) * DFSH_TILE_ALIGN
+ *  `DFSH_MAX_TILES`, rounded up to a multiple of `DFSH_TILE_ALIGN`. Handed the sphere, its radius
+ *  read here: a radius is no small integer, which a call boxes where the optimiser leaves it in place. */
+export function shadowTileSide(sphere: { readonly radius: number }, tileSize: number) {
+  const tiles = Math.trunc(Math.min(sphere.radius / tileSize + 1, DFSH_MAX_TILES))
+  // A whole number of 32 bits, handed back as one: a double returned is boxed where the call is left in place.
+  return (ceilDiv(tiles, DFSH_TILE_ALIGN) * DFSH_TILE_ALIGN) | 0
 }

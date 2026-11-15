@@ -12,7 +12,10 @@ import { describeTexture, describeView, textures, views, workgroupSize } from '.
  *  call, a bundle may draw nothing. `unsized`: encodings whose size is not known at all —
  *  those, a render bundle, a workgroup size or a texture format the bench cannot read — so the
  *  floors of the pass are lower bounds only. `boundBytes`: every distinct buffer and texture it bound,
- *  whole — an upper bound of what it reads. `attachBytes`: its attachments' pixels it stores. */
+ *  whole — an upper bound of what it reads. `attachBytes`: its attachments' pixels it stores.
+ *  `programs`: the distinct pipelines it set — more than one in a compute pass, its time and its
+ *  bytes are several programs' together: the steps of a run (`ComputeRun`), timed as one pass under
+ *  its first step's label, or a module's kernels. */
 export type PassWork = {
   calls: number
   indirect: number
@@ -23,6 +26,7 @@ export type PassWork = {
   vertices: number
   attachBytes: number
   boundBytes: number
+  programs: number
 }
 export const emptyWork = (): PassWork => ({
   calls: 0,
@@ -34,12 +38,14 @@ export const emptyWork = (): PassWork => ({
   vertices: 0,
   attachBytes: 0,
   boundBytes: 0,
+  programs: 0,
 })
 
 const bound = new WeakMap<object, Map<object, number>>()
 const codes = new WeakMap<object, string>()
 const sizes = new WeakMap<object, number>()
-/** The pipeline a compute pass last set, and what it bound, so a binding counts once. */
+/** The pipeline a compute pass last set, and what it bound and set, so a binding and a program
+ *  count once. */
 const passes = new WeakMap<object, { size: number; seen: Set<object> }>()
 
 /** Hooks the creation and encoding calls of `g` (the WebGPU globals) so `lookup(pass)` — the
@@ -82,10 +88,14 @@ export function installWorkHooks(
   for (const kind of ['GPUComputePassEncoder', 'GPURenderPassEncoder']) {
     const proto = g[kind].prototype
     hookAfter(proto, 'setPipeline', (self, [pipeline]) => {
-      if (!lookup(self)) return
-      const state = passes.get(self)
-      if (state) state.size = sizes.get(pipeline as object) ?? 0
-      else passes.set(self, { size: sizes.get(pipeline as object) ?? 0, seen: new Set() })
+      const work = lookup(self)
+      if (!work) return
+      let state = passes.get(self)
+      if (!state) passes.set(self, (state = { size: 0, seen: new Set() }))
+      state.size = sizes.get(pipeline as object) ?? 0
+      if (state.seen.has(pipeline)) return
+      state.seen.add(pipeline)
+      work.programs++
     })
     hookAfter(proto, 'setBindGroup', (self, [, group]) => {
       const work = lookup(self)

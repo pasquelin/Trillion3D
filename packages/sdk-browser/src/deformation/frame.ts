@@ -48,7 +48,7 @@ export type Deformed = {
   world: MatrixElements
   mesh: DeformedMesh
   shape: RecordShape
-  reach: { joints: ArrayLike<number>; targets: ArrayLike<number> }
+  reach: { joints: ArrayLike<number>; targets: ArrayLike<number>; still?: ArrayLike<number> }
   /** The record of a track of the animation banks (`bankTracks.ts`), no placement's: it skins in
    *  both frames, and the GPU writes its two palettes every image (`bankWgsl.ts`). */
   readonly track?: true
@@ -229,6 +229,18 @@ function forgetKnown(r: Records) {
   r.knownFor = -1
 }
 
+/** Where placement `i`'s vertices lie this frame and the last (`DeformationFrame.posedBox`), into
+ *  `out` at `o`: a record its skin alone moves, this frame and the last, holds one; false, `out`
+ *  untouched, for any other. */
+function posedBoxOf(r: Records, i: number, out: Float32Array, o: number) {
+  const entry = r.placed[i],
+    at = (r.bases[i] ?? 0) - 1
+  if (!entry || entry.track || entry.mesh.bank || at < 0) return false
+  const skin = r.words[at + RECORD_WORD.kinds] === KIND_SKIN
+  if (!skin || r.words[at + RECORD_WORD.previousKinds] !== KIND_SKIN) return false
+  return r.skins.boxOf(i, out, o)
+}
+
 /**
  * The deformation records of a session's placements, one block (`layout.ts`): `bases[i]` is
  * placement `i`'s record's first float plus one, zero when it does not deform. Each frame
@@ -289,6 +301,12 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
     get dirty() {
       return r.dirty
     },
+    /** Where placement `i`'s vertices lie this frame and the last, in its palette's space
+     *  (`skinPalettes.ts` `boxOf`): `lo.xyz, hi.xyz` at `out[o..o+6]`. Only a record its skin
+     *  alone moves, this frame and the last, holds one — a morph, waves or a soft body move a vertex
+     *  past its joints' balls, and a bank's track is posed by the GPU —; false, `out` untouched,
+     *  for any other. */
+    posedBox: (i: number, out: Float32Array, o = 0) => posedBoxOf(r, i, out, o),
     wavesAlone: (i: number) => wavesAloneOf(r, i),
     /** How many waves placement `i`'s record draws: its count when the session opened. */
     drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,

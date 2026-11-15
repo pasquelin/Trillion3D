@@ -1,4 +1,5 @@
 import { clockStands } from '../../diagnostic/why/names.ts'
+import { frameStart } from '../../frame/scheduling.ts'
 import type { Uses } from './state.ts'
 
 /**
@@ -19,7 +20,9 @@ export interface GraphClocks {
 
 /**
  * The image's own clock, in milliseconds — what an image takes for the wall clock (`takeGraphClocks`'s
- * `realTime`) and the distance field's update steps by —: the wall clock now, or where the session
+ * `realTime`) and the distance field's update steps by —: the wall clock at its frame's tick
+ * (`frameStart`), the time the world steps on, wherever the frame is drawn — in its tick or after
+ * its rendering update —, or where the session
  * opened on it (`EngineContext.worldImageClock`) the real seconds the world's frames lived
  * (`realClock`, read in its slot), its pause and dilation aside: a world on a fixed time step lives
  * the step each frame whatever the wall clock, as the reference's `-FixedTimeStep` steps its real
@@ -29,8 +32,7 @@ export const imageTimeMs = ({
   context,
 }: {
   context: { worldImageClock?: boolean; realClock?: Float64Array }
-}) =>
-  context.worldImageClock && context.realClock ? context.realClock[0] * 1000 : performance.now()
+}) => (context.worldImageClock && context.realClock ? context.realClock[0] * 1000 : frameStart())
 
 /** The clocks before any image took them. */
 export const newGraphClocks = (): GraphClocks => ({ time: 0, realTime: 0 })

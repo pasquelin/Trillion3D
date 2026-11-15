@@ -17,7 +17,8 @@ import { createScaleControl } from '../../frame/scale/scaleControl.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 
 function runtime(temporalAntialiasing: boolean) {
-  let changed = 0
+  let changed = 0,
+    broken = 0
   const revisions = { scene: 0, view: 0, resources: 0 }
   const scale = createScaleControl(undefined),
     view = { scale }
@@ -38,13 +39,21 @@ function runtime(temporalAntialiasing: boolean) {
     capture: { capturing: false },
     vis: { rasters: NO_RASTERS },
     bounce: { wanted: false },
+    // A frame asked of the views: every one's by the resources revision (a switch of the main
+    // view's pass), the view's own by its hold broken (a pass rigged, `breakHeldFrame`).
     run: {
       diagnostic: 'beauty',
-      gate: { revisions, resourcesChanged: () => void (changed++, revisions.resources++) },
+      gate: {
+        revisions,
+        resourcesChanged: () => void (changed++, revisions.resources++),
+        // The drawn view's own hold broken: the frame a rigged pass asks of its view alone
+        // (`breakHeldFrame`), the resources' revision every view reads left as it was.
+        breakView: () => void broken++,
+      },
     },
     lights: {},
   } as unknown as WebgpuPagesRuntime
-  return { rt, changed: () => changed }
+  return { rt, changed: () => changed, broken: () => broken }
 }
 
 /** Whether the pass's capabilities (`TAA_CAPABILITIES`), granted together, are served. */
@@ -53,7 +62,7 @@ const served = (rt: WebgpuPagesRuntime) =>
 
 // The session opened with it off turns it on in place, and off again, without reopening.
 test('temporal antialiasing is switched during the session', async () => {
-  const { rt, changed } = runtime(false)
+  const { rt, changed, broken } = runtime(false)
   await prepareTemporalAntialiasing(rt, rt.gpu.device!)
   assert.equal(rt.gpu.temporal, undefined, 'refused at opening: nothing created')
   setWebgpuTemporalAntialiasing(rt, 'max')
@@ -61,7 +70,8 @@ test('temporal antialiasing is switched during the session', async () => {
   for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate)
   const temporal = rt.gpu.temporal!
   assert.ok(temporal && served(rt), 'rigged in place')
-  assert.equal(changed(), 2, 'a frame at the switch, one once rigged')
+  assert.equal(changed(), 1, 'a frame of every view at the switch')
+  assert.equal(broken(), 1, "one of the view's own once rigged")
   temporal.frame.hasHistory = true
   setWebgpuTemporalAntialiasing(rt, 'off')
   assert.equal(served(rt), false)
@@ -71,7 +81,8 @@ test('temporal antialiasing is switched during the session', async () => {
   assert.equal(temporal.frame.active, false, 'off: the image does not accumulate')
   setWebgpuTemporalAntialiasing(rt, 'max')
   assert.ok(rt.gpu.temporal === temporal && served(rt), 'on again: the kept program, at once')
-  assert.equal(changed(), 4)
+  assert.equal(changed(), 3, 'a frame of every view at each switch')
+  assert.equal(broken(), 1, 'the kept program rigs nothing again')
 })
 
 // Decision 14: off releases the history's targets — not a byte kept —, the programs stay; on again

@@ -113,49 +113,76 @@ export interface HairRasterGeometry {
   readonly listSize: number
 }
 
+/** A geometry written in place (`hairRasterGeometry`'s `into`): the one an image writes, held from image to image. */
+export type HeldRasterGeometry = {
+  -readonly [K in keyof HairRasterGeometry]: K extends 'cells' ? [number, number] : number
+}
+
+/** A geometry of nothing yet, every field of its kind from its making: what `hairRasterGeometry` writes into. */
+export const blankRasterGeometry = (): HeldRasterGeometry => ({
+  tileSize: 0,
+  shift: 0,
+  cells: [0, 0],
+  maxTiles: 0,
+  binners: 0,
+  rasterizers: 0,
+  rasterizersNaive: 0,
+  classifiers: 0,
+  gridWords: 0,
+  tileWords: 0,
+  primWords: 0,
+  listWords: 0,
+  listSize: 0,
+})
+
+/** The geometry of the compute raster for an image of `size` and the instance of most `points`, written into `into` (a geometry of its
+ *  own by default) and handed back: an image that holds its record makes nothing, the bounds read by index rather than spread into a call. */
 export function hairRasterGeometry(
   settings: HairRasterSettings,
   plan: HairRasterPlan,
   size: readonly [number, number],
   points: number,
   bindingBytes: number,
+  into: HeldRasterGeometry = blankRasterGeometry(),
 ): HairRasterGeometry {
-  const { tileSize: tileBounds, maxTiles: tileCounts } = HAIR_RASTER_BOUNDS
+  const B = HAIR_RASTER_BOUNDS
   // The tiles are squares of a power of two: the reference runs only the one size, the groups of threads cover any up to 32 by 32.
-  const shift = Math.floor(Math.log2(clampInt(settings.tileSize, ...tileBounds)))
+  const shift = Math.floor(Math.log2(clampInt(settings.tileSize, B.tileSize[0], B.tileSize[1])))
   const tileSize = 2 ** shift
-  const cells = [ceilDiv(size[0], tileSize), ceilDiv(size[1], tileSize)] as const
-  const cellCount = cells[0] * cells[1]
+  const cellsX = ceilDiv(size[0], tileSize),
+    cellsY = ceilDiv(size[1], tileSize)
+  const cellCount = cellsX * cellsY
   const room = Math.floor(bindingBytes / 4)
   const maxTiles = clampLowWins(
-    clampInt(settings.maxTiles, ...tileCounts),
+    clampInt(settings.maxTiles, B.maxTiles[0], B.maxTiles[1]),
     1,
     Math.floor(room / HAIR_TILE_CHUNK),
   )
   const binners = clampLowWins(
-    clampInt(settings.numBinners, ...HAIR_RASTER_BOUNDS.numBinners),
+    clampInt(settings.numBinners, B.numBinners[0], B.numBinners[1]),
     1,
     Math.floor((room / cellCount - 1) / 5),
   )
   const listSize = plan.classification ? Math.max(points, 1) : 1
-  return {
-    tileSize,
-    shift,
-    cells,
-    maxTiles,
-    binners,
-    rasterizers: clampInt(settings.numRasterizers, ...HAIR_RASTER_BOUNDS.numRasterizers),
-    rasterizersNaive: clampInt(
-      settings.numRasterizersNaive,
-      ...HAIR_RASTER_BOUNDS.numRasterizersNaive,
-    ),
-    classifiers: clampInt(settings.numClassifiers, ...HAIR_RASTER_BOUNDS.numClassifiers),
-    gridWords: plan.tiles ? cellCount * (1 + 5 * binners) : 1,
-    tileWords: plan.tiles ? 4 + 4 * maxTiles : 1,
-    primWords: plan.tiles ? maxTiles * HAIR_TILE_CHUNK : 1,
-    listWords: 2 + listSize,
-    listSize,
-  }
+  into.tileSize = tileSize
+  into.shift = shift
+  into.cells[0] = cellsX
+  into.cells[1] = cellsY
+  into.maxTiles = maxTiles
+  into.binners = binners
+  into.rasterizers = clampInt(settings.numRasterizers, B.numRasterizers[0], B.numRasterizers[1])
+  into.rasterizersNaive = clampInt(
+    settings.numRasterizersNaive,
+    B.numRasterizersNaive[0],
+    B.numRasterizersNaive[1],
+  )
+  into.classifiers = clampInt(settings.numClassifiers, B.numClassifiers[0], B.numClassifiers[1])
+  into.gridWords = plan.tiles ? cellCount * (1 + 5 * binners) : 1
+  into.tileWords = plan.tiles ? 4 + 4 * maxTiles : 1
+  into.primWords = plan.tiles ? maxTiles * HAIR_TILE_CHUNK : 1
+  into.listWords = 2 + listSize
+  into.listSize = listSize
+  return into
 }
 
 /** The words of the parameters block (`TileParams` in the shader) for an image of `size`. */

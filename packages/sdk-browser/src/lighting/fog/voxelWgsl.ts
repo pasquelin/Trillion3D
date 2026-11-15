@@ -7,7 +7,7 @@ import {
 } from '../../../../math/src/wgsl/projection.ts'
 import { VOLUME_FADE_START } from '../../../../sdk-core/src/contracts/volumeMaterial.ts'
 import { WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
-import { LIGHTING_ONLY_BRIGHTNESS } from '../deferred/litSurfaceWgsl.ts'
+import { LIGHTING_ONLY_BRIGHTNESS } from '../direct/litViewWgsl.ts'
 import { FOG_VOLUME_FLAG } from './frame.ts'
 import { FOG_CELLS_WGSL } from './gridWgsl.ts'
 import { FOG_VOXEL_FRAME, FOG_VOXEL_OBJECT, FOG_VOXEL_SPAN } from './voxelLayout.ts'

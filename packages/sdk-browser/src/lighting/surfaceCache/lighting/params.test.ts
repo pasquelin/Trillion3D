@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { lightsPerTile } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
 import { MAX_LIGHTS_PER_TILE } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { CONTEXT_ARGS, CONTEXT_AT, CONTEXT_HEADER_WORDS, contextLayout } from './layout.ts'
-import { shapeOf, sizesOf } from './params.ts'
+import { blankShape, sameShape, shapeOf, sizesOf } from './params.ts'
 import { lightingSettings as settings } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
@@ -76,4 +76,28 @@ test('a spacing under 4 puts a whole card tile in a radiosity tile, its probes m
 
 test('a tile’s lights are counted in arrays of the most a tile keeps', () => {
   assert.equal(MAX_LIGHTS_PER_TILE, lightsPerTile(1000))
+})
+
+test('two shapes are the same only where every field is: each field moved alone tells them apart', () => {
+  const shape = shapeOf(settings, 4096, false, WORD_LIGHT_FORMAT)
+  assert.deepEqual(
+    Object.keys(shape),
+    Object.keys(blankShape()),
+    'the shape written in place has every field',
+  )
+  assert.ok(sameShape(shape, { ...shape }))
+  for (const field of Object.keys(shape) as (keyof typeof shape)[]) {
+    const value = shape[field]
+    const moved =
+      typeof value === 'number' ? value + 1 : typeof value === 'boolean' ? !value : 'rgba16float'
+    assert.ok(!sameShape(shape, { ...shape, [field]: moved } as typeof shape), field)
+  }
+})
+
+test('a shape written into a held one is the shape made anew, whatever the held one held', () => {
+  const held = shapeOf({ ...settings, surfaceCacheRadiosity: false }, 512, true, 'rgba16float')
+  assert.deepEqual(
+    shapeOf(settings, 4096, false, WORD_LIGHT_FORMAT, { ...held }),
+    shapeOf(settings, 4096, false, WORD_LIGHT_FORMAT),
+  )
 })

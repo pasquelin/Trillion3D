@@ -6,6 +6,7 @@ import { REFLECTION_SIDE } from './constants.ts'
 import { listWgsl } from '../../gpu/dispatch/list.ts'
 import { REFLECTION_PIXEL_TRACES_WGSL } from './reach.ts'
 import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
+import { REFLECTION_EMPTY_FORMAT } from './grids.ts'
 import { REFLECTION_TILES_WGSL, REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
 
 /** The tiles a block of workgroups of the classification spans across and down (its workgroups follow the Z-order curve inside the block). */
@@ -13,8 +14,8 @@ const CLASSIFY_BLOCK = 8
 
 /**
  * The rest of the classification of a tracing tile `tile` (a workgroup-wide value inside the grid): the pixels its texels' blocks hold that trace, the mask of the resolve tiles they are in, and the tile
- * appended to its lists. Shared by the classification over the whole grid (`classifyTiles`) and the one over the tiles listed for a closure past the first (`classifyClosureTiles`,
- * `trace/closureTilesWgsl.ts`), which differ in where the tile comes from alone.
+ * appended to its lists, a clear tile with what it already holds empty (`reflectionTileCleared`), a resolve tile's marks taken back (`reflectionTileResolved`). Shared by the classification over the whole grid (`classifyTiles`) and the one over the tiles listed for a closure past the first (`classifyClosureTiles`,
+ * `trace/closureTilesWgsl.ts`), which differ in where the tile comes from alone, and in the marks: the closure's keeps none (`REFLECTION_EMPTY_TILES_NONE`).
  */
 export const CLASSIFY_TILE_STATEMENTS = ` let coord=tile*${REFLECTION_SIDE}u+local.xy;
  let inside=all(coord<reflectionGridSize());
@@ -42,11 +43,58 @@ export const CLASSIFY_TILE_STATEMENTS = ` let coord=tile*${REFLECTION_SIDE}u+loc
   let resolveTile=tile*resolves+vec2u(lane%resolves.x,lane/resolves.x);
   if(all(resolveTile*${REFLECTION_SIDE}u<viewport)){
    let entry=resolveTile.x|(resolveTile.y<<16u);
-   if(((traced>>lane)&1u)!=0u){resolveOut.entries[resolveOutAppend(1u,1u)]=entry;}
-   else{clearOut.entries[clearOutAppend(1u,1u)]=entry;}
+   if(((traced>>lane)&1u)!=0u){reflectionTileResolved(resolveTile);resolveOut.entries[resolveOutAppend(1u,1u)]=entry;}
+   else{clearOut.entries[clearOutAppend(1u,1u)]=entry|reflectionTileCleared(resolveTile,viewport);}
   }
  }
 }`
+
+/** The marks of the empty tiles where a program keeps none (the classification of a closure past the first, `trace/closureClassify.ts`): a
+ *  resolve tile marks nothing, and a clear tile holds nothing empty its clear could pass over — it writes every texel, every image. */
+const REFLECTION_EMPTY_TILES_NONE = wgslBlock(
+  'REFLECTION_EMPTY_TILES_WGSL',
+  [],
+  `fn reflectionTileResolved(tile:vec2u){}
+fn reflectionTileCleared(tile:vec2u,viewport:vec2u)->u32{return 0u;}`,
+  { weak: true },
+)
+
+/**
+ * THE MARKS OF THE EMPTY TILES of a surface (`grids.ts`, `emptyMarks`), which the classification alone reads and sets, so that the clear
+ * of a clear tile (`../bilateralWgsl.ts`) writes no texel that already holds what it would write: a resolve tile `tile` of a pixel `REFLECTION_SIDE`²
+ * a side whose resolved pixels hold only zeros, and whose history of the image's parity does — the history the clear writes, `history[parity]`,
+ * the group binding that parity's layer (`trace/traceGroups.ts`) — is marked so in its layer, one word each.
+ *
+ * - `reflectionTileResolved`: a resolve tile is no longer empty — the resolve writes its resolved pixels, the accumulation its history of the parity:
+ *   both marks taken back.
+ * - `reflectionTileCleared`: a clear tile is told, in its word of the clear list, what it already holds empty (`REFLECTION_EMPTY_RESOLVED`,
+ *   `REFLECTION_EMPTY_HISTORY`: its marks, read before they are set), which its clear does not write; once cleared it holds zeros
+ *   wholly where it lies wholly inside the viewport `viewport`, and is marked so — a tile the viewport cuts is cleared within it alone, its
+ *   pixels past it keep whatever an earlier image left, and is marked not empty.
+ *
+ * One lane a resolve tile reads and writes its marks, no two lanes the same tile. Nothing else writes the resolved pixels nor the history: a mark
+ * holds until the tile is resolved again, and until the marks are made again with the textures they tell of (`emptyMarks`). The clear's
+ * writes so left out are the same zeros it wrote before: what every later kernel reads is unchanged. Cost: two words read and two written a
+ * listed resolve tile; saved, a clear tile that stays clear writes none of its 8 + 16 bytes a pixel of resolved pixels and history.
+ */
+export const REFLECTION_EMPTY_TILES_WGSL = wgslBlock(
+  'REFLECTION_EMPTY_TILES_WGSL',
+  [REFLECTION_TILES_WGSL],
+  `@group(0) @binding(${B.emptyResolved}) var reflectionEmptyResolved:texture_storage_2d<${REFLECTION_EMPTY_FORMAT},read_write>;
+@group(0) @binding(${B.emptyHistory}) var reflectionEmptyHistory:texture_storage_2d<${REFLECTION_EMPTY_FORMAT},read_write>;
+fn reflectionTileResolved(tile:vec2u){
+ textureStore(reflectionEmptyResolved,tile,vec4u(0u));
+ textureStore(reflectionEmptyHistory,tile,vec4u(0u));
+}
+fn reflectionTileCleared(tile:vec2u,viewport:vec2u)->u32{
+ let resolved=select(0u,REFLECTION_EMPTY_RESOLVED,textureLoad(reflectionEmptyResolved,tile).x!=0u);
+ let history=select(0u,REFLECTION_EMPTY_HISTORY,textureLoad(reflectionEmptyHistory,tile).x!=0u);
+ let whole=vec4u(select(0u,1u,all((tile+vec2u(1u))*${REFLECTION_SIDE}u<=viewport)));
+ textureStore(reflectionEmptyResolved,tile,whole);
+ textureStore(reflectionEmptyHistory,tile,whole);
+ return resolved|history;
+}`,
+)
 
 /**
  * THE TILES A SURFACE'S REFLECTIONS RUN OVER, classified on the GPU every image (`classifyTiles`)
@@ -62,7 +110,7 @@ export const CLASSIFY_TILE_STATEMENTS = ` let coord=tile*${REFLECTION_SIDE}u+loc
  *   texels' blocks being `block` pixels a side: one tile at a block of one pixel, four at two —, among the
  *   resolve tiles (`resolveOut`) where a pixel of it traces — the resolve, the accumulation and the
  *   last pass run over these —, else among the CLEAR ones (`clearOut`), where the last pass's clear
- *   empties the resolved pixels and the history and answers a pixel
+ *   empties the resolved pixels and the history, those the tile does not already hold empty (`REFLECTION_EMPTY_TILES_WGSL`), and answers a pixel
  *   that reflects with the probes' field alone. The block divides `REFLECTION_SIDE` (1 or 2: the level's rows).
  *
  * The workgroups are dispatched in whole blocks of `CLASSIFY_BLOCK`² tiles, the grid's width a multiple of it (`classifyGroups`), and each takes its
@@ -74,7 +122,7 @@ export const CLASSIFY_TILE_STATEMENTS = ` let coord=tile*${REFLECTION_SIDE}u+loc
  *
  * Cost: a thread a grid texel, a flag read for each of its block's pixels, a normal for each that
  * reflects and a lobe word for each that carries one; one
- * atomic a texel that traces; a word and three atomics a listed tile.
+ * atomic a texel that traces; a word and three atomics a listed tile, and its marks.
  */
 export const REFLECTION_CLASSIFY_WGSL = wgslBlock(
   'REFLECTION_CLASSIFY_WGSL',
@@ -82,6 +130,7 @@ export const REFLECTION_CLASSIFY_WGSL = wgslBlock(
     REFLECTION_SURFACES_WGSL,
     REFLECTION_PIXEL_TRACES_WGSL,
     REFLECTION_TILES_WGSL,
+    REFLECTION_EMPTY_TILES_NONE,
     zOrderDecode,
     surfaceReflects,
     listWgsl({ name: 'tracingOut', group: 0, binding: B.tracingOut, entry: 'u32', append: true }),

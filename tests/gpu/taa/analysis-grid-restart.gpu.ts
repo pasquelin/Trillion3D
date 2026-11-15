@@ -4,11 +4,10 @@
 // twice, once with every reprojection word kept and once with one texel's disoccluded. The pixels
 // whose colour or validity differs between the two are the four of that texel, the other three
 // texels of its grid texel's quad untouched. A mutant that reads the word at the quad's first texel,
-// as a pooled analysis would, moves them: the proof sees it. On the grid of 2×2, a quad the
-// analysis resurrects sends to the frame it is resurrected from the one texel whose word restarts
-// it, its three kept texels keeping the last image's history; the mutant that resurrects the whole
-// quad moves them. A pixel the field sends to a kept neighbour while its own texel restarts is
-// clamped fully, as on the render texels; the mutant reading the dilated texel's word alone is not.
+// as a pooled analysis would, moves them: the proof sees it. A resurrected quad (its texels restart
+// alike, `quadRestartsAlike`) sends its four texels to that frame, whose words it applies; the
+// mutant sending the restarting ones alone does not. A pixel the field sends to a kept neighbour
+// while its own texel restarts is clamped fully; the mutant reading the dilated word alone is not.
 //
 //   node bench/dawn/proofs.ts tests/gpu/taa/analysis-grid-restart.gpu.ts
 import test from 'node:test'
@@ -21,6 +20,7 @@ import {
 } from '../../../packages/sdk-browser/src/post/taa/bindingsWgsl.ts'
 import { namedEntries } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { taaResolveShader } from '../../../packages/sdk-browser/src/post/taa/resolveWgsl.ts'
+import { SCENE_TEXEL_WORDS } from '../../../packages/sdk-browser/src/post/taa/colorSpaceWgsl.ts'
 import { writeTaaView } from '../../../packages/sdk-browser/src/post/taa/view.ts'
 import { createTaaFrameState } from '../../../packages/sdk-browser/src/post/taa/frameState.ts'
 import {
@@ -121,8 +121,10 @@ async function update(
   const grid = Math.ceil(RENDER / step)
   const halves = (r: number, g: number, b: number, a: number) =>
     new Uint32Array([r | (g << 16), b | (a << 16)])
-  const scene = new Uint32Array(RENDER * RENDER * 2)
-  for (let i = 0; i < RENDER * RENDER; i++) scene.set(halves(0x3400, 0x3800, 0x3a00, 0x3c00), i * 2)
+  // Each texel's colour, then its reprojection word beside it (`SCENE_TEXEL_WORDS`).
+  const scene = new Uint32Array(RENDER * RENDER * SCENE_TEXEL_WORDS)
+  for (let i = 0; i < RENDER * RENDER; i++)
+    scene.set([...halves(0x3400, 0x3800, 0x3a00, 0x3c00), words[i]], i * SCENE_TEXEL_WORDS)
   const sceneColor = device.createBuffer({
     size: scene.byteLength,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -186,7 +188,6 @@ async function update(
     history: history.createView(),
     historySampler: postSamplers(device).clamped,
     rejection: rejection.createView(),
-    reprojected: filledTexture(device, 'r32uint', RENDER, RENDER, bytes(words), 4).createView(),
     vectors: render(ZERO_VECTOR),
     antiAliasing: render(0, 'rgba8uint'),
     view: { buffer: uniformOf(device, step, field) },
@@ -240,29 +241,26 @@ function differing(a: Awaited<ReturnType<typeof update>>, b: Awaited<ReturnType<
   return pixels
 }
 
-/** The history pixels whose colour or validity differs, on the grid of 2×2 with `DISOCCLUDED`
- *  disoccluded, between the update whose quad holding it the analysis resurrects and the one where
- *  it does not, the update's text `code`. */
-async function resurrected(device: GPUDevice, code: string) {
+/** The pixels differing, on the grid of 2×2, as the quad holding `DISOCCLUDED` is resurrected or
+ *  not, its four texels restarting where `restarting`, none else, the update's text `code`. */
+async function resurrected(device: GPUDevice, code: string, restarting: boolean) {
   const words = filled(RENDER * RENDER, 0)
-  words[DISOCCLUDED[0] + RENDER * DISOCCLUDED[1]] = DISOCCLUDED_WORD
+  const at = (DISOCCLUDED[0] & ~1) + RENDER * (DISOCCLUDED[1] & ~1)
+  for (const row of restarting ? [at, at + RENDER] : []) words.fill(DISOCCLUDED_WORD, row, row + 2)
   const quad = (DISOCCLUDED[0] >> 1) + (RENDER / 2) * (DISOCCLUDED[1] >> 1)
   return differing(await update(device, code, 2, words), await update(device, code, 2, words, quad))
 }
 
 test('a disoccluded render texel restarts its own pixels and no other, on either grid', async () => {
   const shipped = taaResolveShader(false, 'rgba16float', { validity: 'rgba8unorm' })
-  const from = 'let word=textureLoad(reprojected,dilatedAt,0).r;'
+  const from = 'let word=sceneWordAt(dilatedAt);'
   assert.ok(shipped.includes(from), 'the update no longer reads the word at its texel')
-  const mutant = shipped.replace(
-    from,
-    'let word=textureLoad(reprojected,analysisCell(dilatedAt)*2,0).r;',
-  )
-  const perTexel = `let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u&&(view.shadingStep.x==1.0||isRestarted(word));`
-  assert.ok(shipped.includes(perTexel), 'the update no longer resurrects a texel by its own word')
-  const quadWide = shipped.replace(
-    perTexel,
-    `let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;`,
+  const mutant = shipped.replace(from, 'let word=sceneWordAt(analysisCell(dilatedAt)*2);')
+  const quadWide = `let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;`
+  assert.ok(shipped.includes(quadWide), 'the update no longer resurrects every texel of its quad')
+  const perTexel = shipped.replace(
+    quadWide,
+    `let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u&&(view.shadingStep.x==1.0||isRestarted(word));`,
   )
   const ownReset = /if\(any\(dilatedAt!=at\)\)\{reset=[^\n]*\}/
   assert.match(shipped, ownReset, "the update no longer resets by the pixel's own texel")
@@ -273,8 +271,9 @@ test('a disoccluded render texel restarts its own pixels and no other, on either
         out.grid = await restarted(device, shipped, 2)
         out.fine = await restarted(device, shipped, 1)
         out.mutant = await restarted(device, mutant, 2)
-        out.resurrected = await resurrected(device, shipped)
-        out.quadWide = await resurrected(device, quadWide)
+        out.resurrectedNone = await resurrected(device, shipped, false)
+        out.resurrectedAll = await resurrected(device, shipped, true)
+        out.perTexel = await resurrected(device, perTexel, false)
         out.field = await restarted(device, shipped, 2, true)
         out.dilatedOnly = await restarted(device, dilatedOnly, 2, true)
       }),
@@ -288,11 +287,11 @@ test('a disoccluded render texel restarts its own pixels and no other, on either
   assert.deepEqual(result.fine, own, 'on the render texels')
   assert.notDeepEqual(result.mutant, own, 'the mutant that pools the word passes')
   console.log('restart: the pixels the mutant restarts', result.mutant)
-  // Resurrected: the disoccluded texel's pixels read the frame to resurrect from, its quad's three
-  // kept texels' (the history pixels (0, 4) to (3, 7) but its own) the last image's history.
-  assert.deepEqual(result.resurrected, own, 'a resurrected quad: its restarted texel alone')
-  assert.notDeepEqual(result.quadWide, own, 'the mutant that resurrects the whole quad passes')
-  console.log('resurrection: the pixels the quad-wide mutant moves', result.quadWide)
+  // Resurrected, none of its texels restarting or all: the quad's history pixels (0, 4) to (3, 7).
+  const quad = [4, 5, 6, 7].flatMap((y) => [0, 1, 2, 3].map((x) => `${x},${y}`))
+  assert.deepEqual(result.resurrectedNone, quad, 'none of its texels restarting')
+  assert.deepEqual(result.resurrectedAll, quad, 'all four restarting')
+  assert.notDeepEqual(result.perTexel, quad, 'the mutant that sends restarting texels alone passes')
   // The field sends the restarted texel's pixels to the kept texel left of it: they are clamped fully.
   assert.deepEqual(result.field, own, 'the field: the restarted texel clamped, alone')
   assert.notDeepEqual(result.dilatedOnly, own, 'the dilated-word mutant passes')

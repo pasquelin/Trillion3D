@@ -1,8 +1,20 @@
-import { frontStamp, type FrontOutputs } from '../lighting/reflections/frontLayer.ts'
-import { beginFrontTiles, FRONT_TILE_GROUP } from '../lighting/reflections/frontTiles.ts'
+import {
+  FRONT_OUTPUTS,
+  frontStamp,
+  type FrontLayer,
+  type FrontOutputs,
+} from '../lighting/reflections/frontLayer.ts'
+import {
+  beginFrontTiles,
+  FRONT_TILE_GROUP,
+  type FrontTiles,
+} from '../lighting/reflections/frontTiles.ts'
+import { colorBytesPerSample } from '../gpu/core/colorBytes.ts'
+import type { FrontStagePipelines, RankedPipelines } from './stagePipelines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
 import { drawBlendRuns, type BlendRuns } from './draw.ts'
+import { blendItemsGroup } from './itemsGroup.ts'
 import { waterFrontOf } from './water/waterReflection.ts'
 import { waterTableGroup } from './water/waterExclusions.ts'
 import { WATER_GROUP } from './water/waterLayout.ts'
@@ -19,12 +31,11 @@ import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
 import { prepareTranslucencyVolume } from '../lighting/translucency/volumePrograms.ts'
 
-/** The front pass's runs: no reflection read, near to far — the depth it writes rejects early
- *  what lies behind (`BlendRuns`). */
-const FRONT_RUNS: BlendRuns = { reflected: false, nearFirst: true, water: 'with' }
-/** The same in two runs where the water's surface is cut: the others, then the water's. */
-const FRONT_RUNS_PLAIN: BlendRuns = { reflected: false, nearFirst: true }
-const FRONT_RUNS_WATER: BlendRuns = { reflected: false, nearFirst: true, water: 'only' }
+/** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none —: no
+ *  reflection read, near to far — the depth it writes rejects early what lies behind —, on the
+ *  items group (`blendItemsGroup`), which the front stages' layout holds; the water's with the
+ *  others, or apart where its surface is cut. */
+const frontRuns: BlendRuns = { reflected: false, nearFirst: true }
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
 const frontRead = { outputs: 0 as FrontOutputs, traced: false }
@@ -144,8 +155,8 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
  * transparent depth, after the transparents were prepared (`prepareBlend`) and bound (`bindBlend`), and
  * before the depth pyramid that folds it in and the trace that reads it: the opaque depth copied into the
  * layer's, then every transparent run of the image — the blends and the transmissive layers — drawn
- * through the front stage, on the blend group alone. It writes the covering depth into the Hi-Z front
- * layer, and, where a transparent of the scene reflects (`blendState.frontOutputs`) and the settings trace the front layer
+ * through the front stage, on the items group, which names no light (`blendItemsGroup`). It writes
+ * the covering depth into the Hi-Z front layer, and, where a transparent of the scene reflects (`blendState.frontOutputs`) and the settings trace the front layer
  * (`reflectionFrontLayer`, off by default: `reflectionOptions.ts`), the reflecting surface
  * too — with its lobes where one carries them —, the store's front cells held from then on
  * (`holdFront`). None without transparents or a depth pyramid, and none unless a feature reads the layer it
@@ -153,7 +164,9 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
  * (`hizFoldTransparents`), the shadow pages the translucent surfaces mark (`shadowTranslucentQuality` 1,
  * `markingFrontLayer`) or the traced translucency, which casts its rays where the layer covers the opaque depth (`tracedTranslucencyTraced`); a stage still compiling is asked, off the frame, the frames held until it lands.
  * Drawn once an image: before the lights where the marking has no front layer of the image before to
- * read (`drawsFrontBeforeMarking`, `encodeMarkedLayers`), the call after them then draws nothing.
+ * read (`drawsFrontBeforeMarking`, `encodeMarkedLayers`), the call after them then draws nothing. A
+ * device that holds fewer colour bytes a sample than the lit layer's targets take draws that layer in
+ * two render passes, the same image (`encodeFrontRuns`).
  */
 export function encodeFrontPass(
   rt: WebgpuPagesRuntime,
@@ -184,22 +197,90 @@ export function encodeFrontPass(
     front.depth.width,
     front.depth.height,
   ])
-  const descriptor = front.begin(frontStamp(run.frame), hizFront, outputs, gpu)
+  const descriptor = front.begin(frontStamp(run.frame), hizFront, outputs, gpu, !!set.base)
   // The surface written only for the sampled lighting is not one the reflections trace.
   if (!traced) front.reflected = 0
   // The tiles the layer lights start empty where the pass that marks them begins.
   const tiles = outputs === 3 ? front.tiles : undefined
   if (tiles) beginFrontTiles(encoder, tiles)
-  const pass = encoder.beginRenderPass(descriptor)
+  const group = blendItemsGroup(rt, device)
+  encodeFrontRuns(rt, device, encoder, front, descriptor, { set, cutSet, tiles, group })
+  if (outputs === 3) front.surfaceFrom(encoder)
+}
+
+/** What the front pass's render passes draw with: the front stage's set — its second pass's (`base`) where the device draws the lit
+ *  layer in two — and the water's cut one where the programs cut its surface, the lit tiles' mask where the layer is lit, the items
+ *  group (`blendItemsGroup`). */
+type FrontRunsWith = {
+  set: FrontStagePipelines
+  cutSet: FrontStagePipelines | undefined
+  tiles: FrontTiles | undefined
+  group: GPUBindGroup
+}
+
+/**
+ * @internal The front pass's render passes over the layer `front`, the first into `descriptor` (`FrontLayer.begin`): one where the device
+ * holds the layer's targets in one. Where it draws the lit layer in two (`set.base`, chosen once with the stages, `frontStage.ts`),
+ * the base colour's after it (`FrontLayer.basePass()`), over the same runs in the same order — the same fragment kept at each pixel,
+ * the same image —, said once a session (`front-layer-split`).
+ */
+export function encodeFrontRuns(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  front: FrontLayer,
+  descriptor: GPURenderPassDescriptor,
+  runs: FrontRunsWith,
+) {
+  drawFrontRuns(rt, device, encoder.beginRenderPass(descriptor), runs, runs.set, runs.cutSet)
+  const { base } = runs.set
+  if (!base) return
+  sayFrontSplit(rt, device)
+  const second = encoder.beginRenderPass(front.basePass())
+  drawFrontRuns(rt, device, second, runs, base, runs.cutSet?.base)
+}
+
+/** The runs drawn into `pass` through `set`, the water's apart through `cutSet` where the programs cut its surface, on the items
+ *  group and the lit tiles' mask of `runs`, then the pass ended: the one sequence each pass of a split layer repeats. */
+function drawFrontRuns(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  pass: GPURenderPassEncoder,
+  { tiles, group }: FrontRunsWith,
+  set: RankedPipelines,
+  cutSet: RankedPipelines | undefined,
+) {
   if (tiles) pass.setBindGroup(FRONT_TILE_GROUP, tiles.maskGroup)
-  pass.setViewport(0, 0, gpu.targetSize[0], gpu.targetSize[1], 0, 1)
+  pass.setViewport(0, 0, rt.gpu.targetSize[0], rt.gpu.targetSize[1], 0, 1)
+  frontRuns.group = group
+  frontRuns.water = cutSet ? undefined : 'with'
+  rt.run.gpuDrawCalls += drawBlendRuns(rt, device, pass, set, frontRuns)
   if (cutSet) {
-    run.gpuDrawCalls += drawBlendRuns(rt, device, pass, set, FRONT_RUNS_PLAIN)
     // The group of the reflection's place holds nothing here, as it does in the water's depth pass.
     if (!tiles) pass.setBindGroup(REFLECTION_GROUP, emptyGroup(device))
     pass.setBindGroup(WATER_GROUP, waterTableGroup(rt, device))
-    run.gpuDrawCalls += drawBlendRuns(rt, device, pass, cutSet, FRONT_RUNS_WATER)
-  } else run.gpuDrawCalls += drawBlendRuns(rt, device, pass, set, FRONT_RUNS)
+    frontRuns.water = 'only'
+    rt.run.gpuDrawCalls += drawBlendRuns(rt, device, pass, cutSet, frontRuns)
+  }
+  frontRuns.group = undefined
   pass.end()
-  if (outputs === 3) front.surfaceFrom(encoder)
+}
+
+/** The sessions told that their device draws the lit layer in two passes: once each. */
+const splitSaid = new WeakSet<WebgpuPagesRuntime>()
+
+/** Says once a session that its device draws the lit front layer in two passes (`front-layer-split`): the same image, a second pass
+ *  over the transparent runs, its five targets' colour bytes a sample (`bytes`) past what the device holds (`limit`). */
+function sayFrontSplit(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (splitSaid.has(rt)) return
+  splitSaid.add(rt)
+  rt.diag.engineDiagnostic(
+    'front-layer-split',
+    "The device holds fewer colour bytes a sample than the lit front layer's targets take: it is drawn in two passes, the same image",
+    {
+      kind: 'warning',
+      bytes: colorBytesPerSample(FRONT_OUTPUTS[3].map(({ format }) => format)),
+      limit: device.limits.maxColorAttachmentBytesPerSample,
+    },
+  )
 }

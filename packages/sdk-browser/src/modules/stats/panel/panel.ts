@@ -8,6 +8,7 @@ import {
   type StatsSource,
   type StatsWindows,
 } from '../collect.ts'
+import { drawnQuality, type DrawnQuality } from '../drawnQuality.ts'
 import type { StatsFiled } from '../filed.ts'
 import { buildPanel, type PanelParts, type PanelState } from './build.ts'
 import { costMeter, startClock, type ClockContext } from './clock.ts'
@@ -132,9 +133,13 @@ function observeFrame(
  *  page's, the readers' state, the panel's fault and the instruments the build lacks, what the
  *  viewer asked (`asked.every` `null`: no cadence chosen, the panel's own) and the time reader's
  *  options in force (`timed`), and the instruments' windows of the last minute as the engine gave
- *  them, each time window with the options its reader was opened with (`StatsKeptWindows`). */
+ *  them, each time window with the options its reader was opened with (`StatsKeptWindows`) — its
+ *  `cadence` the loop's counts and pace (`TimeWindow.cadence`). Schema 2: a frame's `bound` names
+ *  what was counted (`FrameBound`) where 1 said `pacing` for whatever neither processor held.
+ *  Schema 3: `quality` says what the world read draws at (`DrawnQuality`), where 2 said nothing of
+ *  it. */
 export interface StatsInstrumentsReport extends StatsKeptWindows {
-  readonly schema: 'trillion3d-stats/1'
+  readonly schema: 'trillion3d-stats/3'
   readonly url: string | null
   readonly world: ReturnType<StatsCollector['world']>
   readonly readers: ReturnType<StatsCollector['readers']>
@@ -143,6 +148,10 @@ export interface StatsInstrumentsReport extends StatsKeptWindows {
   readonly missing: readonly string[]
   readonly asked: Readonly<StatsCollector['ask']>
   readonly timed: ReturnType<StatsCollector['timed']>
+  /** The preset, each group's level, what the hardware benchmark found, the resolution asked and
+   *  the last image's size and scale of the world read, as they stand when the report is made;
+   *  `null` for a world with no quality. */
+  readonly quality: DrawnQuality | null
 }
 
 /** A panel mounted: what stops it, what opens a tab for this mount (never kept), and its
@@ -173,7 +182,7 @@ export interface StatsInstruments {
 function reportOf(collector: StatsCollector, fault: string | null): StatsInstrumentsReport {
   const readers = collector.readers()
   return {
-    schema: 'trillion3d-stats/1',
+    schema: 'trillion3d-stats/3',
     url: globalThis.location?.href ?? null,
     world: collector.world(),
     readers,
@@ -183,6 +192,7 @@ function reportOf(collector: StatsCollector, fault: string | null): StatsInstrum
       .map(([name]) => `diagnostic.${name}`),
     asked: { ...collector.ask, panel: collector.ask.panel && { ...collector.ask.panel } },
     timed: collector.timed(),
+    quality: drawnQuality(collector.watched()),
     ...collector.kept(),
   }
 }

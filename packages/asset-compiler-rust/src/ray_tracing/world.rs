@@ -42,19 +42,18 @@ impl WorldTrees {
     }
 }
 
-/// The tree of actor `actor`, whose gated clusters are `ranks` of the world DAG `clusters`, over
+/// The tree of the actor `gate` names, whose clusters are `ranks` of the world DAG `clusters`, over
 /// `positions` and the attributes `carried`; none when its cut holds no triangle.
 fn actor_tree(
     (positions, carried): (&[f32], &[&Attribute]),
     clusters: &[DagCluster],
-    (ranks, gates): (&[usize], &[Option<WorldGate>]),
+    (ranks, gate): (&[usize], WorldGate),
 ) -> Result<Option<PrimitiveTree>> {
     let finest = ranks
         .iter()
         .map(|&rank| &clusters[rank])
         .filter(|c| is_finest(c));
     let error = error_over(positions, finest);
-    let gate = gates[ranks[0]].expect("a gated cluster");
     let cell = word(gate.cell, "HLOD cell rank")?;
     let material = word(gate.actor, "actor rank")?;
     let cut = cut_over(
@@ -95,11 +94,13 @@ fn directory_of(actors: &[PrimitiveTree]) -> Result<Option<PrimitiveTree>> {
 /// The trees of the world DAG `clusters`, whose indices lie in `positions`, `gates` naming each
 /// cluster's actor, cell and flags, none for a cluster that holds no triangle of its own (a voxel
 /// page); the attributes `carried` lie beside `positions`; none when no actor's cut holds a
-/// triangle, an error when a tree is too large.
+/// triangle, an error naming the actor when its tree is too large: its rank, its cell and the HLOD
+/// level `level_of` gives that cell, as the HLOD phase's progress names a cell's job.
 pub(crate) fn world_trees(
     (positions, carried): (&[f32], &[&Attribute]),
     clusters: &[DagCluster],
     gates: &[Option<WorldGate>],
+    level_of: impl Fn(usize) -> usize,
 ) -> Result<Option<WorldTrees>> {
     debug_assert_eq!(clusters.len(), gates.len());
     let mut of_actor: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -110,7 +111,15 @@ pub(crate) fn world_trees(
     }
     let mut actors = Vec::new();
     for ranks in of_actor.values() {
-        actors.extend(actor_tree((positions, carried), clusters, (ranks, gates))?);
+        let gate = gates[ranks[0]].expect("a gated cluster");
+        let tree = actor_tree((positions, carried), clusters, (ranks, gate));
+        actors.extend(tree.map_err(|refused| {
+            let WorldGate { actor, cell, .. } = gate;
+            let level = level_of(cell);
+            refused.prefixed(format_args!(
+                "HLOD actor {actor} of cell {cell} at HLOD level {level}"
+            ))
+        })?);
     }
     let Some(directory) = directory_of(&actors)? else {
         return Ok(None);

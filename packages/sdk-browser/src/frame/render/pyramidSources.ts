@@ -22,6 +22,9 @@ export type PyramidSource = {
   /** The levels uniform it was built with (`hizLevelWords`), this source's own, on `device`. */
   levels: GPUBuffer
   device: GPUDevice
+  /** The view's temporal revision its image was drawn at (`gate.temporalRevision`): a cut since
+   *  leaves it standing for nothing. */
+  revision: number
 }
 
 /** Each view's last built pyramid's source (`viewState`): its levels retired as it is let go,
@@ -49,11 +52,18 @@ export function previousPyramid(rt: WebgpuPagesRuntime): CutPyramid | undefined 
 }
 
 /** The drawn view's last pyramid's source while it stands for this image's cut — its texture is the
- *  one in place (`writeCutOcclusion`) —, none otherwise. */
+ *  one in place (`writeCutOcclusion`) and no cut of the view came since its image (its
+ *  `revision`) —, none otherwise: across a cut the previous image's depth is another view's, which
+ *  hides nothing of this one, as the reference drops the view's previous pyramid on a cut. */
 export function standingSource(rt: WebgpuPagesRuntime) {
   const source = pyramidSources.get(rt.gpu),
     pyramid = cutPyramid(rt)
-  return source && pyramid && source.view === pyramid.view ? source : undefined
+  return source &&
+    pyramid &&
+    source.view === pyramid.view &&
+    source.revision === rt.run.gate.temporalRevision
+    ? source
+    : undefined
 }
 
 /** Whether the drawn view's last pyramid stands for this image's cut: what the primed pyramid's

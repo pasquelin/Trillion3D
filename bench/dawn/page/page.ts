@@ -7,6 +7,7 @@ import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { measureOutput } from '../../core/paths.ts'
+import { startScript, untilStands } from './pageScript.ts'
 
 /** Where a held-out validation page lies: outside the repository, never tuned against. */
 const VALIDATION_DIR = process.env.TRILLION3D_VALIDATION_DIR ?? ''
@@ -52,27 +53,21 @@ export function pageAddress(file: string, search: string) {
   return `${pathToFileURL(file).href}${search}`
 }
 
-/** The page's `../runtime/engine.js`: the checkout's engine, whose `createWorld` also hands the
- *  bench each world the page makes, set with the settings `BENCH_WORLD` names (e.g.
- *  `{"reflections":{"reflectionStatistics":true}}`) and in the reference mode `BENCH_REFERENCE` asks,
- *  `animation.createMixer` each mixer (`benchMixers`), and its object API's capture (`benchCapture`). */
+/** The bench's making of a page's world (`benchWorld.ts`), which the page's engine module imports. */
+const BENCH_WORLD = new URL('./benchWorld.ts', import.meta.url).href
+
+/** The page's `../runtime/engine.js`: the checkout's engine, whose `createWorld` makes each world
+ *  the page makes as the bench sets it — at the quality `BENCH_QUALITY` and
+ *  `BENCH_QUALITY_GROUPS` ask, with the settings `BENCH_WORLD` names (e.g.
+ *  `{"reflections":{"reflectionStatistics":true}}`), in the reference mode `BENCH_REFERENCE` asks
+ *  (`benchWorld`) — and hands it to the bench, `animation.createMixer` each mixer (`benchMixers`),
+ *  and its object API's capture (`benchCapture`). */
 const engineModule = (engine: string) => `export * from '${engine}';
 import { createWorld as engineWorld, animation as engineAnimation, capture as engineCapture } from '${engine}';
+import { benchWorld } from '${BENCH_WORLD}';
 globalThis.benchCapture = engineCapture;
 export function createWorld(...args) {
-  // Settings a session reads once when it opens (BENCH_WORLD, a JSON of groups): the options the world is
-  // made with, flat as its options are, over the page's own; a setter after creation reaches only the next opening.
-  const groups = JSON.parse(process.env.BENCH_WORLD ?? '{}');
-  const [target, options = {}, ...rest] = args;
-  // The reference mode a truth run asks (BENCH_REFERENCE, the options of the reference mode), over the page's own.
-  const reference = process.env.BENCH_REFERENCE ? { reference: JSON.parse(process.env.BENCH_REFERENCE) } : {};
-  const world = engineWorld(target, Object.assign({}, options, ...Object.values(groups), reference), ...rest);
-  for (const group of Object.keys(groups)) {
-    // An unknown group would be a plain property that changes nothing.
-    if (!(group in world)) throw new Error('BENCH_WORLD: the world has no setting group ' + group);
-    // And through its setter: an option the creation does not take flat reaches the session this way.
-    world[group] = groups[group];
-  }
+  const world = benchWorld(engineWorld, args, process.env);
   (globalThis.benchWorlds ??= []).push(world);
   return world;
 }
@@ -121,7 +116,9 @@ export function pageModules(root: string, engine: string, file: string): Record<
 }
 
 /** Writes the page's scripts as one module whose runtime imports name the checkout's sources, and
- *  imports it: the page runs. Resolves to the worlds it made. */
+ *  imports it: the page runs. Resolves, once its script ended or stands waiting on what its frames
+ *  alone bring (`untilStands`), to the worlds it made and the script, which `finishScript` ends;
+ *  throws what the script threw before. */
 export async function runPage(file: string, root: string, scripts: readonly string[]) {
   const out = measureOutput('bench-gpu', 'pages')
   mkdirSync(out, { recursive: true })
@@ -141,6 +138,9 @@ export async function runPage(file: string, root: string, scripts: readonly stri
     )
   const module = join(out, `${basename(file, '.html')}-${process.pid}.mjs`)
   writeFileSync(module, code)
-  await import(pathToFileURL(module).href)
-  return ((globalThis as { benchWorlds?: World[] }).benchWorlds ?? []) as World[]
+  const script = startScript(() => import(pathToFileURL(module).href))
+  await untilStands(script)
+  if (script.state === 'failed') throw script.error
+  const worlds = ((globalThis as { benchWorlds?: World[] }).benchWorlds ?? []) as World[]
+  return { worlds, script }
 }

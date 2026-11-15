@@ -77,10 +77,44 @@ function bucketSettings({ switches, live }: WorldParts) {
   }
 }
 
+/** The world's loop: the most frames a second it draws, and whether it draws them. */
+function loopSettings({ switches }: WorldParts) {
+  return {
+    /** The most frames a second the world draws, even while its scene moves
+     *  (`WorldOptions.maxFrameRate`), from the next frame; Infinity, the display's rate. */
+    get maxFrameRate(): number {
+      return switches.maxFrameRate
+    },
+    set maxFrameRate(rate: number) {
+      switches.maxFrameRate = rate
+    },
+    /**
+     * Whether the world draws its frames; `true` by default. `false` stops its images while the
+     * page covers the canvas — a loading screen —: no view is drawn, no image work reaches the GPU.
+     * The world still ticks, as the reference engine's does while its world rendering is switched
+     * off behind a loading screen: at every frame — each display frame, each `render()` of a world
+     * its page leads — its clock runs, its physics, clips, controls and `beforeFrame` hooks step, its
+     * models load and join, the pages and cells around the camera stream, and the programs its next
+     * image binds compile. Only the images stop, and with them the `onFrame` hooks, which follow a
+     * drawn frame: the first one after is handed the seconds lived since the last. Its session
+     * stays open, its memory held — a page left hidden still gives it back after a while, as ever.
+     * An image the page asks itself (`awaitPages()`, a capture) is still drawn. `true` draws again
+     * from the next frame; its view has settled at the first main image `world.diagnostic.why`
+     * records `still` after it.
+     */
+    get drawing(): boolean {
+      return switches.drawing
+    },
+    set drawing(on: boolean) {
+      switches.drawing = on
+    },
+  }
+}
+
 /** The world's drawing settings: screen error, quality, bounce, antialiasing, scale, effects. */
 export function worldSettings(parts: WorldParts) {
   const { switches, modules } = parts
-  return joined(rasterSettings(parts), bucketSettings(parts), {
+  return joined(rasterSettings(parts), bucketSettings(parts), loopSettings(parts), {
     /** The quality: a preset, each group's level over it, and the resolution the image is drawn at. */
     quality: switches.quality,
     /** Light bounced off the surfaces, traced against the resident proxy; on by default. Applied
@@ -115,14 +149,6 @@ export function worldSettings(parts: WorldParts) {
      *  the approximations switched off and what the last capture drew; null outside it. */
     get reference() {
       return switches.reference
-    },
-    /** The most frames a second the world draws, even while its scene moves
-     *  (`WorldOptions.maxFrameRate`), from the next frame; Infinity, the display's rate. */
-    get maxFrameRate(): number {
-      return switches.maxFrameRate
-    },
-    set maxFrameRate(rate: number) {
-      switches.maxFrameRate = rate
     },
     /** The engine's modules, whole features that are off until a source switches them on: `sky`
      *  (the air, the sun, the sky light, the height fog and the clouds, each a part) and `stats`

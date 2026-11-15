@@ -132,15 +132,23 @@ test('along the light, a cached level keeps its depth range until 0.9 of it; pas
 test('the cache rule alone: a radius change or a light never rendered keeps nothing', () => {
   const light = new VsmLightCache('sun', 1),
     level = new VsmMapCache()
-  level.updateLevel(light, [64, 64], 128, 0, 128000, 0, false)
+  const ask = (origin: [number, number], depthCentre: number, depthRadius: number) => ({
+    pageOrigin: origin,
+    radius: 128,
+    depthCentre,
+    depthRadius,
+    wpoThreshold: 0,
+    wpoInvalidates: false,
+  })
+  level.updateLevel(light, ask([64, 64], 0, 128000))
   assert.equal(level.nextMaps.flags, 0, 'never rendered')
   light.markRendered(0)
-  level.updateLevel(light, [96, 64], 128, 1000, 128000, 0, false)
+  level.updateLevel(light, ask([96, 64], 1000, 128000))
   assert.deepEqual(
     [level.nextMaps.flags, level.nextMaps.pageShift],
     [VSM_NEXT_KEEPS_PAGES, [32, 0]],
   )
-  level.updateLevel(light, [96, 64], 128, 1000, 256000, 0, false)
+  level.updateLevel(light, ask([96, 64], 1000, 256000))
   assert.equal(level.nextMaps.flags, 0, 'another depth range')
   assert.equal(level.clipmap.depthRadius, 256000)
 })

@@ -230,6 +230,9 @@ function setsMoves(s: Sets) {
     holdCover(pages: readonly PageRec[], held: boolean) {
       if (s.cover.hold(pages, held)) s.acceptedRevision++
     },
+    /** `pages` of the cover the opening found no place for: missing, loaded by the next updates
+     *  as a later holder's are (`coverHolders.ts`, `lack`). */
+    lackCover: (pages: readonly PageRec[]) => s.cover.lack(pages),
     /** Applies one difference of the drawable cut, which is what the image must not lose. It is not
      *  a subset of what the cut asks for: a cluster whose replacement is missing is drawn from a
      *  resident ancestor the cut never asked for, and the cache must not reclaim it on screen. */

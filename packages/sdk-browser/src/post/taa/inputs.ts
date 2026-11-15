@@ -41,6 +41,15 @@ export interface TaaInputs {
    *  (`RESPONSIVE_TARGET`, `../../blend/responsive.ts`): the nearest velocity reads it as
    *  the flags of the pixel; absent, none (the same 1×1 zero is bound). */
   responsive?: GPUTextureView
+  /** The motion the nearest layer over each pixel drew this image, in render pixels
+   *  (`LAYER_MOTION_FORMAT`, `reprojectHelpersWgsl.ts`), which the history follows where the layers'
+   *  light holds the pixel (`followedVector`); absent, none (a 1×1 of no motion is bound and
+   *  `TaaView.layers.x` is 0). */
+  layerMotion?: GPUTextureView
+  /** The offsets the refracting layers bent the opaque scene by this image
+   *  (`../../blend/distortion.ts`), which the history follows the scene seen through
+   *  (`refractedTexel`); absent, none (a 1×1 zero is bound and `TaaView.layers.y` is 0). */
+  distortion?: GPUTextureView
   /** Where the nearest velocity flattens the motion blur's motion, set by the frame when the blur
    *  asks for it (`../effects/motionBlur/motionBlurLayout.ts`); absent, the blur flattens its own. */
   flatten?: FusedFlatten
@@ -67,10 +76,9 @@ export const INPUTS = ['current', 'filter'] as const
 /**
  * The history update's bindings but the display layers', reading the last image's frame `image` and
  * the frame `resurrected` a pixel may be resurrected from: their colour and their validity
- * (`resolveWgsl.ts`); the analysis's
- * outputs (`analysis.ts`): each render texel's scene colour, hole-filled reprojection vector, shading rejection,
- * the spatial anti-aliaser's offset and noise filtering, and the reprojection field's jacobian and
- * boundary.
+ * (`resolveWgsl.ts`); the analysis's outputs (`analysis.ts`): each render texel's scene colour with
+ * its reprojection word beside it, hole-filled reprojection vector, shading rejection, the spatial
+ * anti-aliaser's offset and noise filtering, and the reprojection field's jacobian and boundary.
  */
 export function taaGroupEntries(
   inputs: TaaInputs,
@@ -82,7 +90,6 @@ export function taaGroupEntries(
     sceneColor: GPUBuffer
     vectors: GPUTextureView
     rejection: GPUTextureView
-    reprojected: GPUTextureView
     antiAliasing: GPUTextureView
     jacobian: GPUTextureView
     boundary: GPUTextureView
@@ -93,7 +100,6 @@ export function taaGroupEntries(
     history: image.color,
     historySampler: sampler,
     rejection: analysis.rejection,
-    reprojected: analysis.reprojected,
     vectors: analysis.vectors,
     antiAliasing: analysis.antiAliasing,
     view: { buffer: uniform },

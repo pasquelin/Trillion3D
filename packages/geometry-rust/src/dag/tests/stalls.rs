@@ -33,7 +33,7 @@ fn reduce_whole(
         .collect();
     let carried: Vec<&trillion3d_page_codec::encode::Attribute> = carried.iter().collect();
     let attributes = DagAttributes { carried: &carried };
-    let welds = crate::dag::welds::Welds::of(positions, attributes, indices);
+    let welds = crate::dag::welds::Welds::of(positions, attributes, indices, Default::default());
     let weighted = attributes.weighted();
     let input = welds.input(positions, &carried, &weighted, Default::default());
     let reduction = reduce_group(&input, &group, &edges, 0).expect("reduce");

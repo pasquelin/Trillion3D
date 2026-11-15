@@ -18,8 +18,8 @@ import { followFeedback, wantsFeedback, type FeedbackAside } from './feedbackVar
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
-/** The kit's device, binding the ten storage buffers a fragment stage the sorting asks and the sampled textures the engine asks of an
- *  adapter, the collect's depth among them (`grantsOit`). */
+/** The kit's device, binding the ten storage buffers a fragment stage the sorting asks and the sampled textures of the blends with every
+ *  feature granted, the collect's depth among them (`grantsOit`). */
 const GRANTS = {
   ...BACKEND,
   limits: {

@@ -9,6 +9,7 @@ import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import type { WebgpuVisState } from '../backend/state/vis.ts'
 import type { FrameSize } from '../backend/state/renderScale.ts'
 import { TARGET_GPU_KEYS, VIEW_VIS_KEYS } from '../backend/state/view.ts'
+import { disposeLayerMotion } from '../../blend/layerMotionHeld.ts'
 
 /** The members of the frame targets (`makeTargets`), in the runtime's groups: what a set made
  *  beside those in place trades with them whole (`targetsAside.ts`), as a view switch trades a
@@ -61,6 +62,7 @@ export function releaseSet(gpu: TargetSet['gpu'], vis: TargetSet['vis']) {
   gpu.surfaces = undefined
   gpu.responsive?.dispose()
   gpu.responsive = undefined
+  disposeLayerMotion(gpu)
   gpu.displayFilter?.dispose()
   gpu.displayFilter = undefined
   vis.gpuRaster?.dispose()

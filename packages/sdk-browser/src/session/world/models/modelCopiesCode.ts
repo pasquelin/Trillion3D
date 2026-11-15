@@ -10,7 +10,13 @@
  */
 export { readModelCell } from './modelCell.ts'
 export { createCellCopies } from '../../../geometry/partition/cellCopies.ts'
-export { copiedAnchor, eachCellRow, giveCellRows, takeCellRows } from './modelInstanceCell.ts'
+export {
+  copiedAnchor,
+  eachCellRow,
+  eachCellRowMoved,
+  giveCellRows,
+  takeCellRows,
+} from './modelInstanceCell.ts'
 export { cellRowsWriter } from './modelInstanceCellRows.ts'
 export { copyData, forgetCopies, keptCopies } from './copyData.ts'
 export { fadeTable } from './copyFades.ts'

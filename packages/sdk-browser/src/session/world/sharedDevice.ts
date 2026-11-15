@@ -3,6 +3,7 @@ import { pageDeviceLost } from '../../api/capability/capabilities.ts'
 import { later } from '../../frame/scheduling.ts'
 import { holdWorldDevice } from './device.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
 
 /** What a world draws with: the device granted (`gpuDevice`, `undefined` while another is asked),
  *  the first grant (`ready`) and the one asked last (`pending`), a session opened on it (`opened`),
@@ -111,6 +112,9 @@ export function pageWorldDevice(
   // A world opened on a device already lost is told at once, as those drawing on it were.
   if (page.lost) hear(page.lost)
   else hearers.add(hear)
+  // The world holds the device's tenure across its sessions: a page hidden a while, its session
+  // closed and opened again, finds the stand-ins as they were (`deviceTenure.ts`).
+  const tenure = holdDeviceTenure(device)
   return {
     ready,
     get pending() {
@@ -123,6 +127,7 @@ export function pageWorldDevice(
     dispose() {
       told = undefined
       hearers.delete(hear)
+      tenure()
     },
   }
 }

@@ -3,10 +3,13 @@
 // cut (with and without the clip plane) and the sun's casters' candidates read a cluster's
 // residency at its share's cluster record (`recordWgsl.ts`); the scene trace's culling and the
 // placement tree's leaves are develop's texts. The copies' variants, which cull a copy at its whole
-// copy's centre, are other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`).
+// copy's centre, are other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`). The cut's text is
+// pinned without the bench's cut lines (`selectionCuts.test.ts`), comments the program does not read:
+// the rest of it is develop's, byte for byte.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { textsDigest } from '../../../gpu/core/textsDigest.fixture.ts'
+import { withoutCutLines } from '../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
 import { dagSelectionShader } from './shader.ts'
 import { dagBindEntries } from './bindings.ts'
 import { vsmRenderCandidatesWgsl } from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
@@ -16,15 +19,19 @@ import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLe
 
 test('a session that draws no copy runs its cut’s and its casters’ texts, and develop’s for the rays and the leaves', () => {
   // The plain cut holds the asked rows' and the floor's code (`askingWgsl.ts`, `floorWgsl.ts`), its
-  // counters from a base aligned for a binding's offset (`counterBase`).
+  // counters from a base aligned for a binding's offset (`counterBase`), a level's thread reading
+  // its held words once (`DAG_HELD_WORDS_WGSL`) and four lanes an entry (`LEVEL_LANES`).
   assert.equal(
-    textsDigest([dagSelectionShader(false), dagSelectionShader(true)]),
-    'f759419a06a1d04ef4ef2f0766a8775f456845ae437f333e5780cdf0c007e0e2',
+    textsDigest([dagSelectionShader(false), dagSelectionShader(true)].map(withoutCutLines)),
+    '6a8b0f318a0a91e68568c594c4f445c10a5a173081dae69681e722ffa06a8dbb',
     'the camera’s cut',
   )
+  // The candidates draw a skin's cluster in a sun's map at the pages its posed box reaches, which it
+  // weighs only while it deforms (`VSM_RENDER_CAND_TIGHT`, `VSM_RENDER_CAND_DEFORMING`), the box read
+  // in the placements' words (`ROOT_SECTION.posedLoX`…); develop's side left this text as it was.
   assert.equal(
     textsDigest([vsmRenderCandidatesWgsl()]),
-    '4bbcc981311eb1e92399311c7396025da852029bf28db83b0c575e5b35d03684',
+    '4090a0eb7fa9501d71c3bca10ba2fca63cbdda985fed8d579ee29871648e945a',
     'the casters’ candidates',
   )
   assert.equal(

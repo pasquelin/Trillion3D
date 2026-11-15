@@ -16,10 +16,10 @@ export const DEFAULT_SCREEN_PROBE_LEVEL: CastingLevel = 'ultra'
 /** The levels that cast screen probes: `'off'` lights nothing. */
 export type CastingLevel = Exclude<ScreenProbeLevel, 'off'>
 
-/** What each quality level below the top writes of the level, the reference's own scalability levels (`BaseScalability.ini` `GlobalIlluminationQuality@0` to `@Cine`): the lowest
- *  lights nothing (the bounce is off, as its first row has no diffuse global illumination), the second is the medium one — the irradiance field gathers the opaque surfaces' light
- *  (`r.FinalGatherMethod=0`) over the high level's probes for the cache, with the short-range occlusion at its row's one slice and full reduction, foliage strength 1 (`ShortRangeAO.*`),
- *  and the smaller surface cache (a smaller atlas at half the cards' density and resolution, the reference's `GlobalIlluminationQuality@1`) — the third is `high` (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`; `cinematic` is the level of its own name, the reference's fifth row. */
+/** What each quality preset below the top writes of the level, from the lowest of the global illumination's quality rows to its cinematic one: the lowest
+ *  lights nothing (the bounce is off: that row gathers no diffuse global illumination), the second is the medium one — the irradiance field gathers the opaque surfaces' light
+ *  (`finalGatherMethod: 'irradianceField'`) over the high level's probes for the cache, with the short-range occlusion at one slice and full reduction, foliage strength 1,
+ *  and the smaller surface cache (a smaller atlas at half the cards' density and resolution) — the third is `high` (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`; `cinematic` is the level of its own name, the fifth row. */
 export const SCREEN_PROBE_PRESET_LEVELS = {
   smooth: { screenProbes: 'off', bounce: false },
   balanced: {
@@ -216,4 +216,15 @@ export const SCREEN_PROBE_CONSTANTS = {
   maxFramesAccumulated: 10,
   /** The most a pixel's frames are coded by in the history's frames byte: four bits. */
   maxFramesCoded: 15,
+  /** The scale of the plane test a pixel's neighbour of this image passes, in the exponent (`exp2(scale · (distance / depth)²)`): the
+   *  occlusion texel a pixel reads and the neighbours of a young history. */
+  pixelPlaneWeightScale: -5000,
+  /** The frames from which a pixel's history is settled (held to the longest history where that is shorter): under them the young history's
+   *  filter reads its neighbours, at them the lighting reads the history as the temporal pass wrote it. */
+  youngFrames: 8,
+  /** The most neighbours the young history's filter reads for a pixel: those of a history of no frame. */
+  youngTaps: 16,
+  /** The most images the probes' radiance history counts (`screenProbeTemporalFilterProbes`): the largest whole number a half float holds
+   *  with every one below it, the count being kept in the alpha of the history's texels. */
+  probeHistoryMostFrames: 2048,
 } as const

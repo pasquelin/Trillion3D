@@ -56,10 +56,15 @@ function createBlocks(device: GPUDevice) {
     })
   return {
     face: block('Trillion3D sky light faces', CUBE_FACES),
-    frame: block('Trillion3D sky light cloud frames', CUBE_FACES),
+    /** The air's frame and the trace block the clouds of a frame's faces are traced in: one each,
+     *  the faces' rays differing by their matrices alone (`faces`). */
+    frame: block('Trillion3D sky light cloud frame', 1),
     /** The frame the sky table is built and read in: one for the capture, whatever the face. */
     skyFrame: block('Trillion3D sky light sky table frame', 1),
-    trace: block('Trillion3D sky light cloud traces', CUBE_FACES),
+    trace: block('Trillion3D sky light cloud trace', 1),
+    /** The matrix of each face the clouds are traced along, and the first face of the dispatch
+     *  (`CLOUD_FACES_LAYOUT`). */
+    faces: block('Trillion3D sky light cloud faces', 1),
     filter: block('Trillion3D sky light filter blocks', FILTER_SLOTS),
     irradiance: block('Trillion3D sky light harmonics block', 1),
     /** A specified cubemap's copy: a slot to a face, the 16-bit cube's then the 32-bit float
@@ -79,27 +84,36 @@ function createSkyView(device: GPUDevice, { skyView }: SkyLightPipelines['shape'
   })
 }
 
-/** The textures of a face's clouds: the traced colour and depth at `cloudSide`, and the depth
- *  range at the side the trace reads it at (`depthScale` of the capture's setup). */
+/** The textures of the faces' clouds: the traced colour at `cloudSide`, a layer a face (the faces
+ *  of a frame are traced in one dispatch, each into its own layer, then composed from it; the trace
+ *  writes no depth, which the capture reads none of), and the depth range at the side the trace
+ *  reads it at (`depthScale` of the capture's setup), one for every face. */
 function createCloudImages(device: GPUDevice, cloudSide: number) {
-  const cloudTexture = (label: string, format: GPUTextureFormat, usage: number, side: number) =>
-    device.createTexture({ label, size: { width: side, height: side }, format, usage })
   return {
-    colour: cloudTexture('Trillion3D sky light clouds', CLOUD_FORMAT, CLOUD_FACE_USAGE, cloudSide),
-    depth: cloudTexture(
-      'Trillion3D sky light clouds depth',
-      CLOUD_FORMAT,
-      CLOUD_FACE_USAGE,
-      cloudSide,
-    ),
-    depthRange: cloudTexture(
-      'Trillion3D sky light depth range',
-      CLOUD_DEPTH_RANGE_FORMAT,
-      4,
-      cloudSide * depthScale(CAPTURE_CLOUD_SETUP),
-    ),
+    colour: device.createTexture({
+      label: 'Trillion3D sky light clouds',
+      size: { width: cloudSide, height: cloudSide, depthOrArrayLayers: CUBE_FACES },
+      format: CLOUD_FORMAT,
+      usage: CLOUD_FACE_USAGE,
+    }),
+    depthRange: device.createTexture({
+      label: 'Trillion3D sky light depth range',
+      size: {
+        width: cloudSide * depthScale(CAPTURE_CLOUD_SETUP),
+        height: cloudSide * depthScale(CAPTURE_CLOUD_SETUP),
+      },
+      format: CLOUD_DEPTH_RANGE_FORMAT,
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    }),
   }
 }
+
+/** Face `face`'s layer of the faces' clouds, the composition's to read. */
+const faceLayer = (face: number): GPUTextureViewDescriptor => ({
+  dimension: '2d',
+  baseArrayLayer: face,
+  arrayLayerCount: 1,
+})
 
 /** What the bind groups are made over. */
 interface GroupSources {
@@ -109,8 +123,8 @@ interface GroupSources {
   readonly filteredCubes: readonly [GPUTextureView, GPUTextureView]
   readonly blocks: ReturnType<typeof createBlocks>
   readonly harmonics: GPUBuffer
-  /** The clouds' traced colour. */
-  readonly clouds: GPUTextureView
+  /** The clouds' traced colour, a view of each face's layer. */
+  readonly clouds: readonly GPUTextureView[]
 }
 
 /** The bind groups of the clouds' composition, the mips, the filter and the harmonics. */
@@ -141,14 +155,16 @@ function createGroups(device: GPUDevice, pipelines: SkyLightPipelines, over: Gro
     })
   const range = Array.from({ length: mips }, (_, mip) => mip)
   return {
-    /** The clouds of a face, read bilinearly by the composition. */
-    clouds: device.createBindGroup({
-      layout: layouts.picture,
-      entries: [
-        { binding: 0, resource: over.clouds },
-        { binding: 1, resource: bilinear },
-      ],
-    }),
+    /** The clouds of each face, its layer read bilinearly by the composition. */
+    clouds: over.clouds.map((layer) =>
+      device.createBindGroup({
+        layout: layouts.picture,
+        entries: [
+          { binding: 0, resource: layer },
+          { binding: 1, resource: bilinear },
+        ],
+      }),
+    ),
     /** Mip `m` from mip `m - 1` of the captured cube (none for the top mip). */
     downsample: range.map((mip) =>
       mip === 0
@@ -172,10 +188,10 @@ function createGroups(device: GPUDevice, pipelines: SkyLightPipelines, over: Gro
  * - the captured cube: the sky of the faces, then its mips;
  * - the two filtered cubes, one texture of two cubes, one ready to be read while the other is written;
  * - the harmonics' buffer, a set of `IRRADIANCE_VECTORS` vec4s for each filtered cube, which the surfaces read;
- * - the clouds of a face: the traced colour and the two images the trace writes and the capture
- *   does not use, and the depth range (zero: nothing in front), as large as the trace reads it;
+ * - the clouds of the faces: the traced colour, a layer a face, and the depth range (zero: nothing
+ *   in front), as large as the trace reads it;
  * - the blocks the passes read, a slot to a face or a dispatch, `BLOCK_STRIDE` bytes apart;
- * and the bind groups of the filter and the harmonics over them.
+ * and the bind groups of the clouds' composition, the filter and the harmonics over them.
  */
 export function createSkyLightTargets(
   device: GPUDevice,
@@ -193,9 +209,9 @@ export function createSkyLightTargets(
   const blocks = createBlocks(device)
   const skyView = createSkyView(device, pipelines.shape)
   const clouds = createCloudImages(device, cloudSide)
+  /** What the trace writes and reads: every face's layer of the colour, and the depth range. */
   const cloudViews = {
-    colour: clouds.colour.createView(),
-    depth: clouds.depth.createView(),
+    colour: clouds.colour.createView({ dimension: '2d-array' }),
     depthRange: clouds.depthRange.createView(),
   }
   const filteredCubes = [cubeOfArray(filtered, 0), cubeOfArray(filtered, 1)] as const
@@ -206,7 +222,9 @@ export function createSkyLightTargets(
     filteredCubes,
     blocks,
     harmonics,
-    clouds: cloudViews.colour,
+    clouds: Array.from({ length: CUBE_FACES }, (_, face) =>
+      clouds.colour.createView(faceLayer(face)),
+    ),
   })
   return {
     width,

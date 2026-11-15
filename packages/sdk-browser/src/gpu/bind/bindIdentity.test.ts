@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createWebgpuBindIdentity } from './bindIdentity.ts'
 import { entriesIdentity } from './entriesIdentity.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 test('a family moves when one of the resources it names changes identity, and only then', () => {
   const identity = createWebgpuBindIdentity()
@@ -49,6 +50,52 @@ test('a family holding two identities finds both again when its resources take t
   assert.equal(identity.slot, oddSlot, 'the odd set, named before the even one, gives its slot')
   assert.equal(name(even), false, 'the set named last is still held')
   assert.equal(name(odd), true, 'the set given up is new again')
+})
+
+test('an identity left unnamed for two rounds of turns lets go of what it named', async () => {
+  const identity = createWebgpuBindIdentity(2)
+  const lights = {}
+  const name = (table: object) => {
+    identity.next[0] = lights
+    identity.next[1] = table
+    return identity.moved()
+  }
+  const before = new WeakRef(
+    (() => {
+      // The targets of the size before a resize: named in turn with the other set, then never again.
+      const replaced = {}
+      name(replaced)
+      return replaced
+    })(),
+  )
+  const current = {}
+  assert.equal(name(current), true)
+  for (let frame = 0; frame < 4; frame++)
+    assert.equal(name(current), false, 'the set now named is held')
+  assert.ok(
+    await collectUntil(() => !before.deref()),
+    'the set no longer named is no longer reached',
+  )
+  assert.equal(name(current), false)
+  assert.equal(name({}), true, 'a new set takes the slot forgotten')
+  assert.equal(name(current), false, 'beside the one still named')
+})
+
+test('a family cleared lets go of what it named last, its next reading moving', async () => {
+  const identity = createWebgpuBindIdentity()
+  const named = new WeakRef(
+    (() => {
+      // A target about to be given back, named by the family's last reading.
+      const target = {}
+      identity.next[0] = target
+      identity.moved()
+      return target
+    })(),
+  )
+  identity.clear()
+  assert.ok(await collectUntil(() => !named.deref()), 'what it named is no longer reached')
+  identity.next[0] = {}
+  assert.equal(identity.moved(), true)
 })
 
 test('a new identity takes the first slot holding none: the slots fill from 0, after a clear too', () => {

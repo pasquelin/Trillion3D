@@ -5,6 +5,7 @@ import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
 import { encodeVelocity } from './velocityFrame.ts'
 import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
+import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 import { createGraphFrame } from '../../frame/render/graphFrame.ts'
 import { createScaleControl, type ScaleControl } from '../../frame/scale/scaleControl.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -88,8 +89,12 @@ function fakeEngine(
       materialTable: { displaced: { count: 0 }, view: {} as GPUTextureView },
       textures: { color: { views: [{}, {}, {}], pages: { buffer: {} } } },
       mapsSampler: {},
+      // The classes the last image drew: none, so no offset reads a clock (`imageStill`).
+      drawnClasses: createPresentClasses(),
     },
     run: { diagnostic: 'beauty', gpuDrawCalls: 0, frame: 0, gate, gpuSelection: fakeSelection() },
+    // No transparent item: none moves by itself (`layerMovers`).
+    blendState: { posesMovedAt: -1, unposed: false },
     capture: { capturing: false },
     bounce: { wanted: false },
     // No diagnostic GPU variant: the view's own targets, whichever diagnostic view is drawn.

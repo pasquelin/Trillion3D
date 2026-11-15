@@ -60,7 +60,8 @@ const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
  * THE ANSWER: a hit brings the light the cards of its placement hold at its point (`reflectionHardwareHit`), its normal facing the ray, with
  * the cone of the ray (`reflectionHitSpread`: the pixel's angle and the ray's `cone`) at the hit's distance for the radius and
  * `hardware.w` for the depth of a texel from the point, held to the ceiling of a ray, fogged, or the lit image where it agrees
- * and wins the pixel's noise (`reflectionSeenAt`); a hit no card gives any light of is black, a hit all the same. Where the trace found
+ * and wins the pixel's noise (`reflectionSeenAt`); a hit no card gives any light of takes the light a card-less surface is taken to give
+ * (`reflectionUncardedLight`, `rayLightWgsl.ts`), a hit all the same, which the hit lighting lights again where it runs. Where the trace found
  * no hit and stopped before its walk was whole (`stComplete`, `reflectionWalkStopped`), the field's answer stands; otherwise a ray that hits nothing
  * leaves the scene (`open`, the stage then looking at the screen past it and at the sky). How the ray ended and the triangles it
  * tested are left in `reflectionFate` and `reflectionWork`, as the march's are.
@@ -107,7 +108,8 @@ fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
  return max(32.0/31.0*exit-stop/31.0,0.0);
 }
 /** The answer of a trace that met the triangle hit from origin along R: the light of the cards of its placement, the lit image where none
- *  gives any, the screen is traced and it holds the point, else black, seen as a surface the march met is (reflectionSeenAt), a hit. */
+ *  gives any, the screen is traced and it holds the point, else the light a surface no card lights is taken to give (reflectionUncardedLight), seen as a
+ *  surface the march met is (reflectionSeenAt), a hit. */
 fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->RadianceAnswer{
  let at=origin+R*hit.distance;
  let cards=scPlacementMeshCards(scHitPlacement(hit.object));
@@ -124,7 +126,10 @@ ${
  if(hitLightOn()&&(hitLightForced()||(!light.valid&&!screen))){reflectionHits[reflectionHitAt(coord)]|=${REFLECTION_HIT_LIT}u;}
 `
     : ''
-} return RadianceAnswer(reflectionSeenFrom(light.radiance,held,screen,at,hit.normal),true,hit.distance);
+} // A hit no card lights takes the light such a surface is taken to give, never black.
+ var given=light.radiance;
+ if(!light.valid){given=reflectionUncardedLight(hit.normal);}
+ return RadianceAnswer(reflectionSeenFrom(given,held,screen,at,hit.normal),true,hit.distance);
 }
 /** The ray a grid texel casts through the scene's triangles from the surface point P of normal N along R, the screen having stopped knowing it at begin: its origin, where it runs from and to (start, far), its flags, and whether it traces at all (go). */
 struct ReflectionSceneRay{origin:vec3f,start:f32,far:f32,flags:u32,go:bool,}

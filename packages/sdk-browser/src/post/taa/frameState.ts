@@ -17,6 +17,10 @@ export interface TaaFrameState {
   /** The noise clock's index for the image being drawn (`noiseFrame`, set at its entry by `beginTaaFrame`): what the resolve's own
    *  dither and noise turn with, so that the final image of an establishment meets the same pattern whatever the images drawn before. */
   noise: number
+  /** The index the histories' stochastic roundings draw by for the image being drawn — the shading
+   *  history's (`keptGuide`, `guideWgsl.ts`) and the colour history's (`resolveWgsl.ts`); set at its
+   *  entry by `beginTaaFrame`, `guideDrawOf`. */
+  guideDraw: number
   /** Jitter phases of the frame's render-to-display ratio (`upscalePhases`): eleven at native size. */
   phases: number
   /** This image's jitter, in the pixels it is drawn in. */
@@ -51,6 +55,11 @@ export interface TaaFrameState {
    *  how converged a still view is (`taaConverged`). A moving history keeps fewer samples than a
    *  still one (`historySampleLaws`), so motion restarts the count. */
   accumulated: number
+  /** Images drawn in a row, the history kept, under a camera that stood since the image before —
+   *  its view-projection the same to the bit (`standCamera`) —, whatever else moves: how long a
+   *  still pixel's history has had to forget the view before, which its reach grows by
+   *  (`stillReachOf`). A camera that moves, or a history dropped (`dropTaaHistory`), restarts it. */
+  stood: number
   /** Resources revision of the last accumulated image: another one restarts `accumulated`. */
   resourcesSeen: number
   /** Whether the last accumulated image ran the flicker measure: one that runs it after an image
@@ -81,6 +90,7 @@ export function createTaaFrameState(): TaaFrameState {
     sample: 0,
     stochasticSample: 0,
     noise: 0,
+    guideDraw: 0,
     phases: TAA_SAMPLES,
     jitter: new Float64Array(2),
     jitterGrid: new Float64Array(2),
@@ -93,6 +103,7 @@ export function createTaaFrameState(): TaaFrameState {
     slices: planFrame(ring, false),
     historyScale: 1,
     accumulated: 0,
+    stood: 0,
     resourcesSeen: -1,
     flickerRan: false,
     thinRan: false,
@@ -108,6 +119,14 @@ export function createTaaFrameState(): TaaFrameState {
  *  `jitter.w`, `jitterWords.ts`): the view's count of images drawn (`stochasticSample`), accumulated
  *  or not, so a view without the temporal accumulation meets a new noise at each image. */
 export const stochasticPhase = (taa: TaaFrameState | undefined) => taa?.stochasticSample ?? 0
+
+/** The shading history's draw index for the image being drawn (`TaaFrameState.guideDraw`), from
+ *  the noise clock's index the image has (`noise`): that index itself, the noise the resolve turns
+ *  with; where the session freezes its temporal sequences (`frozen`), the clock stands at zero, and
+ *  the index is the last image's plus one, so a texel still meets a new draw at each image and its
+ *  history reaches the image (`keptGuide`). */
+export const guideDrawOf = (taa: TaaFrameState, frozen: boolean) =>
+  frozen ? (taa.guideDraw + 1) >>> 0 : taa.noise
 
 /** @internal Slots of the resolve's stochastic pattern (`writeTaaView`): the image's noise index (`noise`)
  *  modulo them. */

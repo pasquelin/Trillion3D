@@ -18,10 +18,10 @@ import {
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
-import { dropTaaHistory } from './landing.ts'
+import { dropTaaHistory, followViewCut, stillReachOf } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
-import { temporalActive, type TaaFrameState } from './frameState.ts'
+import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
 import type { LentJitter } from '../../frame/backend/state/viewOverrides.ts'
 import type { TaaInputs } from './inputs.ts'
 import { followVelocity, keepImage, readVelocityInputs } from './velocityFrame.ts'
@@ -36,6 +36,8 @@ import {
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
 import { writesResponsive } from '../../frame/prepare/responsiveTarget.ts'
+import { distortedThisImage } from '../../blend/distortion.ts'
+import { layerMotionTarget, layerMotionThisImage } from '../../blend/layerMotionHeld.ts'
 import { keepFrame, planFrame, type FrameSlices } from './historyFrames.ts'
 import { sameShape, wantedShapeOf, type HistoryShape } from './historyShape.ts'
 import { executionOf } from './waveOps.ts'
@@ -128,20 +130,22 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   if (temporal && (active || !rt.capture.capturing) && rt.context.freezeTemporalSequences !== true)
     temporal.frame.stochasticSample++
   // The resolve's own noise follows the noise clock, as the lighting's does: the final image of an establishment is drawn at zero.
-  if (temporal) temporal.frame.noise = noiseFrame(rt)
+  // The shading history draws by that index, and by one more each image where the clock is frozen.
+  if (temporal) {
+    temporal.frame.noise = noiseFrame(rt)
+    temporal.frame.guideDraw = guideDrawOf(
+      temporal.frame,
+      rt.context.freezeTemporalSequences === true,
+    )
+  }
   if (!temporal || !active) {
     // No temporal upscaler: the dynamic scale still steers a beauty image, which the composition
     // upscales spatially; a capture or a diagnostic view is drawn at the bounds' maximum.
     const { scale, steered } = scaleOfImage(rt, true)
     return drawFrameAt(rt, scale, steered)
   }
-  const state = temporal.frame,
-    { gate } = rt.run
-  const revision = gate.temporalRevision
-  if (revision !== undefined && revision !== state.viewSeen) {
-    dropTaaHistory(state)
-    state.viewSeen = revision
-  }
+  const state = temporal.frame
+  followViewCut(state, rt.run.gate.temporalRevision)
   // At the controller's scale (`scaleOfImage`); a texture convergence is not steered.
   const { scale, steered } = scaleOfImage(rt, false)
   drawFrameAt(rt, scale, steered)
@@ -248,7 +252,7 @@ export function taaRenderProjection(rt: WebgpuPagesRuntime, cam: EngineCamera, o
   )
 }
 /** Writes into `inputs` the lit image and what the blends wrote beside it: the responsiveness they
- *  carry. */
+ *  carry, and the offsets the refracting layers bent the scene by where this image drew them. */
 function readSharedInputs(
   rt: WebgpuPagesRuntime,
   inputs: TaaInputs,
@@ -260,6 +264,12 @@ function readSharedInputs(
   inputs.reducedTranslucency = shownTranslucencyScaled(rt.gpu)
   // Bound where the blends wrote it; else the 1×1 zero: none (`writesResponsive`).
   inputs.responsive = writesResponsive(rt) ? responsive?.view : undefined
+  // Bound where this image drew them; else the 1×1 zero, which the uniform says is none.
+  inputs.distortion = distortedThisImage(rt)
+  // The layers' motion target, bound wherever the frame's targets hold it — the uniform says whether
+  // this image's pass drew it (`layerMotionThisImage`) —, so the analysis's groups stay as they were
+  // from a moving image to a still one; else the texel of none.
+  inputs.layerMotion = layerMotionTarget(rt)
 }
 
 /** The pass of the view this image is encoded for. */
@@ -348,7 +358,28 @@ function writeImageUniform(
     pre.now,
     shownTranslucencyDrawn(gpu, translucencyDrawn),
     temporal.shading,
+    layersOf(rt, frame),
   )
+}
+
+/** What the layers give the history to follow this image (`TaaLayerTerms`), rewritten by each image:
+ *  their own motion where this image's pass drew it whole (`layerMotionThisImage`), the refraction
+ *  where it drew the distortion (`distortedThisImage`), none on an image the velocity stage found
+ *  still (`Velocity.still`); and how far a still pixel's history reaches as the camera of `frame`
+ *  stood (`stillReachOf`). */
+const layerTerms = { motion: false, refracted: false, still: true, reach: 0 }
+const layersOf = (rt: WebgpuPagesRuntime, frame: TaaFrameState) => {
+  const { gpu } = rt
+  layerTerms.still = gpu.velocity?.still !== false
+  layerTerms.motion = layerMotionThisImage(rt) !== undefined
+  layerTerms.refracted = distortedThisImage(rt) !== undefined
+  layerTerms.reach = stillReachOf(
+    frame,
+    gpu.targetSize[0],
+    gpu.displaySize[0],
+    settings.temporalHistorySampleCount,
+  )
+  return layerTerms
 }
 
 /** Keeps what the next image reads of this one: its camera and frame, the number of
@@ -380,6 +411,12 @@ function readMotion(rt: WebgpuPagesRuntime, temporal: Temporal | undefined): tem
   temporal.inputs.vectors = velocity.vectors
   return true
 }
+
+/** Whether the pass writes the half-size image the scene's chain reads, beside the resolved
+ *  colour: nothing then draws it — unless the quality asks the chain's own pass for it, or the
+ *  motion blur, which draws after and writes its own, does (`temporalDownsampleQuality`). */
+const writesHalf = (rt: WebgpuPagesRuntime) =>
+  settings.temporalDownsampleQuality === 'low' && !motionBlurPlanned(rt)
 
 /**
  * Encodes this image's temporal pass and its display layers; returns the accumulated image
@@ -417,14 +454,14 @@ export function encodeTaaPass(
   // The frames this image reads and writes in the history, which starts again with the analysis.
   const holds = state.hasHistory && !restart
   const slices = planFrame(state.ring, holds)
-  // The half-size image the scene's chain reads, written beside the resolved colour: nothing
-  // then draws it — unless the quality asks the chain's own pass for it, or the motion blur,
-  // which draws after and writes its own, does (`temporalDownsampleQuality`).
-  const half = settings.temporalDownsampleQuality === 'low' && !motionBlurPlanned(rt)
-  const execution = executionOf(rt, device)
+  const half = writesHalf(rt)
+  const execution = executionOf(rt, device),
+    // A diagnostic view of the pass is stored to its own target, the frames written as the beauty
+    // writes them (`viewOut`, `resolveWgsl.ts`).
+    viewed = viewCode !== 0
   // The analysis, the update and the resolve run whole or not at all: a pass missing a program
   // leaves the histories, the flags and the counts as the last image left them (`chainReady`).
-  if (!temporal.ready(inputs, slices, work, half, execution)) return undefined
+  if (!temporal.ready(inputs, slices, work, half, execution, viewed)) return undefined
   keepAnalysis(state, work, restart)
   state.slices = slices
   // The pass weighs the pre-exposed colour as the image holds it: the tone weights `1 / (luma + 4)` and the measures do not
@@ -444,8 +481,10 @@ export function encodeTaaPass(
     work,
     half,
     execution,
+    viewed,
   )
   if (inputs.filter) gpu.targetBytes += temporal.layers.uncounted()
+  if (viewed) gpu.targetBytes += temporal.viewUncounted()
   keepTaaImage(rt, state, cam, terms, holds, still)
   return output
 }

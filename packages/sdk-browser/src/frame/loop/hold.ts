@@ -18,6 +18,7 @@ import { recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
 import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
 import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
+import { heldStill } from './imageNumber.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
 import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
 /**
@@ -203,6 +204,12 @@ const drawsForced = (rt: WebgpuPagesRuntime) => isAsked(rt.timing.forced)
 
 /** The reason of an image a measurement forces (`run.drawnBecause`). */
 const FORCED = DRAWN_BECAUSE[BECAUSE.forced]
+
+/** Whether the view's last frame showed the image its hold holds: held still — an image of the view's number (`heldStill`) —, or drawn
+ *  again only because a measurement forces the session's draws (`drawsForced`), as a reference's stand does. */
+export const heldImage = (
+  run: Pick<WebgpuPagesRuntime['run'], 'frameHeld' | 'heldEmpty' | 'drawnBecause'>,
+) => heldStill(run) || run.drawnBecause === FORCED
 
 /** Stores the frame that has just been fully encoded and submitted: it alone allows a hold. The
  *  witness does not see a settle frame: two identical ordinary frames remain two consecutive frames

@@ -55,8 +55,16 @@ export function rootWordsTwin(count: number, pages = 1) {
     const at = ROOT_SECTION.reach * roomOf(rt.lights.rootWords!)
     return [...new Float32Array(words().buffer)].slice(at, at + rt.layout.selectionRoots.length)
   }
+  /** The posed boxes the GPU holds (`ROOT_SECTION.posedLoX` on), `lo.xyz, hi.xyz` a placement. */
+  const posed = () => {
+    const room = roomOf(rt.lights.rootWords!),
+      all = new Float32Array(words().buffer)
+    return rt.layout.selectionRoots.map((_, rank) =>
+      Array.from({ length: 6 }, (_, k) => all[(ROOT_SECTION.posedLoX + k) * room + rank]),
+    )
+  }
   /** The count the GPU holds after the sections, and the room each holds. */
   const shape = () => [words().at(-1), roomOf(rt.lights.rootWords!)]
   const upload = () => uploadRootWords(rt, device)
-  return { rt, roots, held, sent, reach, shape, upload, writes, inWords }
+  return { rt, roots, held, sent, reach, posed, shape, upload, writes, inWords }
 }

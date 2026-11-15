@@ -24,7 +24,7 @@ type Metrics = Record<string, unknown>
 function shadowState(rt: WebgpuPagesRuntime | undefined, m: Metrics): ShadowState {
   const read = (name: string) => (typeof m[name] === 'number' ? (m[name] as number) : null)
   const vsm = rt?.lights.vsm
-  const clipmap = (vsm?.renderedPlan ?? vsm?.plan)?.projected.find((lane) => lane.clipmap)?.clipmap
+  const clipmap = vsm?.plan?.projected.find((lane) => lane.clipmap)?.clipmap
   return {
     pagesRequested: read('shadowVsmPagesRequested'),
     pagesAllocated: read('shadowVsmPagesAllocated'),

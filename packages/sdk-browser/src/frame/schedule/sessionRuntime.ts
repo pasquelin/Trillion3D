@@ -48,20 +48,21 @@ export function createSessionRuntime(session: ExplorerSession, inputs: Inputs) {
   const { prepared, resources, engine } = inputs
   const { source, pageSources, viewport, context, camera, center, bounds, radius } = prepared
   const { gpuDevice } = resources
-  const host = createSessionState(prepared, signal)
+  const host = createSessionState(prepared, options.drawing !== false, signal)
   const { state, ownedControls, lookAtTarget, check, setPose } = host
   const frame = createSessionFrame(session, {
     ...{ prepared, host, engine },
     partitions: inputs.partitions,
   })
-  const { render, profiler, streaming, partitionsJoin } = frame
+  const { render, live, profiler, streaming, partitionsJoin } = frame
   const barrier = createPageBarrier()
   const { dispose, flush, awaitPages } = createExplorerLifecycle(session, {
     ...{ check, state, gpuDevice, profiler, ownedControls, streaming, engine, source, camera },
     ...{ streamer: pageSources.streamer, barrier },
   })
   return {
-    ...{ options, camera, center, bounds, metadata, canvas, render, gpuDevice, dispose, setPose },
+    ...{ options, camera, center, bounds, metadata, canvas, render, live, gpuDevice, dispose },
+    setPose,
     ...{ awaitPages, flush, check, scope, viewport, context, lookAtTarget, radius, ownedControls },
     ...{ profiler, state, partitionsJoin },
     /** The session's one engine, the WebGPU page raster. */
@@ -78,6 +79,11 @@ export function createSessionRuntime(session: ExplorerSession, inputs: Inputs) {
     },
     setHlodCell: (view: SessionState['hlodCell']) => {
       state.hlodCell = view
+    },
+    /** Its frames draw their image from the next, or are lived without one
+     *  (`SessionState.drawing`). */
+    setDrawing: (on: boolean) => {
+      state.drawing = on
     },
   }
 }

@@ -94,6 +94,11 @@ export interface CloudTraceKey extends Pick<CloudSetup, 'depth' | 'minMaxDepth'>
   /** The trace writes the alpha holdout's coverage of each texel in an image of its own, beside the
    *  colours (the clouds, the haze or the fog hold out of the image's alpha). */
   readonly holdout?: boolean
+  /** The trace covers several faces of the sky light's cube in one dispatch (`captureCloudKey`):
+   *  the threads' third coordinate is the face past the first (`CLOUD_FACES_LAYOUT`), each face's
+   *  rays unprojected through its own matrix, its colour the face's layer of an image array; no
+   *  depth image is written, which the capture reads none of. */
+  readonly faces?: boolean
 }
 
 /** What the frame says of the image it traces: a reflection or a capture (no table), the sky
@@ -144,19 +149,22 @@ export const cloudTraceKey = (
 
 /** The key the sky light's capture traces with: the capture setup's depth source, no empty-space
  *  table and no lamps (a reflection), the sun's shadow where the capture reads the opaque scene's
- *  (`shadowed`) and the sky light's harmonics where the scene has no air (`airless`). */
+ *  (`shadowed`) and the sky light's harmonics where the scene has no air (`airless`); the faces a
+ *  frame draws traced in one dispatch (`faces`). */
 export const captureCloudKey = (
   quality: Parameters<typeof cloudTraceKey>[0],
   shadowed: boolean,
   airless: boolean,
   material: Parameters<typeof cloudTraceKey>[3],
-): CloudTraceKey =>
-  cloudTraceKey(
+): CloudTraceKey => ({
+  ...cloudTraceKey(
     quality,
     { reflection: true, skyCapture: true, sunShadowsOnClouds: shadowed, airless },
     CAPTURE_CLOUD_SETUP,
     material,
-  )
+  ),
+  faces: true,
+})
 
 /** The key as text, to keep what is made for it. */
 export const cloudTraceKeyText = (k: CloudTraceKey) =>
@@ -166,6 +174,7 @@ export const cloudTraceKeyText = (k: CloudTraceKey) =>
     k.closestDepth,
     k.debugView,
     k.holdout ?? false,
+    k.faces ?? false,
   ].join('|')
 
 /** Whether the program binds group 2. */

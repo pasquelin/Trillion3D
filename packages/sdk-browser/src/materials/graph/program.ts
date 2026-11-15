@@ -118,7 +118,7 @@ export function compileOutput(
     if (value.type === 'texture' || value.type === 'sparseVolume')
       throw graphError(`a texture cannot be wired to ${name}`)
     const body = [...state.e.lines, `return ${value.code};`].join('\n ')
-    return { name, slab, body, uses: state.uses, samples: state.samples }
+    return { name, slab, body, uses: usesKept(state.uses, body), samples: state.samples }
   }
   const fallback = () => ({ ...unread(), name, slab, body: `return ${fallbackOf(name).code};` })
   return guarded(c.check, name, pin.node, make, fallback)
@@ -126,6 +126,16 @@ export function compileOutput(
 
 /** A function that reads nothing: what an output a check refused compiles to. */
 const unread = () => ({ uses: noUses(), samples: [] })
+
+/** What a function of `body` uses of the reads its compile met (`uses`): the clocks only where its
+ *  code still reads them — a clock's term a product by zero dropped (`arithmetic`, a node's read of
+ *  the clock written into the code where it stays, `nodesInput.ts`) changes nothing it returns, so an
+ *  offset of it moves no vertex with the clock (`offsetClocksOf`) and a colour of it asks no image. */
+const usesKept = (uses: Uses, body: string): Uses => ({
+  ...uses,
+  time: uses.time && /\.time\b/.test(body),
+  realTime: uses.realTime && /\.realTime\b/.test(body),
+})
 
 /** What names the scalar a closure operator reads at `pin`: two operators reading one wire share a function. */
 export const operandKey = (pin: Pin) => `${pin.node}_${pin.output}`
@@ -139,7 +149,13 @@ export function compileOperand(c: Compilation, pin: Pin): CompiledOutput {
     if (value.type === 'texture' || value.type === 'sparseVolume')
       throw graphError('a texture cannot be wired to a closure operator')
     const body = [...state.e.lines, `return ${value.code};`].join('\n ')
-    return { name: 'closureOperand', operand, body, uses: state.uses, samples: state.samples }
+    return {
+      name: 'closureOperand',
+      operand,
+      body,
+      uses: usesKept(state.uses, body),
+      samples: state.samples,
+    }
   }
   const fallback = () => ({
     ...unread(),

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { taaResolveShader } from './resolveWgsl.ts'
+import { historyColorText, taaResolveShader } from './resolveWgsl.ts'
 import { TAA_BINDINGS, TAA_VIEW_BYTES } from './bindingsWgsl.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
@@ -9,6 +9,11 @@ import { VELOCITY_BINDINGS, velocityShader } from './nearestVelocityWgsl.ts'
 import { SURFACE_VELOCITY_BINDINGS, SURFACE_VELOCITY_WGSL } from './surfaceVelocityWgsl.ts'
 import { VELOCITY_INPUT_BINDINGS } from './nearestSurfaceWgsl.ts'
 import { velocityInputEntries } from './inputs.ts'
+import { DITHER_INTO_FLOAT_WGSL, FULL_PRECISION, HALF_PRECISION } from './colorSpaceWgsl.ts'
+import { fromHalf, toHalf as toHalfBits } from '../../../../math/src/float/half.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 
 /** The history update, the one of every frame. */
 const TAA_SHADER = taaResolveShader()
@@ -56,9 +61,9 @@ test('the temporal shaders assemble each fragment once, on the shared page recor
 })
 
 test('shader bindings are those of the layout, and the uniform has the declared size', () => {
-  // The filtered update that writes the half-size image declares every binding, the display layers'
-  // four and their two outputs last.
-  const filtered = taaResolveShader(true, 'rgba16float', { half: true })
+  // The filtered update that writes the half-size image and stores a view to the view's target
+  // declares every binding, the display layers' four and their two outputs last.
+  const filtered = taaResolveShader(true, 'rgba16float', { half: true, viewed: true })
   for (const [name, binding] of Object.entries(TAA_BINDINGS))
     assert.match(
       filtered,
@@ -73,12 +78,13 @@ test('shader bindings are those of the layout, and the uniform has the declared 
   // thresholds (`thin`, `thinFade`) and the matrix to the frame a pixel is resurrected from: no
   // filter weights, the window is evaluated where it is read. Then the eye in doubles, at which the
   // velocity stage takes a placement's two poses (`placementMotion`), and last the inverse of the
-  // matrix to the last view (`prevInvViewProj`), a fourth matrix, and the grid the shading analysis
-  // runs on (`shadingGrid`, `shadingStep`).
-  assert.equal(TAA_VIEW_BYTES, 4 * 64 + 21 * 16 + 2 * 16)
+  // matrix to the last view (`prevInvViewProj`), a fourth matrix, the grid the shading analysis
+  // runs on (`shadingGrid`, `shadingStep`), the shading history's draw index (`draws`) and what the
+  // layers give the history to follow (`layers`).
+  assert.equal(TAA_VIEW_BYTES, 4 * 64 + 21 * 16 + 2 * 16 + 16 + 16)
   assert.match(
     TAA_SHADER,
-    /struct TaaView\{prevViewProj:mat4x4f,invViewProj:mat4x4f,viewport:vec4f,params:vec4f,render:vec4f,jitter:vec4f,eye:vec4f,parallax:vec4f,rates:vec4f,depth:vec4f,radius:vec4f,prevRender:vec4f,analysisGrid:vec4f,quality:vec4f,preExposure:vec4f,history:vec4f,fraction:vec4f,resurrection:vec4f,resurrectGrid:vec4f,thin:vec4f,thinFade:vec4f,toResurrection:mat4x4f,exactEye:array<vec4u,2>,prevInvViewProj:mat4x4f,shadingGrid:vec4f,shadingStep:vec4f,\}/,
+    /struct TaaView\{prevViewProj:mat4x4f,invViewProj:mat4x4f,viewport:vec4f,params:vec4f,render:vec4f,jitter:vec4f,eye:vec4f,parallax:vec4f,rates:vec4f,depth:vec4f,radius:vec4f,prevRender:vec4f,analysisGrid:vec4f,quality:vec4f,preExposure:vec4f,history:vec4f,fraction:vec4f,resurrection:vec4f,resurrectGrid:vec4f,thin:vec4f,thinFade:vec4f,toResurrection:mat4x4f,exactEye:array<vec4u,2>,prevInvViewProj:mat4x4f,shadingGrid:vec4f,shadingStep:vec4f,draws:vec4u,layers:vec4f,\}/,
   )
   assert.doesNotMatch(TAA_SHADER, /view\.weights/)
 })
@@ -188,4 +194,68 @@ test('the bilinear read of smaller translucency is compiled only by the reduced 
     reduced[0],
     /reducedLayersAt\(translucency,quadCentre\(c\),view\.render\.xy,view\.resurrection\.zw\)/,
   )
+})
+
+const STORED_FORMATS = ['rgba16float', 'rg11b10ufloat'] as const
+/** The bits each channel of a stored format keeps, as the cut writes them (`cutToFloat`). */
+const MASKS = {
+  rgba16float: 'vec3u(0xffffe000u,0xffffe000u,0xffffe000u)',
+  rg11b10ufloat: 'vec3u(0xfffe0000u,0xfffe0000u,0xfffc0000u)',
+}
+
+test('the colour history is rounded into its format and cut to its bits in 32 bits — in 16 bits from the blend made again in 32 —, nothing of it in half floats', () => {
+  for (const format of STORED_FORMATS)
+    for (const precision of [FULL_PRECISION, HALF_PRECISION]) {
+      const text = wgslSource(taaResolveShader(false, format, { precision }))
+      const colour = precision.S
+        ? 'vec3f(blended.rgb)*(wh*blendScale)+vec3f(filtered.rgb)*(wc*blendScale)'
+        : 'color.rgb'
+      const stored = historyColorText(colour, 'random', format, precision)
+      const where = `${format} in ${precision.F}`
+      assert.ok(stored.startsWith(`${precision.V3}(clamp(cutToFloat(ditherFloat(${colour},random,`))
+      assert.ok(stored.includes(`),${MASKS[format]}),vec3f(0.0),`), where)
+      assert.ok(text.includes(` color=${precision.V4}(${stored},color.a);`), where)
+      // The draw, a 32-bit one, of the pixel and the image's draw index (`historyDraws.test.ts`).
+      assert.ok(text.includes(' let random=frameRandom(hp,view.draws.x).x;'), where)
+      assert.doesNotMatch(text, /ditherFloatH|halfExponentOf/, where)
+    }
+})
+
+/** `value` rounded to a half float toward zero, as a device may convert. */
+const halfTowardZero = (value: number) => {
+  if (value === 0 || !Number.isFinite(value)) return value
+  const step = 2 ** (Math.floor(Math.log2(Math.abs(value))) - 10)
+  return Math.trunc(value / step) * step
+}
+
+// WGSL leaves the rounding of a conversion to a narrower float to the device. A 16-bit update hands
+// its store a half float: made of the colour rounded and cut in 32 bits, every 32-bit operation
+// rounded as a single here, it is a value a half holds, so a device that rounds a half to the
+// nearest and one that rounds it toward zero convert it alike, and the store takes it as it is.
+test('the colour a 16-bit history update hands its store is one, whether the device rounds a half float to the nearest or toward zero', () => {
+  const single = (value: unknown): unknown =>
+    typeof value === 'number'
+      ? Math.fround(value)
+      : Array.isArray(value)
+        ? value.map(single)
+        : value
+  const b = builtins as unknown as Record<string, (...values: unknown[]) => unknown>
+  for (const format of STORED_FORMATS) {
+    const program = wgslProgram(
+      `fn stored(c:vec3f,e:f32)->vec3h{return ${historyColorText('c', 'e', format, HALF_PRECISION)};}`,
+      [DITHER_INTO_FLOAT_WGSL],
+    )
+    const storedBy = (toHalf: (value: number) => number) =>
+      shaderRun<{ stored: (colour: number[], draw: number) => number[] }>(program, ['stored'], {
+        $b: (op: string, x: unknown, y: unknown) => single(b.$b(op, x, y)),
+        vec3h: (...values: unknown[]) => (b.vec3f(...values) as number[]).map(toHalf),
+      }).stored
+    const nearest = storedBy((value) => fromHalf(toHalfBits(value))),
+      towardZero = storedBy(halfTowardZero)
+    for (let i = 0; i < 512; i++) {
+      const colour = [0.3 + i * 0.0137, 17.25 + i * 0.731, 0.0011 * (1 + i)].map(Math.fround)
+      const draw = (i + 0.5) / 512
+      assert.deepEqual(nearest(colour, draw), towardZero(colour, draw), `${format}: ${colour}`)
+    }
+  }
 })

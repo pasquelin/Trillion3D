@@ -54,6 +54,9 @@ export interface TrackedRoot {
 export interface TrackedObject {
   root: TrackedRoot
   rank: number
+  /** The instance its records name (`ObjectSource.instance`, `instanceOf`), as they last took it: the
+   *  object grid of the global field names the placement by it. */
+  instance: number
   readonly field: MeshDistanceField
   readonly asset: number
   version: number
@@ -100,6 +103,10 @@ export const keyAt = (placed: Placed, root: TrackedRoot, m: ArrayLike<number>) =
 export const keyOf = (placed: Placed, root: TrackedRoot) => keyAt(placed, root, root.world.elements)
 
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
+
+/** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
+ *  the stand-in of an HLOD cell's actors the rank of the world DAG's root it stands for. */
+const instanceOf = (root: TrackedRoot, rank: number) => root.standsFor ?? rank
 
 const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>
   !(parked || hidden) && !(mark & NO_DISTANCE_FIELD_ROOT)
@@ -214,6 +221,7 @@ export function addObject(
   const entry: TrackedObject = {
     root,
     rank,
+    instance: instanceOf(root, rank),
     field,
     get key() {
       return keyAt(this.field, this.root, this.world)
@@ -245,8 +253,10 @@ function noteCaches(table: ObjectTable, flipped: boolean, moving: boolean, box: 
   note(table, cacheOf(moving), box)
 }
 
-/** The regions a change of `entry` to `box`, `visible`, `parked` and `moving` names: the box that holds
- *  both its places if they are near, else both; in both kinds of cache where it began or stopped moving. */
+/** The regions a change of `entry` to `box`, `visible`, `parked`, `moving` and `instance` names: the box
+ *  that holds both its places if they are near, else both; in both kinds of cache where it began or
+ *  stopped moving. One that stands where it stood names its box where anything the field holds of it
+ *  changed: its kind of cache, whether it is in the scene, the instance the object grid names it by. */
 function noteChange(
   table: ObjectTable,
   entry: TrackedObject,
@@ -254,13 +264,19 @@ function noteChange(
   visible: boolean,
   parked: boolean,
   moving: boolean,
+  instance: number,
 ) {
   const flipped = entry.moving !== moving
   // Any change of world names its regions, none rounded away: a slow turn's steps, each under a
   // tolerance, would otherwise leave the old poses in the field. The box follows from the world.
   const moved = !sameElements(entry.world, entry.root.world.elements)
   if (!moved) {
-    if (flipped || entry.visible !== visible || entry.parked !== parked)
+    if (
+      flipped ||
+      entry.visible !== visible ||
+      entry.parked !== parked ||
+      entry.instance !== instance
+    )
       noteCaches(table, flipped, moving, box)
   } else if (holding(both, entry.box, box)) noteCaches(table, flipped, moving, both)
   else {
@@ -283,10 +299,12 @@ export function updateObject(
   if (!measureInto(measured, root, entry.field, maxRadius)) return false
   const visible = rootVisible(root)
   const parked = !!root.parked
-  noteChange(table, entry, measured, visible, parked, moving)
+  const instance = instanceOf(root, rank)
+  noteChange(table, entry, measured, visible, parked, moving, instance)
   entry.world.set(root.world.elements)
   entry.box.set(measured)
   entry.rank = rank
+  entry.instance = instance
   entry.version = root.worldAt ?? 0
   entry.visible = visible
   entry.parked = parked

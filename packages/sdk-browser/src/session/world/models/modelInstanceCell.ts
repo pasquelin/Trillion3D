@@ -95,6 +95,29 @@ export function eachCellRow(
     }
 }
 
+/** Each row copy `to` of `model` took of its model's one cell, in the rows of each primitive of its
+ *  node's mesh, handed to `visit` with the owner of those rows and the row copy `from` took of the
+ *  same node there — -1 where `from` is -1 (`../poses/poseSlots.ts`, `NEWCOMER`) —; none for a
+ *  model copying no cell, or a copy past the rows it took. */
+export function eachCellRowMoved(
+  model: LoadedModel,
+  to: number,
+  from: number,
+  visit: (owner: CopiedRowsOwner, row: number, was: number) => void,
+) {
+  const rows = isModelInstances(model) ? taken.get(model) : undefined
+  const nodes = rows && cellCopiesOf(model.record)?.nodes
+  if (!rows || !nodes?.length) return
+  const copies = rows.length / nodes.length
+  if (to >= copies || from >= copies) return
+  for (let node = 0; node < nodes.length; node++) {
+    const { owners } = nodes[node],
+      row = rows[to * nodes.length + node],
+      was = from < 0 ? -1 : rows[from * nodes.length + node]
+    for (let k = 0; k < owners.length; k++) visit(owners[k]!, row, was)
+  }
+}
+
 /** The graph node a row of `model`'s copies, lying at `at`, hangs from (`nodeRows.ts`,
  *  `rowAnchor`): the node its cell's node hangs under; none for a model copying no cell. O(1). */
 export function copiedAnchor(model: LoadedModel, at: RowCell): Object3D | undefined {

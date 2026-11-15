@@ -1,5 +1,8 @@
 import { loadedSdkWasm, requireSdkWasm, type SdkWasm } from '../../wasm/sdkWasm.ts'
 import { WASM_ARENA_CONTRACT } from '../../wasm/wasmArena.ts'
+import { CUT_VERSION } from '../../wasm/cutAbi.ts'
+import { REQUEST_WORDS } from '../../wasm/encodeAbi.ts'
+import { GEOMETRY_PAGE_FORMAT_VERSION } from '../../../../sdk-core/src/page/format.ts'
 
 /**
  * The module the math batches run in: the SDK one, already loaded for page reading
@@ -10,13 +13,32 @@ import { WASM_ARENA_CONTRACT } from '../../wasm/wasmArena.ts'
 
 let pending: Promise<SdkWasm> | null = null
 
-/** `wasm`, refused by name unless its compute contract is the one the batches expect. */
+/** @internal The words a module answers of the layouts it was built for, beside what this code was written
+ *  for: its compute contract, its run-time cut's answer (`CUT_VERSION`), the request block it reads
+ *  (`REQUEST_WORDS`) and the geometry page format it checks — a word it does not export answers 0. */
+export function moduleContract(wasm: Partial<SdkWasm>) {
+  const word = (read: (() => number) | undefined) => (typeof read === 'function' ? read() : 0)
+  return [
+    ['computation contract', word(wasm.math_contract), WASM_ARENA_CONTRACT],
+    ['cut answer version', word(wasm.cut_version), CUT_VERSION],
+    ['request words', word(wasm.request_words), REQUEST_WORDS],
+    ['page format version', word(wasm.page_version), GEOMETRY_PAGE_FORMAT_VERSION],
+  ] as const
+}
+
+/** `wasm`, refused by name — once, when the engine is made (`loadEngineCode`) — unless every
+ *  layout it was built for is the one this code reads and writes (`moduleContract`): a module
+ *  built from other sources would misread or refuse every mesh cut at run time, mesh by mesh. */
 function contracted(wasm: SdkWasm) {
-  const contract = typeof wasm.math_contract === 'function' ? wasm.math_contract() : 0
-  if (contract !== WASM_ARENA_CONTRACT)
-    throw new Error(
-      `SDK_WASM_CONTRACT: computation contract ${contract}; this loader expects ${WASM_ARENA_CONTRACT}`,
+  const differ = moduleContract(wasm).filter(([, found, expected]) => found !== expected)
+  if (differ.length) {
+    const words = differ.map(
+      ([name, found, expected]) => `${name} ${found}; this loader expects ${expected}`,
     )
+    throw new Error(
+      `SDK_WASM_CONTRACT: ${words.join(', ')} — kernels.wasm is not the build of this engine's sources: build it again (pnpm run build:wasm)`,
+    )
+  }
   return wasm
 }
 

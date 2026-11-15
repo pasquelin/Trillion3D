@@ -30,6 +30,7 @@ import { disposeVis, dropGpuSelection } from './drops.ts'
 import { releaseTargets } from '../prepare/targets.ts'
 import { disposeBlendResources } from '../../blend/resources.ts'
 import { releaseObjectShadowDraw } from '../../blend/objectShadow/objectShadowDraw.ts'
+import { releaseRadianceMark } from '../../blend/radianceMark.ts'
 import { directLightTimings, passOwnMs } from '../../diagnostic/time/stage/mapping.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { lastProgramAsked, programsAsked } from '../../lighting/deferred/compileLedger.ts'
@@ -48,7 +49,13 @@ import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { disposeViewPasses, releaseWebgpuView, useWebgpuView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
-import { attempt, destroyAllRetired, destroyRetired, runAll } from '../../gpu/core/frameRetire.ts'
+import {
+  attempt,
+  destroyAllRetired,
+  destroyRetired,
+  retire,
+  runAll,
+} from '../../gpu/core/frameRetire.ts'
 import { bounceState } from '../backend/state/bounce.ts'
 import { viewTargetBytes } from '../backend/state/gpu.ts'
 import { releaseIrradianceField } from '../../lighting/bounce/irradianceField/cache.ts'
@@ -343,6 +350,7 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
   blendState.visibleBlend.length = 0
   disposeBlendResources(blendState)
   releaseObjectShadowDraw(rt)
+  releaseRadianceMark(rt)
   blendState.kernels = undefined
 }
 
@@ -426,7 +434,11 @@ export function disposeWebgpuPages(rt: WebgpuPagesRuntime) {
       disposeCut,
       releaseHostLists,
       disposeBlend,
-      ({ gpu }) => (gpu.zeroUv = undefined),
+      // Its zero words, which no holder of the session gives back: retired, destroyed with the rest.
+      ({ gpu }) => {
+        if (device && gpu.zeroUv) retire(device, gpu.zeroUv)
+        gpu.zeroUv = undefined
+      },
       ({ capture }) => capture.surfaceCapture?.dispose(),
       disposeLighting,
       ({ gpu }) => {

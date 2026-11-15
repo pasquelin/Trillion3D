@@ -98,10 +98,12 @@ type PosesFace = JoinedObject &
     GpuSelection,
     | 'keepPoses'
     | 'posesDrawn'
+    | 'followPoses'
     | 'poses'
     | 'keepPosesOf'
     | 'posesMoving'
     | 'composedPlacement'
+    | 'unlinked'
     | 'treeFollowed'
     | 'treeParented'
     | 'groupOf'
@@ -115,8 +117,16 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
   return joined({
     keepPoses: () => live() && frames.previous.keep(),
     posesDrawn: () => frames.previous.drawn(),
+    followPoses: (pairs, count, weak) =>
+      void (live() && frames.previous.follow(pairs, count, weak)),
     poses: frames.previous,
-    keepPosesOf: (older, ranks) => frames.previous.adopt(older.poses, ranks),
+    keepPosesOf(older, ranks) {
+      frames.previous.adopt(older.poses, ranks)
+      for (const w of older.unlinked.take()) {
+        const at = ranks ? ranks.of(w) : w
+        if (at >= 0) rewritePlacement(run, at)
+      }
+    },
     get posesMoving() {
       return frames.previous.moving
     },
@@ -124,6 +134,7 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
       if (!composed && live()) rewritePlacement(run, w)
       run.tree?.touch(w)
     },
+    unlinked: run.unlinked,
     // A tree asleep in the room is followed once it wakes: its kernels compiled from the first.
     treeFollowed: !!laidTree(packed),
     get treeParented() {
@@ -227,7 +238,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     },
     // What `tablesHeld` says, asked without growing anything.
     get cutHeld() {
-      return state.disposed || state.dead || state.growing || growthAsked(resources, state)
+      return state.disposed || state.dead || !!state.growing || growthAsked(resources, state)
     },
     holdLists: (caps) => live() && holdListCaps(resources, state, caps),
     appendRoots: (roots) => appendRoots(run, roots),

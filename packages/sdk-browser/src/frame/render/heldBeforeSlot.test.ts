@@ -22,7 +22,7 @@ import { submitColorCopy, waitsForSlot } from './encoder.ts'
 async function paced(after: number) {
   const { device } = fakeDevice()
   const counts = { taken: 0 }
-  const { rt, presenter } = await presentedWhole(device, counts)
+  const { rt } = await presentedWhole(device, counts)
   const { scale } = rt.views.main
   Object.defineProperty(scale, 'refreshMs', { value: HZ120 })
   Object.defineProperty(scale, 'presentsAfter', { value: after })
@@ -33,7 +33,9 @@ async function paced(after: number) {
   }
   const draw = (k: number) => {
     presentAtSlot(rt, k * HZ120, false, true, true)
-    presenter.submitted()
+    // Composed for the display, as the frame's own compose writes it: its submit makes it the
+    // display's state, the canvas no longer known to hold the image before (`displaySubmitted`).
+    rt.gpu.composingDisplay = rt.gpu.displayTexture
     taken()
     const slot = waitsForSlot(rt)
     submitColorCopy(rt, device, device.createCommandEncoder(), 4, 4, slot)
@@ -50,4 +52,17 @@ test('a frame held still between a paced image and the loop’s next tick puts n
   assert.equal(taken(), 0, 'held, it puts nothing on the canvas before the slot')
   presentAtSlot(rt, 2 * HZ120, true, true, true)
   assert.equal(taken(), 1, 'put on the canvas at refresh 2')
+})
+
+// Behaviour: a tick that reaches the owed image's slot on a lost device drops the image: nothing
+// goes on the canvas, and the tick says so — its frame is not drawn apart for an image never put
+// there (`drawsApartWebgpuFrame`). Mutant: `put = true` after the release whatever it put.
+test('an owed image its slot finds on a lost device is dropped, and the tick puts nothing on the canvas', async () => {
+  const { rt, taken, draw } = await paced(2)
+  assert.equal(draw(0), 0, 'drawn at refresh 0, due at refresh 2')
+  presentAtSlot(rt, HZ120, false, true, true)
+  assert.ok(Number.isFinite(rt.run.owed?.due), 'the tick of refresh 1 owes it at its slot')
+  rt.run.lost = true
+  assert.equal(presentAtSlot(rt, 2 * HZ120, true, true, true), false, 'nothing put')
+  assert.equal(taken(), 0)
 })

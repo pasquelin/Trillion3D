@@ -109,12 +109,13 @@ export function createModelFates(
   return {
     /** A join of `model` begins. */
     joined: (model: LoadedModel) => void fateOf(model).joins++,
-    /** A join of `model` ended: destroyed meanwhile, the cells it primed are given back — to
-     *  whichever session the world reconciles with now. */
-    ended(model: LoadedModel) {
+    /** A join of `model` ended: destroyed meanwhile, or `refused` once it primed its cells, the
+     *  cells it primed are given back — to whichever session the world reconciles with now, asked
+     *  again where it refuses (`giveCellsBack`). */
+    ended(model: LoadedModel, refused: boolean) {
       const fate = fateOf(model)
       fate.joins--
-      if (fate.destroyed) owe(model, fate) // a join may have placed them again
+      if (fate.destroyed || refused) owe(model, fate) // a join may have placed them again
       settle(model, fate)
     },
     /** `model` was destroyed: its cells owed, it is forgotten at the next reconcile or opening

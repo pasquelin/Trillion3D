@@ -51,6 +51,11 @@ const BLEND_ITEM_FIELDS = [
   ['wpo', 'u32'],
   ['wpoDisableSq', 'f32'],
   ['wpoMost', 'f32'],
+  // The rank of its root's placement in the cut's worlds and in the poses the last drawn frame drew
+  // (`../geometry/dag/previousPoses.ts`), in the word the record left free before its centre; none
+  // (`NO_PLACEMENT`) where no root of the cut places it: the layers' motion takes its step there
+  // (`layerMotionWgsl.ts`).
+  ['placement', 'u32'],
   ['wpoCentre', 'vec3f'],
   // The clip value of its surface's opacity mask: a layer under it marks its pixels responsive
   // (`blendResponsive`).
@@ -59,14 +64,13 @@ const BLEND_ITEM_FIELDS = [
 const LAYOUT = fieldLayout('BlendItem', BLEND_ITEM_FIELDS)
 
 /** The record of the programs whose graphs read what a copy of a model's instances carries
- *  (`copyLane.ts`): the same fields at the same words, and the copy's random number in the word the
- *  record leaves free before its centre, its fade group's word at the view's scale (`copyFades.ts`)
- *  past its end — none for any other item. No word is free for the second: the record grows to 32
- *  words, for the programs of a session one of whose graphs reads them alone (`blendItemWords`). */
+ *  (`copyLane.ts`): the same fields at the same words, then the copy's random number and its fade
+ *  group's word at the view's scale (`copyFades.ts`) past their end — none for any other item. No
+ *  word is free for them: the record grows to 32 words, for the programs of a session one of whose
+ *  graphs reads them alone (`blendItemWords`). */
 const COPY_LAYOUT = fieldLayout('BlendItem', [
-  ...BLEND_ITEM_FIELDS.slice(0, 8),
+  ...BLEND_ITEM_FIELDS,
   ['random', 'f32'],
-  ...BLEND_ITEM_FIELDS.slice(8),
   ['fade', 'u32'],
 ] as const)
 
@@ -83,13 +87,20 @@ export const blendItemWords = (copies: boolean | undefined) =>
 export const ITEM_FLAGS_WORD = ITEM.flags
 /** The material word's place in a record. */
 export const ITEM_MATERIAL_WORD = ITEM.material
+/** The deformation word's place in a record, none where the item is not deformed. */
+export const ITEM_DEFORM_WORD = ITEM.deform
+/** The offset word's place in a record, none where no offset moves its vertices. */
+export const ITEM_WPO_WORD = ITEM.wpo
+/** The placement word of an item no root of the cut places: its motion is none the poses can tell. */
+export const NO_PLACEMENT = 0xffffffff
 
 /** Atlas tables the record cites: each texture's slot, per atlas, and the atlases; the session's
- *  GPU deformation, whose record an item of a deformed placement names (#357); the material
- *  table, whose record of its surface it names (`../materials/table/materialTable.ts`), and the float
- *  pool's blocks, which say whether a float geometry carries a second UV set. */
+ *  GPU deformation, whose record an item of a deformed placement names (#357) and which knows its
+ *  root's rank by its world; the material table, whose record of its surface it names
+ *  (`../materials/table/materialTable.ts`), and the float pool's blocks, which say whether a float
+ *  geometry carries a second UV set. */
 type BlendAtlasTables = MaterialLayers & {
-  deformation?: Pick<SessionDeformation, 'wordOfWorld'>
+  deformation?: Pick<SessionDeformation, 'wordOfWorld' | 'rankOfWorld'>
   materialTable: Pick<MaterialTable, 'surface'>
   geometryBlocks?: ReadonlyMap<Geometry['attributes'], GeometryBlock>
 }
@@ -207,6 +218,9 @@ export function writeBlendItemRecord(
     itemHlodBits(item)
   // The deformation record of its placement (`PageInfo.deform`), in the float pool that holds it.
   ints[base + ITEM.deform] = tables.deformation?.wordOfWorld(item.matrix) ?? 0
+  // Its root's placement, at which the poses now and as the last drawn frame drew them are read.
+  ints[base + ITEM.placement] =
+    tables.deformation?.rankOfWorld(item.matrix, NO_PLACEMENT) ?? NO_PLACEMENT
   // Its surface's record (`../materials/table/materialTable.ts`), the opaque rows' table.
   ints[base + ITEM.material] = materialWord(seen.rank, floatSecondUv(item, tables.geometryBlocks))
   writeOffsetWords(ints, floats, ITEM, base, seen.row, offset)

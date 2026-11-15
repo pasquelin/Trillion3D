@@ -27,6 +27,7 @@ mod lights;
 pub(crate) mod ngons;
 pub(crate) mod scene;
 pub(crate) mod scene_document;
+pub(crate) mod skins;
 pub(crate) mod textures;
 pub(crate) mod thin_shapes;
 mod twins;

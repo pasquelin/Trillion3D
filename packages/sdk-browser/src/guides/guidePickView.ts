@@ -1,4 +1,3 @@
-import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { segmentDistance2, triangleDistance2 } from '../../../math/src/geometry/planarDistance.ts'
 import {
@@ -9,6 +8,8 @@ import {
 } from '../../../math/src/projection/camera.ts'
 import { length2, transformAffinePoint } from '../../../math/src/vector/vector.ts'
 import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
+import { readCameraWorld } from '../camera/world.ts'
+import { createEngineCamera } from '../camera/engineCamera.ts'
 import { viewAspect, type CanvasPoint } from '../session/world/raycast.ts'
 import type { ViewRect } from '../session/world/views.ts'
 import type { GuidePiece } from './guideObject.ts'
@@ -48,8 +49,11 @@ export function readPickView(
  *  the rounding of one projection against another, never a pixel's worth. */
 const BOX_SLACK = 1e-6
 
-const viewInverse = new Float64Array(16),
-  seen = new Float64Array(4),
+/** The camera of the view read last (`readView`), read through the pose's contract
+ *  (`readCameraWorld`): its world pose resolved, ancestors included, and its view, that pose's
+ *  inverse. */
+const picked = createEngineCamera()
+const seen = new Float64Array(4),
   toView = new Float64Array(16)
 /** The points last taken into the view (`inView`), three numbers each: a corner, or the two ends
  *  of a segment. */
@@ -63,13 +67,12 @@ let nearPlane = -Infinity
  *  kept on it — a rewrite makes a new piece. */
 const boxes = new WeakMap<GuidePiece, Float64Array>()
 
-/** The view's projection, read once a pick: the camera's view matrix, its near plane, and its
- *  slope — or, 0 for an orthographic camera, its box (`seen`) — at the zoom it is drawn at
+/** The view's projection, read once a pick: the camera's view matrix (`picked`), its near plane,
+ *  and its slope — or, 0 for an orthographic camera, its box (`seen`) — at the zoom it is drawn at
  *  (`drawnZoom`). */
 export function readView(view: PickView) {
   const { camera, aspect } = view
-  camera.updateWorldMatrix(true, false)
-  invertMatrix4(viewInverse, camera.matrixWorld.elements)
+  readCameraWorld(picked, camera, aspect)
   const zoom = drawnZoom(camera)
   if (camera.projection === 'orthographic') drawnView(camera, aspect, zoom, seen)
   const perspective = camera.projection === 'perspective'
@@ -78,7 +81,7 @@ export function readView(view: PickView) {
 }
 
 /** A guide placed by `matrix` taken into the view read last (`readView`): what `landedAt` reads. */
-export const inView = (matrix: Float64Array) => void multiplyMatrix4(toView, viewInverse, matrix)
+export const inView = (matrix: Float64Array) => void multiplyMatrix4(toView, picked.view, matrix)
 
 /** Where the view point `placed[from…]` lands in the view, CSS pixels, written into `flat` at
  *  `at`; false for a point behind the eye. `slope` is a perspective camera's (`readView`), 0 an

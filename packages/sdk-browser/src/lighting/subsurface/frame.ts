@@ -283,11 +283,8 @@ export function encodeSubsurfaceScattering(
   )
   if (!needed || !subsurfaceReady(shape, pipelines)) return
   if (state.refusal?.key === spec.key && ledgerRoom(device) < state.refusal.bytes) return
-  const made = ensureSubsurfaceView(state.view, device, spec)
-  state.view = made.view
-  state.why = made.why
-  state.refusal = made.view ? undefined : { key: spec.key, bytes: subsurfaceViewBytes(spec) }
-  const view = made.view
+  const view = ensureSubsurfaceView(state, device, spec)
+  state.refusal = view ? undefined : { key: spec.key, bytes: subsurfaceViewBytes(spec) }
   if (!view) return
   state.bytes = view.bytes + (state.table?.bytes ?? 0)
   fillImage(rt, state, cam, shape.half, spec.sub, spec.mips)

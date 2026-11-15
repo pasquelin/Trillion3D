@@ -2,8 +2,15 @@ import { wgslBlock, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { MARK_WORD, PAGE_BASE_WORD, ROOT_WORD } from '../frameTable.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { beginLine, CAMERA_DESCENT, floorTest, type DescentShape } from './descentShape.ts'
+import {
+  beginLine,
+  CAMERA_DESCENT,
+  cameraCut,
+  floorTest,
+  type DescentShape,
+} from './descentShape.ts'
 import { DAG_ASKING_WGSL } from './askingWgsl.ts'
+import { DAG_HELD_WORDS_WGSL } from './heldWordsWgsl.ts'
 
 /**
  * Level-by-level descent of the cut hierarchy, and the subtree pruning it allows.
@@ -70,43 +77,70 @@ export const DAG_PAGE_BASE_OF_WGSL = wgslFn(
   `fn pageBaseOf(w:u32)->u32{return framesWord(w,${PAGE_BASE_WORD}u);}`,
 )
 
+/** The lanes a level's entry takes: a thread each, side by side on the children of the node it
+ *  opens (`openNode`). The culling trees' fan-out (`CULLING_FANOUT`, the page codec's). */
+export const LEVEL_LANES = 4
+
 /** The level step: an entry of the level slot read, tested or opened. */
 const levelStepWgsl = (shape: DescentShape) =>
-  `/** Index of the primitive's root node, deposited once and for all. */
+  `/** The lanes an entry takes (\`openNode\`); the children a node's lanes share, one word's bits
+ *  (\`LANE_BITS\`) under its lanes' count; one word of \`laneHeld\` an entry of the workgroup. */
+const LEVEL_LANES:u32=${LEVEL_LANES}u;
+const LEVEL_LANE_CHILDREN:u32=24u;
+const LANE_COUNT_SHIFT:u32=24u;
+const LANE_DONE:u32=1u<<LANE_COUNT_SHIFT;
+const LANE_BITS:u32=LANE_DONE-1u;
+var<workgroup> laneHeld:array<atomic<u32>,WORKGROUP_THREADS/LEVEL_LANES>;
+/** Index of the primitive's root node, deposited once and for all. */
 fn rootOf(w:u32)->u32{return framesWord(w,${ROOT_WORD}u);}
-/** Entry \`s\` of the level slot \`src\` counts: an item flagged to be tested is tested, an accepted
- *  node has its children tested, a member a kept group deposited is tested as its placement's
- *  instance; what is kept enters the NEXT level, behind this one's entries — a leaf's pages the
- *  candidate list —, what the previous image's pyramid alone hides the post list. */
-fn levelStep(src:u32,s:u32){
+/** Entry \`s\` of the level slot \`src\` counts, by lane \`lane\` of its \`LEVEL_LANES\` (thread \`thread\`
+ *  of the level, \`lid\` of its workgroup): an item flagged to be tested is tested, an accepted node
+ *  has its children tested, side by side by its lanes (\`openNode\`), a member a kept group deposited
+ *  is tested as its placement's instance; what is kept enters the NEXT level, behind this one's
+ *  entries — a leaf's pages the candidate list —, what the previous image's pyramid alone hides the
+ *  post list. An entry that opens no node is its first lane's alone. */
+fn levelStep(src:u32,thread:u32,lid:u32){
  let dst=(src+1u)%${LEVEL_QUEUES}u;
+ let s=thread/LEVEL_LANES;let lane=thread%LEVEL_LANES;
+ // Its own slot's words, where its entries start and how many, read once and side by side: the
+ // level before it wrote them and no kernel of this one does, so the guard, the start of the level
+ // it fills and the entry's rank wait on one round trip to memory, not two.
+ let start=queueStart(src);let count=atomicLoad(&work[queueCounter(src)]);
  // The slot the level after next will fill resets to zero here: this level neither reads nor
  // writes it. The level this one fills starts behind its entries. Its first thread always runs: a
  // level past the first dispatches one workgroup at least.
- if(s==0u){
+ if(thread==0u){
   let q=(src+2u)%${LEVEL_QUEUES}u;atomicStore(&work[queueCounter(q)],0u);resetGrid(queueGroups(q));
-  atomicStore(&work[queueStartWord(dst)],queueAfter(src));
+  atomicStore(&work[queueStartWord(dst)],start+count);
  }
- if(s>=queueHeld(src)){return;}
- let at=queueEntry(src,s);
+ if(s>=queueHeld(start,count)){return;}
+${cameraCut(shape, 'levels')} // What no kernel of a level writes, held for the thread's boxes and appends (\`heldWordsWgsl.ts\`).
+ heldPass=atomicLoad(&work[passWord()]);heldDst=dst;heldAfter=start+count;
+ let at=queueEntry(start,s);
  let entry=flagAt(at);
  if(entry==NO_INDEX){return;}
  let w=${shape.asking ? 'readAsking(flagAt(at+1u))' : 'flagAt(at+1u)'};${shape.views ? '\n descentView=flagAt(at+2u);' : ''}
  let index=entry&ENTRY_INDEX;let tests=(entry&ENTRY_TEST)!=0u;${shape.asking ? 'askedRoot=index;' : ''}
- // Past the nodes, a member a kept group of the tree deposited; past the placements' own nodes, a
+${cameraCut(shape, 'entry keep: if(index==w&&tests&&w==0x7fffffffu){atomicOr(&out.overflow,1u);}')} // Past the nodes, a member a kept group of the tree deposited; past the placements' own nodes, a
  // cell of the tree (\`placementTreeWgsl.ts\`).
- if(index>=cutView.nodeCount){testMember(dst,index-cutView.nodeCount);return;}
+ let opens=!tests&&index<cutView.nodeCount&&!(hasTree()&&index>=cutView.cellBase);
+ if(lane!=0u&&!opens){return;}
+ if(index>=cutView.nodeCount){testMember(dst,index-cutView.nodeCount${shape.members ? ',w' : ''});return;}
  if(hasTree()&&index>=cutView.cellBase){
   let t=index-cutView.cellBase;
   if(tests){testCell(dst,t);}else{openCell(dst,t);}
   return;
  }
- if(tests){testRoot(dst,w);}else{openNode(dst,index,w);}
+ if(tests){testRoot(dst,w);}else{openNode(dst,index,w,lane,lid/LEVEL_LANES);}
 }
 `
 
 /** The tests of a placement's root and of a node, and the children held for the post pass. */
 const levelTestWgsl = (shape: DescentShape) =>
+  levelRootWgsl(shape) + levelOpenWgsl(shape) + levelNodeWgsl(shape)
+
+/** A placement's root tested as its instance (`testRoot`). */
+const levelRootWgsl = (shape: DescentShape) =>
   `/** Placement \`w\`'s root, tested as its instance: the view's filter (\`filteredOut\`), its draw
  *  distance (\`outsideDrawDistance\`), the group above its root (\`outsideRootParent\`), the view's
  *  clip plane (\`outsideClipPlane\`), its box in the frustum, then under the pyramid. Kept, it is accepted (\`acceptNode\`): no error of its
@@ -123,13 +157,37 @@ ${beginLine(shape)} if(outsideFrustum(w,node.minimum,node.maximum)){atomicAdd(&o
  if(sight==BOX_SEEN){acceptNode(dst,root,node,w);}
  if(sight==BOX_OCCLUDED${shape.asking ? '&&!askingRow' : ''}){postNode(root,w,1u);}
 }
-/** The children of node \`index\` of placement \`w\`, accepted at the level before, each tested; those
+`
+
+/** The children of a node tested, those the previous pyramid alone hides held for the post pass
+ *  (`openNode`). */
+const levelOpenWgsl = (shape: DescentShape) =>
+  `/** The children of node \`index\` of placement \`w\`, accepted at the level before, each tested; those
  *  the previous pyramid alone hides held for the post pass by their parent, one entry and the mask of
  *  them, within the post pass's node budget (\`nodeBudget\`) — a run of thirty-two children an entry,
- *  a mask word's bits. */
-fn openNode(dst:u32,index:u32,w:u32){
+ *  a mask word's bits. A node of at most \`LEVEL_LANE_CHILDREN\` children — one run — is shared by its
+ *  entry's lanes (\`lane\`, its entry's \`slot\` in the workgroup): lane \`j\` tests the children \`j\`,
+ *  \`j + LEVEL_LANES\`…, each once, and adds its held bits and one count to its entry's word
+ *  (\`laneHeld\`), the bits of two lanes never the same, so a sum is their union; the lane whose sum
+ *  closes the count holds the run's whole mask and posts it, as one thread posted it walking them
+ *  all. A wider node is its first lane's, walked as before. The children kept, the entries posted and
+ *  the budget asked are the same; the order the lanes reach the lists in is the device's, as the
+ *  threads' always was. */
+fn openNode(dst:u32,index:u32,w:u32,lane:u32,slot:u32){
  let node=nodeAt(index);deformReach=reachOf(w);
  var held=0u;
+${cameraCut(shape, 'open keep: if(node.childCount==0xffffffffu&&w==index){atomicOr(&out.overflow,1u);}')} if(node.childCount<=LEVEL_LANE_CHILDREN){
+  for(var k=lane;k<node.childCount;k+=LEVEL_LANES){
+   if(testNode(dst,node.firstChild+k,w)){held|=1u<<k;}
+  }
+  let was=atomicAdd(&laneHeld[slot],held+LANE_DONE);
+  let mask=(was+held)&LANE_BITS;
+  if((was>>LANE_COUNT_SHIFT)+1u==LEVEL_LANES&&mask!=0u){
+   if(withinBudget(nodeTotalWord(CUT_POST),cutView.nodeBudget,1u)!=0u){postNode(node.firstChild,w,mask);}
+  }
+  return;
+ }
+ if(lane!=0u){return;}
  for(var k=0u;k<node.childCount;k++){
   if(testNode(dst,node.firstChild+k,w)){held|=1u<<(k%32u);}
   if(held!=0u&&(k%32u==31u||k+1u==node.childCount)){
@@ -138,15 +196,22 @@ fn openNode(dst:u32,index:u32,w:u32){
   }
  }
 }
-/** Node \`c\` of placement \`w\`: not a world actor's its cell does not draw (\`worldNodeHides\`), not
+`
+
+/** A node tested, and held for the post pass where the previous pyramid alone hides it
+ *  (`testNode`). */
+const levelNodeWgsl = (shape: DescentShape) =>
+  `/** Node \`c\` of placement \`w\`: not a world actor's its cell does not draw (\`worldNodeHides\`), not
  *  behind the view's clip plane (\`outsideClipPlane\`), in the frustum, its subtree needed — the
  *  error it replaces seen at the threshold (\`subtreeNeeded\`) —, a leaf not too coarse — its floor within the threshold, unless it is open
  *  (\`floorPrunes\`) —, then under the pyramid: seen, it is accepted. Whether the previous pyramid
  *  alone hides it and it waits for the post pass (\`heldBack\`). The trunk-reject count moves for the
- *  frustum and the ceiling, never for the floor nor an actor not drawn. */
+ *  frustum and the ceiling, never for the floor nor an actor not drawn. Its record is asked before
+ *  the gate, a read whatever the gate answers: the two are in flight together, where the record
+ *  waited behind the gate's own reads of a world placement's words. */
 fn testNode(dst:u32,c:u32,w:u32)->bool{
- if(worldNodeHides(c,w)){return false;}
  let node=nodeAt(c);
+ if(worldNodeHides(c,w)){return false;}
  if(outsideClipPlane(w,node.minimum,node.maximum)){return false;}
 ${beginLine(shape)} if(outsideFrustum(w,node.minimum,node.maximum)){atomicAdd(&out.frustumRejected,1u);return false;}
 ${shape.views ? '' : ' let e=viewWorld(w);\n'} if(!${shape.subtreeNeeded}){atomicAdd(&out.frustumRejected,1u);return false;}
@@ -207,14 +272,14 @@ fn depositLeaf(node:CullNode,w:u32){
 }
 `
 
-/** The kernels of the levels, a thread an entry. */
+/** The kernels of the levels, `LEVEL_LANES` threads an entry. */
 const levelEntriesWgsl = () =>
-  `/** Queue \`q\`'s level, a thread an entry. Pass 0 is \`dagLevel0\` on queue 0: without a tree one root
+  `/** Queue \`q\`'s level, \`LEVEL_LANES\` threads an entry. Pass 0 is \`dagLevel0\` on queue 0: without a tree one root
  *  per slot, with one its few entries (\`rootSlots\`); queue 0 reused deeper (level 3, 6…) alike. */
 ${Array.from(
   { length: LEVEL_QUEUES },
   (_, q) => `@compute @workgroup_size(WORKGROUP_THREADS)
-fn dagLevel${q}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){levelStep(${q}u,flatIndex(id,n,WORKGROUP_THREADS));}`,
+fn dagLevel${q}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lid:u32){levelStep(${q}u,flatIndex(id,n,WORKGROUP_THREADS),lid);}`,
 ).join('\n')}
 `
 
@@ -234,6 +299,7 @@ export const dagLevelWgsl = (shape: DescentShape) =>
         NO_INDEX,
         DAG_MARK_OF_WGSL,
         DAG_PAGE_BASE_OF_WGSL,
+        DAG_HELD_WORDS_WGSL,
       ],
       ...(shape.asking ? [DAG_ASKING_WGSL] : []),
     ],

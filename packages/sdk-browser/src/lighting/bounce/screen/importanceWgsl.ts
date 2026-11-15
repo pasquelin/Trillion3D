@@ -19,7 +19,7 @@ import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spCacheRead } from './cacheReadWgsl.ts'
-import { spPdfLobes, spProbes } from './probesWgsl.ts'
+import { SP_CACHE_DITHER, spPdfLobes, spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
   PROBE_PIXEL_BINDINGS,
@@ -188,7 +188,7 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  let cached=live&&lit&&spFlag(SP_FLAG_CACHE);
  // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all.
  let under=select(spCacheUnder(probe.P,probe.N),probe.P,probe.foliage);
- if(cached){spCacheGather(under,lane);}
+ if(cached){spCacheGather(under,lane,spCacheDither(index));}
  workgroupBarrier();
  if(cached&&lane==0u&&!probe.foliage){spCacheKeepFacing(under,probe.N);}
  workgroupBarrier();
@@ -222,12 +222,13 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
 fn scatterLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
  let probe=spProbeOrDead(group.xy);
  if(probe.depth<=0.0){return;}
- let cover=cacheCoverage(probe.P,0.0);
+ let index=spIndexOf(group.xy);
+ // The level the probe's rays read this image (\`spCacheDither\`): the lobes go to the probes they read.
+ let cover=cacheCoverage(probe.P,spCacheDither(index));
  if(!cover.valid){return;}
  let cell=probeBottomCell(cover.level,probe.P)+vec3i(vec3u(local.x&1u,(local.x>>1u)&1u,(local.x>>2u)&1u));
  let named=cacheSlotOf(cover.level,cell);
  if(named==0u){return;}
- let index=spIndexOf(group.xy);
  for(var k=local.y;k<${CACHE_PDF_WORDS}u;k+=8u){
   var coefficient=1.0;
   var units=1.0;
@@ -261,6 +262,7 @@ ${wgslConsts({ SP_TRACE: side, SP_RAYS: count, SP_GATHER: gather })}
       spPdfLobes(B.brdf),
       spVectors(B.vectors),
       blueNoiseWgsl(0, B.blue),
+      SP_CACHE_DITHER,
       spCacheRead(B.cacheFinal, B.cacheRaw, B.cacheSky, 'workgroup', light),
       workgroupSortWgsl('rays', count),
       RAYS_WGSL,

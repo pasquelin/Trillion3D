@@ -7,7 +7,7 @@ import {
   indirectArgsWgsl,
 } from '../../gpu/dispatch/grid.ts'
 import { squaredDistanceBetweenBoxes } from './aabbWgsl.ts'
-import { CONTROL } from './clipmapBlock.ts'
+import { ARGS, CONTROL } from './clipmapBlock.ts'
 import { clipmapCommonWgsl } from './clipmapCommonWgsl.ts'
 import { meshFieldWgsl } from './meshFieldWgsl.ts'
 
@@ -26,14 +26,18 @@ import { meshFieldWgsl } from './meshFieldWgsl.ts'
  * The free list is made once (`initPageFreeList`: every page, the allocator at the pages' count);
  * after the update, `setupReturnArgs` sizes the return to it (and holds the allocator at 0 or more,
  * where requests ran past the end) and `returnToFreeList` appends the pages returned. The
- * `setup…Args` entries turn a count into the arguments of an indirect dispatch (the composition's, a group a
- * eighth of a page, and the coverage's, a group a page).
+ * `setup…Args` entries turn the count of a list the pass's clipmaps share into the arguments of one
+ * indirect dispatch for them all (`ARGS`: the composition's, a group an eighth of a page, and the
+ * coverage's, a group a page); a tile of a list names its clipmap (`takeTile`).
  */
 
 const CONSTANTS = wgslConsts({
-  CONTROL_COUNTERS: CONTROL.counters,
-  COUNTERS_PER_CLIPMAP: CONTROL.countersPerClipmap,
   CONTROL_UPDATED: CONTROL.updated,
+  ARGS_PAGES: ARGS.pages,
+  ARGS_CELLS: ARGS.cells,
+  ARGS_COMPOSE: ARGS.compose,
+  ARGS_RETURNED: ARGS.returned,
+  ARGS_PER_PAGE: ARGS.perPage,
 })
 
 /** The entries. */
@@ -68,6 +72,7 @@ export const ALLOCATE_SHADER = wgslProgram(
 @group(1) @binding(6) var<storage,read_write> lists:array<u32>;
 @group(1) @binding(7) var<storage,read> cullGrid:array<u32>;
 var<workgroup> minDistances:array<f32,64>;
+var<workgroup> listedTiles:u32;
 fn nearestSurface(grid:vec3u,thread:u32)->f32{
  let translation=DfVec3(clip.translationHigh,clip.translationLow);
  let centre=vec3f(grid)*clip.pageToPageScale+clip.pageToPageBias;
@@ -95,7 +100,9 @@ fn takeFreePage()->u32{
 }
 @compute @workgroup_size(${LANES}) fn ${ALLOCATE_ENTRIES.allocate}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(num_workgroups) n:vec3u){
  let thread=local.x;
- let grid=unpackTile(tiles[clip.tiles.x+group.x+group.y*n.x]);
+ if(thread==0u){listedTiles=tiles[GDF_LISTED_PAGES];}
+ if(!gdfListedGroup(group,n,1u,workgroupUniformLoad(&listedTiles))){return;}
+ let grid=takeTile(tiles[clips[0].tiles.x+group.x+group.y*n.x]);
  minDistances[thread]=nearestSurface(grid,thread);
  workgroupBarrier();
 ${REDUCE}
@@ -122,9 +129,9 @@ ${REDUCE}
   textureStore(combinedTable,coord,vec4u(packGdfPage(combined)));
  }
  if(page.valid){
-  let at=atomicAdd(&control[CONTROL_COUNTERS+clip.packed*COUNTERS_PER_CLIPMAP+2u],1u);
+  let at=atomicAdd(&control[GDF_COMPOSED_TILES],1u);
   atomicAdd(&control[CONTROL_UPDATED],1u);
-  tiles[clip.tiles.y+at]=packTile(grid);
+  tiles[clip.tiles.y+at]=packRankTile(grid,clip.packed);
  }
 }`,
   [meshFieldWgsl(0), clipmapCommonWgsl(1, 0), squaredDistanceBetweenBoxes],
@@ -136,27 +143,33 @@ export const LISTS_SHADER = wgslProgram(
 @group(0) @binding(1) var<storage,read_write> control:array<atomic<u32>>;
 @group(0) @binding(2) var<storage,read_write> lists:array<u32>;
 @group(0) @binding(3) var<storage,read_write> args:array<u32>;
+@group(0) @binding(4) var<storage,read_write> tiles:array<u32>;
 fn writeArgs(at:u32,groups:u32){
  let grid=groupGrid(groups);
  writeIndirectArgs(at,grid.x,grid.y,1u);
 }
-fn countersAt()->u32{return CONTROL_COUNTERS+clip.packed*COUNTERS_PER_CLIPMAP;}
 @compute @workgroup_size(${LANES}) fn ${ALLOCATE_ENTRIES.init}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let index=flatIndex(id,n,${LANES}u);
- if(index<clip.maxPages){lists[index]=clip.maxPages-1u-index;}
- if(index==0u){atomicStore(&control[GDF_FREE_ALLOCATOR],clip.maxPages);}
+ let pages=clips[0].maxPages;
+ if(index<pages){lists[index]=pages-1u-index;}
+ if(index==0u){atomicStore(&control[GDF_FREE_ALLOCATOR],pages);}
 }
 @compute @workgroup_size(1) fn ${ALLOCATE_ENTRIES.updateArgs}(){
- writeArgs(clip.args,atomicLoad(&control[countersAt()]));
- writeArgs(clip.args+3u,atomicLoad(&control[countersAt()+1u]));
+ let pages=atomicLoad(&control[GDF_PAGE_TILES]);
+ let cells=atomicLoad(&control[GDF_CELL_TILES]);
+ tiles[GDF_LISTED_PAGES]=pages;
+ tiles[GDF_LISTED_CELLS]=cells;
+ writeArgs(ARGS_PAGES,pages);
+ writeArgs(ARGS_CELLS,cells);
 }
 @compute @workgroup_size(1) fn ${ALLOCATE_ENTRIES.composeArgs}(){
- let composed=atomicLoad(&control[countersAt()+2u]);
- writeArgs(clip.args+6u,composed*GDF_PAGE_GROUPS);
- writeArgs(clip.args+12u,composed);
+ let composed=atomicLoad(&control[GDF_COMPOSED_TILES]);
+ tiles[GDF_LISTED_COMPOSED]=composed;
+ writeArgs(ARGS_COMPOSE,composed*GDF_PAGE_GROUPS);
+ writeArgs(ARGS_PER_PAGE,composed);
 }
 @compute @workgroup_size(1) fn ${ALLOCATE_ENTRIES.returnArgs}(){
- writeArgs(clip.args+9u,(atomicLoad(&control[GDF_RETURN_ALLOCATOR])+${LANES - 1}u)/${LANES}u);
+ writeArgs(ARGS_RETURNED,(atomicLoad(&control[GDF_RETURN_ALLOCATOR])+${LANES - 1}u)/${LANES}u);
  let free=bitcast<i32>(atomicLoad(&control[GDF_FREE_ALLOCATOR]));
  atomicStore(&control[GDF_FREE_ALLOCATOR],bitcast<u32>(max(free,0)));
 }
@@ -164,7 +177,7 @@ fn countersAt()->u32{return CONTROL_COUNTERS+clip.packed*COUNTERS_PER_CLIPMAP;}
  let index=flatIndex(id,n,${LANES}u);
  if(index<atomicLoad(&control[GDF_RETURN_ALLOCATOR])){
   let at=atomicAdd(&control[GDF_FREE_ALLOCATOR],1u);
-  lists[at]=lists[clip.maxPages+index];
+  lists[at]=lists[clips[0].maxPages+index];
  }
 }`,
   [

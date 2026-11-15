@@ -1,14 +1,16 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { viewState } from '../../frame/backend/state/viewState.ts'
 import type { PathTracingBlocks } from './blocks.ts'
 import type { CloudMapRefusal } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
 import type { createPathTracingGroups } from './encodeGroups.ts'
 import { newDenoiseState, releaseDenoise, type DenoiseState } from './encodeDenoise.ts'
 import type { PathTracingGpu } from './gpuState.ts'
-import { releasePathTracingRays } from './ownRays.ts'
+import { pathTracingRefused, releasePathTracingRays } from './ownRays.ts'
+import { hasRayTracing } from '../rays/sceneTrace/runtimeRays.ts'
 import type { PathTracingCounters, PathTracingRun } from './restart.ts'
 
-/** What the path tracer keeps of a runtime between images. */
+/** What the path tracer keeps of a view between images. */
 export interface PathTracingState {
   gpu?: PathTracingGpu
   gpuKey: string
@@ -44,13 +46,23 @@ export interface PathTracingState {
   denoise: DenoiseState
 }
 
-const states = new WeakMap<WebgpuPagesRuntime, PathTracingState>()
+/**
+ * Each view's path tracer, kept under the view's own key (`viewState`) and released with it: its accumulation, its resources sized to the
+ * view and its denoiser's history follow the camera and the size of the view that traced them, as the other histories do. One kept for
+ * the runtime was the run of every view drawn: a view beside the main one, another camera and another size, started it over at each of
+ * its images, and the main one's at each of its own — no view's samples ever reached their count, each drawn at every image for good.
+ */
+const states = viewState<PathTracingState>((state) => {
+  state.gpu?.destroy()
+  releaseDenoise(state.denoise)
+})
 
+/** The state of the view `rt` draws, made at its first image. */
 function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
-  let state = states.get(rt)
+  let state = states.get(rt.gpu)
   if (!state)
     states.set(
-      rt,
+      rt.gpu,
       (state = {
         gpuKey: '',
         bytes: 0,
@@ -68,7 +80,7 @@ function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
   return state
 }
 
-/** The state of `rt`'s path tracer on `device`: resources made on another device are of no use to this one, and are given back. */
+/** The state of the path tracer of the view `rt` draws, on `device`: resources made on another device are of no use to this one, and are given back. */
 export function stateOn(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = stateOf(rt)
   if (state.gpu && state.gpu.device !== device) {
@@ -81,18 +93,20 @@ export function stateOn(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return state
 }
 
-/** Whether a quiet view is drawn again for the path tracer: it has samples left to gather or a denoiser to run, or has yet to draw its first image. */
+/** Whether the quiet view `rt` draws is drawn again for the path tracer: its own run has samples left to gather or a denoiser to run, or
+ *  it has yet to draw its first image of a scene it can trace — one with acceleration structures, read or to come (`hasRayTracing`). A
+ *  scene with none it never traces: the view is lit as it is without the tracer, and rests. Nor while the device refuses the tracer its
+ *  own trace (`pathTracingRefused`) or its resources (`PathTracingState.refused`): a refusal changes nothing the view shows and wakes
+ *  nothing; the next image drawn for anything else asks again. */
 export function pathTracingAccumulating(rt: WebgpuPagesRuntime) {
-  if (!pathTracingOn(rt)) return false
-  const state = states.get(rt)
-  return !state?.run || state.accumulating
+  if (!pathTracingOn(rt) || pathTracingRefused(rt)) return false
+  const state = states.get(rt.gpu)
+  if (state?.refused) return false
+  return state?.run ? state.accumulating : hasRayTracing(rt)
 }
 
-/** Lets the path tracer's resources go, its own scene trace among them: the view is no more drawn by it. */
+/** Lets the path tracer's resources of the view `rt` draws go, and its own scene trace: the view is no more drawn by it. */
 export function releasePathTracing(rt: WebgpuPagesRuntime) {
-  const held = states.get(rt)
-  held?.gpu?.destroy()
-  if (held) releaseDenoise(held.denoise)
-  states.delete(rt)
+  states.release(rt.gpu)
   releasePathTracingRays(rt)
 }

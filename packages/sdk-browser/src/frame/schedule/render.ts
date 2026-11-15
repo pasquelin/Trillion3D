@@ -25,6 +25,9 @@ type Inputs = {
   /** The frame's one integration budget, opened before the cells and the arrivals spend it. */
   frameBudget: FrameClock
   drawFrame: () => void
+  /** The pages the engine still lacks asked, as a drawn frame asks them after its image
+   *  (`./draw.ts`, `createPageAsks`). */
+  askPages: () => void
   /** Fills the frame's metrics; returns the queue's numbers it read (`streamer.stats()`). */
   fillMetrics: () => ReturnType<PageStreaming['stats']>
   metricsScratch: FrameMetrics
@@ -37,28 +40,43 @@ type Inputs = {
  *  session so a caller can supply a session slice instead of every field it never touches. */
 type ExplorerRenderSession = Pick<ExplorerSession, 'scope' | 'diagnosticChannel' | 'diagnose'>
 
+/**
+ * The session's frame (`render`) and the frame it lives without its image (`live`). `render`: the
+ * pose, the guides that follow a node, the frame's streaming, the engine's draw — main view and the
+ * views beside it —, its metrics and its diagnostic. `live`, a frame of a session that does not draw
+ * (`SessionState.drawing`): the frame's streaming as `render` runs it, the pages the engine still
+ * lacks asked, the image still waiting for its slot put on the canvas and the programs its next
+ * image binds asked (`Engine.foreseeImage`): no image drawn, no view — the pages that land are
+ * installed, as ever —, no frame counted, no metrics; what the loop's frame is while its page covers
+ * the canvas.
+ */
 export function createExplorerRender(session: ExplorerRenderSession, inputs: Inputs) {
   const { scope, diagnosticChannel, diagnose } = session
   const { check, followCells, guides, state, engine, lookAtTarget, setPose } = inputs
   const { streaming, frameBudget, drawFrame, fillMetrics, metricsScratch, profiler } = inputs
+  // When the last frame's drain of the arrivals began, in its slot `[0]`: what `render` times it
+  // from, written in place, never a number a call returns.
+  const drained = new Float64Array(1)
+  // One integration budget per frame: the cells placed, then the arrivals drained, both outside the
+  // frame they would have lengthened; the engine's row records spend what is left.
+  const streamFrame = () => {
+    frameBudget.open()
+    try {
+      followCells?.()
+      drained[0] = cpuNow()
+      streaming.arrivals.drain()
+    } finally {
+      frameBudget.pause() // balanced on every path: the engine's own work spends none of it
+    }
+  }
   const render = (pose?: CameraPose): FrameMetrics => {
     check()
     const frameNumber = ++state.frame
     const start = cpuNow()
     if (pose) setPose(pose)
     guides?.follow() // no integration: it spends none of the budget
-    // One integration budget per frame: the cells placed, then the arrivals drained, both
-    // outside the frame they would have lengthened; the engine's row records spend what is left.
-    frameBudget.open()
-    let arrivalStart: number
-    try {
-      followCells?.()
-      arrivalStart = cpuNow()
-      streaming.arrivals.drain()
-    } finally {
-      frameBudget.pause() // balanced on every path: the engine's own work spends none of it
-    }
-    engine.cpuStep('arrivalsMs', msSince(arrivalStart))
+    streamFrame()
+    engine.cpuStep('arrivalsMs', msSince(drained[0]))
     // The engine draws and presents its own surface; an error is the caller's, never hidden.
     drawFrame()
     const stream = fillMetrics()
@@ -81,5 +99,11 @@ export function createExplorerRender(session: ExplorerRenderSession, inputs: Inp
     })
     return metricsScratch
   }
-  return render
+  const live = () => {
+    check()
+    streamFrame()
+    inputs.askPages()
+    engine.foreseeImage()
+  }
+  return { render, live }
 }

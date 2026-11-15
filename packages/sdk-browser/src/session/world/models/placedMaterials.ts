@@ -23,6 +23,7 @@ import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import type { ModelSession } from './modelJoin.ts'
+import { placeSource } from './modelJoinSteps.ts'
 import type { ModelDress, WorldModels } from './models.ts'
 import type { MaterialEntry } from '../materials/materials.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
@@ -154,10 +155,7 @@ async function join(
   try {
     if (!(await state.record(model.record))) return void state.refusedBy.add(variant)
     const find = primitiveFinder(state.models.drawsOf(model).primitives)
-    const primitive = find({ meshes: variant.mesh, primitives: variant.primitives })
-    const reason = !primitive
-      ? `no primitive for mesh ${variant.mesh}/${variant.primitives ?? 0}`
-      : await session.addPlacements!(variant, primitive)
+    const reason = await placeSource(session, find, variant)
     // The session it joined is gone: the next one opened with it.
     if (opening !== state.openings) return
     if (reason) refuse(reason)

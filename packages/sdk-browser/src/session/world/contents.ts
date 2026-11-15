@@ -9,6 +9,7 @@ import { createWorldBatches, type Seat } from './batches.ts'
 import { createWorldRanks } from './ranks.ts'
 import { createWorldModels } from './models/models.ts'
 import { createWorldPoses } from './poses/poses.ts'
+import type { Handed } from './poses/poseState.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
@@ -451,10 +452,11 @@ async function resolve(state: ContentsState, landed?: () => void) {
 const shownIn = ({ scene, assemblies }: ContentsState, mesh: Mesh) =>
   assemblies.owns(mesh) || rootedUnder(mesh, scene, true)
 
-/** Writes a seated mesh's world matrix and flag into its row. */
-function writeRow(state: ContentsState, mesh: Mesh) {
+/** Writes a seated mesh's world matrix and flag into its row; `handed`, the rows it was handed
+ *  over from, its instances followed there (`poses/poseSeat.ts`, `writeSeat`). */
+function writeRow(state: ContentsState, mesh: Mesh, handed?: Handed) {
   mesh.updateWorldMatrix(true, false)
-  state.poses.writeSeat(mesh, state.batches.seats.get(mesh)!, shownIn(state, mesh))
+  state.poses.writeSeat(mesh, state.batches.seats.get(mesh)!, shownIn(state, mesh), handed)
 }
 
 /**
@@ -515,7 +517,7 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
 /**
  * Each mesh given another batch is handed over to its new row once `session` draws it with the
  * pages the camera asks of it resident (`handMovesOver`), the meshes that left with others entering go once those draw
- * (`letLeaversGo`), and the batches the hand-overs emptied leave it (`letGoEmptied`). What joined
+ * (`letLeaversGo`), and the batches their last wearer left leave it (`letGoEmptied`). What joined
  * the session since its last image joins its cut first, as that image's entry would join it
  * (`PlacementGrowth.joinLanded`): a row is handed over in the image that follows its join. True
  * while a mesh waits on a frame.
@@ -679,10 +681,11 @@ function letModelGo(state: ContentsState, model: LoadedModel, session?: ModelSes
 }
 
 /**
- * The batches a hand-over emptied (`batches.emptied`), their join settled, leave the table
- * (`seats.ts`, `takeEmptied`) and `session` (`PlacementGrowth.releasePlacements`) — a mesh given
- * another material leaves its old batch of the same resource, whose records, classes and surface
- * the session holds no more —; the last of each resource leaves it with its pages, and the
+ * The batches the session holds that their last wearer left (`batches.emptied`) — handed over, gone
+ * from the world, a merged cell undone —, their join settled, leave the table (`seats.ts`,
+ * `takeEmptied`) and `session` (`PlacementGrowth.releasePlacements`) — a mesh given another
+ * material leaves its old batch of the same resource, whose records, classes and surface the
+ * session holds no more —; the last of each resource leaves it with its pages, and the
  * resource, which no session reads any more, is let go as a mesh leaving it lets it go (`cuts.ts`,
  * `release`): its pages' bytes and its triangles.
  */
@@ -714,19 +717,21 @@ function keepWornEntries(state: ContentsState) {
  * Each mesh given another batch is handed over to its new row once `session` draws it with the
  * pages the camera asks of it resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
  * the same write, its assemblies told the batch it now draws from, while one moves
- * (`batches.moving`). Counted on its frames' clock, `dt` since its last step (`stepSpan`). True
- * while one waits on a frame.
+ * (`batches.moving`). Its instances are followed from the rows it leaves, which the last drawn
+ * frame drew them at, before that write lets them go (`Handed`). Counted on its frames' clock,
+ * `dt` since its last step (`stepSpan`). True while one waits on a frame.
  */
 function handMovesOver(state: ContentsState, dt: number, session?: ModelSession) {
   const { batches } = state
-  const moved: Mesh[] = []
+  const moved: [Mesh, Seat | undefined][] = []
   const pages = session?.sourceResident,
-    asked = session?.sourceAsked
-  const waiting = batches.handOver((mesh) => moved.push(mesh), pages, dt, asked)
+    asked = session?.sourceAsked,
+    follow = session?.followPlacements
+  const waiting = batches.handOver((mesh, left) => moved.push([mesh, left]), pages, dt, asked)
   // The seats it held are no parent's links any more (`PoseComposer.epoch`).
   if (moved.length) state.seatEpoch++
-  for (const mesh of moved) {
-    writeRow(state, mesh)
+  for (const [mesh, left] of moved) {
+    writeRow(state, mesh, left && follow && { from: left, follow })
     state.assemblies.seated(mesh, batches.seats.get(mesh)!.batch)
   }
   return waiting

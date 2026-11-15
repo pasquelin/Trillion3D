@@ -138,18 +138,21 @@ async function createTargets(
 
 /**
  * The encoding of the pass, its uniform written first: the analysis of `inputs` drawn at `render`
- * (`[width, height]`), in the frames of `slices` (`planFrame`), through an `orthographic`
+ * (`[width, height]`), in the frames of `slices` (`planFrame`) — the shading rejection reading the
+ * colour of the history's last frame —, through an `orthographic`
  * projection or not, then the history update, which reads it and the history, writes the frame of
  * `slices.current` and, where the history is the display's size, the half-size image when `half`,
  * as `run` executes it (the pass's `execution` by default), and the resolve where the history is
  * larger than the display, which writes the half-size image when `half`. Returns the image
- * composition reads: the written colour, half-size image and display layers. A frame whose blends
- * carry no responsiveness or translucency reads the `standIns`.
+ * composition reads: the written colour, half-size image and display layers — where a diagnostic
+ * view is shown (`viewed`), the view's own target in place of the colour (`historyUpdate.ts`). A
+ * frame whose blends carry no responsiveness, translucency, layers' motion or distortion reads the
+ * `standIns`.
  */
 function createTaaEncoding(
   { analysis, update, history }: Pick<Targets, 'analysis' | 'update' | 'history'>,
   execution: TaaExecution,
-  standIns: { responsive: GPUTextureView; translucency: GPUTextureView },
+  standIns: Omit<ReturnType<typeof createStandIns>, 'destroy'>,
 ) {
   // The analysis, the update and the resolve follow one another: one compute pass unless timed.
   const steps = new ComputeRun()
@@ -162,13 +165,16 @@ function createTaaEncoding(
     work?: AnalysisWork,
     half = false,
     run: TaaExecution = execution,
+    viewed = false,
   ) => {
     if (!history.shape) throw new Error('TAA_TARGETS_MISSING')
     inputs.translucency ??= standIns.translucency
     inputs.responsive ??= standIns.responsive
+    inputs.layerMotion ??= standIns.layerMotion
+    inputs.distortion ??= standIns.distortion
     steps.begin(encoder)
-    analysis.encode(steps, inputs, render, orthographic, slices, work, run)
-    const output = update.encode(steps, inputs, slices, half, run)
+    analysis.encode(steps, inputs, render, orthographic, slices, history.frames, work, run)
+    const output = update.encode(steps, inputs, slices, half, run, viewed)
     steps.end()
     return output
   }
@@ -189,7 +195,7 @@ const layersOf = ({ filterHistory, resolve }: Targets) => ({
 })
 
 /** The pass's `ready`: whether every program of its chain is compiled (`chainReady`), each missing
- *  one asked, as `execution` runs it by default. */
+ *  one asked, as `execution` runs it by default; a diagnostic view's (`viewed`) never waited for. */
 function createChainReady(
   { analysis, update }: Pick<Targets, 'analysis' | 'update'>,
   execution: TaaExecution,
@@ -200,10 +206,11 @@ function createChainReady(
     work: AnalysisWork,
     half: boolean,
     run: TaaExecution = execution,
+    viewed = false,
   ) =>
     chainReady(
       ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
-      ...update.stages(inputs, half, run),
+      ...update.stages(inputs, half, run, viewed),
     )
 }
 
@@ -245,6 +252,9 @@ function passMembers(
     packed,
     filterHistory: targets.filterHistory,
     layers: layersOf(targets),
+    /** The bytes the diagnostic view's target made since last asked (`view`,
+     *  `historyTargets.ts`): what the frame's target bytes add. */
+    viewUncounted: history.uncounted,
     /** The shape the history of a display `width × height` is to have at the level of `knobs` and
      *  with `settings` (`historyShapeOf`), the last one asked returned while they stand. */
     wanted: createShapeMemo(device),

@@ -103,6 +103,9 @@ export type GpuBins = {
   /** Corners each instance launches, and instances a cluster takes at most (`drawBatches`). */
   corners: number
   perRow: number
+  /** The widest page they batch: the one they were made for, or a wider one found since to take the
+   *  same batches (`../../frame/render/visibleTables.ts`). */
+  maxCorners: number
   /** The image's options, sent when they changed. */
   write(options: BinOptions): void
   /** What a pass counts in zeroed, before its compute pass. */
@@ -229,8 +232,9 @@ function encodeBinPass(
  * The bins for a list of `cap` visible clusters on `stages`: the work buffer the decode, the bins and
  * the deformation share (`../decode/contract.ts`), the hardware raster's instances, commands and slot
  * offsets (`GpuBins`), and the uniform. `maxCorners` is the catalogue's widest page, which fixes the
- * instances' batches (`drawBatches`). Made again when the list's room or the layers change; nothing
- * of an image is held in them across images.
+ * instances' batches (`drawBatches`). Made again when the list's room, the layers or the batches of
+ * the widest page change — a wider one joined (`../../frame/render/visibleTables.ts`); nothing of an
+ * image is held in them across images.
  */
 export function createGpuBins(
   device: GPUDevice,
@@ -258,6 +262,7 @@ export function createGpuBins(
     slots,
     corners,
     perRow,
+    maxCorners,
     write(options) {
       words[at.softwareSlots] = options.softwareSlots ? 1 : 0
       for (let k = 0; k < words.length; k++)

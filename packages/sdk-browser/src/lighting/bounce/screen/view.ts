@@ -1,5 +1,5 @@
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import { ledgerAdmitted } from '../../../gpu/core/deviceLedger.ts'
+import { ledgerAdmitted, type HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { LitListResources } from '../../reflections/hitLighting/listPasses.ts'
@@ -10,10 +10,12 @@ import { createScreenProbeParams } from './params.ts'
 import {
   createScreenProbeResources,
   screenProbeBytes,
+  youngWordsBytes,
   type ScreenProbeResources,
 } from './resources.ts'
 import {
   atlasFits,
+  SCREEN_PROBE_FORMATS as F,
   geometryOfTile,
   screenProbeGeometry,
   type ScreenProbeGeometry,
@@ -51,7 +53,7 @@ export interface ScreenProbeView {
   previousInverse: Float64Array
   /** The geometry of the image drawn in the targets, at the tile they were made with: remade where the drawn size moved. */
   image?: ScreenProbeGeometry
-  /** What the lighting reads this image: the history the temporal pass wrote; none where the image cast no probe. */
+  /** What the lighting reads this image: the history the temporal pass wrote, the young history's filtered words laid over it where it set them aside; none where the image cast no probe. */
   indirect: GPUTextureView | undefined
   /** The same words of every closure, one layer each (the first closure's in layer 0), where the view holds several: what the lighting reads of a closure past the first; none for one. */
   indirectClosures: GPUTextureView | undefined
@@ -61,7 +63,11 @@ export interface ScreenProbeView {
   shortRangeGiClosures: GPUTextureView | undefined
   /** The hit lighting's lists and radiance (`hitLitStage.ts`), made on the first image that lights the rays' hits where they stand and sized for every ray of the view; none before, and none while the option is off or refused. */
   hitLit?: LitListResources
-  /** Bytes the resources hold, the hit lighting's included. */
+  /** The young history's filtered words, admitted on their own after the probes (`admitYoungWords`): none while the budget refuses them —
+   *  the probes are then drawn without the young history's filter —, and whether that refusal was said. */
+  young?: HeldAllocation
+  youngSaid?: boolean
+  /** Bytes the resources hold, the hit lighting's and the young history's included. */
   readonly bytes: number
   /** Gives the resources back, destroyed once the image that names them is submitted (`retire`). */
   dispose(): void
@@ -69,7 +75,7 @@ export interface ScreenProbeView {
 
 /** What the resources depend on in the settings, once a settings object: exactly what `createScreenProbeResources` and the geometry it is made
  *  at (`geometryOfTile`) read — whether the level casts, the tile, the adaptive probes and their share of the rows, the tracing and gather sides,
- *  the levels of the gather, the irradiance's format, the temporal filter of the probes, the extra ambient occlusion, the occlusion's reduction,
+ *  the levels of the gather, the irradiance's format, the extra ambient occlusion, the occlusion's reduction,
  *  the integration's, whether its tiles are classified and the occlusion's bent normal —, so that two views of the same shape agree on it. What only the kernels read (the occlusion's pyramid and power) is
  *  in their own key (`shapeKey`) and does not remake the view. */
 const keys = new WeakMap<ScreenProbeSettings, string>()
@@ -86,7 +92,6 @@ function settingsKeyOf(settings: ScreenProbeSettings) {
         settings.gatherResolution,
         settings.gatherMips,
         settings.irradianceFormat,
-        settings.temporalFilterProbes,
         settings.extraAo,
         settings.occlusionDownsample,
         settings.integrateDownsample,
@@ -137,10 +142,11 @@ function makeView(
     shortRangeGi: undefined,
     shortRangeGiClosures: undefined,
     get bytes() {
-      return base + (view.hitLit?.bytes ?? 0)
+      return base + (view.hitLit?.bytes ?? 0) + (view.young?.bytes ?? 0)
     },
     dispose() {
       retire(device, allocator)
+      view.young?.dispose()
       if (view.ranks) retire(device, view.ranks)
       view.hitLit?.dispose()
     },
@@ -183,4 +189,41 @@ export function ensureScreenProbeView(
     make: () => makeView(device, size, settings, capacity, closures),
   })
   return { view: value, why }
+}
+
+/**
+ * THE YOUNG HISTORY'S FILTERED WORDS of `view` (16 bytes a pixel of the targets), admitted on their own after the probes (`ledgerAdmitted`):
+ * held once granted, laid in place of the stand-in the resources hold, every closure's, the groups made again over them. Refused, the probes
+ * are drawn without the young history's filter — the temporal pass sets no pixel aside (`ScreenProbeImage.youngHistory`); the occlusion's own
+ * count stays, so near a moving object its history is not cut as before the young history —, the view of the history's frames shows the
+ * bounced light meanwhile, the refusal said once
+ * (`say`), and they are asked again at the next image: granted later, they come in with no cut of the history. Answers whether they are held.
+ */
+export function admitYoungWords(
+  view: ScreenProbeView,
+  device: GPUDevice,
+  say: (why: string) => void,
+) {
+  if (view.young) return true
+  const { width, height } = view.resources.geometry
+  const { value, why } = ledgerAdmitted(device, {
+    asked: youngWordsBytes(view.resources.geometry),
+    what: "the screen probes' young history",
+    make: () => {
+      const allocator = gpuAllocator(device, 'Trillion3D screen probes young history')
+      return { allocator, words: allocator.texture('young words', [width, height], F.history) }
+    },
+  })
+  if (!value) {
+    if (!view.youngSaid)
+      say(`${why}: the screen probes are drawn without their young history's filter`)
+    view.youngSaid = true
+    return false
+  }
+  const { allocator, words } = value
+  view.young = { bytes: allocator.bytes(), dispose: () => retire(device, allocator) }
+  view.resources.youngWords = words
+  for (const set of view.resources.closures?.sets ?? []) set.youngWords = words
+  view.groups = undefined
+  return true
 }

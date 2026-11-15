@@ -54,6 +54,8 @@ test('the fragments are kept in slots then a pool, sorted by key in the combinat
   assert.ok(sorted.includes('oitAdd(pixel,f,vec2u(in.words.w,in.words.x&65535u))'))
   assert.match(sorted, /@location\(7\) @interpolate\(flat\) words:vec4u/)
   assert.ok(sorted.includes('out.words.w=(vertexIndex>>uni.vertexShift)+instance;'))
+  // A program that does not sort per pixel has no fourth word: its layers' motion pass takes each
+  // point's place in the last image from the vertex stage (`vsMoved`), not an item's rank.
   assert.match(blendShader({}), /@location\(7\) @interpolate\(flat\) words:vec3u/)
   assert.ok(!blendShader({}).includes('out.words.w'))
   // Additive layers let one minus their opacity through, as the others do.
@@ -69,8 +71,16 @@ test('the fragments are kept in slots then a pool, sorted by key in the combinat
 
 test('a fragment that covers no sample adds nothing, and no backtick is in the programs', () => {
   const sorted = blendShader({}, { oit: true })
-  assert.ok(sorted.includes('@builtin(sample_mask) covered:u32'))
-  assert.ok(sorted.includes('if(covered!=0u&&alpha>OIT_OPACITY_THRESHOLD'))
+  // A helper invocation's stores and atomics are none in WGSL: the stage spends no sample mask, which
+  // would be its seventeenth inter-stage variable with two extras (`interStage.test.ts`).
+  assert.ok(
+    sorted.includes(
+      '@fragment fn fsBlendOit(in:VSOut,@builtin(front_facing) front:bool)->BlendOut{',
+    ),
+  )
+  assert.ok(
+    sorted.includes('if(alpha>OIT_OPACITY_THRESHOLD&&in.position.z>=oitSceneDepth(pixel)){'),
+  )
   // The spill is summed by atomic adds, six sums and a flag word; nothing is stored whole, so nothing depends on the order.
   assert.equal(sorted.split('atomicAdd(&oit[header+word],step)').length - 1, 1)
   assert.equal(sorted.split('oitSpillAdd(header,').length - 1, 6)

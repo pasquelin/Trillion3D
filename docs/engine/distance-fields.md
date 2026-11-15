@@ -100,6 +100,17 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
   clipmaps; update regions to page tiles and culling cells; placements culled to cells; pages
   allocated and returned; pages composited (voxel = nearest placement distance within the influence
   range, a byte over twice the range; under a movable page, the nearer of it and the static page).
+  Each stage is one dispatch for every clipmap the pass updates: the pass binds their blocks as one
+  array, their tiles share one list, each naming its clipmap (`clipmapCommonWgsl.ts`, `takeTile`),
+  and a mip step stacks every clipmap's box along its third axis (`mipRows`). A list's dispatch
+  runs in whole rows of 65,535 workgroups, so a stage that reads it stops at its count, written at
+  the head of the tiles (`LISTED`, `gdfListedGroup`): past it lie words an earlier pass left.
+  - A clipmap follows the camera at its turn (`updateFrequency`: the slab its step uncovered); the
+    regions placements named are composited at once in every clipmap they reach, where it stands,
+    whatever its turn (`planHeld`), so a ray leaving a moving placement never meets the place it
+    left. An update that leaves a clipmap where it stood propagates the coarse mip only over the
+    voxels its pages can change (`mipBoxOf`: the regions grown by the influence range, a page and the
+    five propagation steps); a step or a whole composite propagates it whole.
   - While rays march (`traced`): coverage of composited pages (`coverageWgsl.ts`: 4 × 4 × 4
     lattice, one thread per second voxel; a voxel reached by a mostly two-sided placement and by no
     other within four voxels has coverage 0, else 1, written to the coverage atlas; one such voxel

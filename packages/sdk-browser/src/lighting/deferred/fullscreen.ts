@@ -298,8 +298,12 @@ export const started = <P>(pipeline: PreparedPipeline<P>) => pipeline.start()
 type LayoutNode = { next: WeakMap<GPUBindGroupLayout, LayoutNode>; layout?: GPUPipelineLayout }
 const layoutRoots = new WeakMap<GPUDevice, LayoutNode>()
 /** The pipeline layout of the bind group layouts `bind`, group by group: made once for a list,
- *  shared by every pipeline on it. */
-export function pipelineLayoutOf(device: GPUDevice, bind: readonly GPUBindGroupLayout[]) {
+ *  shared by every pipeline on it, named `label` where its first asker names it. */
+export function pipelineLayoutOf(
+  device: GPUDevice,
+  bind: readonly GPUBindGroupLayout[],
+  label?: string,
+) {
   let node: LayoutNode = layoutRoots.get(device) ?? { next: new WeakMap() }
   layoutRoots.set(device, node)
   for (const group of bind) {
@@ -307,7 +311,10 @@ export function pipelineLayoutOf(device: GPUDevice, bind: readonly GPUBindGroupL
     node.next.set(group, child)
     node = child
   }
-  return (node.layout ??= device.createPipelineLayout({ bindGroupLayouts: [...bind] }))
+  return (node.layout ??= device.createPipelineLayout({
+    ...(label ? { label } : {}),
+    bindGroupLayouts: [...bind],
+  }))
 }
 
 /** The descriptor of a fullscreen-triangle pipeline on one bind group layout or one per group, at

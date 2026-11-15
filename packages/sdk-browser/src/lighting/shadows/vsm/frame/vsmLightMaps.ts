@@ -58,9 +58,16 @@ export function castingCount(lights: readonly VsmFrameLight[]) {
   return count
 }
 
-/** What the frame's masks are made for (`VsmMaskNeeds`): a layer for each sun it shadows; by the path of the local lights
- *  (`shadowOnePassProjection`), the most local lights a pixel keeps (`shadowOnePassProjectionMaxLightsPerPixel`) or a layer
- *  for each shadowed local light, up to `PER_LIGHT_MASK_LAYERS`. */
+/** Whether the suns trace no ray (`shadowRayCountDirectional` 0): their filtered read holds no penumbra of their disk, which
+ *  the screen spreads from the occluder's distance of each (`../denoise/penumbraWgsl.ts`), kept in their mask past their
+ *  shares (`VsmMaskNeeds.occluders`). */
+export const vsmSunOccluders = (rt: Parameters<typeof readShadowSetting>[0]) =>
+  readShadowSetting(rt, 'shadowRayCountDirectional') === 0
+
+/** What the frame's masks are made for (`VsmMaskNeeds`): a layer for each sun it shadows, and one for its occluder's distance
+ *  where the suns trace no ray (`vsmSunOccluders`); by the path of the local lights (`shadowOnePassProjection`), the most local
+ *  lights a pixel keeps (`shadowOnePassProjectionMaxLightsPerPixel`) or a layer for each shadowed local light, up to
+ *  `PER_LIGHT_MASK_LAYERS`. */
 export function maskNeedsFor(
   rt: WebgpuPagesRuntime,
   lights: readonly VsmFrameLight[],
@@ -74,6 +81,7 @@ export function maskNeedsFor(
     }
   return {
     suns,
+    occluders: vsmSunOccluders(rt),
     onePass: shadowsOnePass(rt),
     localLights: readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel'),
     perLightLayers: Math.min(locals, PER_LIGHT_MASK_LAYERS),
@@ -94,8 +102,8 @@ export function renderViewBound(lights: readonly VsmFrameLight[], limit: number)
       casting[count++] = { kind, count: kind === 'directional' ? sunLevelsOf(entry) : undefined }
     }
   casting.length = count
-  const { list, mostMaps, mostMips } = vsmViewPasses(casting, limit)
-  return { lights: count, raster: { mostMaps, mostMips, passes: list.length } }
+  const { count: passes, mostMaps, mostMips } = vsmViewPasses(casting, limit)
+  return { lights: count, raster: { mostMaps, mostMips, passes } }
 }
 
 /** The clipmap maps the frame's suns take at most, the receiver cover's size: those of `least`

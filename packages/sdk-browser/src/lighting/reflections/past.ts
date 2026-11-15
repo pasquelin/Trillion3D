@@ -30,7 +30,17 @@ export const REFLECTION_VECTORS_WGSL = wgslBlock(
  * `reflectionPastTexel`: the texel of the lit image the place lies in, held within it. `reflectionPastAgrees`: whether the depth the last image kept at that
  * texel (`reflectionDepthHistory`, written after each image's trace, `keepDepth`; this image's own where the one held is not
  * the last image's, `ReflectionView.traced.y`) lies from the depth the place is expected at, `z`, by less than `thickness` (the setting's,
- * `ReflectionView.historyThickness`) times a share from a half to twice by `noise`: the hit then lands on what the last image showed there.
+ * `ReflectionView.historyThickness`) times a share from a half to twice by `noise`: the hit then lands on what the last image showed there
+ * (`reflectionKeptAgrees`, the same test at any texel).
+ * `reflectionPastShown`: the texel of the last image whose light the hit takes, and whether the last image showed the hit's surface there — the
+ * texel the place lies in where it agrees, else, of its eight neighbours that agree, the one whose centre lies nearest the place; none where
+ * none of the nine does (hidden, or moved). The images are drawn at the antialiasing's sub-pixel jitter, each at its own: a surface a pixel
+ * or two across covers other pixels from one image to the next, and the pixel this image's march met it in may hold, in the last, what lies
+ * beside it, while the last image shows the surface a pixel off. Refused there, the hit's light was lost — black where no scene trace takes
+ * the ray — in the images whose jitter moved the surface's edge, and a small bright thing reflected under the jitter lost most of its light
+ * (the floor's bulbs of `reflection-under-jitter.gpu.ts`). Where the texel agrees, as every texel of a still view drawn without a jitter
+ * does, it is the one read, as before. Costs nothing there; a hit whose texel disagrees reads up to eight more kept depths and, where one
+ * agrees, its light.
  * `reflectionKeptDepth`: the depth an image keeps at a pixel, and stands in with where the one held is not the last image's — the depth the march
  * walks (`hizFrontDepth`): the opaque depth, and the nearest transparent surface's folded over it where the image folds it in
  * (`hizFoldTransparents`), as the lit image shows that surface there. A pane the march met is a surface the last image showed: measured against the
@@ -59,11 +69,32 @@ fn reflectionPastTexel(past:ScreenPast)->vec2i{
 }
 /** The depth this image shows at pixel \`p\`, which a hit landing there is measured against: the one the march walks. */
 fn reflectionKeptDepth(p:vec2i)->f32{return hizFrontDepth(p);}
+fn reflectionKeptAgrees(at:vec2i,z:f32,noise:f32,thickness:f32)->bool{
+ let kept=select(reflectionKeptDepth(at),textureLoad(reflectionDepthHistory,at${stored ? '' : ',0'}).r,reflectionView.traced.y!=0u);
+ return abs(kept-z)<thickness*mix(0.5,2.0,noise);
+}
 fn reflectionPastAgrees(past:ScreenPast,noise:f32,thickness:f32)->bool{
  if(!past.valid){return false;}
+ return reflectionKeptAgrees(reflectionPastTexel(past),past.z,noise,thickness);
+}
+struct ReflectionShown{texel:vec2i,shown:bool,}
+fn reflectionPastShown(past:ScreenPast,noise:f32,thickness:f32)->ReflectionShown{
  let at=reflectionPastTexel(past);
- let kept=select(reflectionKeptDepth(at),textureLoad(reflectionDepthHistory,at${stored ? '' : ',0'}).r,reflectionView.traced.y!=0u);
- return abs(kept-past.z)<thickness*mix(0.5,2.0,noise);
+ var found=ReflectionShown(at,reflectionPastAgrees(past,noise,thickness));
+ if(found.shown||!past.valid){return found;}
+ let last=vec2i(reflectionView.radiance.xy)-vec2i(1);
+ var nearest=1e30;
+ for(var k=0;k<9;k++){
+  let n=at+vec2i(k%3-1,k/3-1);
+  if(k==4||any(n<vec2i(0))||any(n>last)){continue;}
+  let gap=vec2f(n)+vec2f(0.5)-past.pixel;
+  let d=dot(gap,gap);
+  if(d<nearest&&reflectionKeptAgrees(n,past.z,noise,thickness)){
+   nearest=d;
+   found=ReflectionShown(n,true);
+  }
+ }
+ return found;
 }
 /** The depth this image shows (\`reflectionKeptDepth\`), kept for the next image's hits (\`reflectionDepthHistory\`): a thread a pixel. */
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})

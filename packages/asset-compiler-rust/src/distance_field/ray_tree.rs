@@ -22,7 +22,7 @@
 use crate::hlod::flatten::bake::tree::Tree;
 use crate::ray_tracing::abi::{RAY_TRACING_LEAF_TRIANGLES, RAY_TRACING_WIDTH};
 use crate::ray_tracing::bvh::{build, Item, BINARY_NODE_BYTES};
-use crate::ray_tracing::wide::{collapse, Slot, WideNode};
+use crate::ray_tracing::wide::{collapse, Opening, Slot, WideNode};
 use rayon::prelude::*;
 use trillion3d_math::geometry::aabb::aabb_of_f32;
 use trillion3d_math::geometry::triangle::triangle_cross;
@@ -153,7 +153,7 @@ impl RayTree {
         let items: Vec<Item> = (triangles.par_iter())
             .map(|triangle| item(triangle, directions, bound))
             .collect();
-        let wide = collapse(&build(&items, false));
+        let wide = collapse(&build(&items, false), Opening::Widest);
         Self {
             directions: directions.to_vec(),
             bound,

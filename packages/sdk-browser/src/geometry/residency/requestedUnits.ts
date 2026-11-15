@@ -23,9 +23,10 @@ export type KeptOptions = {
   /** True for a key of the root cover; its holders per key (`./sets.ts`, `bootstrapKey`). */
   covers: (key: number) => boolean
   coverHolders: Uint8Array
-  /** The catalogue's keys: a source added files its pages, and a streaming page's parents may
+  /** The keys the catalogue filed in all (`WebgpuPageTracking.filed`): a source added files its
+   *  pages — a key a compaction gave back taken again too —, and a streaming page's parents may
    *  follow (`./queueHold.ts`, `createUnitParents`). */
-  keyCount: () => number
+  filed: () => number
   /** Calls `follow` with each key that joins (`on`) or leaves the root cover from now on. */
   followCover: (follow: (key: number, on: boolean) => void) => void
   closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'renumber'>
@@ -225,7 +226,7 @@ export function createRequestedUnits(o: KeptOptions) {
     k.pageKeys.cover(key, on)
     k.moved = true
   })
-  let keys = 0
+  let filed = -1
   return {
     /** The pages the readbacks' requests `lists` and the prefetches `asking` name this update:
      *  the requested streaming pages follow. */
@@ -240,8 +241,8 @@ export function createRequestedUnits(o: KeptOptions) {
       }
       k.leftCount = 0
       // A key filed since may give a streaming page another parent: walked again.
-      if (k.moved || keys !== o.keyCount()) walkRequested(k)
-      keys = o.keyCount()
+      if (k.moved || filed !== o.filed()) walkRequested(k)
+      filed = o.filed()
     },
     /** The streaming pages requested, in the walk's order: read up to `count`. */
     get keys() {

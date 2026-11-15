@@ -7,6 +7,7 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { awayCamera } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { holdsImage } from './slot.ts'
+import { drawsApartWebgpuFrame } from './interactiveFrame.ts'
 import { slottedQuad } from './slot.fixture.ts'
 
 test('a paced frame drawn through the composition takes no canvas texture: the loop puts its image on the canvas at its slot', async () => {
@@ -64,4 +65,18 @@ test('an owed image whose present throws still has the frame held behind it sent
   assert.ok(!holdsImage(rt), 'the held frame sent whatever the present threw')
   assert.equal(rt.run.gpuFramesInFlight, sent + 1, 'its work on the device')
   assert.equal(rt.timing.frameEncoder, undefined, 'its encoder settled')
+})
+
+test('a tick that puts a paced image on the canvas has its frame drawn apart, after it; one that puts none draws at once', async () => {
+  const { rt, tick } = await slottedQuad(2)
+  tick(0, false)
+  assert.equal(drawsApartWebgpuFrame(rt), false, 'nothing on the canvas at refresh 0')
+  renderWebgpuPages(rt, awayCamera())
+  tick(1, false)
+  assert.equal(drawsApartWebgpuFrame(rt), false, 'its image owed at refresh 2, none put on at 1')
+  renderWebgpuPages(rt, camera())
+  // The device ran both images: the loop begins a frame at refresh 2 (`deviceSaturated`).
+  rt.run.gpuFramesInFlight = 0
+  assert.equal(tick(2, false).length, 1, 'the owed image on the canvas at refresh 2')
+  assert.ok(drawsApartWebgpuFrame(rt), 'the frame of refresh 2 drawn after it')
 })

@@ -138,8 +138,9 @@ test("a world of any size is traced by one dispatch, its tables at the culling's
     { nodes: culling.nodes, frames: culling.frames, worlds: culling.worlds, tree: culling.tree },
     "the four record tables, each at the culling's binding",
   )
-  // The trace's own group: its uniform, then its three storage buffers.
-  assert.equal([...gpu.bindGroups.at(-1)!.entries].length, 4)
+  // The trace's own group: its uniform, then its four storage buffers — the answers, the indices, the positions and the placements,
+  // whose coplanar layers the walk lifts its distances by (`rqLift`).
+  assert.equal([...gpu.bindGroups.at(-1)!.entries].length, 5)
   queue.dispose()
 })
 

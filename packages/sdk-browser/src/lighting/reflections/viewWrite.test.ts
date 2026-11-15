@@ -149,3 +149,95 @@ test('the tile jitter turns with the engine’s frame index itself, not the peri
   write(frame, held)
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 2], 14)
 })
+
+test('the view says whether the image is still and whether anything in it moves by itself, the velocity stage’s words: a bit each, none unsaid', () => {
+  const { sent, write, held, frame } = stillView({ still: true })
+  write(frame, held)
+  // Still, so nothing moves by itself: both bits.
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 3)
+  frame.still = false
+  write(frame, held)
+  assert.equal(
+    sent.bits[REFLECTION_VIEW_AT.temporal + 3],
+    0,
+    'in motion, movers unsaid: they may move',
+  )
+  frame.movers = false
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 2, 'the camera alone moved')
+  frame.movers = true
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0, 'something moves by itself')
+  const unsaid = stillView({})
+  unsaid.write(unsaid.frame, unsaid.held)
+  assert.equal(unsaid.sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0)
+})
+
+test('the view says whether a see-through surface moves by itself, a bit of its own: none, though something else moves, its third (#1598)', () => {
+  const { sent, write, held, frame } = stillView({})
+  frame.movers = true
+  frame.layerMovers = false
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 4, 'a car drives, no pane moves')
+  frame.layerMovers = true
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0, 'a pane moves')
+  frame.layerMovers = false
+  write(frame, held)
+  frame.layerMovers = undefined
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0, 'unsaid: one may')
+})
+
+test('the view says whether the layers’ motion the last image drew is their own at this image’s pixels, its fourth bit, beside the third (#1598)', () => {
+  const { sent, write, held, frame } = stillView({})
+  frame.movers = true
+  frame.layerMovers = true
+  frame.layersOwn = true
+  write(frame, held)
+  assert.equal(
+    sent.bits[REFLECTION_VIEW_AT.temporal + 3],
+    8,
+    'a car’s window drives, the camera stands',
+  )
+  frame.layerMovers = false
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 12, 'and no pane moves')
+  frame.layersOwn = false
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 4, 'the camera moved')
+  frame.layersOwn = true
+  write(frame, held)
+  frame.layersOwn = undefined
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 4, 'unsaid: none')
+})
+
+test('the view carries the inverse of the lit image’s view-projection, whose third column is the last eye as a homogeneous point', () => {
+  // The last image seen from (1.5, 3.5, 10), looking down −z.
+  const projection = perspectiveProjection(new Float64Array(16), 60, 2, 0.1, 1)
+  const eye = [1.5, 3.5, 10]
+  const lastViewProjection = projection.slice()
+  for (let row = 0; row < 4; row++)
+    lastViewProjection[12 + row] =
+      projection[12 + row]! - eye.reduce((sum, e, k) => sum + projection[4 * k + row]! * e, 0)
+  const { sent, write, frame } = stillView({})
+  write(frame, heldImage({ valid: true, viewProjection: lastViewProjection, size: [64, 32] }))
+  const at = REFLECTION_VIEW_AT.radianceInverse
+  const inverse = [...sent.words.slice(at, at + 16)]
+  // The inverse times the view-projection is the identity, to the precision of the words (single floats near 100).
+  for (let column = 0; column < 4; column++)
+    for (let row = 0; row < 4; row++) {
+      const value = [0, 1, 2, 3].reduce(
+        (sum, k) => sum + inverse[4 * k + row]! * lastViewProjection[4 * column + k]!,
+        0,
+      )
+      assert.ok(Math.abs(value - (row === column ? 1 : 0)) < 1e-4, `${row} ${column}: ${value}`)
+    }
+  // Its third column, divided by its w: the eye.
+  const third = inverse.slice(8, 12)
+  third.slice(0, 3).forEach((v, k) => assert.ok(Math.abs(v / third[3]! - eye[k]!) < 1e-4, `${k}`))
+  // None held: none (zero), never a stale inverse.
+  write(frame, heldImage({}))
+  assert.deepEqual([...sent.words.slice(at, at + 16)], new Array(16).fill(0))
+})

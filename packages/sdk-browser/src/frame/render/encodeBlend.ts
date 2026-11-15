@@ -282,7 +282,10 @@ function drawLayers(
     if (!active) continue
     // The late layers draw into their own targets, which the draws read as the translucency target; under the water there are none.
     if (at === 2 && !before) gpu.translucency = main!.late
-    if (contract && !traced) drawBlendPass(rt, device, encoder, contract, blendState.drawViews[at])
+    // The draw whose translucency the temporal pass reads (the middle one, after the water) draws the
+    // layers' motion it follows.
+    if (contract && !traced)
+      drawBlendPass(rt, device, encoder, contract, blendState.drawViews[at], at === 1 && !before)
     if (tone) drawParticles(rt, encoder, tone, only || undefined)
     gpu.translucency = main
     if (at === 0 || before) {

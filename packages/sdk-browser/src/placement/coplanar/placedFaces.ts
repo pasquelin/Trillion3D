@@ -55,7 +55,7 @@ const E_ORIGIN = 0,
 export const GRID_LEVELS = 64
 const LEVEL_FINEST = -20
 /** One plane: normals within this on each axis, offsets within the larger tolerance of the two (`sameOffset`). */
-export const SAME_NORMAL = 2 ** -18
+const SAME_NORMAL = 2 ** -18
 /** Offsets of one plane: within this share of their distance from the world's origin, at least a micrometre, at most
  *  `SAME_OFFSET_MOST`, a millimetre. */
 const SAME_OFFSET_SHARE = 2 ** -20,

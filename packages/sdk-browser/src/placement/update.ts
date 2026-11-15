@@ -20,13 +20,15 @@ export const MOVE_NONE = 0,
 
 /** A root that reads a row, its rank among the roots the cut walks, and the owner its row had at
  *  the last follow (`PlacementRows.sources`). */
-type RowRoot<T> = { root: ClusterRoot<T>; rank: number; owner?: object | null }
+export type RowRoot<T> = { root: ClusterRoot<T>; rank: number; owner?: object | null }
 
 /** The roots of each instance buffer, by row: built once per root list, which a session keeps. */
 const indexes = new WeakMap<readonly object[], Map<PlacementRows, RowRoot<unknown>[]>>()
 const NO_ROOTS: readonly RowRoot<unknown>[] = []
 
-function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
+/** The root that reads each row of `rows`, by row — none at a row no root reads —: the index the
+ *  session's root list holds, read at once. */
+export function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
   let index = indexes.get(roots)
   if (!index) {
     index = new Map()
@@ -51,6 +53,21 @@ function followDrawDistance(root: ClusterRoot<unknown>) {
   if (sameDrawDistanceAt(rows.drawDistance, index, root.drawDistance)) return false
   root.drawDistance = rowDrawDistance(root.placement!)
   return true
+}
+
+/** Whether `entry`'s row was seated on another mesh since its last follow, `seated` its owner now:
+ *  the owner kept for the next (`RowRoot.owner`). A row re-seated renames its root (`rootSource`):
+ *  the roots' index by node, `owner`'s, is built again at its next read. */
+function followOwner<T>(
+  entry: RowRoot<T>,
+  seated: object | null,
+  owner?: { rootIndex: NodeIndex },
+) {
+  if (entry.owner === seated) return false
+  const reseated = entry.owner !== undefined
+  entry.owner = seated
+  if (owner) owner.rootIndex.revision++
+  return reseated
 }
 
 /** `root` an instance of the assembly its row names now (`PlacementRows.rootParent`): true when the
@@ -91,7 +108,8 @@ export const forgetRowRoots = (roots: readonly object[]) => {
  * casting is not made a moving caster for it. `follow` names each root that reads a written row,
  * and whether the distances it is drawn at changed: its world goes up with the next send
  * (`moveRootRows`), the shadow pages it casts into are drawn again where they did, and whether its row was seated on another mesh since
- * (`reseated`: another primitive, which arrives anew). A row of the range left where it stands — a
+ * (`reseated`: another primitive, which arrives anew) or was parked till now (`shown`: no frame drew
+ * it since). A row of the range left where it stands — a
  * pose written again unchanged, a row between two written ones — moves nothing. A row re-seated on another mesh raises the
  * revision of `owner`'s index of the roots by node (`../frame/render/movedNode.ts`); `owner`'s sparse sets of the roots the views may not
  * draw hear each root settled (`../frame/render/viewHidden.ts`). Returns whether a drawn root moved, was shown or
@@ -105,7 +123,7 @@ export function followPlacementRows<T>(
   to: number,
   flip?: (rank: number, root: ClusterRoot<T>) => void,
   posed?: (rank: number, world: ArrayLike<number>) => number,
-  follow?: (rank: number, distant: boolean, reseated: boolean) => void,
+  follow?: (rank: number, distant: boolean, reseated: boolean, shown: boolean) => void,
   owner?: { rootIndex: NodeIndex; viewHidden: ViewHidden },
 ) {
   const list = rowRoots(roots, rows)
@@ -115,14 +133,7 @@ export function followPlacementRows<T>(
     const entry = list[index]
     if (!entry) continue
     const { root, rank } = entry
-    // A row re-seated on another mesh renames its root (`rootSource`): the roots' index by node,
-    // their owner's, is built again at its next read.
-    const seated = rows.sources?.[index] ?? null
-    const reseated = entry.owner !== undefined && entry.owner !== seated
-    if (entry.owner !== seated) {
-      entry.owner = seated
-      if (owner) owner.rootIndex.revision++
-    }
+    const reseated = followOwner(entry, rows.sources?.[index] ?? null, owner)
     const cast = markCasting(root, rowCasting(root.placement!), rank)
     // Its distances and its parent too: written before the flip that hands them to the cut.
     const distant = followDrawDistance(root),
@@ -136,7 +147,7 @@ export function followPlacementRows<T>(
       parked = !!root.parked
     // Its world moved before the followers read it: the box they stale is where it stands now.
     worldMoved(root, rank)
-    follow?.(rank, distant, reseated)
+    follow?.(rank, distant, reseated, wasParked && !parked)
     // Its rows and box follow the row all the same; a root without a box, or parked before and
     // after, draws nothing that moved.
     if (move === MOVE_NONE && !cast && !distant && !parented && !flipped && !reseated) continue

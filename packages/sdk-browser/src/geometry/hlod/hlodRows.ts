@@ -1,9 +1,14 @@
 /**
  * THE ROWS OF EACH HLOD CELL'S INSTANCED ACTOR: the objects that stand as themselves in an actor
  * (`WorldRoots.rows`, `hlod/chain/builds/instanced.rs`) — every object of an instanced layer, those
- * marked so of any other — are no pages of the world DAG but their source meshes placed again:
- * each a row of its mesh at its world matrix, on the very rows the cells place
- * (`../partition/placements.ts`, `placeActor`), drawn by the mesh's own pages, nothing copied.
+ * marked so of any other, every object that moves — are no pages of the world DAG but their source
+ * meshes placed again: each a row of its mesh at its world matrix, on the very rows the cells place
+ * (`../partition/placements.ts`, `placeActor`), drawn by the mesh's own pages, nothing copied. An
+ * object that moves hangs where its cell row does: under the core node its row names, at its pose
+ * there, drawn from that node's host mesh where its row says so — composed with that node as its
+ * cell row is (`../partition/follow.ts`), what moves the node moves its stand-in, drawn where it
+ * stands now wherever its cell is not shown, and handed over to its cell row by the actors' one
+ * rule (`ACTOR_ROW`).
  *
  * An actor's rows stream with it: one bundle of the binary its cell holds with its actor's root
  * pages (`WorldRoots.rows`), read as its actor is loaded (`hold`, `hlodCells.ts`) and let go with
@@ -32,13 +37,14 @@ type ActorPlacer = {
   leaveActor(cell: number): void
 }
 
-/** An actor's rows as a decoded cell's (`actorRows`): under the scene root, each its mesh at its
- *  world matrix, playing its track. */
-function cellRowsOf(bytes: Uint8Array, nodes: number): CellRows {
-  const { mesh, track, matrix } = actorRows(bytes, nodes)
+/** @internal An actor's rows of a table of `version` as a decoded cell's (`actorRows`): each its
+ *  mesh at its matrix under the core node it names — the scene root for none —, drawn from that
+ *  node's host mesh where it says so, playing its track. */
+export function cellRowsOf(bytes: Uint8Array, nodes: number, version?: number): CellRows {
+  const { mesh, track, parent, source, matrix } = actorRows(bytes, nodes, version)
   const ranks = new Int32Array(2 * nodes)
   for (let node = 0; node < nodes; node++) {
-    ranks[2 * node] = -1
+    ranks[2 * node] = parent[node]
     ranks[2 * node + 1] = mesh[node]
   }
   return {
@@ -46,7 +52,7 @@ function cellRowsOf(bytes: Uint8Array, nodes: number): CellRows {
     ranks,
     locals: matrix,
     tracks: track,
-    sources: new Uint8Array(nodes),
+    sources: source,
     drawDistances: new Float32Array(DRAW_DISTANCE_STRIDE * nodes),
   }
 }
@@ -54,7 +60,7 @@ function cellRowsOf(bytes: Uint8Array, nodes: number): CellRows {
 /** What the actors' rows keep: the reads, the rows read, and where each stands. */
 interface Actors {
   world: Partial<Pick<WorldRootsHold, 'table' | 'bytesOf'>> | undefined
-  table: Pick<WorldRoots, 'rows' | 'chain'> | undefined
+  table: Pick<WorldRoots, 'rows' | 'chain' | 'version'> | undefined
   placer: ActorPlacer
   /** Per cell whose actor is held, what lets its read go; its rows once read; the cells read and
    *  not placed, those a mesh short of rows keeps waiting, and those placed. */
@@ -109,7 +115,7 @@ const holdRows = (a: Actors, cell: number, priority?: number) => {
   world.bytesOf(rows.bundle[cell], stop.signal, priority).then(
     (bytes) => {
       if (stop.signal.aborted) return
-      const decoded = cellRowsOf(bytes, rows.count[cell])
+      const decoded = cellRowsOf(bytes, rows.count[cell], a.table?.version)
       a.landed.set(cell, decoded)
       a.unplaced.add(cell)
       countRows(a, decoded, 1)

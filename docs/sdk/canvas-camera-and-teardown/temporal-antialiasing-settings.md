@@ -40,7 +40,9 @@ Reference's pass knobs, each at default.
 History laws:
 
 - `temporalHistorySampleCount` (`16`, 8 to 32): most samples a display pixel's history holds; more
-  steadies highlights, ghosts more on fireflies.
+  steadies highlights, ghosts more on fireflies. A still pixel holds up to four times it once the
+  camera has stood, on an image where something else moves (the view of a still image is held once
+  its history is whole).
 - `temporalShadingRejectionSampleCount` (`2`, 0 or more): kept after a total shading rejection.
 - `temporalVelocityWeightClampingSampleCount` (`4`, 0 or more): kept once the pixel moves at
   `temporalVelocityWeightClampingPixelSpeed` (`1`, above 0, half display pixels an image).
@@ -81,11 +83,11 @@ steadier, costs that pass.
 ## Levels and history size
 
 | Level (`temporalAntialiasing`) | History | Resurrection | Reprojection field | Flicker rejection | Spatial anti-aliaser samples a side |
-| - | - | - | - | - | - |
-| `'low'` | 100 % | no | no | no | 0 |
-| `'medium'` | 100 % | yes | no | no | 3 |
-| `'high'` | 100 % | yes | yes | yes | 3 |
-| `'max'` | 200 % | yes | yes | yes | 8 |
+| ------------------------------ | ------- | ------------ | ------------------ | ----------------- | ----------------------------------- |
+| `'low'`                        | 100 %   | no           | no                 | no                | 0                                   |
+| `'medium'`                     | 100 %   | yes          | no                 | no                | 3                                   |
+| `'high'`                       | 100 %   | yes          | yes                | yes               | 3                                   |
+| `'max'`                        | 200 %   | yes          | yes                | yes               | 8                                   |
 
 The three middle columns are the settings' defaults; `'on'` or `'off'` overrides at any level.
 

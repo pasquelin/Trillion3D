@@ -1,5 +1,6 @@
 use super::*;
-use crate::testing::grid;
+use crate::testing::{grid, sphere};
+mod reach;
 
 /// The cut of a static grid of `n × n` quads, its levels asked for or not, in an order of its own
 /// or not.
@@ -184,31 +185,6 @@ fn a_placement_with_no_inverse_stays_out_of_the_assembly() {
     let assembled = assemble((&positions, &indices, &[]), &parts, &instances).expect("assembles");
     assert!(assembled.parents[1].is_none());
     assert!(assembled.parents[0].is_some() && assembled.parents[2].is_some());
-}
-
-/// A closed sphere of `rings × rings` quads, radius `radius`, as the pebbles' (`geometry.sphere`).
-fn sphere(rings: usize, radius: f32) -> (Vec<f32>, Vec<u32>) {
-    let mut positions = Vec::new();
-    for y in 0..=rings {
-        let v = y as f32 / rings as f32 * std::f32::consts::PI;
-        for x in 0..=rings {
-            let u = x as f32 / rings as f32 * std::f32::consts::TAU;
-            positions.extend([
-                radius * v.sin() * u.cos(),
-                radius * v.cos(),
-                radius * v.sin() * u.sin(),
-            ]);
-        }
-    }
-    let mut indices = Vec::new();
-    let row = (rings + 1) as u32;
-    for y in 0..rings as u32 {
-        for x in 0..rings as u32 {
-            let a = y * row + x;
-            indices.extend([a, a + row, a + 1, a + 1, a + row, a + row + 1]);
-        }
-    }
-    (positions, indices)
 }
 
 // The levels above a field of separate stones stay within the stones: no merged page reaches past

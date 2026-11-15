@@ -123,6 +123,10 @@ export function createWorkerPool<Q extends Request, A extends Request>(options: 
     get workers() {
       return pool.size
     },
+    /** The answers it owes: the work it was given, queued and in flight. */
+    get owed() {
+      return pool.answers.size
+    },
     /** `request` sent under the next id, `transfer` handed over with it. */
     submit(request: Omit<Q, 'id'>, transfer: Transferable[] = []) {
       const id = nextId++

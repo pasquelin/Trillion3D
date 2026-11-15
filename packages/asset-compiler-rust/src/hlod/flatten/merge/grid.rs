@@ -8,6 +8,11 @@
 //!   the free rectangle it fits tightest, the free rest split in two, every square shrunk by a
 //!   hundredth until all fit; the gutter inside each square.
 //!
+//! A gutter never takes a cell's last texel (`kept_gutter`): a cell too narrow for two gutters and
+//! a texel keeps a narrower one, at least one texel its entry's own. The atlas's side is the one
+//! its sizing and its bytes chose, so the gutter narrows, never the side widens: a cell of no
+//! texel — more entries than the atlas has texels — is the one left without.
+//!
 //! An entry's texture coordinates follow its cell: `uv · scale + offset`. Its images go into the
 //! cell — an image of one texel fills it, a larger one is brought down to it (`resize.rs`) —, the
 //! atlas starting as background, then filled outward from the cells (`smear.rs`): the gutters and
@@ -17,7 +22,8 @@ use super::smear::Image;
 use crate::hlod::flatten::sort::unstable_sort;
 
 /// An entry's place in the atlas: the texel its images start at and their size in texels — none
-/// along an axis where the gutter leaves no room —, and the transform of its texture coordinates.
+/// only where the atlas has fewer texels than entries —, and the transform of its texture
+/// coordinates.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Cell {
     pub at: [i64; 2],
@@ -26,14 +32,24 @@ pub(super) struct Cell {
     pub scale: [f64; 2],
 }
 
+/// The gutter a cell `texels` wide keeps: `gutter`, narrowed to leave the cell one texel of its
+/// own where it has one; none for a cell of no texel. A gutter eating the whole cell left its entry
+/// unplaced and its coordinates where they were, reading the atlas's background: an actor of ten
+/// entries in a 16-texel atlas — cells of four, gutters of two — baked an atlas all zero, black,
+/// with no normal and no roughness.
+fn kept_gutter(texels: i64, gutter: i64) -> i64 {
+    gutter.min((texels - 1).max(0) / 2)
+}
+
 /// The grid of `count` entries in an atlas `side` texels square, each cell's gutter `gutter`
-/// texels.
+/// texels, narrowed to keep each cell a texel (`kept_gutter`).
 pub(super) fn grid(count: usize, side: usize, gutter: usize) -> Vec<Cell> {
     let cells = (1..).find(|g: &usize| g * g >= count).unwrap_or(1);
-    let (side, gutter) = (side as i64, gutter as i64);
+    let side = side as i64;
     let entry = side / cells as i64;
-    // None where the gutter leaves no room: never a negative size, whose scale would mirror the
-    // entry's coordinates.
+    let gutter = kept_gutter(entry, gutter as i64);
+    // None where the atlas has fewer texels than entries: never a negative size, whose scale would
+    // mirror the entry's coordinates.
     let size = (entry - 2 * gutter).max(0);
     (0..count)
         .map(|k| {
@@ -50,7 +66,7 @@ pub(super) fn grid(count: usize, side: usize, gutter: usize) -> Vec<Cell> {
 }
 
 /// The binned squares of entries weighing `weights` (summing to one) in an atlas `side` texels
-/// square, each square's gutter `gutter` texels.
+/// square, each square's gutter `gutter` texels, narrowed to keep it a texel (`kept_gutter`).
 pub(super) fn binned(weights: &[f64], side: usize, gutter: usize) -> Vec<Cell> {
     // Each square's side in the unit atlas, then the heaviest placed first.
     let mut sides: Vec<f64> = weights.iter().map(|w| w.sqrt()).collect();
@@ -64,10 +80,11 @@ pub(super) fn binned(weights: &[f64], side: usize, gutter: usize) -> Vec<Cell> {
             None => sides.iter_mut().for_each(|s| *s *= 0.99),
         }
     };
-    let (texels, gutter) = (side as f64, gutter as f64);
+    let texels = side as f64;
     (0..weights.len())
         .map(|k| {
             let ([x, y], s) = (placed[k], sides[k]);
+            let gutter = kept_gutter((texels * s) as i64, gutter as i64) as f64;
             Cell {
                 at: [x, y].map(|v| (texels * v + gutter) as i64),
                 size: [(texels * s - 2.0 * gutter).max(0.0) as i64; 2],
@@ -150,5 +167,69 @@ pub(super) fn placed(atlas: &mut Image, image: &Image, cell: &Cell) {
             };
             atlas.texels[(ty * columns + tx) as usize] = value;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each of `cells` holds a texel of its own inside an atlas `side` texels square, apart from
+    /// every other, its coordinates moved onto its texels (`uv · scale + offset` within a texel of
+    /// `at` and `size`, a binned square's rounded down).
+    fn assert_own_texels(cells: &[Cell], side: usize) {
+        let side = side as i64;
+        for (k, cell) in cells.iter().enumerate() {
+            let axes = (cell.at.iter().zip(cell.size)).zip(cell.offset.iter().zip(cell.scale));
+            for ((&at, size), (offset, scale)) in axes {
+                assert!(size >= 1, "cell {k} holds no texel: {cell:?}");
+                assert!(
+                    at >= 0 && at + size <= side,
+                    "cell {k} leaves the atlas: {cell:?}"
+                );
+                let start = offset * side as f64 - at as f64;
+                let length = scale * side as f64 - size as f64;
+                let read = start.abs() < 1.0 && length.abs() < 1.0;
+                assert!(read, "cell {k} reads off its texels: {cell:?}");
+            }
+            for (j, other) in cells.iter().enumerate().take(k) {
+                let apart = (0..2).any(|axis| {
+                    cell.at[axis] >= other.at[axis] + other.size[axis]
+                        || other.at[axis] >= cell.at[axis] + cell.size[axis]
+                });
+                assert!(apart, "cells {j} and {k} share texels: {other:?} {cell:?}");
+            }
+        }
+    }
+
+    // Behaviour: ten entries in a 16-texel atlas — cells of four texels, gutters of two — each keep
+    // a texel of their own, the gutter narrowed to one; a grid and binned squares alike. Mutant:
+    // `kept_gutter` returning `gutter` leaves every cell no texel — the atlas all background, the
+    // actor black — and this fails.
+    #[test]
+    fn a_cell_too_narrow_for_its_gutters_keeps_a_texel_of_its_own() {
+        let cells = grid(10, 16, 2);
+        assert_own_texels(&cells, 16);
+        assert_eq!(cells[0].size, [2, 2], "a gutter of one: {:?}", cells[0]);
+        assert_own_texels(&binned(&[0.1; 10], 16, 2), 16);
+    }
+
+    // Behaviour: a cell wide enough for its two gutters and a texel keeps the whole gutter the
+    // layer asks; only one narrower than that narrows it.
+    #[test]
+    fn a_cell_wide_enough_keeps_its_whole_gutter() {
+        let cells = grid(4, 64, 2);
+        assert_own_texels(&cells, 64);
+        assert_eq!((cells[1].at, cells[1].size), ([34, 2], [28, 28]));
+        // Five texels: two gutters of two and one texel.
+        assert_eq!(grid(10, 20, 2)[0].size, [1, 1]);
+    }
+
+    // Behaviour: an atlas with as many texels a side as cells keeps a texel each; one with fewer
+    // texels than entries leaves its cells none — the side its sizing chose stands.
+    #[test]
+    fn only_more_entries_than_texels_leave_a_cell_without() {
+        assert_own_texels(&grid(256, 16, 2), 16);
+        assert_eq!(grid(257, 16, 2)[0].size, [0, 0]);
     }
 }

@@ -29,14 +29,12 @@
 //! fingerprint of everything its actors are made of (`keys.rs`), and a job made is kept under it
 //! (`store.rs`, `stored.rs`); a later compile of the world reads every job whose key still holds
 //! and builds the others — a moved object's cells and every cell above them.
-//! The actors' builds live in `actors`, the objects standing as themselves in `instanced`, the
-//! distance field of a cell's actors in `fields`, the measures in `measures`, the world's jobs in
-//! `plan` and `schedule`.
+//! The actors' builds live in `actors`, their meshes' in `built`, the objects standing as
+//! themselves in `instanced`, the distance field of a cell's actors in `fields`, the measures in
+//! `measures`, the world's jobs in `plan` and `schedule`.
 use super::*;
-use crate::compiler::primitive::MeshShaping;
-use crate::dag::{
-    build_dag, DagAttributes, DagBuild, DagCluster, DagGroup, DagSettings, DagStrategy, InputRules,
-};
+use crate::compiler::tables::partition::Box6;
+use crate::dag::{DagCluster, DagGroup};
 use crate::hlod::flatten::bake::publish::{images, Image};
 use crate::hlod::flatten::{step, timed, Library};
 use crate::Hlod;
@@ -45,6 +43,7 @@ use trillion3d_page_codec::bits::grid::Extent;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::{FLAG_COLOR, FLAG_NORMAL, FLAG_TANGENT, FLAG_UV};
 mod actors;
+mod built;
 mod fields;
 mod instanced;
 mod keys;
@@ -55,6 +54,7 @@ mod store;
 mod stored;
 #[cfg(test)]
 mod tests;
+use built::build;
 pub(super) use instanced::{lay_rows, ActorRow};
 pub(crate) use keys::Sources;
 pub(crate) use plan::Prepared;
@@ -95,53 +95,6 @@ pub(crate) struct Builder<'a> {
     pub cells: Option<&'a CellStore<'a>>,
 }
 
-/// One build of `positions`, `carried` and `indices`: the DAG, its groups and the arrays its
-/// clusters index — the actor's, followed by every vertex the DAG's solves placed (`Grown`) —; with
-/// no `dag` (a layer's `clusterDag` off), its exact clusters alone, one level, each a root: the
-/// mesh drawn whole at every distance. `shaping` is how the mesh keeps its shape and what its
-/// finest level keeps — its layer's `meshBuild` (`HlodLayer::mesh_build`) —, kept as a primitive's
-/// is (`compiler/primitive/dag.rs`): the rules every solve keeps, the near-collapsed triangles
-/// dropped or not, then the finest detail cut away (`dag::cut_finest`). Its frames are kept as
-/// made (`InputRules::as_made`): an HLOD builder's mesh, or an object's own level 0, already built.
-fn build(
-    (positions, carried, indices): (Vec<f32>, Vec<Attribute>, Vec<u32>),
-    (builder, dag, shaping): (&Builder, bool, &MeshShaping),
-) -> Result<Built> {
-    let strategy = match dag {
-        true => DagStrategy::QemEndpoints,
-        false => DagStrategy::ExactClusters,
-    };
-    let settings = DagSettings {
-        strategy,
-        rules: shaping.rules(),
-        drop_near_collapsed: shaping.drop_near_collapsed,
-        input: InputRules::as_made(),
-    };
-    let refs: Vec<&Attribute> = carried.iter().collect();
-    let attributes = DagAttributes { carried: &refs };
-    let DagBuild {
-        mut clusters,
-        mut groups,
-        grown,
-        indices: level0,
-        ..
-    } = build_dag(
-        &positions,
-        attributes,
-        &indices,
-        settings,
-        builder.checkpoint,
-    )?;
-    let (positions, carried) = grown.map_or((positions, carried), |g| (g.positions, g.carried));
-    let extents = crate::dag::cut_finest(
-        shaping.trim,
-        (&mut clusters, &mut groups),
-        &positions,
-        &level0,
-    );
-    Ok(((clusters, groups), positions, carried, extents))
-}
-
 /// What an actor wears: its own flattened material's images and whether it draws both faces
 /// (`flatten::Atlas::double_sided`), or — a merged layer's section, a voxel actor — a material of
 /// the scene, its glTF rank, none for glTF's default.
@@ -169,8 +122,7 @@ pub(crate) struct Actor {
     /// The distance field of its cell's actors, on the first of them, when its layer allows one
     /// (`allowDistanceField`, `fields.rs`); `stage_world_roots` hands it on.
     pub field: Option<crate::distance_field::Placed>,
-    /// The cards of its cell's actors, on the first of them, built with the field
-    /// (`fields.rs`); `stage_world_roots` hands them on.
+    /// Its cell's actors' cards, on the first, built with the field; handed on alike.
     pub cards: Option<crate::card_representation::PlacedCards>,
 }
 
@@ -232,11 +184,17 @@ fn all_sky(sky: &[bool], instances: &[Instance], members: &[usize]) -> bool {
         })
 }
 
+/// The cell an actor is made for: its rank in the chain and, a merge's, the box of that cell on its
+/// grid (`HlodNode::cell`), whose faces the actor's DAG holds the border a cut made on — where its
+/// neighbours' actors meet it.
+type CellFaces<'a> = (usize, Option<&'a Box6>);
+
 /// The flat mesh's build — its DAG when `hlod`'s `clusterDag` asks it, built as its `meshBuild`
-/// says (`build`) — and the actor of cell `cell` around it, its atlas cooked into its images and
-/// let go; what its DAG build and its images' cook took added to `spent`.
+/// says (`build`), holding the faces of its cell's box if given — and the actor of cell `cell`
+/// around it, its atlas cooked into its images and let go; what its DAG build and its images' cook
+/// took added to `spent`.
 fn actor(
-    (cell, hlod, sky): (usize, &crate::HlodLayer, bool),
+    ((cell, faces), hlod, sky): (CellFaces, &crate::HlodLayer, bool),
     (flat, atlas): (crate::hlod::flatten::Flat, crate::hlod::flatten::Atlas),
     (builder, spent): (&Builder, &mut Spent),
 ) -> Result<Actor> {
@@ -269,11 +227,12 @@ fn actor(
             values: flat.colours,
         });
     }
-    let geometry = (flat.positions, carried, flat.indices);
+    let (geometry, pieces) = ((flat.positions, carried, flat.indices), flat.pieces);
     let flat_mesh = (&geometry.0[..], &geometry.2[..], atlas.double_sided);
     let (field, cards) = fields::mesh_fields((cell, hlod), flat_mesh, (builder, &mut *spent))?;
     let shaping = (builder, hlod.cluster_dag, &hlod.mesh_build.shaping);
-    let built = timed(&mut spent.ms[DAG], || build(geometry, shaping))?;
+    let cut = (&pieces[..], faces);
+    let built = timed(&mut spent.ms[DAG], || build((geometry, cut), shaping))?;
     spent.tone_gap = Some(crate::hlod::flatten::tone_gap(atlas.tone));
     let double_sided = atlas.double_sided;
     let images = timed(&mut spent.ms[COOK], || images(builder.o, atlas))?;

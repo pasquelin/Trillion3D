@@ -25,9 +25,10 @@
 //! last triangles costs that area — a small piece goes as cheaply as it is small. Under an edge
 //! length bound (`SolveRules`), it costs at least the square of each edge it makes over the
 //! bound. The queue adds penalties — a vertex of more than 24 triangles, two locked positions
-//! merged, a triangle turned around — and pops the cheapest. The error published is the largest
-//! cost made, penalties aside. If the collapses run out above the target, triangles are removed
-//! in order until it is met, and the region's largest triangle is put back if none remains.
+//! merged or a held one left drawn by none of its triangles (`held.rs`), a triangle turned around
+//! — and pops the cheapest. The error published is the largest cost made, penalties aside. If the
+//! collapses run out above the target, triangles are removed in order until it is met, and the
+//! region's largest triangle is put back if none remains.
 //!
 //! **Area.** A solve that keeps the area (`SolveRules::keep_area`) counts at every collapse made,
 //! per material, the area its triangles gained and lost, then pushes the material that lost the
@@ -40,6 +41,7 @@
 pub mod area;
 mod build;
 pub mod fixup;
+mod held;
 pub mod merge;
 pub mod moves;
 mod positions;
@@ -55,10 +57,11 @@ use trillion3d_math::heap::{IndexedHeap, LeastRightUnlessLeftLess};
 const NONE: u32 = u32::MAX;
 
 /// Corner flags: merging at the pair's first or second position, triangle gathered, position
-/// locked.
+/// locked, position held drawn (`Input::held`).
 const MERGE_MASK: u8 = 3;
 const ADJ_TRI: u8 = 1 << 2;
 const LOCKED: u8 = 1 << 3;
+const HELD: u8 = 1 << 4;
 
 const DEGREE_LIMIT: i32 = 24;
 const DEGREE_PENALTY: f32 = 0.5;
@@ -80,6 +83,9 @@ pub struct Input<'a> {
     pub corrected: Corrected,
     /// Per vertex: its position is locked.
     pub locked: &'a [bool],
+    /// Per vertex, none for none: its position, if locked, is held drawn — a collapse that leaves
+    /// it drawn by none of its triangles costs as merging two locked positions does (`held.rs`).
+    pub held: &'a [bool],
     /// Three vertices per triangle.
     pub triangles: &'a [u32],
     /// Per triangle: two triangles of different materials do not share an edge.
@@ -133,6 +139,13 @@ pub struct Simplifier {
     scratch: Scratch,
     edge_length_bound: f32,
     keep_area: bool,
+    /// Whether a position is held (`Input::held`): only then does a collapse look for one it would
+    /// leave drawn by nothing (`held.rs`).
+    holding: bool,
+    /// Per triangle, the piece of the input it lies in (`Simplifier::count_pieces`), and per piece,
+    /// by its root vertex, its live triangles: empty unless `holding`.
+    piece: Vec<u32>,
+    piece_live: Vec<u32>,
     /// Per material (`prepare::MATERIAL_MASK`), the area the collapses made gained less the area
     /// they lost (`moves.rs`): negative where a material thinned; empty unless `keep_area`.
     area_change: Vec<f32>,

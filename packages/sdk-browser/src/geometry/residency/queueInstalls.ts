@@ -10,6 +10,7 @@ import { MIB } from '../../../../math/src/constants.ts'
 import type { QueueState, Started } from './queueState.ts'
 import { dependOn, letGo, residentAddress, takeDesired, unloadStranded } from './queueHold.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
+import { forWantOfPlace } from '../pages/pool/noPlace.ts'
 
 const addressesFor = (list: readonly PageRec[]) => list.map(pageAddress)
 
@@ -98,6 +99,15 @@ function undone(s: QueueState, entry: Started, gone = false) {
   return true
 }
 
+/** Streaming page `unit` given up for good — never started again —, or taken back (`value` false):
+ *  who reads the refusal is told its pages, once a move. */
+export function refuseUnit(s: QueueState, unit: number, value: boolean) {
+  if (s.refused.has(unit) === value) return
+  if (value) s.refused.add(unit)
+  else s.refused.delete(unit)
+  s.o.refusalMoved?.(s.o.tracking.units.records(unit))
+}
+
 /**
  * `entry`'s streaming page never came whole: its start ends (`undone`). A loss withdraws the device
  * and ends the loop; a cancellation is no failure, nor is a page whose records were all let go for
@@ -108,7 +118,7 @@ function undone(s: QueueState, entry: Started, gone = false) {
 function missed(s: QueueState, entry: Started, error: unknown) {
   const lost = /LOST|DISPOSED/i.test(String(error)),
     left = entry.pages.every((rec) => rec.left),
-    gone = !lost && !left && !isCancelled(s.o.signal) && !String(error).includes('POOL_FULL')
+    gone = !lost && !left && !isCancelled(s.o.signal) && !forWantOfPlace(error)
   if (!undone(s, entry, gone)) return
   if (lost) {
     // The withdrawal precedes the report: a host reading the canvas finds nothing stale.
@@ -118,7 +128,7 @@ function missed(s: QueueState, entry: Started, error: unknown) {
     return
   }
   if (!gone) return
-  s.refused.add(entry.unit)
+  refuseUnit(s, entry.unit, true)
   s.o.diagnosticFailure('coverage-upload-failed', error)
 }
 
@@ -127,7 +137,7 @@ function missed(s: QueueState, entry: Started, error: unknown) {
  *  given up all the same, and its streaming page is refused, never started again. The failure that
  *  made the object invalid was said when it happened. */
 function skipped(s: QueueState, entry: Started) {
-  if (undone(s, entry, true)) s.refused.add(entry.unit)
+  if (undone(s, entry, true)) refuseUnit(s, entry.unit, true)
 }
 
 /** The install loop, started when there is work and none runs. */

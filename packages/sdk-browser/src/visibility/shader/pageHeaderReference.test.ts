@@ -109,11 +109,6 @@ const NAMES = [
 ]
 const flat = (v: unknown): number[] =>
   typeof v === 'object' && v ? Object.values(v).flatMap(flat) : [Number(v)]
-/** A WGSL array is zero where nothing wrote it; the interpreter's is empty (`shaderRunStructs`). */
-const zeroed = (got: unknown, want: unknown) =>
-  Array.isArray(got) && Array.isArray(want)
-    ? Object.assign(new Array(want.length).fill(0), got)
-    : got
 const same = (got: unknown, want: unknown) =>
   flat(got).length === flat(want).length &&
   flat(got).every((x, i) => Object.is(Math.fround(x), Math.fround(flat(want)[i])))
@@ -134,9 +129,8 @@ function firstDifference(code: string): string | null {
     const part = run.pageHeaderFor(row, false) as Header
     const whole = run.pageHeaderFor(row, true) as Header
     for (const key of Object.keys(want)) {
-      if (!same(zeroed(whole[key], want[key]), want[key])) return `${name}: whole header ${key}`
-      if (POINT.includes(key) && !same(zeroed(part[key], want[key]), want[key]))
-        return `${name}: part ${key}`
+      if (!same(whole[key], want[key])) return `${name}: whole header ${key}`
+      if (POINT.includes(key) && !same(part[key], want[key])) return `${name}: part ${key}`
     }
     if (!same(run.pageHeader(row), whole)) return `${name}: pageHeader is not the whole`
     // What the stages do with the part: the corners and positions of the JavaScript decoder.

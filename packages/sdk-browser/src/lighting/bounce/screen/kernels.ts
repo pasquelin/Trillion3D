@@ -28,6 +28,7 @@ import { adaptiveSamples } from './screenProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
 import { spatialEntries, spatialFilterShader } from './spatialWgsl.ts'
 import { temporalEntries, temporalShader } from './temporalWgsl.ts'
+import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS, youngCopyShader, youngShader } from './youngWgsl.ts'
 import { traceSceneEntries, traceSceneShader } from './traceSceneWgsl.ts'
 import {
   traceTracedEntries,
@@ -45,8 +46,6 @@ export interface KernelShape {
   gather: number
   samples: readonly [number, number]
   occlusion: OcclusionShape
-  /** Whether the composited radiance is blended with the last image's (`screenProbeTemporalFilterProbes`). */
-  filterProbes: boolean
   /** Whether the probes keep an extra ambient occlusion (`screenProbeExtraAmbientOcclusion`). */
   extraAo: boolean
   /** The levels of detail of the filtered radiance (`screenProbeGatherNumMips`). */
@@ -91,7 +90,6 @@ export const kernelShapeOf = (
     gi: settings.shortRangeGi,
     slope: settings.values.screenProbeOcclusionSlopeCompareToleranceScale,
   },
-  filterProbes: settings.temporalFilterProbes,
   extraAo: settings.extraAo,
   gatherMips: settings.gatherMips,
   integrate: settings.integrateDownsample,
@@ -126,7 +124,6 @@ export const shapeKey = (shape: KernelShape) =>
     shape.occlusion.rays,
     shape.occlusion.gi,
     shape.occlusion.slope,
-    shape.filterProbes,
     shape.extraAo,
     shape.gatherMips,
     shape.integrate,
@@ -252,7 +249,7 @@ const castHeadSources = (shape: KernelShape) => {
 
 /** The sources of the filter of the radiance the trace left: the composite, the temporal filter of the probes, the spatial filter, the conversion, the border and the coarser levels. */
 const castFilterSources = (shape: KernelShape, waves: number) => {
-  const { side, gather, samples, filterProbes, extraAo, gatherMips } = shape
+  const { side, gather, samples, extraAo, gatherMips } = shape
   const probes = probesKey(shape)
   const leveled = `${gather}|${samples}|${gatherMips}`
   const levels = Array.from({ length: gatherMips - 1 }, (_, at) => at + 1)
@@ -263,14 +260,13 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
       compositeEntries(extraAo),
       'composite',
     ),
-    ...(filterProbes && {
-      probeFilter: sourceOf(
-        `${gather}|${samples}`,
-        probeFilterShader(gather, samples),
-        PROBE_FILTER_BINDINGS.entries,
-        'probeFilter',
-      ),
-    }),
+    // The temporal filter of the probes: the setting's history of every probe, else the moving probes' own (`spMovingHistory`).
+    probeFilter: sourceOf(
+      `${gather}|${samples}`,
+      probeFilterShader(gather, samples),
+      PROBE_FILTER_BINDINGS.entries,
+      'probeFilter',
+    ),
     spatial: sourceOf(
       `${probes}|${extraAo}`,
       spatialFilterShader(gather, samples, extraAo),
@@ -392,7 +388,8 @@ const castSources = (
  * THE SCREEN PROBES' KERNELS' SOURCES for a shape, in the order `encode.ts` dispatches them: where probes are cast, the placement, the screen
  * data, the rays, the screen trace, the scene's, the composite, the spatial filter and the conversion; then,
  * at every level that draws, the short-range occlusion, and, where probes are cast, the classification of the pixels' tiles and the integration of
- * the probes, and the temporal pass (which blends what the integration left, and alone keeps the occlusion's history where there are none). `width` is the device's dispatch width, `waves` the lanes of the
+ * the probes, and the temporal pass (which blends what the integration left, and alone keeps the occlusion's history where there are none), then the young history's filter over the tiles the
+ * temporal pass lists and the copy of the words it sets aside (`youngWgsl.ts`). `width` is the device's dispatch width, `waves` the lanes of the
  * subgroups it sums the conversion's projection by (none: the serial sum), `march` how the screen trace counts the lanes still marching (`screenMarchLanes.ts`; `none` where the shape asks no minimum occupancy), `compaction` how it ranks the rays it lists for the scene stage, `filterableMip` whether the scene stage reads the field's coarse mip through the hardware's filter (`hasFloat32Filterable` of the device).
  */
 export const screenProbeSources = (
@@ -409,17 +406,34 @@ export const screenProbeSources = (
     occlusion: occlusionSource(shape),
     // The same pass over the overflow tiles of the closures past the first, where the view holds several.
     ...(shape.overflow && { occlusionOverflow: occlusionSource(shape, true) }),
-    temporal: sourceOf(
-      `${samples}|${occlusion.downsample}|${occlusion.bentNormal}|${shape.integrate}|${occlusion.gi}`,
-      temporalShader(
-        occlusion.downsample,
-        samples,
-        occlusion.bentNormal,
-        shape.integrate,
-        occlusion.gi,
+    // The temporal pass appends to the list of the young tiles, which the young history's filter is dispatched over: both at the device's width.
+    temporal: withList(
+      sourceOf(
+        `${samples}|${occlusion.downsample}|${occlusion.bentNormal}|${shape.integrate}|${occlusion.gi}`,
+        temporalShader(
+          occlusion.downsample,
+          samples,
+          occlusion.bentNormal,
+          shape.integrate,
+          occlusion.gi,
+        ),
+        temporalEntries(occlusion.bentNormal, shape.integrate, occlusion.gi),
+        'temporal',
       ),
-      temporalEntries(occlusion.bentNormal, shape.integrate, occlusion.gi),
-      'temporal',
+      width,
+    ),
+    young: withList(
+      sourceOf(
+        `${occlusion.bentNormal}`,
+        youngShader(occlusion.bentNormal),
+        YOUNG_BINDINGS.entries,
+        'youngFilter',
+      ),
+      width,
+    ),
+    youngCopy: withList(
+      sourceOf('', youngCopyShader(), YOUNG_COPY_BINDINGS.entries, 'youngCopy'),
+      width,
     ),
   }
 }
@@ -459,8 +473,9 @@ export interface CastKernels {
   composite: Kernel<'composite'>
   spatial: Kernel<'spatialFilter'>
   convert: Kernel<'convert'>
-  /** The temporal filter of the probes (`screenProbeTemporalFilterProbes`): none where the shape asks none. */
-  probeFilter?: Kernel<'probeFilter'>
+  /** The temporal filter of the probes: every probe's history where `screenProbeTemporalFilterProbes` asks it, else the moving probes' own
+   *  (`spMovingHistory`). */
+  probeFilter: Kernel<'probeFilter'>
   /** The border of the filtered radiance's finest level. */
   fixup: Kernel<'fixup'>
   /** The coarser levels of the filtered radiance, the first level first: none where the gather holds one level. */
@@ -479,19 +494,22 @@ export interface CastKernels {
   stochastic?: Kernel<'stochasticOffsets'>
 }
 
-/** What the shape of the kernels says of the options the groups bind by: whether the probes keep an extra ambient occlusion, the temporal filter of
- *  the probes is run, how many levels the gathered radiance holds, the reduction the integration runs at, and whether the fog's reads are bound to the scene stages. */
+/** What the shape of the kernels says of the options the groups bind by: whether the probes keep an extra ambient occlusion, how many levels the
+ *  gathered radiance holds, the reduction the integration runs at, and whether the fog's reads are bound to the scene stages. */
 export type KernelFeatures = Pick<
   KernelShape,
-  'extraAo' | 'filterProbes' | 'gatherMips' | 'integrate' | 'heightFog' | 'shortRangeGi' | 'light'
+  'extraAo' | 'gatherMips' | 'integrate' | 'heightFog' | 'shortRangeGi' | 'light'
 >
 
-/** The screen probes' kernels, compiled: the pixels' two, and those over the probes where the level casts them. */
+/** The screen probes' kernels, compiled: the pixels' (the occlusion, the temporal pass, the young history's filter and the copy of the words
+ *  it sets aside), and those over the probes where the level casts them. */
 export interface ScreenProbeKernels {
   features: KernelFeatures
   cast: CastKernels
   occlusion: Kernel<'occlusion'>
   temporal: Kernel<'temporal'>
+  young: Kernel<'youngFilter'>
+  youngCopy: Kernel<'youngCopy'>
 }
 
 /** The kernel of `source` as `label` names it: its module, its layout, its pipelines on that layout and the reflection group

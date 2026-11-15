@@ -109,6 +109,16 @@ export const heldRecords = (layout: RecordLayout, [, rows, layers]: [number, num
 /** Where texel `t` of field `field` lies — its column, row and layer —, and the texels of its
  *  field's line left in that row from it. */
 export function texelAt(layout: RecordLayout, field: string, t: number) {
+  const origin = [0, 0, 0]
+  return { origin, left: placeTexelAt(layout, field, t, origin) }
+}
+
+/** `texelAt` into `origin`, nothing made: where texel `t` of field `field` lies, written there; the
+ *  texels of its field's line left in that row from it, returned. */
+export function placeTexelAt(layout: RecordLayout, field: string, t: number, origin: number[]) {
   const { x, y, layer, column } = placeTexel(layout, field, t)
-  return { origin: [x, y, layer], left: (layout.fields[field] << layout.rowShift) - column }
+  origin[0] = x
+  origin[1] = y
+  origin[2] = layer
+  return (layout.fields[field] << layout.rowShift) - column
 }

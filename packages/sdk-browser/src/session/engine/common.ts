@@ -58,9 +58,10 @@ export const devicePixels = (logical: number, pixelRatio: number | undefined) =>
  *  grants the portable defaults otherwise.
  *  - `Infinity`, all the adapter offers: a virtual shadow page pool slice is one buffer, bound whole
  *    (`maxStorageBufferBindingSize`, `maxBufferSize`: 256 MiB at 4096 pages, 512 MiB at 8192;
- *    `vsmPoolPagesBound`, `../../lighting/shadows/vsm/layoutBytes.ts`), and the water surface stage writes more
- *    colour bytes per sample than the default 32; an adapter below what it needs refuses the pass
- *    by name (`water-pass-refused`), a pool a binding cannot hold is the largest one that fits.
+ *    `vsmPoolPagesBound`, `../../lighting/shadows/vsm/layoutBytes.ts`), and the transparents' front stage draws its
+ *    targets in one pass where the adapter grants their colour bytes per sample past the default 32, in two
+ *    otherwise (`../../blend/frontStage.ts`; the water's shading holds in 32); a pool a binding cannot hold is
+ *    the largest one that fits.
  *  - The bindings a stage holds, of every kind: what the adapter offers past WebGPU's defaults is what a stage's optional readers are
  *    granted (`stageStorage.ts`); each stage the engine makes fits every rung of those grants, counted by its units
  *    (`gpu/core/stageLimits.test.ts`, `blend/water/waterFit.test.ts`). */

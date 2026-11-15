@@ -18,6 +18,7 @@ import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { wordsOf } from '../../post/effects/webgpuEffects.fixture.ts'
+import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 
 /** A view on a kit device, its temporal pass off, its lit image `lit`: what the velocity stage reads, and the camera. */
 function untemporal(chain: EffectChain) {
@@ -49,6 +50,9 @@ function untemporal(chain: EffectChain) {
     materialTable: { displaced: { count: 0 }, view: ids },
     textures: { color: { views: [{}, {}, {}], pages: { buffer: storage() } } },
     mapsSampler: {},
+    // The classes the last image drew, every view's state holds them (`vis.ts`): the stillness reads
+    // whether one's offset reads a moving clock (`offsetsMoving`). None here.
+    drawnClasses: createPresentClasses(),
   })
   // The cut's records and the poses the last drawn frame drew, which the velocity measures the
   // placements' motion from (`previousPoses.ts`).
@@ -138,4 +142,23 @@ test('a depth of field draws on the lit image with no motion measured, and its q
   assert.equal(effectsMoved(rt), true, 'a setting changed breaks the hold')
   assert.equal(image('lit'), undefined, 'the quality off draws nothing')
   assert.equal(rt.gpu.effects?.bytes, 0, 'and holds nothing')
+})
+
+test('with the temporal pass off, a cut of the view measures no vector from the view before: no streak along the jump', async () => {
+  const { rt, cam, image } = untemporal(new EffectChain().add(effect.motionBlur()))
+  image()
+  await pipelinesSettled(rt.gpu.device)
+  await rt.gpu.effects!.settled()
+  image()
+  const params = () => wordsOf(rt.gpu.velocity!.uniform)[TAA_VIEW.at.params]
+  cam.viewProjection[12] = 0.25
+  image()
+  assert.equal(params(), 0, 'a move is measured from the last image')
+  rt.run.gate.cutView()
+  cam.viewProjection[12] = 0.75
+  image()
+  assert.equal(params(), 1, 'the cut: the history describes nothing, every vector nil')
+  cam.viewProjection[12] = 0.5
+  image()
+  assert.equal(params(), 0, 'the cut’s own image is the one the next is measured from')
 })

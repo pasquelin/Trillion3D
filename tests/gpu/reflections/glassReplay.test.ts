@@ -16,10 +16,8 @@ import { fromHalf } from '../../../packages/math/src/float/half.ts'
 import { invertMatrix4 } from '../../../packages/math/src/matrix/matrix4Inverse.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { depthField } from '../../../packages/sdk-browser/src/lighting/reflections/depthField.fixture.ts'
-import {
-  reflectionRunner,
-  viewOf,
-} from '../../../packages/sdk-browser/src/lighting/reflections/scene.fixture.ts'
+import { reflectionRunner } from '../../../packages/sdk-browser/src/lighting/reflections/scene.fixture.ts'
+import { viewOf } from '../../../packages/sdk-browser/src/lighting/reflections/sceneView.fixture.ts'
 import { REFLECTION_CONSTANTS } from '../../../packages/sdk-browser/src/lighting/reflections/constants.ts'
 import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'

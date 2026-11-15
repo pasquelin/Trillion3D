@@ -14,24 +14,38 @@ import type { BenchOptions } from './options.ts'
 import { openPlay } from './openPlay.ts'
 import { createPlayer } from './scenario.ts'
 import { VARIANT_SETTLE, applyVariant, type Variant } from './variants.ts'
-import { runTrack } from './trackFrames.ts'
+import { runShots } from './trackFrames.ts'
+import { depthShots, imagesPlayed, shotFrames, strided } from './shots.ts'
+import { readDepth } from '../capture/depth.ts'
+import { openInstrument } from '../capture/vanPose.ts'
+import { openGlassPixel } from '../capture/glassPixel.ts'
+import { openTaaPixel } from '../capture/taaPixel.ts'
+import { openBouncePixel } from '../capture/bouncePixel.ts'
+import { cameraRecord } from '../truth/depthView.ts'
+import { posesDigest } from '../capture/poses.ts'
+import { phaseOf } from '../capture/phase.ts'
+import { censusOf, nodesOf, refusalsOf } from '../ghost/census.ts'
 import { benchPasses, droppedPasses, passTotals, timerStates } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
+import { DrawnSizes, resolvedRun } from './benchQuality.ts'
 
 /** Plays `options.scenario` once; `stem` names its images. Resolves to the play's numbers. */
 export async function playScenario(options: BenchOptions, stem: string) {
   const { scenario } = options
-  const opened = await openPlay(options)
+  const opened = await openPlay(options, stem)
   const { busyBefore, gpu, page, browser, captures, errors, world, variants, baseline } = opened
   const { clock, rig, device, calibration, machine, readySeconds, dispose } = opened
   let engine: Record<string, unknown> = {}
   // The reflections' census of the segment (`reflectionStatistics`): the last one read back while it plays.
   let census: unknown
+  // The internal sizes the segment's images were drawn at: what the page's own scale resolved to.
+  const drawnSizes = new DrawnSizes()
   world.onFrame(({ metrics }) => {
     engine = metrics as unknown as Record<string, unknown>
     const read = (engine.reflections as { censusReads?: number } | null | undefined) ?? null
     if (read?.censusReads) census = read
+    drawnSizes.add(metrics)
   })
   const unit: number[] = []
   for (let i = 0; i < 10; i++) unit.push(await calibration.time())
@@ -41,6 +55,21 @@ export async function playScenario(options: BenchOptions, stem: string) {
   }
   const stopProfile = options.cpuProfile ? await startCpuProfile() : null
   const player = createPlayer(browser, world)
+  /** The canvas's image now: the frame last drawn's. */
+  const canvasNow = () =>
+    (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null }).current
+  // What the play reads of the engine beside its images, at the segments it names (`--instrument`).
+  const { instrument: asked } = options
+  const opens = {
+    'bounce-pixel': openBouncePixel,
+    'glass-pixel': openGlassPixel,
+    'taa-pixel': openTaaPixel,
+    'van-pose': openInstrument,
+  }
+  const open = opens[asked?.kind ?? 'van-pose']
+  const instrument = asked
+    ? await open(asked, options.engine.root, { world, gpu, device, canvas: canvasNow })
+    : null
   const segments = []
   // Each variant plays every segment, in order; without variants the scenario plays once, as it is.
   const rounds = (variants ?? [null]).flatMap((variant) =>
@@ -60,60 +89,109 @@ export async function playScenario(options: BenchOptions, stem: string) {
     }
     const label = variant ? `${variant.name}:${segment.name}` : segment.name
     player.begin(segment)
+    instrument?.segment(label, segment.name)
     census = null
+    drawnSizes.clear()
     const { track } = segment
+    // The frames captured along the segment — a path's shots, a ghost plan's frames, the plan's
+    // too where views are asked —, or none but its last; a reference play draws none of a still
+    // view, held to no reference.
+    // A live play at several display intervals a frame — a ghost's or not — draws every
+    // `stride`-th frame of the scenario's, the same instants, and captures those of its plan that
+    // fall on them, each named by its instant (`readStride`).
+    const stride = track ? 1 : options.stride
+    const along = strided(
+      shotFrames(segment, options.ghost !== null || options.view !== null),
+      stride,
+    )
+    const played = imagesPlayed(segment.frames, stride)
+    const captured = captures && !!segment.capture && !(options.truth && segment.stand)
+    // The frames whose reference keeps its depth: a window's first and the one before it.
+    const depthAt = options.ghost && segment.shots ? depthShots(segment.shots) : new Set<number>()
     // The camera's image now — its last frame's, or image `frame`'s of a path —, its truth in a truth
     // run; none where the segment is not captured. Each capture is kept under its camera's name
     // (`shotName`), whatever variant plays it: the truth a run is judged against is the camera's.
     const taken: Capture[] = []
     const refused: TruthRefusal[] = [] // truths the engine refused by name: no image, the play goes on
     const shoot = async (frame?: number) => {
-      const current = (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null })
-        .current
-      if (!captures || !segment.capture || !current) return null
+      const current = canvasNow()
+      if (!captured || !current) return null
       const shot = shotName(segment.name, frame)
+      const { width, height } = current
+      // The world the image is of, and the phase it is drawn at, read before the capture: a
+      // reference takes no step of it.
+      const poses = posesDigest(world)
+      const phase = phaseOf(world)
+      // What the engine drew at that frame (`censusOf`), the last frame's metrics, and what the
+      // world could not draw (`refusalsOf`).
+      const refusals = refusalsOf(world)
+      const drawn = censusOf(engine, nodesOf(poses), refusals.count)
+      if (phase) console.error(`[bench] phase ${shot}: ${phase}`)
       const capture = options.truth
-        ? await takeTruth(world, current, clock, options, { segment: segment.name, shot })
+        ? await takeTruth(world, current, clock, options, {
+            segment: segment.name,
+            shot,
+            poses,
+            census: drawn,
+            refusals: refusals.first,
+            ...(options.ghost && {
+              camera: cameraRecord(world.camera, width / height, options.reference.factor),
+            }),
+            depth: depthAt.has(frame!) ? () => readDepth(gpu, device, width, height) : undefined,
+          })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
-      taken.push({ shot, path: capture.path })
+      taken.push({
+        shot,
+        path: capture.path,
+        frame,
+        poses,
+        phase,
+        census: drawn,
+        refusals: refusals.first,
+      })
       return capture
     }
-    // A parity path is drawn at its own rate, and its captures are taken among its frames.
-    clock.step = track ? 1000 / track.fps : REFRESH_MS
+    // A parity path is drawn at its own rate, and its captures are taken among its frames; the
+    // world's clock stands through a still view (`stand`).
+    clock.step = track ? 1000 / track.fps : REFRESH_MS * stride
+    clock.frozen = segment.stand === true
     // The device's GPU use read through the segment, the bench's own frames included (`watchGpu`),
     // each reading begun between two frames.
     const gauge = watchGpu()
     const measured = { ...rig, between: gauge.between }
-    const played = track
-      ? await runTrack(
+    const ran = along
+      ? await runShots(
           measured,
           clock,
-          captures && segment.capture ? track : { ...track, shots: [] },
-          (i) => player.step(segment, i),
-          (i) => shoot(i),
+          played,
+          captured ? along.map((frame) => frame / stride) : [],
+          (i) => player.step(segment, i * stride),
+          (i) => shoot(i * stride),
         )
       : null
     const frames =
-      played?.frames ??
-      (await runFrames(measured, clock, segment.frames, (i) => player.step(segment, i)))
+      ran?.frames ??
+      (await runFrames(measured, clock, played, (i) => player.step(segment, i * stride)))
+    clock.frozen = false
     player.end(segment)
+    instrument?.segment(null)
     const busy = gauge.stop()
     if (census) console.error(`[bench] reflection census, ${label}: ${JSON.stringify(census)}`)
-    const shots = (played?.shots ?? []).filter((shot) => shot !== null)
+    const shots = (ran?.shots ?? []).filter((shot) => shot !== null)
     // A capture the path asked for and the canvas could not give is no silent gap in the comparison;
     // a truth the engine refused by name is said in the report.
-    const missed = track && captures && segment.capture ? track.shots.length - shots.length : 0
+    const missed = along && captured ? along.length - shots.length : 0
     if (missed !== refused.length)
-      throw new Error(
-        `BENCH_PARITY: ${label}: ${shots.length} of ${track!.shots.length} captures taken`,
-      )
-    const image = track ? (shots[0] ?? null) : await shoot()
+      throw new Error(`BENCH_SHOTS: ${label}: ${shots.length} of ${along!.length} captures taken`)
+    const image = along ? (shots[0] ?? null) : await shoot()
     const numbers = roundNumbers(frames)
     const bench = benchPasses(frames)
     segments.push({
       name: label,
       measured: segment.measure !== false,
+      /** A still view: its captures are held to one another, never to a reference. */
+      stand: segment.stand === true,
       gauge: busy,
       numbers,
       passes: passTimes(frames),
@@ -126,12 +204,19 @@ export async function playScenario(options: BenchOptions, stem: string) {
       shots: shots.map((shot) => shot.path),
       captures: taken,
       refused,
+      /** What the engine drew at the segment's last frame (`censusOf`), and what the world could
+       *  not draw (`refusalsOf`). */
+      census: censusOf(engine, nodesOf(posesDigest(world)), refusalsOf(world).count),
+      refusals: refusalsOf(world).first,
       taaFormats: { ...gpu.held.formats },
+      /** What the segment ran at as the page resolved it: quality, render scale, internal sizes. */
+      resolved: resolvedRun(world, canvasNow(), drawnSizes),
     })
     for (let i = 0; i < 3; i++) unit.push(await calibration.time())
   }
   const cpu = stopProfile ? functionTimes(await stopProfile()).slice(0, 60) : null
   const cpuSteps = options.cpuProfile ? world.cpuSteps() : null
+  await instrument?.done()
   const busyAfter = await gpuBusy()
   calibration.destroy()
   dispose()

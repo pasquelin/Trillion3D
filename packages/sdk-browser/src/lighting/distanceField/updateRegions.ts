@@ -1,6 +1,7 @@
 import {
   clampCameraOffset,
   clipmapExtent,
+  clipmapMipResolution,
   pageTableClipmapResolution,
   updatesThisFrame,
   GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS,
@@ -11,6 +12,7 @@ import {
   holdBox,
   keepReaching,
   MAX_PARTIAL_REGIONS,
+  mipBoxOf,
   pageSizeOf,
   placeAt,
   placedAt,
@@ -33,10 +35,16 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  * uncovered is composited — and a placement that changed names the region it changed, its mesh's
  * shape among the changes (a finer mip it wanted, `noteRefined`). A clipmap is composited whole
  * when it has never been, when the settings or the scene changed under it, on request, and when
- * too many regions changed. Which clipmaps are looked at in a frame follows `updateFrequency`. With the static
- * meshes cached apart, the movable clipmap inherits the regions of the static one. A clipmap holds
- * at most `MAX_PARTIAL_REGIONS` regions between its updates (`holdRegions`): a frame that moves a
- * forest costs it a bounded walk, however many placements moved.
+ * too many regions changed; the page tables and the free list begin again only on a frame that
+ * composites every clipmap whole (`forcedFrame`), never under one composited whole at its turn,
+ * whose every page is decided again in place. Which clipmaps follow the camera in a frame follows
+ * `updateFrequency`; the regions the placements named are composited at once in every clipmap they
+ * reach, where it stands, whatever its turn (`planHeld`): a ray leaving a moving placement never
+ * meets the place it left. With the static meshes cached apart, the movable clipmap inherits the
+ * regions of the static one. A clipmap holds at most `MAX_PARTIAL_REGIONS` regions between its
+ * updates (`holdRegions`): a frame that moves a forest costs it a bounded walk, however many
+ * placements moved. An update that leaves the clipmap where it stood propagates its coarse mip only
+ * over the voxels its regions can change (`mipBoxOf`).
  */
 
 /** The frames a clipmap's phase counts. */
@@ -55,6 +63,10 @@ export interface ClipmapPlan {
   scroll: Vec3
   updates: UpdateBound[]
   reason: FullReason
+  /** In the cache that propagates the coarse mip (the movable one, or the full one), the box of the
+   *  mip its update propagates, in voxels of the mip, the first then the end on each axis
+   *  (`mipBoxOf`): none for the whole mip. */
+  mipBox: number[] | undefined
 }
 
 /** What a clipmap remembers between frames. */
@@ -68,6 +80,8 @@ interface ClipmapMemory {
   modified: [number[], number[]]
   /** Whether this frame composites it whole whatever its turn. */
   forced: boolean
+  /** The mip factor its coarse mip was last propagated at; 0 before. */
+  mipFactor: number
 }
 
 /** The state kept from frame to frame. */
@@ -90,6 +104,7 @@ export function createRegionState() {
       token: undefined,
       modified: [[], []],
       forced: false,
+      mipFactor: 0,
     })),
   }
 }
@@ -182,10 +197,74 @@ function openPlans(
 ) {
   const own: ClipmapPlan[] = []
   for (let cache = first; cache <= CACHE_FULL; cache++) {
-    own[cache] = { index, center: [0, 0, 0], extent, scroll: [0, 0, 0], updates: [], reason: '' }
+    own[cache] = {
+      index,
+      center: [0, 0, 0],
+      extent,
+      scroll: [0, 0, 0],
+      updates: [],
+      reason: '',
+      mipBox: undefined,
+    }
     plans[cache].push(own[cache])
   }
   return own
+}
+
+/** The box of the coarse mip `plan`'s update propagates (`ClipmapPlan.mipBox`), the clipmap at
+ *  `where`: the voxels its regions can change (`mipBoxOf`) where it stands `still` — where it stood
+ *  when its mip was last propagated, at the same factor — and is not composited whole; else the whole
+ *  mip, whose every voxel then stands for another place or holds another range. None to propagate
+ *  for a plan that composites nothing. */
+function planMip(
+  settings: GlobalDistanceFieldSettings,
+  memory: ClipmapMemory,
+  plan: ClipmapPlan,
+  where: Placed,
+  still: boolean,
+) {
+  if (!plan.updates.length) return
+  const factor = settings.globalDistanceFieldMipFactor
+  const part = still && !plan.reason && memory.mipFactor === factor
+  plan.mipBox = part ? mipBoxOf(plan.updates, where, clipmapMipResolution(settings)) : undefined
+  memory.mipFactor = factor
+}
+
+/** Off its turn, the regions the placements named since the clipmap last updated, composited at once
+ *  where it stands (`last`), its step after the camera alone left for its turn: a ray that leaves a
+ *  moving placement never meets the place it left, nor one that starts moving the place it stood
+ *  still at, however long the clipmap's turn. The movable clipmap inherits the static one's regions
+ *  as at a turn; it takes none of them without them all, so the static ones wait for the turn where
+ *  together they make `MAX_PARTIAL_REGIONS`, and the movable ones too where they alone do: the turn
+ *  composites it whole. All wait under the settings that composite whole at each turn, or for a mip
+ *  factor its mip was not propagated at. */
+function planHeld(
+  settings: GlobalDistanceFieldSettings,
+  memory: ClipmapMemory,
+  own: ClipmapPlan[],
+  last: Placed,
+) {
+  if (
+    !settings.globalDistanceFieldPartialUpdates ||
+    settings.globalDistanceFieldForceRecacheOnStreaming ||
+    memory.mipFactor !== settings.globalDistanceFieldMipFactor
+  )
+    return
+  const box = [...last.min, ...last.max]
+  const full = reachingRegions(memory.modified[CACHE_FULL], box, last.influence)
+  if (full.length >= MAX_PARTIAL_REGIONS) return
+  memory.modified[CACHE_FULL] = []
+  const held = memory.modified[CACHE_STATIC]
+  if (own[CACHE_STATIC] && held.length) {
+    const statics = reachingRegions(held, box, last.influence)
+    if (full.length + statics.length < MAX_PARTIAL_REGIONS) {
+      own[CACHE_STATIC].updates = statics
+      appendAll(full, statics)
+      memory.modified[CACHE_STATIC] = []
+    }
+  }
+  own[CACHE_FULL].updates = full
+  planMip(settings, memory, own[CACHE_FULL], last, true)
 }
 
 /** The regions named since the last frame join those `memory` holds, in the full cache alone where
@@ -217,12 +296,70 @@ function holdRegions(
   }
 }
 
-/** Plans clipmap `index` in every cache: its regions where it updates, its place always. */
+const samePages = (a: Vec3, b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
+
+/** Plans clipmap `index` at its turn, or on a frame that composites it whole whatever its turn: where
+ *  the camera puts it, the slab its step uncovered and the regions held since it last updated, in
+ *  every cache, its coarse mip over what they change. */
+function planTurn(state: RegionState, input: RegionInputs, index: number, own: ClipmapPlan[]) {
+  const { settings } = input
+  const memory = state.clipmaps[index]
+  const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
+  const where = placeAt(settings, index, originOf(state, input, index))
+  const still = !memory.forced && samePages(where.pages, memory.lastOrigin)
+  // Composited whole, every page of it is decided again wherever the table addresses it.
+  if (!settings.globalDistanceFieldPartialUpdates || memory.forced) memory.fullOrigin = where.pages
+  if (memory.forced) {
+    state.initialized = true
+    state.pendingReset = true
+    memory.token = input.token
+  }
+  for (let cache = separately ? CACHE_STATIC : CACHE_FULL; cache <= CACHE_FULL; cache++)
+    planCache(input, memory, {
+      cache,
+      where,
+      plan: own[cache],
+      inherited: separately && cache === CACHE_FULL ? own[CACHE_STATIC] : undefined,
+    })
+  planMip(settings, memory, own[CACHE_FULL], where, still)
+  memory.lastOrigin = where.pages
+}
+
+/** Whether this frame composites every clipmap whole and begins the page tables and the free list
+ *  again: a buffer made anew, the first frame, a request, or a clipmap whose size, caches or scene
+ *  changed. One clipmap that asks it makes them all: the tables begin again for all, and a clipmap
+ *  left out — one whose extent another exponent kept — would read none of its pages until composited
+ *  whole. */
+function forcedFrame(state: RegionState, input: RegionInputs) {
+  const { settings } = input
+  if (
+    input.reallocated ||
+    !state.initialized ||
+    settings.globalDistanceFieldForceFullUpdate ||
+    state.forcedOnce
+  )
+    return true
+  const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
+  for (let index = 0; index < input.clipmaps; index++) {
+    const memory = state.clipmaps[index]
+    if (
+      memory.extent !== clipmapExtent(settings, index) ||
+      memory.separately !== separately ||
+      memory.token !== input.token
+    )
+      return true
+  }
+  return false
+}
+
+/** Plans clipmap `index` in every cache: its step after the camera at its turn, the regions the
+ *  placements named at once, its place always; every clipmap whole on a `forced` frame. */
 function planClipmap(
   state: RegionState,
   input: RegionInputs,
   index: number,
   plans: [ClipmapPlan[], ClipmapPlan[]],
+  forced: boolean,
 ) {
   const { settings } = input
   const memory = state.clipmaps[index]
@@ -232,34 +369,19 @@ function planClipmap(
   // Most frames name none: no call, and no place made for each clipmap.
   if (input.modified[0].length || input.modified[1].length)
     holdRegions(memory, input.modified, separately, placedAt(settings, index, memory.lastOrigin))
-  memory.forced =
-    input.reallocated ||
-    !state.initialized ||
-    memory.extent !== extent ||
-    memory.separately !== separately ||
-    memory.token !== input.token ||
-    settings.globalDistanceFieldForceFullUpdate ||
-    state.forcedOnce
+  memory.forced = forced
   const own = openPlans(first, index, extent, plans)
   const turn =
     settings.globalDistanceFieldUpdate &&
     updatesThisFrame(settings, index, input.clipmaps, state.updateIndex)
-  if ((turn || memory.forced) && !state.updatedThisFrame) {
-    const where = placeAt(settings, index, originOf(state, input, index))
-    if (!settings.globalDistanceFieldPartialUpdates || memory.forced) {
-      memory.fullOrigin = where.pages
-      state.initialized = true
-      state.pendingReset = true
-      memory.token = input.token
-    }
-    for (let cache = first; cache <= CACHE_FULL; cache++)
-      planCache(input, memory, {
-        cache,
-        where,
-        plan: own[cache],
-        inherited: separately && cache === CACHE_FULL ? own[CACHE_STATIC] : undefined,
-      })
-    memory.lastOrigin = where.pages
+  if (!state.updatedThisFrame) {
+    if (turn || memory.forced) planTurn(state, input, index, own)
+    // Most frames change nothing: no place made for each clipmap.
+    else if (
+      settings.globalDistanceFieldUpdate &&
+      ((separately && memory.modified[CACHE_STATIC].length) || memory.modified[CACHE_FULL].length)
+    )
+      planHeld(settings, memory, own, placedAt(settings, index, memory.lastOrigin))
   }
   const pageSize = pageSizeOf(settings, index)
   const pages = pageTableClipmapResolution(settings)
@@ -281,7 +403,9 @@ export function planRegions(state: RegionState, input: RegionInputs): RegionPlan
     moveCameraOffset(state, input)
   }
   const plans: [ClipmapPlan[], ClipmapPlan[]] = [[], []]
-  for (let index = 0; index < input.clipmaps; index++) planClipmap(state, input, index, plans)
+  const forced = forcedFrame(state, input)
+  for (let index = 0; index < input.clipmaps; index++)
+    planClipmap(state, input, index, plans, forced)
   state.forcedOnce = false
   state.previousOrigin = [...input.origin]
   return { caches: plans, reset: state.pendingReset }

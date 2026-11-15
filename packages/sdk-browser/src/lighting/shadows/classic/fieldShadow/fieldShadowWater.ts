@@ -5,19 +5,24 @@ import { encodeTrace } from './fieldShadow.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
+  bindField,
   FIELD_SHADOW_LABEL as LABEL,
   kitOf,
   peekFieldView,
   tracedImage,
+  type FieldKit,
   type FieldView,
+  type PreparedField,
 } from './fieldShadowKit.ts'
+import type { CascadeSun } from './fieldCascadeSuns.ts'
 import {
-  FIELD_SHADOW_BINDINGS as B,
   FIELD_SHADOW_TRACE_ENTRY,
   FIELD_SHADOW_UPSAMPLE_ENTRY,
   fieldShadowTraceProgram,
   fieldShadowUpsampleProgram,
 } from './fieldShadowWgsl.ts'
+
+const UPSAMPLE_WATER_PASS: GPUComputePassDescriptor = { label: `${LABEL} upsample water` }
 
 /** What the water's sun shadow reads: the water's depth, the list of the tiles that hold water, its count (a uniform) and the indirect dispatch over the list (`blend/water/waterTileWgsl.ts`). */
 export interface FieldWaterSource {
@@ -41,13 +46,25 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
     prepared = mine?.prepared,
     vsm = rt.lights.vsm
   if (!mine || !prepared || prepared.frame !== rt.run.frame || !vsm?.plan) return undefined
-  const { store } = rt.lights
-  const slot = store.forwardDirectionalSlot
-  const entry = prepared.suns.find(
-    ({ layer }) => slot >= 0 && store.slotOf(vsm.plan!.projected[layer]!.id) === slot,
-  )
+  const entry = forwardEntry(rt, prepared, vsm.plan)
   if (!entry) return undefined
-  const failed = (error: unknown) =>
+  if (!kit.traceWater || !kit.upsampleWater) askWaterStages(kit, device, rt)
+  const trace = kit.traceWater!.get(),
+    upsample = kit.upsampleWater!.get()
+  if (!trace || !upsample) return undefined
+  const sun = (mine.forward ??= { kit, mine, prepared, entry, trace, upsample })
+  sun.kit = kit
+  sun.prepared = prepared
+  sun.entry = entry
+  sun.trace = trace
+  sun.upsample = upsample
+  return sun
+}
+
+/** The water's trace and upsample stages of the device, asked once, off the frame (`forwardFieldSun`). A function of its own: the
+ *  closure that tells a refusal reads `rt`, which would put it in a context `forwardFieldSun` made at every image. */
+function askWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
+  const refused = (error: unknown) =>
     rt.diag.engineDiagnostic('field-shadow-water', String(error), {})
   kit.traceWater ??= askedComputeStage(
     device,
@@ -55,7 +72,7 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
     fieldShadowTraceProgram('water'),
     FIELD_SHADOW_TRACE_ENTRY,
     `${LABEL} trace water`,
-    failed,
+    refused,
   )
   kit.upsampleWater ??= askedComputeStage(
     device,
@@ -63,18 +80,44 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
     fieldShadowUpsampleProgram('water'),
     FIELD_SHADOW_UPSAMPLE_ENTRY,
     `${LABEL} upsample water`,
-    failed,
+    refused,
   )
-  const trace = kit.traceWater.get(),
-    upsample = kit.upsampleWater.get()
-  return trace && upsample ? { kit, mine, prepared, entry, trace, upsample } : undefined
 }
 
-/** The forward sun's field shadow of this image, resolved once (`forwardFieldSun`), its entry's layer the layer of the water's sun mask it is laid in. */
-export type ForwardFieldSun = NonNullable<ReturnType<typeof forwardFieldSun>>
+/** The sun of the run `prepared` the forward pass shades the water with (`SceneLightStore.forwardDirectionalSlot`), none where the run has none. */
+function forwardEntry(
+  rt: WebgpuPagesRuntime,
+  prepared: PreparedField,
+  plan: NonNullable<NonNullable<WebgpuPagesRuntime['lights']['vsm']>['plan']>,
+) {
+  const { store } = rt.lights
+  const slot = store.forwardDirectionalSlot
+  if (slot < 0) return undefined
+  for (let k = 0; k < prepared.count; k++) {
+    const entry = prepared.suns[k]!
+    if (store.slotOf(plan.projected[entry.layer]!.id) === slot) return entry
+  }
+  return undefined
+}
+
+/** The forward sun's field shadow of this image, resolved once (`forwardFieldSun`), its entry's layer the layer of the water's sun mask it is
+ *  laid in: one record a view, written again at each image (`FieldView.forward`). */
+export interface ForwardFieldSun {
+  kit: FieldKit
+  readonly mine: FieldView
+  prepared: PreparedField
+  entry: CascadeSun
+  trace: GPUComputePipeline
+  upsample: GPUComputePipeline
+}
 
 /** The water's sun mask of `layers` layers at `size`, made again when the size moved. */
-function waterMaskOf(held: FieldView, device: GPUDevice, size: [number, number], layers: number) {
+function waterMaskOf(
+  held: FieldView,
+  device: GPUDevice,
+  size: readonly [number, number],
+  layers: number,
+) {
   const { waterMask: mask } = held
   if (
     mask &&
@@ -108,35 +151,26 @@ export function encodeFieldWaterSun(
   source: FieldWaterSource,
 ) {
   const { kit, mine, prepared } = sun
-  const { window, low, view, lists } = prepared
-  const entry = { ...sun.entry, layer }
+  const { window, low, view } = prepared
   const factors = tracedImage(mine, low)
   const mask = waterMaskOf(mine, device, window, layer + 1)
-  const params = encodeTrace(kit, mine, encoder, sun.trace, entry, prepared, {
-    group: kit.traceWaterGroup,
-    cache: mine.runs.groups.traceWater,
+  const params = encodeTrace(
+    kit,
+    mine,
+    encoder,
+    sun.trace,
+    sun.entry,
+    prepared,
     factors,
-    view,
-    lists,
-    water: source,
-  })
-  const pass = encoder.beginComputePass({ label: `${LABEL} upsample water` })
+    source,
+    layer,
+  )
+  const bound = bindField(mine.bindings.upsampleWater, params, factors, mask, source)
+  const pass = encoder.beginComputePass(UPSAMPLE_WATER_PASS)
   pass.setPipeline(sun.upsample)
   pass.setBindGroup(
     0,
-    mine.runs.groups.upsampleWater(
-      device,
-      kit.upsampleWaterGroup,
-      [params, factors, mask, source.depth, source.tiles, source.count],
-      () => [
-        { binding: B.params, resource: { buffer: params } },
-        { binding: B.factors, resource: factors },
-        { binding: B.mask, resource: mask },
-        { binding: B.depth, resource: source.depth },
-        { binding: B.tiles, resource: { buffer: source.tiles } },
-        { binding: B.count, resource: { buffer: source.count } },
-      ],
-    ),
+    mine.runs.groups.upsampleWater(device, kit.upsampleWaterGroup, bound.ids, bound.entries),
   )
   pass.setBindGroup(1, view)
   pass.dispatchWorkgroupsIndirect(source.dispatch, 0)

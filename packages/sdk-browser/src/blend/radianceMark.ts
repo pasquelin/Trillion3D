@@ -19,19 +19,14 @@ import type { TranslucentMarker } from '../lighting/bounce/pool/pool.ts'
 import { screenProbeSettingsOf } from '../lighting/bounce/screen/settingsOf.ts'
 import { MARK_FORMAT, TRANSLUCENCY_FRAME_BYTES } from '../lighting/translucency/layout.ts'
 import { drawBlendRuns } from './draw.ts'
-import { blendEntries } from './identity.ts'
+import { blendItemsGroup } from './itemsGroup.ts'
 import {
   RADIANCE_MARK_DEPTH_BINDING,
   RADIANCE_MARK_GROUP,
   VOLUME_MARK_FRAME_BINDING,
   VOLUME_MARK_TEXTURE_BINDING,
 } from './radianceMarkWgsl.ts'
-import {
-  radianceMarkBlendLayout,
-  radianceMarkLayout,
-  readByRadianceMark,
-  RADIANCE_MARK_TARGET_FORMAT,
-} from './radianceMarkStage.ts'
+import { radianceMarkLayout, RADIANCE_MARK_TARGET_FORMAT } from './radianceMarkStage.ts'
 
 /** Where the surfaces of an image mark the cells of the translucency lighting volume (`TranslucencyVolumeGpu.prepare`): the volume's frame
  *  uniform and the marks' texture. */
@@ -42,8 +37,14 @@ export interface VolumeMarks {
 
 /** What the mark keeps for a runtime: the parameters' buffer and its writer, the dummy depth attachment the pass needs (`sizedImage`), the
  *  volume's marks of the image until the pass draws them (`holdVolumeMarks`) with the stand-ins the pass binds where it marks none, and the
- *  groups it made with the identity of the resources each was made over, two of each as the depth pyramid alternates (`GpuHiz.swap`). */
+ *  mark groups it made with the identity of the resources each was made over, two as the depth pyramid alternates (`GpuHiz.swap`). */
 function keep(device: GPUDevice) {
+  const noMarks = standInTexture(
+    device,
+    'Trillion3D translucent radiance mark no volume marks',
+    MARK_FORMAT,
+    { dimension: '3d', storage: true },
+  )
   const params = device.createBuffer({
     label: 'Trillion3D translucent radiance mark parameters',
     size: TRANSLUCENT_MARK_PARAMS_BYTES,
@@ -69,40 +70,30 @@ function keep(device: GPUDevice) {
         TRANSLUCENCY_FRAME_BYTES,
         GPUBufferUsage.UNIFORM,
       ),
-      view: standInTexture(
-        device,
-        'Trillion3D translucent radiance mark no volume marks',
-        MARK_FORMAT,
-        { dimension: '3d', storage: true },
-      ).createView({ dimension: '3d' }),
+      view: noMarks.createView({ dimension: '3d' }),
     } satisfies VolumeMarks,
-    items: createWebgpuBindIdentity(2),
-    itemGroups: [] as (GPUBindGroup | undefined)[],
+    noMarks,
     bound: createWebgpuBindIdentity(2),
     groups: [] as (GPUBindGroup | undefined)[],
   }
 }
 const kept = new WeakMap<WebgpuPagesRuntime, ReturnType<typeof keep>>()
+
+/** What the mark keeps for `rt` given back, at its session's teardown (`disposeBlend`): the
+ *  parameters, the target and the stand-ins its pass binds where it marks none. */
+export function releaseRadianceMark(rt: WebgpuPagesRuntime) {
+  const state = kept.get(rt)
+  if (!state) return
+  kept.delete(rt)
+  state.params.destroy()
+  state.target.release()
+  state.noVolume.frame.destroy()
+  state.noMarks.destroy()
+}
 const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
   let state = kept.get(rt)
   if (state?.device !== device) kept.set(rt, (state = keep(device)))
   return state
-}
-
-/** The first group: the items, the geometry and the atlases the stage reads of the blend group (`radianceMarkBlendLayout`), over the same
- *  resources, made again when one of them is not the one it was made over. It names no light, so it waits for none. */
-function itemsGroup(rt: WebgpuPagesRuntime, device: GPUDevice, state: ReturnType<typeof keep>) {
-  // The material records the item records named go up before a group names their texture.
-  rt.vis.materialTable.viewFor(device)
-  const { items } = state
-  items.entries[0] ??= blendEntries(rt).filter(readByRadianceMark)
-  const layout = radianceMarkBlendLayout(device)
-  if (items.entriesMoved(layout)) state.itemGroups[items.slot] = undefined
-  return (state.itemGroups[items.slot] ??= device.createBindGroup({
-    label: 'Trillion3D translucent radiance mark items',
-    layout,
-    entries: items.entries[0],
-  }))
 }
 
 /** The mark group over the levels' uniform `grid`, the bitmap `marks`, the depth `depth` and the volume's marks `volume`, made again when one of them
@@ -187,7 +178,7 @@ function drawRadianceMark(
   // No reflection read; any order (a mark is a bit set, the same whichever fragment sets it); no water.
   const encoded = drawBlendRuns(rt, device, pass, set, {
     reflected: false,
-    group: itemsGroup(rt, device, state),
+    group: blendItemsGroup(rt, device),
   })
   pass.end()
   run.gpuDrawCalls += encoded

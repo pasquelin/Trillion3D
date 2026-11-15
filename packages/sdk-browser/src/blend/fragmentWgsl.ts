@@ -36,6 +36,8 @@ import { modeIs } from '../materials/surface/materialBlending.ts'
 import { BLEND_PUSHED_DEPTH_WGSL } from './pushedDepthWgsl.ts'
 import { oitCollectWgsl } from './oit/oitWgsl.ts'
 import { OIT_DEPTH_FOLDED_WGSL } from './objectShadow/objectShadowSelfWgsl.ts'
+import { LIT_VIEW } from '../lighting/direct/litViewWgsl.ts'
+import { blendViewSurfaceWgsl } from './litViewWgsl.ts'
 
 /** A blend layer's prologue and the lights it reads (`blendLayer`, `blendLightsSet`, `blendLights`). */
 const blendLayerText = (o: StageOptions) => `${blendDiagnosticText(o.shade.copies === true)}
@@ -112,6 +114,10 @@ const volumeLightCall = (selfShadow: boolean) =>
     ? `translucencyVolumeLightSelf(s.rgb,s.metal,s.N,in.view,translucencyLightingOf(flags),in.position.xy,V,s.subsurface,pixelModelOf(flags)==${PIXEL_MODEL.subsurface}u,selfShadowRecordOf(in))`
     : 'translucencyVolumeLight(s.rgb,s.metal,s.N,in.view,translucencyLightingOf(flags),in.position.xy)'
 
+/** Whether a layer of flags `flags` walks the declared lights, the forward branch of `blendLightsOf`: its pipeline's lighting is forward, and
+ *  its material's mode too, or it is a shadow catcher. The views of the lit image read the same test (`blendViewLight`). */
+const WALKS_LIGHTS = `${BLEND_LIGHTING}==L_FORWARD&&(translucencyLightingOf(flags)==TL_FORWARD||modelFlag(flags)==${MODEL_FLAG.shadow}u)`
+
 /** The light of a layer by how its material is lit (`blendLightsOf`): the mode alone says it, whatever the layer's blend mode, and the
  *  plan puts each layer in the pipeline of its lighting (`BLEND_LIGHTINGS`, `blendLightingOf`), so the pipeline's constant `BLEND_LIGHTING`
  *  folds the other lightings' code away. Forward, each declared light read for the pixel, and a shadow catcher always; in a volume mode no
@@ -127,7 +133,7 @@ override ${BLEND_LIGHTING}:u32=0u;
 // The layer's light, by its material's lighting mode (\`translucencyLightingOf\`): forward lights it with the declared lights, a shadow
 // catcher always; a volume mode lights it with no declared light${volume ? ", but, in a normal or additive layer of a surface the volume lights, the translucency lighting volume's at its point" : ''}.
 fn blendLightsOf(in:VSOut,front:bool,g:BlendGrads,s:BlendSurface,V:vec3f,flags:u32)->vec3f{
- if(${BLEND_LIGHTING}==L_FORWARD&&(translucencyLightingOf(flags)==TL_FORWARD||modelFlag(flags)==${MODEL_FLAG.shadow}u)){${
+ if(${WALKS_LIGHTS}){${
    sampledFront
      ? `
   if(frontLitHere(in.position)){
@@ -162,19 +168,61 @@ fn blendMedium(flags:u32)->bool{return translucencyMedium(flags);}
 fn blendUnreflecting(flags:u32)->bool{return pixelModelOf(flags)==${PIXEL_MODEL.hair}u||blendMedium(flags);}
 `
 
-/** The fragment function of the blend stage: unlit, lit, lit from the volume, diagnostic; the pipeline of the unlit lighting holds no light, bounce or reflection. */
-const blendFragmentBodyText = (
-  volume: boolean,
-  graphs: boolean,
-  shade: CloudVertexText,
-) => `// The share of the fog's inscattering a layer takes: none for an additive one, its \`alpha\` for one whose
+/** A lit layer under a view of the lit image (`BlendView.lightView`, `LIT_VIEW`): the term the view shows of an opaque surface, of the layer, at
+ *  its opacity, by the opaque passes' rules (`../lighting/direct/litViewWgsl.ts`) on the surface the view lights it as (`blendViewSurface`); and
+ *  the one tail of the blend stage, the colour laid through the display layers' route (`blendShownOut`). */
+const BLEND_VIEW_TEXT = `// THE LAYER UNDER A VIEW OF THE LIT IMAGE (\`uni.lightView\`): its term of the view and its opacity, as the opaque passes show the term (1 the
+// reflection alone; 2 the share of its lights' light its shadows let through, raw — a catcher's sums, white where the layer walks no light;
+// 3 its whole light on the lighting view's grey; 5 its indirect diffuse light alone on that view's grey), with no emission and no fog over it
+// (the opaque colour pass writes none, the fog pass lays none on a surface under a view). A shadow catcher shows in the shadows' view alone,
+// as the share of its lights its shadows take; under the probes' irradiance (4), which no layer holds, and any other view, nothing is drawn.
+fn blendViewLight(in:VSOut,front:bool,g:BlendGrads,surface:BlendSurface,V:vec3f,flags:u32)->vec4f{
+ let code=uni.lightView;
+ let s=blendViewSurface(code,surface);
+ if(code==${LIT_VIEW.shadows}u){
+  var shown=vec3f(1.0);
+  if(${WALKS_LIGHTS}){
+   blendLightsSet(in,front,g,s,V);
+   surfaceModel=${MODEL_FLAG.shadow}u;
+   shown=litViewVisibility(declaredLighting(s.rgb,s.metal,s.rough,s.N,V,in.view,in.position.xy,in.position.z));
+  }
+  return vec4f(shown,s.alpha);
+ }
+ let shows=code==${LIT_VIEW.reflections}u||code==${LIT_VIEW.lighting}u||code==${LIT_VIEW.indirectDiffuse}u;
+ if(!shows||modelFlag(flags)==${MODEL_FLAG.shadow}u){discard;return vec4f(0.0);}
+ translucentGiSingle=translucencyLightingOf(flags)==TL_NON_DIRECTIONAL;
+ var lights=vec3f(0.0);
+ if(code==${LIT_VIEW.lighting}u){lights=blendLightsOf(in,front,g,s,V,flags);}
+ else{blendLightsSet(in,front,g,s,V);}
+ let indirect=forwardIndirect(s.rgb,s.metal,indirectF0(s.rgb,s.metal),s.rough,s.N,V,in.view,in.position,s.ao,code!=${LIT_VIEW.indirectDiffuse}u&&!blendUnreflecting(flags));
+ if(code==${LIT_VIEW.reflections}u){return vec4f(preExposedClipped(indirect[1]),s.alpha);}
+ return vec4f(preExposedClipped(litSurface(lights,indirect[0],environmentLighting(s.rgb,s.metal,s.N,s.ao),indirect[1],s.emissive,s.N,in.view,s.ao)),s.alpha);
+}
+// The colour \`shown\` of a fragment of surface \`s\`, at its opacity \`shown.a\`, laid as the blend stage lays it: black for a held-out object
+// (\`holdoutPrimitive\`), through the display layers' route.
+fn blendShownOut(in:VSOut,s:BlendSurface,shown:vec4f,unlit:bool,masked:f32)->BlendOut{
+ let hdr=select(shown.rgb,vec3f(0.0),holdoutPrimitive(in));
+ let r=displayRoute(hdr,uni.exposure,uni.toneCurve,unlit,shown.a,masked,uni.bake);
+ return BlendOut(vec4f(hdr,shown.a*r.keep),s.request,r.tint,r.add);
+}
+`
+
+/** The share of the fog's inscattering a blend layer takes (`inscatterShare`), by its blend mode. */
+const INSCATTER_SHARE_TEXT = `// The share of the fog's inscattering a layer takes: none for an additive one, its \`alpha\` for one whose
 // colour is already weighed by it, all for the others.
 fn inscatterShare(alpha:f32)->f32{
  if(${modeIs('additive')}){return 0.0;}
  if(${modeIs('alphaComposite', 'alphaHoldout')}){return alpha;}
  return 1.0;
 }
-fn blendFragment(in:VSOut,front:bool,masked:f32)->BlendOut{
+`
+
+/** The fragment function of the blend stage: unlit, lit, lit from the volume, diagnostic, a view of the lit image (`blendViewLight`); the pipeline of the unlit lighting holds no light, bounce or reflection. */
+const blendFragmentBodyText = (
+  volume: boolean,
+  graphs: boolean,
+  shade: CloudVertexText,
+) => `fn blendFragment(in:VSOut,front:bool,masked:f32)->BlendOut{
  // Every derivative wants uniform control flow: taken before the coverage test returns.
  let deltas=fwidth(in.bary);
  let g=blendGrads(in);
@@ -190,6 +238,9 @@ fn blendFragment(in:VSOut,front:bool,masked:f32)->BlendOut{
  // the opaque resolve. Neither ambient, nor sky, nor a default sun (P6).
  let unlit=(flags&${itemFlags.FLAG_UNLIT_VIEW}u)!=0u;
  let V=blendToEye(in);
+ // A view of the lit image shows the layer's term of it in place of its light (\`blendViewLight\`): a word of the view, the same for every
+ // fragment of the image, so the lit image pays one test.
+ if(uni.lightView!=0u&&${BLEND_LIGHTING}!=L_UNLIT&&blendLit(flags)){return blendShownOut(in,s,blendViewLight(in,front,g,s,V,flags),unlit,masked);}
  let clamped=s.rough;
  if(!unlit){
   if(${BLEND_LIGHTING}!=L_UNLIT&&blendLit(flags)){
@@ -222,9 +273,7 @@ fn blendFragment(in:VSOut,front:bool,masked:f32)->BlendOut{
  }else{rgb+=s.emissive;}
  // The light is written multiplied by the image's pre-exposure, as the opaque resolve writes it.
  // A held-out object (\`holdoutPrimitive\`) writes black at its coverage.
- let hdr=select(preExposedClipped(rgb),vec3f(0.0),holdoutPrimitive(in));
- let r=displayRoute(hdr,uni.exposure,uni.toneCurve,unlit,alpha,masked,uni.bake);
- return BlendOut(vec4f(hdr,alpha*r.keep),s.request,r.tint,r.add);
+ return blendShownOut(in,s,vec4f(preExposedClipped(rgb),alpha),unlit,masked);
 }
 `
 
@@ -281,8 +330,9 @@ export const blendFragmentWgsl = (
       translucencyMedium,
       wireframeEdge,
       DIAGNOSTIC_PALETTE_WGSL,
+      blendViewSurfaceWgsl(lobes, graphs),
     ],
-    `${blendLayerText(o)}${o.sampledFront ? frontLitText() : ''}${blendLightsOfText(volume, o.sampledFront, volume && !!selfShadow)}${blendFragmentBodyText(volume, graphs, shade)}${blendEntriesText(shade)}${coverageStageText('Blend', 'blendLayer', shade)}${responsiveStageText('Blend', 'blendLayer', 'layer.s.alpha', false, shade, depth)}`,
+    `${blendLayerText(o)}${o.sampledFront ? frontLitText() : ''}${blendLightsOfText(volume, o.sampledFront, volume && !!selfShadow)}${BLEND_VIEW_TEXT}${INSCATTER_SHARE_TEXT}${blendFragmentBodyText(volume, graphs, shade)}${blendEntriesText(shade)}${coverageStageText('Blend', 'blendLayer', shade)}${responsiveStageText('Blend', 'blendLayer', 'layer.s.alpha', false, shade, depth)}`,
   )
 }
 

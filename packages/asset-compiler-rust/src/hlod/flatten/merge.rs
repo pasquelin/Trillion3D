@@ -174,8 +174,9 @@ pub(in crate::hlod) fn mesh_normals(positions: &[f32], indices: &[u32]) -> Vec<f
 /// section carrying every attribute a part carries but the vertex colour — a source's tint does
 /// not ride a mesh that keeps its materials, unless the layer keeps the colours
 /// (`keep_colours`, `bakeVertexColors`) —: where a part lacks one, its vertex normals
-/// (`Part::normals`), zeros for a texture set, white for a colour.
-pub(in crate::hlod) fn sections(parts: Vec<Part>, keep_colours: bool) -> Vec<Section> {
+/// (`Part::normals`), zeros for a texture set, white for a colour; each section with the end of
+/// each of its parts' triangles among its own, in order, each part a piece (`Flat::pieces`).
+pub(in crate::hlod) fn sections(parts: Vec<Part>, keep_colours: bool) -> Vec<(Section, Vec<u32>)> {
     let layout = parts
         .iter()
         .fold(FLAG_NORMAL, |flags, p| flags | p.layout());
@@ -184,17 +185,18 @@ pub(in crate::hlod) fn sections(parts: Vec<Part>, keep_colours: bool) -> Vec<Sec
     } else {
         layout & !FLAG_COLOR
     };
-    let mut sections: Vec<Section> = Vec::new();
+    let mut sections: Vec<(Section, Vec<u32>)> = Vec::new();
     for part in parts.iter().filter(|p| !p.geometry.2.is_empty()) {
-        let at = match sections.iter().position(|(m, _)| *m == part.material) {
+        let at = match sections.iter().position(|((m, _), _)| *m == part.material) {
             Some(at) => at,
             None => {
-                sections.push((part.material, (Vec::new(), empty(layout), Vec::new())));
+                let geometry = (Vec::new(), empty(layout), Vec::new());
+                sections.push(((part.material, geometry), Vec::new()));
                 sections.len() - 1
             }
         };
         let (positions, _, indices) = &part.geometry;
-        let (into_positions, into_carried, into_indices) = &mut sections[at].1;
+        let ((_, (into_positions, into_carried, into_indices)), pieces) = &mut sections[at];
         let base = (into_positions.len() / 3) as u32;
         let vertices = positions.len() / 3;
         into_positions.extend_from_slice(positions);
@@ -211,6 +213,7 @@ pub(in crate::hlod) fn sections(parts: Vec<Part>, keep_colours: bool) -> Vec<Sec
             }
         }
         into_indices.extend(indices.iter().map(|v| v + base));
+        pieces.push((into_indices.len() / 3) as u32);
     }
     sections
 }

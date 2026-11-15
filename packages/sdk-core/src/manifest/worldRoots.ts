@@ -72,7 +72,8 @@ export type WorldRoots = {
     content: Float64Array
   }
   /** Each cell's actor's rows (`hlod/chain/builds/instanced.rs`): the objects standing as
-   *  themselves in it — an instanced layer's every one, the others' those marked `hlodInstance` —,
+   *  themselves in it — an instanced layer's every one, the others' those marked `hlodInstance`,
+   *  every object that moves, its row hanging where its cell row does (`actorRows`) —,
    *  cell `c`'s the `count[c]` rows its bundle `bundle[c]` holds (-1 for none), one of the bundles
    *  it holds with its actor's root pages (`hlod`): they stream with the actor, read as it is
    *  loaded (`actorRows`), placed on their meshes' rows and drawn while the cell draws it

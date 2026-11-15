@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 import { WASM_ARENA_CONTRACT } from '../../wasm/wasmArena.ts'
+import { CUT_VERSION } from '../../wasm/cutAbi.ts'
 import { createHostRankDelta } from '../streaming/hostRanks.ts'
 import { mathBatchModule } from './batchState.ts'
 
@@ -36,4 +37,8 @@ test('a module of contract 1 is refused by name: no batch, no retained rank', as
     /SDK_WASM_CONTRACT: computation contract 1; this loader expects 2/,
   )
   assert.throws(() => createHostRankDelta(1, ['a'], [{ requestIndex: 0 }]), /SDK_WASM_CONTRACT/)
+  // A module that says no run-time cut layout — one built before its answer said one — is refused
+  // in the same words, each layout it misses named: never a cut misread mesh by mesh.
+  const layouts = [`cut answer version 0; this loader expects ${CUT_VERSION}`, 'request words 0']
+  await Promise.all(layouts.map((named) => assert.rejects(mathBatchModule(), new RegExp(named))))
 })

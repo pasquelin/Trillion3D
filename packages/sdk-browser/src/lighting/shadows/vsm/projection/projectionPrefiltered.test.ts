@@ -31,7 +31,7 @@ test('off, the suns’ pass is the text it was: no merged pool, no sample, the t
   let own=vsmTraceLight(vsmView.lights[k],pixel,receiver,inLight);
   let r=vsmSubsurfaceShadow(vsmFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
   textureStore(vsmSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));
- }`),
+  if(vsmView.sunCount+k<textureNumLayers(vsmSunMask)){`),
   )
   // The local lights’ pass is the same text with the feature or without.
   assert.equal(vsmLocalsProjectionWgsl(ON, 'rg32uint'), vsmLocalsProjectionWgsl(OFF, 'rg32uint'))

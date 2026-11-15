@@ -14,7 +14,9 @@
  *   layer (`ReflectionSettings.frontLayer`, `reflectionFrontLayer`: on by default from the level `high`, always at
  *   `cinematic`); without it the pass writes the covering depth alone and no front surface is traced.
  *
- * The nearest of the fragments that do either is kept (its depth, `depth`). The trace answers the
+ * The nearest of the fragments that do either is kept (its depth, `depth`); a device that holds fewer
+ * colour bytes a sample than the lit layer's five targets take draws it in two passes, the base colour
+ * in the second at depth equal (`FRONT_SPLIT_OUTPUTS`, `../../blend/frontStage.ts`). The trace answers the
  * front surface as the opaque one (`trace/trace.ts`), on its own grids (`grids`) and history, through the
  * view's resolved pixels after the opaque one; its last pass (`bilateralWgsl.ts`) writes its radiance
  * here (`traced`), both lobes' on a shared exponent. A forward fragment whose depth
@@ -84,6 +86,14 @@ export const FRONT_OUTPUTS = ([0, 1, 2, 3] as const).map((outputs) =>
     .filter(([, { from }]) => from <= outputs)
     .map(([name, output]) => ({ name: name as keyof typeof FRONT_OUTPUT, ...output })),
 )
+/** The lit layer's outputs (`FRONT_OUTPUTS[3]`, 40 colour bytes a sample) as a device that holds fewer
+ *  draws them (`../../blend/frontStage.ts`), in two passes each within WebGPU's 32: the surface and its
+ *  lobes — the outputs of `FrontOutputs` 2, 32 bytes, beside which the first marks the lit tiles —, then
+ *  the base colour alone, 8. */
+export const FRONT_SPLIT_OUTPUTS = [
+  FRONT_OUTPUTS[2],
+  FRONT_OUTPUTS[3].slice(FRONT_OUTPUTS[2].length),
+] as const
 const LABEL = 'Trillion3D reflection front layer'
 
 /** The traced radiance's texture at `size`: written by the accumulation, read by the forward programs; labelled apart from the layer's history, which has its format. */
@@ -134,7 +144,7 @@ type FrontHeld = {
  * The front layer as the buffer of an opaque surface is laid out, for the passes that light a surface: the base colour and metalness (layer 0) and the normal and roughness
  * (layer 1) of the layer, its flags, the base the front pass wrote and the rest copied after it (`FrontLayer.surfaceFrom`).
  */
-export interface FrontSurface {
+interface FrontSurface {
   readonly colours: GPUTexture
   readonly words: GPUTexture
   readonly coloursView: GPUTextureView
@@ -286,7 +296,8 @@ function growFrontHeld(
   }
 }
 
-/** The front pass's attachments: one per output (`FRONT_OUTPUT`), the pass descriptor over the depth copy, and each `FrontOutputs`' attachments in its outputs' order. */
+/** The front pass's attachments: one per output (`FRONT_OUTPUT`), the pass descriptor over the depth copy, and each `FrontOutputs`' attachments in its outputs' order;
+ *  for a lit layer drawn in two passes (`FRONT_SPLIT_OUTPUTS`), the first's attachments and the second's descriptor, the base colour over that depth. */
 function frontPassTargets(views: FrontHeld['views']) {
   const out = {
     front: clearedAttachment(),
@@ -297,16 +308,29 @@ function frontPassTargets(views: FrontHeld['views']) {
   }
   out.flags.view = views.flags
   const colours = FRONT_OUTPUTS.map((list) => list.map(({ name }) => out[name]))
+  const [surface, base] = FRONT_SPLIT_OUTPUTS.map((list) => list.map(({ name }) => out[name]))
+  // The opaque depth copied in first (`encodeFrontPass`): a surface behind it is never the front. The second pass of a split layer
+  // tests the depth the first wrote and writes none: kept as it is.
+  const depth: GPURenderPassDepthStencilAttachment = {
+    view: views.depth,
+    depthLoadOp: 'load',
+    depthStoreOp: 'store',
+  }
   const pass: GPURenderPassDescriptor = {
     label: TRANSPARENT_FRONT_PASS,
     colorAttachments: colours[0],
-    // The opaque depth copied in first (`encodeFrontPass`): a surface behind it is never the front.
-    depthStencilAttachment: { view: views.depth, depthLoadOp: 'load', depthStoreOp: 'store' },
+    depthStencilAttachment: depth,
   }
-  return { out, colours, pass }
+  const basePass: GPURenderPassDescriptor = {
+    label: TRANSPARENT_FRONT_PASS,
+    colorAttachments: base,
+    depthStencilAttachment: depth,
+  }
+  return { out, colours, surface, pass, basePass }
 }
 
-/** The front pass's attachments for `outputs`: its normals, radiance and lobes made at the view's size the first time they are written, their bytes added to `bytes`. */
+/** The front pass's attachments for `outputs` — with `split`, the lit layer's first pass's (`FRONT_SPLIT_OUTPUTS`) —: its normals, radiance and lobes made at the view's size
+ *  the first time they are written, their bytes added to `bytes`. */
 function beginFrontOutputs(
   device: GPUDevice,
   size: { width: number; height: number },
@@ -314,9 +338,10 @@ function beginFrontOutputs(
   targets: ReturnType<typeof frontPassTargets>,
   outputs: FrontOutputs,
   bytes: { targetBytes: number },
+  split: boolean,
 ) {
-  const { out, colours, pass } = targets
-  pass.colorAttachments = colours[outputs]
+  const { out, colours, surface, pass } = targets
+  pass.colorAttachments = split ? surface : colours[outputs]
   growFrontHeld(device, size, held, outputs, bytes)
   if (outputs > 0) out.normal.view = held.views.normals
   if (outputs > 1) out.lobes.view = held.views.lobes
@@ -357,58 +382,90 @@ export function createFrontLayer(
   const held = createFrontHeld(device, width, height, blends),
     { views } = held
   const targets = frontPassTargets(views)
-  return joined({
-    /** Whether it holds the view's pixels: the scene had a blend when it was made. */
-    wanted: blends,
-    depth: held.depth,
-    views,
-    /** The stamp of the last image that drew the front pass, and of the last one whose pass wrote the
-     *  reflecting surface (`frontStamp`): zero before any. */
-    drawn: 0,
-    reflected: 0,
-    /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero before any. */
-    surfaced: 0,
-    /** The layer as a surface buffer's layers, once a pass wrote it. */
-    get surface() {
-      return held.surface
+  return joined(
+    {
+      /** Whether it holds the view's pixels: the scene had a blend when it was made. */
+      wanted: blends,
+      depth: held.depth,
+      views,
+      /** The stamp of the last image that drew the front pass, and of the last one whose pass wrote
+       *  the reflecting surface (`frontStamp`): zero before any. */
+      drawn: 0,
+      reflected: 0,
+      /** The stamp of the last image whose pass wrote the layer as a surface (`surfaceFrom`): zero
+       *  before any. */
+      surfaced: 0,
+      /** The layer as a surface buffer's layers, once a pass wrote it: the views the lighting reads,
+       *  and the base colour's the front pass draws into. */
+      get surface():
+        | {
+            readonly coloursView: GPUTextureView
+            readonly wordsView: GPUTextureView
+            readonly baseView: GPUTextureView
+          }
+        | undefined {
+        return held.surface
+      },
+      /** The tiles the layer lights, once a pass of `outputs` 3 made them. */
+      get tiles() {
+        return held.tiles
+      },
+      /** The front surface's grids (`grids.ts`): a texel until it first reflects. */
+      get grids() {
+        return held.grids
+      },
     },
-    /** The tiles the layer lights, once a pass of `outputs` 3 made them. */
-    get tiles() {
-      return held.tiles
-    },
-    /** The front surface's grids (`grids.ts`): a texel until it first reflects. */
-    get grids() {
-      return held.grids
-    },
+    frontPasses(device, { width, height }, held, targets),
+  )
+}
+
+/** A front layer's passes over what it holds (`held`) at the view's `size`, through its
+ *  `targets`, stamping the layer they are called on (`drawn`, `reflected`, `surfaced`). */
+function frontPasses(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+  targets: ReturnType<typeof frontPassTargets>,
+) {
+  return {
     /** The front pass of the image of stamp `stamp`, into the Hi-Z front layer `front`, writing
      *  `outputs` (`FrontOutputs`): its normals, radiance and lobes made at the view's size the first
-     *  time they are written, their bytes added to `bytes`. */
+     *  time they are written, their bytes added to `bytes`. With `split`, a lit layer a device draws
+     *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's descriptor, the base colour's after it
+     *  (`basePass`). */
     begin(
+      this: { drawn: number; reflected: number },
       stamp: number,
       front: GPUTextureView,
       outputs: FrontOutputs,
       bytes: { targetBytes: number },
+      split = false,
     ) {
       this.drawn = stamp
       targets.out.front.view = front
       if (outputs > 0) this.reflected = stamp
-      return beginFrontOutputs(device, { width, height }, held, targets, outputs, bytes)
+      return beginFrontOutputs(device, size, held, targets, outputs, bytes, split)
+    },
+    /** The second pass of a lit layer drawn in two, after the first `begin` gave (`split`): the base
+     *  colour alone, over the depth the first wrote, which it tests and keeps. A method, as `begin`
+     *  is: the pass-site scan reads the label of what a method returns, never a getter's. */
+    basePass() {
+      return targets.basePass
     },
     /** The layer as a surface buffer's layers (`FrontSurface`), after a pass of `outputs` 3: its normals and flags copied next to the base colour the pass wrote. */
-    surfaceFrom(encoder: GPUCommandEncoder): FrontSurface | undefined {
+    surfaceFrom(this: { drawn: number; surfaced: number }, encoder: GPUCommandEncoder) {
       const { surface } = held
-      if (!surface) return undefined
+      if (!surface) return
       this.surfaced = this.drawn
       copyIntoSurface(encoder, held, surface)
-      return surface
     },
     /** The anisotropic and clear-coat lobes of the layer, the target the lit pixel's statements read. */
     get lobesView() {
-      return views.lobes
+      return held.views.lobes
     },
     dispose() {
       destroyHeld(held)
     },
-  })
+  }
 }
 export type FrontLayer = ReturnType<typeof createFrontLayer>

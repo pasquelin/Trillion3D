@@ -37,7 +37,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeMaxRayIntensity:
       "The most radiance a ray adds to its probe: a brighter ray is scaled down to it, so that a lit pixel's glare does not flicker in the probes. A number of the pre-exposed light (the light as the camera's exposure scales it, the reference's own unit), so a darker exposure holds a brighter scene radiance to it. Held to 100000 at most.",
     screenProbeTemporal:
-      "Whether a pixel's indirect light is blended with its history, reprojected through the last image's view; false, each image stands alone.",
+      "Whether a pixel's indirect light is blended with its history, reprojected through the last image's view; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
     screenProbeDownsampleFactor:
       "Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4 is raised to 4, and the rule takes up to 64); -1 takes the level's row.",
     screenProbeTracingResolution:
@@ -172,7 +172,7 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
     irradianceFieldMaxRoughnessToEvaluateRoughSpecular:
       'The roughness past which a pixel of the irradiance field takes its diffuse light as its rough specular (0.8 by default).',
     screenProbeClearHistoryEveryFrame:
-      "Whether the probes' history is cleared at every image, for debugging: each image then stands alone, as after a camera cut.",
+      "Whether the probes' history is cleared at every image, for debugging: each image then stands alone, as after a camera cut, every pixel shown through the young history's filter (its neighbours' mean, never its raw noise).",
     screenProbeMaxFramesAccumulated:
       "The frames a pixel's history holds at most, from 1 (scaled by screenProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new image enters at one over one plus the frames held.",
     screenProbeMaxRayDirections:
@@ -180,7 +180,7 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
     screenProbeTemporalFilterProbes:
       "Whether the radiance a probe's rays gathered is blended with the last image's before the spatial filter (false by default): the probe's texels read the last image's probes round where its surface stood (those on its plane, within two percent of its depth), weighed by screenProbeTemporalFilterProbesHistoryWeight. A smoother light for a lag in it; needs the last image's history to read.",
     screenProbeTemporalFilterProbesHistoryWeight:
-      "The share of the last image's radiance the temporal filter of the probes keeps (0.5 by default), where the last image's probes were found round the probe: 0 is the new radiance alone, 1 the history alone; used only with screenProbeTemporalFilterProbes.",
+      "The share of its radiance history a settled temporal filter of the probes keeps (0.5 by default), where the last image's probes were found round the probe: the history holds 1 / (1 − weight) images at most, rounded (two by default), and a younger one weighs the images it holds; 0 is the new radiance alone, 1 or more the longest history the filter counts; used only with screenProbeTemporalFilterProbes.",
     screenProbeExtraAmbientOcclusion:
       "Whether the probes keep an ambient occlusion of their own (false by default): each texel of a probe's octahedron holds how near the nearest hit its rays found there lies (its distance over screenProbeExtraAmbientOcclusionMaxDistance, to the power screenProbeExtraAmbientOcclusionExponent), filtered with the radiance, folded into the octahedron the irradiance is read from, and read by each pixel at its normal; at the integration the pixel's diffuse light is cut to the cone of open sky it leaves, with the multiple bounces of its albedo, and the directions of its rough specular are weighed by it, before the temporal pass blends them.",
     screenProbeExtraAmbientOcclusionMaxDistance:
@@ -201,7 +201,7 @@ const OCCLUSION_AND_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeOcclusionIntensity:
       'How strongly the short-range occlusion applies, from 0 (none) to 1 (whole).',
     screenProbeOcclusionTemporal:
-      'Whether the short-range occlusion is blended with its history, held to the mean and deviation of its neighbourhood (screenProbeOcclusionClampScale); false, each image stands alone.',
+      "Whether the short-range occlusion is blended with its history, held to the mean and deviation of its neighbourhood (screenProbeOcclusionClampScale); false, each image stands alone, counted as the light's history: a still view shows the raw search, which the antialiasing settles, and the young history's filter takes it where the light's history is cut.",
     screenProbeBentNormal:
       'Whether the short-range occlusion keeps the direction of the open sky it finds (the bent normal) beside its amount, over a level that allows it (ultra and cinematic do; high does not): the temporal pass accumulates both and the lighting occludes the rough specular reflection by the cone of open sky along the reflection, as a scalar occlusion cannot; false, the amount alone, the surface normal as the direction.',
     screenProbeOcclusionSteps:
@@ -247,18 +247,14 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
       "The relative depth difference past which a pixel's history is another surface's and is dropped (raised at the grazing angles of the surface): lower removes ghosting, raises flicker.",
     screenProbeHistoryDistanceThresholdForFoliage:
       "screenProbeHistoryDistanceThreshold for the pixels with backface diffuse light (thin double-sided sheets that transmit light and subsurface materials) alone: foliage has many edges and discontinuities, so a larger threshold keeps more of its history. A history texel of the other kind (a sheet's against a solid surface's) is dropped whatever the threshold.",
-    screenProbeRejectBasedOnNormal:
-      "Whether a pixel's history is also dropped where the surface kept there faces another way than the pixel's (past screenProbeNormalThreshold): it removes the streaks a moving object leaves on the ground under it, for a little more cost.",
     screenProbeNormalThreshold:
-      "The angle, in degrees, past which a history texel's normal is another surface's (with screenProbeRejectBasedOnNormal on).",
+      "The angle, in degrees, past which a history texel's normal is another surface's: its history is dropped, so a moving object leaves no streak of light on the ground under it.",
     screenProbeRelativeSpeedThreshold:
       "The speed difference, over the probe's depth (a metre at least), from which the end of a ray counts as moving against its probe.",
     screenProbeFastUpdateFraction:
       "The share of a pixel's light that must move (rays ending on moving surfaces) for its history to give way entirely (taken as 0.001 at least).",
     screenProbeMaxFastUpdate:
       'The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to follow the change and noisier.',
-    screenProbeFastUpdateClamp:
-      "Whether the history is held to the new light's three-by-three neighbourhood around the moving objects.",
     screenProbeImportanceIncomingLighting:
       "Whether the importance sampling also follows the light that reaches the probe: each direction's probability is the cosine lobes' times the light's; false, the cosine lobes alone (with screenProbeImportanceSampling on).",
     screenProbeProbeRadianceHistory:

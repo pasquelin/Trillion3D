@@ -24,9 +24,11 @@ export const ease = {
   out: (t: number) => 1 - (1 - saturate(t)) ** 3,
 }
 
-/** The world as far as the opening goes: its loop and its camera controls. */
+/** The world as far as the opening goes: its loop's hooks after and ahead of a frame, and its
+ *  camera controls. */
 export interface OpeningWorld {
   onFrame(hook: (frame: { delta: number }) => void): () => void
+  beforeFrame(hook: (frame: { realDelta: number }) => void): () => void
   invalidate(): void
   controls?: { update(): unknown } | null
 }
@@ -41,9 +43,16 @@ export interface Opening {
 
 /**
  * Poses the camera every frame with `pose(time)` — `time` the seconds the glide has run, exactly
- * `step` more each frame when `step` is given, else the frame's delta up to 50 ms —, then updates the
- * controls and asks for a frame; it ends when `pose` answers `false`. `pose(0)` runs at once. No
- * pointer ends it: the bench presses nothing.
+ * `step` more each drawn frame when `step` is given, else that frame's delta up to 50 ms —, then
+ * updates the controls and asks for a frame; it ends when `pose` answers `false`. `pose(0)` runs at
+ * once. No pointer ends it: the bench presses nothing but by a scenario.
+ *
+ * The site's glide moves on in the hook after a drawn frame, for the next one; this one moves on in
+ * the hook ahead of that next frame (`beforeFrame`, whose moves are drawn in it): every frame draws
+ * the same pose as the site's, and between two frames the world holds the pose the last one drew,
+ * so a reference image taken there is of that frame (`../dawn/truth/shot.ts`). A frame of no time
+ * — the bench's clock standing, `realDelta` 0 — moves it on by nothing: the glide stands with the
+ * world, and takes its step at the first frame the clock moves again.
  */
 export function opening(
   world: OpeningWorld,
@@ -51,15 +60,24 @@ export function opening(
   step?: number,
 ): Opening {
   let time = 0,
-    gliding = true
+    gliding = true,
+    // The seconds the last drawn frame owes the glide, taken ahead of the next; none before.
+    owed: number | null = null
   const place = () => {
     if (pose(time) === false) gliding = false
     world.controls?.update()
     world.invalidate()
   }
-  const unhook = world.onFrame(({ delta }) => {
+  // A drawn frame owes the glide its step, and asks for the frame that takes it.
+  const unhookDrawn = world.onFrame(({ delta }) => {
     if (!gliding) return
-    time += step ?? Math.min(delta, 0.05)
+    owed = step ?? Math.min(delta, 0.05)
+    world.invalidate()
+  })
+  const unhookAhead = world.beforeFrame(({ realDelta }) => {
+    if (!gliding || owed === null || realDelta === 0) return
+    time += owed
+    owed = null
     place()
   })
   place()
@@ -70,12 +88,14 @@ export function opening(
     restart() {
       time = 0
       gliding = true
+      owed = null
       place()
     },
     stop: () => void (gliding = false),
     dispose() {
       gliding = false
-      unhook()
+      unhookDrawn()
+      unhookAhead()
     },
   }
 }

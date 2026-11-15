@@ -177,7 +177,7 @@ test('the pass that blends leaves the ranks the sorted pass has a pipeline for t
 })
 
 test('a device grants the sorted translucency from ten storage buffers a fragment stage, and the collect’s depth beside the blends’ textures', () => {
-  // The sampled textures the engine asks of an adapter (`WEBGPU_REQUIRED_LIMITS`): the collect's depth among them.
+  // The sampled textures of the blends with every feature granted: the collect's depth among them.
   const textures = { maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL }
   const device = (limits: Record<string, number>) => ({ limits }) as unknown as GPUDevice
   assert.ok(!grantsOit(device({ maxStorageBuffersPerShaderStage: 9, ...textures })))

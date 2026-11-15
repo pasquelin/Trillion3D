@@ -55,6 +55,9 @@ export function tileScatterTargets(label: string) {
   return { target, count: pass('count'), write: pass('write') }
 }
 
+/** The one dynamic offset a scatter's group binds at, written at each draw: the call reads it as it is made. */
+const dynamicOffset = [0]
+
 /** The meshes drawn into the grid of `width` × `height` tiles by `descriptor`: one draw of the arguments `args` the culling wrote —
  *  indexed over `sphere`'s buffers where the bounding spheres are drawn, over the boxes otherwise — with the group 0 `group` at the
  *  dynamic `offset` where it has one. False, nothing drawn, while the pipeline is not compiled. */
@@ -75,7 +78,10 @@ export function encodeTileScatter(
   pass.setViewport(0, 0, width, height, 0, 1)
   pass.setPipeline(compiled)
   if (offset === undefined) pass.setBindGroup(0, group)
-  else pass.setBindGroup(0, group, [offset])
+  else {
+    dynamicOffset[0] = offset
+    pass.setBindGroup(0, group, dynamicOffset)
+  }
   if (sphere) {
     pass.setVertexBuffer(0, sphere.vertices)
     pass.setIndexBuffer(sphere.indices, 'uint16')

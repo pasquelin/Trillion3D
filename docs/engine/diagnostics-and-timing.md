@@ -41,12 +41,14 @@ computed on an ask or a release; the frame path reads one integer. Closed, no pa
 | the stage profile (`stageProfile: true`)                                            | 3                                                               |
 | a listened channel, `?profile`, `?trillion3dGpuLog=1` (read once), the stats module | `READER_EVERY`, 12                                              |
 | debug mode, while on (`setDebugMode`)                                               | 12                                                              |
-| none, at a fixed render scale                                                       | never                                                           |
+| a fixed render scale, while the pace wants its frames' cost or the guard holds it   | 12; 1 while the guard holds it or the pace's schedule is tight  |
 
 **The main image's sampling is the render-scale controller's, as if no reader were open**
 (`diagnostic/time/gpu/admission.ts`). An image is decided at its first timed submission, after
 `drawFrameAt` set its steering, by the engine's own cadence (`controllerEvery`): 1 for an image the
-controller measures, 6 for one it does not, none at a fixed render scale; the images counted by their
+controller measures, 6 for one it does not; at a fixed render scale 1 while the default fraction's
+guard holds the scale under it (`ScaleControl.guarding`) or the pace's schedule is tight, 12 while
+the frame pace wants its frames' cost, none else; the images counted by their
 number (`run.frame`: an image drawn or held still moves it on, a frame held on an answer does not); the
 cadence's last image moved when an image opens; the image right after one sampled at the cadence sampled
 too (its neighbour, for the device's idle between them); a readback of the controller's own two free —
@@ -124,20 +126,48 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   clock difference a frame summed (`instrumentSteps`), the most of the window's.
 - **The interval explained** (`explainFrame` in `frameTime.ts`, `explainWindow` in `frameWindow.ts`):
   `refreshes` = interval over the refresh, rounded; the busier processor (CPU and GPU overlap, never added)
-  sets them when it passes the refreshes before the last (`bound` `gpu` or `cpu`; `pacing` when neither does,
-  `null` for a frame whose verdict drew no image); `waitMs` = interval − max(CPU, GPU); `toNextRefreshMs` =
-  that processor's time − (refreshes − 1) × refresh, what it must give up for one refresh fewer. The interval
-  a frame measures is the frame before it's time on screen. A mean rate between two refresh counts is a mix of
-  both (`shares`, from each image's own refreshes): 45 i/s beside a 24.56 ms median on a 120 Hz display is a
-  third of the images at 2 refreshes and two thirds at 3; GPU 16.93 ms is 0.26 ms from 2 refreshes, 60 i/s.
-  The window's `waitMs` is the mean interval less the busier processor's mean, so the frame, the CPU and the
-  GPU shown by one statistic add up; its `refreshes`, `bound` and `toNextRefreshMs` are the median interval's.
-  The stats panel's "Limited by" and its details window's Overview both say that `bound` (the report's
-  `summary.details.bound`), one answer; `diagnoseBottleneck` feeds the frame profile alone.
+  sets them when it passes the refreshes before the last (`bound` `gpu` or `cpu`; `display` at one refresh;
+  `null` for a frame whose verdict drew no image, and for an image neither processor holds: an image alone
+  carries no count); `waitMs` = interval − max(CPU, GPU), a difference, never a measured wait;
+  `toNextRefreshMs` = that processor's time − (refreshes − 1) × refresh, what it must give up for one refresh
+  fewer. The interval a frame measures is the frame before it's time on screen. A mean rate between two
+  refresh counts is a mix of both (`shares`, from each image's own refreshes): 45 i/s beside a 24.56 ms median
+  on a 120 Hz display is a third of the images at 2 refreshes and two thirds at 3; GPU 16.93 ms is 0.26 ms
+  from 2 refreshes, 60 i/s. The window's `waitMs` is the mean interval less the busier processor's mean, so
+  the frame, the CPU and the GPU shown by one statistic add up; its `refreshes`, `bound` and
+  `toNextRefreshMs` are the median interval's. Where neither processor alone passes them, the window's
+  `bound` is what the loop counted leaving the most refreshes out (`countedCause`, below), never the display's
+  cadence as what is left; none counted, `null`. The stats panel's "Limited by" and its details window's
+  Overview both say that `bound` (the report's `summary.details.bound`), the pace's rule beside it, one
+  answer; `diagnoseBottleneck` feeds the frame profile alone.
+- **The cadence counted** (`frame/loop/cadenceTally.ts`, read by `time/window.ts` into `cadence`): the main
+  view's loop keeps running totals in one typed array on its scale control — each display tick it reads
+  (`skipsWebgpuFrame`), the refreshes the browser gave no tick for (a gap of `n` refreshes counts `n − 1`),
+  each tick left out by what left it out, in the loop's order (`drain`: waiting for the device to run out
+  after an image a refresh late; `saturated`: two of its images on the device; `pace`: the pace's interval
+  spans more refreshes than the cap; `cap`: the page's frame cap; `measuring`: held while the refresh is
+  measured), the frames that held their submit for their slot and, while a reader is open, the time each was
+  held (`slot.ts`). A tick adds integers, nothing made; the clock is read only while a reader is open, once a
+  held submit and twice a main image (`askAnswer`, `answered`: its submit to the device's work-done answer,
+  joined to its frame's row as it lands, `joinAnswer`). Each frame's row files the totals and the pace as it
+  stands (spacing, delay, its window's late share, its reading: the GPU's mean and high, the CPU's, the mean
+  work, its slots); a window reads the totals as differences over its frames (`tallyOf`, `null` across two
+  sessions), the device's answer and, for the images sampled that began on an idle device, that answer less
+  their GPU time (`answerLateMs`, an upper bound of how late it came, the submit's way in it), the device's own
+  time before each image queued behind the one before (`untimedMs`: the gap from the last timestamp of one
+  image to the first of the next where the queue took the next sooner after the first than the first ran, so
+  the device waited for no CPU — `timeline.ts` `queuedBehind`; the work outside the images kept in it whether
+  a reader times it or not, the views drawn beside the main image left out, their time counted with the
+  image's — `Timeline.own`; the pace keeps the median of the last 31 and
+  weighs a whole spacing's give on it past an image's present, `framePaceLaw.ts` `readBeside`), the pace at its
+  last frame, and why the pace shows no schedule of one refresh fewer (`refusalOf` in `framePaceLaw.ts`, the
+  law's own checks at the latest delay that can show it: `mean`, `script`, `serial` — the frame's CPU then
+  GPU read high, in series —, `chained` — the GPU of `frames` frames read high in a row —, else `late` or
+  `kept` where the law holds it and the pace keeps its own schedule).
 - **Work outside the images** (`diagnostic/time/gpu/outside.ts`): every encoder a session makes goes through its
-  handle's `createCommandEncoder` and every submit through its queue (`gpu/core/sessionHandle.ts`). While a
-  reader of its world's time is open, one hook on that handle times each pass of every encoder under the
-  encoder's label, under the `outside` stage, both timestamps on the pass itself as an image's passes carry
+  handle's `createCommandEncoder` and every submit through its queue (`gpu/core/sessionHandle.ts`). From the
+  session's first frame one hook on that handle times each pass of every encoder of a round admitted (below)
+  under the encoder's label, under the `outside` stage, both timestamps on the pass itself as an image's passes carry
   theirs (`withTimestamps` says why never one alone, nor on a pass added for it). A buffer reads from its first
   pass's beginning to its last's end. WebGPU times passes, nothing else: a buffer of copies alone takes no pair
   and reads no time, a round of nothing else reads `null`, as a round not sampled, and those copies stay in the
@@ -145,9 +175,16 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   primed pyramid, untimed as on develop so the render-scale controller is fed the image alone) and the timers
   make theirs through the raw door (`rawEncoder`) and are never timed as outside work; a capture's images go
   untimed. A round is one main frame, held or drawn (the frame's round); it is admitted at its opening
-  alone (`beginTimingFrame`, `nextOutsideRound`), whatever work it then brings: at the session's cadence
+  alone (`beginTimingFrame`, `nextOutsideRound`), whatever work it then brings: at the engine's cadence —
+  one round in 12 while the render scale is a controller's, the frame pace wants its frames' cost or the
+  default fraction's guard holds the scale under it, none while a fixed scale's loop keeps up at every refresh — or the readers' while one is open, the denser,
   counted in main frames, held ones included, and while a readback of the outside timer's own is free;
-  refused, it refuses nothing else. A disabled, failed or disposed outside timer admits no round, and a
+  refused, it refuses nothing else. Each round read tells the main view's scale control what the device ran
+  beside the image (`ScaleControl.between`): the pace keeps the median of the last 31
+  (`Reading.between`), weighed with an image's present where it passes the chained gaps' `untimed`
+  (`framePaceLaw.ts` `readBeside`), and the render scale's controller leaves it out of each aim's interval
+  (`frame/scale/scaleAim.ts`), whether a reader is open or not; a reader's record files the rounds while one
+  is. A disabled, failed or disposed outside timer admits no round, and a
   device that is no session handle takes no hook and runs none: the work outside the images unmeasured
   (`null`), never a measured 0. Admitted, a round that submitted no encoder reads 0 ms with no readback
   (`emptySample`), refused, none — `gpu.outside` and an image's `outsideMs` are per round sampled. While a
@@ -163,9 +200,9 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   an admitted round later, gives that round up. An encoder made while its round is refused is the device's
   own, untimed wherever it is submitted; a pass opened then is untimed too, and gives up the admitted round
   its buffer is submitted in. Nothing is made per round; the query set and the resolve buffer go
-  through the engine's retire list at the session's dispose. The last reader closed, the round under way is
-  dropped unread (nothing resolved nor read back), the ring let go, the hook off: the timer is dormant, no
-  round runs, and the next reader's first round makes a new ring. Covered: the texture tiles, scratch and
+  through the engine's retire list at the session's dispose. The last reader closed where the engine asks no
+  round, the round under way is dropped unread (nothing resolved nor read back) and the ring let go: no
+  round runs till the engine or a reader asks one, whose first round makes a new ring. Covered: the texture tiles, scratch and
   live textures, the texture tail, page installs, the tree refit, a cut with no image, mip batches, the held
   frame's present (`Trillion3D held present`: a held frame draws no image, and its present is shown as the
   cost of a still frame), the toon bake, the translucent shadow profiles, sky captures and their cube
@@ -173,8 +210,9 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   kernels, the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
   the held readbacks, the display read and the surface capture: what of these is copies alone reads no time
   (the previous poses, table growth, the texture tail). Not timed: the hardware benchmark's encoders
-  (`gpu/benchmark/`, on the world's device, no session's handle), an encoder made before the first reader
-  opened, and work the page submits itself. The timer is made at the first reader, never before.
+  (`gpu/benchmark/`, on the world's device, no session's handle), an encoder made before the session's
+  first frame, and work the page submits itself. The timer is made with the session's GPU timer; its query
+  set and readbacks at its first round admitted.
 - **The device's idle, at most** (`diagnostic/time/gpu/timeline.ts`, `gpu.idleAtMost`): every timer of a
   session — the main image's, the outside work's, each view's beside it — shares the session's timeline, so
   the idle before an image leaves out the work timed in its gap, whichever sample lands first: a round that

@@ -15,7 +15,13 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { TILE_REQUEST_WGSL } from './requestWgsl.ts'
 import { SHADE_REQUEST_WGSL } from '../../visibility/shader/request.ts'
 import { blendRequestWgsl } from '../../blend/requestWgsl.ts'
-import { convergeBound, drainsAgain, texturesConverged } from './convergeRules.ts'
+import {
+  convergeBound,
+  convergedBefore,
+  drainsAgain,
+  drawnAtSize,
+  texturesConverged,
+} from './convergeRules.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
 // A pixel named ONE map, blend level and tap, picked by its position. A sliver of a
@@ -85,6 +91,26 @@ test('a convergence always has room for a quiet round after a tile served on its
       }
     assert.ok(closed > last, `${phases} phases: a quiet round closes`)
   }
+})
+
+// A barrier finds its pose converged when the view still holds, as its final image, the image right
+// after its last convergence, no seat served a tile since and it asks no jitter phase more; an
+// image of the view drawn since at another size in the targets is no image of that convergence.
+test('a barrier finds converged the pose its view converged and holds since, and no other', () => {
+  const was = { frame: 40, served: 7, phases: 8, width: 64, height: 32 },
+    held = { final: true, anchor: 40 }
+  assert.equal(convergedBefore(was, held, 7, 8), true, 'held on the final image after it')
+  assert.equal(convergedBefore(was, held, 7, 1), true, 'a wait for pages asks fewer phases')
+  assert.equal(convergedBefore(undefined, held, 7, 1), false, 'never converged: all to hear')
+  const voided = { final: false, anchor: 40 },
+    later = { final: true, anchor: 43 }
+  assert.equal(convergedBefore(was, voided, 7, 8), false, 'an image drawn since voided it')
+  assert.equal(convergedBefore(was, later, 7, 8), false, 'its final image came after others')
+  assert.equal(convergedBefore(was, held, 8, 8), false, 'a tile served since, on any seat')
+  assert.equal(convergedBefore(was, held, 7, 16), false, 'a capture asks phases not heard')
+  assert.equal(drawnAtSize(was, [64, 32]), true, 'drawn at its size')
+  assert.equal(drawnAtSize(was, [48, 32]), false, 'a render scale moved, no revision said')
+  assert.equal(drawnAtSize(was, [64, 24]), false)
 })
 
 // Casters that land after the drain's last image changed nothing a shadow map saw. The

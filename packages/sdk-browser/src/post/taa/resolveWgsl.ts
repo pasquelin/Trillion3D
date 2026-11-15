@@ -5,9 +5,9 @@ import { HALF_MAX, MAX_10_BIT_FLOAT } from '../../../../math/src/constants.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import {
+  ditherIntoFloat,
   FULL_PRECISION,
   LARGEST_SCENE_COLOR,
-  quantizationErrorsOf,
   type Precision,
 } from './colorSpaceWgsl.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
@@ -33,6 +33,14 @@ import { ANALYSIS_READ_WGSL } from './analysisGridWgsl.ts'
  * The five are placed each where it lies, one after the other, as the reference's kernel does:
  * every lane runs the same five, whatever its pixel — a 3 × 3 walk that skips four would run all
  * nine on a wave whose lanes skip different ones.
+ *
+ * A sample of another surface than the one the pixel follows (`otherSurface`) boxes as the kernel's
+ * centre, as far as it is another: on a moving edge the box holds the pixel's own surface alone,
+ * so the light history of a background a dark mover covers no longer passes it on the mover's
+ * border, and the dark history of a mover no longer passes on the background (#1598). Its weight in
+ * the kernel's colour is kept: the edge's anti-aliasing lies in the image and in the pixels of the
+ * far surface's texels, whose box still spans the two. Where nothing moves apart, every sample is
+ * the pixel's surface and the box is the five's, bit for bit.
  */
 const kernelText = (filtered: boolean, p: Precision) => {
   const { F, V2, V4, S } = p
@@ -45,34 +53,49 @@ const kernelText = (filtered: boolean, p: Precision) => {
     'select(vec2i(-side.x,0),side,cornerX)',
     'select(vec2i(0,-side.y),side,cornerY)',
   ]
+  // The centre is the pixel's own sample, boxed as it is; it stands in for the others' of another
+  // surface.
+  const other = (slot: number) =>
+    slot === 0 ? `${F}(0.0)` : `${F}(otherSurface(at,followed,surfacesApart))`
+  const boxed = (slot: number) => (slot === 0 ? 'sample' : 'mix(sample,centre,other)')
   const tap = (d: string, slot: number) => `  {
   let d=${d};
   let at=clampTexel(k+d);
   let sample=${V4}(min(sceneColorAt(at),vec4f(inputMost)));
   let offset=${V2}(d)-ko;
   let weight=${slot === 4 ? `select(${F}(1.0),${F}(0.0),cornerX&&cornerY)*` : ''}taaWindow${S}(dot(offset,offset)*footprint)*toneWeight${S}(sample.rgb);
-  sum+=sample*weight;total+=weight;lo=min(lo,sample);hi=max(hi,sample);
-${layerText(filtered, 'tap', V4)} }
+  let other=${other(slot)};let boxed=${boxed(slot)};${slot === 0 ? 'centre=sample;' : ''}
+  sum+=sample*weight;total+=weight;lo=min(lo,boxed);hi=max(hi,boxed);
+${layerText(filtered, 'tap', V4)}${slot === 0 ? layerText(filtered, 'centre', V4) : ''} }
 `
-  return ` var sum=${V4}(0.0);var total=${F}(0.0);var lo=${V4}(${bound});var hi=${V4}(-${bound});
+  return ` var sum=${V4}(0.0);var total=${F}(0.0);var lo=${V4}(${bound});var hi=${V4}(-${bound});var centre=${V4}(0.0);
 ${layerText(filtered, 'vars', V4)} let side=select(vec2i(1),vec2i(-1),ko<${V2}(0.0));let square=abs(ko)>=${V2}(0.25);
  let footprint=factor*factor;let inputMost=${wgslF32(MAX_10_BIT_FLOAT)};let movesFar=view.quality.z!=0.0;
- let cornerX=movesFar&&square.x;let cornerY=movesFar&&square.y;
+ let cornerX=movesFar&&square.x;let cornerY=movesFar&&square.y;let surfacesApart=view.layers.z!=0.0;
 ${offsets.map(tap).join('')} let filtered=min(sum/total,${V4}(${F}(min(${wgslF32(LARGEST_SCENE_COLOR)},${wgslF32(HALF_MAX)}))));
 ${layerText(filtered, 'scaled', V4)}`
 }
 
-/** A diagnostic view's output in place of the colour (`view.params.w`): the image received at the
- *  render texel `at` the display pixel falls in, held below the largest small float as the kernel
- *  holds its samples (1); the rejection the blend applies, white the history kept (2); the validity
- *  written (3); from `FIRST_ANALYSIS_VIEW`, the analysis view the rejection's words hold, raw
- *  (`rejectionWgsl.ts`). */
-const viewText = ({ V3, V4 }: Precision) => ` let shown=u32(view.params.w);
- if(shown==1u){color=${V4}(min(sceneColorAt(at),vec4f(inputMost)));}
- else if(shown==2u){color=${V4}(${V3}(1.0-minRejection),1.0);}
- else if(shown==3u){color=${V4}(${V3}(validity),1.0);}
- else if(shown>=${FIRST_ANALYSIS_VIEW}u){color=${V4}(${V3}(rejected.rgb),1.0);}
-`
+/** A view's store to its own target, at the history's size (`viewText`). */
+const VIEW_STORE =
+  ' if(all(hp<vec2i(textureDimensions(viewOut)))){textureStore(viewOut,hp,vec4f(shownColor));}\n'
+
+/** A diagnostic view's output (`view.params.w`): the image received at the render texel `at` the
+ *  display pixel falls in, held below the largest small float as the kernel holds its samples (1);
+ *  the rejections the blend applies, apart (2, `rejectionShown`); the validity written (3); from
+ *  `FIRST_ANALYSIS_VIEW`, the analysis view the rejection's words hold, raw (`rejectionWgsl.ts`).
+ *  The `viewed` program stores it to the view's own target (`viewOut`), the colour left as the
+ *  beauty blends it (`shownColor`, which the half-size image is made of); the others put it in
+ *  place of the colour. */
+const viewText = ({ V3, V4 }: Precision, viewed: boolean) => {
+  const shown = viewed ? 'shownColor' : 'color'
+  return ` let shown=u32(view.params.w);
+${viewed ? ' var shownColor=color;\n' : ''} if(shown==1u){${shown}=${V4}(min(sceneColorAt(at),vec4f(inputMost)));}
+ else if(shown==2u){${shown}=${V4}(rejectionShown(lowFrequency,upscale,offScreen),1.0);}
+ else if(shown==3u){${shown}=${V4}(${V3}(validity),1.0);}
+ else if(shown>=${FIRST_ANALYSIS_VIEW}u){${shown}=${V4}(${V3}(rejected.rgb),1.0);}
+${viewed ? VIEW_STORE : ''}`
+}
 
 /**
  * The place of lane `t` in its tile, `x` across and `y` down: the lowest bit of `t` is the lowest of
@@ -86,12 +109,26 @@ const LANE_PIXEL = `fn lanePixel(t:u32)->vec2i{
 }
 `
 
+/** What the rejection view (2, `taa-rejection`) shows of the two factors that take a pixel's
+ *  history away, raw: red the share the shading rejection keeps (`kept`, the analysis's low
+ *  frequency rejection), green the share the reprojection's magnification keeps (`magnified`, the
+ *  inverse of the field's stretch: a history stretched over more pixels holds fewer samples each),
+ *  blue the share the blend applies, the least of the two; black off screen. A pixel only the
+ *  shading rejects is green, one only magnified red. */
+const rejectionShownText = ({ F, V3 }: Precision) =>
+  `fn rejectionShown(kept:${F},magnified:${F},offScreen:bool)->${V3}{
+ let shading=select(kept,${F}(0.0),offScreen);let magnification=select(magnified,${F}(0.0),offScreen);
+ return ${V3}(shading,magnification,min(shading,magnification));
+}
+`
+
 /** What the update is made for beside its layers: the format of the validity it stores to, whether
- *  it writes the half-size image (`halfOut`), the wave variant it runs as (`Wave`), none the plain
- *  program. */
+ *  it writes the half-size image (`halfOut`), whether it stores a diagnostic view to the view's own
+ *  target (`viewed`, `viewOut`), the wave variant it runs as (`Wave`), none the plain program. */
 export interface UpdateOptions {
   validity?: GPUTextureFormat
   half?: boolean
+  viewed?: boolean
   wave?: Wave
   /** The precision of its colours and weights (`Precision`). */
   precision?: Precision
@@ -117,15 +154,16 @@ fn resolve(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane
  * its lane (the pixel across) and, the sums added, in the next (the pixel down). A wave program
  * exchanges through the subgroup; the plain one through workgroup memory, a barrier between every
  * write and read of it, a lane reading what the four in its place wrote. The lanes of a tile
- * outside the history hold the colour their clamped reads made, as the lanes of the edge's.
+ * outside the history hold the colour their clamped reads made, as the lanes of the edge's. The
+ * image is the one shown, `source`: the colour, or the view a `viewed` program shows.
  */
-const halfText = (wave: Wave | undefined, { V4 }: Precision) => {
+const halfText = (wave: Wave | undefined, { V4 }: Precision, source: string) => {
   // A value crosses lanes as 32-bit floats, which hold a half exactly; it is added in the precision.
   const exchange = (mask: number) =>
     wave
       ? `  mean+=${V4}(subgroupShuffleXor(vec4f(mean),${mask}u));\n`
       : `  halfTile[lane]=vec4f(mean);\n  workgroupBarrier();\n  mean+=${V4}(halfTile[lane^${mask}u]);\n  workgroupBarrier();\n`
-  return `  var mean=color*0.25;
+  return `  var mean=${source}*0.25;
 ${exchange(1)}${exchange(2)}  let quad=hp>>vec2u(1u);
   if(((hp.x|hp.y)&1)==0&&all(quad<vec2i(textureDimensions(halfOut)))){textureStore(halfOut,quad,vec4f(mean));}
 `
@@ -138,12 +176,33 @@ interface UpdateText {
   readonly historyFormat: GPUTextureFormat
   readonly wave: Wave | undefined
   readonly half: boolean
+  readonly viewed: boolean
 }
+
+/**
+ * How far render texel `c` shows another surface than the one a pixel follows, `followed` its
+ * vector, on an image where surfaces may move apart (`apart`, `TaaView.layers.z`), 0 else, nothing
+ * read. A texel that took a neighbour's motion — a far surface beside a nearer one, the dilation
+ * giving it the nearer's — says by its reprojection edge how far its own motion lay from it
+ * (`reprojectionEdge`, 1 where it took none): its colour is the far surface's. Then it shows the
+ * pixel's surface where its vector is not the pixel's — the pixel follows the far surface too —,
+ * another where it is: the pixel follows the nearer. Its vector is read only there; a texel that
+ * took no other's motion is the pixel's surface, as the five samples' box always took it.
+ */
+const OTHER_SURFACE = `fn otherSurface(c:vec2i,followed:vec2f,apart:bool)->f32{
+ if(!apart){return 0.0;}
+ let far=1.0-reprojectionEdge(sceneWordAt(c));
+ if(far<=0.0){return 0.0;}
+ let delta=abs(pixelVelocity(decodeVector(textureLoad(vectors,c,0).r)-followed));
+ let differs=1.0-saturate(1.1-dot(delta,vec2f(1.1)));
+ return abs(far-differs);
+}
+`
 
 /** The entry and the history pixel a lane takes: its place, its uv and the render texel it falls in. */
 const updateHeadText = ({ p, wave, half }: UpdateText) => {
   const { F } = p
-  return `${LANE_PIXEL}${updateEntry(wave, half)}
+  return `${LANE_PIXEL}${rejectionShownText(p)}${OTHER_SURFACE}${updateEntry(wave, half)}
  let ratio=view.viewport.x*view.render.z;let ratioP=${F}(ratio);
  let hp=vec2i(wg.xy)*vec2i(${updateTileOf(wave).join(',')})+lanePixel(lane);
  let pixel=vec2f(hp)+vec2f(0.5);
@@ -183,11 +242,15 @@ const updateAnalysisText = ({ p }: UpdateText) => {
   return ` let rejected=${V4}(analysisAt(at));
  var lowFrequency=rejected.r;var clampLift=rejected.g;var validityDrop=rejected.b;
  let ownBits=u32(round(f32(rejected.a)*255.0));var bits=ownBits;
- let word=textureLoad(reprojected,dilatedAt,0).r;
+ let word=sceneWordAt(dilatedAt);
  var vector=decodeVector(textureLoad(vectors,dilatedAt,0).r);
+ // The vector of the surface the pixel follows, which the kernel's box tells the others' from.
+ let followed=vector;
  var upscale=${F}(1.0);
  if(field){
-  let dilated=${V4}(analysisAt(dilatedAt));
+  // The texel the field sends the pixel to: its own, off every depth edge, whose words are read.
+  var dilated=rejected;
+  if(any(dilatedAt!=at)){dilated=${V4}(analysisAt(dilatedAt));}
   lowFrequency=min(lowFrequency,dilated.r);clampLift=min(clampLift,dilated.g);validityDrop=max(validityDrop,dilated.b);
   bits=u32(round(f32(dilated.a)*255.0));
   // A hole-filled texel's jacobian was written zero by the reprojection.
@@ -208,9 +271,10 @@ const updatePastText = ({ p }: UpdateText) => {
  // The speed the weight clamp reads: the vector's span over the history's size, twice the history pixels slid.
  let speed=${F}(length(vector*view.viewport.xy));
  let offScreen=view.params.x!=0.0||max(abs(prevScreen.x),abs(prevScreen.y))>=1.0;
- // The frame to resurrect from, where the analysis found it holds the history better: on the grid
- // of 2×2 only for a texel whose own word restarts it, a kept texel keeping the last image's.
- let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u&&(view.shadingStep.x==1.0||isRestarted(word));
+ // The frame to resurrect from, where the analysis found it holds the history better: every texel
+ // of a resurrected grid texel, whose words are that frame's — on the grid of 2×2 the analysis
+ // resurrects only a quad whose texels restart alike (\`quadRestartsAlike\`).
+ let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;
  let disoccluded=!offScreen&&isRestarted(word);
  // A disoccluded pixel restarts its history, unless the frame it is resurrected from holds it.
  let restarts=offScreen||(disoccluded&&!resurrected);
@@ -220,7 +284,7 @@ const updatePastText = ({ p }: UpdateText) => {
  // the step 1 takes the least lift and the most drop of the two.
  if(view.shadingStep.x!=1.0){
   var reset=isRestarted(word)&&!resurrected;
-  if(any(dilatedAt!=at)){reset=reset||(isRestarted(textureLoad(reprojected,at,0).r)&&(ownBits&${REJECTION_BITS.resurrected}u)==0u);}
+  if(any(dilatedAt!=at)){reset=reset||(isRestarted(sceneWordAt(at))&&(ownBits&${REJECTION_BITS.resurrected}u)==0u);}
   if(reset){clampLift=${F}(0.0);validityDrop=${F}(1.0);}
  }
  let noise=${F}(antiAliased.y)/255.0;
@@ -252,14 +316,40 @@ const updateWeightsText = ({ p }: UpdateText) => {
  let factor=mix(1.0-0.5*noise,ratioP,kernelLerp);
  let align=mix(${F}(1.0),ratioP,kernelLerp);
  let currentWeight=taaAlignment${S}(d2*align*align)*hysteresis;
- var prevWeight=min(select(coarseCurrent,currentWeight,currentWeight>0.0)*prevMultiplier${S}(minRejection),held);
- prevWeight=min(prevWeight,1.0-currentWeight);
- // @cut weights keep: if(f32(prevWeight)+f32(currentWeight)+f32(factor)+f32(minRejection)+f32(refining)+f32(held)+f32(ko.x)+f32(ko.y)+f32(k.x)+f32(k.y)+f32(past.color.x)+f32(past.tag.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
+ // The most whole histories the history weighs: one, more where the pixel and its view stand (\`stillReach\`).
+ let reach=${F}(stillReach(f32(speed),f32(held),isAnimated(word)));
+ var prevWeight=min(select(coarseCurrent,currentWeight,currentWeight>0.0)*prevMultiplier${S}(minRejection),held*reach);
+ prevWeight=min(prevWeight,reach-currentWeight);
+ // @cut weights keep: if(f32(prevWeight)+f32(currentWeight)+f32(factor)+f32(minRejection)+f32(refining)+f32(held)+f32(reach)+f32(ko.x)+f32(ko.y)+f32(k.x)+f32(k.y)+f32(past.color.x)+f32(past.tag.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
-/** The kernel, the history held to its box, the validity, and the blend dithered to the history's format. */
+/** @internal The WGSL of the history's colour `c`, a `vec3f`, rounded by the draw `e` into `historyFormat`
+ *  and held within the largest small float, in the precision `p`'s type: rounded and cut in 32 bits
+ *  (`ditherIntoFloat`), so the store — and a 16-bit program's conversion before it — takes a value
+ *  it holds as it is, and no rounding is left to the device. */
+export const historyColorText = (
+  c: string,
+  e: string,
+  historyFormat: GPUTextureFormat,
+  { V3 }: Precision,
+) =>
+  `${V3}(clamp(${ditherIntoFloat(c, e, historyFormat)},vec3f(0.0),vec3f(${wgslF32(Math.min(MAX_10_BIT_FLOAT, HALF_MAX))})))`
+
+/** The kernel, the history held to its box, the validity, and the blend rounded stochastically
+ *  into the history's format as every device stores it (`historyColorText`): in 16 bits, the blend's
+ *  colour is made again in 32 bits from its two weights, which are 32-bit already. The rounding draws
+ *  by the pixel and the image's draw index (`view.draws.x`, `guideDrawOf`), as the shading history's
+ *  does (`keptGuide`, `guideWgsl.ts`): a pixel that met its draws again every eight images (the
+ *  image's rank among eight, `view.jitter.w`) was left gaps no image's share of a step crosses: at
+ *  the image's whole weight, 1/16, a history `g` steps of its format off a still image moves a step
+ *  toward it only where a draw passes `1 − g/16`, so a pixel whose eight draws all fall under 15/16
+ *  — six in ten — stopped a step or more short of it, three where they fall under 3/4, an error no
+ *  later image took back. */
 const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
-  const { F, V3, V4, S } = p
+  const { F, V4, S } = p
+  const colour = S
+    ? 'vec3f(blended.rgb)*(wh*blendScale)+vec3f(filtered.rgb)*(wc*blendScale)'
+    : 'color.rgb'
   return `${kernelText(filtered, p)}
  // @cut kernel keep: if(f32(filtered.x)+f32(filtered.y)+f32(filtered.z)+f32(lo.x)+f32(hi.y)+f32(total)+f32(past.color.x)+f32(past.tag.x)+f32(prevWeight)+f32(currentWeight)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  let clamped=clamp(past.color,lo,hi);
@@ -269,8 +359,9 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  let prevLuma=luma4${S}(blended.rgb);let nowLuma=luma4${S}(filtered.rgb);
  // Held from zero: WGSL leaves 0/0 indeterminate, where a black pixel's two lumas are both zero.
  let stable=abs(nowLuma-prevLuma)/max(max(nowLuma,prevLuma),${wgslF32(p.tiny)});
- prevWeight=min(prevWeight,max(1.0-${F}(movingValidityDrop())*saturate(speed*${F}(movingSpeedInverse())),stable));
- let validity=ceil(255.0*(currentWeight+prevWeight))/255.0;
+ prevWeight=min(prevWeight,max(1.0-${F}(movingValidityDrop())*saturate(speed*${F}(movingSpeedInverse())),stable)*reach);
+ // The validity counts one whole history at most: a history that reaches further is whole.
+ let validity=min(ceil(255.0*(currentWeight+prevWeight))/255.0,1.0);
  // @cut clamp keep: if(f32(blended.x)+f32(blended.y)+f32(blended.z)+f32(validity)+f32(prevWeight)+f32(currentWeight)+f32(stable)+f32(filtered.x)+f32(nowLuma)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  // The blend's weights in 32 bits, as the reference keeps them against extreme differences.
  let wh=f32(prevWeight*toneWeightOfLuma4${S}(prevLuma));let wc=f32(currentWeight*toneWeightOfLuma4${S}(nowLuma));
@@ -278,19 +369,19 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  let whScaled=${F}(wh*blendScale);let wcScaled=${F}(wc*blendScale);
  var color=blended*whScaled+filtered*wcScaled;
  // @cut blend keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
- // One draw a pixel.
- let random=${F}(frameRandom(hp,u32(view.jitter.w)).x);
- color=${V4}(clamp(ditherFloat${S}(color.rgb,random,${V3}(${quantizationErrorsOf(historyFormat)})),${V3}(0.0),${V3}(${F}(min(${wgslF32(MAX_10_BIT_FLOAT)},${wgslF32(HALF_MAX)})))),color.a);
+ // One draw a pixel and an image, by the image's draw index as the shading history draws (\`keptGuide\`).
+ let random=frameRandom(hp,view.draws.x).x;
+ color=${V4}(${historyColorText(colour, 'random', historyFormat, p)},color.a);
  // @cut dither keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
 /** The diagnostic view's output, the layers, the stores of the frame and the half-size image. */
-const updateStoreText = ({ p, filtered, wave, half }: UpdateText) => {
+const updateStoreText = ({ p, filtered, wave, half, viewed }: UpdateText) => {
   const { V4 } = p
-  return `${viewText(p)}${layerText(filtered, 'kept', V4)} if(all(hp<vec2i(textureDimensions(historyOut)))){
+  return `${viewText(p, viewed)}${layerText(filtered, 'kept', V4)} if(all(hp<vec2i(textureDimensions(historyOut)))){
 ${taaStores(filtered)} }
  // @cut stored keep: if(f32(color.x)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
-${half ? halfText(wave, p) : ''}}`
+${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
 }
 
 /**
@@ -306,7 +397,8 @@ ${half ? halfText(wave, p) : ''}}`
  * The history pixel's centre falls at `ppco = uv · render + jitter` in the jittered render grid, in
  * pixel coordinates; the render texel it lies in gives the analysis it reads: the reprojection
  * vector (hole-filled, `reprojectWgsl.ts`) and word — whether the texel restarts —, the shading
- * rejection at the texel's centre (`analysisAt`: its grid's, bilinear where the grid's step is two)
+ * rejection at the texel's centre (`analysisAt`: its grid's, bilinear where the grid's step is two,
+ * never across the edge of a resurrected quad)
  * — the low frequency rejection, how far the clamp is lifted, how far the validity drops, whether
  * the pixel is resurrected (`rejectionBits.ts`) — and the
  * spatial anti-aliaser's offset and noise filtering (`spatialAntiAliasingWgsl.ts`; none, the neutral
@@ -320,7 +412,9 @@ ${half ? halfText(wave, p) : ''}}`
  * screen's edge, disoccluded where the reprojection's word restarts the texel; it is not
  * read where it is wholly rejected or off screen. Where the texel's bits say the pixel is
  * resurrected (`REJECTION_BITS.resurrected`), the vector is the reprojection to the frame it is
- * resurrected from and the history that frame's, its light brought to this image's.
+ * resurrected from and the history that frame's, its light brought to this image's: the words it
+ * applies are measured of the history it takes (with the field, the least trust of its two
+ * texels'), never more trust than that history's own.
  *
  * The kernel centre moves by the anti-aliaser's offset as far as the history is rejected
  * (`saturate(1 − 4·rejection)`, in full off screen or disoccluded and not resurrected). The weights,
@@ -328,7 +422,15 @@ ${half ? halfText(wave, p) : ''}}`
  * image's is its nearest texel's alignment at the kernel's alignment scale; the history's, the
  * image's weight (the coarse alignment's where it has none) times `(1 − b) / b` of the rejection's
  * blend factor, at most the history's validity — clamped by the validity drop
- * (`rejectedValidityDrop`) — and the whole less the image's. The kernel refines — its footprint a
+ * (`rejectedValidityDrop`) — times its reach and the reach less the image's. The reach is one whole
+ * history, and, on an image where something moves under a view that stood (`view.layers.w`,
+ * `stillReachOf`), up to `STILL_HISTORIES` where the pixel stands still — its slide under
+ * `STILL_SLIDE`, no pixel animation — and its history is whole (`stillReach`): a still pixel's colour
+ * then keeps accumulating toward the mean of the jitter's cycle, where a history of one moved it by
+ * up to a sixteenth of the contrast it met at every well aligned image, the shimmer of thin edges at
+ * a still view. The rejection bounds it as it did, the history weighing at most `(1 − b) / b` of the
+ * image's weight. A still image's view takes one — it is held once its history is whole
+ * (`taaConverged`) —, and so does every moving pixel, as it did. The kernel refines — its footprint a
  * history pixel, its alignment at the history's scale — as far as the rejection passes 13/16
  * (`saturate(16·r − 13)`) where the history refines: its weight when refining is no less than when
  * rejecting, and it holds a sample; elsewhere a render pixel, softened by the noise filtering.
@@ -336,30 +438,50 @@ ${half ? halfText(wave, p) : ''}}`
  * The history is clamped to the kernel's box and lifted back toward itself as far as the rejection
  * lifts the clamp, each by its tone weight; its weight is then held below
  * `1 − movingValidityDrop · speed` of its motion, unless the image and the history's lumas differ
- * by more — a contrasted edge keeps its weight, so it stays stable. The image and the history are
- * blended by their weights times their tone weights; the validity, the weights' sum, is kept in
- * eight bits, rounded up; the colour is rounded stochastically to the format the history keeps it
- * in (`historyFormat`) and held within the largest small float. What a material asks of its
+ * by more — a contrasted edge keeps its weight, so it stays stable —, times the reach. The image and
+ * the history are blended by their weights times their tone weights; the validity, the weights' sum,
+ * one whole history at most, is kept in eight bits, rounded up; the colour is rounded stochastically
+ * to the format the history keeps it
+ * in (`historyFormat`), by a draw of the pixel and the image's draw index (`view.draws.x`), and held
+ * within the largest small float. What a material asks of its
  * history is not read here: a pixel that restarts it reaches this pass disoccluded
  * (`REPROJECT_BITS.restarts`, `rejectionWgsl.ts`).
  *
  * A diagnostic view of the pass (`view.params.w`, `taa` of `LIT_VIEWS`,
- * `../../visibility/shader/shadeMode.ts`) outputs, in place of the colour, the image it receives at
- * the render texel the history pixel falls in (1), the rejection the blend applies — the history's
- * share, `1 − minRejection`, as grey (2) —, the validity written (3), or an analysis view, the
- * factors that can take a texel's history away, and the responsiveness each pixel carries (4 to 9,
- * `FIRST_ANALYSIS_VIEW`); the analysis — and
- * up to 3 the weights and the validity — are those of the beauty image, the colour history
- * then holds that output, dropped when the view changes. Off, a uniform branch never taken.
+ * `../../visibility/shader/shadeMode.ts`) outputs the image it receives at the render texel the
+ * history pixel falls in (1), the rejections the blend applies apart — the shading's in red, the
+ * magnification's in green, the share applied, `1 − minRejection`, their least, in blue (2,
+ * `rejectionShown`) —, the validity written (3), or an analysis view, the factors that can take a
+ * texel's history away, and the responsiveness each pixel carries (4 to 9, `FIRST_ANALYSIS_VIEW`);
+ * the analysis is the beauty image's. The `viewed` program stores it to the view's own target
+ * (`viewOut`, at the history's size) and the frame as the beauty writes it, its weights the
+ * beauty's: the view shows the page's own histories image after image. The others put it in place
+ * of the colour, which the colour history then holds and the next images blend against, whatever
+ * the view: the weights are then the view's own — where the speed clamp binds, the contrast that
+ * lifts it (`stable`) compares the view's output with the image, and the validity's view shows more
+ * than the beauty holds —: what the pass runs while the `viewed` one compiles, or where the device
+ * binds no storage texture more (`resolve.ts`). Off, a uniform branch never taken.
  *
- * Per pixel: one vector, one rejection, one word and one anti-aliaser load, the field's three
- * more where it reprojects by it, the history's five Catmull-Rom taps of colour and validity,
- * the kernel's five colour loads.
+ * Per pixel: one vector, one rejection and one anti-aliaser load, the field's boundary and jacobian
+ * more where it reprojects by it — and the rejection of the texel it sends the pixel to where that is
+ * another, at a depth edge alone: elsewhere the pixel's own texel's, read once —, the history's five
+ * Catmull-Rom taps of colour and validity; the kernel's five colours and the reprojection's words —
+ * the texel's, and on an image where surfaces may move apart its kernel's four other texels' — are
+ * words of the scene colour's buffer, beside one another (`sceneColorAt`, `sceneWordAt`), no fetch;
+ * the vector of each far texel of the kernel's (`otherSurface`). On the grid of 2 × 2 the rejection
+ * is three reads of one footprint of four grid texels (`analysisAt`) — the texel's own, the bilinear
+ * tap, a gather of the four's bits —, 16 bytes the tap fetches, on every image.
  */
 export const taaResolveShader = (
   filtered = false,
   historyFormat: GPUTextureFormat = HDR_FORMAT,
-  { validity = 'rgba8unorm', half = false, wave, precision = FULL_PRECISION }: UpdateOptions = {},
+  {
+    validity = 'rgba8unorm',
+    half = false,
+    viewed = false,
+    wave,
+    precision = FULL_PRECISION,
+  }: UpdateOptions = {},
 ) => {
   const p = precision
   const text: UpdateText = {
@@ -368,6 +490,7 @@ export const taaResolveShader = (
     historyFormat,
     wave,
     half,
+    viewed,
   }
   return wgslProgram(
     [
@@ -383,7 +506,7 @@ export const taaResolveShader = (
       .join('\n'),
     [
       ...p.enable,
-      taaPrelude({ filtered, half, color: historyFormat, validity }, p),
+      taaPrelude({ filtered, half, viewed, color: historyFormat, validity }, p),
       taaWindowWgsl(p),
       TILE_CLAMP_WGSL,
       REPROJECTION_FIELD_WGSL,

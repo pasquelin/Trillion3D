@@ -223,7 +223,8 @@ test('without the horizon search the occlusion casts rays over the furthest dept
   assert.match(code, /const SP_RAYS:u32=4u;/)
   assert.match(code, /ssCast\(spFixedRay\(s\.P,d,reach,slope\),0\.2,4u,interleavedGradientNoise\(/)
   assert.match(code, /if\(!\(traced\.found&&!traced\.uncertain\)\)\{\n\s*open\+=1\.0;/)
-  assert.match(code, /let found=spStochasticAo\(pixel,s\);/)
+  // From the pixel the texel stands for, its rays drawn by the texel's noise.
+  assert.match(code, /let found=spStochasticAo\(pixel,id\.xy,s\);/)
   assert.doesNotMatch(
     casting(kernelShapeOf(screenProbeSettings({}))).occlusion.code,
     /spStochasticAo/,
@@ -255,7 +256,7 @@ test('the short-range global illumination is gathered by the horizon search alon
   assert.notEqual(casting(on({})).occlusion.key, plain.key)
 })
 
-test('the temporal pass blends the short-range global illumination with its history, the four texels of the pixel’s reprojection by their weights, at the share of the light, and keeps it for the next image', () => {
+test('the temporal pass blends the short-range global illumination with its history, the four texels of the pixel’s reprojection by their weights, at the share one sample takes of the light’s history, and keeps it for the next image', () => {
   const plain = casting(kernelShapeOf(screenProbeSettings({}))).temporal
   assert.doesNotMatch(plain.code, /giHistory|spKeptGi/)
   const sources = casting(kernelShapeOf(screenProbeSettings({ screenProbeShortRangeGI: true })))
@@ -264,7 +265,12 @@ test('the temporal pass blends the short-range global illumination with its hist
     code,
     /var gathered=select\(vec3f\(0\.0\),textureLoad\(giNew,pick\.cell\)\.rgb,occluded\);/,
   )
-  assert.match(code, /gathered=mix\(spKeptGi\(h\),gathered,share\);/)
+  // Never pre-blurred, its fresh value is one sample: the light's share at a weight of one, where the
+  // light's own takes the samples its pre-blur holds (`spPreWeight`).
+  assert.match(
+    code,
+    /gathered=mix\(spKeptGi\(h\),gathered,spShareOf\(frames,1\.0,longest,measured\)\);/,
+  )
   assert.match(
     code,
     /sum\+=textureLoad\(giHistory,h\.texel\+vec2i\(i32\(i&1u\),i32\(i>>1u\)\)\)\.rgb\*h\.weights\[i\];/,

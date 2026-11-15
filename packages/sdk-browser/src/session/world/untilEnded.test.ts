@@ -24,18 +24,18 @@ test('a wait over leaves the session it waited on; its close ends one still wait
     for (let at = 0; at < count; at++) await reopens.untilEnded(session, Promise.resolve())
   }
   const gc = gcOf()
-  // A whole round first: the code the waits run is compiled and optimised in it, which the heap
-  // counts, so the measured round holds what the waits leave alone.
-  await waits(20_000)
-  gc()
-  const before = getHeapStatistics().used_heap_size
-  await waits(20_000)
-  gc()
-  const grown = getHeapStatistics().used_heap_size - before
-  assert.ok(
-    grown < 200_000,
-    `the session holds no wait it outlived: ${grown} bytes for 20000 waits`,
-  )
+  // The least the heap kept over rounds of waits, each after a collection: the code they run,
+  // compiled and optimised in the first rounds — later ones under load —, is counted in one round
+  // or two, never in all; what a wait leaves behind, in every one.
+  let kept = Infinity
+  for (let round = 0; round < 5; round++) {
+    gc()
+    const before = getHeapStatistics().used_heap_size
+    await waits(20_000)
+    gc()
+    kept = Math.min(kept, getHeapStatistics().used_heap_size - before)
+  }
+  assert.ok(kept < 200_000, `the session holds no wait it outlived: ${kept} bytes for 20000 waits`)
   let ended = false
   void reopens.untilEnded(session, new Promise(() => {})).then(() => (ended = true))
   reopens.closing(session)

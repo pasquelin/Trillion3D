@@ -120,7 +120,7 @@ fn both_ways(triangles: &[[Point; 3]], two_sided: bool) -> Option<(Field, Field,
     let scene = Scene::of_triangles(&soup, flags, &kept, two_sided).expect("triangles to query");
     let (grid, mips) = grids(&scene, &DistanceFieldSettings::default());
     let rays = directions();
-    let placed = (&grid, mips.as_slice());
+    let placed = (&grid, &mips);
     let never = std::sync::atomic::AtomicBool::new(false);
     let on_cpu = on_cpu(&scene, &mips, &rays, &never).expect("never cancelled");
     let cpu = assemble(placed, on_cpu, scene.mostly_two_sided);

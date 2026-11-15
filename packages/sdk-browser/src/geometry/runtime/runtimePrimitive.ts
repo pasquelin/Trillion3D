@@ -1,5 +1,3 @@
-import { unpackDrawn } from './runtimePack.ts'
-import { runtimeDeformation } from './runtimeDeformation.ts'
 import type {
   CullingHierarchy,
   Page,
@@ -16,7 +14,14 @@ import { drawnBounds, type DrawnShape } from '../../../../sdk-core/src/world/geo
 /** A runtime primitive, the addresses its pages are held at until `served.release` lets them go,
  *  and, for a level cut, the triangles its roots draw (`RootTriangles`), what an assembly climbs
  *  from. */
-export type RuntimePrimitive = { primitive: Primitive; urls: string[]; roots?: RootTriangles }
+export type RuntimePrimitive = {
+  primitive: Primitive
+  urls: string[]
+  roots?: RootTriangles
+  /** The weights its skin named on joints its skeleton does not have, left out of its pages
+   *  (`PageCutPayload.unknownJoints`). */
+  unknownJoints?: PageCutPayload['unknownJoints']
+}
 
 /** A dynamic primitive's held box: six numbers, the least corner then the greatest. */
 export type HeldBox = Float64Array
@@ -110,16 +115,20 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
  * (`cutStore.ts`) — and holds them in memory (`served.ts`). The pages then enter the session like
  * a compiled model's: read by the streamer at their address, held in the same pools under the
  * same budgets, evicted by the same rules; only their bytes come from memory, never the network.
+ * A deformed one's reach is its cut's, measured over what its pages decode (`PageCutPayload`).
  */
 export async function cutRuntimePrimitive(
   packed: ArrayBuffer,
   kind: DrawnShape,
 ): Promise<RuntimePrimitive> {
-  const deformation = runtimeDeformation(unpackDrawn(packed).drawn)
   const cut = await cutPagesOffThread('cut', packed)
   const result = servePrimitive(cut, kind)
-  if (deformation) result.primitive.deformation = deformation
-  return { ...result, ...(cut.roots && { roots: cut.roots }) }
+  if (cut.deformation) result.primitive.deformation = cut.deformation
+  return {
+    ...result,
+    ...(cut.roots && { roots: cut.roots }),
+    ...(cut.unknownJoints && { unknownJoints: cut.unknownJoints }),
+  }
 }
 
 /** What an assembly draws: faces, no line nor sprite (`drawnBounds`). */

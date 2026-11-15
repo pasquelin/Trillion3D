@@ -57,8 +57,8 @@ triangle. A node has up to eight children in eight slots. A node:
 
 A child's box is `p + 2^e · q` per axis, `q` the byte; low corner rounded down, high corner up. The
 internal child in slot `s` is the `popcount(mask & ((1 << s) - 1))`-th internal child. A tree needs
-at most `RAY_TRACING_STACK` (64) stack nodes: the compiler splits a deeper tree in halves, and stops
-with `RAY_TRACING_TREE_TOO_DEEP` if those still need more.
+at most `RAY_TRACING_STACK` (64) stack nodes: the compiler splits a deeper tree in halves, opens
+them level by level if they still need more, and stops with `RAY_TRACING_TREE_TOO_DEEP` past that.
 
 A vertex is a corner (three `f32`), each once, in the order triangles first name them. A triangle, 24
 bytes: its three corners among the vertices (zero for a corner first named, the next vertex; else how

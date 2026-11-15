@@ -60,17 +60,22 @@ export const SCREEN_PROBE_FORMATS = {
    *  open sky, the bent normal times the amount (`spBentPack`). A pixel on no lit surface, or that read nothing and held nothing, is zero. */
   history: 'rgba32uint',
   /** What the temporal pass keeps of a pixel's surface, two words: its normal and kind in the 10-10-10-2 bits of a normalised texel
-   *  (`spShadingPack`: the normal as `n · ½ + ½`, then whether the pixel has backface diffuse light) and the frames it holds with its amount of fast
-   *  update, one byte (`spFramesOf`). Core storage holds no 10-10-10-2 nor single byte texel. */
+   *  (`spShadingPack`: the normal as `n · ½ + ½`, then whether the pixel has backface diffuse light) and the frames its light holds with its amount of fast
+   *  update and the frames its occlusion holds, twelve bits (`spFramesOf`). Core storage holds no 10-10-10-2 nor single byte texel. */
   shading: 'rg32uint',
   /** The device depth the pixel was found at, as the depth buffer held it (zero for none): what a history texel is told from another surface's by, and
    *  what the screen trace's hits are kept by (`spDeviceGap`); beside the shading, which only a texel of the depth's surface reads. */
   keptDepth: 'r32float',
-  /** What the integration of a pixel's probes leaves for the temporal pass, a texel a pixel each: the light in `rgb` and the share of it that moves in `a`
-   *  (an eight-bit number), the rough specular light and the light at the back, each one word as an 11-11-10 target holds it (`packLight`). */
-  light: 'rgba16float',
-  rough: 'r32uint',
-  back: 'r32uint',
+  /** The light's short memory beside its history (`spLightChanged`): the luminance of the light the integration left the pixel the image it
+   *  was written, and the noise its light shows from image to image (the mean of how far each image's lay from the history, over the
+   *  history), two half floats in a word (`pack2x16float`); none where the pixel held nothing. */
+  short: 'r32uint',
+  /** What the integration of a pixel's probes leaves for the temporal pass, a texel a pixel each, four words: the light as an 11-11-10 word (`packLight`,
+   *  which it is already, `spStored`), the share of it that moves (an eight-bit number) and the relative deviation of the four probes it read (`noise`) as
+   *  two half floats (`pack2x16float`), then the rough specular light and the light at the back, each an 11-11-10 word. One texel, one of the temporal
+   *  pass's sixteen sampled textures where they were three: the light's short memory and, where the integration is downsampled, the offsets read as a
+   *  sampled texture take the two left, the stage's storage textures held to WebGPU's four. */
+  integrated: 'rgba32uint',
   /** Where a pixel reads the integration's texels where it runs at a reduction (`screenProbeIntegrateDownsampleFactor`), a word a pixel: the stochastic offset in the
    *  four texels round the pixel (`x` in bit 0, `y` in bit 1) and, in bit 2, whether the four could stand for the pixel at all (`stochasticWgsl.ts`). */
   offsets: 'r32uint',
@@ -155,8 +160,8 @@ export const adaptiveSamples = (count: number): readonly [number, number] =>
   count >= 16 ? [4, 4] : count >= 8 ? [4, 2] : [2, 2]
 
 /** The workgroups of the adaptive placement, a thread a sample: the samples of every tile of the image, tiles rounded up as the uniform probes' are, in
- *  groups of 8 × 8 threads. The reference rounds the tiles down here (`ScreenProbeGather.cpp:2348`, `DivideAndRoundDown`), which leaves the last partial row or column of tiles
- *  adaptive samples only where a workgroup the whole tiles fill reaches it, a bug of the reference not ported: the image loses no row nor column. */
+ *  groups of 8 × 8 threads. Tiles rounded down here would leave the last partial row or column of tiles adaptive samples only where a workgroup the whole
+ *  tiles fill reaches it: rounded up, the image loses no row nor column. */
 export function adaptiveWorkgroups(
   g: Pick<ScreenProbeGeometry, 'width' | 'height' | 'tile' | 'samplesX' | 'samplesY'>,
 ) {
@@ -260,14 +265,12 @@ export const SCREEN_PROBE_FLAGS = {
   sceneTraces: 1 << 9,
   skipHairHits: 1 << 10,
   velocity: 1 << 11,
-  fastUpdateClamp: 1 << 12,
   disocclusion: 1 << 13,
   occlusionTemporal: 1 << 14,
   fullResDepth: 1 << 15,
   skipFoliageHits: 1 << 16,
   cacheSky: 1 << 17,
   backfaceDiffuse: 1 << 18,
-  rejectNormal: 1 << 19,
   skipUnlitHits: 1 << 20,
   occlusionInIntegration: 1 << 21,
   probeTemporal: 1 << 22,
@@ -275,6 +278,9 @@ export const SCREEN_PROBE_FLAGS = {
   posesMoving: 1 << 24,
   forceMoving: 1 << 25,
   exactLight: 1 << 26,
+  historyView: 1 << 27,
+  youngHistory: 1 << 28,
+  movingHistory: 1 << 29,
 } as const
 
 /**
@@ -301,7 +307,7 @@ export const SCREEN_PROBE_FLAGS = {
  * occlusion applies on a thin double-sided sheet's pixels (`screenProbeOcclusionFoliageStrength`, `x`) and the occlusion's intensity
  * (`screenProbeOcclusionIntensity`, `y`), which the rough specular's directions are weighed by, the plane's depth weight of the pixels that
  * have backface diffuse light (`z`, in the exponent like `weights.x`) and the albedo the occlusions' multiple bounces are capped at (`screenProbeOcclusionMaxAlbedo`, `w`); `screen`, the screen trace's start off a hair pixel along its ray, metres
- * (`screenProbeScreenTracesHairBias`, `x`), the share of the last image's probe radiance the temporal filter of the probes keeps (`y`), and the extra ambient
+ * (`screenProbeScreenTracesHairBias`, `x`), the images the probes' radiance history holds at most (`y`, `probeHistoryMost`), and the extra ambient
  * occlusion's furthest hit, metres, and exponent (`z`, `w`); `leak`, the sky light's share that leaks onto the surfaces the rays find, by channel (`xyz`), and the
  * roughness it is read at (`w`); `frames`, the frame indices the noise of three families of passes is drawn at, which a fixed index may move apart: the screen probes'
  * gather state (`x`: the probes' screen trace, the short-range occlusion and the light's last blend), the probes' jitter (`y`: the pixels' jitter and the probe they pick) and the stochastic
@@ -351,6 +357,14 @@ export const SCENE_RAY_WORDS = 1
 
 /** The side of the tiles of pixels the integration is classified and dispatched in. */
 export const INTEGRATE_TILE_SIDE = 8
+
+/** The side of the tiles of pixels the temporal pass is dispatched in, a workgroup each, which it lists those holding a young history by
+ *  (`youngWgsl.ts`) and the young history's filter runs over. */
+export const PIXEL_TILE_SIDE = 8
+
+/** The tiles of pixels (`PIXEL_TILE_SIDE`) of a view of the geometry's size: what the list of the young ones holds at most, and their marks. */
+export const pixelTiles = (g: Pick<ScreenProbeGeometry, 'width' | 'height'>) =>
+  ceilDiv(g.width, PIXEL_TILE_SIDE) * ceilDiv(g.height, PIXEL_TILE_SIDE)
 
 /** The bit of the lighting's screen probes word (`view.screenProbes.w`, `tellLighting`) that says the probes gathered the pixels of every closure a pixel holds, not the first alone:
  *  the lighting then reads a closure past the first from its layer of the history (`SCREEN_INDIRECT_CLOSURES_WGSL`). */

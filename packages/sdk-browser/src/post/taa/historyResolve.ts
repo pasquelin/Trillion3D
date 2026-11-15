@@ -53,8 +53,9 @@ const resolveStage = (
     `TAA_${entry}`,
   )
 
-/** A target of the resolve, kept in `kept` until it is retired; returns its view. */
-const resolveTarget = (
+/** A target of the resolve, kept in `kept` until it is retired, stored to and read by the passes
+ *  after (the view's target too, `historyTargets.ts`); returns its view. */
+export const resolveTarget = (
   device: GPUDevice,
   kept: GPUTexture[],
   label: string,

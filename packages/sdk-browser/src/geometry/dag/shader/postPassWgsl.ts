@@ -2,7 +2,13 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { LEVEL_QUEUES } from './levelWgsl.ts'
-import { beginLine, CAMERA_DESCENT, postWords, type DescentShape } from './descentShape.ts'
+import {
+  beginLine,
+  CAMERA_DESCENT,
+  cameraCut,
+  postWords,
+  type DescentShape,
+} from './descentShape.ts'
 
 /** The camera cut's post pass splits its visible clusters in two (`splitVisible`), the main pass's
  *  and its own. */
@@ -10,8 +16,11 @@ const SPLIT_VISIBLE = ` // The main pass's visible clusters as asked, past the c
  splitVisible();
 `
 
-/** The camera cut's post pass also judges the clusters it held, each by the pyramid (`drawCluster`). */
-const POST_CLUSTERS = `/** Held cluster \`s\` judged by this pyramid: seen, drawn. */
+/** The camera cut's post pass also judges the clusters it held, each by the pyramid (`drawCluster`);
+ *  the camera's text alone carries its cut line (`cameraCut`). */
+const postClusters = (
+  shape: DescentShape,
+) => `/** Held cluster \`s\` judged by this pyramid: seen, drawn. */
 fn postClusterStep(s:u32){
  let at=postClusterAt(s);
  let i=flagAt(at);let w=flagAt(at+1u);
@@ -24,7 +33,7 @@ fn postClusterStep(s:u32){
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn dagPostClusters(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lid:u32){
  let s=flatIndex(id,n,WORKGROUP_THREADS);
- if(s<min(atomicLoad(&work[postClusterCounter()]),cutView.candCap)){postClusterStep(s);}
+${cameraCut(shape, 'post-clusters')} if(s<min(atomicLoad(&work[postClusterCounter()]),cutView.candCap)){postClusterStep(s);}
  flushTally(lid);
 }
 `
@@ -69,7 +78,7 @@ ${shape.views ? '' : SPLIT_VISIBLE} resetGrid(candGroups());
 fn dagPostNodes(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let s=flatIndex(id,n,WORKGROUP_THREADS);
  if(s>=min(atomicLoad(&work[postNodeCounter()]),queueEntries())){return;}
- let at=postNodeBase()+${postWords(shape)}u*s;
+${cameraCut(shape, 'post-nodes')} let at=postNodeBase()+${postWords(shape)}u*s;
  let first=flagAt(at);let w=flagAt(at+1u);var mask=flagAt(at+2u);${shape.views ? '\n descentView=flagAt(at+3u);\n if(!heldHere(descentView)){return;}' : ''}
  while(mask!=0u){let b=firstTrailingBit(mask);mask&=mask-1u;postItem(first+b,w);}
 }
@@ -85,7 +94,7 @@ fn postItem(index:u32,w:u32){
 ${beginLine(shape)} if(boxSight(node.minimum,node.maximum,w)==BOX_SEEN){acceptNode(0u,index,node,w);return;}
  atomicAdd(&out.postHidden,1u);
 }
-${shape.views ? '' : POST_CLUSTERS}`,
+${shape.views ? '' : postClusters(shape)}`,
   )
 
 export const DAG_POST_PASS_WGSL = dagPostPassWgsl(CAMERA_DESCENT)

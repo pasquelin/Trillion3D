@@ -1,0 +1,48 @@
+{
+  "name": "bumpBlow",
+  "warm": 120,
+  "segments": [
+    {
+      "name": "bumpBlow way in",
+      "frames": 120,
+      "measure": false,
+      "press": [
+        { "frame": 0, "control": "reset" },
+        { "frame": 0, "control": "blow", "value": "bump" }
+      ]
+    },
+    {
+      "name": "bumpBlow start settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false
+    },
+    {
+      "name": "bumpBlow start",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    },
+    {
+      "name": "bumpBlow",
+      "frames": 480,
+      "capture": true,
+      "press": [{ "frame": 0, "control": "go" }],
+      "shots": { "windows": [24, 150, 330], "every": 30 }
+    },
+    {
+      "name": "bumpBlow end settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false
+    },
+    {
+      "name": "bumpBlow end",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    }
+  ]
+}

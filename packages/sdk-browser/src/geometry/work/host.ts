@@ -37,6 +37,20 @@ export async function work() {
 const arrivedWork = (): typeof WorkCode | undefined =>
   families.pageWork.arrived ? families.pageWork.get() : undefined
 
+/** The pool's epoch a task is asked under, read before it waits for the code (`work`): a
+ *  release while it waits (`releasePageWorkers`) — its world closed — leaves it no pool to open,
+ *  and it runs on the main thread. None before the code arrived: no release found a pool then. */
+const askedEpoch = () => arrivedWork()?.poolEpoch()
+
+/** `task` given the code once arrived (`work`) and the pool's epoch it is asked under, read as it
+ *  is asked, before it waits for the code (`askedEpoch`). */
+async function onPool<T>(
+  task: (code: typeof WorkCode, asked: number | undefined) => T,
+): Promise<Awaited<T>> {
+  const asked = askedEpoch()
+  return await task(await work(), asked)
+}
+
 /**
  * SHA-256 digest of freshly read page bytes, taken where they landed: `crypto.subtle` hashes off the
  * main thread, after a copy of the bytes on this one, which a page's size makes nothing and a large
@@ -63,13 +77,13 @@ export async function patientTask(
   blocks?: PageTaskBlocks,
   field?: PageTaskField,
 ) {
-  return (await work()).patientTask(op, source, { name, blocks, field })
+  return onPool((code, asked) => code.patientTask(op, source, { name, blocks, field }, asked))
 }
 
 /** A tile record's BC blocks decoded to RGBA8 off the main thread (`patientTask`), `width` ×
  *  `height` texels of whole blocks — BC5 when `twoChannel` (`materials/texture/blockDecode.ts`). */
 export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTaskBlocks) {
-  return (await work()).decodeBlocksOffThread(blocks, surface)
+  return onPool((code, asked) => code.decodeBlocksOffThread(blocks, surface, asked))
 }
 
 /** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements
@@ -80,14 +94,14 @@ export async function cutPagesOffThread(
   packed: ArrayBuffer,
   transient = false,
 ): Promise<PageCutPayload> {
-  return (await work()).cutPagesOffThread(op, packed, transient)
+  return onPool((code, asked) => code.cutPagesOffThread(op, packed, transient, asked))
 }
 
 /** The acceleration structures in `buffer`, checked and parsed off the main thread where a worker lives. **The caller yields its buffer.**
  *  What the task found, or none where the worker vanished with the buffer. */
 export async function rayTracingOffThread(buffer: ArrayBuffer, sidecar: PageTaskSidecar) {
   const started = cpuNow()
-  const answer = await (await work()).rayTracingOffThread(buffer, sidecar)
+  const answer = await onPool((code, asked) => code.rayTracingOffThread(buffer, sidecar, asked))
   counters.checked++
   counters.checkMs += msSince(started)
   return answer
@@ -95,10 +109,10 @@ export async function rayTracingOffThread(buffer: ArrayBuffer, sidecar: PageTask
 
 /** The two CPU halves of a run-time mesh's distance field, in a worker where one lives (`runtimeFields.ts` puts the device between them). */
 export const fieldTasks = {
-  plan: async (positions: Float32Array, doubleSided: boolean) =>
-    (await work()).fieldTasks.plan(positions, doubleSided),
-  finish: async (mesh: number, positions: Float32Array, doubleSided: boolean, measured: Measured) =>
-    (await work()).fieldTasks.finish(mesh, positions, doubleSided, measured),
+  plan: (positions: Float32Array, doubleSided: boolean) =>
+    onPool((code, asked) => code.fieldTasks.plan(positions, doubleSided, asked)),
+  finish: (mesh: number, positions: Float32Array, doubleSided: boolean, measured: Measured) =>
+    onPool((code, asked) => code.fieldTasks.finish(mesh, positions, doubleSided, measured, asked)),
 }
 
 /** How many long tasks — a mesh's coarser levels being cut (`../../session/world/cuts.ts`) — may
@@ -114,7 +128,8 @@ export function pageWorkStats() {
   return { checked: counters.checked, checkMs: counters.checkMs, workers }
 }
 
-/** Closes the pool without cutting an in-flight task and resets counters to unmeasured. */
+/** Closes the pool without cutting an in-flight task — a task asked before opens none — and resets
+ *  counters to unmeasured. */
 export function releasePageWorkers() {
   arrivedWork()?.closePool()
   counters.checked = 0

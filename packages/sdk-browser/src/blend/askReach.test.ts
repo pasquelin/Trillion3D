@@ -65,9 +65,11 @@ test('every item retired, a new light key holds no frame and widens no scope, it
 test('every item retired, a frame entry asks no sorted translucency buffer, no frame waiting on the device; one drawn, it asks them', async () => {
   const { device } = fakeDevice()
   for (const pipeline of oitCombinePipelines(device)) await pipeline.prepare()
-  const gpu = { translucency: { extent: [64, 32] } }
+  // The view's buffers are held under its key (`viewKey`).
+  const gpu = { translucency: { extent: [64, 32] }, viewKey: {} }
   const rt = {
-    context: {},
+    // The project's switch on (`oitSortedPixels`), read at each image: the programs sort.
+    context: { oitSortedPixels: true },
     run: { gate: { resourcesChanged: () => undefined } },
     vis: { blendPipelines: { oit: {} } },
     blendState: { blendGpu: [{}], retiredItems: 1 },
@@ -75,13 +77,13 @@ test('every item retired, a frame entry asks no sorted translucency buffer, no f
     diag: { engineDiagnostic: () => {} },
   } as unknown as WebgpuPagesRuntime
   askOit(rt, device)
-  assert.equal(oitBuffersAwaited(gpu), undefined, 'none asked for a pass that draws nothing')
+  assert.equal(oitBuffersAwaited(rt.gpu), undefined, 'none asked for a pass that draws nothing')
   rt.blendState.retiredItems = 0
   askOit(rt, device)
-  const asked = oitBuffersAwaited(gpu)
+  const asked = oitBuffersAwaited(rt.gpu)
   assert.ok(asked, 'one drawn: asked, the frame waiting for them')
   await asked
-  disposeOit(device, gpu)
+  disposeOit(device, rt.gpu)
 })
 
 test('the pass counts the surfaces it draws, none a class move retired', () => {

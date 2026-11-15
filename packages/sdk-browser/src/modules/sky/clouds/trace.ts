@@ -35,21 +35,27 @@ import {
  * `cloudMaterialLayoutEntries`), the trace's block (`writeCloudTrace`), the blue noise,
  * the scene's depth (`CloudTraceKey.depth`: the range, the half-size checkerboard, or the depth
  * itself) and the traced images, written (`reconstructLayout.ts`): three with two surfaces, the
- * colour and the depth without, and the alpha holdout's coverage where the clouds hold out. A frame that asks for the empty-space table, the sun's opaque
- * shadow, the lamps or the sky light's harmonics (`CloudTraceKey`) has a third group, 2, for their
- * inputs (`traceExtraLayout.ts`), and a pipeline of its own.
+ * colour and the depth without, and the alpha holdout's coverage where the clouds hold out — the
+ * colour alone, an array of a layer a face, with the faces' block beside it, where the trace covers
+ * the faces of the sky light's cube (`CloudTraceKey.faces`). A frame that asks for the empty-space
+ * table, the sun's opaque shadow, the lamps or the sky light's harmonics (`CloudTraceKey`) has a
+ * third group, 2, for their inputs (`traceExtraLayout.ts`), and a pipeline of its own.
  */
 function cloudTraceLayoutEntries(key: CloudTraceKey): GPUBindGroupLayoutEntry[] {
+  // A trace over the faces of a cube writes a layer of an array a face (`CloudTraceKey.faces`).
+  const written = (binding: number) =>
+    computeStorageTextureEntry(binding, CLOUD_FORMAT, 'write-only', key.faces ? '2d-array' : '2d')
   return [
     ...cloudMaterialLayoutEntries(B.material),
     computeUniformEntry(B.block),
     computeTextureEntry(B.blueNoise, 'float'),
     computeTextureEntry(B.depthRange, key.depth === 'scene' ? 'depth' : 'unfilterable-float'),
-    computeStorageTextureEntry(B.colour, CLOUD_FORMAT),
-    ...(key.minMaxDepth ? [computeStorageTextureEntry(B.secondary, CLOUD_FORMAT)] : []),
-    computeStorageTextureEntry(B.depth, CLOUD_FORMAT),
-    ...(key.closestDepth ? [computeStorageTextureEntry(B.closest, CLOUD_FORMAT)] : []),
-    ...(key.holdout ? [computeStorageTextureEntry(B.holdout, CLOUD_FORMAT)] : []),
+    written(B.colour),
+    ...(key.minMaxDepth ? [written(B.secondary)] : []),
+    ...(key.faces ? [] : [written(B.depth)]),
+    ...(key.closestDepth ? [written(B.closest)] : []),
+    ...(key.holdout ? [written(B.holdout)] : []),
+    ...(key.faces ? [computeUniformEntry(B.faces)] : []),
   ]
 }
 

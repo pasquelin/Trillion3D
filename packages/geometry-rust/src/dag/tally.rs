@@ -1,13 +1,14 @@
 //! Why a group stalls, and the group tally per outcome, level by level, as published in the DAG
 //! report.
 
-/// Why a group did not produce a coarser level. It keeps its children and its error, and makes
-/// no cluster: past that error its surface is drawn by nothing (`DagGroup`) — but for a level
-/// whose every group stalled, whose clusters stay the DAG's roots.
+/// Why a group did not produce a coarser level. It makes no cluster and is kept as no group: its
+/// children are passed up as they are, grouped again at the next level or the DAG's roots
+/// (`levels.rs`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StallCause {
     /// No target cluster size down to half a cluster re-splits what the simplifier left into the
-    /// group's parents.
+    /// group's parents, or the simplifier merged positions of the border a cut made of the mesh to
+    /// reach one (`HeldCut::holds`).
     Unreducible,
 }
 impl StallCause {
@@ -24,7 +25,8 @@ impl StallCause {
 
 /// A stalled group: its cause and the three counts that explain it, over its live triangles.
 /// `seam` counts the positions the group uses under several (position, texture coordinate)
-/// copies, `locked` those another group of the level also uses, `islands` the connected
+/// copies, `locked` those its border locks — another group of the level also uses them, or the
+/// border a cut made of the mesh holds them (`border::cut_border`) —, `islands` the connected
 /// components of its triangles once copies sharing position and texture coordinates are one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct GroupOutcome {

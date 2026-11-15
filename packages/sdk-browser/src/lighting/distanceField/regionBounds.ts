@@ -1,7 +1,9 @@
+import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import {
   clipmapExtent,
   clipmapResolution,
   GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
+  GLOBAL_DISTANCE_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
   GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION as PAGE,
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
@@ -9,8 +11,9 @@ import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contr
 /**
  * THE BOXES OF THE CLIPMAPS' UPDATES (`updateRegions.ts`), in centimetres: where a clipmap stands
  * for a camera, the slab it uncovers as the camera steps, the regions a placement changed that reach
- * it. A box is its centre and its half-extent on each axis, or six numbers, `min` then `max`. A list
- * of changed regions is held to a bound (`holdBox`): past it, its last box grows to hold the rest.
+ * it, and the part of its coarse mip a composite of them can change (`mipBoxOf`). A box is its centre
+ * and its half-extent on each axis, or six numbers, `min` then `max`. A list of changed regions is
+ * held to a bound (`holdBox`): past it, its last box grows to hold the rest.
  */
 
 export type Vec3 = [number, number, number]
@@ -123,6 +126,33 @@ export function reachingRegions(
     })
   }
   return regions
+}
+
+/**
+ * The box of the coarse mip of the clipmap at `where`, `size` voxels along (`mipWgsl.ts`), that a
+ * composite of `updates` can change, in voxels of the mip: six numbers, the first voxel then the end
+ * on each axis, held to the mip, an empty box where no region reaches it. A region changes the pages
+ * the tile pass marks for it (`cullWgsl.ts`: a page whose box, half a voxel wider, lies within the
+ * influence range of the region where it asks for it), so the mip's voxels whose centre lies in
+ * them — within the region grown by that range, a page and a voxel —; each of the propagation's
+ * `MIP_STEPS` steps reads a voxel's six neighbours, so the change reaches as many voxels further.
+ * Past that box every voxel keeps its value: its propagation reads no page a region changed.
+ */
+export function mipBoxOf(updates: readonly UpdateBound[], where: Placed, size: number) {
+  const mipVoxel = (2 * where.extent) / size
+  const voxel = where.influence / INFLUENCE_VOXELS
+  const box = [size, size, size, 0, 0, 0]
+  for (const { center, extent, expand } of updates) {
+    const grow = (expand ? where.influence : 0) + where.pageSize + voxel
+    for (let k = 0; k < 3; k++) {
+      const low = (center[k] - extent[k] - grow - where.min[k]) / mipVoxel
+      const high = (center[k] + extent[k] + grow - where.min[k]) / mipVoxel
+      box[k] = clamp(Math.floor(low) - MIP_STEPS, 0, box[k])
+      box[3 + k] = clampLowWins(Math.ceil(high) + MIP_STEPS, box[3 + k], size)
+    }
+  }
+  for (let k = 0; k < 3; k++) box[3 + k] = Math.max(box[3 + k], box[k])
+  return box
 }
 
 /** The place of one clipmap for a camera: its centre in pages, its centre and box snapped to a page. */

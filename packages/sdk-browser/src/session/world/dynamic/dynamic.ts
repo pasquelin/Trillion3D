@@ -10,6 +10,7 @@ import { packDrawn } from '../../../geometry/runtime/runtimePack.ts'
 import { servePrimitive, type HeldBox } from '../../../geometry/runtime/runtimePrimitive.ts'
 import { cutPagesOffThread, work } from '../../../geometry/work/host.ts'
 import {
+  noticeCutFailed,
   noticeMissingVertices,
   noticeName,
   type WorldNotices,
@@ -262,10 +263,16 @@ async function dynamicRead(state: DynamicState, mesh: Mesh, way: string, read: R
   // A new resource replaces it: what it read and did not upload is read there again.
   if (before) state.dirty.delete(before)
   const leave = () => byWay.get(way) === next && byWay.delete(way)
-  // A failed cut leaves no trace, as a static one: the mesh draws nothing, the next read retries.
+  // A failed cut is said by the mesh's name, as a static one (`noticeCutFailed`), and kept under no
+  // way: the mesh draws nothing, the next read retries.
+  const failed = (error: unknown) => {
+    if (state.notices) noticeCutFailed(state.notices, mesh, error)
+    leave()
+    return null
+  }
   const next: Promise<Cut | null> = make(state, drawn, geometry, blended, before ?? undefined).then(
     (cut) => (cut ? (state.leaves.set(cut, leave), made(cut), cut) : (leave(), null)),
-    () => (leave(), null),
+    failed,
   )
   byWay.set(way, next)
   return next
