@@ -27,6 +27,12 @@ export interface ChartEngine {
   readonly object: Pick<typeof Engine.object, 'mesh'>
 }
 export type ChartNode = ReturnType<ChartEngine['object']['mesh']>
+/** A light a chart makes. */
+export type ChartLight = ReturnType<ChartEngine['light']['spot']>
+/** What moves in a ghost chart: a node, or a light that sweeps (the colour bounce's lamps). */
+export type ChartMover = ChartNode | ChartLight
+/** A colour a chart's mover carries its hue in: a material's or a light's. */
+export type ChartPaint = ChartLight['color']
 
 /** A chart's world at one instant: where its mover stands, where its camera stands and looks at. */
 export interface ChartPose {
@@ -87,8 +93,8 @@ export interface Isolation {
 /** What a ghost chart's `dress` hands back beside it: what a page and a proof both need to replay
  *  its motions. */
 export interface GhostDressed extends Dressed {
-  /** The node that moves. */
-  readonly mover: ChartNode
+  /** The node that moves, or the light. */
+  readonly mover: ChartMover
   /** What it isolates, where a ghost proof holds it; none for a chart judged otherwise. */
   readonly isolates?: Isolation
   /** The motions, by the name the `motion` control gives; all end on one pose. */
@@ -111,10 +117,30 @@ export interface GhostDressed extends Dressed {
    *  its proof reads for black against the engine's reference (`tests/gpu/ghost/mirrorBlack.ts`);
    *  none for a chart without a mirror. */
   readonly mirrorPlaces?: Readonly<Record<string, ChartBox>>
+  /** A chart of several situations (`colour-bounce.ts`), the first of which this walks: shows the
+   *  situation `name` and hands back its walk — its mover, motions, signature, boxes, mark —; none
+   *  for a name of none. */
+  situate?(name: string): GhostDressed | undefined
 }
 
 /** Whether `dressed` is a ghost chart's: it walks motions. */
 export const isGhost = (dressed: Dressed): dressed is GhostDressed => 'motions' in dressed
+
+/** `chart` as a proof of its situation `name` dresses it: that situation shown and its walk handed
+ *  back (`GhostDressed.situate`); `chart` itself where no situation is named. A name of no
+ *  situation of it is refused by name when it dresses. */
+export function situated(chart: Chart, name: string | undefined): Chart {
+  if (name === undefined) return chart
+  return {
+    ...chart,
+    dress(world, engine) {
+      const dressed = chart.dress(world, engine)
+      const walked = isGhost(dressed) ? dressed.situate?.(name) : undefined
+      if (!walked) throw new Error(`${chart.id} has no situation ${name}: no ghost proof holds it`)
+      return walked
+    },
+  }
+}
 
 /** A chart, as the site's Debug section lists it. Its words are English; the site translates
  *  `title`, `shows`, `right` and each control's key. `shows` and `right` reach the reader in a

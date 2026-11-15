@@ -32,21 +32,23 @@ export const carBox = (x: number): ChartBox => ({
   half: [Math.max(BODY[0] / 2, AXLES + AXLE), TOP / 2, CAR_HALF_WIDTH],
 })
 
-/** A car painted `paint` on the lane z = `lane`: its body, which carries every other part — adding
- *  it to a scene adds the car —, and its drive, which sets its ground point at `x` and turns its
- *  wheels by the way rolled. Made at x = 0. */
-export function blockCar({ geometry, material, object }: ChartEngine, paint: string, lane = 0) {
-  const part = (size: Vec3, color: string, roughness = 0.6) =>
-    object.mesh(geometry.box(...size), material.meshStandard({ color, roughness }))
+/** A car painted `colour` on the lane z = `lane`: its body, which carries every other part — adding
+ *  it to a scene adds the car —, its paint, one material of its body and its roof, and its drive,
+ *  which sets its ground point at `x` and turns its wheels by the way rolled. Made at x = 0. */
+export function blockCar({ geometry, material, object }: ChartEngine, colour: string, lane = 0) {
+  const matte = (color: string, roughness = 0.6) => material.meshStandard({ color, roughness })
+  const part = (size: Vec3, paint: ReturnType<typeof matte>) =>
+    object.mesh(geometry.box(...size), paint)
+  const paint = matte(colour)
   const body = part(BODY, paint)
-  const cabin = part(CABIN, '#9a9a9a')
+  const cabin = part(CABIN, matte('#9a9a9a'))
   cabin.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] / 2, 0)
   const roof = part(ROOF, paint)
   roof.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] + ROOF[1] / 2, 0)
   body.add(cabin, roof)
   const wheels: ChartNode[] = []
   for (let k = 0; k < 4; k++) {
-    const wheel = part([WHEEL, WHEEL, WHEEL_WIDTH], '#1c1c1c', 0.8)
+    const wheel = part([WHEEL, WHEEL, WHEEL_WIDTH], matte('#1c1c1c', 0.8))
     wheel.position.set(k < 2 ? AXLES : -AXLES, AXLE - BODY_Y, (k % 2 ? 1 : -1) * (BODY[2] / 2))
     body.add(wheel)
     wheels.push(wheel)
@@ -56,5 +58,5 @@ export function blockCar({ geometry, material, object }: ChartEngine, paint: str
     for (const wheel of wheels) wheel.rotation.z = -x / AXLE
   }
   drive(0)
-  return { body, drive }
+  return { body, paint, drive }
 }
