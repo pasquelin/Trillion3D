@@ -121,3 +121,13 @@ test('the errors the frames and the page threw lead the report, its cases after 
     'object slow at 12/s: the motion swept no wake',
   ])
 })
+
+// Mutant: a parted play read as one drawn to its end (`const parts = parted ?` made
+// `const parts = false && parted ?`), red: the view never held, no wake, no parting.
+test('a twin play that parted before the motion says so alone, nothing the parting kept from it', () => {
+  const where = 'before the motion, the twin held 2 images after the moved world, both restarted'
+  const parted = twin({ parted: where, holds: false, heldAfter: 0, wakePixels: 0, moving: [] })
+  assert.deepEqual(failuresOf(reading(parted), []), [
+    `object slow at 12/s: the moved world and its twin parted ${where}`,
+  ])
+})
