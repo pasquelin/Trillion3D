@@ -132,10 +132,12 @@ function readSteps(text: string): PathStep[] {
   return steps
 }
 
-/** The example's id from `--page`: a name, a file name, or a path to the page. */
-function pageId(text: string) {
+/** The page's id from the flag that named it, `--page` an example's, `--chart` a chart's: a name,
+ *  a file name, or a path to the page; refused under that flag. */
+function pageId(text: string, flag: 'page' | 'chart') {
   const id = basename(text).replace(/\.html$/, '')
-  if (!/^[\w.-]+$/.test(id)) throw new Error(`--page: ${text} names no example page`)
+  if (!/^[\w.-]+$/.test(id))
+    throw new Error(`--${flag}: ${text} names no ${flag === 'page' ? 'example page' : 'chart'}`)
   return id
 }
 
@@ -223,7 +225,7 @@ export function readSitePlayOptions(argv: string[], context: OptionContext): Sit
   const turn = flags.has('turn') ? number('turn', 0) : null
   if (turn === 0) throw new Error('--turn: the drag of a turn in canvas heights, above 0')
   const options: SitePlayOptions = {
-    page: pageId(id),
+    page: pageId(id, page ? 'page' : 'chart'),
     chart: Boolean(chart),
     site: resolve(flags.get('site') ?? context.site()),
     engine,
