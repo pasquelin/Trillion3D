@@ -202,7 +202,9 @@ export function ensureHairLightingSet(
 }
 
 /** The set `ensureHairLightingSet` makes. A function of its own: the closures that make it read the arguments, which would put
- *  them in a context every call made, the call that finds its set held too. */
+ *  them in a context every call made, the call that finds its set held too. Its key is the sizes it is made for: a held set of the
+ *  same key fits the sizes (`lightingFits`, its batches counted from them), so one the fit refused has another key, and the
+ *  making asks no fit again. */
 function makeHairLightingSet(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -217,7 +219,6 @@ function makeHairLightingSet(
       key: [stride, perBatch, lights, batches, ranks, side],
       what: 'the light of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}light`,
-      fits: (held) => lightingFits(held, sizes),
     },
     (allocator) => allocateLighting(allocator, stride, perBatch, lights, batches, ranks, side),
     () => ({

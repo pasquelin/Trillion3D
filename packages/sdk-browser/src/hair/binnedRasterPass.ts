@@ -1,6 +1,14 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
-import { ensureSet, heldAnswer, type HeldSet } from '../gpu/core/heldTextures.ts'
+import {
+  askedKey,
+  ensureSet,
+  heldAnswer,
+  heldFor,
+  keyCopy,
+  type HeldSet,
+} from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { dispatchRows } from '../gpu/dispatch/grid.ts'
 import { boundGroups, type DrawnInstance } from './ribbonBinds.ts'
 import {
@@ -77,15 +85,20 @@ export function ensureHairBinned(
   geometry: HairRasterGeometry,
   plan: HairRasterPlan,
 ) {
-  return held &&
-    held.key[0] === geometry.gridWords &&
-    held.key[1] === geometry.tileWords &&
-    held.key[2] === geometry.primWords &&
-    held.key[3] === geometry.listWords &&
-    held.key[4] === plan.compaction
+  const asked = BINNED_KEY
+  asked[0] = geometry.gridWords
+  asked[1] = geometry.tileWords
+  asked[2] = geometry.primWords
+  asked[3] = geometry.listWords
+  asked[4] = plan.compaction
+  return heldFor(held, asked)
     ? heldAnswer(held)
-    : makeHairBinned(held, device, geometry, plan)
+    : makeHairBinned(held, device, geometry, plan, asked)
 }
+
+/** The key the compute raster's resources are asked for: the words of the grid, of the tiles, of their segments and of the list,
+ *  then whether the tiles are compacted. */
+const BINNED_KEY = frameRecord(askedKey(5))
 
 /** The resources `ensureHairBinned` makes. A function of its own: the closures that make them read the arguments, which would put
  *  them in a context every call made, the call that finds them held too. */
@@ -94,13 +107,13 @@ function makeHairBinned(
   device: GPUDevice,
   geometry: HairRasterGeometry,
   plan: HairRasterPlan,
+  asked: readonly unknown[],
 ) {
-  const { gridWords, tileWords, primWords, listWords } = geometry
   return ensureSet<ReturnType<typeof allocateBinned>, Pick<HairBinned, 'geometry' | 'binds'>>(
     held,
     device,
     {
-      key: [gridWords, tileWords, primWords, listWords, plan.compaction],
+      key: keyCopy(asked),
       what: 'the tiles of the hair strands raster',
       label: 'hair strands raster',
     },

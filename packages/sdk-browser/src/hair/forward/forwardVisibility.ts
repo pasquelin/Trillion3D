@@ -1,4 +1,4 @@
-import { ensureSet, heldAnswer } from '../../gpu/core/heldTextures.ts'
+import { askedKey, ensureSet, heldAnswer, heldFor, keyCopy } from '../../gpu/core/heldTextures.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeHairNodeArgs } from '../compactionPass.ts'
@@ -41,19 +41,28 @@ export function forwardSetOf(
 ) {
   const held = gpu.forward,
     size = gpu.inputs.size
-  return held &&
-    held.key[0] === size[0] &&
-    held.key[1] === size[1] &&
-    held.key[2] === layout.numBinners &&
-    held.key[3] === layout.maxTiles &&
-    held.key[4] === capacity
-    ? heldAnswer(held)
-    : makeForward(gpu, device, layout, capacity)
+  const asked = FORWARD_KEY
+  asked[0] = size[0]
+  asked[1] = size[1]
+  asked[2] = layout.numBinners
+  asked[3] = layout.maxTiles
+  asked[4] = capacity
+  return heldFor(held, asked) ? heldAnswer(held) : makeForward(gpu, device, layout, capacity, asked)
 }
+
+/** The key the forward raster's resources are asked for: the image's width and height, the binners, the lists of tiles, then
+ *  the samples. */
+const FORWARD_KEY = frameRecord(askedKey(5))
 
 /** The resources `forwardSetOf` makes. A function of its own: the closures that make them read the arguments, which would put
  *  them in a context every call made, the call that finds them held too. */
-function makeForward(gpu: HairViewGpu, device: GPUDevice, layout: ForwardLayout, capacity: number) {
+function makeForward(
+  gpu: HairViewGpu,
+  device: GPUDevice,
+  layout: ForwardLayout,
+  capacity: number,
+  asked: readonly unknown[],
+) {
   const size = gpu.inputs.size
   return ensureSet<
     ReturnType<typeof allocateForward>,
@@ -62,7 +71,7 @@ function makeForward(gpu: HairViewGpu, device: GPUDevice, layout: ForwardLayout,
     gpu.forward,
     device,
     {
-      key: [size[0], size[1], layout.numBinners, layout.maxTiles, capacity],
+      key: keyCopy(asked),
       what: 'the forward raster of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}forward`,
     },

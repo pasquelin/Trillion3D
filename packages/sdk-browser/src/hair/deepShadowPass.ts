@@ -4,7 +4,8 @@ import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../gpu/core/computeStages.ts'
 import { sequentialEntries } from '../gpu/core/computeBindings.ts'
-import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
 import { uniformStride } from '../session/memory/pools.ts'
@@ -203,10 +204,16 @@ export function ensureDeepShadow(
 ) {
   const stride = strideOf(device.limits),
     held = state.set
-  return held && held.key[0] === resolution && held.key[1] === stride
+  const asked = DEEP_KEY
+  asked[0] = resolution
+  asked[1] = stride
+  return heldFor(held, asked)
     ? held
-    : makeDeepShadow(device, state, resolution, stride, fail)
+    : makeDeepShadow(device, state, resolution, stride, fail, asked)
 }
+
+/** The key the deep shadows' resources are asked for: the resolution, then the device's stride. */
+const DEEP_KEY = frameRecord(askedKey(2))
 
 /** The resources `ensureDeepShadow` makes. A function of its own: the closures that make them read the arguments, which would
  *  put them in a context every call made, the call that finds them held too. */
@@ -216,12 +223,13 @@ function makeDeepShadow(
   resolution: number,
   stride: number,
   fail: (error: unknown) => void,
+  asked: readonly unknown[],
 ) {
   const made = ensureSet<DeepResources, DeepExtra>(
     state.set,
     device,
     {
-      key: [resolution, stride],
+      key: keyCopy(asked),
       what: 'the deep shadows of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}deep shadows`,
     },

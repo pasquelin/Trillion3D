@@ -121,7 +121,9 @@ export function ensureSurfaceShadowSet(
 }
 
 /** The set `ensureSurfaceShadowSet` makes. A function of its own: the closures that make it read the arguments, which would put
- *  them in a context every call made, the call that finds its set held too. */
+ *  them in a context every call made, the call that finds its set held too. Its key is the size and the room it is made for: a held
+ *  set of the same key fits the lights (`surfaceShadowFits`, its room counted from them), so one the fit refused has another key,
+ *  and the making asks no fit again. */
 function makeSurfaceShadowSet(
   view: HairViewGpu,
   device: GPUDevice,
@@ -137,7 +139,6 @@ function makeSurfaceShadowSet(
       key: [width, height, capacity],
       what: 'the shadow of the hair strands on the surfaces',
       label: PASS,
-      fits: (held) => surfaceShadowFits(held, width, height, count),
     },
     (allocator) => allocateSurfaceShadow(allocator, width, height, capacity),
     (resources) => ({
