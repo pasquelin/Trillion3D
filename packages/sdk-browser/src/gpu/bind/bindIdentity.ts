@@ -114,6 +114,13 @@ export const heldGroup = () => ({
 })
 export type HeldGroup = ReturnType<typeof heldGroup>
 
+/** `held`'s group and what it names let go — a resource it names replaced while its pass does not
+ *  run —, its entries kept: made again at its next use (`composeGroup`). */
+export function forgetGroup(held: HeldGroup) {
+  held.identity.clear()
+  held.group = undefined
+}
+
 /** `held`'s group over its entries (`identity.entries[0]`, read live: `liveEntries.ts`) on
  *  `pipeline`'s group `index`, made again when the pipeline or a resource they name moved
  *  (`entriesMoved`); whether it was. */
