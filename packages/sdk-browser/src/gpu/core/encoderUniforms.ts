@@ -6,6 +6,89 @@ interface Owner {
   readonly encoder: WeakRef<GPUCommandEncoder>
 }
 
+/** What a pool holds (`createUniformPool`): its buffers' label and size, its open owners, the open
+ *  owner holding each rank, its releases' count, its buffers, and the record its runs answer. */
+interface Pool {
+  readonly label: string
+  readonly bytes: number
+  owners: Owner[]
+  /** The open owner holding each rank, none where it is free. */
+  readonly ranks: (Owner | undefined)[]
+  /** Bumped by `release`: an encoder opened before it settles later without freeing the ranks a new owner holds. */
+  generation: number
+  buffers: GPUBuffer[]
+  /** What `next` answers, written again at each run: its caller reads it at once. */
+  readonly run: { buffer: GPUBuffer; index: number }
+}
+
+/** The ranks `gone` held, freed. */
+function drop(pool: Pool, gone: Owner) {
+  const { ranks } = pool
+  for (let rank = 0; rank < ranks.length; rank++) if (ranks[rank] === gone) ranks[rank] = undefined
+}
+
+/** The open owner of `encoder`, none where it opened none. */
+function ownerOf(pool: Pool, encoder: GPUCommandEncoder) {
+  const { owners } = pool
+  for (let k = 0; k < owners.length; k++)
+    if (owners[k].encoder.deref() === encoder) return owners[k]
+  return undefined
+}
+
+/** The owners kept in place but `gone` and those whose encoder was collected unsettled, which free their ranks. */
+function keep(pool: Pool, gone?: Owner) {
+  const { owners } = pool
+  let kept = 0
+  for (let k = 0; k < owners.length; k++) {
+    const open = owners[k]
+    if (open !== gone && open.encoder.deref()) owners[kept++] = open
+    else drop(pool, open)
+  }
+  owners.length = kept
+}
+
+/** Every buffer of the pool retired, its owners and ranks forgotten (`release`). */
+function releasePool(pool: Pool, device: GPUDevice, replaced: boolean) {
+  // The encoders open now may bind these buffers: `retire` keeps them until those have settled (`frameRetire.ts`).
+  for (const buffer of pool.buffers) retire(device, buffer, replaced)
+  pool.buffers = []
+  pool.generation++
+  pool.owners = []
+  pool.ranks.length = 0
+}
+
+/** The buffer of the next run of `forEncoder` on `on`, and the run's rank in the pool (`next`). */
+function nextRun(pool: Pool, on: GPUDevice, forEncoder: GPUCommandEncoder) {
+  if (!isMadeEncoder(forEncoder)) throw new Error('GPU_UNIFORMS_RAW_ENCODER')
+  let owner = ownerOf(pool, forEncoder)
+  const fresh = !owner
+  if (!owner) {
+    // Weak: the pool, kept by the view, never holds an encoder (and its commands) alive; one collected unsettled is free.
+    keep(pool)
+    owner = { encoder: new WeakRef(forEncoder) }
+    pool.owners.push(owner)
+  }
+  const { ranks, run } = pool
+  let index = 0
+  while (ranks[index] !== undefined) index++
+  ranks[index] = owner
+  if (fresh) {
+    // Registered once the rank is held: an encoder already settled frees it at once, not before it was taken.
+    const made = owner,
+      opened = pool.generation
+    onSettled(forEncoder, () => {
+      if (opened === pool.generation) keep(pool, made)
+    })
+  }
+  run.buffer = pool.buffers[index] ??= on.createBuffer({
+    label: pool.label,
+    size: pool.bytes,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
+  run.index = index
+  return run
+}
+
 /**
  * THE UNIFORMS OF THE RUNS OF AN ENCODE, one pool a view: a buffer for each run of an encoder (the
  * runs are encoded before any is submitted). An encoder keeps its buffers until it is submitted or
@@ -18,74 +101,20 @@ interface Owner {
  * and the release of its settle.
  */
 export function createUniformPool(label: string, bytes: number) {
-  let owners: Owner[] = []
-  // The open owner holding each rank, none where it is free.
-  const ranks: (Owner | undefined)[] = []
-  // Bumped by `release`: an encoder opened before it settles later without freeing the ranks a new owner holds.
-  let generation = 0
-  const drop = (gone: Owner) => {
-    for (let rank = 0; rank < ranks.length; rank++)
-      if (ranks[rank] === gone) ranks[rank] = undefined
+  const pool: Pool = {
+    label,
+    bytes,
+    owners: [],
+    ranks: [],
+    generation: 0,
+    buffers: [],
+    run: { buffer: undefined as unknown as GPUBuffer, index: 0 },
   }
-  /** The open owner of `encoder`, none where it opened none. */
-  const ownerOf = (encoder: GPUCommandEncoder) => {
-    for (let k = 0; k < owners.length; k++)
-      if (owners[k].encoder.deref() === encoder) return owners[k]
-    return undefined
-  }
-  /** The owners kept in place but `gone` and those whose encoder was collected unsettled, which free their ranks. */
-  const keep = (gone?: Owner) => {
-    let kept = 0
-    for (let k = 0; k < owners.length; k++) {
-      const open = owners[k]
-      if (open !== gone && open.encoder.deref()) owners[kept++] = open
-      else drop(open)
-    }
-    owners.length = kept
-  }
-  let buffers: GPUBuffer[] = []
-  const release = (device: GPUDevice, replaced = false) => {
-    // The encoders open now may bind these buffers: `retire` keeps them until those have settled (`frameRetire.ts`).
-    for (const buffer of buffers) retire(device, buffer, replaced)
-    buffers = []
-    generation++
-    owners = []
-    ranks.length = 0
-  }
-  /** What `next` answers, written again at each run: its caller reads it at once. */
-  const run = { buffer: undefined as unknown as GPUBuffer, index: 0 }
   return {
     /** The buffer of the next run of `forEncoder`, and the run's rank in the pool. The encoder is one an image part made (`createImagePart`): a raw one would never settle and free its ranks. */
-    next(on: GPUDevice, forEncoder: GPUCommandEncoder) {
-      if (!isMadeEncoder(forEncoder)) throw new Error('GPU_UNIFORMS_RAW_ENCODER')
-      let owner = ownerOf(forEncoder)
-      const fresh = !owner
-      if (!owner) {
-        // Weak: the pool, kept by the view, never holds an encoder (and its commands) alive; one collected unsettled is free.
-        keep()
-        owner = { encoder: new WeakRef(forEncoder) }
-        owners.push(owner)
-      }
-      let index = 0
-      while (ranks[index] !== undefined) index++
-      ranks[index] = owner
-      if (fresh) {
-        // Registered once the rank is held: an encoder already settled frees it at once, not before it was taken.
-        const made = owner,
-          opened = generation
-        onSettled(forEncoder, () => {
-          if (opened === generation) keep(made)
-        })
-      }
-      run.buffer = buffers[index] ??= on.createBuffer({
-        label,
-        size: bytes,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })
-      run.index = index
-      return run
-    },
-    release,
+    next: (on: GPUDevice, forEncoder: GPUCommandEncoder) => nextRun(pool, on, forEncoder),
+    /** Retires every buffer, once the encoders open now have settled, at once where `device` was `replaced`. */
+    release: (device: GPUDevice, replaced = false) => releasePool(pool, device, replaced),
   }
 }
 type UniformPool = ReturnType<typeof createUniformPool>
