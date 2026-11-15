@@ -11,6 +11,7 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { PhysicsHeightField } from '../../../../sdk-core/src/physics/body/engine.ts'
 import { terrain } from '../../api/terrainFamily.ts'
+import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
 import { families } from '../../session/host/families.ts'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
 import { Scene } from '../../session/world/scene.ts'
@@ -174,6 +175,47 @@ test('stopped, every terrain lets go of all it built and stays in the scene, dec
   modules.page.set('terrain', true)
   assert.equal(steps.size, 0, 'disposed: never built again')
   assert.ok(stateOf(land).detach === null, 'bound to no world')
+})
+
+test('a streaming listener that throws as the module stops is reported, and every terrain is released', (t) => {
+  const report = reportsIn(t)
+  const { world, modules, steps, frame } = moduleWorld()
+  const first = createTerrain(world, OPTIONS),
+    second = createTerrain(world, OPTIONS)
+  const thrown = new Error('a page’s listener')
+  first.onStreaming(({ loaded }) => {
+    if (!loaded) throw thrown
+  })
+  frame(4)
+  modules.page.set('terrain', false)
+  for (const land of [first, second]) {
+    assert.equal(stateOf(land).held.filter(Boolean).length, 0, 'no component held')
+    assert.ok(stateOf(land).detach === null, 'bound to no world')
+  }
+  assert.equal(steps.size, 0, 'no frame step, no budget')
+  assert.equal(modules.page.state('terrain').enabled, false)
+  assert.equal(report.reported.length, 4, "each of the first terrain's components' throw reported")
+  assert.ok(report.reported.every((error) => error === thrown))
+  modules.page.set('terrain', true)
+  assert.equal(steps.size, 3, 'each terrain bound once again, and their one budget')
+  for (const land of [first, second]) land.dispose()
+})
+
+test('a streaming listener that throws as the world ends lets the end go on', (t) => {
+  const report = reportsIn(t)
+  const { world, modules, frame } = moduleWorld()
+  const first = createTerrain(world, OPTIONS),
+    second = createTerrain(world, OPTIONS)
+  first.onStreaming(() => {
+    throw new Error('World disposed')
+  })
+  frame(4)
+  report.reported.length = 0
+  // What follows the modules' end in the world's (the session's, the device's) runs after this call.
+  assert.doesNotThrow(() => modules.dispose())
+  for (const land of [first, second])
+    assert.ok(stateOf(land).detach === null, 'every terrain released')
+  assert.equal(report.reported.length, 4, 'each throw reported')
 })
 
 test('started again, a terrain is built as one made then is: heights, levels and collision', () => {

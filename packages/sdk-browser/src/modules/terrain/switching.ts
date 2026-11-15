@@ -1,6 +1,6 @@
 import { componentRank, holdsComponent } from './grid.ts'
 import { dropLevel, edgeKept, touchKept, type HeldComponent } from './component.ts'
-import type { TerrainState } from './state.ts'
+import { tellStreaming, type TerrainState } from './state.ts'
 
 /** The neighbour across each side of a component (`levelMesh.ts`'s order), and the side it faces
  *  back with. */
@@ -75,7 +75,7 @@ export function wearLevel(state: TerrainState, held: HeldComponent, level: numbe
   held.mesh.geometry = held.kept[level]!.geometry
   if (first) {
     state.root.add(held.mesh)
-    state.streaming.emit({ x: held.x, z: held.z, loaded: true })
+    tellStreaming(state, { x: held.x, z: held.z, loaded: true })
   } else state.pending = true
   edgesMoved(state, held)
 }
