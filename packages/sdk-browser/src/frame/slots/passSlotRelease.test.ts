@@ -1,14 +1,15 @@
 // A module behind a row of the pass slots stopped (`releasePassSlot`, reached outside any frame by
 // `Engine.releasePassSlot`): what the row's code gave back and retired is destroyed at once, held
 // back only where an encoder still open may name it, so a page that draws no more, or starts the
-// module again before its next image, keeps none of it alive nor counted. Any row's code: a
-// stand-in served under the occlusion's family.
+// module again before its next image, keeps none of it alive nor counted; a session closing gives
+// back what every arrived code holds of it, in one step of the close. Any row's code: a stand-in
+// served under the occlusion's family.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openEncoder, retire } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { PassSlotCode } from './passSlot.ts'
-import { releasePassSlot } from './run.ts'
+import { releasePassSlot, releaseSlotsHeld } from './run.ts'
 import { servedOcclusion } from './passSlot.fixture.ts'
 
 /** A row's stand-in code whose release runs `released` and says whether it held something. */
@@ -35,6 +36,24 @@ test("a stop destroys at once what the row's code retired, but what an open enco
     gives = () => (retire(device, { destroy: () => void destroyed.push('second') }), true)
     releasePassSlot(rt, 'ambientOcclusion')
     assert.deepEqual(destroyed, ['first'])
+  } finally {
+    served.restore()
+  }
+})
+
+test("a session's close asks every arrived row's code to give back what it holds of the session", async () => {
+  const rt = { gpu: { device: {} }, context: {} } as unknown as WebgpuPagesRuntime
+  const released: unknown[] = []
+  const served = servedOcclusion(async () => ({
+    passSlot: standIn(() => (released.push(rt), false)),
+  }))
+  served.open()
+  try {
+    releaseSlotsHeld(rt)
+    assert.deepEqual(released, [], 'a code not arrived holds nothing: never asked')
+    await served.demand.load()
+    releaseSlotsHeld(rt)
+    assert.deepEqual(released, [rt])
   } finally {
     served.restore()
   }
