@@ -6,21 +6,29 @@
 //                  still a file outside that breaks when the inside moves;
 //   its code doors, the files a dynamic `import()` of the code families names
 //                  (`sdk-browser/src/session/host/families.ts`) or a worker's entry module does
-//                  (`scripts/build/build-bundle.ts`, `WORKERS`): only those load its code.
+//                  (`scripts/build/workers.ts`, `WORKERS`): only those load its code, by an
+//                  `import()` or a file beside them (`new URL(…, import.meta.url)`).
 // Inside, files import each other freely, and never through their own `index.ts`, which would
 // close a ring through the door; a test is imported by nothing and closes none, so it may test the
 // door's own declarations there. A test or a fixture outside the folders is held like any other
-// file: it reaches the module through its doors, or it lives inside.
+// file: it reaches the module through its doors, or it lives inside. Every way a file names a
+// module is read (`moduleReferences`): a side-effect import, a re-export, a reference path and
+// `import x = require(…)` cross as an import does; a reference by no plain string names no file,
+// and crosses no border this check can see.
 //
 //   --module <name>   that module alone, its crossings listed even while it is not held.
-import { WORKERS } from '../build/build-bundle.ts'
+import { posix } from 'node:path'
+import { WORKERS } from '../build/workers.ts'
 import { isTestModule, sourceFilesOf } from '../git/repository-files.ts'
 import { candidates, moduleReferences } from './import-facts.ts'
 
-/** A module held to a border: its name and its folders, each ending in `/`. */
+/** A module whose border is read: its name, its folders, each ending in `/`, and whether it is
+ *  held to it now — a crossing fails the check — or its crossings are counted and not failed on,
+ *  until they are gone, never with a list of debts beside it. */
 interface BorderedModule {
   readonly name: string
   readonly folders: readonly string[]
+  readonly held: boolean
 }
 
 /**
@@ -33,6 +41,7 @@ const MODULES = [
   {
     name: 'stats',
     folders: ['packages/sdk-browser/src/modules/stats/', 'packages/sdk-core/src/modules/stats/'],
+    held: true,
   },
   {
     name: 'physics',
@@ -41,16 +50,12 @@ const MODULES = [
       'packages/sdk-core/src/physics/',
       'packages/sdk-core/src/modules/physics/',
     ],
+    held: false,
   },
 ] as const satisfies readonly BorderedModule[]
 
-/** The modules held to the rule now: a crossing of their border fails the check. Every other
- *  module of `MODULES` has its crossings counted and not failed on; it joins this list the day they
- *  are gone, never with a list of debts beside it. */
-const HELD: readonly (typeof MODULES)[number]['name'][] = ['stats']
-
-/** The modules that load a module's code by a dynamic `import()`: the code families and the
- *  workers' entries, which `dist/` names by their built path. */
+/** The modules that load a module's code as the program runs, by an `import()` or a file beside
+ *  them: the code families and the workers' entries, which `dist/` names by their built path. */
 const CODE_LOADERS: ReadonlySet<string> = new Set([
   'packages/sdk-browser/src/session/host/families.ts',
   ...WORKERS.map((built) => `packages/${built.replace(/\.js$/, '.ts')}`),
@@ -67,12 +72,11 @@ interface Crossing {
  *  doors included, and the crossings among those imports. */
 interface Border {
   name: string
+  held: boolean
   importers: number
   reached: number
   crossings: Crossing[]
 }
-
-const folderName = (folder: string) => folder.slice(0, -1).split('/').at(-1) ?? folder
 
 /** The border of each of `modules` in `files`: path to text, the files a specifier may name
  *  among them. */
@@ -85,9 +89,10 @@ export function moduleBorders(
   const isDoor = ({ folders }: BorderedModule, file: string) =>
     folders.some((folder) => file === `${folder}index.ts`)
   // A file outside every module can only name one by a path that holds a folder's name.
-  const names = modules.flatMap(({ folders }) => folders.map(folderName))
-  const reach = modules.map(({ name }) => ({
+  const names = modules.flatMap(({ folders }) => folders.map((folder) => posix.basename(folder)))
+  const reach = modules.map(({ name, held }) => ({
     name,
+    held,
     importers: new Set<string>(),
     reached: new Set<string>(),
     crossings: [] as Crossing[],
@@ -95,7 +100,8 @@ export function moduleBorders(
   for (const [file, text] of files) {
     const home = homeOf(file)
     if (!home && !names.some((name) => text.includes(name))) continue
-    for (const { specifier, line, dynamic } of moduleReferences(file, text)) {
+    for (const { specifier, form, line } of moduleReferences(file, text)) {
+      if (specifier === null) continue
       const imported = candidates(file, specifier).find((candidate) => files.has(candidate))
       if (imported === undefined) continue
       const module = homeOf(imported)
@@ -106,13 +112,15 @@ export function moduleBorders(
       else {
         border.importers.add(file)
         border.reached.add(imported)
-        crosses = dynamic ? !CODE_LOADERS.has(file) : !isDoor(module, imported)
+        const loads = form === 'import()' || form === 'new URL()'
+        crosses = loads ? !CODE_LOADERS.has(file) : !isDoor(module, imported)
       }
       if (crosses) border.crossings.push({ importer: file, line, imported })
     }
   }
-  return reach.map(({ name, importers, reached, crossings }) => ({
+  return reach.map(({ name, held, importers, reached, crossings }) => ({
     name,
+    held,
     importers: importers.size,
     reached: reached.size,
     crossings,
@@ -129,7 +137,7 @@ if (import.meta.main) {
   let failed = 0
   for (const border of moduleBorders(sourceFilesOf(/\.m?ts$/))) {
     if (only !== undefined && border.name !== only) continue
-    const held = HELD.some((name) => name === border.name)
+    const { held } = border
     console.log(
       `${border.name}${held ? '' : ' (not held yet)'}: ${border.importers} outside file(s) ` +
         `through ${border.reached} of its file(s), ${border.crossings.length} crossing(s)`,
