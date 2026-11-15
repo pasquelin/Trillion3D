@@ -12,7 +12,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { fakeWorkers, loaded } from '../worker.fixture.ts'
 import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 
@@ -21,7 +21,7 @@ test('world.physics.add makes the vehicle with its body; driving it, its state a
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     const body = new Mesh(box(1.8, 0.5, 4), new Material('meshStandard'))
     const wheels = [-1.3, 1.3].flatMap((z) =>
       [-0.8, 0.8].map((x) => {

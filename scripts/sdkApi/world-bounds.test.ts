@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDefaultsSchema.ts'
 import { physicsState } from '../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
-import { createWorldPhysics } from '../../packages/sdk-browser/src/physics/worldPhysics.ts'
+import { worldPhysicsAlone } from '../../packages/sdk-browser/src/physics/worldPhysics.fixture.ts'
 import { Camera } from '../../packages/sdk-core/src/world/camera/camera.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../../packages/sdk-core/src/physics/options.ts'
 import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'
@@ -37,11 +37,7 @@ test('the physics world’s published bounds are the ones its options and its ru
   const runtime = { invalidate() {}, explorer: null }
   const running = (field: string) => (value: number) =>
     passes(() => {
-      const { handle } = createWorldPhysics(
-        runtime,
-        new Object3D(),
-        () => new Camera('perspective'),
-      )
+      const { handle } = worldPhysicsAlone(runtime, new Object3D(), () => new Camera('perspective'))
       ;(handle as unknown as Record<string, unknown>)[field] = value
     })
   assert.deepEqual(
@@ -105,7 +101,7 @@ test('the spring arm’s published bounds are the ones a possessed pawn’s arm 
 test('the physics budget is published whole, each envelope its default and the bounds its writes hold', () => {
   const runtime = { invalidate() {}, explorer: null }
   const handle = () =>
-    createWorldPhysics(runtime, new Object3D(), () => new Camera('perspective')).handle
+    worldPhysicsAlone(runtime, new Object3D(), () => new Camera('perspective')).handle
   // An option the world is made with, and the live member a write by name reaches.
   const writes = {
     WorldPhysicsOptions: (budget: object) => physicsState(() => {}, new Object3D(), { budget }),

@@ -12,7 +12,7 @@ import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { createPhysicsBodies } from './bodies/bodies.ts'
 import { createPhysicsPoses } from './poses.ts'
-import { createWorldPhysics } from './worldPhysics.ts'
+import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 import { startModule, startThreaded, type Module } from './module.fixture.ts'
 import { body } from './records.fixture.ts'
 /** The session's code, fetched on the first use (`worldPhysics.ts`), has been loaded. */
@@ -84,7 +84,7 @@ test('a body past the bodies budget is refused with PHYSICS_BUDGET', () => {
 
 test('an overlap is asked of `world.physics`, as its page reads it: refused while the physics is off', async () => {
   const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, new Group(), () => new Camera('perspective'))
+  const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'))
   const box = { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } } as const
   await assert.rejects(physics.handle.overlap(box, { at: { x: 0, y: 0, z: 0 } }), {
     code: 'PHYSICS_OFF',
@@ -108,7 +108,7 @@ test('a world without physics starts no worker; enabling it starts one', async (
   const lake = { waves: [], level: 2 }
   try {
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, new Group(), () => new Camera('perspective'))
+    const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'))
     assert.equal(physics.frame(), false)
     assert.equal(started.length, 0)
     // Water declared before the physics starts reaches the worker with it.
@@ -155,7 +155,7 @@ test('a fatal worker error ends the session: physics off, the error kept, nothin
   console.error = () => {}
   try {
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, new Group(), () => new Camera('perspective'), true)
+    const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), true)
     await loaded()
     const [worker] = workers
     worker.onmessage({ data: { type: 'ready' } })
@@ -185,7 +185,7 @@ test('a budget raised while the physics runs opens the session again, sized by i
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), {
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), {
       budget: { bodies: 1 },
     })
     await loaded()
