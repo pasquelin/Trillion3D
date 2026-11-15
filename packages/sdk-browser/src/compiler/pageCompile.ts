@@ -180,19 +180,19 @@ function runHost(
 
 /**
  * Why a run stopped for memory, named, else null: the browser refusing the job its memory, or a
- * thread's trap for want of it (`wantOfMemory`, over the compiler's own `refusal`) — its budget
- * spent (`COMPILER_MEMORY`), or the browser refusing to grow it within its end.
+ * thread's trap for want of it (`wantOfMemory`, over the compiler's own `allocationRefused`) — its
+ * budget spent (`COMPILER_MEMORY`), or the browser refusing to grow it within its end.
  */
 function memoryStop(
   end: HostEnd,
   memory: HostJob['memory'],
   ramBudgetMb: number,
-  refusal?: CompilerEvent,
+  allocationRefused?: CompilerEvent,
 ) {
   const what = `The compilation's memory of ${megabytesOf(memory.maximum)} MB`
   if (end.memoryRefused !== undefined) return memoryRefusal(what, end.memoryRefused)
   if (end.trap === undefined) return null
-  const want = wantOfMemory(refusal, memory.maximum)
+  const want = wantOfMemory(allocationRefused, memory.maximum)
   if (want?.by === 'browser') return memoryRefusal(`${what}, growing`, want.asked)
   if (want?.by !== 'budget') return null
   const raise = `raise ramBudgetMb (${ramBudgetMb}), at most ${MAX_WASM_RAM_BUDGET_MB}`
@@ -248,9 +248,9 @@ async function answerInPage<T>(
     host?.kill()
   }
   // The compiler's own word of a refused allocation (`MEMORY_REFUSED_EVENT`), kept for `memoryStop`.
-  let refusal: CompilerEvent | undefined
+  let allocationRefused: CompilerEvent | undefined
   const streams = compilerStreams(engineError, fail, (event) => {
-    if (event.event === MEMORY_REFUSED_EVENT) refusal = event
+    if (event.event === MEMORY_REFUSED_EVENT) allocationRefused = event
     options.onProgress?.(event)
   })
   const inputs = [
@@ -268,7 +268,7 @@ async function answerInPage<T>(
   if (end.refused !== undefined) throw engineError('INVALID_OPTIONS', end.refused)
   if (options.signal?.aborted) throw engineError('CANCELLED')
   if (failure) throw failure
-  const stop = memoryStop(end, memory, ramBudgetMb, refusal)
+  const stop = memoryStop(end, memory, ramBudgetMb, allocationRefused)
   if (stop) throw stop
   const stopped = end.trap === undefined ? null : `the compiler stopped: ${end.trap}`
   const outcome = compilerOutcome<T | CompilerRefusal>(
