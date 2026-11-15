@@ -48,10 +48,15 @@ const presence = (more: Partial<Extract<Played, { law: 'presence' }>> = {}): Pla
   ...more,
 })
 
-const reading = (...cases: Played[]) => ({ black: null, signature: { carried: 10 }, cases })
+const reading = (...cases: Played[]) => ({
+  errors: [],
+  black: null,
+  signature: { carried: 10 },
+  cases,
+})
 
 test('a reading that holds says nothing', () => {
-  assert.deepEqual(failuresOf(reading(twin(), presence())), [])
+  assert.deepEqual(failuresOf(reading(twin(), presence()), []), [])
 })
 
 // Mutant: the worst instant taken as the one with fewer pixels over (`over(b) < over(a)`), red on
@@ -75,7 +80,7 @@ test('a failing case is one line: its worst instants, the images after the stop 
     after: { images: 4, first: 1, last: 9, ages: [1, 9], worst: { image: 2, left: 90, over: 11 } },
   })
   const always = 'past 2 levels from a world that always stood there'
-  assert.deepEqual(failuresOf(reading(failing)), [
+  assert.deepEqual(failuresOf(reading(failing), []), [
     [
       'object slow at 12/s: the view held 5 images after the stop, before its pass forgets in 10',
       'the world that always stood there never held at 0.417 s',
@@ -91,7 +96,7 @@ test('a report never passes its cap, the lines left out counted', () => {
   const lines = (n: number) => Array.from({ length: n }, (_, k) => `line ${k}`)
   assert.deepEqual(bounded(lines(MOST_LINES), MOST_LINES), lines(MOST_LINES))
   const cases = Array.from({ length: 40 }, () => twin({ wakePixels: 0 }))
-  const cut = failuresOf(reading(...cases))
+  const cut = failuresOf(reading(...cases), [])
   assert.equal(cut.length, MOST_LINES)
   assert.equal(cut.at(-1), `and ${40 - MOST_LINES + 1} more lines left out`)
   assert.equal(cut[0], 'object slow at 12/s: the motion swept no wake')
@@ -104,4 +109,15 @@ test('a run asked a regime by a name of none is refused by name; one named plays
   assert.deepEqual(skippedRegimes(names, undefined), [false, false])
   assert.deepEqual(skippedRegimes(names, 'page'), [true, false])
   assert.throws(() => skippedRegimes(names, 'pgae'), /TRILLION3D_GHOST_REGIME=pgae names no regime/)
+})
+
+// Mutant: the run's own errors left out of its report (`appendAll(lines, read.errors)` dropped),
+// red on the first line.
+test('the errors the frames and the page threw lead the report, its cases after them', () => {
+  const read = { ...reading(twin({ wakePixels: 0 })), errors: ['a frame threw'] }
+  assert.deepEqual(failuresOf(read, ['the page threw']), [
+    'a frame threw',
+    'the page threw',
+    'object slow at 12/s: the motion swept no wake',
+  ])
 })

@@ -111,10 +111,16 @@ function presenceParts(played: Presence) {
   return parts
 }
 
-/** Every failure of `read`, in words: the run's own, then a line a failing case, bounded
- *  (`MOST_LINES`). Boxes are columns and rows from the bottom left. */
-export function failuresOf(read: Pick<GhostReading, 'black' | 'signature' | 'cases'>) {
+/** Every failure of `read`, in words: the run's own — the errors its frames threw, then its page's
+ *  (`pageErrors`): one a frame throws may be thrown at every frame —, then a line a failing case,
+ *  bounded (`MOST_LINES`). Boxes are columns and rows from the bottom left. */
+export function failuresOf(
+  read: Pick<GhostReading, 'errors' | 'black' | 'signature' | 'cases'>,
+  pageErrors: readonly string[],
+) {
   const lines: string[] = []
+  appendAll(lines, read.errors)
+  appendAll(lines, pageErrors)
   for (const [place, pixels] of Object.entries(read.black ?? {}))
     if (pixels > 0)
       lines.push(

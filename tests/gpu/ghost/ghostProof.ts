@@ -34,7 +34,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { differenceImage } from './ghostReading.ts'
-import { bounded, failuresOf, MOST_LINES, skippedRegimes } from './ghostFailures.ts'
+import { failuresOf, skippedRegimes } from './ghostFailures.ts'
 import type { GhostReading, Plan, Regime } from './ghostPage.ts'
 import { SPEEDS, type Speed } from '../../../bench/kit/charts/ghost.ts'
 import { SIZE } from './ghostWorld.ts'
@@ -139,9 +139,9 @@ async function proveIn(id: string, regime: Regime) {
     const { worst, ...numbers } = read
     const where = worst && { score: worst.score, where: worst.where }
     console.log(JSON.stringify({ ...numbers, worst: where }))
-    // An error a frame throws may be thrown at every frame: its report is bounded as the reading's.
-    assert.deepEqual(bounded([...read.errors, ...pageErrors], MOST_LINES), [])
-    const failures = failuresOf(read)
+    // The report whole — the run's errors, then its cases —, and the worst image written, before
+    // the one assertion.
+    const failures = failuresOf(read, pageErrors)
     if (failures.length) writeWorst(read)
     assert.deepEqual(failures, [])
   } finally {
