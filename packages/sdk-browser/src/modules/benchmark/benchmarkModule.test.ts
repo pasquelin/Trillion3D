@@ -213,7 +213,7 @@ test('its stop refuses a run at once, the device, its work or the code still on 
   }
 })
 
-test('a run its stop ended is asked again: a measure of its own, never the stopped one', async (t) => {
+test('a run its stop ended is asked again: a measure of its own, started once the stopped one ended', async (t) => {
   const round = createDeferred<void>()
   let loads = 0
   const found = { result: KEPT, adapter: ADAPTER }
@@ -224,8 +224,10 @@ test('a run its stop ended is asked again: a measure of its own, never the stopp
   world.modules.page.set('benchmark', false)
   world.modules.page.set('benchmark', true)
   const again = world.quality.benchmark()
-  round.resolve()
   await assert.rejects(ended, OFF)
+  await settle()
+  assert.equal(loads, 1, 'the new measure waits while the stopped one’s round runs on the device')
+  round.resolve()
   assert.equal((await again).gpuIndex, 30, 'measured anew')
   assert.equal(loads, 2, 'its code asked again: the stopped measure joined by none')
 })
