@@ -68,8 +68,10 @@ export function refreshBlendWorlds(
     stale = (blendState.keyStale = resized(blendState.keyStale, count))
   let flipped = false
   for (let i = 0; i < count; i++) {
-    const item = items[i],
-      pose = item.matrix.elements,
+    const item = items[i]
+    // Let go for good, drawn never again, its boxes gone (`letGoForGood`): nothing of it is read.
+    if (item.left) continue
+    const pose = item.matrix.elements,
       at = i * 16
     if (item.worldBox && i < known && item.pageBox && sameMatrixBits(poses, pose, at)) continue
     const winding = +matrixWindingCw(pose)

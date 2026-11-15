@@ -51,8 +51,9 @@ export type BlendGpuItem = {
   /** True on the item of a generation a class move replaced: skipped for good, whatever its row
    *  says (`placement/append/classMoveSettle.ts`). */
   retired?: boolean
-  /** True once its root is let go for good (`ClusterRoot.left`): never drawn again, dropped with
-   *  its root by the next cut made beside (`../placement/ranks/compactSession.ts`). */
+  /** True once its root is let go for good (`ClusterRoot.left`): never drawn again, its boxes let
+   *  go at once, dropped with its root by the next cut made beside
+   *  (`../placement/ranks/compactSession.ts`). */
   left?: true
   /** The copy it was made of (`setup.blendCopies`), which leaves the session's list with it. */
   copy?: BlendCopy
