@@ -38,6 +38,7 @@ test('the table names each module once, requires only its own, and each module i
       'compiler',
       'volumes',
       'decals',
+      'subsurface',
     ],
     'every module, in its order',
   )

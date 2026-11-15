@@ -127,9 +127,9 @@ export interface PathTracingLife extends ModuleLife {
 }
 
 /** What a module behind a row of the renderer's pass slots starts and stops — the volumes', the
- *  decals' —: its life (`createSlotLife`), its gate on the world's sessions written as the module
- *  runs, each call harmless where the gate already stands so. Declared here, beside the hooks that
- *  call it, as the physics' is. */
+ *  decals', the subsurface scattering's —: its life (`createSlotLife`), its gate on the world's
+ *  sessions written as the module runs, each call harmless where the gate already stands so.
+ *  Declared here, beside the hooks that call it, as the physics' is. */
 export interface SlotLife extends ModuleLife {
   /** The world's sessions draw what the row draws again, the open one asked an image. */
   start(): void
@@ -187,6 +187,8 @@ type Lives = {
   volumes: SlotLife | undefined
   /** The life of the world's decals (`SlotLife`), given with the world's modules. */
   decals: SlotLife | undefined
+  /** The life of the world's subsurface scattering (`SlotLife`), given with the world's modules. */
+  subsurface: SlotLife | undefined
 }
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
@@ -225,11 +227,11 @@ type StartedLife = PhysicsLife | ParticlesLife | AudioLife | PathTracingLife | S
 
 /** The start and stop of a module that is a life the world holds in the context, read at the start:
  *  the only switch of the world's physics' life (`PhysicsLife`), bound before any word on the
- *  module is written, and of its particles', its listener's, its path tracer's, its volumes' and
- *  its decals' lives (`ParticlesLife`, `AudioLife`, `PathTracingLife`, `SlotLife`), given with the
- *  world's modules, before their first start. */
+ *  module is written, and of its particles', its listener's, its path tracer's, its volumes', its
+ *  decals' and its subsurface scattering's lives (`ParticlesLife`, `AudioLife`, `PathTracingLife`,
+ *  `SlotLife`), given with the world's modules, before their first start. */
 const lifeHooks = (
-  life: 'physics' | 'particles' | 'audio' | 'pathTracing' | 'volumes' | 'decals',
+  life: 'physics' | 'particles' | 'audio' | 'pathTracing' | 'volumes' | 'decals' | 'subsurface',
 ): ModuleHooks<Context, Run> => ({
   start({ lives }) {
     lives[life]?.start()
@@ -371,6 +373,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   volumes: false,
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   decals: false,
+  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
+  subsurface: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -480,6 +484,9 @@ interface ModulesHost {
   /** The life of the world's decals (`createSlotLife`), which the decals module starts and stops,
    *  given here for the same reason. */
   decals?: SlotLife
+  /** The life of the world's subsurface scattering (`createSlotLife`), which the subsurface module
+   *  starts and stops, given here for the same reason. */
+  subsurface?: SlotLife
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
@@ -497,6 +504,7 @@ const contextOf = (host: ModulesHost): Context => ({
     pathTracing: host.pathTracing,
     volumes: host.volumes,
     decals: host.decals,
+    subsurface: host.subsurface,
   },
   terrains: createWorldTerrains(),
   animation: host.animation,
@@ -522,22 +530,24 @@ const moduleHooks = (
   compiler: COMPILER_HOOKS,
   volumes: lifeHooks('volumes'),
   decals: lifeHooks('decals'),
+  subsurface: lifeHooks('subsurface'),
 })
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
  * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark, the
- * guides, the path tracing, the compiler, the volumes and the decals —, their layered
+ * guides, the path tracing, the compiler, the volumes, the decals and the subsurface scattering —,
+ * their layered
  * options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
- * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler nothing, a world holding none of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler nothing, a world holding none of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
  * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
- * the guides, the compiler, the volumes, the decals) start as
+ * the guides, the compiler, the volumes, the decals, the subsurface scattering) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */

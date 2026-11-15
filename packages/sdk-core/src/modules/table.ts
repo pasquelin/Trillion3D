@@ -10,6 +10,7 @@ import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
 import { SKY_MODULE } from './sky/descriptor.ts'
 import { STATS_MODULE } from './stats/engine.ts'
+import { SUBSURFACE_MODULE } from './subsurface/engine.ts'
 import { TERRAIN_MODULE } from './terrain/engine.ts'
 import { VOLUMES_MODULE } from './volumes/engine.ts'
 
@@ -35,6 +36,7 @@ export const ENGINE_MODULES = Object.freeze([
   COMPILER_MODULE,
   VOLUMES_MODULE,
   DECALS_MODULE,
+  SUBSURFACE_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */
