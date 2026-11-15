@@ -39,6 +39,8 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
 import type { EffectsGate } from '../../modules/effects/world/engine.ts'
+import type { PathTracingGate } from '../../modules/pathTracing/world/engine.ts'
+import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineProbes } from './probes.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
@@ -117,6 +119,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  the foreground — given back at once, made again by the first image that shows a guide once it
    *  starts. Whether there was one. */
   releaseGuides(): boolean
+  /** The module behind the pass slot row of `family` stopped: all the row's code holds of the
+   *  session — every view's — given back (`PassSlotCode.release`), retired with the image that may
+   *  name it, every view drawn again once where it held any; none where its code never arrived.
+   *  Whether it held any: the module's life asks an image then. */
+  releasePassSlot(family: PassSlotFamily): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
@@ -403,6 +410,9 @@ export interface EngineContext extends SettingOptions {
   /** The effects module's word on the chain (`EffectsGate`): the kinds it lets draw, read live;
    *  absent, every kind draws. */
   effectsGate?: EffectsGate
+  /** The path tracing module's word on the views (`PathTracingGate`): whether they are drawn by the
+   *  path tracer, read live; absent, the context's own `pathTracing` setting decides. */
+  pathTracingGate?: PathTracingGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: import('../../modules/guides/engine.ts').GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]

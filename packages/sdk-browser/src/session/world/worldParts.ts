@@ -29,6 +29,10 @@ import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
 import { createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createGuidesLife } from '../../modules/guides/engine.ts'
+import {
+  createPathTracingLife,
+  followPathTracingWord,
+} from '../../modules/pathTracing/world/engine.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
@@ -241,6 +245,34 @@ const worldGuidesOf = (
     if (session?.engine.releaseGuides()) session.invalidate()
   })
 
+/** The life of the world's path tracer (`createPathTracingLife`) over its gate (`pathTracingGate`):
+ *  each turn asks its open session an image, a view at rest reading the word again — its code asked
+ *  where it wants it —, and, off, has that session give back all the tracer holds
+ *  (`Engine.releasePassSlot`), an image asked where it held some. A world being disposed releases
+ *  nothing here: its session's close gives it back. */
+function worldPathTracingOf(
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) {
+  return createPathTracingLife(switches.held.pathTracingGate, (on) => {
+    if (state.disposed) return
+    const session = runtime().explorer
+    if (on || session?.engine.releasePassSlot('pathTracing')) session?.invalidate()
+  })
+}
+
+/** The modules bound once the world's runtime exists: its physics' life (`worldPhysicsOf`), and the
+ *  `pathTracing` setting the page wrote, and writes, followed as its word on the path tracing module
+ *  (`followPathTracingWord`), whose life asks that runtime's session an image. */
+function boundModules(
+  parts: Parameters<typeof worldPhysicsOf>[0] & Pick<WorldParts, 'switches'>,
+  options: WorldOptions,
+) {
+  const physics = worldPhysicsOf(parts, options)
+  followPathTracingWord(parts.switches.settings, parts.modules.page)
+  return physics
+}
+
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
  *  line-of-sight queries asking its physics and its session once they exist; made idle — nothing
  *  of the sound runs before a sound plays —, ahead of the world's modules, whose audio module starts
@@ -265,8 +297,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 }
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
- *  made with their lives — its benchmark's, made with its device (`worldDrawing`), and its guides'
- *  (`worldGuidesOf`) among them —: a
+ *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
+ *  (`worldGuidesOf`) and its path tracer's (`worldPathTracingOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -289,6 +321,7 @@ function modulesWithLives(
     effects: worldEffectsOf(parts, runtime),
     benchmark: parts.benchmark?.life,
     guides: worldGuidesOf(parts, runtime),
+    pathTracing: worldPathTracingOf(parts, runtime),
   })
   return { particles, listener, modules }
 }
@@ -368,7 +401,7 @@ function builtParts(
     headless,
   })
   taken.push(runtime)
-  const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
+  const physics = boundModules({ runtime, scene, state, modules, headless, switches }, options)
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)

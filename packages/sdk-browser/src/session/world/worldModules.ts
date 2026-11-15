@@ -114,6 +114,18 @@ export interface BenchmarkLife extends ModuleLife {
   stop(): void
 }
 
+/** What the path tracing module starts and stops: the life of the world's path tracer
+ *  (`createPathTracingLife`), its gate on the world's views written as the module runs, each call
+ *  harmless where the gate already stands so. A session's preparation asks the tracer's code and
+ *  makes nothing of it — the first image that traces makes a view's state —, so it hears no
+ *  opening. Declared here, beside the hooks that call it, as the physics' is. */
+export interface PathTracingLife extends ModuleLife {
+  /** The world's views drawn by the path tracer from their next image, its code asked. */
+  start(): void
+  /** No view drawn by it: the open session gives back all the tracer holds. */
+  stop(): void
+}
+
 /** What the sky module gives the world while it runs: its parts resolved, and its own lights. */
 export interface WorldSky {
   readonly resolved: ResolvedSky | undefined
@@ -136,6 +148,7 @@ type Run =
   | EffectsLife
   | BenchmarkLife
   | GuidesLife
+  | PathTracingLife
   | undefined
 
 /** The lives the world's modules switch (`ModuleLife`), each under its module's name: every one is
@@ -152,6 +165,8 @@ type Lives = {
   benchmark: BenchmarkLife | undefined
   /** The life of the world's guides (`GuidesLife`), given with the world's modules. */
   guides: GuidesLife | undefined
+  /** The life of the world's path tracer (`PathTracingLife`), given with the world's modules. */
+  pathTracing: PathTracingLife | undefined
 }
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
@@ -185,16 +200,22 @@ const STATS_HOOKS: ModuleHooks<Context, Run> = {
   stop: (run) => (run as StatsHandle).stop(),
 }
 
+/** A life a module starts and stops, held in the context (`Lives`). */
+type StartedLife = PhysicsLife | ParticlesLife | AudioLife | PathTracingLife
+
 /** The start and stop of a module that is a life the world holds in the context, read at the start:
  *  the only switch of the world's physics' life (`PhysicsLife`), bound before any word on the
- *  module is written, and of its particles' and its listener's lives (`ParticlesLife`,
- *  `AudioLife`), given with the world's modules, before their first start. */
-const lifeHooks = (life: 'physics' | 'particles' | 'audio'): ModuleHooks<Context, Run> => ({
+ *  module is written, and of its particles', its listener's and its path tracer's lives
+ *  (`ParticlesLife`, `AudioLife`, `PathTracingLife`), given with the world's modules, before their
+ *  first start. */
+const lifeHooks = (
+  life: 'physics' | 'particles' | 'audio' | 'pathTracing',
+): ModuleHooks<Context, Run> => ({
   start({ lives }) {
     lives[life]?.start()
     return lives[life]
   },
-  stop: (run) => (run as PhysicsLife | ParticlesLife | AudioLife | undefined)?.stop(),
+  stop: (run) => (run as StartedLife | undefined)?.stop(),
 })
 
 /** The start, update and stop of a module that is a life switched by its parts, held in the
@@ -316,6 +337,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   benchmark: false,
   // A turn of its word asks its own frame (`GuidesGate.switch`).
   guides: false,
+  // A turn of its word asks its own image (`PathTracingLife`, through the world's `turned`).
+  pathTracing: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -416,6 +439,9 @@ interface ModulesHost {
   /** The life of the world's guides (`createGuidesLife`), which the guides module switches, given
    *  here for the same reason. */
   guides?: GuidesLife
+  /** The life of the world's path tracer (`createPathTracingLife`), which the path tracing module
+   *  starts and stops, given here for the same reason. */
+  pathTracing?: PathTracingLife
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
@@ -430,21 +456,41 @@ const contextOf = (host: ModulesHost): Context => ({
     effects: host.effects,
     benchmark: host.benchmark,
     guides: host.guides,
+    pathTracing: host.pathTracing,
   },
   terrains: createWorldTerrains(),
   animation: host.animation,
 })
 
+/** Each module's hooks, by its name: the sky's made over `hearing`, `held` told of the sky running
+ *  now. A module added to the table is given its hooks here, or the types refuse it. */
+const moduleHooks = (
+  hearing: ReturnType<typeof pictureHearing>,
+  held: (sky: SkyRun | undefined) => void,
+): Readonly<Record<ModuleName, ModuleHooks<Context, Run>>> => ({
+  sky: skyHooks(hearing, held),
+  stats: STATS_HOOKS,
+  physics: lifeHooks('physics'),
+  terrain: TERRAIN_HOOKS,
+  particles: lifeHooks('particles'),
+  audio: lifeHooks('audio'),
+  animation: ANIMATION_HOOKS,
+  effects: switchHooks('effects'),
+  benchmark: BENCHMARK_HOOKS,
+  guides: switchHooks('guides'),
+  pathTracing: lifeHooks('pathTracing'),
+})
+
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
- * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark and the
- * guides —, their layered
+ * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark, the
+ * guides and the path tracing —, their layered
  * options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
- * picked nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
  * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
@@ -456,18 +502,10 @@ export function createWorldModules(host: ModulesHost) {
   let sky: SkyRun | undefined
   const context = contextOf(host)
   const hearing = pictureHearing(host.pictured)
-  const manager = createModuleManager<ModuleName, Context, Run>(ENGINE_MODULES, {
-    sky: skyHooks(hearing, (run) => void (sky = run)),
-    stats: STATS_HOOKS,
-    physics: lifeHooks('physics'),
-    terrain: TERRAIN_HOOKS,
-    particles: lifeHooks('particles'),
-    audio: lifeHooks('audio'),
-    animation: ANIMATION_HOOKS,
-    effects: switchHooks('effects'),
-    benchmark: BENCHMARK_HOOKS,
-    guides: switchHooks('guides'),
-  })
+  const manager = createModuleManager<ModuleName, Context, Run>(
+    ENGINE_MODULES,
+    moduleHooks(hearing, (run) => void (sky = run)),
+  )
   manager.apply(context)
   const write: Write = (source, name, value) => {
     manager.set(source, name, value)
