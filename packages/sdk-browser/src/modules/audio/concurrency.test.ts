@@ -7,7 +7,10 @@ import type { SoundConcurrency } from '../../../../sdk-core/src/modules/audio/so
 import { admitted } from './concurrency.ts'
 import type { Voice } from './voice.ts'
 import { audioWorld, pageContext } from './audioWorld.fixture.ts'
-import { seconds } from './fakeAudio.fixture.ts'
+import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
+
+/** A context whose clock stands at 0: the rules' starts are dated on it. */
+const CLOCK = asContext(new FakeContext())
 
 type Rival = { order: number; distance: number; weight: number; loudness: number }
 const rival = (order: number, distance: number, weight = 1, loudness = 1): Rival => ({
@@ -30,7 +33,7 @@ function evicted(rule: SoundConcurrency['rule'], rivals: Rival[], newcomer: Riva
     },
   })
   const voices = rivals.map(voiceOf)
-  if (!admitted(voices as unknown as Voice[], voiceOf(newcomer) as unknown as Voice, 0))
+  if (!admitted(voices as unknown as Voice[], voiceOf(newcomer) as unknown as Voice, CLOCK))
     return 'newcomer'
   return rivals[voices.findIndex((voice) => voice.ended)]
 }

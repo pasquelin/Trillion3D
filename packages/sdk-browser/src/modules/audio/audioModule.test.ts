@@ -5,51 +5,17 @@
 // of the world's sound, the page's context closed where no other world's sound holds it; its start
 // plays the scene's sounds again as if each entered the world then, what played going on from where
 // it stood. A world disposed leaves the page's context open, as it always did.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
 import { AUDIO_MODULE } from '../../../../sdk-core/src/modules/audio/descriptor.ts'
 import { families } from '../../session/host/families.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
 import { loader } from '../../api/loaderFamily.ts'
-import { audioWorld, contexts as made, pageContext } from './audioWorld.fixture.ts'
+import { contexts as made, pageContext } from './audioWorld.fixture.ts'
+import { handTimers, noContext, startsOf, worldOf } from './audioModule.fixture.ts'
 import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { tailOf } from './reverbTail.ts'
 import { sequenceOf } from '../../../../sdk-core/src/world/sequence/kit.fixture.ts'
-
-
-/** A world's sound under its own modules, the audio module's life given to them as a world's
- *  parts give it (`worldParts.ts`); `drawn` counts the times its lights were asked again. */
-function worldOf(t: TestContext) {
-  const world = audioWorld()
-  let drawn = 0
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => void drawn++,
-    audio: world.listener._life,
-  })
-  t.after(() => modules.dispose())
-  return { ...world, modules, drawn: () => drawn }
-}
-
-/** Where each source `context` made for `sound` started in its buffer, in seconds. */
-const startsOf = (context: FakeContext, sound: Sound) =>
-  context.sources.filter((source) => source.buffer === sound.buffer).map((s) => s.started?.[1])
-
-/** The page's timers held by hand, from now on: the close of the page's context waits for the
- *  fades of what a stop stopped, `ms` milliseconds of them run by `tick`. */
-function handTimers(t: TestContext) {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  return (ms: number) => t.mock.timers.tick(ms)
-}
-
-/** The page left with no context open: whatever it held closed, as a stop closes it. */
-async function noContext() {
-  const { heldPageContext } = await families.pageAudio.load()
-  heldPageContext().letGo(0)
-  await new Promise((settle) => setTimeout(settle, 1))
-}
 
 const looped = () => object.sound(seconds(4), { loop: true })
 const played = () => object.sound(seconds(4), { loop: true, autoplay: false })
