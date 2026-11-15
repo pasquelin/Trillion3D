@@ -2646,6 +2646,14 @@
       "message": "A scene that places models is placed as a model of another.",
       "cause": "A world or a Unity scene, given directly or held in an archive (a `.unitypackage`, a zip), is a model of a world or a Unity scene: each places models, and they would place each other",
       "action": "Place its models themselves, or compile that scene on its own."
+    },
+    {
+      "id": "T3D-E112",
+      "code": "MEMORY_REFUSED",
+      "level": "error",
+      "message": "The browser refused the memory a part of the engine asked for; the message names what asked and the browser's words.",
+      "cause": "The page's process holds too much memory or address space: a WebAssembly memory reserves gigabytes of address space whatever bytes it holds, and a renderer refuses buffers and memories once its reservations pass about a terabyte; the frames and tabs of one site may share a renderer, and a page left keeps what it held until the browser collects it",
+      "action": "Close the engine's other pages and frames of this site, or reload the page; the engine asks again at its next use."
     }
   ]
 }

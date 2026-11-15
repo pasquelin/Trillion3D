@@ -1,4 +1,5 @@
 import { log } from './log.ts'
+import { memoryRefusal, refusedMemory } from '../../../../sdk-core/src/contracts/errorCodes.ts'
 
 /** A window an error is reported to: the canvas's, or the global scope's. */
 export type Reporter = { reportError?(error: unknown): void }
@@ -8,7 +9,9 @@ export type Reporter = { reportError?(error: unknown): void }
  * engine's own work, a frame that failed, work held back that failed —: `said` on the console, and
  * the error reported to the page as an uncaught error is (`reportError` of `view`: the canvas's
  * window where the engine knows it, else the global scope), so the page's own error watcher hears
- * it. Never thrown on, which would stop the work, or, in a host with no page, its process.
+ * it — the browser refusing an allocation by the engine's name for it, `MEMORY_REFUSED` with what
+ * the page can do (`memoryRefusal`), never its bare words. Never thrown on, which would stop the
+ * work, or, in a host with no page, its process.
  */
 export function reportUncaught(
   said: string,
@@ -16,5 +19,5 @@ export function reportUncaught(
   view: Reporter | null | undefined = globalThis,
 ) {
   log.error(said, error)
-  view?.reportError?.(error)
+  view?.reportError?.(refusedMemory(error) ? memoryRefusal(said, error) : error)
 }
