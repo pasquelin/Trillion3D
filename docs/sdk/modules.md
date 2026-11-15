@@ -17,10 +17,21 @@ for (const { name, summary, state } of world.modules.list()) console.log(name, s
 | `set(name, value)` | Writes the page's word: `true` (every part at its default), `false`, or an object of parts, each `true`, `false` or its settings. Applied at once; a refused value (`INVALID_MODULE_OPTION`, a part's own refusal) changes nothing. |
 | `clear(name)` | Takes the page's word back: a weaker source's word, or the module's default, holds again. |
 | `state(name)` | Whether the module runs (`enabled`), who decided (`by`: `'editor'`, `'page'`, `'quality'`, `'scene'`, `'default'`, or `{ requiredBy }`), and each part off (`false`) or its merged fields. |
+| `editor.set(name, value)` | Writes the editor's word, the same values as `set`: written by an editor hosting the world, never by a game. It holds over every other source's for the whole project; the page's word stays beneath it. |
+| `editor.clear(name)` | Takes the editor's word back: the page's, the quality's or the scene's word, or the default, holds again. |
 | `list()` | Every module of the engine, in its order, as a frozen snapshot (`ModuleInfo`): `name`, `summary`, `parts`, `requires`, `enabledByDefault` and its `state` now. What an editor's module manager lists. |
 
 A stronger source wins: under the editor's "off", `world.modules.set('physics', true)` (or
-`world.physics.enabled = true`) reads off and starts nothing.
+`world.physics.enabled = true`) is kept as the page's word, reads off, starts nothing and fetches
+nothing; the editor's word cleared, the page's holds again and the simulation starts.
+
+```js
+// An editor hosting a game's world: the physics off for the whole project, whatever the game says.
+world.modules.editor.set('physics', false)
+world.physics.enabled = true // the game's word, kept: still off
+world.modules.state('physics') // { enabled: false, by: 'editor', parts: {} }
+world.modules.editor.clear('physics') // the game's word holds again: the simulation starts
+```
 
 | Module | What it is | Parts | Default |
 | - | - | - | - |

@@ -33,7 +33,10 @@ world's parts through a context bound once those parts exist (`bind` for the sta
 quality > scene`, else its default; per part and per field the strongest word wins
 (`mergeModuleParts`). A module another one requires runs, whatever a source says of it.
 `state(name)` says whether it runs and who decided (`by`: a source, `'default'`, or
-`{ requiredBy }`).
+`{ requiredBy }`). The editor's word is `world.modules.editor` (`editorWords`), written with
+source `'editor'` through the same `write` as the page's: an editor hosting the world switches a
+module for its whole project; the page's word stays beneath it and holds again once it is cleared.
+The restart after a fatal failure is the page's word alone.
 
 **A module that is off holds nothing.** Its start is the only place its resources are made: the sky
 has no lights and no parts off, the stats no collector, the physics no session, no worker, no

@@ -169,19 +169,39 @@ const listOf = (manager: ModuleManager<ModuleName, Context>): readonly ModuleInf
     ),
   )
 
+/** How a source's word on a module is written: through the manager, the drawn modules told. */
+type Write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => void
+
+/**
+ * The editor's words on the modules (`world.modules.editor`), written through `write`: an editor
+ * hosting the world switches a module for its whole project, over whatever the page, the quality
+ * and the scene say — a game's `world.physics.enabled = true` is kept as the page's word, and holds
+ * again once the editor's is cleared. A sky option no source could hold is refused before it is
+ * written, and nothing changes.
+ */
+function editorWords(write: Write) {
+  return {
+    /** Sets module `name`'s editor value, over every other source's; a sky option is checked
+     *  first. */
+    set(name: ModuleName, value: ModuleOption) {
+      if (name === 'sky') checkSkyOption(value)
+      write('editor', name, value)
+    },
+    /** Clears the editor's value of module `name`: the page's, the quality's or the scene's word,
+     *  or the module's default, holds again. */
+    clear: (name: ModuleName) => write('editor', name, null),
+  }
+}
+
 /**
  * The page's words on the modules (`world.modules`), written through `write`: they hold over the
- * scene's and the quality's, under the editor's. A sky option no source could hold is refused
- * before it is written, and nothing changes. A word that leaves the physics module on asks its life
- * to start (`PhysicsLife.start`, harmless while it runs), as a module already on runs no start
- * hook: a simulation a fatal failure ended, its module still on, starts again, the physics asked
- * again next time as a family that did not load is.
+ * scene's and the quality's, under the editor's (`editor`). A sky option no source could hold is
+ * refused before it is written, and nothing changes. A word that leaves the physics module on asks
+ * its life to start (`PhysicsLife.start`, harmless while it runs), as a module already on runs no
+ * start hook: a simulation a fatal failure ended, its module still on, starts again, the physics
+ * asked again next time as a family that did not load is.
  */
-function pageWords(
-  manager: ModuleManager<ModuleName, Context>,
-  write: (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => void,
-  context: Context,
-) {
+function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write, context: Context) {
   return {
     /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
     set(name: ModuleName, value: ModuleOption) {
@@ -197,12 +217,14 @@ function pageWords(
     /** Every module of the engine, in its order: its name, summary, parts, requirements, default
      *  and state now (`ModuleInfo`), a frozen snapshot — what an editor's list of modules shows. */
     list: () => listOf(manager),
+    /** The editor's words, over the page's (`editorWords`). */
+    editor: editorWords(write),
   }
 }
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats and
- * the physics —, their layered options (the scene's, the page's) and what runs. A module that is
+ * the physics —, their layered options (the scene's, the page's, the editor's) and what runs. A module that is
  * off holds nothing: the sky has no lights and no parts, the stats no collector, the physics no
  * session. A change is applied at once; one that starts, updates or stops a module the frame
  * draws — the sky's lights, the stats' panel — asks the lights to be written again (`changed`),
@@ -222,7 +244,7 @@ export function createWorldModules(host: {
     stats: STATS_HOOKS,
     physics: PHYSICS_HOOKS,
   })
-  const write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => {
+  const write: Write = (source, name, value) => {
     manager.set(source, name, value)
     context.panel = host.canvas.parentElement ?? undefined
     if (manager.apply(context).some((ran) => DRAWN[ran])) host.changed()
@@ -235,7 +257,7 @@ export function createWorldModules(host: {
     },
     /** The scene's word on the sky module (`scene.sky`), which the scene checked as it took it. */
     scene: (value: ModuleOption) => write('scene', 'sky', value),
-    /** The page's words (`world.modules`, `pageWords`). */
+    /** The page's words (`world.modules`, `pageWords`), the editor's among them. */
     page,
     /** The world the stats module watches, once the world is made. */
     bind(world: StatsSource) {
