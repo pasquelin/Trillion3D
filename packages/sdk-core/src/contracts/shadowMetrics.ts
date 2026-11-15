@@ -65,9 +65,6 @@ export interface ScreenProbeFrameMetrics {
   meshTraces: boolean
   /** Whether the surfaces' vectors of the last image moved the history. */
   velocity: boolean
-  /** Whether the mover's level was measured and carried this image (the light the movers' boxes give or hide on still surfaces,
-   *  `lighting/bounce/screen/moverLevelWgsl.ts`): a pose moved, the movers were listed, the history was read. */
-  moverLevel: boolean
   /** Bytes the view's screen probes hold. */
   bytes: number
   /** Whether the rays past the screen and the near scene read the radiance cache (the maps of the light by direction in the
