@@ -6,7 +6,7 @@ import { buildComputeStage } from '../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { DEFORMATION_COMPUTE_WGSL, deformationBindings } from './computeWgsl.ts'
 import { ANIMATION_BANK_WGSL, animationBankBindings } from './bankWgsl.ts'
-import { ANIMATION_BANK_PASS, DEFORMATION_PASS } from './pass.ts'
+import { ANIMATION_BANK_PASS, DEFORMATION_PASS } from './labels/pass.ts'
 
 /** The layouts the stage binds: its own group's, and the bank pass's. */
 const deformationLayouts = (device: GPUDevice) => ({
