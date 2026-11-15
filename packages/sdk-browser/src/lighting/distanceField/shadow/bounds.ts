@@ -1,5 +1,9 @@
-import { hypot3 } from '../../../../../math/src/float/hypot.ts'
-import { crossVector3, NORMAL_SQUARES, subVector3 } from '../../../../../math/src/vector/vector.ts'
+import {
+  crossVector3,
+  length3,
+  lengthVector3,
+  subVector3,
+} from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import { DFSH_PLANES } from './layout.ts'
 
@@ -53,18 +57,16 @@ const AXIS_Y = new Float64Array([0, 1, 0])
 const AXIS_X = new Float64Array([1, 0, 0])
 const PLANES = new Float64Array(4 * 18)
 
-// The vector arithmetic of the hull, on this file's own vectors, handed back in place or as a boolean: the differences and the cross
-// products by the shared helpers (`subVector3`, `crossVector3`), which write into the caller's vector and make nothing; the rest worked
-// here, in the shared terms and orders (`dotVector3`, `length3`).
+// The vector arithmetic of the hull, on this file's own vectors, handed back in place or as a boolean: the differences, the cross
+// products and the lengths by the shared helpers (`subVector3`, `crossVector3`, `length3`), which write into the caller's vector or
+// hand back a number and make nothing; the dot products worked here, in the shared terms and order (`dotVector3`).
 
-/** `v` scaled to unit length in place; unchanged in direction where it has no length. */
+/** `v` scaled to unit length in place (its `length3`); unchanged in direction where it has no length. */
 function normalise(v: Float64Array) {
   const x = v[0],
     y = v[1],
     z = v[2]
-  const sq = x * x + y * y + z * z
-  const length = sq < NORMAL_SQUARES || sq === Infinity ? +hypot3(x, y, z) : Math.sqrt(sq)
-  const s = 1 / (length || 1)
+  const s = 1 / (length3(x, y, z) || 1)
   v[0] = x * s
   v[1] = y * s
   v[2] = z * s
@@ -211,12 +213,7 @@ function extrudeSilhouette(planes: number) {
     if (!silhouette(FACES[a], FACES[b])) continue
     const first = CORNERS[EDGE_CORNERS[2 * edge]],
       second = CORNERS[EDGE_CORNERS[2 * edge + 1]]
-    subVector3(U, first, second)
-    const ux = U[0],
-      uy = U[1],
-      uz = U[2]
-    const sq = ux * ux + uy * uy + uz * uz
-    const reach = sq < NORMAL_SQUARES || sq === Infinity ? +hypot3(ux, uy, uz) : Math.sqrt(sq)
+    const reach = lengthVector3(subVector3(U, first, second))
     for (let k = 0; k < 3; k++) EDGE[k] = first[k] + LIGHT[k] * reach
     facingAway(RIGHT, subVector3(U, second, first), subVector3(V, EDGE, first), first)
     putPlane(planes++, RIGHT, first)
