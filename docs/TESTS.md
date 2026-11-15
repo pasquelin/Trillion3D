@@ -180,6 +180,58 @@ pnpm run test:chrome                                                       # run
 node bench/dawn/proofs.ts --chrome tests/gpu/webgpu/material-pixels.chrome.ts  # run one
 ```
 
+### Charts
+
+A chart is a small world made by code for one problem, whose right image is known: a person judges
+it by eye in the site's Debug section, and an engine proof fails if the problem comes back. Heavy
+scenes stay the search tools; a chart is the proof. Every correction of the image comes with its
+chart and its chart's proof, and a problem found without one gets one first.
+
+A chart is a module `bench/kit/charts/<id>.ts` (`Chart`, `chart.ts`), listed in
+`bench/kit/charts/index.ts`, whose order is the Debug section's: the site reads that array, never
+the folder. It imports only `packages/*` and `bench/kit/*`, no Node module and no DOM global, and
+builds its world with the makers a page hands in (`ChartEngine`): the same module runs in a page and
+under the bench. Its `shows` and `right` are two short sentences each, no parenthesis — they are
+read in a narrow banner over the image —, and `shows` says what the chart does not cover where a
+reader would think it does. `charts.test.ts` holds the index: ids, words, imports, proofs, motions.
+
+A ghost chart (`ghost.ts`) looks for a trail — what a pass that keeps a history of the image leaves
+of what moved. Its mover carries a signature the pass would smear and noise would not (a hue, or
+darkness) in a neutral room (`room.ts`). Three motions, each a pure function of time ending on one
+pose: the mover goes and stops, the camera strafes past a pillar and stops, both. Their speed runs
+from under a pixel an image to past the mover's width; a ceiling on the images a second only lowers
+the rate. Its world keeps out every pass but the one under test (`keepOut`, `keepFrom`), and its
+header says which and why that hides no interaction it judges; the passes' meeting has a chart of
+its own. Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays each
+motion at 12 and 120 images a second slow, normal and very fast, and at 30 normal, on the world's
+fixed time step, and makes two checks:
+
+- **At rest.** The moved world, held, against a fresh world set at the final pose from its first
+  frame, past what two fresh worlds differ by (a second drawn on past its hold for the moved one's
+  images): no pixel apart, by region — the wake the motion swept and left (`wake.ts`, known from the
+  motion), the mover, the room. Image after image from the stop, the wake's pixels carrying the
+  signature past the room's: none once the pass's own forgetting images have passed.
+- **In motion.** At instants of the motion, the live image against the engine's reference mode at
+  that pose (64 samples, no history of the image): in the pixels the mover left 1, 2, 4 and 8 images
+  before, none carrying the signature past the room's, past the images the pass needs.
+
+The two numbers of forgetting are the pass's own, read from its code and cited (`ghostPasses.ts`);
+a pass that states none in motion has its in-motion reading printed, not asserted. The proof prints
+one JSON line of its numbers, and writes the worst image, its reference and their difference only
+when it fails (`.mesure/out/ghost/<id>/`). Each proof names one mutant of its pass that turns it red.
+
+To add a ghost chart: its module and its line in the index; its proof file calling `proveChart`;
+its pass's forgetting in `ghostPasses.ts`, each number cited. A chart a browser must judge — a beat
+exists only on a display — names the checker of a play of its page in Chrome
+(`bench/runner/charts/<name>Check.ts`, `node bench/runner/sitePlay/sitePlay.ts --chart <id>`, its
+settings given by `set:<key>=<value>` paths); a proof another lot writes is named with that lot
+(`owed`), and the index test refuses it once on disk with the debt still named.
+
+```bash
+node --experimental-strip-types --test bench/kit/charts/charts.test.ts   # the index
+node bench/dawn/proofs.ts tests/gpu/ghost/temporal-resolve.gpu.ts         # one ghost proof
+```
+
 ### Performance Benchmarks
 
 A benchmark measures a package computation on named cases against an oracle (pre-optimisation
