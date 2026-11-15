@@ -7,7 +7,8 @@
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StallCause {
     /// No target cluster size down to half a cluster re-splits what the simplifier left into the
-    /// group's parents.
+    /// group's parents, or the simplifier merged positions of the border a cut made of the mesh to
+    /// reach one (`Border::holds_cut`).
     Unreducible,
 }
 impl StallCause {
