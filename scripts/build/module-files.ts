@@ -26,7 +26,8 @@ export interface ModuleFiles {
  * resource absent from the build's lists, or a file two modules declare, fails
  * `module-files.test.ts`. A file a world may ask while its module is off is not declared: the
  * ragdolls' families, which `model.ragdoll()` and the ragdoll tools fetch whether the physics
- * runs or not, and the sky's code, which sits in the renderer's family.
+ * runs or not, the sky's code, which sits in the renderer's family, and the animation's graph and
+ * cinematics, which the page's makers fetch whatever a world says.
  */
 export const MODULE_FILES = {
   sky: {
@@ -51,9 +52,10 @@ export const MODULE_FILES = {
   // A world whose audio is off asks it not, nor does `loader.sound`, which decodes through the
   // page's audio (`pageAudio`), no module's. No worker, no worklet.
   audio: { families: ['audio'], workers: [], resources: [] },
-  // A world whose animation is off asks neither; the page's own `animation.graph`,
-  // `animation.sequence`, `animation.curve` and `camera.cine` name no world and fetch them still.
-  animation: { families: ['animationGraph', 'cinematics'], workers: [], resources: [] },
+  // None: the graph's and the cinematics' families are fetched by `animation.graph`,
+  // `animation.sequence`, `animation.curve` and `camera.cine`, which name no world, whatever the
+  // module says, and the mixers' rich update by a mixer no world holds, or the ragdolls' family.
+  animation: { families: [], workers: [], resources: [] },
   // A world whose effects are off, or whose chain holds no pass that can draw, asks it not; the
   // post-process materials the chain holds draw without it.
   effects: { families: ['effects'], workers: [], resources: [] },
