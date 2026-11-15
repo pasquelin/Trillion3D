@@ -8,18 +8,23 @@ temporal antialiasing rebuilds the image.
   percentage with its dynamic resolution off: the image is the same whether the camera moves or
   stands, moved by a guard (`scale/scaleGuard.ts`) the rate first. Its aim is the fewest whole
   refreshes the image at half the display holds (the reference's own least; the fraction where it
-  is under it) — the middle of its newest GPU times brought there by the power of the scale they
-  go as, with the work the device runs beside the image, their sway and the script's lead behind
-  it —, 30 a second at the slowest; faster with a second sway free, slower at once. Its image is
-  the largest that holds that aim, in sixty-fourths of the fraction: whole sixteenths down as soon
-  as the middle passes the aim's target, before an image is lost; sixty-fourths up four seconds
-  after the cost left a sway of room under it, past the fraction too, up to the display's own size,
+  is under it) — the middle of its newest GPU times brought there by the power of the scale its
+  own steps taught it (two settled middles around a step past a sixteenth, within 0.5 and 2),
+  else as the scale's side to a smaller scale and its area to a larger, never a kinder cost than
+  it may be —, with the work the device runs beside the image, their sway and the script's lead
+  behind it, 30 a second at the slowest; faster with a second sway free, slower at once. A faster
+  aim whose step down draws a time the pace's whole schedule does not hold is refused at once,
+  and kept off till the cost falls a sway under the one that refused it. Its image is the largest
+  that holds that aim, in sixty-fourths of the fraction: whole sixteenths down as soon as the
+  middle passes the aim's target, before an image is lost; sixty-fourths up four seconds after
+  the cost left two sways of room under it, past the fraction too, up to the display's own size,
   its render targets asked an eighth of the display at a time and stepped into once made. Under
   half the display it goes only to hold 30 a second, the floor of `'auto'` its least. 27 ms at
-  the 0.54 of a 2840×2020 buffer beside 0.6 ms of other work took four refreshes of 120 Hz, 30 a
-  second: half the display draws 23.1 ms, three refreshes, so one sixteenth down shows 40 a
-  second, 1.3 ms of the slot left. A step begins its window again: the next judges the times
-  since it alone, five at least. While it holds the scale off the fraction every image is timed;
+  the 0.54 of a 2840×2020 buffer beside 0.6 ms of other work, going as the scale's side, holds
+  four refreshes of 120 Hz at half the display: the image climbs past the fraction to 0.65 of the
+  display, 0.85 ms of the slot left; going as the area, the first climb teaches it, and one
+  sixteenth under the fraction shows 40 a second. A step begins its window again: the next judges
+  the times since it alone, five at least. While it holds the scale off the fraction every image is timed;
   once it read its times the frames are begun its aim's interval apart at the least, as the aim
   begins them below — never a faster fraction of it the pace's costs allow, which held the frames'
   submits and ran the device back to back —; a step down begins the pace again at that interval,
