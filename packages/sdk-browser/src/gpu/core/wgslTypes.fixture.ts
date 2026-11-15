@@ -65,7 +65,7 @@ function baseBefore(text: string, dot: number) {
 }
 
 /** A member read of a function: the field, and the struct it is read on where the text tells it. */
-export interface MemberRead {
+interface MemberRead {
   readonly field: string
   readonly type: string | undefined
 }

@@ -62,8 +62,8 @@ const BLEND_ITEM_FIELDS = [
   ['opacityClip', 'f32'],
 ] as const
 const LAYOUT = fieldLayout('BlendItem', BLEND_ITEM_FIELDS)
-/** What the copies' record holds past the plain one's fields: the copy's random number and its fade
- *  group's word (`COPY_LAYOUT`). */
+/** @internal What the copies' record holds past the plain one's fields: the copy's random number and
+ *  its fade group's word (`COPY_LAYOUT`). Read by name by `copyLane.fixture.ts`. */
 export const BLEND_COPY_FIELDS = [
   ['random', 'f32'],
   ['fade', 'u32'],

@@ -416,9 +416,10 @@ const holdsLit = ({ gpu, vis }: WebgpuPagesRuntime) =>
 export const keepsLitImage = (rt: WebgpuPagesRuntime) =>
   !!rt.gpu.reflection && holdsLit(rt) && reflects(rt.views.active.overrides)
 
-/** The images the view's reflections take to forget a change: those their history, at the setting's images, takes to forget it to
- *  under a display step (`imagesToForget`, `ReflectionView.forgetImages`), where the image they last staged traced them
- *  (`traceReflections`, the rank of its depth that image's) with their history on; none else. */
+/** @internal The images the view's reflections take to forget a change: those their history, at the setting's images, takes to
+ *  forget it to under a display step (`imagesToForget`, `ReflectionView.forgetImages`), where the image they last staged traced them
+ *  (`traceReflections`, the rank of its depth that image's) with their history on; none else. Read by `reflectionsSettling`, and by
+ *  name by `frame/restGridHorizons.fixture.ts`. */
 export function reflectionImagesToForget(reflection: ScreenReflection | undefined) {
   if (!reflection) return 0
   const { frame } = reflection

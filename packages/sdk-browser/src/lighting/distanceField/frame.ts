@@ -77,9 +77,9 @@ const LONGEST_STEP = 0.1
 export const imageStep = (now: number, before: number) =>
   clamp((now - before) / 1000, 0, LONGEST_STEP)
 
-/** Whether a mesh cut at run time gets a field built: `runtimeMeshDistanceFields` is on and a pass traces the scene — the switch the
- *  reflections' scene stage and the screen probes' scene traces share (`screenProbeSceneTraces`) —: where nothing marches the fields,
- *  none is built for a mesh made by code. */
+/** @internal Whether a mesh cut at run time gets a field built: `runtimeMeshDistanceFields` is on and a pass traces the scene — the
+ *  switch the reflections' scene stage and the screen probes' scene traces share (`screenProbeSceneTraces`) —: where nothing marches
+ *  the fields, none is built for a mesh made by code. Read by name by `runtimeAsked.test.ts`. */
 export const buildsRuntimeFields = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   !!resolveSetting(
     GLOBAL_DISTANCE_FIELD_RULES.runtimeMeshDistanceFields,

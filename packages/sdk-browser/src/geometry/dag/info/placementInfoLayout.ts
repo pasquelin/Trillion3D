@@ -51,7 +51,8 @@ const PLACEMENT_FIELDS = [
   ['customDepth', 'u32'],
 ] as const
 
-/** What the record holds of a copy: its random number, which its padding leaves room for. */
+/** @internal What the record holds of a copy: its random number, which its padding leaves room for
+ *  (`PLACEMENT_INFO`). Read by name by `visibility/programIdentity.test.ts`. */
 export const PLACEMENT_COPY_FIELDS = [['random', 'f32']] as const
 
 /** The record, a copy's random number named, as a program that reads it declares it. */

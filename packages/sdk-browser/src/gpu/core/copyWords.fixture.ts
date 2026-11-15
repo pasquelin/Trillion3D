@@ -16,7 +16,7 @@ import { functionReads } from './wgslTypes.fixture.ts'
 /** A record a copy's words are named in: its struct as a program of a session that draws no copy
  *  declares it, and as a copies' program does — their WGSL, made of the record's table —, and the
  *  names of the copy's fields, read from the table that declares them. */
-export interface CopyRecord {
+interface CopyRecord {
   readonly plain: string
   readonly copies: string
   readonly fields: readonly string[]

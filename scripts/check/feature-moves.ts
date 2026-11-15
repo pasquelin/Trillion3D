@@ -11,7 +11,7 @@ import { git } from '../git/git-paths.ts'
  * with what needs it: a deliberate byte decision, as a feature's `held` is. An entry whose source
  * the core no longer holds is stale, and refused.
  */
-export const CORE_BY_NATURE: Readonly<Record<string, string>> = {
+const CORE_BY_NATURE: Readonly<Record<string, string>> = {
   // 416e042fbb, out of the fields by name (`sdk-core/src/world/fields/`).
   'sdk-core/src/runtime/placedOptions.js':
     'the world options each family holds beside its rules (`PLACED_IN`), which every world reads as its rules resolve at `createWorld` (`session/world/ruledSwitches.ts`)',

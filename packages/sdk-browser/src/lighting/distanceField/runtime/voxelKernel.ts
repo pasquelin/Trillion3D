@@ -85,8 +85,8 @@ export function createImagePace(shareMs: () => number) {
 export const imageShareMs = (refreshMs: number | null, headroomPercent: number) =>
   ((refreshMs ?? 0) * headroomPercent) / 100
 
-/** The next chunk's size, in invocations: what the `count` the last held, which took `took` milliseconds, would hold in `shareMs`,
- *  whole workgroups, from sixteen of them to `most`. */
+/** @internal The next chunk's size, in invocations: what the `count` the last held, which took `took` milliseconds, would hold in
+ *  `shareMs`, whole workgroups, from sixteen of them to `most`. Read by name by `voxelKernel.test.ts`. */
 export const pacedChunk = (count: number, took: number, shareMs: number, most: number) =>
   clamp(
     Math.floor(((count / Math.max(took, 0.1)) * shareMs) / WORKGROUP) * WORKGROUP,
