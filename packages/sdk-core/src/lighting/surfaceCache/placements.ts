@@ -152,9 +152,9 @@ export function updateAtlasSize(
 const MOVED_CARDS: Card[] = []
 
 /** Moves the cards of `placement` to its matrix, and tells the tables; the law looks again at what it said of them,
- *  the eyes taken in their new space (`planMemo.ts`). Where the matrix changed (`moved`), the instance keeps the update
- *  clock of the move (`MeshCardsInstance.movedAt`), which goes up with its cards' records. */
-function moveCards(cache: SurfaceCache, placement: Placement, moved: boolean) {
+ *  the eyes taken in their new space (`planMemo.ts`). The instance keeps the update clock of the move
+ *  (`MeshCardsInstance.movedAt`), which goes up with its cards' records. */
+function moveCards(cache: SurfaceCache, placement: Placement) {
   if (placement.meshCards < 0) return
   const instance = cache.meshCards.at(placement.meshCards)
   MOVED_CARDS.length = 0
@@ -163,7 +163,7 @@ function moveCards(cache: SurfaceCache, placement: Placement, moved: boolean) {
   const placed = moveMeshCards(instance, MOVED_CARDS, placement.world)
   MOVED_CARDS.length = 0
   if (!placed) return
-  if (moved) instance.movedAt = cache.frame
+  instance.movedAt = cache.frame
   lookAgain(cache, instance)
   cache.changes.meshCards.add(placement.meshCards)
   for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++)
@@ -200,13 +200,15 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
     known.emissive === emissive &&
     known.opaqueOrMasked === opaqueOrMasked
   ) {
-    // A placement told again at the very bits of its matrix (its channels or its surfaces changed) did not move.
-    const moved = !sameMatrixBits(known.world, source.world)
-    known.world.set(source.world)
-    updateBounds(known)
-    cullAgain(cache, known)
-    cache.changes.groups.add(id)
-    moveCards(cache, known, moved)
+    // A placement told again at the very bits of its matrix (its channels or its surfaces changed) did not move: its
+    // bounds, its record, its cull and its cards stand.
+    if (!sameMatrixBits(known.world, source.world)) {
+      known.world.set(source.world)
+      updateBounds(known)
+      cullAgain(cache, known)
+      cache.changes.groups.add(id)
+      moveCards(cache, known)
+    }
     setChannels(cache, known, lightingChannels)
     return true
   }
