@@ -150,6 +150,7 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it and on a probe on no surface. A texel some ray of which met what
  * moves keeps its code negative, which the temporal filter of the probes reads whole and measures the mover's level by; a probe that measures
  * one (`spLevelMeasures`) writes its record, the nearest hit of its texels whose hit moves and the mean light of the others (`spLevelRecord`).
+ * A probe whose surface's light the level carries (`spLevelHeld`: a still lit surface where a pose moved) keeps no share of moving rays.
  */
 const spComposite = (extraAo: boolean) =>
   wgslBlock(
@@ -196,7 +197,7 @@ ${extraAo ? '   ao=select(1.0,pow(saturate(nearest/sp.screen.z),sp.screen.w),nea
 ${extraAo ? '  textureStore(aoOut,vec2i(texel),vec4f(spExtraAoStored(ao),0.0,0.0,0.0));\n' : ''} }
  workgroupBarrier();
  if(lane==0u){
-  probeMoving[index]=select(0.0,select(round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0,1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);
+  probeMoving[index]=select(0.0,select(round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0,1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid&&!spLevelHeld(probe));
   if(measures){spLevelWrite(index,probe);}
  }
 }`,

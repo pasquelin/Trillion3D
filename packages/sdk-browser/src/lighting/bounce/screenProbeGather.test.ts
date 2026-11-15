@@ -116,7 +116,7 @@ test('the composite writes the dithered light, the code of the nearest hit — n
   )
   assert.match(
     composite,
-    /probeMoving\[index\]=select\(0\.0,select\(round\(f32\(atomicLoad\(&movingBytes\)\)\/f32\(SP_TEXELS\)\)\/255\.0,1\.0,spFlag\(SP_FLAG_FORCE_MOVING\)\),valid\);/,
+    /probeMoving\[index\]=select\(0\.0,select\(round\(f32\(atomicLoad\(&movingBytes\)\)\/f32\(SP_TEXELS\)\)\/255\.0,1\.0,spFlag\(SP_FLAG_FORCE_MOVING\)\),valid&&!spLevelHeld\(probe\)\);/,
   )
 })
 
