@@ -11,9 +11,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
-import type { HairNodes } from '../../hair/compactionPass.ts'
-import type { HairVoxelSettings } from '../../hair/inputs.ts'
-import type { HairVoxelSet } from '../../hair/voxelPass.ts'
+import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../../hair/view/engine.ts'
 import type {
   VsmMarkingFrontSamples,
   VsmMarkingSamples,
@@ -37,6 +35,11 @@ export function holdLit(rt: WebgpuPagesRuntime, on: boolean | undefined) {
 
 /** Whether the last lit pass of `rt` was lit with the sampled light. */
 export const litLast = (rt: WebgpuPagesRuntime) => lit.get(rt) === true
+
+/** Whether the code lit a pass of `rt` with the sampled lighting on and has given nothing back since
+ *  (`holdLit`, `forgetSampled`): the first image its settings turn it off in, its passes give back
+ *  what they keep of a view, as they did at each image before they moved. */
+export const sampledHeld = (rt: WebgpuPagesRuntime) => lit.has(rt)
 
 /** The samples a samples phase encoded before the shadow maps left, with the image it was encoded for. */
 type Early = {

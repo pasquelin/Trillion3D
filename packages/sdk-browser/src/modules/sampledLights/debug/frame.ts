@@ -125,18 +125,28 @@ function idleHitsOf(device: GPUDevice) {
   return { idleHits, idleHitsView: idleHits.createView() }
 }
 
-/** Gives the passes of a runtime's sampled lighting debug views back. */
+/** What a runtime's debug views made on the GPU, let go: their text, the views' block and stand-in,
+ *  the tiles' overlay and the counts' readback. */
+function destroyState(state: DebugState) {
+  state.text.dispose()
+  state.visualize?.block.destroy()
+  state.visualize?.idleHits.destroy()
+  state.tiles?.dispose()
+  state.reader?.dispose()
+}
+
+/** Gives the passes of a runtime's sampled lighting debug views back — the view turned off, the
+ *  module's stop, a session's close —, retired with the image that may still name them. Whether
+ *  they held any. */
 export function disposeSampledDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
-  state?.text.dispose()
-  state?.visualize?.block.destroy()
-  if (state?.visualize && rt.gpu.device) retire(rt.gpu.device, state.visualize.idleHits)
-  state?.tiles?.dispose()
-  state?.reader?.dispose()
+  const device = rt.gpu.device
   states.delete(rt)
-  releaseDebugPixels(rt)
-  releaseCasters(rt)
-  disposeComplexity(rt)
+  if (state && device) retire(device, { destroy: () => destroyState(state) })
+  else if (state) destroyState(state)
+  const pixels = releaseDebugPixels(rt)
+  const casters = releaseCasters(rt)
+  return disposeComplexity(rt) || !!state || pixels || casters
 }
 
 /** Requests mapping of the counts, once the frame that copied them is submitted. */
@@ -334,7 +344,10 @@ export function encodeSampledDebug(
   cam: EngineCamera,
 ) {
   const { gpu } = rt
-  if (!sampledDebugAsked(rt) || !gpu.displayView) return disposeSampledDebug(rt)
+  if (!sampledDebugAsked(rt) || !gpu.displayView) {
+    disposeSampledDebug(rt)
+    return
+  }
   const values = followSampledLights(rt)
   const state = stateOf(rt, device)
   state.text.begin(cam)

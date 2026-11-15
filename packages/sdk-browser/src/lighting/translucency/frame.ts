@@ -19,8 +19,7 @@ import { ambientCubemapReady } from '../deferred/ambientCubemapFrame.ts'
 import { lightFunctionResources } from '../lightFunction/frame.ts'
 import { vsmConsumerResources, vsmOrStandIns } from '../shadows/vsm/frame/vsmConsumers.ts'
 import type { CascadeView } from './bounds.ts'
-import { sampleTranslucencyCells } from '../../modules/sampledLights/volumeFrame.ts'
-import { sampledVolumeFog } from '../../modules/sampledLights/engine.ts'
+import { sampledTranslucencyCells, sampledVolumeFog } from '../../modules/sampledLights/engine.ts'
 import {
   createTranslucencyVolumeGpu,
   type TranslucencyInputs,
@@ -106,7 +105,7 @@ const NO_LIGHTS = { ...inputs.lights }
 /** The image the translucency volume's own samples are drawn for (`sampleCells`), set while `withVolume` runs. */
 const sampling: { rt?: WebgpuPagesRuntime; cam?: EngineCamera } = {}
 const sampleCells: NonNullable<TranslucencyInputs['sampleCells']> = (pass, cascades, dim) =>
-  sampleTranslucencyCells(sampling.rt!, sampling.cam!, pass, cascades, dim)
+  sampledTranslucencyCells(sampling.rt!, sampling.cam!, pass, cascades, dim)
 
 /** Whether the scene's surfaces read the volume: some blended item the pass draws is lit from it
  *  (`TransparentTable.volumeReaders`, the count of `readsVolume` items, which grows with the table, starts again from zero when

@@ -88,8 +88,7 @@ import {
   HAIR_SURFACE_TRACE_SETTINGS,
   hairSurfaceTraceWgsl,
 } from './hairSurfaceTraceWgsl.ts'
-import type { HairVoxelSet } from '../../hair/voxelPass.ts'
-import type { HairVoxelSettings } from '../../hair/inputs.ts'
+import type { HairVoxelSet, HairVoxelSettings } from '../../hair/view/engine.ts'
 import {
   SAMPLED_TILE,
   SAMPLED_TILE_MODES,
@@ -2132,9 +2131,10 @@ export function createSampledLights(
     tick: () => kit.cache.tick(),
     /** Frees a view's kit state when the sampled lighting is off for it (the next image that turns it on makes it again). */
     release: (state: SampledKitState) => releaseKit(kit, state),
+    /** Gives the kit's own resources back, each an image being encoded may still name retired. */
     dispose() {
-      complexity?.dispose()
-      kit.stages.hairTraceSettings.destroy()
+      if (complexity) retire(device, { destroy: complexity.dispose })
+      retire(device, kit.stages.hairTraceSettings)
       if (kit.noVectors) retire(device, kit.noVectors.texture)
       kit.noVectors = undefined
     },

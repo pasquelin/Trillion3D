@@ -12,11 +12,12 @@ import {
 } from './sampledRead.ts'
 import { forgetSampled, holdLit } from './sampledOutputs.ts'
 import { sampledLightsWanted } from './wanted.ts'
-import { createSampledLightsGate, type SampledLightsGate } from './world/gate.ts'
+import type { SlotGate } from '../../session/world/worldModules.ts'
+import { createSampledLightsGate } from './world/engine.ts'
 
 /** A runtime as the read side reads it: its settings' context alone, with the world's gate where one
  *  opened its session. */
-const runtimeOf = (context: Record<string, unknown>, gate?: SampledLightsGate) =>
+const runtimeOf = (context: Record<string, unknown>, gate?: SlotGate) =>
   ({ context: { ...context, sampledLightsGate: gate } }) as unknown as WebgpuPagesRuntime
 
 /** The sampled cuts the read side writes into a key of the opaque passes of `rt`. */

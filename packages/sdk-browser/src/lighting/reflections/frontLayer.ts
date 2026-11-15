@@ -463,6 +463,21 @@ function frontPasses(
     get lobesView() {
       return held.views.lobes
     },
+    /** The sampled lighting's light of the layer given back (its module's stop): the traced radiance,
+     *  twice the view tall while that lighting lights the layer (`growFrontHeld`), made a texel again,
+     *  retired with the image that may still name it and its bytes taken off `bytes` — the next pass
+     *  that writes the lit layer makes it again, read from nothing, so no light of before the stop is
+     *  read after a start. Whether it held it. */
+    releaseLit(bytes: { targetBytes: number }) {
+      const { traced } = held
+      if (traced.height <= size.height) return false
+      retire(device, traced)
+      held.traced = createFrontTraced(device, [1, 1])
+      held.views.traced = held.traced.createView()
+      const freed = (traced.width * traced.height - 1) * texelBytesOf(FRONT_TRACED_FORMAT)
+      bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
+      return true
+    },
     dispose() {
       destroyHeld(held)
     },
