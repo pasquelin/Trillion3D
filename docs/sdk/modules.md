@@ -54,7 +54,7 @@ sound files. The animation publishes no file: its graph's and cinematics' famili
 whatever the module says, so a host keeps them. The effects' family is asked only by a world whose chain holds a pass that can draw:
 a page whose every world switches the effects off, or draws no pass, never asks it. The guides'
 families — the guide pass and its pick, the transform controls' body — are asked only by a world
-that shows a guide, or makes a control, while its guides module (and, for the controls, its part
+that holds a guide, or makes a control, while its guides module (and, for the controls, its part
 `transform`) runs: a page whose every world switches the guides off never asks them. A chunk two
 modules
 share alone lists both, and stays while either may run.

@@ -59,9 +59,10 @@ brush.setPositions(movedDots) // same count: in place too
   (`guide`), the node of the object `add` drew whose mesh was met (`object`), and the segment, dot
   or triangle (`index`) ([picking](picking-moving-and-saving.md#raycast)). A transform control
   picks its handles so.
-- No guide shown: no pass encoded, and the guides' code not fetched — a world whose guides are all
-  hidden fetches none, for its frames or for a pick; its pass is made ahead of a show only where
-  that code is here already. Positions are packed relative to the first guide in double precision,
+- No guide shown: no pass encoded. A world that holds a guide, hidden or not, has the guides' code
+  fetched and its pass compiled ahead, no image waiting for a hidden one, so a guide shown later is
+  drawn at once; a world that holds none fetches nothing, and `world.raycast` with none shown picks
+  none and fetches nothing. Positions are packed relative to the first guide in double precision,
   so a far guide keeps detail, in place — arrays grown, never reallocated per image — and uploaded
   once a change. Text labels not drawn.
 - The guides are a module, on by default ([modules](../modules.md)):
