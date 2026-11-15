@@ -16,6 +16,7 @@ import { dressedOf, drawnOnImage, freshImage, type Size } from './ghostWorld.ts'
 import { play, type Worst } from './ghostPlay.ts'
 import { PASSES } from './ghostPasses.ts'
 import { blackByPlace, blackPlaces } from './mirrorBlack.ts'
+import type { Sheets } from './ghostSheet.ts'
 
 /** The shares of a motion's path it is read at in motion, each taken to a whole twelfth of a
  *  second — an image at 12, 60 and 120 a second, at 30 where it is a sixth. */
@@ -46,7 +47,17 @@ const instantsOf = ({ seconds }: ChartMotion) =>
 const readAt = (t: number, cadence: number) =>
   Math.abs(t * cadence - Math.round(t * cadence)) < 1e-6 && Math.round(t * cadence) >= AGES
 
-export async function run({ id, regime }: { id: string; regime: Regime }) {
+/** The proof's reading of chart `id` in `regime`; the contact sheets its run asks written as each
+ *  case ends (`sheets`, none: none built). */
+export async function run({
+  id,
+  regime,
+  sheets,
+}: {
+  id: string
+  regime: Regime
+  sheets: Sheets | null
+}) {
   const { plan, size, scaleStep } = regime
   const chart = CHARTS.find((each) => each.id === id)
   const forgets = PASSES[id]
@@ -127,6 +138,7 @@ export async function run({ id, regime }: { id: string; regime: Regime }) {
           references: new Map([...kept].filter(([at]) => readAt(at, cadence))),
           forgets,
           runtime,
+          sheets,
         })
         cases.push(played.reading)
         if (played.worst && played.worst.score > (worst?.score ?? 0)) worst = played.worst

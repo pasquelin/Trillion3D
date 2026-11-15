@@ -8,8 +8,10 @@
 // room does anywhere — where the pass states that number (`ghostPasses.ts`); else printed alone,
 // not asserted. The chart is sound: its mover's signature shows where it rests against an image of
 // it at its start, above all the room differs by (`signatureShown`); its
-// motion sweeps a wake, every world holds. On failure, the worst image, its reference and their
-// difference eight times over are written to `.mesure/out/ghost/<id>/`.
+// motion sweeps a wake, every world holds. No picture reaches the disk unless asked: on failure, the
+// worst image, its reference and their difference eight times over; the contact sheets of the cases
+// `TRILLION3D_GHOST_SHEETS` names (`sheetFiles.ts`), and the run's last line their count and bytes —
+// both in `.mesure/out/ghost/<id>/<regime>/`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -20,6 +22,7 @@ import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { differenceImage } from './ghostReading.ts'
 import type { GhostReading, Regime } from './ghostPage.ts'
 import { SIZE } from './ghostWorld.ts'
+import { sheetFiles } from './sheetFiles.ts'
 
 /** The regimes a ghost proof plays its chart in (`Regime`), each a test of its own.
  *
@@ -96,13 +99,16 @@ function failuresOf(read: GhostReading) {
   return failures
 }
 
-/** The worst image, its reference and their difference as PNGs, under
- *  `.mesure/out/ghost/<id>/<regime>/`. */
+/** Where a proof of chart `id` in `regime` writes its pictures, when it writes any. */
+const picturesOf = (id: string, regime: Regime) =>
+  join(REPOSITORY_ROOT, '.mesure', 'out', 'ghost', id, regime.name)
+
+/** The worst image, its reference and their difference as PNGs (`picturesOf`). */
 function writeWorst(read: GhostReading) {
   const { worst, regime, id } = read
   const { size } = regime
   if (!worst) return
-  const dir = join(REPOSITORY_ROOT, '.mesure', 'out', 'ghost', id, regime.name)
+  const dir = picturesOf(id, regime)
   mkdirSync(dir, { recursive: true })
   const images = {
     live: worst.live,
@@ -129,12 +135,20 @@ async function proveIn(id: string, regime: Regime) {
     'ghostCharts',
   )) as typeof import('./ghostPage.ts')
   const pageErrors: string[] = []
-  const read = await runOnDawn(page.run, { id, regime }, pageErrors)
-  const { worst, ...numbers } = read
-  const where = worst && { score: worst.score, where: worst.where }
-  console.log(JSON.stringify({ ...numbers, worst: where }))
-  assert.deepEqual([...read.errors, ...pageErrors], [])
-  const failures = failuresOf(read)
-  if (failures.length) writeWorst(read)
-  assert.deepEqual(failures, [])
+  const dir = picturesOf(id, regime)
+  const sheets = sheetFiles(process.env.TRILLION3D_GHOST_SHEETS, dir)
+  try {
+    const read = await runOnDawn(page.run, { id, regime, sheets }, pageErrors)
+    const { worst, ...numbers } = read
+    const where = worst && { score: worst.score, where: worst.where }
+    console.log(JSON.stringify({ ...numbers, worst: where }))
+    assert.deepEqual([...read.errors, ...pageErrors], [])
+    const failures = failuresOf(read)
+    if (failures.length) writeWorst(read)
+    assert.deepEqual(failures, [])
+  } finally {
+    const written = sheets?.written()
+    if (written)
+      console.log(`contact sheets: ${written.files} files, ${written.bytes} bytes in ${dir}`)
+  }
 }
