@@ -166,6 +166,8 @@ export function sceneOut(fade: number, view: CullView) {
       framesWord: (w: number, k: number) =>
         k === ROOT_WORD ? w : k === MARK_WORD ? INSTANCE : farWord(view)(w, k),
       worldsWorldAtEye: (w: number) => new Mat(view.poses[w]),
+      // The tree stands still: the frame before drew each placement where this one does.
+      previousWorldAtEye: (w: number) => new Mat(view.poses[w]),
       nodesLow: (root: number) => TREE[root].low,
       nodesHigh: (root: number) => TREE[root].high,
       stCulled,
