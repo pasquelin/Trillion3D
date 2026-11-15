@@ -38,10 +38,18 @@ export interface ModuleInfo extends Pick<
   readonly state: ModuleState
 }
 
+/** What every life a module's hooks switch may hear besides its switch: that a session the world
+ *  opened. A stop written while the session opened found none to give back through, and its
+ *  preparation made what the module held then: the life gives that back now, while its module is
+ *  off, and does nothing while it runs. A life whose module holds nothing in a session has none. */
+interface ModuleLife {
+  opened?(): void
+}
+
 /** What the physics module starts and stops: the world's physics' own life (`createWorldPhysics`),
  *  each call harmless where the simulation already stands so. Declared here, beside the hooks that
  *  call it, so the physics' folders import it and no file outside them imports theirs. */
-export interface PhysicsLife {
+export interface PhysicsLife extends ModuleLife {
   /** Starts the simulation: its session opens, its code fetched the first time. */
   start(): void
   /** Ends the simulation: its session and its worker. */
@@ -51,18 +59,21 @@ export interface PhysicsLife {
 /** What the particles module starts and stops: the world's particle set's life
  *  (`createParticleSet`), each call harmless where the set already stands so. Declared here, beside
  *  the hooks that call it, as the physics' is. */
-export interface ParticlesLife {
+export interface ParticlesLife extends ModuleLife {
   /** Attaches the declared pools to the world's frames, in the order they were declared, each
    *  started again from its beginning. */
   start(): void
   /** Detaches every pool, left declared, and gives back what the GPU holds of them. */
   stop(): void
+  /** A session the world opened: while the module is off, gives back what it holds of them, as a
+   *  stop does; nothing while it runs. */
+  opened(): void
 }
 
 /** What the audio module starts and stops: the world's listener's life (`WorldListener._life`),
  *  each call harmless where the world already plays so. Declared here, beside the hooks that call
  *  it, as the physics' is. */
-export interface AudioLife {
+export interface AudioLife extends ModuleLife {
   /** Plays again what the world's scene declares, each sound as if it entered the world now. */
   start(): void
   /** Stops every voice and lets go of the world's sound, its sounds left declared. */
@@ -72,7 +83,7 @@ export interface AudioLife {
 /** What the effects module switches: the life of the world's effect chain (`createEffectsLife`),
  *  each kind of pass drawn as the module's parts leave it. Declared here, beside the hooks that call
  *  it, as the physics' is. */
-export interface EffectsLife {
+export interface EffectsLife extends ModuleLife {
   /** Lets the kinds `parts` leave on draw — none where `parts` is absent, the module off —, gives
    *  back what the open session holds of those turned off, and draws the next image as it says. */
   switch(parts: ModuleState['parts'] | undefined): void
@@ -84,17 +95,20 @@ export interface EffectsLife {
 /** What the guides module switches: the life of the world's guides (`createGuidesLife`), drawn and
  *  their transform controls' bodies made as the module's parts leave them. Declared here, beside the
  *  hooks that call it, as the physics' is. */
-export interface GuidesLife {
+export interface GuidesLife extends ModuleLife {
   /** Draws the world's guides while `parts` is present — the module on —, the transform controls'
    *  bodies while its part `transform` is on, and gives back what the open session holds of them
    *  once they are drawn no more. */
   switch(parts: ModuleState['parts'] | undefined): void
+  /** A session the world opened: while the guides are drawn no more, gives back what it holds of
+   *  them, as the turn off does; nothing while they are drawn. */
+  opened(): void
 }
 
 /** What the benchmark module stops: the life of the world's hardware benchmark (`benchmarkLife`),
  *  whose runs read the module's state as they are asked, so its start starts nothing. Declared here,
  *  beside the hooks that call it, as the physics' is. */
-export interface BenchmarkLife {
+export interface BenchmarkLife extends ModuleLife {
   /** Ends every run under way, refused: its worker terminated, nothing kept. */
   stop(): void
 }
@@ -123,19 +137,13 @@ type Run =
   | GuidesLife
   | undefined
 
-/** What a start needs of the world: the world the stats module watches, where its panel stands,
- *  the life of its physics, its terrains, the lives of its particles and its listener, and its
- *  animation. */
-type Context = {
-  world: StatsSource | undefined
-  panel: HTMLElement | undefined
+/** The lives the world's modules switch (`ModuleLife`), each under its module's name: every one is
+ *  told a session opened (`sessionOpened`), none by a line of its own. */
+type Lives = {
   physics: PhysicsLife | undefined
-  terrains: WorldTerrains
   particles: ParticlesLife | undefined
   /** The life of the world's listener (`AudioLife`), given with the world's modules. */
   audio: AudioLife | undefined
-  /** The world's animation (`createWorldAnimation`), given with the world's modules. */
-  animation: WorldAnimation | undefined
   /** The life of the world's effect chain (`EffectsLife`), given with the world's modules. */
   effects: EffectsLife | undefined
   /** The life of the world's hardware benchmark (`BenchmarkLife`), given with the world's modules;
@@ -143,6 +151,23 @@ type Context = {
   benchmark: BenchmarkLife | undefined
   /** The life of the world's guides (`GuidesLife`), given with the world's modules. */
   guides: GuidesLife | undefined
+}
+
+/** What a start needs of the world: the world the stats module watches, where its panel stands,
+ *  the lives its modules switch, its terrains and its animation. */
+type Context = {
+  world: StatsSource | undefined
+  panel: HTMLElement | undefined
+  lives: Lives
+  terrains: WorldTerrains
+  /** The world's animation (`createWorldAnimation`), given with the world's modules. */
+  animation: WorldAnimation | undefined
+}
+
+/** Tells each of `lives` that has the word that a session the world opened (`ModuleLife.opened`):
+ *  what the session holds of a module off is given back by that module's own life. */
+function sessionOpened(lives: Lives) {
+  for (const life of Object.values(lives)) life?.opened?.()
 }
 
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
@@ -164,9 +189,9 @@ const STATS_HOOKS: ModuleHooks<Context, Run> = {
  *  module is written, and of its particles' and its listener's lives (`ParticlesLife`,
  *  `AudioLife`), given with the world's modules, before their first start. */
 const lifeHooks = (life: 'physics' | 'particles' | 'audio'): ModuleHooks<Context, Run> => ({
-  start(context) {
-    context[life]?.start()
-    return context[life]
+  start({ lives }) {
+    lives[life]?.start()
+    return lives[life]
   },
   stop: (run) => (run as PhysicsLife | ParticlesLife | AudioLife | undefined)?.stop(),
 })
@@ -176,9 +201,9 @@ const lifeHooks = (life: 'physics' | 'particles' | 'audio'): ModuleHooks<Context
  *  once the module stops, and the guides' (`GuidesLife`), drawn and their transform controls made as
  *  the module and its part `transform` run. */
 const switchHooks = (life: 'effects' | 'guides'): ModuleHooks<Context, Run> => ({
-  start(context, parts) {
-    context[life]?.switch(parts)
-    return context[life]
+  start({ lives }, parts) {
+    lives[life]?.switch(parts)
+    return lives[life]
   },
   stop: (run) => (run as EffectsLife | GuidesLife | undefined)?.switch(undefined),
   update: (run, parts) => (run as EffectsLife | GuidesLife | undefined)?.switch(parts),
@@ -187,7 +212,7 @@ const switchHooks = (life: 'effects' | 'guides'): ModuleHooks<Context, Run> => (
 /** The benchmark module's start and stop: the world's benchmark's life (`BenchmarkLife`), which a
  *  start leaves as it stands — a run is asked, never resumed — and a stop ends the runs of. */
 const BENCHMARK_HOOKS: ModuleHooks<Context, Run> = {
-  start: ({ benchmark }) => benchmark,
+  start: ({ lives }) => lives.benchmark,
   stop: (run) => (run as BenchmarkLife | undefined)?.stop(),
 }
 
@@ -351,7 +376,7 @@ function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write, co
     /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
     set(name: ModuleName, value: ModuleOption) {
       setPage(name, value)
-      if (name === 'physics' && value && manager.state(name).enabled) context.physics?.start()
+      if (name === 'physics' && value && manager.state(name).enabled) context.lives.physics?.start()
     },
     /** Clears the page's value of module `name`, so a weaker source's word, or the module's
      *  default, holds again. */
@@ -397,14 +422,16 @@ interface ModulesHost {
 const contextOf = (host: ModulesHost): Context => ({
   world: undefined,
   panel: undefined,
-  physics: undefined,
+  lives: {
+    physics: undefined,
+    particles: host.particles,
+    audio: host.audio,
+    effects: host.effects,
+    benchmark: host.benchmark,
+    guides: host.guides,
+  },
   terrains: createWorldTerrains(),
-  particles: host.particles,
-  audio: host.audio,
   animation: host.animation,
-  effects: host.effects,
-  benchmark: host.benchmark,
-  guides: host.guides,
 })
 
 /**
@@ -465,7 +492,7 @@ export function createWorldModules(host: ModulesHost) {
      *  (`world.physics.enabled`): the page's word on its module, as `world.modules.set` writes
      *  it. */
     bindPhysics(life: PhysicsLife) {
-      context.physics = life
+      context.lives.physics = life
       return (on: boolean) => page.set('physics', on)
     },
     /** The world's terrains, which its terrain family holds each terrain and grass in, and the
@@ -474,8 +501,8 @@ export function createWorldModules(host: ModulesHost) {
     /** What the world's animation lets its frames do (`AnimationRuns`): its step and its frames'
      *  waits read it. None for modules made without the world's animation: all advances. */
     animation: host.animation?.runs,
-    /** A session the world opened, told its effects' life (`EffectsLife.opened`). */
-    opened: () => host.effects?.opened(),
+    /** A session the world opened, told every life its modules switch (`ModuleLife.opened`). */
+    opened: () => sessionOpened(context.lives),
     /** Stops every running module; the world's animation counted no more. */
     dispose() {
       manager.dispose()
