@@ -9,6 +9,7 @@
 // stay and 64 more. The engine's own session over the mock device (`engineWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -76,7 +77,7 @@ test('meshes of geometries of their own added and removed leave the manifest and
   const stay = () => rt.layout.selectionRoots.length - rt.layout.rootsLeft
   const opened = stay()
   const refs: WeakRef<object>[] = []
-  for (let k = 0; k < CYCLES; k++) refs.push(...(await cycle()))
+  for (let k = 0; k < CYCLES; k++) appendAll(refs, await cycle())
   assert.equal(stay(), opened, 'the roots that stay, those the world draws')
   const collected = await collectUntil(() => refs.every((ref) => ref.deref() === undefined))
   assert.ok(collected, 'nothing reaches the geometries of the meshes removed')
