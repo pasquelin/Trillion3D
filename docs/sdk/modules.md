@@ -1,8 +1,9 @@
 # Modules
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
-page used before it was one, on by default (the terrain) —, and free while off. `world.modules` is the page's word on them; it holds over the quality preset's and the
-scene's, under the editor's. Internals: [engine/modules.md](../engine/modules.md).
+page used before it was one, on by default (the terrain, the particles) —, and free while off.
+`world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
+under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
 ```js
 world.modules.set('physics', true) // the same word as world.physics.enabled = true
@@ -45,7 +46,9 @@ share alone lists both, and stays while either may run.
 // trillion3d.module.js.modules.json (chunk hashes shortened)
 { "cloudNoise.bin": ["sky"], "cloudPattern.bin": ["sky"], "joltPhysics.wasm": ["physics"],
   "joltPhysicsThreads.wasm": ["physics"], "physicsWorker.js": ["physics"],
-  "trillion3d-panel-X.js": ["stats"], "trillion3d-session-X.js": ["physics"] }
+  "trillion3d-grassCode-X.js": ["terrain"], "trillion3d-panel-X.js": ["stats"],
+  "trillion3d-particleCode-X.js": ["particles"], "trillion3d-session-X.js": ["physics"],
+  "trillion3d-terrainCode-X.js": ["terrain"] }
 ```
 
 A page that turns on a module whose files were left out gets what an absent file gives: its code

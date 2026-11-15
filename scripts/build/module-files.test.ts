@@ -4,6 +4,7 @@
 // with every module that reaches it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { basename } from 'node:path'
 import { ENGINE_MODULES } from '../../packages/sdk-core/src/modules/table.ts'
 import { FAMILY_MODULES } from './bundle-fold.ts'
 import { RESOURCES } from './build-bundle.ts'
@@ -35,12 +36,11 @@ test('every module of the engine has its row, each name one the build lists, non
 })
 
 test('a build names each module its own families, workers and resources, and every other one always', () => {
-  const file = (path: string) => path.slice(path.lastIndexOf('/') + 1)
   const names: BuildNames = {
     // The renderer's family folded into the core: no chunk of its own.
     family: (family) => (family === 'webgpu' ? [] : [`${family}.js`]),
-    worker: (worker) => [file(worker)],
-    resource: (resource) => [`beside/${file(resource)}`],
+    worker: (worker) => [basename(worker)],
+    resource: (resource) => [`beside/${basename(resource)}`],
   }
   const roots = moduleRoots('entry.js', names)
   assert.deepEqual(roots.modules.physics, [
