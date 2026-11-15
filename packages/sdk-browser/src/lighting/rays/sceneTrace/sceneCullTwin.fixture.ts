@@ -24,7 +24,7 @@ import {
   SCENE_CULL_MODE,
   SCENE_CULL_WGSL,
 } from './sceneCullWgsl.ts'
-import { SCENE_CULL_LEFT_OUT, SCENE_CULL_WORDS } from './sceneTraceWgsl.ts'
+import { SCENE_CULL_MOVED, SCENE_CULL_WORDS } from './sceneTraceWgsl.ts'
 
 /** What a culling is asked: the mode, the radius in metres, the angle in degrees, the switches, the view's direction, the
  *  scale of the instances' draw distances and whether they are tested. */
@@ -169,7 +169,8 @@ export function shipped(p: Placed, c: Culling) {
     ['scCulled'],
     scopeOf(p, c),
   )
-  return (kernel.scCulled(0).word & SCENE_CULL_LEFT_OUT) !== 0
+  // Left out: any bit of its word but the one that says its pose moved.
+  return (kernel.scCulled(0).word | SCENE_CULL_MOVED) !== SCENE_CULL_MOVED
 }
 
 /** The words the kernel writes of the placement `p`: its word, then its box's corners as the floats they are. */
