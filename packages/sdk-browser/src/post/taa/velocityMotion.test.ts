@@ -196,6 +196,8 @@ test('a surface the camera alone carries is not moving, nor is a point at infini
         radius: [0.001, 0, 1, 0],
         parallax: [0, 0, 0, 0],
         rates: [0, 0, 0, 0],
+        // The camera not told to have stood: the parallax's share is measured (`isMoving`).
+        draws: [0, 0, 0, 0],
         prevViewProj: identity,
         invViewProj: now,
         prevInvViewProj: before,

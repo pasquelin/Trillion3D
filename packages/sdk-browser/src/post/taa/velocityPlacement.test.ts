@@ -35,6 +35,8 @@ test('a placement whose pose moved is measured by its motion, whatever its size;
         ],
         prevViewProj: builtins.mat4x4f(...IDENTITY_MATRIX4),
         invViewProj: builtins.mat4x4f(...IDENTITY_MATRIX4),
+        // The camera not told to have stood: its motion is the matrices' (`cameraMotion`).
+        draws: [0, 0, 0, 0],
       },
       pages: new Proxy([], { get: () => ({ deformOutput: 0, placement: 0 }) }),
       worlds: poses.now,
