@@ -12,6 +12,7 @@ import {
   type OverlayFrame,
   type WebgpuEffects,
 } from '../../../modules/effects/engine.ts'
+import type { PostMaterials } from '../../../post/materials/postMaterials.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
 import type { Responsive } from '../../../blend/responsive.ts'
 import type { LayerMotionTarget } from '../../../blend/layerMotionHeld.ts'
@@ -191,6 +192,10 @@ export interface WebgpuGpuState {
   finishPending: boolean
   /** The effect chain's targets and programs, made at the first frame with a pass. */
   effects: WebgpuEffects | undefined
+  /** The post-process materials of the chain's blendables (`world.effects.blendables`), made at the
+   *  first image with one at a place it offers (`../../render/encodeBlendables.ts`): no code of the
+   *  effects' passes, which the view holds apart (`effects`). */
+  postMaterials: PostMaterials | undefined
   /** Revision of the chain the last encoded image drew, -1 while its programs compile: another
    *  one breaks the hold. */
   effectsRevision: number
@@ -305,6 +310,7 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     finish: undefined,
     finishPending: false,
     effects: undefined,
+    postMaterials: undefined,
     effectsRevision: 0,
     kindSettings: createKindSettings(),
     guides: undefined,
@@ -341,6 +347,7 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
   Pick<
     WebgpuGpuState,
     | 'effects'
+    | 'postMaterials'
     | 'finish'
     | 'velocity'
     | 'screenProbes'
@@ -365,6 +372,7 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
  *  keeps aside while another is drawn has none. */
 export const viewPassBytes = (gpu: ViewPassHolders) =>
   (gpu.effects?.bytes ?? 0) +
+  (gpu.postMaterials?.bytes ?? 0) +
   (gpu.finish?.bytes ?? 0) +
   (gpu.velocity?.bytes ?? 0) +
   (gpu.screenProbes?.bytes ?? 0) +

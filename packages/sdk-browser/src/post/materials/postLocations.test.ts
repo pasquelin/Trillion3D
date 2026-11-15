@@ -152,7 +152,7 @@ function placedFrame(location: 'translucencyAfterDof' | 'ssrInput' | 'replacingT
   const rt = {
     context: { effects: { blendables: chain } },
     gpu: {
-      effects: { materials: createPostMaterials(made.device) },
+      postMaterials: createPostMaterials(made.device),
       hdrView: view('rgba16float'),
       depthView: view('depth32float'),
       translucency: layers,

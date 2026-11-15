@@ -89,10 +89,11 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   gpu.exposure?.dispose()
   gpu.finish?.dispose()
   gpu.effects?.dispose()
+  gpu.postMaterials?.dispose()
   gpu.screenProbes?.dispose()
   gpu.subsurface?.dispose()
   gpu.temporal = gpu.velocity = gpu.exposure = undefined
-  gpu.finish = gpu.effects = gpu.screenProbes = gpu.subsurface = undefined
+  gpu.finish = gpu.effects = gpu.postMaterials = gpu.screenProbes = gpu.subsurface = undefined
   // What the commands of this image already encoded may still name is retired, never destroyed at once, on the device each state holds.
   releaseScreenSpaceTracing(gpu)
   releaseSampledLightsView(gpu)

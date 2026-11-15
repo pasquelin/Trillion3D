@@ -7,12 +7,11 @@ import { HDR_FORMAT, DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
 import { clocksReadBy } from '../../materials/graph/clocks.ts'
-import type { PostCall } from '../../post/materials/postMaterials.ts'
+import { createPostMaterials, type PostCall } from '../../post/materials/postMaterials.ts'
 import type {
   ChainedBlendable,
   WeightedBlendable,
 } from '../../../../sdk-core/src/world/effect/blendables.ts'
-import { webgpuEffects } from './effectsFrame.ts'
 import { beautyImage } from '../prepare/lit.ts'
 import { customDepthOf } from './encodeCustomDepth.ts'
 import { frameRecord } from '../frameRecord.ts'
@@ -83,8 +82,8 @@ export function callOf(
   }
 }
 
-/** The chain's materials of `location`, none while there are none, the settings turn them off or their code has not arrived: then the
- *  image is drawn again once it has (`COMPILING`). */
+/** The chain's materials of `location`, with the view's post-process materials that draw them (`posts`, made at the first ask: no
+ *  code of the effects' passes); none while there are none, or the settings turn them off. */
 export function materialsAt(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -92,17 +91,13 @@ export function materialsAt(
 ) {
   const chain = rt.context.effects?.blendables
   if (!chain?.size) {
-    if (rt.gpu.effects?.materials.bytes) rt.gpu.effects.materials.release()
+    if (rt.gpu.postMaterials?.bytes) rt.gpu.postMaterials.release()
     return undefined
   }
   const materials = chain.chainAt(location)
   if (!materials.length || !materialsOn(rt)) return undefined
-  const effects = webgpuEffects(rt, device)
-  if (!effects) {
-    rt.gpu.effectsRevision = COMPILING
-    return undefined
-  }
-  return { materials, effects, all: chain.entries }
+  const posts = (rt.gpu.postMaterials ??= createPostMaterials(device))
+  return { materials, posts, all: chain.entries }
 }
 
 /**
@@ -121,20 +116,19 @@ export function encodeBlendablesOver(
   const at = materialsAt(rt, device, location)
   if (!at || !rt.gpu.hdrView || !rt.gpu.depthView) return input
   const call = callOf(rt, encoder, location, at.materials, input, HDR_FORMAT, size, extent)
-  const output = at.effects.materials.apply(call, at.all)
+  const output = at.posts.apply(call, at.all)
   if (output !== input) rt.run.gpuDrawCalls += at.materials.length
   return output
 }
 
 /** Whether a blendable draws over the display image of this image: the composition then writes the display colour. Only for a beauty image
- *  whose chain holds, after the tone mapping, a material the settings let draw and whose code has arrived, the passes ready to draw it. */
+ *  whose chain holds, after the tone mapping, a material the settings let draw whose program is usable, the passes ready to draw it. */
 export const displayBlendablesDrawn = (rt: WebgpuPagesRuntime) => {
   const chain = rt.context.effects?.blendables
   const { gpu } = rt
   return (
     !!chain?.size &&
     beautyImage(rt) &&
-    !!gpu.effects &&
     !!gpu.hdrView &&
     !!gpu.depthView &&
     materialsOn(rt) &&
@@ -200,7 +194,7 @@ function encodeReplacingTonemapper(
     source.extent,
     [output[0], output[1]],
   )
-  const drawn = at.effects.materials.apply(call, at.all)
+  const drawn = at.posts.apply(call, at.all)
   return drawn === source.view ? undefined : { view: drawn, draws: 1 }
 }
 
@@ -226,12 +220,12 @@ export function encodeDisplayBlendables(
     draws = replaced?.draws ?? 0
   if (at && rt.gpu.hdrView && rt.gpu.depthView) {
     const call = callOf(rt, encoder, location, at.materials, input, DISPLAY_FORMAT, size, size)
-    output = at.effects.materials.apply(call, at.all)
+    output = at.posts.apply(call, at.all)
     if (output !== input) draws += at.materials.length
   }
-  const effects = rt.gpu.effects
-  if (output === display || !effects) return 0
-  effects.materials.copyOnto(encoder, output, display, presentation, size[0], size[1])
+  const posts = rt.gpu.postMaterials
+  if (output === display || !posts) return 0
+  posts.copyOnto(encoder, output, display, presentation, size[0], size[1])
   return draws + 1
 }
 
