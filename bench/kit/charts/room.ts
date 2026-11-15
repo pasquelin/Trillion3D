@@ -5,18 +5,22 @@
  * the upper left, a white sky light, a neutral background, no sky drawn, a fixed exposure: an
  * automatic one would keep a history of its own. Its floor and wall cast nothing on what the charts
  * read. A chart keeps out of its world the passes that are not under test (`keepOut`, `keepFrom`).
+ * The car's street is this room made wide, its sun behind the car and a sky's blue behind all.
  */
 import type { ChartBox, ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
 
 /** Where the room's back wall stands, `wallZ` its front face's depth (metres, the room's back
  *  −z); its floor's `width` (x) and `depth` (z), and the wall's height; the length of the sun's
- *  contact shadow, a share of the screen's height (`contactShadowLength`, none by default). */
+ *  contact shadow, a share of the screen's height (`contactShadowLength`, none by default); where
+ *  the sun stands (`SUN_AT` by default) and the background's colour (a neutral grey by default). */
 interface RoomSize {
   wallZ: number
   width?: number
   depth?: number
   height?: number
   sunContact?: number
+  sunAt?: Vec3
+  background?: string
 }
 
 /** Where the room's sun stands, its light falling toward the origin: upper left, before the wall. */
@@ -57,27 +61,27 @@ export function keepOut(
   if (bloom !== undefined) world.bloom = { bloomQuality: bloom ? 'off' : null }
 }
 
-/** What a node is kept from, each a switch of its own: casting its shadow, its contact shadow,
- *  giving the surface cache its cards, standing in the distance fields, being seen by the
- *  reflections' captures and rays. */
-interface KeptFrom {
-  shadow?: boolean
-  contact?: boolean
-  cards?: boolean
-  fields?: boolean
-  reflections?: boolean
-}
+/** The switches by which a node takes part in the passes that light the room, by what a chart
+ *  keeps it from (`keepFrom`): casting its shadow, its contact shadow, giving the surface cache its
+ *  cards, standing in the distance fields, being seen by the reflections' captures and rays. */
+const SWITCHES = {
+  shadow: ['castShadow'],
+  contact: ['castContactShadow'],
+  cards: ['affectIndirectLighting'],
+  fields: ['affectDistanceFieldLighting'],
+  reflections: ['visibleInReflections', 'visibleInRayTracing'],
+} as const
+
+/** Every switch of `SWITCHES`: a node with each on takes part in every pass that lights the room. */
+export const LIGHTING_SWITCHES = Object.values(SWITCHES).flat()
+
+/** What a node is kept from (`SWITCHES`). */
+type KeptFrom = { [What in keyof typeof SWITCHES]?: boolean }
 
 /** Keeps `node` from what `kept` names. */
-export function keepFrom(
-  node: ChartNode,
-  { shadow, contact, cards, fields, reflections }: KeptFrom,
-) {
-  if (shadow) node.castShadow = false
-  if (contact) node.castContactShadow = false
-  if (cards) node.affectIndirectLighting = false
-  if (fields) node.affectDistanceFieldLighting = false
-  if (reflections) node.visibleInReflections = node.visibleInRayTracing = false
+export function keepFrom(node: ChartNode, kept: KeptFrom) {
+  for (const what of Object.keys(kept) as (keyof KeptFrom)[])
+    if (kept[what]) for (const name of SWITCHES[what]) node[name] = false
 }
 
 /** A box of `geometry` by its half sizes, as a `ChartBox` names them. */
@@ -101,11 +105,19 @@ export function pillar({ geometry, material, object }: ChartEngine, at: Vec3, ha
   return { node, box }
 }
 
-/** Builds the room in `world`; returns its floor and wall. */
+/** Builds the room in `world`; returns its floor, its wall and its sun. */
 export function room(
   world: Pick<ChartWorld, 'scene' | 'exposure'>,
   { geometry, light, material, math, object }: ChartEngine,
-  { wallZ, width = 16, depth = 14, height = 6, sunContact = 0 }: RoomSize,
+  {
+    wallZ,
+    width = 16,
+    depth = 14,
+    height = 6,
+    sunContact = 0,
+    sunAt = SUN_AT,
+    background = BACKGROUND,
+  }: RoomSize,
 ) {
   const floor = object.mesh(
     geometry.box(width, 0.2, depth),
@@ -117,20 +129,21 @@ export function room(
     material.meshStandard({ color: WALL, roughness: 0.9 }),
   )
   wall.position.set(0, height / 2, wallZ - 0.1)
-  world.scene.background = math.color(BACKGROUND)
+  const sun = light.directional({
+    color: '#ffffff',
+    intensity: 3,
+    castShadow: true,
+    position: [...sunAt],
+    contactShadowLength: sunContact,
+  })
+  world.scene.background = math.color(background)
   world.scene.sky = { atmosphere: false, sun: false, skyLight: false, clouds: false }
   world.exposure = 1
   world.scene.add(
     floor,
     wall,
-    light.directional({
-      color: '#ffffff',
-      intensity: 3,
-      castShadow: true,
-      position: [...SUN_AT],
-      contactShadowLength: sunContact,
-    }),
+    sun,
     light.hemisphere({ color: '#ffffff', groundColor: '#7a7a7a', intensity: 1 }),
   )
-  return { floor, wall }
+  return { floor, wall, sun }
 }
