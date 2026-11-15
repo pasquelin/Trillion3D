@@ -76,7 +76,7 @@ turn or scale it as any node.
 | `blendLayers(g, inputs, heights?)`                                    | Mixes one wire a layer in a material graph by the painted weights.                                    |
 | `physicalMaterial`, `setComponentPhysicalMaterial(x, z, material)`    | What quads no layer dominates are made of, terrain-wide and by component.                             |
 | `surfaceAt(x, z)`                                                     | The quad under a local point, the layer dominating it and what it is made of.                         |
-| `dispose()`                                                           | Lets every component go and leaves the world; `destroy()` leaves it alike.                            |
+| `dispose()`                                                           | Lets every component go and leaves the world, its grass ending with it; `destroy()` leaves it alike.  |
 
 A write outside the terrain, with values of another length, or with a height or an offset that is no
 finite number, is refused (`INVALID_TERRAIN`) and writes nothing; so are such heights at `create`.
