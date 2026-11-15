@@ -74,11 +74,11 @@ export function dfshProgramsReady(
   programs: DfshPrograms,
   settings: Pick<DfshSettings, 'compactTiles'>,
 ) {
-  const { cull, offsets } = programs.compute
   // Each asked, whatever the one before answers: they compile together. Asked at each image, it makes nothing.
-  let ready = cull.ask().ready
-  if (!programs.writeTiles.ask().ready) ready = false
-  if (!settings.compactTiles) return ready
-  if (!offsets.ask().ready) ready = false
-  return programs.countTiles.ask().ready && ready
+  const cull = programs.compute.cull.ask().ready
+  const write = programs.writeTiles.ask().ready
+  if (!settings.compactTiles) return cull && write
+  const offsets = programs.compute.offsets.ask().ready
+  const count = programs.countTiles.ask().ready
+  return cull && write && offsets && count
 }
