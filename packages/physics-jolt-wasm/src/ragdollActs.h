@@ -306,7 +306,8 @@
 //     `wallPush.turn` away.
 // 14. ON THE GROUND (`ragdollRise.cpp`, `ragdollCrawl.cpp`), a reaction after its fall has landed,
 //     through its joints' motors alone — each no stronger than its share of the body's weight on its
-//     bone's own length (`muscleFor`) — and what its hands, knees and feet press on the ground; no
+//     bone's own length (`muscleFor`), giving it within `muscle.give` of its target as a load borne
+//     (`bearLimb`) — and what its hands, knees and feet press on the ground; no
 //     hold, no push of its own; not at rest while it moves (`Acts::stirs`). RISE, an active body with
 //     two arms and two legs, stage by stage, each stage's pose eased in over `rise.pace` from where it
 //     stands, each limb's joints bearing `rise.strength` of its weight: TURN, on its back, over onto
