@@ -23,7 +23,7 @@ import { decalMasks, usableDecalProgram, type DecalProgram } from './decalProgra
 import { DECAL_GIVEN, DECAL_VIEW } from './decalWgsl.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
-import { viewGpu } from '../../frame/backend/state/view.ts'
+import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { drawnDecals } from './wanted.ts'
 
 /**
@@ -304,8 +304,7 @@ export function encodeDecalEmission(
  */
 export function releaseDecals(rt: WebgpuPagesRuntime) {
   emitting.delete(rt)
-  left.release(viewGpu(rt, rt.views.main))
-  for (const view of rt.views.persistent) left.release(viewGpu(rt, view))
+  releaseEveryView(rt, left.release)
   const byStore = rt.gpu.device ? states.get(rt.gpu.device) : undefined
   const store = rt.context.sceneDecals
   const gpu = store && byStore?.get(store)

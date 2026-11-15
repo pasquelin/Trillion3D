@@ -1,24 +1,20 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { viewGpu } from '../../frame/backend/state/view.ts'
+import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { subsurfaceStates } from './frame.ts'
 import { subsurfacePrograms } from './pipelines.ts'
 import { releasePixelKernels } from './debugPixel.ts'
 import { subsurfaceTexts, visualizePrograms } from './visualize.ts'
 
-/** A view's store of the scattering (`viewState`): what it holds for a view, and its release. */
+/** A view's store of the scattering (`viewState`): its release, whether it held a state. */
 interface ViewHeld {
-  get(gpu: { viewKey?: object }): unknown
-  release(gpu: { viewKey?: object }): void
+  release(gpu: { viewKey?: object }): boolean
 }
 
 /** What the view of `gpu` holds in `held`, let go; whether it held some. A view with no key of its
  *  own held none, and is given none. */
-function releaseHeld(held: ViewHeld, gpu: { viewKey?: object }) {
-  if (!gpu.viewKey || !held.get(gpu)) return false
-  held.release(gpu)
-  return true
-}
+const releaseHeld = (held: ViewHeld, gpu: { viewKey?: object }) =>
+  !!gpu.viewKey && held.release(gpu)
 
 /** What a device's programs are made once by (`oncePerDevice`): what it made, and its drop. */
 interface MadeOnce<T> {
@@ -57,9 +53,7 @@ export function releaseSubsurfaceView(gpu: { viewKey?: object }) {
  * by the first image that draws the pass once the module runs. Whether it held any.
  */
 export function releaseSubsurface(rt: WebgpuPagesRuntime) {
-  let held = releaseSubsurfaceView(rt.gpu)
-  held = releaseSubsurfaceView(viewGpu(rt, rt.views.main)) || held
-  for (const view of rt.views.persistent) held = releaseSubsurfaceView(viewGpu(rt, view)) || held
+  let held = releaseEveryView(rt, releaseSubsurfaceView)
   const device = rt.gpu.device
   if (!device) return held
   held = forgetMade(visualizePrograms, device, (made) => made.block) || held

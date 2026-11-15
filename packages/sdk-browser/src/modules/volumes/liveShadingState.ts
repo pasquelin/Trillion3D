@@ -37,7 +37,7 @@ import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { VoxelGrids } from './voxelGridShadows.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
-import { viewGpu } from '../../frame/backend/state/view.ts'
+import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -286,14 +286,12 @@ export function releaseViewVolumes(gpu: { viewKey?: object }, replaced = false) 
 }
 
 /** The volumes module stopped (`passSlot.release`, `./volumesCode.ts`): every view's volumes of the
- *  session `rt` released as a view's release does — the main view's and each drawn beside it
- *  (`viewGpu`) —, retired with the image that may still name them; then the scene's part dropped at
- *  once, its programs with it, and the session's read of the sparse volumes file let go
- *  (`SparseVolumesReader.forget`): a start reads and compiles all again, as if made then. Whether it
- *  held any. */
+ *  session `rt` released as a view's release does (`releaseEveryView`), retired with the image
+ *  that may still name them; then the scene's part dropped at once, its programs with it, and the
+ *  session's read of the sparse volumes file let go (`SparseVolumesReader.forget`): a start reads
+ *  and compiles all again, as if made then. Whether it held any. */
 export function releaseSessionVolumes(rt: WebgpuPagesRuntime) {
-  let held = releaseViewVolumes(viewGpu(rt, rt.views.main))
-  for (const view of rt.views.persistent) held = releaseViewVolumes(viewGpu(rt, view)) || held
+  let held = releaseEveryView(rt, releaseViewVolumes)
   const scene = scenes.get(rt)
   if (scene) {
     scene.closed = true
