@@ -205,20 +205,6 @@ function takeGiven(
   browser.count = 0
 }
 
-/** Another display (`reset`): the frames' window restarted (the caller's count of it set to none),
- *  the refresh held until a new one is found. */
-function restart(
-  at: { last: number; seen: boolean },
-  browser: { last: number; count: number },
-  clock: { cadence: number; vsync: number; settled: boolean },
-) {
-  at.last = browser.last = Number.NaN
-  at.seen = false
-  browser.count = 0
-  clock.cadence = clock.vsync = Number.NaN
-  clock.settled = false
-}
-
 /**
  * The display's refresh interval, measured on the vsync grid rAF timestamps land on: the
  * longest period nine in ten of the last second's frame intervals are a whole number of, from a
@@ -281,8 +267,11 @@ export function createRefreshClock(fallback: number) {
     settled: false,
     /** Another display: the window restarts, the refresh held until a new one is found. */
     reset() {
-      restart(at, browser, clock)
-      count = 0
+      at.last = browser.last = Number.NaN
+      at.seen = false
+      count = browser.count = 0
+      clock.cadence = clock.vsync = Number.NaN
+      clock.settled = false
     },
     /** A display frame the browser gave the page at `now`, ms, drawn or not, the last frame's
      *  script `cpu` ms: a gap off the refresh joins the run of them — another run where it strays
