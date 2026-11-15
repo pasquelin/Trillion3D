@@ -71,3 +71,23 @@ test('a lane made again once its idle hold let the last go is sent each card aga
       releasePageIntegration()
     }
   }))
+
+// Behaviour: the cards forgotten while a lane serves, the lane is sent each card again: an address
+// asked without its card is planned by none, nothing sent, and with it by the lane. Mutant: the
+// lane's table kept at a forget asks the lane, which let the card go.
+test('the cards forgotten while a lane serves, the lane is sent each card again', () =>
+  withNodeWorkerShim(RunnerWorker, async () => {
+    try {
+      const url = 'host:lane forgotten',
+        specs = Int32Array.from([0, 1, 7])
+      assert.equal((await laneSent(url, specs))?.count, 1, 'planned by the lane, its card sent')
+      assert.equal((await planArrival(url, 3, undefined))?.count, 1, 'from the card it keeps')
+      forgetPageIntegrationCards()
+      assert.equal(planArrival(url, 3, undefined), undefined, 'no card known: nothing sent')
+      const before = pageIntegrationStats().offThread ?? 0
+      assert.equal((await planArrival(url, 3, specs))?.count, 1, 'its card sent again')
+      assert.equal(pageIntegrationStats().offThread, before + 1, 'planned by the lane')
+    } finally {
+      releasePageIntegration()
+    }
+  }))
