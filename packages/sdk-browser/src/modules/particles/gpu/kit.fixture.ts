@@ -1,8 +1,11 @@
 /**
  * The particles' GPU part's kit: what the tests, the fixtures, the fake device and the GPU proofs
  * outside the module read of the step and the draw — their shaders and words, the arenas' layout,
- * the renderer made alone, a step run and a batched world. Test code (`*.fixture.ts`): only a test,
- * a fixture, `bench/`, `scripts/` or `tests/` may import it (`check:module-borders`).
+ * the renderer made alone and a step run. The fake device's own files read it (`fakePoolSorts.ts`,
+ * `fakeParticleStep.ts`, `fakeParticleSort.ts`): nothing it re-exports reaches the whole device
+ * (`tests/kit/fakeDevice/fakeDevice.ts`), which loads the SDK's module — the batched world, which
+ * runs on it, is the module's root kit's. Test code (`*.fixture.ts`): only a test, a fixture,
+ * `bench/`, `scripts/` or `tests/` may import it (`check:module-borders`).
  */
 export { createWebgpuParticles } from './webgpuParticles.ts'
 export {
@@ -26,4 +29,3 @@ export { PARTICLE_BYTES, partialsAt, SET_ARGS_FIRST, setArgsAt } from './arena.t
 export { slotsOf } from './arenas.ts'
 export { WORDS_PAST } from './stepGroups.ts'
 export { stepRun, structOf } from './stepRun.fixture.ts'
-export { BATCHED, instancesOf, placeOf } from './batchedWorld.fixture.ts'
