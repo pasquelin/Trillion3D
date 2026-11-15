@@ -14,7 +14,8 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
  * A refusal is not kept for the session: the next ask starts a new round, once the longest wait
  * of the HTTP loader (`RETRY_AFTER_CAP_MS`) has passed since it on the engine's one CPU clock
  * (`../../diagnostic/time/stopwatch.ts`). `get` starts the import and
- * answers the module once it has arrived, `undefined` until then; `arrived` says it has;
+ * answers the module once it has arrived, `undefined` until then; `held` answers it the same and
+ * starts nothing, for a reader that must never fetch it; `arrived` says it has;
  * `settled` answers the round in flight — one promise for the whole round, never rejected — and
  * `load` waits for the module itself, refused as the round was. A frame never reads a module that
  * has not arrived: what uses it waits for it first (`families.ts`).
@@ -62,6 +63,8 @@ export function onDemand<M>(
       if (module === undefined) void start()
       return module
     },
+    /** The module once it arrived, `undefined` before: no import started. */
+    held: (): M | undefined => module,
     /** Whether the module is here. */
     arrived: false,
     settled: () => loading ?? Promise.resolve(),
