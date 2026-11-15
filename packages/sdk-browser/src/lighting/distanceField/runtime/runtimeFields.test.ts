@@ -8,7 +8,10 @@ import {
   prepareDistanceField,
 } from '../../../../../sdk-core/src/lighting/distanceFieldBuild.ts'
 import { soupIndices } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { distanceFieldsSettled } from '../frame.ts'
 import { createRuntimeFields, type RuntimeFieldTasks } from './runtimeFields.ts'
+import { createImagePace } from './voxelKernel.ts'
 
 /** A tetrahedron of `size` metres, four triangles wound outward. */
 function tetrahedron(size: number) {
@@ -113,6 +116,47 @@ test('disposed, the fields queued are not built', async () => {
   fields.dispose()
   await settle()
   assert.equal(built, 0)
+})
+
+// A barrier's wait (`distanceFieldsSettled`, the flush's): the step a build takes lands before it ends, so a world flushed after each
+// image builds its fields in the same images whatever its workers took (#1598). Mutant: `distanceFieldsSettled` answering `undefined`
+// whatever is queued, red: the barrier ends with the plan in flight.
+test('a barrier waits for the step a build takes — its plan, its chunk, its assembly —, never for an image', async () => {
+  const pace = createImagePace(() => 0)
+  const tasks = tasksIn()
+  let plan!: () => void
+  const late: RuntimeFieldTasks = {
+    ...tasks,
+    plan: (positions, doubleSided) =>
+      new Promise((done) => {
+        plan = () => done(tasks.plan(positions, doubleSided))
+      }),
+  }
+  const paced: VoxelKernel = async (job, land) => {
+    await pace.turn()
+    return dropping(job, land)
+  }
+  const runtime = createRuntimeFields(() => paced, late, assert.ifError)
+  const rt = { distanceFields: { runtime, pace } } as unknown as WebgpuPagesRuntime
+  assert.equal(distanceFieldsSettled(rt), undefined, 'none queued, none waited for')
+  runtime.fieldOf(
+    root(rayTracingTreeOf(...(Object.values(tetrahedron(1)) as [number[], number[]]))!),
+  )
+  const seen: string[] = []
+  void distanceFieldsSettled(rt)!.then(() => seen.push('planned'))
+  await settle()
+  assert.deepEqual(seen, [], 'its plan in flight')
+  plan()
+  await settle()
+  assert.deepEqual(seen, ['planned'], 'planned, it waits for an image')
+  void distanceFieldsSettled(rt)!.then(() => seen.push('waiting'))
+  await settle()
+  assert.deepEqual(seen, ['planned', 'waiting'], 'at once while it waits')
+  pace.submitted()
+  await distanceFieldsSettled(rt)
+  assert.equal(runtime.version, 1, 'its chunk and its assembly landed')
+  assert.equal(runtime.building, false)
+  assert.equal(distanceFieldsSettled(rt), undefined)
 })
 
 test("the material's two-sidedness reaches both CPU halves of the build", async () => {
