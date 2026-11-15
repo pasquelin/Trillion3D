@@ -4,7 +4,7 @@ import { createWorldRaycast } from './raycast.ts'
 import type { Engine } from '../engine/types.ts'
 import type { EngineHit, RayFilter, RayReach, RootTarget } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
-import type { Guides } from '../../modules/guides/guideSet.ts'
+import type { Guides } from '../../modules/guides/engine.ts'
 
 /** A world's raycast over an engine that records what it is asked and answers `answer` (none by
  *  default), its scene holding the loaded `models`, its guides `guides`; no engine at all when

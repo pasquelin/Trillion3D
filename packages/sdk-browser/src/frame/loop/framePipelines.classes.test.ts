@@ -9,7 +9,7 @@ import {
   swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
 import { ensureGpuRaster } from '../render/encodeVisSetup.ts'
-import { createGuideSet } from '../../modules/guides/guideSet.ts'
+import { createGuideSet } from '../../modules/guides/engine.ts'
 import { noteClass } from '../../gpu/core/presentClasses.ts'
 import { NO_RASTERS, graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

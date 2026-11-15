@@ -1,9 +1,12 @@
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { GuideIntersection } from '../../api/query/types.ts'
-import type { GuidePicked } from '../../modules/guides/guidePick.ts'
-import type { PickView } from '../../modules/guides/guidePickView.ts'
-import { guidesHeld, type Guides } from '../../modules/guides/guideSet.ts'
+import {
+  guidesHeld,
+  type GuidePicked,
+  type Guides,
+  type PickView,
+} from '../../modules/guides/engine.ts'
 import { families } from '../host/families.ts'
 import type { CanvasPoint, Eye, RaycastOptions } from './raycast.ts'
 import { drawnRect } from './viewRect.ts'
