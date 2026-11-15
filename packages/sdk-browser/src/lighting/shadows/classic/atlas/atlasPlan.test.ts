@@ -6,11 +6,11 @@ import {
   atlasTileAt,
   createAtlasPlan,
   localTileSide,
-  planAtlas,
   tileSide,
   ATLAS_MAP_WORDS,
   ATLAS_TILE_NO_DYNAMIC,
 } from './atlasPlan.ts'
+import { planAtlas } from './atlasPlan.fixture.ts'
 import { VSM_PAGE_TEXELS } from '../../vsm/constants.ts'
 
 const tile = (words: Uint32Array, id: number) => {

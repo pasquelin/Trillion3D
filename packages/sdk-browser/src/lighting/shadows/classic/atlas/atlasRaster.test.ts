@@ -11,7 +11,7 @@ import { sunSet } from '../../vsm/traversal/traversal.fixture.ts'
 import { encodeVsmRender } from '../../vsm/render/renderPass.ts'
 import { vsmRenderTiersDrawn } from '../../vsm/render/renderParamsWgsl.ts'
 import { pipelinesSettled } from '../../../deferred/compileLedger.ts'
-import { planAtlas } from './atlasPlan.ts'
+import { planAtlas } from './atlasPlan.fixture.ts'
 import {
   ATLAS_BIN_COUNT_ENTRY,
   ATLAS_BIN_OFFSETS_ENTRY,

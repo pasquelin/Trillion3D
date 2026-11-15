@@ -374,7 +374,7 @@ export interface VsmMarkingFrame {
   dense?: {
     readonly words: Uint32Array<ArrayBuffer>
     readonly count: number
-    /** The atlas buffer's words a map has (`planAtlas`), written to the buffer each frame. */
+    /** The atlas buffer's words a map has (`planAtlasIn`), written to the buffer each frame. */
     readonly atlas: AtlasPlan
   }
   /** Whether the compute throttle runs this frame: the programs that read each map's own bias. */

@@ -1,4 +1,3 @@
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { LIGHT_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
 import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
 
@@ -65,7 +64,7 @@ export const createViewCascades = (): Written<ViewCascadeSettings> => ({
  * static one — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of
  * its distance-field cascade where the view draws one past them (`field.reach`, centimetres, its distance scaled by the view's; 0 for none).
  * The depth it starts at and the one it ends at, centimetres, into `into`; equal where it has none (a fraction of 0, or no reach). Handed the
- * reach in a record, the cascades' distance (`cascadeDistance`'s rule: there are cascades, so the view allows some) and the clamp worked
+ * reach in a record, the cascades' distance (`cascadeCount`'s rule: there are cascades, so the view allows some) and the clamp worked
  * here — a number handed to or back from a call the optimiser leaves in place is boxed.
  */
 export function shadowFadeoutOf(
@@ -86,14 +85,11 @@ export function shadowFadeoutOf(
   return into
 }
 
-/** The distance the cascades reach: the sun's, scaled by the view's (0 to 2); 0 where the view allows no cascade. */
-export const cascadeDistance = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
-  !(view.maxCascades > 0) ? 0 : sun.distance * clamp(view.distanceScale, 0, 2)
-
 /** How many cascades the sun is drawn in: its own count held to the view's, none where the distance is 0. A 32-bit integer, handed
- *  back as one: a count worked as a double would be boxed where the call is left in place. */
+ *  back as one: a count worked as a double would be boxed where the call is left in place. The distance the cascades reach is the
+ *  sun's scaled by the view's (0 to 2), 0 where the view allows no cascade: the rule its readers work in place (`writeSplits`,
+ *  `shadowFadeoutOf`, `fieldCascade`, `writeClassicView`), a distance handed back from a call left in place being boxed. */
 export const cascadeCount = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
-  // `cascadeDistance(sun, view) > 0` and the clamp, worked here: a distance handed back from a call left in place is boxed.
   view.maxCascades > 0 && sun.distance * Math.min(2, Math.max(0, view.distanceScale)) > 0
     ? Math.min(Math.trunc(view.maxCascades), Math.max(0, Math.trunc(sun.cascades) || 0)) | 0
     : 0
@@ -103,7 +99,7 @@ const splits = new Float64Array(3)
 
 /**
  * Where splits `index - 1`, `index` and `index + 1` of the `count` cascades lie, into `splits`: 0 is the view's near plane, `count` the end of
- * the last cascade, a split the near plane carried toward the cascades' distance (`cascadeDistance`) by the share of the cascades' sizes before
+ * the last cascade, a split the near plane carried toward the cascades' distance (`cascadeCount`'s rule) by the share of the cascades' sizes before
  * it (`accumulatedScale`'s rule: each `exponent` times the one before; none before the first). Worked in this one loop, the three at once:
  * a distance or a share handed back from a call the optimiser leaves in place is boxed.
  */
@@ -205,7 +201,7 @@ export function cascadeSphere(
   return cascadeSphereIn(sphereRange, sphereTan, into)
 }
 
-/** The range and the tangents `cascadeSphere` and `cascadeSphereOf` hand on, written at each call. */
+/** The range and the tangents `cascadeSphere` hands on, written at each call. */
 const sphereRange = { near: 0, far: 0 }
 const sphereTan = { tanX: 0, tanY: 0 }
 
@@ -239,23 +235,9 @@ export function cascadeSphereIn(
   return into
 }
 
-/** The bounding sphere of cascade `index` of `sun` seen by `view` (`tanX`, `tanY` the tangents of the view's half fields): its centre's depth along the view axis and its radius,
- *  written into `into`, the cascade's range into `range`. */
-export function cascadeSphereOf(
-  sun: SunCascadeSettings,
-  view: ViewCascadeSettings,
-  index: number,
-  tanX: number,
-  tanY: number,
-  into = new CascadeSphere(),
-  range = createCascadeRange(),
-) {
-  sphereTan.tanX = tanX
-  sphereTan.tanY = tanY
-  return cascadeSphereAt(sun, view, index, sphereTan, into, range)
-}
-
-/** `cascadeSphereOf` of a view of tangents `tan`, handed as their record: what a frame asks for each cascade, with nothing boxed. */
+/** The bounding sphere of cascade `index` of `sun` seen by a view of tangents `tan` (those of its half fields), handed as their record:
+ *  its centre's depth along the view axis and its radius, written into `into`, the cascade's range into `range`. What a frame asks for
+ *  each cascade, with nothing boxed. */
 export function cascadeSphereAt(
   sun: SunCascadeSettings,
   view: ViewCascadeSettings,
