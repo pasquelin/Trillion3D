@@ -263,5 +263,5 @@ export function renumberHeld(owner: object, map: RankMap) {
   for (const renumber of holders.get(owner)?.values() ?? []) renumber(map)
 }
 
-/** The names of the tables that hold `owner`'s ranks. */
+/** @internal The names of the tables that hold `owner`'s ranks. */
 export const ranksHeldBy = (owner: object) => [...(holders.get(owner)?.keys() ?? [])]

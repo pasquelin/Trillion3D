@@ -258,7 +258,8 @@ const setLayer = (s: Detector, r: number, layer: number, changed: Changed) => {
 }
 
 /** What looking at a placement costs a flush (`FLUSH_COST`): a face placed one, a face walked (`neighbours`) this many more —
- *  measured, some 0.6 µs a face placed (alone in its plane: one probe, no walk) and 2.5 µs more a face walked. */
+ *  measured, some 0.6 µs a face placed (alone in its plane: one probe, no walk) and 2.5 µs more a face walked.
+ *  @internal */
 export const WALKED_FACE = 4
 
 /** Placement `r` looked at again: those above it before queued — none to look for when no placement was found above it since
@@ -330,7 +331,8 @@ function findLayer(s: Detector, r: number, changed: Changed, out: CoplanarFlush)
 /** What a flush spends at most (`WALKED_FACE`), some 0.4 ms, the placements at rest looked at first, the others at the next
  *  flushes: a placement or a move is looked at the image it comes in, and a crowd of bodies moving at once — ten thousand
  *  crates falling — costs an image some hundred microseconds, never the crowd. One placement is always looked at, whatever its
- *  faces. The layers do not hang on which flush looks at a placement: every order of arrival gives the same. */
+ *  faces. The layers do not hang on which flush looks at a placement: every order of arrival gives the same.
+ *  @internal */
 export const FLUSH_COST = 768
 
 /** The marked placements looked at again until `FLUSH_COST` is spent — those that kept their pose since the flush before

@@ -55,7 +55,7 @@ export interface HairBinned {
 }
 
 /** The buffers of the compute raster for `geometry`; the compacted tiles' segments only where the plan compacts. */
-export const allocateBinned = (
+const allocateBinned = (
   allocator: ResourceAllocator,
   geometry: HairRasterGeometry,
   plan: HairRasterPlan,

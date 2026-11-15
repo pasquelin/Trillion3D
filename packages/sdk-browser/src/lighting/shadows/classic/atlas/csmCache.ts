@@ -204,7 +204,7 @@ function refreshRecord(
       record.seen.set(roots.objectAt(rank), record.generation)
 }
 
-/** The cascades whose pages are not carried over this frame (`planCascadeCaches`): their first `count` of `ranks`, written again at each call. */
+/** @internal The cascades whose pages are not carried over this frame (`planCascadeCaches`): their first `count` of `ranks`, written again at each call. */
 export interface CascadeDrops {
   readonly ranks: number[]
   count: number

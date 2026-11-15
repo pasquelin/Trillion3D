@@ -45,7 +45,7 @@ export const paddedPageBytes = (page: Pick<PageRec, 'geometryPage' | 'array' | '
   alignUp(storedPageBytes(page), 4)
 
 /** The corners a page draws: its geometry page's indices, else three a triangle. */
-export const pageCorners = (page: Pick<PageRec, 'geometryPage' | 'triangles'>) =>
+const pageCorners = (page: Pick<PageRec, 'geometryPage' | 'triangles'>) =>
   page.geometryPage ? page.geometryPage.indexCount : page.triangles * 3
 
 /** Why `page` cannot be drawn: wider than a visibility identifier addresses

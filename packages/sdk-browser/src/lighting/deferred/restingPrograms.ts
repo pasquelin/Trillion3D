@@ -1,6 +1,7 @@
 /** How many binds a lit program the lighting no longer lends keeps its groups: past one view's
  *  frame and the next, so that the views of a page that share the lighting, each lit by a program
- *  of its own, keep theirs. */
+ *  of its own, keep theirs.
+ *  @internal */
 export const RESTING_BINDS = 8
 
 /**

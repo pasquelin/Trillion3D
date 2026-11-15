@@ -30,7 +30,8 @@ export interface SunCascades {
 }
 
 /** The share of `count` levels' span, each `exponent` times the one before, that lies before level
- *  `index` (0 for the first). */
+ *  `index` (0 for the first).
+ *  @internal */
 export function accumulatedScale(exponent: number, index: number, count: number) {
   if (index <= 0) return 0
   let size = 1,

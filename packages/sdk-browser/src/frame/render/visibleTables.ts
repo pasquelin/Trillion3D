@@ -36,7 +36,8 @@ const CLUSTER_MAX_CORNERS = 3 * DAG_CLUSTER_TRIANGLES
 
 /** The ceiling of every page draw: the widest page the catalogue `census` holds — at the open its
  *  own, a DAG cache's widest cluster at least —, raised by a wider page joining the session
- *  (`growCatalogue`, `describePageSlots`), the bins made again for it. */
+ *  (`growCatalogue`, `describePageSlots`), the bins made again for it.
+ *  @internal */
 export const drawCorners = (census: { maxCorners: number }) =>
   Math.max(census.maxCorners, CLUSTER_MAX_CORNERS)
 

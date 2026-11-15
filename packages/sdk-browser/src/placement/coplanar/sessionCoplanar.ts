@@ -58,7 +58,7 @@ const drawnOver = (root: Roots[number] | undefined) =>
  * clusters on the layers the compiler stacked its surfaces to; lines take the deepest layer a face is drawn on, placed or
  * compiled (`drawnOver`, `compiled`), their own lifting them over every face.
  */
-export function createSessionCoplanar(rt: WebgpuPagesRuntime) {
+function createSessionCoplanar(rt: WebgpuPagesRuntime) {
   let layers: CoplanarLayers = createCoplanarLayers(sourceOf(rt))
   let known = 0,
     compiled = 0

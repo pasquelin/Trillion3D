@@ -62,7 +62,7 @@ export type Phase = {
  *  resources the collector let go are dropped from the count's watch (`reachable`) before the heap
  *  is read, so the proof's own instrument keeps none of them; the heap is read before the counts,
  *  which the reading then holds. */
-export async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
+async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
   await new Promise((done) => setTimeout(done, REST_MS))
   await counter.settled()
   await collectUntil(() => counter.reachable() === 0)
