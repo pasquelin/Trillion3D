@@ -86,13 +86,16 @@ export function createSwitchWarmth(actor: Uint8Array, cells: number) {
     firstImageShown() {
       initial = false
     },
-    /** A load blocks on slow streaming (`on`), or blocks no more; whether that moved. */
-    blockingLoad: (on: boolean) => setFlag(blocking, on),
+    /** A load blocks on slow streaming (`on`), or blocks no more. */
+    blockingLoad(on: boolean) {
+      blocking.on = on
+    },
     /** The HLOD actors are on, or off; whether that moved. */
     hlodEnabled: (on: boolean) => setFlag(hlod, on),
     /** The cells are activated (`on`), or loaded and not activated; whether that moved. */
     activated: (on: boolean) => setFlag(active, on),
-    /** Whether a load blocks on slow streaming: no HLOD cell turns visible then. */
+    /** Whether a load blocks on slow streaming: no switch waits on a warm-up then, and no cell
+     *  file shows but those the load waits for. */
     get blocking() {
       return blocking.on
     },

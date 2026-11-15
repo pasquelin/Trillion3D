@@ -183,7 +183,9 @@ function childLeaving(s: Follow, base: number, cell: number) {
  *  loaded and warmed up — the visible it was, otherwise. A swap is one image for both sides: a cell
  *  shows once its parent, wished, has shown, and hides once its children wished no more have hidden,
  *  so its parent's actor never stands over what it draws, nor its own over its children's. A parent
- *  wished no more stays as it is, its actor drawn over a child still wished (`writeState`). */
+ *  wished no more stays as it is, its actor drawn over a child still wished (`writeState`). While a
+ *  load blocks on slow streaming, the cells swap as they load, no warm-up waited for: the first
+ *  image after it draws what the load waited for. */
 function nextVisible(s: Follow, at: number, wished: boolean) {
   const cell = at % s.world.cells,
     base = at - cell
@@ -195,7 +197,6 @@ function nextVisible(s: Follow, at: number, wished: boolean) {
   if (
     wished &&
     !parentPending(s, base, cell) &&
-    !s.warmth.blocking &&
     s.ready.loaded(base, cell) &&
     s.ready.warmedIn(base, cell)
   )

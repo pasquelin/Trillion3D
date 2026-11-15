@@ -3,13 +3,14 @@
  * wished and waited for, is not visible and has an actor drawn over it — the distance rule's own,
  * built and resident (`worldReady.ts`, `actorOver`) —, which stands for every file of the cell: the
  * file shows in the sync its cell turns visible (`worldFollow.ts`), its area drawn by that actor
- * meanwhile (`fileHeld`). The rule holds both ways: a file shown before that actor came — its
+ * meanwhile. The rule holds both ways: a file shown before that actor came — its
  * roots landing after the file's, the HLOD actors on again — is hidden again in the sync it comes;
  * so every file shown in a cell that waits is asked again at each sync (`FILE_HOLD.watched`). And,
  * while a load blocks on slow streaming, a file not shown yet the load does not wait for. A load
- * never waits for a file held under an actor (`../../partition/slowStreaming.ts`): its area is
- * drawn, and its cell, which no block lets turn visible, would hold the images back for good.
- * Where no actor is drawn over its cell, a file loaded shows: held, nothing would draw there.
+ * waits for a file held under an actor as for any file not shown
+ * (`../../partition/slowStreaming.ts`): the cells swap during the block, the file shows with its
+ * cell, and the first image after the block draws its sources, not that actor. Where no actor is
+ * drawn over its cell, a file loaded shows: held, nothing would draw there.
  *
  * Cost: O(levels of the chain) per file asked.
  */
@@ -41,10 +42,9 @@ export function heldBack(s: Follow, g: number, shown: boolean) {
   return at >= 0 && s.unshown.has(at) ? FILE_HOLD.watched : FILE_HOLD.shows
 }
 
-/** Whether the file in slot `g` (-1 for none) of `s`'s files is loaded and held back under the
- *  actor drawn over its HLOD 0 cell, which draws its area. */
-export const fileHeld = (s: Follow, g: number) =>
-  g >= 0 && s.files.pending(g) && underActor(s, s.files.cellOf(g))
+/** Whether the file in slot `g` of `s`'s files is loaded and held back under the actor drawn over
+ *  its HLOD 0 cell, which draws its area. */
+const fileHeld = (s: Follow, g: number) => s.files.pending(g) && underActor(s, s.files.cellOf(g))
 
 /** Each placement of a file of `s` held back under an actor, as it stands, told to `visit`: what
  *  asks its pages while it waits for its cell, so that its sources show fine at the swap

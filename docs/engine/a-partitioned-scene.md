@@ -77,13 +77,14 @@ while its cell is visible and the cell it stands for is not.
 
 A main grid compiled to block on slow streaming (`blockOnSlowStreaming`,
 [COMPILER.md](../COMPILER.md)) waits for near cells after the first image
-(`geometry/partition/slowStreaming.ts`): a wished unshown cell file — not held under an actor, whose
-area is drawn — blocks when its ratio (square
+(`geometry/partition/slowStreaming.ts`): a wished unshown cell file — one held under an actor too —
+blocks when its ratio (square
 grid: content distance from eye less half side over grid loading range; loose grid: distance to
 streamed bounds over view radius) is at most 0 or under `worldStreamingBlockOnSlowStreamingRatio`; a
 view radius under 10⁻¹⁰ m blocks nothing. While one blocks, no image is presented; every wished cell
-loads at once, no HLOD cell turns visible, no other file shows — nor one held under an actor —, no
-switch waits on a warm-up. HLOD
+loads at once, the HLOD cells swap as they load, no switch waits on a warm-up, no other file shows
+(a held one shows with its cell): the first image after the block draws the sources of the files
+it waited for. HLOD
 grids never block. With `hlodEnabled` off: no HLOD cell held or told, none draws its actor or HLOD
 0 actor, every cell file streams on its own main grid alone.
 
