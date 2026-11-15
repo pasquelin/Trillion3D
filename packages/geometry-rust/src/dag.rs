@@ -72,11 +72,11 @@ impl DagStrategy {
 /// groups keeps (`SolveRules`), and whether a triangle two of whose corners lie within
 /// `simplify::NEAR_POINTS` of each other is dropped before anything (`drop_near_collapsed`, the
 /// default `DEFAULT_DROP_NEAR_COLLAPSED`), or only one two of whose corners are one point, and how
-/// the source is read — its frames rebuilt, its skinned weld (`input`, `InputRules`), and the box
-/// each of the source's pieces reads the border a cut made of the mesh on, which stays where it is
-/// at every level (`border::cut_border`; `pieces`: the end of each one's triangles among the
-/// source's, in order — each object a merged mesh places —; none, the whole mesh one piece); the
-/// defaults for a strategy alone.
+/// the source is read — its frames rebuilt, its skinned weld (`input`, `InputRules`), and the
+/// pieces whose own boxes, beside the mesh's, the border a cut made of the mesh is read on, which
+/// stays where it is at every level (`border::cut_border`, a piece's box where it spans enough of
+/// the mesh; `pieces`: the end of each one's triangles among the source's, in order — each object a
+/// merged mesh places —; none, the whole mesh one piece); the defaults for a strategy alone.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DagSettings<'a> {
     pub strategy: DagStrategy,

@@ -145,3 +145,48 @@ fn a_fold_laid_on_the_cut_keeps_its_border_and_a_pane_apart_stays_free() {
         assert!(!cut.contains(&key(v)), "the pane's vertex {v}");
     }
 }
+
+// Behaviour: a merged mesh — a sheet of a hundred small tiles, each its own piece, and a bush of
+// cards standing on it, apart, one piece — keeps the border a cut made on the mesh's box, the
+// sheet's rim, every position of it, and none on the own box of a piece far smaller than the mesh:
+// neither the tiles' sides nor the bush's outer cards, which a merged world of bushes would hold at
+// every level, the coarsest drawing them all. Mutants: the mesh's box left out (`Boxes::on`) frees
+// the rim; a piece deep across its own largest side, not the mesh's (`Faces::of_box`), cuts the
+// bush's outer cards; each fails this.
+#[test]
+fn a_merged_mesh_keeps_the_cut_on_its_box_and_none_on_its_small_pieces() {
+    let n = 40;
+    let (mut positions, mut indices) = grid(n);
+    // Each block of 4 × 4 quads its own piece, by its triangles' centres.
+    let mut pieces: Vec<u32> = (indices.as_chunks::<3>().0.iter())
+        .map(|t| {
+            let [a, b, c] = t.map(|v| v as usize * 3);
+            let centre = |k: usize| (positions[a + k] + positions[b + k] + positions[c + k]) / 3.0;
+            (centre(0) / 4.0) as u32 + 10 * (centre(1) / 4.0) as u32
+        })
+        .collect();
+    let on_rim = |v: usize| {
+        let (x, y) = (positions[v * 3], positions[v * 3 + 1]);
+        x == 0.0 || y == 0.0 || x == n as f32 || y == n as f32
+    };
+    let rim: BTreeSet<[u32; 3]> = (0..positions.len() / 3)
+        .filter(|&v| on_rim(v))
+        .map(|v| position_key(&positions, v as u32))
+        .collect();
+    assert_eq!(rim.len(), 4 * n, "the sheet's rim");
+    for card in 0..6u32 {
+        let first = (positions.len() / 3) as u32;
+        let side = 0.2 + 0.04 * card as f32;
+        let (sin, cos) = (card as f32 * 2.4).sin_cos();
+        let (low, reach) = (-0.9 + 0.3 * card as f32, 0.2 * (card % 3) as f32);
+        for (u, v) in [(0.0, 0.0), (side, 0.0), (side, side), (0.0, side)] {
+            positions.extend([20.0 + cos * (reach + u), 20.0 + sin * (reach + u), low + v]);
+        }
+        indices.extend([first, first + 1, first + 2, first, first + 2, first + 3]);
+        pieces.extend([100, 100]);
+    }
+    let cut: BTreeSet<[u32; 3]> = cut_border(&positions, &indices, &pieces)
+        .into_iter()
+        .collect();
+    assert_eq!(cut, rim, "the cut is the sheet's rim alone");
+}
