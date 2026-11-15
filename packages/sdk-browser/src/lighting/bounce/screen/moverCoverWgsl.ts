@@ -7,8 +7,10 @@ import { spMoverBoxes } from './moverBoxWgsl.ts'
 
 /** The sub-directions a side of a texel the cover is sampled by, fixed: four by four, sixteen a texel. */
 const COVER_SIDE = 4
-/** How far past its corners a texel's cone reaches, as a share of the widest angle to them: its edges bow out between its corners. */
-const COVER_MARGIN = 1.25
+/** How far past its corners a texel's cone reaches, as a share of the widest angle to them: its edges bow out between its corners, and a ray
+ *  lands in a texel by the tile's blue noise up to a texel from its own — a texel a box comes this near keeps its still track as it was
+ *  (`spLevelTexel`), the mover's light never in it. */
+const COVER_MARGIN = 2.5
 
 /**
  * WHAT THE MOVERS' BOXES COVER OF A PROBE'S DIRECTIONS (#1598), a closed form of the boxes and the texel, the same whatever the rays drew:

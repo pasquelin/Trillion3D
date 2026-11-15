@@ -67,27 +67,47 @@ fn spLevelMeasured(index:u32)->bool{
 }`,
   )
 
+/** The images the still track of a direction holds at most (`spLevelFollow`): what a direction a mover comes to cover hides is its still light of
+ *  these last images, its rays' draw over them, never one image's ray. A whole number the history's word keeps in three bits. */
+const SP_TRACK_IMAGES = 7
+
 /**
  * THE LEVEL A PROBE MEASURES, a texel at a time (`spLevelTexel`, the temporal filter of the probes' entry `levelTexel`, once the filter wrote
- * its texels; `levels` this turn's records, `movers` the clusters, `light` the movers' light). Of a texel some box covers (`spMoverCover`), the
- * share it covers is the closed form of the box and the texel's fixed sub-directions — the same every image, whatever few rays met the
- * mover —; the mover's light is what its face shows every probe that met it this image; the background is the probe history's:
- * `spLevelBackground`, the mean of the last image's probes on its plane round where it stood whose texel's hit lay outside the boxes' span
- * there (what stood behind or before the mover: `spCoverSpan`, a step of the code and a twentieth either side), with the farthest of their
- * codes; where none did — no history, or every one saw the mover itself, as at the image it starts — the probe's light of its rays that met
- * no mover (its record's `still`), the code 255. A sub-direction counts where its box lies before the background's hit (a still wall before
- * the mover hides it). What the texel shows less that background, along the normal, is added to the probe's light gained or lost
- * (`spLevelAdd`, `spLevelFixed`: a texel's share of the sphere, in `SP_LEVEL_ONE`-ths of the brightest ray). The program that names it
- * declares the probes' history (`historyRadiance`), its plane test (`spHistoryOnPlane`) and the probes' records (`spProbeOrDead`).
+ * its texels; `levels` this turn's records, `movers` the clusters, `light` the movers' light), and the STILL TRACK of each of its directions.
+ *
+ * - THE STILL TRACK (`spLevelTrack`): what the probes' radiance history holds of a direction of a probe that measures — the still light the
+ *   direction showed over its last images, a mean of the last image's probes on its plane round where it stood (`spHistoryTile`), the fewest
+ *   images they hold (`SP_TRACK_IMAGES` at most) and the farthest code of their hit. A direction no box comes near follows its fresh light, a
+ *   share of one over the images held where a ray of this image fell in it (`spLevelFollow`), its words as the history keeps them
+ *   (`spMovingWord`); a direction a box comes near (`spCoverCandidates`: its cone reaches the box's sphere within two and a half times its
+ *   own reach — a ray lands in a texel by the tile's blue noise, a texel from its own) keeps its track as it was, the mover's light never in
+ *   it. So a direction a mover covers keeps the still light it showed before the mover came, image after image, at any speed, and the image
+ *   the mover leaves it the level takes out what it put in against the same light: no wake of another colour, no grain of one image's ray.
+ *   Where no probe round it ever held a ray of that direction, the probe's light of its rays that met no mover (its record's `still`), its
+ *   track's images none — read by no later image as a track. Where the box's span is known, a probe round it whose hit lay within it saw the
+ *   mover itself (the image it starts, the mover stood there at rest) and is no track of the still light (a step of the code and a twentieth
+ *   either side): on the path whose rays are marched a hit keeps the march's reach as its code, and such a history is not told.
+ * - THE LEVEL: of a texel some box covers, the share it covers is the closed form of the box and the texel's fixed sub-directions
+ *   (`spMoverCover`) — the same every image, whatever few rays met the mover —; the mover's light is what its face shows every probe that met
+ *   it this image; the background is the still track. A sub-direction counts where its box lies before the track's hit (a still wall before the
+ *   mover hides it). What the texel shows less that background, along the normal, is added to the probe's light gained or lost (`spLevelAdd`,
+ *   `spLevelFixed`: a texel's share of the sphere, in `SP_LEVEL_ONE`-ths of the brightest ray).
+ *
+ * The program that names it declares the probes' history (`historyRadiance`), its plane test (`spHistoryOnPlane`), the history's word
+ * (`spMovingWord`) and the probes' records (`spProbeOrDead`).
  */
 export const spLevelMeasure = (levels: number, movers: number, light: number) =>
   wgslBlock(
     `spLevelMeasure(${levels}, ${movers}, ${light})`,
     [spLevelRecords(levels), spMoverCover(movers, light), SP_HISTORY_TILE],
-    `fn spLevelBackground(probe:SpProbe,pixel:vec2u,t:vec2u,span:vec2f,index:u32)->vec4f{
+    `const SP_TRACK_IMAGES:f32=${SP_TRACK_IMAGES}.0;
+struct SpTrack{light:vec3f,code:f32,images:f32,}
+fn spLevelTrack(probe:SpProbe,pixel:vec2u,t:vec2u,index:u32,span:vec2f)->SpTrack{
  var sum=vec3f(0.0);
  var total=0.0;
  var farthest=0.0;
+ var images=SP_TRACK_IMAGES;
+ let known=span.x<=span.y;
  let mover=vec2f(spHitCode(span.x*(1.0-SP_MOVER_SLACK))-1.0,spHitCode(span.y*(1.0+SP_MOVER_SLACK))+1.0);
  let tile=spHistoryTile(probe,pixel);
  for(var i=0u;i<4u&&tile.z>0.0;i++){
@@ -96,16 +116,23 @@ export const spLevelMeasure = (levels: number, movers: number, light: number) =>
   let texel=textureLoad(historyRadiance,vec2i(neighbour*SP_GATHER+t),0);
   let word=u32(max(texel.w,0.0));
   let was=f32(word>>3u);
-  if((word&7u)>0u&&was>0.0&&(was<mover.x||was>mover.y)){
+  if((word&7u)>0u&&was>0.0&&!(known&&was>=mover.x&&was<=mover.y)){
    sum+=texel.rgb;
    total+=1.0;
    farthest=max(farthest,was);
+   images=min(images,f32(word&7u));
   }
  }
- if(total>0.0){return vec4f(sum/total,farthest);}
+ if(total>0.0){return SpTrack(sum/total,farthest,images);}
  let at=index*SP_LEVEL_WORDS+SP_LEVEL_AT_STILL;
  let still=vec3u(atomicLoad(&probeLevels[at]),atomicLoad(&probeLevels[at+1u]),atomicLoad(&probeLevels[at+2u]));
- return vec4f(bitcast<vec3f>(still),255.0);
+ return SpTrack(bitcast<vec3f>(still),255.0,0.0);
+}
+fn spLevelFollow(track:SpTrack,fresh:vec4f)->SpTrack{
+ if(!(fresh.w>0.0)){return track;}
+ if(!(track.images>0.0)){return SpTrack(fresh.rgb,fresh.w,1.0);}
+ let images=min(track.images+1.0,SP_TRACK_IMAGES);
+ return SpTrack(mix(track.light,fresh.rgb,1.0/images),fresh.w,images);
 }
 fn spLevelFixed(light:vec3f)->vec3u{
  return vec3u(round(max(light,vec3f(0.0))/spMaxRay()*(SP_LEVEL_ONE/f32(SP_GATHER*SP_GATHER))));
@@ -119,16 +146,13 @@ fn spLevelAdd(index:u32,shown:vec3f){
   if(lost[k]>0u){atomicAdd(&probeLevels[at+SP_LEVEL_AT_LOST+k],lost[k]);}
  }
 }
-fn spLevelTexel(probe:SpProbe,pixel:vec2u,t:vec2u,index:u32)->vec4f{
- let none=vec4f(0.0,0.0,0.0,-1.0);
+fn spLevelTexel(probe:SpProbe,pixel:vec2u,t:vec2u,index:u32,fresh:vec4f)->SpTrack{
  let shift=spMoverShift();
  let mask=spCoverCandidates(probe.P,t,shift);
- if(mask==0u){return none;}
+ if(mask==0u){return spLevelFollow(spLevelTrack(probe,pixel,t,index,vec2f(1.0,0.0)),fresh);}
  let span=spCoverSpan(probe.P,t,mask,shift);
- if(!(span.x<=span.y)){return none;}
- let behind=spLevelBackground(probe,pixel,t,span,index);
- let shown=spCoverLight(probe,t,mask,shift,behind);
- spLevelAdd(index,shown.xyz);
- return select(none,behind,shown.w>0.0);
+ let track=spLevelTrack(probe,pixel,t,index,span);
+ if(span.x<=span.y){spLevelAdd(index,spCoverLight(probe,t,mask,shift,vec4f(track.light,track.code)).xyz);}
+ return track;
 }`,
   )
