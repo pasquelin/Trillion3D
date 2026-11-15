@@ -6,6 +6,7 @@
 // Needs the module built with the vehicle sources and `heap.cpp`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import type { Rig } from '../joints/joints.fixture.ts'
 import { flatRig, placeVehicle, RELEASED } from './vehicles.fixture.ts'
 
@@ -41,6 +42,6 @@ test('vehicles made, driven, tuned and taken out round after round leave the hea
     heaps.push(rig.jolt.heap())
   }
   // A vehicle's constraint alone, kept, is kilobytes; its wheel cast alone, tens of bytes a round.
-  const grown = Math.max(...heaps) - warm
+  const grown = maxOf(heaps) - warm
   assert.ok(grown <= 1024, `${grown} bytes past the ${warm} of the first rounds: ${heaps}`)
 })
