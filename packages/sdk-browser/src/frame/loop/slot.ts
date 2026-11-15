@@ -8,6 +8,7 @@ import { abandonFrameEncoder, submitColorCopy } from '../render/encoder.ts'
 import { readsAfterHeld } from '../io/displayRead.ts'
 import type { CanvasOnly } from '../backend/state/gpu.ts'
 import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { flightSent } from '../framePace.ts'
 import { presentHeld, presentTexture } from './present.ts'
 import { followAside, keepAside, letAsideGo } from './owedAside.ts'
@@ -118,6 +119,30 @@ export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
   }
   release(rt, owed)
   rt.views.main.scale.flight.begun = NaN
+}
+
+/**
+ * A frame the loop lives without its image (`../../session/engine/types.ts` `foreseeImage`): every
+ * main image waiting for its slot goes on the canvas now — the one owed, the frame held behind it
+ * sent, then that frame's own (`presentAtSlot`, every slot due) —, the texture the owed image was
+ * drawn aside into is let go (`letAsideGo`), and what was retired is freed at once: no tick puts an
+ * image on at its slot while the session does not draw, and no frame's submit frees what it
+ * retired. Left waiting, the held frame's encoder, open, kept back every resource retired on the
+ * device after it, other sessions' too (`destroyRetired`), and its image, encoded before, went on
+ * the canvas once the session drew again. The canvas it does not draw on shows the newest image.
+ */
+export function letWaitingGo(rt: WebgpuPagesRuntime) {
+  if (awaitsSlot(rt) || rt.run.owed?.aside) mainView(rt, presentAllWaiting)
+}
+
+/** Every image waiting for its slot put on the canvas, the aside let go, the retired freed
+ *  (`letWaitingGo`). Under the main view's state. */
+function presentAllWaiting(rt: WebgpuPagesRuntime) {
+  presentAtSlot(rt, Infinity, true, false, false)
+  const { owed } = rt.run,
+    { device } = rt.gpu
+  if (owed) letAsideGo(rt, owed)
+  if (device) destroyRetired(device)
 }
 
 /** The owed image put on the canvas, then the frame held for it sent behind it, each whatever the

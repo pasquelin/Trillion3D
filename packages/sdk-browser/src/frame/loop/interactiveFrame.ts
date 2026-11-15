@@ -7,7 +7,8 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { overdue } from '../framePace.ts'
 import { PAUSE_MS } from '../refreshClock.ts'
 import { placedOver } from '../io/displayRead.ts'
-import { presentAtSlot } from './slot.ts'
+import { letWaitingGo, presentAtSlot } from './slot.ts'
+import { askFramePipelines } from './framePipelines.ts'
 
 /**
  * One of the interactive loop's first display frames: held — nothing drawn, the loop
@@ -102,6 +103,15 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
  * seen — 7.2 ± 1.5 ms of script behind 8.9 ms of GPU at 120 Hz. A tick that puts none draws at once.
  */
 export const drawsApartWebgpuFrame = (rt: WebgpuPagesRuntime) => rt.run.slotPut
+
+/** A frame the interactive loop lives without its image (`Engine.foreseeImage`), no tick of the
+ *  pace asked (`skipsWebgpuFrame`): what waits for its slot goes on the canvas, the frame held behind
+ *  it sent (`letWaitingGo`), then the programs the next image binds are asked
+ *  (`askFramePipelines`). */
+export function liveWebgpuFrame(rt: WebgpuPagesRuntime) {
+  letWaitingGo(rt)
+  askFramePipelines(rt)
+}
 
 /** Wait for feedback, never capture image pixels or bypass frame admission budgets. */
 export async function pendingWebgpuFrame(rt: WebgpuPagesRuntime) {
