@@ -36,7 +36,7 @@ export function createPathTracingLife(
 }
 
 /** What the page's word on the path tracing module is written through (`world.modules`'s own). */
-export interface PathTracingWords {
+interface PathTracingWords {
   set(name: 'pathTracing', on: boolean): void
   clear(name: 'pathTracing'): void
 }
