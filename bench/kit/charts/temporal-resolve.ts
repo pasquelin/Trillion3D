@@ -60,7 +60,7 @@ export const temporalResolve: Chart<GhostDressed> = {
   id: 'temporal-resolve',
   title: 'Temporal resolve: a bar that moves and stops',
   shows:
-    'A green bar slides and stops before a grey wall, or the camera slides past a pillar; images per second at most only lowers the rate, to make a trail easier to see. The bar casts no shadow and lights nothing: shadows, reflections and bounce light have their own charts.',
+    'A green bar slides and stops before a grey wall, or the camera slides past a pillar; images per second at most only lowers the rate, to make a trail easier to see. The bar casts no shadow and the room is lit without bounce light or reflections: those have their own charts.',
   right:
     'Once all stops, the wall where the bar passed is plain grey. While it moves, no green streak trails behind the bar.',
   proof: 'tests/gpu/ghost/temporal-resolve.gpu.ts',

@@ -104,7 +104,7 @@ export function ghostMotions(
  * the motion with it. The frame hook is added at the first call: a proof that never calls it walks
  * the motions itself.
  */
-export function ghostPlayer(
+function ghostPlayer(
   world: Pick<ChartWorld, 'beforeFrame' | 'clock' | 'maxFrameRate'>,
   motions: Readonly<Record<Motion, ChartMotion>>,
   place: (pose: ChartPose) => void,

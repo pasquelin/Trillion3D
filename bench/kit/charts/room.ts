@@ -38,12 +38,10 @@ interface KeptOut {
   temporal?: boolean
 }
 
-/** Keeps the passes `kept` names out of `world`, through its own settings. */
+/** Keeps the passes `kept` names out of `world`, through its own settings: the whole world, whose
+ *  family setters take a partial its getters' types, which a `Pick` keeps alone, do not. */
 export function keepOut(
-  world: Pick<
-    ChartWorld,
-    'indirectLight' | 'reflections' | 'ambientOcclusion' | 'temporalAntialiasing'
-  >,
+  world: ChartWorld,
   { indirect, reflections, occlusion, temporal }: KeptOut,
 ) {
   if (indirect) world.indirectLight = { screenProbes: 'off' }

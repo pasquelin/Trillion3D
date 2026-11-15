@@ -5,7 +5,7 @@
 // played at are loads the chart's dials take.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/drawnQuality.ts'
+import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { cadence } from '../../kit/charts/cadence.ts'
 import {
   CADENCE_LOADS,
