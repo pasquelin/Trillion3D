@@ -63,7 +63,7 @@ export function matChart(
   )
   const standing = pillar(engine, PILLAR_AT)
   world.scene.add(mat, block, standing.node)
-  const dressed = ghostDressed(world, engine, block, {
+  const dressed = ghostDressed(world, block, {
     rest,
     from,
     signature: [-1 / 3, -1 / 3, -1 / 3],

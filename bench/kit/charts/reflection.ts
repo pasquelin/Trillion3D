@@ -103,7 +103,7 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
       keepFrom(block, { shadow: true })
       const standing = pillar(engine, PILLAR_AT)
       world.scene.add(metal, block, standing.node)
-      return ghostDressed(world, engine, block, {
+      return ghostDressed(world, block, {
         rest: REST,
         from: BLOCK_FROM,
         signature: [-0.5, -0.5, 1],
