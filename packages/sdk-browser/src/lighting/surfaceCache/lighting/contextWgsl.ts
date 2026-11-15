@@ -91,8 +91,8 @@ export const CONTEXT_TRACES_BINDING = 3
 /** The binding of the page-splice dispatch arguments, written. */
 export const CONTEXT_PAGE_ARGS_BINDING = 5
 
-/** What the cut's walk does at a page: the first page whose running total passes the tiles left is the cut (the least index, `atomicMin`). */
-const CUT_AT_PAGE = 'if(taken>0u&&cursor+taken>left){atomicMin(&cutAt,first+start+g);}'
+/** What the cut's walk does at a page (`cutMark`): the first page whose running total passes the tiles left is the cut (the least index, `atomicMin`). */
+const CUT_AT_PAGE = 'cutMark(taken,cursor,left,first+start+g)'
 
 export const CONTEXT_WGSL = wgslProgram(
   `${PAGE_STATE}
@@ -166,6 +166,9 @@ fn limitTiles(page:u32,q:u32,limit:u32)->u32{
  let c=q&1u;
  let at=listedAt(page,c,lastUpdateOf(page,c),updateSpeed(page,pageView(page)));
  return select(0u,tiles,all(at==vec2u(q,limit)));
+}
+fn cutMark(taken:u32,cursor:u32,left:u32,page:u32){
+ if(taken>0u&&cursor+taken>left){atomicMin(&cutAt,page);}
 }
 @compute @workgroup_size(${WORKGROUP_THREADS})
 fn contextCut(@builtin(local_invocation_index) lane:u32){
