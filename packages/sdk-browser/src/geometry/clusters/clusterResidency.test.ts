@@ -7,9 +7,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
 import { createClusterState, shadowCasterCount } from './clusterState.ts'
-import { createClusterResidency } from './clusterResidency.ts'
+import { residencyOf } from './clusterResidency.fixture.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
-import { CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
+import { CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
 const page = (url: string, more: Partial<PageRec>) =>
@@ -29,33 +29,13 @@ test('a frosted blended page has its cluster record written and casts, a clear o
   const casterClocks = createPresentClasses()
   const clusters = createClusterState(PAGES, undefined, () => slot)
   const written: string[] = []
-  const residency = createClusterResidency({
-    clusters,
-    packedPages: PAGES,
-    // One root places them, shown.
-    roots: [{ pages: PAGES }],
-    follower: { sync() {}, dirty: false },
-    cacheReady: () => true,
-    target: () => ({
-      device: { queue: { writeBuffer() {} } } as unknown as GPUDevice,
-      buffer: { size: PAGES.length * CLUSTER_INFO_BYTES } as GPUBuffer,
-      infoShift: new Uint32Array(1),
-      placement: { baseOfRoot: new Int32Array([0]), packedCount: PAGES.length },
-      measure() {},
-    }),
-    write: (rec) => {
-      written.push(rec.url)
-      const classKey = rec.url === 'pane' ? 1 : 0
-      // Every surface's raster outputs read the world's clock (`rasterClocksOf`).
-      return { words: new Uint32Array(CLUSTER_INFO_WORDS), classKey, clocks: WORLD_TIME }
-    },
-    classes,
-    drawnClasses: createPresentClasses(),
-    cardClasses,
-    displacedClasses: createPresentClasses(),
-    casterClocks,
-    onResidenceChange() {},
-  })
+  const write = (rec: PageRec) => {
+    written.push(rec.url)
+    const classKey = rec.url === 'pane' ? 1 : 0
+    // Every surface's raster outputs read the world's clock (`rasterClocksOf`).
+    return { words: new Uint32Array(CLUSTER_INFO_WORDS), classKey, clocks: WORLD_TIME }
+  }
+  const residency = residencyOf(PAGES, clusters, write, { classes, cardClasses, casterClocks })
   const touchAll = () => PAGES.forEach((_, i) => clusters.touchPage(i))
   touchAll()
   assert.equal(residency.sync(), true)
@@ -102,20 +82,8 @@ test('a page given up for good is flagged as the journal names it, noted for the
   const clusters = createClusterState(pages, undefined, () => slot)
   const refused = new Set<string>(),
     told: number[] = []
-  const residency = createClusterResidency({
-    ...{ clusters, packedPages: pages, roots: [{ pages }], cacheReady: () => true },
-    follower: { sync() {}, dirty: false },
-    target: () => ({
-      device: { queue: { writeBuffer() {} } } as unknown as GPUDevice,
-      buffer: { size: CLUSTER_INFO_BYTES } as GPUBuffer,
-      infoShift: new Uint32Array(1),
-      placement: { baseOfRoot: new Int32Array([0]), packedCount: 1 },
-      measure() {},
-    }),
-    write: () => ({ words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: 0, clocks: 0 }),
-    ...{ classes: createPresentClasses(), drawnClasses: createPresentClasses() },
-    ...{ cardClasses: createPresentClasses(), displacedClasses: createPresentClasses() },
-    ...{ casterClocks: createPresentClasses(), onResidenceChange() {} },
+  const write = () => ({ words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: 0, clocks: 0 })
+  const residency = residencyOf(pages, clusters, write, {
     refused: (rec) => refused.has(rec.url),
     onRefused: (at) => void told.push(at),
   })
