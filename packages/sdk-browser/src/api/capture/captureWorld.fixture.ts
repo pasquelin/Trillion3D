@@ -10,10 +10,10 @@ export function captureWorld(open: Open, failed: () => void = () => {}) {
   const runtime = runtimeOf(scene, Promise.resolve(), failed, open)
   const view = () => runtime.explorer as MeasuredWorld | null
   const world = { render: () => void runtime.render() }
-  registerWorld(
-    world,
-    { session: view, last: () => null, awaitPages: () => awaitViewPages(runtime, view) },
-    { particles: [] },
-  )
+  registerWorld(world, {
+    session: view,
+    last: () => null,
+    awaitPages: () => awaitViewPages(runtime, view),
+  })
   return { world, scene, dispose: runtime.dispose }
 }

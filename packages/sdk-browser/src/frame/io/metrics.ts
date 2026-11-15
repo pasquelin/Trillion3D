@@ -38,6 +38,7 @@ import { DEVICE_ANSWERS } from '../../diagnostic/why/names.ts'
 import { HELD_EMPTY_VERDICTS } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { markWebgpuLost } from './lost.ts'
 import { releaseHostLists } from './hostLists.ts'
+import { releaseParticles } from '../../modules/particles/gpu/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
 import type { TextureFrameMetrics } from '../../../../sdk-core/src/texture/metricsContracts.ts'
@@ -294,8 +295,7 @@ function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
   disposeViewPasses(gpu)
   gpu.guides?.dispose()
   gpu.guides = undefined
-  gpu.particles?.dispose()
-  gpu.particles = undefined
+  releaseParticles(gpu)
   gpu.frameDifference?.dispose()
   gpu.frameDifference = undefined
   gpu.atmosphere?.dispose()

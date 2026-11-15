@@ -150,7 +150,7 @@ async function referenceWorld(scene: Scene, physics: Physics) {
   const view = () => runtime.explorer as MeasuredWorld | null
   const world = { render: () => void runtime.render(step) }
   const awaitPages = () => awaitViewPages(runtime, view)
-  registerWorld(world, { session: view, last: () => frames.last, awaitPages }, { particles: [] })
+  registerWorld(world, { session: view, last: () => frames.last, awaitPages })
   await runtime.drawable({})
   return {
     world,

@@ -24,6 +24,7 @@ import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
 import { createWorldModules } from './worldModules.ts'
+import { createParticleSet } from '../../modules/particles/engine.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
@@ -166,6 +167,31 @@ const worldPhysicsOf = (
     modules.bindPhysics,
   )
 
+/** The world's particle emitters (`createParticleSet`) on its held pools, stepping with its frames,
+ *  spawning at its effects quality; a change asks a frame as `world.invalidate` does, and their
+ *  release gives back what its open session holds of them on the GPU. Made ahead of the world's
+ *  modules, whose particles module starts and stops their life from the modules' first start. */
+function worldParticlesOf(
+  { switches, frames, headless }: Pick<WorldParts, 'switches' | 'frames' | 'headless'>,
+  runtime: () => WorldParts['runtime'],
+) {
+  return createParticleSet(
+    switches.held.particles,
+    {
+      quality: switches.quality,
+      clock: frames.worldClock,
+      beforeFrame: frames.before,
+      onFrame: frames.add,
+      invalidate: () => runtime().ask(),
+      release() {
+        runtime().explorer?.engine.releaseParticles()
+        runtime().invalidate()
+      },
+    },
+    !!headless,
+  )
+}
+
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
  *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
  *  around one state. A `headless` world (`headless()`) holds no device and asks none, runs no
@@ -217,7 +243,11 @@ function builtParts(
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
   taken.push(switches)
   const changed = () => runtime.displayChanged()
-  const modules = createWorldModules({ canvas, changed, pictured: invalidate })
+  const particles = worldParticlesOf({ switches, frames, headless }, () => runtime)
+  const modules = createWorldModules({
+    ...{ canvas, changed, pictured: invalidate },
+    particles: particles.life,
+  })
   // What its sessions read of its streaming sources, filled by `world.partition()`.
   const partition: PartitionFeed = { revision: 0 }
   const runtime = worldRuntimeOf({
@@ -244,7 +274,7 @@ function builtParts(
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
     ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },
-    partition,
+    ...{ partition, particles },
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */
@@ -271,4 +301,6 @@ export interface WorldParts {
   headless: HeadlessParts | undefined
   /** What its sessions read of its streaming sources (`world.partition()`). */
   partition: PartitionFeed
+  /** Its particle emitters and their life (`createParticleSet`). */
+  particles: ReturnType<typeof createParticleSet>
 }

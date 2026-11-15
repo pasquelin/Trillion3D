@@ -8,6 +8,8 @@ import type { World } from './world.ts'
 import { ParticleEmitter } from '../../../../sdk-core/src/modules/particles/kit.fixture.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import { WorldClock } from './frames/worldClock.ts'
+import { createParticleSet } from '../../modules/particles/engine.ts'
+import type { WorldParts } from './worldParts.ts'
 import type { ImageWait } from './readiness.ts'
 
 test('world.awaitPages says the view opens, waits for it, then for pages alone, never an image', async () => {
@@ -48,20 +50,29 @@ test('world.awaitPages passes again while a mesh waits on its hand-over, then en
   assert.equal(waits.size, 1, 'one wait across its passes, its readiness and its hand-overs')
 })
 
-test('attachParticles gives the pool to every session and the frames the world draws', () => {
+test('attachParticles declares the pool in the world’s particles, for its sessions and frames', () => {
   type Hook = (frame: BeforeFrameInfo) => void
   const hooks = new Set<Hook>()
   let asked = 0
   const add = (hook: Hook) => (hooks.add(hook), () => hooks.delete(hook))
-  const world = {
+  const held = { particles: [] as ParticlePool[] }
+  const particles = createParticleSet(held.particles, {
     quality: { get: () => 'smooth' },
     clock: new WorldClock(() => 0),
     beforeFrame: add,
     onFrame: add,
-    invalidate: () => asked++,
-  } as unknown as World
-  const held = { particles: [] as ParticlePool[] }
-  registerWorld(world, { session: () => null, last: () => null, awaitPages: async () => {} }, held)
+    invalidate: () => void asked++,
+    release() {},
+  })
+  particles.life.start()
+  const world = {} as World
+  const parts = { particles } as unknown as WorldParts
+  registerWorld(world, {
+    session: () => null,
+    last: () => null,
+    awaitPages: async () => {},
+    parts,
+  })
   const pool = new ParticleEmitter({ capacity: 8, qualityShare: { smooth: 0.5 } }).pool
   const remove = attachParticles(world, pool)
   assert.deepEqual([held.particles, asked], [[pool], 1], 'held, and a frame asked')

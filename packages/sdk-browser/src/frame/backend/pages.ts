@@ -12,6 +12,7 @@ import { webgpuAudits } from '../io/audits.ts'
 import { dropTaaHistory } from '../../post/taa/landing.ts'
 import { followFrameDifference } from '../../diagnostic/see/frameDifference.ts'
 import { applySkyToRuntime } from '../render/encodeCloudsSky.ts'
+import { releaseParticles } from '../../modules/particles/gpu/engine.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { recaptureReflections } from '../render/encodeReflectionCapture.ts'
 import { renderPlanarReflections } from '../render/encodePlanarReflection.ts'
@@ -104,6 +105,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     recaptureReflections: () => recaptureReflections(rt),
     // The engine draws the scene aside for a captured sky light (`captureHdrViews`).
     applySky: (sky) => applySkyToRuntime(rt, sky, backend),
+    releaseParticles: () => releaseParticles(rt.gpu),
     captureDrawing: () => captureDrawing(rt.capture),
     /** The only engine that carries the contract's shadow atlas: everything else is read in its methods. */
     lighting: { shadows: true },

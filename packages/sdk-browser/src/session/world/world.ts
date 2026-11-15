@@ -33,7 +33,7 @@ export function openWorld(target: WorldTarget, options: WorldOptions, headless?:
   checkFixedTimeStep(options.fixedTimeStep)
   checkQualityOptions(options.quality)
   const parts = worldParts(target, options, headless)
-  const { canvas, frames, diagnostic, runtime, switches } = parts
+  const { canvas, frames, diagnostic, runtime } = parts
   const world = joined(
     worldView(parts),
     worldSettings(parts),
@@ -53,7 +53,7 @@ export function openWorld(target: WorldTarget, options: WorldOptions, headless?:
     mainRect: parts.views.mainRect,
     parts,
   }
-  registerWorld(world, access, switches.held)
+  registerWorld(world, access)
   return world
 }
 

@@ -46,13 +46,12 @@ function meadow(options: Partial<TerrainGrassOptions> = {}, settings = false) {
   const switches = worldSwitches({}, () => ({ explorer: null, invalidate() {} }), { last: null })
   if (settings) {
     const parts = { switches, partition: { sources: [] } } as never
-    registerWorld(
-      world,
-      { session: () => null, last: () => null, awaitPages: async () => {}, parts },
-      {
-        particles: [],
-      },
-    )
+    registerWorld(world, {
+      session: () => null,
+      last: () => null,
+      awaitPages: async () => {},
+      parts,
+    })
   }
   const land = createTerrain(world, { components: [4, 1], grain: 16, layers: [{ name: 'grass' }] })
   land.writeWeights(0, { x: 0, z: 0, width: 65, depth: 17 }, new Array(65 * 17).fill(1))

@@ -5,7 +5,6 @@ import { worldBudget } from './budget.ts'
 import { worldTelemetry } from './telemetry.ts'
 import { worldMaterialMethods } from './materials/materialMethods.ts'
 import type { WorldParts } from './worldParts.ts'
-import { createParticleSet } from '../../modules/particles/engine.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampCause } from '../../diagnostic/why/record.ts'
 import { pageHidden, watchPageLeave } from './pageLeave.ts'
@@ -41,21 +40,6 @@ function worldClock({ frames, physics, diagnostic, invalidate }: WorldParts) {
   return clock
 }
 
-/** The world's particle emitters (`createParticleSet`), stepping with its frames, spawning at its
- *  effects quality. */
-const worldParticles = ({ switches, frames, runtime, headless }: WorldParts) =>
-  createParticleSet(
-    switches.held.particles,
-    {
-      quality: switches.quality,
-      clock: frames.worldClock,
-      beforeFrame: frames.before,
-      onFrame: frames.add,
-      invalidate: runtime.ask,
-    },
-    !!headless,
-  )
-
 /** The world's parts and methods: physics, budget, diagnostic, guides, materials, nodes, frames,
  *  pages, and its disposal. */
 export function worldMethods(parts: WorldParts) {
@@ -82,8 +66,10 @@ export function worldMethods(parts: WorldParts) {
     diagnostic: diagnostic.handle,
     /** Particle emitters spawning and stepping with the world's frames (`ParticleHandle`). What
      *  the page does to an effect asks a frame as `world.invalidate` does: a world that holds
-     *  nothing else opens its session for it, and draws the particles alone. */
-    particles: worldParticles(parts),
+     *  nothing else opens its session for it, and draws the particles alone. The particles module
+     *  switched off (`world.modules.set('particles', false)`), an emitter is held declared and asks
+     *  nothing. */
+    particles: parts.particles.handle,
     /** Lines, points and helpers drawn over the image (`Guides`). */ guides: switches.guides,
     /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,
     /** The world's partition (`WorldPartition`): streaming sources beside the camera, each grid's

@@ -43,7 +43,7 @@ function viewedWorld(main: Camera, views: { camera: Camera; viewport?: object }[
     views: () => sights as unknown as readonly ViewSight[],
     mainRect: () => undefined,
   }
-  registerWorld(world, access, { particles: [] })
+  registerWorld(world, access)
   const frame = () => hooks.forEach((hook) => hook({ delta: 0, time: 0 }))
   /** The world's first image drawn: no frame of it is drawn before. */
   const show = () => void (drawn = true)

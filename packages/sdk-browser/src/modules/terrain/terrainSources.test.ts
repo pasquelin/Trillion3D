@@ -70,15 +70,11 @@ function sourcedWorld(sources: SourceRecord[], camera: () => boolean) {
   }
   const families = { worldStreaming: { get: () => camera() } }
   const parts = { partition: { revision: 0, sources }, switches: { families } }
-  registerWorld(
-    world,
-    {
-      ...{ session: () => null, last: () => null as FrameMetrics | null },
-      ...{ awaitPages: async () => {}, views: () => [], mainRect: () => undefined },
-      parts: parts as unknown as WorldParts,
-    },
-    { particles: [] },
-  )
+  registerWorld(world, {
+    ...{ session: () => null, last: () => null as FrameMetrics | null },
+    ...{ awaitPages: async () => {}, views: () => [], mainRect: () => undefined },
+    parts: parts as unknown as WorldParts,
+  })
   return {
     world: world as unknown as World,
     frame: () => hooks.forEach((hook) => hook({ delta: 0, time: 0 })),
