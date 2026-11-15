@@ -8,11 +8,12 @@ import type {
 } from '../modules/terrain/grass/engine.ts'
 
 /** Refuses `call` while `world`'s terrain module is off, or, `grass` asked, its part `grass`
- *  (`MODULE_OFF`): before the family is asked, so an off module fetches nothing. */
+ *  (`MODULE_OFF`), naming how the source that holds it off switches it on: before the family is
+ *  asked, so an off module fetches nothing. */
 function refuseOff(world: World, call: string, grass = false) {
-  const { enabled, parts } = world.modules.state('terrain')
-  if (!enabled) throw moduleOff(call, 'terrain')
-  if (grass && parts.grass === false) throw moduleOff(call, 'terrain', 'grass')
+  const { enabled, by, parts } = world.modules.state('terrain')
+  if (!enabled) throw moduleOff(call, 'terrain', by)
+  if (grass && parts.grass === false) throw moduleOff(call, 'terrain', by, 'grass')
 }
 
 /**

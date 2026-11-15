@@ -1,4 +1,5 @@
 import { EngineError } from './cache.ts'
+import type { ModuleReason } from '../modules/descriptor.ts'
 
 /**
  * Every code an `EngineError` may carry, by family: the words a page may test.
@@ -157,18 +158,30 @@ export function engineErrorOf(
   return new EngineError(named, `${message}: ${words}`, { cause })
 }
 
+/** How a module that is off is switched on, by `by`, the source whose word holds it off: the
+ *  page's word where none stronger decides (`set`, the page's own call), over the quality's and
+ *  the scene's; the editor's word holds over the page's, so it is switched on in the editor. */
+function switchedOn(by: ModuleReason, set: string) {
+  if (by === 'editor')
+    return 'the editor hosting the world switched it off for its project: it is switched on in the editor, which no word of the page holds over'
+  if (by === 'quality')
+    return `the quality preset switches it off: the page's word holds over it (${set})`
+  if (by === 'scene') return `the scene switches it off: the page's word holds over it (${set})`
+  return `turn it on first (${set})`
+}
+
 /**
  * The refusal of `call`, which needs module `module` — its part `part` when one is named — while it
- * is off (`MODULE_OFF`): refused before any of its code is asked, naming the module and the word
- * that switches it on (`world.modules.set`), as the physics' own refusal names its switch
- * (`PHYSICS_OFF`).
+ * is off (`MODULE_OFF`): refused before any of its code is asked, naming the module and how it is
+ * switched on by the source that holds it off (`by`, the module's `state(name).by`: a part's
+ * refusal names the module's), as the physics' own refusal names its switch (`PHYSICS_OFF`).
  */
-export function moduleOff(call: string, module: string, part?: string) {
+export function moduleOff(call: string, module: string, by: ModuleReason, part?: string) {
   const what = part ? `the ${module} module's part ${part}` : `the ${module} module`
   const on = part ? `{ ${part}: true }` : 'true'
   return new EngineError(
     'MODULE_OFF',
-    `${call} asks ${what}: turn it on first (world.modules.set('${module}', ${on})).`,
+    `${call} asks ${what}: ${switchedOn(by, `world.modules.set('${module}', ${on})`)}.`,
     part ? { module, part } : { module },
   )
 }

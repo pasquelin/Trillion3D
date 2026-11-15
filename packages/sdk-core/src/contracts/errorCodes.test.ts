@@ -181,9 +181,9 @@ test('opaque host failures retain a readable message and the exact original caus
 })
 
 // Behaviour: a call that needs a module that is off is refused by one code for every module,
-// naming the module, or its part, and the word that switches it on.
+// naming the module, or its part, and how the source that holds it off switches it on.
 test('a call that needs a module that is off names it and the word that switches it on', () => {
-  const off = moduleOff('A terrain', 'terrain')
+  const off = moduleOff('A terrain', 'terrain', 'page')
   assert.ok(off instanceof EngineError)
   assert.equal(off.code, 'MODULE_OFF')
   assert.equal(
@@ -191,11 +191,27 @@ test('a call that needs a module that is off names it and the word that switches
     "A terrain asks the terrain module: turn it on first (world.modules.set('terrain', true)).",
   )
   assert.deepEqual(off.details, { module: 'terrain' })
-  const part = moduleOff('Terrain grass', 'terrain', 'grass')
+  const part = moduleOff('Terrain grass', 'terrain', 'default', 'grass')
   assert.equal(
     part.message,
     "Terrain grass asks the terrain module's part grass: turn it on first " +
       "(world.modules.set('terrain', { grass: true })).",
   )
   assert.deepEqual(part.details, { module: 'terrain', part: 'grass' })
+  // The editor's word holds over the page's: the page's call would change nothing.
+  assert.equal(
+    moduleOff('A terrain', 'terrain', 'editor').message,
+    'A terrain asks the terrain module: the editor hosting the world switched it off for its ' +
+      'project: it is switched on in the editor, which no word of the page holds over.',
+  )
+  assert.equal(
+    moduleOff('A terrain', 'terrain', 'quality').message,
+    "A terrain asks the terrain module: the quality preset switches it off: the page's word holds " +
+      "over it (world.modules.set('terrain', true)).",
+  )
+  assert.equal(
+    moduleOff('A terrain', 'terrain', 'scene').message,
+    "A terrain asks the terrain module: the scene switches it off: the page's word holds over it " +
+      "(world.modules.set('terrain', true)).",
+  )
 })
