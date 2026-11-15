@@ -200,6 +200,24 @@ function worldParticlesOf(
   )
 }
 
+/** The world's particles (`worldParticlesOf`) and its modules, made with the particles' life: a
+ *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
+ *  backdrop's picture written asks a frame (`pictured`). */
+function particlesAndModules(
+  parts: Pick<WorldParts, 'canvas' | 'switches' | 'frames' | 'state' | 'headless'>,
+  runtime: () => WorldParts['runtime'],
+  pictured: () => void,
+) {
+  const particles = worldParticlesOf(parts, runtime)
+  const modules = createWorldModules({
+    canvas: parts.canvas,
+    changed: () => runtime().displayChanged(),
+    pictured,
+    particles: particles.life,
+  })
+  return { particles, modules }
+}
+
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
  *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
  *  around one state. A `headless` world (`headless()`) holds no device and asks none, runs no
@@ -250,14 +268,11 @@ function builtParts(
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
   taken.push(switches)
-  const changed = () => runtime.displayChanged()
-  const particles = worldParticlesOf({ switches, frames, state, headless }, () => runtime)
-  const modules = createWorldModules({
-    canvas,
-    changed,
-    pictured: invalidate,
-    particles: particles.life,
-  })
+  const { particles, modules } = particlesAndModules(
+    { canvas, switches, frames, state, headless },
+    () => runtime,
+    invalidate,
+  )
   // What its sessions read of its streaming sources, filled by `world.partition()`.
   const partition: PartitionFeed = { revision: 0 }
   const runtime = worldRuntimeOf({
