@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { probeFilterShader } from './screen/probeFilterWgsl.ts'
-import { PROBE_MOVED_WORDS, imagesToFollow } from './screen/movedLightWgsl.ts'
+import { PROBE_MOVED_WORDS } from './screen/movedLightWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
@@ -241,14 +241,4 @@ test('a still world — no ray on a mover now nor at the last image — writes t
   assert.equal(before.movedAsked, false)
   assert.equal(still.movedAsked, true)
   assert.deepEqual([...still.word, ...still.shading], [...before.word, ...before.shading])
-})
-
-test('the screen probes follow a mover the image their rays find it where the cache and the scene stage cast through the triangles: the screen’s light one image old; where the cache is marched, by no count', () => {
-  const screen = (screenProbeScreenTraces: boolean) =>
-    ({ values: { screenProbeScreenTraces } }) as never
-  assert.equal(imagesToFollow(screen(true), true), 1)
-  assert.equal(imagesToFollow(screen(false), true), 0)
-  // The global distance field merges a mover in: the marched cache holds it where its rays last met it.
-  assert.equal(imagesToFollow(screen(true), false), Infinity)
-  assert.equal(imagesToFollow(screen(false), false), Infinity)
 })

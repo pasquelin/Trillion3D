@@ -8,13 +8,12 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { MISS } from '../../rays/sceneTrace/sceneTraceHit.fixture.ts'
 import { SCENE_CULL_MOVED, SCENE_CULL_UNDRAWN } from '../../rays/sceneTrace/sceneTraceWgsl.ts'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
+import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { SCREEN_PROBE_FLAGS } from './screenProbeLayout.ts'
-import { moversLayoutEntries } from './movers.ts'
 import {
   CLEAR_MOVERS,
   LIST_MOVERS,
-  MOVER_CLUSTERS,
-  MOVERS_BYTES,
+  MOVERS_BINDING,
   MOVERS_WGSL,
   MOVERS_WORDS,
 } from './moversWgsl.ts'
@@ -28,19 +27,15 @@ test('the listing assembles and binds what its one group holds; the scene stage 
   const declared = [...MOVERS_WGSL.matchAll(/@group\(0\) @binding\((\d+)\)/g)].map((m) =>
     Number(m[1]),
   )
-  assert.deepEqual(
-    declared.sort(),
-    moversLayoutEntries()
-      .map(({ binding }) => binding)
-      .sort(),
-  )
+  assert.deepEqual(declared.sort(), Object.values(MOVERS_BINDING).sort())
   assert.match(
     PROGRAM,
     new RegExp(
       `@group\\(0\\) @binding\\(${TRACE_TRACED_BINDINGS.at.movers}\\) var<uniform> spMovers:SpMovers;`,
     ),
   )
-  assert.equal(MOVERS_BYTES, 16 + MOVER_CLUSTERS * 32, 'the head, then two vec4u a cluster')
+  const { MOVER_CLUSTERS } = wgslConstants(MOVERS_WGSL)
+  assert.equal(MOVERS_WORDS * 4, 16 + MOVER_CLUSTERS * 32, 'the head, then two vec4u a cluster')
 })
 
 /** A placement of the culling's table: its word, and its world box's corners (none known: zeros). */

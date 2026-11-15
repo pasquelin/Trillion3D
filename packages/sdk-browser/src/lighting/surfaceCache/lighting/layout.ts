@@ -10,7 +10,7 @@ import type { AtlasFormat } from '../../lightFunction/renderWgsl.ts'
  * (`LIGHTING_PARAMS`, one uniform written once an image) and the words of the update context's buffer, which
  * the kernels that choose the tiles to light write and every kernel after them reads.
  *
- * THE CONTEXT BUFFER. Header words first: for each of its lists — the two queues (`CONTEXT_QUEUES`) of each of the two
+ * THE CONTEXT BUFFER. Header words first: for each of its lists — the two queues (`CONTEXT_LISTS`) of each of the two
  * updates (`LIGHTING_CONTEXTS`, the direct light and the radiosity), the list of a queue of an update `update + 2 · queue` — a
  * histogram of the tiles each priority bucket holds and the cut (the last bucket listed and the tiles of it that fit; the cut's
  * bucket is cut by index, `contextCut`, from the tiles of each block of pages by bucket and the cut it names); for each update
@@ -25,11 +25,10 @@ import type { AtlasFormat } from '../../lightFunction/renderWgsl.ts'
 /** The blocks of page indices the cut is looked for in: a block holds `2 ** shift` pages, the shift the least that makes `CUT_BLOCKS` blocks hold every page. */
 export const CUT_BLOCKS = 64
 
-/** The queues an update's pages are chosen in, each its own histogram, budget and cut (`contextWgsl.ts`): the pages whose card
- *  stood still since their last update of it, and those whose card moved since (`CARD_MOVED_WORD`), chosen first within half
- *  the update's budget, or what the still pages leave of it where that is more. */
-export const CONTEXT_QUEUES = { still: 0, moved: 1 } as const
-/** The lists of the header: the two queues of the two updates. */
+/** The lists of the header: the two queues each update's pages are chosen in, each its own histogram, budget and cut
+ *  (`contextWgsl.ts`) — queue 0 the pages whose card stood still since their last update of it, queue 1 those whose card moved
+ *  since (`CARD_MOVED_WORD`), chosen first within half the update's budget, or what the still pages leave of it where that is
+ *  more —, of the two updates: the list of a queue of an update is `update + 2 · queue`. */
 export const CONTEXT_LISTS = 4
 
 /** The words of the header and where each part begins. */
