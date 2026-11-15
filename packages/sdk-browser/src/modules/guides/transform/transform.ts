@@ -192,12 +192,13 @@ function transformBody(held: TransformHeld) {
     },
     /** The part `transform` started: a body asked (`TransformLife`). */
     start: ask,
-    /** The part `transform` stopped: the body let go, what the page set kept. */
+    /** The part `transform` stopped: the body let go — its drag ended and its handles taken off
+     *  while it still holds them —, then its group emptied, what the page set kept. */
     stop() {
       const made = work
       work = undefined
-      root.clear()
       made?.dispose()
+      root.clear()
     },
   }
   // Listed weakly, held by the control alone: one the page drops with no body is let go
