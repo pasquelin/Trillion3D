@@ -8,7 +8,7 @@ import type {
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import type { WorldSwitches } from './switches.ts'
 import type { World } from './world.ts'
-import type { PLACED_OPTIONS } from '../../../../sdk-core/src/world/fields/placedOption.ts'
+import type { PLACED_OPTIONS } from '../../../../sdk-core/src/runtime/placedOptions.ts'
 
 type Families = typeof SETTING_FAMILIES
 /** The world's option a setting placed in family `F` is written by (`WORLD_SETTING_PLACES`):
