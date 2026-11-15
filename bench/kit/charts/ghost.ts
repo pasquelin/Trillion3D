@@ -21,7 +21,8 @@ import type {
 } from './chart.ts'
 import { showContactSheet } from './sheetPage.ts'
 import type { Value } from '../controls.ts'
-import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { lerp, saturate } from '../../../packages/math/src/scalar/reals.ts'
+import { addVector3 } from '../../../packages/math/src/vector/vector.ts'
 
 /** The motions a ghost chart offers, by the name its `motion` control gives. */
 export const MOTIONS = ['object', 'camera', 'both'] as const
@@ -87,16 +88,19 @@ export function stand(
  *  watches the wake. */
 const HOLD_SECONDS = 2.5
 
-const lerp = (a: Vec3, b: Vec3, u: number): Vec3 => [
-  a[0] + (b[0] - a[0]) * u,
-  a[1] + (b[1] - a[1]) * u,
-  a[2] + (b[2] - a[2]) * u,
+/** The walk most ghost charts share where theirs leaves it out (`GhostWalk`): the camera strafed
+ *  from 2.2 m to the left of its rest, a motion of 1.5 s at the normal speed, a field of 40°. */
+const WALK = { strafe: [-2.2, 0, 0] as Vec3, seconds: 1.5, fov: 40 }
+
+const between = (a: Vec3, b: Vec3, u: number): Vec3 => [
+  lerp(a[0], b[0], u),
+  lerp(a[1], b[1], u),
+  lerp(a[2], b[2], u),
 ]
-const offset = (a: Vec3, d: Vec3): Vec3 => [a[0] + d[0], a[1] + d[1], a[2] + d[2]]
 
 /** The share of a motion of `seconds` lived at `t`: 0 before it, 1 from its end on. A constant
  *  speed to the stop: the stop is where a history has the most to forget. */
-const share = (t: number, seconds: number) => clamp(t / seconds, 0, 1)
+const share = (t: number, seconds: number) => saturate(t / seconds)
 
 /**
  * The three ghost motions over `seconds`, each ending on `rest`: `object`, the mover from `from`
@@ -109,16 +113,16 @@ export function ghostMotions(
   strafe: Vec3,
   seconds: number,
 ): Record<Motion, ChartMotion> {
-  const eye = offset(rest.eye, strafe),
-    target = offset(rest.target, strafe)
+  const eye = addVector3<[number, number, number]>([0, 0, 0], rest.eye, strafe),
+    target = addVector3<[number, number, number]>([0, 0, 0], rest.target, strafe)
   const posed =
     (moves: boolean, strafes: boolean): ChartMotion['at'] =>
     (t) => {
       const u = share(t, seconds)
       return {
-        mover: moves ? lerp(from, rest.mover, u) : rest.mover,
-        eye: strafes ? lerp(eye, rest.eye, u) : rest.eye,
-        target: strafes ? lerp(target, rest.target, u) : rest.target,
+        mover: moves ? between(from, rest.mover, u) : rest.mover,
+        eye: strafes ? between(eye, rest.eye, u) : rest.eye,
+        target: strafes ? between(target, rest.target, u) : rest.target,
       }
     }
   return {
@@ -187,40 +191,46 @@ export function colourMark(material: ChartMaterial, field: 'color' | 'emissive',
 }
 
 /** What a ghost chart walks: its rest, where its mover starts, how far off its rest the strafing
- *  camera starts, the motion's seconds at the normal speed, the camera's field, the mover's
- *  signature, the boxes its image moves (`GhostDressed.boxes`), how long a page holds the stop, the
- *  page's engine's captures (`ChartEngine.capture`), which its contact sheet takes, and what it
- *  isolates where a ghost proof holds it (`Isolation`). */
+ *  camera starts, the motion's seconds at the normal speed, the camera's field — the three the
+ *  shared walk's (`WALK`) where left out —, the mover's signature, the boxes its image moves
+ *  (`GhostDressed.boxes`), how long a page holds the stop, and what it isolates where a ghost proof
+ *  holds it (`Isolation`). */
 interface GhostWalk {
   rest: ChartPose
   from: Vec3
-  strafe: Vec3
-  seconds: number
-  fov: number
+  strafe?: Vec3
+  seconds?: number
+  fov?: number
   signature: Vec3
   boxes(pose: ChartPose): readonly ChartBox[]
   hold?: number
-  capture: ChartEngine['capture']
   isolates?: Isolation
 }
 
 /** A ghost chart's `dress` hands back, `mover` its moving node: the motions (`ghostMotions`), the
  *  pose written — the mover's place, the camera's eye and aim, its field — and set at rest, the
- *  page's player (`ghostPlayer`) and its contact sheet (`showContactSheet`). */
-export function ghostDressed(world: ChartWorld, mover: ChartNode, walk: GhostWalk): GhostDressed {
+ *  page's player (`ghostPlayer`) and its contact sheet (`showContactSheet`), which takes the
+ *  page's engine's captures (`ChartEngine.capture`). */
+export function ghostDressed(
+  world: ChartWorld,
+  { capture }: ChartEngine,
+  mover: ChartNode,
+  walk: GhostWalk,
+): GhostDressed {
+  const { rest, from, strafe = WALK.strafe, seconds = WALK.seconds, fov = WALK.fov } = walk
+  const { signature, boxes, isolates, hold = HOLD_SECONDS } = walk
   const { camera } = world
   const place = (pose: ChartPose) => {
     mover.position.set(...pose.mover)
-    camera.fov = walk.fov
+    camera.fov = fov
     camera.position.set(...pose.eye)
     camera.lookAt(...pose.target)
     camera.updateMatrixWorld(true)
   }
-  const motions = ghostMotions(walk.rest, walk.from, walk.strafe, walk.seconds)
-  place(walk.rest)
-  const { fov, signature, boxes, isolates, hold = HOLD_SECONDS } = walk
+  const motions = ghostMotions(rest, from, strafe, seconds)
+  place(rest)
   const sheet = (player: Player) =>
-    void showContactSheet(world, walk.capture?.shown, {
+    void showContactSheet(world, capture?.shown, {
       motion: player.motion,
       restart: () => (player.start = null),
       started: () => player.start,

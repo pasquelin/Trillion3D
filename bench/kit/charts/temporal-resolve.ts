@@ -39,18 +39,14 @@
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { keepFrom, keepOut, room } from './room.ts'
+import { boxOfHalf, keepFrom, keepOut, pillar, room } from './room.ts'
 
-/** The camera's vertical field, degrees. */
-const FOV = 40
 /** Where everything stands once the motion stops: the bar, the eye, its aim. */
 const REST: ChartPose = { mover: [0, 1.3, 0], eye: [0.5, 1.5, 6], target: [0.5, 1.2, 0] }
-/** Where the bar starts; how far off its rest the strafing camera starts (its aim alike). */
+/** Where the bar starts: in the walk's 1.5 s (`ghostDressed`, the camera's field 40°, strafed
+ *  2.2 m), it crosses 2.1 m at 1.4 m a second, 12 cm an image at 12 images a second, 1.2 cm at
+ *  120. */
 const BAR_FROM: Vec3 = [2.1, 1.3, 0]
-const STRAFE: Vec3 = [-2.2, 0, 0]
-/** How long each motion lasts, seconds: the bar crosses 2.1 m at 1.4 m a second, 12 cm an image
- *  at 12 images a second, 1.2 cm at 120. */
-const SECONDS = 1.5
 /** The bar's half sizes, and the pillar's place and half sizes. */
 const BAR: Vec3 = [0.12, 0.6, 0.04]
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2]
@@ -76,27 +72,15 @@ export const temporalResolve: Chart<GhostDressed> = {
       emissive: GREEN,
       emissiveIntensity: 1.5,
     })
-    const bar = object.mesh(geometry.box(2 * BAR[0], 2 * BAR[1], 2 * BAR[2]), glow)
+    const bar = object.mesh(boxOfHalf(geometry, BAR), glow)
     keepFrom(bar, { shadow: true, cards: true, fields: true, reflections: true })
-    const pillar = object.mesh(
-      geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
-      material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
-    )
-    keepFrom(pillar, { shadow: true })
-    pillar.position.set(...PILLAR_AT)
-    world.scene.add(bar, pillar)
-    return ghostDressed(world, bar, {
+    const standing = pillar(engine, PILLAR_AT, PILLAR)
+    world.scene.add(bar, standing.node)
+    return ghostDressed(world, engine, bar, {
       rest: REST,
       from: BAR_FROM,
-      strafe: STRAFE,
-      seconds: SECONDS,
-      fov: FOV,
       signature: [-0.5, 1, -0.5],
-      boxes: (pose) => [
-        { centre: pose.mover, half: BAR },
-        { centre: PILLAR_AT, half: PILLAR },
-      ],
-      capture: engine.capture,
+      boxes: (pose) => [{ centre: pose.mover, half: BAR }, standing.box],
       isolates: {
         history: 'temporal',
         carrier: 'colour',

@@ -27,23 +27,19 @@
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { keepFrom, keepOut, room } from './room.ts'
+import { MAT, matOf } from './mat.ts'
+import { boxOfHalf, keepFrom, keepOut, pillar, room } from './room.ts'
 
-const FOV = 40
 /** Where everything stands once the motion stops: the box on the mat, the eye above, its aim. */
 const REST: ChartPose = { mover: [0, 0.32, 0], eye: [0.5, 2.4, 6], target: [0.5, 0.3, 0] }
 const BOX_FROM: Vec3 = [2.4, 0.32, 0]
-const STRAFE: Vec3 = [-2.2, 0, 0]
-const SECONDS = 1.5
 /** The box's half sizes; how far beyond it its bounce tints the mat, metres. */
 const BOX: Vec3 = [0.3, 0.3, 0.3]
 const TINT_REACH = 0.9
 /** The box's colour. */
 const RED = '#e01010'
-/** The mat's size, and the pillar's place and half sizes. */
-const MAT: Vec3 = [7, 0.02, 4]
+/** The pillar's place. */
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.4]
-const PILLAR: Vec3 = [0.2, 1.5, 0.2]
 
 export const indirectLight: Chart<GhostDressed> = {
   id: 'indirect-light',
@@ -58,27 +54,15 @@ export const indirectLight: Chart<GhostDressed> = {
     const { geometry, material, object } = engine
     room(world, engine, { wallZ: -2.5 })
     keepOut(world, { temporal: true, reflections: true, occlusion: true, bloom: true })
-    const mat = object.mesh(
-      geometry.box(...MAT),
-      material.meshStandard({ color: '#f2f2f2', roughness: 0.95 }),
-    )
-    mat.position.y = MAT[1] / 2
+    const mat = matOf(engine)
     const paint = material.meshStandard({ color: RED, roughness: 0.9 })
-    const box = object.mesh(geometry.box(2 * BOX[0], 2 * BOX[1], 2 * BOX[2]), paint)
+    const box = object.mesh(boxOfHalf(geometry, BOX), paint)
     keepFrom(box, { shadow: true })
-    const pillar = object.mesh(
-      geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
-      material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
-    )
-    keepFrom(pillar, { shadow: true })
-    pillar.position.set(...PILLAR_AT)
-    world.scene.add(mat, box, pillar)
-    return ghostDressed(world, box, {
+    const standing = pillar(engine, PILLAR_AT)
+    world.scene.add(mat, box, standing.node)
+    return ghostDressed(world, engine, box, {
       rest: REST,
       from: BOX_FROM,
-      strafe: STRAFE,
-      seconds: SECONDS,
-      fov: FOV,
       signature: [1, -0.5, -0.5],
       boxes: ({ mover }) => [
         { centre: mover, half: BOX },
@@ -86,9 +70,8 @@ export const indirectLight: Chart<GhostDressed> = {
           centre: [mover[0], MAT[1], mover[2]],
           half: [BOX[0] + TINT_REACH, MAT[1], BOX[2] + TINT_REACH],
         },
-        { centre: PILLAR_AT, half: PILLAR },
+        standing.box,
       ],
-      capture: engine.capture,
       isolates: { history: 'bounce', carrier: 'colour', mark: colourMark(paint, 'color', RED) },
     })
   },
