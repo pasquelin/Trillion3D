@@ -100,13 +100,14 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   (`reflectionHistoryLaw`), but for a near mirror's known hit's history read at rest, a still view's one texel, which softens nothing:
  *   the setting's —; a mirror's lobe's, whichever history it carries, no more than its hit's read can hold: within half a pixel of the
  *   curved image whose place the incidence leaves unknown (`temporalCurvedRead`). SETTLED — read at rest, its hit not followed moving,
- *   its surface's stillness told (the front surface's where its layer moves by nothing of its own, `frontStillAt`), the clamp leaving it
- *   where it was —, a history gains an image up to the setting's for each turn of the view's noise, a mirror's (`temporalRestImages`,
+ *   its surface's stillness told (the front surface's where its layer moves by nothing of its own, `frontStillAt`), the box this image
+ *   alone draws, its widening at rest aside, leaving it where it was —, a history gains an image up to the setting's for each turn of the view's noise, a mirror's (`temporalRestImages`,
  *   `REFLECTION_NOISE_TURNS`: 96 of 12 for a true mirror, 54 for a lobe of 0.025, the setting's from 0.05 on), and is never shortened
  *   while it stays so: a still mirror's rays turn between answers image after image, by draws whose cycle (8) and the jitter's (a prime)
  *   never repeat in step, and an average of twelve keeps a third of a toggle's swing; settled, its swing over twelve images is under
- *   twelve over its count of the two answers apart, its mean theirs. Any clamp, any motion, cuts the count to the setting's before its
- *   trust, then to the law, as before. The resolved value taken at one over that count, in
+ *   twelve over its count of the two answers apart, its mean theirs. A history at rest the widening alone keeps from the clamp — its own
+ *   spread, which a leftover it carries swells — holds the setting's images at most. Any clamp, any motion, cuts the count to the
+ *   setting's before its trust, then to the law, as before. The resolved value taken at one over that count, in
  *   light tonemapped by the denoiser's scale times the roughness over a mirror's: linear for a mirror, which keeps a highlight's energy,
  *   the denoiser's space for a rough lobe (`temporalBlend`). What is stored is made finite and held above zero.
  *
@@ -488,6 +489,17 @@ const REFLECTION_NOISE_TURNS:f32=${wgslF32(REFLECTION_NOISE_TURNS)};
 fn temporalRestImages(most:f32,mirror:f32)->f32{
  return max(most,reflectionView.denoise.x*mix(1.0,REFLECTION_NOISE_TURNS,mirror));
 }
+/** The box a history is held to, in YCoCg (\`temporalPixel\`): the window's centre ± \`extent\` for a rough lobe, the 3 × 3's least and most
+ *  for a mirror, between by \`mirror\`, the lobe's share of a mirror; widened to \`scatter\` round the centre at least. */
+struct TemporalBox{lo:vec3f,hi:vec3f,}
+fn temporalBox(window:TemporalWindow,extent:vec3f,scatter:f32,mirror:f32)->TemporalBox{
+ let wide=max(extent,vec3f(scatter));
+ return TemporalBox(min(mix(window.centre-wide,window.low,mirror),window.centre-vec3f(scatter)),max(mix(window.centre+wide,window.high,mirror),window.centre+vec3f(scatter)));
+}
+/** The two histories, the hit's \`hit\` and the surface's \`surface\`, each held to \`box\`, mixed by the surface's share \`alpha\`. */
+fn temporalHeldTo(hit:vec3f,surface:vec3f,alpha:f32,box:TemporalBox)->vec3f{
+ return mix(clamp(hit,box.lo,box.hi),clamp(surface,box.lo,box.hi),alpha);
+}
 /** The history \`kept\` and this image's \`now\`, both in the denoiser's space, blended at the share \`share\` of the latter, in light
  *  tonemapped by the denoiser's scale times the lobe's roughness \`rough\` over \`REFLECTION_MIRROR_ROUGHNESS\` (whole past it): a rough
  *  lobe's in the denoiser's space, where one bright sample of its tail weighs as the range, as it is read; a mirror's in linear light,
@@ -626,26 +638,30 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let centreLuminance=luminance(fromYcocg(window.centre));
    let atLight=saturate(centreLuminance/max(heldLuminance,REFLECTION_EPSILON));
    let scatter=select(0.0,reflectionView.denoise.y*sqrt(heldSpread)*atLight,atRest);
-   let extent=max(window.extent*select(1.0,2.0,reconstructed),vec3f(scatter));
+   let spread=window.extent*select(1.0,2.0,reconstructed);
+   let extent=max(spread,vec3f(scatter));
    // The box: the mean ± the extent for a rough lobe, the 3 × 3's least and most for a mirror, between by the roughness, at rest no
    // nearer the centre than the scatter.
    let mirrorShare=1.0-saturate(top.w/REFLECTION_MIRROR_ROUGHNESS);
-   let lo=min(mix(window.centre-extent,window.low,mirrorShare),window.centre-vec3f(scatter));
-   let hi=max(mix(window.centre+extent,window.high,mirrorShare),window.centre+vec3f(scatter));
-   let clamped=mix(clamp(hitY,lo,hi),clamp(surfaceY,lo,hi),alpha);
+   let clamped=temporalHeldTo(hitY,surfaceY,alpha,temporalBox(window,spread,scatter,mirrorShare));
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;
    let chosen=select(fromHit.count,fromSurface.count,surfaceChosen);
    // Whichever history is chosen, no more images than the hit's read can hold: the count never flips with the chooser.
    let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen),held);
    // Settled: read at rest, the hit not followed moving, the surface's own stillness told (the front surface's where its layer moves
-   // by nothing of its own, \`frontStillAt\`), the clamp leaving it where it was. Its rays' answers turn image after image between what
+   // by nothing of its own, \`frontStillAt\`), the box this image alone draws leaving it where it was. Its rays' answers turn image after image between what
    // the per-image draws pick — a hit or the next stage, the screen's light or the cache's, a step of the march — and a still eye's jitter, whose cycle is prime, never
    // repeats them in step: an average of twelve images keeps a third of a toggle's swing. Settled, a history gains an image up to the
    // setting's for each turn of the view's noise (\`temporalRestImages\`), never shortened while it stays so but to what its hit's read can
-   // hold; any clamp, any motion, cuts it back to the setting's before its trust, as before.
-   let settled=atRest&&!moverHit&&(layer==0u||frontStillAt(coord))&&all(clamped==history);
+   // hold; any clamp, any motion, cuts it back to the setting's before its trust, as before. The widening at rest is the history's own
+   // spread, which a leftover it carries swells by as much as the leftover: a history never vouches for itself, so one the widening
+   // alone keeps from the clamp holds the setting's images at most and a leftover falls by the setting's law — where it settled, a
+   // mirror kept a reflection that had left it for hundreds of images.
+   let still=atRest&&!moverHit&&(layer==0u||frontStillAt(coord))&&all(clamped==history);
+   let settled=still&&all(temporalHeldTo(hitY,surfaceY,alpha,temporalBox(window,spread,0.0,mirrorShare))==history);
    if(settled){count=min(min(chosen+1.0,max(temporalRestImages(most,mirrorShare),chosen)),held);}
+   else if(still){count=min(min(chosen+1.0,reflectionView.denoise.x),held);}
    else{count=accumulationCount(min(chosen,reflectionView.denoise.x)*trust,1.0,most);}
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
    // The moment carried with the light the clamp left the history at: its spread kept round that luminance, so a light that changed is
