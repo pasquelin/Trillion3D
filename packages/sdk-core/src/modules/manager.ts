@@ -152,25 +152,33 @@ function stopModules<Name extends string, Context, Instance>(
   }
 }
 
-/** The running module `name` told its `parts` changed: through its update hook, or, having none,
- *  stopped and started again on them — out of `running` if that start throws, so it is stopped
- *  once and started afresh at a later apply. */
-function renew<Name extends string, Context, Instance>(
+/** Module `name` made to run on `parts`, keyed `key`; whether a hook ran. Not running, it is
+ *  started; running on other parts, it is told through its update hook, or, having none, stopped
+ *  and started again on them — out of `running` if that start throws, so it is stopped once and
+ *  started afresh at a later apply. Running on those parts already, nothing is done. */
+function runOn<Name extends string, Context, Instance>(
   running: Map<Name, { instance: Instance; parts: string }>,
   hook: ModuleHooks<Context, Instance>,
   name: Name,
   context: Context,
   parts: ModuleState['parts'],
-) {
-  const entry = running.get(name)!
-  if (hook.update) return hook.update(entry.instance, parts)
-  hook.stop(entry.instance)
-  try {
-    entry.instance = hook.start(context, parts)
-  } catch (error) {
-    running.delete(name)
-    throw error
+  key: string,
+): boolean {
+  const entry = running.get(name)
+  if (entry?.parts === key) return false
+  if (!entry) running.set(name, { instance: hook.start(context, parts), parts: key })
+  else if (hook.update) hook.update(entry.instance, parts)
+  else {
+    hook.stop(entry.instance)
+    try {
+      entry.instance = hook.start(context, parts)
+    } catch (error) {
+      running.delete(name)
+      throw error
+    }
   }
+  if (entry) entry.parts = key
+  return true
 }
 
 /**
@@ -221,18 +229,10 @@ export function createModuleManager<Name extends string, Context, Instance>(
       const ran = [...running.keys()].filter((name) => !enabled.has(name))
       stopModules(running, hooks, ran)
       for (const name of startOrder(descriptors, byName, enabled)) {
-        const entry = running.get(name)
-        if (entry && !written.has(name)) continue
+        if (running.has(name) && !written.has(name)) continue
         const parts = partsOf(name),
           key = partsKey(descriptorOf(name), parts)
-        if (entry?.parts !== key) {
-          if (!entry) running.set(name, { instance: hooks[name].start(context, parts), parts: key })
-          else {
-            renew(running, hooks[name], name, context, parts)
-            entry.parts = key
-          }
-          ran.push(name)
-        }
+        if (runOn(running, hooks[name], name, context, parts, key)) ran.push(name)
         // Told: a hook that threw leaves it written, told again at the next apply.
         written.delete(name)
       }
