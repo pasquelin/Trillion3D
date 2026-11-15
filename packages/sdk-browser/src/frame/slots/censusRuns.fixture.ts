@@ -9,7 +9,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { SHADOW_LIMITS, quadScene } from '../backend/testScenes.fixture.ts'
-import { frontCamera } from '../../session/engine/pagesEngineScenes.fixture.ts'
+import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
@@ -123,14 +123,8 @@ export const SCENE_SHAPES: Readonly<Record<string, SceneShape>> = {
   },
 }
 
-/** The front camera moved `x` metres along X, still looking at the quad. */
-function cameraAt(x: number) {
-  const camera = frontCamera()
-  camera.position.x = x
-  camera.lookAt(0, 0, 0)
-  camera.updateMatrixWorld()
-  return camera
-}
+/** The front camera, 5 m before the quad, slid `x` metres along X: the quad in sight. */
+const sliding = (x: number) => cameraAt(x, 5)
 
 /** The frames of a census, in order: three drawn from a camera that moves, then one still. */
 const FRAMES: readonly (readonly [name: string, x: number])[] = [
@@ -184,8 +178,8 @@ export async function censusScene(shape: SceneShape): Promise<SceneCensus> {
     ]
     for (const [name, x] of FRAMES) {
       const from = marksOf(gpu)
-      backend.render(cameraAt(x))
-      side?.render(cameraAt(SIDE_X), 0)
+      backend.render(sliding(x))
+      side?.render(sliding(SIDE_X), 0)
       await backend.flush()
       frames.push({ name, ...judged(rt), ...windowFacts(gpu, from) })
     }
