@@ -204,8 +204,7 @@ export function createTerrain(world: World, options: TerrainOptions) {
  *  (`checkSavedWrites`), the terrain let go then. */
 export function readTerrain(world: World, saved: SavedTerrain, material: Material) {
   const { components, grain, quad, heights, layers, physicalMaterial, loadingRange } = saved
-  // Its constructor checks its shape and its range, each height walked once; what was written into
-  // it is checked after, in the order a terrain refuses it, the terrain let go on a refusal.
+  // Its shape left to its constructor's checks: each height walked once.
   const terrain = createTerrain(world, {
     ...{ components, grain, quad, heights, layers, physicalMaterial, material, loadingRange },
     collision: saved.collision ?? true,
