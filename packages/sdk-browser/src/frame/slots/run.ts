@@ -20,6 +20,10 @@ import type { PassFrame, PassPoint, PassSlot, PassSlotCode, SlotMetricKey } from
  *  (`held`), never by an ask: a read starts no fetch. */
 const slotCode = (slot: PassSlot): PassSlotCode | undefined => families[slot.family].held()?.passSlot
 
+/** Whether the image wants the code of `slot` and it has not arrived: what an ask fetches. */
+const wantedAbsent = (slot: PassSlot, rt: WebgpuPagesRuntime) =>
+  !families[slot.family].arrived && slot.wanted(rt)
+
 /** The resources of a row that fills none: one list, so an image reads it without making one. */
 const NO_FILLS: NonNullable<PassSlot['fills']> = []
 
@@ -88,8 +92,8 @@ function tellArrival(rt: WebgpuPagesRuntime, at: number, round: Promise<void>) {
 export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
   for (let at = 0; at < PASS_SLOTS.length; at++) {
     const slot = PASS_SLOTS[at]
+    if (!wantedAbsent(slot, rt)) continue
     const family = families[slot.family]
-    if (family.arrived || !slot.wanted(rt)) continue
     family.get()
     if (preparing) track(device, family.settled(), true, CODE_LABELS[at])
     else tellArrival(rt, at, family.settled())
@@ -103,8 +107,8 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
 export function passSlotsArrived(rt: WebgpuPagesRuntime) {
   let rounds: Promise<void>[] | undefined
   for (const slot of PASS_SLOTS) {
+    if (!wantedAbsent(slot, rt)) continue
     const family = families[slot.family]
-    if (family.arrived || !slot.wanted(rt)) continue
     family.get()
     ;(rounds ??= []).push(family.settled())
   }
