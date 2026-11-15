@@ -3,7 +3,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
-import { ADD_WORDS, BODY_INDEX, HEIGHT_FIELD_WRITTEN, SHAPE, CommandWriter } from '../../../sdk-core/src/physics/kit.fixture.ts'
+import {
+  ADD_WORDS,
+  BODY_INDEX,
+  HEIGHT_FIELD_WRITTEN,
+  SHAPE,
+  CommandWriter,
+} from '../../../sdk-core/src/physics/kit.fixture.ts'
 import { HEIGHT_FIELD_HOLE, OP } from '../../../sdk-core/src/physics/engine.ts'
 import { fakePhysicsWorld } from '../physics/kit.fixture.ts'
 import type { PhysicsHeightField, PhysicsHost } from '../../../sdk-core/src/physics/index.ts'

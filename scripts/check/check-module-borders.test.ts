@@ -144,7 +144,8 @@ test('a door stands at a folder’s root or a part’s, and a door’s name deep
       [`${CORE}soft/cloth/engine.ts`]: 'export const cloth = 1\n',
       'packages/sdk-browser/src/world/a.ts': "import { engine } from '../physics/engine.ts'\n",
       'packages/sdk-core/src/world/b.ts': "import { soft } from '../physics/soft/engine.ts'\n",
-      'packages/sdk-core/src/world/c.ts': "import { cloth } from '../physics/soft/cloth/engine.ts'\n",
+      'packages/sdk-core/src/world/c.ts':
+        "import { cloth } from '../physics/soft/cloth/engine.ts'\n",
     }),
     [`packages/sdk-core/src/world/c.ts:1 ${CORE}soft/cloth/engine.ts`],
   )
@@ -185,7 +186,8 @@ test('the llm door is imported by the LLM kit alone', () => {
 // exempt; it counts as no importer either.
 test('the generated facade is exempt', () => {
   const border = borderOf({
-    'packages/sdk/browser/physics.ts': "export { SIZE } from '../../sdk-core/src/physics/options.ts'\n",
+    'packages/sdk/browser/physics.ts':
+      "export { SIZE } from '../../sdk-core/src/physics/options.ts'\n",
   })
   assert.deepEqual([border.crossings, border.importers], [[], 0])
 })
@@ -226,14 +228,15 @@ test('a light door reaching the module’s code by static values is refused', ()
   assert.deepEqual(
     crossingsOf({
       [FAMILIES]: "export const physics = () => import('../../physics/session/session.ts')\n",
-      [`${BROWSER}engine.ts`]: "export type { Kind } from './session/session.ts'\n" +
-        "export { run } from './run.ts'\n",
-      [`${BROWSER}run.ts`]: "import { session } from './session/session.ts'\nexport const run = 1\n",
+      [`${BROWSER}engine.ts`]:
+        "export type { Kind } from './session/session.ts'\n" + "export { run } from './run.ts'\n",
+      [`${BROWSER}run.ts`]:
+        "import { session } from './session/session.ts'\nexport const run = 1\n",
       [`${BROWSER}kit.fixture.ts`]: "export { session } from './session/session.ts'\n",
       [`${CORE}index.ts`]: "export { size } from './sizeCode.ts'\n",
       [`${CORE}sizeCode.ts`]: 'export const size = 1\n',
-      [`${CORE}engine.ts`]: "export type { Options } from './options.ts'\n" +
-        "export { later } from './later.ts'\n",
+      [`${CORE}engine.ts`]:
+        "export type { Options } from './options.ts'\n" + "export { later } from './later.ts'\n",
       [`${CORE}later.ts`]: "export const later = () => import('./laterCode.ts')\n",
       [`${CORE}laterCode.ts`]: 'export const code = 1\n',
     }),

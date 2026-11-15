@@ -1,9 +1,18 @@
 // The physics cook's constants, written once in TypeScript and printed into the compiler's Rust
 // (`../generate-shared-rules.ts`): the vertex stride of a soft body, the density a closed mesh is
 // weighed at and the rules a cooked soft body is made by, which the page's `softBodyOf` reads too.
-import { GRAVITY_PRESETS, SOFT_AREAL_DENSITY, SOFT_FOOTPRINT, SOFT_LINEAR_DENSITY } from '../../../packages/sdk-core/src/physics/index.ts'
+import {
+  GRAVITY_PRESETS,
+  SOFT_AREAL_DENSITY,
+  SOFT_FOOTPRINT,
+  SOFT_LINEAR_DENSITY,
+} from '../../../packages/sdk-core/src/physics/index.ts'
 import { PHYSICS_STEP, SHAPE_DENSITY } from '../../../packages/sdk-core/src/physics/kit.fixture.ts'
-import { SOFT_MAX_SWELL, SOFT_SUBSTEPS, SOFT_VERTEX_WORDS } from '../../../packages/sdk-core/src/physics/soft/kit.fixture.ts'
+import {
+  SOFT_MAX_SWELL,
+  SOFT_SUBSTEPS,
+  SOFT_VERTEX_WORDS,
+} from '../../../packages/sdk-core/src/physics/soft/kit.fixture.ts'
 import { float, header } from './statements.ts'
 
 /** The cook's shared constants, `physics_cook/rules.rs`. */
