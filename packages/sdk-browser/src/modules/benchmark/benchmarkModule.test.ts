@@ -49,11 +49,13 @@ const familyOf =
     }) as typeof runHardwareBenchmark
   }
 
-/** How a world of a test is made: its preset, the page's store, its device's grant, the family's
- *  code (the counted run by default) and its arrival, whether its worker holds its first test. */
+/** How a world of a test is made: its preset, the page's store, its device's grant and the end
+ *  of its work, the family's code (the counted run by default) and its arrival, whether its worker
+ *  holds its first test. */
 type Made = {
   store?: ReturnType<typeof createPageStore>
   granted?: Promise<void>
+  flushed?: Promise<void>
   load?: () => Promise<typeof runHardwareBenchmark>
   arrival?: Promise<void>
   holds?: boolean
@@ -72,7 +74,7 @@ function worldOf(t: TestContext, preset: 'auto' | 'max', made: Made = {}) {
   const drawing = {
     features: new Set(),
     adapterInfo: INFO,
-    queue: { onSubmittedWorkDone: async () => {} },
+    queue: { onSubmittedWorkDone: () => made.flushed ?? Promise.resolve() },
   }
   const load = made.load ?? familyOf(asked, worker, made.arrival)
   const source = worldBenchmark(
@@ -189,14 +191,12 @@ test('stopped during the last graphics round, which the device cannot recall: no
   await stoppedRun(worldOf(t, 'max', { load }), round.resolve)
 })
 
-test('its stop refuses a run at once, the device or the code still on its way', async (t) => {
-  for (const held of ['granted', 'arrival'] as const) {
+test('its stop refuses a run at once, the device, its work or the code still on its way', async (t) => {
+  for (const held of ['granted', 'flushed', 'arrival'] as const) {
     const hold = createDeferred<void>()
-    const world = worldOf(
-      t,
-      'max',
-      held === 'granted' ? { granted: hold.promise } : { arrival: hold.promise },
-    )
+    const made: Made = {}
+    made[held] = hold.promise
+    const world = worldOf(t, 'max', made)
     let refused: { code?: string } | undefined
     world.quality.benchmark().catch((error: { code?: string }) => (refused = error))
     await settle()
@@ -205,7 +205,8 @@ test('its stop refuses a run at once, the device or the code still on its way', 
     assert.equal(refused?.code, 'MODULE_OFF', `refused while held by its ${held}`)
     hold.resolve()
     await settle()
-    assert.equal(world.asked.workers, 0, 'no worker started after')
+    const fetched = held === 'arrival' ? 1 : 0
+    assert.deepEqual([world.asked.loads, world.asked.workers], [fetched, 0], 'nothing more after')
   }
 })
 
