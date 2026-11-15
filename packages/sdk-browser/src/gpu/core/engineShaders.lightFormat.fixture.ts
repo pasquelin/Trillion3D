@@ -11,6 +11,8 @@ import {
 import { raysShader } from '../../lighting/bounce/screen/importanceWgsl.ts'
 import { traceMeshShader } from '../../lighting/bounce/screen/traceMeshWgsl.ts'
 import { traceSceneShader } from '../../lighting/bounce/screen/traceSceneWgsl.ts'
+import { screenStageShader } from '../../lighting/bounce/screen/stageShader.ts'
+import { hairEnvKernel } from '../../hair/envWgsl.ts'
 import { traceGiProgram } from '../../lighting/translucencyGi/traceWgsl.ts'
 import {
   cacheSplatProgramOf,
@@ -131,7 +133,16 @@ export function formatPrograms(format: LightAtlasFormat): (readonly [string, str
       `SCREEN_PROBE_TRACE_SCENE_FILTERED_MIP_${format}`,
       traceSceneShader(8, [4, 4], false, [], format, true),
     ],
+    [
+      `SCREEN_PROBE_TRACE_SCENE_FOG_${format}`,
+      traceSceneShader(8, [4, 4], true, [], format, false),
+    ],
     [`SCREEN_PROBE_TRACE_MESHES_${format}`, traceMeshShader(8, [4, 4], false, format)],
+    // A stage of the screen probes' pass, which reads the cache in the format (`screenStageShader`): the strands' environment's.
+    [
+      `HAIR_ENVIRONMENT_SH_CACHE_${format}`,
+      screenStageShader({ side: 8, samples: [4, 4], light: format }, hairEnvKernel('sh', 'cache')),
+    ],
     [`TRANSLUCENCY_GI_TRACE_${format}`, traceGiProgram('rgba16float', format, false)],
     [`TRANSLUCENCY_GI_TRACE_FILTERED_MIP_${format}`, traceGiProgram('rgba16float', format, true)],
     [`CACHE_TRACE_${format}`, cacheTraceProgramOf(format, false)],
