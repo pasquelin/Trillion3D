@@ -44,15 +44,6 @@ interface DfshScene {
 export const tilesOf = (bounds: VolumeBounds, settings: Pick<DfshSettings, 'tileSize'>) =>
   shadowTileSide(bounds, settings.tileSize * CM)
 
-/**
- * Writes the matrix that takes a position from the eye to the shadow space: the light's
- * right and up over the sphere's rounded radius, then the distance toward the light, from `range`
- * short of the origin on the far side over twice `range`. The origin is the sphere's centre moved
- * along the light's right and up to a grid fixed in the world — a step of `DFSH_SNAP_STEP_TEXELS`
- * texels of a map of `snapTexels` across the space, a space of width 2 —, so that the tile grid does
- * not slide with the camera; `range` is the radius, at least `DFSH_MIN_DEPTH_RANGE`, so that the
- * space reaches the meshes toward the light.
- */
 /** The shadow space's origin (`putToShadow`), worked in place. */
 const origin = new Float64Array(3)
 
@@ -90,6 +81,15 @@ function putAxis(
   out[at + 12 + r] = (range - shift) / width
 }
 
+/**
+ * Writes the matrix that takes a position from the eye to the shadow space: the light's
+ * right and up over the sphere's rounded radius, then the distance toward the light, from `range`
+ * short of the origin on the far side over twice `range`. The origin is the sphere's centre moved
+ * along the light's right and up to a grid fixed in the world — a step of `DFSH_SNAP_STEP_TEXELS`
+ * texels of a map of `snapTexels` across the space, a space of width 2 —, so that the tile grid does
+ * not slide with the camera; `range` is the radius, at least `DFSH_MIN_DEPTH_RANGE`, so that the
+ * space reaches the meshes toward the light.
+ */
 function putToShadow(
   out: Float32Array,
   at: number,
