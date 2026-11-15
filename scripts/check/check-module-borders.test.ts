@@ -109,6 +109,12 @@ test('a dynamic import from the code families is accepted, from elsewhere refuse
   assert.deepEqual(crossingsOf({ [FAMILIES]: lazy, [worker]: lazy, [other]: lazy }), [
     `${other}:1 ${BROWSER}session/session.ts`,
   ])
+  // A file beside a worker's entry, `new URL(…, import.meta.url)`, is loaded by it: from elsewhere,
+  // it crosses.
+  const beside = "export const url = new URL('../../physics/session/session.ts', import.meta.url)\n"
+  assert.deepEqual(crossingsOf({ [worker]: beside, [other]: beside }), [
+    `${other}:1 ${BROWSER}session/session.ts`,
+  ])
   // A static import of the session from the code families is no dynamic one: it crosses.
   const bound = { [FAMILIES]: "import { session } from '../../physics/session/session.ts'\n" }
   assert.deepEqual(crossingsOf(bound), [`${FAMILIES}:1 ${BROWSER}session/session.ts`])
@@ -285,5 +291,13 @@ test('a light door reaching the module’s code by static values is refused', ()
     }),
     // The core's index.ts stands before the browser's engine.ts among the files read.
     [`${CORE}index.ts:1 ${CORE}sizeCode.ts`, `${BROWSER}engine.ts:2 ${BROWSER}session/session.ts`],
+  )
+  // A worker's entry (`WORKERS`) is the module's code too.
+  assert.deepEqual(
+    crossingsOf({
+      [`${BROWSER}physicsWorker.ts`]: 'export const worker = 1\n',
+      [`${BROWSER}engine.ts`]: "export { worker } from './physicsWorker.ts'\n",
+    }),
+    [`${BROWSER}engine.ts:1 ${BROWSER}physicsWorker.ts`],
   )
 })

@@ -172,6 +172,14 @@ const listOf = (manager: ModuleManager<ModuleName, Context>): readonly ModuleInf
 /** How a source's word on a module is written: through the manager, the drawn modules told. */
 type Write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => void
 
+/** `source`'s word written through `write`, a sky option checked first: one no source could hold
+ *  is refused before it is written, and nothing changes. */
+const checkedWrite =
+  (write: Write, source: RenderSettingSource) => (name: ModuleName, value: ModuleOption) => {
+    if (name === 'sky') checkSkyOption(value)
+    write(source, name, value)
+  }
+
 /**
  * The editor's words on the modules (`world.modules.editor`), written through `write`: an editor
  * hosting the world switches a module for its whole project, over whatever the page, the quality
@@ -183,10 +191,7 @@ function editorWords(write: Write) {
   return {
     /** Sets module `name`'s editor value, over every other source's; a sky option is checked
      *  first. */
-    set(name: ModuleName, value: ModuleOption) {
-      if (name === 'sky') checkSkyOption(value)
-      write('editor', name, value)
-    },
+    set: checkedWrite(write, 'editor'),
     /** Clears the editor's value of module `name`: the page's, the quality's or the scene's word,
      *  or the module's default, holds again. */
     clear: (name: ModuleName) => write('editor', name, null),
@@ -202,11 +207,11 @@ function editorWords(write: Write) {
  * asked again next time as a family that did not load is.
  */
 function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write, context: Context) {
+  const setPage = checkedWrite(write, 'page')
   return {
     /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
     set(name: ModuleName, value: ModuleOption) {
-      if (name === 'sky') checkSkyOption(value)
-      write('page', name, value)
+      setPage(name, value)
       if (name === 'physics' && value && manager.state(name).enabled) context.physics?.start()
     },
     /** Clears the page's value of module `name`, so a weaker source's word, or the module's
@@ -224,11 +229,12 @@ function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write, co
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats and
- * the physics —, their layered options (the scene's, the page's, the editor's) and what runs. A module that is
- * off holds nothing: the sky has no lights and no parts, the stats no collector, the physics no
- * session. A change is applied at once; one that starts, updates or stops a module the frame
- * draws — the sky's lights, the stats' panel — asks the lights to be written again (`changed`),
- * and none else does: the physics' switch draws nothing, a word that changes nothing nothing.
+ * the physics —, their layered options (the scene's, the page's, the editor's) and what runs. A
+ * module that is off holds nothing: the sky has no lights and no parts, the stats no collector, the
+ * physics no session. A change is applied at once; one that starts, updates or stops a module the
+ * frame draws — the sky's lights, the stats' panel — asks the lights to be written again
+ * (`changed`), and none else does: the physics' switch draws nothing, a word that changes nothing
+ * nothing.
  */
 export function createWorldModules(host: {
   canvas: HTMLCanvasElement
