@@ -106,41 +106,42 @@ export function createParticleSet(
   world: ParticleSetHooks,
   headless = false,
 ) {
-  const declared: ParticlePool[] = []
+  // The pools declared, in the order they came, each with the hooks it steps by.
+  const declared = new Map<ParticlePool, PoolHooks>()
   // Each attached pool's remover, and whether one was attached since the GPU's were given back.
   const attached = new Map<ParticlePool, () => void>()
   let running = false,
     gpuHolds = false
-  const attach = (pool: ParticlePool) => {
-    attached.set(pool, attachPool(pools, world, pool, headless))
+  const attach = (pool: ParticlePool, hooks: PoolHooks) => {
+    attached.set(pool, attachPool(pools, hooks, pool, headless))
     gpuHolds = true
   }
   /** Declares `pool`, attached at once while the module runs; returns the remover. A pool is
-   *  declared once. */
-  function declare(pool: ParticlePool) {
-    if (declared.includes(pool)) throw new Error('PARTICLES_ATTACH: attached already')
-    declared.push(pool)
-    if (running) attach(pool)
+   *  declared once. Its frames are asked through `invalidate`, the set's own by default; the
+   *  measurement's pools ask through the world's, which notes why (`attachParticles`). */
+  function declare(pool: ParticlePool, invalidate = world.invalidate) {
+    if (declared.has(pool)) throw new Error('PARTICLES_ATTACH: attached already')
+    const hooks = invalidate === world.invalidate ? world : { ...world, invalidate }
+    declared.set(pool, hooks)
+    if (running) attach(pool, hooks)
     return () => {
-      const at = declared.indexOf(pool)
-      if (at < 0) return
-      declared.splice(at, 1)
+      if (!declared.delete(pool)) return
       const detach = attached.get(pool)
       if (!detach) return
       attached.delete(pool)
       detach()
-      world.invalidate() // the next image gives the pool's buffers back
+      hooks.invalidate() // the next image gives the pool's buffers back
     }
   }
   const life: ParticlesLife = {
     start() {
       if (running) return
       running = true
-      for (const pool of declared) {
+      for (const [pool, hooks] of declared) {
         // As if made now: emptied, its clock at 0, its warm-up asked, no count of before.
         pool.restart()
         pool.alive = 0
-        attach(pool)
+        attach(pool, hooks)
       }
     },
     stop() {

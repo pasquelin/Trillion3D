@@ -50,10 +50,13 @@ test('world.awaitPages passes again while a mesh waits on its hand-over, then en
   assert.equal(waits.size, 1, 'one wait across its passes, its readiness and its hand-overs')
 })
 
+// The measurement's pools ask their frames through the world's own `invalidate`, which notes
+// `CAUSE.invalidate` (`worldMethods.ts`); the page's emitters through the set's, as they always did.
 test('attachParticles declares the pool in the world’s particles, for its sessions and frames', () => {
   type Hook = (frame: BeforeFrameInfo) => void
   const hooks = new Set<Hook>()
-  let asked = 0
+  let asked = 0,
+    own = 0
   const add = (hook: Hook) => (hooks.add(hook), () => hooks.delete(hook))
   const held = { particles: [] as ParticlePool[] }
   const particles = createParticleSet(held.particles, {
@@ -61,11 +64,11 @@ test('attachParticles declares the pool in the world’s particles, for its sess
     clock: new WorldClock(() => 0),
     beforeFrame: add,
     onFrame: add,
-    invalidate: () => void asked++,
+    invalidate: () => void own++,
     release() {},
   })
   particles.life.start()
-  const world = {} as World
+  const world = { invalidate: () => void asked++ } as unknown as World
   const parts = { particles } as unknown as WorldParts
   registerWorld(world, {
     session: () => null,
@@ -88,4 +91,7 @@ test('attachParticles declares the pool in the world’s particles, for its sess
   assert.equal(pool.effects, 'smooth', "the world's effects quality, its share read by it")
   remove()
   assert.deepEqual([held.particles, hooks.size, asked], [[], 0, 3], 'and an image to release it')
+  assert.equal(own, 0, "every frame asked through the world's invalidate")
+  particles.handle.add({ capacity: 8 }).dispose()
+  assert.deepEqual([asked, own], [3, 2], "a page's emitter asks through the set's own")
 })
