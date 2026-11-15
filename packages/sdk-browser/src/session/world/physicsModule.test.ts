@@ -200,6 +200,8 @@ test('a sky option the editor gives that no source could hold is refused and cha
   assert.throws(() => modules.page.editor.set('sky', { rain: true } as never), {
     code: 'INVALID_MODULE_OPTION',
   })
+  // A field the sun does not have: refused by the sky's own check, before the manager holds it.
+  assert.throws(() => modules.page.editor.set('sky', { sun: { nope: 1 } } as never), /sun/)
   assert.deepEqual([modules.page.state('sky'), changes], [before, 1])
   modules.dispose()
 })
