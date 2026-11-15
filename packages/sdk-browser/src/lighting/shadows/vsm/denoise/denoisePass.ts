@@ -312,12 +312,17 @@ export interface DenoiseHolder {
 
 const words = new Float32Array(DENOISE_PARAM_WORDS)
 
+/** The uniform ring's stride on a device of `limits`: a pass's words, at the alignment of a dynamic offset. */
+const ringStride = (limits: GPUSupportedLimits) => {
+  const align = limits.minUniformBufferOffsetAlignment
+  return ceilDiv(DENOISE_PARAM_WORDS * 4, align) * align
+}
+
 /** The state `held` keeps, made at the first filter it runs. */
 function stateOf(device: GPUDevice, held: DenoiseHolder) {
   let state = held.denoise
   if (!state) {
-    const align = device.limits.minUniformBufferOffsetAlignment
-    const stride = ceilDiv(DENOISE_PARAM_WORDS * 4, align) * align
+    const stride = ringStride(device.limits)
     state = {
       ring: device.createBuffer({
         label: `${VSM_DENOISE_PASS}.params`,
@@ -359,6 +364,9 @@ const tileListBytes = (capacity: number) =>
   TILE_LIST_BYTES.stats(capacity) + TILE_LIST_BYTES.flags(capacity) + TILE_LIST_BYTES.list(capacity)
 /** The capacity lists for `tiles` tiles are made at, past one of `held` tiles: never under 1024. */
 const tileCapacity = (tiles: number, held: number) => Math.max(tiles, held, 1024)
+/** The bytes of the indirect arguments and of the counter (`tilesOf`), kept while the lists are made again. */
+const TILE_ARGS_BYTES = 16,
+  TILE_COUNTER_BYTES = 4
 /** The 8 × 8 tiles of a span of `pixels`. */
 const tilesAcross = (pixels: number) => ceilDiv(pixels, DENOISE_GROUP)
 
@@ -402,34 +410,66 @@ export function denoiseHeldBytes(held: DenoiseHolder) {
   return bytes
 }
 
+/** The masks a frame's denoise filters, as the budget funds them before the frame (`vsmAskedBytes`): the suns' (`sun`, or
+ *  `penumbra` where their disk spreads one) over `sunLayers` layers, and the local lights' (their packed format, or `light`
+ *  on the per-light path); none for a kind the frame leaves as written. */
+export interface DenoiseKinds {
+  suns: 'sun' | 'penumbra' | undefined
+  sunLayers: number
+  locals: Exclude<DenoiseKind, 'sun' | 'penumbra'> | undefined
+}
+
+/** Bytes the tile buffers `held` ask beyond what they hold for lists of `tiles` tiles (`tilesOf`): the arguments and the
+ *  counter where none are held, the lists made — none held, or let go (`releaseDenoise`) — or grown. */
+function tileGrowth(held: TileBuffers | undefined, tiles: number) {
+  const capacity = held?.capacity ?? 0
+  const kept = held ? 0 : TILE_ARGS_BYTES + TILE_COUNTER_BYTES
+  if (capacity >= tiles) return kept
+  return (
+    kept + tileListBytes(tileCapacity(tiles, capacity)) - (capacity ? tileListBytes(capacity) : 0)
+  )
+}
+
+/** Bytes the two images of `kind` ask beyond those `state` holds to filter a mask of `width` × `height`, `layers` of a
+ *  suns' array (`scratchOf`): all of them where it holds none, the difference where it holds them at another size. */
+function scratchGrowth(
+  state: DenoiseState | undefined,
+  kind: DenoiseKind,
+  width: number,
+  height: number,
+  layers: number,
+) {
+  const held = state?.scratch.get(kind)
+  if (!held) return scratchBytes(kind, width, height, layers)
+  if (held.width === width && held.height === height) return 0
+  return (
+    scratchBytes(kind, width, height, held.layers) -
+    scratchBytes(kind, held.width, held.height, held.layers)
+  )
+}
+
 /**
- * Bytes the denoise `held` keeps asks beyond what it holds to filter masks of `width` × `height` over
- * a render of `renderWidth` × `renderHeight` (its rect): each kind's two images it holds made again
- * at that size (`scratchOf`), its tile lists grown to its tiles (`tilesOf`), each as they are made.
- * None where it holds nothing, nor for a kind it holds no images of: its first filter makes them.
+ * Bytes the denoise `held` keeps asks beyond what it holds to filter the masks `kinds` names, of `width` × `height`, over a
+ * render of `renderWidth` × `renderHeight` (its rect), each as its filters make it: its uniform ring where it holds none
+ * yet (`stateOf`), its tile buffers (`tileGrowth`) and each kind's two images (`scratchGrowth`) — its first filter's
+ * included, made at the first lit image, after a set is made again, or when the denoise is switched on. None where no
+ * kind is filtered.
  */
 export function denoiseGrowth(
-  held: DenoiseHolder,
+  held: DenoiseHolder | undefined,
+  limits: GPUSupportedLimits,
+  kinds: DenoiseKinds,
   width: number,
   height: number,
   renderWidth: number,
   renderHeight: number,
 ) {
-  const state = held.denoise
-  if (!state) return 0
-  let bytes = 0
-  const capacity = state.tiles?.capacity ?? 0,
-    tiles = tilesAcross(renderWidth) * tilesAcross(renderHeight)
-  if (capacity && capacity < tiles)
-    bytes += tileListBytes(tileCapacity(tiles, capacity)) - tileListBytes(capacity)
-  for (const kind of KINDS) {
-    const scratch = state.scratch.get(kind)
-    if (!scratch || (scratch.width === width && scratch.height === height)) continue
-    const { layers } = scratch
-    bytes +=
-      scratchBytes(kind, width, height, layers) -
-      scratchBytes(kind, scratch.width, scratch.height, layers)
-  }
+  if (!kinds.suns && !kinds.locals) return 0
+  const state = held?.denoise
+  const tiles = tilesAcross(renderWidth) * tilesAcross(renderHeight)
+  let bytes = (state ? 0 : RING_SLOTS * ringStride(limits)) + tileGrowth(state?.tiles, tiles)
+  if (kinds.suns) bytes += scratchGrowth(state, kinds.suns, width, height, kinds.sunLayers)
+  if (kinds.locals) bytes += scratchGrowth(state, kinds.locals, width, height, 1)
   return bytes
 }
 
@@ -480,8 +520,9 @@ function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
     stats: make('stats', TILE_LIST_BYTES.stats(capacity)),
     flags: make('flags', TILE_LIST_BYTES.flags(capacity)),
     list: make('list', TILE_LIST_BYTES.list(capacity)),
-    args: held?.args ?? make('args', 16, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
-    counter: held?.counter ?? make('counter', 4),
+    args:
+      held?.args ?? make('args', TILE_ARGS_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
+    counter: held?.counter ?? make('counter', TILE_COUNTER_BYTES),
   }
   state.tiles = made
   return made

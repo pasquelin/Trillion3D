@@ -88,6 +88,31 @@ export function maskNeedsFor(
   }
 }
 
+/** The filter passes of the shadow mask denoise (`shadowDenoise`) for a kind of light whose rays are counted by `rays`,
+ *  `iterations`' count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
+const denoisePassesOf = (
+  rt: Parameters<typeof readShadowSetting>[0],
+  on: boolean,
+  rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
+  iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
+) => (on && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
+
+/** The denoise's filter passes of the frame's suns and of its local lights (`denoisePassesOf`), written into `into`: what
+ *  the image filters (`denoiseIterationsOf`) and what the budget funds before it (`vsmAskedBytes`). */
+export function writeDenoiseIterations(
+  rt: Parameters<typeof readShadowSetting>[0],
+  into: { suns: number; locals: number },
+) {
+  const on = readShadowSetting(rt, 'shadowDenoise')
+  into.suns = denoisePassesOf(
+    rt,
+    on,
+    'shadowRayCountDirectional',
+    'shadowDenoiseIterationsDirectional',
+  )
+  into.locals = denoisePassesOf(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
+}
+
 /** The frame's casting lights (`vsmShadowed`) as the raster's views count them, rewritten by each
  *  `renderViewBound`. */
 const casting: VsmViewLight[] = []
