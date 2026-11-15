@@ -35,7 +35,8 @@ function wall(gained: (x: number, y: number) => number, nearest = 6) {
       words[at] = STAMP
       pointOf(x, y).forEach((value, k) => (words[at + 1 + k] = bits(value)))
       words[at + 4] = bits(nearest)
-      for (let k = 0; k < 3; k++) words[at + 8 + k] = gained(x, y)
+      const come = gained(x, y)
+      for (let k = 0; k < 3; k++) words[at + 8 + k] = come
     }
   return words
 }
@@ -81,8 +82,11 @@ test('a wall a random few probes of which measure a texel each image shows a ste
   // Each probe measures a texel or none, the more likely across the wall: from a quarter of the probes at its left edge to three quarters at
   // its right. Over 120 images the level of a probe whose window lies on the wall deviates by the window's share of the draws round it —
   // 0.17 of one probe's draw where p is even.
+  // The congruential generator modulo 2^32, its product taken whole (`Math.imul`): a product of two doubles past 2^53 loses its low bits,
+  // so the state keeps some 2^23 values at most and its draws may come round within a few images — not the 120 independent images the
+  // bound below is made for.
   let seed = 1598
-  const next = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32
+  const next = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32
   const likely = (x: number) => 0.25 + (0.5 * x) / (SIDE - 1)
   const IMAGES = 120
   const tent = (d: number) => 1 - Math.abs(d) / 4
