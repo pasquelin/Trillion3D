@@ -7,12 +7,20 @@
 //   image, then drawn on as a still view is drawn for a reader of its times (`drawStill`);
 // - `empty`: one cube turning out of a view of nothing — the camera looks up past the room, which
 //   has no ceiling and draws no sky —, drawn as a still view is.
+// Every world at the `fine` preset (`PRESET`), never `'auto'`.
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { cube } from '../../../bench/kit/charts/cube.ts'
 import { held } from '../frame/referenceWorld.ts'
 import { drawFrame, ENGINE, openOnCanvas, SIZE } from '../ghost/ghostWorld.ts'
 import { watchWork, workKey, type Work, type WorkWatch } from './passWork.ts'
+
+/** The quality preset every world opens at: the level the owner's browser gets on this machine,
+ *  every group `fine` — never `'auto'`, whose benchmark gives the bench every group `balanced`,
+ *  where the irradiance field gathers the bounce and no screen probe is cast, the probes whose work
+ *  the empty view's rule reads (`cube-budget.gpu.ts`). */
+const PRESET: QualityPreset = 'fine'
 
 /** The cubes of the many world: twenty rows of twenty. */
 export const MANY = 400
@@ -30,24 +38,30 @@ const UP = 100
 export const STATES = ['one', 'many', 'rest', 'empty'] as const
 export type State = (typeof STATES)[number]
 
-/** What the page answers: each world's work, whether the still one held before it was drawn on,
- *  and the errors its worlds raised. */
+/** What the page answers: the preset its worlds opened at, each world's work, whether the still
+ *  one held before it was drawn on, and the errors its worlds raised. */
 export interface CostReading {
+  preset: QualityPreset
   works: Record<State, Work[]>
   held: boolean
   errors: string[]
 }
 
-/** A world of `count` cubes on a canvas of `SIZE`, standing where `still`, its camera looking up
- *  where `empty`; no frame drawn. */
+/** A world of `count` cubes on a canvas of `SIZE`, at `PRESET`, standing where `still`, its camera
+ *  looking up where `empty`; no frame drawn. */
 const openCubes = (count: number, still: boolean, empty: boolean) =>
-  openOnCanvas(SIZE, STEP_MS, (world) => {
-    cube.dress(world, ENGINE).onChange({ count, pause: still })
-    if (!empty) return
-    const { x, y, z } = world.camera.position
-    world.camera.lookAt(x, y + UP, z - 1)
-    world.camera.updateMatrixWorld(true)
-  })
+  openOnCanvas(
+    SIZE,
+    STEP_MS,
+    (world) => {
+      cube.dress(world, ENGINE).onChange({ count, pause: still })
+      if (!empty) return
+      const { x, y, z } = world.camera.position
+      world.camera.lookAt(x, y + UP, z - 1)
+      world.camera.updateMatrixWorld(true)
+    },
+    { quality: { preset: PRESET } },
+  )
 
 /** The most of each kind of work `watch` counts over `READ` frames of `world`. */
 async function readFrames(world: World, watch: WorkWatch) {
@@ -112,5 +126,5 @@ export async function run(): Promise<CostReading> {
   } finally {
     watch.restore()
   }
-  return { works, held: holds, errors }
+  return { preset: PRESET, works, held: holds, errors }
 }
