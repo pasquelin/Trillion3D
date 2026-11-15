@@ -68,7 +68,8 @@ const UP_MS = 4000
  * floor, the rate's floor (`rate`) and the least scale the aim in force lets a rung reach
  * (`bottom`: the rate's floor, the floor for the slowest aim), and the rung of the display's own
  * size (`first`); the rung in force — under the fraction where positive, above it where negative —,
- * its scale, and the rung the last step down left (`left`, NaN none); the scale the render targets
+ * its scale, and the rung the last step down left (`left`, NaN none) with the middle time and the
+ * target it was left at (`leftAt`, `leftTarget`); the scale the render targets
  * are asked at (`ceiling`) and the one those in place hold (`held`); the power its steps taught it
  * (`learnt`, NaN none) and the settled middle before the last step it learns from, at the scale it
  * left (`before`, NaN none; `from`); the faster aim a step down was taken for, on trial
@@ -92,6 +93,8 @@ export const createScaleGuard = (governs: boolean) => ({
   rung: 0,
   scale: 1,
   left: Number.NaN,
+  leftAt: Number.NaN,
+  leftTarget: Number.NaN,
   ceiling: 1,
   held: 1,
   learnt: Number.NaN,
@@ -116,10 +119,18 @@ export const createScaleGuard = (governs: boolean) => ({
 })
 type ScaleGuard = ReturnType<typeof createScaleGuard>
 
-/** A GPU time the guard recorded (`scaleTick.ts` `guardFrame`): one more of its window, the times
- *  since its last step, `GUARD_SAMPLES` at most. */
-export function guardTimed(g: ScaleGuard) {
-  if (g.reading.fresh < GUARD_SAMPLES) g.reading.fresh++
+/**
+ * A GPU time the guard recorded (`scaleTick.ts` `guardFrame`), of an image drawn at `scale`: one more
+ * of its window — the times of its rung since its last step, `GUARD_SAMPLES` at most — where it was
+ * drawn at the guard's scale. The images drawn before the step, timed a few images late, are the
+ * rung's it left: brought to this one by a power the cost does not go as, they read its times
+ * wrong, and their spread over its own its sway — 27 ms at 0.540 of the display going as its side,
+ * ten sixty-fourths up read the two before at 33.0 ms beside their own 31.2, a sway of 1.8 that
+ * took the target under the rung's own time and the guard back down five images on, every four
+ * seconds. The ring keeps them, newer than none of the rung's (`newestCosts`).
+ */
+export function guardTimed(g: ScaleGuard, scale: number) {
+  if (scale === g.scale && g.reading.fresh < GUARD_SAMPLES) g.reading.fresh++
 }
 
 /** The scale of `rung`: a sixty-fourth of the fraction a rung, under it where positive, above it
@@ -304,14 +315,24 @@ function downFrom(g: ScaleGuard, ms: number) {
   return rung
 }
 
+/** Whether the rung a step down left (`left`) may be climbed to again on the middle time `ms`: none
+ *  left, or new evidence — its cost, `ms` brought there, a sway under the time that took the guard
+ *  off it (`leftAt`), or a target a sway past the one it was left at (`leftTarget`, a slower aim). */
+function leftOpen(g: ScaleGuard, ms: number) {
+  if (!(g.left === g.left)) return true
+  const sway = g.target - g.room
+  return costAt(g, ms, g.left) < g.leftAt - sway || g.target >= g.leftTarget + sway
+}
+
 /** The most sixty-fourths above the guard's rung whose cost, `ms` brought to them, the room holds,
- *  the display's own size at the most: at and above the rung a step down left (`left`), a sway less —
- *  a rung its own cost took the guard off is asked again on a cost that left it, never on the same
- *  one's noise. */
+ *  the display's own size at the most: never up to the rung a step down left without new evidence
+ *  (`leftOpen`), and at and above it a sway less — a rung its own cost took the guard off is asked
+ *  again on a cost that left it, never on the same one's noise. */
 function upFrom(g: ScaleGuard, ms: number) {
-  const past = 2 * g.room - g.target
+  const past = 2 * g.room - g.target,
+    top = leftOpen(g, ms) ? g.first : g.left + 1
   let rung = g.rung
-  while (rung > g.first && costAt(g, ms, rung - 1) <= (rung - 1 <= g.left ? past : g.room)) rung--
+  while (rung > top && costAt(g, ms, rung - 1) <= (rung - 1 <= g.left ? past : g.room)) rung--
   return rung
 }
 
@@ -328,15 +349,18 @@ function heldUp(g: ScaleGuard, rung: number) {
 /** The guard's step to `to` from the middle time `ms` that asked it: a step up, after the reading
  *  asked it four seconds, or down for a faster aim than the slowest — on trial (`trial`) — is taken
  *  on a settled cost, which the power is learnt from (`before`, `from`); a step down on a cost that
- *  rose is not, the cost moving under it. The rung a step down left is kept (`left`), forgotten once
- *  a step up reaches it. */
+ *  rose is not, the cost moving under it. The rung a step down left is kept (`left`), with the time
+ *  and the target it was left at (`leftAt`, `leftTarget`), forgotten once a step up reaches it. */
 function stepTo(g: ScaleGuard, to: number, ms: number) {
   const down = to > g.rung
   g.trial = down && g.aim < g.slowest ? g.aim : Number.NaN
   g.before = down && g.trial !== g.trial ? Number.NaN : ms
   g.from = g.scale
-  if (down) g.left = g.rung
-  else if (to <= g.left) g.left = Number.NaN
+  if (down) {
+    g.left = g.rung
+    g.leftAt = ms
+    g.leftTarget = g.target
+  } else if (to <= g.left) g.left = Number.NaN
   stepGuard(g, to)
   g.since = g.now
 }

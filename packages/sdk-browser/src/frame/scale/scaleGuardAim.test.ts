@@ -7,7 +7,14 @@
 // for 40 a second that drew 25.3 ms and held 30, the slot left idle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aimGuard, armGuard, createScaleGuard, holdGuard, judgeGuard } from './scaleGuard.ts'
+import {
+  aimGuard,
+  armGuard,
+  createScaleGuard,
+  guardTimed,
+  holdGuard,
+  judgeGuard,
+} from './scaleGuard.ts'
 import { createAimReading } from './scaleAim.ts'
 import { HZ120, HZ216 } from './scaleFit.fixture.ts'
 import { createDynamicResolution, newestCosts, recordFrame } from './dynamicResolution.ts'
@@ -212,22 +219,46 @@ test("the boss's frame on a 216 Hz display: seven refreshes under the rate's flo
   assert.equal(g.rung, 2, 'six sixty-fourths up')
 })
 
-test('a rung a step down left is asked again with a sway more of room: its own cost’s noise never takes it back', () => {
-  // 24 ms swaying by 1 eight sixty-fourths under half the display beside 1.15 at 120 Hz: four
-  // refreshes, room for 30.65 ms. Seven sixty-fourths up draw 30.55 — past the room less a sway,
-  // 29.88, where a step down left that rung; six, 29.59.
-  const climbs = (left: number) => {
-    const g = guardOf(swayed(24, 1), { max: HALF, rung: 8, period: HZ120, beside: 1.15 }, { left })
+test('a rung a step down left is climbed to again on new evidence alone, and with a sway more of room: its own cost’s noise never takes it back', () => {
+  // 24 ms swaying by 1, a sway of 0.77, eight sixty-fourths under half the display beside 1.15 at
+  // 120 Hz: four refreshes, the target 31.42, room for 30.65 ms. Seven sixty-fourths up draw 30.55
+  // — past the room less a sway, 29.88, where a step down left that rung; six, 29.59; three, 26.80.
+  const climbs = (left: Held) => {
+    const seat = { max: HALF, rung: 8, period: HZ120, beside: 1.15 },
+      g = guardOf(swayed(24, 1), seat, left)
     g.now = 0
     judgeGuard(g)
     g.now = 4000
     judgeGuard(g)
     return g
   }
-  assert.equal(climbs(Number.NaN).rung, 1)
-  assert.equal(climbs(1).rung, 2)
-  // Taken up to it or past it, the rung left is forgotten.
-  assert.ok(Number.isNaN(climbs(5).left))
+  assert.equal(climbs({ left: Number.NaN }).rung, 1)
+  assert.equal(climbs({ left: 1 }).rung, 2)
+  // Left three sixty-fourths up at 27 ms and the same target: the time brought there, 26.80, is
+  // no sway under it — the climb stops under it.
+  const same = climbs({ left: 5, leftAt: 27, leftTarget: 31.4 })
+  assert.deepEqual([same.rung, same.left], [6, 5])
+  // Left at 28 ms, or at a target a sway under this one (a faster aim since given up): new
+  // evidence, the rung taken again and forgotten.
+  for (const left of [
+    { left: 5, leftAt: 28, leftTarget: 31.4 },
+    { left: 5, leftAt: 27, leftTarget: 30 },
+  ]) {
+    const g = climbs(left)
+    assert.deepEqual([g.rung, Number.isNaN(g.left)], [2, true])
+  }
+})
+
+test("the times of the images drawn before a step are no times of the guard's rung: its window counts its own alone", () => {
+  // Brought to the rung by a power the cost does not go as, they read its middle and its sway
+  // wrong: 33.0 ms beside the rung's own 31.2 set a sway of 1.8 and stepped the guard back down.
+  const g = createScaleGuard(true)
+  armGuard(g, undefined, { auto: false, min: STREET, max: STREET })
+  g.reading.fresh = 0
+  guardTimed(g, STREET * (1 + 6 / 64))
+  assert.equal(g.reading.fresh, 0, 'the rung left')
+  guardTimed(g, STREET)
+  assert.equal(g.reading.fresh, 1, 'its own')
 })
 
 test('a hitch one image in eight is no sway: the bounds keep their place', () => {
