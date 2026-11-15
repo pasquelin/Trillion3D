@@ -16,7 +16,7 @@ import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { VSM_DEFAULT_SHADOWS } from '../../vsm/mapSettings.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
-import { cascadeRun, listRun } from './fieldShadow.ts'
+import { cascadeRun, listRun } from './fieldRun.ts'
 import { createPreparedField, type FieldKit } from './fieldShadowKit.ts'
 import { sameRun, writeParams } from './fieldCascadeSuns.ts'
 
