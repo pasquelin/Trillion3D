@@ -56,4 +56,13 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/modules/volumes/volumetricShadow/avsmWgsl.js',
     ],
   },
+  {
+    // The decals, fetched with their family (`modules/decals/decalCode.ts`) by the first image of a
+    // session whose scene holds one while their module runs: their passes, programs and uniforms.
+    name: 'the decals',
+    under: ['sdk-browser/src/modules/decals/'],
+    // Their row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`, `wanted.ts`): the scene's store and the module's word read, no pass.
+    held: ['sdk-browser/src/modules/decals/engine.js', 'sdk-browser/src/modules/decals/wanted.js'],
+  },
 ]
