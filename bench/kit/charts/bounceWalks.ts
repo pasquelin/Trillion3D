@@ -49,9 +49,10 @@ function span(x0: number, x1: number, y0: number, y1: number, z0: number, z1: nu
   }
 }
 
-/** What a situation's walk needs beside it: its mover's place with it at `x` on its way, how far
- *  the camera strafes, its hue, the boxes its image moves with it at `x`, where its hue shows with
- *  it resting at `x`. */
+/** What a situation's walk needs beside it: its pose's point with its mover at `x` on its way —
+ *  the floor under it: only its place along the way moves (`SituationMover.along`), its height and
+ *  its aim are its own, which its walk's `move` keeps —, how far the camera strafes, its hue, the
+ *  boxes its image moves with it at `x`, where its hue shows with it resting at `x`. */
 interface Walked {
   at(x: number): Vec3
   strafe: Vec3
@@ -68,7 +69,7 @@ const [COLUMN_X, COLUMN_H, COLUMN_Z] = [COLUMN.size[0] / 2, COLUMN.size[1] / 2, 
  *  the back wall half a metre over its top (+50 % blue by the hand estimate), which the camera sees
  *  past it. */
 const ROOM_WALK: Walked = {
-  at: (x) => [x, COLUMN.y, COLUMN.z],
+  at: (x) => [x, 0, COLUMN.z],
   strafe: [-1, 0, 0],
   signature: BLUE,
   boxes: (x) => [
@@ -86,7 +87,7 @@ const { wallZ: WALL, height: WALL_HIGH } = STREET
 /** The sunlit panel: the wall it faces, the ground between and its shadow past it, the sun behind
  *  the wall casting it a panel's height away at most; the camera craned down the corridor. */
 const PANEL_WALK: Walked = {
-  at: (x) => [x, PANEL[1] / 2, PANEL_FACE],
+  at: (x) => [x, 0, PANEL_FACE],
   strafe: [0, 0.6, 0],
   signature: GREEN,
   boxes: (x) => [
@@ -103,7 +104,7 @@ const POOL_Z = LAMPS.wallZ + LAMPS.before
 
 /** The lamps: the green's pool, the wall it tints up to the lamps' height. */
 const LAMP_WALK: Walked = {
-  at: (x) => [x, LAMPS.height, POOL_Z],
+  at: (x) => [x, 0, POOL_Z],
   strafe: [-1.5, 0, 0],
   signature: GREEN,
   boxes: (x) => [

@@ -33,9 +33,10 @@ const paintOf = (mover: ChartMover): ChartPaint =>
 const meet = (a: ChartBox, b: ChartBox) =>
   [0, 1, 2].every((k) => Math.abs(a.centre[k]! - b.centre[k]!) <= a.half[k]! + b.half[k]!)
 
-// Mutants: a situation's walk placing the mover by its node whatever it is (`move` left out), red
-// on the lamp's aim; the walk's mark greying nothing (`paintMark` setting the colour whatever
-// `shown`), red on every situation.
+// Mutants: a situation's walk placing the mover by its node at its pose's point (`move` left out),
+// red on every situation — each sunk to the floor its pose names, the lamp's aim left behind —; the
+// walk's mark greying nothing (`paintMark` setting the colour whatever `shown`), red on every
+// situation.
 test('each situation walks its own mover, its motions ending on one pose, its mark its hue', async (t) => {
   for (const name of SITUATIONS) {
     const { world, dressed: walk } = await dressed(t, situated(colourBounce, name))
@@ -48,19 +49,25 @@ test('each situation walks its own mover, its motions ending on one pose, its ma
     })
     for (const end of ends) assert.deepEqual(end, ends[0], `${name}: one rest`)
     const start = motions.object!.at(0)
-    place(start)
-    assert.equal(mover.position.x, start.mover[0], `${name}: the mover where the pose puts it`)
-    if ('target' in mover) assert.equal(mover.target.position.x, start.mover[0], `${name}: its aim`)
-    assert.equal(boxes(start)[0]!.centre[0], start.mover[0], `${name}: its box round it`)
+    const rest = ends[0]!
+    // Each end of its way: its place along it, at its own height over the floor its pose names, its
+    // aim with it.
+    for (const pose of [start, rest]) {
+      place(pose)
+      const [along, floor] = pose.mover
+      assert.equal(mover.position.x, along, `${name}: the mover where the pose puts it`)
+      assert.ok(mover.position.y > floor, `${name}: at its own height, not on the floor`)
+      if ('target' in mover) assert.equal(mover.target.position.x, along, `${name}: its aim`)
+      assert.equal(boxes(pose)[0]!.centre[0], along, `${name}: its box round it`)
+    }
     const { x, y, z } = world.camera.position
-    assert.deepEqual([x, y, z], [...start.eye], `${name}: the camera`)
+    assert.deepEqual([x, y, z], [...rest.eye], `${name}: the camera`)
     const paint = paintOf(mover)
     assert.ok(hueOf(paint, signature) > 0.3, `${name}: its hue`)
     isolates.mark(false)
     assert.ok(Math.abs(hueOf(paint, signature)) < 1e-9, `${name}: its grey carries none`)
     isolates.mark(true)
     assert.ok(hueOf(paint, signature) > 0.3, `${name}: its hue again`)
-    const rest = ends[0]!
     assert.ok(walk.showsAt?.length, `${name}: where its hue shows`)
     for (const shows of walk.showsAt!)
       assert.ok(!meet(shows, boxes(rest)[0]!), `${name}: its hue shows off the mover`)
