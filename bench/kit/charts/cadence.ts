@@ -8,9 +8,9 @@
  * - `gpuLoad`, translucent panes stacked in an alcove at the right, out of the bar's way, each
  *   covering the alcove, about a sixth of the image at the rest of the camera: every pane is lit
  *   and blended over the alcove's pixels at every image drawn, so the GPU's work grows about
- *   linearly with the panes and with the display's pixels — none at 0, by estimate past 60 ms at
- *   the top on a desktop GPU at 4K, not measured; the strafe slides the alcove partly off the
- *   image, the load with it —;
+ *   linearly with the panes and with the display's pixels — none at 0; measured on develop in
+ *   Chrome at 8 MP, 256 panes cost about 75 ms, 10.4 images a second: the top, in steps of 2 —; the
+ *   strafe slides the alcove partly off the image, the load with it;
  * - `cpuLoad`, milliseconds the page's own script spends in each frame's hook before it is drawn,
  *   as a game's logic would: a loop on the clock whose sum is kept, so no step of it is left out.
  * The stats panel opens with the page. Its proof is a play of the page in a browser on a display
@@ -38,7 +38,7 @@ const WALL_Z = -1.5
  *  are spread over, front last. */
 const ALCOVE = { x: 2.7, width: 1.6, height: 4, from: -1.3, to: 1.2 }
 /** The most panes `gpuLoad` stacks, and their opacity: the alcove reads as frosted glass. */
-const MOST_PANES = 1024
+const MOST_PANES = 256
 const PANE_OPACITY = 0.02
 /** The most milliseconds `cpuLoad` spends a frame. */
 const MOST_CPU_MS = 40
@@ -66,7 +66,7 @@ export const cadence: Chart = {
   proof: 'bench/runner/charts/cadenceCheck.ts',
   controls: {
     ...GHOST_CONTROLS,
-    gpuLoad: [0, MOST_PANES, 0, 8],
+    gpuLoad: [0, MOST_PANES, 0, 2],
     cpuLoad: [0, MOST_CPU_MS, 0, 0.5],
   },
   stats: true,
