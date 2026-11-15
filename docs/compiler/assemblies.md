@@ -116,7 +116,9 @@ four times more).
   the view's streaming reaches it (`session/world/assemblies/ahead.ts`: the camera as the default
   streaming source, at the world streaming settings' defaults, 100 m and no sector), the cells
   reached nearer first by that streaming's rank of a loose cell; out of view and far, its placements
-  draw themselves meanwhile, culled, and nothing is merged.
+  draw themselves meanwhile, culled, and nothing is merged. Such a cell is set aside and tested again
+  only once the view moved a sixteenth of its reach, turned as far at it, or came to rest elsewhere:
+  a still view tests none.
   The levels above the roots are built as the compiler builds them; each placement gets the group
   replacing its root, in its part's space (`[error, x, y, z, radius]`, the error and the radius over
   the largest axis scale).
