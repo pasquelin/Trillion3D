@@ -4,6 +4,7 @@ import { createCutDelta, type CutDelta } from '../cut/adoption/delta.ts'
 import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createWebgpuPageTracking, type WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { createWebgpuResidencySets } from './sets.ts'
+import { createCoverKeys, type CoverKeys } from './coverKeys.ts'
 import { heapInts } from '../../wasm/arenaInts.ts'
 
 export const rec = (url: string, level: number) => ({ url, level }) as unknown as PageRec
@@ -11,7 +12,7 @@ export const rec = (url: string, level: number) => ({ url, level }) as unknown a
 /** The residency sets over `packed`, the cover's holders in `bootstrapKey`, its addresses apart. */
 export const setsOver = (
   tracking: WebgpuPageTracking,
-  bootstrapKey: Uint8Array,
+  bootstrapKey: CoverKeys,
   packed: readonly PageRec[],
 ) =>
   createWebgpuResidencySets({
@@ -29,8 +30,8 @@ export const setsOver = (
  *  go. */
 export function world(packed: PageRec[], cover: readonly PageRec[] = []) {
   const tracking = createWebgpuPageTracking([...packed, ...cover])
-  const bootstrapKey = new Uint8Array(tracking.keyCount)
-  for (const page of cover) bootstrapKey[tracking.keyOf(page)] = 1
+  const bootstrapKey = createCoverKeys(tracking.keyCount)
+  for (const page of cover) bootstrapKey.holders[tracking.keyOf(page)] = 1
   const sets = setsOver(tracking, bootstrapKey, packed)
   const pages: PageRec[] = []
   const delta = createCutDelta(packed, pages)
@@ -67,10 +68,10 @@ function reference(world: World, cutIds: readonly number[]) {
   const { tracking, bootstrapKey, packed } = world,
     key = tracking.keyOf
   const cover: number[] = []
-  for (let k = 0; k < tracking.keyCount; k++) if (bootstrapKey[k]) cover.push(k)
+  for (let k = 0; k < tracking.keyCount; k++) if (bootstrapKey.holders[k]) cover.push(k)
   const desired = cutIds.map((id) => key(packed[id]))
   const requested = new Set([...cover, ...desired])
-  const wanted = new Set(desired.filter((k) => !bootstrapKey[k]))
+  const wanted = new Set(desired.filter((k) => !bootstrapKey.holders[k]))
   const keep = new Set([...cover, ...wanted])
   return { requested: requested.size, wanted, keep }
 }

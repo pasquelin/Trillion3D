@@ -36,7 +36,7 @@ for (const count of [1e3, 1e5])
   test(`${count} covered pages waiting: the pin step asks the cache of each once, and pins one on arrival`, () => {
     const pages = Array.from({ length: count }, (_, k) => rec(`p${k}`, 0))
     const tracking = createWebgpuPageTracking(pages)
-    const bootstrapKey = new Uint8Array(tracking.keyCount).fill(1)
+    const bootstrapKey = { holders: new Uint8Array(tracking.keyCount).fill(1) }
     const sets = setsOver(tracking, bootstrapKey, pages)
     const cache = arrivalPool(),
       gets = { count: 0 }
