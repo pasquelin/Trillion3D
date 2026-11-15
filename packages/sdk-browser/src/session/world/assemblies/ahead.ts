@@ -23,9 +23,9 @@ import {
 import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
-import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { BOX_VALUES, boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
 import { resolveCameraWorld } from '../../../camera/world.ts'
+import { cameraForward } from '../../../camera/forward.ts'
 import { standsAt, type Cell } from './cells.ts'
 
 /** The view a world's cells merge ahead of: its camera, whose world and projection are read at
@@ -66,13 +66,8 @@ export function createAssemblyView(cameraNow: () => Camera) {
       const world = resolveCameraWorld(camera).matrixWorld.elements
       multiplyMatrix4(clip, camera.projectionMatrix.elements, camera.matrixWorldInverse.elements)
       frustumPlanesFromMatrix(planes, clip)
-      for (let k = 0; k < 3; k++) {
-        eye[k] = world[12 + k]
-        axis[k] = -world[8 + k]
-      }
-      const length = length3(axis[0], axis[1], axis[2]) || 1
-      for (let k = 0; k < 3; k++) axis[k] /= length
-      source.set(eye, axis)
+      for (let k = 0; k < 3; k++) eye[k] = world[12 + k]
+      source.set(eye, cameraForward(axis, world))
     },
     /** Whether the camera sees `cell` or the view's streaming reaches it: its merge may begin. */
     reaches(cell: Cell) {
