@@ -159,10 +159,12 @@ function destroyLive(books: LedgerBooks, resources: Iterable<object>) {
 }
 
 /** `resource`, one the ledger counts, is held by design between its holder's uses
- *  (`heldBuffers.ts`): a close's sweep frees it as what it is there for, never as a leak. */
-export function declareHeld(books: LedgerBooks, resource: object) {
+ *  (`heldBuffers.ts`) while `held`, and a close's sweep frees it as what it is there for, never as
+ *  a leak; taken out of the hold (`held` false), it is its taker's again, and a sweep that finds it
+ *  names it forgotten. */
+export function declareHeld(books: LedgerBooks, resource: object, held = true) {
   const entry = books.live.get(resource)
-  if (entry) entry.held = true
+  if (entry) entry.held = held
 }
 
 /** An allocation a session's teardown forgot, as its close's sweep found it. */

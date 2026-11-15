@@ -50,8 +50,9 @@ export interface GpuDeviceLedger extends JoinedObject {
   replacing<T>(bytes: number, build: () => T): T
   transaction(): { commit(): void; rollback(): void }
   /** `resource`, one this ledger counts, is held by design between its holder's uses
-   *  (`heldBuffers.ts`): the close's sweep frees it as what it is there for, never as a leak. */
-  declareHeld(resource: object): void
+   *  (`heldBuffers.ts`) while `held` (true by default): the close's sweep frees it as what it is
+   *  there for, never as a leak; out of the hold, a sweep names it forgotten. */
+  declareHeld(resource: object, held?: boolean): void
   /** Destroys every allocation this ledger still counts — never its base's — and returns those a
    *  teardown forgot, by label and bytes: all but what is held by design (`declareHeld`), which a
    *  session's handle closing gives back as its purpose. They are tallied in `forgotten`, its own
@@ -152,7 +153,7 @@ function ledgerOver(
       }
     },
     transaction: () => ledgerTransaction(books),
-    declareHeld: (resource) => declareHeld(books, resource),
+    declareHeld: (resource, held) => declareHeld(books, resource, held),
     sweep: () => ledgerSweep(books, base && booksOf.get(base)),
     get forgotten() {
       return books.forgotten
