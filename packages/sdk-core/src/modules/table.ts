@@ -1,6 +1,8 @@
+import { PARTICLES_MODULE } from './particles/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
 import { SKY_MODULE } from './sky/descriptor.ts'
 import { STATS_MODULE } from './stats/engine.ts'
+import { TERRAIN_MODULE } from './terrain/engine.ts'
 
 /**
  * Every module of the engine, by its descriptor, in the order a world's manager registers them —
@@ -9,7 +11,13 @@ import { STATS_MODULE } from './stats/engine.ts'
  * (`world.modules.list()`) and the docs name (`docs/engine/modules.md`). A module is added here,
  * once its descriptor is declared in its own folder.
  */
-export const ENGINE_MODULES = Object.freeze([SKY_MODULE, STATS_MODULE, PHYSICS_MODULE] as const)
+export const ENGINE_MODULES = Object.freeze([
+  SKY_MODULE,
+  STATS_MODULE,
+  PHYSICS_MODULE,
+  TERRAIN_MODULE,
+  PARTICLES_MODULE,
+] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */
 export type EngineModuleName = (typeof ENGINE_MODULES)[number]['name']

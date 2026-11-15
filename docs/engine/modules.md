@@ -1,7 +1,7 @@
 # Modules
 
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
-the sky, the stats overlay, the physics. Each engine feature becomes one, the physics first. The
+the sky, the stats overlay, the physics, the terrain, the particles. Each engine feature becomes one, the physics first. The
 page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -12,7 +12,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics), and `EngineModuleName`. It is the one list: a world's manager is built from it,
+stats, physics, terrain, particles), and `EngineModuleName`. It is the one list: a world's manager is built from it,
 `world.modules.list()` reads it, and so do this page and an editor's module manager. It imports
 descriptors only, each held module's through its `engine.ts` door (the sky's, whose border is not
 read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -28,7 +28,11 @@ lights to be written again only when one of them is drawn (the sky, the stats: `
 disposed runs nothing more: a word written after it starts no module, and each reads off.
 A world builds its manager in `session/world/worldModules.ts`; the hooks reach the
 world's parts through a context bound once those parts exist (`bind` for the stats' world,
-`bindPhysics` for the physics' life).
+`bindPhysics` for the physics' life), or made with the manager (the world's terrains,
+`WorldTerrains`), or given to it as it is made (the particles' life, `ParticlesLife`, made with the
+world's particle set ahead of the modules). The manager applies once as it is made, before any
+word: a module on by default (the terrain, the particles) runs from the world's creation, its start building and fetching nothing then, so a
+word that switches it off stops it.
 
 **Layered sources.** A module's value is the strongest source's that holds one, `editor > page >
 quality > scene`, else its default; per part and per field the strongest word wins
@@ -41,8 +45,50 @@ The restart after a fatal failure is the page's word alone.
 
 **A module that is off holds nothing.** Its start is the only place its resources are made: the sky
 has no lights and no parts off, the stats no collector, the physics no session, no worker, no
-WebAssembly and no code fetched. What a page declared for it stays declared (the physics' bodies,
-joints and settings) and is read again when it starts.
+WebAssembly and no code fetched, the terrain no component built. What a page declared for it stays
+declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
+them) and is read again when it starts. The rule, the same for every module:
+
+- A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
+  synchronous add that returns a handle —: checked as when it runs, held declared, and built at its
+  start in the order declared; nothing is fetched, heard or allocated for it meanwhile.
+- A call that needs its code or its running state — an asynchronous maker whose object fetched
+  code makes, a query of what runs — is refused while it is off, before any fetch: `MODULE_OFF`
+  (`moduleOff`, `sdk-core/src/contracts/errorCodes.ts`), naming the module, or its part, and the
+  `world.modules.set` that switches it on. The physics keeps its own `PHYSICS_OFF`.
+- Its stop releases all it holds in the world — GPU resources, buffers, pools, hooks, clocks,
+  workers — and leaves its objects in the scene, declared; its start builds them again, in the same
+  order, as if made then. A world that never used it holds nothing of it, on or off: its start
+  fetches and allocates nothing.
+- A saved scene's data of a module that is off is kept: read without fetching its code, written
+  back as read, built at its start.
+- One switch, its word (`world.modules`); a feature's existing switch becomes the page's word on
+  it (below). A feature that worked before without being switched on is a module on by default, so
+  a page that says nothing is unchanged.
+
+The terrain keeps it so (`modules/terrain/worldTerrains.ts`, `WorldTerrains`): each terrain and
+grass its family makes holds itself among the world's terrains, and forgets itself once disposed.
+Off, `terrain.create` and `terrain.grass` are refused, and `terrain.grass` alone while the part
+`grass` is off; the stop lets every grass's copies go, then every terrain's components, meshes,
+textures, collision, frame steps and budget (`releaseTerrain`), each node staying with its samples
+and its writes; the start binds every terrain again — its components loaded, levels and collision
+as made then — and grows its grass. A saved scene read while it is off holds each terrain as a
+`DeclaredTerrain` (`declared.ts`), written back as read; the start fetches the family and builds
+the terrain in its place, under its parent, before its next sibling, wearing its pose and children.
+
+The particles keep it so (`modules/particles/emitterSet.ts`, `createParticleSet`): every emitter
+`world.particles.add` makes, and every pool of its own the measurement attaches
+(`attachParticles`), is declared in the world's particle set, in the order it came. Off, `add`
+checks its spec and returns its handle, the pool held declared: no pool among the world's held
+pools, no frame hook, no frame asked, the `particles` family never asked, no translucency target
+opened; the handle takes its updates, a `burst`, an `advance` or a `restart` is checked and
+dropped, and `alive` reads 0. The stop detaches every pool and gives back, through the open
+session (`Engine.releaseParticles`), what the GPU holds of them — the renderer's particles, their
+pools' states, arenas, pipelines, sort and counts —, once a pool was attached since; the start
+attaches the declared pools again in their order, each restarted as if made then (its warm-up
+asked, no count of before), so a draw that ties on the order they came draws as before. While
+the module runs, the last pool let go keeps the renderer's particles: a page that plays short
+effects one after another does not pay their pipelines again.
 
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
@@ -61,9 +107,11 @@ editor's export of a project that switched it off, a site that never turns it on
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
 name them. The physics: the `physics` family, `physicsWorker.js`, `joltPhysics.wasm` and
 `joltPhysicsThreads.wasm`; the stats: the `statsPanel` family; the sky: `cloudPattern.bin` and
-`cloudNoise.bin`. A file is declared only when a world whose module is off never asks for it, and
+`cloudNoise.bin`; the terrain: the `terrain` and `terrainGrass` families; the particles: the
+`particles` family. A file is declared only when a world whose module is off never asks for it, and
 a test says so (the physics' `physicsModule.test.ts` and the installed package's browser proof,
-the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`); the ragdolls' families
+the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the terrain's
+`terrainModule.test.ts`, the particles' `particlesModule.test.ts`); the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
 does not list, fails the type check; a worker or a resource it does not list, or a name two modules
@@ -125,7 +173,7 @@ other directly, never through a door of their own module, which would close a ri
 test inside may test a door. The generated public facade (`packages/sdk/`, written by
 `scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
-these doors (the stats, the physics and the terrain); a crossing fails it.
+these doors (the stats, the physics, the terrain and the particles); a crossing fails it.
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its

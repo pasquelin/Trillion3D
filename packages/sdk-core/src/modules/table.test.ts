@@ -21,7 +21,11 @@ test('a module with no summary, or a blank one, is refused', () => {
 
 test('the table names each module once, requires only its own, and each module its parts once', () => {
   const names = ENGINE_MODULES.map(({ name }) => name)
-  assert.deepEqual(names, ['sky', 'stats', 'physics'], 'every module, in its order')
+  assert.deepEqual(
+    names,
+    ['sky', 'stats', 'physics', 'terrain', 'particles'],
+    'every module, in its order',
+  )
   assert.equal(new Set(names).size, names.length, 'each name once')
   for (const { name, requires, parts, summary } of ENGINE_MODULES) {
     for (const required of requires)

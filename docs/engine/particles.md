@@ -22,6 +22,11 @@ where its emitter has one, a linear drag toward the wind's velocity (the exponen
 closed form), the curl of three gradient noises, an attractor's pull, a vortex's turn and pull, its
 speed over life, and dies in a kill volume (`modules/particles/gpu/forcesWgsl.ts`).
 
+The particles are the module `particles` ([Modules](modules.md)): its folders are
+`modules/particles/` in both packages, reached through their doors; off, no pool is attached and
+the renderer's particles are given back (`releaseParticles`), the one place beside a session's
+close where they go.
+
 The processor counts what the page asks of a pool — bursts, the world's time times the pool's
 `timeScale`, time asked ahead (`advance`, `warmup`), restarts — and the renderer turns it into the
 image's steps (`modules/particles/gpu/poolStep.ts`): the rate's births counted at each, one step a frame, or

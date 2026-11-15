@@ -17,6 +17,12 @@ module left out costs no shader work: the GPU programs are compiled once per set
 emitter uses, shared by the emitters of that set. The schema of every field, with its default and
 bounds, is `PARTICLE_EMITTER_SCHEMA` (`trillion3d/llm`).
 
+The particles are a module (`particles`, [Modules](../modules.md)), on by default: a page that
+says nothing of it draws its emitters. `world.modules.set('particles', false)` switches them off:
+an emitter added then is checked and returned, held declared — nothing steps, draws or is
+fetched, `alive` reads 0 —, every emitter lets go of its particles and of all the GPU held for
+them, and switched back on each starts again from its beginning, in the order added.
+
 ```js
 const fire = world.particles.add({
   capacity: 2000, // particles alive at most; a newer one replaces the oldest
