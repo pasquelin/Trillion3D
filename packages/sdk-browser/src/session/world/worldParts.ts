@@ -358,25 +358,18 @@ function builtParts(
   taken: { dispose(): void }[],
 ): WorldParts {
   const invalidate = () => runtime.invalidate()
-  const diagnostic = diagnosticOf(options, invalidate, () => runtime, headless)
+  // The runtime and the modules as they stand when read: what is made before them reads them late.
+  const lateRuntime = () => runtime
+  const lateModules = () => modules
+  const diagnostic = diagnosticOf(options, invalidate, lateRuntime, headless)
   taken.push({ dispose: () => diagnostic.close() }) // it hears every family's refusal until closed
   // Steps cause images (`world.diagnostic.why`); the world's time starts at its first step.
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const { device, benchmark } = worldDrawing(
-    options,
-    headless,
-    state,
-    () => runtime,
-    () => modules,
-  )
+  const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, lateModules)
   taken.push(device)
-  const loader = worldLoaderOf(
-    { device, options, pools },
-    () => runtime,
-    () => switches,
-  )
+  const loader = worldLoaderOf({ device, options, pools }, lateRuntime, () => switches)
   const scene = new Scene(loader)
   const guides = () => switches.guides
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
