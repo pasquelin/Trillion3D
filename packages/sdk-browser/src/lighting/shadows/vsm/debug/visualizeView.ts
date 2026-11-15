@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { colorMapInferno } from '../../../../../../math/src/wgsl/inferno.ts'
-import { debugColor } from '../../../../hair/debugLines.ts'
+import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import {
   SCREEN_PASS_VERTEX,

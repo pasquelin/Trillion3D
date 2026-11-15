@@ -4,7 +4,7 @@ import {
   RECT_ATLAS_BLIT_PASS,
   RECT_ATLAS_DEBUG_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
-import { DEBUG_COLORS } from '../../hair/debugLines.ts'
+import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
