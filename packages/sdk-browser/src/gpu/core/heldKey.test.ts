@@ -6,17 +6,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { askedKey, ensureSet, heldFor, keyCopy } from './heldTextures.ts'
-import type { ResourceAllocator } from './resourceAllocator.ts'
+import { allocate, device } from './heldWords.fixture.ts'
 
 installGpuGlobals()
-
-const device = {
-  createBuffer: (descriptor: GPUBufferDescriptor) => ({ ...descriptor, destroy() {} }),
-} as unknown as GPUDevice
-
-const allocate = (allocator: ResourceAllocator) => ({
-  words: allocator.buffer('words', 64, 'storage'),
-})
 
 /** A set of words made for the key `asked`, as a making copies it. */
 const madeFor = (asked: readonly unknown[]) =>
