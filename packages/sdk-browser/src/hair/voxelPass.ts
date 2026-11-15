@@ -269,7 +269,7 @@ export interface HairVoxelFrame {
 
 /** @internal The volume of `state` for `settings`: the one held where it is for the pages and the index they ask — compared in
  *  place, its making not asked (`makeVoxels`) —, made when they ask for more or other than it holds (a volume the device's budget
- *  refuses is told to `fail`). */
+ *  refuses is told to `fail`, the state then holding none: the volume it held was given back). */
 export function ensureVoxels(device: GPUDevice, state: HairVoxelState, frame: HairVoxelFrame) {
   const { settings } = frame
   const pageCount = voxelPageCount(
@@ -336,11 +336,8 @@ function makeVoxels(
       }
     },
   )
-  if (!made.resources) {
-    frame.fail(new Error(`the hair voxels cannot be made: ${made.why ?? 'no room'}`))
-    return undefined
-  }
   state.set = made.resources
+  if (!state.set) frame.fail(new Error(`the hair voxels cannot be made: ${made.why ?? 'no room'}`))
   return state.set
 }
 

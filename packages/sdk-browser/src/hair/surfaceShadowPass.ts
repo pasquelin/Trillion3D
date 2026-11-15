@@ -105,7 +105,8 @@ const surfaceShadowFits = (held: HairSurfaceShadow, width: number, height: numbe
   held.layers.width === width && held.layers.height === height && held.capacity >= count
 
 /** @internal The view's set of layers for `count` lights at `width` by `height`: the one it holds where it fits — compared in place, its
- *  making not asked (`makeSurfaceShadowSet`) —, else made; none where the device has no room. */
+ *  making not asked (`makeSurfaceShadowSet`) —, else made; none where the device has no room, the view then holding none: the set
+ *  it held was given back. */
 export function ensureSurfaceShadowSet(
   view: HairViewGpu,
   device: GPUDevice,
@@ -147,7 +148,7 @@ function makeSurfaceShadowSet(
       identity: createWebgpuBindIdentity(),
     }),
   )
-  return made.resources && (view.surfaceShadow = made.resources)
+  return (view.surfaceShadow = made.resources)
 }
 
 /** The record of each light: how the strands shade the surfaces for it, and where it stands. */

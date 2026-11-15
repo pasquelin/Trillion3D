@@ -144,7 +144,6 @@ export function armHairEnvironment(rt: WebgpuPagesRuntime, device: GPUDevice, vi
   if (!view.visible || !nodes) return
   const env = environmentOf(view, device, hairLightSide(nodes.capacity))
   if (!env) return
-  view.environment = env
   const sky = inputs.sky
   env.mode = sky && view.voxel.set && inputs.voxel ? sky.integration : 'sh'
   const { u, f } = env.words
@@ -165,7 +164,8 @@ export function armHairEnvironment(rt: WebgpuPagesRuntime, device: GPUDevice, vi
 }
 
 /** @internal The view's environment grid of `side` texels: the one it holds where it is for that side — compared in place, its
- *  making not asked (`makeEnvironment`) —, else made; none where the device has no room. */
+ *  making not asked (`makeEnvironment`) —, else made and held by the view; none where the device has no room, the view then
+ *  holding none: the grid it held was given back. */
 export function environmentOf(view: HairViewGpu, device: GPUDevice, side: number) {
   const held = view.environment
   return held && held.key[0] === side ? held : makeEnvironment(view, device, side)
@@ -174,7 +174,7 @@ export function environmentOf(view: HairViewGpu, device: GPUDevice, side: number
 /** The grid `environmentOf` makes. A function of its own: the closures that make it read the arguments, which would put them in a
  *  context every call made, the call that finds its grid held too. */
 function makeEnvironment(view: HairViewGpu, device: GPUDevice, side: number) {
-  return ensureSet<ReturnType<typeof allocateEnvironment>, EnvironmentExtra>(
+  return (view.environment = ensureSet<ReturnType<typeof allocateEnvironment>, EnvironmentExtra>(
     view.environment,
     device,
     {
@@ -191,7 +191,7 @@ function makeEnvironment(view: HairViewGpu, device: GPUDevice, side: number) {
       staticLit: false,
       stages: {},
     }),
-  ).resources
+  ).resources)
 }
 
 /** The screen probes' stage of the integration `env.mode`, made once an integration (`EnvironmentExtra.stages`). A function of
