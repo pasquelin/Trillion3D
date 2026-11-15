@@ -13,7 +13,14 @@ import { cellGrid, cellOf, standsAt } from './cells.ts'
 import type { Cell, Group, Joined } from './cells.ts'
 import { assemblyRequest } from './request.ts'
 import { castAs } from './merged.ts'
-import { changed, giveUp, goLive, placedAside, type AssemblyState } from './assemblyState.ts'
+import {
+  changed,
+  giveUp,
+  goLive,
+  placedAside,
+  worldNow,
+  type AssemblyState,
+} from './assemblyState.ts'
 import { QUIET_MS, later } from '../quietWindow.ts'
 import { LIVE_MS } from '../residentWait.ts'
 
@@ -190,7 +197,7 @@ export function place(state: AssemblyState, group: Group, t: number) {
     if (!cell) group.cells.set(key, (cell = { key, members: new Set(), changed: t, version: 0 }))
     cell.members.add(mesh)
     joined.cell = cell
-    joined.world = mesh._worldVersion
+    joined.world = worldNow(mesh)
     group.unplaced.remove(joined)
     // A placement volatile in its cell, or one its merged mesh never held, leaves it as it is.
     if (!placedAside(state, cell, joined)) touched.add(cell)
