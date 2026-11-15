@@ -206,7 +206,9 @@ export function readTerrain(world: World, saved: SavedTerrain, material: Materia
   const { components, grain, quad, heights, layers, physicalMaterial, loadingRange } = saved
   // Its shape left to its constructor's checks: each height walked once.
   const terrain = createTerrain(world, {
-    ...{ components, grain, quad, heights, layers, physicalMaterial, material, loadingRange },
+    ...{ components, grain, quad, heights, layers, physicalMaterial, material },
+    // `null`, an old save's infinite range, is no range said.
+    loadingRange: loadingRange ?? undefined,
     collision: saved.collision ?? true,
   })
   try {
