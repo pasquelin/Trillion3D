@@ -4,7 +4,7 @@
 // row and takes it the frame after it arrived —; and what the frame reads of a row — its lit
 // program's resources, its history's convergence, its metric — as its code gives it, or as an image
 // that drew none while it is absent.
-import { families } from '../../session/host/families.ts'
+import { families, familiesArriving } from '../../session/host/families.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -102,19 +102,12 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
 }
 
 /** The code of each row the active view wants, asked, and what settles once every round asked has
- *  ended — the code arrived or refused —; none where none is on its way. What a capture waits for
+ *  ended — the code arrived or refused —; none where none is on its way (`familiesArriving`, the
+ *  families' one wait). What a capture waits for
  *  before its first image: it knows its view at its call, and draws its images with the rows its
  *  view wants, or, a code refused for good, without them once the refusal is told. */
-export function passSlotsArrived(rt: WebgpuPagesRuntime) {
-  let rounds: Promise<void>[] | undefined
-  for (const slot of PASS_SLOTS) {
-    if (!wantedAbsent(slot, rt)) continue
-    const family = families[slot.family]
-    family.get()
-    ;(rounds ??= []).push(family.settled())
-  }
-  return rounds && Promise.all(rounds)
-}
+export const passSlotsArrived = (rt: WebgpuPagesRuntime) =>
+  familiesArriving(PASS_SLOTS.filter((slot) => wantedAbsent(slot, rt)).map(({ family }) => family))
 
 /** The lit program's resources the rows fill (`PassSlot.fills`): each none, then filled by the
  *  code that arrived; a resource whose code is absent stays none, and the lighting binds its
