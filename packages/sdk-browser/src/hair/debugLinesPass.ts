@@ -4,7 +4,7 @@ import { autoKernel } from '../gpu/core/computeStages.ts'
 import { composeGroup, heldGroup } from '../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../gpu/core/computeBindings.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
-import { DEBUG_LINE_FLOATS, type DebugLines } from './debugLines.ts'
+import { DEBUG_LINE_FLOATS, type DebugLines } from '../diagnostic/see/debugLines.ts'
 import {
   DEBUG_GPU_LINES,
   DEBUG_LINE_KIND,

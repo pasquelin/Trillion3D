@@ -1,4 +1,4 @@
-import { DEBUG_COLORS, type DebugLines } from './debugLines.ts'
+import { DEBUG_COLORS, type DebugLines } from '../diagnostic/see/debugLines.ts'
 
 /** The half of the world's side the box of a directional light's bound has (200 km, in metres): the bound of a light that shines everywhere. */
 const LIGHT_BOUND_RADIUS = 200_000

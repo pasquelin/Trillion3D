@@ -4,7 +4,7 @@ import {
   LIGHT_PROFILE_BLIT_PASS,
   LIGHT_PROFILE_DEBUG_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
-import { DEBUG_COLORS, debugColor } from '../../hair/debugLines.ts'
+import { DEBUG_COLORS, debugColor } from '../../diagnostic/see/debugLines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'

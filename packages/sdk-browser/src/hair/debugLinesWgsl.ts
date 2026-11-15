@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../math/src/wgsl/assemble.ts'
 import { wgslFn } from '../../../math/src/wgsl/decl.ts'
 import { HAIR_AABB_PRECISION_SCALE } from './boundsWgsl.ts'
-import { DEBUG_CPU_LINES, DEBUG_COLORS } from './debugLines.ts'
+import { DEBUG_CPU_LINES, DEBUG_COLORS } from '../diagnostic/see/debugLines.ts'
 import { HAIR_DEEP_SHADOW_MAX_SLOTS } from './deepShadowMath.ts'
 import { MAX_MACRO_GROUPS } from './macroGroups.ts'
 

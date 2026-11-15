@@ -2,7 +2,7 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
-import { debugColor } from '../../../../hair/debugLines.ts'
+import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import { VSM_MIPS } from '../constants.ts'
 
 /** The text's place over the image: from the top, and from the left, as parts of its size. */

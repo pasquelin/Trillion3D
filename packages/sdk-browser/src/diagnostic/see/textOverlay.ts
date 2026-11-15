@@ -1,5 +1,5 @@
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { createDebugLines, type DebugLines } from '../../hair/debugLines.ts'
+import { createDebugLines, type DebugLines } from './debugLines.ts'
 import {
   createDebugLinesGpu,
   type DebugAppendedLines,

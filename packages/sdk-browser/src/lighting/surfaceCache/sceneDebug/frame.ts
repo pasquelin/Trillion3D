@@ -3,7 +3,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
-import { DEBUG_COLORS } from '../../../hair/debugLines.ts'
+import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,
@@ -41,7 +41,7 @@ import {
 /**
  * THE SURFACE CACHE'S DEBUG VIEWS over the display image, drawn after the image is composed (`views.ts` says which): the table of an update of the lighting, read back from the
  * update context's header a few images late, the counts of the scene, and the box of every placement that has mesh cards. Text and boxes go through the lines the hair strands' views draw
- * (`../../../hair/debugLines.ts`). Nothing, and every resource given back, while none is asked.
+ * (`../../../diagnostic/see/debugLines.ts`). Nothing, and every resource given back, while none is asked.
  */
 
 /** The text starts a tenth of the display in from its top left corner; the count of the screen probes, four fifths of the way along. */

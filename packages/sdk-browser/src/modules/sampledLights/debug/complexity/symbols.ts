@@ -5,7 +5,7 @@
 import { TAU } from '../../../../../../math/src/constants.ts'
 import { hypot3 } from '../../../../../../math/src/float/hypot.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
-import type { DebugLines } from '../../../../hair/debugLines.ts'
+import type { DebugLines } from '../../../../diagnostic/see/debugLines.ts'
 
 type Vec3 = readonly [number, number, number]
 

@@ -4,7 +4,7 @@ import { composeGroup, heldGroup } from '../gpu/bind/bindIdentity.ts'
 import { retire } from '../gpu/core/frameRetire.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { createTextOverlay, TEXT_LINE } from '../diagnostic/see/textOverlay.ts'
-import { DEBUG_COLORS } from '../hair/debugLines.ts'
+import { DEBUG_COLORS } from '../diagnostic/see/debugLines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { chainReady, type PreparedPipeline } from './deferred/fullscreen.ts'
 import {

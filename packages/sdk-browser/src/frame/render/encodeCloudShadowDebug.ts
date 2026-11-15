@@ -3,7 +3,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { createTextOverlay } from '../../diagnostic/see/textOverlay.ts'
-import { DEBUG_COLORS } from '../../hair/debugLines.ts'
+import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import type { CloudSkyMapFrame } from '../../lighting/atmosphere/cloudShadowRead.ts'
 import { createGpuLines, type GpuLines } from '../../lighting/surfaceCache/sceneDebug/gpuLines.ts'
 import {
