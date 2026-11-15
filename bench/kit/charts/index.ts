@@ -7,6 +7,7 @@ import { cadence } from './cadence.ts'
 import { contactShadow } from './contact-shadow.ts'
 import { cube } from './cube.ts'
 import { indirectLight } from './indirect-light.ts'
+import { shadowCache } from './shadow-cache.ts'
 import { temporalResolve } from './temporal-resolve.ts'
 
 export const CHARTS: readonly Chart[] = [
@@ -15,4 +16,5 @@ export const CHARTS: readonly Chart[] = [
   cube,
   indirectLight,
   contactShadow,
+  shadowCache,
 ]
