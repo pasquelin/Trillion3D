@@ -46,6 +46,7 @@ pub(super) fn grouped(n: usize) -> Grouped {
 
 mod boundary;
 mod cut_border;
+mod cut_fans;
 mod cut_holding;
 mod grown;
 mod levels;
