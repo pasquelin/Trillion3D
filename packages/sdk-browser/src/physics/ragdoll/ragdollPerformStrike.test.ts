@@ -7,7 +7,7 @@ import {
   type RagdollReflexName,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import { GRAVITY_PRESETS } from '../../../../sdk-core/src/physics/options.ts'
-import { withoutPart } from './ragdoll.fixture.ts'
+import { withoutPart } from './ragdollHumanoid.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
 import { showBehaviour } from './ragdollPerform.ts'
 import { crate, placed as placedOnPage } from './ragdollReach.fixture.ts'
