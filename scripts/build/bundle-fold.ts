@@ -47,6 +47,7 @@ export const FAMILY_MODULES = {
   ambientOcclusion: ['sdk-browser/src/lighting/ao/aoCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/modules/audio/audioCode.js'],
+  pageAudio: ['sdk-browser/src/api/pageAudioCode.js'],
   modelCopies: ['sdk-browser/src/session/world/models/modelCopiesCode.js'],
   modelImages: ['sdk-browser/src/session/world/models/modelImagesCode.js'],
   modelArrival: ['sdk-browser/src/session/world/models/modelArrivalCode.js'],

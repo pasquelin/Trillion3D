@@ -30,7 +30,7 @@ class HeldContext {
 page.AudioContext = HeldContext
 
 test('the context wakes at the first gesture that runs it, the listeners kept until then', async () => {
-  const { pageAudioContext } = await import('./audioCode.ts')
+  const { pageAudioContext } = await import('./pageAudioCode.ts')
   const context = pageAudioContext() as unknown as HeldContext
   assert.deepEqual(listened().sort(), ['keydown', 'mousedown', 'pointerup', 'touchend'])
   fire('pointerup') // a gesture the browser did not count: the context stays held
@@ -47,7 +47,7 @@ test('the context wakes at the first gesture that runs it, the listeners kept un
 })
 
 test('the context the last hold closes is no longer listened for; the next is a new one', async () => {
-  const { heldPageContext, pageAudioContext } = await import('./audioCode.ts')
+  const { heldPageContext, pageAudioContext } = await import('./pageAudioCode.ts')
   heldPageContext().letGo(true) // whatever the page held before: closed, none held
   const hold = heldPageContext()
   const held = hold.context as unknown as HeldContext

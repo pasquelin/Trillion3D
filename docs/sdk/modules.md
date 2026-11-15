@@ -45,8 +45,9 @@ editor's, the page's, the quality's, the scene's — turns it on. A module ON by
 terrain, the particles, the audio, the animation, the effects, the benchmark) is off only where a word switches it off, world by world: an
 editor's export of a project that switched it off, a page that writes
 `world.modules.set('terrain', false)` for each world it makes — a site that says nothing of it
-keeps its files. The audio's family is fetched by `loader.sound` too, which names no world: a page
-that decodes sound files keeps it, whatever its worlds say. The animation's families are fetched by
+keeps its files. The audio's family is the module's alone: `loader.sound` decodes through the
+page's audio, a small family no module declares, so a host that left the audio out still decodes
+sound files. The animation's families are fetched by
 `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine` too, which name no
 world: a host leaves them out only where every world has the animation off and the page calls none
 of those four. The effects' family is asked only by a world whose chain holds a pass that can draw:
@@ -68,7 +69,7 @@ share alone lists both, and stays while either may run.
 A page that turns on a module whose files were left out gets what an absent file gives: its code
 family is asked twice, then refused with `FAMILY_LOAD_FAILED` (`T3D-E090`, naming the family) on
 `world.diagnostic.error`, and the next ask tries again. What asked for it gets what a family that
-does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`, `loader.sound`,
+does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `world.quality.benchmark()`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an emitter added to a world, a pass of the effect chain that can draw) stay held; a module that cannot
 start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
