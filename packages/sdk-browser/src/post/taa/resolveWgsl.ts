@@ -49,7 +49,8 @@ export const taaReachPixels = (render: number, display: number) =>
  * corner counted once; else each axis' far neighbour, a plus. Each weighs its spatial weight at its offset
  * `d − ko` at the footprint `factor` (`taaWindow`, a minimal contribution of 0.005) times its tone
  * weight; the five's box is the clamp box. Every sample is held below the largest small float, as
- * the stored history is; the display layers follow the colour's weights, their boxes the five's.
+ * the stored history is, and read from the workgroup's span (`spanColorAt`, `spanText`); the
+ * display layers follow the colour's weights, their boxes the five's.
  * The five are placed each where it lies, one after the other, as the reference's kernel does:
  * every lane runs the same five, whatever its pixel — a 3 × 3 walk that skips four would run all
  * nine on a wave whose lanes skip different ones.
@@ -76,12 +77,12 @@ const kernelText = (filtered: boolean, p: Precision) => {
   // The centre is the pixel's own sample, boxed as it is; it stands in for the others' of another
   // surface.
   const other = (slot: number) =>
-    slot === 0 ? `${F}(0.0)` : `${F}(otherSurface(at,followed,surfacesApart))`
+    slot === 0 ? `${F}(0.0)` : `${F}(otherSurface(at,followed,surfacesApart,span))`
   const boxed = (slot: number) => (slot === 0 ? 'sample' : 'mix(sample,centre,other)')
   const tap = (d: string, slot: number) => `  {
   let d=${d};
   let at=clampTexel(k+d);
-  let sample=${V4}(min(sceneColorAt(at),vec4f(inputMost)));
+  let sample=spanColorAt(at,span);
   let offset=${V2}(d)-ko;
   let weight=${slot === 4 ? `select(${F}(1.0),${F}(0.0),cornerX&&cornerY)*` : ''}taaWindow${S}(dot(offset,offset)*footprint)*toneWeight${S}(sample.rgb);
   let other=${other(slot)};let boxed=${boxed(slot)};${slot === 0 ? 'centre=sample;' : ''}
@@ -90,7 +91,7 @@ ${layerText(filtered, 'tap', V4)}${slot === 0 ? layerText(filtered, 'centre', V4
 `
   return ` var sum=${V4}(0.0);var total=${F}(0.0);var lo=${V4}(${bound});var hi=${V4}(-${bound});var centre=${V4}(0.0);
 ${layerText(filtered, 'vars', V4)} let side=select(vec2i(${KERNEL_STEP}),vec2i(-${KERNEL_STEP}),ko<${V2}(0.0));let square=abs(ko)>=${V2}(0.25);
- let footprint=factor*factor;let inputMost=${wgslF32(MAX_10_BIT_FLOAT)};let movesFar=view.quality.z!=0.0;
+ let footprint=factor*factor;let movesFar=view.quality.z!=0.0;
  let cornerX=movesFar&&square.x;let cornerY=movesFar&&square.y;let surfacesApart=view.layers.z!=0.0;
 ${offsets.map(tap).join('')} let filtered=min(sum/total,${V4}(${F}(min(${wgslF32(LARGEST_SCENE_COLOR)},${wgslF32(HALF_MAX)}))));
 ${layerText(filtered, 'scaled', V4)}`
@@ -110,7 +111,7 @@ const VIEW_STORE =
 const viewText = ({ V3, V4 }: Precision, viewed: boolean) => {
   const shown = viewed ? 'shownColor' : 'color'
   return ` let shown=u32(view.params.w);
-${viewed ? ' var shownColor=color;\n' : ''} if(shown==1u){${shown}=${V4}(min(sceneColorAt(at),vec4f(inputMost)));}
+${viewed ? ' var shownColor=color;\n' : ''} if(shown==1u){${shown}=spanColorAt(at,span);}
  else if(shown==2u){${shown}=${V4}(rejectionShown(lowFrequency,upscale,offScreen),1.0);}
  else if(shown==3u){${shown}=${V4}(${V3}(validity),1.0);}
  else if(shown>=${FIRST_ANALYSIS_VIEW}u){${shown}=${V4}(${V3}(rejected.rgb),1.0);}
@@ -207,11 +208,12 @@ interface UpdateText {
  * (`reprojectionEdge`, 1 where it took none): its colour is the far surface's. Then it shows the
  * pixel's surface where its vector is not the pixel's — the pixel follows the far surface too —,
  * another where it is: the pixel follows the nearer. Its vector is read only there; a texel that
- * took no other's motion is the pixel's surface, as the five samples' box always took it.
+ * took no other's motion is the pixel's surface, as the five samples' box always took it. Its word
+ * is the workgroup's span's (`spanWordAt`), which holds the words on such an image.
  */
-const OTHER_SURFACE = `fn otherSurface(c:vec2i,followed:vec2f,apart:bool)->f32{
+const OTHER_SURFACE = `fn otherSurface(c:vec2i,followed:vec2f,apart:bool,span:TaaSpan)->f32{
  if(!apart){return 0.0;}
- let far=1.0-reprojectionEdge(sceneWordAt(c));
+ let far=1.0-reprojectionEdge(spanWordAt(c,span));
  if(far<=0.0){return 0.0;}
  let delta=abs(pixelVelocity(decodeVector(textureLoad(vectors,c,0).r)-followed));
  let differs=1.0-saturate(1.1-dot(delta,vec2f(1.1)));
@@ -219,10 +221,89 @@ const OTHER_SURFACE = `fn otherSurface(c:vec2i,followed:vec2f,apart:bool)->f32{
 }
 `
 
+/** How far past the render texels a tile's pixels fall in their kernels read, each side: the
+ *  anti-aliaser moves a kernel's centre by less than a texel (`decodeAntiAliasOffset`, eight
+ *  fourteenths at most) and its taps reach one texel further (`KERNEL_STEP`). */
+const SPAN_MARGIN = 1 + KERNEL_STEP
+
+/** The render texels a workgroup's span holds across and down: those its tile's pixels fall in — as
+ *  many as its pixels where the image is drawn at the history's size, the most the engine draws (a
+ *  render scale of one at most, `renderScaleBounds`, a history of the display's size or twice it),
+ *  one more for the rounding of a pixel's place —, and the margin each side. */
+export const spanSideOf = (wave: Wave | undefined) =>
+  updateTileOf(wave).map((pixels) => pixels + 1 + 2 * SPAN_MARGIN)
+
+/**
+ * THE WORKGROUP'S SPAN: the render texels its pixels' kernels read (`kernelText`), each loaded once
+ * by the workgroup into its memory — the scene colour as a kernel samples it (`kernelColor`: held
+ * below the largest small float, in the update's precision) and, on an image where surfaces may
+ * move apart (`TaaView.layers.z`), the reprojection word `otherSurface` reads —, where each pixel
+ * read its five texels from the scene's buffer, a texel some twenty times over the pixels and taps
+ * that read it at half the display's side. The same words through the same arithmetic: the image
+ * is the one it was, bit for bit.
+ * - `spanOf`: the span of the workgroup `wg`, from the texel its tile's first pixel falls in less
+ *   the margin (`SPAN_MARGIN`) to the one its last pixel falls in plus the margin — a pixel's place
+ *   in the render grid (`ppco`) grows with the pixel's —, `spanSideOf` texels a side at most;
+ * - `loadSpan`: the share of lane `lane` of the span's texels that lie on the image, which every lane
+ *   stores before the entry's barrier;
+ * - `spanColorAt`, `spanWordAt`: the colour and the word of render texel `c`, the span's where it
+ *   holds the texel, else read from the buffer: every read the same value, whatever the frame's
+ *   sizes.
+ */
+const spanText = ({ V4 }: Precision, wave: Wave | undefined) => {
+  const [across, down] = updateTileOf(wave)
+  const [side, rows] = spanSideOf(wave)
+  const slots = side * rows
+  return `struct TaaSpan{low:vec2i,high:vec2i}
+var<workgroup> spanColor:array<${V4},${slots}>;
+var<workgroup> spanWord:array<u32,${slots}>;
+fn spanOf(wg:vec2u)->TaaSpan{
+ let corner=vec2i(wg)*vec2i(${across},${down});
+ let jitter=vec2f(view.jitter.x,-view.jitter.y);
+ let first=vec2i(floor((vec2f(corner)+vec2f(0.5))*view.viewport.zw*view.render.xy+jitter));
+ let last=vec2i(floor((vec2f(corner+vec2i(${across - 1},${down - 1}))+vec2f(0.5))*view.viewport.zw*view.render.xy+jitter));
+ let low=first-vec2i(${SPAN_MARGIN});
+ return TaaSpan(low,min(last+vec2i(${SPAN_MARGIN}),low+vec2i(${side - 1},${rows - 1})));
+}
+fn kernelColor(c:vec2i)->${V4}{return ${V4}(min(sceneColorAt(c),vec4f(${wgslF32(MAX_10_BIT_FLOAT)})));}
+fn loadSpan(span:TaaSpan,lane:u32){
+ for(var slot=lane;slot<${slots}u;slot+=${updateLanesOf(wave)}u){
+  let c=span.low+vec2i(i32(slot%${side}u),i32(slot/${side}u));
+  if(all(c<=span.high)&&all(c==clampTexel(c))){
+   spanColor[slot]=kernelColor(c);
+   if(view.layers.z!=0.0){spanWord[slot]=sceneWordAt(c);}
+  }
+ }
+}
+fn spanSlot(c:vec2i,span:TaaSpan)->i32{
+ let l=c-span.low;
+ return select(-1,l.y*${side}+l.x,all(l>=vec2i(0))&&all(c<=span.high));
+}
+fn spanColorAt(c:vec2i,span:TaaSpan)->${V4}{
+ let slot=spanSlot(c,span);
+ if(slot<0){return kernelColor(c);}
+ return spanColor[slot];
+}
+fn spanWordAt(c:vec2i,span:TaaSpan)->u32{
+ let slot=spanSlot(c,span);
+ if(slot<0){return sceneWordAt(c);}
+ return spanWord[slot];
+}
+`
+}
+
+/** The span loaded, before the kernels read it: every lane's share stored before the barrier, in the
+ *  workgroup's uniform control flow. */
+const SPAN_LOAD = ` // The render texels the workgroup's kernels read, loaded once (\`loadSpan\`).
+ let span=spanOf(wg.xy);
+ loadSpan(span,lane);
+ workgroupBarrier();
+`
+
 /** The entry and the history pixel a lane takes: its place, its uv and the render texel it falls in. */
 const updateHeadText = ({ p, wave, half }: UpdateText) => {
   const { F } = p
-  return `${LANE_PIXEL}${rejectionShownText(p)}${OTHER_SURFACE}${updateEntry(wave, half)}
+  return `${LANE_PIXEL}${rejectionShownText(p)}${OTHER_SURFACE}${spanText(p, wave)}${updateEntry(wave, half)}
  let ratio=view.viewport.x*view.render.z;let ratioP=${F}(ratio);
  let hp=vec2i(wg.xy)*vec2i(${updateTileOf(wave).join(',')})+lanePixel(lane);
  let pixel=vec2f(hp)+vec2f(0.5);
@@ -370,7 +451,7 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
   const colour = S
     ? 'vec3f(blended.rgb)*(wh*blendScale)+vec3f(filtered.rgb)*(wc*blendScale)'
     : 'color.rgb'
-  return `${kernelText(filtered, p)}
+  return `${SPAN_LOAD}${kernelText(filtered, p)}
  // @cut kernel keep: if(f32(filtered.x)+f32(filtered.y)+f32(filtered.z)+f32(lo.x)+f32(hi.y)+f32(total)+f32(past.color.x)+f32(past.tag.x)+f32(prevWeight)+f32(currentWeight)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  let clamped=clamp(past.color,lo,hi);
  let boxed=(1.0-clampLift)*toneWeight${S}(clamped.rgb);let lifted=clampLift*toneWeight${S}(past.color.rgb);
@@ -485,10 +566,11 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * Per pixel: one vector, one rejection and one anti-aliaser load, the field's boundary and jacobian
  * more where it reprojects by it — and the rejection of the texel it sends the pixel to where that is
  * another, at a depth edge alone: elsewhere the pixel's own texel's, read once —, the history's five
- * Catmull-Rom taps of colour and validity; the kernel's five colours and the reprojection's words —
- * the texel's, and on an image where surfaces may move apart its kernel's four other texels' — are
- * words of the scene colour's buffer, beside one another (`sceneColorAt`, `sceneWordAt`), no fetch;
- * the vector of each far texel of the kernel's (`otherSurface`). On the grid of 2 × 2 the rejection
+ * Catmull-Rom taps of colour and validity; the reprojection's word of the texel, a word of the scene
+ * colour's buffer beside its colour (`sceneWordAt`), no fetch; the kernel's five colours and, on an
+ * image where surfaces may move apart, its four other texels' words from the workgroup's span, whose
+ * texels the workgroup reads from that buffer once (`spanText`); the vector of each far texel of the
+ * kernel's (`otherSurface`). On the grid of 2 × 2 the rejection
  * is three reads of one footprint of four grid texels (`analysisAt`) — the texel's own, the bilinear
  * tap, a gather of the four's bits —, 16 bytes the tap fetches, on every image.
  */

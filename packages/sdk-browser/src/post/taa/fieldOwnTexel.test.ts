@@ -12,6 +12,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { SIDE, gridTexture } from './gridTexture.fixture.ts'
+import { updateWorkgroup } from './updateWorkgroup.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
 type Texel = number[]
@@ -76,7 +77,7 @@ function image(program: string) {
   }
   const next = { color: gridTexture(() => [0, 0, 0, 0]), validity: gridTexture(() => [0, 0, 0, 0]) }
   const read: string[] = []
-  const { resolve } = shaderRun<Update>(program, ['resolve'], {
+  const update = updateWorkgroup<Update>(program, ['resolve'], {
     view: VIEW,
     history: past.color,
     validityHistory: past.validity,
@@ -99,7 +100,7 @@ function image(program: string) {
     textureStore: (t: ReturnType<typeof gridTexture>, p: number[], value: Texel) =>
       t.store(p, value),
   })
-  for (let lane = 0; lane < SIDE * SIDE; lane++) resolve([0, 0, 0], lane)
+  update.workgroup([0, 0, 0])
   return { color: next.color.texels, validity: next.validity.texels, read }
 }
 
