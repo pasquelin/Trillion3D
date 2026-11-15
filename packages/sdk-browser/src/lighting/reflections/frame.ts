@@ -2,6 +2,9 @@ import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { skyBackdropWanted } from '../../frame/render/skyBackdrop.ts'
+import { skyDrawn } from '../../frame/render/skyRoots.ts'
+import { fromUnorm8, srgbToLinear } from '../../../../math/src/color/color.ts'
 import { frontStamp } from './frontLayer.ts'
 import { firstPersonBoundsOf } from './firstPersonBounds.ts'
 import type { ScreenReflection } from './gpu.ts'
@@ -55,6 +58,18 @@ import { frameRecord } from '../../frame/frameRecord.ts'
  *  scratch tuple it fills is the one every image returns. */
 const NO_JITTER = [0, 0] as const
 const jitter: [number, number] = [0, 0]
+/** The world's background a ray that meets no surface reaches where no sky light shines (`ReflectionView.background`), made again each image in
+ *  this one array: what the screen shows where nothing is drawn — the clear colour as scene radiance, as the lighting writes it
+ *  (`surfaceColourMain`) —, black where a sky is drawn, which the background does not show. */
+const background = new Float32Array(3)
+function backgroundOf(rt: WebgpuPagesRuntime) {
+  const sky = skyBackdropWanted(rt) || skyDrawn(rt)
+  const packed = rt.run.clearColor
+  for (let k = 0; k < 3; k++)
+    background[k] = sky ? 0 : srgbToLinear(fromUnorm8((packed >> (16 - 8 * k)) & 0xff))
+  return background
+}
+
 function jitterOf(rt: WebgpuPagesRuntime): readonly [number, number] {
   const [x, y] = taaRenderJitter(rt, jitter)
   if (x === 0 && y === 0) return NO_JITTER
@@ -121,6 +136,7 @@ function writeFrame(
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
   frame.cardDepthBias = mirrorRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
   frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
+  frame.background = backgroundOf(rt)
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
   // where its rays go through the scene's triangles.
   const marched = settings.marchesField && !reflectionSceneRays(rt, settings)
