@@ -339,6 +339,6 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startWaterWaved(rt, device)
   startOnePassVariants(rt)
   // The distance fields' (`startDistanceFieldPrograms`): the image that makes the scene of fields — the first, or the one a mesh made
-  // by code first joins — finds them made.
-  startDistanceFieldPrograms(rt, device)
+  // by code first joins — finds them made; the object grid's where the surface cache that reads it holds cards.
+  startDistanceFieldPrograms(rt, device, sceneHoldsCards)
 }
