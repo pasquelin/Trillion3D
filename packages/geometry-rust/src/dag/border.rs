@@ -1,11 +1,14 @@
 //! The border of a group's simplification: its children's external edges (`clusters.rs`) less
 //! those another of its children runs, the positions their ends lock, and the count each takes
 //! back when a solve leaves it end to end as it was. Beside it, the border a cut made of the whole
-//! mesh (`cut_border`, `border/cut.rs`), which every group of every level locks as its own, and the
-//! clusters a solve needs to hold it (`cut_clusters`).
+//! mesh (`cut_border`, `border/cut.rs`), which every group of every level locks as its own, the
+//! clusters a solve needs to hold it (`cut_clusters`) and whether a solve held it
+//! (`HeldCut::holds`, `border/held.rs`).
 mod cut;
+mod held;
 
 pub use cut::cut_border;
+pub use held::HeldCut;
 use trillion3d_math::geometry::triangle::next_corner;
 use trillion3d_page_codec::clusters::{Linking, Links};
 use trillion3d_page_codec::edges::position_key;
@@ -86,23 +89,6 @@ impl Border {
     /// `canonical`: an end of one of its external edges lies there.
     pub fn locks(&self, canonical: u32) -> bool {
         self.locked.binary_search(&canonical).is_ok()
-    }
-
-    /// Whether a solve's triangles `indices` over `positions`, its region's vertices at `source`
-    /// before it, leave every position of the border a cut made of the mesh, `cut`, where it was:
-    /// a lock holds a position only while the solve's target leaves it room, the simplifier merging
-    /// two locked positions where nothing else reaches it (`simplify::region::collapse`).
-    pub fn holds_cut(
-        &self,
-        cut: &WordSet<[u32; 3]>,
-        (source, positions): (&[f32], &[f32]),
-        indices: &[u32],
-    ) -> bool {
-        self.holding == 0
-            || indices.iter().all(|&v| {
-                let from = position_key(source, v);
-                from == position_key(positions, v) || !cut.contains(&from)
-            })
     }
 
     /// The external edges of a solve's triangles `indices` over `positions`: an edge still one of
