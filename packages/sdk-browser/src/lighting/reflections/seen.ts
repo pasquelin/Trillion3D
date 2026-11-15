@@ -17,10 +17,16 @@ const seenText = (lanes: MarchLanes) => `fn reflectionThickness()->f32{
 fn reflectionPlaneDepth(H:vec2f,cell:vec2f,plane:vec3f)->f32{return plane.x+dot(H-cell,plane.yz);}
 /** Whether the ray the screen stage left to the scene stage met a surface there (\`reflectionSceneAnswers\`), at the distance along it it hands over: the scene stage keeps to the screen's answer where the field does not hold that surface or no card lights it (\`reflectionMetAnswers\`, \`sceneTrace.ts\`). */
 var<private> reflectionScreenMet:bool;
-/** Whether the scene trace is asked first for the surface at \`at\`, the screen point \`H\`: the fields may hold it and it lies within their outermost box, so that the reflection does not follow what the camera sees (\`ReflectionView.fieldReach\`). Anything else stays the screen's: what no field stands for, what lies past them. */
-fn reflectionSceneAnswers(at:vec3f,H:vec2f)->bool{
+/** Whether the scene trace is asked first for the surface at \`at\`, the screen point \`H\`, which the ray from \`P\` of cone angle \`cone\` met: the fields may hold it and it
+ *  lies within their outermost box, so that the reflection does not follow what the camera sees (\`ReflectionView.fieldReach\`), and the field draws what the ray's lobe
+ *  shows there: its voxel — the half voxel of the clipmap that holds a point that far from the eye at most (\`fieldVoxel\`, \`fieldSlope\`) — no wider than the
+ *  footprint of the ray at the point (\`reflectionHitSpread\` of its cone over its length, the radius a card is read over). A mirror's lobe, which the field would
+ *  draw coarser than the pixel shows it, keeps the screen's answer: the surface the screen shows, flipped, in place, lit. Anything else stays the screen's: what no
+ *  field stands for, what lies past them. With no field marched (the triangles answer) the bound is none. */
+fn reflectionSceneAnswers(P:vec3f,at:vec3f,H:vec2f,cone:f32)->bool{
  let eye=select(view.display.yzw,view.camera.xyz,view.camera.w!=0.0);
- return reflectionDone(REFLECTION_SCENE_TRACES)&&all(abs(at-eye)<vec3f(reflectionView.fieldReach))&&hasDistanceFieldRepresentation(surfaceFlagsAt(vec2i(H)));
+ let voxel=max(reflectionView.fieldVoxel,reflectionView.fieldSlope*viewEyeDistance(at));
+ return reflectionDone(REFLECTION_SCENE_TRACES)&&all(abs(at-eye)<vec3f(reflectionView.fieldReach))&&voxel<=reflectionHitSpread(cone)*distance(P,at)&&hasDistanceFieldRepresentation(surfaceFlagsAt(vec2i(H)));
 }
 fn reflectionSeenAnswer(P:vec3f,H:vec2f,along:f32,cell:vec2f,plane:vec3f,coord:vec2u,tested:bool)->RadianceAnswer{
  var seen=RadianceAnswer(vec3f(0.0),false,0.0);
@@ -49,7 +55,7 @@ struct ReflectionSeen{answer:RadianceAnswer,left:f32,}
 fn reflectionSeenMarch(ray:ReflectionRay,live:bool)->ScreenHit{
  return screenMarch(ray.o,ray.d,select(0.0,ray.end,live),reflectionThickness(),reflectionView.thickness,reflectionView.slab,reflectionView.scene.x,true${lanes === 'none' ? '' : ',reflectionView.taps.z'});
 }
-fn reflectionSeen(P:vec3f,N:vec3f,lobe:ReflectionLobe,ray:ReflectionRay,bias:f32,marched:ScreenHit,coord:vec2u)->ReflectionSeen{
+fn reflectionSeen(P:vec3f,N:vec3f,lobe:ReflectionLobe,cone:f32,ray:ReflectionRay,bias:f32,marched:ScreenHit,coord:vec2u)->ReflectionSeen{
  // Where the screen stopped knowing the ray: the last point the march proved it in front of the depth (on a hit it was rejected, the
  // walk resumes from there), as the chord from the surface's own point, not from the biased origin.
  let clear=P+N*bias+lobe.R*reflectionRayDistance(ray,marched.above);
@@ -57,7 +63,7 @@ fn reflectionSeen(P:vec3f,N:vec3f,lobe:ReflectionLobe,ray:ReflectionRay,bias:f32
  if(marched.t<0.0){return out;}
  let H=ray.o+ray.d*marched.t;
  // A hit the scene is asked for first: it is told where, to say whether its field and its cards hold what the screen met.
- if(marched.plane.x>0.0&&reflectionSceneAnswers(worldAt(H.xy,reflectionPlaneDepth(H.xy,marched.pixel,marched.plane)),H.xy)){
+ if(marched.plane.x>0.0&&reflectionSceneAnswers(P,worldAt(H.xy,reflectionPlaneDepth(H.xy,marched.pixel,marched.plane)),H.xy,cone)){
   reflectionScreenMet=true;
   out.left=reflectionRayDistance(ray,marched.t);
   return out;
@@ -123,7 +129,10 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,walked:f32,coord:vec2u)
  * image holds where the ray meets the depth (`reflectionSeenAnswer`) and, beside it, where the screen stopped knowing
  * the ray (`left`, a distance along it): the hit's, or, where the ray met nothing, gave the screen up behind a surface
  * or spent its iterations, the last point the march proved it in front of the depth — where the scene's walk begins
- * (`reflectionScreenEnd`, `wgsl.ts`).
+ * (`reflectionScreenEnd`, `wgsl.ts`). A hit on a surface the fields hold is the scene stage's where the field draws what the ray's lobe
+ * shows there (`reflectionSceneAnswers`: its voxel no wider than the footprint of the ray's cone `cone` at the hit), so that a rough
+ * reflection does not follow what the camera sees; a mirror's hit, which the field's voxels would draw as blocks, is the screen's: the
+ * surface itself, flipped, in place, lit.
  * `reflectionSeenAnswer`: the hit at the screen point `H` on the plane `plane` of the depth cell `cell` — the hit on its
  * plane, the lit image's texel it lands in (`reflectionPast`, `past.ts`: where the point stood in the last image, a surface that moves by
  * itself by its own vector), read as one point of its level 0 (the denoiser averages the rays). It is a hit, or a miss that

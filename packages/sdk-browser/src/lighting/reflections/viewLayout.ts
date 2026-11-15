@@ -67,7 +67,8 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *    sphere (`reflectionClipFirstPerson`, `firstPerson.ts`); `fieldReach`, the metres from the eye along an axis within which the scene trace answers for a surface the fields hold (`reflectionSceneAnswers`, `seen.ts`), none when it is 0;
  *    `fieldVoxel`, the half voxel of the global field's finest clipmap in metres, and `fieldSlope`, the half voxel of the clipmap that holds a point at
  *    most, per metre of its distance from the eye (`fieldBandOf`): the band over a surface in which the field holds the surface and what stands on it as one,
- *    which the meshes' fields stage traces a ray through for a hit (`reflectionFieldBand`, `trace/meshesWgsl.ts`), none when both are 0;
+ *    which the meshes' fields stage traces a ray through for a hit (`reflectionFieldBand`, `trace/meshesWgsl.ts`), and the voxel a screen hit's footprint is
+ *    weighed against before the field takes it (`reflectionSceneAnswers`, `seen.ts`), none when both are 0;
  *  - `cache`, for the rough reflections that read the radiance cache (`cacheLimits`, `cacheReads`, `radianceCache/wgsl.ts`): the roughness it is read from (`x`) and
  *    the one the rays are shortest at (`y`), the width of the noise added to a roughness (`z`), the scale of the sphere a probe is read through (`w`);
  *    `cacheTrace`: the metres a ray goes at the first roughness (`x`) and at the second (`y`), and whether the probes are drawn stochastically (`z`);

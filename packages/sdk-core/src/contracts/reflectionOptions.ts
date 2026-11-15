@@ -69,7 +69,10 @@ import {
  * sees: an eye that only turned, on long-district's panes, saw the contour of the sky change at each yaw, with notches and hooks, and a pane's
  * reflection is lit image here and card there). What the fields do not hold, a mesh made at run time or one that deforms, stays in the reflections
  * while the screen shows it; the rest does not depend on where the camera looks, at no cost measured (43.4 ms without the screen, 43.2 ms with
- * it, alternated on one page).
+ * it, alternated on one page). The field takes a hit only where it draws what the ray's lobe shows: its voxel there (the half voxel of the
+ * clipmap that holds a point that far from the eye at most) no wider than the footprint of the ray's cone at the hit. A mirror's hit, which
+ * the field's voxels would draw as blocks — long-district's lake showed its towers as fat, offset blocks, its trees as round blobs — stays the
+ * screen's: the surface itself, flipped, in place, lit.
  *
  * THE SCENE, marched through the global distance field: a ray the screen did not answer goes on from where
  * the screen stopped knowing it, less four voxels of the clipmap that holds that point, stepping through the
@@ -212,8 +215,9 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     /** Whether, where a scene trace runs, a screen hit on a surface the distance fields may hold is
      *  asked of it first (on by default, a declared deviation from the reference, so what a
      *  reflection shows does not follow what the camera sees); what the field does not hold or no
-     *  card lights stays what the screen shows. off takes every hit, as the reference.
-     *  @defaultValue true */
+     *  card lights stays what the screen shows, and so does a hit whose ray's footprint is narrower
+     *  than the field's voxels there, a mirror's: the field would draw it as blocks. off takes every
+     *  hit, as the reference. @defaultValue true */
     reflectionScreenFieldlessOnly: flag('reflectionScreenFieldlessOnly', true),
     /** The iterations of the march a reflected ray makes of the depth pyramid before the scene
      *  answers (50 by default): a ray whose march spends them has hit nothing on the screen and
