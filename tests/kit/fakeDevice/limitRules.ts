@@ -7,31 +7,69 @@
 
 type Entry = GPUBindGroupLayoutEntry
 
-/** The counts WebGPU grants a device that asks for none. */
+/** Every limit WebGPU grants a device that asks for none, at its default: the specification's
+ *  table (WebGPU, Candidate Recommendation Draft of 15 September 2026, § 3.6.2 "Limits"), in its
+ *  order. A limit the type of a device's limits names and this table lacks fails the type check. */
 export const WEBGPU_DEFAULT_LIMITS = {
+  maxTextureDimension1D: 8192,
+  maxTextureDimension2D: 8192,
+  maxTextureDimension3D: 2048,
+  maxTextureArrayLayers: 256,
   maxBindGroups: 4,
+  maxBindGroupsPlusVertexBuffers: 24,
+  maxImmediateSize: 64,
+  maxBindingsPerBindGroup: 1000,
+  maxDynamicUniformBuffersPerPipelineLayout: 8,
+  maxDynamicStorageBuffersPerPipelineLayout: 4,
   maxSampledTexturesPerShaderStage: 16,
   maxSamplersPerShaderStage: 16,
   maxStorageBuffersPerShaderStage: 8,
+  maxStorageBuffersInVertexStage: 8,
+  maxStorageBuffersInFragmentStage: 8,
   maxStorageTexturesPerShaderStage: 4,
+  maxStorageTexturesInVertexStage: 4,
+  maxStorageTexturesInFragmentStage: 4,
   maxUniformBuffersPerShaderStage: 12,
-  maxDynamicUniformBuffersPerPipelineLayout: 8,
-  maxDynamicStorageBuffersPerPipelineLayout: 4,
+  maxUniformBufferBindingSize: 65536,
+  maxStorageBufferBindingSize: 134_217_728,
   minUniformBufferOffsetAlignment: 256,
   minStorageBufferOffsetAlignment: 256,
-  maxUniformBufferBindingSize: 65536,
-  maxColorAttachments: 8,
-  maxColorAttachmentBytesPerSample: 32,
-  maxInterStageShaderVariables: 16,
   maxVertexBuffers: 8,
+  maxBufferSize: 268_435_456,
   maxVertexAttributes: 16,
   maxVertexBufferArrayStride: 2048,
+  maxInterStageShaderVariables: 16,
+  maxColorAttachments: 8,
+  maxColorAttachmentBytesPerSample: 32,
+  maxComputeWorkgroupStorageSize: 16384,
+  maxComputeInvocationsPerWorkgroup: 256,
   maxComputeWorkgroupSizeX: 256,
   maxComputeWorkgroupSizeY: 256,
   maxComputeWorkgroupSizeZ: 64,
-  maxComputeInvocationsPerWorkgroup: 256,
-}
+  maxComputeWorkgroupsPerDimension: 65535,
+} satisfies Record<Exclude<keyof GPUSupportedLimits, '__brand'>, number>
 export type CountedLimit = keyof typeof WEBGPU_DEFAULT_LIMITS
+
+/**
+ * The limits a kit device lists, its test having granted `granted`: every one of WebGPU's, the
+ * granted value where there is one, the default otherwise (`WEBGPU_DEFAULT_LIMITS`) — but for those
+ * a device holds by the others where they are not granted themselves: a storage binding no larger
+ * than the largest buffer, and each stage's own storage counts the shader stages' counts, as a
+ * device made with the core features and limits holds them (the specification's device creation).
+ */
+export function deviceLimits(granted: Readonly<Record<string, number>> = {}) {
+  const limits = { ...WEBGPU_DEFAULT_LIMITS, ...granted }
+  const held: Record<string, number> = {
+    maxStorageBufferBindingSize: Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize),
+    maxStorageBuffersInVertexStage: limits.maxStorageBuffersPerShaderStage,
+    maxStorageBuffersInFragmentStage: limits.maxStorageBuffersPerShaderStage,
+    maxStorageTexturesInVertexStage: limits.maxStorageTexturesPerShaderStage,
+    maxStorageTexturesInFragmentStage: limits.maxStorageTexturesPerShaderStage,
+  }
+  for (const [name, value] of Object.entries(held))
+    if (granted[name] === undefined) limits[name as CountedLimit] = value
+  return limits
+}
 
 /** A limit as the device holds it: the one its test granted, WebGPU's default otherwise. */
 export const limitOf = (name: CountedLimit, limits?: Record<string, number>) =>
