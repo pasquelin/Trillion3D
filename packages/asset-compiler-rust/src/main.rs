@@ -26,6 +26,10 @@ use trillion3d_compiler::{
 #[cfg(not(target_family = "wasm"))]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+/// In the page, the system's, a refusal told in the compiler's own line (`cli/refusal.rs`).
+#[cfg(target_arch = "wasm32")]
+#[global_allocator]
+static ALLOCATOR: cli::refusal::Reporting = cli::refusal::Reporting;
 
 fn emit(mut event: Value, job: &str) {
     cli::messages::decorate(&mut event);

@@ -112,20 +112,30 @@ export function jobMemory(limits: { initial: number; maximum: number }, ramBudge
 /** The megabytes of `pages`. */
 export const megabytesOf = (pages: number) => pages / MB_PAGES
 
-/** The line the compiler's runtime prints as an allocation is refused, before its abort: the
- *  bytes it asked. */
-const ALLOCATION_FAILED = /^memory allocation of (\d+) bytes failed/
+/** The event the compiler's own allocator writes in the page as an allocation is refused, before
+ *  its runtime aborts (`packages/asset-compiler-rust/src/cli/refusal.rs`), one fixed JSON line: the
+ *  bytes asked (`asked`) and those its memory had reached then (`reached`). */
+export const MEMORY_REFUSED_EVENT = 'memoryRefused'
+
+/** What the system allocator of the compiler in the page (wasi-libc's dlmalloc, 32-bit, 16-byte
+ *  alignment) adds at most to an allocation that grows the memory: the alignment's offset (15), its
+ *  segment record padded (32) and a least chunk (16) — its `TOP_FOOT_SIZE` — and the chunk's own
+ *  size word (4, `CHUNK_OVERHEAD`). */
+const ALLOCATOR_OVERHEAD = 15 + 32 + 16 + 4
 
 /**
- * Why a run that trapped stopped, when it was for want of memory: an allocation the compiler said
- * was refused (`said`, its last error line, `ALLOCATION_FAILED`) that did not fit under the job's
- * end from the bytes its memory had reached (`reached`) is its budget spent, `budget`; one that fit
- * is the browser refusing to grow a memory within its end, `browser`; anything else is none. The
- * bytes the allocation asked go with it.
+ * Why a run that trapped stopped, when it was for want of memory (`refusal`, the compiler's
+ * `MEMORY_REFUSED_EVENT`): an allocation whose growth — its bytes and the allocator's overhead,
+ * in whole pages, as the allocator grows the memory — did not fit under the job's end from the
+ * bytes the memory had reached is its budget spent, `budget`; one that fit is the browser refusing
+ * to grow a memory within its end, `browser`; no refusal told, none. The bytes asked go with it.
  */
-export function wantOfMemory(said: string | undefined, reached: number, maximum: number) {
-  const found = said === undefined ? null : ALLOCATION_FAILED.exec(said)
-  if (!found) return null
-  const asked = Number(found[1])
-  return { asked, by: reached + asked > maximum * PAGE_BYTES ? 'budget' : 'browser' } as const
+export function wantOfMemory(
+  refusal: { asked?: number; reached?: number } | undefined,
+  maximum: number,
+) {
+  const { asked, reached } = refusal ?? {}
+  if (asked === undefined || reached === undefined) return null
+  const grown = Math.ceil((asked + ALLOCATOR_OVERHEAD) / PAGE_BYTES) * PAGE_BYTES
+  return { asked, by: reached + grown > maximum * PAGE_BYTES ? 'budget' : 'browser' } as const
 }
