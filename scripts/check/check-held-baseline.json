@@ -85,7 +85,7 @@
   "packages/sdk-browser/src/lighting/fog/programs.ts:cached": "The fog programs' WGSL texts by the local fog switch and the filterable mip, four at most: text only.",
   "packages/sdk-browser/src/lighting/fogCompose.ts:composed": "The fog composition's WGSL block, one for each value of the local fog switch: text only.",
   "packages/sdk-browser/src/lighting/heterogeneousVolumes/liveShadingAvsm.ts:LIGHT_KEYS": "Buffer key strings made once a light rank; the buffers they name live in each session's own `held` state.",
-  "packages/sdk-browser/src/lighting/pathTracing/frame.ts:stageTests": "Two test closures for each visualize mode and air/cloud pair, closing over the mode's text and two flags only; each session's pipelines are an argument.",
+  "packages/sdk-browser/src/modules/pathTracing/frame.ts:stageTests": "Two test closures for each visualize mode and air/cloud pair, closing over the mode's text and two flags only; each session's pipelines are an argument.",
   "packages/sdk-browser/src/lighting/rays/sceneTrace/sceneMaskPrograms.ts:interned": "A `weakValues` table: its keys are the sets' text keys, its values WeakRefs taken out as they are collected.",
   "packages/sdk-browser/src/lighting/reflections/reflectionPipelines.ts:hardwareKeys": "A pair of kernel key strings for each format of the cache's light: text only.",
   "packages/sdk-browser/src/lighting/shadows/casters/followChanges.ts:perRoot": "A scratch of boxes the module makes (Float64Arrays) by root rank, emptied at the start and the end of each call.",
