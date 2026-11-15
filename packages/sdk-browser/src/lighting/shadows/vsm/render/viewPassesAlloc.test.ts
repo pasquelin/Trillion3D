@@ -34,3 +34,23 @@ test('the view passes of the same lights again, then of fewer, allocate nothing'
   assert.equal(other, 0, 'the maps of the lights counted')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
 })
+
+// Three distant lights of a map each: a pass each where a pass lists one map, the first alone one
+// pass. The passes' records are counted and never cut: a frame of one pass between two of three
+// makes none again — where the list cut to its passes made a record and its store again at each
+// slot the next frame of three regrew.
+const distants: VsmViewLight[] = [0, 1, 2].map((firstId) => ({ kind: 'point', count: 1, firstId }))
+
+test('view passes three, then one, then three again allocate nothing', () => {
+  vsmViewPasses(distants, 1)
+  let other = 0
+  const bytes = grown(
+    (i) => {
+      const count = i % 2 === 0 ? 3 : 1
+      if (vsmViewPasses(distants, 1, count).count !== count) other++
+    },
+    [vsmViewPasses],
+  )
+  assert.equal(other, 0, 'a pass a light')
+  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
+})
