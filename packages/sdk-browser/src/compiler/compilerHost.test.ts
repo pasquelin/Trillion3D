@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Worker } from 'node:worker_threads'
 import { runCompilerHost, TRAPPED, type HostPort } from './compilerHost.ts'
@@ -134,20 +134,38 @@ test('the run ended, each thread it started is stopped once', async () => {
   assert.deepEqual(stopped.sort(), [0, 1])
 })
 
-test('a memory the browser refuses ends the run before any thread, in its words', async (t) => {
-  const words = 'WebAssembly.Memory(): could not allocate memory'
+/** `WebAssembly.Memory` as a constructor that throws `thrown` and counts its asks, for `t`. */
+function memoryThrowing(t: TestContext, thrown: unknown) {
   const made = Object.getOwnPropertyDescriptor(WebAssembly, 'Memory')!
+  const asked: unknown[] = []
   Object.defineProperty(WebAssembly, 'Memory', {
     ...made,
-    value: function refused() {
-      throw new RangeError(words)
+    value: function refused(descriptor: unknown) {
+      asked.push(descriptor)
+      throw thrown
     },
   })
   t.after(() => Object.defineProperty(WebAssembly, 'Memory', made))
+  return asked
+}
+
+test('a memory the browser refuses ends the run before any thread, its bytes said', async (t) => {
+  memoryThrowing(t, new RangeError('any words'))
   const started: number[] = []
-  const memory = { initial: 1, maximum: 1 }
+  const memory = { initial: 1, maximum: 2 }
   const job = { module: await twoThreads(), memory, args: [], inputs: [], output: '/cache' }
   const end = await runCompilerHost(job, nodePort({ 1: '', 2: '' }, started)).done
-  assert.deepEqual([end.exit, end.memoryRefused, end.files.size], [TRAPPED, words, 0])
+  assert.deepEqual([end.exit, end.memoryRefused, end.files.size], [TRAPPED, 2 * 65536, 0])
   assert.deepEqual(started, [], 'no thread started')
+})
+
+test("a maximum no store may ask is the engine's defect, never asked; another error its own", async (t) => {
+  const asked = memoryThrowing(t, new TypeError('shared memories are off'))
+  const module = await twoThreads()
+  const job = { module, memory: { initial: 1, maximum: 65537 }, args: [], inputs: [], output: '/' }
+  const port = nodePort({ 1: '', 2: '' }, [])
+  assert.throws(() => runCompilerHost(job, port), { code: 'INTERNAL' })
+  assert.equal(asked.length, 0, 'no memory asked')
+  const sane = { ...job, memory: { initial: 1, maximum: 2 } }
+  assert.throws(() => runCompilerHost(sane, port), TypeError)
 })

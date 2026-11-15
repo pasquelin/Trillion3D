@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { engineErrorOf, type EngineErrorCode } from './errorCodes.ts'
 import { EngineError } from './cache.ts'
+import { memoryRefusal } from './allocation.ts'
 
 const FALLBACK = 'INTERNAL'
 /** A code the table does not list, as a page or a worker of another copy could carry it. */
@@ -25,25 +26,17 @@ test('an error becomes a named engine error, its cause kept', () => {
   assert.equal(engineErrorOf('boom', FALLBACK, 'x').code, FALLBACK)
 })
 
-test('the browser refusing an allocation is MEMORY_REFUSED, its words and what to do said', () => {
-  const words = [
-    'Array buffer allocation failed',
-    'WebAssembly.Memory(): could not allocate memory',
-    'WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance',
-  ]
-  for (const said of words) {
-    const refused = new RangeError(said)
-    const named = engineErrorOf(refused, FALLBACK, 'Opening failed')
-    assert.equal(named.code, 'MEMORY_REFUSED', said)
-    assert.match(named.message, /^Opening failed: the browser refused its memory \(.+\); .*reload/)
-    assert.equal(named.details.cause, refused)
-  }
-  // Cloned from a worker or another realm: its name and words alone.
-  const cloned = { name: 'RangeError', message: 'Array buffer allocation failed' }
-  assert.equal(engineErrorOf(cloned, FALLBACK, 'x').code, 'MEMORY_REFUSED')
-  // A range refused with no allocation, or the words on another kind of error: the fallback.
-  assert.equal(engineErrorOf(new RangeError('Invalid array length'), FALLBACK, 'x').code, FALLBACK)
-  assert.equal(engineErrorOf(new TypeError('out of memory'), FALLBACK, 'x').code, FALLBACK)
+test("a refusal is the engine's where it allocates; a foreign error's words are never read", () => {
+  const refused = memoryRefusal('A table', 32)
+  assert.equal(engineErrorOf(refused, FALLBACK, 'x'), refused, "the door's refusal as it is")
+  // Cloned from a worker: its name, code and facts.
+  const { name, code, message, details } = refused
+  const cloned = engineErrorOf({ name, code, message, details }, FALLBACK, 'x')
+  assert.deepEqual([cloned.code, cloned.details.bytes], ['MEMORY_REFUSED', 32])
+  // A browser's words on an error the engine did not throw where it allocates: the fallback.
+  for (const words of ['Array buffer allocation failed', 'Cannot allocate Wasm memory'])
+    for (const foreign of [new RangeError(words), { name: 'RangeError', message: words }])
+      assert.equal(engineErrorOf(foreign, FALLBACK, 'x').code, FALLBACK, words)
 })
 
 test('an engine error of a code no page can test is the fallback, the original its cause', () => {
