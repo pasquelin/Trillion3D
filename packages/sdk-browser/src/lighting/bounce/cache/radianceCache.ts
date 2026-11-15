@@ -187,6 +187,9 @@ interface CacheState extends FrameAtlases, CacheLitHolder {
   /** An update the budget left no room for the atlases of its frame: the probes it held were counted as traced, so every probe is
    *  traced anew once the atlases are made again. */
   missed: boolean
+  /** Whether the last update cast its rays through the scene's triangles (`RADIANCE_CACHE_FLAGS.traced`), passing the movers by, or marched
+   *  them through the global distance field, which holds a mover where it was merged in. */
+  traced: boolean
 }
 
 /** The kernels for maps stored in the format `light`: those made, else asked of the device off the frame and none until they land (the maps held go
@@ -410,6 +413,7 @@ function encode(state: CacheState, pass: GPUComputePassEncoder) {
   // The word is what actually lit the probes: the hit lighting's where the trace ran its lit path, the cards' (0) otherwise, whatever the settings or the kernels ask. The light the maps hold was made another way where it moves: every probe is traced anew.
   const litWord = cacheLitWordOf(queued.hit, trace.lit !== undefined)
   if (litWordMoved(state, litWord)) state.remade()
+  state.traced = trace.splat !== undefined
   writeCacheParams(
     settings,
     queued.eye,
@@ -417,7 +421,7 @@ function encode(state: CacheState, pass: GPUComputePassEncoder) {
     {
       queue: queued.queue,
       traceTiles,
-      traced: trace.splat !== undefined,
+      traced: state.traced,
       lit: litWord,
       litExposure: queued.hit?.exposure ?? 1,
     },
@@ -528,6 +532,7 @@ function newCacheState(
     refused: undefined,
     missed: false,
     lobes: false,
+    traced: false,
   }
 }
 
@@ -573,6 +578,11 @@ export function createRadianceCache(
     /** Whether an update is pending: probes were queued and the image has not made them yet. */
     get pending() {
       return state.pending !== undefined
+    },
+    /** Whether the last update cast its rays through the scene's triangles, the movers passed by (`../probeRayTracedWgsl.ts`): what the screen
+     *  probes' law of a mover reads (`imagesToFollow`); false before any, and where they were marched through the global distance field. */
+    get traced() {
+      return state.traced
     },
     /** The maps follow the settings `now` and the pre-exposure their light is kept under: made where they are read and none are held — a
      *  series that is closed finds work again —, made again where their shape or that pre-exposure changed (none read meanwhile, as the series
