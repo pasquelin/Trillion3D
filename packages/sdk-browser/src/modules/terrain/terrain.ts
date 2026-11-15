@@ -237,13 +237,14 @@ export class Terrain extends Group {
     return stateOf(this).streaming.subscribe(listener)
   }
   /** Leaves its world: every component let go — its meshes, resources and bodies —, its frames no
-   *  longer followed. */
+   *  longer followed, what grows on it ending with it at once. */
   dispose() {
     this.#leave()
     this.removeFromParent()
   }
   /** Destroyed, alone or with a node above it (`destroy`): it leaves its world as `dispose` makes
-   *  it leave, never a frame of it on a node destroyed; what grows on it goes at its next frame. */
+   *  it leave, never a frame of it on a node destroyed; what grows on it ends with it at once,
+   *  whether its module runs or not. */
   protected override _destroying() {
     this.#leave()
   }
