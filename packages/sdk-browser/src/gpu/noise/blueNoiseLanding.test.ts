@@ -22,6 +22,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { phasesOf, session } from '../../frame/render/noiseFrame.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { holdDeviceTenure } from '../core/deviceTenure.ts'
 
 const FILE = readFileSync(join(import.meta.dirname, 'blueNoise.bin'))
 
@@ -171,6 +172,19 @@ test('before the file lands, a device binds its one texture, holding a seeded wh
   }
 })
 
+/** A device whose world was disposed while the file was read: its tenure ended, its noise gone. */
+const gone = recordingDevice()
+
+// Behaviour: a tenure that ends while the file is read destroys its noise, and the landing writes
+// nothing into it (a page's own device outlives its worlds). Mutant: `landing` writing whatever
+// its tenure: the device takes the file's write into its destroyed texture.
+test('a device whose tenure ended before the file lands is written nothing of it', () => {
+  const release = holdDeviceTenure(gone.device)
+  blueNoiseNow(gone.device)
+  release()
+  assert.ok(gone.events.includes('destroy Trillion3D blue noise'), 'its noise destroyed')
+})
+
 test('the landing writes the file over the white noise, moves the resources once and begins the light: the noise leaves phase zero, the temporal history drops', async () => {
   const noise = blueNoiseNow(gpu.device)!
   const world = session()
@@ -187,6 +201,7 @@ test('the landing writes the file over the white noise, moves the resources once
   assert.equal(await blueNoiseTextures(gpu.device), noise, 'the same texture, the same view')
   assert.deepEqual(causes, [CAUSE.blueNoiseLanded], 'told once, however often asked')
   assert.equal(gpu.writes.length, 2)
+  assert.equal(gone.writes.length, 1, 'the ended tenure: its stand-in frame alone')
   const [, file] = gpu.writes
   assert.equal(file.texture, noise.texture)
   for (const pixel of [0, 1, 777, BLUE_NOISE_PIXELS - 1])

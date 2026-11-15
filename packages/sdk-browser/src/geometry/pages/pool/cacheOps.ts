@@ -11,11 +11,12 @@ export function resizeBehind(
   slots: number,
   grown?: GrownPages,
   roots?: RootSlots,
+  most?: number,
 ) {
   const { state } = context
   return behind(state, () => {
     context.check()
-    return resizeGpuPages(context, slots, grown, roots)
+    return resizeGpuPages(context, slots, grown, roots, most)
   })
 }
 

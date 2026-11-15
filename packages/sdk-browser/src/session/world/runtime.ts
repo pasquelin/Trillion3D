@@ -1,5 +1,4 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import { reportUncaught } from '../../diagnostic/events/thrown.ts'
 import { createRequestLoop } from './requestLoop.ts'
 import { drawnFrom } from './drawnFrom.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -23,9 +22,8 @@ import {
   type ImageWait,
 } from './readiness.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
-import { askedFrame } from './frames/askedFrame.ts'
+import { askedRender, worldFrame } from './frames/worldFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
-import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
 import {
   seatLanded,
@@ -51,9 +49,11 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     state.seatWanted ||= seat
     invalidate()
   }
+  // The world's cells merge ahead of the camera it draws from (`assemblies/ahead.ts`).
   const { contents, lights, volumes, decals, background } = worldServices(inputs, {
     wake,
     named: inputs.named,
+    camera,
   })
   const placeCamera = followPageCamera(camera, canvas, inputs.viewport)
   const track = worldReopens(
@@ -99,12 +99,14 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
 }
 
 /** A scene holding something that has drawn nothing says why, once (`openWatch.ts`); a headless
- *  world, which draws nothing by its nature, says nothing. Returns the watch's end, the world's
- *  disposal's: a disposed world is let go of at once, not once the watch's timer fired. */
+ *  world, which draws nothing by its nature, says nothing, nor does one its page told not to draw
+ *  (`world.drawing`) — behind a loading screen, by its page's word. Returns the watch's end, the
+ *  world's disposal's: a disposed world is let go of at once, not once the watch's timer fired. */
 function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state']) {
   if (inputs.headless) return () => {}
   return watchFirstFrame(() => {
     if (inputs.drawn() || state.disposed || !inputs.scene.children.length) return null
+    if (!inputs.drawing()) return null
     return state.explorer
       ? 'its session is open and draws nothing'
       : `no session has opened, ${state.closed}`
@@ -176,37 +178,6 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
   }
 }
 
-/** THE WORLD'S FRAME, whoever leads it: `beforeFrame` steps (`ahead`), applies every change since
- *  the last frame and follows the canvas and camera; `afterDraw` hands the metrics on — the
- *  dynamic uploads told, a reopen said, the world's hooks run. The session's own loop calls both
- *  around its draw; `draw`, the frame `render` asks, calls them around its own. */
-function worldFrame(parts: WorldRuntimeParts, apply: () => void) {
-  const { inputs, state, contents, track, led, placeCamera } = parts
-  const beforeFrame = (ahead?: () => void) => {
-    ahead?.()
-    apply()
-    if (!state.explorer) return
-    if (led) state.explorer.followCanvas()
-    inputs.placeMain?.()
-    placeCamera(state.explorer.camera)
-  }
-  const afterDraw = (metrics: FrameMetrics) => {
-    contents.cuts.dynamic.drew(metrics)
-    track.drew()
-    inputs.frame(metrics)
-  }
-  const draw = (ahead?: () => void) => {
-    // A headless world's frame is lived by its parts: stepped, its hooks run, no image.
-    if (!state.explorer) return inputs.headless?.lived(() => beforeFrame(ahead), afterDraw) ?? null
-    beforeFrame(ahead) // what it applies may close the session: that frame has no image
-    if (!state.explorer) return null
-    const metrics = state.explorer.render()
-    afterDraw(metrics)
-    return metrics
-  }
-  return { beforeFrame, afterDraw, draw }
-}
-
 /** What a world reads of its runtime. */
 function runtimeHandle(
   parts: WorldRuntimeParts,
@@ -260,36 +231,6 @@ function runtimeHandle(
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
     render: askedRender(parts, reopens, draw),
     dispose: () => (unwatch(), disposeRuntime(parts)),
-  })
-}
-
-/** The frame a page asks (`world.render`), drawn by `draw` once nothing it waits for is on its way:
- *  the session opening — the first one, asked by this frame if need be —, the families the frame
- *  draws with, or a wait for pages drawing its images (`familyUse.ts`); a headless world's frame
- *  waits for nothing, and is lived at once. */
-function askedRender(
-  parts: WorldRuntimeParts,
-  reopens: WorldReopens,
-  draw: ReturnType<typeof worldFrame>['draw'],
-) {
-  const { inputs, state } = parts
-  return askedFrame({
-    waits: () =>
-      state.explorer
-        ? state.explorer.frameWaits()
-        : inputs.headless
-          ? null
-          : (parts.resolves.running ?? reopens.running ?? firstOpening(parts, reopens)),
-    draw,
-    closed: () => state.disposed,
-    // Drawn past the page's call: said, and reported as an uncaught error is (`interactive.ts`).
-    failed(error) {
-      reportUncaught(
-        'A frame asked by world.render() failed',
-        error,
-        inputs.canvas.ownerDocument?.defaultView,
-      )
-    },
   })
 }
 

@@ -60,7 +60,8 @@ export const FRAME_COUNTERS = 29
 /** Words the first frame counter of a camera cut's `work` is aligned to: 256 bytes, the most a
  *  device may ask of a storage binding's offset (`minStorageBufferOffsetAlignment`), so the arming
  *  kernel binds `work` from its counters on any device (`../arm.ts`, `dagArmGroup`) and reads them
- *  at the same words whatever the masks before them hold: one pipeline for every cut. */
+ *  at the same words whatever the masks before them hold: one pipeline for every cut.
+ *  @internal */
 export const COUNTER_ALIGN_WORDS = 64
 /** `COUNTER_ALIGN_WORDS` as the kernels name it. */
 export const COUNTER_ALIGN_WORDS_WGSL = wgslConst(

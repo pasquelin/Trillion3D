@@ -1,0 +1,60 @@
+// A growth of the cut's tables that throws (`queueDagGrowth`, asked by `tablesHeld`): what a join
+// waits for (`GpuSelection.growing`, `../../placement/growth/grownCutStart.ts`, `cutAhead`) settles
+// as the growth ends and never rejects — the join goes on, a growth it does not own failing —, and
+// the failure is still told, the owner's work (`behind`, `state.pending`) that a drain and a landing
+// await rejecting with it; with no drain asked, it is no unhandled rejection.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { tablesHeld } from './queueGrowth.ts'
+import { createDagRuntimeState } from './runtime/runtimeState.ts'
+import type { DagResources } from './resources.ts'
+
+/** The visible list asked to grow, on a device whose limits throw `failure` as it reads them. */
+function throwingGrowth(failure: Error) {
+  const resources = {
+    owner: { cuts: [] },
+    readbacks: { held: () => false },
+    visibleCap: 0,
+    listCap: 0,
+    device: {
+      get limits(): never {
+        throw failure
+      },
+    },
+  } as unknown as DagResources
+  const state = createDagRuntimeState()
+  state.growVisible = 8
+  return { resources, state }
+}
+
+test('a growth that throws fails no join that waits for it, and its failure is still told', async () => {
+  const failure = new Error('the device is gone')
+  const { resources, state } = throwingGrowth(failure)
+  assert.equal(tablesHeld(resources, state), true, 'no cut while the tables grow')
+  const growing = state.growing
+  assert.ok(growing, 'a growth in flight')
+  assert.equal(await growing, undefined, 'the wait settles, not rejected')
+  assert.equal(state.growing, undefined, 'the growth ended')
+  await assert.rejects(state.pending, failure, "the failure is the owner's work's")
+})
+
+// No drain asked while the growth fails: the platform tells no rejection unhandled — which, under
+// its default, ends the process —, and the drain asked later still takes the failure. Mutant: the
+// growth's work left with no handler of its own, told unhandled, red.
+test('a growth that throws while nothing drains is no unhandled rejection, and a later drain takes its failure', async () => {
+  const failure = new Error('the device is gone')
+  const { resources, state } = throwingGrowth(failure)
+  const unhandled: unknown[] = []
+  const tell = (reason: unknown) => void unhandled.push(reason)
+  process.on('unhandledRejection', tell)
+  try {
+    tablesHeld(resources, state)
+    await state.growing
+    // Turns of the event loop: the platform tells by then a rejection no handler took.
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.deepEqual(unhandled, [], 'none told unhandled')
+  } finally {
+    process.off('unhandledRejection', tell)
+  }
+  await assert.rejects(state.pending, failure, 'a drain takes the failure')
+})

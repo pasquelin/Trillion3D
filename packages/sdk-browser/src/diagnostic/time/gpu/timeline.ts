@@ -60,24 +60,19 @@ function busyWithin(busy: readonly ImageSpan[], beginNs: bigint, endNs: bigint) 
  *  and the spans taken off it. */
 type IdleHeard = (frame: number, round: number, idleMs: number, spans: number) => void
 
-/** What a timeline keeps (`createTimeline`): the last image read, its round, its span and when the
- *  queue took it (`submittedAt`); the last gap read and its idle before the work between the images
- *  was taken off (`raw`, NaN for none) and after (`idle`), the spans it took off, and whether its
- *  image was queued behind the one before (`chained`); the spans of that work told, and of them
- *  those of the views drawn beside the main images (`views`). */
+/** What a timeline keeps (`createTimeline`): the last image read, its round and its span; the last
+ *  gap read and its idle before the work between the images was taken off (`raw`, NaN for none)
+ *  and after (`idle`), the spans it took off; the spans of that work told. */
 type TimelineState = {
   frame: number
   round: number
   previous: ImageSpan | null
-  submittedAt: number
-  chained: boolean
   gapBegin: bigint
   gapEnd: bigint
   raw: number
   idle: number
   taken: number
   busy: ImageSpan[]
-  views: ImageSpan[]
   onIdle?: IdleHeard
 }
 
@@ -88,70 +83,29 @@ function corrected(state: TimelineState) {
   return Math.max(0, state.raw - coveredMs(within))
 }
 
-/** The last gap, ms, the views drawn beside the main images within it left out — each the image of
- *  a view, whose time a frame's cost counts with the main one's (`besideMs`,
- *  `frame/prepare/timing.ts`) —, every other work kept: the presents, the queue's writes and
- *  copies, the work outside the images, timed or not. NaN for no gap read. */
-function ownOf(state: TimelineState) {
-  if (Number.isNaN(state.raw)) return Number.NaN
-  const within = state.views.length ? busyWithin(state.views, state.gapBegin, state.gapEnd) : []
-  return Math.max(0, state.raw - coveredMs(within))
-}
-
-/** `spans` kept at the end of `list`, the oldest let go past `BUSY`. */
-function keep(list: ImageSpan[], spans: readonly ImageSpan[]) {
-  for (const span of spans) {
-    if (list.length === BUSY) list.shift()
-    list.push(span)
-  }
-}
-
-/**
- * Whether an image the queue took at `submittedAt` (CPU clock, ms) was queued behind `previous`,
- * taken at `before`: taken sooner after it than `previous` ran. Whatever the submit's way to the
- * device, the same for both, `previous` began no sooner than it arrived, so this image arrived
- * before `previous` ended: its first timestamp waited for the device, never for the CPU, and the
- * gap before it is the device's own — what it ran there beyond the timed spans, its presents, the
- * queue's writes and copies, the work between images —, no idle. One queued behind an image that
- * itself began late is not seen as such: a gap is read only where it is sure.
- */
-function queuedBehind(previous: ImageSpan, before: number, submittedAt: number) {
-  const ran = nanosecondsToMs(Number(previous.endNs - previous.beginNs))
-  return submittedAt - before < ran
-}
-
-/** Image `at` of round `round` resolved `span`, the queue having taken it at `submittedAt`
- *  (`Timeline.read`). */
-function readIdle(
-  state: TimelineState,
-  at: number,
-  span: ImageSpan | null,
-  round: number,
-  submittedAt: number,
-) {
+/** Image `at` of round `round` resolved `span` (`Timeline.read`). */
+function readIdle(state: TimelineState, at: number, span: ImageSpan | null, round: number) {
   if (at <= state.frame) return null
   state.raw =
     at === state.frame + 1 ? (idleBetweenMs(span, state.previous) ?? Number.NaN) : Number.NaN
   state.taken = 0
-  state.chained = false
   if (!Number.isNaN(state.raw)) {
     state.gapBegin = state.previous!.endNs
     state.gapEnd = span!.beginNs
     state.idle = state.busy.length ? corrected(state) : state.raw
-    state.chained = queuedBehind(state.previous!, state.submittedAt, submittedAt)
   }
   state.frame = at
   state.round = round
   state.previous = span
-  state.submittedAt = submittedAt
   return Number.isNaN(state.raw) ? null : state.idle
 }
 
-/** The work between the images ran over `spans`, the work outside the images or a view's image
- *  (`Timeline.between`). */
-function tellBetween(state: TimelineState, spans: readonly ImageSpan[], outside: boolean) {
-  keep(state.busy, spans)
-  if (!outside) keep(state.views, spans)
+/** The work between the images ran over `spans` (`Timeline.between`). */
+function tellBetween(state: TimelineState, spans: readonly ImageSpan[]) {
+  for (const span of spans) {
+    if (state.busy.length === BUSY) state.busy.shift()
+    state.busy.push(span)
+  }
   if (Number.isNaN(state.raw)) return
   const idle = corrected(state)
   if (idle === state.idle) return
@@ -170,15 +124,12 @@ export function createTimeline(onIdle?: IdleHeard) {
     frame: Number.NaN,
     round: Number.NaN,
     previous: null,
-    submittedAt: Number.NaN,
-    chained: false,
     gapBegin: 0n,
     gapEnd: 0n,
     raw: Number.NaN,
     idle: Number.NaN,
     taken: 0,
     busy: [],
-    views: [],
     onIdle,
   }
   return {
@@ -187,29 +138,15 @@ export function createTimeline(onIdle?: IdleHeard) {
     get spans() {
       return state.taken
     },
-    /** Whether the last gap read was before an image queued behind the one before it
-     *  (`queuedBehind`): its gap is then the device's own work beyond the timed spans (`own`). */
-    get chained() {
-      return state.chained
-    },
-    /** The last gap read, the views drawn beside the main images left out of it (`ownOf`): before
-     *  a chained image, the device's own time beside the main image, whether a reader times the
-     *  work outside the images or not. NaN for no gap read. */
-    get own() {
-      return ownOf(state)
-    },
     /**
      * Image `at`, opened in round `round` (`at` by default), resolved `span` (`null` when not
-     * whole), the queue having taken it at `submittedAt` (CPU clock, ms; NaN not known): returns
-     * its idle since image `at − 1` at most, the work between the images timed in the gap left out,
-     * and keeps its span for image `at + 1`. A readback that lands after a later image's leaves
-     * nothing, so the end kept is always the latest image's.
+     * whole): returns its idle since image `at − 1` at most, the work between the images timed in
+     * the gap left out, and keeps its span for image `at + 1`. A readback that lands after a later
+     * image's leaves nothing, so the end kept is always the latest image's.
      */
-    read: (at: number, span: ImageSpan | null, round = at, submittedAt = Number.NaN) =>
-      readIdle(state, at, span, round, submittedAt),
-    /** The work between the images ran over `spans` — the work outside the images (`outside`), else
-     *  a view's image —: kept for the gaps still to read, and taken off the last gap read, whose
-     *  image hears its idle corrected when it falls in it. */
-    between: (spans: readonly ImageSpan[], outside = false) => tellBetween(state, spans, outside),
+    read: (at: number, span: ImageSpan | null, round = at) => readIdle(state, at, span, round),
+    /** The work between the images ran over `spans`: kept for the gaps still to read, and taken
+     *  off the last gap read, whose image hears its idle corrected when it falls in it. */
+    between: (spans: readonly ImageSpan[]) => tellBetween(state, spans),
   }
 }

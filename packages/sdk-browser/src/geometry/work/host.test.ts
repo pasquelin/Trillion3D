@@ -11,6 +11,7 @@ import {
   patientTask,
   releasePageWorkers,
   verifyPageBytes,
+  work,
 } from './host.ts'
 import { NodeWorker } from '../../../../../bench/kit/worker.ts'
 import {
@@ -85,5 +86,18 @@ test('a task whose worker vanished is read on the main thread from the bytes it 
     assert.equal(answer.ok, true)
     assert.ok(answer.ok && answer.cells?.nodes === 0)
     assert.equal(source.byteLength, emptyCells().byteLength, 'the worker took a copy')
+    releasePageWorkers()
+  }))
+
+test("a task its world's release overtook opens no pool: the main thread reads it", () =>
+  withNodeWorkerShim(DeadNodeWorker as unknown as typeof NodeWorker, async () => {
+    await work()
+    releasePageWorkers()
+    const task = patientTask('cells', emptyCells())
+    releasePageWorkers()
+    assert.equal((await task).ok, true, 'read on the main thread')
+    assert.equal(pageWorkStats().workers, null, 'no pool opened, which nothing would retire')
+    assert.equal((await patientTask('cells', emptyCells())).ok, true)
+    assert.equal(pageWorkStats().workers, 0, 'a task asked after opens one (here, broken)')
     releasePageWorkers()
   }))

@@ -32,12 +32,6 @@ import { COLUMNS } from './details/table.ts'
 import { DETAILS_TABS } from './details/tabs.ts'
 import { viewGroupOf } from './tools.ts'
 import { WHY_NAME_TABLES, whyNameKey } from './whyWords.ts'
-import type { TimeWindow } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
-
-/** A rule the pace's law refuses one refresh fewer by (`TimeWindow.cadence.pace.refusal`). */
-type PaceRule = NonNullable<
-  NonNullable<NonNullable<TimeWindow['cadence']>['pace']>['refusal']
->['rule']
 
 /** The keys among `keys` that have no words of their own: no hint, or a label only spelled out of
  *  the key (`statsWord`'s fallback for a key it does not know). */
@@ -118,22 +112,6 @@ test("every tab of the details window, column of its tables and line of the pane
     (one) => `history.${one}`,
   )
   assert.deepEqual(wordless([...ui, ...history, 'overview.unread']), [])
-})
-
-test("every rule the pace's law refuses one refresh fewer by, and every count of the loop's the panel says, has its words", () => {
-  // Every rule of the refusal, the type's own: a rule added there without a key here fails to
-  // compile, and one without its words fails below.
-  const rules = {
-    mean: true,
-    script: true,
-    serial: true,
-    chained: true,
-    late: true,
-    kept: true,
-  } satisfies Record<PaceRule, true>
-  const said = ['ticks', 'leftOut', 'heldSubmits', 'answer', 'pace'].map((one) => `detail.${one}`)
-  assert.deepEqual(wordless([...Object.keys(rules).map((rule) => `paceRule.${rule}`), ...said]), [])
-  assert.deepEqual(wordless(['summary.leftOutValue']), [])
 })
 
 test('every control of the panel and the details window has its words: each row, action, choice and state it says', () => {

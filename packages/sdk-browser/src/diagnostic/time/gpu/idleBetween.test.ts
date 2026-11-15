@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { frameOf, MS, sampledImage, timedSession, timer } from './imageTimer.fixture.ts'
-import { createTimeline, type ImageSpan } from './timeline.ts'
+import { createTimeline } from './timeline.ts'
 import { openTime } from '../window.ts'
 import { PAUSE_MS } from '../../../frame/refreshClock.ts'
 
@@ -85,59 +85,6 @@ test('a timeline that went backwards, or a pause, publishes no idle; a zero idle
   // The ceiling: the refresh clock's pause, one rule for a gap that is no frame.
   assert.equal(after(3 + PAUSE_MS, 200 + PAUSE_MS), PAUSE_MS)
   assert.equal(after(4 + PAUSE_MS, 200 + PAUSE_MS), null, 'a pause')
-})
-
-test('an image the queue took sooner after the one before than that one ran was queued behind it: its gap is the device’s own time, no idle', () => {
-  /** Whether image 2, at 4–9 ms, taken `after` ms after image 1 (`first` on the device), was
-   *  queued behind it. */
-  const queued = (after: number, first: ImageSpan | null = span(1, 3)) => {
-    const timeline = createTimeline()
-    timeline.read(1, first, 1, 100)
-    timeline.read(2, span(4, 9), 2, 100 + after)
-    return timeline.chained
-  }
-  assert.equal(queued(0.5), true, 'taken 0.5 ms after an image of 2: behind it, 1 ms its own')
-  assert.equal(queued(2.5), false, 'taken past its end: the gap may be a wait for the CPU')
-  assert.equal(queued(Number.NaN), false, 'not known, not read')
-  assert.equal(queued(0.5, null), false, 'no end to measure from, no gap')
-})
-
-test('an image queued behind the one before carries its gap as `untimedMs`; one taken past its end, none', async () => {
-  const { timing, samples, image } = timer()
-  // Taken at once one after the other, the first running 2 ms on the device: queued behind it.
-  image(1, [[1, 3]], true)
-  image(2, [[4, 9]], true)
-  await timing.flush()
-  assert.deepEqual([samples[1].idleBetweenMs, samples[1].untimedMs], [1, 1])
-  // Taken 5 ms after an image that ran 1 ms: the device may have waited for it.
-  await new Promise((done) => setTimeout(done, 5))
-  image(3, [[10, 11]], true)
-  await new Promise((done) => setTimeout(done, 5))
-  image(4, [[13, 14]], true)
-  await timing.flush()
-  assert.deepEqual([samples[3].idleBetweenMs, samples[3].untimedMs], [2, null])
-  timing.dispose()
-})
-
-// The pace weighs a whole spacing on the device's own time beside an image (`untimedMs`,
-// `framePaceLaw.ts` `readBeside`): with a reader of the frame's time open, the work outside the
-// images was timed and taken off that gap, and the pace read a device lighter than the one it ran
-// on whenever the panel was open.
-test('the gap before a chained image keeps the work outside the images, timed or not; a view drawn beside, counted with the image, is left out', async () => {
-  /** Image 2 (7–9 ms) queued behind image 1 (1–3 ms), work between them at 4–5 ms told to their
-   *  timeline as the work outside the images (`outside`) or a view's image: its idle and own gap. */
-  const gap = async (outside: boolean) => {
-    const timeline = createTimeline(),
-      { timing, samples, image } = timer(1, timeline)
-    image(1, [[1, 3]], true)
-    timeline.between([span(4, 5)], outside)
-    image(2, [[7, 9]], true)
-    await timing.flush()
-    timing.dispose()
-    return [samples[1].idleBetweenMs, samples[1].untimedMs]
-  }
-  assert.deepEqual(await gap(true), [3, 4], 'the device ran the work outside the images: its own')
-  assert.deepEqual(await gap(false), [3, 3], "a view's image: the frame's cost holds it already")
 })
 
 test('a device without `timestamp-query` publishes no idle: the metric and the frame time read none, never a 0', async () => {

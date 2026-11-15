@@ -1,11 +1,12 @@
 //! THE REDUCTION of a group: the one region simplifier (`simplify::region`), one pass per target
 //! size, and its error: the simplifier's own.
 //!
-//! The ends of the group's external edges are locked (`border.rs`), the attributes weigh at their
+//! The ends of the group's external edges are locked (`border.rs`), so is the border a cut made of
+//! the mesh (`border::cut_border`), held drawn too (`HeldCut::of`), the attributes weigh at their
 //! weights (`DagAttributes::weighted`, `attributes::group_weighted`), the solves keep the cook's
 //! rules (`SolveRules`), and every vertex the simplifier rewrote is placed (`placed.rs`).
 use super::attributes::group_weighted;
-use super::border::Border;
+use super::border::{Border, HeldCut};
 use super::grown::Placed;
 use super::placed::{Local, RegionWeld};
 use super::*;
@@ -36,8 +37,12 @@ pub(super) struct Solved {
 /// more triangles than its parents can hold is not split at all. When the re-split needs more
 /// clusters than `parents`, the target cluster size drops by two triangles and the group is
 /// simplified afresh, down to just above half a cluster; past it, the reduction keeps the last
-/// solve's error and makes no cluster. A re-split of at most one cluster's triangles is that one
-/// cluster, of the group's identity; any other gives each cluster its range (`identity::of_parts`).
+/// solve's error and makes no cluster. So does a solve that moved a position of the border a cut
+/// made of the mesh, or left it drawn by none of its triangles while it drew what they joined it
+/// to (`HeldCut::holds`), which the simplifier does only where nothing else reaches the target
+/// (`Region::hold`): every lower target goes on from it, that border thinned. A re-split of
+/// at most one cluster's triangles is that one cluster, of the group's identity; any other gives
+/// each cluster its range (`identity::of_parts`).
 pub(super) fn attempt(
     input: &GroupReductionInput,
     (corners, border): (&[u32], &Border),
@@ -45,8 +50,9 @@ pub(super) fn attempt(
     (child_error, identity): (f64, u64),
 ) -> Result<Solved> {
     let weighted = group_weighted(input.weighted, corners, input.rules);
+    // The border a cut made of the mesh is held as the group's own (`Border::of`).
     let is_locked = |v: u32| border.locks(input.weld[v as usize]);
-    let region = Region::of(
+    let mut region = Region::of(
         input.positions,
         &weighted,
         &is_locked,
@@ -55,6 +61,7 @@ pub(super) fn attempt(
         input.rules,
     )?;
     let region_weld = RegionWeld::of(input, &region);
+    let held = HeldCut::of(input.cut, &mut region);
     let base = (input.positions.len() / 3) as u32;
     let mut cluster_size = DAG_CLUSTER_TRIANGLES - 2;
     // Every target is the region simplified afresh; a lower one goes on from the last, which is
@@ -67,6 +74,11 @@ pub(super) fn attempt(
             region.solve_from(&mut run, target)
         };
         let error = solved.error_object.max(child_error);
+        // Two positions of the border a cut made merge where nothing else reaches the target: the
+        // group cannot hold that border, and stalls.
+        if !held.holds(&solved) {
+            return Ok(Solved::none(error));
+        }
         let triangles = solved.indices.len() / 3;
         if triangles <= parents * DAG_CLUSTER_TRIANGLES {
             let local = Local::of(solved, &region_weld);
@@ -99,13 +111,20 @@ pub(super) fn attempt(
         }
         cluster_size -= 2;
         if cluster_size <= DAG_CLUSTER_TRIANGLES / 2 {
-            return Ok(Solved {
-                error,
-                clusters: Vec::new(),
-                outer: Vec::new(),
-                identities: Vec::new(),
-                placed: Placed::default(),
-            });
+            return Ok(Solved::none(error));
+        }
+    }
+}
+
+impl Solved {
+    /// A reduction that made no cluster, at its last solve's `error`.
+    fn none(error: f64) -> Self {
+        Self {
+            error,
+            clusters: Vec::new(),
+            outer: Vec::new(),
+            identities: Vec::new(),
+            placed: Placed::default(),
         }
     }
 }

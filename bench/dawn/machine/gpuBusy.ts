@@ -13,13 +13,26 @@ const utilizationOf = (text: string) => {
   return found ? Number(found[1]) : null
 }
 
-/** The share of the GPU the macOS accelerator says it is busy, 0–100, or `null` where none says. */
-function gpuUtilization(): number | null {
+/** The macOS accelerator's `ioreg` text, or `null` where `ioreg` does not answer. */
+function ioregText(): string | null {
   try {
-    return utilizationOf(execFileSync('ioreg', IOREG, { encoding: 'utf8' }))
+    return execFileSync('ioreg', IOREG, { encoding: 'utf8' })
   } catch {
     return null
   }
+}
+
+/** The share of the GPU the macOS accelerator says it is busy, 0–100, or `null` where none says. */
+function gpuUtilization(): number | null {
+  return utilizationOf(ioregText() ?? '')
+}
+
+/** The memory the macOS accelerator says the GPU holds in use, bytes — the whole machine's
+ *  (`In use system memory`) —, or `null` where none says: read beside a process's heap and
+ *  resident bytes, a growth of the GPU's own memory is told apart from theirs. */
+export function gpuMemoryInUse(): number | null {
+  const found = /"In use system memory"=(\d+)/.exec(ioregText() ?? '')
+  return found ? Number(found[1]) : null
 }
 
 /** The median and highest of the readings. */

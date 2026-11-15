@@ -36,6 +36,8 @@ use trillion3d_page_codec::proxy::bvh::Node;
 mod behind;
 mod frame;
 #[cfg(test)]
+mod glass;
+#[cfg(test)]
 mod graphs;
 #[cfg(test)]
 mod sets;

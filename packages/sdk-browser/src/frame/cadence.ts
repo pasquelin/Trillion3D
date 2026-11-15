@@ -11,13 +11,10 @@ import { SECOND_MS } from './scale/scaleTargets.ts'
  * refresh the cap leaves it (`pace`, `framePace.ts`): the loop draws on every `spans`-th refresh,
  * the larger of the two.
  *
- * The frame time budget the dynamic resolution fits to is the frame interval the page's cap gives,
- * or the render scale's aim where it is slower (`frameTimeBudget`, `scale/scaleAim.ts`: the display's
- * refresh while a scale within the bounds holds it, else the best whole divisor of it the floor
- * holds, 30 images a second at least), never the pace's: an image that fits the interval is shown
- * on time, one that does not is shown a refresh late, so the interval is the whole budget a frame
- * has, and the pace slows only what the resolution could not bring under it. The aim spaces the
- * frames as the cap does (`spans`).
+ * The frame time budget the dynamic resolution fits to is the frame interval the page's cap gives
+ * (`frameTimeBudget`), never the pace's: an image that fits the interval is shown on time, one that
+ * does not is shown a refresh late, so the interval is the whole budget a frame has, and the pace
+ * slows only what the resolution could not bring under it.
  *
  * State in an object's fields, stored in place: a frame boxes no number.
  */
@@ -27,10 +24,6 @@ export function createFrameCap(maxFrameRate = Infinity) {
     maxFrameRate,
     /** The fewest display frames a drawn frame spans under the cap (`capFloor`). */
     floor: 1,
-    /** The display frames the render scale's controller fits each image to (`scale/scaleAim.ts`),
-     *  or the default fraction's guard while it holds the scale under the fraction
-     *  (`scale/scaleTick.ts` `guardAim`): 1 where none aims past the refresh. */
-    aim: 1,
     /** The fewest display frames a drawn frame spans by the frames' cost (`framePace.ts`). */
     pace: createFramePace(),
     /** When the last display frame the loop drew began, ms (its rAF timestamp). */
@@ -48,30 +41,20 @@ const capFloor = (maxFrameRate: number, period: number) =>
     ? Math.max(1, Math.ceil(SECOND_MS / maxFrameRate / period - GRID_TOLERANCE))
     : 1
 
-/** The aim back at the refresh: what the render scale's controller learnt goes (another refresh,
- *  bounds or cap, a timer gone silent), or no controller fits the scale. */
-export const forgetAim = (c: FrameCap) => void (c.aim = 1)
-
 /** The cap read again on a refresh of `period` ms, the pace measured anew — or, `followed` from
- *  another measured refresh, judged anew on it from the costs it kept (`refreshPace`) —, and the
- *  aim judged anew from the refresh (`forgetAim`). */
+ *  another measured refresh, judged anew on it from the costs it kept (`refreshPace`). */
 export function resetFrameCap(c: FrameCap, period: number, followed = false) {
   c.floor = capFloor(c.maxFrameRate, period)
-  forgetAim(c)
   if (followed) refreshPace(c.pace, period)
   else resetPace(c.pace)
 }
 
-/** The refreshes the cap and the render scale's aim space the frames at, the pace aside. */
-export const budgetRefreshes = (c: FrameCap) => Math.max(c.floor, c.aim)
+/** The fewest refreshes a drawn frame spans: the cap's, or the pace's where it is slower. */
+export const spans = (c: FrameCap) => Math.max(c.floor, c.pace.interval)
 
-/** The fewest refreshes a drawn frame spans: the cap's and the aim's (`budgetRefreshes`), or the
- *  pace's where it is slower. */
-export const spans = (c: FrameCap) => Math.max(budgetRefreshes(c), c.pace.interval)
-
-/** The frame time budget on a refresh of `period` ms: the interval the cap and the aim draw at —
- *  the refresh, or the refreshes they span. */
-export const frameTimeBudget = (c: FrameCap, period: number) => budgetRefreshes(c) * period
+/** The frame time budget on a refresh of `period` ms: the interval the cap draws at — the refresh,
+ *  or the refreshes the cap spans. */
+export const frameTimeBudget = (c: FrameCap, period: number) => c.floor * period
 
 /** Whether a frame `since` ms after the last drawn one is too soon for a cap of `floor` refreshes
  *  of `period` ms: under `floor − ½` of them — the half takes the timestamps' jitter. */

@@ -141,10 +141,8 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   cpuStep(step: HostCpuStep, ms: number): void
   /** The host's share of the frame ended: the bounds it just sampled belong to this frame. */
   cpuFrameEnd(): void
-  /** The frame's CPU time, the number the stats corner shows (`FrameMetrics.cpuFrameMs`), and its
-   *  lead, `leadMs`, from the loop's tick to its script's end — its script alone outside the loop
-   *  (`../../frame/schedule/render.ts`): the pace's CPU reading, the device account's start's. */
-  frameCpuMs(ms: number, leadMs: number): void
+  /** The frame's CPU time, the number the stats corner shows (`FrameMetrics.cpuFrameMs`). */
+  frameCpuMs(ms: number): void
   /** What the transparent occlusion test rejected, and the depth it rejected against: the proof
    *  that no removed cluster would have written a pixel. */
   transparentOcclusionAudit(): Promise<
@@ -176,6 +174,14 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  a reflection capture) —, a frame of the loop drawn once it gave the view back
    *  (`../../frame/loop/interactiveFrame.ts`, `holdsWebgpuFrame`). */
   holdsFrame(): boolean
+  /** A frame lived without its image (`MeasuredWorldOptions.drawing`): an image still waiting for
+   *  its slot goes on the canvas now, the frame held behind it sent, as no tick of the pace puts it
+   *  there meanwhile (`../../frame/loop/slot.ts`, `letWaitingGo`); then the programs the next image
+   *  binds are asked, as a frame's entry asks them — those of what joined the scene since, and
+   *  those no frame waits for —, compiled off the thread, nothing awaiting them, so the image drawn
+   *  once the session draws again finds them made or on their way; nothing drawn
+   *  (`../../frame/loop/framePipelines.ts`, `askFramePipelines`). */
+  foreseeImage(): void
   /** While a capture is under way — a sky light's captured scene, a reflection capture, a page's
    *  own —, what settles once it is over, an engine capture's once its owner applied what it drew,
    *  the frame asked meanwhile then drawn (the cause `captureDue`); none while none is under way
@@ -186,15 +192,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  frame cap (`../../frame/cadence.ts`) — nothing drawn, no frame counted; an explicit render never
    *  is. */
   skipsFrame(): boolean
-  /** The interactive loop's frame of the display frame that began, drawn (`skipsFrame` false): true
-   *  where its image goes on the canvas at a later tick's slot, the frame then drawn after the
-   *  browser's rendering update (`../../frame/schedule/frameScheduler.ts`), its image's dating set
-   *  aside till it begins (`beginsAfterUpdate`) (`../../frame/loop/interactiveFrame.ts`,
-   *  `drawsAfterUpdate`). */
-  drawsAfterUpdate(): boolean
-  /** The loop's frame drawn after its tick's rendering update begins: its image dated at that tick
-   *  for its slot again. */
-  beginsAfterUpdate(): void
+  /** Whether the frame the interactive loop draws at the display frame `skipsFrame` let through goes
+   *  in a task of its own, after that frame's callback: the tick put a paced image on the canvas,
+   *  which the browser shows only once the callback is over (`../../frame/loop/interactiveFrame.ts`
+   *  `drawsApartWebgpuFrame`). */
+  drawsApart(): boolean
   /** Whether the session still runs its initial load: its first image not shown yet
    *  (`../../frame/loop/firstImage.ts`). Meanwhile a partition holds no cell back from loading. */
   initialLoad(): boolean

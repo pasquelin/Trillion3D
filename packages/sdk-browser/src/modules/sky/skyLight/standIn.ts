@@ -1,4 +1,4 @@
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { standInBuffer, standInTexture } from '../../../gpu/core/standIns.ts'
 import { CUBE_FACES, HARMONICS_SET_BYTES, HARMONICS_SETS, SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
@@ -10,7 +10,7 @@ import { SKY_LIGHT_READ_WORDS, type SkyLightReadSet } from './read.ts'
  * false). Made once for a device and kept as long as it lives: every program that reads the light
  * is given it where the capture has not made a cube yet, and the light gives nothing.
  */
-export const skyLightStandIn = oncePerDevice((device: GPUDevice): SkyLightReadSet => {
+export const skyLightStandIn = oncePerSharedDevice((device: GPUDevice): SkyLightReadSet => {
   const cube = standInTexture(device, 'Trillion3D no sky light', SKY_LIGHT_CUBE_FORMAT, {
     layers: CUBE_FACES,
   })

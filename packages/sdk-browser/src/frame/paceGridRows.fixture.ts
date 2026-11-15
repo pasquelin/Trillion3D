@@ -5,24 +5,26 @@
 // rules (`paceGridTable.fixture.ts`).
 import { createStage, play, type Load } from './paceGrid.fixture.ts'
 import { holdingSchedules, unpaced, type Holding } from './paceGridOracle.fixture.ts'
-import { display, PRESENT_MS, type Shot } from './paceGridQueue.fixture.ts'
+import { display, PRESENT_MS } from './paceGridQueue.fixture.ts'
 import {
   ALL,
   allowed,
   BETTER_LATER,
   BETTER_SAME,
   broken,
+  crossingsOf,
   fixed,
   floors,
   judge,
   keysOf,
   MARGIN_MS,
-  onsetSlip,
   ratioOf,
+  shownLate,
   shows,
   tally,
   underC,
   type Judged,
+  unreadRise,
 } from './paceGridRule.fixture.ts'
 import { FALL_MS, FOLLOW_MS, row, table, TAIL_MS, type Row } from './paceGridTable.fixture.ts'
 
@@ -177,32 +179,10 @@ async function stepRow(hz: number, cost: number, lead: Lead) {
   return row(headOf(hz, cost, lead, 'step'), body, breaks, underC(after, hz, STEP * cost))
 }
 
-/** The refresh bounds a drifting cost crosses, image to image: its GPU time and margin, and its
- *  lead, GPU time, margin and present, each passing a whole number of refreshes, `n + 1`; and, `n`
- *  the same, a frame begun `n` refreshes after another (a fraction's short interval), its work
- *  behind that one's, ending past its image's `n + 1`: lead, two GPU times, margin, 2 presents past
- *  `2n + 1` refreshes, no fraction holding there — 20 ms behind 2 at 60 Hz till 23.25 ms. */
-function crossingsOf(shots: readonly Shot[], hz: number, from: number, to: number) {
-  const period = 1000 / hz,
-    pair = (shot: Shot) => shot.lead + 2 * shot.gpu + MARGIN_MS + 2 * PRESENT_MS
-  let crossings = 0,
-    last: number[] | undefined
-  for (const shot of shots) {
-    if (shot.at < from || shot.at >= to) continue
-    const n = Math.ceil((shot.gpu + MARGIN_MS) / period) - 1,
-      serial = Math.ceil((shot.lead + shot.gpu + MARGIN_MS + PRESENT_MS) / period),
-      now = [n, serial, pair(shot) > (2 * n + 1) * period ? 1 : 0]
-    if (last) crossings += Number(now[0] !== last[0]) + Number(now[1] !== last[1])
-    if (last && now[0] === last[0]) crossings += Number(now[2] !== last[2])
-    last = now
-  }
-  return crossings
-}
-
 /** A drift of ±20 %: one change of delay per crossing at most (rule (e)), the pace's and the
- *  images' — one image off its delay in its first `FOLLOW_MS` aside (`onsetSlip`) —, none skipped,
- *  twice or out of order, and every two-second window from `FOLLOW_MS` in at (c) of the costliest
- *  frame begun in it or the `FALL_MS` before it — a rise followed within a second, a fall 2.5 s. */
+ *  images', none skipped, twice or out of order, and every two-second window from `FOLLOW_MS` in
+ *  at (c) of the costliest frame begun in it or in the `FALL_MS` before it — a rise followed within
+ *  about a second, a fall within 2.5 s. */
 async function driftRow(hz: number, cost: number, lead: Lead) {
   const end = SETTLE_MS + DRIFT_MS,
     shown = display(hz, (end + 2 * TAIL_MS) / 1000)
@@ -212,8 +192,10 @@ async function driftRow(hz: number, cost: number, lead: Lead) {
     loadOf('drift', cost, lead),
   )
   const all = judge(shots, vsyncs, SETTLE_MS, end),
-    crossings = crossingsOf(shots, hz, SETTLE_MS, end),
-    onset = onsetSlip(shots, SETTLE_MS, SETTLE_MS + FOLLOW_MS),
+    crossings = crossingsOf(
+      shots.filter((shot) => shot.at >= SETTLE_MS && shot.at < end),
+      1000 / hz,
+    ),
     breaks = said(failures),
     worst = { ratio: Infinity, from: NaN }
   for (let from = SETTLE_MS + FOLLOW_MS; from + 2000 <= end; from += 1000) {
@@ -223,7 +205,15 @@ async function driftRow(hz: number, cost: number, lead: Lead) {
   }
   if (ratioOf(worst.ratio) === 'broken') breaks.push('d')
   if (all.turns > crossings) breaks.push('e pace turns past the crossings')
-  if (all.delayChanges - onset > crossings) breaks.push('e delay changes past the crossings')
+  // The images begun before the pace read the drift's rise excused, those alone (`unreadRise`).
+  const excused = unreadRise(shots, SETTLE_MS, shownLate),
+    changes = judge(
+      shots.filter((shot) => !excused.has(shot)),
+      vsyncs,
+      SETTLE_MS,
+      end,
+    ).delayChanges
+  if (changes > crossings) breaks.push('e delay changes past the crossings')
   if (all.skipped || all.twice || all.outOfOrder) breaks.push('b')
   if (all.maxHeld > 1 + 1e-9) breaks.push('d held')
   if (all.unmeasured) breaks.push('f unmeasured')

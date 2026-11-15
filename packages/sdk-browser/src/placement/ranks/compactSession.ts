@@ -6,9 +6,10 @@
  * it there (`rankMap.ts`): the tables that hold ranks, each by its own rule (`holdRanks`); the
  * layout's lists, compacted in place — the readers built once hold them —, its packed bases posted
  * again and its instances indexed again; the host's ranks laid out again, whole; the catalogue
- * without the records let go (`compactCatalogue`); the transparent pass's scene buffers mounted over
- * the items that stay (`followItemRanks`); the float pool's tail laid out again over the
- * deformation's records and result blocks that stay, what reads them pointed at them
+ * without the records let go (`compactCatalogue`), and the residency's keys, streaming pages and
+ * request ranks no record names any more given back (`giveBackKeys`); the transparent pass's scene
+ * buffers mounted over the items that stay (`followItemRanks`); the float pool's tail laid out
+ * again over the deformation's records and result blocks that stay, what reads them pointed at them
  * (`placeDeformation`). Every reader that keeps what it read of the roots by their count or their
  * index reads them again (`ranksEpoch`, which a compaction alone moves, `rootIndex.revision`,
  * `rootWritten`). The tables a rank names are bounded
@@ -24,6 +25,7 @@ import { partitionBy } from '../../../../math/src/select.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { forgetRowRoots } from '../update.ts'
 import { compactCatalogue } from './compactCatalogue.ts'
+import { giveBackKeys } from './compactKeys.ts'
 import { placeDeformation } from '../../deformation/growth.ts'
 import { followItemRanks } from '../../blend/itemRanks.ts'
 import {
@@ -77,6 +79,7 @@ export function compactSession(rt: WebgpuPagesRuntime, map: RankMap) {
   layout.clusters.instances.rebuild()
   layout.blendedPageCount = blendedPageCountOf(roots)
   compactCatalogue(rt)
+  giveBackKeys(rt)
   setup.hostRanks.layOut(true)
   followItemRanks(rt, map.items)
   placeDeformation(rt, true)

@@ -17,10 +17,11 @@
 //!
 //! A job's key (`job_key`) is its cell's content with the format the jobs are made in
 //! (`Format`), the job's settings every cell is built under (`Sources::world`), its layer's
-//! resolved options — its builder, sizing, maps, grid and the rest —, its recipe, its level and
-//! the distance it is first drawn from. A moved object changes its cell's content and every
-//! content above, so its cell's job and every job above it are built again, and no other; a
-//! layer's options change its own jobs' keys alone. The RAM allowance and the threads enter
+//! resolved options — its builder, sizing, maps, grid and the rest —, its recipe, its level, the
+//! distance it is first drawn from and its cell's box on its grid (`HlodNode::cell`), whose faces a
+//! merged actor's DAG holds. A moved object changes its cell's content and every content above, so
+//! its cell's job and every job above it are built again, and no other; a layer's options change
+//! its own jobs' keys alone. The RAM allowance and the threads enter
 //! nothing: what a job makes never depends on them.
 use super::super::Instance;
 use super::store::CellStore;
@@ -218,6 +219,9 @@ fn job_key(
     print.text(format.compiler).bytes(&store.sources.world);
     print.text(&format!("{recipe:?} {layer:?}"));
     print.size(cell.actor_level).f64(cell.seen_from);
+    for &at in &cell.cell {
+        print.f64(at);
+    }
     print.bytes(content);
     crate::hex_of(print.finish())
 }

@@ -57,7 +57,8 @@ const _: () = assert!(HLOD_MERGE_UV_METHODS.len() == MERGE_UV_METHODS.len());
 ///   colours, a source with none white (`bakeVertexColors`, false);
 /// - `sizing`: how its atlas is sized (`textureSizing`, fixed; `texelsPerMetre` 5, from 0.1 to
 ///   1024; `atlasScreenSize` 0.5, from 0.01 to 1; `mapSizes`);
-/// - `gutter`: each cell's gutter, texels (`atlasGutter`, 2, up to 64);
+/// - `gutter`: each cell's gutter, texels (`atlasGutter`, 2, up to 64), narrowed where it would
+///   leave a cell no texel of its own (`flatten/merge/grid.rs`);
 /// - `binned`: whether the cells are squares sized by their materials' largest textures, not a
 ///   grid (`binByTextureSize`, false);
 /// - `on_mesh`: whether an entry whose look its mesh decides bakes on that mesh, not on a quad

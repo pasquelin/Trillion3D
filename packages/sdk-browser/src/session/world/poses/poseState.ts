@@ -78,7 +78,10 @@ export type PoseState = {
   dropped: Set<Object3D>
   /** The children of each composed parent that moved on their own, gathered by `apply`. */
   movedUnder: Map<Object3D, Object3D[]>
-  composedKey: object | undefined
+  /** The session that composed last (`PoseComposer.key`), held weakly: a session closed while no
+   *  pose moved — a page hidden, a world at rest — is not kept, with all it holds, by the poses it
+   *  once composed. */
+  composedKey: WeakRef<object> | undefined
   composedEpoch: number
   /** The placements written in each instanced mesh or model's instances since the last frame —
    *  `null`: all of them —: their rows written before the next one, unless the object's whole are

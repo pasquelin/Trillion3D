@@ -1,4 +1,4 @@
-import { shapeView } from '../../../gpu/core/shapeView.ts'
+import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { viewResources, type ViewTexture } from '../viewResources.ts'
 import { occlusionBuffers, tileCounts, CONE_DIRECTIONS } from './cones.ts'
@@ -59,8 +59,12 @@ export interface DfaoView {
   dispose(): void
 }
 
-/** The key two shapes that agree on agree on. */
-const dfaoShapeKey = (s: DfaoShape) => `${s.extent}|${s.objects}|${s.perTile}`
+/** Whether two shapes agree. */
+const sameShape = (a: DfaoShape, b: DfaoShape) =>
+  a.extent[0] === b.extent[0] &&
+  a.extent[1] === b.extent[1] &&
+  a.objects === b.objects &&
+  a.perTile === b.perTile
 
 /** The sizes in bytes of the buffers of a shape, by name. */
 function bufferSizes(shape: DfaoShape) {
@@ -145,15 +149,17 @@ function makeView(device: GPUDevice, shape: DfaoShape, bytes: number): DfaoView 
  * budget leaves room (`ledgerAdmitted`, the bytes the old one gives back credited); none where it does not, and the
  * reason: the image is then lit without the occlusion.
  */
-export function ensureDfaoView(
-  held: DfaoView | undefined,
+export const ensureDfaoView = (
+  holder: ShapeHolder<DfaoView>,
   device: GPUDevice,
   shape: DfaoShape,
-): { view?: DfaoView; why?: string } {
-  return shapeView(held, device, {
-    same: held !== undefined && dfaoShapeKey(held.shape) === dfaoShapeKey(shape),
-    what: 'the distance-field occlusion',
-    bytes: () => dfaoViewBytes(shape),
-    make: (asked) => makeView(device, shape, asked),
-  })
+) =>
+  shapeView(holder, device, !!holder.view && sameShape(holder.view.shape, shape), shape, DFAO_VIEWS)
+
+/** The distance-field occlusion's views: a view keeps a copy of the shape it is made of. */
+const DFAO_VIEWS: ShapeMaker<DfaoShape, DfaoView> = {
+  what: 'the distance-field occlusion',
+  bytes: dfaoViewBytes,
+  make: (device, { extent, objects, perTile }, asked) =>
+    makeView(device, { extent: [extent[0], extent[1]], objects, perTile }, asked),
 }

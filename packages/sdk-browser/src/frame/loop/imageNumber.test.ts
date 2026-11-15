@@ -25,9 +25,6 @@ test('a frame held on an answer moves neither number; a still image held moves b
   assert.deepEqual([run.frame, clock.images], [0, 0], 'held on an answer: no image')
   advanceImageNumber({ ...run, frameHeld: true }, true, clock)
   assert.equal(clock.images, 1, 'a still image held is an image')
-  // Held on targets not granted, a frame drew nothing whatever `frameHeld` says (`heldStill`).
-  advanceImageNumber({ ...run, frameHeld: true, heldEmpty: true }, true, clock)
-  assert.equal(clock.images, 1, 'a frame held empty is no image')
 })
 
 test("an image's time is since the world started", () => {

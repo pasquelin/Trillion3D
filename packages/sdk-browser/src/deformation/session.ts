@@ -44,7 +44,7 @@ function recordOf(owner: ClusterRoot<PageRec>, capacities: Capacities) {
  * is.
  */
 export function deformsAny(roots: readonly ClusterRoot<PageRec>[]) {
-  const capacities: Capacities = new Map()
+  const capacities: Capacities = new WeakMap()
   const rowsAnimate = createRowsAnimate(),
     playable = createRootTracks()
   return roots.some(
@@ -57,6 +57,10 @@ export function deformsAny(roots: readonly ClusterRoot<PageRec>[]) {
 
 /** What a session's deformation keeps by rank (`createSessionDeformation`). */
 type Held = {
+  /** The capacity measured for the rows its roots stand on, by the rows, weakly
+   *  (`placementDeformation`): rows no root of the session stands on any more — their last let go
+   *  by the compaction that packs the ranks without it (`renumberSession`), or replaced by a
+   *  growth — take theirs with them. */
   capacities: Capacities
   frame: ReturnType<typeof createDeformationFrame>
   tracks: ReturnType<typeof createBankTracks>
@@ -101,7 +105,7 @@ function rebindWorlds(
 function createHeld(): Held {
   const frame = createDeformationFrame()
   return {
-    ...{ capacities: new Map(), frame, tracks: createBankTracks(frame) },
+    ...{ capacities: new WeakMap(), frame, tracks: createBankTracks(frame) },
     ...{ rankEntry: [], recordRanks: [], byWorld: new Map() },
   }
 }

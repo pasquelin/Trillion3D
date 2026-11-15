@@ -217,7 +217,7 @@ test('the last reader closed, no round runs: nothing made nor sampled, debug mod
   t.after(() => setDebugMode(false))
   const passes = f.passDescriptors.length
   for (let k = 0; k < 30; k++) frameOf(rt, () => outside(session, 1, 2))
-  assert.equal(rt.timing.outside!.admitted, false, 'no round runs: no reader, a loop on time')
+  assert.equal(rt.timing.outside, undefined, 'the outside timer dormant')
   assert.ok(
     f.passDescriptors.slice(passes).every((pass) => !pass?.timestampWrites),
     'its passes untimed',

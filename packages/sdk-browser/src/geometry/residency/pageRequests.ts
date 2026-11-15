@@ -355,6 +355,8 @@ export function createPageRequests(options: RequestOptions) {
     },
     /** Whether this update requests streaming page `unit`: one it uses, never a victim. */
     requested: kept.requested,
+    /** Whether the requests' closure holds `key`, the root cover's apart. */
+    holds: kept.holds,
     /** `unit`'s priority this update, once `prioritize` ranked it; 0 for one it did not. */
     priorityOf: r.table.priorityOf,
     /** The streaming pages the last `prioritize` noted, in the order first noted — every missing

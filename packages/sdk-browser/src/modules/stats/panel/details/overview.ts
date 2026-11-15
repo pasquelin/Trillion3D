@@ -57,28 +57,21 @@ function stageHint(words: PanelWords, { row }: Stage, locale: string | undefined
 export const SAID_KEYS: Readonly<Record<FrameBound, string>> = {
   gpu: 'overview.said.gpu',
   cpu: 'overview.said.cpu',
-  display: 'overview.said.display',
-  pace: 'overview.said.pace',
-  drain: 'overview.said.drain',
-  saturated: 'overview.said.saturated',
-  cap: 'overview.said.cap',
-  browser: 'overview.said.browser',
+  pacing: 'overview.said.pacing',
 }
 
 /** The frame in one sentence: what holds it (the instrument's bound, the panel's "Limited by"
- *  too, the pace's rule with it), the processors' times, the frame beyond the busier. */
+ *  too), the processors' times, the wait on the refresh. */
 function saidOf({ labelOf }: PanelWords, report: StatsReport, budgetMs: number) {
   const s = report.summary
   if (s.frameMs === null && s.gpuMs === null && s.cpuMs === null) return labelOf('overview.unread')
-  const { bound, cadence } = s.details,
-    rule = cadence?.pace?.refusal?.rule
+  const { bound } = s.details
   return fill(labelOf(bound ? SAID_KEYS[bound] : 'overview.said'), {
     frame: format(s.frameMs, 'ms'),
     gpu: format(s.gpuMs, 'ms'),
     cpu: format(s.cpuMs, 'ms'),
     wait: format(s.waitMs, 'ms'),
     budget: format(budgetMs, 'ms'),
-    rule: rule ? labelOf(`paceRule.${rule}`) : '—',
   })
 }
 

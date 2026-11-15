@@ -1,26 +1,21 @@
 // The display the device proofs play (`vehicleCadencePage.ts`), as the pace grid models one
-// (`packages/sdk-browser/src/frame/paceGridQueue.fixture.ts`, the browser's order with it): one GPU
-// queue running each submit's work in submit order, each canvas texture taken shown at the first
-// refresh after the rendering update that hands it (`handOver`) once its work has ended. Fed with
-// what the page and the device really did — each submit at the time the page made it, from its
-// refresh's callbacks' start (the real CPU lead, never the engine's reading of it), each canvas
-// texture taken between two submits, each frame's GPU time as the device timed it —, never with
-// the engine's own idea of when an image shows: a submit after which the loop's images in flight
-// rose is a frame's work, the frames' in draw order; a canvas texture taken carries the image the
-// engine's slot names as it takes it — the owed image its release has just cleared (`loop/slot.ts`
-// `release`), else the image whose slot is due (`presentDue`) —, or the frame's own with its work,
-// never the oldest waiting.
+// (`packages/sdk-browser/src/frame/paceGridQueue.fixture.ts`): one GPU queue running each submit's
+// work in submit order, each canvas texture taken shown at the first refresh after its task once
+// its work has ended. Fed with what the page and the device really did — each submit at the time
+// the page made it, from its refresh's callbacks' start (the real CPU lead, never the engine's
+// reading of it), each canvas texture taken between two submits, each frame's GPU time as the
+// device timed it —, never with the engine's own idea of when an image shows: a submit after which
+// the loop's images in flight rose is a frame's work, the frames' in draw order; a canvas texture
+// taken carries the image the engine's slot names as it takes it — the owed image its release has
+// just cleared (`loop/slot.ts` `release`), else the image whose slot is due (`presentDue`) —, or
+// the frame's own with its work, never the oldest waiting.
 import {
   createQueue,
-  dueOf,
-  handOver,
-  inFlight as stillRunning,
   PRESENT_MS,
   put,
   run,
   shotOf,
   showAll,
-  updateAfter,
   type Shot,
 } from '../../../packages/sdk-browser/src/frame/paceGridQueue.fixture.ts'
 import {
@@ -36,17 +31,13 @@ import { awaitsSlot, holdsImage } from '../../../packages/sdk-browser/src/frame/
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { REFRESH } from './playedDisplay.ts'
 
-/** When the played display's refresh `refresh` comes, ms. */
-const vsyncAt = (refresh: number) => refresh * REFRESH
 /** A submit of one refresh: ms after its callbacks began, whether a canvas texture was taken since
  *  the submit before and the slot's due it was named for (`named`, NaN: none named), and the
  *  loop's images in flight before it. */
 type Submit = { at: number; took: boolean; due: number; inflight: number }
-/** A refresh's submits, each a frame's work where the images in flight rose after it (`main`), each
- *  past its rendering update (`later`: in the task the loop draws its frame in after it); when that
- *  update came — its callbacks' end — and when its last task ended, ms. */
-type Placed = Submit & { main: boolean; later: boolean }
-type Refresh = { update: number; ended: number; submits: Placed[] }
+/** A refresh's submits, each a frame's work where the images in flight rose after it (`main`), and
+ *  the time its callbacks took, ms. */
+type Refresh = { ended: number; submits: (Submit & { main: boolean })[] }
 type Run = WebgpuPagesRuntime['run']
 type Owed = NonNullable<Run['owed']>
 
@@ -125,15 +116,12 @@ export function watchSubmits(
     },
     /** The ms since the refresh's callbacks began. */
     elapsed: () => performance.now() - at.start,
-    /** The refresh's last task ended, its rendering update come `update` ms after its callbacks
-     *  began, `after` images in flight. */
-    end: (after: number, update: number): Refresh => ({
-      update,
+    /** The refresh's callbacks ended, `after` images in flight. */
+    end: (after: number): Refresh => ({
       ended: performance.now() - at.start,
       submits: log.map((entry, i) => ({
         ...entry,
         main: (log[i + 1]?.inflight ?? after) > entry.inflight,
-        later: entry.at > update,
       })),
     }),
   }
@@ -154,6 +142,22 @@ type Drawn<T> = {
   info: T
 }
 
+/** The images scanned back for the one a slot names. */
+const RECENT = 16
+
+/** The image whose slot was due at `due` ms: the oldest of `shots` not yet on the canvas, else the
+ *  last; none for a due no image has. */
+function dueOf(shots: readonly Shot[], due: number) {
+  let last: Shot | undefined
+  for (let i = Math.max(0, shots.length - RECENT); i < shots.length; i++) {
+    const shot = shots[i]
+    if (!(Math.abs(shot.due - due) <= 1e-6)) continue
+    if (shot.presents === 0) return shot
+    last = shot
+  }
+  return last
+}
+
 /** The played display: its images (`shots`, with what the proof read of each, `infos`). */
 export function playQueue<T>() {
   const queue = createQueue(),
@@ -172,14 +176,15 @@ export function playQueue<T>() {
     free: (k: number) => state.busy < (k + 1) * REFRESH - 1e-9,
     /** The loop's images whose work the played device still runs as refresh `k`'s callbacks
      *  begin. */
-    inFlight: (k: number) => stillRunning(shots, Math.max(k * REFRESH, state.busy)),
+    inFlight(k: number) {
+      const now = Math.max(k * REFRESH, state.busy)
+      return shots.filter((shot) => shot.workAt < now && shot.workEnd > now).length
+    },
     /** Refresh `k` played, its submits as `watchSubmits` heard them, the frame it drew: its
-     *  callbacks begun at the refresh, or as the main thread freed after it; what they put on the
-     *  canvas handed at its update, what the task after it put at the next refresh's. */
-    refresh(k: number, { update, ended, submits }: Refresh, drawn?: Drawn<T>) {
+     *  callbacks begun at the refresh, or as the main thread freed after it. */
+    refresh(k: number, { ended, submits }: Refresh, drawn?: Drawn<T>) {
       const base = Math.max(k * REFRESH, state.busy),
         handed: Shot[] = [],
-        later: Shot[] = [],
         shot = drawn && shotOf(k, k * REFRESH, drawn.gpu, drawn.lead, drawn.after, drawn.refresh)
       if (shot && drawn) {
         Object.assign(shot, { held: drawn.holds, cpuEnd: base + drawn.lead, due: drawn.due })
@@ -199,12 +204,10 @@ export function playQueue<T>() {
           target = dueOf(shots, submit.due) ?? (own ? image : state.last)
         if (!target) continue
         state.last = target
-        if (put(queue, target, k, end)) (submit.later ? later : handed).push(target)
+        if (put(queue, target, k, end)) handed.push(target)
       }
-      const ends = base + ended
-      handOver(handed, base + update)
-      handOver(later, ends, updateAfter(vsyncAt, ends, k))
-      state.busy = ends
+      for (const target of handed) target.end = Math.max(target.end, base + ended)
+      state.busy = base + ended
     },
   }
 }
@@ -213,22 +216,9 @@ type Played<T> = ReturnType<typeof playQueue<T>>
 /** What a frame drawn at a refresh is read with: the engine timer's last reading and its lead. */
 type Read = { timer: number | null; lead: number }
 
-/** The loop's frame drawn after the refresh's rendering update (`schedule/frameScheduler.ts`), in
- *  the task its callbacks posted: waited for a task at a time, each posted as the loop's is, while
- *  its image's date is set aside (`run.frameAfterUpdate`) — eight at most: a loop held meanwhile
- *  draws none and leaves the date (`session/interactive.ts`). */
-async function drawnAfterUpdate(run: Run) {
-  for (let turn = 0; turn < 8 && Number.isFinite(run.frameAfterUpdate ?? NaN); turn++) {
-    const { port1, port2 } = new MessageChannel()
-    await new Promise((done) => ((port1.onmessage = done), port2.postMessage(0)))
-    port1.close()
-  }
-}
-
 /**
  * Refresh `k` played: the loop's images in flight told as the played queue runs them (the device's
- * answers on that display), the page's display run with its submits heard — its callbacks, its
- * rendering update, the task the loop draws its frame in after it —, then the frame it drew
+ * answers on that display), the page's display run with its submits heard, then the frame it drew
  * (`drawnOf`) placed by its GPU time — its work alone on the device, the timer's reading, else the
  * device's answer — and by whether its image waits for its slot or its frame holds its submit.
  */
@@ -247,9 +237,7 @@ export async function playRefresh<T extends Read & { gpu: number; answer: number
   if (runtime) runtime.run.gpuFramesInFlight = images.inFlight(k)
   watch.begin()
   display.refresh(k)
-  const update = watch.elapsed()
-  if (runtime) await drawnAfterUpdate(runtime.run)
-  const heard = watch.end(runtime?.run.gpuFramesInFlight ?? 0, update),
+  const heard = watch.end(runtime?.run.gpuFramesInFlight ?? 0),
     drawn = drawnOf()
   if (!drawn || !device || !runtime) return images.refresh(k, heard)
   const { scale } = runtime.views.main,

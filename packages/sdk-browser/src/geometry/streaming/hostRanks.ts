@@ -7,6 +7,7 @@ import {
   isRank,
   rankWord,
   tableClosures,
+  vacateRanks,
   type RankClosures,
   type Ranked,
 } from './rankClosures.ts'
@@ -260,6 +261,12 @@ export function createHostRankDelta(
       markPass(r, shown, cut)
       return delta
     },
+    /** Whether the published set holds `rank`: its page retained by the streamer until a pass
+     *  lets it go, what a compaction gives back no rank of (`../../placement/ranks/compactKeys.ts`). */
+    holds: (rank: number) => r.difference.has(rank),
+    /** `ranks`, which a compaction gave back, vacant in the rank table: the growth that ranks a
+     *  request at one again tables it for that request's bundles (`vacateRanks`). */
+    giveBack: (ranks: readonly number[]) => vacateRanks(r.closures, ranks),
     /** The already-published set, without walking anything: the image keeps what it kept. */
     hold(): HostRetentionDelta {
       r.difference.hold()

@@ -18,6 +18,20 @@ pub(super) const PLANE: [usize; 2] = [0, 2];
 /// The axes a grid that does not lie flat keeps: every one.
 pub(super) const SPACE: [usize; 3] = [0, 1, 2];
 
+/// Half the height of a flat grid's cell box, metres: the reference's half world, so a cell's box
+/// holds whatever lies above or below it.
+const UNBOUNDED_HALF_HEIGHT: f64 = 43_980_465_111.04;
+
+/// The box a grid's cell takes along an axis it does not cut: the reference's half world each way.
+pub(super) const UNBOUNDED: Box6 = [
+    -UNBOUNDED_HALF_HEIGHT,
+    -UNBOUNDED_HALF_HEIGHT,
+    -UNBOUNDED_HALF_HEIGHT,
+    UNBOUNDED_HALF_HEIGHT,
+    UNBOUNDED_HALF_HEIGHT,
+    UNBOUNDED_HALF_HEIGHT,
+];
+
 /// A cell of a grid: its level, then its coordinates on glTF's `x`, `y` and `z`.
 pub(crate) type Coord = (u32, [i64; 3]);
 
@@ -65,6 +79,16 @@ impl CellGrid {
         match self {
             Self::Loose(grid) => grid.streamed(coord, content),
             Self::Square(grid) => grid.streamed(coord, content),
+        }
+    }
+
+    /// The box of cell `coord`: its cube on the axes the grid cuts, unbounded along the others
+    /// (`LooseGrid::cell_box`), or its square on the plane, unbounded up and down
+    /// (`SquareGrid::cell_box`) — the faces the actors of two cells side by side meet along.
+    pub(crate) fn cell_box(&self, coord: Coord) -> Box6 {
+        match self {
+            Self::Loose(grid) => grid.cell_box(coord),
+            Self::Square(grid) => grid.cell_box(coord),
         }
     }
 

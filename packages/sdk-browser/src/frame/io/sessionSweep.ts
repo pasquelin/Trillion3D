@@ -6,8 +6,8 @@ import type { PagesSession } from '../backend/backendApi.ts'
 /**
  * What the closed session's handle still holds once torn down, destroyed through its ledger
  * (`GpuDeviceLedger.sweep`), which counts every buffer and texture made through the handle and
- * none of the device's shared caches: the buffers its holders keep between uses (`heldBuffers`),
- * its zero words — and any resource a teardown forgot, which the console names, so a leak stays
+ * none of the device's shared caches: the buffers its holders keep between uses (`heldBuffers`)
+ * — and any resource a teardown forgot, which the console names, so a leak stays
  * visible while it costs nothing.
  */
 export function sweepSession(session: PagesSession) {

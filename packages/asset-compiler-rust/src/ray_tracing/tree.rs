@@ -166,10 +166,11 @@ pub(super) fn within_stack(items: &[Item], limit: usize) -> Result<(Binary, Wide
     drop((cheapest, wide));
     let even = build(items, true);
     let mut wide = collapse(&even, Opening::Widest);
-    if stack_need(&wide) > limit {
+    let mut need = stack_need(&wide);
+    if need > limit {
         wide = collapse(&even, Opening::Shallowest);
+        need = stack_need(&wide);
     }
-    let need = stack_need(&wide);
     if need > limit {
         return Err(CompilerError::new(
             "RAY_TRACING_TREE_TOO_DEEP",

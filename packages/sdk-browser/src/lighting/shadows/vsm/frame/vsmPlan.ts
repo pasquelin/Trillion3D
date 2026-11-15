@@ -3,7 +3,10 @@
 import { prepareDenoise } from '../denoise/denoisePass.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
-import { sourceRadiusOf, spotConesOf } from '../../../../../../sdk-core/src/scene/light/fields.ts'
+import {
+  spotConesInto,
+  writeSourceRadius,
+} from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { hasDistanceFields } from '../../../distanceField/frame.ts'
@@ -11,6 +14,7 @@ import {
   commitVirtualShadowFrame,
   planVirtualShadowFrame,
   type VsmFrameLight,
+  type VsmFramePlan,
 } from '../frameSetup.ts'
 import type { VsmCameraInput } from '../clipmap.ts'
 import { viewOriginTarget } from './vsmViewOrigin.ts'
@@ -488,40 +492,80 @@ function descentPipes(device: GPUDevice, layout: VsmLayout) {
   return [...Object.values(rest), ...levels]
 }
 
-/** The light as the projection pass reads it. */
-export function projectionLight(
+/** A light as the projection pass reads it (`VsmProjectionLight`), kept by its frame and written again at each (`writeProjectionLight`):
+ *  every kind's fields in one shape, those its kind has not at rest — a sun's no position, range nor cone, a local light's no first-person
+ *  map, a point's or a rectangle's no cone. */
+export type ProjectionLightRecord = {
+  type: VsmProjectionLight['type']
+  mapId: number
+  firstPersonMapId: number | undefined
+  direction: ArrayLike<number>
+  sourceRadius: number
+  shadowBias: number | undefined
+  shadowSlopeBias: number | undefined
+  shadowSharpen: number | undefined
+  position: ArrayLike<number>
+  radius: number
+  coneAngle: number
+}
+
+/** Where a light that names no direction points: down. */
+const DOWN = [0, -1, 0]
+/** The position a sun's record holds: none it is read by. */
+const NOWHERE = [0, 0, 0]
+/** A spot's cone half-angles, inner then outer, written at each light (`spotConesInto`). */
+const cones = new Float64Array(2)
+
+/** A record for `writeProjectionLight`, at rest. */
+export const createProjectionLight = (): ProjectionLightRecord => ({
+  type: 'directional',
+  mapId: 0,
+  firstPersonMapId: undefined,
+  direction: DOWN,
+  sourceRadius: 0,
+  shadowBias: undefined,
+  shadowSlopeBias: undefined,
+  shadowSharpen: undefined,
+  position: NOWHERE,
+  radius: 0,
+  coneAngle: 0,
+})
+
+/** The light as the projection pass reads it, written into `into`, which it returns: a frame that keeps a record a light writes it again,
+ *  with nothing made. */
+export function writeProjectionLight(
   light: SceneLight,
   firstId: number,
-  firstPersonId?: number,
+  firstPersonId: number | undefined,
+  into: ProjectionLightRecord,
 ): VsmProjectionLight {
-  const direction = light.direction ?? [0, -1, 0]
-  if (light.kind === 'directional')
-    return {
-      type: 'directional',
-      mapId: firstId,
-      firstPersonMapId: firstPersonId,
-      direction,
-      // A sun without its own disk takes the engine's published one.
-      sourceRadius: Math.sin(light.angularRadius ?? LIGHT_SETTINGS.sunAngularRadius),
-      shadowBias: light.shadowBias,
-      shadowSlopeBias: light.shadowSlopeBias,
-      shadowSharpen: light.shadowSharpen,
-    }
+  into.type = light.kind
+  into.mapId = firstId
+  into.direction = light.direction ?? DOWN
+  into.shadowBias = light.shadowBias
+  into.shadowSlopeBias = light.shadowSlopeBias
+  into.shadowSharpen = light.shadowSharpen
+  if (light.kind === 'directional') {
+    into.firstPersonMapId = firstPersonId
+    // A sun without its own disk takes the engine's published one, each branch written apart: the
+    // light's angle merged with the setting was boxed.
+    if (light.angularRadius === undefined)
+      into.sourceRadius = Math.sin(LIGHT_SETTINGS.sunAngularRadius)
+    else into.sourceRadius = Math.sin(light.angularRadius)
+    into.position = NOWHERE
+    into.radius = 0
+    into.coneAngle = 0
+    return into as VsmProjectionLight
+  }
   // A shadowed point, spot or rectangle holds its position and range, a spot its cone
   // (`validateSceneLight`), the outer one the lighting lights it by (`spotConesOf`).
-  const local = {
-    mapId: firstId,
-    direction,
-    position: light.position!,
-    radius: light.range!,
-    sourceRadius: sourceRadiusOf(light),
-    shadowBias: light.shadowBias,
-    shadowSlopeBias: light.shadowSlopeBias,
-    shadowSharpen: light.shadowSharpen,
-  }
-  return light.kind === 'spot'
-    ? { ...local, type: 'spot', coneAngle: spotConesOf(light)[1] }
-    : { ...local, type: light.kind }
+  into.firstPersonMapId = undefined
+  into.position = light.position!
+  into.radius = light.range!
+  writeSourceRadius(light, into)
+  if (light.kind === 'spot') spotConesInto(light, cones)
+  into.coneAngle = light.kind === 'spot' ? cones[1]! : 0
+  return into as VsmProjectionLight
 }
 
 /**
@@ -656,6 +700,21 @@ function readyVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) 
   return { list, vsm, tiers }
 }
 
+/** @internal `plan`, the record every plan writes again (`planVirtualShadowFrame`), kept as the
+ *  frame's of `vsm`, the raster's families its pipelines were compiled for (`tiers`) and whether the
+ *  compute throttle's are too written into it: nothing made, where each shadowed frame copied the
+ *  plan into a record of its own. */
+export function keepFramePlan(
+  vsm: Pick<EngineVsm, 'plan'>,
+  plan: VsmFramePlan,
+  tiers: CompiledTiers,
+  throttleReady: boolean,
+) {
+  plan.tiers = tiers
+  plan.throttleReady = throttleReady
+  vsm.plan = plan
+}
+
 /**
  * Plans the frame's virtual shadow maps on the CPU and gives every shadowed light its mask
  * channel; called before the light buffer goes up. Returns false when the frame has none.
@@ -710,7 +769,7 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   }
   applyCascades(rt, cam, plan, state.maps.shadows, device.limits.maxTextureDimension2D)
   commitVirtualShadowFrame(state, plan)
-  vsm.plan = { ...plan, tiers, throttleReady: throttleOn(rt, device, vsm.res.layout, state.maps) }
+  keepFramePlan(vsm, plan, tiers, throttleOn(rt, device, vsm.res.layout, state.maps))
   vsm.pendingBoxes = boxes
   vsm.pendingDiff = diff
   vsm.pendingCastMaps = castMaps

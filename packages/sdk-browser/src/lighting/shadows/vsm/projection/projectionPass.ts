@@ -25,7 +25,7 @@ import {
 import type { HairShadowSource } from '../../../../hair/viewGpu.ts'
 import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'
 import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
-import type { ClassicSettings, ClassicSun } from '../../classic/classicView.ts'
+import type { ClassicViewInputs } from '../../classic/classicView.ts'
 import {
   VSM_PROJECTION_PASS,
   localsPipeline,
@@ -75,13 +75,7 @@ export interface VsmProjectionFrame {
   /** The view's rays and steps of a trace (`VsmProjectionView.traceRays`); absent, the defaults'. */
   trace?: VsmTraceCounts
   /** The classic shadows' words (`shadowVirtualEnable` off, `../../classic/classicView.ts`); absent, none. */
-  classic?: {
-    suns: readonly ClassicSun[]
-    nearCentimetres: number
-    settings: ClassicSettings
-    /** The resolution the cascades are drawn at (`classic/atlas/atlasPlan.ts` `cascadeResolutionIn`). */
-    cascadeResolution: number
-  }
+  classic?: ClassicViewInputs
   /** The lights the passes project, the suns first (≤ `VSM_PROJECTION_MAX_PASS_LIGHTS`). */
   lights: readonly VsmProjectionLight[]
   /** The virtual shadow map view the diagnostic mode asks for (`visualizePass.ts`); absent, none: the frame draws no view. */

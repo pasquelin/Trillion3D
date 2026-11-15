@@ -148,10 +148,11 @@ export function createWorldBatches(
     /** How far `mesh` draws from its seat (`seats.ts`, `seatArrival`). */
     arrival: (mesh: Mesh, resident: PlacementGrowth['sourceResident']) =>
       seatArrival(state, mesh, resident),
-    /** The batches a hand-over emptied, their join settled, leave the table, each handed to
-     *  `released` with whether it was its resource's last (`seats.ts`, `takeEmptied`). */
+    /** The batches the session holds that their last wearer left, their join settled, leave the
+     *  table, each handed to `released` with whether it was its resource's last (`seats.ts`,
+     *  `takeEmptied`). */
     takeEmptied: (released: (batch: Batch, last: boolean) => void) => takeEmptied(state, released),
-    /** Whether a hand-over emptied a batch the session holds. */
+    /** Whether a batch the session holds lost its last wearer. */
     get emptied() {
       return state.emptied.size > 0
     },

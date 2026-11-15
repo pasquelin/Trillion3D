@@ -312,6 +312,31 @@ function litCalls(p: LitState) {
     ) {
       return drawLit(p, pass, draws, step, perLight, toonData)
     },
+    ...hairCalls(p),
+    /** The per-light path's pipelines (`createPerLightProgram`): whether they are compiled, read by the draw (`ready`), swapped in by
+     *  the frame's entry (`swappedIn`). */
+    perLight: p.perLight,
+    /**
+     * Records the shading furnace test (`furnaceWgsl.ts`) into `pass`, a pass over the lit image as it stands: the surfaces' pixels
+     * replaced over the tiles `draws` lists, the others over one triangle, `samples` samples of each set. Its pipelines are made at the
+     * first image that asks; none is drawn while they compile. Returns the draws made.
+     */
+    drawFurnace(pass: GPURenderPassEncoder, draws: GPUBuffer, samples: number) {
+      return drawFurnace(p, pass, draws, samples)
+    },
+    /** Every group given back, and what the last bind named let go. */
+    release() {
+      for (const group of Object.values(p.groups)) group.release()
+      p.toonGroup.release()
+      p.held = undefined
+      for (const named of Object.values(p.named)) named.length = 0
+    },
+  }
+}
+
+/** The calls of a lit program the pass that lights the strands' samples reads (`../../hair/hairLightPass.ts`). */
+function hairCalls(p: LitState) {
+  return {
     /** What the pass that lights the strands' samples is made over (`../../hair/hairLightPass.ts`): the layouts of its group 0 —
      *  the local lights' with the clouds' shade for the lights, the indirect pass's for the sky light —, and what its
      *  program is made from. Its groups follow the last `bind` (`hairGroup`, `hairSkyGroup`). */
@@ -324,22 +349,6 @@ function litCalls(p: LitState) {
     },
     hairGroup: (masks: HairMasks) => p.held?.hair(masks),
     hairSkyGroup: () => p.held?.indirect,
-    /** The per-light path's pipelines (`createPerLightProgram`): whether they are compiled, read by the draw (`ready`), swapped in by
-     *  the frame's entry (`swappedIn`). */
-    perLight: p.perLight,
-    /**
-     * Records the shading furnace test (`furnaceWgsl.ts`) into `pass`, a pass over the lit image as it stands: the surfaces' pixels
-     * replaced over the tiles `draws` lists, the others over one triangle, `samples` samples of each set. Its pipelines are made at the
-     * first image that asks; none is drawn while they compile. Returns the draws made.
-     */
-    drawFurnace(pass: GPURenderPassEncoder, draws: GPUBuffer, samples: number) {
-      return drawFurnace(p, pass, draws, samples)
-    },
-    release() {
-      for (const group of Object.values(p.groups)) group.release()
-      p.toonGroup.release()
-      p.held = undefined
-    },
   }
 }
 

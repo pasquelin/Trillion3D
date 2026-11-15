@@ -1,6 +1,7 @@
 import {
   LIGHT_KIND_SPAN,
   LIGHT_SETTINGS,
+  LIGHT_UNDRAWN_SHIFT,
   type SceneLight,
   type SceneLightingView,
 } from './contracts.ts'
@@ -48,7 +49,7 @@ const airReads = (air: ReturnType<typeof createSunBlocks>['air']) => ({
 /** The lights of a scene as the GPU reads them, packed and kept up to date. */
 export type SceneLightStore = ReturnType<typeof createSceneLightStore>
 
-/** The table's layout and counters, as a reader sees them. */
+/** The table's layout, slot by slot, as a reader sees it. */
 function layoutReaders(table: LightTable) {
   return {
     settings: LIGHT_SETTINGS,
@@ -92,6 +93,15 @@ function layoutReaders(table: LightTable) {
     },
     /** A light's kind (`LIGHT_KIND`), read from the buffer as its slice is. */
     kindOf: (slot: number) => table.words[baseOf(slot) + LIGHT_FIELD.kind] % LIGHT_KIND_SPAN,
+    /** Whether the view last drawn draws the light of `slot`: the bit of its kind word it leaves a light out by clear (`assignDrawn`). */
+    drawnOf: (slot: number) =>
+      ((table.words[baseOf(slot) + LIGHT_FIELD.kind] >>> LIGHT_UNDRAWN_SHIFT) & 1) === 0,
+  }
+}
+
+/** The table's lights and the counters a reader keys what it made of them by. */
+function counterReaders(table: LightTable) {
+  return {
     /** Each slot's light name. */
     ids: table.ids,
     /** How many lights. */
@@ -245,6 +255,7 @@ export function createSceneLightStore() {
   const simple = createSimpleLights(table)
   return joined(
     layoutReaders(table),
+    counterReaders(table),
     lightReaders(table, simple),
     {
       /** The simple lights of the image, handed to the GPU after the store's own (`simpleLights.ts`). */

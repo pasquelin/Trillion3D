@@ -102,13 +102,6 @@ function frameRowOf(time: TimeRecord, session: number, round: number) {
   return -1
 }
 
-/** Where the frame row of session `session` and round `round` starts in the record's rows, while a
- *  reader is open and the ring still holds it; -1 otherwise. */
-function joinedRow(time: TimeRecord, session: number, round: number) {
-  const k = timeRead(time) ? frameRowOf(time, session, round) : -1
-  return k < 0 ? -1 : rowAt(time.frames, k)
-}
-
 /** The main image of round `round` of session `session` had the device's idle before it read
  *  `idleMs` at most, `spans` of the work outside the images taken off it (`Timeline`): its frame's
  *  row takes both, while a reader is open. */
@@ -119,18 +112,11 @@ export function joinIdle(
   idleMs: number,
   spans: number,
 ) {
-  const at = joinedRow(time, session, round)
-  if (at < 0) return
+  const k = timeRead(time) ? frameRowOf(time, session, round) : -1
+  if (k < 0) return
+  const at = rowAt(time.frames, k)
   time.frames.rows![at + FRAME_WORD.idleMs] = idleMs
   time.frames.rows![at + FRAME_WORD.idleSpans] = spans
-}
-
-/** The device answered the main image of round `round` of session `session` done `ms` after its
- *  submit (`../../frame/loop/cadenceTally.ts`): its frame's row takes it, while a reader is open. An
- *  answer that lands once its frame was read is no read's. */
-export function joinAnswer(time: TimeRecord, session: number, round: number, ms: number) {
-  const at = joinedRow(time, session, round)
-  if (at >= 0) time.frames.rows![at + FRAME_WORD.answerMs] = ms
 }
 
 /**
@@ -174,7 +160,6 @@ export function fileGpuSample(
     frame[joined + FRAME_WORD.gpuMs] = ms
     frame[joined + FRAME_WORD.idleMs] = sample.idleBetweenMs ?? Number.NaN
     frame[joined + FRAME_WORD.idleSpans] = sample.idleSpans ?? 0
-    frame[joined + FRAME_WORD.untimedMs] = sample.untimedMs ?? Number.NaN
   }
   time.selfMs += msSince(started)
   time.selfSteps++

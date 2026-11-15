@@ -5,15 +5,12 @@ import { displayResolutionFraction } from './displayResolutionFraction.ts'
 /**
  * The render scale a page asks: the fraction of the display, per axis, the image is drawn at before
  * temporal antialiasing rebuilds it to the display. Absent, the default for the display's
- * resolution (`displayResolutionFraction`), as the reference's screen percentage, whose dynamic
- * resolution is off unless a page turns it on: the image is the same moving or still, and never
- * follows the camera. It is held while it shows 30 images a second; below, the controller's guard
- * lowers it by whole sixteenths of it, seconds apart, to the floor at the least (`scaleGuard.ts`),
- * never where the world's clock is its own (a fixed step, a reference). `'auto'` lets the frame
- * budget choose it between the controller's floor (`autoFloor`) and that default; `{ min, max }`
- * bounds that choice (`max` that default, `min` that floor when absent), a number fixes it — 1, the
- * display's own size. A fixed scale, `max` and `min` are kept within `MIN_RENDER_SCALE` (a third,
- * the coarsest resolution mode's) and 1.
+ * resolution (`displayResolutionFraction`), fixed, as the reference's screen percentage, whose
+ * dynamic resolution is off unless a page turns it on: the image is the same moving or still.
+ * `'auto'` lets the frame budget choose it between the controller's floor (`autoFloor`) and that
+ * default; `{ min, max }` bounds that choice (`max` that default, `min` that floor when absent), a
+ * number fixes it — 1, the display's own size. A fixed scale, `max` and `min` are kept within
+ * `MIN_RENDER_SCALE` (a third, the coarsest resolution mode's) and 1.
  */
 export type RenderScale = number | 'auto' | { min?: number; max?: number }
 
@@ -39,18 +36,10 @@ const ENGINE_LEAST = 0.5
  *  page names no minimum: the lesser of `ENGINE_LEAST` and half the default's pixels (`√½` of it
  *  per axis) — 0.5 on a 720-tall drawing buffer, about 0.43 on 2560×1440 and 0.39 on 2880×1800,
  *  0.35 from 3840×2160 on, whose default is already 0.5. */
-export const autoFloor = (fallback: number) => Math.min(ENGINE_LEAST, fallback * Math.SQRT1_2)
-
-/** Whether `option` asks the display's default fraction (`renderScaleBounds`): absent, or a number
- *  that is none (NaN) — neither `'auto'`, bounds, nor a scale of its own. */
-export const asksDefault = (option: RenderScale | undefined) =>
-  option !== 'auto' &&
-  !(option && typeof option === 'object') &&
-  !(typeof option === 'number' && !Number.isNaN(option))
+const autoFloor = (fallback: number) => Math.min(ENGINE_LEAST, fallback * Math.SQRT1_2)
 
 /** The bounds of `option` on a display of `displayPixels`: fixed at the default fraction of the
- *  display when absent (`displayResolutionFraction`) — a number that is none, NaN, alike —, which
- *  the controller's guard alone lowers (`asksDefault`, `scaleGuard.ts`); the
+ *  display when absent (`displayResolutionFraction`) — a number that is none, NaN, alike —; the
  *  controller's between its floor (`autoFloor`) and that default for `'auto'`, that default also
  *  capping its choice when the page names no maximum, the floor its least when the page names no
  *  minimum, never above the maximum; one fixed scale for a number. */

@@ -1,13 +1,12 @@
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { reportUncaught, type Reporter } from '../../diagnostic/events/thrown.ts'
-import { drawnFor, drawsLoopFrame, postedTask } from '../scheduling.ts'
+import { taskPoster } from '../scheduling.ts'
 
 /**
- * Frames whose feedback the loop asks at once: the readback slots the cut alternates between
+ * Frames whose feedback the loop awaits at once: the readback slots the cut alternates between
  * (`DAG_READBACK_SLOTS`), one number. Frame n+1 is encoded while the GPU still runs frame n, so a
- * frame costs max(CPU, GPU) rather than their sum. Two: the CPU of one frame hides behind the GPU
- * of the one before. The loop may begin a third or a fourth while answers are on their way
- * (`../loop/deviceAccount.ts` `saturated`): those ask no feedback.
+ * frame costs max(CPU, GPU) rather than their sum. Two: the CPU of one frame hides behind the GPU of the one before, a third would
+ * hide nothing more and only age the input and every feedback by one frame.
  */
 const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
 
@@ -21,57 +20,23 @@ function say(error: (error: unknown) => void, failure: unknown, view?: Reporter)
   }
 }
 
-/** What the interactive loop is run with (`createExplorerFrameScheduler`). */
-interface ExplorerFrameInputs {
+/** What the scheduler is given: see `createExplorerFrameScheduler`. */
+type SchedulerInputs = {
   request: (callback: FrameRequestCallback) => number
   cancel: (id: number) => void
-  /** Draws the loop's frame, `afterUpdate` where it is drawn after the tick's rendering update. */
-  render: (afterUpdate: boolean) => void
-  pending: () => Promise<unknown>
+  render: () => void
+  /** The drawn frame's feedback; none for a frame that waits on no device — a capture's, one lived
+   *  without its image —, answered in its turn without a promise. */
+  pending: () => Promise<unknown> | undefined
   error: (error: unknown) => void
   /** A feedback answered: the frame it was asked by drew whole. */
   whole?: () => void
   skip?: () => boolean
+  /** Whether the tick's frame is drawn in a task of its own, after the tick (`post`). */
+  apart?: () => boolean
+  post?: (task: () => void) => void
   /** Where what `error` throws is reported: the canvas's window. */
   view?: Reporter
-  /** Whether the frame of the tick that began puts no image on the canvas itself, its image going
-   *  there at a later tick's slot: drawn after the rendering update. */
-  later?: () => boolean
-}
-
-/** The loop's feedbacks (`pending`), consumed one after the other in the order they were asked,
- *  each once, whatever order they settle in: an answer says its frame drew whole (`whole`), a
- *  failure is `told`. Returns what asks one, where a readback slot is free (`FRAMES_IN_FLIGHT`). */
-function feedbackQueue(inputs: ExplorerFrameInputs, told: (error: unknown) => void) {
-  /** Feedbacks asked and not consumed yet. */
-  let inFlight = 0,
-    /** Where the feedbacks are consumed, in the order they were asked. */
-    consumed: Promise<void> = Promise.resolve()
-  const answered = () => {
-    inFlight--
-    inputs.whole?.()
-  }
-  const failed = (error: unknown) => {
-    inFlight--
-    told(error)
-  }
-  return () => {
-    if (inFlight >= FRAMES_IN_FLIGHT) return
-    inFlight++
-    const answer = inputs.pending()
-    // Handled now, consumed behind the feedbacks asked before it: a failure is said in turn too.
-    answer.catch(() => {})
-    consumed = consumed.then(() => answer.then(answered, failed))
-  }
-}
-
-/** The frame owed after its tick's rendering update (`owed`, NaN while none is) drawn by `draw`, at
- *  its tick's time; none, none. */
-function drawOwedFrame(owed: Float64Array, draw: () => void) {
-  const at = owed[0]
-  if (at !== at) return
-  owed[0] = Number.NaN
-  drawnFor(at, draw)
 }
 
 /**
@@ -81,64 +46,51 @@ function drawOwedFrame(owed: Float64Array, draw: () => void) {
  *
  * A drawn frame asks its feedback (`pending`) as it is submitted when a readback slot is free
  * (`FRAMES_IN_FLIGHT`), so the feedback answers for that frame's GPU work alone; a frame with no
- * slot free draws and asks none. The feedbacks never gate the next draw: they are consumed one after
- * the other in the order they were asked, each once, whatever order they settle in. A frame that
- * throws, or a feedback that fails, is said (`error`) and the loop goes on: the next tick draws
- * again, as a native engine's loop survives one frame's failure — what failed once may not again.
+ * slot free draws and asks none; one that waits on no device (`pending` none) is answered in its
+ * turn, at once behind none, and makes nothing. The feedbacks never gate the next draw: they are
+ * consumed one after the other in the order they were asked, each once, whatever order they settle
+ * in. A frame that throws, or a feedback that fails, is said (`error`) and the loop goes on: the
+ * next tick draws again, as a native engine's loop survives one frame's failure — what failed once
+ * may not again.
  *
  * One rule paces the ticks themselves: a tick `skip` leaves out — the device still running the
- * images it may hold in flight, or the host's frame cap (`../cadence.ts`) — is no frame: nothing is
- * drawn or asked, and the next tick is asked in its place. Without `skip`, every tick draws.
+ * images it may hold in flight, or the host's frame cap (`../cadence.ts`) — is no frame: nothing is drawn or asked, and the next tick is asked in
+ * its place. Without `skip`, every tick draws.
  *
- * A frame whose image goes on the canvas at a later tick's slot (`later`, `../loop/slot.ts`) is
- * drawn in a task of its own right after the browser's rendering update that follows the tick
- * (`postedTask`), at its tick's time (`drawnFor`): the canvas's current texture is handed to the
- * display in that update, so the image the tick put on it is handed before the frame's script
- * runs, never once that script ends — past the next vsync for a script longer than the rest of the
- * refresh, the image then shown a refresh late and the one after it never seen. A frame whose image
- * goes on the canvas with it is drawn in its tick, that image handed in its update. A tick whose
- * frame is still owed draws it first: no frame is drawn over another's tick.
+ * A tick that put an image on the canvas (`apart`) draws its frame in a task of its own, `post`ed —
+ * a message to a port of the scheduler's own by default, run once the browser's rendering update
+ * after the tick's callback has shown that image: a frame's script in the callback would hold the
+ * image till it ends. A frame so left that has not run when the next tick comes is drawn first.
  */
-export function createExplorerFrameScheduler(inputs: ExplorerFrameInputs) {
+export function createExplorerFrameScheduler(inputs: SchedulerInputs) {
   let frame: number | undefined,
     disposed = false
-  /** The tick whose frame is drawn after its rendering update, ms; NaN while none is owed. */
-  const owed = new Float64Array([Number.NaN])
   const schedule = () => {
     if (disposed || frame !== undefined) return
     frame = inputs.request(draw)
   }
   const told = (error: unknown) => void (disposed || say(inputs.error, error, inputs.view))
-  const ask = feedbackQueue(inputs, told)
-  const renderInTick = () => inputs.render(false)
-  const renderAfterUpdate = () => inputs.render(true)
-  /** A frame drawn as the loop's (`drawsLoopFrame`), its feedback asked where a slot is free. */
-  const drawFrame = (afterUpdate: boolean) => {
-    drawsLoopFrame(afterUpdate ? renderAfterUpdate : renderInTick)
-    ask()
-  }
-  const drawAfterUpdate = () => drawFrame(true)
-  /** The frame owed after its tick's rendering update drawn (`drawOwedFrame`). */
-  const drawOwed = () => drawOwedFrame(owed, drawAfterUpdate)
-  const afterUpdate = postedTask(() => {
+  const feedback = feedbackQueue(inputs, told),
+    apart = framesApart(drawn, inputs.post)
+  /** The frame drawn, its feedback asked where a slot is free. */
+  function drawn() {
     if (disposed) return
     try {
-      drawOwed()
+      inputs.render()
+      feedback.ask()
     } catch (error) {
       told(error)
     }
-  })
-  function draw(time: number) {
+  }
+  function draw() {
     frame = undefined
     if (disposed) return
+    apart.drawLeft()
     try {
-      drawOwed()
       // A tick left out draws nothing; the next one is asked all the same.
       if (!inputs.skip?.()) {
-        if (inputs.later?.()) {
-          owed[0] = time
-          afterUpdate.post()
-        } else drawFrame(false)
+        if (inputs.apart?.()) apart.leave()
+        else drawn()
       }
     } catch (error) {
       told(error)
@@ -147,14 +99,91 @@ export function createExplorerFrameScheduler(inputs: ExplorerFrameInputs) {
   }
   function dispose() {
     disposed = true
+    apart.close()
     if (frame !== undefined) inputs.cancel(frame)
     frame = undefined
-    afterUpdate.close()
   }
   return {
     /** Asks a frame now, where none is asked yet: the loop's first, or one after the host changed
      *  something between ticks. */
     invalidate: schedule,
     dispose,
+  }
+}
+
+/** A feedback asked, in its slot of the queue: whether it settled, and how — `failure` once it
+ *  failed. */
+type Asked = { settled: boolean; failed: boolean; failure: unknown }
+
+/** The feedbacks of the frames drawn (`pending`), asked while fewer than `FRAMES_IN_FLIGHT` are, and
+ *  consumed in the order they were asked, each once, a failure `told` in turn. Each slot of the
+ *  ring holds its own settling callbacks, made once: a feedback asked hands them to its answer, which
+ *  is handled at once — a failure said in turn too —, and a frame that waits on no device settles
+ *  its slot in place, nothing made. */
+function feedbackQueue(inputs: SchedulerInputs, told: (error: unknown) => void) {
+  let first = 0,
+    count = 0
+  /** The oldest feedbacks settled consumed, up to the first that is not. */
+  const consume = () => {
+    while (count) {
+      const own = slots[first].own
+      if (!own.settled) return
+      const { failed, failure } = own
+      own.settled = own.failed = false
+      own.failure = undefined
+      first = (first + 1) % FRAMES_IN_FLIGHT
+      count--
+      if (failed) told(failure)
+      else inputs.whole?.()
+    }
+  }
+  const slots = Array.from({ length: FRAMES_IN_FLIGHT }, () => {
+    const own: Asked = { settled: false, failed: false, failure: undefined }
+    const settle = (failed: boolean, failure: unknown) => {
+      own.settled = true
+      own.failed = failed
+      own.failure = failure
+      consume()
+    }
+    return {
+      own,
+      answered: () => settle(false, undefined),
+      failed: (error: unknown) => settle(true, error),
+    }
+  })
+  return {
+    ask() {
+      if (count >= FRAMES_IN_FLIGHT) return
+      // Asked before its slot is taken: a `pending` that throws takes none.
+      const answer = inputs.pending()
+      const slot = slots[(first + count++) % FRAMES_IN_FLIGHT]
+      if (answer) answer.then(slot.answered, slot.failed)
+      else slot.answered()
+    },
+  }
+}
+
+/** The frame of the ticks that put an image on the canvas, `draw`n in a task of its own (`post`, a
+ *  port of its own by default, `taskPoster`): `leave` leaves it for that task, `drawLeft` draws it
+ *  where it is left and has not run yet — the next tick draws it first —, `close` lets the port go. */
+function framesApart(draw: () => void, post: ((task: () => void) => void) | undefined) {
+  let left = false
+  const drawLeft = () => {
+    if (!left) return
+    left = false
+    draw()
+  }
+  const poster = post ? undefined : taskPoster(drawLeft),
+    send = post ? () => post(drawLeft) : poster!.post
+  return {
+    leave() {
+      left = true
+      send()
+    },
+    drawLeft,
+    close() {
+      left = false
+      poster?.close()
+    },
   }
 }

@@ -1,5 +1,5 @@
 // A page wider than the draw batches a session opened with joins it: the batches grow to it
-// (`growCatalogue`, `setup.maxCorners`), the bins made again for them once, the old ones retired
+// (`growCatalogue`, `drawCorners`), the bins made again for them once, the old ones retired
 // (`followVisibleTables`). A world opens its session before its models load, on nothing: its batches
 // held the format's 128-triangle cluster, and the first page of a city's 200 triangles refused the
 // whole model ('a page wider than the draw batches') — no cell of it followed past its first view,
@@ -16,7 +16,7 @@ import {
   still,
   surfaceOf,
 } from './classMove.fixture.ts'
-import { followVisibleTables } from '../../frame/render/visibleTables.ts'
+import { drawCorners, followVisibleTables } from '../../frame/render/visibleTables.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 
 /** The triangles of the wide page: past the 128 of a cluster the batches of a session opened on
@@ -37,7 +37,7 @@ test('a page wider than the batches of a session opened on nothing joins it, the
   const refused = await addWebgpuPlacements(rt, wide, primitive(8, 'wide', 0, WIDE))
   assert.equal(refused, undefined, 'the wide page taken')
   await imagesUntil(rt, () => rt.layout.selectionRoots.length === 2 && still(rt))
-  assert.ok(rt.setup.maxCorners >= 3 * WIDE, 'the batches grown to it')
+  assert.ok(drawCorners(rt.setup.census) >= 3 * WIDE, 'the batches grown to it')
   const bins = rt.vis.gpuBins!
   assert.ok(bins.perRow * bins.corners >= 3 * WIDE, 'its batches launch every corner of it')
   const records = rt.setup.allPages.filter((rec) => rec.url === 'wide')
@@ -58,11 +58,12 @@ test('the bins are made again once for a wider page, the old ones retired, kept 
   followVisibleTables(rt, device)
   assert.equal(rt.vis.gpuBins, before, 'kept while nothing grew')
   // What a page of `WIDE` triangles joining leaves the catalogue (`growCatalogue`).
-  rt.setup.maxCorners = 3 * WIDE
+  rt.setup.census.maxCorners = 3 * WIDE
   followVisibleTables(rt, device)
   const grown = rt.vis.gpuBins!
   assert.notEqual(grown, before, 'made again for the wider page')
   assert.equal(grown.cap, before.cap, 'at the room the list had: for the batches alone')
+  assert.equal(grown.maxCorners, 3 * WIDE, 'made for the widest page')
   assert.ok(grown.perRow * grown.corners >= 3 * WIDE, 'its batches launch every corner of it')
   destroyRetired(device)
   assert.equal(freed, 1, 'the old ones let go once')
