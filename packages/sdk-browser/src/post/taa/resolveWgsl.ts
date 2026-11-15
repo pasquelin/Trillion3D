@@ -360,8 +360,12 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  // Held from zero: WGSL leaves 0/0 indeterminate, where a black pixel's two lumas are both zero.
  let stable=abs(nowLuma-prevLuma)/max(max(nowLuma,prevLuma),${wgslF32(p.tiny)});
  prevWeight=min(prevWeight,max(1.0-${F}(movingValidityDrop())*saturate(speed*${F}(movingSpeedInverse())),stable)*reach);
- // The validity counts one whole history at most: a history that reaches further is whole.
- let validity=min(ceil(255.0*(currentWeight+prevWeight))/255.0,1.0);
+ // The validity counts one whole history at most: a history that reaches further is whole. A pixel
+ // whose history restarts or is rejected whole holds the image's upscale, its texel's sample spread
+ // with its neighbours' — the mover still beside it, a kerb's lines —, no sample of its own: it
+ // counts none, so the next image takes the upscale anew there instead of refining that fill where
+ // no sample lands, which kept it a cycle of the jitter in a checker (#1598).
+ let validity=select(min(ceil(255.0*(currentWeight+prevWeight))/255.0,1.0),${F}(0.0),restarts||!pastRead);
  // @cut clamp keep: if(f32(blended.x)+f32(blended.y)+f32(blended.z)+f32(validity)+f32(prevWeight)+f32(currentWeight)+f32(stable)+f32(filtered.x)+f32(nowLuma)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
  // The blend's weights in 32 bits, as the reference keeps them against extreme differences.
  let wh=f32(prevWeight*toneWeightOfLuma4${S}(prevLuma));let wc=f32(currentWeight*toneWeightOfLuma4${S}(nowLuma));
@@ -440,7 +444,9 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * `1 − movingValidityDrop · speed` of its motion, unless the image and the history's lumas differ
  * by more — a contrasted edge keeps its weight, so it stays stable —, times the reach. The image and
  * the history are blended by their weights times their tone weights; the validity, the weights' sum,
- * one whole history at most, is kept in eight bits, rounded up; the colour is rounded stochastically
+ * one whole history at most, is kept in eight bits, rounded up — none where the pixel restarts or its
+ * history is rejected whole: it holds the image's upscale, no sample of its own, which the next image
+ * takes anew rather than refine where no sample lands (#1598) —; the colour is rounded stochastically
  * to the format the history keeps it
  * in (`historyFormat`), by a draw of the pixel and the image's draw index (`view.draws.x`), and held
  * within the largest small float. What a material asks of its
