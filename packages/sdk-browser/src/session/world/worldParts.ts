@@ -267,15 +267,20 @@ const worldPathTracingOf = (
   runtime: () => WorldParts['runtime'],
 ) => createPathTracingLife(switches.held.pathTracingGate, slotTurned(state, runtime, 'pathTracing'))
 
-/** The lives of the world's heterogeneous volumes and of its decals (`createSlotLife`), each over
- *  its gate (`volumesGate`, `decalsGate`), each turn told as a slot module's (`slotTurned`) — off
- *  also as a session opens after the stop (`SlotLife.opened`). */
+/** The lives of the world's heterogeneous volumes, of its decals and of its subsurface scattering
+ *  (`createSlotLife`), each over its gate (`volumesGate`, `decalsGate`, `subsurfaceGate`), each turn
+ *  told as a slot module's (`slotTurned`) — off also as a session opens after the stop
+ *  (`SlotLife.opened`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
 ) => ({
   volumes: createSlotLife(switches.held.volumesGate, slotTurned(state, runtime, 'volumes')),
   decals: createSlotLife(switches.held.decalsGate, slotTurned(state, runtime, 'decals')),
+  subsurface: createSlotLife(
+    switches.held.subsurfaceGate,
+    slotTurned(state, runtime, 'subsurface'),
+  ),
 })
 
 /** The modules bound once the world's runtime exists: its physics' life (`worldPhysicsOf`), and the
@@ -315,8 +320,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
- *  (`worldGuidesOf`), its path tracer's (`worldPathTracingOf`), its volumes' and its decals'
- *  (`worldSlotLivesOf`) among them —: a
+ *  (`worldGuidesOf`), its path tracer's (`worldPathTracingOf`), its volumes', its decals' and its
+ *  subsurface scattering's (`worldSlotLivesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -343,6 +348,7 @@ function modulesWithLives(
     pathTracing: worldPathTracingOf(parts, runtime),
     volumes: slots.volumes,
     decals: slots.decals,
+    subsurface: slots.subsurface,
   })
   return { particles, listener, modules }
 }
