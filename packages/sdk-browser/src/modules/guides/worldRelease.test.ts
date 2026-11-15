@@ -24,20 +24,13 @@ function worldOf(t: TestContext) {
   const gpu = fakeDevice(BACKEND)
   const world = createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device })
   const told = { held: true, released: 0, frames: 0 }
-  const engine = { releaseGuides: () => (told.released++, told.held) }
-  const session = new Proxy(
-    {},
-    {
-      get: (_, name) =>
-        name === 'engine'
-          ? engine
-          : name === 'invalidate'
-            ? () => void told.frames++
-            : name === 'then'
-              ? undefined
-              : () => undefined,
-    },
-  )
+  // What the stand-in answers; any other method does nothing, and it is no promise (`then`).
+  const answers: Record<string | symbol, unknown> = {
+    engine: { releaseGuides: () => (told.released++, told.held) },
+    invalidate: () => void told.frames++,
+    then: undefined,
+  }
+  const session = new Proxy({}, { get: (_, key) => (key in answers ? answers[key] : () => {}) })
   Object.defineProperty(worldPartsOf(world)!.runtime, 'explorer', { get: () => session })
   return { world, told }
 }
