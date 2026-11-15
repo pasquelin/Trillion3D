@@ -42,9 +42,11 @@ const compiled = await prepareInBrowser(
 - **Memory.** A job's memory ends at its `ramBudgetMb` and the room no budget counts: left out, at
   `3072` MB, 512 MB below the most a job may be given (`MAX_WASM_RAM_BUDGET_MB`, 3584). An
   allocation the module's memory cannot give is told by the compiler itself, an event
-  `memoryRefused` with the bytes it asked (`asked`) and those its memory had reached (`reached`),
-  then the job stops: `COMPILER_MEMORY` when the allocation did not fit within the job's end — its
-  budget spent, raise it —, `MEMORY_REFUSED` when it did and the browser refused to grow the memory.
+  `memoryRefused` with the bytes it asked (`asked`), the alignment it asked them at (`align`) and
+  the bytes its memory had reached (`reached`), then the job stops: `COMPILER_MEMORY` when the
+  allocation, with what its allocator adds at that alignment, did not fit within the job's end —
+  its budget spent, raise it —, `MEMORY_REFUSED` when it did and the browser refused to grow the
+  memory.
 - **Files.** The sources lie under `/input/`, the cache under `/cache`, in a tree held in memory;
   the module reads and writes them through WASI. A path in a source (a glTF's buffer, an OBJ's
   library) is read beside `main`, as on a disk.
