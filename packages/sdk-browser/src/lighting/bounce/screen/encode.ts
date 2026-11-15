@@ -26,6 +26,7 @@ import type { LitListRun } from '../../reflections/hitLighting/listPasses.ts'
 import type { ProbeLitKernels } from './hitLitKernels.ts'
 import { encodeLitList } from '../../reflections/hitLighting/listPasses.ts'
 import { TRACE_TRACED_SCENE } from './traceTracedWgsl.ts'
+import { encodeMovers } from './movers.ts'
 import type { OcclusionTrianglesStage } from './occlusionTriangles.ts'
 import { OCCLUSION_TRIANGLES_SCENE } from './occlusionTrianglesWgsl.ts'
 
@@ -152,7 +153,8 @@ function dispatchMeshStage(
 }
 
 /** The scene's stage over the list of the rays the screen left: the march through the global distance field, the radiance cache answering
- *  the rays it leaves; or, where the image casts them through the scene's triangles (`run.traced`), that trace — group 2 the scene trace — and
+ *  the rays it leaves; or, where the image casts them through the scene's triangles (`run.traced`), the listing of the movers' clusters it traces
+ *  them through past their reach where a pose moved (`movers.ts`), that trace — group 2 the scene trace — and
  *  then the radiance cache's answer to the rays it left (`traceFar`, over the march's group). The scene stages read the part of the reflection group
  *  that is theirs (`run.sceneReflection`), set before them and the whole group set back after, for the kernels that follow. */
 function traceScene(pass: GPUComputePassEncoder, run: CastRun) {
@@ -160,6 +162,7 @@ function traceScene(pass: GPUComputePassEncoder, run: CastRun) {
   const { sceneRays } = resources
   pass.setBindGroup(REFLECTION_GROUP, run.sceneReflection)
   if (traced) {
+    if (traced.movers) encodeMovers(pass, traced.movers)
     pass.setPipeline(traced.pipeline)
     pass.setBindGroup(0, traced.groups[0])
     pass.setBindGroup(TRACE_TRACED_SCENE.group, traced.groups[1])

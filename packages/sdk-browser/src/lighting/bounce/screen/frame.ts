@@ -367,6 +367,14 @@ function tracedSceneOf(
     light,
     groups.cast.hitLit,
   )
+  // The movers' clusters the stage traces its rays through past their reach, listed where a pose moved since the last drawn frame (`movers.ts`).
+  const movers = () =>
+    groups.cast.movers(
+      device,
+      state.resources.movers,
+      rays.sceneTrace,
+      !!rt.run.gpuSelection?.posesMoving,
+    )
   if (lit)
     return {
       rays,
@@ -374,6 +382,7 @@ function tracedSceneOf(
       traced: {
         pipeline: lit.kernels.traced.pipeline(),
         groups: groups.cast.tracedScene(lit.kernels.traced.layouts, rays, previous),
+        movers: movers(),
       },
     }
   const kernel = rays.sceneTrace.maskHold.use(
@@ -389,6 +398,7 @@ function tracedSceneOf(
     traced: {
       pipeline: kernel.pipeline(),
       groups: groups.cast.tracedScene(kernel.layouts, rays, previous),
+      movers: movers(),
     },
   }
 }

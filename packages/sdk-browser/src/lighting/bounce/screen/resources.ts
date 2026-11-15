@@ -4,6 +4,7 @@ import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/screen
 import { listBytes } from '../../../gpu/dispatch/listBytes.ts'
 import { countingAllocator, type ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import { PROBE_MOVED_WORDS } from './movedLightWgsl.ts'
+import { MOVERS_WORDS } from './moversWgsl.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,
   INTEGRATE_TILE_MODE_COUNT,
@@ -17,6 +18,9 @@ import {
   integrateTiles,
   pixelTiles,
 } from './screenProbeLayout.ts'
+
+/** `GPUBufferUsage.UNIFORM`, written in the clear: the resources are also counted from Node (`screenProbeBytes`). */
+const BUFFER_UNIFORM = 64
 
 /** A pair of views taken in turn, one frame's and the next's. */
 type Turn<T> = readonly [T, T]
@@ -204,7 +208,7 @@ function closureTextures(
  * history (with the shading and depth it was found at), the young history's filtered words with the list and marks of the tiles its filter runs over,
  * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded, its share of
  * rays that move, its record of the light that moved (this image's and the last's), the placement's mask, counts and lists, the list of the rays the screen left to the scene (and the head that
- * empties it), the indirect arguments of the kernels over the probes in use, the tiles of pixels each integration is dispatched over (and their arguments). All written by compute passes, so every texture is a
+ * empties it), the movers' clusters the scene traces them through, the indirect arguments of the kernels over the probes in use, the tiles of pixels each integration is dispatched over (and their arguments). All written by compute passes, so every texture is a
  * storage texture and a sampled one.
  */
 export function createScreenProbeResources(
@@ -262,6 +266,8 @@ export function createScreenProbeResources(
     sceneRays: a.buffer('scene rays', listBytes(rays, SCENE_RAY_WORDS) / 4, 'list'),
     meshRays: a.buffer('mesh rays', listBytes(rays, SCENE_RAY_WORDS) / 4, 'list'),
     listHead: a.buffer('scene rays head', 4, 'head'),
+    // The movers' clusters the scene stage traces its rays through past their reach (`moversWgsl.ts`): listed as storage, read as a uniform.
+    movers: a.buffer('movers', MOVERS_WORDS, 'storage', BUFFER_UNIFORM),
   }
 }
 
