@@ -45,69 +45,108 @@ type ReadyState = {
   }
 }
 
+/** What the readiness reads, taken once as it is made: the world's arrays beside the follower's
+ *  (`ReadyState`). */
+type Ready = Omit<ReadyState, 'world'> & ReadyState['world']
+
+/** Whether cell `cell` has an actor that stands for it: built, wearing a page or a row. */
+const stands = (r: Ready, cell: number) =>
+  (r.actor[cell] & CHAIN_ACTOR.built) !== 0 && (r.rootsOf[cell].length > 0 || r.rowsOf[cell] > 0)
+
+/** Whether cell slot `at` was told `bit`. */
+const toldAt = (r: Ready, at: number, bit: number) => (r.told[at] & bit) !== 0
+
+/** Whether the actor of cell `cell` at `base` stands for it and never comes: its hold failed for
+ *  good, it is not resident. */
+const failedOut = (r: Ready, base: number, cell: number) =>
+  stands(r, cell) && toldAt(r, base + cell, r.bits.failed) && r.missing[base + cell] !== 0
+
+/** Whether cell `cell` at `base` is loaded: every actor of its children that stands for its
+ *  cell resident, or, its hold failed, that child wished and loaded to show along. */
+function loaded(r: Ready, base: number, cell: number): boolean {
+  const at = base + cell
+  if (r.layer[cell] === 0) return toldAt(r, at, r.bits.placed) && r.unready[at] === 0
+  for (const child of r.below[cell]) {
+    if (!stands(r, child) || r.missing[base + child] === 0) continue
+    if (
+      !failedOut(r, base, child) ||
+      !toldAt(r, base + child, r.bits.wished) ||
+      !loaded(r, base, child)
+    )
+      return false
+  }
+  return true
+}
+
+/** Whether cell `cell` at `base` stays unloaded for a child whose actor failed that cannot show
+ *  along: wished no more, its content lost, or held back so itself. */
+function waitsOnFailed(r: Ready, base: number, cell: number): boolean {
+  for (const child of r.below[cell]) {
+    if (!failedOut(r, base, child)) continue
+    const at = base + child
+    if (
+      !toldAt(r, at, r.bits.wished) ||
+      toldAt(r, at, r.bits.lost) ||
+      waitsOnFailed(r, base, child)
+    )
+      return true
+  }
+  return false
+}
+
+/** Whether the actors in cell `cell` at `base` — its children's, and those in a child shown
+ *  along — are warmed up, every one asked, none left for the next; else slot `asker` waits. */
+function warm(r: Ready, base: number, cell: number, asker: number): boolean {
+  let ready = true
+  for (const child of r.below[cell]) {
+    if (!stands(r, child)) continue
+    if (failedOut(r, base, child)) ready = warm(r, base, child, asker) && ready
+    else ready = r.warmth.ready(base, child, cell, asker) && ready
+  }
+  return ready
+}
+
+/** Whether cell `cell` at `base` may turn invisible: its own actor, drawn once it hides — its
+ *  parent visible, or none, the actor always loaded —, resident and warmed up. One that stands
+ *  for nothing waits for nothing; one not resident — on its way, or its hold failed for good —
+ *  keeps the cell shown, what it draws drawn until a resident actor replaces it: its own, or,
+ *  its hold failed, its parent's, the cell hiding with its parent. */
+function warmedOut(r: Ready, base: number, cell: number) {
+  const up = r.parent[cell]
+  if (!stands(r, cell) || (up >= 0 && !r.visible[base + up])) return true
+  if (r.missing[base + cell] !== 0) return false
+  return r.warmth.ready(base, cell, cell, base + cell)
+}
+
 /** The readiness of the cells of `state`. */
 export function createCellReadiness(state: ReadyState) {
   const { world, below, told, visible, missing, unready, warmth, bits } = state
   const { actor, layer, parent, rootsOf, rowsOf } = world
-  /** Whether cell `cell` has an actor that stands for it: built, wearing a page or a row. */
-  const stands = (cell: number) =>
-    (actor[cell] & CHAIN_ACTOR.built) !== 0 && (rootsOf[cell].length > 0 || rowsOf[cell] > 0)
-  /** Whether cell slot `at` was told `bit`. */
-  const toldAt = (at: number, bit: number) => (told[at] & bit) !== 0
-  /** Whether the actor of cell `cell` at `base` stands for it and never comes: its hold failed for
-   *  good, it is not resident. */
-  const failedOut = (base: number, cell: number) =>
-    stands(cell) && toldAt(base + cell, bits.failed) && missing[base + cell] !== 0
-  /** Whether cell `cell` at `base` is loaded: every actor of its children that stands for its
-   *  cell resident, or, its hold failed, that child wished and loaded to show along. */
-  const loaded = (base: number, cell: number): boolean => {
-    const at = base + cell
-    if (layer[cell] === 0) return toldAt(at, bits.placed) && unready[at] === 0
-    for (const child of below[cell]) {
-      if (!stands(child) || missing[base + child] === 0) continue
-      if (!failedOut(base, child) || !toldAt(base + child, bits.wished) || !loaded(base, child))
-        return false
-    }
-    return true
-  }
-  /** Whether cell `cell` at `base` stays unloaded for a child whose actor failed that cannot show
-   *  along: wished no more, its content lost, or held back so itself. */
-  const waitsOnFailed = (base: number, cell: number): boolean => {
-    for (const child of below[cell]) {
-      if (!failedOut(base, child)) continue
-      const at = base + child
-      if (!toldAt(at, bits.wished) || toldAt(at, bits.lost) || waitsOnFailed(base, child))
-        return true
-    }
-    return false
-  }
-  /** Whether the actors in cell `cell` at `base` — its children's, and those in a child shown
-   *  along — are warmed up, every one asked, none left for the next; else slot `asker` waits. */
-  const warm = (base: number, cell: number, asker: number): boolean => {
-    let ready = true
-    for (const child of below[cell]) {
-      if (!stands(child)) continue
-      if (failedOut(base, child)) ready = warm(base, child, asker) && ready
-      else ready = warmth.ready(base, child, cell, asker) && ready
-    }
-    return ready
+  const r: Ready = {
+    actor,
+    layer,
+    parent,
+    rootsOf,
+    rowsOf,
+    below,
+    told,
+    visible,
+    missing,
+    unready,
+    warmth,
+    bits,
   }
   return {
-    loaded,
-    waitsOnFailed,
-    failedOut,
+    /** Whether cell `cell` at `base` is loaded (`loaded`). */
+    loaded: (base: number, cell: number) => loaded(r, base, cell),
+    /** Whether cell `cell` at `base` stays unloaded for a child whose actor failed that cannot show
+     *  along (`waitsOnFailed`). */
+    waitsOnFailed: (base: number, cell: number) => waitsOnFailed(r, base, cell),
+    /** Whether the actor of cell `cell` at `base` stands for it and never comes (`failedOut`). */
+    failedOut: (base: number, cell: number) => failedOut(r, base, cell),
     /** Whether cell `cell` at `base` may turn visible: the actors in it warmed up. */
-    warmedIn: (base: number, cell: number) => warm(base, cell, base + cell),
-    /** Whether cell `cell` at `base` may turn invisible: its own actor, drawn once it hides — its
-     *  parent visible, or none, the actor always loaded —, resident and warmed up. One that stands
-     *  for nothing waits for nothing; one not resident — on its way, or its hold failed for good —
-     *  keeps the cell shown, what it draws drawn until a resident actor replaces it: its own, or,
-     *  its hold failed, its parent's, the cell hiding with its parent. */
-    warmedOut(base: number, cell: number) {
-      const up = parent[cell]
-      if (!stands(cell) || (up >= 0 && !visible[base + up])) return true
-      if (missing[base + cell] !== 0) return false
-      return warmth.ready(base, cell, cell, base + cell)
-    },
+    warmedIn: (base: number, cell: number) => warm(r, base, cell, base + cell),
+    /** Whether cell `cell` at `base` may turn invisible (`warmedOut`). */
+    warmedOut: (base: number, cell: number) => warmedOut(r, base, cell),
   }
 }
