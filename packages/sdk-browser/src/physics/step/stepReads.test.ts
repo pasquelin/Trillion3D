@@ -39,10 +39,13 @@ test('held ticks are read in order as the hooks reach their step, the oldest at 
   reads.reach(1)
   assert.deepEqual(bodies, [], 'none of a step reached yet')
   reads.reach(3)
-  assert.deepEqual([bodies, vehicles.slice(1)], [
-    [2, 3],
-    [20, 30],
-  ])
+  assert.deepEqual(
+    [bodies, vehicles.slice(1)],
+    [
+      [2, 3],
+      [20, 30],
+    ],
+  )
   // Twelve ticks of no step at 5 — the page's writes run in place, paused —: past the ten held,
   // the oldest are read at once, in order.
   for (let n = 0; n < 12; n++) tick(5)

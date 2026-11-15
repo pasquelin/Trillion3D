@@ -102,7 +102,11 @@ test('each event reaches the page with the step of the run that found it, in ord
     const buffers = staged ? [] : [new ArrayBuffer(resultWords(budget) * 4)]
     const sent: { buffer: ArrayBuffer; events: number }[] = []
     const results = createTickResults(jolt, budget, buffers, (m) => sent.push(m as never))
-    for (const [r, step, stepped] of [[0, 7, true], [1, 8, true], [2, 8, false]] as const) {
+    for (const [r, step, stepped] of [
+      [0, 7, true],
+      [1, 8, true],
+      [2, 8, false],
+    ] as const) {
       run = r
       results.gather(0, stepped, step)
     }
