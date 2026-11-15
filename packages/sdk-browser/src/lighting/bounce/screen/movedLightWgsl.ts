@@ -1,6 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { SP_HISTORY_TILE } from './historyTileWgsl.ts'
 
 /**
@@ -332,19 +331,3 @@ fn spMovedLight(history:vec3f,fresh:vec3f,share:vec3f)->vec3f{
  return select(history*(vec3f(1.0)+share),history+share*max(fresh,vec3f(0.0)),share>vec3f(0.0));
 }`,
   )
-
-/**
- * THE IMAGES THE SCREEN PROBES TAKE TO FOLLOW A MOVER (the ghost proofs' `follows`): what their rays find of it — its light, and the
- * light it hides — is in every pixel's history the image they find it (`spMovedShare`); the screen's answer is the light the last lit
- * image holds, one image old, the scene's this image's — where the image cast both the radiance cache's rays and the scene stage's through
- * the scene's triangles (`traced`: `RadianceCache.traced`, the scene stage's traced run): the cache then holds no mover
- * (`../probeRayTracedWgsl.ts`) and a ray past the screen's reach that crosses a mover's cluster is traced through it (`moversWgsl.ts`). Marched
- * through the global distance field, which merges a mover in, the cache holds it where its rays last met it till its probes are traced
- * again, by no count this law states: `Infinity`.
- *
- * Not counted, even traced: what the cache's probes traced while the mover stood still hold of it — where it stood before it moved, kept
- * till each is traced again, and where it stops, taken in as each is —, at the cache's cycle, and its shade on still surfaces the cards
- * and the cache hold at theirs.
- */
-export const imagesToFollow = ({ values }: Pick<ScreenProbeSettings, 'values'>, traced: boolean) =>
-  traced ? (values.screenProbeScreenTraces ? 1 : 0) : Infinity

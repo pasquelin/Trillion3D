@@ -17,7 +17,7 @@ import {
 const MOVERS_LABEL = 'Trillion3D screen probe movers'
 
 /** The listing's one group: the list it writes, the scene trace's parameters and table it reads. */
-export const moversLayoutEntries = () => [
+const moversLayoutEntries = () => [
   computeBufferEntry(B.movers, 'storage'),
   computeUniformEntry(B.params),
   computeBufferEntry(B.table, 'read-only-storage'),
