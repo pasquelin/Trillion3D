@@ -18,6 +18,7 @@ import {
 } from '../../frame/backend/state/previousCamera.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
+import { viewState } from '../../frame/backend/state/viewState.ts'
 import { lightingPhase } from '../surfaceCache/lighting/phase.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import {
@@ -62,7 +63,7 @@ interface Refusal {
 /** The occlusion a view keeps: its settings read once and again when one moved, the method they make — over the history the
  *  horizon method keeps through a change of settings —, the textures it draws, what the lighting reads this image (`output`: none
  *  where the image drew none, `why` then names the budget's refusal where that was the cause) and the objects an image
- *  refills instead of making. Held on the view's GPU state (`WebgpuGpuState.ambientOcclusion`), counted in its bytes. */
+ *  refills instead of making. Kept under the view's own key (`occlusions`), counted in its bytes. */
 export interface AmbientOcclusion extends JoinedObject {
   readonly watch: ReturnType<typeof settingsWatch<typeof AMBIENT_OCCLUSION_RULES>>
   settings: AmbientOcclusionSettings
@@ -142,12 +143,19 @@ function createAmbientOcclusion(): AmbientOcclusion {
   return state
 }
 
+/** Each view's occlusion (`viewState`), made by its first image that encodes it: released with the view, its textures
+ *  given back (`AmbientOcclusion.dispose`), and counted in the view's bytes (`viewStateBytes`). */
+export const occlusions = viewState<AmbientOcclusion>(
+  (state) => state.dispose(),
+  (state) => state.bytes,
+)
+
 /** Whether the view's occlusion still builds its temporal history: the last image drew the horizon method with its temporal filter,
  *  and fewer images than it takes to bring the history within a tenth of its limit (`settlingImages`) were drawn on it, or fewer than it takes
  *  the history to forget a change since the view last changed (`forgettingImages`, `imagesSinceChange`) — a quiet view is drawn again till then,
  *  not held on an occlusion of one image, two directions a pixel and a phase of the turn, nor on the residue of the light before a caster stopped. */
 export function ambientOcclusionSettling(rt: WebgpuPagesRuntime) {
-  const state = rt.gpu.ambientOcclusion
+  const state = occlusions.get(rt.gpu)
   if (!state?.output) return false
   // The ray-traced occlusion's denoiser accumulates one sample an image up to its limit.
   if (state.denoised) return imagesSinceChange(rt.run) < RAY_TRACED_AO_SETTLING_IMAGES
@@ -244,7 +252,8 @@ export function encodeAmbientOcclusion(
   const { gpu } = rt
   const deferred = gpu.deferred
   if (!deferred) return
-  const state = (gpu.ambientOcclusion ??= createAmbientOcclusion())
+  const state = occlusions.get(gpu) ?? createAmbientOcclusion()
+  occlusions.set(gpu, state)
   const values = state.watch.read(rt.context)
   if (state.watch.moved) {
     state.settings = resolveAmbientOcclusion(values)
@@ -285,7 +294,7 @@ export function encodeAmbientOcclusion(
   const drawn = aoTextureNamed(view.spec, 'ao')
   if (drawn && state.output)
     state.output =
-      encodeHairSkyAo(rt, inputs.device, encoder, state.output, drawn.size, inputs.normals) ??
+      encodeHairSkyAo(rt, inputs.device, encoder, state.output, drawn.size, inputs.normals, settings) ??
       state.output
   applyOf(rt, state, mode)
   deferred.setAmbientOcclusion(state.code, state.amount)

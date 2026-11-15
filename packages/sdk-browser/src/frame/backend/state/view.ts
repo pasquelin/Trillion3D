@@ -105,11 +105,10 @@ export const VIEW_GPU_KEYS = [
   'kindSettings',
   // The images the passes after the lighting hand on, which `canvasOnly` keeps: the view's own.
   'images',
-  // The velocity stage, the screen probes and the ambient occlusion, whose histories follow the
-  // camera of the view that drew them.
+  // The velocity stage and the screen probes, whose histories follow the camera of the view that drew
+  // them.
   'velocity',
   'screenProbes',
-  'ambientOcclusion',
   'subsurface',
   // The fog's volume and its history, which follow the camera of the view that built them.
   'fogVolume',

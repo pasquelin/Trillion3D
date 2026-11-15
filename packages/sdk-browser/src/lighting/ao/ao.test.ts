@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
-import { ambientOcclusionMetrics, encodeAmbientOcclusion } from './frame.ts'
+import { ambientOcclusionMetrics, encodeAmbientOcclusion, occlusions } from './frame.ts'
 import { runHorizon } from './horizon/chain.fixture.ts'
 import { encodeMotion } from './horizon/filters.fixture.ts'
 import { HORIZON_PARAMS, HORIZON_PARAMS_BYTES } from './horizon/layout.ts'
@@ -35,7 +35,7 @@ test('the horizon method draws its search, its spatial filter as a compute pass,
     [[4, 8]],
   )
   // Four textures of a byte a pixel — the search's, the history's pair and the occlusion — the spatial filter's float, a uniform a pass.
-  assert.equal(run.rt.gpu.ambientOcclusion!.bytes, (4 + 4) * 64 * 64 + 4 * HORIZON_PARAMS_BYTES)
+  assert.equal(occlusions.get(run.rt.gpu)!.bytes, (4 + 4) * 64 * 64 + 4 * HORIZON_PARAMS_BYTES)
   // With both filters off the search is followed by the upsample alone, and no compute pass runs.
   const plain = await occlusionRuntime({
     ambientOcclusionMethod: 'horizon',
@@ -91,7 +91,7 @@ test('a budget that leaves no room refuses the view once, says why in the metric
   const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
   let limit = 100
   installGpuDeviceLedger(run.h.device, { limit: () => limit })
-  const state = () => run.rt.gpu.ambientOcclusion
+  const state = () => occlusions.get(run.rt.gpu)
   for (let waited = 0; waited < 100 && !state()?.refusal; waited++) {
     encodeAmbientOcclusion(run.rt, run.h.encoder, run.camera)
     await new Promise((done) => setImmediate(done))

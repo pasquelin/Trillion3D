@@ -14,6 +14,7 @@ import { lightingPhase } from '../lighting/surfaceCache/lighting/phase.ts'
 import { HAIR_SKY_AO_BINDINGS, HAIR_SKY_AO_PARAM_WORDS, hairSkyAoWgsl } from './skyAoWgsl.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 import type { HairVoxelSettings } from './inputs.ts'
+import type { AmbientOcclusionSettings } from '../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import type { HairVoxelSet } from './voxelPass.ts'
 
 /** The format of the occlusion the lighting reads (`AO_OCCLUSION_FORMAT`). */
@@ -111,19 +112,23 @@ function makeSkyAo(
   return (view.skyAo = made.resources)
 }
 
+/** What the strands' occlusion takes of the view's ambient occlusion's settings. */
+type SkyAoOcclusion = Pick<AmbientOcclusionSettings, 'power' | 'intensity'>
+
 /** The parameters of the pass: the settings of the strands' occlusion and the image's own. */
 function writeSkyAoParams(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   set: HairSkyAo,
   settings: HairVoxelSettings,
+  occlusion: SkyAoOcclusion,
 ) {
   const { u, f } = set.words
   u[0] = readHairStrandsSetting(rt, 'hairSkyAOSampleCount')
   u[1] = lightingPhase(rt)
   f[4] = readHairStrandsSetting(rt, 'hairSkyAODistanceThreshold') * CENTIMETRE
-  f[5] = rt.gpu.ambientOcclusion?.settings.power ?? 1
-  f[6] = rt.gpu.ambientOcclusion?.settings.intensity ?? 1
+  f[5] = occlusion.power
+  f[6] = occlusion.intensity
   f[7] = settings.densityScaleAO
   f[8] = settings.steppingScaleEnvironment
   f[9] = settings.depthBiasScaleEnvironment
@@ -174,7 +179,8 @@ function bindSkyAo(
 /**
  * The occlusion `source` (`width` by `height`) with the strands' laid on it, in a texture of the view's: the least of the two at each pixel
  * (`hairSkyAoWgsl`). The lighting reads the one returned in place of `source`; none while the pass compiles, the strands have no voxels or the
- * device has no room, the occlusion standing as it is. `normals` and `depth` are the image's.
+ * device has no room, the occlusion standing as it is. `normals` and `depth` are the image's; `occlusion`, the settings the view's
+ * occlusion was drawn with, whose power and intensity the strands' take.
  */
 export function encodeHairSkyAo(
   rt: WebgpuPagesRuntime,
@@ -183,6 +189,7 @@ export function encodeHairSkyAo(
   source: GPUTextureView,
   size: readonly [number, number],
   normals: GPUTextureView,
+  occlusion: SkyAoOcclusion,
 ): GPUTextureView | undefined {
   const view = rt.gpu.hair
   const voxels = view?.voxel.set
@@ -194,7 +201,7 @@ export function encodeHairSkyAo(
   if (!pipeline) return undefined
   const set = ensureSkyAo(view, device, size)
   if (!set) return undefined
-  writeSkyAoParams(rt, device, set, view.inputs.voxel)
+  writeSkyAoParams(rt, device, set, view.inputs.voxel, occlusion)
   const group = bindSkyAo(device, set, pipeline, voxels, source, depth, normals, deferred.uniform)
   set.descriptor.colorAttachments[0]!.view = set.merged
   drawFullscreenTriangle(encoder, set.descriptor, pipeline, group, size[0], size[1])

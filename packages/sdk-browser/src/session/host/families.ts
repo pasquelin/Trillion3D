@@ -146,6 +146,9 @@ export const families = {
   /** The reader of an IES file into a light profile (`../../lighting/lightProfile/ies/iesCode.ts`), behind
    *  `loader.lightProfile`, fetched by the first file read. */
   lightProfile: family('light profile', () => import('../../lighting/lightProfile/ies/iesCode.ts')),
+  /** The ambient occlusion's passes (`../../lighting/ao/aoCode.ts`), behind its row of the renderer's
+   *  pass slots (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
+  ambientOcclusion: family('ambient occlusion', () => import('../../lighting/ao/aoCode.ts')),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),

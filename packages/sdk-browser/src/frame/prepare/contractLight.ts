@@ -64,6 +64,7 @@ import { unlitLights } from '../render/captureLights.ts'
 import { fogReadOf } from '../render/localFogGpu.ts'
 import { volumetricLightmapOf } from '../../lighting/volumetricLightmap/frame.ts'
 import { frameRecord } from '../frameRecord.ts'
+import { fillSlotResources } from '../slots/run.ts'
 
 /** Whether the image shows the lit image as the lighting draws it — a lit view that paints no raw
  *  values (`showsRaw`) —: what the air and the fog are laid over; the unlit view and the views that
@@ -452,8 +453,8 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
   contractResources.screenShortRangeGiClosures = lit
     ? rt.gpu.screenProbes?.shortRangeGiClosures
     : undefined
-  // The ambient occlusion this image drew (`../../lighting/ao/frame.ts`).
-  contractResources.ambientOcclusion = lit ? rt.gpu.ambientOcclusion?.output : undefined
+  // What the passes of the pass slots left this image — the ambient occlusion — (`../slots/run.ts`): none where their code is absent.
+  fillSlotResources(rt, contractResources, lit)
   // The volumetric lightmap, where the scene has one and the setting reads it
   // (`../../lighting/deferred/volumetricLightPass.ts`).
   contractResources.volumetricLightmap =

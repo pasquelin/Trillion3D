@@ -90,15 +90,14 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   gpu.finish?.dispose()
   gpu.effects?.dispose()
   gpu.screenProbes?.dispose()
-  gpu.ambientOcclusion?.dispose()
   gpu.subsurface?.dispose()
   gpu.temporal = gpu.velocity = gpu.exposure = undefined
-  gpu.finish = gpu.effects = gpu.screenProbes = gpu.ambientOcclusion = gpu.subsurface = undefined
+  gpu.finish = gpu.effects = gpu.screenProbes = gpu.subsurface = undefined
   // What the commands of this image already encoded may still name is retired, never destroyed at once, on the device each state holds.
   releaseScreenSpaceTracing(gpu)
   releaseSampledLightsView(gpu)
   releaseViewVolumes(gpu)
-  // The states the stages keep by view (`viewState`) go, each by its own disposer.
+  // The states the stages keep by view (`viewState`) go, each by its own disposer: the ambient occlusion's among them.
   disposeViewStates(gpu)
   releaseShadowDenoise(gpu)
   releaseRayTracedLocal(gpu)

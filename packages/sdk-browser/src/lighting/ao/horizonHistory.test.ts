@@ -7,7 +7,7 @@ import {
   cameraSeen,
   previousCameraOf,
 } from '../../frame/backend/state/previousCamera.ts'
-import { ambientOcclusionSettling } from './frame.ts'
+import { ambientOcclusionSettling, occlusions } from './frame.ts'
 import { runHorizon } from './horizon/chain.fixture.ts'
 import { occlusionRuntime } from './occlusion.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -17,7 +17,7 @@ const worstOf = (a: number[][], b: number[][]) =>
 
 test('the horizon history counts the images drawn on it: a cut or a remade view starts the count again, a change of intensity does not', async () => {
   const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
-  const images = () => run.rt.gpu.ambientOcclusion?.history.images
+  const images = () => occlusions.get(run.rt.gpu)?.history.images
   const settling = () => ambientOcclusionSettling(run.rt)
   for (let n = 1; n <= 21; n++) {
     await run.encode()
@@ -68,13 +68,13 @@ test('the spatial filter stores the occlusion held from 0 to 1, so that the sky 
 
 test('the camera of the image before is kept once for the view: a history reads it where its last image is that one, and starts again where it skipped one', async () => {
   const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
-  const images = () => run.rt.gpu.ambientOcclusion?.history.images
+  const images = () => occlusions.get(run.rt.gpu)?.history.images
   await run.encode()
   await run.encode()
   const before = previousCameraOf(run.rt)
   assert.equal(before.image, run.rt.run.frame - 1, 'the image before: its number and its camera')
   assert.deepEqual([...before.viewProjection], [...run.camera.viewProjection])
-  const seen = run.rt.gpu.ambientOcclusion!.history.seen
+  const seen = occlusions.get(run.rt.gpu)!.history.seen
   assert.equal(seen, run.rt.run.frame, 'the history’s last image is the one the occlusion drew')
   assert.equal(cameraSeen(before, 0), undefined, 'a history with no image holds no camera')
   assert.equal(cameraSeen(before, seen - 1), before, 'the image before is its image')

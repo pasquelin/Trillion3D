@@ -17,7 +17,7 @@ import {
 import { writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { placeScreenProbes, traceScreenProbes } from '../../lighting/bounce/screen/frame.ts'
-import { encodeAmbientOcclusion } from '../../lighting/ao/frame.ts'
+import { encodePoint } from '../slots/run.ts'
 import { encodeFogVolume, fogVolumeMedium } from './encodeFogVolume.ts'
 import { encodeSunFogFunction } from '../../lighting/fog/sunFunction/frame.ts'
 import { encodeSampledVolume } from '../../lighting/manyLightsSampled/volumeFrame.ts'
@@ -179,7 +179,7 @@ function encodeIndirectLight(
   else traceReflections(rt, encoder, reflections)
   // The planar reflections laid over them, winning over the rest, as the reference lays them over its screen reflections.
   encodePlanarReflections(rt, device, encoder, cam, screen ? 'screen' : reflections && 'scene')
-  // The ambient occlusion, where no global illumination is on (or, asked, over the probes' light): from the depth pyramid
-  // this image built, before the lighting, which applies the texture it leaves.
-  encodeAmbientOcclusion(rt, encoder, cam)
+  // The passes of the `occlusion` point (`../slots/table.ts`) — the ambient occlusion, where no global illumination is on (or,
+  // asked, over the probes' light): from the depth pyramid this image built, before the lighting, which applies the texture it leaves.
+  encodePoint(rt, 'occlusion', device, encoder, cam)
 }

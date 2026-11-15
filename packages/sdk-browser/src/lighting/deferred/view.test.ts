@@ -4,7 +4,7 @@ import { createDeferredView } from './view.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { encodeAmbientOcclusion } from '../ao/frame.ts'
+import { encodeAmbientOcclusion, occlusions } from '../ao/frame.ts'
 import { occlusionRuntime } from '../ao/occlusion.fixture.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { gpuHarness } from './contractLighting.fixture.ts'
@@ -45,7 +45,7 @@ test('where no global illumination is on, the occlusion draws its passes in orde
     ['rgba16float', 'r8unorm', 'r8unorm'],
   )
   assert.ok(
-    rt.gpu.ambientOcclusion!.output && rt.gpu.ambientOcclusion!.bytes > 0,
+    occlusions.get(rt.gpu)!.output && occlusions.get(rt.gpu)!.bytes > 0,
     'handed over, counted',
   )
   assert.deepEqual(applied(), [1, 1], 'the scene mode, at the static fraction of 1')
@@ -110,7 +110,7 @@ test('the occlusion draws as many resolutions as its settings ask, and gives its
   Object.assign(three.rt.context, { ambientOcclusionIntensity: 0 })
   encodeAmbientOcclusion(three.rt, three.h.encoder, three.camera)
   assert.equal(three.h.draws.length, draws, 'no pass')
-  assert.equal(three.rt.gpu.ambientOcclusion!.bytes, 0, 'no byte')
+  assert.equal(occlusions.get(three.rt.gpu)!.bytes, 0, 'no byte')
   assert.deepEqual(three.applied(), [0, 0], 'the lighting applies none')
 })
 

@@ -1,0 +1,72 @@
+// THE PASS SLOT's shape, its types and the metric keys: the places of an image a drawing module's passes are encoded at
+// (`PassPoint`), what its code does once its family arrived (`PassSlotCode`), and its row, always
+// loaded and light, which says what the frame reads of it while its code is absent (`PassSlot`). The
+// rows are `./table.ts`'s; the renderer reads them through `./run.ts` alone.
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { DirectLightResources } from '../../lighting/deferred/program.ts'
+import type { PublishedMetrics } from '../io/metrics.ts'
+import type { UnsettledReason } from '../../diagnostic/why/names.ts'
+import type { FamilyName, families } from '../../session/host/families.ts'
+
+/** The places of an image a module's passes are encoded at, each one `encodePoint` call named by
+ *  where it stands in the frame, never by a module; a point is declared with the first row encoded
+ *  there. `occlusion`: after the reflections, before the lighting (`../render/preLight.ts`). */
+export type PassPoint = 'occlusion'
+
+/** What a point hands the passes encoded at it: one record, refilled at each call. */
+export interface PassFrame {
+  device: GPUDevice
+  encoder: GPUCommandEncoder
+  cam: EngineCamera
+}
+
+/** The frame metrics slots publish, by their public key, in the contract's key order. */
+export const SLOT_METRIC_KEYS = ['ambientOcclusion'] as const
+export type SlotMetricKey = (typeof SLOT_METRIC_KEYS)[number]
+
+/** A drawing module's code, as its family exports it (`passSlot`): what the renderer calls once it
+ *  arrived, every frame, exactly where it called the module before it moved. */
+export interface PassSlotCode {
+  encode(rt: WebgpuPagesRuntime, point: PassPoint, frame: PassFrame): void
+  /** Fills the lit program's resources its row names (`PassSlot.fills`), `lit` whether the view is
+   *  lit. */
+  resources?(rt: WebgpuPagesRuntime, into: DirectLightResources, lit: boolean): void
+  /** What the frame's metrics publish of it (`PassSlot.metric`). */
+  metrics?(rt: WebgpuPagesRuntime): PublishedMetrics[SlotMetricKey]
+  /** Whether its history still converges (`PassSlot.settles`). */
+  settling?(rt: WebgpuPagesRuntime): boolean
+}
+
+/** The lit program's resources a row may fill: those the lighting binds a stand-in in place of
+ *  where none is given. */
+type SlotResource = {
+  [K in keyof DirectLightResources]-?: undefined extends DirectLightResources[K] ? K : never
+}[keyof DirectLightResources]
+
+/** The families whose module exports a `passSlot`. */
+type PassSlotFamily = {
+  [K in FamilyName]: Awaited<ReturnType<(typeof families)[K]['load']>> extends {
+    passSlot: PassSlotCode
+  }
+    ? K
+    : never
+}[FamilyName]
+
+/** A drawing module's row, always loaded and light (settings rules and scene facts, no code of its
+ *  own): its family, the points its passes stand at, and what the frame reads of it while its code
+ *  is absent. */
+export interface PassSlot {
+  readonly family: PassSlotFamily
+  readonly points: readonly PassPoint[]
+  /** Whether the image would draw with its code: read at each frame entry while the code is absent,
+   *  allocation-free. A SUPERSET of what the code draws or writes: fetching too much changes no
+   *  image, too little would. */
+  wanted(rt: WebgpuPagesRuntime): boolean
+  /** The lit program's resources its code fills: none while the code is absent, the stand-in bound. */
+  readonly fills?: readonly SlotResource[]
+  /** The unsettled reason its history's convergence sets. */
+  readonly settles?: UnsettledReason
+  /** The metric it publishes: `null` while its code is absent. */
+  readonly metric?: SlotMetricKey
+}
