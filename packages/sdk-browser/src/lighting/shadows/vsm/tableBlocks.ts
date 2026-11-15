@@ -18,8 +18,9 @@ const tableRows = (side: number) => (side === 1 ? 1 : (3 * side) / 2)
 /** The frame's table packing: free quarters by finest mip, and the next whole block. */
 export class VsmTableBlocks {
   /** Origins (x | y << 16) of the free quarters of side 128 >> k, by k, first in first out: those from
-   *  `first[k]` to before `end[k]`. The lists keep their storage from frame to frame: emptied, a list
-   *  is made anew at its next quarter. */
+   *  `first[k]` to before `end[k]`. A list is filled again only once emptied, from its start, with
+   *  the three quarters a table of twice its side leaves: it holds three at most, its storage that,
+   *  kept from frame to frame. */
   private readonly free: number[][] = Array.from({ length: VSM_MIPS }, () => [])
   private readonly first = new Int32Array(VSM_MIPS)
   private readonly end = new Int32Array(VSM_MIPS)
@@ -48,6 +49,8 @@ export class VsmTableBlocks {
     const parent = this.take(finest - 1)
     const side = VSM_LEVEL0_PAGES >> finest,
       rows = tableRows(side)
+    // Emptied: the list starts again from its first slot.
+    this.first[finest] = this.end[finest] = 0
     for (let c = 1; c < 4; c++)
       free[this.end[finest]++] = parent + (c & 1) * side + (((c >> 1) * rows) << 16)
     return parent
