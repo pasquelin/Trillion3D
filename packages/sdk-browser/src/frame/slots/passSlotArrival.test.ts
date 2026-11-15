@@ -20,7 +20,7 @@ import { webgpuPagesEngine } from '../backend/pages.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
-import { servedOcclusion } from './passSlot.fixture.ts'
+import { servedOcclusion, turn } from './passSlot.fixture.ts'
 import { loadOcclusionCode } from '../../lighting/ao/kit.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
@@ -67,9 +67,6 @@ async function draw(backend: ReturnType<typeof litSession>['backend'], count: nu
     await backend.flush()
   }
 }
-
-/** One turn of the event loop. */
-const turn = () => new Promise<void>((done) => setImmediate(done))
 
 test('a session that wants the occlusion ends its preparation once its code arrived, and draws it', async () => {
   const served = servedOcclusion(loadOcclusionCode)

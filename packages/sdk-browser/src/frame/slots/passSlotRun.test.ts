@@ -21,15 +21,12 @@ import {
   slotMetric,
   slotsSettling,
 } from './run.ts'
-import { servedOcclusion } from './passSlot.fixture.ts'
+import { servedOcclusion, turn } from './passSlot.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { PassSlotCode } from './passSlot.ts'
 
 installGpuGlobals()
-
-/** One turn of the event loop. */
-const turn = () => new Promise<void>((done) => setImmediate(done))
 
 /** The bit the occlusion's settling sets, as the frame's table gives it. */
 const BITS = { occlusion: 1 << 5 } as Record<UnsettledReason, number>
