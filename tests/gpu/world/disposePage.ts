@@ -126,8 +126,7 @@ const SNAPSHOTS = process.env.TRILLION3D_DISPOSE_SNAPSHOTS ?? null
 /** What a dispose leaves of a world: the resources the device still holds by label, the bytes the
  *  engine's ledger still counts, and, once the collector ran, the runtimes something still reaches,
  *  the destroyed resources it reaches, by label, the heap's bytes in use — its objects,
- *  compiled code left out, and in all (`heapBytes`) —, the process's resident
- *  ones and the GPU's memory in use, machine-wide (`gpuMemoryInUse`, `null` where none says). */
+ *  compiled code left out, and in all (`heapBytes`) — and the process's resident ones. */
 export type Round = {
   kind: string
   labels: Record<string, number>
@@ -137,16 +136,24 @@ export type Round = {
   objects: number
   heap: number
   rss: number
-  gpu: number | null
 }
-/** The rounds, and the spread of the heap read back to back at the end of `SETTLED_CYCLE`. */
-export type Disposals = { kinds: readonly string[]; rounds: Round[]; noise: number }
+/** The rounds, the spread of the heap read back to back at the end of `SETTLED_CYCLE`, and the
+ *  GPU's memory in use, machine-wide, at the end of each cycle (`gpuMemoryInUse`, `null` where none
+ *  says). */
+export type Disposals = {
+  kinds: readonly string[]
+  rounds: Round[]
+  noise: number
+  gpu: (number | null)[]
+}
 
-/** At the end of cycle `cycle`, counted from one, after `SETTLED_CYCLE` and after the last: the
- *  heap read back to back, collected — its noise, after `SETTLED_CYCLE` —, then a snapshot. Both
- *  snapshots follow the same reads, so what a registry's cleanup owes after the last collection
- *  (a buffer's record the device's shim keeps until its cleanup runs) has run alike at both. */
+/** At the end of cycle `cycle`, counted from one: the GPU's memory in use; after `SETTLED_CYCLE`
+ *  and after the last, the heap read back to back, collected — its noise, after `SETTLED_CYCLE` —,
+ *  then a snapshot. Both snapshots follow the same reads, so what a registry's cleanup owes after
+ *  the last collection (a buffer's record the device's shim keeps until its cleanup runs) has run
+ *  alike at both. */
 async function cycleEnd(cycle: number, result: Partial<Disposals>) {
+  result.gpu!.push(gpuMemoryInUse())
   if (cycle !== SETTLED_CYCLE && cycle !== CYCLES) return
   const noise = await heapNoise(result.rounds!.at(-1)!.objects)
   if (cycle === SETTLED_CYCLE) result.noise = noise
@@ -159,6 +166,7 @@ export const run = (worlds = CYCLES * OPENERS.length) =>
     const runtimes = watchRuntimes()
     const rounds: Round[] = (result.rounds = [])
     result.kinds = KINDS
+    result.gpu = []
     for (let i = 0; i < worlds; i++) {
       const [kind, open] = OPENERS[i % OPENERS.length]
       // The world opened and disposed in a call of its own: once it returns, the proof names nothing of it.
@@ -175,7 +183,6 @@ export const run = (worlds = CYCLES * OPENERS.length) =>
         ...{ kind, labels, bytes, runtimes: runtimes.held(), reached: counter.reached() },
         ...heapBytes(),
         rss: process.memoryUsage().rss,
-        gpu: gpuMemoryInUse(),
       })
       if ((i + 1) % OPENERS.length === 0) await cycleEnd((i + 1) / OPENERS.length, result)
     }
