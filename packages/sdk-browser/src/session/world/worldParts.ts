@@ -144,6 +144,25 @@ const worldControlsOf = (
     diagnostic.report,
   )
 
+/** The world's physics (`createWorldPhysics`) on its scene and camera, a headless world's
+ *  simulating nothing; its life bound to its module, its switch the page's word on that module
+ *  (`WorldModules.bindPhysics`), written at once where `options.physics` turns it on. */
+const worldPhysicsOf = (
+  { runtime, scene, state, modules, headless }: Pick<
+    WorldParts,
+    'runtime' | 'scene' | 'state' | 'modules' | 'headless'
+  >,
+  options: WorldOptions,
+) =>
+  createWorldPhysics(
+    runtime,
+    scene,
+    () => state.camera,
+    options.physics,
+    headless,
+    modules.bindPhysics,
+  )
+
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
  *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
  *  around one state. A `headless` world (`headless()`) holds no device and asks none, runs no
@@ -210,7 +229,7 @@ function builtParts(
     headless,
   })
   taken.push(runtime)
-  const physics = createWorldPhysics(runtime, scene, () => state.camera, options.physics, headless)
+  const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)
