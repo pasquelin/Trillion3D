@@ -12,11 +12,9 @@ import { frameRecord } from '../frameRecord.ts'
 import { PASS_SLOTS } from './table.ts'
 import type { PassFrame, PassPoint, PassSlot, PassSlotCode, SlotMetricKey } from './passSlot.ts'
 
-/** The code of `slot` once its family arrived; none before. Starts no fetch. */
-function slotCode(slot: PassSlot): PassSlotCode | undefined {
-  const family = families[slot.family]
-  return family.arrived ? family.get()?.passSlot : undefined
-}
+/** The code of `slot` once its family arrived; none before. Read by what the family holds
+ *  (`held`), never by an ask: a read starts no fetch. */
+const slotCode = (slot: PassSlot): PassSlotCode | undefined => families[slot.family].held()?.passSlot
 
 /** The resources of a row that fills none: one list, so an image reads it without making one. */
 const NO_FILLS: NonNullable<PassSlot['fills']> = []
