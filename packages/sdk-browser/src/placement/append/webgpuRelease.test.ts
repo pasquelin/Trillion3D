@@ -2,13 +2,16 @@
 // roots read leave the root cover — their holder gone, unpinned and out of the pool at the next
 // pin step —, the streamer's catalogue with their cached bytes, and the host's tables with their
 // index bytes; what the session opened with stays as it was; its records, listed till the next
-// compaction and by the residency for the session, read none of its vertices. One whose primitive
-// another source draws leaves the pages to it.
+// compaction and by the residency for the session, read none of its vertices; its primitive leaves
+// the manifest, its finder and the collector's templates. One whose primitive another source draws
+// leaves the pages to it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { primitive, session } from './appendSession.fixture.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { sourcePrimitive } from './classMoves.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 test("a source let go takes its pages out of the cover, the catalogue and the host's bytes", async () => {
   const world = await session(1)
@@ -92,6 +95,43 @@ test('a source let go leaves its records reading none of its vertices: its geome
     assert.ok(named.includes(page) && page.left, 'its record, let go for good, still listed')
     assert.ok(!named.some((rec) => rec.attributes === attributes), 'none reads its vertices')
     assert.deepEqual(Object.keys(page.attributes), [], 'it reads none')
+  } finally {
+    world.dispose()
+  }
+})
+
+// A page that adds and removes meshes of geometries of their own — a game's shots, an editor's adds
+// and deletes —: each one's primitive joins the manifest and leaves it with its last source, where
+// the manifest, its finder and the templates kept every one, its tree and nodes, for the session.
+test('sources of primitives of their own joined and let go leave the manifest as it opened', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+    const { primitives } = rt.context.metadata,
+      opened = [...primitives]
+    const gone: WeakRef<object>[] = []
+    for (let k = 0; k < 6; k++) {
+      assert.equal((await world.join(1, primitive(8 + k, `fresh-${k}`))).refused, undefined)
+      const source = rt.layout.selectionRoots.at(-1)!.pages[0].drawSource!
+      const joined = sourcePrimitive(rt, source)!
+      assert.ok(primitives.includes(joined), 'its primitive joins the manifest')
+      gone.push(new WeakRef(joined))
+      releaseWebgpuPlacements(rt, source)
+      assert.deepEqual(primitives, opened, 'and leaves it with its source, the others as they were')
+      assert.equal(sourcePrimitive(rt, source), undefined, 'found no more')
+    }
+    const [held] = opened
+    assert.equal(rt.setup.collector.primitiveOf({ meshes: 7 }), held, 'the one opened, found')
+    // A primitive of the ranks of one let go joins as any other: none of the same ranks drawn from
+    // other pages is held any more.
+    const after = primitive(8, 'after')
+    assert.equal((await world.join(1, after)).refused, undefined)
+    const again = rt.layout.selectionRoots.at(-1)!.pages[0].drawSource!
+    assert.equal(sourcePrimitive(rt, again), after, 'joined, found')
+    assert.deepEqual(primitives, [...opened, after])
+    const collected = await collectUntil(() => gone.every((ref) => ref.deref() === undefined))
+    assert.ok(collected, 'nothing reaches the primitives let go')
   } finally {
     world.dispose()
   }
