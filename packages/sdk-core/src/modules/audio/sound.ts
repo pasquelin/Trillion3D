@@ -126,8 +126,9 @@ export type SoundOptions = Partial<SoundFields> & {
  * Nothing of the sound runs before a world plays one: the audio family and the page's one
  * `AudioContext` are fetched and made by the first. While its world's audio module is off
  * (`world.modules.set('audio', false)`) it plays nothing and holds what it is asked — a start
- * asked counts as `playing` —; back on, it is heard as if it entered the world then: one to
- * autoplay, or asked to play meanwhile, starts.
+ * asked counts as `playing`, and one playing when the module stopped is kept as a start where it
+ * stood —; back on, it is heard as if it entered the world then: one holding a start goes on from
+ * it, one to autoplay that holds none starts.
  * @example const hum = object.sound(await loader.sound('hum.ogg'), { loop: true }); engine.add(hum);
  */
 export class Sound extends Object3D {

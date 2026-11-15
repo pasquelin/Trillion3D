@@ -17,12 +17,16 @@ A world whose sounds do not play runs no hook at its frames.
 
 **The `audio` module.** A world's sound is its `audio` module ([Modules](modules.md)), on by
 default. `world.modules.set('audio', false)` silences the world as a headless world is silent:
-every voice stops, the world lets go of its sound, and the page's `AudioContext` is closed once
-no other world's sound holds it; while off nothing is fetched or made, the sounds, volumes and
-listener's fields stay as written, and a sound asked to play holds its start (`playing` reads
-true, `time` its offset). Back on, the scene's sounds are heard as if each entered the world then:
-one to autoplay, or asked to play while off, starts; one the page played before the switch stays
-stopped. A world disposed leaves the page's context open.
+each sound playing is kept as a start where it stands (`playing` stays true, `time` reads where
+it stood), every voice stops, the world lets go of its sound, and the page's `AudioContext` is
+closed once no other world's sound holds it; while off nothing is fetched or made, the sounds,
+volumes and listener's fields stay as written, and a sound asked to play holds its start
+(`playing` reads true, `time` its offset). Back on, the scene's sounds are heard as if each
+entered the world then: what played at the switch goes on from where it stood — an `autoplay`
+sound too, not from its beginning —, one asked to play while off starts where it was asked, one
+to autoplay that never played starts; what had ended stays ended. A sequence's audio section
+playing across the switch is heard again where its head stands. A world disposed leaves the
+page's context open.
 
 ```js
 const hum = await loader.sound('generator-hum.ogg');

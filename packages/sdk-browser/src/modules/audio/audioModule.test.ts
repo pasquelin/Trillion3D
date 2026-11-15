@@ -1,9 +1,10 @@
 // The audio is a module, on by default: a world that says nothing of it plays its sounds as it
 // always did; switched off, it plays nothing, as a headless world plays nothing — its sounds,
 // volumes and listener's fields held, a start asked held, no family fetched, no context made, no
-// frame hook —; its stop stops every voice and lets go of the world's sound, the page's context
-// closed where no other world's sound holds it; its start plays the scene's sounds again as if each
-// entered the world then. A world disposed leaves the page's context open, as it always did.
+// frame hook —; its stop keeps what plays declared where it stands, stops every voice and lets go
+// of the world's sound, the page's context closed where no other world's sound holds it; its start
+// plays the scene's sounds again as if each entered the world then, what played going on from where
+// it stood. A world disposed leaves the page's context open, as it always did.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -14,6 +15,7 @@ import { createWorldModules } from '../../session/world/worldModules.ts'
 import { audioWorld, pageContext } from './audioWorld.fixture.ts'
 import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { tailOf } from './reverbTail.ts'
+import { sequenceOf } from '../../../../sdk-core/src/world/sequence/kit.fixture.ts'
 
 /** Every context the page made, in the order made. */
 const made: FakeContext[] = []
@@ -88,30 +90,54 @@ test('stop: every voice stops, the world’s sound is let go, the page’s conte
   const context = await pageContext()
   const tail = tailOf(asContext(context), null)
   assert.equal(context.playing().length, 2)
+  world.frame(1.5)
   world.modules.page.set('audio', false)
   assert.deepEqual([context.playing().length, context.state, world.hooks()], [0, 'closed', 0])
-  assert.deepEqual([hum.playing, bell.playing, world.listener.time], [false, false, 0])
+  assert.deepEqual([hum.playing, bell.playing], [true, true], 'what played is kept declared')
+  assert.deepEqual([hum.time, bell.time], [1.5, 1.5], 'where each stood')
   assert.equal(world.drawn(), 0, 'the audio draws nothing: no light written again')
   assert.ok(hum.parent === world.scene && bell.parent === world.scene, 'left in the scene')
   assert.notEqual(tailOf(asContext(new FakeContext()), null), tail, 'the reverb tails let go')
   assert.notEqual(await pageContext(), context, 'the next sound or file makes a new context')
 })
 
-test('start: the scene’s sounds play again as if each entered the world then', async (t) => {
+test('start: what played at the stop goes on from where it stood; what had ended stays ended', async (t) => {
   const world = worldOf(t)
   const hum = looped()
   const bell = played()
-  world.add(hum, bell)
+  const shot = object.sound(seconds(0.5), { autoplay: false })
+  world.add(hum, bell, shot)
   bell.play(2)
+  shot.play()
   await world.settled()
+  world.frame(1)
   world.modules.page.set('audio', false)
+  assert.equal(shot.playing, false, 'a one-shot past its end is not kept')
   world.modules.page.set('audio', true)
   await world.settled()
   const context = await pageContext()
   assert.equal(context.state, 'running', 'a new context')
-  assert.deepEqual(startsOf(context, hum), [0], 'one to autoplay starts from its beginning')
-  assert.deepEqual([bell.playing, startsOf(context, bell)], [false, []], 'one played stays stopped')
+  assert.deepEqual(startsOf(context, hum), [1], 'one to autoplay goes on from its time, not 0')
+  assert.deepEqual(startsOf(context, bell), [3], 'one the page played goes on too')
+  assert.deepEqual([shot.playing, startsOf(context, shot)], [false, []], 'the one-shot ended')
   assert.equal(world.hooks(), 1)
+})
+
+test('a sequence’s audio section across a stop and a start is heard again at the head’s time', async (t) => {
+  const world = worldOf(t)
+  const voice = object.sound(seconds(20), { autoplay: false })
+  world.add(voice)
+  const sequence = sequenceOf(20, [{ kind: 'audio', sections: [{ start: 0, end: 20, voice }] }])
+  sequence.play()
+  sequence.update(1)
+  await world.settled()
+  world.modules.page.set('audio', false)
+  // The head runs on while the module is off: past half a second of drift the track seeks.
+  sequence.update(2)
+  assert.deepEqual([voice.playing, voice.time], [true, 3])
+  world.modules.page.set('audio', true)
+  await world.settled()
+  assert.deepEqual(startsOf(await pageContext(), voice), [3], 'where the head stands')
 })
 
 test('a start asked while off plays where it was asked once the module is back on', async (t) => {
