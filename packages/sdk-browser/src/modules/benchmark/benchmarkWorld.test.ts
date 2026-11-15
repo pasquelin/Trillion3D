@@ -4,6 +4,7 @@
 // stand-in, counted, whose run waits for the test to let it end.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { families } from '../../session/host/families.ts'
 import { drawingWorld } from '../../session/world/drawingWorld.fixture.ts'
 import type { runHardwareBenchmark } from './hardwareBenchmark.ts'
@@ -24,10 +25,9 @@ const FOUND = {
 }
 
 test('a world switched off as it is made asks no code; its stop ends the run under way', async (t) => {
-  let end = () => {}
-  const ended = new Promise<void>((resolve) => (end = resolve))
+  const ended = createDeferred<void>()
   const run: typeof runHardwareBenchmark = async (_options, signal) => {
-    await ended
+    await ended.promise
     signal?.throwIfAborted()
     return FOUND
   }
@@ -44,7 +44,7 @@ test('a world switched off as it is made asks no code; its stop ends the run und
     await new Promise(setImmediate)
   assert.equal(loads.mock.callCount(), 1, 'on, a run asks its code')
   world.modules.set('benchmark', false)
-  end()
+  ended.resolve()
   await assert.rejects(asked, { code: 'MODULE_OFF' })
   assert.equal(world.quality.hardware, null, 'nothing found')
 })
