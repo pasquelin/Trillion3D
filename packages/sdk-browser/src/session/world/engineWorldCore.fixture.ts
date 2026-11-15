@@ -7,7 +7,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, type FakeDeviceOptions } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDeviceCore.ts'
+import { fakeDevice, ownTextureMakers } from '../../../../../tests/kit/fakeDevice/fakeDeviceCore.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { openMeasuredWorld } from '../explorer.ts'
@@ -21,11 +21,11 @@ import { Scene } from './scene.ts'
 /** A canvas whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or a pawn listens
  *  on it for the keys and the pointer lock —, nothing sending it any. Its textures are made as a
- *  page's are, by the device's own `createTexture` taken before any session opens on it: never
- *  through the one the session's ledger follows, which counted each frame's as made and never
- *  destroyed. */
+ *  page's are, by the device's own `createTexture` as the device was made (`ownTextureMakers`),
+ *  however late the canvas is: never through the one the session's ledger follows, which counted
+ *  each frame's as made and never destroyed. */
 export function canvasOf(device: GPUDevice) {
-  const make = device.createTexture.bind(device)
+  const make = ownTextureMakers.get(device) ?? device.createTexture.bind(device)
   const context = {
     configure() {},
     unconfigure() {},

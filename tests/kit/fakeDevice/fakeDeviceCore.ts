@@ -26,6 +26,14 @@ import '../../../packages/sdk-browser/src/modules/sky/clouds/cloudTextureFiles.f
  * Options (`FakeDeviceOptions`): limits, features, allocations, mappings or compute pipelines that
  * fail, pipelines built at the call alone, the DAG the selection reads, and the injected failures.
  */
+/** Each fake device's own `createTexture`, as it was made: what a page's canvas makes its textures
+ *  by, never the one a session's ledger follows from its open, however late the canvas is made
+ *  (`canvasOf`). */
+export const ownTextureMakers = new WeakMap<
+  object,
+  (descriptor: GPUTextureDescriptor) => GPUTexture
+>()
+
 export function fakeDevice(options: FakeDeviceOptions = {}) {
   const { limits, asyncPipelines = true, features = [] } = options
   installGpuGlobals()
@@ -176,6 +184,7 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
   }
   const made = asWebgpuDevice(members, scopes, options)
   const device = made.device
+  ownTextureMakers.set(device, device.createTexture.bind(device))
   return {
     ...made,
     ...records,
