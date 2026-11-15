@@ -61,37 +61,46 @@ fn shadingResponsive()->bool{return view.rates.z>0.0;}`,
 
 /** The filtering weight of the binomial 3×3's centre: `1 / (1 + 4·½ + 4·¼)`. */
 export const FILTERING_WEIGHT = 1 / (1 + 4 * 0.5 + 4 * 0.25)
-/** Each of two values of `n` channels held in the 3×3 box of the other. */
-const annihilateText = (rows: LaneRows, n: Channels) => {
+/** Values of `n` channels held in a box, and, where they are brought onto each other (`onto`), each
+ *  of two held in the 3×3 box of the other. */
+const annihilateText = (rows: LaneRows, n: Channels, onto: boolean) => {
   const w = widthSuffix(n)
-  return `/** \`v\` held in the box \`b\`. */
+  const held = `/** \`v\` held in the box \`b\`. */
 fn heldIn${w}(v:Px${w},b:Box${w})->Px${w}{
  var o:Px${w};
  for(var r=0;r<${rows};r++){o[r]=clamp(v[r],b.lo[r],b.hi[r]);}
  return o;
-}
+}`
+  const brought = `
 /** \`toClamp\` held in the 3×3 box of \`guide\` held in the 3×3 box of \`toClamp\` (\`own\`, its 3×3 box): each
  *  brought onto the other where they overlap. */
 fn annihilateToGuide${w}(toClamp:Px${w},guide:Px${w},own:Box${w})->Px${w}{return heldIn${w}(toClamp,minMax3x3${w}(heldIn${w}(guide,own)));}`
+  return onto ? held + brought : held
 }
 
-/** The widths the values held in each other's box have: a colour (three channels), the flicker luma
- *  and its history (two). */
-const ANNIHILATE_WIDTHS = [3, 2] as const
+/** The widths of the values held in a box, and whether two of them are brought onto each other: a
+ *  colour (three channels), which the shading rejection holds in each other's box itself
+ *  (`holdText`, `rejectionWgsl.ts`); the flicker luma and its history (two), brought onto each other
+ *  (`flickerMeasureWgsl.ts`). */
+const ANNIHILATE_WIDTHS = [
+  [3, false],
+  [2, true],
+] as const
 
-/** The values held in each other's box, which the shading rejection and the flicker measure
- *  (`flickerMeasureWgsl.ts`) both bring onto each other. */
+/** The values held in a box, which the shading rejection and the flicker measure
+ *  (`flickerMeasureWgsl.ts`) both hold in each other's, and the flicker luma and its history brought
+ *  onto each other. */
 export const annihilateWgsl = (
   p: Precision,
   wave?: Wave,
   rows: LaneRows = LANE_ROWS_GUARANTEED,
 ) => {
   const network = networkOf(p, wave, rows)
-  return ANNIHILATE_WIDTHS.map((n) =>
+  return ANNIHILATE_WIDTHS.map(([n, onto]) =>
     wgslBlock(
       `REJECT_SHADING_ANNIHILATE${n}${p.S}${rowsSuffix(rows)}_WGSL`,
       network,
-      annihilateText(rows, n),
+      annihilateText(rows, n, onto),
     ),
   )
 }

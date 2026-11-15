@@ -372,7 +372,12 @@ rejects may take its history from a kept frame. Resurrected when:
 - the frame is closer to the image than the last image's, by more than 0.05 a channel on average over a
   texel's 3×3, for more than four of the nine texels around it;
 - the texel does not fall off that frame's screen;
-- its rejection is better by more than 0.1.
+- its rejection is better by more than 0.1, the frame's history measured as it stands against the
+  image's own 3 × 3. The reference brings the two onto each other first (each within the other's
+  3 × 3 box), as for the last image's history; the frame's 3 × 3 is of another time, and a frame whose
+  neighbours span the image's value — a kerb's lines, the edge of a shadow since gone — measured as
+  the image there whatever its texel held, so that disoccluded under the car that cast it, a kerb took
+  back the shadow of an older image, image after image.
 
 Resurrected pixels take that frame's reprojection vector, jacobian and colour; the decision is the
 analysis grid's, each render texel of a resurrected quad taking its own vector and jacobian. A pixel
