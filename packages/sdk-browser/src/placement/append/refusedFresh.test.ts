@@ -2,7 +2,7 @@
 // (`catalogueRefusal`), leaves the streamer's catalogue as it leaves the manifest (`joinEnded`,
 // `forgetPrimitivePages`): admitted as it joined, its pages stayed catalogued for the session, each
 // primitive refused so one more. A page another primitive of the manifest is read through, or one
-// the catalogue ranks a request of, stays.
+// a record of the catalogue reads still, stays.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
