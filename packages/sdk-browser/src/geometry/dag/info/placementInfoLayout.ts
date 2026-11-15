@@ -51,10 +51,13 @@ const PLACEMENT_FIELDS = [
   ['customDepth', 'u32'],
 ] as const
 
+/** What the record holds of a copy: its random number, which its padding leaves room for. */
+export const PLACEMENT_COPY_FIELDS = [['random', 'f32']] as const
+
 /** The record, a copy's random number named, as a program that reads it declares it. */
 export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ...PLACEMENT_FIELDS,
-  ['random', 'f32'],
+  ...PLACEMENT_COPY_FIELDS,
 ] as const)
 
 /** The record as a program that reads no copy's random number declares it: the same words, that one

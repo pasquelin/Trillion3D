@@ -37,6 +37,10 @@ const KINDS = [
   'storage',
   'read-only-storage',
 ] as const satisfies readonly GPUBufferBindingType[]
+/** The decode's layout: its buffers, the copies' fade groups past them in the copies' variant alone
+ *  (`copies`). */
+export const decodeLayoutEntries = (copies = false) =>
+  computeBufferEntries(KINDS.slice(0, copies ? KINDS.length : KINDS.length - 1))
 /** The plan's: the list read, the work buffer and the arguments written. */
 const PLAN_KINDS = [
   'read-only-storage',
@@ -149,13 +153,18 @@ function createDecodeGroups(
  * variant's are its owner's to swap in (`compiled`), the plain decode drawing the copies meanwhile.
  */
 export function createGpuDecode(device: GPUDevice, copies = false) {
-  const kinds = KINDS.slice(0, copies ? KINDS.length : KINDS.length - 1)
-  const layout = device.createBindGroupLayout({ entries: computeBufferEntries(kinds) })
+  const entries = decodeLayoutEntries(copies)
+  const layout = device.createBindGroupLayout({ entries })
   const planLayout = device.createBindGroupLayout({ entries: computeBufferEntries(PLAN_KINDS) })
   const { stages, chains, all } = createDecodeStages(device, layout, planLayout, copies)
   // A compiled pipeline stays compiled (`PreparedPipeline.ready`): once all are, that is kept.
   let compiledAll = false
-  const { group, planGroup, forget } = createDecodeGroups(device, layout, planLayout, kinds.length)
+  const { group, planGroup, forget } = createDecodeGroups(
+    device,
+    layout,
+    planLayout,
+    entries.length,
+  )
   return joined({
     /** Whether every stage is compiled: a pure read, it starts nothing, makes nothing — the binning
      *  and the shadow casters ask it at each frame (`decodeOf`, `vsmProject.ts`). */
