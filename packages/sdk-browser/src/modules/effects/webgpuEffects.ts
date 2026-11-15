@@ -5,7 +5,6 @@ import { createHdrStage, createOverlayStage, createResolveStage } from './effect
 import type { PlanStage } from './stagePlan.ts'
 import type { EffectKind, EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { kindsAt } from './kindRules.ts'
-import { createPostMaterials } from '../../post/materials/postMaterials.ts'
 
 /** The kinds whose passes write the chain's pass targets: those before tone mapping. */
 const HDR_KINDS = kindsAt('before-tone-mapping')
@@ -50,7 +49,8 @@ function releaseKinds(
  * handed the passes that draw (`KindSettings.drawn`), an idle pass or one the view's settings turn off
  * excluded. `overlay` draws those after tone mapping over `frame`'s display image and returns the render
  * passes encoded, none while a kind they need compiles; with no pass to draw, what the overlays hold is
- * freed. `materials` draws the post-process materials of the chain's blendables around them (`../../post/materials/postMaterials.ts`).
+ * freed. The post-process materials of the chain's blendables are none of it: the view holds them
+ * apart (`WebgpuGpuState.postMaterials`), so they draw without the passes' code.
  */
 export function createWebgpuEffects(
   device: GPUDevice,
@@ -64,7 +64,6 @@ export function createWebgpuEffects(
   }
   const hdr = createHdrStage(device, kinds, settings)
   const overlays = createOverlayStage(kinds)
-  const materials = createPostMaterials(device)
   return joined({
     /** True while programs compile: the image drawn meanwhile lacks the chain. */
     get loading() {
@@ -81,10 +80,8 @@ export function createWebgpuEffects(
     drawsKind: kinds.draws,
     /** Bytes of every target the chain holds: the pass targets and each kind's own. */
     get bytes() {
-      return hdr.targets.bytes + kinds.bytes + materials.bytes
+      return hdr.targets.bytes + kinds.bytes
     },
-    /** The post-process materials of the chain's blendables (`world.effects.blendables`), drawn at the places the image offers them. */
-    materials,
     /** Render passes the last `encode` drew: zero when it drew none. */
     get draws() {
       return hdr.drawn.draws
@@ -106,7 +103,6 @@ export function createWebgpuEffects(
     dispose() {
       hdr.targets.release()
       overlays.release()
-      materials.dispose()
       kinds.dispose()
     },
   })

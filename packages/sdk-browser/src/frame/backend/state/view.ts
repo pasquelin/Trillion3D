@@ -99,6 +99,7 @@ export const VIEW_GPU_KEYS = [
   'exposure',
   'finish',
   'effects',
+  'postMaterials',
   'effectsRevision',
   // The reading of the effect kinds' settings, one per view (`createKindSettings`): what moved since
   // the image before is the view's own.

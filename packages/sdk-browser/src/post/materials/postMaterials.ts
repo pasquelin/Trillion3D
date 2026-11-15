@@ -227,3 +227,6 @@ export function createPostMaterials(device: GPUDevice) {
     },
   })
 }
+
+/** A view's post-process materials (`createPostMaterials`). */
+export type PostMaterials = ReturnType<typeof createPostMaterials>
