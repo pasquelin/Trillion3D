@@ -340,19 +340,11 @@ the GPU's time with the work outside the images (`gpu.outside`, an image's `outs
 the browser gave no tick for (`missed`), the frames `drawn`, the ticks left out by what left each out
 (`leftOut`: `drain`, waiting for the device to run out after a late image; `saturated`, two images on
 the device; `pace`, the frame pace's interval; `cap`, the page's frame cap; `measuring`, held while
-the refresh is measured), the frames that held their submit for its slot (`heldSubmits`) and the mean
-time held (`heldSubmitMs`), the time from a main image's submit to the device's work-done answer
-(`answerMs`) and that answer less the image's GPU time for the images sampled that began on an idle
-device (`answerLateMs`, how late it came at most), the device's own time between two images beyond
-their timed passes, read where the second was queued behind the first (`untimedMs`, ms: presents,
-the queue's writes and copies, the work outside the images whether a reader times it or not, the
-views drawn beside the main image left out — never the answer's way back), and the `pace` at
+the refresh is measured), and the `pace` at
 the window's last frame — its `spacing` and its range (`spacingLow`, `spacingHigh`), its `delay`,
 its `lateShare`, whether its images go at their slot (`slotted`) and are the only ones drawn
 (`alone`), the `reading` it sized on (the GPU's `gpuMean` and high `gpu`, the CPU's, the mean
-`work`, and `untimed`, ms, the median of the last 31 `untimedMs` read beside the work as it
-stands — five at least, dropped once the GPU mean moved past its spread —, `null` unread: a whole
-spacing's give is weighed on it where it passes an image's present) and its
+`work`) and its
 `refusal` of one refresh fewer:
 the `rule` of its own law that refuses it, at the latest `delay` that could show it (`mean`, `script`,
 `serial` — one frame's CPU then GPU read high, in series —, `chained` — the GPU of `frames` frames read
