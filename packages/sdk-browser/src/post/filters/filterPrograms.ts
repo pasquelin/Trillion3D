@@ -1,6 +1,5 @@
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
-import { standInTexture } from '../../gpu/core/standIns.ts'
+import { zeroImage } from '../../gpu/core/standIns.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
@@ -40,16 +39,12 @@ function filterLayouts(device: GPUDevice) {
   }
 }
 
-/** The empty image an unused slot of the filters reads, once in the device's tenure (`deviceTenure.ts`). */
-const emptyImage = oncePerSharedDevice((device: GPUDevice) =>
-  standInTexture(device, `${DOWNSAMPLE_PASS} empty`, HDR_FORMAT),
-)
-
 /**
  * The filters of the post chain's programs once a device: the downsample (`halve`, `halveWide`)
  * and the Gaussian blur's pass (`blurTaps`), each a pipeline prepared off the thread
  * (`PreparedPipeline`) at the format it writes, the layouts of their groups, and the bilinear
- * sampler, clamping to the edge, and the empty image they share — the image an unused slot reads.
+ * sampler, clamping to the edge, and the engine's zero image they share (`zeroImage`) — the image
+ * an unused slot reads.
  * Both the bloom (`../effects/webgpuBloom.ts`) and the local exposure (`../finish/local.ts`)
  * filter through them, asking, preparing and waiting for their pipelines by `FilterPairs`.
  */
@@ -79,7 +74,7 @@ export const filterPrograms = oncePerDevice((device: GPUDevice) => {
     halveWide: tableOf('halveWide'),
     blurTaps: tableOf('blurTaps'),
   }
-  const empty = emptyImage(device)
+  const empty = zeroImage(device, HDR_FORMAT)
   return {
     layouts,
     /** The pipeline of `entry` writing `format`. */
