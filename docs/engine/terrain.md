@@ -4,8 +4,10 @@ The public side is [SDK.md](../sdk/terrain.md#terrain). The family's files are u
 `packages/sdk-browser/src/modules/terrain/`; `terrainCode.ts` is its chunk's entry (`terrain` in
 `session/host/families.ts`, `scripts/build/bundle-fold.ts`). The rest of the engine reads it through
 its doors ([modules.md](modules.md)): `engine.ts`, `index.ts` and `kit.fixture.ts` there, the grass
-part's own under `grass/`, and `llm.ts` beside its options in
-`packages/sdk-core/src/modules/terrain/`.
+part's own under `grass/`, the saved scene reader's under `saved/`, and `llm.ts` beside its options
+in `packages/sdk-core/src/modules/terrain/`. The core holds of it only what its light door reaches
+— the world's terrains, `lod.ts` and the descriptor —, which `scripts/build/not-in-core.ts` holds it
+to: the checks of a terrain's shape (`shape.ts`) ride in the reader's chunk and the terrain's own.
 
 **The module.** The terrain is the module `terrain`, on by default, its grass the part `grass`
 (`packages/sdk-core/src/modules/terrain/descriptor.ts`, [modules.md](modules.md)). Each terrain
@@ -15,7 +17,8 @@ component go and stops its frame step and budget (`releaseTerrain`), keeping its
 was written into them, and is bound again at the start, its components chosen again at the next
 frame (`bind`, `pending`); a grass released lets its copies go and stops its step, and grows anew,
 its density read again. A saved terrain read while the module is off is a `DeclaredTerrain`
-(`declared.ts`), built in its place at the start.
+(`saved/declared.ts`, read through its own door, `saved/engine.ts`, which the saved scene's
+reader alone imports), built in its place at the start.
 
 **What a component draws.** Each held component keeps a list of its levels (`component.ts`,
 `KeptLevel`): one sample in `2^L` (`levelMesh.ts`), vertices ring first then row by row, every quad

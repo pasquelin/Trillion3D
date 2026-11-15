@@ -200,7 +200,7 @@ export function createTerrain(world: World, options: TerrainOptions) {
 /** The terrain a saved scene holds (`SavedTerrain`), made again in `world` wearing `material`, what
  *  was written into it written again (`../../session/saved/read.ts`): a saved form its terrain
  *  refuses is refused before anything is made (`checkSavedTerrain`), as one read while the
- *  terrain module is off is (`declared.ts`). */
+ *  terrain module is off is (`saved/declared.ts`). */
 export function readTerrain(world: World, saved: SavedTerrain, material: Material) {
   checkSavedTerrain(saved)
   const { components, grain, quad, heights, layers, physicalMaterial, loadingRange } = saved
