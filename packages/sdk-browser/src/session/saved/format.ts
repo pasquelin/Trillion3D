@@ -60,8 +60,9 @@ export interface SavedTerrain {
   physicalMaterial?: TerrainPhysicalMaterial
   /** Each component's physical material, `null` for none; absent, none names one. */
   componentMaterials?: (TerrainPhysicalMaterial | null)[]
-  /** Metres; absent, infinite. */
-  loadingRange?: number
+  /** Metres; absent, infinite — as is `null`, which JSON wrote of an infinite range in saves made
+   *  before the field was left out. */
+  loadingRange?: number | null
   /** A terrain without collision; absent, it has one. */
   collision?: false
   /** The rank of the terrain's material in `materials`. */
