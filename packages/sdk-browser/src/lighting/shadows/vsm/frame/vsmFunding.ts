@@ -4,6 +4,7 @@ import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { castingCount, fullMapsFor, maskNeedsFor, sunMapsFor } from './vsmLightMaps.ts'
 import { ensureMasks, masksGrowth, sharedMaskSize } from './vsmMask.ts'
+import { denoiseGrowth } from '../denoise/denoisePass.ts'
 import { ledgerTentative } from '../../../../gpu/core/deviceLedger.ts'
 import { deviceWaiting, refusalNow } from '../../../../gpu/core/refusal.ts'
 import { vsmSetBytes } from './vsmBeside.ts'
@@ -19,20 +20,23 @@ const shadowedLights = (rt: WebgpuPagesRuntime) =>
 /**
  * WHAT THE VIRTUAL SHADOW MAPS ASK OF THE GPU BUDGET beside what they hold (`shadowHeldBytes`), at
  * a frame of `width` × `height`: their mask, made at that frame's size — a frame target, sized by
- * the frame —, or its growth to it, funded with the frame targets before the geometry and texture
- * pools (`fundFrameTargets`), the shadows first as the budget's split declares
- * (`splitMemoryBudget`). The set itself is drawn within the room at the first lit frame
- * (`vsmReserveBytes`) and grows back within it (`vsmRegrow.ts`); the lists
+ * the frame —, or its growth to it, and the growth of what the mask's denoise holds at that size
+ * (`denoiseGrowth`: its images at the mask's, its tile lists at the frame's), funded with the frame
+ * targets before the geometry and texture pools (`fundFrameTargets`), the shadows first as the
+ * budget's split declares (`splitMemoryBudget`). The set itself is drawn within the room at the
+ * first lit frame (`vsmReserveBytes`) and grows back within it (`vsmRegrow.ts`); the lists
  * grow within it too. While no light casts, nothing.
  */
 export function vsmAskedBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
   const { vsm } = rt.lights,
     casting = shadowedLights(rt)
   if (!casting) return 0
-  return masksGrowth(
-    vsm,
-    ...sharedMaskSize(rt, width, height),
-    maskNeedsFor(rt, frameLights(rt, 'reserve')),
+  const mask = sharedMaskSize(rt, width, height),
+    maskWidth = mask[0],
+    maskHeight = mask[1]
+  return (
+    masksGrowth(vsm, maskWidth, maskHeight, maskNeedsFor(rt, frameLights(rt, 'reserve'))) +
+    (vsm ? denoiseGrowth(vsm, maskWidth, maskHeight, width, height) : 0)
   )
 }
 

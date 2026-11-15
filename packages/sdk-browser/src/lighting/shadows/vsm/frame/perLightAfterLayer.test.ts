@@ -16,18 +16,27 @@ import { SHADOW_MAP_DEFAULTS_FOR_TEST } from '../denoise/denoise.fixture.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../projection/maskFormat.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { perLightAfterLayer, type MaskContributor } from './maskContributors.ts'
-import { releaseVsmDenoise, type DenoiseHolder } from '../denoise/denoisePass.ts'
+import {
+  denoiseGrowth,
+  denoiseHeldBytes,
+  releaseVsmDenoise,
+  type DenoiseHolder,
+} from '../denoise/denoisePass.ts'
+import { engineVsmBytes } from './vsmStats.ts'
+import type { EngineVsm } from './engineVsm.ts'
+import { madeBytesOf } from '../../../../gpu/core/textureBytes.ts'
+import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
+import { opened } from '../../../../gpu/core/frameRetire.fixture.ts'
 
 /** The mask's side, and the pixels the light reaches: all of them. */
 const SIZE = 16
 const RECT = [0, 0, SIZE, SIZE] as const
 const LIGHT = {} as VsmProjectionLight
 
-/** The kit's device and a per-light mask of two layers, as `ensureMask` makes one. */
-function perLightMask() {
-  const f = fakeDevice()
+/** The kit's device and a per-light mask of two layers, `side` × `side`, as `ensureMask` makes one. */
+function perLightMask(side = SIZE, f = fakeDevice()) {
   const texture = f.device.createTexture({
-    size: [SIZE, SIZE, 2],
+    size: [side, side, 2],
     format: PER_LIGHT_MASK_FORMAT,
     usage:
       GPUTextureUsage.STORAGE_BINDING |
@@ -73,26 +82,51 @@ test('no local pass, no denoise or no mask: the denoise takes no layer', () => {
   assert.equal(perLightAfterLayer(f.device, {}, undefined, denoise(2), []), undefined, 'no mask')
 })
 
-// What the denoise made for the shadow set it filters the masks of is the set's (`EngineVsm.denoise`), given back with it as
-// the set's other passes give theirs (`releaseVsmDenoise` in `destroyEngineVsm`): a session's close leaves none of it.
-test('what the denoise made for its set — its ring, its tile buffers, its scratch images — is given back with the set, each once', async () => {
-  const { f, mask } = perLightMask()
-  const held: DenoiseHolder = {}
+/** A set's denoise (`held`) that filtered a light's layer of a `side` × `side` mask, all of it, on
+ *  the kit's device `f` once its kernels compiled; what it has made so far (`made`). */
+async function filteredLayer(side = SIZE, f = fakeDevice(), held: DenoiseHolder = {}) {
+  const { mask } = perLightMask(side, f)
   const afterLayer = perLightAfterLayer(f.device, held, mask, denoise(2), [])!
-  const filter = () => afterLayer(f.device.createCommandEncoder(), LIGHT, mask.layers[1], RECT)
+  const filter = () =>
+    afterLayer(f.device.createCommandEncoder(), LIGHT, mask.layers[1], [0, 0, side, side])
   filter()
   await pipelinesSettled(f.device)
   filter()
-  const made = [...f.buffers, ...f.textures].filter(({ label }) =>
-    label?.startsWith(VSM_DENOISE_PASS),
-  )
-  assert.equal(made.length, 8, 'the ring, the five tile buffers and the two scratch images')
+  const made = () =>
+    [...f.buffers, ...f.textures].filter(({ label }) => label?.startsWith(VSM_DENOISE_PASS))
+  return { f, held, made }
+}
+
+// What the denoise made for the shadow set it filters the masks of is the set's (`EngineVsm.denoise`), given back with it as
+// the set's other passes give theirs (`releaseVsmDenoise` in `destroyEngineVsm`): a session's close leaves none of it. Retired,
+// as a resize retires the images it replaces: a frame that holds its submit for its slot still names them.
+test('what the denoise made for its set — its ring, its tile buffers, its scratch images — is given back with the set, each once, past the frame holding its submit', async () => {
+  const { f, held, made } = await filteredLayer()
+  const all = made()
+  assert.equal(all.length, 8, 'the ring, the five tile buffers and the two scratch images')
+  const holding = opened(f.device)
   releaseVsmDenoise(held)
   assert.equal(held.denoise, undefined, 'the set holds none')
   const times = (resource: object) => f.destroyed.filter((gone) => gone === resource).length
-  assert.deepEqual(
-    made.filter((resource) => times(resource) !== 1).map(({ label }) => label),
-    [],
-    'each destroyed once',
-  )
+  destroyRetired(f.device)
+  assert.deepEqual(all.map(times), Array(8).fill(0), 'the frame holding its submit names them')
+  destroyRetired(f.device, holding)
+  assert.deepEqual(all.map(times), Array(8).fill(1), 'its submit gone, each destroyed once')
+})
+
+// The bytes the denoise holds are the shadows' (`engineVsmBytes`, `shadowHeldBytes`), and a larger frame asks what making them
+// again there adds (`denoiseGrowth`, read by `vsmAskedBytes`): one count of what it makes, its images at the mask's size, its
+// tile lists past the 1024 tiles they start at (33 × 33 at 264 pixels a side).
+test('the denoise holds what it made, the set counts it, and a larger frame asks what filtering there adds, to the byte', async () => {
+  const { f, held, made } = await filteredLayer()
+  const before = denoiseHeldBytes(held)
+  assert.equal(before, madeBytesOf(made()), 'what it made, as the ledger counts it')
+  const set = { res: { bytes: 0 }, denoise: held.denoise } as unknown as EngineVsm
+  assert.equal(engineVsmBytes(set), before, "the set's count reads it")
+  assert.equal(denoiseGrowth(held, SIZE, SIZE, SIZE, SIZE), 0, 'at its own size, nothing')
+  const LARGE = 264
+  const asked = denoiseGrowth(held, LARGE, LARGE, LARGE, LARGE)
+  await filteredLayer(LARGE, f, held)
+  assert.ok(asked > 0)
+  assert.equal(denoiseHeldBytes(held) - before, asked, 'what filtering there added')
 })
