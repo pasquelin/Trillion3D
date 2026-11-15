@@ -2,34 +2,54 @@
  * THE WARM-UP OF THE CELL FILES HELD UNDER AN ACTOR. A file loaded while the actor drawn over its
  * HLOD 0 cell stands for it waits for its cell to show (`../../geometry/dag/worlds/worldHeld.ts`):
  * nothing of it is drawn, so the cut asks none of its pages, and its sources would show their root
- * cover in the image its cell swaps in, near the eye, till the views' requests come back. Meanwhile
- * each of its placements asks its geometry as an actor warming does (`hlodWarm.ts`): the pages of
- * its first `PREFETCH_BUNDLES` bundles past its root cover (`rootCover.ts`), the coarsest levels
- * first, ahead of the views' requests, the nearer their end the higher
- * (`../../geometry/residency/pageRequests.ts`, `prefetch`), for `HlodWarmup.frames` updates of the
- * streaming, asked again as they run out while it stays held. Nothing waits on it: the cell swaps
- * in as its load allows (`../../geometry/dag/worlds/worldFollow.ts`). Off with the warm-up's
- * geometry (`hlodWarmup`, `hlodWarmupGeometry`, of no frame).
+ * cover in the image its cell swaps in, near the eye, till the views' requests come back.
  *
- * Cost: per image, one walk of the files held and their placements; per placement asked, its page
- * list, made once per primitive's pages.
+ * Meanwhile, each image (`warmHeldFiles`), its placements ask their geometry as a warming actor
+ * does (`hlodWarm.ts`), seen and bounded as it is: only those whose world box the drawn view's
+ * frustum meets (`hlodWarmView.ts`) — a held file is wished, so it lies within its main grid's
+ * loading range —, nearest first, a primitive once, through its nearest placement — every
+ * placement of a primitive reads the same records, so the same streaming pages —: the pages of its
+ * first `PREFETCH_BUNDLES` bundles past its root cover (`hlodWarmBundles.ts`, `rootCover.ts`), the
+ * coarsest levels first, ahead of the views' requests, for `HlodWarmup.frames` updates of the
+ * streaming (`../../geometry/residency/pageRequests.ts`, `prefetch`), asked again once that ask is
+ * spent while it stays held. An image asks at most `PREFETCH_BUNDLES` bundles, what one warming
+ * actor asks, in one ask; a primitive that does not fit asks at a next image. Nothing waits on it:
+ * the cell swaps in as its load allows (`../../geometry/dag/worlds/worldFollow.ts`). Off with the
+ * warm-up's geometry (`hlodWarmup`, `hlodWarmupGeometry`, of no frame).
+ *
+ * Cost, while a file is held: per image, a box test per placement held whose primitive is not
+ * asking, a sort of the primitives seen, and one page list asked; at a still view, where no file
+ * is held, none.
  */
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
+import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
+import { rootWorldBox } from '../../geometry/selection/rootWorld.ts'
 import { settingsOf } from './hlodWarm.ts'
-import { firstBundles } from './hlodWarmBundles.ts'
+import { PREFETCH_BUNDLES, firstBundles } from './hlodWarmBundles.ts'
+import { createViewPixels, type ViewPixels } from './hlodWarmView.ts'
 import { rootBundles } from './rootCover.ts'
 
-/** Per primitive's pages, the ranks a held placement of it asks (`warmRanks`). */
-const ranksOf = new WeakMap<readonly PageRec[], readonly number[]>()
-/** Per placement's root, the main image it last asked at. */
-const askedAt = new WeakMap<object, number>()
+type Pages = readonly PageRec[]
+/** What a held placement of a primitive asks: its ranks, and the bundles they lie in. */
+type Warm = { ranks: readonly number[]; bundles: number }
+/** A primitive seen this image: its pages, its nearest placement held and how far that one lies. */
+type Seen = { pages: Pages; w: number; distance: number }
+/** A runtime's drawn view, and the primitives seen this image. */
+type Held = { view: ViewPixels; seen: Map<Pages, Seen> }
 
-/** The ranks of a primitive's `pages` a held placement asks: those of its first bundles past its
- *  root cover — the bundles holding a root (`rootBundles`) — (`firstBundles`), the coarsest levels
- *  first; made once per pages. */
-function warmRanks(pages: readonly PageRec[]) {
-  const known = ranksOf.get(pages)
+/** Per primitive's pages, what a held placement of it asks (`warmOf`), and its last ask: spent
+ *  once its `left` is 0. */
+const warms = new WeakMap<Pages, Warm>()
+const asks = new WeakMap<Pages, { readonly left: number }>()
+/** Per runtime, its held files' warm-up. */
+const helds = new WeakMap<object, Held>()
+
+/** What a held placement of the primitive of `pages` asks: the ranks of its first bundles past its
+ *  root cover — the bundles holding a root (`rootBundles`) —, the coarsest levels first
+ *  (`firstBundles`), and how many bundles they lie in; made once per pages. */
+function warmOf(pages: Pages) {
+  const known = warms.get(pages)
   if (known) return known
   const covered = rootBundles(pages)
   const past = pages.flatMap((page, rank) =>
@@ -37,31 +57,71 @@ function warmRanks(pages: readonly PageRec[]) {
   )
   past.sort((a, b) => (pages[b].level ?? 0) - (pages[a].level ?? 0))
   const ranks = firstBundles(past, (rank) => pages[rank].streamUrl)
-  ranksOf.set(pages, ranks)
-  return ranks
+  const warm = { ranks, bundles: new Set(ranks.map((rank) => pages[rank].streamUrl)).size }
+  warms.set(pages, warm)
+  return warm
 }
 
-/** Each placement of `rt`'s cut held under an actor (`WorldCells.heldPlacements`) asks its
- *  geometry (`warmRanks`), once every `HlodWarmup.frames` main images, for as many updates of the
- *  streaming; none while the warm-up asks no geometry, or for a cut that packs no world DAG. */
+/** The primitives of `world`'s placements held that ask now — no ask of theirs running, pages
+ *  past their root cover to ask — whose world box the drawn view sees, each at its nearest such
+ *  placement, nearest first. */
+function seenHeld(
+  rt: WebgpuPagesRuntime,
+  world: Pick<WorldCells, 'heldPlacements'>,
+  { view, seen }: Held,
+) {
+  const roots = rt.layout.selectionRoots
+  let looked = false
+  seen.clear()
+  world.heldPlacements((w) => {
+    const root = roots[w]
+    if (root?.packedBase === undefined || (asks.get(root.pages)?.left ?? 0) > 0) return
+    const box = rootWorldBox(root)
+    if (!box || !warmOf(root.pages).ranks.length) return
+    if (!looked) view.seeView()
+    looked = true
+    if (!(view.pixelsOf(box) > 0)) return
+    const distance = view.distanceTo(box),
+      known = seen.get(root.pages)
+    if (!known) seen.set(root.pages, { pages: root.pages, w, distance })
+    else if (distance < known.distance) {
+      known.w = w
+      known.distance = distance
+    }
+  })
+  return [...seen.values()].sort((a, b) => a.distance - b.distance)
+}
+
+/** The primitives `seen`, nearest first, ask their pages through the placement each was seen at,
+ *  as many as their bundles fit in `PREFETCH_BUNDLES`, in one ask of `frames` updates. */
+function askNearest(rt: WebgpuPagesRuntime, seen: readonly Seen[], frames: number) {
+  const roots = rt.layout.selectionRoots,
+    pages: number[] = [],
+    asking: Pages[] = []
+  let bundles = 0
+  for (const { pages: own, w } of seen) {
+    const warm = warmOf(own)
+    if (bundles + warm.bundles > PREFETCH_BUNDLES) continue
+    bundles += warm.bundles
+    const base = roots[w].packedBase!
+    for (const rank of warm.ranks) pages.push(base + rank)
+    asking.push(own)
+  }
+  if (!pages.length) return
+  const ask = rt.services.residency.prefetch(pages, frames)
+  for (const own of asking) asks.set(own, ask)
+}
+
+/** The placements of `rt`'s cut held under an actor (`WorldCells.heldPlacements`) that the drawn
+ *  view sees ask their geometry, nearest first, `PREFETCH_BUNDLES` bundles an image at most; none
+ *  while the warm-up asks no geometry, or for a cut that packs no world DAG. */
 export function warmHeldFiles(rt: WebgpuPagesRuntime) {
   const world = rt.run.gpuSelection?.world
   if (!world) return
   const { enabled, frames, geometry } = settingsOf(rt)
   if (!enabled || frames === 0 || !geometry) return
-  const now = rt.views.mainImages,
-    roots = rt.layout.selectionRoots,
-    { residency } = rt.services
-  world.heldPlacements((w) => {
-    const root = roots[w]
-    const base = root?.packedBase
-    if (!root || base === undefined || (askedAt.get(root) ?? -frames) + frames > now) return
-    askedAt.set(root, now)
-    const ranks = warmRanks(root.pages)
-    if (ranks.length)
-      residency.prefetch(
-        ranks.map((rank) => base + rank),
-        frames,
-      )
-  })
+  let held = helds.get(rt)
+  if (!held) helds.set(rt, (held = { view: createViewPixels(rt), seen: new Map() }))
+  const seen = seenHeld(rt, world, held)
+  if (seen.length) askNearest(rt, seen, frames)
 }
