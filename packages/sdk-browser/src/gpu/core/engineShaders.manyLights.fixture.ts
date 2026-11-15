@@ -3,43 +3,43 @@
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { TILE_CLASSES } from '../../lighting/deferred/tileClass.ts'
-import { clearResolvedWgsl } from '../../lighting/manyLightsSampled/clearResolvedWgsl.ts'
-import { filterHashWgsl, hashWgsl } from '../../lighting/manyLightsSampled/hashWgsl.ts'
-import { TILE_OVERLAY_WGSL } from '../../lighting/manyLightsSampled/debug/tileOverlay.ts'
-import { castersWgsl } from '../../lighting/manyLightsSampled/debug/casters/castersWgsl.ts'
-import { castersHairWgsl } from '../../lighting/manyLightsSampled/debug/casters/castersHairWgsl.ts'
-import { VISUALIZE_WGSL } from '../../lighting/manyLightsSampled/debug/visualizeWgsl.ts'
-import { clearSamplesWgsl, samplingWgsl } from '../../lighting/manyLightsSampled/samplingWgsl.ts'
-import { compactArgsWgsl, compactWgsl } from '../../lighting/manyLightsSampled/compactWgsl.ts'
-import { softwareTraceWgsl } from '../../lighting/manyLightsSampled/softwareTraceWgsl.ts'
+import { clearResolvedWgsl } from '../../modules/sampledLights/clearResolvedWgsl.ts'
+import { filterHashWgsl, hashWgsl } from '../../modules/sampledLights/hashWgsl.ts'
+import { TILE_OVERLAY_WGSL } from '../../modules/sampledLights/debug/tileOverlay.ts'
+import { castersWgsl } from '../../modules/sampledLights/debug/casters/castersWgsl.ts'
+import { castersHairWgsl } from '../../modules/sampledLights/debug/casters/castersHairWgsl.ts'
+import { VISUALIZE_WGSL } from '../../modules/sampledLights/debug/visualizeWgsl.ts'
+import { clearSamplesWgsl, samplingWgsl } from '../../modules/sampledLights/samplingWgsl.ts'
+import { compactArgsWgsl, compactWgsl } from '../../modules/sampledLights/compactWgsl.ts'
+import { softwareTraceWgsl } from '../../modules/sampledLights/softwareTraceWgsl.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmSampleMarkingWgsl } from '../../lighting/lightSampling/vsmSampleMarkingWgsl.ts'
-import { frontLightWgsl } from '../../lighting/manyLightsSampled/frontLightWgsl.ts'
+import { frontLightWgsl } from '../../modules/sampledLights/frontLightWgsl.ts'
 import { injectProgram } from '../../lighting/translucency/injectWgsl.ts'
-import { volumeHashText, volumeSampleText } from '../../lighting/manyLightsSampled/volumeText.ts'
+import { volumeHashText, volumeSampleText } from '../../modules/sampledLights/volumeText.ts'
 import { hairLightPassWgsl } from '../../hair/hairLightWgsl.ts'
-import { hairSurfaceTraceWgsl } from '../../lighting/manyLightsSampled/hairSurfaceTraceWgsl.ts'
-import { hairMaskWgsl, hairSampleWgsl } from '../../lighting/manyLightsSampled/hairWgsl.ts'
-import { powerDeltaWgsl } from '../../lighting/manyLightsSampled/powerDeltaWgsl.ts'
-import { spatialWgsl } from '../../lighting/manyLightsSampled/spatialWgsl.ts'
-import { temporalWgsl } from '../../lighting/manyLightsSampled/temporalWgsl.ts'
+import { hairSurfaceTraceWgsl } from '../../modules/sampledLights/hairSurfaceTraceWgsl.ts'
+import { hairMaskWgsl, hairSampleWgsl } from '../../modules/sampledLights/hairWgsl.ts'
+import { powerDeltaWgsl } from '../../modules/sampledLights/powerDeltaWgsl.ts'
+import { spatialWgsl } from '../../modules/sampledLights/spatialWgsl.ts'
+import { temporalWgsl } from '../../modules/sampledLights/temporalWgsl.ts'
 import {
   costWgsl,
   HEATMAP_WGSL,
-} from '../../lighting/manyLightsSampled/debug/complexity/costWgsl.ts'
-import { replayWgsl } from '../../lighting/manyLightsSampled/debug/complexity/replayWgsl.ts'
-import { shadingWgsl } from '../../lighting/manyLightsSampled/shadingWgsl.ts'
-import { vsmTraceSamplesWgsl } from '../../lighting/manyLightsSampled/vsmTraceWgsl.ts'
-import { screenTraceWgsl } from '../../lighting/manyLightsSampled/screenTraceWgsl.ts'
+} from '../../modules/sampledLights/debug/complexity/costWgsl.ts'
+import { replayWgsl } from '../../modules/sampledLights/debug/complexity/replayWgsl.ts'
+import { shadingWgsl } from '../../modules/sampledLights/shadingWgsl.ts'
+import { vsmTraceSamplesWgsl } from '../../modules/sampledLights/vsmTraceWgsl.ts'
+import { screenTraceWgsl } from '../../modules/sampledLights/screenTraceWgsl.ts'
 import {
   frontTileArgsWgsl,
   frontTileListWgsl,
-} from '../../lighting/manyLightsSampled/frontTilesWgsl.ts'
+} from '../../modules/sampledLights/frontTilesWgsl.ts'
 import {
   tileArgsWgsl,
   tileBitmaskWgsl,
   tileListsWgsl,
-} from '../../lighting/manyLightsSampled/tileWgsl.ts'
+} from '../../modules/sampledLights/tileWgsl.ts'
 
 export const SAMPLED_LIGHTS_SHADERS: Record<string, string> = {
   SAMPLED_TILE_BITS: tileBitmaskWgsl(),

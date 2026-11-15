@@ -21,7 +21,7 @@ import { dispatchCubes } from '../../gpu/dispatch/grid.ts'
 import type { VoxelBuffers } from './voxelGpu.ts'
 import { encodeStatic } from './staticPass.ts'
 import { encodeVoxels, type VoxelGraphPass } from './voxelPasses.ts'
-import type { SampledVolumeBinding } from '../manyLightsSampled/volume.ts'
+import type { SampledVolumeBinding } from '../../modules/sampledLights/volume.ts'
 import type { SceneRays } from '../surfaceCache/lighting/surfaceLighting.ts'
 import { encodeFogTraced, type FogTracedKernel } from './tracedPass.ts'
 

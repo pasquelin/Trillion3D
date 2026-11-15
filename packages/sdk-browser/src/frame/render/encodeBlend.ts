@@ -1,5 +1,5 @@
 import { beginTranslucencyScale } from '../../blend/reducedView.ts'
-import { drawsFrontBeforeSampledMarking } from '../../lighting/manyLightsSampled/frame.ts'
+import { drawsFrontBeforeSampledMarking } from '../../modules/sampledLights/frame.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { countBlendDraws, drawBlendPass, encodeHoldout } from '../../blend/draw.ts'
 import { writeBlendView } from '../../blend/uniforms.ts'

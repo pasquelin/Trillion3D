@@ -2,9 +2,9 @@ import { disposePlanarReflections } from '../render/encodePlanarReflection.ts'
 import { disposeTiming } from '../prepare/timing.ts'
 import { disposeSkyMeshes } from '../render/encodeSkyMeshes.ts'
 import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
-import { disposeSampledLights } from '../../lighting/manyLightsSampled/frame.ts'
-import { disposeSampledVolumes } from '../../lighting/manyLightsSampled/volumeFrame.ts'
-import { disposeSampledHair } from '../../lighting/manyLightsSampled/hairFrame.ts'
+import { disposeSampledLights } from '../../modules/sampledLights/frame.ts'
+import { disposeSampledVolumes } from '../../modules/sampledLights/volumeFrame.ts'
+import { disposeSampledHair } from '../../modules/sampledLights/hairFrame.ts'
 import { DEFORMATION_PASS } from '../../deformation/labels/engine.ts'
 import { releaseLightProfiles } from '../../lighting/lightProfile/frame.ts'
 import { releaseRectLightAtlas } from '../../lighting/rectLightAtlas/frame.ts'
@@ -42,7 +42,7 @@ import { releaseParticles } from '../../modules/particles/gpu/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
 import type { TextureFrameMetrics } from '../../../../sdk-core/src/texture/metricsContracts.ts'
-import { slotMetric } from '../slots/run.ts'
+import { releaseSlotsHeld, slotMetric } from '../slots/run.ts'
 import { SLOT_METRIC_KEYS } from '../slots/passSlot.ts'
 import { toneTableMetrics } from '../../lighting/toneLut.ts'
 import { vsmFrameMetrics } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
@@ -69,7 +69,7 @@ import { disposeVolumetricLightmap } from '../../lighting/volumetricLightmap/fra
 import { disposeVolumetricLightmapVisualize } from '../../lighting/volumetricLightmap/visualize.ts'
 import { disposeSkyModule } from '../render/encodeCloudsSky.ts'
 import { releaseUnlitLights } from '../render/captureLights.ts'
-import { disposeSampledDebug } from '../../lighting/manyLightsSampled/debug/frame.ts'
+import { disposeSampledDebug } from '../../modules/sampledLights/debug/frame.ts'
 import { disposeSceneDebug } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { restFrameRecords } from '../frameRecord.ts'
@@ -442,6 +442,8 @@ export function disposeWebgpuPages(rt: WebgpuPagesRuntime) {
       },
       ({ capture }) => capture.surfaceCapture?.dispose(),
       disposeLighting,
+      // What the pass slots' code holds of the session itself, its views' given back above.
+      releaseSlotsHeld,
       ({ gpu }) => {
         const { cache } = gpu
         gpu.cache = undefined

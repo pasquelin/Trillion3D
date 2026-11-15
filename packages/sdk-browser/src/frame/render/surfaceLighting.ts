@@ -60,7 +60,7 @@ import { encodeClusterStats } from '../../lighting/shadows/vsm/debug/clusterStat
 import { encodeClipmapVirtualSpace } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import { encodeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { encodeSceneDebug } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
-import { encodeSampledDebug } from '../../lighting/manyLightsSampled/debug/frame.ts'
+import { encodeSampledDebug } from '../../modules/sampledLights/debug/frame.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
 import {
   bindBlend,
@@ -87,7 +87,7 @@ import {
   encodeLightPower,
   encodeSampledFront,
   encodeSampledLights,
-} from '../../lighting/manyLightsSampled/frame.ts'
+} from '../../modules/sampledLights/frame.ts'
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
 import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
