@@ -11,7 +11,7 @@
 // histories' residue under one display step each — to the bit for a pass that keeps no history.
 // The two worlds draw each image from the same sequences, or the proof fails where they part. The
 // chart is sound: its mark shows where it rests (`signatureShown`); its motion sweeps a wake; every
-// world holds. No picture reaches the disk unless asked: on failure, the worst image, its twin's
+// world holds, and not before its pass forgot the motion: a view held sooner keeps what it held. No picture reaches the disk unless asked: on failure, the worst image, its twin's
 // and their difference eight times over; the contact sheets of the cases
 // `TRILLION3D_GHOST_SHEETS` names (`sheetFiles.ts`), and the run's last line their count and bytes —
 // both in `.mesure/out/ghost/<id>/<regime>/`.
@@ -79,6 +79,11 @@ function failuresOf(read: GhostReading) {
     if (played.parted)
       failures.push(`${name}: the moved world and its twin parted at ${played.parted}`)
     if (!played.startHeld || !played.holds) failures.push(`${name}: the view never held`)
+    // A view held before its pass forgot the motion shows what it held then for good.
+    else if (played.heldAfter < played.forget)
+      failures.push(
+        `${name}: the view held ${played.heldAfter} images after the stop, before its pass forgets in ${played.forget}`,
+      )
     if (played.wakePixels === 0) failures.push(`${name}: the motion swept no wake`)
     for (const { at, left, over } of [...played.moving, ...played.after])
       for (const [age, pixels] of Object.entries(over))
