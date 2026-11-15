@@ -11,7 +11,6 @@ import {
   DISTANCE_FIELD_KERNEL_WORKGROUP,
 } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 
 /**
  * THE COMPILER'S DISTANCE-FIELD KERNEL ON THE PAGE'S DEVICE (`asset-compiler-rust/src/distance_field/gpu.rs`, whose batches this follows):
@@ -46,9 +45,21 @@ async function pipelineOf(device: GPUDevice) {
   return pipeline
 }
 
-/** The kernel's pipeline, made once a device (`oncePerDevice`, a refused compile made again by the next asker): asked with what no
- *  frame waits for where meshes made at run time get fields (`startVoxelKernel`), else by the first build. */
-const programOf = oncePerDevice(pipelineOf)
+/** The pipelines asked, one a device, compiled once: a refusal is the device's answer, never asked again at each image that starts
+ *  what no frame waits for. */
+const pipelines = new WeakMap<GPUDevice, Promise<GPUComputePipeline>>()
+
+/** The kernel's pipeline on `device`, asked the first time: ahead, with what no frame waits for where meshes made at run time get
+ *  fields (`startVoxelKernel`), else by the first build. A refusal asked ahead is no unhandled rejection: each build that awaits it
+ *  says it (`runtimeFields.ts`). */
+function programOf(device: GPUDevice) {
+  let pipeline = pipelines.get(device)
+  if (!pipeline) {
+    pipelines.set(device, (pipeline = pipelineOf(device)))
+    pipeline.catch(() => undefined)
+  }
+  return pipeline
+}
 
 /** The kernel's pipeline on `device` asked ahead, no frame waiting for it: the first build finds it made
  *  (`../frame.ts` `startDistanceFieldPrograms`). */
