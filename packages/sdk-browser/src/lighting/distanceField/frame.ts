@@ -6,6 +6,7 @@ import {
   resolveSettingsInto,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
+import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import {
   readCutSetting,
   viewDistanceFactor,
@@ -48,6 +49,8 @@ import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevisi
 export interface DistanceFieldFrameState {
   readonly scene: DistanceFieldScene
   readonly settings: GlobalDistanceFieldSettings
+  /** Whether meshes cut at run time get fields built this image (`buildsRuntimeFields`). */
+  buildsRuntime: boolean
   /** The reflections' settings of the context, which say whether rays are marched through the field. */
   readonly reflections: ReturnType<typeof createReflectionSettingsReader>
   /** The clock of the last image, milliseconds. */
@@ -74,11 +77,19 @@ const LONGEST_STEP = 0.1
 export const imageStep = (now: number, before: number) =>
   clamp((now - before) / 1000, 0, LONGEST_STEP)
 
-/** Whether `runtimeMeshDistanceFields` is on and the cut holds a mesh cut at run time whose triangles are known (`Primitive.rayTracing`). */
+/** Whether a mesh cut at run time gets a field built: `runtimeMeshDistanceFields` is on and a pass traces the scene — the switch the
+ *  reflections' scene stage and the screen probes' scene traces share (`screenProbeSceneTraces`) —: where nothing marches the fields,
+ *  none is built for a mesh made by code. */
+export const buildsRuntimeFields = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  !!resolveSetting(
+    GLOBAL_DISTANCE_FIELD_RULES.runtimeMeshDistanceFields,
+    rt.context.runtimeMeshDistanceFields,
+  ) && !!readScreenProbeSetting(rt, 'screenProbeSceneTraces')
+
+/** Whether meshes cut at run time get fields built (`buildsRuntimeFields`) and the cut holds one whose triangles are known (`Primitive.rayTracing`). */
 function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) {
-  const rule = GLOBAL_DISTANCE_FIELD_RULES.runtimeMeshDistanceFields
-  if (!resolveSetting(rule, rt.context.runtimeMeshDistanceFields)) return false
-  // Read until the state exists, then no more: only while the setting is on and nothing runtime is in the cut yet.
+  if (!buildsRuntimeFields(rt)) return false
+  // Read until the state exists, then no more: only while the fields are built and nothing runtime is in the cut yet.
   return rt.layout.selectionRoots.some((root) => root.runtime && root.rayTracing)
 }
 
@@ -96,7 +107,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const fields = rt.context.distanceFields
   const state: DistanceFieldFrameState = {
     scene: createDistanceFieldScene(device, fields ?? [], (root) =>
-      state.settings.runtimeMeshDistanceFields
+      state.buildsRuntime
         ? (state.runtime ??= createRuntimeFields(
             (signal) => createVoxelKernel(device, state.pace, signal),
             fieldTasks,
@@ -105,6 +116,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
         : undefined,
     ),
     settings: {} as GlobalDistanceFieldSettings,
+    buildsRuntime: false,
     reflections: createReflectionSettingsReader(),
     time: imageTimeMs(rt),
     skyLight: undefined,
@@ -137,6 +149,7 @@ export function encodeDistanceFields(
   const delta = imageStep(now, state.time)
   state.time = now
   resolveSettingsInto(GLOBAL_DISTANCE_FIELD_RULES, rt.context, state.settings)
+  state.buildsRuntime = buildsRuntimeFields(rt)
   // Rays marched through the field (the reflections' scene stage, and the passes that read the surface cache: the
   // cache's own lighting, the probes' traces) ask it the sizes of a march, and its pages flagged; a pass that reads
   // the surface cache asks for the object grid beside it (`demandSurfaceCache`, set by the last image, reset by the
@@ -160,7 +173,7 @@ export function encodeDistanceFields(
       world: rt.run.gpuSelection?.world,
       moving: state.moving,
       // A placement cut at run time is read again when a field was built for one, or the setting changed.
-      epoch: (state.runtime?.version ?? 0) * 2 + Number(state.settings.runtimeMeshDistanceFields),
+      epoch: (state.runtime?.version ?? 0) * 2 + Number(state.buildsRuntime),
       revision: rootsRevision(),
       writtenRank,
       origin,
