@@ -1,0 +1,8 @@
+/**
+ * The charts (`chart.ts`), in the order the site's Debug section shows them: the site reads this
+ * array, never the folder. A chart added is listed here.
+ */
+import type { Chart } from './chart.ts'
+import { temporalResolve } from './temporal-resolve.ts'
+
+export const CHARTS: readonly Chart[] = [temporalResolve]

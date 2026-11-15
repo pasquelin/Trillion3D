@@ -1,0 +1,80 @@
+/**
+ * A CHART (#1598): a small world made by code for one problem, whose right image is known — what a
+ * person checks by eye in the site's Debug section, and what an engine proof (`proof`) holds,
+ * failing if the problem comes back. Generic by construction: no asset, no scene of the bench, the
+ * world built through the public families a page imports (`ChartEngine`), handed in. A chart module
+ * imports only `packages/*` and `bench/kit/*`, no Node module and no DOM global: the site's page
+ * and the Node bench run it as it is (`charts.test.ts` holds it). The site reads the charts from
+ * `index.ts`, in its order, never from the folder.
+ */
+import type * as Engine from '../../../packages/sdk-browser/src/index.ts'
+import type { ControlSpec, Value } from '../controls.ts'
+
+/** A point, an offset or a size of the world, in metres. */
+export type Vec3 = readonly [number, number, number]
+
+/** The engine families a chart builds its world with, as the page imports them. */
+export type ChartEngine = Pick<typeof Engine, 'geometry' | 'light' | 'material' | 'math' | 'object'>
+
+/** The world a chart dresses. */
+export type ChartWorld = Engine.World
+
+/** A chart's world at one instant: where its mover stands, where its camera stands and looks at. */
+export interface ChartPose {
+  readonly mover: Vec3
+  readonly eye: Vec3
+  readonly target: Vec3
+}
+
+/** A motion: the pose `t` seconds after it began, a pure function of `t` — the same pose at every
+ *  call —, still at its last pose from `seconds` on. */
+export interface ChartMotion {
+  readonly seconds: number
+  at(t: number): ChartPose
+}
+
+/** A box of the world, by its centre and its half sizes: a part whose place on the screen a proof
+ *  reads. */
+export interface ChartBox {
+  readonly centre: Vec3
+  readonly half: Vec3
+}
+
+/** What a chart's `dress` hands back: what a page and a proof both need to replay it. */
+export interface Dressed {
+  /** The motions, by the name the `motion` control gives; all end on one pose. */
+  readonly motions: Readonly<Record<string, ChartMotion>>
+  /** The camera's vertical field, in degrees, `place` sets. */
+  readonly fov: number
+  /** The mover's signature, a weight per display channel (red, green, blue): the measure
+   *  `dot(rgb, signature)` is what the pass under test would smear of the mover and noise would
+   *  not — its hue, or its darkness —, zero on the room's neutral grey. */
+  readonly signature: Vec3
+  /** Writes `pose` into the world: the mover's place, the camera's eye and aim. */
+  place(pose: ChartPose): void
+  /** The boxes whose image a motion moves at `pose` — the mover's first, then what it lights or
+   *  shades, a foreground a moving camera sweeps: the wake is the screen they swept and left. */
+  boxes(pose: ChartPose): readonly ChartBox[]
+  /** Told the controls' values, and the key that changed (none at the start: every value). */
+  onChange(values: Readonly<Record<string, Value>>, key?: string): void
+}
+
+/** A chart, as the site's Debug section lists it. Its words are English; the site translates
+ *  `title`, `shows`, `right` and each control's key. */
+export interface Chart {
+  /** Kebab case, stable: the page's address and the key of its words. Its module is `<id>.ts`. */
+  readonly id: string
+  readonly title: string
+  /** What the chart exercises. */
+  readonly shows: string
+  /** What a right image is, in one or two sentences a person can check by eye. */
+  readonly right: string
+  /** The repository path of the engine proof that holds it. */
+  readonly proof: string
+  /** Its settings panel (`../controls.ts`). */
+  readonly controls?: Readonly<Record<string, ControlSpec>>
+  /** Whether the stats panel opens with the page. */
+  readonly stats?: boolean
+  /** Builds the chart's content in `world` with the families of `engine`. */
+  dress(world: ChartWorld, engine: ChartEngine): Dressed
+}
