@@ -53,10 +53,10 @@ const slab = (x0: number, x1: number, z0: number, z1: number): ChartBox => ({
 })
 
 /** The places of the mirror where its rays leave the screen, by name, at rest — what the
- *  reflections' proofs read for black (`tests/gpu/ghost/mirrorBlack.ts`): the strip between the
+ *  reflections' proofs read for black (`GhostDressed.mirrorPlaces`): the strip between the
  *  block and its reflection, which shows the block's underside; the floor at the pillar's foot,
  *  which shows its sides; the floor's near corners, which show what lies past the screen's edges. */
-export const MIRROR_PLACES: Readonly<Record<string, ChartBox>> = {
+const MIRROR_PLACES: Readonly<Record<string, ChartBox>> = {
   underBlock: {
     centre: [REST.mover[0], MAT[1], REST.mover[2]],
     half: [BLOCK[0], REST.mover[1] - MAT[1], BLOCK[2]],
@@ -103,7 +103,7 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
       keepFrom(block, { shadow: true })
       const standing = pillar(engine, PILLAR_AT)
       world.scene.add(metal, block, standing.node)
-      return ghostDressed(world, block, {
+      const walked = ghostDressed(world, block, {
         rest: REST,
         from: BLOCK_FROM,
         signature: [-0.5, -0.5, 1],
@@ -118,6 +118,7 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
           mark: colourMark(glow, 'emissive', BLUE),
         },
       })
+      return { ...walked, mirrorPlaces: MIRROR_PLACES }
     },
   }
 }

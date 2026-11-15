@@ -107,6 +107,10 @@ export interface GhostDressed extends Dressed {
   /** Where the mover's signature shows at rest, which its proof finds it at (the chart's
    *  soundness); its boxes at rest where left out. */
   readonly showsAt?: readonly ChartBox[]
+  /** The places of its mirror, by name, where the reflections' rays leave the screen at rest, which
+   *  its proof reads for black against the engine's reference (`tests/gpu/ghost/mirrorBlack.ts`);
+   *  none for a chart without a mirror. */
+  readonly mirrorPlaces?: Readonly<Record<string, ChartBox>>
 }
 
 /** Whether `dressed` is a ghost chart's: it walks motions. */
