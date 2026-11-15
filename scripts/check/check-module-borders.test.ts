@@ -202,8 +202,8 @@ test('a module’s index.ts is read by the public indexes, the tests and the too
 // Behaviour: a build generator writes product files: it reads a kit for its fixtures alone, and a
 // product value through an engine.ts door, which the production gates read.
 test('a build generator reads a kit for its fixtures alone', () => {
-  const kit = (names: string) =>
-    `import { ${names} } from '../../packages/sdk-core/src/physics/kit.fixture.ts'\n`
+  const kitPath = '../../packages/sdk-core/src/physics/kit.fixture.ts'
+  const kit = (names: string) => `import { ${names} } from '${kitPath}'\n`
   assert.deepEqual(
     crossingsOf({
       [`${CORE}kit.fixture.ts`]:
@@ -213,8 +213,10 @@ test('a build generator reads a kit for its fixtures alone', () => {
       'scripts/build/b.ts': kit('rig, SIZE'),
       'scripts/build/c.test.ts': kit('SIZE'),
       'scripts/check/d.ts': kit('SIZE'),
+      'scripts/build/e.ts': `export { SIZE } from '${kitPath}'\n`,
+      'scripts/build/f.ts': `export * from '${kitPath}'\n`,
     }),
-    [`scripts/build/b.ts:1 ${CORE}kit.fixture.ts`],
+    ['b', 'e', 'f'].map((name) => `scripts/build/${name}.ts:1 ${CORE}kit.fixture.ts`),
   )
 })
 
