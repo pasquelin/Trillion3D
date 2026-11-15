@@ -4,7 +4,9 @@
 // delay and shown again — ends each phase as it began it: the session ledger's bytes and
 // allocations, the device's live buffers, textures and query sets, an empty retire list, what the
 // program keeps (its heap's objects and the bytes behind its array buffers) grown by no cycle past
-// its noise; and the play's last turn draws no slower than its first. Each phase is read after a
+// its noise, nothing a closed session's teardown forgot for its close's sweep to destroy — the
+// hidden phase closes one each cycle (`GpuDeviceLedger.forgotten`) —; and the play's last turn
+// draws no slower than its first. Each phase is read after a
 // warm-up of its own (the play's two turns of the loop, six cycles of edits, one resize, one hide),
 // so what grows once to its steady size is in its start. The JIT is held still while it reads
 // (`holdJitStill`): what grows then is what the program keeps.
@@ -83,7 +85,7 @@ function told({ phases, p95, turns, hidden, widths, mutant }: Soak) {
         cyclesLive: cycles.map(({ live }) => live - total(start)),
         cyclesHeap: cycles.map(({ heap }) => heap - base.heap),
         cyclesRoots: cycles.map(({ roots }) => roots),
-        reached: end.reached,
+        ...{ reached: end.reached, forgotten: end.forgotten },
         ...{ bytes: end.bytes - start.bytes, allocations: end.allocations - start.allocations },
         ...{ kinds: moved(start.kinds, end.kinds), labels: moved(start.labels, end.labels) },
         ...{ live: total(start), backlog: end.backlog },
@@ -119,6 +121,9 @@ function assertSteady(phase: Phase) {
     `${name}: a session's encoder orphaned`,
   )
   assert.deepEqual(end.reached, {}, `${name}: destroyed, still reached once the collector ran`)
+  // A session closed — each of the hidden phase's cycles closes one —: its teardown forgot nothing
+  // its close's sweep then destroyed, which the live counts above never see.
+  assert.deepEqual(end.forgotten, {}, `${name}: forgotten by a closed session's teardown`)
   const grown = grownByCycle(phase.cycles)
   const bound = phaseBound(phase)
   assert.ok(
