@@ -37,17 +37,21 @@ function swapIn(resources: DagResources, variant: Variant) {
  */
 export function followCutCopies(resources: DagResources, records: GPUBuffer, ready: () => boolean) {
   const variant = variants.get(resources)
-  if (variant) {
-    variant.records = records
-    if (!variant.running) {
-      if (variant.made && ready()) swapIn(resources, variant)
-      return
-    }
-    if (resources.group.copies === records) return
-    resources.group.copies = records
-    rebindCut(resources)
+  if (!variant) return makeVariant(resources, records, ready)
+  variant.records = records
+  if (!variant.running) {
+    if (variant.made && ready()) swapIn(resources, variant)
     return
   }
+  if (resources.group.copies === records) return
+  resources.group.copies = records
+  rebindCut(resources)
+}
+
+/** The cut's variant for copies made over `records`, once a cut (`followCutCopies`), and swapped in
+ *  once made where `ready`. A function of its own: the closures it hands capture its arguments,
+ *  whose context a function makes at each call — `followCutCopies` would make one an image. */
+function makeVariant(resources: DagResources, records: GPUBuffer, ready: () => boolean) {
   const made: Variant = { running: false, records }
   variants.set(resources, made)
   const { device, frames, clipPlane } = resources
