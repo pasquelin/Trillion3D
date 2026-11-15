@@ -1,9 +1,9 @@
-import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
-import type { DecalBlend } from '../../../sdk-core/src/world/material/decalMaterial.ts'
-import type { ResolvedDecal } from '../../../sdk-core/src/scene/decal/contracts.ts'
-import { compileGraph, type CompiledGraph } from '../materials/graph/compile.ts'
-import { compileKept, isRefusal, type GraphRefusal } from '../materials/graph/kept.ts'
-import { timeReadOf } from '../materials/graph/clocks.ts'
+import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
+import type { DecalBlend } from '../../../../sdk-core/src/world/material/decalMaterial.ts'
+import type { ResolvedDecal } from '../../../../sdk-core/src/scene/decal/contracts.ts'
+import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
+import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
+import { timeReadOf } from '../../materials/graph/clocks.ts'
 import { DECAL_COLOR_SAMPLE, DECAL_GIVEN, decalWgsl } from './decalWgsl.ts'
 
 /** The targets of the surfaces a decal writes, each a channel of one of the two it is drawn on:
