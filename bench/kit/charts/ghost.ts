@@ -189,7 +189,7 @@ export const colourMark = (material: ChartMaterial, field: 'color' | 'emissive',
  *  (`GhostDressed.boxes`), how long a page holds the stop, what it isolates where a ghost proof
  *  holds it (`Isolation`), and how its mover is set at a pose's place where more than its position
  *  moves (the car's wheels turn). */
-export interface GhostWalk {
+interface GhostWalk {
   rest: ChartPose
   from: Vec3
   strafe?: Vec3

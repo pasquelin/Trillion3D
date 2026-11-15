@@ -22,7 +22,7 @@ type Light = ReturnType<ChartEngine['light']['spot']>
 
 /** A situation's mover: its node or light, the colours that hold its hue and that hue, and its
  *  way along x, `middle ± reach`, `along(x)` placing it at x on it. */
-export interface SituationMover {
+interface SituationMover {
   readonly node: ChartMover
   readonly paints: readonly ChartPaint[]
   readonly colour: string
