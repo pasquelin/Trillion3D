@@ -29,6 +29,10 @@ import { anyGuideShown, createGuideSet, type GuideSet } from './guideSet.ts'
 import { createGuidesLife } from './guidesLife.ts'
 import * as guideCode from './guideCode.ts'
 import { rig } from './transform/transform.fixture.ts'
+import { createTransformControls } from './transform/transform.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { fixtureSurface } from '../../camera/controls/controls.fixture.ts'
 
 // The packing a pass and a pick read is the guides' code, a family on demand: loaded as a frame
 // that shows a guide loads it. What each test counts is what is asked of it.
@@ -209,6 +213,21 @@ test('the stop lets every packing go, a camera’s own included', (t) => {
   assert.ok(held() > 0, 'the handles packed for their camera')
   page.set('guides', false)
   assert.equal(held(), 0, 'nothing of before held')
+})
+
+test('a control the page dropped with no body is let go, and the part’s start builds it none', async (t) => {
+  const { guides, page } = worldOf(t)
+  page.set('guides', { transform: false })
+  const canvas = fixtureSurface(400).element as HTMLCanvasElement
+  const camera = new Camera('perspective')
+  const dropped = (() => {
+    const host = { canvas, camera, guides, onFrame: () => () => {} }
+    return new WeakRef(createTransformControls(host).attach(object.mesh(geometry.box(1, 1, 1))))
+  })()
+  assert.ok(await collectUntil(() => dropped.deref() === undefined), 'let go, as before the module')
+  const asked = t.mock.method(families.transformControls, 'get')
+  page.set('guides', { transform: true })
+  assert.equal(asked.mock.callCount(), 0, 'no body built for it')
 })
 
 test('a stop under a drag ends it, a listener’s throw said and the next told; the start brings the control back as it stood', (t) => {

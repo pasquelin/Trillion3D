@@ -189,7 +189,9 @@ function transformBody(held: TransformHeld) {
       body?.dispose()
     },
   }
-  gate?.controls.add(life)
+  // Listed weakly: a control the page drops with no body is let go (`GuidesGate.controls`).
+  const listed = new WeakRef(life)
+  gate?.controls.add(listed)
   return {
     ask,
     /** The actions of the body, or the record of them until it is made. */
@@ -198,7 +200,7 @@ function transformBody(held: TransformHeld) {
     dispose() {
       work?.dispose()
       disposed = true
-      gate?.controls.delete(life)
+      gate?.controls.delete(listed)
     },
   }
 }
