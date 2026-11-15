@@ -11,9 +11,13 @@ import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
 import { imagesToForget } from '../lighting/bounce/screen/historyReady.ts'
 import { historyImages } from '../lighting/translucency/gpu.ts'
 import { historyHorizon } from '../lighting/fog/layout.ts'
-import { forgettingImages, settlingImages } from '../lighting/ao/horizon/frame.ts'
-import { RAY_TRACED_AO_SETTLING_IMAGES } from '../lighting/ao/rayTraced/rayTracedAoDenoise.ts'
-import { occlusions, type AmbientOcclusion } from '../lighting/ao/frame.ts'
+import {
+  RAY_TRACED_AO_SETTLING_IMAGES,
+  forgettingImages,
+  occlusions,
+  settlingImages,
+  type AmbientOcclusion,
+} from '../lighting/ao/kit.fixture.ts'
 import type { Grid } from './restGrid.fixture.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 

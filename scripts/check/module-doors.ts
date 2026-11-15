@@ -121,6 +121,13 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/modules/guides/', 'packages/sdk-core/src/modules/guides/'],
     held: true,
   },
+  // The ambient occlusion, a drawing module behind the renderer's pass slots (`frame/slots/`), its
+  // folder named in place: its code the `ambientOcclusion` family, its door the slots' row.
+  {
+    name: 'ambientOcclusion',
+    folders: ['packages/sdk-browser/src/lighting/ao/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's

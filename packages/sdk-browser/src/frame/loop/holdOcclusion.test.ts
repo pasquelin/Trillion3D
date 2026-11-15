@@ -5,11 +5,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
-import { settlingImages } from '../../lighting/ao/horizon/frame.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { drawFinalImage, settledRt } from './hold.fixture.ts'
-import { occlusions } from '../../lighting/ao/frame.ts'
+import { occlusions, settlingImages } from '../../lighting/ao/kit.fixture.ts'
 import { families } from '../../session/host/families.ts'
 
 installGpuGlobals()
