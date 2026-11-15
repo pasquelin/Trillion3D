@@ -1,8 +1,9 @@
 // The cost of an image follows what it shows (#1598), on the cube chart (`bench/kit/charts/cube.ts`):
 // the work each pass dispatches and draws — workgroups and vertices, an indirect call's read back
 // from its arguments (`passWork.ts`) — in four worlds of one size (`costPage.ts`): one cube turning,
-// `MANY` turning, one standing still and drawn on, one turning out of a view of nothing. Facts of
-// the encoding, not times: the time an image takes is the bench's (`bench/runner/README.md`). Each
+// `MANY` turning, one standing still and drawn on, one turning out of a view of nothing, all at the
+// `fine` preset, the owner's level, never the benchmark's `'auto'` (`costPage.ts`, `PRESET`). Facts
+// of the encoding, not times: the time an image takes is the bench's (`bench/runner/README.md`). Each
 // rule bounds a kind of work by what it must do, `work ≤ a · content + b`:
 //
 //   at rest      a pass that follows change does nothing where nothing changed: content 0, b 0
@@ -112,6 +113,7 @@ const readCubes = () =>
     )) as typeof import('./costPage.ts')
     const pageErrors: string[] = []
     const read = await runOnDawn(page.run, undefined, pageErrors)
+    console.log(JSON.stringify({ preset: read.preset }))
     for (const state of Object.keys(read.works) as State[]) {
       const shown = read.works[state].filter((w) => w.size > 0).map(named)
       console.log(JSON.stringify({ world: state, works: shown }))
