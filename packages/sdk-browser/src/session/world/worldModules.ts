@@ -170,7 +170,8 @@ const listOf = (manager: ModuleManager<ModuleName, Context>): readonly ModuleInf
   )
 
 /** How a source's word on a module is written: through the manager, the drawn modules told, the
- *  physics' life asked to start where the word leaves its module on (`createWorldModules`). */
+ *  physics' life asked to start where the word — a clear too — leaves its module on
+ *  (`createWorldModules`). */
 type Write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => void
 
 /** `source`'s word written through `write`, a sky option checked first: one no source could hold
@@ -244,15 +245,16 @@ export function createWorldModules(host: {
     stats: STATS_HOOKS,
     physics: PHYSICS_HOOKS,
   })
-  // A word of any source that leaves the physics module on asks its life to start
-  // (`PhysicsLife.start`, harmless while it runs), as a module already on runs no start hook: a
-  // simulation a fatal failure ended, its module still on, starts again, the physics asked again
-  // next time as a family that did not load is.
+  // A word of any source on the physics module that leaves it on — a clear that gives the word to
+  // another source's "on" among them — asks its life to start (`PhysicsLife.start`, harmless while
+  // it runs), as a module already on runs no start hook: a simulation a fatal failure ended, its
+  // module still on, starts again, the physics asked again next time as a family that did not
+  // load is.
   const write: Write = (source, name, value) => {
     manager.set(source, name, value)
     context.panel = host.canvas.parentElement ?? undefined
     if (manager.apply(context).some((ran) => DRAWN[ran])) host.changed()
-    if (name === 'physics' && value && manager.state(name).enabled) context.physics?.start()
+    if (name === 'physics' && manager.state(name).enabled) context.physics?.start()
   }
   const page = pageWords(manager, write)
   return {
