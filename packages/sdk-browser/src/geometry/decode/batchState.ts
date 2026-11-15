@@ -24,7 +24,8 @@ export function moduleContract(wasm: Partial<SdkWasm>) {
   ] as const
 }
 
-/** `wasm`, refused by name — once, when the engine is made (`loadEngineCode`) — unless every
+/** `wasm`, refused by name at each ask of the module — when the engine is made
+ *  (`loadEngineCode`), a scene loads, a lot is made; never on an image's path — unless every
  *  layout it was built for is the one this code reads and writes (`moduleContract`): a module
  *  built from other sources would misread or refuse every mesh cut at run time, mesh by mesh. */
 function contracted(wasm: SdkWasm) {
