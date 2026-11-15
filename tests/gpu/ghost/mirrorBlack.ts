@@ -2,22 +2,15 @@
 // and one that meets nothing there in a room without a sky comes back black
 // (`reflectionEnvironment`, `lighting/reflections/field.ts`). The owner saw it on the mirror's chart
 // at rest — under the block, at the pillar's foot, at the near corners —, where the engine's
-// reference draws the room and the block. So the reflections' proofs count, by place of the mirror
-// (`MIRROR_PLACES`, `bench/kit/charts/reflection.ts`), the pixels the live image draws black where
-// the reference draws something: none is right.
+// reference draws the room and the block. So the proof of a chart whose mirror declares its places
+// (`GhostDressed.mirrorPlaces`, `bench/kit/charts/reflection.ts`) counts, by place, the pixels the
+// live image draws black where the reference draws something: none is right.
 import type { ChartBox, ChartPose } from '../../../bench/kit/charts/chart.ts'
-import { MIRROR_PLACES } from '../../../bench/kit/charts/reflection.ts'
 import { coverOf, type Screen } from './wake.ts'
 
 /** Black, in display levels: no channel above it. The room's darkest lit grey, its background
  *  (`#5e5e5e`, 94), is far above it. */
 const BLACK = 8
-
-/** The charts whose mirror is read for black. */
-const MIRRORS = new Set(['mirror-reflection', 'rough-reflection'])
-
-/** The places of chart `id`'s mirror read for black; none for a chart without a mirror. */
-export const blackPlaces = (id: string) => (MIRRORS.has(id) ? MIRROR_PLACES : null)
 
 const isBlack = (image: Uint8Array, i: number) =>
   image[i]! <= BLACK && image[i + 1]! <= BLACK && image[i + 2]! <= BLACK

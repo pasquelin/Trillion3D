@@ -22,7 +22,7 @@ import { playPresence } from './presencePlay.ts'
 import { readsOf, referenceStore } from './references.ts'
 import type { Worst } from './playWalk.ts'
 import { lawOf } from './ghostPasses.ts'
-import { blackByPlace, blackPlaces } from './mirrorBlack.ts'
+import { blackByPlace } from './mirrorBlack.ts'
 import type { Sheets } from './ghostSheet.ts'
 
 /** The shares of a motion's path it is read at in motion, each taken to a whole twelfth of a
@@ -88,7 +88,7 @@ async function soundness(
     errors.push(`the fresh worlds, the mark shown and hidden, parted: ${fresh.apart}`)
   const carrier = coverOf(screen, final, dressed.showsAt ?? dressed.boxes(final))
   const signature = signatureShown(fresh.shown, fresh.hidden, dressed.signature, carrier)
-  const places = blackPlaces(chart.id)
+  const places = dressed.mirrorPlaces
   const truth =
     places && (await freshImage(chart, REFERENCE_STEP_MS, final, size, { reference: true }))
   if (truth && !truth.holds) errors.push('the reference at rest never held')
