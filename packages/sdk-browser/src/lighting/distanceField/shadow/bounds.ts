@@ -266,7 +266,7 @@ function writeHull(out: Written, planes: number) {
   normalise(RIGHT)
   cross(UP, LIGHT, RIGHT)
   for (let k = 0; k < 3; k++) {
-    out.right[k] = RIGHT[k] * 1
-    out.up[k] = UP[k] * 1
+    out.right[k] = RIGHT[k]
+    out.up[k] = UP[k]
   }
 }
