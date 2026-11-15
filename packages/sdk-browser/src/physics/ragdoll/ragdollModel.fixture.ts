@@ -1,8 +1,9 @@
 /**
  * A test model as its loader builds it — its bones placed under a `'Scene'` root, a mesh skinned by
  * them under a node `'body'` — and its ragdoll's parts, each a capsule along the way it points from
- * its bone's origin, its joint in that way's frame: what the humanoid (`ragdoll.fixture.ts`) and the
- * creatures (`ragdollCreature.fixture.ts`) are made of. Metres, kilograms, radians.
+ * its bone's origin, its joint in that way's frame: what the humanoid
+ * (`ragdollHumanoid.fixture.ts`) and the creatures (`ragdollCreature.fixture.ts`) are made of.
+ * Metres, kilograms, radians.
  */
 import type {
   RagdollAsset,
