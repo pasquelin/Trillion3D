@@ -151,9 +151,10 @@ export async function joinCatalogued(
 
 /** The session draws `source` too, from now on; `undefined` once its roots wait to join, else the
  *  refusal by name (a closing session, a device or a catalogue that cannot hold it) — the primitive
- *  it brought leaving the manifest with it, unless another source draws it or joins with it
- *  (`leavePrimitive`): a join asked again brings it anew, where the manifest kept it, the pages a
- *  refusal let go never admitted again and one of the same ranks refused for good. */
+ *  it drew leaving the manifest with it, unless another source draws it or joins with it
+ *  (`leavePrimitive`), the one it found held included once the source drawing it left meanwhile: a
+ *  join asked again brings it anew, where the manifest kept it, the pages a refusal let go never
+ *  admitted again and one of the same ranks refused for good. */
 export async function addWebgpuPlacements(
   rt: WebgpuPagesRuntime,
   source: DrawSource,
@@ -183,7 +184,10 @@ export async function addWebgpuPlacements(
     if (!refused) context.draws.push(source)
     else {
       forgetLandingAsk(rt, source)
-      if (!held && !primitiveShared(rt, source)) leavePrimitive(rt, source)
+      // Asked as it is refused, not of what it found at its start: the source that drew the
+      // primitive then may have left while it joined, leaving the pages to it, which its refusal
+      // let go (`letRefusedPagesGo`).
+      if (!primitiveShared(rt, source)) leavePrimitive(rt, source)
     }
     return refused
   } finally {
