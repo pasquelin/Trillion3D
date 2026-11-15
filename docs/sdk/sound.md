@@ -198,7 +198,8 @@ Sounds carrying one `SoundConcurrency` object form a group: `maxCount` (16) play
 `stopLowestPriority`, `stopQuietest`, `stopLowestPriorityThenPreventNew`) names who gives way,
 `limitToOwner` counts per node the sounds hang on, `retriggerTime` refuses a start too soon after the
 group's last start on the page's context — one made again as the audio module starts again counts
-none of the closed one's starts. Past `listener.maxVoices`, and whenever a sound is out of earshot,
+none of the closed one's starts, and a sound that played across the module's stop goes on, no new
+start of its group (it still counts in `maxCount`). Past `listener.maxVoices`, and whenever a sound is out of earshot,
 the sounds of lowest priority times loudness are held virtual: their source stops, their time runs on, and they come back
 where they would be once they rank again.
 
