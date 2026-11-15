@@ -59,7 +59,7 @@ fn framed_sheet() -> (Vec<f32>, Vec<u32>) {
 #[test]
 fn a_cut_too_long_for_one_group_is_held_at_every_level() {
     let (positions, indices) = framed_sheet();
-    let cut = cut_border(&positions, &indices, &[]);
+    let cut = cut_border(&positions, &indices, (&[], None));
     assert_eq!(cut.len(), 4 * SEGMENTS, "the frame's outer rim");
     let strategy = DagStrategy::QemEndpoints;
     let attributes = DagAttributes::default();
@@ -95,7 +95,7 @@ fn a_cut_too_long_for_one_group_is_held_at_every_level() {
 #[test]
 fn a_solve_merging_two_positions_of_the_cut_at_one_of_them_does_not_hold_it() {
     let (positions, indices) = grid(4);
-    let cut = cut_border(&positions, &indices, &[]);
+    let cut = cut_border(&positions, &indices, (&[], None));
     let area = surface_area(&positions, &indices);
     let rules = Default::default();
     let region = Region::of(&positions, &[], &|_| true, &indices, area, rules).expect("region");

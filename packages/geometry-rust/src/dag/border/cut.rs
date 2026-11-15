@@ -1,5 +1,6 @@
-//! The border a cut made of a mesh (`cut_border`): the open edges lying on the faces of its box and
-//! of its pieces' that every group of every level of its DAG locks as its own (`Border::of`).
+//! The border a cut made of a mesh (`cut_border`): the open edges lying on the faces of its box, of
+//! its pieces' and of the cell it stands for, that every group of every level of its DAG locks as
+//! its own (`Border::of`).
 use trillion3d_math::geometry::aabb::extend_aabb_f32;
 use trillion3d_page_codec::edges::position_key;
 use trillion3d_page_codec::hash::{word_map, WordMap, WordSet};
@@ -13,6 +14,10 @@ const ON_FACE: f32 = 1e-6;
 /// sides are only where it ends, thin; an object far smaller than the mesh it is merged into — a
 /// bush, a stone beside a tile — none.
 const DEEP: f32 = 1.0 / 8.0;
+
+/// The box of the cell a merged mesh stands for, its low corner then its high one: the faces two
+/// cells' meshes meet along (`DagSettings::cell`).
+pub type CellBox = ([f32; 3], [f32; 3]);
 
 /// The faces of a box a position may lie on: its corners, how near one counts (`ON_FACE` of its
 /// largest side) and, per axis, whether it is `DEEP` across it.
@@ -58,30 +63,38 @@ impl Faces {
 /// The positions of the border a cut made of the surface of the triangles `indices` over
 /// `positions`: the ends of each edge one triangle alone runs — its positions one whatever copies
 /// draw them — that lies on a face of the box around the mesh or around the triangles of its piece
-/// (`pieces`, one per triangle: an object a merged mesh places; none, the whole mesh one piece;
-/// within `ON_FACE`) while its triangle leaves that face, the surface meeting the face across, the
-/// box at least `DEEP` across it of the mesh's largest side. So a tile or a chunk cut out of a
-/// larger surface along its box ends where its neighbour begins, and both keep that line whatever
-/// each is simplified to — the objects merged beside it, a tree reaching past it, leave its box as
-/// it is: a border each simplified apart opened a crack between them, the sky seen through it —;
-/// and the objects far smaller than the mesh they are merged into, a bush's cards, a tree's leaves,
-/// hold none on their own box, where a thousand of them merged would each keep its outer cards at
-/// every level, the coarsest drawing them all. An edge whose triangle lies in the face counts where
-/// that triangle meets one of its piece leaving the face along an edge — a fold a simplification
-/// laid on the cut, as a fallback's region or a merged actor's mesh holds —; a sheet lying in the
-/// face apart from it — a pane on the facade a box closes — is none, nor a ribbon's long sides, nor
-/// an edge whose ends lie within `ON_FACE` of each other — a sphere's pole drawn by copies a
-/// rounding apart —, nor any edge inside the box — a card, a leaf —, nor one two pieces run: every
-/// other open border stays free, as the reference leaves it.
-pub fn cut_border(positions: &[f32], indices: &[u32], pieces: &[u32]) -> WordSet<[u32; 3]> {
+/// (`pieces`, one per triangle: an object a merged mesh places; none, the whole mesh one piece),
+/// the box at least `DEEP` across it of the mesh's largest side, or on a face of the cell the mesh
+/// stands for (`cell`: a merged actor's, its cell's box on its grid, every face it bounds; none for
+/// any other mesh) — within `ON_FACE` of the mesh's largest side —, while its triangle leaves that
+/// face, the surface meeting the face across. So a tile or a chunk cut out of a larger surface
+/// along its box ends where its neighbour begins, and both keep that line whatever each is
+/// simplified to — the objects merged beside it, a tree reaching past it, leave its box as it is:
+/// a border each simplified apart opened a crack between them, the sky seen through it —; a cell's
+/// merged actor keeps the line it meets its neighbour's along, its cell's face, however small the
+/// tiles along it are beside the mesh, whatever reaches past it; and the objects far smaller than
+/// the mesh they are merged into, a bush's cards, a tree's leaves, hold none on their own box,
+/// where a thousand of them merged would each keep its outer cards at every level, the coarsest
+/// drawing them all — inside its cell, a card lies on none of its faces. An edge whose triangle
+/// lies in the face counts where that triangle meets one of its piece leaving the face along an
+/// edge — a fold a simplification laid on the cut, as a fallback's region or a merged actor's mesh
+/// holds —; a sheet lying in the face apart from it — a pane on the facade a box closes — is none,
+/// nor a ribbon's long sides, nor an edge whose ends lie within `ON_FACE` of each other — a
+/// sphere's pole drawn by copies a rounding apart —, nor any edge inside the box — a card, a leaf
+/// —, nor one two pieces run: every other open border stays free, as the reference leaves it.
+pub fn cut_border(
+    positions: &[f32],
+    indices: &[u32],
+    (pieces, cell): (&[u32], Option<CellBox>),
+) -> WordSet<[u32; 3]> {
     let keys: Vec<[[u32; 3]; 3]> = (indices.as_chunks::<3>().0.iter())
         .map(|t| t.map(|v| position_key(positions, v)))
         .collect();
-    let boxes = Boxes::of(&keys, pieces);
+    let boxes = Boxes::of(&keys, pieces, cell);
     let faces = |t: usize, key: [u32; 3]| boxes.on(t, point(key));
-    // Per triangle, the faces of its piece's box and of the mesh's its three corners lie on, and
-    // those it leaves: a corner on, another off.
-    let (flat, leaves): (Vec<u16>, Vec<u16>) = (keys.iter().enumerate())
+    // Per triangle, the faces of its piece's box, of the mesh's and of its cell's its three corners
+    // lie on, and those it leaves: a corner on, another off.
+    let (flat, leaves): (Vec<u32>, Vec<u32>) = (keys.iter().enumerate())
         .map(|(t, corners)| {
             let [a, b, c] = corners.map(|key| faces(t, key));
             (a & b & c, (a | b | c) & !(a & b & c))
@@ -121,16 +134,18 @@ fn piece_of(pieces: &[u32], t: usize) -> usize {
 }
 
 /// The boxes the border a cut made is read on: around the triangles of each of the mesh's
-/// `pieces` (`piece_of`) and around the whole mesh.
+/// `pieces` (`piece_of`), around the whole mesh and the cell it stands for, if any.
 struct Boxes<'a> {
     pieces: &'a [u32],
     own: Vec<Faces>,
     mesh: Faces,
+    cell: Option<Faces>,
 }
 
 impl<'a> Boxes<'a> {
-    /// The boxes of the triangles whose corners lie at the positions `keys`, each in its piece.
-    fn of(keys: &[[[u32; 3]; 3]], pieces: &'a [u32]) -> Self {
+    /// The boxes of the triangles whose corners lie at the positions `keys`, each in its piece, and
+    /// the faces of `cell`, every one it bounds, a position on one within the mesh's `near`.
+    fn of(keys: &[[[u32; 3]; 3]], pieces: &'a [u32], cell: Option<CellBox>) -> Self {
         let empty = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
         let count = pieces.iter().max().map_or(1, |&p| p as usize + 1);
         let (mut extents, mut whole) = (vec![empty; count], empty);
@@ -143,10 +158,18 @@ impl<'a> Boxes<'a> {
         }
         let side = largest(whole);
         let own = (extents.into_iter()).map(|e| Faces::of_box(e, side));
+        let mesh = Faces::of_box(whole, side);
+        let cell = cell.map(|(low, high)| Faces {
+            low,
+            high,
+            near: mesh.near,
+            deep: [true; 3],
+        });
         Self {
             pieces,
             own: own.collect(),
-            mesh: Faces::of_box(whole, side),
+            mesh,
+            cell,
         }
     }
 
@@ -156,9 +179,10 @@ impl<'a> Boxes<'a> {
     }
 
     /// The faces `p`, a corner of the triangle `t`, lies on: of its piece's box, then of the
-    /// mesh's, six bits each (`Faces::on`).
-    fn on(&self, t: usize, p: [f32; 3]) -> u16 {
-        u16::from(self.own(t).on(p)) | u16::from(self.mesh.on(p)) << 6
+    /// mesh's, then of its cell's, six bits each (`Faces::on`).
+    fn on(&self, t: usize, p: [f32; 3]) -> u32 {
+        let cell = self.cell.as_ref().map_or(0, |cell| cell.on(p));
+        u32::from(self.own(t).on(p)) | u32::from(self.mesh.on(p)) << 6 | u32::from(cell) << 12
     }
 }
 
@@ -187,8 +211,8 @@ fn edge_runs(keys: &[[[u32; 3]; 3]], capacity: usize) -> Runs {
 /// Per triangle lying in a face (`flat`, per triangle the faces it lies in), those faces it meets a
 /// triangle of its piece leaving (`leaves`) along an edge (`runs`): a fold a simplification laid on
 /// the cut, still the surface that meets it, never a pane apart.
-fn attached(runs: &Runs, (flat, leaves): (&[u16], &[u16]), pieces: &[u32]) -> Vec<u16> {
-    let mut attached = vec![0u16; flat.len()];
+fn attached(runs: &Runs, (flat, leaves): (&[u32], &[u32]), pieces: &[u32]) -> Vec<u32> {
+    let mut attached = vec![0u32; flat.len()];
     for &(count, [t, u]) in runs.values() {
         let (t, u) = (t as usize, u as usize);
         if count == 2 && piece_of(pieces, t) == piece_of(pieces, u) {

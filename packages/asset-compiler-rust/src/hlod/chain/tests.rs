@@ -37,6 +37,18 @@ use trillion3d_math::matrix::translation;
 const TILE: f64 = 1000.0;
 const SIDE: usize = 4;
 
+/// The box of a test chain's cells: no face bounds it, a merged actor's DAG holding the border a
+/// cut made of its mesh on its pieces' boxes and its own alone (`dag::cut_border`), unless a test
+/// lays its cells on a grid (`seams.rs`).
+const UNBOUNDED: crate::compiler::tables::partition::Box6 = [
+    f64::NEG_INFINITY,
+    f64::NEG_INFINITY,
+    f64::NEG_INFINITY,
+    f64::INFINITY,
+    f64::INFINITY,
+    f64::INFINITY,
+];
+
 /// A chain of three merged levels over HLOD 0, level `n` of the layer `layer(n)` names, each
 /// under the next, the last not spatially loaded.
 pub(super) fn merged_levels(layer: impl Fn(usize) -> Value) -> crate::Hlod {
@@ -159,6 +171,7 @@ pub(crate) fn tree(cells: usize) -> Vec<HlodNode> {
         shown: [0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
         seen_from: DEFAULT_HLOD_LOADING_RANGE * 2f64.powi(level as i32),
         content: [0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+        cell: UNBOUNDED,
     };
     let mut tree: Vec<HlodNode> = (0..cells).map(|_| node(Some(cells), 0)).collect();
     tree.push(node(Some(cells + 1), 1));

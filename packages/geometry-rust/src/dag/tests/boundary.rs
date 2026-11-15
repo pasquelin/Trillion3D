@@ -23,7 +23,7 @@ fn border_of(
 #[test]
 fn a_lone_group_locks_the_border_a_cut_made() {
     let (positions, indices) = grid(16);
-    let cut = cut_border(&positions, &indices, &[]);
+    let cut = cut_border(&positions, &indices, (&[], None));
     assert_eq!(cut.len(), 4 * 16, "the sheet's rim");
     let weld = weld_positions(&positions, &indices);
     let outer = vec![0u8; indices.len()];
