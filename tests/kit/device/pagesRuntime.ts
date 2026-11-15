@@ -30,10 +30,13 @@ export function runtimeKeepingEngine() {
 
 /** Every runtime the renderer family's page raster makes from now on — a world `createWorld`
  *  opens builds its engine from it — handed to `made`, or the one a wrapper laid over it hands
- *  it, so keepers laid one over another see the runtime the engine draws with. */
+ *  it, so keepers laid one over another see the runtime the engine draws with. Its release, which
+ *  puts back the family's `get` it found: wrappers released in the order they were laid, the last
+ *  first. */
 function onWorldRuntimes(made: (runtime: WebgpuPagesRuntime) => void) {
   const family = families.webgpu
-  const familyGet = family.get.bind(family)
+  const found = family.get
+  const familyGet = found.bind(family)
   family.get = () => {
     const code = familyGet()
     return (
@@ -47,13 +50,17 @@ function onWorldRuntimes(made: (runtime: WebgpuPagesRuntime) => void) {
       }
     )
   }
+  return () => void (family.get = found)
 }
 
-/** The runtime of the world the page opened last by `createWorld` (`onWorldRuntimes`). */
+/** The runtime of the world the page opened last by `createWorld` (`onWorldRuntimes`), and its
+ *  `release`, which puts the family back as it found it: a keeper never released keeps its last
+ *  world's runtime, disposed, for good, and a second run in one process lays a second wrapper over
+ *  it. */
 export function keepWorldRuntime() {
   let kept: WebgpuPagesRuntime | undefined
-  onWorldRuntimes((runtime) => (kept = runtime))
-  return () => kept
+  const release = onWorldRuntimes((runtime) => (kept = runtime))
+  return Object.assign(() => kept, { release })
 }
 
 /** Every runtime made from now on, held weakly: by a world `createWorld` opens (`onWorldRuntimes`)

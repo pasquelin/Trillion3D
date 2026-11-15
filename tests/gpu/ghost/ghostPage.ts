@@ -13,6 +13,7 @@ import { CHARTS } from '../../../bench/kit/charts/index.ts'
 import { atSpeed, MOTIONS } from '../../../bench/kit/charts/ghost.ts'
 import type { Chart, ChartMotion, ChartPose } from '../../../bench/kit/charts/chart.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
+import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { coverOf } from './wake.ts'
 import { signatureShown } from './ghostReading.ts'
 import { dressedOf, freshImage, freshPair, type Size } from './ghostWorld.ts'
@@ -126,21 +127,29 @@ function presenceOf(
   return { reads, store }
 }
 
-/** The proof's reading of chart `id` in `regime`; the contact sheets its run asks written as each
- *  case ends (`sheets`, none: none built). */
-export async function run({
-  id,
-  regime,
-  sheets,
-}: {
-  id: string
-  regime: Regime
-  sheets: Sheets | null
-}) {
+/** What a run asks: its chart by its id, its regime, and the contact sheets written as each case
+ *  ends (`sheets`, none: none built). */
+type RunAsk = { id: string; regime: Regime; sheets: Sheets | null }
+
+/** The proof's reading of a chart in a regime (`readChart`), the runtime of the world opened last
+ *  kept for its plays alone (`keepWorldRuntime`): released as the run ends, whatever it ends on. */
+export async function run(ask: RunAsk) {
+  const runtime = keepWorldRuntime()
+  try {
+    return await readChart(ask, runtime)
+  } finally {
+    runtime.release()
+  }
+}
+
+/** The reading of chart `id` in `regime`, `runtime` the runtime of the world opened last. */
+async function readChart(
+  { id, regime, sheets }: RunAsk,
+  runtime: () => WebgpuPagesRuntime | undefined,
+) {
   const { plan, size, scaleStep } = regime
   const chart = CHARTS.find((each) => each.id === id)
   if (!chart) throw new Error(`no chart ${id}`)
-  const runtime = keepWorldRuntime()
   const errors: string[] = []
   const dressed = await dressedOf(chart)
   const { history, carrier } = dressed.isolates
