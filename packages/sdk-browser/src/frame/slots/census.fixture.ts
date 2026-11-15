@@ -433,8 +433,7 @@ function partsOf(record: unknown): [string, unknown][] {
         parts.push([`${key}[${at}]`, values])
       })
     else if (isRecord(value) && countOf(value) > 0 && Object.values(value).every(Array.isArray))
-      for (const field of Object.keys(value).sort())
-        parts.push([`${key}.${field}`, value[field]])
+      for (const field of Object.keys(value).sort()) parts.push([`${key}.${field}`, value[field]])
     else parts.push([key, value])
   }
   return parts
@@ -572,9 +571,12 @@ function withRun<T>(
 /** The golden's runs, as `<section>: <name>`, sorted; none where it is missing. */
 export function recordedRuns(files: CensusFiles = CENSUS_FILES) {
   const golden = readJson<Record<string, Record<string, CensusDigest>>>(files.golden)
-  return golden && Object.entries(golden).flatMap(([section, runs]) =>
-    Object.keys(runs).map((name) => `${section}: ${name}`),
-  ).sort()
+  return (
+    golden &&
+    Object.entries(golden)
+      .flatMap(([section, runs]) => Object.keys(runs).map((name) => `${section}: ${name}`))
+      .sort()
+  )
 }
 
 /**
