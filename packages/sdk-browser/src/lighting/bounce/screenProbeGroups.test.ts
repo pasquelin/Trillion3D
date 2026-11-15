@@ -107,6 +107,8 @@ const closureResources = (closures: unknown) =>
     mips: { all: {}, levels: [{}] },
     ...own(),
     info: pair(),
+    // The probes' records of the mover's level, the view's, which every closure's temporal pass carries its history by.
+    levels: pair(),
     closures,
   }) as unknown as ScreenProbeResources
 
