@@ -5,7 +5,8 @@
 // (the owner's order, zero ghosting: a lag is the trail) —, and whether its pass carries the mover
 // past its boxes, which decides the law that reads the chart (`spreads`); for every chart, how far
 // past its silhouette the image draws the mover this image (the temporal resolve's reach, or a
-// render pixel the display upscales), and how many images back the motion blur streaks it.
+// render pixel the display upscales), how many images back the motion blur streaks it, and the store
+// the image's history rounds each pixel into (`storeBits`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { History } from '../../../bench/kit/charts/chart.ts'
@@ -19,6 +20,7 @@ import {
   motionBlurIdle,
 } from '../../../packages/sdk-core/src/contracts/motionBlurOptions.ts'
 import { imagesToForget } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
+import { mantissaBitsOf } from '../../../packages/sdk-browser/src/post/taa/colorSpaceWgsl.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -133,4 +135,30 @@ export function streakImages(world: World, cadence: number) {
   if (!blur || motionBlurIdle(blur, values)) return 0
   const fps = effectiveTargetFps(blur, values)
   return Math.ceil(effectiveAmount(blur, values) * (fps > 0 ? cadence / fps : 1))
+}
+
+/** What `storeBits` reads of a runtime: the temporal resolve's history as it was made, where it was. */
+type StoreRead = {
+  readonly gpu: {
+    readonly temporal:
+      | { readonly shape: { readonly formats: { readonly color: GPUTextureFormat } } | undefined }
+      | undefined
+  }
+}
+
+/** The mantissa bits of each channel of the store the image's history keeps its colour in
+ *  (`HistoryShape.formats.color`, `mantissaBitsOf`): each image's colour is rounded into it by a
+ *  draw of its own a pixel (`historyColorText`, `resolveWgsl.ts`), so two histories that once
+ *  differed may sit a step of it apart on a pixel. Read of the world as it opened: where its
+ *  smoothing runs and made its history, and the pass under test keeps a history (`forget`, its
+ *  forgetting images, above 0); none where the smoothing is off or the pass keeps none — no store
+ *  rounds the image the reading holds to the bit. */
+export function storeBits(
+  forget: number,
+  rt: StoreRead,
+  world: Pick<World, 'temporalAntialiasing'>,
+) {
+  const shape = rt.gpu.temporal?.shape
+  if (forget === 0 || world.temporalAntialiasing === 'off' || !shape) return null
+  return mantissaBitsOf(shape.formats.color)
 }
