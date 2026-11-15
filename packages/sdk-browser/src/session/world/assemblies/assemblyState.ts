@@ -38,6 +38,8 @@ export type Parts = AssemblyHooks & {
   touch: (batch: Batch, row: number) => void
   writeOwner: (owner: Mesh) => void
   hold: (cut: Cut, held: boolean) => void
+  /** A merged resource no mesh draws any more let go, once no session reads it either
+   *  (`../cuts.ts`). */
   release: (cut: Cut) => void
   /** The world's clock, in milliseconds in its slot `[0]`, for a world on a fixed time step
    *  (`WorldOptions.fixedTimeStep`, `frames/frames.ts`): what the assemblies wait on, read in place
@@ -56,8 +58,6 @@ export type AssemblyState = QuietTimer & {
   /** The objects that stand apart (`cells.ts`, `standsApart`), and where the step reads them. */
   apart: ReadonlySet<Object3D>
   named: () => readonly Object3D[]
-  /** The merged resources a session held when their cells undid them, not yet let go. */
-  orphans: Set<Cut>
   /** The groups holding placements to place, and the cells something waits on: a quiet window,
    *  a merge, a merged mesh's pages. */
   unplaced: Set<Group>
@@ -115,12 +115,9 @@ function undo(state: AssemblyState, cell: Cell) {
   state.owners.delete(merged.owner)
   parts.batches.unseat(merged.owner)
   merged.cut.users.clear()
-  parts.release(merged.cut)
-  if (!merged.cut.held) return
   // Held by the session still: let go with its batch, which the session lets go of now its mesh
-  // left it (`../contents.ts`, `letGoEmptied`), or with the world.
-  for (const cut of state.orphans) if (!cut.held) state.orphans.delete(cut)
-  state.orphans.add(merged.cut)
+  // left it (`../contents.ts`, `letGoEmptied`), or with the world — the table's to keep till then.
+  parts.release(merged.cut)
 }
 
 /** `mesh`'s world as it stands now: its version once the matrices a pose written since left to
@@ -183,7 +180,6 @@ export const newAssemblyState = (parts: Parts): AssemblyState => ({
   groups: new Map(),
   joined: new Map(),
   owners: new Map(),
-  orphans: new Set(),
   apart: new Set(),
   named: parts.named ?? (() => []),
   unplaced: new Set(),
