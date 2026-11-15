@@ -1,11 +1,12 @@
 // The default fraction's guard (`scaleGuard.ts`): the render scale a page leaves unset was the
 // display's default fraction whatever its frames cost — 31.5 ms of image beside 6.9 ms of work
 // outside the images took five refreshes of a 120 Hz display, 24 images a second, the pace alone
-// spacing them. Under 30 a second, the guard lowers it by whole sixteenths of it as soon as the
-// middle of its newest times passes the slowest aim's target — its interval less the work beside
-// the image and the times' sway, where it was a tenth under that —, and gives them back four
-// seconds after the cost left room for them; never where the world's clock is its own, nor on a
-// scale the page names.
+// spacing them; and where the fraction left its slot spare, the device idled. The guard takes the
+// rate first — the fewest whole refreshes the image at half the display holds, 30 a second at the
+// slowest —, then the largest image in sixty-fourths of the fraction that holds it: whole sixteenths
+// down as soon as the middle of its newest times passes the aim's target, sixty-fourths up four
+// seconds after the cost left room for them, past the fraction too; never where the world's clock is
+// its own, nor on a scale the page names.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scaleControl.ts'
@@ -17,8 +18,9 @@ const WIDTH = 2880,
   HEIGHT = 1800,
   MAX = renderScaleBounds(undefined, WIDTH * HEIGHT).max
 
-/** The scale `rung` sixteenths of the default fraction under it, as the guard draws it. */
-const rungOf = (rung: number) => MAX * (1 - rung / 16)
+/** The scale `rung` sixty-fourths of the default fraction under it — above it where negative —,
+ *  as the guard draws it. */
+const at = (rung: number) => MAX * (1 - rung / 64)
 
 /** Whether `ms` is `expected` within a rounding. */
 const near = (ms: number | null, expected: number) => Math.abs(ms! - expected) < 1e-9
@@ -55,97 +57,114 @@ function page(option?: RenderScale, governs = true) {
 const stepsOf = (scales: number[]) =>
   scales.flatMap((s, i) => (i > 0 && s !== scales[i - 1] ? [i] : []))
 
-test('a scene that holds 30 images a second keeps the default fraction: the guard does nothing', () => {
+test('a scene whose image at half the display holds 40 a second is shown at it: one sixteenth under the fraction', () => {
   const { control, play } = page()
-  // 20 ms beside 6.9: four refreshes, 30 a second; under four's target, 26.08 ms.
-  const run = play(400, 20, 6.9)
-  assert.ok(run.seconds > 10)
-  assert.deepEqual(new Set(run.scales), new Set([MAX]))
-  assert.deepEqual(new Set(run.shown), new Set([4]))
-  assert.equal(control.guarding, false)
-  assert.ok(near(control.budgetMs, HZ120), `the budget the refresh: ${control.budgetMs}`)
+  // 20 ms beside 6.9 holds four refreshes, 30 a second; at half the display it draws 16.3 ms,
+  // 23.5 with the work beside: three, 40 a second. Three's target: 25 ms less 7.15 beside and the
+  // timer's grain of sway, 17.75 — one sixteenth down draws 17.58.
+  const run = play(400, 20, 6.9),
+    steps = stepsOf(run.scales)
+  assert.equal(steps.length, 1, `steps at ${steps}`)
+  assert.deepEqual(new Set(run.scales), new Set([MAX, at(4)]))
+  assert.deepEqual(new Set(run.shown.slice(0, steps[0])), new Set([4]), 'before: 30 a second')
+  assert.deepEqual(new Set(run.shown.slice(steps[0])), new Set([3]), 'after: 40 a second')
+  assert.equal(control.guarding, true)
+  assert.ok(near(control.budgetMs, 3 * HZ120), `the budget three refreshes: ${control.budgetMs}`)
 })
 
-test("the boss's frame: 31.5 ms beside 6.9 ms, five refreshes; one step of two sixteenths as soon as the middle of its newest times passes, then 30 images a second", () => {
+test("the boss's frame: 31.5 ms beside 6.9 ms, five refreshes; two sixteenths down as soon as the middle of its newest times passes, then 30 images a second, and the sixty-fourths its slot still holds four seconds on", () => {
   const { control, play } = page()
   const run = play(300, 31.5, 6.9),
     steps = stepsOf(run.scales)
-  // Four refreshes less 7.15 ms beside — the work and a present — and the timer's grain of sway:
-  // 26.08 ms. One sixteenth down draws 27.7, two 24.1: two — where a tenth of headroom off took
-  // three, 20.8 ms, the device idle 5 ms of each image.
-  assert.equal(steps.length, 1, `steps at ${steps}`)
-  const [at] = steps
-  assert.deepEqual(new Set(run.scales), new Set([MAX, rungOf(2)]))
+  // Half the display draws 25.7 ms, 32.9 beside the work: four refreshes, the slowest aim. Its
+  // target: four refreshes less 7.15 ms beside and the timer's grain of sway, 26.08 ms. One
+  // sixteenth down draws 27.7, two 24.1: two — where a tenth of headroom off took three, 20.8 ms,
+  // the device idle 5 ms of each image.
+  assert.equal(steps.length, 2, `steps at ${steps}`)
+  const [down, up] = steps
+  assert.deepEqual([run.scales[down], run.scales[up]], [at(8), at(6)])
   // The fifth heavy time of its nine newest, read two images late: the eighth image is drawn under
   // the fraction, 292 ms after the cost rose — where it waited a second of images over 30 a second.
-  assert.equal(at, 7, `stepped at image ${at}`)
-  assert.ok(run.began[at] < 300, `stepped ${run.began[at]} ms after the cost rose`)
-  assert.deepEqual(new Set(run.shown.slice(0, at)), new Set([5]), 'before: 24 a second')
-  assert.deepEqual(new Set(run.shown.slice(at)), new Set([4]), 'after: 30 a second')
-  assert.equal(control.wanted(), rungOf(2))
+  assert.equal(down, 7, `stepped at image ${down}`)
+  assert.ok(run.began[down] < 300, `stepped ${run.began[down]} ms after the cost rose`)
+  // Two sixty-fourths back draw 25.87 ms, under the room — the target less a sway —; three, 26.77,
+  // past it: taken once asked four seconds.
+  assert.ok(run.began[up] - run.began[down] >= 4000, `up ${run.began[up] - run.began[down]} ms on`)
+  assert.deepEqual(new Set(run.shown.slice(0, down)), new Set([5]), 'before: 24 a second')
+  assert.deepEqual(new Set(run.shown.slice(down)), new Set([4]), 'after: 30 a second')
+  assert.equal(control.wanted(), at(6))
   assert.equal(control.guarding, true)
   assert.ok(near(control.budgetMs, 4 * HZ120), `the budget four refreshes: ${control.budgetMs}`)
 })
 
-test('a cost that falls as the scale, not its area, steps twice — the second on the times since the first and the power they read — and holds there, never at the floor', () => {
+test('a cost that falls as the scale, not its area, steps down twice — the second on the times since the first — then back up by sixty-fourths its target holds', () => {
   const { control, play } = page()
   // 28 ms at the default fraction beside 6.9, falling as the scale: the area's power takes one
   // sixteenth down, read 24.6 ms, drawn 26.25 — past the 26.08-ms target. Five times since that
-  // step and the last before it read the power 1: one sixteenth more draws 24.5, and holds. Read over
-  // the whole ring, the light scene's 2 ms at the fraction in it, the power read 0 — every rung the
-  // same cost — and the guard stepped to its floor.
+  // step take one sixteenth more, drawn 24.5. Read as the area, every sixty-fourth back up is
+  // dearer than it is: the guard climbs them one at a time, each under the target.
   const run = play(400, 28, 6.9, () => 1, 1),
     steps = stepsOf(run.scales)
   assert.deepEqual(
-    steps.map((i) => run.scales[i]),
-    [rungOf(1), rungOf(2)],
+    steps.slice(0, 2).map((i) => run.scales[i]),
+    [at(4), at(8)],
     `steps at ${steps}: ${steps.map((i) => run.scales[i] / MAX)}`,
   )
   assert.ok(steps[1] - steps[0] >= 5, `the second ${steps[1] - steps[0]} images after the first`)
-  assert.equal(control.wanted(), rungOf(2))
+  for (const i of steps.slice(2)) assert.ok(run.scales[i] > run.scales[i - 1], 'then only up')
+  const last = control.wanted()
+  assert.ok(last >= at(8) && 28 * (last / MAX) <= 26.08, `held at ${last / MAX}`)
   assert.deepEqual(new Set(run.shown.slice(steps[1])), new Set([4]), '30 a second from the second')
 })
 
-test('a scene grown lighter gets the default fraction back in one step, four seconds after it left room', () => {
+test('a scene grown lighter: 40 a second, the slot it leaves given back to the fraction, then past it once the targets are asked an eighth of the display above', () => {
   const { control, play } = page()
   play(300, 31.5, 6.9)
-  assert.equal(control.wanted(), rungOf(2))
-  // 12 ms at the default fraction beside 6.9: the rung's 9.2 ms, and the fraction's own 12 under
-  // the room, the slowest interval less the work beside and two sways (25.98 ms).
+  assert.equal(control.wanted(), at(6))
+  // 12 ms at the default fraction beside 6.9: 9.8 at half the display, 16.9 with the work beside —
+  // three refreshes, 40 a second. Three's room, 17.65 ms, holds the fraction and thirteen
+  // sixty-fourths past it (17.37 ms). The targets made at the fraction, the first step stops there
+  // and asks them at 0.75 of the display; the next, four seconds on, takes the rest.
   const run = play(600, 12, 6.9),
     steps = stepsOf(run.scales)
-  assert.equal(steps.length, 1, `steps at ${steps}`)
-  assert.equal(run.scales.at(-1), MAX)
+  assert.equal(steps.length, 2, `steps at ${steps}`)
+  assert.deepEqual([run.scales[steps[0]], run.scales[steps[1]]], [MAX, at(-13)])
   assert.ok(run.began[steps[0]] >= 4000, `back ${run.began[steps[0]]} ms after the cost fell`)
-  assert.equal(control.guarding, false)
-  assert.ok(near(control.budgetMs, HZ120), `the budget the refresh again: ${control.budgetMs}`)
+  assert.ok(run.began[steps[1]] - run.began[steps[0]] >= 4000, 'past it four seconds on')
+  assert.deepEqual(new Set(run.shown), new Set([3]), '40 a second throughout')
+  assert.equal(control.allocated(), 0.75, 'the targets asked an eighth above the rung')
+  assert.equal(control.guarding, true)
+  assert.ok(near(control.budgetMs, 3 * HZ120), `the budget three refreshes: ${control.budgetMs}`)
 })
 
-test('a rung above whose cost the room does not hold is not taken: the target less a sway', () => {
+test('a rung above whose cost the room does not hold is not taken: the sixty-fourths under it are', () => {
   const { control, play } = page()
   play(300, 31.5, 6.9)
-  // 30 ms at the default fraction: two sixteenths down draw 23.0 ms, one would draw 26.37, under
-  // the 26.08-ms target's reach of a rise but past the room (25.98): kept, never to and fro.
+  // 30 ms at the default fraction: four refreshes. Six sixty-fourths down draw 24.6 ms, five 25.5,
+  // four 26.37 — past the room (25.98), under the target's reach of a rise: five, never four.
   const run = play(600, 30, 6.9)
   assert.ok(run.seconds > 15)
-  assert.deepEqual(new Set(run.scales), new Set([rungOf(2)]))
-  assert.equal(control.wanted(), rungOf(2))
+  assert.deepEqual(new Set(run.scales), new Set([at(6), at(5)]))
+  assert.equal(control.wanted(), at(5))
 })
 
-test('a cost that sways about a rung’s target steps down at most twice and never back up', () => {
-  const { play } = page()
+test('a cost that sways about a rung’s target steps down once, then up by sixty-fourths, never to and fro', () => {
+  const { control, play } = page()
   // 26.8 ms at the default fraction, ±3 % frame to frame: past the target less its sway, one
-  // sixteenth down draws 23.6 ms, under the room.
+  // sixteenth down draws 23.6 ms; one or two sixty-fourths back hold the room, the high time of nine
+  // steadier than their middle.
   const run = play(900, 26.81, 6.9, (f) => 1 + 0.03 * Math.sin(f))
-  const lowered = stepsOf(run.scales)
+  const steps = stepsOf(run.scales)
   assert.ok(run.seconds > 25)
-  assert.ok(lowered.length >= 1 && lowered.length <= 2, `steps at ${lowered}`)
-  for (const i of lowered) assert.ok(run.scales[i] < run.scales[i - 1], 'never back up')
+  assert.ok(steps.length >= 2 && steps.length <= 3, `steps at ${steps}`)
+  assert.equal(run.scales[steps[0]], at(4))
+  for (const i of steps.slice(1)) assert.ok(run.scales[i] > run.scales[i - 1], 'then only up')
+  assert.ok([at(3), at(2)].includes(control.wanted()), `held at ${control.wanted() / MAX}`)
 })
 
 test('a hitch frame to frame moves nothing: the guard reads the middle of its newest times', () => {
-  // 100 ms on every eighth frame, 15 on the others: a mean of them passes the 26-ms target, the
-  // middle one holds it, and their high one is no sway — an eighth of the middle at most.
+  // 100 ms on every eighth frame, 15 on the others: a mean of them passes three refreshes' target,
+  // the middle one holds it, and their high one is no sway — an eighth of the middle at most.
   const run = page().play(600, 15, 6.9, (f) => (f % 8 ? 1 : 100 / 15))
   assert.deepEqual(new Set(run.scales), new Set([MAX]))
 })

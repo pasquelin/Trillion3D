@@ -11,8 +11,10 @@ export function createScaleMemory(w: ScaleWindow, targets: ReturnType<typeof cre
   let refusedView = '',
     refusal: Refusal | undefined
   const memory = {
-    /** The scale the render targets of a `view` size are made at. */
-    allocated: (view = '') => targets.allocated(w.bounds.max, view),
+    /** The scale the render targets of a `view` size are made at: the bounds' maximum, or the
+     *  default fraction's guard's ceiling, an eighth of the display above its rungs past the
+     *  fraction (`scaleGuard.ts` `heldUp`). */
+    allocated: (view = '') => targets.allocated(w.guard.on ? w.guard.ceiling : w.bounds.max, view),
     /** The GPU budget refused the targets of the `view` size: they are made one eighth below
      *  (`createTargetCap`), the upper bound the fraction is drawn under, so no frame asks targets
      *  larger than those made. False at the bounds' minimum. */

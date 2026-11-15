@@ -1,9 +1,9 @@
-// The default fraction's guard spaces the frames (`scaleTick.ts` `guardAim`): while it holds the
-// scale under the fraction, the loop begins its frames 30 a second's interval apart at the least,
-// as the render scale's own aim begins them — never a faster fraction of it the pace's costs allow,
-// whose held submits ran the boss's device back to back with less than a millisecond to spare and
-// drained the loop one image in ten. A step down begins the pace again at that interval: the costs
-// of the scale it left, heavier than the frames to come, space no frame.
+// The default fraction's guard spaces the frames (`scaleTick.ts` `guardAim`): once it read its
+// times, the loop begins its frames its aim's interval apart at the least — 30 a second's for the
+// boss's frame —, as the render scale's own aim begins them — never a faster fraction of it the
+// pace's costs allow, whose held submits ran the boss's device back to back with less than a
+// millisecond to spare and drained the loop one image in ten. A step down begins the pace again at
+// that interval: the costs of the scale it left, heavier than the frames to come, space no frame.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl, type ScaleControl } from './scaleControl.ts'
@@ -14,9 +14,10 @@ import { HZ120 } from './scaleFit.fixture.ts'
 const WIDTH = 2880,
   HEIGHT = 1800,
   MAX = renderScaleBounds(undefined, WIDTH * HEIGHT).max
-/** Two sixteenths under the fraction: where the boss's frame holds 30 images a second
- *  (`scaleGuard.test.ts`). */
-const RUNG2 = MAX * (14 / 16)
+/** Two sixteenths under the fraction: where the boss's frame holds 30 images a second, and the
+ *  two sixty-fourths over it its slot takes back four seconds on (`scaleGuard.test.ts`). */
+const RUNG2 = MAX * (14 / 16),
+  BACK = MAX * (1 - 6 / 64)
 /** What the device runs beside each image, ms: the work outside the images. */
 const BESIDE = 6.9
 /** The loop's images the device runs at once (`../loop/deviceAccount.ts` `saturated`). */
@@ -97,9 +98,11 @@ function bossFrame(refreshes: number) {
 
 test('the guard holding the scale under the fraction begins the frames four refreshes apart at 120 Hz: no faster fraction its costs allow', () => {
   const { loop, frames } = bossFrame(720)
-  assert.equal(loop.control.wanted(), RUNG2, 'two sixteenths down')
-  // 24.1 ms there beside 6.9: the guard's aim the four whole refreshes it holds — never the
-  // fraction of them a pace's costs allow, 3.8 refreshes with no room but its margin.
+  const wanted = loop.control.wanted()
+  assert.ok(wanted === RUNG2 || wanted === BACK, 'two sixteenths down, or two sixty-fourths back')
+  // 24.1 ms there beside 6.9, 25.9 two sixty-fourths back: the guard's aim the four whole refreshes
+  // they hold — never the fraction of them a pace's costs allow, 3.8 refreshes with no room but its
+  // margin.
   const last = frames.filter((f) => f.k >= loop.k - 360),
     intervals = intervalsOf(last)
   assert.ok(intervals.length > 80, `${intervals.length} intervals in the last three seconds`)
