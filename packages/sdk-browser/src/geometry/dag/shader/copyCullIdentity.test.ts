@@ -16,28 +16,26 @@ import {
 import { vsmCandidatesEntries } from '../../../lighting/shadows/vsm/render/renderParams.ts'
 import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLeavesWgsl.ts'
+import { assertNoCopyWords } from '../../../gpu/core/copyWords.fixture.ts'
 
 /** What the copies' variants declare and call: the placements' records and a copy's cull point
  *  (`copyCullWgsl.ts`), the leaves' box grown to it (`treeLeavesWgsl.ts`), the scene trace's copy
  *  words (`sceneCullWgsl.ts`, `sceneCopyWgsl.ts`). */
 const COPY_WORDS = [
-  'copyRecords',
-  'copyCullPoint',
-  'copyCullCentre',
-  'leafWithCullPoint',
-  'stCopyCullDistance',
-  'stCopyAt',
+  /\bcopyRecords\b/,
+  /\bcopyCullPoint\b/,
+  /\bcopyCullCentre\b/,
+  /\bleafWithCullPoint\b/,
+  /\bstCopyCullDistance\b/,
+  /\bstCopyAt\b/,
 ]
-
-const names = (text: string, word: string) => new RegExp(`\\b${word}\\b`).test(text)
 
 test('a session that draws no copy runs programs that name no word of a copy', () => {
   const plain = {
-    cut: dagSelectionShader(false),
-    clippedCut: dagSelectionShader(true),
-    candidates: vsmRenderCandidatesWgsl(),
-    sceneCull: SCENE_CULL_WGSL,
-    leaves: TREE_LEAVES_WGSL,
+    cut: [dagSelectionShader(false), dagSelectionShader(true)],
+    candidates: [vsmRenderCandidatesWgsl()],
+    sceneCull: [SCENE_CULL_WGSL],
+    leaves: [TREE_LEAVES_WGSL],
   }
   const copies = [
     dagSelectionShader(false, true),
@@ -46,11 +44,7 @@ test('a session that draws no copy runs programs that name no word of a copy', (
     sceneCullWgsl(true),
     treeLeavesWgsl(true),
   ]
-  for (const word of COPY_WORDS) {
-    assert.ok(copies.some((text) => names(text, word)), `${word}, named by a copies’ variant`)
-    for (const [program, text] of Object.entries(plain))
-      assert.ok(!names(text, word), `${word} in the ${program} of a session that draws no copy`)
-  }
+  assertNoCopyWords(plain, copies, COPY_WORDS)
 })
 
 test('their layouts bind what the copies’ variants bind but the copies’ records', () => {
