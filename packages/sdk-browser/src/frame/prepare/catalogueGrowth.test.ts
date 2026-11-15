@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { createWebgpuPageTracking } from '../../geometry/rows/page/pageTracking.ts'
-import { describePageSlots } from '../../geometry/rows/page/pageSlots.ts'
+import { describePageSlots, forgetPageSlots } from '../../geometry/rows/page/pageSlots.ts'
 import { indexPageRequests, RequestStamps } from '../../geometry/selection/requests.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
 import { arenaList, countBundleReads } from '../../geometry/streaming/hostRanks.fixture.ts'
@@ -154,4 +154,28 @@ test('the records a growth brings are tabled: a moved frame reads none of their 
   const { heldCount } = setup.hostRanks.retain(arenaList([]), arenaList(added))
   assert.ok(heldCount >= pages.length, 'the frame keeps the ranks added')
   assert.equal(reads.count, 0)
+})
+
+/** The tables of `census` that name addresses and streaming pages. */
+const named = (census: ReturnType<typeof describePageSlots>) =>
+  [census.units, census.homes, census.geometryUrls, census.unitWidths, census.unitCounts].map(
+    (table) => [...table],
+  )
+
+// Behaviour: the records a session let go leave the census as describing the others alone made it —
+// each address, and a streaming page once none of its addresses stays —, the streaming pages gone
+// told. Mutant: a streaming page's count not lowered keeps the bundle both its addresses left.
+test('the records let go leave the census as describing the others alone made it', () => {
+  const bundled = (url: string, offset: number) =>
+    ({
+      ...{ url, triangles: 10, indexBytes: 120, level: 0, parentError: null },
+      ...{ streamUrl: 'bundle', streamOffset: offset },
+    }) as unknown as PageRec
+  const a = bundled('a', 0),
+    b = bundled('b', 120),
+    others = primitive(0)
+  const census = describePageSlots([...others, a, b])
+  assert.deepEqual(forgetPageSlots(census, [a]), [], 'the bundle keeps b')
+  assert.deepEqual(forgetPageSlots(census, [b, a]), ['bundle'], 'b gone, the bundle with it')
+  assert.deepEqual(named(census), named(describePageSlots(others)))
 })

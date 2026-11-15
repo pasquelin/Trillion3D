@@ -146,6 +146,32 @@ export function describePageSlots(allPages: readonly PageRec[], held = pageSlotC
   return held
 }
 
+/** `describePageSlots` undone for `records`, which the session let go for good: each address leaves
+ *  the census, and each streaming page none of whose addresses stays, its count and its width.
+ *  Returns those streaming pages. What the census holds at most — the widest streaming page, the
+ *  most clusters one holds, the most corners — stays, as the slots and batches sized by it do, and
+ *  so do its counts of the kinds described. */
+export function forgetPageSlots(census: PageSlotCensus, records: Iterable<PageRec>) {
+  const { geometryUrls, homes, units, unitWidths, unitCounts } = census
+  const gone: string[] = []
+  for (const rec of records) {
+    const address = pageAddress(rec),
+      placed = units.get(address)
+    if (!placed) continue
+    units.delete(address)
+    homes.delete(address)
+    geometryUrls.delete(address)
+    const left = (unitCounts.get(placed.unit) ?? 1) - 1
+    if (left > 0) unitCounts.set(placed.unit, left)
+    else {
+      unitCounts.delete(placed.unit)
+      unitWidths.delete(placed.unit)
+      gone.push(placed.unit)
+    }
+  }
+  return gone
+}
+
 /** The root region the streaming pages `addresses` lie in ask, as `census` describes them — the
  *  root cover's, which the pool holds beside its streaming slots (`../../pages/pool/placement.ts`,
  *  `RootSlots`) —: how many they are, each once, and the widest's bytes, a grain each. */

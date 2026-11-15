@@ -25,6 +25,7 @@ import {
 } from '../../geometry/selection/requests.ts'
 import {
   describePageSlots,
+  forgetPageSlots,
   pageAddress,
   paddedPageBytes,
   pageUnit,
@@ -139,29 +140,14 @@ function followShape(rt: WebgpuPagesRuntime, widths: ReadonlyMap<string, number>
 /**
  * The streaming pages of `records`, which the session let go for good with their source
  * (`../../placement/append/webgpuRelease.ts`, `letPagesGo`) — their pages unloaded —, leave the
- * census: their addresses, and each streaming page none of whose addresses stays, its width. The
- * pool frees their homes at its next layout (`GpuPageCache.letGo`), holes the pages joining after
- * them take, and the shape the pool's rule reads follows (`followShape`): a cell of an assembly
- * merged again and again holds the pool at one cell's bytes, where every merge grew it for good.
+ * census (`forgetPageSlots`): their addresses, and each streaming page none of whose addresses
+ * stays, its width. The pool frees their homes at its next layout (`GpuPageCache.letGo`), holes the
+ * pages joining after them take, and the shape the pool's rule reads follows (`followShape`): a
+ * cell of an assembly merged again and again holds the pool at one cell's bytes, where every merge
+ * grew it for good.
  */
 export function forgetCatalogueUnits(rt: WebgpuPagesRuntime, records: Iterable<PageRec>) {
-  const { census } = rt.setup
-  const gone: string[] = []
-  for (const rec of records) {
-    const address = pageAddress(rec),
-      placed = census.units.get(address)
-    if (!placed) continue
-    census.units.delete(address)
-    census.homes.delete(address)
-    census.geometryUrls.delete(address)
-    const left = (census.unitCounts.get(placed.unit) ?? 1) - 1
-    if (left > 0) census.unitCounts.set(placed.unit, left)
-    else {
-      census.unitCounts.delete(placed.unit)
-      census.unitWidths.delete(placed.unit)
-      gone.push(placed.unit)
-    }
-  }
+  const gone = forgetPageSlots(rt.setup.census, records)
   if (!gone.length) return
   rt.gpu.cache?.letGo(gone)
   followShape(rt, NO_WIDTHS)
