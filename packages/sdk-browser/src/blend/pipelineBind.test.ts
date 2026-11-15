@@ -1,33 +1,18 @@
-import { createGraphFrame } from '../frame/render/graphFrame.ts'
-import { createRootOffsets } from '../frame/render/rootOffsets.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { surfaceOf } from '../geometry/pages/surface.ts'
 import { drawBlendPass } from './draw.ts'
-import { cullOf } from './plan/planCull.ts'
-import { blendLightResources } from './lighting.ts'
-import { refreshBlendPlan } from './plan/plan.ts'
-import { buildBlendStatics } from './statics.ts'
-import { uniformStride } from '../session/memory/pools.ts'
-import { orderBlendPasses } from './order/order.ts'
-import { createWebgpuBlendState } from './state.ts'
+import { BACK, FRONT, TEXTURED, blendPassRuntime, plannedBlend } from './blendPass.fixture.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
-import { reflectionFront } from '../lighting/reflections/frontDepth.fixture.ts'
 import type { Side } from '../../../sdk-core/src/contracts/material.ts'
-import { NO_OVERRIDES } from '../frame/backend/state/viewOverrides.ts'
 import { translucentCloudVertex } from './cloudVertex.ts'
 import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 import type { CloudShadowSet } from '../lighting/atmosphere/cloudShadowRead.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
-import { appendAll } from '../../../math/src/sequence/lists.ts'
-
-const FRONT = 'front' as unknown as GPURenderPipeline,
-  BACK = 'back' as unknown as GPURenderPipeline,
-  TEXTURED = 'textured' as unknown as GPURenderPipeline
 
 /** An already-bound blend item: only the pipeline sequence is observed here. Every item reads the
  *  one shared group, its clusters from the page cache: items of one pipeline share draws. */
@@ -40,91 +25,9 @@ const item = (side: Side, negatif = false, twoSidedPasses = false) => {
 function joue(items: ReturnType<typeof item>[]) {
   const gpu = fakeDevice()
   // Bind groups are rebuilt on the first pass, when lighting resources enter the key: the stub
-  // gives enough for construction to succeed. Pipeline order is not decided in the encode
-  // loop: it is baked in the static plan, one entry per face, built with the scene. It is therefore
-  // built here the way prepare does.
-  const blendState = Object.assign(createWebgpuBlendState(), {
-    argsBuffer: gpu.device.createBuffer({
-      size: 4096,
-      usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    }),
-    itemBuffer: {} as GPUBuffer,
-    viewBuffer: {} as GPUBuffer,
-  })
-  appendAll(blendState.blendGpu, items as unknown as (typeof blendState.blendGpu)[number][])
-  buildBlendStatics(blendState, uniformStride())
-  refreshBlendPlan(blendState)
-  // Frame ranking sets the frustum verdict and slices the plan into runs: it is what decides how
-  // many draws the pass encodes. All items are at the same place, so source order breaks them.
-  orderBlendPasses(blendState, [0, 0, 0])
-  const rt = {
-    // The project switches the groups read (`translucentObjectShadows`): none set.
-    setup: {},
-    vis: {
-      blendPipelines: {
-        // The pipeline of a rank by its cull, whatever its mode and lighting program.
-        at: (rank: number) => [TEXTURED, FRONT, BACK][cullOf(rank)],
-        lit() {
-          return this
-        },
-        // A ready program serves every key: nothing swapped in.
-        litSwapped: () => ({ ready: true }),
-        reach: () => undefined,
-      },
-      blendBindGroupLayout: {},
-      textures: {
-        color: { views: [{}, {}, {}], pages: { buffer: {} } },
-        data: { views: [{}, {}, {}], pages: { buffer: {} } },
-        feedback: { buffer: {} },
-      },
-      mapsSampler: {},
-      materialTable: { view: {}, viewFor: () => ({}) },
-      graphFrame: createGraphFrame(),
-      rootOffsets: createRootOffsets(),
-    },
-    gpu: {
-      device: gpu.device,
-      // The transparents' front layer and the proxy's store, a texel each.
-      reflection: reflectionFront(),
-      hdrView: {},
-      colorView: {},
-      depthView: {},
-      responsive: { view: {} },
-      targetSize: [8, 8],
-      backdrop: { colorView: {}, depthView: {}, active: false },
-      translucency: { colorView: {}, modulationView: {}, group: {}, active: true, phase: 'idle' },
-      cache: { buffer: {} },
-      zeroUv: {},
-      deferred: {
-        placeholders: {
-          slices: {},
-          atlasView: {},
-          sampler: {},
-          fog: {},
-        },
-      },
-    },
-    lights: {
-      buffer: {},
-      shadows: undefined,
-      store: { count: 0, epoch: 0, unlit: false, simple: { capacity: 0 } },
-    },
-    bounce: { probes: undefined },
-    // No selected object: none casts a capsule shadow (`capsuleIndirectPlanned`).
-    layout: { selectionRoots: [] },
-    views: { active: { overrides: NO_OVERRIDES } },
-    context: {},
-    // `lit` view with no light: the contract lights, so the pass binds its default resources.
-    blendState,
-    run: {
-      gpuDrawCalls: 0,
-      blendDrawCalls: 0,
-      blendPagedTriangles: 0,
-      blendSubmittedTriangles: 0,
-    },
-  } as unknown as WebgpuPagesRuntime
-  // The lighting of the image, resolved once as `encodeBlend` does before any pass.
-  blendState.lighting = blendLightResources(rt)
+  // gives enough for construction to succeed (`blendPassRuntime`).
+  const blendState = plannedBlend(gpu.device, items)
+  const rt = blendPassRuntime(gpu.device, blendState)
   drawBlendPass(rt, gpu.device, gpu.device.createCommandEncoder())
   // Each pipeline the pass set, in order; the rank of the RUN whose indirect argument each draw
   // rereads: one run per draw, and the instances of all its entries in sequence.
