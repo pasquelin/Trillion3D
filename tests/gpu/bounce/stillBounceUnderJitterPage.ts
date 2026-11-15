@@ -6,12 +6,12 @@
 // in place. That output is read on the far wall (`wallRegions`) over `BATCHES` batches of drawn frames held steady, then as many drawn
 // with the temporal antialiasing's own sub-pixel jitter: each frame's grain, the mean step of light between a pixel and its right and
 // lower neighbours over their mean light, and each batch's mean.
-import { openWorld, flat, held } from '../frame/referenceWorld.ts'
+import { openWorld, held } from '../frame/referenceWorld.ts'
+import { heldReading } from '../frame/heldReading.ts'
 import { H, W } from '../frame/referenceReads.ts'
 import { lampWorld, wallRegions } from '../frame/referenceTruth.ts'
-import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { SCREEN_PROBE_CONSTANTS } from '../../../packages/sdk-core/src/bounce/screenProbeLevels.ts'
-import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
+import { computeReadback } from '../../kit/device/computeReadback.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
@@ -60,13 +60,7 @@ function grainOf(words: number[], pairs: readonly [number, number][]) {
 
 export async function run() {
   const lit = await openWorld(undefined, lampWorld(true), { screenProbeTemporalFilterProbes: true })
-  flat(lit.world)
-  const steadyHeld = await held(lit.world)
-  const { gpuDevice, engine } = sessionOf(lit.world)
-  const device = gpuDevice as GPUDevice
-  const kernel = device.createComputePipeline(
-    autoKernel(device.createShaderModule({ code: KERNEL })),
-  )
+  const { steadyHeld, device, engine, pipeline: kernel } = await heldReading(lit, KERNEL)
   const pairs = pairsOf(wallRegions().far)
   /** `batches` batches of drawn frames, each frame's grain read where `read`: the batches' means and theirs, the frames read and the
    *  jitters they were drawn with. */
