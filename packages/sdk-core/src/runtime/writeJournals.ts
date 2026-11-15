@@ -15,8 +15,6 @@ export function createWriteJournals<T extends object>() {
   /** The open journals, each held by its holder alone: one whose holder went without closing it
    *  goes with it, its reference let go at the next write. */
   const journals = new Set<WeakRef<Set<T>>>()
-  /** Each open journal's reference, by the journal, for its close. */
-  const refs = new WeakMap<Set<T>, WeakRef<Set<T>>>()
   /** The hearers of each record heard, by the record, which they go with; none kept for a record
    *  no one hears. */
   const hearers = new WeakMap<T, Listeners>()
@@ -44,17 +42,18 @@ export function createWriteJournals<T extends object>() {
     },
     /** A journal of the records written from now on; its holder empties it as it reads them. */
     open(): Set<T> {
-      const journal = new Set<T>(),
-        ref = new WeakRef(journal)
-      journals.add(ref)
-      refs.set(journal, ref)
+      const journal = new Set<T>()
+      journals.add(new WeakRef(journal))
       return journal
     },
-    /** Stops filling `journal`: its holder is gone. */
+    /** Stops filling `journal`: its holder is gone. A consumer's few journals, closed when it goes:
+     *  its reference is found among them. */
     close(journal: Set<T>) {
-      const ref = refs.get(journal)
-      if (ref) journals.delete(ref)
-      refs.delete(journal)
+      for (const ref of journals)
+        if (ref.deref() === journal) {
+          journals.delete(ref)
+          return
+        }
     },
   }
 }

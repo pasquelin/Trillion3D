@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createDrive, driveTick, pressJump, resetJump } from './characterDrive.ts'
 import { HUMAN_BODY, type CharacterSettings } from './characterSettings.ts'
-import { GRAVITY_PRESETS } from '../physics/index.ts'
+import { GRAVITY_PRESETS } from '../physics/engine.ts'
 
 const STILL = { wishX: 0, wishZ: 0 },
   EAST = { wishX: 1, wishZ: 0 },
