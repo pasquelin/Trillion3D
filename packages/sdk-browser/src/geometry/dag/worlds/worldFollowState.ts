@@ -198,31 +198,14 @@ function nextVisible(s: Follow, at: number, wished: boolean) {
   return was
 }
 
-/** Whether cell slot `slot` draws what lies in it: visible, and not only loaded
- *  (`CELL_TOLD.dormant`). */
-const drawsIn = (s: Follow, slot: number) =>
-  s.visible[slot] === 1 && !toldAt(s.told, slot, CELL_TOLD.dormant)
-
-/** Cell slot `at`'s draw word written — the distance rule's, the cell shown drawing its stand-in
- *  (`soloWord`) —, its pages told to move, if it moved. */
+/** Cell slot `at`'s draw word written — the distance rule's (`worldReady.ts`: `actorDrawn`, its
+ *  placements while it is shown, `drawsIn`, none with the HLOD actors off), the cell shown drawing
+ *  its stand-in (`soloWord`) —, its pages told to move, if it moved. */
 function writeState(s: Follow, at: number) {
-  const { states, layer, parent, cells } = s.world
-  const cell = at % cells,
-    base = at - cell,
-    up = parent[cell]
-  // The HLOD actors off, no cell draws its actor, nor its placements as its HLOD 0 actor. The
-  // cells only loaded — all of them, or this one or its parent alone (`CELL_TOLD.dormant`) —, it is
-  // not shown: the actors always loaded (`up < 0`) draw over it, and one a cell holds has no cell
-  // shown to be drawn in. A cell only loaded whose child is activated — an activating source whose
-  // grids leave out the parent's, or a parent's range below its child's — draws its actor over the
-  // child's content, as the reference shows an HLOD object while its own cell is not shown
-  // (`UWorldPartitionHLODRuntimeSubsystem::OnCellShown`).
-  const held = s.warmth.drawn,
-    shown = held && drawsIn(s, at),
-    within = up < 0 || (held && drawsIn(s, base + up)),
-    on = s.warmth.hlodOn
-  const stands = on && !shown && within ? CELL_DRAW.hlod : 0
-  const own = on && layer[cell] === 0 && shown ? CELL_DRAW.placements : 0
+  const { states, layer, cells } = s.world
+  const cell = at % cells
+  const stands = s.ready.actorDrawn(at - cell, cell) ? CELL_DRAW.hlod : 0
+  const own = s.warmth.hlodOn && layer[cell] === 0 && s.ready.drawsIn(at) ? CELL_DRAW.placements : 0
   const word = soloWord(s.solo, cell, stands | own)
   if (states[at] === word) return
   const moved = states[at] ^ word
