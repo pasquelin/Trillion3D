@@ -87,7 +87,8 @@ pub fn cut_border(positions: &[f32], indices: &[u32], pieces: &[u32]) -> WordSet
             (a & b & c, (a | b | c) & !(a & b & c))
         })
         .unzip();
-    let runs = edge_runs(&keys, indices.len());
+    // A closed surface runs about three edges for two triangles, each edge by two of them.
+    let runs = edge_runs(&keys, indices.len() / 2);
     let attached = attached(&runs, (&flat, &leaves), pieces);
     let mut cut = WordSet::default();
     for (&(from, to), &(count, [t, _])) in &runs {
