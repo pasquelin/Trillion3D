@@ -254,13 +254,16 @@ function opaqueOrMasked(roots: readonly CardRoot[], hardware: boolean) {
   return false
 }
 
-/** No world: what `TOLD` holds between two tells, so that it keeps no root's. */
-const NO_WORLD: ArrayLike<number> = []
+/** No world and no cards: what `TOLD` holds between two tells, so that it keeps no root's world
+ *  and no placement's cards — those made from a run-time primitive's box are held by that box
+ *  alone (`fromBounds`). */
+const NO_WORLD: ArrayLike<number> = [],
+  NO_CARDS = undefined as unknown as MeshCards
 
 /** What `tell` tells the cache, written again for each placement told: the cache keeps none of it. */
 const TOLD = frameRecord({
   world: NO_WORLD,
-  cards: undefined as unknown as MeshCards,
+  cards: NO_CARDS,
   shareId: -1,
   emissive: false,
   opaqueOrMasked: true,
@@ -290,6 +293,7 @@ function tell(
   if (!entry.live || followed !== entry.followed) state.version++
   entry.followed = followed
   TOLD.world = NO_WORLD
+  TOLD.cards = NO_CARDS
   entry.channels = channels
   entry.version = entry.root.worldAt ?? 0
   entry.world.set(world)
