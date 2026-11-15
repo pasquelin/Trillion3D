@@ -93,7 +93,7 @@ other directly, never through a door of their own module, which would close a ri
 test inside may test a door. The generated public facade (`packages/sdk/`, written by
 `scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
-these doors (the stats and the physics); a crossing fails it.
+these doors (the stats, the physics and the terrain); a crossing fails it.
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its

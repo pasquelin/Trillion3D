@@ -63,6 +63,14 @@ export const MODULES = [
     ],
     held: true,
   },
+  {
+    name: 'terrain',
+    folders: [
+      'packages/sdk-browser/src/modules/terrain/',
+      'packages/sdk-core/src/modules/terrain/',
+    ],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's

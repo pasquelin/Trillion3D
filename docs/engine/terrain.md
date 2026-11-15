@@ -2,7 +2,10 @@
 
 The public side is [SDK.md](../sdk/terrain.md#terrain). The family's files are under
 `packages/sdk-browser/src/modules/terrain/`; `terrainCode.ts` is its chunk's entry (`terrain` in
-`session/host/families.ts`, `scripts/build/bundle-fold.ts`).
+`session/host/families.ts`, `scripts/build/bundle-fold.ts`). The rest of the engine reads it through
+its doors ([modules.md](modules.md)): `engine.ts`, `index.ts` and `kit.fixture.ts` there, the grass
+part's own under `grass/`, and `llm.ts` beside its options in
+`packages/sdk-core/src/modules/terrain/`.
 
 **What a component draws.** Each held component keeps a list of its levels (`component.ts`,
 `KeptLevel`): one sample in `2^L` (`levelMesh.ts`), vertices ring first then row by row, every quad
