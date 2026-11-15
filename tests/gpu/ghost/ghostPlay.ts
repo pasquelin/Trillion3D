@@ -2,8 +2,8 @@
 // world's fixed step — its pose placed ahead of each frame at the world's time since it began, as the
 // page's player places it (`ghostPlayer`) —, read at its instants against their references, then
 // drawn till its view holds, each image after the stop read against the fresh world's.
-import type { Chart, Dressed } from '../../../bench/kit/charts/chart.ts'
-import type { Motion } from '../../../bench/kit/charts/ghost.ts'
+import type { Chart, ChartMotion, Dressed } from '../../../bench/kit/charts/chart.ts'
+import type { Motion, Speed } from '../../../bench/kit/charts/ghost.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { AGES, ages, coverOf, grown, restRegions, WAKE } from './wake.ts'
 import {
@@ -24,9 +24,12 @@ const HOLD_WITHIN = 640
 
 interface PlayAsk {
   chart: Chart
-  /** The chart's motions, boxes and signature (`dressedOf`). */
+  /** The chart's boxes and signature (`dressedOf`). */
   dressed: Dressed
-  motion: Motion
+  /** The motion by its name and speed, and as it is walked at that speed (`atSpeed`). */
+  name: Motion
+  speed: Speed
+  motion: ChartMotion
   cadence: number
   /** A fresh world's held image at the final pose, and the largest channel difference two fresh
    *  worlds draw (`drawnOnImage`). */
@@ -45,9 +48,9 @@ export type Worst = { score: number; where: string; live: Uint8Array; reference:
 type Instant = { at: number; frame: number; bands: Record<BandAge, Band>; floor: Floor }
 
 export async function play(ask: PlayAsk) {
-  const { chart, dressed, motion: name, cadence, fresh, floor, references, forgets } = ask
+  const { chart, dressed, motion, cadence, fresh, floor, references, forgets } = ask
   const { boxes, signature } = dressed
-  const motion = dressed.motions[name]!
+  const name = `${ask.name} ${ask.speed} ${cadence}/s`
   const live = await openChart(chart, 1000 / cadence, motion.at(0))
   let worst: Worst | null = null
   const keep = (score: number, where: string, image: Uint8Array, reference: Uint8Array) => {
@@ -62,8 +65,8 @@ export async function play(ask: PlayAsk) {
       start ??= time
       live.dressed.place(motion.at(time - start))
     })
-    // The motion: image `j` at `j / cadence` seconds, the last at its end.
-    const frames = Math.round(motion.seconds * cadence)
+    // The motion: image `j` at `j / cadence` seconds, the last the first at or past its end.
+    const frames = Math.ceil(motion.seconds * cadence - 1e-6)
     const instants = new Map([...references.keys()].map((t) => [Math.round(t * cadence), t]))
     const recent: Uint8Array[] = []
     const sweep = new Uint8Array(screen.width * screen.height)
@@ -85,7 +88,7 @@ export async function play(ask: PlayAsk) {
       // What the pass should have forgotten: the bands past the images it needs.
       let over = 0
       for (const age of BANDS) if (age >= forgets.moving) over += read.bands[age].over
-      keep(over, `${name} ${cadence}/s at ${at.toFixed(3)} s`, image, reference)
+      keep(over, `${name} at ${at.toFixed(3)} s`, image, reference)
     }
     // The stop, and each image after it till the view holds: the wake's pixels past the room's
     // signature, image after image.
@@ -100,11 +103,12 @@ export async function play(ask: PlayAsk) {
     const image = await capture(live)
     const differing = differingByRegion(image, fresh, regions, floor)
     const apart = differing.room + differing.wake + differing.mover + differing.rim
-    keep(apart, `${name} ${cadence}/s at rest`, image, fresh)
+    keep(apart, `${name} at rest`, image, fresh)
     const cleared = trail.findLastIndex((over) => over > 0) + 1
     return {
       reading: {
-        motion: name,
+        motion: ask.name,
+        speed: ask.speed,
         cadence,
         frames,
         startHeld,

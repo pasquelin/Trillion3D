@@ -1,5 +1,7 @@
 // What every ghost proof asserts of its chart (#1598), its page's numbers printed first as one JSON
-// line, every failure listed at once. At rest, for each motion and cadence: the moved world's image
+// line, every failure listed at once. Its plan: every motion at 12 and at 120 images a second (the
+// reached), slow, normal and very fast — under a pixel an image to past the mover's width —, and at
+// 30 at the normal speed. At rest, for each motion, cadence and speed: the moved world's image
 // the fresh world's past the floor nowhere — wake, mover, rim, room —, and no pixel of the wake past
 // the room's signature once the pass's own forgetting images have passed. In motion: no pixel the
 // mover left past the images the pass needs to forget it carries more of its signature than the
@@ -16,10 +18,17 @@ import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { differenceImage } from './ghostReading.ts'
 import type { GhostReading } from './ghostPage.ts'
 
-/** The cadences a ghost proof plays, images a second: the owner's 12 and 30, and 120, reached. */
-const PROOF_CADENCES = [12, 30, 120]
-/** The longest a proof may take: 21 small worlds, each opened and held in seconds. */
-const WITHIN_MS = 1_800_000
+/** What a ghost proof plays: each cadence, images a second — the owner's 12 and 30, 120 the
+ *  reached —, at its speeds. With three motions, 42 small worlds: 21 moved, a fresh pair a cadence,
+ *  15 references of instants in motion (`ghostPage.ts`). */
+const PLAN = [
+  { cadence: 12, speeds: ['slow', 'normal', 'veryFast'] },
+  { cadence: 30, speeds: ['normal'] },
+  { cadence: 120, speeds: ['slow', 'normal', 'veryFast'] },
+] as const
+/** The longest a proof may take: 42 small worlds, each opened and held in seconds, the slowest
+ *  walk 720 images. */
+const WITHIN_MS = 3_600_000
 
 /** Every failure of `read`, in words. */
 function failuresOf(read: GhostReading) {
@@ -28,7 +37,7 @@ function failuresOf(read: GhostReading) {
   if (!signature || signature.mover <= signature.roomMax)
     failures.push(`the mover's signature reads under the room's: ${JSON.stringify(signature)}`)
   for (const played of read.cases) {
-    const name = `${played.motion} at ${played.cadence}/s`
+    const name = `${played.motion} ${played.speed} at ${played.cadence}/s`
     const { rest } = played
     if (!played.startHeld || !played.holds) failures.push(`${name}: the view never held`)
     if (played.wakePixels === 0) failures.push(`${name}: the motion swept no wake`)
@@ -73,7 +82,7 @@ export function proveChart(id: string, title: string) {
       'ghostCharts',
     )) as typeof import('./ghostPage.ts')
     const pageErrors: string[] = []
-    const read = await runOnDawn(page.run, { id, cadences: PROOF_CADENCES }, pageErrors)
+    const read = await runOnDawn(page.run, { id, plan: PLAN }, pageErrors)
     const { worst, ...numbers } = read
     const where = worst && { score: worst.score, where: worst.where }
     console.log(JSON.stringify({ ...numbers, worst: where }))

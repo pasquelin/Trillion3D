@@ -18,9 +18,13 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { controls, pressControl } from '../controls.ts'
 import { CHARTS } from './index.ts'
-import type { Chart, ChartEngine } from './chart.ts'
+import { atSpeed, ghostMotions, SPEEDS } from './ghost.ts'
+import type { Chart, ChartEngine, ChartPose } from './chart.ts'
 
 const FOLDER = 'bench/kit/charts'
+/** Where a chart's proof stands: a GPU proof on Dawn, or the checker of a play of its page in a
+ *  browser (`bench/runner/charts/`), where a display's beat exists. */
+const PROOF = /^(tests\/gpu\/.+\.gpu\.ts|bench\/runner\/charts\/\w+Check\.ts)$/
 /** Where a chart's imports may lead: the engine's packages, the bench's kit. */
 const ALLOWED = ['packages/', 'bench/kit/']
 const ENGINE: ChartEngine = { geometry, light, material, math, object }
@@ -77,7 +81,7 @@ test('every chart has a unique kebab id, its module of that name, short words an
     }
     assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${id} is kebab case`)
     assert.ok(existsSync(join(REPOSITORY_ROOT, FOLDER, `${id}.ts`)), `${id}.ts holds the chart`)
-    assert.ok(proof.endsWith('.gpu.ts'), `${id}: ${proof} is a GPU proof`)
+    assert.match(proof, PROOF, `${id}: ${proof} is a GPU proof or a browser play's checker`)
     assert.ok(existsSync(join(REPOSITORY_ROOT, proof)), `${id}: ${proof} is on disk`)
   }
 })
@@ -107,33 +111,54 @@ test('every motion is a pure function of time, and a chart’s motions all end o
   }
 })
 
+test('a motion at a speed walks its path in its time divided, to the same end', () => {
+  const base = ghostMotions(
+    { mover: [0, 0, 0], eye: [0, 0, 5], target: [0, 0, 0] },
+    [4, 0, 0],
+    [0, 0, 0],
+    2,
+  ).object
+  const fast = atSpeed(base, SPEEDS.veryFast)
+  assert.equal(fast.seconds, 2 / 16)
+  assert.deepEqual(fast.at(0.05), base.at(0.8))
+  assert.deepEqual(fast.at(fast.seconds), base.at(base.seconds))
+})
+
 // Mutant: the player placing the pose of the motion's start whatever the time, red on the place.
-test('the page’s controls play the chosen motion at the world’s time, and the pause stands it', async (t) => {
+test('the page’s controls play the chosen motion and speed at the world’s time, and the pause stands it', async (t) => {
   const page = globalThis as { benchControls?: unknown }
   const kept = page.benchControls
   delete page.benchControls
   t.after(() => (page.benchControls = kept))
+  /** The first tick lives no time: the motion starts at it, then lives a step a tick. */
+  const TICKS = 7
+  const lived = ((TICKS - 1) * STEP_MS) / 1000
   for (const chart of CHARTS) {
     const { world, dressed: chartWorld } = await dressed(t, chart)
     controls(chart.controls ?? {}, chartWorld.onChange)
     assert.equal(world.maxFrameRate, Infinity, `${chart.id}: no ceiling at first`)
-    pressControl('motion', 'both')
     pressControl('imagesPerSecondAtMost', '12')
     assert.equal(world.maxFrameRate, 12, `${chart.id}: the ceiling caps the frames`)
-    // The first tick lives no time: the motion starts at it, then lives a step a tick.
-    const ticks = 7
-    for (let tick = 0; tick < ticks; tick++) world.render()
-    const pose = chartWorld.motions.both!.at(((ticks - 1) * STEP_MS) / 1000)
     const eye = world.camera.position
     // The world's time is its steps', to the rounding of their sum.
-    const at = (what: string) =>
+    const at = (pose: ChartPose, what: string) =>
       assert.ok(
         Math.hypot(eye.x - pose.eye[0], eye.y - pose.eye[1], eye.z - pose.eye[2]) < 1e-9,
         `${chart.id}: ${what}, ${[eye.x, eye.y, eye.z]} for ${pose.eye}`,
       )
-    at('the eye of its time')
+    // The slow speed first, then the motion and the speed chosen, each played from its start.
+    const both = chartWorld.motions.both!
+    for (const [speed, factor] of [
+      ['slow', SPEEDS.slow],
+      ['normal', SPEEDS.normal],
+    ] as const) {
+      pressControl('motion', 'both')
+      pressControl('speed', speed)
+      for (let tick = 0; tick < TICKS; tick++) world.render()
+      at(atSpeed(both, factor).at(lived), `the eye of its time at ${speed}`)
+    }
     pressControl('pause', true)
     world.render()
-    at('paused, it stands')
+    at(both.at(lived), 'paused, it stands')
   }
 })
