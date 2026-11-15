@@ -4,9 +4,12 @@ import { queueSubmits, sessionReleased, sharedGpuDevice } from './sessionHandle.
 /** A resource the retire list frees: a buffer, a texture, a pool of them. */
 type Retired = { destroy(): void }
 
-/** A retired resource and the sequence number the next encoder had when it was retired: the encoders numbered below it, still open, may bind it. */
+/** A retired resource, the session that retired it (the device `retire` was given: a session's
+ *  handle, or the shared device itself for what every session shares) and the sequence number the
+ *  next encoder had when it was retired: the encoders numbered below it, still open, may bind it. */
 interface Waiting {
   readonly resource: Retired
+  readonly session: GPUDevice
   readonly before: number
 }
 
@@ -73,8 +76,8 @@ export const isSubmittedEncoder = (encoder: GPUCommandEncoder) => submittedEncod
  * THE RETIRE LIST: a resource replaced while the image is encoded — a table grown, a
  * target remade — may still be named by commands of an encoder not yet submitted, so it is retired
  * here rather than destroyed. It is destroyed by the first `destroyRetired` (a frame's `queue.submit`,
- * `../../frame/render/encoder.ts`) that finds every encoder open at its retire settled, and at a
- * session's dispose, after its last submit (`../../frame/io/metrics.ts`). Destroyed after the submit that names
+ * `../../frame/render/encoder.ts`) that finds every encoder open at its retire settled, or by the
+ * dispose of the session that retired it, after its last submit (`../../frame/io/metrics.ts`). Destroyed after the submit that names
  * it, it lives while that work runs: WebGPU frees a resource once the work submitted before its
  * `destroy` is done. One list per device and one walk a frame, no promise per resource. Where the
  * device itself was replaced (`replaced`), the old one can run nothing more and the resource is destroyed at once.
@@ -84,7 +87,7 @@ export function retire(device: GPUDevice, resource: Retired, replaced = false) {
   if (replaced) resource.destroy()
   else {
     const shared = sharedGpuDevice(device)
-    retiredOf(shared).push({ resource, before: sequenceOf(shared).next })
+    retiredOf(shared).push({ resource, session: device, before: sequenceOf(shared).next })
   }
 }
 
@@ -108,17 +111,23 @@ function liveRecord(shared: GPUDevice, encoder: GPUCommandEncoder) {
  */
 export function destroyRetired(device: GPUDevice, submitted?: GPUCommandEncoder) {
   const shared = sharedGpuDevice(device)
-  const open = openOf(shared)
   if (submitted) {
     submitsOf(shared).count++
     // Leaves the open set before anything else: a just-submitted encoder is never reported stale.
-    open.delete(submitted)
+    openOf(shared).delete(submitted)
   }
+  destroyUnheld(shared)
+}
+
+/** Every resource retired on `shared` that no live encoder open at its retire holds back goes —
+ *  and every one `closing`, a session at its dispose, retired, whatever is open: only its own
+ *  encoders, settled by then, can name what a session retired. The list is compacted in place. */
+function destroyUnheld(shared: GPUDevice, closing?: GPUDevice) {
   const retired = retiredOf(shared)
   if (!retired.length) return
   // The open set is in sequence order: only its oldest live encoder can hold back what was retired.
   let oldest = Infinity
-  for (const encoder of open) {
+  for (const encoder of openOf(shared)) {
     const record = liveRecord(shared, encoder)
     if (record) {
       oldest = record.sequence
@@ -127,7 +136,7 @@ export function destroyRetired(device: GPUDevice, submitted?: GPUCommandEncoder)
   }
   let kept = 0
   for (const waiting of retired) {
-    if (oldest < waiting.before) retired[kept++] = waiting
+    if (waiting.session !== closing && oldest < waiting.before) retired[kept++] = waiting
     else waiting.resource.destroy()
   }
   retired.length = kept
@@ -166,12 +175,13 @@ export function staleOpenEncoder(device: GPUDevice) {
   return false
 }
 
-/** A session's dispose, after its last submit: its own open encoders are dropped (their releases run, their commits never do), then everything no other open encoder holds goes; the other sessions of the shared device keep their encoders and what waits for them. Every step runs though an earlier one threw; the first error is thrown once all ran. */
+/** A session's dispose, after its last submit: its own open encoders are dropped (their releases run, their commits never do), then everything it retired goes, whatever another session holds open — no other session names what it made —, and with it everything no open encoder holds; the other sessions of the shared device keep their encoders and what waits for them. Every step runs though an earlier one threw; the first error is thrown once all ran. */
 export function destroyAllRetired(device: GPUDevice) {
-  const steps: (() => void)[] = []
-  for (const encoder of openOf(sharedGpuDevice(device)))
+  const shared = sharedGpuDevice(device),
+    steps: (() => void)[] = []
+  for (const encoder of openOf(shared))
     if (made.get(encoder)?.session === device) steps.push(() => dropSubmitted(encoder))
-  steps.push(() => destroyRetired(device))
+  steps.push(() => destroyUnheld(shared, device))
   runAll(steps)
 }
 
