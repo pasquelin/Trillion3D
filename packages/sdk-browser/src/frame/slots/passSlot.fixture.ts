@@ -66,9 +66,9 @@ export const servedOcclusion = (code: () => Promise<{ passSlot: PassSlotCode }>,
 
 /** A session of the lit quad under the sun, the bounce off, on a device roomy enough for its
  *  shadows, `context` over its own (a row's scene objects, a world's word on its module): its
- *  runtime, the commands its device recorded whose label holds `label`, the images it composed and
- *  rastered, and the compiles its frames wait for on its own handle of the device (`rt.gpu.device`,
- *  made at its preparation). */
+ *  runtime, its device's records, the commands its device recorded whose label holds `label`, the
+ *  images it composed and rastered, and the compiles its frames wait for on its own handle of the
+ *  device (`rt.gpu.device`, made at its preparation). */
 export function litSession(context: Partial<EngineContext> = {}) {
   installGpuGlobals()
   const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
@@ -91,6 +91,7 @@ export function litSession(context: Partial<EngineContext> = {}) {
     gpu.commands.filter((command) => command.includes(label)).length
   return {
     rt,
+    gpu,
     backend,
     passes,
     /** The images composed: one an image drawn (`Trillion3D HDR composition`). */

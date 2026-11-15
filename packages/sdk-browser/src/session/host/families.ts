@@ -167,6 +167,11 @@ export const families = {
    *  the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of a
    *  session that holds a volume its module draws. */
   volumes: family('heterogeneous volumes', () => import('../../modules/volumes/volumesCode.ts')),
+  /** The decals' passes (`../../modules/decals/decalCode.ts`): laid over the surfaces the resolve
+   *  wrote and their emissions added to the lit image, their programs, uniforms and per-view
+   *  records, behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched
+   *  by the first image of a session whose scene holds a decal its module draws. */
+  decals: family('decals', () => import('../../modules/decals/decalCode.ts')),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),

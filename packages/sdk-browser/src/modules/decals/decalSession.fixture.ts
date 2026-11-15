@@ -1,0 +1,30 @@
+// The decals in a session of the lit quad (`litSession`, `../../frame/slots/passSlot.fixture.ts`):
+// a store holding one decal over the quad, the decals' passes its device recorded, and its images
+// drawn until what a test waits for. For the decals' arrival and module tests.
+import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
+import { draw, type litSession } from '../../frame/slots/passSlot.fixture.ts'
+
+type Session = ReturnType<typeof litSession>
+
+/** A store holding one decal over the lit quad, at its centre, that lays and emits. */
+export function withSign() {
+  const decals = createSceneDecalStore()
+  decals.add({ id: 'sign', emissive: [1, 1, 1] })
+  return decals
+}
+
+/** The decals' passes `session`'s device recorded, by their label (`decalGpu.ts`): those that laid
+ *  them over the surfaces, those that added their emission. */
+export function decalPasses(session: Pick<Session, 'passes'>) {
+  const emitted = session.passes('Trillion3D decals emission')
+  return { laid: session.passes('Trillion3D decals') - emitted, emitted }
+}
+
+/** Images of `session` drawn, a millisecond apart so what they asked lands, until `done` or two
+ *  hundred of them. */
+export async function drawnUntil(session: Pick<Session, 'backend'>, done: () => boolean) {
+  for (let image = 0; image < 200 && !done(); image++) {
+    await draw(session.backend, 1)
+    await new Promise((land) => setTimeout(land, 1))
+  }
+}

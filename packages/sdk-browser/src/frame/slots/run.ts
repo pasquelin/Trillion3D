@@ -89,7 +89,8 @@ function tellArrival(rt: WebgpuPagesRuntime, at: number) {
 
 /**
  * The code of each row the image wants (`PassSlot.wanted`) and that has not arrived, asked: its
- * family fetched. At the preparation (`preparing`), what the world's options want is known ahead:
+ * family fetched; a row whose code arrived asks the programs its next image binds
+ * (`PassSlotCode.ask`). At the preparation (`preparing`), what the world's options want is known ahead:
  * the round is tracked on the compile ledger as one the frames wait for (`track`, held), and
  * prepare's end waits for it, as for a program its first image binds; a round refused settles, the
  * refusal told on the world's error channel, and the first image is drawn without the row. After the
@@ -104,6 +105,7 @@ function tellArrival(rt: WebgpuPagesRuntime, at: number) {
 export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
   for (let at = 0; at < PASS_SLOTS.length; at++) {
     const slot = PASS_SLOTS[at]
+    slotCode(slot)?.ask?.(rt, device)
     if (!wantedAbsent(slot, rt)) continue
     const family = families[slot.family]
     if (!preparing) tellArrival(rt, at)

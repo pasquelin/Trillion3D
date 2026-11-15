@@ -23,6 +23,8 @@ import { decalMasks, usableDecalProgram, type DecalProgram } from './decalProgra
 import { DECAL_GIVEN, DECAL_VIEW } from './decalWgsl.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
+import { viewGpu } from '../../frame/backend/state/view.ts'
+import { drawnDecals } from './wanted.ts'
 
 /**
  * THE DECALS IN THE FRAME (`../../../sdk-core/src/scene/decal/contracts.ts`): once the opaque
@@ -34,6 +36,9 @@ import { viewState } from '../../frame/backend/state/viewState.ts'
  * again; one in view whose graph reads a clock asks the next hold to draw it again where that clock
  * moved since the view's last image (`decalsWaiting`). A view whose resolve paints a diagnostic
  * draws none. A program no decal of the scene wears any more is let go, its pipelines with it.
+ * Behind the decals' row of the pass slots (`./engine.ts`, `./decalCode.ts`): while the decals
+ * module is off none is laid nor asked (`drawnDecals`), and its stop gives back all a session holds
+ * of them (`releaseDecals`).
  */
 
 /** How a texture of a decal the colour atlas refused is named (`engineDiagnostic`). */
@@ -162,15 +167,16 @@ const stagesOf = (program: DecalProgram, decal: ResolvedDecal): DecalStage[] => 
 const askedAt = new WeakMap<DecalGpu, number>()
 
 /**
- * At prepare and each frame's entry where the view lights its surfaces: the programs of every decal
- * of the scene, for the stages each draws (`stagesOf`), asked off the frame — keyed by the store,
- * never by the frustum, so the image a decal first comes into view in finds them made. The frames
+ * At prepare and each frame's entry where the view lights its surfaces and the decals module runs
+ * (`PassSlotCode.ask`): the programs of every decal of the scene, for the stages each draws
+ * (`stagesOf`), asked off the frame — keyed by the store, never by the frustum, so the image a
+ * decal first comes into view in finds them made. The frames
  * wait for them (`DecalGpu.ready`): a decal's draw has no stand-in. Asked once a revision of the
  * store (`askedAt`): an ask again of one asked starts nothing, so an entry walks no decal until the
  * store moves.
  */
 export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const store = rt.context.sceneDecals
+  const store = drawnDecals(rt)
   if (!store?.count || !drawsLit(rt.run.diagnostic)) return
   const gpu = gpuOf(device, store)
   if (askedAt.get(gpu) === store.revision) return
@@ -237,7 +243,8 @@ export function encodeDecals(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
-  const store = rt.context.sceneDecals
+  // None while the module is off: the view's record reset, nothing laid.
+  const store = drawnDecals(rt)
   emitting.delete(rt)
   // The view's record of its last image, reset: an image that draws no decal leaves nothing.
   const held = left.get(rt.gpu)
@@ -285,4 +292,25 @@ export function encodeDecalEmission(
   emitting.delete(rt)
   if (!held || !store || !rt.gpu.hdrView) return 0
   return gpuOf(device, store).emit(encoder, rt.gpu.hdrView, held.scene, held.draws)
+}
+
+/**
+ * The decals module stopped (`PassSlotCode.release`): what the session `rt` holds of its decals
+ * given back at once — its store's state on its device (`DecalGpu.release`: each decal's uniform
+ * and group, the programs and their pipelines, the view's uniform, each buffer retired with the
+ * image that may still name it), the emissions kept for the image under way, and each view's
+ * record of its last image —; made again by the first image that draws a decal once it starts.
+ * Whether it held any.
+ */
+export function releaseDecals(rt: WebgpuPagesRuntime) {
+  emitting.delete(rt)
+  left.release(viewGpu(rt, rt.views.main))
+  for (const view of rt.views.persistent) left.release(viewGpu(rt, view))
+  const byStore = rt.gpu.device ? states.get(rt.gpu.device) : undefined
+  const store = rt.context.sceneDecals
+  const gpu = store && byStore?.get(store)
+  if (!store || !byStore || !gpu) return false
+  byStore.delete(store)
+  gpu.release()
+  return true
 }
