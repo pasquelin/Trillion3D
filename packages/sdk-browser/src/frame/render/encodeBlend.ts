@@ -22,7 +22,7 @@ import {
   drawsFrontBeforeMarking,
   drawsWaterBeforeMarking,
 } from '../../lighting/shadows/vsm/frame/vsmFrontLayer.ts'
-import { drawParticles, encodeParticles } from '../../particles/gpu/webgpuParticleFrame.ts'
+import { drawParticles, encodeParticles } from '../../modules/particles/gpu/webgpuParticleFrame.ts'
 import { forget } from '../../blend/translucency.ts'
 import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCompose.ts'
 import { layerDraws } from '../../blend/translucencyPhase.ts'

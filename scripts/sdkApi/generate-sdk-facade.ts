@@ -88,7 +88,7 @@ const AREAS: readonly (readonly [string, RegExp])[] = [
   ['diagnostic', /\/diagnostic\//],
   ['geometry', /\/sdk-browser\/src\/geometry\//],
   ['world', /\/sdk-core\/src\/world\//],
-  ['fluids', /\/sdk-core\/src\/fluids\//],
+  ['fluids', /\/sdk-core\/src\/(?:fluids|modules\/particles)\//],
   ['physics', /\/src\/physics\//],
   ['contracts', /\/sdk-core\/src\/contracts\//],
 ]

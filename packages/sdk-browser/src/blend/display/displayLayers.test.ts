@@ -10,10 +10,10 @@ import assert from 'node:assert/strict'
 import { blend, close, display, written, type Rgba } from '../blendModel.fixture.ts'
 import { ADD_EQUATIONS, TINT_EQUATIONS } from '../equations.ts'
 import { FILMIC, displayRoute } from './displayRun.fixture.ts'
-import { BLENDS } from '../../particles/drawWords.ts'
+import { BLENDS } from '../../modules/particles/drawWords.ts'
 import { overTargets } from '../blendTargets.ts'
 import { blendTargets } from '../blendTargets.ts'
-import { particleTargets } from '../../particles/particleTargets.ts'
+import { particleTargets } from '../../modules/particles/particleTargets.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Pixel = { lit: Rgba; tint: Rgba; add: Rgba }

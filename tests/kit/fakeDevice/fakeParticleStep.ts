@@ -2,17 +2,17 @@
 // `emit` and `bound` (`planWgsl.ts`, `stepWgsl.ts`, `boundWgsl.ts`), each the program its pipeline
 // compiled, run workgroup by workgroup on the processor (`runWorkgroup`) over the buffers their
 // groups bind: what the shipped text does is what the device holds after.
-import { structOf } from '../../../packages/sdk-browser/src/particles/gpu/stepRun.fixture.ts'
+import { structOf } from '../../../packages/sdk-browser/src/modules/particles/gpu/stepRun.fixture.ts'
 import {
   PARAMS,
   SET_HEAD,
   STEP,
-} from '../../../packages/sdk-browser/src/particles/gpu/stepLayout.ts'
+} from '../../../packages/sdk-browser/src/modules/particles/gpu/stepLayout.ts'
 import {
   ARENA_HEAD_BYTES,
   WINDOW_BYTES,
-} from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
-import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/fluids/particles.ts'
+} from '../../../packages/sdk-browser/src/modules/particles/gpu/stateWgsl.ts'
+import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/modules/particles/particles.ts'
 import { vectors, words } from './fakeBuffers.ts'
 import type { KernelCall } from './fakeRecords.ts'
 import { runWorkgroup } from './fakeWorkgroup.ts'

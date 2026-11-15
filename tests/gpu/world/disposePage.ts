@@ -13,7 +13,7 @@ import { failedEvent, type PageProofEvent } from '../../kit/device/enginePagePro
 import { gpuMemoryInUse } from '../../../bench/dawn/machine/gpuBusy.ts'
 import { EffectChain } from '../../../packages/sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../packages/sdk-core/src/world/effect/bloom.ts'
-import { ParticleEmitter } from '../../../packages/sdk-core/src/fluids/emitter.ts'
+import { ParticleEmitter } from '../../../packages/sdk-core/src/modules/particles/emitter.ts'
 import { createGuideSet } from '../../../packages/sdk-browser/src/guides/guideSet.ts'
 import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import type { EngineContext } from '../../../packages/sdk-browser/src/session/engine/types.ts'

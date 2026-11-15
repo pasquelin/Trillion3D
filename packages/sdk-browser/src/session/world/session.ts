@@ -1,7 +1,7 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
-import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/particles.ts'
 import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
 import type { World } from './world.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'

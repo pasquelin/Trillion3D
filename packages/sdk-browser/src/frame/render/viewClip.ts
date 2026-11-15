@@ -44,7 +44,7 @@ export function writeViewClipPlane(
 }
 
 /** The view's plane as `writeViewClipPlane` writes it, in a scratch the caller reads at once: for a
- *  draw that takes its plane whole (`../../particles/gpu/webgpuParticleDraw.ts`). */
+ *  draw that takes its plane whole (`../../modules/particles/gpu/webgpuParticleDraw.ts`). */
 const scratch = new Float64Array(4)
 export function viewClipPlane(rt: WebgpuPagesRuntime, cam: EngineCamera): ArrayLike<number> {
   writeViewClipPlane(rt, cam, scratch, 0)
