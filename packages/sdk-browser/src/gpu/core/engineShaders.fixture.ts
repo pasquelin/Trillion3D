@@ -92,7 +92,7 @@ import {
 } from '../../diagnostic/experiments/gpuGeometry.ts'
 import { OUTLINE_WGSL } from '../../modules/effects/outline/kit.fixture.ts'
 import { FRAME_DIFFERENCE_WGSL } from '../../diagnostic/see/frameDifferenceWgsl.ts'
-import { GUIDE_WGSL } from '../../modules/guides/guideShaders.ts'
+import { GUIDE_WGSL } from '../../modules/guides/kit.fixture.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'
 import { lightTilesShader } from '../../lighting/tiles/shader.ts'
 import { MATERIAL_MIP_WGSL, materialFloatMipWgsl } from '../../materials/texture/mipsWgsl.ts'

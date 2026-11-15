@@ -10,7 +10,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, camera, disposeQuadRun, quadScene } from './testScenes.fixture.ts'
-import { createGuideSet } from '../../modules/guides/guideSet.ts'
+import { createGuideSet } from '../../modules/guides/engine.ts'
 import { families } from '../../session/host/families.ts'
 import { MATERIAL_SURFACES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
