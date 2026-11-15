@@ -119,9 +119,11 @@ function pageThreads() {
 
 /**
  * What the page must hold before a run: cross-origin isolation, which shared memory needs;
- * `Atomics.waitAsync`, which the host waits with; the file to compile among the sources.
+ * `Atomics.waitAsync`, which the host waits with; the file to compile among the sources; a budget
+ * the job's memory is sized from (`jobMemory`), a positive number of MB — a `NaN` made of an absent
+ * `navigator.deviceMemory` sizes none, and the host would fail before the compiler refused it.
  */
-function refusal(source: BrowserSource) {
+function refusal(source: BrowserSource, ramBudgetMb: number) {
   if (!globalThis.crossOriginIsolated)
     return engineError(
       'COMPILER_PLATFORM_UNSUPPORTED',
@@ -131,6 +133,11 @@ function refusal(source: BrowserSource) {
     return engineError('COMPILER_PLATFORM_UNSUPPORTED', 'this browser has no Atomics.waitAsync')
   if (!source.files.has(source.main))
     return engineError('INVALID_OPTIONS', `${source.main} is not among the files`)
+  if (!(Number.isFinite(ramBudgetMb) && ramBudgetMb > 0))
+    return engineError(
+      'INVALID_OPTIONS',
+      `ramBudgetMb must be a positive number, not ${ramBudgetMb}`,
+    )
   return null
 }
 
@@ -231,11 +238,11 @@ async function answerInPage<T>(
   options: BrowserListOptions,
   line: () => string[],
 ) {
-  const refused = refusal(source)
+  const ramBudgetMb = options.ramBudgetMb ?? BROWSER_RAM_BUDGET_MB
+  const refused = refusal(source, ramBudgetMb)
   if (refused) throw refused
   const args = line()
   const { module, limits } = await loadedModule(options)
-  const ramBudgetMb = options.ramBudgetMb ?? BROWSER_RAM_BUDGET_MB
   const memory = jobMemory(limits, ramBudgetMb)
   // A failure of the streams — a line past the limit, an `onProgress` that throws — ends the run
   // at once, as the Node adapter ends its process: the run rejects with it.
