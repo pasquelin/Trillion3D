@@ -2,8 +2,25 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { EffectKind, EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { EFFECT_KINDS } from './kindRules.ts'
 import { countKinds } from './targets.ts'
-import { type Kinds, WEBGPU_KINDS } from './webgpuKinds.ts'
+import type { Kinds } from './webgpuKinds.ts'
+import { createWebgpuBloom } from './webgpuBloom.ts'
+import { createWebgpuDepthOfField } from './webgpuDepthOfField.ts'
+import { createWebgpuMotionBlur } from './webgpuMotionBlur.ts'
+import { createWebgpuOutline } from './webgpuOutline.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
+
+/** Each kind's WebGPU implementation: the one place a new built-in or a custom pass plugs in its code
+ *  (its stage, bytes and settings are in `KIND_RULES`, which the frame's entry reads before it arrives). */
+export const WEBGPU_KINDS: {
+  [K in EffectKind]: {
+    create: (device: GPUDevice, fail: (error: unknown) => void) => Promise<Kinds[K]>
+  }
+} = {
+  depthOfField: { create: createWebgpuDepthOfField },
+  motionBlur: { create: createWebgpuMotionBlur },
+  bloom: { create: createWebgpuBloom },
+  outline: { create: createWebgpuOutline },
+}
 
 /** What `settled` answers while nothing compiles: shared, no promise is made for it. */
 const SETTLED = Promise.resolve<unknown[]>([])

@@ -25,6 +25,7 @@ import { createEffectsGate, type EffectsGate } from './world/gate.ts'
 import { createEffectsLife } from './world/effectsLife.ts'
 import { createKindSettings } from './kindSettings.ts'
 import { releaseEffects } from './release.ts'
+import { viewGpu } from '../../frame/backend/state/view.ts'
 import { input, loaded, recorder } from './webgpuEffects.fixture.ts'
 
 const EVERY_KIND: EffectKind[] = ['bloom', 'depthOfField', 'motionBlur', 'outline']
@@ -164,7 +165,7 @@ test('a part off gives back what its kind holds; on again, it draws the same pas
   const { gpu, effects } = made
   const before = await drawnOnce(made)
   assert.ok(effects.bytes > 0)
-  assert.equal(releaseEffects(runtimeOf(effects, gateOff(['bloom'])), ['bloom']), true)
+  assert.equal(releaseEffects(runtimeOf(effects, gateOff(['bloom'])), ['bloom'], viewGpu), true)
   assert.deepEqual([effects.bytes, effects.drawsKind('bloom')], [0, false], 'all let go')
   destroyRetired(gpu.device)
   const bloomed = gpu.textures.filter((texture) => texture.label === 'Trillion3D bloom')
@@ -177,7 +178,7 @@ test('the module off gives back the whole chain of each view', async () => {
   const made = await bloomOf()
   await drawnOnce(made)
   const rt = runtimeOf(made.effects, gateOff(EVERY_KIND))
-  assert.equal(releaseEffects(rt, ['bloom', 'motionBlur']), true)
+  assert.equal(releaseEffects(rt, ['bloom', 'motionBlur'], viewGpu), true)
   assert.equal(rt.gpu.effects, undefined, 'the chain itself given back')
 })
 

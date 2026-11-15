@@ -108,4 +108,3 @@ export function createWebgpuEffects(
   })
 }
 
-export type WebgpuEffects = ReturnType<typeof createWebgpuEffects>
