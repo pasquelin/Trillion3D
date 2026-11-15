@@ -218,7 +218,7 @@ mod trim;
 mod welds;
 
 pub use attributes::DagAttributes;
-pub use border::cut_border;
+pub use border::{cut_border, HeldCut};
 pub use build::laid_source;
 pub use build::{build_dag, DagBuild};
 use clusters::*;

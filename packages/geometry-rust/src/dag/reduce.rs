@@ -58,7 +58,7 @@ pub(super) fn reduce_group(
     // clusters, rounded up. A group makes as many as the border a cut made of the mesh fills in it
     // where it fills more (`Border::holding`), one fewer than its children at most, so it still
     // reduces: no two of that border's positions merge while the group can hold them; one whose
-    // solve merges them (`Border::holds_cut`) passes its children up as they are (`levels.rs`).
+    // solve merges them (`HeldCut::holds`) passes its children up as they are (`levels.rs`).
     let halved = child_triangles.div_ceil(DAG_CLUSTER_TRIANGLES * 2);
     let parents = halved.max(border.holding.min(children.len().saturating_sub(1)));
     let solved = attempt(
