@@ -14,7 +14,6 @@
   "packages/sdk-browser/src/diagnostic/time/stage/mapping.ts:stageSample": "The last GPU sample read, pass names and numbers only, kept so the readers of one image share one walk.",
   "packages/sdk-browser/src/diagnostic/time/stage/mapping.ts:stageTotals": "The last sample's durations by stage index: a map of numbers.",
   "packages/sdk-browser/src/diagnostic/time/stage/passTable.ts:found": "Frozen rows of module constants by pass label, emptied past `FOUND_LABELS` (1024).",
-  "packages/sdk-browser/src/foliage/copyIndex.ts:walking": "The walk under way: its index and copy rule are let go in the walk's `finally`, and its test and visit are module functions (`surfaceWalk.ts`, `surfaceQueries.ts`, `surfaceOverlap.ts`).",
   "packages/sdk-browser/src/foliage/surfaceOverlap.ts:asked": "The box query under way and what it met, let go in `overlapNow`'s `finally`: nothing of a world is held past the query.",
   "packages/sdk-browser/src/foliage/surfaceQueries.ts:best": "The ray query under way and its best hit, let go in `raycastNow`'s `finally`: nothing of a world is held past the query.",
   "packages/sdk-browser/src/foliage/surfaceWalk.ts:one": "The model the query under way tests, let go by `forgetTested` in each query's `finally`.",
