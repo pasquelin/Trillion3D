@@ -6,6 +6,7 @@
 // direction's: nothing stays where it was, no grain of one image's ray.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { PROBE_LEVEL_WORDS } from './screen/moverLevelWgsl.ts'
 import { MOVER_LIGHT_WORDS } from './screen/moversWgsl.ts'
@@ -99,13 +100,13 @@ function slide(step: number) {
 for (const step of [0.03, 0.18])
   test(`at ${step * 100} cm an image, the level the wall’s probe measures is the true one image after image, and the direction the column leaves holds its still light again`, () => {
     const { errors, truths, wake } = slide(step)
-    const most = Math.max(...truths.flat().map(Math.abs))
+    const most = maxOf(truths.flat().map(Math.abs))
     const squares = errors.flat().reduce((sum, e) => sum + e * e, 0) / errors.flat().length
     assert.ok(
       Math.sqrt(squares) < 0.03 * most,
       `the level's deviation ${Math.sqrt(squares) / most} of its most`,
     )
-    assert.ok(Math.max(...errors.flat().map(Math.abs)) < 0.08 * most, 'no image far from the truth')
+    assert.ok(maxOf(errors.flat().map(Math.abs)) < 0.08 * most, 'no image far from the truth')
     assert.ok(wake.length > 10, `${wake.length} directions left`)
     for (const { t, light } of wake)
       light.forEach((x, k) =>
