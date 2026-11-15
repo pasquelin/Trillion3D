@@ -237,6 +237,7 @@ export function stepCell(
     else {
       state.pending.delete(cell)
       state.far.add(cell)
+      state.view.setAside()
     }
     return false
   }
