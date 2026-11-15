@@ -88,22 +88,7 @@ pub(super) fn build_levels(
     if attributes.uv_sets().len() > trillion3d_page_codec::MAX_UV_SETS {
         return Err(invalid("a page carries at most four texture sets"));
     }
-    let mut built = input::built(positions, attributes, indices, &settings.input);
-    let skin = trillion3d_page_codec::FLAG_SKIN;
-    let skinned = attributes.carried.iter().any(|a| a.flag == skin);
-    let (indices, triangle_source) = {
-        let _t = Timer::new(Phase::Weld);
-        match skinned {
-            true => input::welded_skinned(&mut built, settings.input.skinned_weld),
-            false => kept_and_welded(&built, settings.drop_near_collapsed),
-        }
-    };
-    if indices.is_empty() {
-        return Err(CompilerError::new(
-            "INVALID_TRIANGLES",
-            "Every triangle has two corners at one point",
-        ));
-    }
+    let (built, indices, triangle_source) = read_source(positions, attributes, indices, &settings)?;
     // The corner each vertex first appears at, whose triangle's rank keeps the draw order stable.
     let first_use = first_uses(built.positions.len() / 3, &indices);
     let Cut {
@@ -116,24 +101,7 @@ pub(super) fn build_levels(
     // Held within range and corrected once cut, as each level-0 cluster's vertices are.
     let grown = input::finished(built, &indices, (positions, attributes));
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
-    let mut dag: Vec<DagCluster> = Vec::with_capacity(level0.len());
-    let mut identities = Vec::with_capacity(level0.len());
-    let mut begin = 0;
-    for cluster in level0 {
-        let end = begin + cluster.len() / 3;
-        identities.push(identity::of_range(begin, end));
-        begin = end;
-        let sphere = bounds::points_ball(drawn, &cluster);
-        let source_rank = cluster
-            .iter()
-            .map(|&v| first_use.get(v as usize).copied().unwrap_or(u32::MAX))
-            .min()
-            .map_or(0, |corner| match corner {
-                u32::MAX => NO_SOURCE_RANK,
-                corner => corner / 3,
-            });
-        dag.push(DagCluster::leaf(cluster, 0.0, sphere, source_rank));
-    }
+    let (dag, identities) = leaves(level0, drawn, &first_use);
     let build = if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
         DagBuild {
             clusters: dag,
@@ -152,6 +120,62 @@ pub(super) fn build_levels(
         super::levels::coarsen(source, (welds, grown), level0, settings, checkpoint)?
     };
     Ok(build)
+}
+
+/// The source `indices` over `positions` and `attributes` as a mesh build reads it under
+/// `settings` (`input.rs`): its vertices built, then its corners welded and its triangles kept — a
+/// mesh with bones within the rules' skinned weld (`input::welded_skinned`), any other as
+/// `kept_and_welded` keeps them —, with each kept triangle's rank among the source's. `Err` where
+/// no triangle is left.
+fn read_source(
+    positions: &[f32],
+    attributes: DagAttributes,
+    indices: &[u32],
+    settings: &DagSettings<'_>,
+) -> Result<(input::Built, Vec<u32>, Vec<u32>)> {
+    let mut built = input::built(positions, attributes, indices, &settings.input);
+    let skin = trillion3d_page_codec::FLAG_SKIN;
+    let skinned = attributes.carried.iter().any(|a| a.flag == skin);
+    let (indices, triangle_source) = {
+        let _t = Timer::new(Phase::Weld);
+        match skinned {
+            true => input::welded_skinned(&mut built, settings.input.skinned_weld),
+            false => kept_and_welded(&built, settings.drop_near_collapsed),
+        }
+    };
+    if indices.is_empty() {
+        return Err(CompilerError::new(
+            "INVALID_TRIANGLES",
+            "Every triangle has two corners at one point",
+        ));
+    }
+    Ok((built, indices, triangle_source))
+}
+
+/// The level-0 clusters `level0` over `drawn` as leaves, and each one's identity, its range among
+/// the triangles of level 0 (`identity::of_range`): each leaf bounded by the ball of its points,
+/// its rank the triangle of the first corner one of its vertices appears at (`first_use`, which
+/// keeps the draw order stable), `NO_SOURCE_RANK` where none does.
+fn leaves(level0: Vec<Vec<u32>>, drawn: &[f32], first_use: &[u32]) -> (Vec<DagCluster>, Vec<u64>) {
+    let mut dag: Vec<DagCluster> = Vec::with_capacity(level0.len());
+    let mut identities = Vec::with_capacity(level0.len());
+    let mut begin = 0;
+    for cluster in level0 {
+        let end = begin + cluster.len() / 3;
+        identities.push(identity::of_range(begin, end));
+        begin = end;
+        let sphere = bounds::points_ball(drawn, &cluster);
+        let source_rank = cluster
+            .iter()
+            .map(|&v| first_use.get(v as usize).copied().unwrap_or(u32::MAX))
+            .min()
+            .map_or(0, |corner| match corner {
+                u32::MAX => NO_SOURCE_RANK,
+                corner => corner / 3,
+            });
+        dag.push(DagCluster::leaf(cluster, 0.0, sphere, source_rank));
+    }
+    (dag, identities)
 }
 
 /// What every reduction of a build that climbs reads beside its group's border (`welds::Welds`),
