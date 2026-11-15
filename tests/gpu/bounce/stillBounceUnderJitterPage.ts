@@ -14,11 +14,12 @@ import { SCREEN_PROBE_CONSTANTS } from '../../../packages/sdk-core/src/bounce/sc
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
+import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
 
 /** The frames of a batch: two of the longest history a pixel holds (`maxFramesAccumulated`), so that two batches share little of
  *  it, in whole turns of the probes' tile jitter (`tileJitters`); and the batches each run reads. */
 const { maxFramesAccumulated: LONGEST, tileJitters: TURN } = SCREEN_PROBE_CONSTANTS
-const BATCH = Math.ceil((2 * LONGEST) / TURN) * TURN
+const BATCH = alignUp(2 * LONGEST, TURN)
 const BATCHES = 12
 /** The verdicts of a frame drawn and shown. */
 const DRAWN = new Set(['drawn', 'noiseFinal'])
