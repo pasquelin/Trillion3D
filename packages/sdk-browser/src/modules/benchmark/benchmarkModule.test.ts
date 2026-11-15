@@ -11,6 +11,7 @@ import {
   adapterKey,
   type HardwareBenchmarkResult,
 } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { quality } from '../../session/world/quality.fixture.ts'
@@ -40,13 +41,6 @@ const OFF = {
 
 /** Every microtask the run's steps queue, run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
-
-/** A promise held until `open`. */
-function gate() {
-  let open = () => {}
-  const promise = new Promise<void>((resolve) => (open = resolve))
-  return { promise, open: () => open() }
-}
 
 /** The processor tests' worker: each test run answered at once, but the first held until `answer`
  *  where `holds` — a measure under way while it holds. */
@@ -190,16 +184,16 @@ async function stoppedRun(world: ReturnType<typeof worldOf>, release: () => void
 }
 
 test('stopped while the device is granted: no code fetched', async (t) => {
-  const grant = gate()
+  const grant = createDeferred<void>()
   const world = worldOf(t, 'max', { granted: grant.promise })
-  await stoppedRun(world, grant.open)
+  await stoppedRun(world, grant.resolve)
   assert.deepEqual([world.asked.loads, world.asked.workers], [0, 0])
 })
 
 test('stopped while its code arrives: no worker started', async (t) => {
-  const arrival = gate()
+  const arrival = createDeferred<void>()
   const world = worldOf(t, 'max', { arrival: arrival.promise })
-  await stoppedRun(world, arrival.open)
+  await stoppedRun(world, arrival.resolve)
   assert.deepEqual([world.asked.loads, world.asked.workers], [1, 0])
 })
 
@@ -211,18 +205,18 @@ test('stopped during the processor tests: its worker terminated, no test run aft
 })
 
 test('the world disposed stops its run as the module’s stop does: no worker started', async (t) => {
-  const arrival = gate()
+  const arrival = createDeferred<void>()
   const world = worldOf(t, 'max', { arrival: arrival.promise })
   const run = world.quality.benchmark()
   await settle()
   world.dispose()
-  arrival.open()
+  arrival.resolve()
   await assert.rejects(run, /WORLD_DISPOSED/)
   assert.deepEqual([world.asked.loads, world.asked.workers], [1, 0])
 })
 
 test('stopped during the last graphics round, which the device cannot recall: nothing kept', async (t) => {
-  const round = gate()
+  const round = createDeferred<void>()
   const load = async () => async () => (await round.promise, { result: KEPT, adapter: ADAPTER })
-  await stoppedRun(worldOf(t, 'max', { load }), round.open)
+  await stoppedRun(worldOf(t, 'max', { load }), round.resolve)
 })
