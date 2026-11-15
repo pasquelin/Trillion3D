@@ -1,17 +1,18 @@
 // The last source of a primitive leaves a running session (`webgpuRelease.ts`): the pages its
 // roots read leave the root cover — their holder gone, unpinned and out of the pool at the next
-// pin step —, the streamer's catalogue with their cached bytes, and the host's tables with their
-// index bytes; what the session opened with stays as it was; its records, listed till the next
-// compaction and by the residency for the session, read none of its vertices; its primitive leaves
-// the manifest, its finder and the collector's templates. One whose primitive another source draws
-// leaves the pages to it.
+// pin step —, the streamer's catalogue with their cached bytes, the bundles that carry them with
+// their primitive, and the host's tables with their index bytes; what the session opened with
+// stays as it was; its records, listed till the next compaction and by the residency for the
+// session, read none of its vertices; its primitive leaves the manifest, its finder and the
+// collector's templates. One whose primitive another source draws leaves the pages to it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { primitive, session } from './appendSession.fixture.ts'
+import { primitive, session, streamed } from './appendSession.fixture.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { sourcePrimitive } from './classMoves.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import type { Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 
 test("a source let go takes its pages out of the cover, the catalogue and the host's bytes", async () => {
   const world = await session(1)
@@ -48,6 +49,50 @@ test("a source let go takes its pages out of the cover, the catalogue and the ho
     releaseWebgpuPlacements(rt, source)
     assert.equal(holders(page), 0)
     assert.equal(holders(kept), 1)
+  } finally {
+    world.dispose()
+  }
+})
+
+/** `world` joined by a source of `brought`, its pages read by the host, then let go: what its
+ *  streamer was told to forget meanwhile. */
+async function joinedAndLetGo(world: Awaited<ReturnType<typeof session>>, brought: Primitive) {
+  const { rt } = world
+  const forgotten: string[] = []
+  rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+  rt.context.forgetPages = (urls) => void appendAll(forgotten, urls)
+  assert.equal((await world.join(1, brought)).refused, undefined)
+  const [page] = rt.layout.selectionRoots.at(-1)!.pages
+  assert.equal(page.streamUrl, brought.streams!.pages[0].url, 'its record asks for its bundle')
+  releaseWebgpuPlacements(rt, page.drawSource!)
+  return forgotten
+}
+
+// A cooked mesh's primitive is read through the bundles that carry its pages, admitted with it as
+// it joined the manifest (`primitivePages`): let go with its last source, they leave the streamer's
+// catalogue with it (`forgetPrimitivePages`), where its records' pages alone left it and each bundle
+// stayed catalogued, its table bytes held, for the session. Mutants: the primitive leaving the
+// manifest forgets none of its pages, red; a bundle a record let go asks for read still, red.
+test("a source let go takes the bundles its primitive is read through out of the streamer's catalogue", async () => {
+  const world = await session(1)
+  try {
+    const forgotten = await joinedAndLetGo(world, streamed(8, 'fresh', 'fresh-bundle'))
+    assert.deepEqual(forgotten, ['fresh', 'fresh-bundle'], 'its page and its bundle, once each')
+  } finally {
+    world.dispose()
+  }
+})
+
+// The primitives of one container share the bundles that carry their pages: one let go keeps those
+// another primitive of the manifest is read through — forgotten, a join of it would read them
+// through a catalogue that names them no more. Mutant: the manifest not walked for the bundles its
+// other primitives are read through, red.
+test('a source let go keeps the bundles another primitive of the manifest is read through', async () => {
+  const world = await session(1)
+  try {
+    world.rt.context.metadata.primitives.push(streamed(9, 'other', 'shared-bundle'))
+    const forgotten = await joinedAndLetGo(world, streamed(8, 'fresh', 'shared-bundle'))
+    assert.deepEqual(forgotten, ['fresh'], 'its page alone, the bundle kept')
   } finally {
     world.dispose()
   }
