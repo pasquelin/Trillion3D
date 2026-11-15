@@ -21,7 +21,7 @@ import {
 import type { Engine } from '../../session/engine/types.ts'
 import { families } from '../../session/host/families.ts'
 import { raiseOutOfMemory } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
-import { createGuideSet } from '../../guides/guideSet.ts'
+import { createGuideSet } from '../../modules/guides/guideSet.ts'
 import { guidesMoved, guidesShown } from '../render/encodeGuides.ts'
 import { useWebgpuView } from './state/viewSwitch.ts'
 import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'

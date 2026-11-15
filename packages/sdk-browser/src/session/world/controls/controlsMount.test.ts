@@ -9,7 +9,7 @@ import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.f
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import { round, standing } from './controlsStanding.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
-import type { Guides } from '../../../guides/guideSet.ts'
+import type { Guides } from '../../../modules/guides/guideSet.ts'
 
 test('`armPivot` holds the camera at a point of the body turned by the look’s yaw alone, whatever the pitch', () => {
   const { camera, surface, controls } = standing()

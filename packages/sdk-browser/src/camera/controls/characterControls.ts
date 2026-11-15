@@ -27,7 +27,7 @@ import type { CharacterControlInput } from './characterGiven.ts'
 import type { CameraControlBase, ControlCamera } from './types.ts'
 import { createSpringArm } from '../pawn/springArm.ts'
 import type { ArmControls } from '../pawn/armControls.ts'
-import type { Guides } from '../../guides/guideSet.ts'
+import type { Guides } from '../../modules/guides/guideSet.ts'
 import { rethrow, type Report } from '../pawn/pageCalls.ts'
 
 /**

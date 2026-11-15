@@ -18,7 +18,7 @@ import { cameraAdopter } from './link.ts'
 import { resolveWorldTarget, type WorldTarget } from './target.ts'
 import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import { drawingSize } from '../../gpu/core/drawingSize.ts'
-import type { Guides } from '../../guides/guideSet.ts'
+import type { Guides } from '../../modules/guides/guideSet.ts'
 import { drawnRect } from './viewRect.ts'
 import { measureView, sameRect, shapeOf } from './viewShape.ts'
 

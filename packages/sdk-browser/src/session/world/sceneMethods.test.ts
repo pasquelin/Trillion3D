@@ -10,7 +10,7 @@ import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
-import { createGuideSet } from '../../guides/guideSet.ts'
+import { createGuideSet } from '../../modules/guides/guideSet.ts'
 
 test('a move by name asks a frame only when the node moved', () => {
   const scene = new Object3D(),
