@@ -17,7 +17,7 @@ import { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { isHelper } from '../world/helperMark.ts'
 import type { LoadedModel } from '../world/models/loadedModel.ts'
-import { worldOfScene } from '../world/session.ts'
+import { worldOfScene, worldPartsOf } from '../world/session.ts'
 import type { World } from '../world/world.ts'
 import { families } from '../host/families.ts'
 import {
@@ -31,6 +31,7 @@ import {
 } from './format.ts'
 import { legacySky, type LegacySkyLight } from './legacySky.ts'
 import { readAside } from './modelAside.ts'
+import { declareTerrain } from '../../modules/terrain/engine.ts'
 
 /** What reading a scene needs of the scene it fills: its root, its load door, its surroundings. */
 type Target = Object3D & {
@@ -242,7 +243,8 @@ async function dropLoads(loads: Promise<Object3D>[]) {
 
 /** The terrain `saved` describes, made again in the world `scene` is the scene of, wearing
  *  `material`: its family fetched by the first (`../../modules/terrain/terrainCode.ts`,
- *  `readTerrain`). A scene of no world holds none: refused by name. */
+ *  `readTerrain`). The world's terrain module off, it is declared and built at the module's start,
+ *  its family not fetched (`declareTerrain`). A scene of no world holds none: refused by name. */
 async function readTerrainOf(scene: Target, saved: SavedTerrain, material: Material) {
   const world = worldOfScene(scene)
   if (!world)
@@ -250,6 +252,8 @@ async function readTerrainOf(scene: Target, saved: SavedTerrain, material: Mater
       'UNSUPPORTED_SCENE_UPDATE',
       'This scene holds no terrain: it has no world',
     )
+  const terrains = worldPartsOf(world)?.modules?.terrains
+  if (terrains && !terrains.on) return declareTerrain(world as World, terrains, saved, material)
   return (await families.terrain.load()).readTerrain(world as World, saved, material)
 }
 

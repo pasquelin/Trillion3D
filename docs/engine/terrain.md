@@ -7,6 +7,16 @@ its doors ([modules.md](modules.md)): `engine.ts`, `index.ts` and `kit.fixture.t
 part's own under `grass/`, and `llm.ts` beside its options in
 `packages/sdk-core/src/modules/terrain/`.
 
+**The module.** The terrain is the module `terrain`, on by default, its grass the part `grass`
+(`packages/sdk-core/src/modules/terrain/descriptor.ts`, [modules.md](modules.md)). Each terrain
+(`createTerrain`) and grass (`createGrass`) holds itself among its world's terrains
+(`worldTerrains.ts`), which the module's hooks build and release: a terrain released lets every
+component go and stops its frame step and budget (`releaseTerrain`), keeping its samples and what
+was written into them, and is bound again at the start, its components chosen again at the next
+frame (`bind`, `pending`); a grass released lets its copies go and stops its step, and grows anew,
+its density read again. A saved terrain read while the module is off is a `DeclaredTerrain`
+(`declared.ts`), built in its place at the start.
+
 **What a component draws.** Each held component keeps a list of its levels (`component.ts`,
 `KeptLevel`): one sample in `2^L` (`levelMesh.ts`), vertices ring first then row by row, every quad
 cut along the same diagonal, a level quad left out when every level-0 quad under it is a hole. Each

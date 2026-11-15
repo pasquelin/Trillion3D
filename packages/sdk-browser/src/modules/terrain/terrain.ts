@@ -74,6 +74,15 @@ export const stateOf = (terrain: Terrain) => states.get(terrain)!
  *  (`grass/grassCode.ts`, through the terrain's family), no member of the node's public shape. */
 export const heldStateOf = (land: unknown) => states.get(land as Terrain)
 
+/** Every component of the terrain `state` holds let go — its meshes, resources and bodies —, its
+ *  frames no longer followed: what it releases as it leaves its world, or as its module stops
+ *  (`terrainCode.ts`), its samples and what was written into them kept. */
+export function releaseTerrain(state: TerrainState) {
+  for (const held of state.held) if (held) unload(state, held)
+  state.detach?.()
+  state.detach = null
+}
+
 /**
  * A TERRAIN, the reference's landscape: a height field cut into components, each drawn as a mesh
  * of the level of detail its screen size asks (`lod.ts`), its sides stitched to its neighbours'
@@ -263,12 +272,12 @@ export class Terrain extends Group {
   protected override _destroying() {
     this.#leave()
   }
-  /** Every component let go, its frames no longer followed. */
+  /** Every component let go, its frames no longer followed, its world's terrains forgetting it. */
   #leave() {
     const state = stateOf(this)
-    for (const held of state.held) if (held) unload(state, held)
-    state.detach?.()
-    state.detach = null
+    releaseTerrain(state)
+    state.forget?.()
+    state.forget = null
   }
   /** @internal What a saved scene writes of it (`../../session/saved/write.ts`, `savedTerrain`). */
   _saved() {

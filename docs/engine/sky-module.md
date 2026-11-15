@@ -5,9 +5,9 @@ sun, the sky light, the height fog and the clouds of a new world's level, and a 
 each switched alone, off by default. The module manager (`modules/manager.ts`) holds one decision per source
 (editor, page, quality, scene) and resolves a module as the strongest source says, per part and per
 field (`mergeModuleParts`). A world builds its manager from the engine's table of modules
-(`sdk-core/modules/table.ts`, `ENGINE_MODULES`: sky, stats, physics; [Modules](modules.md)) in
-`session/world/worldModules.ts`, and starts or stops each, in the table's order and the reverse, at
-every write of `scene.sky` or `world.modules`.
+(`sdk-core/modules/table.ts`, `ENGINE_MODULES`: sky, stats, physics, terrain;
+[Modules](modules.md)) in `session/world/worldModules.ts`, and starts or stops each, in the
+table's order and the reverse, at every write of `scene.sky` or `world.modules`.
 
 A module that is off holds nothing. The sky's start is the only place its lights are made and its
 parts resolved (`resolveSky`); off, `WorldModules.sky` is `NO_SKY` (no resolved part, no light), the

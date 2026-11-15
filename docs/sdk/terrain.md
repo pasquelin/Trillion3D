@@ -5,6 +5,15 @@ components, each drawn at the level of detail its screen size asks and stitched 
 written in place by region, loaded and let go by distance. Its code is a family of its own
 (`terrain`), fetched by the first `create`: a page that makes no terrain downloads none of it.
 
+The terrain is a module, `terrain`, on by default, its grass a part, `grass`
+([Modules](modules.md)): `world.modules.set('terrain', false)` lets every terrain of the world go —
+its components, meshes, textures, collision, grass copies and frame steps —, each left in the scene
+with its heights and what was written into it, and built again as it was when the module is back
+on. While it is off, `terrain.create` and `terrain.grass` are refused before any code is fetched
+(`MODULE_OFF`), as `terrain.grass` alone is while its part is off
+(`world.modules.set('terrain', { grass: false })`); a saved scene read meanwhile keeps its terrains
+as read, and builds them when the module starts.
+
 ```ts
 import { createWorld, terrain } from 'trillion3d'
 
