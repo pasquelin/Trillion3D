@@ -147,14 +147,15 @@ const overheadAt = (align: number) =>
  * its alignment (`overheadAt`), in whole pages, as the allocator grows the memory — did not fit
  * under the job's end from the bytes the memory had reached is its budget spent, `budget`; one
  * that fit is the browser refusing to grow a memory within its end, `browser`; no refusal told,
- * none. The bytes asked go with it.
+ * none. The bytes asked go with it. A refusal that says no alignment — a compiler module built
+ * before it wrote one — is counted at the allocator's own (`CHUNK_ALIGN`), and still told.
  */
 export function wantOfMemory(
   refusal: { asked?: number; align?: number; reached?: number } | undefined,
   maximum: number,
 ) {
-  const { asked, align, reached } = refusal ?? {}
-  if (asked === undefined || align === undefined || reached === undefined) return null
+  const { asked, align = CHUNK_ALIGN, reached } = refusal ?? {}
+  if (asked === undefined || reached === undefined) return null
   const grown = alignUp(asked + overheadAt(align), PAGE_BYTES)
   return { asked, by: reached + grown > maximum * PAGE_BYTES ? 'budget' : 'browser' } as const
 }
