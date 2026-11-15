@@ -132,8 +132,9 @@ function assertRoom(held: number, count: number) {
 }
 
 /** A transform control as the guides module's part `transform` switches it
- *  (`./transform/transform.ts`): its body made, or let go of, what the page set kept. */
-export type TransformLife = { start(): void; stop(): void }
+ *  (`./transform/transform.ts`): its body made, or let go of — whether it had one —, what the page
+ *  set kept. */
+export type TransformLife = { start(): void; stop(): boolean }
 
 /**
  * THE GUIDES MODULE'S WORD ON ONE WORLD'S GUIDES, held by its set (`guidesGate`) and read live by
@@ -143,12 +144,16 @@ export type TransformLife = { start(): void; stop(): void }
  * drawn on the set (`controls`) started and stopped with it. Both on in a set no world switches.
  * The controls are held weakly, each pruned at a turn once collected: a control the page dropped
  * with no body is let go, as before the module; one with a body is held by its frame hook and its
- * listeners, as ever.
+ * listeners, as ever, and once the stop let that body go, by the set itself (`kept`) until the
+ * start gives it one again or it is disposed — its handles come back whether the page kept it or
+ * not.
  */
 interface GuidesGate {
   readonly drawn: boolean
   readonly transform: boolean
   readonly controls: Set<WeakRef<TransformLife>>
+  /** The controls whose body the part's stop let go, held strongly until its start. */
+  readonly kept: Set<TransformLife>
   /** The module's word, written by its life alone (`createGuidesLife`): the controls stopped
    *  before the guides are drawn no more, started once they are drawn again; a turn of `drawn`
    *  moves the set's revision and asks a frame, the guides drawn no more letting go of their
@@ -482,15 +487,17 @@ function createGuideGate(store: ReturnType<typeof createGuideStore>, onChange: (
   let drawn = true,
     transform = true,
     turnedAt = 0
-  const controls = new Set<WeakRef<TransformLife>>()
+  const controls = new Set<WeakRef<TransformLife>>(),
+    kept = new Set<TransformLife>()
   const turnControls = (on: boolean) => {
     transform = on
     for (const listed of controls) {
       const control = listed.deref()
       if (!control) controls.delete(listed)
       else if (on) control.start()
-      else control.stop()
+      else if (control.stop()) kept.add(control)
     }
+    if (on) kept.clear()
   }
   const gate: GuidesGate = {
     get drawn() {
@@ -500,6 +507,7 @@ function createGuideGate(store: ReturnType<typeof createGuideStore>, onChange: (
       return transform
     },
     controls,
+    kept,
     switch(nextDrawn, nextTransform) {
       if (transform && !nextTransform) turnControls(false)
       if (drawn !== nextDrawn) {

@@ -190,14 +190,17 @@ function transformBody(held: TransformHeld) {
       work?.dispose()
       disposed = true
       gate?.controls.delete(listed)
+      gate?.kept.delete(body)
     },
     /** The part `transform` stopped: the body let go — its drag ended and its handles taken off
-     *  while it still holds them —, then its group emptied, what the page set kept. */
+     *  while it still holds them —, then its group emptied, what the page set kept. Whether it had
+     *  one, which the guides then hold until the start (`GuidesGate.kept`). */
     stop() {
       const made = work
       work = undefined
       made?.dispose()
       root.clear()
+      return made !== undefined
     },
   }
   // Listed weakly, held by the control alone: one the page drops with no body is let go
