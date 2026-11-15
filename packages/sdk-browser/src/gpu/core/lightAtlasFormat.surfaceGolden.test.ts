@@ -45,9 +45,12 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // `REFLECTION_TEMPORAL_WGSL`; TRANSLUCENCY_GI_TRACE(_PACKED) for the screen probes' blocks their cache read lists (e0f24dc5ac, 01d9e35bb6,
 // 4d04d24b2c, a54455223c); SURFACE_CACHE_CULL for its rounds of the reduction stopped at the first that picks none (`keepKey`, b194ec7df3), the
 // same lights kept in the same order.
+// Re-pinned 15/11 at be6fc28ced, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved): the seven REFLECTION_TRACE_* and
+// no other — the far screen trace reads the screen only on an image whose screen is traced (8ea0aad18f) and is a ray's own, cast unless the
+// ray reads the radiance cache or the screen walked it as far as the trace looks (be6fc28ced, `lighting/reflections/seen.ts`).
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: '0dcd47d99c08bc42',
-  REFLECTION_TRACE_STATISTICS_SHADER: 'c509901df8b1e949',
+  REFLECTION_TRACE_SHADER: '46ae0d43b02f3a4c',
+  REFLECTION_TRACE_STATISTICS_SHADER: 'a19d826b5009a110',
   SURFACE_CACHE_RESOLVE_WGSL: '5eb7647790a0b781',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -88,11 +91,11 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
   TRANSLUCENCY_GI_TRACE: '86f225a7c3ba5565',
   TRANSLUCENCY_GI_TRACE_PACKED: 'eda8662380fe8361',
-  REFLECTION_TRACE_HARDWARE_SHADER: '0767ca49b4b4f3d4',
-  REFLECTION_TRACE_NATIVE_SHADER: 'b9b3e16594ef840a',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: 'eb0d5643630ca2c6',
-  REFLECTION_TRACE_POLYFILL_SHADER: '8d2c5eed263f5b70',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'dbf3df3b34dd81f9',
+  REFLECTION_TRACE_HARDWARE_SHADER: '1f174087dc7f2eeb',
+  REFLECTION_TRACE_NATIVE_SHADER: '6a37a7deaffd395c',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '571e84b0ddd89b6e',
+  REFLECTION_TRACE_POLYFILL_SHADER: 'cebe57e960e1d603',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '465d8f8c8c2ca129',
   CACHE_TRACED_PROGRAM: '44f9fbac9c45daaf',
   CACHE_TRACE_PROGRAM: '6930cbdc7fe04ef4',
 }
