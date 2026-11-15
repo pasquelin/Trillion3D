@@ -1,6 +1,7 @@
 // A world hears the writes of its sky's backdrop picture — a still world draws the picture a page
 // rewrote —, that picture's alone: another one given, or the backdrop gone, the old one is not heard;
-// a picture disposed is heard still, so written again it is shown.
+// a picture disposed is heard still, so written again it is shown. A drawn module that changes
+// asks the lights to be written again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { texture } from '../../materials/live/index.ts'
@@ -79,4 +80,20 @@ test('a world asks a frame when its backdrop’s picture is written', (t) => {
   map.dispose()
   map.needsUpdate = true
   assert.equal(asked.mock.callCount(), 2, 'disposed, then written: the still view draws it')
+})
+
+// The stats are drawn, as the sky is: started, started again on parts that changed (they have no
+// update hook) or stopped, they ask the lights to be written again; a word that changes nothing
+// asks nothing.
+test('the stats started, started again on other parts or stopped ask the lights to be written again', () => {
+  let changes = 0
+  const modules = createWorldModules({ canvas: {} as never, changed: () => void changes++ })
+  modules.page.set('stats', true)
+  modules.page.set('stats', true)
+  assert.equal(changes, 1, 'started once; the same word again, nothing')
+  modules.page.set('stats', { why: false })
+  assert.equal(changes, 2, 'other parts: started again')
+  modules.page.set('stats', false)
+  assert.equal(changes, 3, 'stopped')
+  modules.dispose()
 })
