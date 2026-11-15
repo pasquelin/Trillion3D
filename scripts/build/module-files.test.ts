@@ -118,3 +118,42 @@ test('a root a world asks always is no module’s, even when a module declares i
     {},
   )
 })
+
+test("the compiler's row is its family, its two workers and its WebAssembly, the compiler's alone with the physics on", () => {
+  assert.deepEqual(MODULE_FILES.compiler, {
+    families: ['browserCompiler'],
+    workers: [
+      'sdk-browser/src/compiler/compilerHostWorker.js',
+      'sdk-browser/src/compiler/compilerThreadWorker.js',
+    ],
+    resources: ['sdk-browser/src/compiler/trillion3d-compiler.wasm'],
+  })
+  const names: BuildNames = {
+    family: (family) => (family === 'webgpu' ? [] : [`${family}.js`]),
+    worker: (worker) => [basename(worker)],
+    resource: (resource) => [basename(resource)],
+  }
+  const roots = moduleRoots('entry.js', names)
+  const own = [
+    'browserCompiler.js',
+    'compilerHostWorker.js',
+    'compilerThreadWorker.js',
+    'trillion3d-compiler.wasm',
+  ]
+  assert.deepEqual(roots.modules.compiler, own)
+  assert.ok(roots.always.includes('ragdoll.js'), "the ragdolls' family is no module's")
+  // The build's graph a ragdoll's fit makes: the entry (the code families) asks the compiler's
+  // chunk, the ragdolls' and the physics'; the ragdolls' chunk shares a chunk with the compiler's.
+  const outputs: Record<string, BuiltFile> = {
+    'entry.js': output([], ['browserCompiler.js', 'ragdoll.js', 'physics.js']),
+    'ragdoll.js': output(['entry.js', 'shared.js']),
+    'browserCompiler.js': output(['entry.js', 'shared.js', 'compilerOnly.js']),
+    'compilerOnly.js': output([]),
+    'shared.js': output([]),
+    'physics.js': output(['entry.js']),
+  }
+  const listed = filesOfModules(outputs, roots)
+  for (const file of [...own, 'compilerOnly.js'])
+    assert.deepEqual(listed[file], ['compiler'], `${file}: the compiler's alone, left out with it`)
+  assert.equal(listed['shared.js'], undefined, 'what the ragdolls share with it is always asked')
+})
