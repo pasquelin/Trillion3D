@@ -146,8 +146,9 @@ drawn, texture bytes, and the reason when the memory budget kept the view from b
 occlusion's code is fetched by the first image that wants it: a world whose options want it at its
 creation shows its first image with it; one that comes to want it later (a raw view left, the
 switch turned on) keeps drawing without it for the moment its code takes to arrive, then draws it;
-a code that cannot load (`FAMILY_LOAD_FAILED` on `world.diagnostic.error`) leaves the image without
-it. A capture waits for it. A world whose images never want it (its switch off, or the bounce on
+a code that cannot load (`FAMILY_LOAD_FAILED` on `world.diagnostic.error`, told once per try, a try
+at most every ten seconds) leaves the image without it. A read of the image and a capture wait for
+it, but not for one that just failed to load. A world whose images never want it (its switch off, or the bounce on
 with the probes' own occlusion) fetches none. The metric reads the same whether the code was
 fetched or not. Agents use `trillion3d_set_ambient_occlusion`.
 

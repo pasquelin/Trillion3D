@@ -2,7 +2,7 @@
 // by the test behind a gate: a session that wants it from its opening ends its preparation once the
 // code arrived, its first images drawn with it; a view that comes to want it later draws on without it,
 // no frame held, and draws it the frame after the code arrived; a code refused keeps the view drawing,
-// the refusal told once; a view that never wants it runs its frames and never loads it. What waits is
+// the refusal told once per round; a view that never wants it runs its frames and never loads it. What waits is
 // read on the compile ledger of the session's own handle of the device (`claimGpuDevice`), the one
 // its frame gate reads.
 import test from 'node:test'

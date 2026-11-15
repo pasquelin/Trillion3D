@@ -39,13 +39,17 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   - at the preparation, the round is tracked on the compile ledger as one the frames wait for, so
     the first image waits for the code the world's options want; a round refused settles, the
     refusal told on the world's error channel, and the first image draws without the row;
-  - after it, no frame waits: the image draws on without the row while its code is on its way, and
-    the code's arrival moves the view's resources (`CAUSE.programLanded`), so a view at rest draws
-    again and the frame after takes the row in. A refused round is told once; the next entry's ask
-    starts the family's next round, which first waits out its pause (`onDemand.ts`).
+  - after it, no frame waits: the image draws on without the row while its code is on its way, the
+    round tracked as a program swapped in, which a page's read waits for (`swapsSettled`: a flush,
+    a capture's landings) so the image it reads is drawn with the row; the code's arrival, whichever
+    round brings it, moves the view's resources (`CAUSE.programLanded`), so a view at rest draws
+    again and the frame after takes the row in. A refused round is told once per round, as every
+    family's (`onDemand.ts`); while its pause runs (`resting`) no round is asked and nothing waits
+    for it, and the first entry after the pause asks the next.
 - A capture knows its view at its call: `captureAside` asks the rows that view wants before its
-  first image and waits for their rounds (`passSlotsArrived`); a code refused for good is told, and
-  the capture draws without the row.
+  first image and waits for their rounds (`passSlotsArrived`, the families' one wait,
+  `familiesArriving`): a code refused within its pause is not waited for, a round refused is told,
+  and the capture draws without the row; its session's close ends the wait.
 - While a code is absent, the lit program's resource a row fills (`fillSlotResources`) is none and
   its stand-in is bound — the lit program does not change, its key reads no row's code: the swap is
   the bind alone —, its history owes no settling (`slotsSettling`), and its metric is `null` until
