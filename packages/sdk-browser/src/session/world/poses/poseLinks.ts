@@ -143,9 +143,10 @@ function writeEveryCopy(
   return copies.draws
 }
 
-/** The frame's `follow` while `sendCopyMoves` tells the rows a copy took of its model's one cell
- *  (`send`): one record, filled by each call and emptied after it, put back at a session's close
- *  too (`frameRecord`); and the one pair it tells at a time: scratches, never made per call. */
+/** The frame's `follow` `sendCopyMoves` tells the rows a copy took of its model's one cell through
+ *  (`send`): one record each call writes before its walk reads it, put back at a session's close
+ *  (`frameRecord`), so a closed session's follow is let go; and the one pair it tells at a time:
+ *  scratches, never made per call. */
 const cellFollow = frameRecord({ send: undefined as RowFollowSend | undefined })
 const cellMove = new Int32Array(2)
 
@@ -181,12 +182,8 @@ export function sendCopyMoves(
   const copies = families.modelCopies.get()
   if (!copies) return
   cellFollow.send = follow
-  try {
-    for (let i = 0; i < moves.count; i++)
-      copies.eachCellRowMoved(model, moves.pairs[2 * i], moves.pairs[2 * i + 1], followCellRow)
-  } finally {
-    cellFollow.send = undefined
-  }
+  for (let i = 0; i < moves.count; i++)
+    copies.eachCellRowMoved(model, moves.pairs[2 * i], moves.pairs[2 * i + 1], followCellRow)
 }
 
 /** `model`'s rows at its rank, in each of its record's sources and the world DAG's poses, were
