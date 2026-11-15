@@ -6,14 +6,13 @@
 // families' chunks, fetched on first use (`bundle-fold.ts`). A page loads it with one import.
 // Beside them, the files only modules ask (`BUNDLE_MODULES`), which a host may leave out.
 import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join, relative, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { build, type BuildOptions, type Metafile } from 'esbuild'
 import { CHUNK_PREFIX, CORE_ENTRY, familyChunks, foldPlugin, type Family } from './bundle-fold.ts'
-import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
+import { BUNDLE_SOURCES, bundleSources, underFolder } from './core-sources.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
 import { filesOfModules, moduleRoots } from './module-files.ts'
 import { WORKERS } from './workers.ts'
-import { posixPath } from '../git/repository-files.ts'
 
 /** The core module a page imports. */
 export const BUNDLE_ENTRY = 'trillion3d.module.js'
@@ -79,9 +78,6 @@ export const stripShaderComments = (source: string) =>
     )
     .replace(SHADER_COMMENT_LINE, '\n')
 
-/** `path`, as a metafile names a file (from the working directory), under `folder`. */
-const under = (folder: string, path: string) => posixPath(relative(folder, resolve(path)))
-
 /** The chunk the build made for each module it took as an entry, the page's or one a dynamic
  *  import asks (a family's), as `metafile` names them, both by their path under `dist`, where the
  *  build bundles its own modules: a family's module (`FAMILY_MODULES`) names its chunk exactly,
@@ -89,7 +85,7 @@ const under = (folder: string, path: string) => posixPath(relative(folder, resol
 export function entryChunks(metafile: Pick<Metafile, 'outputs'>, dist: string) {
   return new Map(
     Object.entries(metafile.outputs).flatMap(([file, { entryPoint }]) =>
-      entryPoint ? [[under(dist, entryPoint), under(dist, file)] as const] : [],
+      entryPoint ? [[underFolder(dist, entryPoint), underFolder(dist, file)] as const] : [],
     ),
   )
 }
@@ -103,8 +99,8 @@ export function entryChunks(metafile: Pick<Metafile, 'outputs'>, dist: string) {
 export function bundleModules(metafile: Pick<Metafile, 'outputs'>, dist: string) {
   const outputs = Object.fromEntries(
     Object.entries(metafile.outputs).map(([file, { imports }]) => [
-      under(dist, file),
-      { imports: imports.map((link) => ({ ...link, path: under(dist, link.path) })) },
+      underFolder(dist, file),
+      { imports: imports.map((link) => ({ ...link, path: underFolder(dist, link.path) })) },
     ]),
   )
   const beside = (path: string) => [basename(path)]

@@ -64,7 +64,8 @@ export type Family = keyof typeof FAMILY_MODULES
  * the module each was made for (`entryChunks`, `build-bundle.ts`, from its metafile), names each
  * exactly. Without it, a chunk is known by its name alone, its module's base name, which two
  * modules may share (`animation/graphCode.js`, `materials/graph/graphCode.js`): of the chunks so
- * named, the one whose source map lists the module (`mapLists`).
+ * named — one only, where the core folded the other's module —, the one whose source map lists
+ * the module (`mapLists`).
  */
 export function familyChunks(dist: string, family: Family, entries?: ReadonlyMap<string, string>) {
   const files = entries ? [] : readdirSync(dist)
@@ -75,10 +76,17 @@ export function familyChunks(dist: string, family: Family, entries?: ReadonlyMap
     const named = files.filter(
       (file) => file.startsWith(name) && /^[A-Z0-9]+\.js$/.test(file.slice(name.length)),
     )
-    const chunk = named.length > 1 ? named.find((file) => mapLists(dist, file, path)) : named[0]
+    const chunk = sharesName(path) ? named.find((file) => mapLists(dist, file, path)) : named[0]
     return { module, chunk }
   })
 }
+
+/** Whether the module of another family has the base name of `path`: their chunks then share
+ *  their name but its hash, and one of them alone in a bundle may be either's. */
+const sharesName = (path: string) =>
+  Object.values(FAMILY_MODULES)
+    .flat()
+    .filter((module) => basename(module) === basename(path)).length > 1
 
 /** Whether the source map of the chunk `file` at `dist` lists `source`, a path under `dist` as the
  *  map names its sources. The build writes a map beside every chunk. */

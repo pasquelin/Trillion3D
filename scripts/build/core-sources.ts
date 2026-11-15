@@ -11,9 +11,13 @@ export const BUNDLE_SOURCES = 'trillion3d.module.js.sources.json'
  *  bytes each one takes in it. */
 type BundleSources = Record<string, Record<string, number>>
 
+/** `path`, as a metafile names a file (from the working directory), under `folder`. */
+export const underFolder = (folder: string, path: string) =>
+  posixPath(relative(folder, resolve(path)))
+
 /** The `BundleSources` of an esbuild metafile whose outputs and inputs lie under `dist`. */
 export function bundleSources(metafile: Metafile, dist: string): BundleSources {
-  const under = (path: string) => posixPath(relative(dist, resolve(path)))
+  const under = (path: string) => underFolder(dist, path)
   return Object.fromEntries(
     Object.entries(metafile.outputs)
       .filter(([file]) => file.endsWith('.js'))
