@@ -94,6 +94,7 @@ test('two readings of a family differ where one of its settings does', () => {
 test('a module option is true, false, silent or an object of its parts, and nothing else', () => {
   const sky = defineModule({
     name: 'sky',
+    summary: 'A sky of a test.',
     enabledByDefault: false,
     requires: [],
     parts: ['clouds'],

@@ -11,6 +11,7 @@ import { counted } from '../../../../tests/kit/assert/counted.ts'
 
 const PICTURED = defineModule({
   name: 'pictured',
+  summary: 'A module of a test, its backdrop holding a picture.',
   enabledByDefault: true,
   requires: [],
   parts: ['backdrop'],
@@ -98,7 +99,13 @@ test('a running module whose update threw is told again at the next apply, thoug
 })
 
 test('a write of one module leaves the parts of another running unread, and one written since is read again', () => {
-  const OTHER = defineModule({ name: 'other', enabledByDefault: true, requires: [], parts: ['p'] })
+  const OTHER = defineModule({
+    name: 'other',
+    summary: 'Another module of a test.',
+    enabledByDefault: true,
+    requires: [],
+    parts: ['p'],
+  })
   const updates: string[] = []
   const hooks = (name: string) => ({
     start: () => ({}),

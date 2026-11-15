@@ -16,6 +16,8 @@ const STATS_PART_NAMES = [...STATS_TABS, 'panel'] as const
  *  on; each tab's numbers and the panel are parts, each switched alone. */
 export const STATS_MODULE = defineModule({
   name: 'stats',
+  summary:
+    'The profiler overlay and the report behind it: the numbers of each tab and the panel, each a part.',
   enabledByDefault: false,
   requires: [],
   parts: STATS_PART_NAMES,
