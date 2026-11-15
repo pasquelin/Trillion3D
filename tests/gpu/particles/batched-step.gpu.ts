@@ -24,10 +24,12 @@ import type { ParticleEmitterSpec } from '../../../packages/sdk-core/src/modules
 import {
   createWebgpuParticles,
   slotsOf,
+} from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
+import {
   BATCHED,
   instancesOf,
   placeOf,
-} from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
+} from '../../../packages/sdk-browser/src/modules/particles/kit.fixture.ts'
 import type { ParticlePool } from '../../../packages/sdk-core/src/modules/particles/engine.ts'
 import { HDR_FORMAT } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
