@@ -9,6 +9,7 @@ import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { families } from '../../session/host/families.ts'
 import { drawingWorld } from '../../session/world/drawingWorld.fixture.ts'
+import { worldPartsOf } from '../../session/world/session.ts'
 import { KEPT } from './benchmark.fixture.ts'
 import type { runHardwareBenchmark } from './hardwareBenchmark.ts'
 
@@ -40,6 +41,7 @@ test('a world switched off as it is made asks no code; its stop ends the run und
   const world = drawingWorld(t)
   world.modules.set('benchmark', false) // the page's word, as the world is made: 'auto' runs none
   await assert.rejects(world.quality.benchmark(), { code: 'MODULE_OFF' })
+  await worldPartsOf(world)!.switches.decided() // auto's decision made: its run asked, and refused
   assert.equal(loads.mock.callCount(), 0, 'no code asked, for the page’s run nor auto’s')
   world.modules.set('benchmark', true)
   const asked = world.quality.benchmark()
