@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
 import { HALF_PRECISION } from './colorSpaceWgsl.ts'
 import { frameSequenceOf } from './historyFrames.ts'
@@ -21,7 +22,6 @@ import { createTaaResolves } from './resolve.ts'
 import { taaResolveShader, type UpdateOptions } from './resolveWgsl.ts'
 import { taaExecutionOf } from './waveOps.ts'
 import { gridTexture, SIDE } from './gridTexture.fixture.ts'
-import { updateWorkgroup } from './updateWorkgroup.fixture.ts'
 
 type Texel = number[]
 
@@ -84,7 +84,7 @@ type Update = {
  *  and the view's target `view`. */
 function runImage(program: string, shown: number, past: Frame, next: Frame, view: Texture) {
   let vector = 0
-  const update = updateWorkgroup<Update>(program, ['resolve', 'encodeVector'], {
+  const { resolve, encodeVector } = shaderRun<Update>(program, ['resolve', 'encodeVector'], {
     ...FIELD_OFF,
     view: viewOf(shown),
     history: past.color,
@@ -102,8 +102,8 @@ function runImage(program: string, shown: number, past: Frame, next: Frame, view
     textureSampleLevel: (t: Texture, _sampler: unknown, uv: number[]) => t.sample(uv),
     textureStore: (t: Texture, p: number[], value: Texel) => t.store(p, value),
   })
-  vector = update.encodeVector(MOTION)
-  update.workgroup([0, 0, 0])
+  vector = encodeVector(MOTION)
+  for (let lane = 0; lane < SIDE * SIDE; lane++) resolve([0, 0, 0], lane)
 }
 
 /** Two images of `program` showing `shown` from a history of the image, whole: the frames each
