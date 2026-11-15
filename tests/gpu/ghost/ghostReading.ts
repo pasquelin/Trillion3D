@@ -1,13 +1,18 @@
-// What a ghost proof reads of its images (#1598): a moved world's against its twin's, the same chart
-// walking the same motion on the same sequences, its mover's mark hidden till the stop
-// (`ghostPlay.ts`). Everything but what the past keeps of the mark is drawn alike in both: the
-// difference is the trail. A pixel the mover left, in motion and after the stop, is the twin's to
-// the bit past the images its pass takes to follow a mover (`ghostPasses.ts`); once the pass's
-// forgetting images after the stop have passed, every pixel is, to what two histories keep, by
-// region (`wake.ts`). The mover's signature (`GhostDressed.signature`) tells where its mark shows
-// at rest: the chart's soundness.
+// What a ghost proof reads of its images (#1598), a moved world's against what its law reads it
+// against. The twin law (`ghostPlay.ts`), a chart whose mark is one carrier — a colour, a shadow, a
+// contact shadow —: against its twin's, the same chart walking the same motion on the same
+// sequences, its mover's mark hidden till the stop; everything but what the past keeps of the mark
+// is drawn alike in both, so the difference is the trail: a pixel the mover left, in motion and
+// after the stop, is the twin's to the bit past the images its pass takes to follow a mover
+// (`ghostPasses.ts`); once the pass's forgetting images after the stop have passed, every pixel is,
+// to what two histories keep, by region (`wake.ts`). The presence law (`presencePlay.ts`), a chart
+// whose mark is the mover's presence in every pass that lights the room: against a world that
+// always stood at the pose the moved one shows, on the pixels round which that world is smooth
+// (`smoothOf`) — the left pixels by age, the room it never covered, every pixel by region from the
+// forgetting images on —, to a history's residue each. The mover's signature
+// (`GhostDressed.signature`) tells where its mark shows at rest: the chart's soundness.
 import type { Vec3 } from '../../../bench/kit/charts/chart.ts'
-import { channelDifference, locateDiffering } from '../../kit/device/differingPixels.ts'
+import { channelDifference } from '../../kit/device/differingPixels.ts'
 import { MOVER, NEVER, RIM, ROOM, WAKE, type CoverAges } from './wake.ts'
 
 /** The display's levels over its range: a capture's channel is a byte. */
@@ -45,53 +50,137 @@ export function signatureShown(
   return { carried }
 }
 
-/** The pixels the mover left — covered once, not now, off the edges `near` holds — at image `j`, and
- *  how many of each age differ from the twin's in a channel by more than `allowed(age)` levels, by
- *  age. */
+/** Whether no colour channel of `image`, `width` pixels to a row, spreads by more than `levels` over
+ *  the 3 × 3 pixels round column `x`, row `y`. */
+function spreadWithin(image: Uint8Array, width: number, x: number, y: number, levels: number) {
+  for (let c = 0; c < 3; c++) {
+    let lo = 255,
+      hi = 0
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const value = image[4 * ((y + dy) * width + x + dx) + c]!
+        if (value < lo) lo = value
+        if (value > hi) hi = value
+      }
+    if (hi - lo > levels) return false
+  }
+  return true
+}
+
+/** The pixels round which `image`, `width` pixels to a row, is smooth: over each one's 3 × 3
+ *  neighbourhood no colour channel spreads by more than `levels` — the inside of a surface, not an
+ *  edge of a shape, a shadow or the sky. A pixel of the border, whose neighbourhood leaves the
+ *  image, is not. A mask, a byte a pixel, rows as the image's. */
+export function smoothOf(image: Uint8Array, width: number, levels: number) {
+  const height = image.length / 4 / width
+  const out = new Uint8Array(width * height)
+  for (let y = 1; y < height - 1; y++)
+    for (let x = 1; x < width - 1; x++)
+      out[y * width + x] = spreadWithin(image, width, x, y, levels) ? 1 : 0
+  return out
+}
+
+/** The youngest and the oldest age, in images since the mover left, of the pixels a reading found
+ *  over; none where none was. */
+type Ages = readonly [number, number] | null
+
+/** The pixels the mover left — covered once, not now, off what `skip` holds (its edges, and for the
+ *  presence law the reference's rough pixels) — at image `j` (`left`), how many differ from
+ *  `against`'s — the twin's, or the reference's — in a channel by more than `allowed(age)` levels
+ *  (`over`), and the span of their ages: a total and a range, whatever the images hold. */
 export function leftOver(
   live: Uint8Array,
-  twin: Uint8Array,
+  against: Uint8Array,
   ages: CoverAges,
   j: number,
-  near: Uint8Array,
+  skip: Uint8Array,
   allowed: (age: number) => number,
 ) {
-  let left = 0
-  const over: Record<number, number> = {}
-  for (let p = 0; p < near.length; p++) {
+  let left = 0,
+    over = 0,
+    youngest = Infinity,
+    oldest = 0
+  for (let p = 0; p < skip.length; p++) {
     const age = ages.age(p, j)
-    if (age === NEVER || age === 0 || near[p]) continue
+    if (age === NEVER || age === 0 || skip[p]) continue
     left++
-    if (channelDifference(live, twin, 4 * p) > allowed(age)) over[age] = (over[age] ?? 0) + 1
+    if (channelDifference(live, against, 4 * p) <= allowed(age)) continue
+    over++
+    youngest = Math.min(youngest, age)
+    oldest = Math.max(oldest, age)
   }
-  return { left, over }
+  const span: Ages = over ? [youngest, oldest] : null
+  return { left, over, ages: span }
+}
+
+/** The left pixels read after the stop, image by image, folded (`foldAfter`): how many images held
+ *  pixels over, the first and the last of them, the span of the ages over across them, and the
+ *  worst — its image, its pixels read and over. None while no image held any. */
+export type AfterFold = {
+  images: number
+  first: number
+  last: number
+  ages: readonly [number, number]
+  worst: { image: number; left: number; over: number }
+} | null
+
+/** `fold` with the reading `read` (`leftOver`) of the image `image` after the stop folded in. */
+export function foldAfter(
+  fold: AfterFold,
+  image: number,
+  read: ReturnType<typeof leftOver>,
+): AfterFold {
+  const { left, over, ages } = read
+  if (!ages) return fold
+  const here = { image, left, over }
+  if (!fold) return { images: 1, first: image, last: image, ages, worst: here }
+  return {
+    images: fold.images + 1,
+    first: fold.first,
+    last: image,
+    ages: [Math.min(fold.ages[0], ages[0]), Math.max(fold.ages[1], ages[1])],
+    worst: over > fold.worst.over ? here : fold.worst,
+  }
 }
 
 /** A count for each region at rest (`restRegions`). */
 type ByRegion = { room: number; wake: number; mover: number; rim: number }
 const NAMES = { [ROOM]: 'room', [WAKE]: 'wake', [MOVER]: 'mover', [RIM]: 'rim' } as const
 
-/** The pixels of each region of `regions` on which `live` differs from `twin` by more than `levels`
- *  in a channel, and the box they lie in, rows from the bottom (`locateDiffering`; none where none
- *  does). */
+/** A box of pixels: first column and row, last column and row, rows from the bottom; none, empty. */
+type Box = [number, number, number, number] | null
+
+/** `box` grown to hold the pixel at column `x`, row `y`: that pixel alone where it was empty. */
+const holding = (box: Box, x: number, y: number): Box =>
+  box
+    ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)]
+    : [x, y, x, y]
+
+/** The pixels `read` holds — every one where left out — of each region of `regions` on which `live`
+ *  differs from `against` by more than `levels` in a channel, and the box they lie in (none where
+ *  none does). */
 export function apartByRegion(
   live: Uint8Array,
-  twin: Uint8Array,
+  against: Uint8Array,
   regions: Uint8Array,
   width: number,
   levels: number,
+  read?: Uint8Array,
 ) {
   const counts: ByRegion = { room: 0, wake: 0, mover: 0, rim: 0 }
-  const box = locateDiffering(live, twin, width, levels, (i) => {
-    counts[NAMES[regions[i / 4] as keyof typeof NAMES]]++
-  })
+  let box: Box = null
+  for (let p = 0; p < regions.length; p++) {
+    if ((read && !read[p]) || channelDifference(live, against, 4 * p) <= levels) continue
+    counts[NAMES[regions[p] as keyof typeof NAMES]]++
+    box = holding(box, p % width, Math.floor(p / width))
+  }
   return { counts, box }
 }
 
-/** `|live − twin|` eight times over, opaque: the difference image a failing proof writes. */
-export function differenceImage(live: Uint8Array, twin: Uint8Array) {
+/** `|live − against|` eight times over, opaque: the difference image a failing proof writes. */
+export function differenceImage(live: Uint8Array, against: Uint8Array) {
   const out = new Uint8Array(live.length)
   for (let i = 0; i < live.length; i++)
-    out[i] = (i & 3) === 3 ? 255 : Math.min(255, 8 * Math.abs(live[i]! - twin[i]!))
+    out[i] = (i & 3) === 3 ? 255 : Math.min(255, 8 * Math.abs(live[i]! - against[i]!))
   return out
 }

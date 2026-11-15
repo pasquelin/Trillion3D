@@ -1,8 +1,9 @@
 // The wake's geometry (`wake.ts`), with no GPU: a box is seen where a pinhole camera at the pose sees
 // it — straight ahead at the image's middle, as wide as its distance and the field make it, to the
 // right and up where it stands right of and above the aim, rows counted from the bottom as the
-// capture lays them —; a pixel's age is the images since its last cover; the regions at rest part
-// the wake from the mover's edges and the room.
+// capture lays them —; a pixel's age is the images since its last cover; an image is drawn at the
+// stepped scale from the motion's middle to its stop; the regions at rest part the wake from the
+// mover's edges and the room.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -14,6 +15,7 @@ import {
   restRegions,
   RIM,
   ROOM,
+  shareAt,
   WAKE,
   type Screen,
 } from './wake.ts'
@@ -66,6 +68,19 @@ test('a pixel’s age is the images since it was last covered, however far back'
     [40, 39, NEVER, 38],
   )
   assert.deepEqual([...ages.swept], [1, 1, 0, 1])
+})
+
+// Mutant: the stop's image drawn at the stepped share (`j <= frames`), red on it.
+test('an image is drawn at the stepped share from the motion’s middle to its stop, whole elsewhere', () => {
+  assert.deepEqual(
+    [0, 4, 5, 9, 10].map((j) => shareAt(j, 10, 0.9)),
+    [1, 1, 0.9, 0.9, 1],
+  )
+  assert.deepEqual(
+    [0, 5, 10].map((j) => shareAt(j, 10, null)),
+    [1, 1, 1],
+    'a fixed scale',
+  )
 })
 
 test('at rest, the wake is what was swept and left, off the mover’s edges and the room’s', () => {

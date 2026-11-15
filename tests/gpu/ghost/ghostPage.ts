@@ -1,20 +1,25 @@
 // The page of the ghost proofs (#1598): one chart (`bench/kit/charts/`), each of its motions at each
 // cadence and speed of its regime's plan, in fresh worlds on Dawn (`ghostWorld.ts`) on the regime's
-// canvas, their temporal sequences running as a page's run them. Each moved world is read against
-// its twin, the same chart walking the same motion on the same sequences with its mover's mark
-// hidden till the stop (`ghostPlay.ts`); the law it is held to is the one of the history its chart
+// canvas, their temporal sequences running as a page's run them. A moved world is read by the law of
+// its chart's carrier (`Isolation.carrier`): against its twin, the same chart walking the same motion
+// on the same sequences with its mover's mark hidden till the stop (`ghostPlay.ts`); or, for a mark
+// that is the mover's presence in every pass, against worlds that always stood at the poses it shows
+// (`presencePlay.ts`, `references.ts`). The bounds it is held to are those of the history its chart
 // isolates (`ghostPasses.ts`). Before the plays, the chart's soundness: two fresh worlds at rest on
-// one sequence, the mark shown and hidden, must differ by the mark's signature where it shows at
-// rest (`GhostDressed.showsAt`, its boxes where left out); and on a mirror, the live image against
-// the engine's reference at rest (`mirrorBlack.ts`).
+// one sequence, the mark shown and hidden, must differ by the mark's signature where it shows at rest
+// (`GhostDressed.showsAt`, its boxes where left out); and on a mirror, the live image against the
+// engine's reference at rest (`mirrorBlack.ts`).
 import { CHARTS } from '../../../bench/kit/charts/index.ts'
 import { atSpeed, MOTIONS } from '../../../bench/kit/charts/ghost.ts'
-import type { ChartMotion } from '../../../bench/kit/charts/chart.ts'
+import type { Chart, ChartMotion, ChartPose } from '../../../bench/kit/charts/chart.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { coverOf } from './wake.ts'
 import { signatureShown } from './ghostReading.ts'
 import { dressedOf, freshImage, freshPair, type Size } from './ghostWorld.ts'
-import { play, type Worst } from './ghostPlay.ts'
+import { play } from './ghostPlay.ts'
+import { playPresence } from './presencePlay.ts'
+import { readsOf, referenceStore } from './references.ts'
+import type { Worst } from './playWalk.ts'
 import { lawOf } from './ghostPasses.ts'
 import { blackByPlace, blackPlaces } from './mirrorBlack.ts'
 import type { Sheets } from './ghostSheet.ts'
@@ -30,7 +35,7 @@ const REFERENCE_STEP_MS = 1000 / 120
 export type Plan = readonly { cadence: number; speeds: Readonly<Record<string, number>> }[]
 
 /** A regime a proof plays its chart in (`ghostProof.ts`): its name, its canvas, its plan, the
- *  share its render scale steps by mid-motion (`ghostPlay.ts`), none for a fixed one. */
+ *  share its render scale steps by mid-motion (`playWalk.ts`), none for a fixed one. */
 export interface Regime {
   readonly name: string
   readonly size: Size
@@ -38,12 +43,87 @@ export interface Regime {
   readonly scaleStep: number | null
 }
 
+type Dressed = Awaited<ReturnType<typeof dressedOf>>
+type Played = Awaited<ReturnType<typeof play>> | Awaited<ReturnType<typeof playPresence>>
+
 /** The instants `motion` is read at at `cadence`, seconds: its shares (`SHARES`) on whole twelfths
  *  of a second, inside the motion, each an image at that cadence, each once. */
 const instantsOf = ({ seconds }: ChartMotion, cadence: number) =>
   [...new Set(SHARES.map((share) => Math.round(share * seconds * 12) / 12))].filter(
     (t) => t > 0 && t < seconds && Math.abs(t * cadence - Math.round(t * cadence)) < 1e-6,
   )
+
+/** Each play of `plan`, in its order: a cadence, a speed by its name, a motion by its name walked
+ *  at that speed (`atSpeed`), and the instants it is read at. */
+const casesOf = (plan: Plan, { motions }: Dressed) =>
+  plan.flatMap(({ cadence, speeds }) =>
+    Object.entries(speeds).flatMap(([speed, factor]) =>
+      MOTIONS.map((name) => {
+        const motion = atSpeed(motions[name]!, factor)
+        return { cadence, speed, name, motion, instants: instantsOf(motion, cadence) }
+      }),
+    ),
+  )
+type Case = ReturnType<typeof casesOf>[number]
+
+/** The chart's soundness at `final`, its errors told `errors`: two fresh worlds at rest on one
+ *  sequence living `step`, the mark shown and hidden (`freshPair`), over what its boxes cover there;
+ *  a mirror's black at rest (`mirrorBlack.ts`), the live image against the reference of the rest.
+ *  The image of the world whose mark shows, whether it held, and the scale the engine drew it at. */
+async function soundness(
+  chart: Chart,
+  dressed: Dressed,
+  { size, final, step }: { size: Size; final: ChartPose; step: number },
+  errors: string[],
+) {
+  const screen = { ...size, fov: dressed.fov }
+  const fresh = await freshPair(chart, step, final, size)
+  if (!fresh.holds) errors.push('a fresh world at rest never held')
+  if (fresh.apart)
+    errors.push(`the fresh worlds, the mark shown and hidden, parted: ${fresh.apart}`)
+  const carrier = coverOf(screen, final, dressed.showsAt ?? dressed.boxes(final))
+  const signature = signatureShown(fresh.shown, fresh.hidden, dressed.signature, carrier)
+  const places = blackPlaces(chart.id)
+  const truth =
+    places && (await freshImage(chart, REFERENCE_STEP_MS, final, size, { reference: true }))
+  if (truth && !truth.holds) errors.push('the reference at rest never held')
+  const black =
+    places && truth ? blackByPlace(fresh.shown, truth.image, screen, final, places) : null
+  const { holds, shown: image, scale } = fresh
+  return { signature, black, shown: { holds, image, scale } }
+}
+
+/** The references the plays of a presence chart read (`references.ts`), each case's reads by its
+ *  rank in `cases`: a fresh world of `chart` at each pose read on `regime`'s canvas, drawn at the
+ *  share of the engine's scale its image is, of the `shown` world's scale; the rest's that world's
+ *  image, drawn at `final` living `step`. */
+function presenceOf(
+  chart: Chart,
+  { size, scaleStep }: Regime,
+  cases: readonly Case[],
+  { final, step }: { final: ChartPose; step: number },
+  shown: { holds: boolean; image: Uint8Array; scale: number },
+) {
+  const reads = cases.map((each) =>
+    readsOf(each.motion, each.cadence, each.instants, scaleStep, final),
+  )
+  const all = reads.flatMap(({ at, rest }) => [...at.values(), rest])
+  const drawn = { at: { pose: final, share: 1, stepMs: step }, ...shown }
+  const store = referenceStore(
+    (at) =>
+      freshImage(
+        chart,
+        at.stepMs,
+        at.pose,
+        size,
+        at.share === 1 ? {} : { renderScale: shown.scale * at.share },
+      ),
+    all,
+    size.width,
+    drawn,
+  )
+  return { reads, store }
+}
 
 /** The proof's reading of chart `id` in `regime`; the contact sheets its run asks written as each
  *  case ends (`sheets`, none: none built). */
@@ -62,52 +142,40 @@ export async function run({
   const runtime = keepWorldRuntime()
   const errors: string[] = []
   const dressed = await dressedOf(chart)
-  const { history } = dressed.isolates
+  const { history, carrier } = dressed.isolates
   const law = lawOf(history)
   const normal = dressed.motions[MOTIONS[0]]!
-  const final = normal.at(normal.seconds)
-  const screen = { ...size, fov: dressed.fov }
-  // The chart is sound where its mark shows: two fresh worlds at rest on one sequence, the mark
-  // shown and hidden (`freshPair`), over what its boxes cover there.
-  const step = 1000 / plan[0]!.cadence
-  const fresh = await freshPair(chart, step, final, size)
-  if (!fresh.holds) errors.push('a fresh world at rest never held')
-  if (fresh.apart)
-    errors.push(`the fresh worlds, the mark shown and hidden, parted: ${fresh.apart}`)
-  const carrier = coverOf(screen, final, dressed.showsAt ?? dressed.boxes(final))
-  const signature = signatureShown(fresh.shown, fresh.hidden, dressed.signature, carrier)
-  // A mirror's black at rest (`mirrorBlack.ts`): the live image against the reference of the rest.
-  const places = blackPlaces(id)
-  const truth =
-    places && (await freshImage(chart, REFERENCE_STEP_MS, final, size, { reference: true }))
-  if (truth && !truth.holds) errors.push('the reference at rest never held')
-  const black =
-    places && truth ? blackByPlace(fresh.shown, truth.image, screen, final, places) : null
-  const cases: Awaited<ReturnType<typeof play>>['reading'][] = []
+  const rest = { size, final: normal.at(normal.seconds), step: 1000 / plan[0]!.cadence }
+  const sound = await soundness(chart, dressed, rest, errors)
+  const cases = casesOf(plan, dressed)
+  const presence =
+    carrier === 'presence' ? presenceOf(chart, regime, cases, rest, sound.shown) : null
+  const readings: Played['reading'][] = []
   let worst: Worst | null = null
-  for (const { cadence, speeds } of plan)
-    for (const [speed, factor] of Object.entries(speeds))
-      for (const name of MOTIONS) {
-        const motion = atSpeed(dressed.motions[name]!, factor)
-        const played = await play({
-          chart,
-          dressed,
-          name,
-          speed,
-          motion,
-          cadence,
-          size,
-          scaleStep,
-          instants: instantsOf(motion, cadence),
-          law,
-          runtime,
-          sheets,
-        })
-        cases.push(played.reading)
-        if (played.worst && played.worst.score > (worst?.score ?? 0)) worst = played.worst
-      }
+  for (const [k, each] of cases.entries()) {
+    const ask = { chart, dressed, ...each, size, scaleStep, law, runtime, sheets }
+    const played: Played = presence
+      ? await playPresence({ ...ask, references: presence.store, reads: presence.reads[k]! })
+      : await play(ask)
+    readings.push(played.reading)
+    if (played.worst && played.worst.score > (worst?.score ?? 0)) worst = played.worst
+  }
+  const { signature, black } = sound
   const regimeRead = { name: regime.name, size, scaleStep }
-  return { id, regime: regimeRead, history, errors, signature, black, cases, worst }
+  const opened = presence ? { referencesOpened: presence.store.opened() } : {}
+  const read = presence ? 'presence' : 'twin'
+  return {
+    id,
+    regime: regimeRead,
+    history,
+    law: read,
+    errors,
+    signature,
+    black,
+    cases: readings,
+    worst,
+    ...opened,
+  }
 }
 
 export type GhostReading = Awaited<ReturnType<typeof run>>

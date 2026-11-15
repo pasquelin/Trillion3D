@@ -6,7 +6,8 @@
 // Every frame is drawn as the reference capture's proof draws one (`held`): no compile in flight,
 // its work landed before the next, so worlds drawn alike land alike whatever reads them. A world and
 // its twin, the mark hidden, come to rest by loadings of other lengths, and are set on one sequence
-// before they are read against each other (`restInStep`).
+// before they are read against each other (`restInStep`); a fresh world held at a pose is a world
+// that always stood there, the presence law's reference (`freshImage`, `references.ts`).
 import { createWorld, type World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
@@ -102,8 +103,9 @@ export function sequencesApart(a: Sequences | null, b: Sequences | null) {
   return key ? `${key} ${a[key]} against ${b[key]}` : null
 }
 
-/** How a world of a chart opens: in the engine's reference mode, and its mover's mark shown. */
-type Opening = { reference?: boolean; marked?: boolean }
+/** How a world of a chart opens: in the engine's reference mode, its mover's mark shown, and at a
+ *  render scale of its own — the engine's default for its display where left out. */
+type Opening = { reference?: boolean; marked?: boolean; renderScale?: number }
 
 /**
  * A world of `chart` on a canvas of `size`, living `stepMs` a frame, at `pose` from its first frame,
@@ -113,19 +115,21 @@ type Opening = { reference?: boolean; marked?: boolean }
  * running as a page's run them. Not `marked`, its mover's mark hidden (`Isolation.mark`): a twin's.
  * With `reference`, in the engine's reference mode at a ghost run's settings (`GHOST_SETTINGS`,
  * `bench/dawn/truth/settings.ts`): its capture is the mean of 64 samples of the view, no history
- * of the image, every history of the light converged at the pose.
+ * of the image, every history of the light converged at the pose. With `renderScale`, drawn at that
+ * scale from its first frame (`WorldOptions.renderScale`), as a moved world whose scale stepped.
  */
 export async function openChart(
   chart: Chart,
   stepMs: number,
   pose: ChartPose,
   size: Size,
-  { reference = false, marked = true }: Opening = {},
+  { reference = false, marked = true, renderScale }: Opening = {},
 ) {
   const { factor, holdFrames, holdSeconds, samplesSeconds } = GHOST_SETTINGS
-  const options = reference
-    ? { reference: { factor, holdFrames, holdSeconds, samplesSeconds } }
-    : {}
+  const options = {
+    ...(reference ? { reference: { factor, holdFrames, holdSeconds, samplesSeconds } } : {}),
+    ...(renderScale === undefined ? {} : { renderScale }),
+  }
   const dress = (world: World) => {
     const dressed = ghostDress(chart, world)
     if (!marked) dressed.isolates.mark(false)
@@ -150,7 +154,7 @@ export const capture = async ({ world }: OpenChart) =>
   Uint8Array.from(await sessionOf(world).capture())
 
 /** `world` drawn until its view holds (`held`), its pages resident; whether it held. */
-async function settle({ world }: OpenChart) {
+export async function settle({ world }: OpenChart) {
   const holds = await held(world)
   await world.awaitPages()
   return holds
@@ -246,7 +250,8 @@ export async function freshImage(
 
 /** The held images of two fresh worlds of `chart` at `pose` on a canvas of `size`, its mark shown
  *  in one and hidden in the other, brought to rest on one sequence (`restInStep`): whether both
- *  held, and where their next images part, none where they draw on one sequence. */
+ *  held, where their next images part — none where they draw on one sequence —, and the scale the
+ *  engine drew them at, its default for that display. */
 export async function freshPair(chart: Chart, stepMs: number, pose: ChartPose, size: Size) {
   const shown = await openChart(chart, stepMs, pose, size)
   const hidden = await openChart(chart, stepMs, pose, size, { marked: false }).catch(
@@ -261,6 +266,7 @@ export async function freshPair(chart: Chart, stepMs: number, pose: ChartPose, s
     return {
       holds,
       apart: parted ?? sequencesApart(sequencesOf(shown), sequencesOf(hidden)),
+      scale: shown.world.renderScale,
       ...images,
     }
   } finally {
