@@ -11,7 +11,7 @@ import { PARTICLE_EMITTER_SCHEMA } from '../../packages/sdk-core/src/llm/particl
 import type { JsonSchemaProperty } from '../../packages/sdk-core/src/llm/types.ts'
 
 const FILES = ['emitter.ts', 'particleModules.ts', 'particles.ts'].map((name) =>
-  join(REPOSITORY_ROOT, 'packages/sdk-core/src/fluids', name),
+  join(REPOSITORY_ROOT, 'packages/sdk-core/src/modules/particles', name),
 )
 
 const program = ts.createProgram(FILES, {
@@ -24,7 +24,7 @@ const program = ts.createProgram(FILES, {
 })
 const checker = program.getTypeChecker()
 
-/** The interface `name` of the fluids' declarations. */
+/** The interface `name` of the particles' declarations. */
 function declared(name: string) {
   let found: ts.InterfaceDeclaration | undefined
   for (const file of FILES) {

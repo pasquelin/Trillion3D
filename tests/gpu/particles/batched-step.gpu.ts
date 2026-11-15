@@ -22,17 +22,17 @@ import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readba
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
-} from '../../../packages/sdk-core/src/fluids/emitter.ts'
-import { createWebgpuParticles } from '../../../packages/sdk-browser/src/particles/gpu/webgpuParticles.ts'
-import type { ParticlePool } from '../../../packages/sdk-core/src/fluids/particles.ts'
+} from '../../../packages/sdk-core/src/modules/particles/emitter.ts'
+import { createWebgpuParticles } from '../../../packages/sdk-browser/src/modules/particles/gpu/webgpuParticles.ts'
+import type { ParticlePool } from '../../../packages/sdk-core/src/modules/particles/particles.ts'
 import { HDR_FORMAT } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
-import { slotsOf } from '../../../packages/sdk-browser/src/particles/gpu/arenas.ts'
+import { slotsOf } from '../../../packages/sdk-browser/src/modules/particles/gpu/arenas.ts'
 import {
   BATCHED,
   instancesOf,
   placeOf,
-} from '../../../packages/sdk-browser/src/particles/gpu/batchedWorld.fixture.ts'
+} from '../../../packages/sdk-browser/src/modules/particles/gpu/batchedWorld.fixture.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 

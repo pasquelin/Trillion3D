@@ -10,7 +10,7 @@ import { writeTaaView } from './view.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { BLEND_SHADER } from '../../gpu/core/shaderTexts.fixture.ts'
 import { blendTargets } from '../../blend/blendTargets.ts'
-import { particleTargets } from '../../particles/particleTargets.ts'
+import { particleTargets } from '../../modules/particles/particleTargets.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
 
 const T = TAA_VIEW.at

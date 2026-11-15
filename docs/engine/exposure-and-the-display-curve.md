@@ -86,7 +86,7 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   write, `preExposedClipped(rgb)`: term × pre-exposure first, colour then held to 32256. Writers:
   lit-image base pass (`lighting/deferred/colourPassWgsl.ts`), translucent layers
   (`blend/shader.ts`, `blend/transmission/transmitWgsl.ts`), particles
-  (`particles/gpu/particlesWgsl.ts`), clouds (`modules/sky/clouds/traceWgsl.ts`, `composeWgsl.ts`), fog (`lighting/fog/fogPass.ts`), sky (`lighting/atmosphere/skyWgsl.ts`).
+  (`modules/particles/gpu/particlesWgsl.ts`), clouds (`modules/sky/clouds/traceWgsl.ts`, `composeWgsl.ts`), fog (`lighting/fog/fogPass.ts`), sky (`lighting/atmosphere/skyWgsl.ts`).
 - Rescaled by pre-exposure ratio between images: temporal history (`historyRead`), fog volume cells,
   clouds' history (`sampleHistoryLight`), last lit image of reflections and screen probes
   (`ReflectionView.radiance.w`); previous kept (`PreExposure.previous`); temporal pass reads
