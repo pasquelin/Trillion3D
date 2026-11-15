@@ -5,7 +5,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { VsmFrameLight } from '../frameSetup.ts'
 import { VSM_PRESSURE_CALM_FRAMES } from '../constants.ts'
 import { ledgerReplacing, ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
-import { engineVsmBytes } from './vsmStats.ts'
+import { shadowHeldBytes } from './vsmStats.ts'
 import { deviceMadeNow } from '../../../../gpu/core/errorScope.ts'
 import { halvings, outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
 import {
@@ -120,7 +120,7 @@ export function grantEngineVsm(
   const heldSlotsPast = lights.vsm ? mapSlotsPastOf(lights.vsm.res.layout) : 0
   // The set it replaces is given back first, retired till no frame names it (`destroyEngineVsm`):
   // its bytes count as room, and the new set is made as their replacement (`ledgerReplacing`).
-  const leaving = lights.vsm ? engineVsmBytes(lights.vsm) : 0
+  const leaving = shadowHeldBytes(rt)
   releaseEngineVsm(lights)
   const wanted = fullMapsFor(list),
     sunMaps = sunMapsFor(list)
