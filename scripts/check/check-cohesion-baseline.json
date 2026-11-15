@@ -372,7 +372,7 @@
     "reason": "A table, one rule a shadow setting: no logic to split, only entries."
   },
   {
-    "function": "packages/sdk-browser/src/lighting/pathTracing/traceBounceWgsl.ts::PT_TRACE_BOUNCE_WGSL",
+    "function": "packages/sdk-browser/src/modules/pathTracing/traceBounceWgsl.ts::PT_TRACE_BOUNCE_WGSL",
     "lines": 126,
     "complexity": 8,
     "reason": "A shader assembled in one piece: what each path's ray meets in one block text (the camera's ray, the trace through the scene and the air, the hit stored), its functions sharing the bindings it declares; the clouds and a copy's words are switches of a line each inside it, their texts blocks of their own, and a piece apart would only cut one program's text in two."
