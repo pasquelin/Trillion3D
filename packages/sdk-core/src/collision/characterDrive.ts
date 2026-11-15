@@ -1,6 +1,6 @@
 import type { CharacterSettings } from './characterSettings.ts'
 import { MIN_TICK, stepVelocity } from './characterModes.ts'
-import { GRAVITY_PRESETS } from '../physics/options.ts'
+import { GRAVITY_PRESETS } from '../physics/engine.ts'
 
 /** What the player asks for: a horizontal wish of length at most 1, and the keys. */
 export interface CharacterInput {

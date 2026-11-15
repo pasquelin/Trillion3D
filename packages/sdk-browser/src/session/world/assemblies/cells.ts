@@ -23,7 +23,7 @@ import type { Waiting } from './waiting.ts'
 import { BOX_VALUES, boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
 import { holdsNode } from '../../../../../sdk-core/src/world/material/graph/calls.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
-import { hasBody } from '../../../physics/bodies/bodied.ts'
+import { hasBody } from '../../../physics/bodies/engine.ts'
 
 /** A cell of a group: its placements, when it last changed and its version, its merge. */
 export type Cell = {

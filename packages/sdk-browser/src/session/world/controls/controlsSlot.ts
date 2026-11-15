@@ -8,7 +8,7 @@ import { families } from '../../host/families.ts'
 import type { Pawn } from '../../../camera/pawn/pawn.ts'
 import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import { armOf } from './possession.ts'
-import type { ViewTargetEyes } from '../../../physics/session/sessionFrame.ts'
+import type { ViewTargetEyes } from '../../../physics/session/engine.ts'
 import type { CharacterSource } from './controlTargets.ts'
 import type { Guides } from '../../../guides/guideSet.ts'
 

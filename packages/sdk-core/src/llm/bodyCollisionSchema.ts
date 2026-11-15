@@ -5,15 +5,8 @@
  * each kind `PhysicsShape` declares (`SHAPE_WORDS`, which fails to compile when one is missing), so
  * no list here can drift from the engine's.
  */
-import {
-  COLLISION_CHANNELS,
-  COLLISION_ENABLED,
-  COLLISION_PROFILES,
-  defaultProfile,
-  MOTION_PROFILES,
-  RESPONSE,
-} from '../physics/collisionChannels.ts'
-import type { PhysicsShape } from '../physics/options.ts'
+import { COLLISION_CHANNELS, COLLISION_ENABLED, COLLISION_PROFILES, defaultProfile, MOTION_PROFILES, RESPONSE } from '../physics/llm.ts'
+import type { PhysicsShape } from '../physics/llm.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
 /** What each kind of collision shape is: every kind `PhysicsShape` declares, none other. */
