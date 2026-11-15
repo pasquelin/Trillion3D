@@ -73,15 +73,20 @@ export interface VoxelPace {
   shareMs(): number
 }
 
+/** What `asked` answers while a build waits for its turn: shared, no promise is made for it. */
+const WAITING: Promise<void> = Promise.resolve()
+
 /** The pace of the page's images: `submitted()`, which the frame calls once an image's encoder went, lets the chunk waiting go; a
- *  chunk takes `shareMs()` of an image. Nothing is made by `submitted`, called every image. */
+ *  chunk takes `shareMs()` of an image; `asked()` is held once a build waits for its turn — at once while one does —, one wait
+ *  shared by all who ask, told by the next `turn`. Nothing is made by `submitted`, called every image. */
 export function createImagePace(shareMs: () => number) {
   let release: (() => void) | undefined
+  let asking: { told: Promise<void>; tell: () => void } | undefined
   return {
     shareMs,
     turn(signal?: AbortSignal) {
       signal?.throwIfAborted()
-      return new Promise<void>((resolve, reject) => {
+      const turn = new Promise<void>((resolve, reject) => {
         const abort = () => reject(signal!.reason)
         release = () => {
           signal?.removeEventListener('abort', abort)
@@ -89,13 +94,25 @@ export function createImagePace(shareMs: () => number) {
         }
         signal?.addEventListener('abort', abort, { once: true })
       })
+      asking?.tell()
+      asking = undefined
+      return turn
     },
     submitted() {
       const go = release
       release = undefined
       go?.()
     },
-  } satisfies VoxelPace & { submitted(): void }
+    asked() {
+      if (release) return WAITING
+      if (!asking) {
+        let tell!: () => void
+        const told = new Promise<void>((done) => (tell = done))
+        asking = { told, tell }
+      }
+      return asking.told
+    },
+  } satisfies VoxelPace & { submitted(): void; asked(): Promise<void> }
 }
 
 /** The share of an image a build may take of the device, ms: what the render scale leaves free of the display's frame, `headroomPercent`

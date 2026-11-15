@@ -27,9 +27,16 @@ export interface RuntimeFields {
   fieldOf(root: TrackedRoot): MeshDistanceField | undefined
   /** A number that moves each time a build ends. */
   readonly version: number
+  /** Whether a build is queued or under way. */
+  readonly building: boolean
+  /** Held once every build queued so far has ended: built, failed or let go. */
+  idle(): Promise<void>
   /** Stops the build in flight and the ones queued. */
   dispose(): void
 }
+
+/** What a build's end is to `idle`, whatever it was. */
+const ENDED = () => undefined
 
 /** The two halves of a build that run off the page's thread: the triangles are nine floats each. */
 export interface RuntimeFieldTasks {
@@ -54,37 +61,51 @@ export function createRuntimeFields(
   const held = new WeakMap<RayTracingTree, { field?: MeshDistanceField }>()
   let queue: Promise<void> = Promise.resolve()
   let version = 0
+  // The builds queued and not ended (`building`).
+  let queued = 0
   // Their numbers are below every compiled mesh's, which start at 0.
   let mesh = -1
-  const build = (tree: RayTracingTree, doubleSided: boolean, into: { field?: MeshDistanceField }) =>
-    (queue = queue.then(async () => {
-      if (abort.signal.aborted) return
-      const { positions } = treeTriangles(tree)
-      try {
-        const prepared = await tasks.plan(positions, doubleSided)
-        if (prepared) {
-          const measured = await measureField(kernel, prepared)
-          into.field = await tasks.finish(mesh, positions, doubleSided, measured)
-          if (into.field) mesh--
+  const build = (
+    tree: RayTracingTree,
+    doubleSided: boolean,
+    into: { field?: MeshDistanceField },
+  ) => {
+    queued++
+    queue = queue
+      .then(async () => {
+        if (abort.signal.aborted) return
+        const { positions } = treeTriangles(tree)
+        try {
+          const prepared = await tasks.plan(positions, doubleSided)
+          if (prepared) {
+            const measured = await measureField(kernel, prepared)
+            into.field = await tasks.finish(mesh, positions, doubleSided, measured)
+            if (into.field) mesh--
+          }
+        } catch (error) {
+          if (!abort.signal.aborted) failed(error)
         }
-      } catch (error) {
-        if (!abort.signal.aborted) failed(error)
-      }
-      if (!abort.signal.aborted) version++
-    }))
+        if (!abort.signal.aborted) version++
+      })
+      .finally(() => void queued--)
+  }
   return {
     fieldOf({ rayTracing, doubleSided }) {
       if (!rayTracing) return undefined
       let state = held.get(rayTracing)
       if (!state) {
         held.set(rayTracing, (state = {}))
-        void build(rayTracing, !!doubleSided, state)
+        build(rayTracing, !!doubleSided, state)
       }
       return state.field
     },
     get version() {
       return version
     },
+    get building() {
+      return queued > 0
+    },
+    idle: () => queue.then(ENDED, ENDED),
     dispose: () => abort.abort(ABANDONED),
   }
 }
