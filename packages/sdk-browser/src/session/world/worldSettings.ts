@@ -151,11 +151,14 @@ export function worldSettings(parts: WorldParts) {
       return switches.reference
     },
     /** The engine's modules, whole features that are off until a source switches them on: `sky`
-     *  (the air, the sun, the sky light, the height fog and the clouds, each a part) and `stats`
-     *  (the profiler overlay). The page's word holds over the scene's (`scene.sky`):
+     *  (the air, the sun, the sky light, the height fog and the clouds, each a part), `stats` (the
+     *  profiler overlay) and `physics` (the simulation; `world.physics.enabled` is this word).
+     *  The page's word holds over the quality's and the scene's (`scene.sky`), under the editor's:
      *  `set(name, value)` takes `true`, `false` or an object of parts, each `true`, `false` or its
-     *  settings, and applies at once; `clear(name)` takes the word back; `state(name)` says whether
-     *  the module runs, who decided, and its merged parts. A refused value changes nothing. */
+     *  settings, and applies at once; `clear(name)` takes the word back, to the weaker sources and
+     *  the module's default; `state(name)` says whether the module runs, who decided, and its
+     *  merged parts; `list()` gives every module of the engine, in its order, with its summary,
+     *  parts, requirements, default and state (`ModuleInfo`). A refused value changes nothing. */
     modules: modules.page,
     /** The effect chain: passes drawn over the image (`effect`). */ effects: switches.held.effects,
   })
