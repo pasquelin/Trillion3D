@@ -16,8 +16,8 @@ const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 /** What the hit at the centre of the screen takes, the last image having shown its surface as `shown` says, its place in texel
  *  (48, 32), its surface moving by itself where `moving`; the texels the lit image was read at, the screen points asked whether
  *  their surface moves, and whether the answer of a ray that met it after that read is told a mover's (`mover`, `missed` for one
- *  that met nothing). */
-function holds(shown: { texel: number[]; shown: boolean }, moving = false) {
+ *  that met nothing); `vignette` the weight of its place against the screen's border, at the pixel's noise of a half. */
+function holds(shown: { texel: number[]; shown: boolean }, moving = false, vignette = 1) {
   const read: number[][] = []
   const asked: number[][] = []
   const run = shaderRun<{
@@ -37,7 +37,7 @@ function holds(shown: { texel: number[]; shown: boolean }, moving = false) {
     reflectionLinearDepth: () => 1,
     viewToEye: () => [0, 0, 1],
     reflectionPast: () => ({ pixel: [48.5, 32.5], z: 0.5, valid: true }),
-    reflectionHitVignette: () => 1,
+    reflectionHitVignette: () => vignette,
     reflectionPastShown: () => shown,
     reflectionLitAt: (texel: number[]) => (read.push(texel), [2, 2, 2]),
     reflectionMovesAt: (S: number[]) => (asked.push([S[0]!, S[1]!]), moving),
@@ -59,6 +59,12 @@ test('a scene hit takes the lit image at the texel the last image showed its sur
   // None of the nine showed it: no lit image, nothing read.
   const none = holds({ texel: [48, 32], shown: false })
   assert.deepEqual([none.light, none.read], [[0, 0, 0, 0], []])
+})
+
+test('near the screen’s border the lit image is taken at its vignette’s share whatever the pixel’s noise, never by a coin toss; at the border, none', () => {
+  // A weight of a quarter under a noise of a half: taken, its weight the share its caller blends it by (`borderShare.test.ts`).
+  assert.deepEqual(holds({ texel: [49, 32], shown: true }, false, 0.25).light, [2, 2, 2, 0.25])
+  assert.deepEqual(holds({ texel: [49, 32], shown: true }, false, 0).light, [0, 0, 0, 0])
 })
 
 test('the light a hit takes from the lit image is a mover’s where the surface at its place moves by itself, the ray’s answer told so where it met it; a still one’s, or none taken, never is', () => {

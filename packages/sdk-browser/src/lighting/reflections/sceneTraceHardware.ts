@@ -116,20 +116,18 @@ fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->R
  let radius=reflectionHitSpread(cone)*hit.distance*REFLECTION_CENTIMETRES;
  let light=scEvaluateMeshCards(cards,at*REFLECTION_CENTIMETRES,hit.normal,radius,reflectionView.hardware.w,reflectionDone(REFLECTION_HI_RES_SURFACE),coord);
  // The lit image the hit may take, read once for the mark below and for what the hit shows.
- let noise=reflectionEdgeNoise(coord);
  var held=vec4f(0.0);
- if(reflectionDone(REFLECTION_SCENE_COLOR)||(!light.valid&&reflectionDone(REFLECTION_SCREEN_TRACES))){held=reflectionLitHolds(at,hit.normal,noise);}
- let screen=reflectionHeldWins(held,noise);
+ if(reflectionDone(REFLECTION_SCENE_COLOR)||(!light.valid&&reflectionDone(REFLECTION_SCREEN_TRACES))){held=reflectionLitHolds(at,hit.normal,reflectionEdgeNoise(coord));}
 ${
   lit
-    ? ` // The hit the cache cannot light (or every hit, under the forced hit lighting), where the lit image does not answer, is lit again by the hit lighting pass.
- if(hitLightOn()&&(hitLightForced()||(!light.valid&&!screen))){reflectionHits[reflectionHitAt(coord)]|=${REFLECTION_HIT_LIT}u;}
+    ? ` // The hit the cache cannot light (or every hit, under the forced hit lighting), where the lit image does not answer it whole, is lit again by the hit lighting pass.
+ if(hitLightOn()&&(hitLightForced()||(!light.valid&&held.w<1.0))){reflectionHits[reflectionHitAt(coord)]|=${REFLECTION_HIT_LIT}u;}
 `
     : ''
 } // A hit no card lights takes the light such a surface is taken to give, never black.
  var given=light.radiance;
  if(!light.valid){given=reflectionUncardedLight(hit.normal);}
- return RadianceAnswer(reflectionSeenFrom(given,held,screen,at,hit.normal),true,hit.distance);
+ return RadianceAnswer(reflectionSeenFrom(given,held,at,hit.normal),true,hit.distance);
 }
 /** The ray a grid texel casts through the scene's triangles from the surface point P of normal N along R, the screen having stopped knowing it at begin: its origin, where it runs from and to (start, far), its flags, and whether it traces at all (go). */
 struct ReflectionSceneRay{origin:vec3f,start:f32,far:f32,flags:u32,go:bool,}
