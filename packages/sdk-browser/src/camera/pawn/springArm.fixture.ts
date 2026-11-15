@@ -1,6 +1,6 @@
 import type { ArmProbe } from '../../../../sdk-core/src/collision/characterSettings.ts'
 import type { SpringArmSettings } from '../../../../sdk-core/src/collision/springArmSettings.ts'
-import type { Guides } from '../../modules/guides/guideSet.ts'
+import type { Guides } from '../../modules/guides/engine.ts'
 import { rotatorQuaternion } from './armRotation.ts'
 import { createArmBuffers } from './armMount.ts'
 import { createSpringArm, type ArmMount } from './springArm.ts'

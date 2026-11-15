@@ -2,7 +2,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { PlacementOf } from '../../placement/rows/rows.ts'
 import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
-import type { GuideHandle } from '../../modules/guides/guideSet.ts'
+import type { GuideHandle } from '../../modules/guides/engine.ts'
 
 /** Where a ray meets what the world draws (`world.raycast`): the object hit, the world point and the
  *  surface's normal there, how far along the ray, and which drawn triangle. */

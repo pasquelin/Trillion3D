@@ -10,7 +10,7 @@ import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/sp
 import { armOf } from './possession.ts'
 import type { ViewTargetEyes } from '../../../physics/session/engine.ts'
 import type { CharacterSource } from './controlTargets.ts'
-import type { Guides } from '../../../modules/guides/guideSet.ts'
+import type { Guides } from '../../../modules/guides/engine.ts'
 
 /**
  * The two halves of a step of `world.controls` as the world's loop runs them

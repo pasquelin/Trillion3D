@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createGuideSet } from '../../modules/guides/guideSet.ts'
+import { createGuideSet } from '../../modules/guides/engine.ts'
 import { families } from '../../session/host/families.ts'
 import { askGuidePass } from './encodeGuides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'

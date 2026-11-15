@@ -116,6 +116,11 @@ export const MODULES = [
     ],
     held: true,
   },
+  {
+    name: 'guides',
+    folders: ['packages/sdk-browser/src/modules/guides/', 'packages/sdk-core/src/modules/guides/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's

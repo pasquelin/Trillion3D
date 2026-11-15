@@ -7,7 +7,7 @@ import type { Engine } from '../engine/types.ts'
 import type { RootTarget } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import type { ViewRect } from './views.ts'
-import type { Guides } from '../../modules/guides/guideSet.ts'
+import type { Guides } from '../../modules/guides/engine.ts'
 import { families } from '../host/families.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type {
