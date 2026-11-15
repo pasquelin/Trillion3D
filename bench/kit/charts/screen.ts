@@ -96,11 +96,19 @@ export function cover(
       polygon.map(([, y]) => y),
       height,
     )
-    const inside = (x: number, y: number) =>
-      polygon.every((a, i) => {
-        const b = polygon[(i + 1) % polygon.length]!
-        return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0
-      })
+    // Each edge's run and start, worked out once a box: a pixel's centre is inside where it lies
+    // on the left of every edge, the hull counter-clockwise.
+    const edges = new Float64Array(4 * polygon.length)
+    polygon.forEach((a, i) => {
+      const b = polygon[(i + 1) % polygon.length]!
+      edges.set([b[0] - a[0], b[1] - a[1], a[0], a[1]], 4 * i)
+    })
+    const inside = (x: number, y: number) => {
+      for (let e = 0; e < edges.length; e += 4)
+        if (!(edges[e]! * (y - edges[e + 3]!) - edges[e + 1]! * (x - edges[e + 2]!) >= 0))
+          return false
+      return true
+    }
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) if (inside(x + 0.5, y + 0.5)) mask[y * width + x] = 1
   }
