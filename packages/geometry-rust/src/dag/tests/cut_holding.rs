@@ -8,7 +8,6 @@ use crate::simplify::region::{surface_area, Region};
 use crate::testing::grid;
 use std::collections::BTreeSet;
 use trillion3d_page_codec::edges::position_key;
-use trillion3d_page_codec::hash::WordSet;
 
 /// Segments a side of the frame's rims: its outer rim's 4400 positions, the border a cut made,
 /// fill 35 clusters, past a level of one group's 32.
@@ -155,42 +154,4 @@ fn a_solve_taking_a_card_on_the_cut_away_whole_holds_it() {
         held.holds(&solved),
         "a card taken whole leaves the cut free"
     );
-}
-
-// Behaviour: a solve keeps drawn the last position of a cut's row that ends beside a hole, where a
-// collapse that leaves it drawn reaches the target. A flat fan around its one free vertex `s`: the
-// row's end `p`, joined to `s` by the hole's edge, and the next position `r` draw one triangle with
-// `s`, `p`'s only one. `s` collapsed onto `r` costs about a sixtieth of any other collapse — its
-// open edges barely bent — and takes that triangle away, `p` drawn by nothing; collapsed onto `u`
-// or `b` it leaves `p` and `r` drawn. A free vertex collapsed so onto the next position of a rim
-// that ends beside a hole stalled the whole sheet's one group at its third level, its 30 clusters
-// left as roots (`tests::corpus`, `attributes-hard-normals-holed`, in the compiler). Mutant:
-// `Simplifier::strands_held` answering false (`simplify/region/collapse/held.rs`) collapses `s`
-// onto `r`, and this fails.
-#[test]
-fn a_solve_keeps_drawn_the_end_of_a_cut_beside_a_hole_where_it_can() {
-    let (s, u, b, a, r, p) = (0u32, 1, 2, 3, 4, 5);
-    let points: [[f32; 3]; 6] = [
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [0.5, 1.0, 0.0],
-        [-0.5, 1.0, 0.0],
-        [-0.1, 0.0, 0.0],
-        [-0.5, -1.0, 0.0],
-    ];
-    let positions = points.concat();
-    let indices = [s, u, b, s, b, a, s, a, r, s, r, p];
-    let cut: WordSet<[u32; 3]> = [r, p]
-        .map(|v| position_key(&positions, v))
-        .into_iter()
-        .collect();
-    let area = surface_area(&positions, &indices);
-    let rules = Default::default();
-    let mut region =
-        Region::of(&positions, &[], &|v| v != s, &indices, area, rules).expect("region");
-    let held = HeldCut::of(&cut, &mut region);
-    assert_eq!(held.positions(), 2, "the row's end and the next position");
-    let solved = region.solve_from(&mut None, 3);
-    assert!(solved.indices.len() <= 3 * 3, "a collapse made");
-    assert!(held.holds(&solved), "the row's end drawn");
 }

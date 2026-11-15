@@ -5,8 +5,11 @@
 //! last position drawn by one triangle alone. Such a collapse costs as merging two locked positions
 //! does (`merge.rs`), so the queue takes it only where nothing else reaches the target — unless it
 //! takes away whole the piece around it, none of the positions of the triangles it takes left
-//! drawn: a card standing on the cut goes whole, as the hold lets it (`HeldCut::holds`).
-use super::{Simplifier, ADJ_TRI, HELD, MERGE_MASK};
+//! drawn: a card standing on the cut goes whole, as the hold lets it (`HeldCut::holds`). That cost
+//! reads the triangles at a third position, so a collapse that takes one from a held position
+//! sends back to be weighed again the pair that would now take the rest (`across_held`).
+use super::{Simplifier, ADJ_TRI, HELD, MERGE_MASK, P};
+use trillion3d_math::geometry::triangle::{next_corner, prev_corner};
 
 impl Simplifier {
     /// Whether the collapse whose triangles are gathered (`adj_tris`, the corners at its two ends
@@ -49,13 +52,54 @@ impl Simplifier {
         (tri * 3..tri * 3 + 3).find(|&corner| self.corner_flags[corner] & MERGE_MASK == 0)
     }
 
-    /// Whether every live triangle at the position of `corner` goes with the collapse: each
-    /// gathered (`ADJ_TRI`, on its first corner) and going.
+    /// Whether the triangle `tri` goes with the collapse: gathered (`ADJ_TRI`, on its first
+    /// corner) and going.
+    fn taken(&self, tri: usize) -> bool {
+        self.corner_flags[tri * 3] & ADJ_TRI != 0 && self.goes(tri)
+    }
+
+    /// Whether every live triangle at the position of `corner` goes with the collapse.
     fn undrawn(&self, corner: usize) -> bool {
         let p = self.position(self.indexes[corner]);
-        self.corner_hash.at(p).iter().all(|&at| {
-            let tri = at as usize / 3;
-            self.corner_flags[tri * 3] & ADJ_TRI != 0 && self.goes(tri)
-        })
+        (self.corner_hash.at(p).iter()).all(|&at| self.taken(at as usize / 3))
+    }
+
+    /// Hands `found` the pair across each held position the collapse being made — its corners
+    /// moved, still flagged — takes a triangle from, the third corner of one that goes: the pair
+    /// whose collapse would then take every triangle left there (`across`), whose cost
+    /// (`strands_held`) was weighed while that triangle drew it too. The pairs at the vertices of
+    /// the gathered triangles are weighed again anyway; this one has no end among them where two
+    /// fans meet at that position, a sheet's rim pinched where a hole reaches it.
+    pub(super) fn across_held(&self, adj_tris: &[usize], found: &mut Vec<u32>) {
+        if !self.holding {
+            return;
+        }
+        let held = |corner: &usize| self.corner_flags[*corner] & HELD != 0;
+        for &tri in adj_tris.iter().filter(|&&tri| self.goes(tri)) {
+            let Some([x, y]) = self.third(tri).filter(held).and_then(|c| self.across(c)) else {
+                continue;
+            };
+            self.for_pairs_at(x, |pair| {
+                if self.pairs[pair as usize].contains(&y) {
+                    found.push(pair);
+                }
+            });
+        }
+    }
+
+    /// The two positions besides its own every triangle the collapse leaves at the position of
+    /// `corner` runs, if they are the same two: a pair of them would take every one.
+    fn across(&self, corner: usize) -> Option<[P; 2]> {
+        let p = self.position(self.indexes[corner]);
+        let mut left = (self.corner_hash.at(p).iter())
+            .map(|&at| at as usize)
+            .filter(|&at| !self.taken(at / 3));
+        let first = left.next()?;
+        let ends = [next_corner(first), prev_corner(first)].map(|c| self.position(self.indexes[c]));
+        let runs = |at: usize| {
+            let tri = at / 3 * 3;
+            (ends.iter()).all(|&end| (tri..tri + 3).any(|c| self.position(self.indexes[c]) == end))
+        };
+        left.all(runs).then_some(ends)
     }
 }
