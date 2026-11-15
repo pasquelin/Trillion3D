@@ -172,8 +172,8 @@ export const SCENE_CULL_UNDRAWN = 2
 /** The bits of a culling's word that say whether the image left the placement out (0 kept, 1 culled, `SCENE_CULL_UNDRAWN`), and the bit beside
  *  them that says its pose moved since the last drawn frame (`SCENE_CULL_MOVED`: its world at the trace's eye is not the one the previous image
  *  drew it at, `sceneCullWgsl.ts`), which a ray that asks it passes it by for (`ST_SKIP_MOVING`). */
-export const SCENE_CULL_LEFT_OUT = 3,
-  SCENE_CULL_MOVED = 4
+const SCENE_CULL_LEFT_OUT = 3
+export const SCENE_CULL_MOVED = 4
 
 /** What a ray's `flags` choose: the first hit, ignoring the faces toward the ray or those away from it, the shadow
  *  rule (the placements that cast none), the translucent primitives left out, the near hits passed by, the stand-ins of
