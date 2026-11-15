@@ -101,23 +101,35 @@ test("the boss's frame: 31.5 ms beside 6.9 ms, five refreshes; three sixteenths 
   assert.ok(near(control.budgetMs, 4 * HZ120), `the budget four refreshes: ${control.budgetMs}`)
 })
 
-test('a cost that falls as the scale, not its area: one step down read as the side, then back up a sixty-fourth at a time, each within a frame’s noise to learn from', () => {
+test('a cost that falls as the scale, not its area: one step down read as the side, then back up to the nearest rung a power is learnt from, read as the side, which teaches it — the next climb read as the side too, past the fraction', () => {
   const { control, play } = page()
   // 28 ms at the default fraction beside 6.9, falling as the scale: one sixteenth down reads
   // 26.25 ms, past the 26.08-ms target; two, 24.5, drawn so. A step down on a cost that rose
-  // teaches nothing: read as the area, a sixty-fourth back up draws 25.38, two 26.28 — one at a
-  // time, each four seconds on and under the target.
+  // teaches nothing: read as the area, a sixty-fourth back up draws 25.38, two 26.28; read as the
+  // side, three — 5.4 % of the scale, the nearest a power is learnt from — 25.81, under the room,
+  // 25.98: taken four seconds on, drawn so, the side learnt. A fourth reads 26.25, past the room.
   const run = play(400, 28, 6.9, () => 1, 1),
     steps = stepsOf(run.scales)
   assert.deepEqual(
     steps.map((i) => run.scales[i]),
-    [at(8), at(7), at(6)],
+    [at(8), at(5)],
     `steps at ${steps}: ${steps.map((i) => run.scales[i] / MAX)}`,
   )
-  assert.ok(run.began[steps[1]] - run.began[steps[0]] >= 4000, 'the first back four seconds on')
-  assert.ok(run.began[steps[2]] - run.began[steps[1]] >= 4000, 'the next four seconds after it')
+  assert.ok(run.began[steps[1]] - run.began[steps[0]] >= 4000, 'back four seconds on')
   assert.deepEqual(new Set(run.shown.slice(steps[0])), new Set([4]), '30 a second from the step')
-  assert.equal(control.wanted(), at(6))
+  assert.equal(control.wanted(), at(5))
+  // 25 ms at the fraction: read as the side it learnt, the fraction and two sixty-fourths past it
+  // hold the room, 25.78 ms — where no power learnt would take it one sixty-fourth under the
+  // fraction, the nearest rung a power is learnt from (the area's reading, two under it). The
+  // step stops at the fraction while the targets are made at 0.625 of the display.
+  const light = play(400, 25, 6.9, () => 1, 1),
+    climbs = stepsOf(light.scales)
+  assert.deepEqual(
+    climbs.map((i) => light.scales[i]),
+    [MAX, at(-2)],
+    `climbs at ${climbs}: ${climbs.map((i) => light.scales[i] / MAX)}`,
+  )
+  assert.equal(control.allocated(), 0.625)
 })
 
 test('a scene grown lighter: 40 a second, the slot it leaves given back to the fraction, then past it once the targets are asked an eighth of the display above', () => {
