@@ -21,6 +21,24 @@ import { REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
 import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
 import { ANALYSIS_READ_WGSL } from './analysisGridWgsl.ts'
 
+/** How far the kernel's samples lie from the texel `k` on each axis, in render texels: its
+ *  neighbours toward the pixel and the corner (`side`). */
+const KERNEL_STEP = 1
+
+/**
+ * How far past a surface's edge, in render pixels on each axis, the resolve can carry its colour: a
+ * texel draws its surface up to half a pixel off its centre (`taaJitter`, offsets in (−0.5, 0.5)),
+ * the kernel reaches it from the texel `k` (`KERNEL_STEP`), and a display pixel's centre lies up to
+ * half a texel off `k` (`ko`). In display pixels on a frame drawn `render` wide and shown `display`
+ * wide: `taaReachPixels`.
+ */
+export const TAA_SURFACE_REACH = 0.5 + KERNEL_STEP + 0.5
+
+/** `TAA_SURFACE_REACH` in display pixels, whole, of a frame drawn `render` pixels wide and shown
+ *  `display` wide. */
+export const taaReachPixels = (render: number, display: number) =>
+  Math.ceil((TAA_SURFACE_REACH * display) / render)
+
 /**
  * The kernel of the current image around render texel `k`, the display pixel's centre `ko` off it
  * in render pixels: five samples — `k`, its neighbours toward the pixel on each axis, and, where
@@ -69,7 +87,7 @@ const kernelText = (filtered: boolean, p: Precision) => {
 ${layerText(filtered, 'tap', V4)}${slot === 0 ? layerText(filtered, 'centre', V4) : ''} }
 `
   return ` var sum=${V4}(0.0);var total=${F}(0.0);var lo=${V4}(${bound});var hi=${V4}(-${bound});var centre=${V4}(0.0);
-${layerText(filtered, 'vars', V4)} let side=select(vec2i(1),vec2i(-1),ko<${V2}(0.0));let square=abs(ko)>=${V2}(0.25);
+${layerText(filtered, 'vars', V4)} let side=select(vec2i(${KERNEL_STEP}),vec2i(-${KERNEL_STEP}),ko<${V2}(0.0));let square=abs(ko)>=${V2}(0.25);
  let footprint=factor*factor;let inputMost=${wgslF32(MAX_10_BIT_FLOAT)};let movesFar=view.quality.z!=0.0;
  let cornerX=movesFar&&square.x;let cornerY=movesFar&&square.y;let surfacesApart=view.layers.z!=0.0;
 ${offsets.map(tap).join('')} let filtered=min(sum/total,${V4}(${F}(min(${wgslF32(LARGEST_SCENE_COLOR)},${wgslF32(HALF_MAX)}))));
