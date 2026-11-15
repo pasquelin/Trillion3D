@@ -1,8 +1,8 @@
 # Modules
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
-page used before it was one, on by default (the terrain, the particles, the audio) —, and free
-while off.
+page used before it was one, on by default (the terrain, the particles, the audio, the
+animation) —, and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -42,11 +42,14 @@ serving the engine leaves a file out when every module listed for it is off in E
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
 with it. A module off by default (the sky, the stats, the physics) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
-terrain, the particles, the audio) is off only where a word switches it off, world by world: an
+terrain, the particles, the audio, the animation) is off only where a word switches it off, world by world: an
 editor's export of a project that switched it off, a page that writes
 `world.modules.set('terrain', false)` for each world it makes — a site that says nothing of it
 keeps its files. The audio's family is fetched by `loader.sound` too, which names no world: a page
-that decodes sound files keeps it, whatever its worlds say. A chunk two modules
+that decodes sound files keeps it, whatever its worlds say. The animation's families are fetched by
+`animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine` too, which name no
+world: a host leaves them out only where every world has the animation off and the page calls none
+of those four. A chunk two modules
 share alone lists both, and stays while either may run.
 
 ```js
@@ -79,3 +82,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `terrain` | The height-field landscapes `terrain.create` makes, their levels, painted layers and collision, and the grass `terrain.grass` grows on them ([Terrain](terrain.md)). Off, `terrain.create` and `terrain.grass` are refused (`MODULE_OFF`) and nothing is fetched; every terrain made lets go of all it built and stays in the scene, built again as it was when the module is back on; a saved scene's terrain is kept as read. The part `grass` off refuses `terrain.grass` and lets the grass alone go. | `grass` | on |
 | `particles` | The particle emitters `world.particles.add` makes, their pools stepped and drawn on the GPU ([Particles](canvas-camera-and-teardown/particles-emitters-spawning-with-the-worlds-frames.md)). Off, `world.particles.add` still checks its spec and returns a handle, held declared: no pool steps or draws, no frame is asked and nothing is fetched; a handle takes its updates and `alive` reads 0. While the particles module is off, a `burst`, an `advance` or a `restart` is checked and dropped: its start begins the effect from 0. Switched off, every emitter lets go of its particles and of all the GPU held for them; back on, each starts again from its beginning — its warm-up asked —, in the order added. | none | on |
 | `audio` | The sounds `object.sound` places, the audio volumes, the world's listener and their mix on the page's one audio context ([Sound](sound.md)). Off, the world plays nothing, as a headless world: nothing is fetched, no context is made and nothing runs at its frames; its sounds, volumes and `world.listener`'s fields stay as written, and a sound asked to play holds its start (`playing` reads true). No call is refused. Switched off, every voice stops and the world lets go of its sound, the page's context closed once no world's sound holds it; back on, the scene's sounds are heard as if each entered the world then: one to autoplay, or asked to play meanwhile, starts. | none | on |
+| `animation` | What a world's step advances of the animation: the mixers' clips, with the graphs and montages they play, and, a part of its own, the playing sequences ([Animation graph](animation-graph.md), [Sequencer](sequencer.md)). Off, the step advances no mixer and moves no sequence, each holding its pose, and no frame waits for the graph's code; switched back on, each goes on from where it stood — no time it did not live is caught up. No call is refused: the clips, mixers and their calls are made at once, and `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine` name no world, so they fetch their family whatever a world says; a mixer's call that asks the graph's code while every world has it off fetches it when one switches it back on. A ragdoll's get-up in a world whose animation is off rises as one with no get-up clip. The deformation's animation banks advance whatever it says. The part `cinematics` off holds the sequences alone. | `cinematics` | on |

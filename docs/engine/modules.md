@@ -1,8 +1,8 @@
 # Modules
 
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
-the sky, the stats overlay, the physics, the terrain, the particles, the audio. Each engine feature
-becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
+the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation. Each
+engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
 `ModuleDescriptor`), in its own folder under `sdk-core/modules/<name>/descriptor.ts`: its `name`,
@@ -12,7 +12,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -31,8 +31,9 @@ world's parts through a context bound once those parts exist (`bind` for the sta
 `bindPhysics` for the physics' life), or made with the manager (the world's terrains,
 `WorldTerrains`), or given to it as it is made (the particles' life, `ParticlesLife`, made with the
 world's particle set ahead of the modules; the listener's, `AudioLife`, made with the world's
-listener ahead of them). The manager applies once as it is made, before any word: a module on by
-default (the terrain, the particles, the audio) runs from the world's creation, its start building
+listener ahead of them; the world's animation, `WorldAnimation`, made with the world's parts). The
+manager applies once as it is made, before any word: a module on by default (the terrain, the
+particles, the audio, the animation) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
 
 **Layered sources.** A module's value is the strongest source's that holds one, `editor > page >
@@ -47,7 +48,7 @@ The restart after a fatal failure is the page's word alone.
 **A module that is off holds nothing.** Its start is the only place its resources are made: the sky
 has no lights and no parts off, the stats no collector, the physics no session, no worker, no
 WebAssembly and no code fetched, the terrain no component built, the audio no voice, no audio
-context and no code fetched. What a page declared for it stays declared (the physics' bodies,
+context and no code fetched, the animation nothing advanced and nothing waited for. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
 asked of them) and is read again when it starts. The rule, the same for every module:
 
@@ -121,6 +122,26 @@ added back. A sequence's audio track drives a sound while off as a page does —
 seeks held, its clock at 0 —, never an error. A saved scene writes a sound as a plain node, none
 of its samples or fields, so it holds no audio data to keep.
 
+The animation keeps it so (`modules/animation/worldAnimation.ts`, `createWorldAnimation`): what it
+governs is what a world does — its step and what its frames wait for —, as the clips, mixers,
+graphs, sequences and cine cameras are the page's, made by calls that name no world. Off, the
+world's step advances no mixer and moves no sequence (`advanceAnimation`), each holding its pose;
+the clocks of the deformation's animation banks advance all the same. No call is refused:
+`animation.createMixer`, `clip`, the track makers, `skeleton`, `twoBoneIK`, `windClip` and an
+action's calls are synchronous declarations, and `animation.graph`, `animation.sequence`,
+`animation.curve` and `camera.cine` name no world — no world's switch can refuse them, and no
+switch of the page's stands beside the worlds' —: they fetch their family as ever. A mixer's call
+that asks the rich update (a layer, a mask, a fade, a listener, root motion) while worlds exist and
+none runs its animation owes the fetch to the first world that starts it (`throughWorlds`); no
+frame of a world whose module is off waits for it (`waitsForRich`). The stop has nothing to
+release: the mixers and the sequences are the page's, held where they stand. The start lets them
+go on from there — no time the world did not live is caught up —, asks the fetch owed, and asks a
+frame where a mixer or a sequence still plays; a world that never played one asks nothing. The
+part `cinematics` off stops the sequences alone. A ragdoll's get-up in a world whose animation is
+off plays no clip and rises as one with none does, and a clip the module stops under it is let go
+of once its blend is done (`RagdollSessionLink.animates`): the physics does not require the
+animation.
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -133,8 +154,8 @@ session, its module on or off.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
-module on by default, the terrain, the particles or the audio, is off only where a word switches
-it off: a site that says nothing of it keeps its files).
+module on by default, the terrain, the particles, the audio or the animation, is off only where a
+word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
@@ -142,11 +163,15 @@ name them. The physics: the `physics` family, `physicsWorker.js`, `joltPhysics.w
 `joltPhysicsThreads.wasm`; the stats: the `statsPanel` family; the sky: `cloudPattern.bin` and
 `cloudNoise.bin`; the terrain: the `terrain` and `terrainGrass` families; the particles: the
 `particles` family; the audio: the `audio` family, which the page's own `loader.sound`, which
-names no world, fetches too. A file is declared only when a world whose module is off never asks
+names no world, fetches too; the animation: the `animationGraph` and `cinematics` families, which
+the page's own `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine`, naming
+no world, fetch too — a host leaves them out only where the module is off in every world and the
+page calls none of those four; the rich update the ragdolls' family composes too stays in a chunk
+any world may ask. A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
 terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
-`audioModule.test.ts`); the ragdolls' families
+`audioModule.test.ts`, the animation's `animationModule.test.ts`); the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
 does not list, fails the type check; a worker or a resource it does not list, or a name two modules
@@ -208,7 +233,9 @@ other directly, never through a door of their own module, which would close a ri
 test inside may test a door. The generated public facade (`packages/sdk/`, written by
 `scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
-these doors (the stats, the physics, the terrain, the particles and the audio); a crossing fails it.
+these doors (the stats, the physics, the terrain, the particles, the audio and the animation, whose
+trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
+`animation/` and `cinematics/` in the browser); a crossing fails it.
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its

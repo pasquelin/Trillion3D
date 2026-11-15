@@ -2,7 +2,11 @@
 
 Unreal's Level Sequence, its player and its Cine Camera, fetched with the `cinematics` family on
 first use: a page that plays no sequence downloads none of it, and the CDN core holds only the hook
-a world's frame moves a playing sequence by.
+a world's frame moves a playing sequence by. A world moves its sequences while its `animation`
+module and that module's part `cinematics` run ([Modules](modules.md)):
+`world.modules.set('animation', { cinematics: false })` holds each where its head stands, and
+switched back on it goes on from there. `animation.sequence`, `animation.curve` and `camera.cine`
+name no world, so they are made and fetched whatever a world says.
 
 ```ts
 const sequence = await animation.sequence(world.scene, {
