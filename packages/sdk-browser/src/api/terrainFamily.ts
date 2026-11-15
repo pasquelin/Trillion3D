@@ -1,8 +1,10 @@
 import { families } from '../session/host/families.ts'
 import type { World } from '../session/world/world.ts'
-import type { Terrain as TerrainNode, TerrainOptions } from '../modules/terrain/terrain.ts'
-import type { TerrainGrass as GrassNode } from '../modules/terrain/grass/grassCode.ts'
-import type { TerrainGrassOptions } from '../modules/terrain/grass/grassOptions.ts'
+import type { Terrain as TerrainNode, TerrainOptions } from '../modules/terrain/engine.ts'
+import type {
+  TerrainGrass as GrassNode,
+  TerrainGrassOptions,
+} from '../modules/terrain/grass/engine.ts'
 
 /**
  * The `terrain` family: the reference's landscape. Its code is a chunk of its own, fetched by the
@@ -46,15 +48,6 @@ export const terrain = {
 /** A terrain `terrain.create` made: a node of the scene, its components hanging under it
  *  (`../modules/terrain/terrain.ts`). */
 export type Terrain = TerrainNode
-export type { TerrainOptions } from '../modules/terrain/terrain.ts'
 /** Grass `terrain.grass` grew: its node under the terrain, its copies' count, its `dispose`
  *  (`../modules/terrain/grass/grassCode.ts`). */
 export type TerrainGrass = GrassNode
-export type { GrassVariety, TerrainGrassOptions } from '../modules/terrain/grass/grassOptions.ts'
-export type { TerrainGrid, TerrainRegion } from '../modules/terrain/grid.ts'
-export type { TerrainStreamingEvent } from '../modules/terrain/state.ts'
-export type {
-  TerrainLayer,
-  TerrainPhysicalMaterial,
-  TerrainSurface,
-} from '../modules/terrain/layers.ts'
