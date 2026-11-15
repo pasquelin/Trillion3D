@@ -155,6 +155,10 @@ function viewWrites({ device, buffer, packed }: ViewBuffer) {
         device.queue.writeBuffer(buffer, AT.surface * 4, packed, AT.surface, 4)
       return packed[AT.source] !== 1 || packed[AT.source + 1] !== 1
     },
+    /** Whether the lit chain's composition sharpens this image: the strength `write` wrote is not 0
+     *  — the composition's test of it (`composeChain`, `composeFragments.ts`), on the very word it
+     *  reads. */
+    sharpens: () => packed[AT.viewport + 3] !== 0,
   }
 }
 

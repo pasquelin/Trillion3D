@@ -192,6 +192,7 @@ export function composingOnCanvas(
   kept.clear = fresh.clear
   kept.asIs = fresh.asIs
   kept.upscales = fresh.upscales
+  kept.sharpens = fresh.sharpens
   kept.composer = fresh.composer
   kept.hdr = fresh.hdr
   kept.surface = fresh.surface
