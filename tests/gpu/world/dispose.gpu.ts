@@ -1,9 +1,10 @@
 // Worlds opened and disposed in a row on one device the page keeps (`disposePage.ts`), generated and
 // bench scenes in one loop: after each dispose the device holds no buffer or texture the world made
-// (the count of live ones is zero), the engine's allocation ledger is back to what the first dispose
-// left, and the second time a kind of world is opened the device holds exactly what it held after
-// the first. A dispose that kept a texture shows here, and so does a world something of the engine
-// still reaches once the collector ran — its runtime, or a resource it destroyed. The heap the
+// (the count of live ones is zero), none its session's teardown forgot for its close's sweep to
+// destroy (`GpuDeviceLedger.forgotten`), the engine's allocation ledger is back to what the first
+// dispose left, and the second time a kind of world is opened the device holds exactly what it held
+// after the first. A dispose that kept a texture shows here, and so does a world something of the
+// engine still reaches once the collector ran — its runtime, or a resource it destroyed. The heap the
 // collector leaves — its objects and the bytes behind its array buffers — after the last cycle stays
 // within its own noise of what the second left, the JIT held still (`holdJitStill`); the process's
 // resident bytes and the GPU's memory in use are printed beside it, cycle by cycle.
@@ -58,6 +59,7 @@ test('worlds disposed in a row leave the device as the first left it', async () 
   )
   for (const round of rounds) {
     assert.deepEqual(round.labels, {}, `${round.kind}: still live`)
+    assert.deepEqual(round.forgotten, {}, `${round.kind}: forgotten by its teardown`)
     assert.equal(round.runtimes, 0, `${round.kind}: its runtime still reached`)
     assert.deepEqual(round.reached, {}, `${round.kind}: destroyed, still reached`)
   }

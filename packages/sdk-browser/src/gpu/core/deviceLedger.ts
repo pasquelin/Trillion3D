@@ -14,11 +14,13 @@ import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/join
 import {
   BUDGET_EXCEEDED,
   checkAllocation,
+  declareHeld,
   ledgerSnapshot,
   ledgerSweep,
   ledgerTransaction,
   observeCreates,
   type Admission,
+  type Forgotten,
   type GpuBudgetExceeded,
   type GpuDeviceLedgerSnapshot,
   type LedgerBooks,
@@ -47,12 +49,22 @@ export interface GpuDeviceLedger extends JoinedObject {
    *  held less those bytes, the state the replacement leaves, never the moment both live. */
   replacing<T>(bytes: number, build: () => T): T
   transaction(): { commit(): void; rollback(): void }
-  /** Destroys every allocation this ledger still counts — never its base's — and returns their
-   *  labels: a session's handle closing gives back what it holds, and its leaks are named. */
-  sweep(): string[]
+  /** `resource`, one this ledger counts, is held by design between its holder's uses
+   *  (`heldBuffers.ts`): the close's sweep frees it as what it is there for, never as a leak. */
+  declareHeld(resource: object): void
+  /** Destroys every allocation this ledger still counts — never its base's — and returns those a
+   *  teardown forgot, by label and bytes: all but what is held by design (`declareHeld`), which a
+   *  session's handle closing gives back as its purpose. They are tallied in `forgotten`, its own
+   *  and its base's. */
+  sweep(): Forgotten[]
+  /** What the teardowns of the sessions over this ledger forgot since it was installed, bytes by
+   *  label (`sweep`): a session's own, or every session's on the device whose base it is. */
+  readonly forgotten: ReadonlyMap<string, number>
 }
 
 const ledgers = new WeakMap<LedgerDevice, GpuDeviceLedger>()
+/** The books behind each ledger: a sweep tallies what it found forgotten in its base's too. */
+const booksOf = new WeakMap<GpuDeviceLedger, LedgerBooks>()
 
 /** Installs the ledger on the device — a session's handle, above its tags: it counts by the labels
  *  the engine wrote — or returns the one already there. `counts` keeps the allocations it counts
@@ -71,6 +83,7 @@ export function installGpuDeviceLedger(
   const books: LedgerBooks = {
     ...options,
     live: new Map(),
+    forgotten: new Map(),
     unknownFormats: 0,
     liveBytes: 0,
     refusal: undefined,
@@ -87,6 +100,7 @@ export function installGpuDeviceLedger(
   observeCreates(device, books)
   const ledger = ledgerOver(books, base, unobserve)
   ledgers.set(device, ledger)
+  booksOf.set(ledger, books)
   return ledger
 }
 
@@ -138,7 +152,11 @@ function ledgerOver(
       }
     },
     transaction: () => ledgerTransaction(books),
-    sweep: () => ledgerSweep(books),
+    declareHeld: (resource) => declareHeld(books, resource),
+    sweep: () => ledgerSweep(books, base && booksOf.get(base)),
+    get forgotten() {
+      return books.forgotten
+    },
     snapshot: () => ledgerSnapshot(books),
   })
   return ledger

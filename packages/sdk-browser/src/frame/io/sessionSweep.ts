@@ -1,20 +1,38 @@
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { log } from '../../diagnostic/events/log.ts'
-import { countBy } from '../../../../math/src/sequence/counts.ts'
+import { sendEngineDiagnostic } from '../../diagnostic/events/engineDiagnostic.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
 import type { PagesSession } from '../backend/backendApi.ts'
+
+/** The phase a session's close says what its teardown forgot under (`sweepSession`). */
+export const TEARDOWN_FORGOT = 'teardown-forgot'
 
 /**
  * What the closed session's handle still holds once torn down, destroyed through its ledger
  * (`GpuDeviceLedger.sweep`), which counts every buffer and texture made through the handle and
- * none of the device's shared caches: the buffers its holders keep between uses (`heldBuffers`)
- * — and any resource a teardown forgot, which the console names, so a leak stays
- * visible while it costs nothing.
+ * none of the device's shared caches: the buffers its holders keep between uses, declared held by
+ * design (`heldBuffers`), which the sweep is there to free — and anything a teardown forgot, a
+ * failure: tallied on the device's ledger (`GpuDeviceLedger.forgotten`), said on the console and
+ * on the session's diagnostic (`TEARDOWN_FORGOT`, `onDiagnostic`), bytes by label. The session's
+ * own channel says nothing once it is closed, a cancellation's silence (`createWebgpuDiagnostics`):
+ * what a teardown forgot is none, and goes to the listener itself.
  */
-export function sweepSession(session: PagesSession) {
-  const swept = gpuDeviceLedgerOf(session.claim?.device)?.sweep() ?? []
-  if (!swept.length) return
-  const byLabel = new Map<string, number>()
-  for (const label of swept) countBy(byLabel, label, 1)
-  const named = [...byLabel].map(([label, count]) => (count > 1 ? `${label} ×${count}` : label))
-  log.info(`A closed session destroyed what its handle still held: ${named.join(', ')}`)
+export function sweepSession(session: PagesSession, onDiagnostic: EngineContext['onDiagnostic']) {
+  const forgotten = gpuDeviceLedgerOf(session.claim?.device)?.sweep() ?? []
+  if (!forgotten.length) return
+  const byLabel: Record<string, number> = {}
+  let bytes = 0
+  for (const each of forgotten) {
+    byLabel[each.label] = (byLabel[each.label] ?? 0) + each.bytes
+    bytes += each.bytes
+  }
+  const named = Object.entries(byLabel).map(([label, held]) => `${label} (${held} B)`)
+  const message = `A session's teardown forgot ${forgotten.length} GPU resources, ${bytes} B, destroyed at its close`
+  log.error(`${message}: ${named.join(', ')}`)
+  sendEngineDiagnostic(onDiagnostic, TEARDOWN_FORGOT, message, {
+    kind: 'error',
+    count: forgotten.length,
+    bytes,
+    byLabel,
+  })
 }

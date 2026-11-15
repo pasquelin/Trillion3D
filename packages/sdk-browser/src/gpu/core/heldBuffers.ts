@@ -2,6 +2,13 @@ import { retire } from './frameRetire.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
 import { sizedBuffer } from './sizedBuffer.ts'
 import { holdIdle } from '../../frame/scheduling.ts'
+import { gpuDeviceLedgerOf } from './deviceLedger.ts'
+
+/** `buffer`, of a hold on `device`, declared held by design to the device's ledger. */
+function declared(device: GPUDevice, buffer: GPUBuffer) {
+  gpuDeviceLedgerOf(device)?.declareHeld(buffer)
+  return buffer
+}
 
 /**
  * Buffers a device holds between the uses that take them, one a slot, so a burst of uses
@@ -17,6 +24,9 @@ import { holdIdle } from '../../frame/scheduling.ts'
  *   held one stays —, the outgrown one retired, destroyed after the frame's submit, which may name
  *   it (`frameRetire.ts`).
  * - `drop` destroys what a slot holds once its holder is gone.
+ * Every buffer a hold makes or keeps is declared to the device's ledger as held by design
+ * (`GpuDeviceLedger.declareHeld`): a session's close sweeps it as what it is there for, never as
+ * what its teardown forgot (`../../frame/io/sessionSweep.ts`).
  */
 export function heldBuffers(idleMs?: number) {
   const holdOf = oncePerDevice(() => ({
@@ -47,7 +57,7 @@ export function heldBuffers(idleMs?: number) {
         held.delete(slot)
         return kept
       }
-      return device.createBuffer({ label, size, usage })
+      return declared(device, device.createBuffer({ label, size, usage }))
     },
     /** Gives `buffer` back under `slot`, unmapped: held for the next use, the one it replaces
      *  destroyed — or, under `larger`, the smaller of the two. */
@@ -57,14 +67,14 @@ export function heldBuffers(idleMs?: number) {
       if (larger && kept && kept.size >= buffer.size) retire(device, buffer)
       else {
         if (kept && kept !== buffer) retire(device, kept)
-        hold.held.set(slot, buffer)
+        hold.held.set(slot, declared(device, buffer))
       }
       rest(hold)
     },
     /** The buffer kept under `label`, of `size` bytes at least: made, or grown, when it is not. */
     grow(device: GPUDevice, label: string, size: number, usage: number) {
       const { held } = holdOf(device),
-        buffer = sizedBuffer(device, held.get(label), size, usage, label)
+        buffer = declared(device, sizedBuffer(device, held.get(label), size, usage, label))
       held.set(label, buffer)
       return buffer
     },

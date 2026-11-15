@@ -213,7 +213,7 @@ export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
       : disposeWebgpuPages(rt)
   ).finally(() => {
     try {
-      sweepSession(session)
+      sweepSession(session, rt.context.onDiagnostic)
     } finally {
       session.claim?.release()
     }

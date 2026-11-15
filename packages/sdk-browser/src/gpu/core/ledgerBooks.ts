@@ -45,7 +45,13 @@ export type LedgerBooks = {
   base?: { readonly bytes: number; snapshot(): GpuDeviceLedgerSnapshot }
   /** The ceiling on live bytes, read at each allocation; `undefined` when the owner set none. */
   limit?: () => number | undefined
-  live: Map<object, { label: string; bytes: number }>
+  /** Each allocation counted, by its resource: its label, its bytes, and whether it is held by
+   *  design between its holder's uses (`declareHeld`). */
+  live: Map<object, { label: string; bytes: number; held?: boolean }>
+  /** What the teardowns of the sessions over this ledger forgot, bytes by label, since it was
+   *  installed (`ledgerSweep`): its own sessions' sweeps', and those of the ledgers it is the base
+   *  of. */
+  forgotten: Map<string, number>
   unknownFormats: number
   liveBytes: number
   refusal: Error | undefined
@@ -146,22 +152,45 @@ export function observeCreates(device: LedgerDevice, books: LedgerBooks) {
   }
 }
 
-/** Destroys those of `resources` the ledger still counts, and returns their labels. */
+/** Destroys those of `resources` the ledger still counts. */
 function destroyLive(books: LedgerBooks, resources: Iterable<object>) {
-  const labels: string[] = []
-  for (const resource of [...resources]) {
-    const entry = books.live.get(resource)
-    if (!entry) continue
-    labels.push(entry.label)
-    const freed = resource as { destroy(): void }
-    freed.destroy()
-  }
-  return labels
+  for (const resource of [...resources])
+    if (books.live.has(resource)) (resource as { destroy(): void }).destroy()
 }
 
-/** Destroys every allocation the ledger still counts — its own, never its base's —, and returns
- *  their labels (`GpuDeviceLedger.sweep`). */
-export const ledgerSweep = (books: LedgerBooks) => destroyLive(books, books.live.keys())
+/** `resource`, one the ledger counts, is held by design between its holder's uses
+ *  (`heldBuffers.ts`): a close's sweep frees it as what it is there for, never as a leak. */
+export function declareHeld(books: LedgerBooks, resource: object) {
+  const entry = books.live.get(resource)
+  if (entry) entry.held = true
+}
+
+/** An allocation a session's teardown forgot, as its close's sweep found it. */
+export type Forgotten = { label: string; bytes: number }
+
+/** `bytes` more forgotten under `label` in `forgotten`, a label of no bytes kept all the same (a
+ *  texture of a format the table lacks). */
+const tally = (forgotten: Map<string, number>, label: string, bytes: number) =>
+  forgotten.set(label, (forgotten.get(label) ?? 0) + bytes)
+
+/**
+ * Destroys every allocation the ledger still counts — its own, never its base's —: what is held by
+ * design between uses (`declareHeld`), which a close is there to free, and anything else, which a
+ * teardown forgot: those it returns, by label and bytes, tallied in `forgotten` of these books and
+ * of `under`, its base's (`GpuDeviceLedger.sweep`).
+ */
+export function ledgerSweep(books: LedgerBooks, under?: LedgerBooks) {
+  const forgotten: Forgotten[] = []
+  for (const [resource, { label, bytes, held }] of [...books.live]) {
+    if (!held) {
+      forgotten.push({ label, bytes })
+      tally(books.forgotten, label, bytes)
+      if (under) tally(under.forgotten, label, bytes)
+    }
+    ;(resource as { destroy(): void }).destroy()
+  }
+  return forgotten
+}
 
 /** The allocations made from now on, destroyed together by `rollback` unless `commit` keeps them. */
 export function ledgerTransaction(books: LedgerBooks) {
