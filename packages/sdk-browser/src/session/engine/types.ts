@@ -28,7 +28,7 @@ import type { SceneLocalFogStore } from '../../../../sdk-core/src/scene/localFog
 import type { SceneReflectionCaptureStore } from '../../../../sdk-core/src/scene/reflectionCapture/store.ts'
 import type { ScenePlanarReflectionStore } from '../../../../sdk-core/src/scene/planarReflection/store.ts'
 import type { SceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
-import type { SparseVolumesReader } from '../../modules/volumes/file/sparseVolumeLoad.ts'
+import type { SparseVolumesReader } from '../../modules/volumes/file/engine.ts'
 import type { StageProfile } from '../../../../sdk-core/src/runtime/stageProfile.ts'
 import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
 import type { MemoryBudgets, MemoryBudgetsReport } from '../memory/pools.ts'
