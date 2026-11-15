@@ -5,13 +5,13 @@
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import type { SubsurfaceGate } from './world/engine.ts'
+import type { SlotGate } from '../../session/world/worldModules.ts'
 
 type Session = ReturnType<typeof litSession>
 
 /** The lit quad wearing a double-sided sheet that transmits, the module's word on it `gate`'s
  *  (none: no world, it runs). */
-export const sheetSession = (gate?: SubsurfaceGate) =>
+export const sheetSession = (gate?: SlotGate) =>
   litSession(
     gate ? { subsurfaceGate: gate } : {},
     G.standardSurface({ side: 'double', subsurfaceColor: 0x33aa22 }),

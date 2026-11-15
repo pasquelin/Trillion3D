@@ -13,10 +13,7 @@ import type { EngineDiagnostic, DiagnosticDetail } from '../diagnostic/events/ty
 import type { EngineFactory } from './engine/factory.ts'
 import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import type { EffectsGate } from '../modules/effects/world/engine.ts'
-import type { PathTracingGate } from '../modules/pathTracing/world/engine.ts'
-import type { VolumesGate } from '../modules/volumes/world/engine.ts'
-import type { DecalsGate } from '../modules/decals/world/engine.ts'
-import type { SubsurfaceGate } from '../modules/subsurface/world/engine.ts'
+import type { SlotGate } from './world/worldModules.ts'
 import type { SampledLightsGate } from '../modules/sampledLights/world/engine.ts'
 import type { GuideSet } from '../modules/guides/engine.ts'
 
@@ -170,18 +167,18 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  the families it waits for: absent, every kind draws and a chain with a pass asks the effects'
    *  code. */
   effectsGate?: EffectsGate
-  /** The path tracing module's word on the world's views (`PathTracingGate`), read live: absent,
+  /** The path tracing module's word on the world's views (`SlotGate`), read live: absent,
    *  the session's own `pathTracing` setting decides (a measurement's session). */
-  pathTracingGate?: PathTracingGate
-  /** The volumes module's word on the world's heterogeneous volumes (`VolumesGate`), read live by
+  pathTracingGate?: SlotGate
+  /** The volumes module's word on the world's heterogeneous volumes (`SlotGate`), read live by
    *  the frame and by the code it asks: absent, they draw (a measurement's session). */
-  volumesGate?: VolumesGate
-  /** The decals module's word on the scene's decals (`DecalsGate`), read live by the frame and by
+  volumesGate?: SlotGate
+  /** The decals module's word on the scene's decals (`SlotGate`), read live by the frame and by
    *  the code it asks: absent, they draw (a measurement's session). */
-  decalsGate?: DecalsGate
-  /** The subsurface module's word on the world's images (`SubsurfaceGate`), read live by the frame
+  decalsGate?: SlotGate
+  /** The subsurface module's word on the world's images (`SlotGate`), read live by the frame
    *  and by the code it asks: absent, they scatter (a measurement's session). */
-  subsurfaceGate?: SubsurfaceGate
+  subsurfaceGate?: SlotGate
   /** The sampled lights module's word on the world's images (`SampledLightsGate`), read live by the
    *  frame and by the code it asks: absent, the session's own `sampledLights` setting says (a
    *  measurement's session). */
