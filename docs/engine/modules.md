@@ -14,7 +14,7 @@ named twice, a module that requires itself and data in no field of its parts.
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
 stats, physics), and `EngineModuleName`. It is the one list: a world's manager is built from it,
 `world.modules.list()` reads it, and so do this page and an editor's module manager. It imports
-descriptors only: a descriptor draws in nothing past the core.
+descriptors only, each through its module's door: a descriptor draws in nothing past the core.
 
 **The manager and its hooks.** `sdk-core/modules/manager.ts` holds one decision per source and runs
 what is on. A module starts after the modules it requires, otherwise in the table's order; stops
@@ -52,6 +52,38 @@ writes the page's word at creation. `enabled` reads the simulation itself: false
 stays on; switched on again, it starts again. `dispose()` ends the session directly; the module's
 stop that follows with the world's modules is harmless. A headless world's physics starts no
 session, its module on or off.
+
+**Doors.** A module is a work border too: code outside reaches it through its doors alone, each
+a file of a fixed name at the root of one of the module's folders or of one of their direct
+sub-folders. A sub-folder is a part of the module (the physics' `soft/`, `ragdoll/`, `cooked/`,
+`session/`…): a part has its own doors, so reading one part moves no other. A door's name deeper
+than that is no door.
+
+| Door | What it holds | Who may import it |
+| - | - | - |
+| `index.ts` | The public face: what a page gets (the public indexes re-export it). | Any file. |
+| `engine.ts` | What the rest of the engine reads of the module or the part. | Any file. |
+| `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), layouts, digests. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`. |
+| `llm.ts` | The module's face to the LLM kit. | Files under `sdk-core/src/llm/`. |
+
+`index.ts` and `engine.ts` are light: neither reaches by a static value import, through the
+module's files, its code — a file the code families or a worker load on demand, a worker's entry,
+a `*Code.ts` file; a type-only import or re-export reaches nothing. Each holds what is read through
+it, no more (`check:unused`), and only files the importer's bundle already reaches, so a door moves
+no weight: the physics' root `sdk-core/src/physics/engine.ts` holds only the gravity, the water's
+density and the layouts' words the physics worker already reads, and the body's declarations,
+which stand at the core root until the tree move, have their part's door
+(`sdk-core/src/physics/body/engine.ts`). The kit is named as a fixture because it is test code: the
+build's `tsconfig*.json`, `knip.production.config.ts`, `check:cycles` and `isTestModule` already
+leave `*.fixture.ts` out, so no build, bundle or production gate reads it. The module's code goes
+through its code doors: a file `session/host/families.ts` or a worker's entry loads with an
+`import()` (or a file beside it), and a `*Code.ts` file — code another family composes, which only a
+file the code families load (`api/fieldsCode.ts`) may import statically. Inside, files import each
+other directly, never through a door of their own module, which would close a ring through it; a
+test inside may test a door. The generated public facade (`packages/sdk/`, written by
+`scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
+that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
+these doors (the stats and the physics); a crossing fails it.
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its
