@@ -232,7 +232,8 @@ function readBody(o: Object3D, physics: SavedNode['physics']) {
  *  ever —, then `o` leaves its parent. A terrain declared and built since the read began — its
  *  module started meanwhile — is the terrain built in its place (`_builtAs`): that one leaves. */
 function leave(o: Object3D) {
-  const node = (o as Partial<Declared>)._builtAs ?? o
+  // `as`: a declared terrain alone holds a `_builtAs`; any other node reads none.
+  const node = (o as Object3D & { _builtAs?: Object3D | null })._builtAs ?? o
   const lands: { dispose(): void }[] = []
   node.traverse((at) => void (isSavedTerrain(at) && lands.push(at)))
   for (const land of lands) land.dispose()
