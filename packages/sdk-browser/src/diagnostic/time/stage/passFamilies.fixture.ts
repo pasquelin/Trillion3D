@@ -1,7 +1,7 @@
 // The passes as the tests read them from the declarations alone, no source read: the families the
 // label module declares (`passLabels.ts`: passes filed by the prefix their labels open with) and the
 // passes declared one by one. The labels the engine's sources give a family's passes are read by one
-// test file alone, `passFamilies.test.ts` (`passSites.fixture.ts`: the whole tree parsed, once a
+// test file alone, `../../../modules/stats/passFamilies.test.ts` (`passSites.fixture.ts`: the whole tree parsed, once a
 // test run) — no list of a family's labels is kept by hand.
 import * as labels from './passLabels.ts'
 import { MIPS_PASSES } from '../../../materials/texture/mipsPass.ts'

@@ -3,7 +3,7 @@
 // Every label a pass begins with is a constant of a label module, and every one of them is declared
 // once, with its stage and block, in that module (`../stage/passDeclaration.ts`); the passes whose
 // labels carry their chunk, set or kernel — the virtual shadow maps' among them — are declared by
-// family, their labels filed by the family's prefix (`../stage/passFamilies.test.ts`).
+// family, their labels filed by the family's prefix (`../../../modules/stats/passFamilies.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { WEBGPU_STAGES } from '../stage/passDeclaration.ts'

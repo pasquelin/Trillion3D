@@ -69,7 +69,10 @@ test('the modules list every module of the table, in its order, as they stand no
   modules.page.set('sky', { clouds: false })
   modules.page.set('physics', true)
   const list = modules.page.list()
-  assert.deepEqual(list.map(({ name }) => name), ENGINE_MODULES.map(({ name }) => name))
+  assert.deepEqual(
+    list.map(({ name }) => name),
+    ENGINE_MODULES.map(({ name }) => name),
+  )
   for (const [index, info] of list.entries()) {
     const { name, summary, parts, requires, enabledByDefault } = ENGINE_MODULES[index]!
     assert.deepEqual(

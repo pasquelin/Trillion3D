@@ -148,10 +148,13 @@ const worldControlsOf = (
  *  simulating nothing; its life bound to its module, its switch the page's word on that module
  *  (`WorldModules.bindPhysics`), written at once where `options.physics` turns it on. */
 const worldPhysicsOf = (
-  { runtime, scene, state, modules, headless }: Pick<
-    WorldParts,
-    'runtime' | 'scene' | 'state' | 'modules' | 'headless'
-  >,
+  {
+    runtime,
+    scene,
+    state,
+    modules,
+    headless,
+  }: Pick<WorldParts, 'runtime' | 'scene' | 'state' | 'modules' | 'headless'>,
   options: WorldOptions,
 ) =>
   createWorldPhysics(
