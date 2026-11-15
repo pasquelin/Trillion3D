@@ -29,6 +29,7 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-browser/src/modules/guides/guideSet.js',
       'sdk-browser/src/modules/guides/guideShape.js',
       'sdk-browser/src/modules/guides/guidesLife.js',
+      'sdk-browser/src/modules/guides/weakList.js',
       'sdk-browser/src/modules/guides/transform/index.js',
       'sdk-browser/src/modules/guides/transform/transform.js',
       'sdk-browser/src/modules/guides/transform/transformStyle.js',
