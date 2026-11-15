@@ -54,7 +54,7 @@ export function readsMotion(passes: readonly EffectPass[]) {
  * - `drawn` is the passes that draw (of a kind the effects module lets draw, not idle, not turned
  *   off by `KIND_RULES[kind].off`).
  * Nothing is read for a kind the chain holds no pass of that draws. One per view, kept in its GPU
- * state; a kind adds a line to the table and the type `ValuesOf`, and no site of its own.
+ * state; a kind adds a line to the table and the type `KindValues`, and no site of its own.
  */
 export function createKindSettings() {
   const watches: Partial<Record<EffectKind, Watch>> = {}
