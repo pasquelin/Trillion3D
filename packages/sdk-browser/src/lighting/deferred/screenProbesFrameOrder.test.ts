@@ -29,7 +29,7 @@ test('the frame stages the reflections, runs the screen probes, the radiance cac
   const surfaces = read('../../frame/render/surfaceLighting.ts')
   assert.ok(
     surfaces.indexOf('encodePreLight(rt, device, encoder, cam, direct, overrides)') <
-      surfaces.indexOf('lightSurfaces(rt, encoder, clear, raw, direct, !traced || traced.wiper)'),
+      surfaces.indexOf('lightSurfaces(rt, encoder, clear, raw, direct, !slotsReplaceLighting(rt))'),
     'the lighting binds after the passes it reads',
   )
 })
@@ -43,7 +43,7 @@ test('the frame builds the translucency lighting volume once the surfaces are li
   const inFrame = (call: string) =>
     frame.indexOf(call, frame.indexOf('export function encodeSurfaceLighting'))
   // The frame's steps, split under the function bound (0e3d228b60): the pre-light step in the
-  // lighting's preparation, the transparents in the step that draws them with the volumes.
+  // lighting's preparation, the transparents in the step that draws what stands over the lit image.
   const body = (name: string) => {
     const from = frame.indexOf(`function ${name}(`)
     return frame.slice(from, frame.indexOf('\n}\n', from))
@@ -51,12 +51,12 @@ test('the frame builds the translucency lighting volume once the surfaces are li
   assert.ok(
     body('prepareLighting').includes('encodePreLight(rt, device, encoder, cam, direct, overrides)'),
   )
-  assert.ok(body('drawVolumesAndOverLit').includes('drawOverLit('))
+  assert.ok(body('drawOverLitAndAbove').includes('drawOverLit('))
   const order = [
     'prepareLighting(rt, device, encoder, cam, overrides)',
-    'lightSurfaces(rt, encoder, clear, raw, direct, !traced || traced.wiper)',
+    'lightSurfaces(rt, encoder, clear, raw, direct, !slotsReplaceLighting(rt))',
     'encodeVolumeAndScattering(rt, device, encoder, cam)',
-    'drawVolumesAndOverLit(',
+    'drawOverLitAndAbove(',
   ].map(inFrame)
   assert.ok(
     order.every((at) => at >= 0),
