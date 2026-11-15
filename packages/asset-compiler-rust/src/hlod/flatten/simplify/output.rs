@@ -34,7 +34,7 @@ pub(super) fn flat(
         tangents: tangents.into_iter().flatten().collect(),
         colours,
         indices: proxy.indices,
-        pieces: Vec::new(),
+        ..Flat::default()
     }
 }
 
