@@ -4,50 +4,41 @@
 // materials hold, on a device that binds no more than WebGPU's four storage textures a stage.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { Light } from '../../../../sdk-core/src/world/light/light.ts'
-import { engineWorld } from '../../session/world/engineWorld.fixture.ts'
 import { running } from '../../session/world/restyle.fixture.ts'
 import { SCENE_TRACE_PARAMS } from '../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { SAMPLE, floorWorld } from './floorWorld.fixture.ts'
 
-/** A world drawing a floor under a sun, wearing `worn`, on a device left at WebGPU's limits: four storage textures a stage;
- *  `heard` hears the engine's diagnostics. */
+type LitFloor = Awaited<ReturnType<typeof litFloor>>
+
+/** The floor world (`floorWorld`) wearing `worn`, on a device left at WebGPU's limits: four storage
+ *  textures a stage; `heard` hears the engine's diagnostics. Opened, its floor drawn. */
 async function litFloor(
-  t: Parameters<typeof engineWorld>[0],
+  t: Parameters<typeof floorWorld>[0],
   worn = material.meshStandard(),
   heard?: (diagnostic: EngineDiagnostic) => void,
 ) {
-  const world = engineWorld(t, undefined, undefined, { heard })
-  const floor = object.mesh(geometry.box(4, 0.1, 4), worn)
-  world.scene.add(floor, new Light('directional', { intensity: 3 }))
-  await running(world, () => world.draws(floor))
-  return world
+  const lit = floorWorld(t, {}, { worn, heard })
+  await running(lit.world, () => lit.world.draws(lit.floor))
+  return lit
 }
 
-/** The labels of the compute passes the world encoded from `from` on. */
-const passes = (world: ReturnType<typeof engineWorld>, from = 0) =>
-  (world.gpu.computePasses as { label?: string }[]).slice(from).map((pass) => pass.label ?? '')
 /** The buffers of scene traces made so far. */
-const traceBuffers = (world: ReturnType<typeof engineWorld>) =>
+const traceBuffers = ({ world }: LitFloor) =>
   world.gpu.buffers.filter(({ label }) => label?.startsWith('Trillion3D scene trace'))
-const traces = (world: ReturnType<typeof engineWorld>) => traceBuffers(world).length
+const traces = (lit: LitFloor) => traceBuffers(lit).length
 
-/** The path tracer's pass of an image. */
-const SAMPLE = 'Trillion3D path tracer sample'
-
-/** `world`'s frames led until `done` reads true after one, each frame's verdict and the samples of the path tracer it encoded. */
-async function frames(world: ReturnType<typeof engineWorld>, done: () => boolean) {
+/** The world's frames led until `done` reads true after one, each frame's verdict and the samples of the path tracer it encoded. */
+async function frames({ world, passes }: LitFloor, done: () => boolean) {
   const each: { verdict: string; samples: number }[] = []
   for (let frame = 0; frame < 80; frame++) {
     assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
     const at = world.gpu.computePasses.length
     const metrics = world.runtime.render() as FrameMetrics | null
     await Promise.all([new Promise((settle) => setTimeout(settle, 16)), world.runtime.settled()])
-    const samples = passes(world, at).filter((label) => label === SAMPLE).length
+    const samples = passes(at).filter((label) => label === SAMPLE).length
     each.push({ verdict: metrics?.frameVerdict ?? 'none', samples })
     if (done()) return each
   }
@@ -55,28 +46,27 @@ async function frames(world: ReturnType<typeof engineWorld>, done: () => boolean
 }
 
 test('a world whose surface cache holds no card is path traced', async (t) => {
-  const world = await litFloor(t)
+  const { world, passes, traced } = await litFloor(t)
   const session = world.runtime.explorer!
   session.setSurfaceCache('runtimeMeshCards', false)
   await running(world, () => true)
   const from = world.gpu.computePasses.length
   session.setPathTracing('pathTracing', true)
-  await running(world, () => passes(world, from).includes('Trillion3D path tracer sample'))
-  assert.ok(!passes(world, from).includes('Trillion3D surface cache lighting'), 'no cache lit')
+  await running(world, () => traced(from))
+  assert.ok(!passes(from).includes('Trillion3D surface cache lighting'), 'no cache lit')
   assert.deepEqual(world.said.failed, [])
 })
 
 test('a world whose surface cache lights is path traced at every image through the same trace, the lighting making none for it', async (t) => {
-  const world = await litFloor(t)
-  const before = traces(world)
+  const lit = await litFloor(t)
+  const { world, passes, traced } = lit
+  const before = traces(lit)
   world.runtime.explorer!.setPathTracing('pathTracing', true)
-  await running(world, () => passes(world).includes(SAMPLE))
+  await running(world, () => traced())
   const from = world.gpu.computePasses.length
   // Up to an image the cache's lighting runs in: until then it has no rays to lend the tracer. Each of
   // them drawn, none held, and path traced once — however many images the lighting takes to be ready.
-  const led = await frames(world, () =>
-    passes(world, from).includes('Trillion3D surface cache lighting'),
-  )
+  const led = await frames(lit, () => passes(from).includes('Trillion3D surface cache lighting'))
   assert.deepEqual(
     led.map(({ verdict }) => verdict),
     led.map(() => 'drawn'),
@@ -87,19 +77,19 @@ test('a world whose surface cache lights is path traced at every image through t
     led.map(() => 1),
     'every image path traced, once',
   )
-  const drawn = passes(world, from)
+  const drawn = passes(from)
   const count = (label: string) => drawn.filter((each) => each === label).length
-  assert.equal(count('Trillion3D scene trace culling'), count('Trillion3D path tracer sample'))
-  assert.equal(traces(world) - before, 3, 'one trace made: its geometry, its table, its parameters')
+  assert.equal(count('Trillion3D scene trace culling'), count(SAMPLE))
+  assert.equal(traces(lit) - before, 3, 'one trace made: its geometry, its table, its parameters')
 })
 
 test("the tracer's own trace follows the session's ray tracing settings, as the lighting's does", async (t) => {
-  const world = await litFloor(t)
+  const { world, traced } = await litFloor(t)
   const session = world.runtime.explorer!
   session.setSurfaceCache('runtimeMeshCards', false)
   session.setSurfaceCache('surfaceCacheHardwareRayTracingMaxIterations', 7)
   session.setPathTracing('pathTracing', true)
-  await running(world, () => passes(world).includes('Trillion3D path tracer sample'))
+  await running(world, () => traced())
   const { data } = world.gpu.writes
     .filter(({ buffer }) => buffer.label === 'Trillion3D scene trace parameters')
     .at(-1)!
@@ -108,12 +98,13 @@ test("the tracer's own trace follows the session's ray tracing settings, as the 
 })
 
 test("a view no more path traced gives the tracer's own trace back", async (t) => {
-  const world = await litFloor(t)
+  const lit = await litFloor(t)
+  const { world, traced } = lit
   const session = world.runtime.explorer!
   session.setSurfaceCache('runtimeMeshCards', false)
   session.setPathTracing('pathTracing', true)
-  await running(world, () => passes(world).includes('Trillion3D path tracer sample'))
-  const made = traceBuffers(world)
+  await running(world, () => traced())
+  const made = traceBuffers(lit)
   assert.ok(made.length > 0)
   session.setPathTracing('pathTracing', false)
   await running(world, () => true)
@@ -126,7 +117,7 @@ test("a view no more path traced gives the tracer's own trace back", async (t) =
 test("the tracer's own trace cuts by the graph masks the world's materials hold", async (t) => {
   const graph = material.graph('surface')
   graph.output('opacityMask', graph.channel(graph.vectorParameter('cut', [0.6, 0, 0, 0]), 'r'))
-  const world = await litFloor(t, material.meshStandard({ graph }))
+  const { world, traced } = await litFloor(t, material.meshStandard({ graph }))
   world.runtime.explorer!.setPathTracing('pathTracing', true)
   // The trace's kernels made over the rasters' graph masks: their program cuts by the mask graph.
   const cut = () =>
@@ -134,7 +125,7 @@ test("the tracer's own trace cuts by the graph masks the world's materials hold"
       const { label, code } = module as unknown as GPUShaderModuleDescriptor
       return !!label?.startsWith('Trillion3D path tracer trace') && code.includes('maskGraphValue')
     })
-  await running(world, () => passes(world).includes('Trillion3D path tracer sample') && cut())
+  await running(world, () => traced() && cut())
   assert.deepEqual(world.said.failed, [])
 })
 
@@ -143,7 +134,7 @@ test("the tracer's own trace cuts by the graph masks the world's materials hold"
 // before the trace is asked, which every trace's buffers pass.
 test('a trace the device refuses leaves the view to the lighting and is said once, why with it', async (t) => {
   const told: string[] = []
-  const world = await litFloor(t, undefined, ({ phase, context }) => {
+  const { world, traced } = await litFloor(t, undefined, ({ phase, context }) => {
     if (phase === 'path-tracing-refused') told.push(String(context.why))
   })
   await running(world, () => true)
@@ -152,7 +143,7 @@ test('a trace the device refuses leaves the view to the lighting and is said onc
   world.runtime.explorer!.setPathTracing('pathTracing', true)
   const from = world.gpu.computePasses.length
   for (let frame = 0; frame < 4; frame++) await running(world, () => true)
-  assert.ok(!passes(world, from).includes('Trillion3D path tracer sample'), 'nothing traced')
+  assert.ok(!traced(from), 'nothing traced')
   assert.equal(told.length, 1, 'said once')
   assert.match(told[0]!, /bind past the device's storage limit/)
 })
