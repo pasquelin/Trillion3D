@@ -253,7 +253,7 @@ const cpuVoxelSize = (settings: HairVoxelSettings) =>
  *  keeps the width the settings name. */
 const adaptiveOnGpu = (settings: HairVoxelSettings) => settings.adaptive && settings.gpuDriven
 
-/** What `encodeHairVoxels` reads of the image. */
+/** @internal What `encodeHairVoxels` reads of the image. */
 export interface HairVoxelFrame {
   readonly settings: HairVoxelSettings
   readonly macroGroups: readonly MacroGroup<HairInstance>[]

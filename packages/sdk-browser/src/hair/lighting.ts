@@ -150,7 +150,7 @@ interface Tracing {
 }
 
 /** The sizes of the light of the strands: what a set is made for (`ensureHairLightingSet`). */
-export interface LightingSizes {
+interface LightingSizes {
   readonly stride: number
   readonly perBatch: number
   readonly lights: number
