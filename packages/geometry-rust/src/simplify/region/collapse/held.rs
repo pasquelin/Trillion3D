@@ -13,20 +13,29 @@ impl Simplifier {
     /// flagged, `MERGE_MASK`), its merged position keeping `lock` (its ends' `LOCKED` and `HELD`),
     /// leaves a held position drawn by none of its triangles — the merged one where every gathered
     /// triangle goes, or the third corner of one that goes, every triangle there going — while it
-    /// leaves drawn a position of the triangles it takes away. None where nothing is held.
+    /// leaves drawn a position of the triangles it takes away. None where nothing is held: a
+    /// collapse no held corner of its triangles reaches — the common one — reads their flags alone,
+    /// the merged position's hold among them (`lock` is its ends' corners'); any other reads once
+    /// whether each triangle goes, and whether a held third corner is left drawn.
     pub(super) fn strands_held(&self, adj_tris: &[usize], lock: u8) -> bool {
-        if !self.holding {
+        let held = |corner: usize| self.corner_flags[corner] & HELD != 0;
+        if !self.holding || !adj_tris.iter().any(|&tri| (tri * 3..tri * 3 + 3).any(held)) {
             return false;
         }
-        let every_goes = adj_tris.iter().all(|&tri| self.goes(tri));
-        // The corner off the collapse's ends of each gathered triangle that goes.
-        let mut thirds = (adj_tris.iter().copied())
-            .filter(|&tri| self.goes(tri))
-            .filter_map(|tri| self.third(tri));
-        let held = |corner: usize| self.corner_flags[corner] & HELD != 0;
-        let stranded = (lock & HELD != 0 && every_goes)
-            || (thirds.clone()).any(|corner| held(corner) && self.undrawn(corner));
-        stranded && !(every_goes && thirds.all(|corner| self.undrawn(corner)))
+        let (mut every_goes, mut stranded) = (true, false);
+        for &tri in adj_tris {
+            if !self.goes(tri) {
+                every_goes = false;
+            } else if !stranded {
+                // The corner off the collapse's ends of a triangle that goes.
+                let third = self.third(tri);
+                stranded = third.is_some_and(|corner| held(corner) && self.undrawn(corner));
+            }
+        }
+        stranded |= lock & HELD != 0 && every_goes;
+        // Taken whole: every gathered triangle goes, and none of their third corners stays drawn.
+        let thirds = || adj_tris.iter().filter_map(|&tri| self.third(tri));
+        stranded && !(every_goes && thirds().all(|corner| self.undrawn(corner)))
     }
 
     /// Whether the gathered triangle `tri` goes with the collapse: a corner at each of its ends.
