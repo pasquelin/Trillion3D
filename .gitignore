@@ -45,5 +45,9 @@ packages/compiler/*/bin
 # follows every change of the compiler, a build output of its own rather than a committed module.
 packages/sdk-browser/src/compiler/trillion3d-compiler.wasm
 
+# The frame census's detail, today's whole records, written beside its golden by a record run
+# (docs/TESTS.md): local, read only to name the facts behind a digest that moved.
+packages/sdk-browser/src/frame/slots/census.detail.json
+
 # macOS folder metadata
 .DS_Store

@@ -67,7 +67,7 @@ interface SceneCensus extends DeviceFacts {
   metrics: unknown
 }
 
-/** A shape of the lit default: the settings and switches of its session over the default's, and
+/** A shape of the lit view: the settings and switches of its session over `WITHOUT_BOUNCE`, and
  *  what it is given once prepared — a diagnostic view, a sky word, a view beside the main one, which
  *  then draws after the main view in every frame. `lacks` and `reaches`, what its frames' commands must
  *  not and must hold: what proves the census sees the occlusion where it draws and only there. */
@@ -79,7 +79,10 @@ interface SceneShape {
 }
 
 /** A shape's opening that gives the engine a word and adds no view. */
-const given = (act: (backend: Engine) => void) => async (backend: Engine) => (act(backend), undefined)
+const given = (act: (backend: Engine) => void) => async (backend: Engine) => (
+  act(backend),
+  undefined
+)
 
 /** The rectangle of the main view's canvas a view beside it is drawn at. */
 const SIDE_RECT = { x: 4, y: 4, width: 16, height: 8 }
@@ -92,34 +95,59 @@ const OCCLUSION = /ambient occlusion/
 const LIT_DRAW = / ← (DIRECT|BOUNCE)/
 
 /**
+ * The session every shape starts from: the bounce off. The engine's own default has it on, where the
+ * screen probes carry their own short-range occlusion and the ambient occlusion draws nothing
+ * (`ambientOcclusionMode`): the lit view the occlusion draws in is the one without it.
+ */
+const WITHOUT_BOUNCE: Partial<EngineContext> = { bounce: false }
+
+/**
  * THE SHAPES THE CENSUS RUNS, in the order it runs them: those that never draw the ambient occlusion
- * first (its switch off, the bounce on), so that no family a later shape fetches has arrived when they
- * are recorded. Each name starts with the design's number of its shape.
+ * first (its switch off, the bounce on, a raw view), so that no family a later shape fetches has
+ * arrived when they are recorded. Each name starts with the design's number of its shape; S9, the
+ * occlusion laid over the screen probes' light (its mode `probes`), is the census's own.
  */
 export const SCENE_SHAPES: Readonly<Record<string, SceneShape>> = {
-  'S3 the lit default, the ambient occlusion off': {
+  'S3 the lit view, the ambient occlusion off': {
     context: { ambientOcclusion: false },
     lacks: [OCCLUSION],
   },
-  'S2 the lit default with the bounce': { context: { bounce: true }, lacks: [OCCLUSION] },
-  'S1 the lit default: a sun, its shadows, every default': { reaches: [OCCLUSION, LIT_DRAW] },
+  "S2 the lit view with the bounce, the engine's default": {
+    context: { bounce: true },
+    lacks: [OCCLUSION],
+  },
   'S4 a raw diagnostic view': {
     open: given((backend) => backend.setDiagnostic('clusters')),
     lacks: [OCCLUSION],
   },
-  'S5 the lit default with a view beside the main one': {
+  'S1 the lit view: a sun, its shadows, every default but the bounce': {
+    reaches: [OCCLUSION, LIT_DRAW],
+  },
+  "S9 the bounce with the ambient occlusion over the screen probes' light": {
+    context: {
+      bounce: true,
+      ambientOcclusionWithScreenProbes: true,
+      screenProbeShortRangeOcclusion: false,
+    },
+    reaches: [OCCLUSION, LIT_DRAW],
+  },
+  'S5 the lit view with a view beside the main one': {
     open: (backend) => backend.addView({ rect: SIDE_RECT }),
+    reaches: [OCCLUSION],
   },
   // The sun is sampled too: with a sun alone and the directional lights left out, the sampled lighting
   // would light nothing.
-  'S6 the lit default with the sampled lighting': {
+  'S6 the lit view with the sampled lighting': {
     context: { sampledLights: true, sampledLightsDirectional: true },
+    reaches: [OCCLUSION],
   },
-  'S7 the lit default under a sky word with its sky light and clouds': {
+  'S7 the lit view under a sky word with its sky light and clouds': {
     open: given((backend) => backend.applySky(word({ skyLight: true, clouds: true }))),
+    reaches: [OCCLUSION],
   },
   'S8 a debug view of the lit image': {
     open: given((backend) => backend.setDiagnostic('virtual-shadow-map-shadow-factor')),
+    reaches: [OCCLUSION],
   },
 }
 
@@ -167,6 +195,7 @@ export async function censusScene(shape: SceneShape): Promise<SceneCensus> {
       ...scene,
       gpuDevice: gpu.device,
       sceneLights,
+      ...WITHOUT_BOUNCE,
       ...shape.context,
     } as EngineContext
     const rt = createWebgpuPagesRuntime(context)
@@ -229,7 +258,11 @@ export async function occlusionCensus(options: Record<string, unknown>) {
     const opening = windowFacts(device, NO_MARKS)
     for (const name of ['image 1', 'image 2', 'image 3']) {
       await run.encode()
-      images.push({ name, settling: ambientOcclusionSettling(run.rt), ...windowFacts(device, from) })
+      images.push({
+        name,
+        settling: ambientOcclusionSettling(run.rt),
+        ...windowFacts(device, from),
+      })
       from = marksOf(device)
     }
     return {
@@ -254,7 +287,9 @@ export const PROGRAM_KEYS: Readonly<Record<string, ContractKey>> = {
 }
 
 /** What a kit's device made while `build` ran on it, and the failures `build` heard. */
-async function programsMadeBy(build: (device: GPUDevice, failed: (e: unknown) => void) => Promise<void>) {
+async function programsMadeBy(
+  build: (device: GPUDevice, failed: (e: unknown) => void) => Promise<void>,
+) {
   installGpuGlobals()
   const gpu = fakeDevice()
   const failures: unknown[] = []

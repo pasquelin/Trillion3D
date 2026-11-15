@@ -56,11 +56,16 @@ and a debug view, a view beside the main one, the sampled lighting, a sky word â
 occlusion's own passes, the lit and blend programs of the contract keys and whether the occlusion
 draws under each combination of what decides it, and records the passes in order, the programs and
 layouts as hashes of their text, the resource at each binding, the queue's writes, the resources
-alive, the families asked and the metrics but their times, the CPU clock held still. It is recorded
-once, on the code before a move, by `CENSUS_RECORD=1 node --experimental-strip-types --test
-packages/sdk-browser/src/frame/slots/census.test.ts` into `census.golden.json` beside it, and every
-later run is compared with it: a fact that moved fails, named. `censusProof.test.ts` proves the
-comparison sees each kind of fact.
+alive, the families asked and the metrics but their times, the CPU clock held still. Its lit view
+has the bounce off, the one the occlusion draws in; the engine's default, the bounce on, is a shape
+of its own. It is recorded once, on the code before a move, by `CENSUS_RECORD=1 node
+--experimental-strip-types --test packages/sdk-browser/src/frame/slots/census.test.ts`, at two
+levels: the committed `census.golden.json`, for each run and each part of it (a frame's commands,
+draws, writes; the programs; the live listâ€¦) a hash and a count, and beside it the untracked
+`census.detail.json`, the whole records under the same digest. Every later run is compared with
+the golden: a part that moved fails, named, and the detail of that golden, where it is there, names
+each fact that moved; a detail of another golden is never read, and the failure says how to record
+the right one. `censusProof.test.ts` proves both levels see each kind of fact.
 
 ### A Headless World
 
