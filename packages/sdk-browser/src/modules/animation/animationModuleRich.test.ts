@@ -28,6 +28,15 @@ test('a mixer under an off world’s scene: held, nothing asked; asked at that w
   assert.deepEqual([page.fetched(), world.waits()], [1, true], 'asked at its start')
 })
 
+test('back on, a world asks nothing for a mixer under its scene that needs no rich update', (t) => {
+  const page = pageOf(t)
+  const world = page.world()
+  world.playing()
+  world.modules.page.set('animation', false)
+  world.modules.page.set('animation', true)
+  assert.deepEqual([page.fetched(), richUpdate.asked], [0, false])
+})
+
 test('two worlds, one off: each governs the mixers of its own scene', (t) => {
   const page = pageOf(t)
   const [off, on] = [page.world(), page.world()]
