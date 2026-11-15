@@ -7,22 +7,12 @@ import assert from 'node:assert/strict'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { families } from '../../session/host/families.ts'
 import { drawingWorld } from '../../session/world/drawingWorld.fixture.ts'
+import { KEPT } from './benchmark.fixture.ts'
 import type { runHardwareBenchmark } from './hardwareBenchmark.ts'
 
 /** What the stand-in's run answers: a result on an adapter the device does not state, kept for
  *  none. */
-const FOUND = {
-  result: {
-    cpuIndex: 40,
-    gpuIndex: 30,
-    cpuSteps: [],
-    gpuSteps: [],
-    workScale: 10,
-    gpuWorkScale: 10,
-    gpuMultiplier: 1,
-  },
-  adapter: undefined,
-}
+const FOUND = { result: KEPT, adapter: undefined }
 
 test('a world switched off as it is made asks no code; its stop ends the run under way', async (t) => {
   const ended = createDeferred<void>()
