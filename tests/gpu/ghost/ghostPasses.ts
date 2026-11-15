@@ -8,6 +8,7 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { taaForgettingImages } from '../../../packages/sdk-browser/src/post/taa/landing.ts'
 import { readTemporalSetting } from '../../../packages/sdk-core/src/contracts/temporalOptions.ts'
+import { imagesToForget } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
 
 export interface PassForgets {
   /** The images a history takes to forget a change at rest, read of the world as it opened. */
@@ -37,4 +38,17 @@ const TEMPORAL: PassForgets = {
 
 export const PASSES: Readonly<Record<string, PassForgets>> = {
   'temporal-resolve': TEMPORAL,
+  'indirect-light': {
+    // `screenProbesSettling` (`lighting/bounce/screen/frame.ts`): the probes' history forgets a
+    // change under one display step within `imagesToForget` of the frames it holds at most, and the
+    // hold draws on until then — read of the settings as it reads them.
+    atRest(rt) {
+      const store = rt.bounce.screen
+      return store ? imagesToForget(store.read(rt.context).maxFramesAccumulated) : 1
+    },
+    // No number of images is stated for the light a mover leaves: near what moves the history is
+    // held to the pre-blurred fresh light's box, its count cut by how far it lay outside
+    // (`SP_TEMPORAL_HELD`, `lighting/bounce/screen/temporalWgsl.ts`), by no stated count.
+    moving: null,
+  },
 }
