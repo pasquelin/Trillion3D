@@ -16,7 +16,9 @@ import { checkSavedTerrain } from '../shape.ts'
  * read while the module runs builds it (`readTerrain`), standing in for it (`standIn`); the module
  * stopped again before its family arrived, it stays declared until the next start; not in the
  * world's scene yet — a read still under way adds its nodes once all are made —, it stays held, and
- * is built once it is (`_build`, which the read asks once it added it). A family that does not
+ * is built once it is (`_build`, which the read asks once it added it); one the page took out of
+ * the scene, not disposed, and puts back after the module started stays declared until the
+ * module's next start, nothing watching it come back. A family that does not
  * load is told on the world's error channel (`familyRefusals`) and asked again at the next start.
  * It leaves its world as a terrain does, disposed or destroyed: its world's terrains forget it, and
  * what it holds goes with it. A save writes it back as it was read (`_saved`).
