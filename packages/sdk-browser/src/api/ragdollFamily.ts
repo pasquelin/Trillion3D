@@ -4,7 +4,7 @@ import type {
   RagdollProblem,
 } from '../../../sdk-core/src/physics/ragdoll/engine.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import type { BrowserListOptions, BrowserSource } from '../compiler/engine.ts'
+import { refuseFitOff, type BrowserListOptions, type BrowserSource } from '../compiler/engine.ts'
 import type { Ragdoll, RagdollOptions } from '../physics/ragdoll/engine.ts'
 import { families } from '../session/host/families.ts'
 
@@ -77,7 +77,8 @@ export interface RagdollCalls {
    * @param options - Its sources, the job's `ragdoll` settings, how the compiler runs.
    * @returns The asset, or `null`.
    * @throws RangeError for sources whose skin names bones the skeleton lacks, a root `make`
-   *   refuses; EngineError as `listNodesInBrowser` throws one.
+   *   refuses; EngineError as `listNodesInBrowser` throws one, and `MODULE_OFF` for a root under
+   *   the scene of a world whose `compiler` module is off, before anything is fetched.
    */
   refit(root: Object3D, options: RagdollFitOptions): Promise<RagdollAsset | null>
   /**
@@ -92,7 +93,7 @@ export interface RagdollCalls {
    * @param options - `refit`'s, and the asset the part joins.
    * @returns The part.
    * @throws RangeError for a bone the skeleton lacks, a name two of its bones bear, or a bone no
-   *   vertex of its skin weighs on, as `refit` throws.
+   *   vertex of its skin weighs on; what `refit` throws besides, `MODULE_OFF` among it.
    */
   fitPart(
     root: Object3D,
@@ -106,7 +107,12 @@ export const ragdoll: RagdollCalls = {
   make: async (root, asset, options) =>
     (await families.ragdoll.load()).makeRagdoll(root, asset, options),
   check: async (asset, root) => (await families.ragdoll.load()).checkRagdoll(asset, root),
-  refit: async (root, options) => (await families.ragdoll.load()).refitRagdoll(root, options),
-  fitPart: async (root, bone, options) =>
-    (await families.ragdoll.load()).fitRagdollPart(root, bone, options),
+  refit: async (root, options) => {
+    refuseFitOff(root)
+    return (await families.ragdoll.load()).refitRagdoll(root, options)
+  },
+  fitPart: async (root, bone, options) => {
+    refuseFitOff(root)
+    return (await families.ragdoll.load()).fitRagdollPart(root, bone, options)
+  },
 }

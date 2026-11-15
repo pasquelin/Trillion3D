@@ -4,8 +4,8 @@
 import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
- *  benchmark, the terrain, the audio, the effects, the path tracer —, each with its folders and the
- *  files of it the core holds all the same (`NotInCore`). */
+ *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler —, each
+ *  with its folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
     // The guides: their pass, its packer and their pick, fetched with the guides family by the
@@ -140,6 +140,21 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/pathTracing/world/worldPathTracing.js',
       'sdk-core/src/modules/pathTracing/descriptor.js',
+    ],
+  },
+  {
+    // The browser compiler, fetched with its family by the first compilation or ragdoll's fit in
+    // the page; its workers and its WebAssembly lie beside the bundle, out of the core's graph.
+    name: 'the browser compiler',
+    under: ['sdk-browser/src/compiler/', 'sdk-core/src/modules/compiler/'],
+    // The module's price, which the core reads through its light doors (`compiler/index.ts`,
+    // `compiler/engine.ts`, `sdk-core/src/modules/compiler/engine.ts`): the two public calls that
+    // fetch the family and the memory a run takes by default, the gate of a ragdoll's fit, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/compiler/browserCompile.js',
+      'sdk-browser/src/compiler/fitGate.js',
+      'sdk-core/src/modules/compiler/descriptor.js',
     ],
   },
 ]
