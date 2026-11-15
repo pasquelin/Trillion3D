@@ -24,7 +24,7 @@ import {
   type FamilyName,
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import type { QualityBenchmark } from '../../modules/benchmark/benchmarkSource.ts'
+import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 import { NO_BENCHMARK, qualityHardware } from './qualityHardware.ts'
 
 /** The resolution a world draws at: a mode, or a `scale` of the display per axis that replaces

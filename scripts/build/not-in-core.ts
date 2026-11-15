@@ -229,14 +229,17 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
-    // A run of the hardware benchmark, its tests, their times and their arithmetic, fetched with the
-    // benchmark family: a world reads its kept result alone (`modules/benchmark/benchmarkResult.ts`).
-    name: 'the hardware benchmark run',
-    under: [
-      'sdk-core/src/modules/benchmark/hardwareBenchmark.js',
-      'sdk-core/src/modules/benchmark/benchmarkSeries.js',
+    // The hardware benchmark: a run, its worker, its tests, their times and their arithmetic,
+    // fetched with the benchmark family by the first run a world asks.
+    name: 'the hardware benchmark',
+    under: ['sdk-browser/src/modules/benchmark/', 'sdk-core/src/modules/benchmark/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/benchmark/engine.ts` in both packages): the world's benchmark — the result kept for
+    // its adapter, read without a run — and the levels that result gives.
+    held: [
+      'sdk-browser/src/modules/benchmark/benchmarkSource.js',
+      'sdk-core/src/modules/benchmark/benchmarkResult.js',
     ],
-    held: [],
   },
   {
     // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose

@@ -7,8 +7,8 @@ import { checkQualityOptions, renderScaleOf } from './quality.ts'
 import { STANDARD_RESOLUTION } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import { createWorldSettings } from './settings.ts'
 import { quality, WORLD_SETTINGS } from './quality.fixture.ts'
-import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
-import type { QualityBenchmark } from '../../modules/benchmark/benchmarkSource.ts'
+import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
+import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 import { qualityHardware } from './qualityHardware.ts'
 
 /** A resolution as read, its `standard` (not enumerable) written out. */

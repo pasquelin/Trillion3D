@@ -1,5 +1,7 @@
 // The world and its families: what a page writes. One barrel per family folder.
 export * from './session/world/index.ts'
+// The options of a hardware benchmark run the page asks (`world.quality.benchmark`).
+export type * from './modules/benchmark/index.ts'
 export * from '../../sdk-core/src/world/math/index.ts'
 export * from '../../sdk-core/src/world/geometry/index.ts'
 export * from '../../sdk-core/src/world/buffer/index.ts'
