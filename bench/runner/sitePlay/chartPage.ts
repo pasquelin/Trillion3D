@@ -15,7 +15,9 @@ const INDEX = 'bench/kit/charts/index.ts'
 /** The bundle of the index beside the pages. */
 const BUNDLE = 'charts'
 
-/** The page of the chart `id`: the world, the chart dressed in it, its controls in the kit's panel. */
+/** The page of the chart `id`: the world, the chart dressed in it, its controls in the kit's panel.
+ *  The world asks no render scale, as the site's pages ask none (`site/examples/a-first-world.html`
+ *  of the site): the engine's own resolution, the panel's Auto, which the cadence check reads. */
 export function chartPageHtml(id: string) {
   return `<!doctype html>
 <html lang="en">
