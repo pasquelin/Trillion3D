@@ -3,7 +3,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { eventsAt, resultWords, type ToPhysics } from '../protocol.ts'
 import { fakeWorkers, idleTick, loaded } from '../worker.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import type { WorldPhysicsOptions } from '../worldPhysicsOptions.ts'
 
 /** A world's physics on fake workers, on and ready: each message kept with the rank of the worker
@@ -20,7 +20,7 @@ export async function liveOptions(options: WorldPhysicsOptions = {}) {
   )
   const scene = new Group()
   const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), options)
+  const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), options)
   const ready = () => workers.at(-1)!.onmessage({ data: { type: 'ready' } })
   await loaded()
   ready()

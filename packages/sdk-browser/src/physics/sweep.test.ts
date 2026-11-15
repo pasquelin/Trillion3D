@@ -16,7 +16,7 @@ import { standCharacter, startModule } from './module.fixture.ts'
 import { writeCast } from './raycast.ts'
 import { body } from './records.fixture.ts'
 import { fakeWorkers, loaded } from './worker.fixture.ts'
-import { createWorldPhysics } from './worldPhysics.ts'
+import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 
 const CAMERA = { objectType: 'camera' } as const
 const SPHERE = { type: 'sphere', radius: 0.2 } as const
@@ -65,7 +65,7 @@ test('the character’s camera names its capsule: a sweep passes through it', as
   try {
     const camera = new Camera('perspective')
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, new Group(), () => camera, true)
+    const physics = worldPhysicsAlone(runtime, new Group(), () => camera, true)
     await loaded()
     workers[0].onmessage({ data: { type: 'ready' } })
     physics.frame()

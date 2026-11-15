@@ -7,7 +7,6 @@ import { listen } from '../../../sdk-core/src/world/observed.ts'
 import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Engine } from '../session/engine/types.ts'
-import type { PhysicsLife } from '../session/world/worldModules.ts'
 import { physicsLink } from './physicsLink.ts'
 import { physicsOverlap, type OverlapOptions } from './overlap.ts'
 import type { OverlapShape } from './raycast.ts'
@@ -291,6 +290,15 @@ const physicsHandle = (
     },
   )
 
+/** What the physics module starts and stops (`session/world/worldModules.ts`): the world's
+ *  physics' own life, each call harmless where the simulation already stands so. */
+export interface PhysicsLife {
+  /** Starts the simulation: its session opens, its code fetched the first time. */
+  start(): void
+  /** Ends the simulation: its session and its worker. */
+  stop(): void
+}
+
 /**
  * The world's physics, `world.physics`: off until enabled, and then the physics engine in a worker. The
  * worker and its WebAssembly are fetched on first use; bodies set before are queued. Every body
@@ -302,16 +310,15 @@ const physicsHandle = (
  * so a world that simulates nothing starts none, its fields its own.
  * Its life (`PhysicsLife`) is the physics module's: `bind` hands it to the world's modules, whose
  * hooks alone start and stop it, and gives back the switch `enabled` writes, the page's word on
- * the module (`WorldModules.bindPhysics`); `options` given, that word is written at once. A
- * physics made alone, with no world's modules to bind to (a test's), switches its life directly.
+ * the module (`WorldModules.bindPhysics`); `options` given, that word is written at once.
  */
 export function createWorldPhysics(
   runtime: PhysicsRuntime,
   root: Object3D,
   camera: () => Camera,
-  options: boolean | WorldPhysicsOptions = false,
-  headless?: { refusal: () => Error },
-  bind?: (life: PhysicsLife) => (on: boolean) => void,
+  options: boolean | WorldPhysicsOptions | undefined,
+  headless: { refusal: () => Error } | undefined,
+  bind: (life: PhysicsLife) => (on: boolean) => void,
 ) {
   const settings = typeof options === 'object' ? options : {}
   const s = physicsState(() => runtime.invalidate(), root, settings, !headless)
@@ -321,7 +328,7 @@ export function createWorldPhysics(
     s.invalidate()
   })
   const life: PhysicsLife = { start: () => enable(s, true), stop: () => enable(s, false) }
-  const handle = physicsHandle(s, bind?.(life) ?? ((on) => enable(s, on)), queried)
+  const handle = physicsHandle(s, bind(life), queried)
   setGravity(s, settings.gravity ?? 'earth')
   const viewOriginCast = createViewOriginCast(() => s.session)
   if (options) handle.enabled = true

@@ -6,7 +6,7 @@ import { fields, type Fields } from '../api/fieldsFamily.ts'
 import { registerWorld } from '../session/world/session.ts'
 import type { World } from '../session/world/world.ts'
 import type { WorldParts } from '../session/world/worldParts.ts'
-import { createWorldPhysics } from './worldPhysics.ts'
+import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 
 /** The fields by name, loaded once: every call below checked and written at once. */
 let byName: Fields
@@ -19,7 +19,7 @@ before(async () => {
 function physics() {
   const asked = { frames: 0 }
   const runtime = { invalidate: () => void asked.frames++, explorer: null }
-  const made = createWorldPhysics(runtime, new Object3D(), () => new Camera('perspective'))
+  const made = worldPhysicsAlone(runtime, new Object3D(), () => new Camera('perspective'))
   const state = { disposed: false }
   const live = () => {
     if (state.disposed) throw new Error('World disposed')

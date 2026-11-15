@@ -11,7 +11,7 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { fakeWorkers, idleTick, loaded } from '../worker.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 
 /** A world's physics on a fake worker, ready, one crate in it; `hook` notes in `steps` each step it
  *  runs at, and pushes the crate at those `pushed` holds; `told` lists the commands and the
@@ -21,7 +21,7 @@ async function world() {
   const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
   const scene = new Group()
   const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+  const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
   await loaded()
   workers[0].onmessage({ data: { type: 'ready' } })
   const crate = new Mesh(box(), new Material('meshStandard'))

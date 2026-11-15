@@ -9,7 +9,7 @@ import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/options
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { loaded } from '../worker.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { liveOptions } from './liveOptions.fixture.ts'
 
 test('the restitution threshold written live reaches the running worker in order, no session opened again; a wrong one is refused, nothing sent', async () => {
@@ -122,7 +122,7 @@ test('the envelopes written live open the session again at once, sized by them: 
     const runtime = { invalidate() {}, explorer: null }
     const wrong = { bodies: '8' as unknown as number }
     assert.throws(
-      () => createWorldPhysics(runtime, new Group(), camera, { budget: wrong }),
+      () => worldPhysicsAlone(runtime, new Group(), camera, { budget: wrong }),
       /^TypeError: Physics budget "bodies" must be a number/,
       'as createWorld refuses it',
     )

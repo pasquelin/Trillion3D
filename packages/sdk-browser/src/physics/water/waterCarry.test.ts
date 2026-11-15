@@ -12,7 +12,7 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import type { WaveSpec } from '../../../../sdk-core/src/fluids/waves.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { createWaterCarry } from './waterCarry.ts'
 
 const SWELL: readonly [WaveSpec] = [
@@ -33,7 +33,7 @@ function world() {
     structure() {},
     content: (node) => void told.set(node, (told.get(node) ?? 0) + 1),
   }
-  const physics = createWorldPhysics(
+  const physics = worldPhysicsAlone(
     { invalidate() {}, explorer: null },
     root,
     () => new Camera('perspective'),

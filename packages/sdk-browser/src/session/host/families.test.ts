@@ -4,7 +4,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { createWorldPhysics } from '../../physics/worldPhysics.ts'
+import { worldPhysicsAlone } from '../../physics/worldPhysics.fixture.ts'
 import { worldDiagnostic } from '../world/handles.ts'
 import { frameWaits } from '../familyUse.ts'
 import { families, familyRefusals } from './families.ts'
@@ -67,7 +67,7 @@ test('physics arrives through the same loader as the other families', async (t) 
   let imports = 0
   standIn(t, 'physics', () => (imports++, Promise.reject(new Error('CHUNK_MISSING'))))
   const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, new Group(), () => new Camera('perspective'))
+  const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'))
   physics.handle.enabled = true
   await turn()
   assert.equal(imports, 2, "the loader's two attempts")

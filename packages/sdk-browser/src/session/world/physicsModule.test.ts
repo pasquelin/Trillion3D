@@ -81,6 +81,10 @@ test('the modules list every module of the table, in its order, as they stand no
     )
     assert.deepEqual(info.state, modules.page.state(name), `${name}: its state now`)
     assert.ok(Object.isFrozen(info) && Object.isFrozen(info.state), `${name}: a snapshot`)
+    const { parts: merged } = info.state
+    assert.ok(Object.isFrozen(merged), `${name}: its parts, frozen`)
+    for (const fields of Object.values(merged))
+      assert.ok(!fields || Object.isFrozen(fields), `${name}: a part's fields, frozen`)
   }
   assert.ok(Object.isFrozen(list))
   const [sky, stats, physics] = list

@@ -9,7 +9,7 @@ import { CAST_WORDS, OVERLAP_WORDS } from '../../../../sdk-core/src/physics/layo
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { fakeWorkers, loaded } from '../worker.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 
 /** A world's physics on fake workers, on, its session loaded: what its workers were sent; `ready`
  *  says the last worker is, `answer` has it answer its last query. */
@@ -17,7 +17,7 @@ async function physicsOn() {
   const sent: { type: string; id?: number }[] = []
   const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
   const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, new Group(), () => new Camera('perspective'), true)
+  const physics = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), true)
   await loaded()
   const ready = () => workers.at(-1)!.onmessage({ data: { type: 'ready' } })
   const answer = (hits: Uint32Array) => {

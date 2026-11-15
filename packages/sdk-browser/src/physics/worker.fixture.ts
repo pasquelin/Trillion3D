@@ -11,7 +11,7 @@ import { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 
 import { resultWords, type FromPhysics, type PhysicsResults, type ToPhysics } from './protocol.ts'
-import { createWorldPhysics } from './worldPhysics.ts'
+import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 
 /** A worker faked in place of `Worker`: it keeps the command words the page sends it. */
 interface FakeWorker {
@@ -71,7 +71,7 @@ export async function fakePhysicsWorld() {
   const { workers, restore } = fakeWorkers()
   const scene = new Group()
   const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+  const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
   await loaded()
   const [worker] = workers
   worker.onmessage({ data: { type: 'ready' } })
