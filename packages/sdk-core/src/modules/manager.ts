@@ -154,8 +154,9 @@ function stopModules<Name extends string, Context, Instance>(
 
 /** Module `name` made to run on `parts`, keyed `key`; whether a hook ran. Not running, it is
  *  started; running on other parts, it is told through its update hook, or, having none, stopped
- *  and started again on them — out of `running` if that start throws, so it is stopped once and
- *  started afresh at a later apply. Running on those parts already, nothing is done. */
+ *  and started again on them — out of `running` if that stop or start throws, so it is stopped once,
+ *  as `stopModules` stops, and started afresh at a later apply. Running on those parts already,
+ *  nothing is done. */
 function runOn<Name extends string, Context, Instance>(
   running: Map<Name, { instance: Instance; parts: string }>,
   hook: ModuleHooks<Context, Instance>,
@@ -172,8 +173,8 @@ function runOn<Name extends string, Context, Instance>(
   if (entry.parts === key) return false
   if (hook.update) hook.update(entry.instance, parts)
   else {
-    hook.stop(entry.instance)
     try {
+      hook.stop(entry.instance)
       entry.instance = hook.start(context, parts)
     } catch (error) {
       running.delete(name)
