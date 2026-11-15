@@ -44,7 +44,7 @@ const config: KnipConfig = {
         // Run by `scripts/build/build.ts`, steps of `pnpm run build`.
         'scripts/build/{build-witnesses,copy-resources}.ts',
         // Run by git through the one-line shims of `.githooks/`.
-        'scripts/git/hooks/{delegate,pre-commit,pre-push}.ts',
+        'scripts/git/hooks/{delegate,pre-commit,post-commit,pre-push}.ts',
         // Run by the pre-commit hook.
         'scripts/lint/format-staged.ts',
         'bench/runner/bench.ts',
