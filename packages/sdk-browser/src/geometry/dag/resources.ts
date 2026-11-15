@@ -96,20 +96,19 @@ function assembleCut(parts: CutParts) {
   }
   const cut = {
     ...resources,
-    readbacks: undefined as unknown as ReturnType<typeof createMainReadbacks>,
     // The records its groups bind, followed when a growth remakes them (`recordsFollow.ts`).
     recordsBound: recordsIdentity(made.frames.worlds.view),
   }
   // The frame's copies of the lists, read back in order: made last, within what the tables leave,
   // with the cut itself — made with the object it is spread from, the ring kept that object, and
   // every buffer it first named, for the cut's life.
-  cut.readbacks = createMainReadbacks(cut, made.readbackBytes)
+  const readbacks = createMainReadbacks(cut, made.readbackBytes)
   // The high-water marks of its lists, what each readback asked of them noted against the caps
   // they hold (`lists/listFeedback.ts`), an overflow that raises one said where `listNote` says.
   const listFeedback = createListFeedback((overflow) =>
     cut.listNote?.(listOverflowMessage(overflow), overflow),
   )
-  return Object.assign(cut, { listFeedback })
+  return Object.assign(cut, { readbacks, listFeedback })
 }
 
 /** The buffers and textures a cut makes, and the way they are released with the pyramid `held`
