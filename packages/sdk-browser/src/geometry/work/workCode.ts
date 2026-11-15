@@ -10,6 +10,7 @@ import { ownBuffer } from '../../../../sdk-core/src/runtime/ownBuffer.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type {
   PageCutPayload,
+  PageTaskAnswer,
   PageTaskBlocks,
   PageTaskOp,
   PageTaskRequest,
@@ -76,6 +77,17 @@ export async function patientTask(
   return (await runPageTask({ ...request, source: ownBuffer(source) })).answer
 }
 
+/** The error a failed task's caller raises, as the failure contract says (`PageTaskFailed`): its
+ *  named refusal again by its code — the browser refusing the SDK module its memory in a worker
+ *  stays `MEMORY_REFUSED` on the thread that asked —, any other its words; an answer that holds
+ *  nothing it asked for, `PAGE_TASK_FAILED`. */
+const taskFailure = (answer: PageTaskAnswer) =>
+  answer.ok
+    ? new Error('PAGE_TASK_FAILED')
+    : answer.refusal
+      ? new EngineError(answer.refusal, answer.message)
+      : new Error(answer.message)
+
 /** A tile record's BC blocks decoded to RGBA8 off the main thread (`patientTask`), `width` ×
  *  `height` texels of whole blocks — BC5 when `twoChannel` (`materials/texture/blockDecode.ts`). */
 export async function decodeBlocksOffThread(
@@ -84,7 +96,7 @@ export async function decodeBlocksOffThread(
   asked?: number,
 ) {
   const answer = await patientTask('blocks', blocks, { blocks: surface }, asked)
-  if (!answer.ok || !answer.texels) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
+  if (!answer.ok || !answer.texels) throw taskFailure(answer)
   return new Uint8Array(answer.texels)
 }
 
@@ -97,7 +109,7 @@ export async function cutPagesOffThread(
   asked?: number,
 ): Promise<PageCutPayload> {
   const answer = await patientTask(op, new Uint8Array(packed), { transient }, asked)
-  if (!answer.ok || !answer.cut) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
+  if (!answer.ok || !answer.cut) throw taskFailure(answer)
   return answer.cut
 }
 
@@ -131,7 +143,7 @@ const bytesOf = (view: Float32Array) =>
 async function planFieldOffThread(positions: Float32Array, doubleSided: boolean, asked?: number) {
   const field = { doubleSided }
   const answer = await patientTask('fieldPlan', bytesOf(positions), { field }, asked)
-  if (!answer.ok) throw new Error(answer.message)
+  if (!answer.ok) throw taskFailure(answer)
   return answer.fieldPlan ?? undefined
 }
 
@@ -152,7 +164,7 @@ async function finishFieldOffThread(
     doubtfulSettled: settled.buffer,
   }
   const answer = await patientTask('fieldFinish', bytesOf(positions), { field }, asked)
-  if (!answer.ok) throw new Error(answer.message)
+  if (!answer.ok) throw taskFailure(answer)
   return answer.distanceField ?? undefined
 }
 
