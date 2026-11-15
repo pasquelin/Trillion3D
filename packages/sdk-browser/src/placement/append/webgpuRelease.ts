@@ -16,7 +16,9 @@
  * pages (`../../geometry/residency/pinUpdater.ts`): no view draws them again —, the streamer's
  * catalogue with their cached bytes (`EngineContext.forgetPages`), and its records their index
  * bytes; each request is then dropped as an eviction drops it (`dropPage`). Its primitive leaves
- * the manifest, the indexes made over it and the collector's templates (`leavePrimitive`).
+ * the manifest, the indexes made over it and the collector's templates (`leavePrimitive`), and the
+ * bundles that carry its pages the streamer's catalogue, unless anything else reads them
+ * (`forgetPrimitivePages`).
  */
 import type { Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
@@ -152,40 +154,57 @@ function letPagesGo(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>
   for (const url of requests) dropPage(rt, url)
 }
 
-/** `source`'s primitive, which no source the session draws or joins draws any more
- *  (`primitiveShared`), leaves the manifest and every index made over it (`leaveManifest`: the
- *  finder, the object each page url belongs to) and the collector's templates: the manifest holds
- *  what the session draws, however many sources joined and left — where each one's primitive, its
- *  tree for the rays and its culling nodes, stayed for the session's life. A source that draws it
- *  later joins it anew, its pages admitted again (`webgpuAppend.ts`, `addWebgpuPlacements`), as
- *  they were let go with it. Returns the primitive that left, none where the manifest held none. */
-function leavePrimitive(rt: WebgpuPagesRuntime, source: DrawSource) {
-  const primitive = sourcePrimitive(rt, source)
-  if (!primitive || !leaveManifest(rt.context.metadata.primitives, primitive)) return undefined
-  rt.setup.collector.forget(primitive)
-  return primitive
+/** Whether a record of the catalogue reads `url` still: a record is the page at that address — its
+ *  records' to let go (`letPagesGo`), or one the session draws —, or one not let go
+ *  (`PageRec.left`) asks for it (`byUrl`): the bundle it lies in, a world DAG record's among them. A
+ *  bundle only records let go ask for — a released source's, a refused join's — is read no more. */
+function readStill({ setup }: WebgpuPagesRuntime, url: string) {
+  if (setup.tracking.pageCatalogIds.has(url)) return true
+  return !!setup.byUrl.get(url)?.some((rec) => !rec.left)
 }
 
 /**
- * The pages `primitive` is read through (`primitivePages`), which left the manifest with the last
- * join of it refused (`joinEnded`), out of the streamer's catalogue with their cached bytes
- * (`EngineContext.forgetPages`): admitted as it joined the manifest (`addWebgpuPlacements`), they
- * stayed catalogued for the session where its records never reached the catalogue, each primitive
- * refused so one more. A page the catalogue ranks a request of (`requests`) is its records' to let
- * go (`letPagesGo`), or read still; one another primitive of the manifest is read through stays
- * too: an address two primitives name (`catalogueRefusal`) is the other's, and a join of another
- * on its way reads its pages through the streamer's catalogue. The manifest's pages are walked
- * while one is left to forget.
+ * The pages `primitive` is read through (`primitivePages`), which left the manifest with its last
+ * source, let go or refused (`leavePrimitive`), out of the streamer's catalogue with their cached
+ * bytes (`EngineContext.forgetPages`): admitted as it joined the manifest (`addWebgpuPlacements`),
+ * the bundles its records lie in — and its pages, where its records never reached the catalogue —
+ * stayed catalogued for the session, their table bytes held, each cooked mesh added and removed so
+ * one more entry a bundle. A page a record of the catalogue reads still stays (`readStill`); one
+ * another primitive of the manifest is read through stays too: an address two primitives name
+ * (`catalogueRefusal`) is the other's, the primitives of one container share their bundles, and a
+ * join of another on its way reads its pages through the streamer's catalogue. The manifest is
+ * walked while one is left to forget — its bundles alone where only bundles are, a fraction of its
+ * pages: a page is never a bundle.
  */
 function forgetPrimitivePages(rt: WebgpuPagesRuntime, primitive: Primitive) {
-  const { context, setup } = rt
+  const { context } = rt
   if (!context.forgetPages) return
   const urls = new Set<string>()
-  for (const { url } of primitivePages(primitive)) if (!setup.requests.has(url)) urls.add(url)
+  for (const { url } of primitivePages(primitive)) if (!readStill(rt, url)) urls.add(url)
+  const bundles = (primitive.streams?.pages ?? []).filter(({ url }) => urls.has(url))
+  const paged = urls.size > bundles.length
   const others = context.metadata.primitives
-  for (let at = 0; at < others.length && urls.size; at++)
-    for (const { url } of primitivePages(others[at])) urls.delete(url)
+  for (let at = 0; at < others.length && urls.size; at++) {
+    const other = others[at]
+    for (const { url } of paged ? primitivePages(other) : (other.streams?.pages ?? []))
+      urls.delete(url)
+  }
   if (urls.size) context.forgetPages([...urls])
+}
+
+/** `source`'s primitive, which no source the session draws or joins draws any more
+ *  (`primitiveShared`), leaves the manifest and every index made over it (`leaveManifest`: the
+ *  finder, the object each page url belongs to), the collector's templates, and the streamer's
+ *  catalogue the pages it is read through (`forgetPrimitivePages`): the manifest holds what the
+ *  session draws, however many sources joined and left — where each one's primitive, its tree for
+ *  the rays and its culling nodes, stayed for the session's life. A source that draws it later
+ *  joins it anew, its pages admitted again (`webgpuAppend.ts`, `addWebgpuPlacements`), as they were
+ *  let go with it. */
+function leavePrimitive(rt: WebgpuPagesRuntime, source: DrawSource) {
+  const primitive = sourcePrimitive(rt, source)
+  if (!primitive || !leaveManifest(rt.context.metadata.primitives, primitive)) return
+  rt.setup.collector.forget(primitive)
+  forgetPrimitivePages(rt, primitive)
 }
 
 /** The session draws `source` no more: its roots are parked for good and its records leave, and a
@@ -228,15 +247,14 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
  * covered. Refused, with no other source drawing its primitive or joining with it
  * (`primitiveShared`), they go as the leave of the source that handed them would have let them go
  * (`letHandedGo`) — where they stayed covered, pinned in the pool and their key never given back,
- * for the session —, and the primitive leaves the manifest (`leavePrimitive`), its pages the
- * streamer's catalogue (`forgetPrimitivePages`): asked again, the join brings it anew.
+ * for the session —, and the primitive leaves the manifest, its pages the streamer's catalogue
+ * (`leavePrimitive`): asked again, the join brings it anew.
  */
 export function joinEnded(rt: WebgpuPagesRuntime, source: DrawSource, refused: string | undefined) {
   if (!refused) return void takeHanded(rt, source)
   if (primitiveShared(rt, source)) return
   letHandedGo(rt, source)
-  const left = leavePrimitive(rt, source)
-  if (left) forgetPrimitivePages(rt, left)
+  leavePrimitive(rt, source)
 }
 
 /**
