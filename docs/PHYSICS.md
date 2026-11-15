@@ -1162,7 +1162,7 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   Events: point = mean of touching vertices.
 - **Drawing.** `mesh.physics.vertices`: `x, y, z` per geometry vertex; geometry is dynamic
   ([Geometry rewritten every frame](sdk/canvas-camera-and-teardown/geometry-rewritten-every-frame.md#geometry-rewritten-every-frame)).
-  Cooked soft bodies draw via `deformation/softSource.ts`, `soft/cookedSoft.ts`
+  Cooked soft bodies draw via `deformation/soft/softSource.ts`, `soft/cookedSoft.ts`
   ([GPU deformation](engine/gpu-deformation.md#gpu-deformation)).
 
 ## Stillness, distance and view

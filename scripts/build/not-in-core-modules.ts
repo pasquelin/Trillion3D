@@ -5,7 +5,8 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
- *  deformation —, each with its folders and the files of it the core holds all the same (`NotInCore`). */
+ *  deformation —, each with its folders and the files of it the core holds all the same
+ *  (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
     // The guides: their pass, its packer and their pick, fetched with the guides family by the
