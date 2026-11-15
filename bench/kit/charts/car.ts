@@ -1,7 +1,8 @@
 /**
  * CAR (#1598): the case a person sees in a street, made small — a car of blocks, a body, a cabin
  * and four wheels that turn, driven to and fro on a grey ground before a grey wall, under a sun
- * that casts its shadow, a building beside its way shading half of it, every pass of a page's world
+ * that casts its shadow, a building beside its way shading half of it, a light low wall behind the
+ * sunlit end of its way, which the car's red tints as it stands there, every pass of a page's world
  * left as a page leaves it: the shadow maps and their filter, the indirect light, the short-range
  * occlusion, the reflections, the temporal antialiasing (the contact shadow, which a light casts
  * only when asked, is not). Whatever darkens or smears the ground or the wall round a car that moves
@@ -10,14 +11,17 @@
  * (`shadow-cache.ts`, `contact-shadow.ts`, `indirect-light.ts`, `temporal-resolve.ts`, the
  * reflections') hold its cure; this one holds their meeting, as a street does: it isolates no
  * history (`Isolation`, `history: 'every'`), its mark is the car's presence in the passes that light
- * the room — hidden, the car is drawn and lights, shades and is reflected in nothing.
+ * the room — hidden, the car is drawn and lights, shades and is reflected in nothing. Its signature
+ * is its red, which the bounce carries to the light wall where it stops (`showsAt`): the bounce
+ * exists, and its tint follows the car.
  *
- * Its page drives the car to and fro at the speed chosen, a turn at each end; a proof walks its
- * motions (`ghostMotions`): the car from one end of its way to the other at the default speed, the
- * camera strafed, both.
+ * Its page drives the car to and fro at the speed chosen, a turn at each end; the pause stands it,
+ * the freeze stands it and draws no image, keeping the last on screen (`stand`). A proof walks its
+ * motions (`ghostMotions`): the car from the shaded end of its way to the sunlit one at the default
+ * speed, stopping by the light wall, the camera strafed, both.
  */
 import type { Chart, ChartBox, ChartNode, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { ghostMotions } from './ghost.ts'
+import { ghostMotions, stand } from './ghost.ts'
 
 /** The ground's size, its top at 0, and how far the car drives each way from the middle, metres. */
 const GROUND: Vec3 = [60, 0.2, 30]
@@ -29,6 +33,10 @@ const WALL_BACK = 7
  *  Its shadow lies across the ground there, so the car drives from the shade into the sun and back. */
 const BUILDING: Vec3 = [4, 6, 1]
 const BUILDING_AT: Vec3 = [-4.5, 3, -2.5]
+/** The light low wall behind the sunlit end of the way: its sizes and its place, its face toward
+ *  the way far enough back that its shadow, cast toward the eye, stops short of the car. */
+const LIGHT_WALL: Vec3 = [3.2, 1.2, 0.4]
+const LIGHT_WALL_AT: Vec3 = [3.5, 0.6, -2]
 /** The car's parts, each a box by its sizes; the wheels' side and the axles' distance from the
  *  middle; how high the body rides over the axles. */
 const BODY: Vec3 = [2.6, 0.5, 1.2]
@@ -44,13 +52,15 @@ const CABIN_BACK = 0.1
  *  shadow lies on the ground before it, toward the eye. */
 const SUN_AT: Vec3 = [-5, 9, -6]
 const FOV = 40
+/** The car's red. */
+const RED = '#c0392b'
 /** Where everything stands once a proof's motion stops: the car at the right end of its way, the
  *  eye, its aim; where it starts, at the left end; how far off its rest the strafing camera starts. */
 const REST: ChartPose = { mover: [REACH, 0, 0], eye: [0, 2.2, 9], target: [0, 0.5, 0] }
 const FROM: Vec3 = [-REACH, 0, 0]
 const STRAFE: Vec3 = [-2.2, 0, 0]
 /** The speed the car drives at by default, metres a second: its way end to end in a motion. */
-const SPEED = 8
+export const SPEED = 8
 
 /** The body's middle over the ground, the axles' over it, the car's top over the ground. */
 const AXLE = WHEEL / 2
@@ -105,10 +115,10 @@ export const car: Chart<GhostDressed> = {
   right:
     'The shadow stays under the car and its edge stays sharp. The ground and the wall keep no dark smear before, behind or round the car, at any speed.',
   proof: 'tests/gpu/ghost/car.gpu.ts',
-  owed: 'the car chart’s proof (#1598)',
   controls: {
     speed: [0, 30, SPEED, 0.5],
     pause: false,
+    freeze: false,
     shadows: true,
     indirectLight: true,
     occlusion: true,
@@ -124,13 +134,15 @@ export const car: Chart<GhostDressed> = {
     wall.position.set(0, WALL[1] / 2, -WALL_BACK)
     const building = object.mesh(geometry.box(...BUILDING), matte('#b9b2a6'))
     building.position.set(...BUILDING_AT)
+    const lightWall = object.mesh(geometry.box(...LIGHT_WALL), matte('#ececec'))
+    lightWall.position.set(...LIGHT_WALL_AT)
     const part = (size: Vec3, color: string, roughness = 0.6) =>
       object.mesh(geometry.box(...size), matte(color, roughness))
     // The body carries the car's other parts: placing it places the car.
-    const body = part(BODY, '#c0392b')
+    const body = part(BODY, RED)
     const cabin = part(CABIN, '#9a9a9a')
     cabin.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] / 2, 0)
-    const roof = part(ROOF, '#c0392b')
+    const roof = part(ROOF, RED)
     roof.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] + ROOF[1] / 2, 0)
     const wheels: ChartNode[] = []
     for (let k = 0; k < 4; k++) {
@@ -152,6 +164,7 @@ export const car: Chart<GhostDressed> = {
       ground,
       wall,
       building,
+      lightWall,
       body,
       sun,
       light.hemisphere({ color: '#ffffff', groundColor: '#7a7a7a', intensity: 1 }),
@@ -193,13 +206,19 @@ export const car: Chart<GhostDressed> = {
       },
       motions: ghostMotions(REST, FROM, STRAFE, (2 * REACH) / SPEED),
       fov: FOV,
-      signature: [-1 / 3, -1 / 3, -1 / 3],
+      signature: [1, -0.5, -0.5],
       place,
       boxes: ({ mover }) => [carBox(mover[0]), shadowBox(mover[0])],
+      showsAt: [
+        {
+          centre: [LIGHT_WALL_AT[0], LIGHT_WALL_AT[1], LIGHT_WALL_AT[2] + LIGHT_WALL[2] / 2],
+          half: [LIGHT_WALL[0] / 2, LIGHT_WALL[1] / 2, 0.001],
+        },
+      ],
       onChange(values, key) {
         const turned = (name: string) => key === undefined || key === name
         if (turned('speed')) speed = Number(values.speed)
-        if (turned('pause')) world.clock.paused = values.pause === true
+        if (turned('pause') || turned('freeze')) stand(world, values)
         if (turned('shadows')) sun.castShadow = values.shadows !== false
         if (turned('indirectLight'))
           world.indirectLight = {
