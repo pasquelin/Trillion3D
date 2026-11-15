@@ -1,4 +1,5 @@
 import { DEG2RAD } from '../../../../../../math/src/constants.ts'
+import { normalizeVector3OrZero } from '../../../../../../math/src/vector/vector.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../../sdk-core/src/page/format.ts'
@@ -121,30 +122,10 @@ const cascadeInput: Written<FieldCascadeInput> = frameRecord({
   tan: [0, 0],
 })
 const fadeout: [number, number] = [0, 0]
+/** A sun's unit direction, or zero where it is shorter than a millionth (`normalizeVector3OrZero`). */
 const direction = new Float64Array(3)
-
-/** The unit direction of `d` into `direction`, or zero where it is shorter than a millionth (`normalizeVector3OrZero`'s bits), worked
- *  here: the shared helper reads any caller's vectors, and each double it reads or writes so is boxed. */
-function unitDirection(d: ArrayLike<number>) {
-  const x = d[0],
-    y = d[1],
-    z = d[2]
-  const sq = x * x + y * y + z * z
-  if (sq < 1e-12) {
-    direction[0] = direction[1] = direction[2] = 0
-    return
-  }
-  if (sq === 1) {
-    direction[0] = x
-    direction[1] = y
-    direction[2] = z
-    return
-  }
-  const s = 1 / Math.sqrt(sq)
-  direction[0] = x * s
-  direction[1] = y * s
-  direction[2] = z * s
-}
+/** The squared length under which a sun's direction is none. */
+const SHORTEST_SQ = 1e-12
 
 /** The frame's suns that have the cascade (the first `DFSH_MAX_LIGHTS`), written into `into`: each light of the classic shadows with a distance-field reach past its last
  *  cascade, its block its place among them; how many. Asked at each image, it makes nothing. */
@@ -168,7 +149,7 @@ export function cascadeSuns(
     const own = shadowOfLight(light)
     writeFieldReach(sunCascadesOf(light, sunCascades), shadows, cascadeInput)
     const entry = into[count]!
-    unitDirection(sun.direction)
+    normalizeVector3OrZero(direction, sun.direction, SHORTEST_SQ)
     if (direction[0] === 0 && direction[1] === 0 && direction[2] === 0) continue
     if (!fieldCascade(cascadeInput, entry.cascade)) continue
     entry.layer = k
