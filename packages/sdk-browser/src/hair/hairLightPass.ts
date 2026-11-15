@@ -50,7 +50,7 @@ export const hairLightLayout = oncePerDevice((device) => {
         visibility: GPUShaderStage.FRAGMENT,
         texture: { sampleType: 'unfilterable-float' },
       },
-      // The draws of the sampled lighting (`manyLightsSampled/hairWgsl.ts`): read by the sampled form of the pass alone.
+      // The draws of the sampled lighting (`modules/sampledLights/hairWgsl.ts`): read by the sampled form of the pass alone.
       storage(G.draws, GPUShaderStage.FRAGMENT),
     ],
   })

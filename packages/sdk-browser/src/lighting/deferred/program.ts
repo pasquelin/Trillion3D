@@ -16,7 +16,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** The declared lights, grown with the scene: the one buffer a contract program reads them from. */
   lights?: GPUBuffer
   tiles?: GPUBuffer
-  /** The light the sampled lighting left for the local lights' pass to add (`ContractKey.sampled`, `manyLightsSampled/spatialWgsl.ts`); absent, the stand-in. */
+  /** The light the sampled lighting left for the local lights' pass to add (`ContractKey.sampled`, `modules/sampledLights/spatialWgsl.ts`); absent, the stand-in. */
   sampledLight?: GPUTextureView
   /** The shadows the heterogeneous volumes cast this image, packed in one buffer (`../../modules/volumes/beerShadowMapPack.ts`); absent, the
    *  stand-in that casts none. Bound by a program that reads them (`ContractKey.volumeShadow`). */
