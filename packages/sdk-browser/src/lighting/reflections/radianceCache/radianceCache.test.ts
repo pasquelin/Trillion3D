@@ -40,14 +40,10 @@ test('the cache is on by default, a declared deviation from the reference’s of
   )
 })
 
-test('the cache, on by default, replaces the far trace of the opaque rays, and the numbers are held as the reference holds them', () => {
+test('the cache, on by default, leaves the far trace on: the rays that read it cast none, which the trace tells ray by ray; the numbers are held as the reference holds them', () => {
   const read = createReflectionSettingsReader()
-  assert.equal(read({}).distantTraces, false, 'on by default: the cache replaces the far trace')
-  assert.equal(
-    read({ reflectionRadianceCache: false }).distantTraces,
-    true,
-    'the reference’s: the far trace',
-  )
+  assert.equal(read({}).distantTraces, true, 'on by default: a mirror’s ray never reads the cache')
+  assert.equal(read({ reflectionRadianceCache: false }).distantTraces, true)
   const on = read({
     reflectionRadianceCache: true,
     reflectionRadianceCacheMinRoughness: 0.5,
@@ -55,7 +51,7 @@ test('the cache, on by default, replaces the far trace of the opaque rays, and t
     reflectionRadianceCacheMaxTraceDistance: 1e9,
     reflectionRadianceCacheMinTraceDistance: 1e9,
   })
-  assert.equal(on.distantTraces, false)
+  assert.equal(on.distantTraces, true)
   assert.equal(on.radianceCacheMaxRoughness, 0.5, 'not under the roughness it begins at')
   assert.equal(on.radianceCacheMaxDistance, 200, 'not past the view’s longest ray')
   assert.equal(on.radianceCacheMinDistance, 200, 'not past the longest')

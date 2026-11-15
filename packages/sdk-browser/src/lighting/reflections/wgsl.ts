@@ -95,7 +95,7 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
  // @cut traced -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(traced.answer.color.x)+f32(traced.answer.distance)+select(0.0,1.0,traced.answer.hit)+select(0.0,1.0,traced.open)+f32(P.x)+f32(N.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
  if(traced.answer.hit){return ReflectionEnd(traced.answer.color,true,traced.answer.distance);}
  if(traced.open){
-  let far=reflectionDistant(P,N,reflectionRayLobe(lobe),coord);
+  let far=reflectionDistant(P,N,reflectionRayLobe(lobe),begin,coord);
   // @cut distant -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(far.color.x)+select(0.0,1.0,far.hit)+f32(traced.answer.color.x)+f32(traced.answer.distance)+f32(P.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
   if(far.hit){
    reflectionFate=select(reflectionFate,REFLECTION_FATE_DISTANT,reflectionFate==REFLECTION_FATE_OPEN);
@@ -121,7 +121,8 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
  *   (`reflectionClipFirstPerson`, `firstPerson.ts`), none where the ray's biased origin lies off the image;
  * - `reflectionSceneStage`: what the screen missed of a ray cast from the grid texel `coord`, the scene's answer (`reflectionSceneTrace`) from where the
  *   screen stopped knowing it, then, where the march saw the ray leave the scene (`open`), what the screen shows past the field
- *   (`reflectionDistant`, where the setting is on) and the environment's, fogged over the sky's length and held to the ceiling of a ray;
+ *   (`reflectionDistant`, where the setting is on, told how far the screen walked the ray, `begin`: none for a ray that reads the
+ *   radiance cache, nor for one the screen walked as far) and the environment's, fogged over the sky's length and held to the ceiling of a ray;
  *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no card lights takes the lit image where it holds the point, else is a black hit; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
  *
  * `stored`: the depth the last image kept is bound as a read-only storage texture (`reflectionPastWgsl`), as the scene stage through the scene's triangles reads it.

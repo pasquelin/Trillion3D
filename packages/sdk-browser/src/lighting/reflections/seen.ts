@@ -92,11 +92,14 @@ fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
  }
  return vec3f(0.0);
 }
-fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,coord:vec2u)->RadianceAnswer{
+fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,walked:f32,coord:vec2u)->RadianceAnswer{
  let none=RadianceAnswer(vec3f(0.0),false,0.0);
  // It reads the screen as the screen stage does: never on an image whose screen is not traced (the view cut, no lit image held, no depth drawn).
  if(!reflectionDone(REFLECTION_DISTANT_TRACES)||reflectionView.traced.x==0u){return none;}
  let stop=reflectionView.reach.y;
+ // The ray's own: none for a ray that reads the radiance cache past its distance, which the cache answers there (\`cacheReads\`), nor for one the
+ // screen walked as far as this trace looks, or to its own end, which the screen already proved clear there.
+ if(reflectionCached||walked>=min(stop,reflectionFar())){return none;}
  let start=reflectionDistantStart(P,lobe.R,stop);
  if(start>=stop){return none;}
  let ray=reflectionRaySpan(P,N,lobe,reflectionRayBias(P,N),start,stop);
@@ -144,7 +147,12 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,coord:vec2u)->RadianceA
  * this one crosses the depth. A hit is read as the march's (`reflectionSeenAnswer`); none, where the ray starts off the
  * image, is out of the setting's range, or the settings turn the far trace off; none either on an image whose screen is not traced
  * (`ReflectionView.traced.x`, which the screen stage's cast and the lit image a scene hit takes read as well): the lit image held then
- * describes another view, or none.
+ * describes another view, or none. It is a ray's own, whatever the settings say of the radiance cache: none for a ray that reads the
+ * cache past its distance (`reflectionCached`: the cache answers it, `cacheReads`), nor for one the screen stage walked, `walked` metres
+ * along it, as far as the trace would look or to the ray's own end (`reflectionFar`) — the march proved the ray in front of the nearest
+ * depth all along it, so of the furthest, and no step of this trace lands behind a surface there —; a mirror's ray, which never reads
+ * the cache, casts it where the screen gave it up short (behind a surface, past its iterations, at the image's edge) and the field met
+ * nothing.
  *
  * `stored`: how the depth the last image kept is bound (`reflectionPastWgsl`). `lanes`: how the march counts the lanes still walking (`screenMarchLanes.ts`),
  * for the minimum occupancy (`ReflectionView.taps.z`) under which it gives the ray up; `none`, no such test. `probe`: the march keeps where its last miss behind a surface

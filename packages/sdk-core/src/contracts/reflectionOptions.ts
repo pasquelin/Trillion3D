@@ -92,7 +92,13 @@ import {
  * screen shows, linearly, from where it left the clipmap up to `reflectionDistantScreenDistance` (2 000 m), in
  * `reflectionDistantScreenSteps` (16) steps jittered by noise and `reflectionDistantScreenOffsetBias` (0), a
  * surface within `reflectionDistantScreenDepthThreshold` (2) of the slope of the ray hit, before the
- * environment answers; `reflectionDistantScreenTraces` turns it off.
+ * environment answers; `reflectionDistantScreenTraces` turns it off. It is a ray's own: a ray that reads the radiance cache
+ * past its distance takes the cache's light there instead, and one the screen walked as far as the far trace looks, or to its
+ * end, has nothing left there to meet; neither casts it, every other ray does, the cache on or off (DEVIATION, declared: the
+ * reference turns it off for every ray while its reflections read the cache, a mirror's included, which never reads it: on
+ * long-district's lake a glass tower had no reflection with the cache on, and its sharp one, in place, with it off). A ray the
+ * screen walked that far was proved in front of the depth all along it: leaving its far trace out loses no hit within the
+ * trace's span.
  *
  * THE RADIANCE CACHE (`reflectionRadianceCache`, true; DEVIATION, declared: the reference's default is off, ours on. Measured on the
  * parity district: 82% of the rays leave the screen trace legitimately (41% leave the screen, 35% pass far behind a nearer surface), and
@@ -235,6 +241,9 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     /** Whether a reflected ray that left the outermost clipmap of the global distance field looks
      *  once more at what the screen shows, from there up to reflectionDistantScreenDistance, before
      *  the sky answers (on by default); it needs reflectionScreenTraces. false, it goes to the sky.
+     *  A ray that reads the radiance cache past its distance takes the cache's light instead, and
+     *  one the screen walked that far has nothing left to meet there: neither looks, the cache on or
+     *  off (a declared deviation: the reference's rays never look while the cache is on).
      *  @defaultValue true */
     reflectionDistantScreenTraces: flag('reflectionDistantScreenTraces', true),
     /** The steps of that far screen trace (16 by default), taken in a straight line over the
@@ -858,12 +867,8 @@ function marchOf(values: ReflectionValues, probes: ScreenProbeSettings, knobs: R
     screenFieldlessOnly: values.reflectionScreenFieldlessOnly,
     // A level that stops at the screen (`knobs.sceneTraces`) marches no scene, looks at no far screen and reads no cache.
     sceneTraces: probes.values.screenProbeSceneTraces && knobs.sceneTraces,
-    // The opaque surface's rays read the cache instead of the far trace.
-    distantTraces:
-      values.reflectionDistantScreenTraces &&
-      screenTraces &&
-      knobs.sceneTraces &&
-      !cache.radianceCache,
+    // The cache on or off: the rays that read it cast no far trace, which the trace tells ray by ray (`reflectionCached`, `seen.ts`).
+    distantTraces: values.reflectionDistantScreenTraces && screenTraces && knobs.sceneTraces,
     sampleSceneColor: sample === 2 || (sample === 1 && screenTraces),
     heightFog: values.reflectionHeightFog,
     hiResSurface: values.reflectionHiResSurface,
