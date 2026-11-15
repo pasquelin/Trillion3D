@@ -60,7 +60,7 @@ export const indirectLight: Chart<GhostDressed> = {
     keepFrom(box, { shadow: true })
     const standing = pillar(engine, PILLAR_AT)
     world.scene.add(mat, box, standing.node)
-    return ghostDressed(world, engine, box, {
+    return ghostDressed(world, box, {
       rest: REST,
       from: BOX_FROM,
       signature: [1, -0.5, -0.5],

@@ -76,7 +76,7 @@ export const temporalResolve: Chart<GhostDressed> = {
     keepFrom(bar, { shadow: true, cards: true, fields: true, reflections: true })
     const standing = pillar(engine, PILLAR_AT, PILLAR)
     world.scene.add(bar, standing.node)
-    return ghostDressed(world, engine, bar, {
+    return ghostDressed(world, bar, {
       rest: REST,
       from: BAR_FROM,
       signature: [-0.5, 1, -0.5],

@@ -1,12 +1,13 @@
 /**
- * THE CONTACT SHEET (#1598): the images of a ghost chart's play laid side by side in their order, as
- * a slide film, so the eye sees each image the engine drew: the last ones of the motion, the stop,
- * the ones after it till the pass should have forgotten the mover. Each tile is the crop around the
- * wake at the image's own pixels — never shrunk; a small crop drawn ×2 or ×3 by nearest —, labelled
- * by its place from the stop (−2, −1, 0 the stop, +1 …), the label of the image a check reads in
- * yellow; on it, a one-pixel line where the mover is (yellow) and round all it swept (cyan). A
- * proof's tile stacks three layers — the live image, its reference, their difference eight times
- * over —, a page's the live image alone. One layout for both (`sheetLayout`), pure.
+ * THE CONTACT SHEET (#1598): the images of a ghost proof's play laid side by side in their order,
+ * as a slide film, so the eye sees each image the engine drew: the last ones of the motion, the
+ * stop, the ones after it till the pass should have forgotten the mover
+ * (`tests/gpu/ghost/ghostSheet.ts`). Each tile is the crop around the wake at the image's own
+ * pixels — never shrunk; a small crop drawn ×2 or ×3 by nearest —, labelled by its place from the
+ * stop (−2, −1, 0 the stop, +1 …), the label of the image a check reads in yellow; on it, a
+ * one-pixel line where the mover is (yellow) and round all it swept (cyan). A tile stacks its
+ * layers — the live image, its reference, their difference eight times over —, laid by one
+ * layout (`sheetLayout`), pure.
  *
  * The cap: 12 tiles a row, 36 a sheet, 8192 pixels a side; past it the images after the stop are
  * thinned to their first ones and the five from the one a check reads (`keptImages`).
@@ -17,9 +18,8 @@ import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 const TILES_A_ROW = 12
 const MOST_TILES = 36
 const MOST_SIDE = 8192
-/** The images of the motion a sheet keeps before the stop, a proof's and a page's; the images past
- *  the forgetting ones. */
-export const BEFORE = 8
+/** The images of the motion a sheet keeps before the stop; the images past the forgetting ones. */
+const BEFORE = 8
 const PAST = 4
 /** The side a crop's zoom aims at, and the largest zoom. */
 const ZOOM_AIM = 192
@@ -31,7 +31,7 @@ const LABEL = 5 * GLYPH + 4
 const DIFFERENCE_GAIN = 8
 
 /** A rectangle of the screen, in pixels, its rows counted from the bottom as a mask's. */
-export interface Rect {
+interface Rect {
   x: number
   y: number
   width: number
@@ -39,12 +39,12 @@ export interface Rect {
 }
 
 /** A tile: its place from the stop, whether a check reads it, and its layers' crops, top row first —
- *  the live image, its reference (none: that slot left dark), the mover's mask there. */
+ *  the live image, its reference, the mover's mask there. */
 export interface Tile {
   place: number
   marked: boolean
   live: Uint8Array
-  reference: Uint8Array | null
+  reference: Uint8Array
   now: Uint8Array
 }
 
@@ -123,20 +123,12 @@ export function cropOf(mask: Uint8Array, width: number, height: number, margin =
   return { x: left, y: bottom, width: right - left + 1, height: top - bottom + 1 }
 }
 
-/** The `crop` of an image or a mask of the screen's `width`, `size` bytes a pixel, top row first;
- *  `topFirst` says how `source` lays its rows (a mask's, and a GPU read's, from the bottom). */
-export function cropped(
-  source: Uint8Array,
-  width: number,
-  crop: Rect,
-  size: number,
-  topFirst = false,
-) {
-  const rows = source.length / size / width
+/** The `crop` of an image or a mask of the screen's `width`, `size` bytes a pixel, top row first,
+ *  from a `source` that lays its rows from the bottom, as a mask and a GPU read do. */
+export function cropped(source: Uint8Array, width: number, crop: Rect, size: number) {
   const out = new Uint8Array(crop.width * crop.height * size)
   for (let r = 0; r < crop.height; r++) {
-    const fromBottom = crop.y + crop.height - 1 - r
-    const row = topFirst ? rows - 1 - fromBottom : fromBottom
+    const row = crop.y + crop.height - 1 - r
     const start = (row * width + crop.x) * size
     out.set(source.subarray(start, start + crop.width * size), r * crop.width * size)
   }
@@ -212,9 +204,9 @@ export function composeSheet(
     )
     const { live, reference } = tile
     const mover = lineOf(tile.now)
-    for (let layer = 0; layer < (reference ? layers : 1); layer++) {
+    for (let layer = 0; layer < layers; layer++) {
       const [x0, y0] = layout.at(i, layer)
-      const source = layer === 1 ? reference! : live
+      const source = layer === 1 ? reference : live
       for (let ty = 0; ty < size.height; ty++)
         for (let tx = 0; tx < size.width; tx++) {
           const p = ty * size.width + tx
@@ -228,7 +220,7 @@ export function composeSheet(
           for (let k = 0; k < 3; k++)
             rgba[o + k] =
               layer === 2
-                ? Math.min(255, DIFFERENCE_GAIN * Math.abs(live[s + k]! - reference![s + k]!))
+                ? Math.min(255, DIFFERENCE_GAIN * Math.abs(live[s + k]! - reference[s + k]!))
                 : source[s + k]!
         }
     }

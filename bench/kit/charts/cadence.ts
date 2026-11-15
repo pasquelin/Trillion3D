@@ -107,7 +107,7 @@ export const cadence: Chart<GhostDressed> = {
     world.beforeFrame(() => {
       if (cpuMs > 0) spend(cpuMs)
     })
-    const crossing = ghostDressed(world, engine, bar, {
+    const crossing = ghostDressed(world, bar, {
       rest: REST,
       from: BAR_FROM,
       strafe: STRAFE,

@@ -20,7 +20,6 @@ import {
   type Isolation,
   type Vec3,
 } from './chart.ts'
-import { showContactSheet } from './sheetPage.ts'
 import type { Value } from '../controls.ts'
 import { lerp, saturate } from '../../../packages/math/src/scalar/reals.ts'
 import { addVector3 } from '../../../packages/math/src/vector/vector.ts'
@@ -46,28 +45,15 @@ export const atSpeed = (motion: ChartMotion, factor: number): ChartMotion => ({
  *  ceiling only lowers the rate: one above what the frame holds changes nothing. */
 const AT_MOST = ['display', '60', '30', '12'] as const
 
-/** What a page's player holds: the motion it plays as chosen, when it started at the world's time
- *  (null till its next frame), and what the `contactSheet` button does with it. */
-interface Player {
-  motion: ChartMotion
-  start: number | null
-  press(): void
-}
-
-/** The player of the page shown, which the `contactSheet` button presses: held weakly — its
- *  world's frame hook holds it —, so a page let go lets it go. A proof never plays one. */
-let shownPlayer: WeakRef<Player> | null = null
-
 /** The controls every ghost chart offers: the motion, its speed, the ceiling on the images a
- *  second, the pause, the freeze (`stand`), and the contact sheet of one play (`sheetPage.ts`). The
- *  key says what the control does, the panel's label is made of it. */
+ *  second, the pause, the freeze (`stand`). The key says what the control does, the panel's label
+ *  is made of it. */
 export const GHOST_CONTROLS = {
   motion: MOTIONS,
   speed: Object.keys(SPEEDS) as readonly Speed[],
   imagesPerSecondAtMost: AT_MOST,
   pause: false,
   freeze: false,
-  contactSheet: () => shownPlayer?.deref()?.press(),
 } as const
 
 /**
@@ -140,24 +126,23 @@ export function ghostMotions(
  * played again at once, the view never still), and plays again; the ceiling caps the world's
  * images a second (`world.maxFrameRate`, none for `display`); the pause and the freeze stand the
  * world's clock, the motion with it, the freeze its drawing too (`stand`). The frame hook is added
- * at the first call: a proof that never calls it walks
- * the motions itself. At that call it becomes the page's player, which the `contactSheet` button
- * presses (`press`, told the player).
+ * at the first call: a proof that never calls it walks the motions itself.
  */
 function ghostPlayer(
   world: Pick<ChartWorld, 'beforeFrame' | 'clock' | 'maxFrameRate' | 'drawing'>,
   motions: Readonly<Record<Motion, ChartMotion>>,
   place: (pose: ChartPose) => void,
   hold: number,
-  press: (player: Player) => void,
 ) {
-  const player: Player = { motion: motions.object, start: null, press: () => press(player) }
-  let hooked = false
+  // The motion played as chosen, and when it started at the world's time: null till its next frame.
+  let motion = motions.object,
+    start: number | null = null,
+    hooked = false
   return (values: Readonly<Record<string, Value>>, key?: string) => {
     if (turned(key, 'motion', 'speed')) {
       const chosen = motions[values.motion as Motion] ?? motions.object
-      player.motion = atSpeed(chosen, SPEEDS[values.speed as Speed] ?? SPEEDS.normal)
-      player.start = null
+      motion = atSpeed(chosen, SPEEDS[values.speed as Speed] ?? SPEEDS.normal)
+      start = null
     }
     if (turned(key, 'imagesPerSecondAtMost')) {
       const most = values.imagesPerSecondAtMost
@@ -166,11 +151,9 @@ function ghostPlayer(
     if (turned(key, 'pause', 'freeze')) stand(world, values)
     if (hooked) return
     hooked = true
-    shownPlayer = new WeakRef(player)
     world.beforeFrame(({ time }) => {
-      const start = (player.start ??= time)
-      const { motion } = player
-      place(motion.at((time - start) % (motion.seconds + hold)))
+      const began = (start ??= time)
+      place(motion.at((time - began) % (motion.seconds + hold)))
     })
   }
 }
@@ -231,25 +214,10 @@ export function ghostWalk(world: Pick<ChartWorld, 'camera'>, mover: ChartNode, w
   return { mover, ...(isolates ? { isolates } : {}), motions, fov, signature, place, boxes }
 }
 
-/** A ghost chart's `dress` hands back, `mover` its moving node: its walk (`ghostWalk`), the page's
- *  player (`ghostPlayer`) and its contact sheet (`showContactSheet`), which takes the page's
- *  engine's captures (`ChartEngine.capture`). */
-export function ghostDressed(
-  world: ChartWorld,
-  { capture }: ChartEngine,
-  mover: ChartNode,
-  walk: GhostWalk,
-): GhostDressed {
+/** A ghost chart's `dress` hands back, `mover` its moving node: its walk (`ghostWalk`) and the
+ *  page's player (`ghostPlayer`). */
+export function ghostDressed(world: ChartWorld, mover: ChartNode, walk: GhostWalk): GhostDressed {
   const walked = ghostWalk(world, mover, walk)
   const { hold = HOLD_SECONDS } = walk
-  const sheet = (player: Player) =>
-    void showContactSheet(world, capture?.shown, {
-      motion: player.motion,
-      restart: () => (player.start = null),
-      started: () => player.start,
-      hold,
-      fov: walked.fov,
-      boxes: walked.boxes,
-    })
-  return { ...walked, onChange: ghostPlayer(world, walked.motions, walked.place, hold, sheet) }
+  return { ...walked, onChange: ghostPlayer(world, walked.motions, walked.place, hold) }
 }
