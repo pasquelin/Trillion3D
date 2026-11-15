@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { cadence } from '../../kit/charts/cadence.ts'
+import { DISPLAY } from '../sitePlay/options.ts'
 import {
   CADENCE_LOADS,
   checkCadence,
@@ -16,8 +17,7 @@ import {
   scaleFloor,
 } from './cadenceCheck.ts'
 
-/** The boss's display, as the site play opens it. */
-const DISPLAY = { width: 1566, height: 1054, dpr: 2 }
+/** The automatic resolution's floor on the display the site play opens, the boss's. */
 const FLOOR = scaleFloor(DISPLAY)
 /** A 120 Hz refresh, ms. */
 const REFRESH = 1000 / 120
