@@ -33,17 +33,23 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
 - `encodePoint(rt, point, …)`, one call at each point, where the module's passes were called before
   they moved, runs the arrived code of the rows at that point in the table's order; the
   `occlusion` point stands after the reflections, before the lighting (`render/preLight.ts`);
+  `writtenSurfaces` once the opaque resolve wrote the surfaces, before any pass reads them;
   `litImage` once the lighting is set up, before the lit image is drawn — a row may stand in for
   it (`slotsReplaceLighting`: the lighting is then not drawn) —, and `overLitImage` over the lit
-  surfaces and their decals' emission, before the sky lit by rays (`render/surfaceLighting.ts`);
+  surfaces, before the sky lit by rays, the decals' emissions added there ahead of a traced image
+  by the table's order (`render/surfaceLighting.ts`);
   `preLight` at the head of the pre-light step, after the direct lights and the transparents' front
   pass (`prepareLighting`); `underTransparents` over the lit image, the sky and the fog on it, before
   the transparents (`drawOverLit`), and `overTransparents` once they are on it. A row's code chooses
   at each of its points whether it draws there (the volumes' composition, under the transparents or
   over them).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
-  row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes). What is
-  known ahead is made ahead, what is not is swapped in, never waited for with a frozen image:
+  row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes), and has
+  each row whose code arrived ask the programs its next image binds (`PassSlotCode.ask`, the
+  decals' programs of every decal of the scene), as the entry asks the renderer's own: a code that
+  arrived by the preparation's end has them made for the first image, one that arrives after it
+  holds the frame that binds them on them, as any program a frame binds. What is known ahead is
+  made ahead, what is not is swapped in, never waited for with a frozen image:
   - at the preparation, the round is tracked on the compile ledger as one the frames wait for, so
     the first image waits for the code the world's options want; a round refused settles, the
     refusal told on the world's error channel, and the first image draws without the row;
@@ -82,7 +88,8 @@ The renderer's chunk never holds a row's code: `check:bundle-size` refuses one o
 (`scripts/build/not-in-renderer.ts`) but the row's door. The rows: the ambient occlusion
 ([Ambient occlusion](ambient-occlusion.md)), the path tracer
 ([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the heterogeneous volumes
-([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)).
+([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)),
+the decals ([Decals](../sdk/material-graph/decals.md)).
 
 ## An image that fills, cut at its fills
 
