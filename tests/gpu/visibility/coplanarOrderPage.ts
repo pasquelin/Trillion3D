@@ -79,10 +79,9 @@ async function framesTillHeld(world: ReturnType<typeof createWorld>) {
   throw new Error('the world did not hold')
 }
 
-/** One world of `c`, read. */
-export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
-  const address = location.search
-  if (!c.wide) location.search = `?trillion3dGpuFeaturesOff=${FEATURE.wideAtomics}`
+/** A world on a canvas of its own, 320 × 240, one pixel a CSS pixel, no temporal pass, at a scale
+ *  of one: what each reading draws in, the reader disposing of it and removing its canvas. */
+function canvasWorld() {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
   document.body.append(canvas)
@@ -92,6 +91,14 @@ export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
     temporalAntialiasing: false,
     renderScale: 1,
   })
+  return { canvas, world }
+}
+
+/** One world of `c`, read. */
+export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
+  const address = location.search
+  if (!c.wide) location.search = `?trillion3dGpuFeaturesOff=${FEATURE.wideAtomics}`
+  const { canvas, world } = canvasWorld()
   try {
     await world.ready
     world.exposure = 1
@@ -194,15 +201,7 @@ export async function run(cases: CoplanarCase[]) {
  *  the box the mover's pixels span, less its edge — what shows of the wall through the mover: the fewest mover pixels and the
  *  most shown through of the step's frames, and how many frames it drew. */
 export async function mover(steps: number) {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = 'width:320px;height:240px;display:block'
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-  })
+  const { canvas, world } = canvasWorld()
   try {
     await world.ready
     world.exposure = 1
