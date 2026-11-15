@@ -1,7 +1,9 @@
 // The failure words of a ghost proof (`ghostFailures.ts`), with no GPU: a reading that holds says
 // nothing; a failing case is one line, the worst of what was seen in it — its worst instant, the
-// images after the stop folded —; a report never passes its cap, the lines left out counted; a run
-// asked a regime by a name of none is refused.
+// images after the stop folded —; a report never passes its cap, the lines left out counted, the
+// run's errors first; a run asked a regime by a name of none is refused; a twin play that parted
+// says so, nothing the parting kept from it; a case that read nothing — no instant, no pixel left,
+// no wake — fails by name; a twin's line says its levels and its tail.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bounded, failuresOf, MOST_LINES, skippedRegimes } from './ghostFailures.ts'
