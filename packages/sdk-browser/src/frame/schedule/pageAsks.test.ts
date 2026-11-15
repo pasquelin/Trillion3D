@@ -10,7 +10,7 @@ import { createViewAsks } from '../../scene/drive/viewAsks.ts'
 test('a frame that lacks no page makes no list to ask it', () => {
   const asked: (readonly string[])[] = []
   const reads = createViewAsks({
-    readBytes: () => Promise.resolve(new ArrayBuffer(0)),
+    readBytes: () => Promise.resolve(new Uint8Array(0)),
     pin() {},
     unpin() {},
   })
