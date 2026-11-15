@@ -2,7 +2,7 @@
 // world's fixed step — its pose placed ahead of each frame at the world's time since it began, as the
 // page's player places it (`ghostPlayer`) —, read at its instants against their references, then
 // drawn till its view holds, each image after the stop read against the fresh world's.
-import type { Chart, ChartMotion, Dressed } from '../../../bench/kit/charts/chart.ts'
+import type { Chart, ChartMotion, GhostDressed } from '../../../bench/kit/charts/chart.ts'
 import type { Motion, Speed } from '../../../bench/kit/charts/ghost.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { AGES, ages, coverOf, grown, restRegions, WAKE } from './wake.ts'
@@ -25,7 +25,7 @@ const HOLD_WITHIN = 640
 interface PlayAsk {
   chart: Chart
   /** The chart's boxes and signature (`dressedOf`). */
-  dressed: Dressed
+  dressed: GhostDressed
   /** The motion by its name and speed, and as it is walked at that speed (`atSpeed`). */
   name: Motion
   speed: Speed

@@ -14,7 +14,12 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { GHOST_SETTINGS } from '../../../bench/dawn/truth/settings.ts'
-import type { Chart, ChartEngine, ChartPose } from '../../../bench/kit/charts/chart.ts'
+import {
+  isGhost,
+  type Chart,
+  type ChartEngine,
+  type ChartPose,
+} from '../../../bench/kit/charts/chart.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
 import { held } from '../frame/referenceWorld.ts'
 import type { Screen } from './wake.ts'
@@ -26,12 +31,19 @@ const ENGINE: ChartEngine = { geometry, light, material, math, object }
 
 type OpenChart = Awaited<ReturnType<typeof openChart>>
 
+/** `chart` dressed in `world`, a ghost chart's (`isGhost`): refused by name for another. */
+function ghostDress(chart: Chart, world: Parameters<Chart['dress']>[0]) {
+  const dressed = chart.dress(world, ENGINE)
+  if (!isGhost(dressed)) throw new Error(`${chart.id} walks no motion: no ghost proof holds it`)
+  return dressed
+}
+
 /** What `chart` dresses, read once in a headless world (`headless`), which draws nothing: its
  *  motions, boxes and signature are pure, and outlive it; its `place` writes into nothing. */
 export async function dressedOf(chart: Chart) {
   const world = (await headless()).createWorld(null, { interactive: false })
   try {
-    return chart.dress(world, ENGINE)
+    return ghostDress(chart, world)
   } finally {
     world.dispose()
   }
@@ -57,7 +69,7 @@ export async function openChart(chart: Chart, stepMs: number, pose: ChartPose, r
   const close = () => (world.dispose(), canvas.remove())
   try {
     await world.ready
-    const dressed = chart.dress(world, ENGINE)
+    const dressed = ghostDress(chart, world)
     dressed.place(pose)
     await world.awaitPages()
     const screen: Screen = { ...SIZE, fov: dressed.fov }

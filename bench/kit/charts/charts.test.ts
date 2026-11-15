@@ -18,8 +18,9 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { controls, pressControl } from '../controls.ts'
 import { CHARTS } from './index.ts'
+import { cube } from './cube.ts'
 import { atSpeed, ghostMotions, SPEEDS } from './ghost.ts'
-import type { Chart, ChartEngine, ChartPose } from './chart.ts'
+import { isGhost, type Chart, type ChartEngine, type ChartPose } from './chart.ts'
 
 const FOLDER = 'bench/kit/charts'
 /** Where a chart's proof stands: a GPU proof on Dawn, or the checker of a play of its page in a
@@ -70,10 +71,10 @@ function importsOutside(entry: string) {
 }
 
 // Mutant: a third sentence, or a parenthesis, in a chart's `right`, red on its words.
-test('every chart has a unique kebab id, its module of that name, short words and its proof on disk', () => {
+test('every chart has a unique kebab id, its module of that name, short words and its proof on disk, or owed', () => {
   const ids = CHARTS.map(({ id }) => id)
   assert.deepEqual([...new Set(ids)], ids, 'the ids are unique')
-  for (const { id, proof, shows, right } of CHARTS) {
+  for (const { id, proof, owed, shows, right } of CHARTS) {
     // Read in a narrow banner over the image: two sentences at most, no parenthesis.
     for (const words of [shows, right]) {
       assert.ok((words.match(/[.!?](\s|$)/g) ?? []).length <= 2, `${id}: ${words}`)
@@ -82,7 +83,10 @@ test('every chart has a unique kebab id, its module of that name, short words an
     assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${id} is kebab case`)
     assert.ok(existsSync(join(REPOSITORY_ROOT, FOLDER, `${id}.ts`)), `${id}.ts holds the chart`)
     assert.match(proof, PROOF, `${id}: ${proof} is a GPU proof or a browser play's checker`)
-    assert.ok(existsSync(join(REPOSITORY_ROOT, proof)), `${id}: ${proof} is on disk`)
+    // A proof another lot owes is named with it; once on disk, the debt is gone.
+    const onDisk = existsSync(join(REPOSITORY_ROOT, proof))
+    if (owed) assert.ok(!onDisk, `${id}: ${proof} is on disk, \`owed\` goes`)
+    else assert.ok(onDisk, `${id}: ${proof} is on disk`)
   }
 })
 
@@ -94,8 +98,9 @@ test('a chart imports nothing but the engine’s packages and the bench’s kit'
 
 test('every motion is a pure function of time, and a chart’s motions all end on one pose', async (t) => {
   for (const chart of CHARTS) {
-    const { motions } = (await dressed(t, chart)).dressed
-    const ends = Object.entries(motions).map(([name, motion]) => {
+    const chartWorld = (await dressed(t, chart)).dressed
+    if (!isGhost(chartWorld)) continue
+    const ends = Object.entries(chartWorld.motions).map(([name, motion]) => {
       assert.ok(motion.seconds > 0, `${chart.id} ${name} lasts`)
       for (const share of [0, 0.25, 0.5, 0.999, 1])
         assert.deepEqual(
@@ -124,6 +129,24 @@ test('a motion at a speed walks its path in its time divided, to the same end', 
   assert.deepEqual(fast.at(fast.seconds), base.at(base.seconds))
 })
 
+// Mutant: the cubes taken away one short, red on the count after the fall.
+test('the cube chart lays the count of cubes asked, up and down, the camera backing off', async (t) => {
+  const page = globalThis as { benchControls?: unknown }
+  const kept = page.benchControls
+  delete page.benchControls
+  t.after(() => (page.benchControls = kept))
+  const { world, dressed: chartWorld } = await dressed(t, cube)
+  // The room and its lights, before the controls lay the first cube.
+  const room = world.scene.children.length
+  controls(cube.controls ?? {}, chartWorld.onChange)
+  const near = world.camera.position.z
+  pressControl('count', 100)
+  assert.equal(world.scene.children.length, room + 100)
+  assert.ok(world.camera.position.z > near, 'the camera frames the grid')
+  pressControl('count', 25)
+  assert.equal(world.scene.children.length, room + 25)
+})
+
 // Mutant: the player placing the pose of the motion's start whatever the time, red on the place.
 test('the page’s controls play the chosen motion and speed at the world’s time, and the pause stands it', async (t) => {
   const page = globalThis as { benchControls?: unknown }
@@ -135,6 +158,7 @@ test('the page’s controls play the chosen motion and speed at the world’s ti
   const lived = ((TICKS - 1) * STEP_MS) / 1000
   for (const chart of CHARTS) {
     const { world, dressed: chartWorld } = await dressed(t, chart)
+    if (!isGhost(chartWorld)) continue
     controls(chart.controls ?? {}, chartWorld.onChange)
     assert.equal(world.maxFrameRate, Infinity, `${chart.id}: no ceiling at first`)
     pressControl('imagesPerSecondAtMost', '12')

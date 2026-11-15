@@ -16,7 +16,7 @@
  * The stats panel opens with the page. Its proof is a play of the page in a browser on a display
  * at fixed loads, read by `bench/runner/charts/cadenceCheck.ts`: a beat exists only there.
  */
-import type { Chart, ChartPose, Vec3 } from './chart.ts'
+import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostMotions, ghostPlayer } from './ghost.ts'
 import { room } from './room.ts'
 import type { Value } from '../controls.ts'
@@ -56,7 +56,7 @@ function spend(ms: number) {
   burnt.sum = sum
 }
 
-export const cadence: Chart = {
+export const cadence: Chart<GhostDressed> = {
   id: 'cadence',
   title: 'Cadence: a bar crossing a ruler',
   shows:

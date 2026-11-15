@@ -28,7 +28,7 @@
  *
  * The strafe moves the wall 7.5 m away 290 pixels a second at `normal`, the pillar 4 m away 545.
  */
-import type { Chart, ChartPose, Vec3 } from './chart.ts'
+import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostMotions, ghostPlayer } from './ghost.ts'
 import { room } from './room.ts'
 
@@ -49,7 +49,7 @@ const PILLAR: Vec3 = [0.25, 1.5, 0.25]
 /** The bar's light: a saturated green, the hue the room holds nowhere. */
 const GREEN = '#20ff50'
 
-export const temporalResolve: Chart = {
+export const temporalResolve: Chart<GhostDressed> = {
   id: 'temporal-resolve',
   title: 'Temporal resolve: a bar that moves and stops',
   shows:
