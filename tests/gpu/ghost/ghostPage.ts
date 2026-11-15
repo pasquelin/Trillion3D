@@ -4,7 +4,8 @@
 // the law of what its chart's pass spreads (`PassLaw.spreads`, `ghostPasses.ts`), whatever carries
 // its mark: against its twin, the same chart walking the same motion on the same sequences with its
 // mover's mark hidden till the stop, for a pass that keeps the mover within its boxes
-// (`ghostPlay.ts`); or, for one that carries it past them — the bounce, every pass at once —,
+// (`ghostPlay.ts`); or, for one that carries it past them — the bounce, a shadow's filtered tail,
+// the reflections' cards, every pass at once —,
 // against worlds that always stood at the poses it shows (`presencePlay.ts`, `references.ts`). The
 // bounds it is held to are those of the history its chart isolates (`ghostPasses.ts`). Before the
 // plays, the chart's soundness: two fresh worlds at rest on one sequence, the mark shown and

@@ -1,21 +1,21 @@
 // What a ghost proof reads of its images (#1598), a moved world's against what its law reads it
 // against. The twin law (`ghostPlay.ts`), a chart whose pass keeps its mover's mark inside its
-// boxes — the image's history, a contact shadow, a reflection —: against its twin's, the same chart
-// walking the same motion on the same sequences, its mover's mark hidden till the stop; everything
-// but what the past keeps of the mark is drawn alike in both, so the difference is the trail: a
-// pixel the mover left, in motion and after the stop, is the twin's past the images its pass takes
-// to follow a mover (`ghostPasses.ts`); once the pass's forgetting images after the stop have
-// passed, every pixel is, by region (`wake.ts`). The presence law (`presencePlay.ts`), a chart
-// whose pass carries its mover's mark past its boxes — the bounce, a shadow's filtered tail, every
-// pass at once —: against a world that always stood at the pose the moved one shows, on the pixels
-// round which that world is smooth (`smoothOf`) — the left pixels by age, the room it never
-// covered, every pixel by region from the forgetting images on. Both read a trail as what a pixel
-// shares with its neighbours (`tolerance.ts`): (a) each pixel, each channel, to the histories'
-// residue and what is its own — the store's rounding, the display's dither —, (b) the signed mean
-// of a block round each pixel read to the residue (`blocks.ts`). A reading of the pixels left says
-// beside its verdict how many differ at all and by how many levels at most: the size of the tail
-// under its bound. The mover's signature (`GhostDressed.signature`) tells where its mark shows at
-// rest: the chart's soundness.
+// boxes — the image's history, its own chart's and the contact shadow's —: against its twin's, the
+// same chart walking the same motion on the same sequences, its mover's mark hidden till the stop;
+// everything but what the past keeps of the mark is drawn alike in both, so the difference is the
+// trail: a pixel the mover left, in motion and after the stop, is the twin's past the images its
+// pass takes to follow a mover (`ghostPasses.ts`); once the pass's forgetting images after the
+// stop have passed, every pixel is, by region (`wake.ts`). The presence law (`presencePlay.ts`), a
+// chart whose pass carries its mover's mark past its boxes — the bounce, a shadow's filtered tail,
+// the reflections' cards, every pass at once —: against a world that always stood at the pose the
+// moved one shows, on the pixels round which that world is smooth (`smoothOf`) — the left pixels
+// by age, the room it never covered, every pixel by region from the forgetting images on. Both
+// read a trail as what a pixel shares with its neighbours (`tolerance.ts`): (a) each pixel, each
+// channel, to the histories' residue and what is its own — the store's rounding, the display's
+// dither —, (b) the signed mean of a block round each pixel read to the residue (`blocks.ts`). A
+// reading of the pixels left says beside its verdict how many differ at all and by how many levels
+// at most: the size of the tail under its bound. The mover's signature (`GhostDressed.signature`)
+// tells where its mark shows at rest: the chart's soundness.
 import type { Vec3 } from '../../../bench/kit/charts/chart.ts'
 import { channelDifference } from '../../kit/device/differingPixels.ts'
 import { blocksOf, type Blocks } from './blocks.ts'

@@ -1,12 +1,13 @@
 // A rough reflection leaves no trail (#1598), on its chart (`bench/kit/charts/rough-reflection.ts`,
 // the world of `reflection.ts`): a glowing blue block glides and stops over brushed metal of
-// roughness 0.3, its reflection blurred, the temporal resolve off; beside it its twin, whose block
-// is a grey till the stop, on the same sequences (`ghostPlay.ts`). The same law as the mirror's
-// (`mirror-reflection.gpu.ts`), on a lobe whose history is held to the neighbourhood's centre ± its
-// extent and whose rays are noisy: no pixel the blurred reflection left differs from the twin's by
-// more than the two histories' residue, and from `imagesToForget` of the setting's images after the
-// stop on, the image is the twin's to the two histories' residue (`ghostPasses.ts`; `ghostProof.ts`
-// asserts).
+// roughness 0.3, its reflection blurred, the temporal resolve off. The same law as the mirror's,
+// the presence law (`mirror-reflection.gpu.ts`), on a lobe whose history is held to the
+// neighbourhood's centre ± its extent and whose rays are noisy: no pixel the blurred reflection left
+// differs from a world that always stood there but by the two histories' residue and the display's
+// dither, and none over a block by its mean past the residue — a pixel's own noise averages out
+// over a block, a reflection left behind does not —; from `imagesToForget` of the setting's images
+// after the stop on, every pixel is the rest's to that tolerance (`ghostPasses.ts`, `tolerance.ts`;
+// `ghostProof.ts` asserts).
 //
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/rough-reflection.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/rough-reflection.gpu.ts

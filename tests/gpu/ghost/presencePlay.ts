@@ -1,18 +1,20 @@
-// THE PRESENCE LAW (#1598), a chart whose pass carries its mover past its boxes
-// (`PassLaw.spreads`), whatever carries its mark: the screen probes' bounce (the indirect light's
-// red box), every pass at once (the car's, its mark its presence in each). Such a mover rightly
-// reaches the room far past its boxes — the light it bounces, the sky it hides —, which a twin
+// THE PRESENCE LAW (#1598), a chart whose pass carries its mover's mark past its boxes
+// (`PassLaw.spreads`), whatever carries it: the screen probes' bounce (the indirect light's red
+// box, the colour bounce's movers), the shadow maps' filtered tail (the shadow cache's block), the
+// reflections' cards (the mirror's and the rough metal's block), every pass at once (the car's,
+// its mark its presence in each). Such a mover rightly reaches past its boxes — the light it
+// bounces, the sky it hides, its shadow's tail, its light in the cards —, which a twin
 // whose mark is hidden has none of, and a twin that shows its mark at the stop builds its cards and
 // fields then and restarts its noise clock, parting from the moved world: no twin holds it (the
 // twin law, `ghostPlay.ts`, reads a pass that keeps its mover inside its boxes). The owner's law of
 // light behind a mover: its light and shade follow it as a rough shape of it, nothing stays where
 // it was, nothing comes and goes like smoke. So the image a moved world shows at a pose is the
 // image of a world that has always stood at that pose, on every smooth surface, to the play's
-// tolerance (`Bounds.tolerance`, `tolerance.ts`): each pixel to the histories' residue, the display's
-// dither — the references drew theirs at other images — and the store's step, the blocks round it to
-// the residue. One moved world, its mark shown, played on the chart's fixed step (`playWalk.ts`); its
-// references, held images of fresh worlds of the chart at the poses it is read at
-// (`references.ts`), taken before it opens. In motion, at each instant read, against the reference
+// tolerance (`Bounds.tolerance`, `tolerance.ts`): each pixel to the histories' residue, the
+// display's dither — the references drew theirs at other images — and the store's step, the blocks
+// round it to the residue. One moved world, its mark shown, played on the chart's fixed step
+// (`playWalk.ts`); its references, held images of fresh worlds of the chart at the poses it is read
+// at (`references.ts`), taken before it opens. In motion, at each instant read, against the reference
 // at the pose it shows: the pixels the mover left, by age, past the tolerance beyond the images its
 // pass takes to follow a mover and the motion blur's streak; and the room it never covered, past
 // the tolerance — smoke, or light lagging far from the mover. After the stop, each image till the

@@ -7,23 +7,29 @@
 // its pass carries the mover past its boxes (`PassLaw.spreads`, `ghostPasses.ts`), whatever carries
 // its mark:
 //
-// - THE TWIN LAW, a pass that keeps the mover within its boxes — the image's history, a shadow map,
-//   a contact shadow, a reflection —: each moved world beside its twin, the same chart walking the
-//   same motion on the same sequences, its mover's mark hidden till the stop (`ghostPlay.ts`). In
-//   motion, at its instants, and after the stop, each image till both hold: every pixel the mover
-//   left is the twin's, past the images its pass takes to follow a mover (`ghostPasses.ts`: none
-//   stated, none) and, in motion, the motion blur's streak, to the two histories' residue under one
-//   display step each (`residueLevels`) — under a step is the engine's own definition of forgotten,
-//   in both worlds; to the bit for a pass that keeps no history —, the reading saying beside it how
-//   many differ at all and by how many levels. From the pass's forgetting images after the stop on:
-//   every pixel, every channel, the twin's, to that residue. The two worlds draw each image from
-//   the same sequences, or the proof fails where they part.
-// - THE PRESENCE LAW, a pass that carries the mover past its boxes — the light it bounces (the
-//   indirect light's), its presence in every pass (the car's) —: no twin, which would carry none of
-//   it, one moved world against worlds that always stood at the poses it shows (`presencePlay.ts`,
-//   `references.ts`), on the pixels round which they are smooth, to two histories' residue: in
-//   motion the pixels it left past the same images and the room it never covered; after the stop
-//   the pixels it left, and from the forgetting images on every pixel, against the rest's.
+// - THE TWIN LAW, a pass that keeps the mover within its boxes — the image's history, its own
+//   chart's and the contact shadow's it resolves —: each moved world beside its twin, the same
+//   chart walking the same motion on the same sequences, its mover's mark hidden till the stop
+//   (`ghostPlay.ts`). In motion, at its instants, and after the stop, each image till both hold:
+//   every pixel the mover left is the twin's, past the images its pass takes to follow a mover
+//   (`ghostPasses.ts`: none stated, none) and, in motion, the motion blur's streak, to its
+//   tolerance (`tolerance.ts`): each pixel, each channel, to the two histories' residue under one
+//   display step each (`residueLevels`) — under a step is the engine's own definition of
+//   forgotten, in both worlds; to the bit for a pass that keeps no history — and one step of the
+//   store the history rounds it into, its own; the block round each pixel, by its mean, to the
+//   residue — the reading saying beside it how many differ at all and by how many levels. From the
+//   pass's forgetting images after the stop on: every pixel, every channel, the twin's, to that
+//   tolerance. The two worlds draw each image from the same sequences, or the proof fails where
+//   they part.
+// - THE PRESENCE LAW, a pass that carries the mover's mark past its boxes — the light it bounces
+//   (the indirect light's, the colour bounce's), the tail its filters spread a shadow by (the
+//   shadow cache's), the cards a reflection's rays read (the mirror's, the rough metal's), its
+//   presence in every pass (the car's) —: no twin, which would carry none of it, one moved world
+//   against worlds that always stood at the poses it shows (`presencePlay.ts`, `references.ts`),
+//   on the pixels round which they are smooth, to the same tolerance, the display's dither besides,
+//   which a reference draws at an image of its own: in motion the pixels it left past the same
+//   images and the room it never covered; after the stop the pixels it left, and from the
+//   forgetting images on every pixel, against the rest's.
 //
 // The chart is sound: its mark's signature shows where it rests (`signatureShown`, `showsAt`); its
 // motion sweeps a wake; every world holds, and not before its pass forgot the motion: a view held
