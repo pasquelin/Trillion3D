@@ -35,14 +35,9 @@ export function followHistory(
 export const DISPLAY_STEPS = 256
 const LOG_DISPLAY_STEPS = Math.log(DISPLAY_STEPS)
 
-/** The share of what a history of `most` frames held `images` images ago that it still holds: an
- *  exponential average of `most + 1` frames (`accumulationShare`) keeps `most / (most + 1)` of it at
- *  each image. */
-export const keptShare = (most: number, images: number) => (most / (most + 1)) ** images
-
 /**
- * The images a history of `most` frames takes to forget a change to what a display tells apart: it keeps the share
- * `most / (most + 1)` of what it held at each image (`keptShare`), so after `most` images it still holds more than a
+ * The images a history of `most` frames takes to forget a change to what a display tells apart: an exponential average of `most + 1`
+ * frames (`accumulationShare`) keeps the share `most / (most + 1)` of what it held at each image, so after `most` images it still holds more than a
  * third of the old light — a view held there shows the old light's residue, which two worlds that reached the same
  * view by other histories do not share — and it is under one display step of the range (`DISPLAY_STEPS`) after this
  * many.
