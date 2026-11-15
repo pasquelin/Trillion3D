@@ -24,7 +24,7 @@ import {
 import { rayFogReadOf } from '../../reflections/rayFog.ts'
 import { screenTraceable } from '../../reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../surfaceCache/frame.ts'
-import { sceneRaysOf } from '../../surfaceCache/lighting/surfaceLighting.ts'
+import { sceneRaysOf, type SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { MarkProbes } from '../pool/pool.ts'
 import { lightingPhase } from '../../surfaceCache/lighting/phase.ts'
 import { bounceHitLightingOf } from '../../../frame/render/bounceHitLighting.ts'
@@ -333,6 +333,22 @@ function writeImageParameters(
   })
 }
 
+/** The movers' clusters the traced stage reads past its rays' reach over the scene trace `rays`, listed where a pose moved since the last drawn
+ *  frame (`movers.ts`). */
+const moversOf = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  groups: ScreenProbeGroups,
+  state: Pick<ScreenProbeView, 'resources'>,
+  rays: SceneRays,
+) =>
+  groups.cast.movers(
+    device,
+    state.resources.movers,
+    rays.sceneTrace,
+    !!rt.run.gpuSelection?.posesMoving,
+  )
+
 /**
  * The scene stage that casts the rays the screen left through the scene's triangles, or none where this image marches them through the
  * global distance field: the level casts probes with scene traces and `screenProbeHardwareRayTracing` on, the lighting made the scene
@@ -367,13 +383,7 @@ function tracedSceneOf(
     light,
     groups.cast.hitLit,
   )
-  // The movers' clusters the stage traces its rays through past their reach, listed where a pose moved since the last drawn frame (`movers.ts`).
-  const movers = groups.cast.movers(
-    device,
-    state.resources.movers,
-    rays.sceneTrace,
-    !!rt.run.gpuSelection?.posesMoving,
-  )
+  const movers = moversOf(rt, device, groups, state, rays)
   if (lit)
     return {
       rays,
