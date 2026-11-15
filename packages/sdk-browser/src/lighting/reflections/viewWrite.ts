@@ -59,8 +59,9 @@ export type ReflectionFrame = {
    *  (`layersOwnMotion`; `ReflectionView.temporal.w`'s fourth bit, which the accumulation tells the front surface's stillness by,
    *  pixel by pixel, `frontStillAt`): none when absent. */
   layersOwn?: boolean
-  /** Whether the movers' list holds this image's movers, made before the accumulation reads it (`moverListRun`; `ReflectionView.temporal.w`'s
-   *  fifth bit, by which the accumulation tells the light a mover left, `temporalMoverLeft`): none when absent, and nothing of it is read. */
+  /** Whether the movers' list holds this image's movers, made before the trace reads it (`moverListRun`; `ReflectionView.temporal.w`'s fifth
+   *  bit, `reflectionMoversListed`, by which the meshes' fields stage tells a mover's light and the accumulation the light a mover left,
+   *  `temporalMoverLeft`): none when absent, and nothing of it is read. */
   moversListed?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]

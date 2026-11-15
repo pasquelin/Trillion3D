@@ -1,13 +1,15 @@
 // Whether a fresh texel's light is that of a surface that moves by itself, run in JavaScript by `shaderRun`: the screen's answer to a
 // ray tells it where the surface it met moves (`reflectionSeenAnswer`, `reflectionAnswerMoves`), the texel carries it in the blue
 // half's sign bit, which no light sets (`freshPack`, `freshMoves`, `texelRadiance`), and the resolve tells a pixel so wherever a texel
-// it weighs is a mover's — the light it borrows from its neighbours' rays included, though the hit it hands on is one texel's alone.
+// it weighs is a mover's — the light it borrows from its neighbours' rays included, though the hit it hands on is one texel's alone; a
+// point a ray met in the box a placement that moved stands in is a mover's (`reflectionMoverHolds`), what no lit image tells.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { reflectionSeenWgsl } from './seen.ts'
+import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL } from './resolveWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 
@@ -169,4 +171,26 @@ test('a rough pixel whose light a reconstruction’s neighbour lends from a move
     false,
     'the mover’s neighbour weighs nothing',
   )
+})
+
+test('a point a ray met in the box a placement that moved stands in now is a mover’s, on an image the movers’ list holds; none past it, nor where no list was made, which reads none of it', () => {
+  const reads: number[] = []
+  const holds = (word: number, H: number[]) =>
+    shaderRun<{ reflectionMoverHolds: (H: number[]) => boolean }>(
+      wgslModule(REFLECTION_MOVERS_WGSL),
+      ['reflectionMoverHolds'],
+      {
+        reflectionView: { temporal: [0, 0, 0, word] },
+        // The second cluster alone held, its box from (-1, 0, 4) to (1, 2, 6).
+        moverList: { held: [2, 0, 0, 0] },
+        moverLow: (c: number) => (reads.push(c), [-1, 0, 4]),
+        moverHigh: (c: number) => (reads.push(c), [1, 2, 6]),
+      },
+    ).reflectionMoverHolds(H)
+  assert.equal(holds(16, [0, 1, 5]), true, 'in the box')
+  assert.deepEqual([...new Set(reads)], [1], 'the cluster held alone')
+  assert.equal(holds(16, [0, 1, 7]), false, 'past it')
+  reads.length = 0
+  assert.equal(holds(0, [0, 1, 5]), false, 'no list this image')
+  assert.deepEqual(reads, [], 'none of it read')
 })

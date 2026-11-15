@@ -9,6 +9,7 @@ import { spCompact, type SceneCompaction } from '../../bounce/screen/traceWgsl.t
 import { REFLECTION_SIDE } from '../constants.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../constantsWgsl.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from './traceBindings.ts'
+import { REFLECTION_MOVERS_WGSL } from '../moversWgsl.ts'
 
 /** The word a ray's entry in the list of the rays the screen missed takes once the meshes' fields stage answered it whole: the scene stage leaves it. It is a
  *  pattern no distance has (a NaN). */
@@ -145,7 +146,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
    var lit=surface.radiance;
    if(!surface.valid){lit=reflectionUncardedLight(face);}
    let radiance=reflectionClampRay(reflectionFogged(lit,own.P,R*(bias+left))+reflectionSkylightLeak(vec3f(0.0)));
-   textureStore(traceOut,vec2i(g),freshPack(radiance,bias+left,false));
+   textureStore(traceOut,vec2i(g),freshPack(radiance,bias+left,reflectionMoverHolds(own.P+R*(bias+left))));
    pendingMesh.entries[slot]=vec2u(entry.x,${REFLECTION_MESH_ANSWERED});
    return;
   }
@@ -160,7 +161,8 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  * not past the longest ray, the surface expanded by the largest distance read (`expandByTime` false). Past that a ray goes on for a hit while it stands in the global field's band over its
  * surface (`reflectionFieldBand`, `reflectionMeshReach`): there the field, its voxels coarser than the gap under what stands on the surface, holds the two as one, and its march slides through
  * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card
- * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray. The hit fades out with the pixel's distance from the
+ * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray; that light is a mover's where the hit
+ * lies in the box a placement that moved stands in (`reflectionMoverHolds`, `../moversWgsl.ts`): no lit image tells this stage the surface's motion. The hit fades out with the pixel's distance from the
  * camera (a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
  * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the
  * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest a ray traces the meshes — never past it for a ray that met none in the band,
@@ -182,6 +184,7 @@ const traceBlock = () =>
       FLAT_INDEX_WGSL,
       interleavedGradientNoise,
       REFLECTION_CONSTANTS_WGSL,
+      REFLECTION_MOVERS_WGSL,
     ],
     MESH_REACH_TEXT + TRACE_MESHES_TEXT,
   )
