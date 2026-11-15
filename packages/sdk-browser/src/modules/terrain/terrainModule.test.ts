@@ -299,6 +299,25 @@ test('its grass part switched alone releases and grows the grass alone; the modu
   assert.equal(steps.size, 0)
 })
 
+test('a grass whose terrain or node ends while it is released is never grown again', () => {
+  const { world, modules, steps } = moduleWorld()
+  const variety = { model: loadedModel(meshLinks(1)).loaded, density: 25, endCullDistance: 10 }
+  const land = createTerrain(world, OPTIONS)
+  written(land)
+  const ended = createGrass(world, land, { layer: 'grass', varieties: [variety] })
+  const other = createTerrain(world, OPTIONS)
+  written(other)
+  const destroyed = createGrass(world, other, { layer: 'grass', varieties: [variety] })
+  modules.page.set('terrain', { grass: false })
+  land.dispose()
+  destroyed.node.destroy()
+  assert.equal(ended.node._alive, false, 'its terrain disposed: its node went with it')
+  modules.page.set('terrain', true)
+  assert.equal(steps.size, 2, "the other terrain's step and its budget: no grass grows again")
+  other.dispose()
+  assert.equal(steps.size, 0)
+})
+
 test('a saved scene read while it is off fetches nothing, is written back as read, and is built at its start', async (t) => {
   const source = moduleWorld()
   const land = createTerrain(source.world, OPTIONS)

@@ -250,6 +250,8 @@ export class Terrain extends Group {
   /** Every component let go, its frames no longer followed, its world's terrains forgetting it. */
   #leave() {
     const state = stateOf(this)
+    // What grows on it ends with it, whether its module runs or not.
+    for (const grass of [...state.grasses]) grass.dispose()
     releaseTerrain(state)
     state.forget?.()
     state.forget = null
