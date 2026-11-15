@@ -1,5 +1,5 @@
 import type { TexturePool } from '../../geometry/residency/memoryBudgets.ts'
-import type { RootSlots } from '../../geometry/pages/pool/placement.ts'
+import { poolBytes, type RootSlots } from '../../geometry/pages/pool/placement.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 
 /**
@@ -159,7 +159,7 @@ export function geometryPoolFor(options: {
   const held = (n: number) =>
     homeBytes !== undefined && n >= uniquePages
       ? homeBytes
-      : (n - roots.slots) * pageBytes + rootBytes
+      : poolBytes(pageBytes, n, undefined, roots)
   const deviceBytes = storageBufferCap(limits)
   const deviceSlots =
     deviceBytes < rootBytes ? 0 : roots.slots + Math.floor((deviceBytes - rootBytes) / pageBytes)
@@ -188,7 +188,7 @@ export function geometryRoomBytes(
   limits?: Parameters<typeof storageBufferCap>[0],
 ) {
   const { budgetSlots, roots, pageBytes } = pool
-  const slotted = (budgetSlots - roots.slots) * pageBytes + roots.slots * roots.bytes
+  const slotted = poolBytes(pageBytes, budgetSlots, undefined, roots)
   return Math.max(pool.allocatedBytes, Math.min(slotted, storageBufferCap(limits)))
 }
 
