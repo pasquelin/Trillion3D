@@ -18,7 +18,7 @@ import { SOURCE_VALUES, terrainFrame, type TerrainSources } from './frame.ts'
 import type { SourceRecord } from '../../geometry/partition/sourceFeed.ts'
 import { shapePose } from '../../geometry/partition/sourcePose.ts'
 import type { StreamingSourceShapeValues } from '../../../../sdk-core/src/contracts/streamingSourceOptions.ts'
-import { Terrain, stateOf, type TerrainOptions } from './terrain.ts'
+import { Terrain, releaseTerrain, stateOf, type TerrainOptions } from './terrain.ts'
 import type { TerrainView } from './state.ts'
 import { writeSaved } from './saved.ts'
 import type { SavedTerrain } from '../../session/saved/format.ts'
@@ -145,31 +145,52 @@ function dropClock(world: World, held: TerrainBudget) {
   clocks.delete(world)
 }
 
-/**
- * A terrain of `options` in `world`: added to its scene, its levels and its streaming followed at
- * each frame the world draws — before the frame, its levels from every view it draws, its
- * components streamed by the world's streaming sources (`readSources`, `frame.ts`), its builds in
- * the world's terrain budget (`terrainBudget`); still views and sources cost a comparison each.
- * `terrain.dispose()` lets it go.
- */
-export function createTerrain(world: World, options: TerrainOptions) {
-  const terrain = new Terrain(options, (mesh) => drawnFromIn(world, mesh))
+/** `terrain` bound to `world`: its levels and its streaming followed at each frame the world
+ *  draws — before the frame, its levels from every view it draws, its components streamed by the
+ *  world's streaming sources (`readSources`, `frame.ts`), its builds in the world's terrain budget
+ *  (`terrainBudget`); still views and sources cost a comparison each. Its components are chosen
+ *  again at the next frame; `detach` lets the world go (`releaseTerrain`). */
+function bind(world: World, terrain: Terrain) {
   const views: HeldView[] = []
   const sources = { views: true, points: new Float64Array(0), count: 0 }
   const held = terrainBudget(world)
+  const state = stateOf(terrain)
   const stop = world.beforeFrame(() => {
-    const state = stateOf(terrain)
     held.clock.resume()
     terrainFrame(state, readViews(world, views), readSources(world, sources), held.clock)
     held.clock.pause()
     // A build left, or a level waiting on its hand-over, asks the frame that goes on with it.
     if (state.pending) world.invalidate()
   })
-  stateOf(terrain).clock = held.clock
-  stateOf(terrain).detach = () => {
+  state.clock = held.clock
+  state.detach = () => {
     stop()
     dropClock(world, held)
   }
+  state.pending = true
+}
+
+/**
+ * A terrain of `options` in `world`, added to its scene: held among the world's terrains, which its
+ * module builds and releases (`WorldTerrains`), and bound to the world (`bind`) while the module
+ * runs — made while it is off, it stands declared until it starts. Released by the module's stop,
+ * every component, mesh, texture, body, frame step and the budget are let go, its samples and what
+ * was written into them kept: built again at its start, it loads its components again, levels and
+ * collision as they were. A world with no modules (a stand-in) binds it for good.
+ * `terrain.dispose()` lets it go, and its world's terrains forget it.
+ */
+export function createTerrain(world: World, options: TerrainOptions) {
+  const terrain = new Terrain(options, (mesh) => drawnFromIn(world, mesh))
+  const terrains = worldPartsOf(world)?.modules?.terrains
+  if (terrains)
+    stateOf(terrain).forget = terrains.hold({
+      build() {
+        bind(world, terrain)
+        world.invalidate()
+      },
+      release: () => releaseTerrain(stateOf(terrain)),
+    })
+  if (!terrains || terrains.on) bind(world, terrain)
   world.scene.add(terrain)
   world.invalidate()
   return terrain

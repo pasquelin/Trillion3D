@@ -1,3 +1,4 @@
+import { moduleOff } from '../../../sdk-core/src/contracts/errorCodes.ts'
 import { families } from '../session/host/families.ts'
 import type { World } from '../session/world/world.ts'
 import type { Terrain as TerrainNode, TerrainOptions } from '../modules/terrain/engine.ts'
@@ -6,9 +7,18 @@ import type {
   TerrainGrassOptions,
 } from '../modules/terrain/grass/engine.ts'
 
+/** Refuses `call` while `world`'s terrain module is off, or, `grass` asked, its part `grass`
+ *  (`MODULE_OFF`): before the family is asked, so an off module fetches nothing. */
+function refuseOff(world: World, call: string, grass = false) {
+  const { enabled, parts } = world.modules.state('terrain')
+  if (!enabled) throw moduleOff(call, 'terrain')
+  if (grass && parts.grass === false) throw moduleOff(call, 'terrain', 'grass')
+}
+
 /**
- * The `terrain` family: the reference's landscape. Its code is a chunk of its own, fetched by the
- * first `create` (`../session/host/families.ts`): a page that makes no terrain downloads none of it.
+ * The `terrain` family: the reference's landscape, the terrain module's page word (`world.modules`,
+ * `'terrain'`, on by default). Its code is a chunk of its own, fetched by the first `create`
+ * (`../session/host/families.ts`): a page that makes no terrain downloads none of it.
  */
 export const terrain = {
   /**
@@ -16,13 +26,15 @@ export const terrain = {
    * drawn at the level of detail its screen size asks and stitched to its neighbours, loaded and let
    * go by distance; written in place by region (`Terrain`). Resolves once its code has arrived.
    * A grain other than 16, 32, 64, 128 or 256 is refused (`TERRAIN_GRAIN`), any other bad shape too
-   * (`INVALID_TERRAIN`).
+   * (`INVALID_TERRAIN`); the terrain module off, the call is refused before its code is fetched
+   * (`MODULE_OFF`).
    * @param world - The world it is drawn in.
    * @param options - Its components, grain, quad, heights, material and loading range.
    * @example const land = await terrain.create(world, { components: [8, 8], grain: 256, quad: 1 })
    * land.writeHeights({ x: 100, z: 100, width: 3, depth: 1 }, [2, 2.5, 2])
    */
   async create(world: World, options: TerrainOptions): Promise<TerrainNode> {
+    refuseOff(world, 'A terrain')
     return (await families.terrain.load()).createTerrain(world, options)
   },
   /**
@@ -31,7 +43,8 @@ export const terrain = {
    * where the layer's weight is not below a number drawn, set on the surface, scaled, turned and
    * aligned; grown near the views' eyes and let go far from them, again where the terrain is
    * written, anew at a new `world.foliage.grassDensityScale` (`TerrainGrass`). Its code is a chunk
-   * of its own, fetched by the first call. Refused by name (`INVALID_GRASS`).
+   * of its own, fetched by the first call. Refused by name (`INVALID_GRASS`); the terrain module or
+   * its part `grass` off, refused before its code is fetched (`MODULE_OFF`).
    * @param world - The world `land` stands in.
    * @param land - The terrain it grows on (`terrain.create`).
    * @param options - Its layer and varieties.
@@ -41,6 +54,7 @@ export const terrain = {
    * })
    */
   async grass(world: World, land: TerrainNode, options: TerrainGrassOptions): Promise<GrassNode> {
+    refuseOff(world, 'Terrain grass', true)
     return (await families.terrainGrass.load()).createGrass(world, land, options)
   },
 }

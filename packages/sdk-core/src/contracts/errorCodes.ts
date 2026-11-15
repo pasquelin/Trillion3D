@@ -88,7 +88,7 @@ const ENGINE_ERROR_CODES = [
     'INVALID_REFERENCE',
     'CAPTURE_SIZE',
   ],
-  ['INVALID_MODULE_OPTION', 'MODULE_MISSING'],
+  ['INVALID_MODULE_OPTION', 'MODULE_MISSING', 'MODULE_OFF'],
   ['INVALID_FIXED_TIME_STEP', 'SEQUENCES_NOT_FIXED'],
   ['INVALID_SEQUENCE'],
   ['PARTICLE_BURST'],
@@ -155,4 +155,20 @@ export function engineErrorOf(
         (typeof said === 'string' ? said : typeof code === 'string' ? code : textOf(cause)))
   const named = known ?? (!engine && isCode(words) ? words : fallback)
   return new EngineError(named, `${message}: ${words}`, { cause })
+}
+
+/**
+ * The refusal of `call`, which needs module `module` — its part `part` when one is named — while it
+ * is off (`MODULE_OFF`): refused before any of its code is asked, naming the module and the word
+ * that switches it on (`world.modules.set`), as the physics' own refusal names its switch
+ * (`PHYSICS_OFF`).
+ */
+export function moduleOff(call: string, module: string, part?: string) {
+  const what = part ? `the ${module} module's part ${part}` : `the ${module} module`
+  const on = part ? `{ ${part}: true }` : 'true'
+  return new EngineError(
+    'MODULE_OFF',
+    `${call} asks ${what}: turn it on first (world.modules.set('${module}', ${on})).`,
+    part ? { module, part } : { module },
+  )
 }
