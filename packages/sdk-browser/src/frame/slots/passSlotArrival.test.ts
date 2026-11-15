@@ -1,9 +1,10 @@
 // T3, the ambient occlusion's code arriving in a session (`./run.ts`, `askPassSlots`), its family served
 // by the test behind a gate: a session that wants it from its opening ends its preparation once the
-// code arrived, its first images drawn with it; a view that comes to want it later is held, showing the
-// image before, never drawn without it, until the code arrives, then draws it; a view that never wants
-// it runs its frames and never loads it. The frames wait on the compile ledger of the session's own
-// handle of the device (`claimGpuDevice`), the one its frame gate reads: what a test reads too.
+// code arrived, its first images drawn with it; a view that comes to want it later draws on without it,
+// no frame held, and draws it the frame after the code arrived; a code refused keeps the view drawing,
+// the refusal told once; a view that never wants it runs its frames and never loads it. What waits is
+// read on the compile ledger of the session's own handle of the device (`claimGpuDevice`), the one
+// its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
@@ -44,7 +45,15 @@ function litSession() {
   const occlusionPasses = () =>
     gpu.commands.filter((command) => command.includes('ambient occlusion')).length
   const waitedFor = () => heldCompiles(rt.gpu.device)
-  return { backend, occlusionPasses, waitedFor, close: () => disposeQuadRun(backend, fixture) }
+  // The images composed: one an image drawn (`Trillion3D HDR composition`).
+  const drawnImages = () => gpu.commands.filter((command) => command.includes('composition')).length
+  return {
+    backend,
+    occlusionPasses,
+    drawnImages,
+    waitedFor,
+    close: () => disposeQuadRun(backend, fixture),
+  }
 }
 
 /** `count` images drawn and flushed, the camera sliding along X: none of them a still view's. */
@@ -80,7 +89,7 @@ test('a session that wants the occlusion ends its preparation once its code arri
   }
 })
 
-test('a view that comes to want the occlusion is held until its code arrives, then draws it', async () => {
+test('a view that comes to want the occlusion draws on without it, never held, and draws it once its code arrived', async () => {
   const served = servedOcclusion(() => import('../../lighting/ao/aoCode.ts'))
   const session = litSession()
   try {
@@ -90,14 +99,38 @@ test('a view that comes to want the occlusion is held until its code arrives, th
     await draw(session.backend, 2)
     assert.equal(served.tries(), 0)
     session.backend.setDiagnostic('beauty')
-    session.backend.render(cameraAt(0.1, 5))
-    assert.equal(session.backend.metrics().frameVerdict, 'heldOnAnswer')
-    assert.ok(session.waitedFor().includes('ambientOcclusion code'))
-    assert.equal(session.occlusionPasses(), 0, 'never drawn without its code')
+    await draw(session.backend, 2)
+    assert.equal(session.waitedFor().includes('ambientOcclusion code'), false, 'no frame waits')
+    assert.equal(session.occlusionPasses(), 0, 'drawn without it while it is on its way')
     served.open()
     await served.demand.load()
     await draw(session.backend, 3)
     assert.ok(session.occlusionPasses() > 0, 'drawn once the code arrived')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a code refused keeps the view drawing without it, the refusal told once', async () => {
+  // Every load of the first round refused (`HTTP_ATTEMPTS`): the next round waits out the family's
+  // pause (`RETRY_AFTER_CAP_MS`), past the frames below.
+  const served = servedOcclusion(() => import('../../lighting/ao/aoCode.ts'), 2)
+  served.open()
+  const session = litSession()
+  try {
+    session.backend.setDiagnostic('clusters')
+    await session.backend.prepare()
+    session.backend.setDiagnostic('beauty')
+    await draw(session.backend, 2)
+    await served.demand.settled()
+    const before = session.drawnImages()
+    await draw(session.backend, 3)
+    assert.equal(served.demand.arrived, false)
+    assert.equal(served.refusals(), 1, 'told once, not at each frame')
+    assert.equal(session.waitedFor().includes('ambientOcclusion code'), false, 'no frame waits')
+    assert.equal(session.occlusionPasses(), 0)
+    assert.ok(session.drawnImages() > before, 'the view draws on after the refusal')
   } finally {
     session.close()
     served.restore()

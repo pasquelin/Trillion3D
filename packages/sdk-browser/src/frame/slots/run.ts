@@ -1,9 +1,12 @@
 // THE RENDERER'S ONE READER OF THE PASS SLOTS (`./table.ts`): a row's code once its family arrived,
-// encoded at its points; the fetch of the code an image wants, its frames held on the compile ledger
-// until it arrives; and what the frame reads of a row — its lit program's resources, its history's
-// convergence, its metric — as today's code gives it, or as an image that drew none while it is absent.
+// encoded at its points; the fetch of the code an image wants — waited for by the preparation and by
+// a capture, which know it ahead; never by a frame after the preparation, which draws on without the
+// row and takes it the frame after it arrived —; and what the frame reads of a row — its lit
+// program's resources, its history's convergence, its metric — as its code gives it, or as an image
+// that drew none while it is absent.
 import { families } from '../../session/host/families.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
@@ -34,7 +37,7 @@ const passFrame = frameRecord({} as PassFrame)
 
 /** The passes of the rows standing at `point`, in the table's order, whose code arrived: each
  *  encoded where the renderer called it before it moved. A row whose code is absent draws nothing:
- *  an image that wants it was held until it arrived (`askPassSlots`). */
+ *  the image is drawn without it while it is on its way (`askPassSlots`). */
 export function encodePoint(
   rt: WebgpuPagesRuntime,
   point: PassPoint,
@@ -53,21 +56,59 @@ export function encodePoint(
   }
 }
 
+/** The round each runtime was told of, by the row's rank: one telling an arrival, however often a
+ *  frame asks it. */
+const told = new WeakMap<WebgpuPagesRuntime, (Promise<void> | undefined)[]>()
+
+/** `rt` told once `round`, the code of the row of rank `at` on its way, ended with the code arrived:
+ *  its resources move, so a view at rest draws again, the row taken in (`CAUSE.programLanded`). */
+function tellArrival(rt: WebgpuPagesRuntime, at: number, round: Promise<void>) {
+  let rounds = told.get(rt)
+  if (!rounds) told.set(rt, (rounds = []))
+  if (rounds[at] === round) return
+  rounds[at] = round
+  const family = families[PASS_SLOTS[at].family]
+  round.then(() => {
+    if (family.arrived) rt.run.gate.resourcesChanged(CAUSE.programLanded)
+  })
+}
+
 /**
  * The code of each row the image wants (`PassSlot.wanted`) and that has not arrived, asked: its
- * family fetched, the round in flight tracked on the compile ledger as one the frames wait for
- * (`track`, held), so the frame is held showing the image before, and prepare's end waits for it,
- * as for a program compiling. A round that failed settles, and the next entry asks a new one: frames
- * stay held, never drawn without the code. The last ask of a frame's entry (`askFramePipelines`).
+ * family fetched. At the preparation (`preparing`), what the world's options want is known ahead:
+ * the round is tracked on the compile ledger as one the frames wait for (`track`, held), and
+ * prepare's end waits for it, as for a program its first image binds; a round refused settles, the
+ * refusal told on the world's error channel, and the first image is drawn without the row. After the
+ * preparation no frame waits for a code: the image draws on without the row, and the round's
+ * arrival moves the view's resources (`tellArrival`), so the frame after it takes the row in; a
+ * round refused is told once, and the next entry's ask starts the family's next round, which waits
+ * out the family's own pause first (`onDemand.ts`). The last ask of a frame's entry
+ * (`askFramePipelines`).
  */
-export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice) {
+export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
   for (let at = 0; at < PASS_SLOTS.length; at++) {
     const slot = PASS_SLOTS[at]
     const family = families[slot.family]
     if (family.arrived || !slot.wanted(rt)) continue
     family.get()
-    track(device, family.settled(), true, CODE_LABELS[at])
+    if (preparing) track(device, family.settled(), true, CODE_LABELS[at])
+    else tellArrival(rt, at, family.settled())
   }
+}
+
+/** The code of each row the active view wants, asked, and what settles once every round asked has
+ *  ended — the code arrived or refused —; none where none is on its way. What a capture waits for
+ *  before its first image: it knows its view at its call, and draws its images with the rows its
+ *  view wants, or, a code refused for good, without them once the refusal is told. */
+export function passSlotsArrived(rt: WebgpuPagesRuntime) {
+  let rounds: Promise<void>[] | undefined
+  for (const slot of PASS_SLOTS) {
+    const family = families[slot.family]
+    if (family.arrived || !slot.wanted(rt)) continue
+    family.get()
+    ;(rounds ??= []).push(family.settled())
+  }
+  return rounds && Promise.all(rounds)
 }
 
 /** The lit program's resources the rows fill (`PassSlot.fills`): each none, then filled by the

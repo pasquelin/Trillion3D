@@ -1,7 +1,8 @@
 // The pass slots' runner (`./run.ts`) over the occlusion's row, its family served by the test: while
 // the code is absent a frame reads what an image that drew none leaves — no resource, no settling, the
-// metric of a view that draws none, no pass —; once it arrived every read is its code's; and an image that wants the code
-// asks it, its frames held on the compile ledger until it arrives, a refused round asked again.
+// metric of a view that draws none, no pass —; once it arrived every read is its code's; an image that
+// wants the code asks it, the preparation waiting for it on the compile ledger, a frame after it never,
+// the arrival drawing the view again; a refused round asked again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -15,9 +16,13 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, encodePoint, fillSlotResources, slotMetric, slotsSettling } from './run.ts'
 import { servedOcclusion } from './passSlot.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { PassSlotCode } from './passSlot.ts'
 
 installGpuGlobals()
+
+/** One turn of the event loop. */
+const turn = () => new Promise<void>((done) => setImmediate(done))
 
 /** The bit the occlusion's settling sets, as the frame's table gives it. */
 const BITS = { occlusion: 1 << 5 } as Record<UnsettledReason, number>
@@ -123,45 +128,73 @@ test('a code arrived that holds no reading for the view answers as the row: null
   }
 })
 
-test('an image that wants the code asks it and is held until it arrives; one that wants none asks nothing', async () => {
+test('at the preparation, an image that wants the code asks it and waits for it; one that wants none asks nothing', async () => {
   const { device } = fakeDevice()
   const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }))
   try {
-    askPassSlots(runtime(false), device)
+    askPassSlots(runtime(false), device, true)
     assert.equal(pipelinesCompiling(device), false, 'a raw view wants none')
     assert.equal(served.tries(), 0)
-    askPassSlots(runtime(), device)
-    assert.equal(pipelinesCompiling(device), true, 'the frames wait for the code')
+    askPassSlots(runtime(), device, true)
+    assert.equal(pipelinesCompiling(device), true, 'the preparation waits for the code')
     assert.equal(heldCompileLabel(device), 'ambientOcclusion code')
     served.open()
     await served.demand.settled()
-    await new Promise((done) => setImmediate(done))
+    await turn()
     assert.equal(served.demand.arrived, true)
-    assert.equal(pipelinesCompiling(device), false, 'arrived: no frame waits')
-    askPassSlots(runtime(), device)
+    assert.equal(pipelinesCompiling(device), false, 'arrived: nothing waits')
+    askPassSlots(runtime(), device, true)
     assert.equal(pipelinesCompiling(device), false, 'arrived: asked no more')
   } finally {
     served.restore()
   }
 })
 
-test('a refused round lets the frames go, and the next entry asks a new one, held again', async () => {
+/** A runtime whose frame gate hears what moves its resources, into `causes`. */
+const heard = (causes: number[]) =>
+  Object.assign(runtime(), {
+    run: { diagnostic: 'beauty', gate: { resourcesChanged: (cause: number) => causes.push(cause) } },
+  })
+
+test('after the preparation no frame waits for a code: it is asked, and its arrival draws the view again, once', async () => {
+  const { device } = fakeDevice()
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }))
+  const causes: number[] = []
+  const rt = heard(causes)
+  try {
+    askPassSlots(rt, device, false)
+    askPassSlots(rt, device, false)
+    assert.equal(pipelinesCompiling(device), false, 'no frame held on the code')
+    served.open()
+    await served.demand.settled()
+    await turn()
+    assert.equal(served.demand.arrived, true)
+    assert.deepEqual(causes, [CAUSE.programLanded], 'told once, however often asked')
+  } finally {
+    served.restore()
+  }
+})
+
+test('a refused round lets the preparation go, and the next ask starts a new one; after it, a refusal holds nothing and draws nothing again', async () => {
   const { device } = fakeDevice()
   // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held, then moved past the
   // pause a refusal keeps before a new round (`RETRY_AFTER_CAP_MS`).
   const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
   served.open()
   const before = stillClock(1000)
+  const causes: number[] = []
   try {
-    askPassSlots(runtime(), device)
+    askPassSlots(heard(causes), device, false)
     await served.demand.settled()
-    await new Promise((done) => setImmediate(done))
+    await turn()
     assert.equal(served.demand.arrived, false)
-    assert.equal(pipelinesCompiling(device), false, 'the refused round settled')
+    assert.equal(served.refusals(), 1, 'the refusal told once')
+    assert.deepEqual(causes, [], 'a refusal changes no image')
+    assert.equal(pipelinesCompiling(device), false)
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
-      askPassSlots(runtime(), device)
-      assert.equal(pipelinesCompiling(device), true, 'a new round, the frames held again')
+      askPassSlots(runtime(), device, true)
+      assert.equal(pipelinesCompiling(device), true, 'a new round, the preparation waits again')
       await served.demand.settled()
       assert.equal(served.demand.arrived, true)
       assert.equal(served.tries(), 3)

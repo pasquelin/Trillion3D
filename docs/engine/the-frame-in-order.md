@@ -34,15 +34,24 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   they moved, runs the arrived code of the rows at that point in the table's order; the
   `occlusion` point stands after the reflections, before the lighting (`render/preLight.ts`).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
-  row the image wants (`PassSlot.wanted`) and tracks the round on the compile ledger as one the
-  frames wait for: the frame is held showing the image before, prepare's end waits for it, a
-  refused round lets the frames go and the next entry asks a new one. A frame never draws an image
-  without the code it wants; `wanted` is a superset of what the code draws or writes, so an image
-  the code would leave unchanged is never held.
+  row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes). What is
+  known ahead is made ahead, what is not is swapped in, never waited for with a frozen image:
+  - at the preparation, the round is tracked on the compile ledger as one the frames wait for, so
+    the first image waits for the code the world's options want; a round refused settles, the
+    refusal told on the world's error channel, and the first image draws without the row;
+  - after it, no frame waits: the image draws on without the row while its code is on its way, and
+    the code's arrival moves the view's resources (`CAUSE.programLanded`), so a view at rest draws
+    again and the frame after takes the row in. A refused round is told once; the next entry's ask
+    starts the family's next round, which first waits out its pause (`onDemand.ts`).
+- A capture knows its view at its call: `captureAside` asks the rows that view wants before its
+  first image and waits for their rounds (`passSlotsArrived`); a code refused for good is told, and
+  the capture draws without the row.
 - While a code is absent, the lit program's resource a row fills (`fillSlotResources`) is none and
-  its stand-in is bound, its history owes no settling (`slotsSettling`) and its metric reads as the
-  row gives it for a view that draws none (`PassSlot.idleMetric`, `slotMetric`): what an image that
-  drew none of it leaves, so a page reads the same metric whether the code was fetched or not.
+  its stand-in is bound — the lit program does not change, its key reads no row's code: the swap is
+  the bind alone —, its history owes no settling (`slotsSettling`), and its metric is `null` until
+  an image of the view passed the row's point, then as the row reads it for a view that draws none
+  (`PassSlot.idleMetric`, `slotMetric`): one rule whether the code arrived, in this session or
+  another, or not.
 - Shader text another owner's program reads, bind entries and stand-ins stay with that owner, never
   with the row, so no program changes, or waits, for a code being absent. A row's per-view state is
   kept by its code under the view's key (`viewState`, counted by `viewStateBytes`) and released with
