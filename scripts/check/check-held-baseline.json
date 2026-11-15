@@ -104,7 +104,6 @@
   "packages/sdk-browser/src/physics/physicsWorker.ts:results": "The worker's result writer, in the session's own worker, which is terminated at its close: it dies with the worker.",
   "packages/sdk-browser/src/physics/physicsWorker.ts:tuner": "The worker's thread tuner, in the session's own worker, which is terminated at its close: it dies with the worker.",
   "packages/sdk-browser/src/physics/physicsWorker.ts:water": "The physics worker's water: the one declared water spec, replaced or removed by the next `set`, in the worker's heap.",
-  "packages/sdk-browser/src/physics/soft/softVertices.ts:drawing": "Names the soft body's mesh only while drawSoft runs and is set back to null in its finally: nothing outlives the call.",
   "packages/sdk-browser/src/physics/tiles/tilePlace.ts:nestedWalk": "The nested walk of `moversOf`: its list and velocities set before each walk and let go after it, a count beside them.",
   "packages/sdk-browser/src/placement/tree/treeLeaves.ts:copiesKernels": "The copies' leaves kernels, made once for the page: each kernel is held per device weakly (`oncePerDevice`), naming no session.",
   "packages/sdk-browser/src/post/effects/motionBlur/filterWgsl.ts:filterInputs": "One WGSL declaration of each flat form, made once (`once`): text, no session object.",
