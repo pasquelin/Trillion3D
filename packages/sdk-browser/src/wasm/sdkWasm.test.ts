@@ -65,6 +65,42 @@ test('a module the server refuses once is asked again, as every engine file is',
   assert.equal(asked, 2)
 })
 
+test('a module whose file the server failed is read again at the next call', async (t) => {
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', async () =>
+    ++asked <= 2 ? new Response(null, { status: 503 }) : new Response(MODULE),
+  )
+  const { requireSdkWasm } = await fresh()
+  await assert.rejects(
+    requireSdkWasm(),
+    (error: EngineError) => error.code === 'RESOURCE_HTTP_ERROR' && error.details.status === 503,
+  )
+  assert.ok(await requireSdkWasm(), 'the next call reads it again, and instantiates')
+  assert.equal(asked, 3)
+})
+
+test('a read the network failed is kept by no holder: the digest, then the cut, read it again', async (t) => {
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++asked <= 2) throw new TypeError('network down')
+    return new Response(MODULE)
+  })
+  const { requireSdkWasm, sdkWasmIdentity } = await fresh()
+  await assert.rejects(sdkWasmIdentity(), { code: 'RESOURCE_HTTP_ERROR' })
+  assert.ok(await requireSdkWasm(), "the cut's module, its bytes read again")
+  assert.equal(await sdkWasmIdentity(), await sha256Hex(MODULE), 'the digest, of those bytes')
+  assert.equal(asked, 3)
+})
+
+test('a file the server refuses (a 4xx) stays refused: another request would meet it again', async (t) => {
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', async () => (asked++, new Response(null, { status: 404 })))
+  const { requireSdkWasm, sdkWasmIdentity } = await fresh()
+  for (const ask of [requireSdkWasm, requireSdkWasm, sdkWasmIdentity])
+    await assert.rejects(ask(), (error: EngineError) => error.details.status === 404)
+  assert.equal(asked, 1, 'asked once')
+})
+
 test("the module's digest is taken of its bytes, never by instantiating it", async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
   const instantiate = t.mock.method(WebAssembly, 'instantiate')
