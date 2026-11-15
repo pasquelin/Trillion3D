@@ -148,9 +148,10 @@ function frozenState({ enabled, by, parts }: ModuleState): ModuleState {
   })
 }
 
-/** The modules the frame draws: one of them started, updated or stopped asks the lights to be
- *  written again (`createWorldModules`'s `changed`); the physics draws nothing. */
-const DRAWN: ReadonlySet<ModuleName> = new Set(['sky', 'stats'])
+/** Whether the frame draws each module: one drawn started, updated or stopped asks the lights to be
+ *  written again (`createWorldModules`'s `changed`); the physics draws nothing. A module added to
+ *  the table is decided here, or the types refuse it. */
+const DRAWN: Readonly<Record<ModuleName, boolean>> = { sky: true, stats: true, physics: false }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
  *  frozen plain snapshot an editor lists, its switches read from it. */
@@ -224,7 +225,7 @@ export function createWorldModules(host: {
   const write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => {
     manager.set(source, name, value)
     context.panel = host.canvas.parentElement ?? undefined
-    if (manager.apply(context).some((ran) => DRAWN.has(ran))) host.changed()
+    if (manager.apply(context).some((ran) => DRAWN[ran])) host.changed()
   }
   const page = pageWords(manager, write, context)
   return {
