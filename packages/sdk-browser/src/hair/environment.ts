@@ -142,27 +142,9 @@ export function armHairEnvironment(rt: WebgpuPagesRuntime, device: GPUDevice, vi
   if (view.environment) view.environment.ran = view.environment.staticLit = false
   rt.bounce.stage = undefined
   if (!view.visible || !nodes) return
-  const side = hairLightSide(nodes.capacity)
-  const made = ensureSet<ReturnType<typeof allocateEnvironment>, EnvironmentExtra>(
-    view.environment,
-    device,
-    {
-      key: [side],
-      what: 'the environment light of the hair strands',
-      label: `${HAIR_STRANDS_PASS_PREFIX}environment`,
-    },
-    (allocator) => allocateEnvironment(allocator, side),
-    () => ({
-      side,
-      words: wordViews(new ArrayBuffer(HAIR_ENV_PARAM_WORDS * 4)),
-      mode: 'sh',
-      ran: false,
-      staticLit: false,
-      stages: {},
-    }),
-  )
-  if (!made.resources) return
-  const env = (view.environment = made.resources)
+  const env = environmentOf(view, device, hairLightSide(nodes.capacity))
+  if (!env) return
+  view.environment = env
   const sky = inputs.sky
   env.mode = sky && view.voxel.set && inputs.voxel ? sky.integration : 'sh'
   const { u, f } = env.words
@@ -179,13 +161,53 @@ export function armHairEnvironment(rt: WebgpuPagesRuntime, device: GPUDevice, vi
   writeChanged(device, env.params, u, 0, HAIR_ENV_PARAM_WORDS)
   // The stage runs only where the table of the fibre and the cache are there to read.
   if (view.lut && litProbes(rt)?.cache)
-    rt.bounce.stage = env.stages[env.mode] ??= {
-      key: `hair-environment-${env.mode}`,
-      entry: HAIR_ENV_ENTRY,
-      block: hairEnvKernel(env.mode, 'cache'),
-      layout: (gpu) => envLayout(gpu, env.mode),
-      encode: (pass) => dispatchEnvironment(device, pass, view),
-    }
+    rt.bounce.stage = env.stages[env.mode] ??= environmentStage(device, view, env)
+}
+
+/** @internal The view's environment grid of `side` texels: the one it holds where it is for that side — compared in place, its
+ *  making not asked (`makeEnvironment`) —, else made; none where the device has no room. */
+export function environmentOf(view: HairViewGpu, device: GPUDevice, side: number) {
+  const held = view.environment
+  return held && held.key[0] === side ? held : makeEnvironment(view, device, side)
+}
+
+/** The grid `environmentOf` makes. A function of its own: the closures that make it read the arguments, which would put them in a
+ *  context every call made, the call that finds its grid held too. */
+function makeEnvironment(view: HairViewGpu, device: GPUDevice, side: number) {
+  return ensureSet<ReturnType<typeof allocateEnvironment>, EnvironmentExtra>(
+    view.environment,
+    device,
+    {
+      key: [side],
+      what: 'the environment light of the hair strands',
+      label: `${HAIR_STRANDS_PASS_PREFIX}environment`,
+    },
+    (allocator) => allocateEnvironment(allocator, side),
+    () => ({
+      side,
+      words: wordViews(new ArrayBuffer(HAIR_ENV_PARAM_WORDS * 4)),
+      mode: 'sh',
+      ran: false,
+      staticLit: false,
+      stages: {},
+    }),
+  ).resources
+}
+
+/** The screen probes' stage of the integration `env.mode`, made once an integration (`EnvironmentExtra.stages`). A function of
+ *  its own: its closures read the arguments, which would put them — the device and the view — in a context every image made. */
+function environmentStage(
+  device: GPUDevice,
+  view: HairViewGpu,
+  env: HairEnvironment,
+): ScreenProbeStage {
+  return {
+    key: `hair-environment-${env.mode}`,
+    entry: HAIR_ENV_ENTRY,
+    block: hairEnvKernel(env.mode, 'cache'),
+    layout: (gpu) => envLayout(gpu, env.mode),
+    encode: (pass) => dispatchEnvironment(device, pass, view),
+  }
 }
 
 /** The kernel's group 2 over the samples and the table, and the volume the integration traces (made again when one moved). */

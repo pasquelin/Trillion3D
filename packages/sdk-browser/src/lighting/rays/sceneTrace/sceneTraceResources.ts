@@ -117,32 +117,45 @@ const culledTanAngleSq = (angle: number) => Math.tan(Math.min(89.99, angle) * DE
  *  placements one by one does not make the resources again at each. */
 const placementCapacity = (placements: number) => nextPow2(Math.max(placements, 1))
 
+/** A table's shape of nothing yet, every field a number from its making: what `shapeOf` writes into. */
+const blankShape = (): { -readonly [K in keyof TableShape]: TableShape[K] } => ({
+  placements: 0,
+  cells: 0,
+  instances: 0,
+  copies: 0,
+})
+
 /** The table's shape for `placements` placements and the cut's `world`, no smaller than the `kept` one where the cells
  *  are the same: the world's instances only where the file holds the world's record (`RayTracing.world`), copy words for each
  *  placement once the session draws `copies` (kept then). A cut that packs no world DAG this frame says nothing of its cells:
- *  the `kept` room stays, so that a frame without it does not make the resources again, twice. */
+ *  the `kept` room stays, so that a frame without it does not make the resources again, twice. Written into `out` — the one
+ *  a trace is asked for at each image (`askedShape`), a new one by default — and returned. */
 function shapeOf(
   file: RayTracing,
   placements: number,
   world: TracedWorld | undefined,
   kept?: TableShape,
   copies = false,
+  out = blankShape(),
 ): TableShape {
   const states = world?.world ? world.cellStates : undefined
-  const [cells, instances] =
-    file.world === undefined
-      ? [0, 0]
-      : states
-        ? [states.cells, nextPow2(Math.max(states.instances, 1))]
-        : [kept?.cells ?? 0, kept?.instances ?? 0]
+  const none = file.world === undefined
+  const cells = none ? 0 : states ? states.cells : (kept?.cells ?? 0)
+  const instances = none
+    ? 0
+    : states
+      ? nextPow2(Math.max(states.instances, 1))
+      : (kept?.instances ?? 0)
   const room = Math.max(kept?.placements ?? 0, placementCapacity(placements))
-  return {
-    placements: room,
-    cells,
-    instances: kept?.cells === cells ? Math.max(kept.instances, instances) : instances,
-    copies: copies || !!kept?.copies ? room : 0,
-  }
+  out.placements = room
+  out.cells = cells
+  out.instances = kept?.cells === cells ? Math.max(kept.instances, instances) : instances
+  out.copies = copies || !!kept?.copies ? room : 0
+  return out
 }
+
+/** The shape a trace is asked for at each image (`ensureSceneTrace`), written in place: numbers alone, naming nothing. */
+const askedShape = blankShape()
 
 /** The words of the buffers a scene trace of `file` holds for `placements` placements and the cut's `world`: what it is
  *  made at, and what the device must hold of each buffer. */
@@ -678,7 +691,9 @@ export type SceneTrace = ReturnType<typeof makeSceneTrace> & ReturnType<typeof a
  * room for as many — a cut that shrinks keeps the room it had —, else made, `held` given back — where the device's budget
  * leaves room (`ledgerAdmitted`); none where it does not, nor where a buffer of it would not bind whole on the device
  * (`storageBufferCap`), with the reason. The trace is made over `maskHold`, which its owner keeps from one trace to the next and drops itself (`MaskHold.dispose`): the trace never makes one;
- * with the placements' copy words once the session draws `copies` of models' instances (`sceneCopies.ts`).
+ * with the placements' copy words once the session draws `copies` of models' instances (`sceneCopies.ts`). Asked at every image: found
+ * held — the shape asked written in place (`askedShape`) and compared with its key part by part —, it is answered by the record held
+ * for it (`heldTrace`) and its making not asked (`makeTraceSet`).
  */
 export function ensureSceneTrace(
   held: SceneTrace | undefined,
@@ -690,8 +705,42 @@ export function ensureSceneTrace(
   copies = false,
 ): { sceneTrace?: SceneTrace; why?: string } {
   const kept = held?.key[0] === file ? held.shape : undefined,
-    shape = shapeOf(file, placements, world, kept, copies),
-    words = tableWords(file, shape)
+    shape = shapeOf(file, placements, world, kept, copies, askedShape)
+  if (
+    held &&
+    kept &&
+    held.key[1] === shape.placements &&
+    held.key[2] === shape.instances &&
+    held.key[3] === shape.cells &&
+    held.key[4] === shape.copies
+  )
+    return heldTrace(held)
+  // The trace's shape is its own, the one asked written in place at each image.
+  return makeTraceSet(held, device, file, { ...shape }, maskHold)
+}
+
+/** What `ensureSceneTrace` answers for a trace it finds held, made once a trace and let go with it: a call that finds its trace
+ *  allocates nothing. The trace's own answer, as a set's is `heldAnswer`'s, under the trace's name. */
+const heldTraces = new WeakMap<SceneTrace, { readonly sceneTrace: SceneTrace }>()
+
+/** The answer for `held`, found for what is asked (`heldTraces`). */
+function heldTrace(held: SceneTrace) {
+  let answer = heldTraces.get(held)
+  if (!answer) heldTraces.set(held, (answer = { sceneTrace: held }))
+  return answer
+}
+
+/** The trace `ensureSceneTrace` makes for `shape`, or why it is refused, the trace held given back. A function of its own: the
+ *  closures that make it read the arguments, which would put them in a context every call made, the call that finds its trace
+ *  held too. A trace held for that shape and file passed the same checks when it was made: its call never runs them again. */
+function makeTraceSet(
+  held: SceneTrace | undefined,
+  device: GPUDevice,
+  file: RayTracing,
+  shape: TableShape,
+  maskHold: MaskHold,
+): { sceneTrace?: SceneTrace; why?: string } {
+  const words = tableWords(file, shape)
   // An actor's cell word is read at its cell in an instance's row of `shape.cells` words, unchecked by the trace: a file
   // whose actors name a cell the cut does not pack is refused, the trace held given back.
   if (shape.instances > 0 && file.actorCells > shape.cells) {
