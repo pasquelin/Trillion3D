@@ -336,16 +336,13 @@ function createGuideGroups() {
   }
 }
 
-/** The entries a set holds in `groups`, the vertices they count, how many are shown and the set's
- *  revision: what admits a guide against the ceiling, rewrites its piece and hears its handle
- *  (`on`), each change stamped on its group and told to `onChange`; `stamp` alone stamps, telling
- *  no one. */
-function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChange: () => void) {
-  const entries = new Set<HeldEntry>()
-  let vertices = 0,
-    shown = 0,
-    revision = 0
-  const stamp = (entry: HeldEntry) => void (entry.group.stamp = entry.group.shaped = ++revision)
+/** What a set counts of its guides — the vertices held, how many are shown, its revision — and how a
+ *  change is stamped on a guide's group and told to `onChange` (`changed`; `stamp` alone stamps,
+ *  telling no one), with what its handles tell it (`on`). */
+function createGuideCounts(onChange: () => void) {
+  const count = { vertices: 0, shown: 0, revision: 0 }
+  const stamp = (entry: HeldEntry) =>
+    void (entry.group.stamp = entry.group.shaped = ++count.revision)
   const changed = (entry: FollowedEntry) => {
     stamp(entry as HeldEntry)
     onChange()
@@ -353,25 +350,34 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
   const on: HandleHearing = {
     changed,
     turned(entry) {
-      shown += entry.visible ? 1 : -1
+      count.shown += entry.visible ? 1 : -1
       changed(entry)
     },
     left(entry) {
-      vertices -= entry.vertices
-      if (entry.visible) shown--
+      count.vertices -= entry.vertices
+      if (entry.visible) count.shown--
       ;(entry as HeldEntry).group.entries.delete(entry as HeldEntry)
     },
   }
+  return { count, stamp, changed, on }
+}
+
+/** The entries a set holds in `groups`, counted (`createGuideCounts`): what admits a guide against
+ *  the ceiling, rewrites its piece and hears its handle (`on`), each change stamped on its group and
+ *  told to `onChange`. */
+function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChange: () => void) {
+  const entries = new Set<HeldEntry>()
+  const { count, stamp, changed, on } = createGuideCounts(onChange)
   /** A guide of `pieces` held and counted in its layer's group, placed where its node stands. */
   const admit = (pieces: GuidePiece[], layer: GuideLayer, node?: Object3D) => {
     const foreground = layer.foreground === true
     const group = groups.of(layer.camera, true)![Number(foreground)]
     const entry = newEntry(pieces, foreground, group, node)
-    assertRoom(vertices, entry.vertices)
+    assertRoom(count.vertices, entry.vertices)
     entries.add(entry)
     group.entries.add(entry)
-    vertices += entry.vertices
-    shown++
+    count.vertices += entry.vertices
+    count.shown++
     followNode(entry)
     changed(entry)
     return entry
@@ -381,24 +387,24 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
    *  group; a hidden one waits to be shown, a removed one is left. */
   const rewrite = (entry: HeldEntry, piece: GuidePiece) => {
     if (!entries.has(entry)) return
-    assertRoom(vertices - entry.vertices, piece.vertices)
+    assertRoom(count.vertices - entry.vertices, piece.vertices)
     const inPlace = piece.vertices === entry.vertices
-    vertices += piece.vertices - entry.vertices
+    count.vertices += piece.vertices - entry.vertices
     entry.vertices = piece.vertices
     entry.pieces[0] = piece
     if (!entry.visible) return
     if (!inPlace) return changed(entry)
     entry.group.patched.add(entry)
-    entry.group.stamp = ++revision
+    entry.group.stamp = ++count.revision
     onChange()
   }
   return {
     entries,
-    vertices: () => vertices,
-    shown: () => shown,
-    revision: () => revision,
+    vertices: () => count.vertices,
+    shown: () => count.shown,
+    revision: () => count.revision,
     /** The set's revision moved with no guide changed: what a turn of the module's word stamps. */
-    turn: () => ++revision,
+    turn: () => ++count.revision,
     stamp,
     on,
     admit,
