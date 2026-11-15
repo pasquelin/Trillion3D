@@ -259,7 +259,11 @@ the motion blur; at `'high'` the scene chain draws it with the wide filter (`hal
 
 (`flickerMeasureWgsl.ts`.) First stage of the shading rejection, on its grid, run where the level
 rejects by it (or an analysis view is shown); writes the flicker history (two textures taking turns),
-passes error and count on.
+passes error and count on. A flicker is a swing back within the flicker period: the gradient the
+history keeps is carried over one image without a swing where the period, rounded to whole images,
+holds two, and dropped else (its eight bits mark it, the gradient held to ±63/127), so a step held
+past the period — a shadow leaving a still road, a lamp switched — counts none and widens no clamp,
+where the reference carries the gradient of the change before it until it fades.
 
 ## The shading rejection
 
