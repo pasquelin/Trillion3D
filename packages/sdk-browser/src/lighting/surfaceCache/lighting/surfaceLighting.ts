@@ -433,12 +433,14 @@ function stochasticOf(
   }
   const kernels = stochasticKernels(device, format, shape.light)
   if (!allReady(kernels)) return undefined
-  const made = ensureStochastic(state.stochasticBuffers, device, {
-    tiles: shape.directTiles,
-    samples: stochasticSamplesOf(settings),
-    side: shape.side,
-    temporal: settings.surfaceCacheDirectLightingStochasticTemporal,
-  })
+  const made = ensureStochastic(
+    state.stochasticBuffers,
+    device,
+    shape.directTiles,
+    stochasticSamplesOf(settings),
+    shape.side,
+    settings.surfaceCacheDirectLightingStochasticTemporal,
+  )
   if (made.resources !== state.stochasticBuffers) state.stochasticHistory = false
   state.stochasticBuffers = made.resources
   state.why = made.why ?? state.why

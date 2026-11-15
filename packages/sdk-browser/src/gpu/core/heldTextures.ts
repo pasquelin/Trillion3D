@@ -41,36 +41,63 @@ export interface HeldSet {
   dispose(): void
 }
 
+/** What `ensureSet` answers for a set it finds held, made once for the set and let go with it: a call that finds its set
+ *  allocates nothing. */
+const answers = new WeakMap<HeldSet, { readonly resources: HeldSet }>()
+
+/** `ensureSet`'s answer for `held`, found for what is asked: the record held for it (`answers`). What a caller that compares
+ *  the parts of its key with `held.key` in place hands back where they are the same, its ask — the key, the options, the
+ *  closures that would make the set — not made. */
+export function heldAnswer<T extends HeldSet>(held: T): { resources?: T; why?: string } {
+  let answer = answers.get(held)
+  if (!answer) answers.set(held, (answer = { resources: held }))
+  return answer as { resources: T }
+}
+
+/** Whether the key `held` was made for is `key`, part by part, compared in place. */
+function sameKey(held: readonly unknown[], key: readonly unknown[]) {
+  if (held.length !== key.length) return false
+  for (let at = 0; at < key.length; at++) if (held[at] !== key[at]) return false
+  return true
+}
+
+/** What a set is asked for (`ensureSet`): the key it is made for, what the budget names where it refuses it, the label of its
+ *  allocations, and whether a set held for another key holds what is asked all the same (`fits`). */
+interface SetAsk<Held> {
+  key: readonly unknown[]
+  what: string
+  label: string
+  fits?: (held: Held) => boolean
+}
+
 /**
  * The resources `allocate` names, for `key`: `held` where it is for that key, else made, those held given back (retired,
  * the image being encoded may still name them) — where the device's budget leaves room (`ledgerAdmitted`); none where it
  * does not, with the reason. The bytes the budget is asked for are the allocations themselves, counted. `extend` adds to
  * what is made what is not an allocation (an upload, the writers over its buffers): it runs only on a making.
- * `fits`, given, keeps `held` too when it says the held set already holds what is asked (a set that only grows).
+ * `fits`, given, keeps `held` too when it says the held set already holds what is asked (a set that only grows). Found
+ * held, the set is answered by a record held for it (`heldAnswer`), nothing made.
  */
 export function ensureSet<S extends object, X extends object = Record<never, never>>(
   held: (S & X & HeldSet) | undefined,
   device: GPUDevice,
-  {
-    key,
-    what,
-    label,
-    fits,
-  }: {
-    key: readonly unknown[]
-    what: string
-    label: string
-    fits?: (held: S & X & HeldSet) => boolean
-  },
+  ask: SetAsk<S & X & HeldSet>,
   allocate: (allocator: ResourceAllocator) => S,
   extend?: (resources: S) => X,
 ): { resources?: S & X & HeldSet; why?: string } {
-  if (
-    held &&
-    ((held.key.length === key.length && held.key.every((part, at) => part === key[at])) ||
-      fits?.(held))
-  )
-    return { resources: held }
+  if (held && (sameKey(held.key, ask.key) || ask.fits?.(held))) return heldAnswer(held)
+  return makeSet(held, device, ask, allocate, extend)
+}
+
+/** The set `ensureSet` makes. A function of its own: the closures that make it read the arguments, which would put them in
+ *  a context every call made, the call that finds its set held too. */
+function makeSet<S extends object, X extends object>(
+  held: (S & X & HeldSet) | undefined,
+  device: GPUDevice,
+  { key, what, label }: SetAsk<S & X & HeldSet>,
+  allocate: (allocator: ResourceAllocator) => S,
+  extend: ((resources: S) => X) | undefined,
+): { resources?: S & X & HeldSet; why?: string } {
   const bytes = listedBytes(allocate)
   const { value, why } = ledgerAdmitted(device, {
     held,
