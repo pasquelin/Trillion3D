@@ -14,7 +14,9 @@
  *   a streaming page given back is refused no more (`forget`), and the cover's table follows the
  *   keys (`fitCoverKeys`);
  * - a request no record names any more — nor a record's bundle (`dependencies`) — gives back its
- *   rank, unless the host retains it still (`hostRanks.holds`), `''` in `requestUrls` where it was.
+ *   rank, unless the host retains it still (`hostRanks.holds`), `''` in `requestUrls` where it was,
+ *   vacant in the host's rank table (`hostRanks.giveBack`): the request that takes it again is
+ *   tabled for its own bundles, never closed from its pages' lists for the old one's.
  * The numbers given back are taken again by the next source's (`../../geometry/residency/givenIds.ts`),
  * those at the end of their table dropped with their entries: the catalogue holds what the session
  * draws. O(keys + records + requests), once a compaction.
@@ -67,8 +69,9 @@ function giveBackAddresses(rt: WebgpuPagesRuntime, named: ReadonlyMap<string, Pa
   fitCoverKeys(bootstrapKey, tracking.keyCount)
 }
 
-/** The request ranks no record names and the host retains not, given back (see the module's note). */
-function giveBackRequests(rt: WebgpuPagesRuntime, named: ReadonlySet<string>) {
+/** The request ranks no record names and the host retains not, given back (see the module's note).
+ *  @internal */
+export function giveBackRequests(rt: WebgpuPagesRuntime, named: ReadonlySet<string>) {
   const { requests, requestUrls, requestsGiven, hostRanks } = rt.setup
   const gone: number[] = []
   for (const [url, rank] of requests) {
@@ -77,6 +80,7 @@ function giveBackRequests(rt: WebgpuPagesRuntime, named: ReadonlySet<string>) {
     requestUrls[rank] = ''
     gone.push(rank)
   }
+  hostRanks.giveBack(gone)
   requestUrls.length = requestsGiven.give(gone, requestUrls.length)
 }
 
