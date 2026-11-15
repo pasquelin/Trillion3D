@@ -132,7 +132,10 @@ test('off, a terrain and its grass are refused by name before their family is as
   modules.page.set('terrain', true)
   await assert.rejects(
     terrain.create(world, OPTIONS),
-    { code: 'MODULE_OFF', message: /switched it off for its project: it is switched on in the editor/ },
+    {
+      code: 'MODULE_OFF',
+      message: /switched it off for its project: it is switched on in the editor/,
+    },
     "the editor's off, which the page's word does not switch on",
   )
   assert.deepEqual([loads.terrain.mock.callCount(), loads.grass.mock.callCount()], [0, 0])
