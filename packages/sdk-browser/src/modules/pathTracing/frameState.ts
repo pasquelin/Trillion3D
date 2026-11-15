@@ -122,16 +122,15 @@ export function releasePathTracing(rt: WebgpuPagesRuntime) {
 
 /** The path tracing module stopped (`passSlot.release`, `./pathTracingCode.ts`): every view's tracer
  *  of the session `rt` let go — the main view's and each drawn beside it (`viewGpu`) —, and its own
- *  scene trace. Whether a view held one. */
+ *  scene trace with its mask hold. Whether the session held any of them. */
 export function releaseSessionPathTracing(rt: WebgpuPagesRuntime) {
   let held = releaseView(viewGpu(rt, rt.views.main))
   for (const view of rt.views.persistent) held = releaseView(viewGpu(rt, view)) || held
-  releasePathTracingRays(rt)
-  return held
+  return releasePathTracingRays(rt) || held
 }
 
 /** The tracer's state of the view whose GPU group is `gpu` let go: whether it held one. */
-function releaseView(gpu: WebgpuPagesRuntime['gpu']) {
+function releaseView(gpu: { viewKey?: object }) {
   const held = states.get(gpu) !== undefined
   states.release(gpu)
   return held

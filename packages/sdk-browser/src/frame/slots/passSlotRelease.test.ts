@@ -1,0 +1,41 @@
+// A module behind a row of the pass slots stopped (`releasePassSlot`, reached outside any frame by
+// `Engine.releasePassSlot`): what the row's code gave back and retired is destroyed at once, held
+// back only where an encoder still open may name it, so a page that draws no more, or starts the
+// module again before its next image, keeps none of it alive nor counted. Any row's code: a
+// stand-in served under the occlusion's family.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { openEncoder, retire } from '../../gpu/core/frameRetire.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { PassSlotCode } from './passSlot.ts'
+import { releasePassSlot } from './run.ts'
+import { servedOcclusion } from './passSlot.fixture.ts'
+
+/** A row's stand-in code whose release runs `released` and says whether it held something. */
+const standIn = (released: () => boolean): PassSlotCode => ({
+  encode() {},
+  release: released,
+})
+
+test("a stop destroys at once what the row's code retired, but what an open encoder may name", async () => {
+  const device = {} as GPUDevice
+  const rt = { gpu: { device }, context: {} } as unknown as WebgpuPagesRuntime
+  const destroyed: string[] = []
+  let gives = (): boolean => false
+  const served = servedOcclusion(async () => ({ passSlot: standIn(() => gives()) }))
+  served.open()
+  try {
+    await served.demand.load()
+    assert.equal(releasePassSlot(rt, 'ambientOcclusion'), false, 'nothing held: nothing to do')
+    gives = () => (retire(device, { destroy: () => void destroyed.push('first') }), true)
+    assert.equal(releasePassSlot(rt, 'ambientOcclusion'), true)
+    assert.deepEqual(destroyed, ['first'], 'destroyed at the stop itself, no image submitted')
+    // An image still being encoded may name what the next stop retires: kept until it settles.
+    openEncoder(device, () => ({}) as GPUCommandEncoder)
+    gives = () => (retire(device, { destroy: () => void destroyed.push('second') }), true)
+    releasePassSlot(rt, 'ambientOcclusion')
+    assert.deepEqual(destroyed, ['first'])
+  } finally {
+    served.restore()
+  }
+})

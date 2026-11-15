@@ -20,6 +20,7 @@ import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { denoisePipelinesOf } from './denoisePipelines.ts'
 import { shadePipelinesFor } from './shadeHitPipelines.ts'
 import { passSlot } from './pathTracingCode.ts'
+import { noteTraceRefusal } from './ownRays.ts'
 import { floorWorld } from './floorWorld.fixture.ts'
 import { loadPathTracingCode } from './kit.fixture.ts'
 import { createPathTracingGate, createPathTracingLife } from './world/worldPathTracing.ts'
@@ -125,14 +126,15 @@ test('on, the code is asked and the views path traced; off, all the tracer held 
     assert.ok(made.length > 0)
     page.set('pathTracing', false)
     assert.equal(gate.drawn, false)
-    const from = world.gpu.computePasses.length
-    await lead(2)
-    assert.equal(traced(from), false, 'no view path traced')
+    // Given back at the stop itself, before any image: a page that draws no more keeps none of it.
     assert.deepEqual(
       made.filter((buffer) => !world.gpu.destroyed.includes(buffer)).map(({ label }) => label),
       [],
       'nothing held',
     )
+    const from = world.gpu.computePasses.length
+    await lead(2)
+    assert.equal(traced(from), false, 'no view path traced')
     // Back on, it traces again from nothing, as at its first start.
     page.set('pathTracing', true)
     const again = world.gpu.computePasses.length
@@ -143,17 +145,32 @@ test('on, the code is asked and the views path traced; off, all the tracer held 
   }
 })
 
-test("the module's stop lets go of the pipelines the session's device made of the tracer", () => {
+/** A session's runtime as the tracer's code reads it, on the kit's device, its main view the one
+ *  drawn and none beside it. */
+function bareRuntime() {
   installGpuGlobals()
   const { device } = fakeDevice(BACKEND)
-  const denoiser = denoisePipelinesOf(device)
-  const shade = shadePipelinesFor(device, false, false)
-  const main = {}
+  const main = { gpu: {} }
   const rt = {
     context: {},
     gpu: { device },
     views: { main, active: main, persistent: [] },
   } as unknown as WebgpuPagesRuntime
+  return { device, rt }
+}
+
+test("a stop where the session held the tracer's own trace alone answers it held some", () => {
+  const { rt } = bareRuntime()
+  // The own trace's record and its mask hold, made as a first image asks them, no view's run yet.
+  noteTraceRefusal(rt, undefined)
+  assert.equal(passSlot.release!(rt), true, 'its own trace given back')
+  assert.equal(passSlot.release!(rt), false, 'once')
+})
+
+test("the module's stop lets go of the pipelines the session's device made of the tracer", () => {
+  const { device, rt } = bareRuntime()
+  const denoiser = denoisePipelinesOf(device)
+  const shade = shadePipelinesFor(device, false, false)
   assert.equal(passSlot.release!(rt), false, 'no view held a run')
   assert.equal(denoisePipelinesOf.known(device), undefined)
   assert.notEqual(denoisePipelinesOf(device), denoiser, "the denoiser's made again")
