@@ -82,25 +82,29 @@ const UPSCALES_BIT = 1,
   FRINGES_BIT = 2,
   AS_IS_BIT = 4,
   FINISH_BIT = 8,
-  ENTRY_SHIFT = 4
+  SHARPENS_BIT = 16,
+  ENTRY_SHIFT = 5
 
 /** What names a pipeline that drops tests, as a number, so a frame allocates none to find it
  *  (`droppingOf` reads it back): the entry, the program (finishing or not), the input, and the
  *  answers the frame gives the tests it may drop — whether its source is drawn below the display's
  *  size (`upscales`), whether its finishing draws the colour fringe (`fringes`, always kept in a
- *  plain program, which has none). */
+ *  plain program, which has none), whether it sharpens (`sharpens`, always kept in an unlit
+ *  program, which has none). */
 const droppingKey = (
   entry: ComposeEntry,
   finish: boolean,
   input: ComposeInput,
   upscales: boolean,
   fringes: boolean,
+  sharpens: boolean,
 ) =>
   (ENTRIES.indexOf(entry) << ENTRY_SHIFT) |
   (finish ? FINISH_BIT : 0) |
   (input === 'asIs' ? AS_IS_BIT : 0) |
   (upscales ? UPSCALES_BIT : 0) |
-  (fringes ? FRINGES_BIT : 0)
+  (fringes ? FRINGES_BIT : 0) |
+  (sharpens ? SHARPENS_BIT : 0)
 function droppingOf(key: number) {
   const input: ComposeInput = key & AS_IS_BIT ? 'asIs' : 'flagless'
   return {
@@ -109,6 +113,7 @@ function droppingOf(key: number) {
     input,
     upscales: (key & UPSCALES_BIT) !== 0,
     fringes: (key & FRINGES_BIT) !== 0,
+    sharpens: (key & SHARPENS_BIT) !== 0,
   }
 }
 
@@ -120,34 +125,38 @@ type InputPipelines = Awaited<ReturnType<typeof composeInput>>
  * the module of those that keep every test — `of(finish)`'s — with the constants of the tests they
  * keep (`composeConstants`): those that drop the tests a frame answers false — it composes with
  * those that keep them meanwhile, the same image to the bit —, and the canvas alone's, whatever
- * they keep. Each is named after its module, its entry and the tests it drops.
+ * they keep. Each is named after its module, its entry and the tests it drops. `lit`: the
+ * program's compositions sharpen (`SHARPEN_WGSL`), and so declare the sharpening's test.
  */
 function droppingPipelines(
   device: GPUDevice,
   of: (finish: boolean) => Record<ComposeInput, InputPipelines>,
+  lit: boolean,
 ) {
   const dropping = preparedPipelines((key: number) => {
-    const { entry, finish, input, upscales, fringes } = droppingOf(key)
+    const { entry, finish, input, upscales, fringes, sharpens } = droppingOf(key)
     const { module, groups } = of(finish)[input]
     const [entryPoint, targets] = ENTRY_POINTS[entry]
-    const name = `${module.label} ${entry}${upscales ? '' : ' at size'}${fringes ? '' : ' fringeless'}`
-    const constants = composeConstants(finish, upscales, fringes)
+    const name = `${module.label} ${entry}${upscales ? '' : ' at size'}${fringes ? '' : ' fringeless'}${sharpens ? '' : ' unsharpened'}`
+    const constants = composeConstants(finish, upscales, fringes, lit, sharpens)
     return preparedPipeline(
       device,
       fullscreenDescriptor(device, module, groups, entryPoint, targets, name, constants),
     )
   })
-  /** The pipeline of `entry` that keeps the source's test where `upscales` and the fringe's where
-   *  `fringes`, once compiled; its compile started at the call where `start`. */
+  /** The pipeline of `entry` that keeps the source's test where `upscales`, the fringe's where
+   *  `fringes` and the sharpening's where `sharpens`, once compiled; its compile started at the
+   *  call where `start`. */
   return (
     entry: ComposeEntry,
     finish: boolean,
     input: ComposeInput,
     upscales: boolean,
     fringes: boolean,
+    sharpens: boolean,
     start: boolean,
   ) => {
-    const made = dropping.of(droppingKey(entry, finish, input, upscales, fringes))
+    const made = dropping.of(droppingKey(entry, finish, input, upscales, fringes, sharpens))
     return (start ? made.start() : made).ready ? made.get() : undefined
   }
 }
@@ -161,14 +170,16 @@ function choosing(
   finishes: (asked: boolean) => boolean,
   of: (finish: boolean) => Record<ComposeInput, InputPipelines>,
   dropped: ReturnType<typeof droppingPipelines>,
+  lit: boolean,
 ) {
   return {
     /**
      * The pipeline `entry` of `input` for a frame whose source is drawn below the display's size
-     * (`upscales`) and whose finishing draws the colour fringe (`fringes`), as its uniforms say: the
-     * one that drops the tests the frame answers false once it is compiled — a frame starts its
-     * compile unless `start` is false —, else the one that keeps them all. A plain program has no
-     * fringe: its test is kept, as it does not exist.
+     * (`upscales`), whose finishing draws the colour fringe (`fringes`) and whose lit chain sharpens
+     * (`sharpens`), as its uniforms say: the one that drops the tests the frame answers false once
+     * it is compiled — a frame starts its compile unless `start` is false —, else the one that keeps
+     * them all. A plain program has no fringe, an unlit one no sharpening: its test is kept, as it
+     * does not exist.
      */
     pipeline(
       input: ComposeInput,
@@ -176,19 +187,21 @@ function choosing(
       entry: Exclude<ComposeEntry, 'canvas'>,
       upscales = true,
       fringes = true,
+      sharpens = true,
       start = true,
     ): GPURenderPipeline {
       const finish = finishes(asked),
         pipelines = of(finish)[input],
-        kept = fringes || !finish
-      if (upscales && kept) return pipelines[entry]
-      return dropped(entry, finish, input, upscales, kept, start) ?? pipelines[entry]
+        kept = fringes || !finish,
+        sharpened = sharpens || !lit
+      if (upscales && kept && sharpened) return pipelines[entry]
+      return dropped(entry, finish, input, upscales, kept, sharpened, start) ?? pipelines[entry]
     },
     /** The canvas alone's pipeline of `input`, as `pipeline` answers, its compile started: none
      *  until it has landed. */
-    canvas(input: ComposeInput, asked: boolean, upscales = true, fringes = true) {
+    canvas(input: ComposeInput, asked: boolean, upscales = true, fringes = true, sharpens = true) {
       const finish = finishes(asked)
-      return dropped('canvas', finish, input, upscales, fringes || !finish, true)
+      return dropped('canvas', finish, input, upscales, fringes || !finish, sharpens || !lit, true)
     },
   }
 }
@@ -204,7 +217,9 @@ export async function createCompositions(
   sources: CompositionSources,
   label: string,
 ) {
-  const layouts = compositionLayouts(device, !!sources.lut)
+  // The lit program's compositions read the tone table and sharpen (`compositionsOf`, `shaders.ts`).
+  const lit = !!sources.lut
+  const layouts = compositionLayouts(device, lit)
   const compile = (input: ComposeInput, finish = false) =>
     composeInput(device, sources, layouts, label, input, finish)
   type Pipelines = Awaited<ReturnType<typeof compile>>
@@ -221,7 +236,7 @@ export async function createCompositions(
   /** The pipelines keeping every test: those that finish the image where `finish` — `finishes`
    *  said they are compiled —, else the plain ones. */
   const of = (finish: boolean) => (finish && finished) || plain
-  const dropped = droppingPipelines(device, of)
+  const dropped = droppingPipelines(device, of, lit)
   /** The compile of the pipelines that finish the image, started at the first call; `sink` hears
    *  why they cannot be, as a failure of the phase `finish-composition-unavailable`. None for a
    *  program with none of them, nor once they are compiled. */
@@ -244,6 +259,6 @@ export async function createCompositions(
       return !!finished
     },
     finishes,
-    ...choosing(finishes, of, dropped),
+    ...choosing(finishes, of, dropped, lit),
   }
 }
