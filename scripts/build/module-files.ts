@@ -46,6 +46,8 @@ export const MODULE_FILES = {
       'sdk-browser/src/physics/joltPhysicsThreads.wasm',
     ],
   },
+  terrain: { families: ['terrain', 'terrainGrass'], workers: [], resources: [] },
+  particles: { families: ['particles'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
