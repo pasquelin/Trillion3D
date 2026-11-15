@@ -37,7 +37,7 @@ export class WorldAudio extends WorldHearing {
     if (!start || !buffer) return
     const voice = this.voiceFor(sound, buffer, this.order++)
     if (!admitted(this.voices, voice, this.context)) return voice.finish()
-    voice.fader.begin(this.context.currentTime, start.fade, start.level)
+    voice.fader.begin(this.context.currentTime, start.fade, start.level, start.from)
     this.launch(voice, start.offset)
   }
   /** `old` made again in place — a new buffer from its start, a sound placed or no longer where it
@@ -165,13 +165,14 @@ export class WorldAudio extends WorldHearing {
       if (voice.sound.soundClass === name) voice.setRate(this.rateOf(voice))
   }
   /** Each voice playing — held or virtual included — kept as its sound's start where it stands, at
-   *  the level its fader stands at, so the audio module's next start goes on from there (its stop,
-   *  before `dispose`); a voice its buffer ran out of, or a fade out stops, is let end. */
+   *  the level its fader stands at and with the rest of a fade under way, so the audio module's next
+   *  start goes on from there (its stop, before `dispose`); a voice its buffer ran out of, or a fade
+   *  out stops, is let end. */
   keepStarts() {
     const now = this.context.currentTime
     for (const [sound, voice] of this.bySound) {
       if (voice.ended || voice.ranOut() || voice.fader.stopAt !== Infinity) continue
-      sound._start = { offset: voice.time(), fade: 0, level: voice.fader.levelAt(now) }
+      sound._start = { offset: voice.time(), ...voice.fader.rest(now) }
     }
   }
   /** Every voice stopped, the world's mix taken off the speakers; returns the seconds until all it
