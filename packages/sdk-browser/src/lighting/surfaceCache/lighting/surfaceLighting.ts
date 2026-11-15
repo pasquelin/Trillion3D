@@ -5,10 +5,10 @@ import { updateFrameFrozen } from '../../../../../sdk-core/src/lighting/surfaceC
 import {
   createMeshShadowState,
   encodeMeshShadow,
-  meshShadowWanted,
   releaseMeshShadow,
   type MeshShadowState,
 } from './meshShadow.ts'
+import { meshShadowWanted } from './meshShadowSuns.ts'
 import { MESH_SUN_STORAGE_BUFFERS } from './meshShadowWgsl.ts'
 import { directLayerStale } from './directLayer.ts'
 import type { SurfaceCache } from '../../../../../sdk-core/src/lighting/surfaceCache/state.ts'
