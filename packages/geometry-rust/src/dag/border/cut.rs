@@ -1,5 +1,5 @@
-//! The border a cut made of a mesh (`cut_border`): the open edges lying on the faces of its pieces'
-//! boxes that every group of every level of its DAG locks as its own (`Border::of`).
+//! The border a cut made of a mesh (`cut_border`): the open edges lying on the faces of its box and
+//! of its pieces' that every group of every level of its DAG locks as its own (`Border::of`).
 use trillion3d_math::geometry::aabb::extend_aabb_f32;
 use trillion3d_page_codec::edges::position_key;
 use trillion3d_page_codec::hash::{word_map, WordMap, WordSet};
@@ -8,9 +8,10 @@ use trillion3d_page_codec::hash::{word_map, WordMap, WordSet};
 /// millimetre over a kilometre, past the rounding a transform leaves on a straight cut.
 const ON_FACE: f32 = 1e-6;
 
-/// How deep across a face the box must be for the face to be a cut, in parts of its largest side:
-/// a tile, a block, a wall's end are cut along their faces; a ribbon's long sides are only where it
-/// ends, thin.
+/// How deep across a face the box must be for the face to be a cut, in parts of the largest side
+/// of the mesh's box: a tile, a block, a wall's end are cut along their faces; a ribbon's long
+/// sides are only where it ends, thin; an object far smaller than the mesh it is merged into — a
+/// bush, a stone beside a tile — none.
 const DEEP: f32 = 1.0 / 8.0;
 
 /// The faces of a box a position may lie on: its corners, how near one counts (`ON_FACE` of its
@@ -22,14 +23,19 @@ struct Faces {
     deep: [bool; 3],
 }
 
+/// The largest side of the box from `low` to `high`.
+fn largest((low, high): ([f32; 3], [f32; 3])) -> f32 {
+    (0..3)
+        .map(|axis| high[axis] - low[axis])
+        .fold(0.0, f32::max)
+}
+
 impl Faces {
-    /// The faces of the box from `low` to `high`.
-    fn of_box((low, high): ([f32; 3], [f32; 3])) -> Self {
-        let side = (0..3)
-            .map(|axis| high[axis] - low[axis])
-            .fold(0.0, f32::max);
+    /// The faces of the box from `low` to `high`, deep across `DEEP` of `side`: the largest side
+    /// of the mesh's box, which holds it.
+    fn of_box((low, high): ([f32; 3], [f32; 3]), side: f32) -> Self {
         let deep = std::array::from_fn(|axis| high[axis] - low[axis] >= side * DEEP);
-        let near = side * ON_FACE;
+        let near = largest((low, high)) * ON_FACE;
         Self {
             low,
             high,
@@ -51,29 +57,31 @@ impl Faces {
 
 /// The positions of the border a cut made of the surface of the triangles `indices` over
 /// `positions`: the ends of each edge one triangle alone runs — its positions one whatever copies
-/// draw them — that lies on a face of the box around the triangles of its piece (`pieces`, one per
-/// triangle: an object a merged mesh places; none, the whole mesh one piece; within `ON_FACE`)
-/// while its triangle leaves that face, the surface meeting the face across, the box at least
-/// `DEEP` across it. So a tile or a chunk cut out of a larger surface along its box ends where its
-/// neighbour begins, and both keep that line whatever each is simplified to — the objects merged
-/// beside it, a tree reaching past it, leave its box as it is: a border each simplified apart
-/// opened a crack between them, the sky seen through it. An edge whose triangle lies in the face
-/// counts where that triangle meets one of its piece leaving the face along an edge — a fold a
-/// simplification laid on the cut, as a fallback's region or a merged actor's mesh holds —; a sheet
-/// lying in the face apart from it — a pane on the facade a box closes — is none, nor a ribbon's
-/// long sides, nor an edge whose ends lie within `ON_FACE` of each other — a sphere's pole drawn by
-/// copies a rounding apart —, nor any edge inside the box — a card, a leaf —, nor one two pieces
-/// run: every other open border stays free, as the reference leaves it.
+/// draw them — that lies on a face of the box around the mesh or around the triangles of its piece
+/// (`pieces`, one per triangle: an object a merged mesh places; none, the whole mesh one piece;
+/// within `ON_FACE`) while its triangle leaves that face, the surface meeting the face across, the
+/// box at least `DEEP` across it of the mesh's largest side. So a tile or a chunk cut out of a
+/// larger surface along its box ends where its neighbour begins, and both keep that line whatever
+/// each is simplified to — the objects merged beside it, a tree reaching past it, leave its box as
+/// it is: a border each simplified apart opened a crack between them, the sky seen through it —;
+/// and the objects far smaller than the mesh they are merged into, a bush's cards, a tree's leaves,
+/// hold none on their own box, where a thousand of them merged would each keep its outer cards at
+/// every level, the coarsest drawing them all. An edge whose triangle lies in the face counts where
+/// that triangle meets one of its piece leaving the face along an edge — a fold a simplification
+/// laid on the cut, as a fallback's region or a merged actor's mesh holds —; a sheet lying in the
+/// face apart from it — a pane on the facade a box closes — is none, nor a ribbon's long sides, nor
+/// an edge whose ends lie within `ON_FACE` of each other — a sphere's pole drawn by copies a
+/// rounding apart —, nor any edge inside the box — a card, a leaf —, nor one two pieces run: every
+/// other open border stays free, as the reference leaves it.
 pub fn cut_border(positions: &[f32], indices: &[u32], pieces: &[u32]) -> WordSet<[u32; 3]> {
     let keys: Vec<[[u32; 3]; 3]> = (indices.as_chunks::<3>().0.iter())
         .map(|t| t.map(|v| position_key(positions, v)))
         .collect();
-    let piece = |t: usize| piece_of(pieces, t);
-    let boxes = piece_faces(&keys, pieces);
-    let faces = |t: usize, key: [u32; 3]| boxes[piece(t)].on(point(key));
-    // Per triangle, the faces of its piece's box its three corners lie on, and those it leaves: a
-    // corner on, another off.
-    let (flat, leaves): (Vec<u8>, Vec<u8>) = (keys.iter().enumerate())
+    let boxes = Boxes::of(&keys, pieces);
+    let faces = |t: usize, key: [u32; 3]| boxes.on(t, point(key));
+    // Per triangle, the faces of its piece's box and of the mesh's its three corners lie on, and
+    // those it leaves: a corner on, another off.
+    let (flat, leaves): (Vec<u16>, Vec<u16>) = (keys.iter().enumerate())
         .map(|(t, corners)| {
             let [a, b, c] = corners.map(|key| faces(t, key));
             (a & b & c, (a | b | c) & !(a & b & c))
@@ -88,7 +96,7 @@ pub fn cut_border(positions: &[f32], indices: &[u32], pieces: &[u32]) -> WordSet
         }
         let (t, a, b) = (t as usize, point(from), point(to));
         // Ends within a rounding of each other — a pole's copies — make no edge.
-        let near = boxes[piece(t)].near;
+        let near = boxes.own(t).near;
         if (0..3).all(|axis| (a[axis] - b[axis]).abs() <= near) {
             continue;
         }
@@ -111,18 +119,46 @@ fn piece_of(pieces: &[u32], t: usize) -> usize {
     pieces.get(t).map_or(0, |&p| p as usize)
 }
 
-/// The faces of the box around the triangles of each piece (`piece_of`), whose corners lie at the
-/// positions `keys`.
-fn piece_faces(keys: &[[[u32; 3]; 3]], pieces: &[u32]) -> Vec<Faces> {
-    let count = pieces.iter().max().map_or(1, |&p| p as usize + 1);
-    let mut extents = vec![([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]); count];
-    for (t, triangle) in keys.iter().enumerate() {
-        let (low, high) = &mut extents[piece_of(pieces, t)];
-        for &key in triangle {
-            extend_aabb_f32(low, high, point(key));
+/// The boxes the border a cut made is read on: around the triangles of each of the mesh's
+/// `pieces` (`piece_of`) and around the whole mesh.
+struct Boxes<'a> {
+    pieces: &'a [u32],
+    own: Vec<Faces>,
+    mesh: Faces,
+}
+
+impl<'a> Boxes<'a> {
+    /// The boxes of the triangles whose corners lie at the positions `keys`, each in its piece.
+    fn of(keys: &[[[u32; 3]; 3]], pieces: &'a [u32]) -> Self {
+        let empty = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
+        let count = pieces.iter().max().map_or(1, |&p| p as usize + 1);
+        let (mut extents, mut whole) = (vec![empty; count], empty);
+        for (t, triangle) in keys.iter().enumerate() {
+            let (low, high) = &mut extents[piece_of(pieces, t)];
+            for &key in triangle {
+                extend_aabb_f32(low, high, point(key));
+                extend_aabb_f32(&mut whole.0, &mut whole.1, point(key));
+            }
+        }
+        let side = largest(whole);
+        let own = (extents.into_iter()).map(|e| Faces::of_box(e, side));
+        Self {
+            pieces,
+            own: own.collect(),
+            mesh: Faces::of_box(whole, side),
         }
     }
-    extents.into_iter().map(Faces::of_box).collect()
+
+    /// The faces of the box around the piece of the triangle `t`.
+    fn own(&self, t: usize) -> &Faces {
+        &self.own[piece_of(self.pieces, t)]
+    }
+
+    /// The faces `p`, a corner of the triangle `t`, lies on: of its piece's box, then of the
+    /// mesh's, six bits each (`Faces::on`).
+    fn on(&self, t: usize, p: [f32; 3]) -> u16 {
+        u16::from(self.own(t).on(p)) | u16::from(self.mesh.on(p)) << 6
+    }
 }
 
 /// Per edge, both ways one, the triangles that run it: how many, and the first two.
@@ -150,8 +186,8 @@ fn edge_runs(keys: &[[[u32; 3]; 3]], capacity: usize) -> Runs {
 /// Per triangle lying in a face (`flat`, per triangle the faces it lies in), those faces it meets a
 /// triangle of its piece leaving (`leaves`) along an edge (`runs`): a fold a simplification laid on
 /// the cut, still the surface that meets it, never a pane apart.
-fn attached(runs: &Runs, (flat, leaves): (&[u8], &[u8]), pieces: &[u32]) -> Vec<u8> {
-    let mut attached = vec![0u8; flat.len()];
+fn attached(runs: &Runs, (flat, leaves): (&[u16], &[u16]), pieces: &[u32]) -> Vec<u16> {
+    let mut attached = vec![0u16; flat.len()];
     for &(count, [t, u]) in runs.values() {
         let (t, u) = (t as usize, u as usize);
         if count == 2 && piece_of(pieces, t) == piece_of(pieces, u) {
