@@ -20,9 +20,10 @@ import { finishVsmFrame } from './vsmFrameEnd.ts'
 const tagged: string[] = []
 
 /** A set that kept a frame of its sun's maps and projected its mask from it, then planned another
- *  frame of the view named `active` and recorded its end into `encoder` — `throws`: the end's own
- *  encode threw midway (its stats' accumulation) —; what the next frame finds of the cache. */
-function endedFrame(encoder: GPUCommandEncoder, throws = false, active = '') {
+ *  frame of the view named `active`, of stamp 2, whose raster drew the plan of stamp `drawn`, and
+ *  recorded its end into `encoder` — `throws`: the end's own encode threw midway (its stats'
+ *  accumulation) —; what the next frame finds of the cache. */
+function endedFrame(encoder: GPUCommandEncoder, throws = false, active = '', drawn = 2) {
   const cache = new VsmCacheManager()
   const sun = cache.lightEntryFor('sun', 1)
   sun.markRendered(1)
@@ -33,11 +34,14 @@ function endedFrame(encoder: GPUCommandEncoder, throws = false, active = '') {
   hold.keep()
   let swaps = 0
   const settles = createVsmViewSettles(() => '')
-  const plan = { projectionCount: 4, sunBase: 0, overflow: false, lights: [], uncachedDrawn: false }
+  const plan = {
+    ...{ frameStamp: 2, projectionCount: 4, sunBase: 0, overflow: false },
+    ...{ lights: [{ entry: sun }], uncachedDrawn: false },
+  }
   const shadows = { shadowAccumulateStats: 0, shadowPrefilteredDistantHistoryBlendFactor: 0 }
   const vsm = {
     plan,
-    renderedPlan: plan,
+    renderedStamp: drawn,
     state: { cache, maps: { shadows } },
     res: { layout: { cacheEnabled: true }, prevFrameKept: true, swapFrames: () => void swaps++ },
     feedback: {
@@ -82,6 +86,19 @@ test('a frame end the queue takes is kept: its frame is the previous one, its pa
   })
 })
 
+test("a frame end reads the plan drawn by its stamp: a stamp a frame before left, its end never run, is not its own, though every frame's plan is the same record — its raster skipped, its lights start uncached", () => {
+  const encoder = {} as GPUCommandEncoder
+  const found = endedFrame(encoder, false, '', 1)
+  commitSubmitted(encoder)
+  assert.deepEqual(found(), {
+    previous: { mapCount: 4, sunBase: 0 },
+    uncached: true,
+    kept: true,
+    held: true,
+    swaps: 1,
+  })
+})
+
 test("a frame end tags its pool feedback with the view whose plan it measures: a page view's frame, its own name", () => {
   tagged.length = 0
   const encoder = {} as GPUCommandEncoder
@@ -109,10 +126,12 @@ function mirrorDropped(planned: boolean) {
   const mask = {}
   hold.held(mask)
   hold.keep()
-  const plan = planned ? { projectionCount: 8, sunBase: 6, overflow: false } : undefined
+  const plan = planned
+    ? { frameStamp: 2, projectionCount: 8, sunBase: 6, overflow: false }
+    : undefined
   const vsm = {
     plan,
-    renderedPlan: plan,
+    renderedStamp: plan ? plan.frameStamp : 0,
     state: { cache },
     projectionHold: hold,
     res: { layout: { cacheEnabled: true }, prevFrameKept: true },
@@ -127,7 +146,7 @@ function mirrorDropped(planned: boolean) {
     previous: [cache.prevFrame, cache.hasPreviousFrame(''), cache.hasPreviousFrame('view1')],
     uncached: [sun, lamp, mirrored].map((entry) => entry.isInvalidated()),
     kept: [vsm.res.prevFrameKept, hold.held(mask)],
-    plan: [vsm.plan, vsm.renderedPlan, vsm.frameScratch!.projecting],
+    plan: [vsm.plan, vsm.renderedStamp, vsm.frameScratch!.projecting],
   }
 }
 
@@ -136,7 +155,7 @@ test("a mirrored view's image that throws between its shadow plan and its frame 
     previous: [null, false, false],
     uncached: [true, true, true],
     kept: [false, false],
-    plan: [undefined, undefined, false],
+    plan: [undefined, 0, false],
   })
 })
 
@@ -145,7 +164,7 @@ test('an image dropped before it plans leaves the shadows’ cache its frame', (
     previous: [{ mapCount: 7, sunBase: 6 }, true, false],
     uncached: [false, false, false],
     kept: [true, true],
-    plan: [undefined, undefined, false],
+    plan: [undefined, 0, false],
   })
 })
 

@@ -188,7 +188,7 @@ function heldCasters({ rt, device, vsm, plan }: VsmFrame) {
     candidates = shadowCasterCount(layout.clusters)
   // Nothing resident that may cast: the pages are drawn empty.
   if (rows <= 0 || candidates <= 0) {
-    vsm.renderedPlan = plan
+    vsm.renderedStamp = plan.frameStamp
     return undefined
   }
   // The clusters that may cast, within the cut's cap of candidate clusters.
@@ -197,7 +197,7 @@ function heldCasters({ rt, device, vsm, plan }: VsmFrame) {
   const pageGroup = shadowPageGroup(rt, device)
   // The decode of the casters compiling, or a table missing: the pages wait, none is kept as cached.
   if (!pageGroup || !casterDecode(device).ready || !bindCasterInputs(rt, feed)) return undefined
-  vsm.renderedPlan = plan
+  vsm.renderedStamp = plan.frameStamp
   const { casters } = vsmRasterHeld(vsm, rt)
   casters.cut = cut
   casters.tables = tables
@@ -246,7 +246,7 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
   const { peak } = held
   followVsmDescentPeak(vsm.res, casters.tables.descent.caps, peak.redraw, peak.say)
   // No list within the budget's room: no page drawn, none kept as cached.
-  if (stats?.passes === 0 && !stats.empty) vsm.renderedPlan = undefined
+  if (stats?.passes === 0 && !stats.empty) vsm.renderedStamp = 0
 }
 
 /** A sun of the classic block, kept from frame to frame and written in place: its first map's id and the cascades its light names, read

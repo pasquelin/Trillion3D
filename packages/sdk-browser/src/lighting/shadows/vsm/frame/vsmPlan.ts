@@ -14,6 +14,7 @@ import {
   commitVirtualShadowFrame,
   planVirtualShadowFrame,
   type VsmFrameLight,
+  type VsmFramePlan,
 } from '../frameSetup.ts'
 import type { VsmCameraInput } from '../clipmap.ts'
 import { viewOriginTarget } from './vsmViewOrigin.ts'
@@ -663,6 +664,21 @@ function readyVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) 
   return { list, vsm, tiers }
 }
 
+/** @internal `plan`, the record every plan writes again (`planVirtualShadowFrame`), kept as the
+ *  frame's of `vsm`, the raster's families its pipelines were compiled for (`tiers`) and whether the
+ *  compute throttle's are too written into it: nothing made, where each shadowed frame copied the
+ *  plan into a record of its own. */
+export function keepFramePlan(
+  vsm: Pick<EngineVsm, 'plan'>,
+  plan: VsmFramePlan,
+  tiers: CompiledTiers,
+  throttleReady: boolean,
+) {
+  plan.tiers = tiers
+  plan.throttleReady = throttleReady
+  vsm.plan = plan
+}
+
 /**
  * Plans the frame's virtual shadow maps on the CPU and gives every shadowed light its mask
  * channel; called before the light buffer goes up. Returns false when the frame has none.
@@ -717,7 +733,7 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   }
   applyCascades(rt, cam, plan, state.maps.shadows, device.limits.maxTextureDimension2D)
   commitVirtualShadowFrame(state, plan)
-  vsm.plan = { ...plan, tiers, throttleReady: throttleOn(rt, device, vsm.res.layout, state.maps) }
+  keepFramePlan(vsm, plan, tiers, throttleOn(rt, device, vsm.res.layout, state.maps))
   vsm.pendingBoxes = boxes
   vsm.pendingDiff = diff
   vsm.pendingCastMaps = castMaps

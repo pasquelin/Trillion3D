@@ -26,6 +26,7 @@ import type { VsmCameraInput, VsmClipmap, VsmViewport } from './clipmap.ts'
 import type { VsmLocalLightSetup } from './localLight.ts'
 import type { VsmMapIds } from './mapIds.ts'
 import type { VsmTableBlocks } from './tableBlocks.ts'
+import type { CompiledTiers } from './render/renderParamsWgsl.ts'
 import { dropRemovedLights, type VsmFrameState } from './frameState.ts'
 import { allocateFrameLights } from './frameLights.ts'
 import { uploadFilterableHistory, uploadNextMaps, uploadProjectionData } from './frameUploads.ts'
@@ -101,6 +102,10 @@ export interface VsmFramePlan {
   /** Map ids exceed the resources' capacity: nothing was uploaded; recreate the resources
    *  larger. */
   overflow: boolean
+  /** The raster's families the frame's pipelines were compiled for, and whether the compute
+   *  throttle's are too: written once the engine keeps the plan (`keepFramePlan`), none read before. */
+  tiers: CompiledTiers
+  throttleReady: boolean
 }
 
 // The frame's light lists of `planVirtualShadowFrame`, written again by index at each call.
@@ -152,6 +157,8 @@ const planScratch: VsmFramePlan = frameRecord({
   uncachedDrawn: false,
   distantOwed: false,
   overflow: false,
+  tiers: undefined as unknown as CompiledTiers,
+  throttleReady: false,
 })
 
 /** Packs every map's table into the page table's blocks (`tableBlocks.ts`) — the suns' first, then the

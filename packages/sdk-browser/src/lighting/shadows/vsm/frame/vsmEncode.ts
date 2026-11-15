@@ -260,7 +260,7 @@ function encodeRasterWork(frame: VsmFrame, drawn: readonly VsmLightAllocation[])
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
   // with no previous tables kept, culls once a view pass.
   if (drawn.length === 0) {
-    vsm.renderedPlan = plan
+    vsm.renderedStamp = plan.frameStamp
     return undefined
   }
   // The frame's tables kept for the occlusion's second cull and the next frame's first.
@@ -311,7 +311,7 @@ export function encodeVsmFrame(
   // The list the stale read, emptied once the run's passes are done.
   if (lights.casts) endCastInvalidation(encoder, lights.casts)
   if (!frame || !views) {
-    vsm.renderedPlan = plan
+    vsm.renderedStamp = plan.frameStamp
     return
   }
   frame.atlas = atlasFrameOf(vsm, scratch, plan)

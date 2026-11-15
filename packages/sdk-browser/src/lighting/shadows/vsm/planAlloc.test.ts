@@ -1,10 +1,10 @@
 // A still view's frame of the shadow maps' CPU plan — the lights set up (a sun's clipmap, a spot's
 // and a lamp's maps), their ids claimed, the tables packed, the plan kept and uploaded where it
-// changed, its lights marked rendered and the frame finished (`frameSetup.ts`) — allocates
-// nothing: what each frame writes is held by the frame state, its lights' lists and records, and
-// written again in place. Measured as the optimiser compiles it, escape analysis off, on a process
-// of its own (`heapGrowth.fixture.ts`, imported first): an object made a frame weighs sixteen bytes
-// at least.
+// changed, kept as the engine's (`keepFramePlan`), its lights marked rendered and the frame finished
+// (`frameSetup.ts`) — allocates nothing: what each frame writes is held by the frame state, its
+// lights' lists and records, and written again in place, the engine's plan the plan's own record.
+// Measured as the optimiser compiles it, escape analysis off, on a process of its own
+// (`heapGrowth.fixture.ts`, imported first): an object made a frame weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -17,7 +17,9 @@ import {
   finishVirtualShadowFrame,
   markVirtualShadowRendered,
   planVirtualShadowFrame,
+  type VsmFramePlan,
 } from './frameSetup.ts'
+import { keepFramePlan } from './frame/vsmPlan.ts'
 
 // The lights as the store keeps them, in one shape (`lightRecordOf`): a frame reads them so.
 const LAMP = lightRecordOf({
@@ -34,12 +36,15 @@ test('a still view’s shadow plan is made, kept and finished at each frame with
   state.maps = maps
   const lights = [{ light: SUN }, { light: SPOT }, { light: LAMP }]
   const viewport = { width: 800, height: 600 }
+  const engine: { plan: VsmFramePlan | undefined } = { plan: undefined }
+  const tiers = { twoSided: false, voxels: false }
   const frame = () => {
     maps.frame++
     maps.sceneFrame++
     state.cache.world.note(state.frameStamp + 1, camera.eye, '', camera.view, false)
     const plan = planVirtualShadowFrame(state, lights, camera, viewport)
     commitVirtualShadowFrame(state, plan)
+    keepFramePlan(engine, plan, tiers, false)
     markVirtualShadowRendered(plan, plan.lights)
     finishVirtualShadowFrame(state, plan)
     set.resources.swapFrames()
@@ -53,12 +58,15 @@ test('a still view’s shadow plan is made, kept and finished at each frame with
     settled.lights.map((l) => l.id),
     ['sun', 'spot', 'lamp'],
   )
+  assert.equal(engine.plan, settled, 'the engine keeps the plan’s own record')
+  assert.equal(settled.tiers, tiers, 'the families written into it')
   const count = settled.projectionCount
   let other = 0
   const bytes = grown(() => {
     const plan = frame()
     if (plan.overflow || plan.projectionCount !== count || plan.lights.length !== 3) other++
-  }, [planVirtualShadowFrame, commitVirtualShadowFrame, finishVirtualShadowFrame])
-  assert.equal(other, 0, 'the same plan at every frame')
+    if (plan !== settled || engine.plan !== settled) other++
+  }, [planVirtualShadowFrame, commitVirtualShadowFrame, keepFramePlan, finishVirtualShadowFrame])
+  assert.equal(other, 0, 'the same plan at every frame, the engine’s the same record')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
 })
