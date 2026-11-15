@@ -91,10 +91,13 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
     features: new Set<string>(features),
     // A device lists every limit: those its test granted, WebGPU's defaults for the rest — its
     // largest buffer among them, which a buffer grown by the CPU is held to (`grownBufferSize`),
-    // and its array layers, which the reflection captures' cube array is sized by.
+    // its largest storage binding, which a run-time field's kernel cuts its voxels to
+    // (`createVoxelKernel`), and its array layers, which the reflection captures' cube array is
+    // sized by.
     limits: {
       ...WEBGPU_DEFAULT_LIMITS,
       maxBufferSize: 268_435_456,
+      maxStorageBufferBindingSize: 134_217_728,
       maxTextureArrayLayers: 256,
       ...limits,
     },
