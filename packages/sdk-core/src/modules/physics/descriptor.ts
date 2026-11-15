@@ -1,5 +1,15 @@
 import { defineModule } from '../descriptor.ts'
 
+/** What the physics module starts and stops, its hooks' one contract with the world's physics
+ *  (`sdk-browser/src/session/world/worldModules.ts`): its life, each call harmless where the
+ *  simulation already stands so. */
+export interface PhysicsLife {
+  /** Starts the simulation: its session opens, its code fetched the first time. */
+  start(): void
+  /** Ends the simulation: its session and its worker. */
+  stop(): void
+}
+
 /**
  * The physics module: the world's simulation, run in a worker on the physics' own code, fetched on
  * demand the first time it starts. Off unless a source switches it on (`createWorld`'s `physics`,
