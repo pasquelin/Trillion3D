@@ -28,8 +28,8 @@ const HELD = {
   after: null,
   apart: null,
 } as const
-/** An instant at which no pixel left stood over. */
-const NONE_OVER = { left: 100, skipped: 20, over: 0, ages: null }
+/** An instant at which no pixel left stood over, its edges a pixel wide. */
+const NONE_OVER = { reach: 1, left: 100, skipped: 20, over: 0, ages: null }
 
 const twin = (more: Partial<Extract<Played, { law: 'twin' }>> = {}): Played => ({
   law: 'twin',
@@ -69,9 +69,19 @@ test('a failing case is one line: its worst instants, the images after the stop 
     heldAfter: 5,
     unheld: ['at 0.417 s'],
     moving: [
-      { at: '0.417 s', left: 100, skipped: 20, over: 3, ages: [4, 9], smooth: 5000, room },
+      {
+        at: '0.417 s',
+        reach: 1,
+        left: 100,
+        skipped: 20,
+        over: 3,
+        ages: [4, 9],
+        smooth: 5000,
+        room,
+      },
       {
         at: '0.750 s',
+        reach: 1,
         left: 120,
         skipped: 20,
         over: 7,
@@ -146,7 +156,7 @@ test('a case its plan reads at no instant of its motion fails by name', () => {
 // a wake read nowhere let through (`wakePixels > 0 && wakeRead === 0` made `false`), red on the
 // presence.
 test('a case that read none of what the mover left fails by name, with the counts', () => {
-  const unread = { at: '0.667 s', left: 0, skipped: 345, over: 0, ages: null }
+  const unread = { at: '0.667 s', reach: 1, left: 0, skipped: 345, over: 0, ages: null }
   const blindTwin = twin({ moving: [{ at: '0.333 s', ...NONE_OVER }, unread] })
   assert.deepEqual(failuresOf(reading(blindTwin), []), [
     'object slow at 12/s: at 0.667 s, none of the 345 pixels it left read, every one on its edges',
