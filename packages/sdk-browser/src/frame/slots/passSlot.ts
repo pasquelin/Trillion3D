@@ -22,7 +22,12 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  `overTransparents`: over the lit image once the transparents are on it; `beforeSky`: over the
  *  lit image once the hair and the translucency volume are lit, before the sky, the fog and the
  *  transparents (`encodeVolumeAndScattering`); `overImage`: over the composed image, among the
- *  debug views (`encodeOverImage`). */
+ *  debug views (`encodeOverImage`); `lightingHead`: at the head of the lighting, before the
+ *  shadow maps' layers are marked and the direct lights drawn (`prepareLighting`);
+ *  `beforeMarking`: the light lists made, before the shadow maps' pages are marked
+ *  (`../render/encodeLights.ts`); `beforeFog`: the indirect light composed, before the fog's
+ *  volume is built (`../render/preLight.ts`); `litPass`: the lit pass bound and its view written,
+ *  before it draws (`lightSurfaces`). */
 export type PassPoint =
   | 'occlusion'
   | 'litImage'
@@ -33,6 +38,10 @@ export type PassPoint =
   | 'writtenSurfaces'
   | 'beforeSky'
   | 'overImage'
+  | 'lightingHead'
+  | 'beforeMarking'
+  | 'beforeFog'
+  | 'litPass'
 
 /** What a point hands the passes encoded at it: one record, refilled at each call. */
 export interface PassFrame {

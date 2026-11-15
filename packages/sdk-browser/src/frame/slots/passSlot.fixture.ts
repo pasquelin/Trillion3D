@@ -1,7 +1,10 @@
 // A pass slot's family swapped for a test's own (`families[name]`, which the pass slots read by
 // name, `./run.ts`): its code given at once, behind a gate the test opens, refused a number of times
-// first, or never; and the session of the lit quad the slots' tests draw it in. For the pass slots'
+// first, or never; the session of the lit quad the slots' tests draw it in; and the steps a slot
+// module's arrival tests share — a preparation held by the code, a round refused, a read that waits
+// for a code a view came to want. For the pass slots'
 // tests (`passSlotRun.test.ts`, `passSlotArrival.test.ts`) and each slot module's.
+import assert from 'node:assert/strict'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -111,4 +114,62 @@ export async function draw(backend: ReturnType<typeof litSession>['backend'], co
     backend.render(cameraAt(image * 0.02, 5))
     await backend.flush()
   }
+}
+
+/** What a step below reads of a session: the lit quad's (`litSession`) or a slot module's own. */
+type SlotSession = Pick<ReturnType<typeof litSession>, 'backend' | 'waitedFor' | 'drawnImages'>
+
+/** The session's preparation begun while its family is behind the gate, asserted held by the code:
+ *  its frames wait for the round `code` on the compile ledger (`askPassSlots`), and the preparation
+ *  has not ended some turns after. The preparation, which the test awaits once it opened the gate. */
+export async function preparationWaiting(session: SlotSession, code: string) {
+  let prepared = false
+  const preparing = session.backend.prepare().then(() => void (prepared = true))
+  const asked = () => session.waitedFor().includes(code)
+  for (let waited = 0; waited < 2000 && !asked(); waited++) await turn()
+  assert.ok(asked(), 'the frames wait for the code')
+  for (let waited = 0; waited < 50; waited++) await turn()
+  assert.equal(prepared, false, 'the preparation waits for the code')
+  return { preparing }
+}
+
+/** The session prepared, its row then wanted (`want`, a gate opened or a setting written) and an
+ *  image drawn, the family's whole round refused, asserted told once. The images drawn before the
+ *  test draws on. */
+export async function refusedRound(
+  session: SlotSession,
+  served: ReturnType<typeof servedFamily>,
+  want: () => void,
+) {
+  await session.backend.prepare()
+  want()
+  session.backend.render(cameraAt(0.1, 5))
+  await served.demand.settled()
+  assert.equal(served.refusals(), 1)
+  return session.drawnImages()
+}
+
+/** A view that came to want the row after the preparation, its family behind the gate: `images`
+ *  images rendered and never flushed — a page's read waits for the code a view wants, a flush would
+ *  not return —, `absent` asserting after each that nothing of the row is drawn, and no frame
+ *  waiting for the round `code`; then a read begun (a flush, as before a capture of the canvas),
+ *  asserted waiting for the code, the gate opened and the read awaited, its image drawn with it. */
+export async function readWaitsForCode(
+  session: SlotSession,
+  served: ReturnType<typeof servedFamily>,
+  code: string,
+  absent: () => void,
+  images = 2,
+) {
+  for (let image = 0; image < images; image++) {
+    session.backend.render(cameraAt(0.1 + image * 0.02, 5))
+    absent()
+  }
+  assert.equal(session.waitedFor().includes(code), false, 'no frame waits')
+  let read = false
+  const reading = session.backend.flush().then(() => void (read = true))
+  for (let waited = 0; waited < 50; waited++) await turn()
+  assert.equal(read, false, 'the read waits for the code')
+  served.open()
+  await reading
 }

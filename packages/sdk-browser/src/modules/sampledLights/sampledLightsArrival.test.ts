@@ -1,0 +1,163 @@
+// The sampled lighting's code arriving in a session (`frame/slots/run.ts`, `askPassSlots`), its family
+// served by the test behind a gate: a session that wants it from its opening ends its preparation once
+// the code arrived, its first images drawn with it; a view that comes to want it later draws on
+// without it, no frame held, its lights walked — the lit contract's cut off — and lights with it from
+// an image after the code lit a pass, never an image with the cut on and the sampled light absent; a
+// code refused keeps the view drawing, told once per round; a view that never wants it never loads
+// it; and its stop gives back what it holds of every view, so the first image after a start reads
+// nothing of before the stop. The world's gate on its sessions (`createSampledLightsGate`) is written as the
+// module's hooks write it.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import {
+  draw,
+  litSession,
+  preparationWaiting,
+  readWaitsForCode,
+  refusedRound,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
+import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
+import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { loadSampledLightsCode } from './kit.fixture.ts'
+import { findRecord } from './release.ts'
+import { createSampledLightsGate } from './world/engine.ts'
+
+/** The round of its code on the compile ledger (`askPassSlots`). */
+const CODE = 'sampledLights code'
+
+/** A lit session under the sun, the directional lights sampled too (with a sun alone and the
+ *  directional lights left out, the sampled lighting lights nothing), the world's gate on it shut. */
+function sampledSession() {
+  const gate = createSampledLightsGate()
+  const session = litSession({ sampledLightsDirectional: true, sampledLightsGate: gate })
+  return { ...session, gate, sampled: () => session.passes('Trillion3D sampled') }
+}
+
+/** The lit pass's key and resources as the last image left them: its cut on only where the light
+ *  the sampled lighting left is there to bind. */
+function assertNoCutWithoutLight() {
+  const resources = heldDirectLightResources()
+  assert.ok(!resources.sampled || resources.sampledLight !== undefined, 'the cut on, no light left')
+}
+
+test('a session that wants the sampled lighting ends its preparation once its code arrived, and draws it', async () => {
+  const served = servedFamily('sampledLights', loadSampledLightsCode)
+  const session = sampledSession()
+  session.gate.drawn = true
+  try {
+    const { preparing } = await preparationWaiting(session, CODE)
+    served.open()
+    await preparing
+    await draw(session.backend, 3)
+    assert.ok(session.sampled() > 0, 'the sampled lighting is drawn')
+    assert.equal(heldDirectLightResources().sampled, true, 'the local lights left to it')
+    assertNoCutWithoutLight()
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a view that comes to want it draws on without it, its lights walked, and lights with it once the code lit a pass', async () => {
+  const served = servedFamily('sampledLights', loadSampledLightsCode)
+  const session = sampledSession()
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    assert.equal(served.tries(), 0, 'the gate shut: nothing fetched')
+    session.gate.drawn = true
+    await readWaitsForCode(session, served, CODE, () => {
+      assert.equal(heldDirectLightResources().sampled, false, 'its code absent: the lights walked')
+      assert.equal(session.sampled(), 0, 'drawn without it while it is on its way')
+    })
+    for (let image = 0; image < 3; image++) {
+      session.backend.render(cameraAt(0.2 + image * 0.02, 5))
+      await session.backend.flush()
+      assertNoCutWithoutLight()
+    }
+    assert.ok(session.sampled() > 0, 'the image read is drawn with it')
+    assert.equal(heldDirectLightResources().sampled, true, 'the local lights left to it')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a code refused keeps the view drawing with its lights walked, the refusal told once per round', async () => {
+  const served = servedFamily('sampledLights', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  served.open()
+  const session = sampledSession()
+  const before = stillClock(1000)
+  try {
+    const drawn = await refusedRound(session, served, () => void (session.gate.drawn = true))
+    await draw(session.backend, 3)
+    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
+    assert.equal(session.sampled(), 0)
+    assert.equal(heldDirectLightResources().sampled, false, 'the lights walked')
+    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
+  } finally {
+    before()
+    session.close()
+    served.restore()
+  }
+})
+
+test('a view that never wants it runs its frames and never loads its code', async () => {
+  const served = servedFamily('sampledLights', loadSampledLightsCode)
+  served.open()
+  const session = sampledSession()
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 3)
+    assert.equal(served.tries(), 0, 'its family never loaded')
+    assert.equal(session.sampled(), 0)
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a stop gives back every history it holds, and the first image after a start reads none of before', async () => {
+  const served = servedFamily('sampledLights', loadSampledLightsCode)
+  served.open()
+  const session = sampledSession()
+  session.gate.drawn = true
+  const { rt, gpu, backend } = session
+  /** The surfaces' kit state of the drawn view, none where it holds no record. */
+  const stateOf = () => findRecord(rt.gpu, rt.gpu.device!)?.surface?.state
+  /** The sampled lighting's textures the device made, in order. */
+  const made = () => gpu.textures.filter((texture) => texture.label?.includes('Trillion3D sampled'))
+  try {
+    await backend.prepare()
+    await draw(backend, 3)
+    const lit = stateOf()
+    const held = made()
+    assert.ok(lit && held.length > 0, 'its histories made')
+    session.gate.drawn = false
+    assert.equal(backend.releasePassSlot('sampledLights'), true, 'the stop held something')
+    assert.equal(stateOf(), undefined, 'no record of the view kept')
+    const destroyed = new Set(gpu.destroyed)
+    assert.deepEqual(
+      held.filter((texture) => !destroyed.has(texture)).map((texture) => texture.label),
+      [],
+      'every texture it made destroyed',
+    )
+    session.gate.drawn = true
+    backend.passSlotStarted()
+    backend.render(cameraAt(0.3, 5))
+    assert.equal(heldDirectLightResources().sampled, false, 'the first image after: no light of before')
+    await backend.flush()
+    const again = stateOf()
+    assert.ok(again && again !== lit, 'the view lit by a state made at the start')
+    assert.ok(made().length > held.length, 'its histories made again')
+    await draw(backend, 2)
+    assert.equal(heldDirectLightResources().sampled, true, 'lit with it again once it lit a pass')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})

@@ -113,10 +113,10 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): ComplexityState => 
   return made
 }
 
-/** Gives the view's resources back. */
+/** Gives the view's resources back. Whether it held any. */
 export function disposeComplexity(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
-  if (!state) return
+  if (!state) return false
   // The image being encoded may still name them: retired, destroyed after its submit.
   const device = rt.gpu.device
   const give = (resource: { destroy(): void } | undefined) =>
@@ -126,7 +126,7 @@ export function disposeComplexity(rt: WebgpuPagesRuntime) {
   give(state.cost?.texture)
   give(state.scene?.texture)
   give(state.heat?.block)
-  states.delete(rt)
+  return states.delete(rt)
 }
 
 /** Requests the mapping of the list copied this image, once its encoder is submitted. */
@@ -378,7 +378,8 @@ export function drawComplexity(
 ) {
   if (!complexityDrawn(target)) {
     lines.text(NOT_DRAWN, ...listOrigin(rt.gpu.displaySize), DEBUG_COLORS.orange)
-    return disposeComplexity(rt)
+    disposeComplexity(rt)
+    return
   }
   const state = stateOf(rt, device)
   drawHeatmap(rt, device, encoder, state, values)

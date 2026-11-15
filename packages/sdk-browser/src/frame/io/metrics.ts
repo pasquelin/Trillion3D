@@ -2,9 +2,6 @@ import { disposePlanarReflections } from '../render/encodePlanarReflection.ts'
 import { disposeTiming } from '../prepare/timing.ts'
 import { disposeSkyMeshes } from '../render/encodeSkyMeshes.ts'
 import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
-import { disposeSampledLights } from '../../modules/sampledLights/frame.ts'
-import { disposeSampledVolumes } from '../../modules/sampledLights/volumeFrame.ts'
-import { disposeSampledHair } from '../../modules/sampledLights/hairFrame.ts'
 import { DEFORMATION_PASS } from '../../deformation/labels/engine.ts'
 import { releaseLightProfiles } from '../../lighting/lightProfile/frame.ts'
 import { releaseRectLightAtlas } from '../../lighting/rectLightAtlas/frame.ts'
@@ -63,13 +60,12 @@ import { viewTargetBytes } from '../backend/state/gpu.ts'
 import { releaseIrradianceField } from '../../lighting/bounce/irradianceField/cache.ts'
 import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
 import { disposeDistanceFields } from '../../lighting/distanceField/frame.ts'
-import { disposeHairStrands } from '../../hair/frame.ts'
+import { disposeHairStrands } from '../../hair/engine.ts'
 import { disposeSurfaceCache, surfaceCacheMetrics } from '../../lighting/surfaceCache/frame.ts'
 import { disposeVolumetricLightmap } from '../../lighting/volumetricLightmap/frame.ts'
 import { disposeVolumetricLightmapVisualize } from '../../lighting/volumetricLightmap/visualize.ts'
 import { disposeSkyModule } from '../render/encodeCloudsSky.ts'
 import { releaseUnlitLights } from '../render/captureLights.ts'
-import { disposeSampledDebug } from '../../modules/sampledLights/debug/frame.ts'
 import { disposeSceneDebug } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { restFrameRecords } from '../frameRecord.ts'
@@ -284,15 +280,10 @@ function writeTileMetrics(pool: TilePoolMetrics, out: PublishedMetrics) {
   out.tileLightPoolOverflowed = pool.tileLightPoolOverflowed
 }
 
-/** The passes that make the image after the lighting resolve, released: the sampled lights, the
- *  deferred resolve, every view's own passes (`disposeViewPasses`), the
- *  guides, the particles, the frame difference and the atmosphere. */
+/** The passes that make the image after the lighting resolve, released: the deferred resolve,
+ *  every view's own passes (`disposeViewPasses`), the guides, the particles, the frame difference
+ *  and the atmosphere. The sampled lighting's are its code's (`releaseSlotsHeld`). */
 function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
-  if (gpu.device) {
-    disposeSampledLights(gpu.device)
-    disposeSampledVolumes(gpu.device)
-    disposeSampledHair(gpu.device)
-  }
   gpu.deferred?.dispose()
   disposeViewPasses(gpu)
   gpu.guides?.dispose()
@@ -361,7 +352,6 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
 function disposeLighting(rt: WebgpuPagesRuntime) {
   runAllOn(rt, [
     ({ gpu }) => disposeImagePasses(gpu),
-    disposeSampledDebug,
     disposeSceneDebug,
     disposeSkyModule,
     ({ lights }) => lights.tiles?.dispose(),

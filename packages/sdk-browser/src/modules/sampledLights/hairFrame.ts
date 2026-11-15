@@ -6,15 +6,18 @@ import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { askedComputeProgram } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
-import type { HairNodes } from '../../hair/compactionPass.ts'
-import type { HairVoxelSettings } from '../../hair/inputs.ts'
-import { voxelSetResources, type HairVoxelSet } from '../../hair/voxelPass.ts'
+import {
+  type HairNodes,
+  type HairVoxelSet,
+  type HairVoxelSettings,
+  strandNodeEntries,
+  voxelSetResources,
+} from '../../hair/view/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { directTiles } from '../../frame/render/directTiles.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
-import { strandNodeEntries } from '../../hair/environment.ts'
 import { followSampledLights } from './sampledRead.ts'
 import type { SampledHair } from './sampledOutputs.ts'
 import {
@@ -273,10 +276,11 @@ export function encodeSampledHair(
   return { draws, word: count | (values.sampledLightsDirectional ? 8 : 0) }
 }
 
-/** Frees the strands' passes of a device (a session's dispose). */
+/** Frees the strands' passes of a device (the module's stop, a session's close): its buffers
+ *  retired, an image being encoded may still name them. Whether it held them. */
 export function disposeSampledHair(device: GPUDevice) {
   const held = devices.get(device)
-  held?.params.destroy()
-  held?.draws?.destroy()
-  devices.delete(device)
+  if (held) retire(device, held.params)
+  if (held?.draws) retire(device, held.draws)
+  return devices.delete(device)
 }

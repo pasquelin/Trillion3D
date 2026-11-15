@@ -40,7 +40,6 @@ import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
 import type { EffectsGate } from '../../modules/effects/world/engine.ts'
 import type { SlotGate } from '../world/worldModules.ts'
-import type { SampledLightsGate } from '../../modules/sampledLights/world/engine.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -427,9 +426,9 @@ export interface EngineContext extends SettingOptions {
   /** The subsurface module's word on the images (`SlotGate`): whether they scatter the light
    *  under the subsurface-profile surfaces, read live; absent, they do. */
   subsurfaceGate?: SlotGate
-  /** The sampled lights module's word on the images (`SampledLightsGate`): whether they are lit by
+  /** The sampled lights module's word on the images (`SlotGate`): whether they are lit by
    *  the sampled lighting, read live; absent, the session's own `sampledLights` setting says. */
-  sampledLightsGate?: SampledLightsGate
+  sampledLightsGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
