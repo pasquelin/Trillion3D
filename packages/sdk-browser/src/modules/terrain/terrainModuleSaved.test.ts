@@ -163,10 +163,13 @@ test('a terrain built from one declared while it is off takes its body, and the 
   const reader = moduleWorld()
   reader.modules.page.set('terrain', false)
   await reader.scene.fromJSON(saved)
+  const declared = reader.scene.children[0] as unknown as { _stood: unknown }
+  assert.equal(typeof declared._stood, 'function', 'declared, it follows the volume naming it')
   const loads = familyLoads(t)
   reader.modules.page.set('terrain', true)
   await new Promise((wake) => setImmediate(wake))
   assert.equal(loads.terrain.mock.callCount(), 1)
+  assert.equal(declared._stood, null, 'told once, its follower and the volumes it held are let go')
   const [read, named] = reader.scene.children as [Terrain, WaterExclusionVolume]
   assert.equal(read.isTerrain, true, 'built')
   assert.deepEqual(
@@ -229,7 +232,7 @@ test('a terrain declared, then built while a read again is under way, leaves wit
   assert.equal(reader.steps.size, 0, 'no frame step, no budget left')
 })
 
-test('a volume of the read naming a declared terrain follows the terrain built in its place, and holds nothing else of the read', () => {
+test('a volume of the read naming a declared terrain follows the terrain built in its place', () => {
   type Stood = { _stood: ((land: Group) => void) | null }
   const named: Stood = { _stood: null },
     unnamed: Stood = { _stood: null }
