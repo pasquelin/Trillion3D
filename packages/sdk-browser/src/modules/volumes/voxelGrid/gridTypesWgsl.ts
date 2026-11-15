@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { MORTON } from '../../../hair/voxelMipWgsl.ts'
+import { MORTON } from '../../../gpu/shader/mortonWgsl.ts'
 
 /**
  * THE WORDS OF THE VOXEL GRIDS, as the passes that fill and read them see them. A cell of the top level is one word: the index of its
