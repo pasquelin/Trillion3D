@@ -60,9 +60,10 @@ const PAGE_FIELDS = [
   ['marks', 'u32'],
 ] as const
 
-/** What its placement gives a copy of a model's instances (`PlacementInfo.random`, and its fade
- *  group's word, `copyFades.ts`): its random number, and its fade as two half floats, the start and
- *  the scale; 0 for any other placement. They fill the last two words of the padding. */
+/** @internal What its placement gives a copy of a model's instances (`PlacementInfo.random`, and its
+ *  fade group's word, `copyFades.ts`): its random number, and its fade as two half floats, the start
+ *  and the scale; 0 for any other placement. They fill the last two words of the padding
+ *  (`PAGE_INFO`). Read by name by `programIdentity.test.ts` and `copyLane.fixture.ts`. */
 export const PAGE_COPY_FIELDS = [
   ['random', 'f32'],
   ['fade', 'u32'],

@@ -37,8 +37,8 @@ const KINDS = [
   'storage',
   'read-only-storage',
 ] as const satisfies readonly GPUBufferBindingType[]
-/** The decode's layout: its buffers, the copies' fade groups past them in the copies' variant alone
- *  (`copies`). */
+/** @internal The decode's layout: its buffers, the copies' fade groups past them in the copies'
+ *  variant alone (`copies`). Read by name by `visibility/programIdentity.test.ts`. */
 export const decodeLayoutEntries = (copies = false) =>
   computeBufferEntries(KINDS.slice(0, copies ? KINDS.length : KINDS.length - 1))
 /** The plan's: the list read, the work buffer and the arguments written. */

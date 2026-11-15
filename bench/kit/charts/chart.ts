@@ -18,7 +18,7 @@ export type ChartWorld = Engine.World
 
 /** An image as the engine shows it: the world time of its frame — the `time` its `beforeFrame`
  *  hooks got —, its size and its pixels, RGBA, top row first. */
-export interface ShownImage {
+interface ShownImage {
   readonly time: number
   readonly width: number
   readonly height: number

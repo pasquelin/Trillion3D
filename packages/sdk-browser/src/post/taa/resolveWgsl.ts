@@ -27,16 +27,17 @@ import { ANALYSIS_READ_WGSL } from './analysisGridWgsl.ts'
 const KERNEL_STEP = 1
 
 /**
- * How far past a surface's edge, in render pixels on each axis, the resolve can carry its colour: a
- * texel draws its surface up to half a pixel off its centre (`taaJitter`, offsets in (−0.5, 0.5)),
- * the kernel reaches it from the texel `k` (`KERNEL_STEP`), and a display pixel's centre lies up to
- * half a texel off `k` (`ko`). In display pixels on a frame drawn `render` wide and shown `display`
- * wide: `taaReachPixels`.
+ * @internal How far past a surface's edge, in render pixels on each axis, the resolve can carry its
+ * colour: a texel draws its surface up to half a pixel off its centre (`taaJitter`, offsets in
+ * (−0.5, 0.5)), the kernel reaches it from the texel `k` (`KERNEL_STEP`), and a display pixel's
+ * centre lies up to half a texel off `k` (`ko`). In display pixels on a frame drawn `render` wide and
+ * shown `display` wide: `taaReachPixels`. Read by name by `surfaceReach.test.ts`.
  */
 export const TAA_SURFACE_REACH = 0.5 + KERNEL_STEP + 0.5
 
-/** `TAA_SURFACE_REACH` in display pixels, whole, of a frame drawn `render` pixels wide and shown
- *  `display` wide. */
+/** @internal `TAA_SURFACE_REACH` in display pixels, whole, of a frame drawn `render` pixels wide and
+ *  shown `display` wide: what the ghost proofs allow a mover's edge (`tests/gpu/ghost/ghostPasses.ts`,
+ *  `edgeReach`). Read by name by them and by `surfaceReach.test.ts`. */
 export const taaReachPixels = (render: number, display: number) =>
   ceilDiv(TAA_SURFACE_REACH * display, render)
 

@@ -28,7 +28,8 @@ const ATTRIBUTED_BIT = 8
 const COPY_BIT = 16
 const CLASS_SHIFT = 8
 
-/** The copy's two values the copies' hit record adds to the struct, floats both. */
+/** @internal The copy's two values the copies' hit record adds to the struct, floats both
+ *  (`hitRecordText`). Read by name by `programIdentity.test.ts`. */
 export const PT_HIT_COPY_FIELDS = ['random', 'fadeOut'] as const
 
 /** The text of `PT_HIT_WGSL`, or with `copies` that of `PT_COPY_HIT_WGSL`, which adds the copy's two values to the struct, packs the
