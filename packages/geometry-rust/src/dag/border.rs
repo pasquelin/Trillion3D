@@ -7,7 +7,7 @@
 mod cut;
 mod held;
 
-pub use cut::cut_border;
+pub use cut::{cut_border, CellBox};
 pub use held::HeldCut;
 use trillion3d_math::geometry::triangle::next_corner;
 use trillion3d_page_codec::clusters::{Linking, Links};

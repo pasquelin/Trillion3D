@@ -43,15 +43,17 @@ fn job_bytes(
 type WorldBuild = (WorldDag, Vec<Actor>, ActorRows, Vec<Failure>, Measures);
 
 /// The actors of `job` — its cell, recipe and original objects — made by layer `hlod`, first drawn
-/// `seen` metres away, whatever its level.
+/// from its cell `node`'s distance (`HlodNode::seen_from`), whatever its level; a merged actor's
+/// DAG holds the faces of that cell's box too (`HlodNode::cell`).
 fn make_job(
     instances: &[Instance],
-    (job, hlod, seen): (&JobCell, &HlodLayer, f64),
+    (job, hlod, node): (&JobCell, &HlodLayer, &HlodNode),
     builder: &Builder,
 ) -> Result<Job> {
     let started = Instant::now();
     (builder.checkpoint)()?;
     let (cell, recipe, members) = (job.0, job.1, job.2.as_slice());
+    let seen = node.seen_from;
     Ok(match recipe {
         Recipe::Voxel => {
             let library = (builder.library, builder.checkpoint);
@@ -65,7 +67,9 @@ fn make_job(
             }
         }
         Recipe::Shell => approximated_actor(instances, (seen, cell), hlod, members, builder)?,
-        Recipe::Merge => merged_actors(instances, (seen, cell), hlod, members, builder)?,
+        Recipe::Merge => {
+            merged_actors(instances, (seen, cell, &node.cell), hlod, members, builder)?
+        }
         Recipe::Simplified => simplified_actor(instances, (seen, cell), hlod, members, builder)?,
     })
 }
@@ -165,8 +169,8 @@ fn built_or_kept(
     // (`HlodNode::seen_from`), kept under its key once made.
     let make = |k: usize, _: &Done<Job>| -> Result<Job> {
         let (job, started) = (todo[k], Instant::now());
-        let seen = tree[jobs[job].0].seen_from;
-        let made = make_job(instances, (&jobs[job], hlod_of(job), seen), builder)?;
+        let node = &tree[jobs[job].0];
+        let made = make_job(instances, (&jobs[job], hlod_of(job), node), builder)?;
         let left_out = |&i: &usize| builder.library.left_out(instances[i].material);
         let keeps = !crate::hlod::flatten::bakes(hlod_of(job)) || !jobs[job].2.iter().any(left_out);
         if let (Some(store), Some(key), true) = (builder.cells, &keys[job], keeps) {

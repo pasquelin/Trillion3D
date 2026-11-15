@@ -76,7 +76,9 @@ impl DagStrategy {
 /// pieces whose own boxes, beside the mesh's, the border a cut made of the mesh is read on, which
 /// stays where it is at every level (`border::cut_border`, a piece's box where it spans enough of
 /// the mesh; `pieces`: the end of each one's triangles among the source's, in order — each object a
-/// merged mesh places —; none, the whole mesh one piece); the defaults for a strategy alone.
+/// merged mesh places —; none, the whole mesh one piece), and the cell whose faces it is read on
+/// too (`cell`: a merged actor's, its cell's box on its grid, where its neighbour's mesh meets it;
+/// none for a primitive); the defaults for a strategy alone.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DagSettings<'a> {
     pub strategy: DagStrategy,
@@ -84,6 +86,7 @@ pub struct DagSettings<'a> {
     pub drop_near_collapsed: bool,
     pub input: InputRules,
     pub pieces: &'a [u32],
+    pub cell: Option<CellBox>,
 }
 impl From<DagStrategy> for DagSettings<'_> {
     fn from(strategy: DagStrategy) -> Self {
@@ -93,6 +96,7 @@ impl From<DagStrategy> for DagSettings<'_> {
             drop_near_collapsed: crate::DEFAULT_DROP_NEAR_COLLAPSED,
             input: InputRules::default(),
             pieces: &[],
+            cell: None,
         }
     }
 }
@@ -218,7 +222,7 @@ mod trim;
 mod welds;
 
 pub use attributes::DagAttributes;
-pub use border::{cut_border, HeldCut};
+pub use border::{cut_border, CellBox, HeldCut};
 pub use build::laid_source;
 pub use build::{build_dag, DagBuild};
 use clusters::*;

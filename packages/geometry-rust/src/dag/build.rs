@@ -146,7 +146,7 @@ pub(super) fn build_levels(
         }
     } else {
         let read = (&indices[..], &triangle_source[..]);
-        let welds = climbing_welds((drawn, &carried), read, settings.pieces);
+        let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
         let source = (positions, attributes, indices, triangle_source);
         let level0 = (dag, identities, outer);
         super::levels::coarsen(source, (welds, grown), level0, settings, checkpoint)?
@@ -158,11 +158,12 @@ pub(super) fn build_levels(
 /// made once, for it alone — a build of level 0 alone reads none: the welds of the triangles
 /// `indices` over `drawn` and `carried`, as the build read them, and the border a cut made of them
 /// (`cut_border`), each triangle in its piece by its rank among the source's (`triangle_source`,
-/// `DagSettings::pieces`).
+/// `DagSettings::pieces`), on the faces of the `cell` the mesh stands for too
+/// (`DagSettings::cell`).
 fn climbing_welds(
     (drawn, carried): (&[f32], &[&trillion3d_page_codec::encode::Attribute]),
     (indices, triangle_source): (&[u32], &[u32]),
-    pieces: &[u32],
+    (pieces, cell): (&[u32], Option<CellBox>),
 ) -> welds::Welds {
     let _t = Timer::new(Phase::Weld);
     let piece = |&t: &u32| pieces.partition_point(|&end| end <= t) as u32;
@@ -170,7 +171,7 @@ fn climbing_welds(
         true => Vec::new(),
         false => triangle_source.iter().map(piece).collect(),
     };
-    let cut = cut_border(drawn, indices, &pieces);
+    let cut = cut_border(drawn, indices, (&pieces, cell));
     welds::Welds::of(drawn, DagAttributes { carried }, indices, cut)
 }
 

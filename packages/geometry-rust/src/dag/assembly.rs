@@ -140,7 +140,7 @@ fn climb(
     let all = DagAttributes { carried: &refs };
     let used: Vec<u32> = dag.iter().flat_map(|c| c.indices.iter().copied()).collect();
     // An assembly is one piece: its own mesh and its instances placed in it.
-    let welds = welds::Welds::of(drawn, all, &used, cut_border(drawn, &used, &[]));
+    let welds = welds::Welds::of(drawn, all, &used, cut_border(drawn, &used, (&[], None)));
     let identities: Vec<u64> = (0..dag.len())
         .map(|id| identity::of_range(id, id + 1))
         .collect();

@@ -33,6 +33,7 @@
 //! themselves in `instanced`, the distance field of a cell's actors in `fields`, the measures in
 //! `measures`, the world's jobs in `plan` and `schedule`.
 use super::*;
+use crate::compiler::tables::partition::Box6;
 use crate::dag::{DagCluster, DagGroup};
 use crate::hlod::flatten::bake::publish::{images, Image};
 use crate::hlod::flatten::{step, timed, Library};
@@ -183,11 +184,17 @@ fn all_sky(sky: &[bool], instances: &[Instance], members: &[usize]) -> bool {
         })
 }
 
+/// The cell an actor is made for: its rank in the chain and, a merge's, the box of that cell on its
+/// grid (`HlodNode::cell`), whose faces the actor's DAG holds the border a cut made on — where its
+/// neighbours' actors meet it.
+type CellFaces<'a> = (usize, Option<&'a Box6>);
+
 /// The flat mesh's build — its DAG when `hlod`'s `clusterDag` asks it, built as its `meshBuild`
-/// says (`build`) — and the actor of cell `cell` around it, its atlas cooked into its images and
-/// let go; what its DAG build and its images' cook took added to `spent`.
+/// says (`build`), holding the faces of its cell's box if given — and the actor of cell `cell`
+/// around it, its atlas cooked into its images and let go; what its DAG build and its images' cook
+/// took added to `spent`.
 fn actor(
-    (cell, hlod, sky): (usize, &crate::HlodLayer, bool),
+    ((cell, faces), hlod, sky): (CellFaces, &crate::HlodLayer, bool),
     (flat, atlas): (crate::hlod::flatten::Flat, crate::hlod::flatten::Atlas),
     (builder, spent): (&Builder, &mut Spent),
 ) -> Result<Actor> {
@@ -224,7 +231,8 @@ fn actor(
     let flat_mesh = (&geometry.0[..], &geometry.2[..], atlas.double_sided);
     let (field, cards) = fields::mesh_fields((cell, hlod), flat_mesh, (builder, &mut *spent))?;
     let shaping = (builder, hlod.cluster_dag, &hlod.mesh_build.shaping);
-    let built = timed(&mut spent.ms[DAG], || build((geometry, &pieces), shaping))?;
+    let cut = (&pieces[..], faces);
+    let built = timed(&mut spent.ms[DAG], || build((geometry, cut), shaping))?;
     spent.tone_gap = Some(crate::hlod::flatten::tone_gap(atlas.tone));
     let double_sided = atlas.double_sided;
     let images = timed(&mut spent.ms[COOK], || images(builder.o, atlas))?;
