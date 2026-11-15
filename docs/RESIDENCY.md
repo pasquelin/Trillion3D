@@ -197,7 +197,8 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   (`frame/io/hostLists.ts`, `retainedRanks`). The SDK module's kernel marks it (`ranks_mark`,
   `page-codec-wasm/src/ranks.rs`, through `geometry/streaming/hostRanks.ts`) on integer tables in
   its arena, made when the catalogue opens, grows or its cover changes and never in a frame: a rank's
-  bundles as request ranks, offsets, ranks and a tabled word by rank (`rankClosures.ts`), each
+  bundles as request ranks, offsets, ranks and a tabled word by rank (`rankClosures.ts`; a rank a
+  compaction gives back is tabled again for the request that takes it, `vacateRanks`), each
   packed page's rank and a row a root-cover record, the bundles of the pages whose rank's records
   disagree, and the pass's stamps (`passes`, `closed`) and marks (4 bytes a rank for each of five
   tables, 4 a bundle of a rank, 8 a packed page). The three lists are read where the engine holds

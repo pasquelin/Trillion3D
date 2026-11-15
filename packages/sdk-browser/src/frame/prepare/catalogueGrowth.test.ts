@@ -5,13 +5,18 @@ import assert from 'node:assert/strict'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { createWebgpuPageTracking } from '../../geometry/rows/page/pageTracking.ts'
 import { describePageSlots, forgetPageSlots } from '../../geometry/rows/page/pageSlots.ts'
-import { indexPageRequests, RequestStamps } from '../../geometry/selection/requests.ts'
+import {
+  indexPageRequests,
+  pageRequestUrl,
+  RequestStamps,
+} from '../../geometry/selection/requests.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
 import { createGivenIds } from '../../geometry/residency/givenIds.ts'
 import { arenaList, countBundleReads } from '../../geometry/streaming/hostRanks.fixture.ts'
 import { rootCoverOf, rootRegionOf } from './rootCover.ts'
 import { catalogueRefusal, growCatalogue } from './catalogueGrowth.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { giveBackRequests } from '../../placement/ranks/compactKeys.ts'
 
 const PER = 3
 /** A primitive of `PER` pages, each with its geometry page; `at` makes the addresses its own. */
@@ -155,6 +160,35 @@ test('the records a growth brings are tabled: a moved frame reads none of their 
   const added = pages.map((page) => setup.allPages.indexOf(page))
   const { heldCount } = setup.hostRanks.retain(arenaList([]), arenaList(added))
   assert.ok(heldCount >= pages.length, 'the frame keeps the ranks added')
+  assert.equal(reads.count, 0)
+})
+
+// Behaviour: the request ranks a compaction gives back (`giveBackRequests`) and a growth ranks
+// another request at are tabled for that request's bundles — where the old request's entry met them
+// and lost its entry for good: those pages closed from their own lists every frame, every packed
+// page laid out again. Mutant: the ranks not left vacant in the host's table, red.
+test('the request ranks a compaction gives back are tabled again for the requests that take them', () => {
+  const { setup, rt } = session(1)
+  const first = setup.allPages.slice()
+  const bundled = (at: number, bundle: PageRec) => {
+    const pages = primitive(at)
+    for (const page of pages) page.dependencies = [bundle]
+    growCatalogue(rt, { allPages: pages, roots: [rootOf(pages)] })
+    return pages
+  }
+  // A primitive installed after the first one's first page, let go: the catalogue holds the first
+  // one's pages alone, and the compaction gives the requests no record names back.
+  const left = bundled(1, first[0])
+  setup.allPages.length = first.length
+  giveBackRequests(rt, new Set(first.map(pageRequestUrl)))
+  setup.hostRanks.layOut(true)
+  // Another one takes the ranks again, installed after the first one's second page.
+  const taken = bundled(2, first[1])
+  const ranks = (pages: readonly PageRec[]) => pages.map((page) => page.requestIndex)
+  assert.deepEqual(ranks(taken), ranks(left), 'the ranks given back are taken again')
+  // Laid out whole, as the next compaction lays the pages out: tabled, none is closed from its own.
+  const reads = countBundleReads(taken)
+  setup.hostRanks.layOut(true)
   assert.equal(reads.count, 0)
 })
 
