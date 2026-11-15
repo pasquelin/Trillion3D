@@ -11,8 +11,11 @@ import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
 import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { rayTracedProgram } from '../../lighting/shadows/rayTraced/rayTracedWgsl.ts'
-import { ptFinishProgram, ptTraceProgram } from '../../modules/pathTracing/traceProgram.ts'
-import { shadeHitProgram } from '../../modules/pathTracing/shadeHitWgsl.ts'
+import {
+  ptFinishProgram,
+  ptTraceProgram,
+  shadeHitProgram,
+} from '../../modules/pathTracing/kit.fixture.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
