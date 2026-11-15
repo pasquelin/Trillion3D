@@ -41,13 +41,11 @@ impl StallSummary {
             .rev()
             .max_by_key(|(_, weight)| *weight)
             .map(|(cause, _)| *cause);
-        // The groups that made a coarser cluster: every other one stalled.
-        let made: std::collections::HashSet<usize> = dag.iter().filter_map(|c| c.source).collect();
-        let replaced = |c: &DagCluster| c.group.is_some_and(|g| made.contains(&g));
         Self {
-            root_triangles: dag
-                .iter()
-                .filter(|c| c.level == 0 && !replaced(c))
+            // A level-0 cluster a group replaces is drawn coarser past its error: every group the
+            // DAG keeps made a cluster, a stalled one none and replaced no child.
+            root_triangles: (dag.iter())
+                .filter(|c| c.level == 0 && c.group.is_none())
                 .map(|c| c.triangles())
                 .sum(),
             cause,
