@@ -43,8 +43,8 @@ holdJitStill()
 const HEAP_FLOOR = 32 << 10
 /** How much slower the play's last turn may draw than its first, at the 95th percentile. */
 const SLOWER = 1.1
-/** The run's bound: its phases take about eight minutes, the eleven hides two of them, the
- *  eighteen cycles of edits two more. */
+/** The run's bound: its phases take about nine minutes, the eleven hides two of them, the
+ *  twenty-four cycles of edits three more. */
 const WITHIN_MS = 15 * 60_000
 
 /** The heap `phase` may grow by (`heapBound`, `HEAP_FLOOR`). */
