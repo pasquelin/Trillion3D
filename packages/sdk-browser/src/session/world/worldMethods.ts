@@ -8,20 +8,14 @@ import type { WorldParts } from './worldParts.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampCause } from '../../diagnostic/why/record.ts'
 import { pageHidden, watchPageLeave } from './pageLeave.ts'
-import { WorldListener } from '../../modules/audio/engine.ts'
+import type { WorldListener } from '../../modules/audio/engine.ts'
 import { playSoundsThrough } from '../../../../sdk-core/src/modules/audio/engine.ts'
 import { trackPointerPivot } from './controls/pointerPivot.ts'
 import { worldPartition } from '../../api/partitionFamily.ts'
 
-/** The world's listener (`world.listener`), made idle — nothing of the sound runs before a sound
- *  plays —, and filed under its scene's link, the runtime's: the sounds and audio volumes entering
- *  the scene ask it (`playSoundsThrough`). */
-function worldListener({ scene, frames, state, physics, runtime, headless }: WorldParts) {
-  const engine = () => runtime.explorer?.engine
-  const camera = () => state.camera
-  const clock = frames.worldClock
-  const needs = { camera, frames, clock, physics: physics.session, engine, silent: !!headless }
-  const listener = new WorldListener(needs)
+/** The world's listener (`world.listener`, made with its parts), filed under its scene's link, the
+ *  runtime's: the sounds and audio volumes entering the scene ask it (`playSoundsThrough`). */
+function worldListener({ scene, listener }: WorldParts) {
   // The runtime linked the scene before the world's methods are made (`worldParts`).
   playSoundsThrough(scene._link!, listener._player)
   return listener

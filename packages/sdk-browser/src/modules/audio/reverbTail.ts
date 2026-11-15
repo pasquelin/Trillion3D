@@ -31,6 +31,11 @@ type Shape = { decay: number; ratio: number; density: number; diffusion: number;
 
 const tails = new Map<string, Tail>()
 
+/** Every tail kept let go: the page's context closed, nothing plays them any more. */
+export function forgetTails() {
+  tails.clear()
+}
+
 /** A seeded noise in [-1, 1): one settings draw one tail. */
 function noise(seed: number) {
   let state = seed >>> 0 || 1

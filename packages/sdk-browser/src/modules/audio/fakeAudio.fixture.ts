@@ -171,6 +171,10 @@ export class FakeContext {
   async resume() {
     this.state = 'running'
   }
+  /** As the browser's: closed for good, its audio device given back. */
+  async close() {
+    this.state = 'closed'
+  }
   async decodeAudioData(bytes: ArrayBuffer) {
     return new FakeBuffer(1, bytes.byteLength, this.sampleRate)
   }
