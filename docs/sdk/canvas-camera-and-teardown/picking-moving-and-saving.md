@@ -186,6 +186,12 @@ step.
   it lands, `handles` is an empty group, nothing is drawn nor taken, and what the page sets
   (`attach`, a mode, a space, a size) is kept and drawn once it has, a frame or so later. A
   control made after it landed has its body at once.
+- The handles are the guides module's part `transform` ([modules](../modules.md)):
+  `world.modules.set('guides', { transform: false })`, or the guides module off, lets each
+  control's body go — its handles off the image and the pointer, a drag under way ended with
+  `dragEnd`, its listeners off the canvas — and fetches none; the control is still made and set as
+  above, and back on, its handles are built again on the object, in the mode, space and size it
+  holds then. The other guides draw on while the part alone is off.
 
 ## Saving a scene
 
