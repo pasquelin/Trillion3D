@@ -5,16 +5,8 @@
  * let-go, untrained, still or slack. Run by `ragdollBehaviourActsFalls.test.ts`. Lengths in metres,
  * angles in radians, measured on the test humanoid.
  */
-import {
-  headStrikes,
-  is,
-  less,
-  proof,
-  tiltsLanding,
-  travels,
-  UNASKED,
-  type Proofs,
-} from './ragdollBehaviourProof.fixture.ts'
+import { is, less, proof, travels, UNASKED, type Proofs } from './ragdollBehaviourProof.fixture.ts'
+import { headStrikes, tiltsLanding } from './ragdollBehaviourProofLanding.fixture.ts'
 
 /** Each row's proof, by its id. */
 export const FALLS_PROOFS: Proofs = {
