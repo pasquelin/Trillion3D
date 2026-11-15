@@ -1,4 +1,4 @@
-import { ensureSet } from '../../gpu/core/heldTextures.ts'
+import { ensureSet, heldAnswer } from '../../gpu/core/heldTextures.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeHairNodeArgs } from '../compactionPass.ts'
@@ -18,7 +18,7 @@ import {
   type ForwardResources,
   type Sources,
 } from './forwardPass.ts'
-import { forwardLayout } from './forwardMath.ts'
+import { forwardLayout, type ForwardLayout } from './forwardMath.ts'
 
 /** The strands' targets and buffers the forward raster reads and writes. */
 const sourcesOf = (gpu: HairViewGpu, { targets, nodes }: HairViewRecord): Sources => ({
@@ -29,6 +29,46 @@ const sourcesOf = (gpu: HairViewGpu, { targets, nodes }: HairViewRecord): Source
   hairDepth: targets.hairOnlyDepthView,
   coverage: targets.coverageView,
 })
+
+/** @internal The forward raster's resources for `layout` over `capacity` samples at the image's size: those held where they are for
+ *  that size, those bins and tiles and that many samples — compared in place, their making not asked (`makeForward`) —, else made. */
+export function forwardSetOf(
+  gpu: HairViewGpu,
+  device: GPUDevice,
+  layout: ForwardLayout,
+  capacity: number,
+) {
+  const held = gpu.forward,
+    size = gpu.inputs.size
+  return held &&
+    held.key[0] === size[0] &&
+    held.key[1] === size[1] &&
+    held.key[2] === layout.numBinners &&
+    held.key[3] === layout.maxTiles &&
+    held.key[4] === capacity
+    ? heldAnswer(held)
+    : makeForward(gpu, device, layout, capacity)
+}
+
+/** The resources `forwardSetOf` makes. A function of its own: the closures that make them read the arguments, which would put
+ *  them in a context every call made, the call that finds them held too. */
+function makeForward(gpu: HairViewGpu, device: GPUDevice, layout: ForwardLayout, capacity: number) {
+  const size = gpu.inputs.size
+  return ensureSet<
+    ReturnType<typeof allocateForward>,
+    ReturnType<ReturnType<typeof extendForward>>
+  >(
+    gpu.forward,
+    device,
+    {
+      key: [size[0], size[1], layout.numBinners, layout.maxTiles, capacity],
+      what: 'the forward raster of the hair strands',
+      label: `${HAIR_STRANDS_PASS_PREFIX}forward`,
+    },
+    (allocator) => allocateForward(allocator, layout, capacity, size),
+    extendForward(layout, capacity),
+  )
+}
 
 /** The forward raster's resources for this image, kept or made, with its layout and parameters of the image; none (said once) where the device refuses them. */
 function ensureForwardResources(
@@ -52,21 +92,7 @@ function ensureForwardResources(
     )
     return undefined
   }
-  const capacity = record.nodes.capacity
-  const made = ensureSet<
-    ReturnType<typeof allocateForward>,
-    ReturnType<ReturnType<typeof extendForward>>
-  >(
-    gpu.forward,
-    device,
-    {
-      key: [inputs.size[0], inputs.size[1], layout.numBinners, layout.maxTiles, capacity],
-      what: 'the forward raster of the hair strands',
-      label: `${HAIR_STRANDS_PASS_PREFIX}forward`,
-    },
-    (allocator) => allocateForward(allocator, layout, capacity, inputs.size),
-    extendForward(layout, capacity),
-  )
+  const made = forwardSetOf(gpu, device, layout, record.nodes.capacity)
   gpu.forward = made.resources
   if (!made.resources) {
     tellHairOnce(gpu, 'forward', made.why ?? 'no room for the forward raster', fail)

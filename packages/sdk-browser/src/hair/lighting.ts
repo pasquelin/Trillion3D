@@ -150,7 +150,7 @@ interface Tracing {
 }
 
 /** The sizes of the light of the strands: what a set is made for (`ensureHairLightingSet`). */
-interface LightingSizes {
+export interface LightingSizes {
   readonly stride: number
   readonly perBatch: number
   readonly lights: number
@@ -163,13 +163,36 @@ interface LightingSizes {
   readonly count: number
 }
 
-/** The view's lighting set for `sizes`: the one it holds where it fits, else made; none, said, where the device has no room. */
-function ensureHairLightingSet(
+/** Whether `held` holds the light of `sizes`, compared in place: what a set made for those sizes holds too. */
+const lightingFits = (held: HairLighting, sizes: LightingSizes) =>
+  held.stride === sizes.stride &&
+  held.side === sizes.side &&
+  held.ranks >= sizes.ranks &&
+  held.lights >= sizes.lights &&
+  held.perBatch <= sizes.room &&
+  held.batches >= ceilDiv(Math.max(sizes.count, 1), held.perBatch)
+
+/** @internal The view's lighting set for `sizes`: the one it holds where it fits — compared in place, its making not asked
+ *  (`makeHairLightingSet`) —, else made; none, said, where the device has no room. */
+export function ensureHairLightingSet(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   view: HairViewGpu,
-  { stride, perBatch, lights, batches, ranks, side, room, count }: LightingSizes,
+  sizes: LightingSizes,
 ) {
+  const held = view.lighting
+  return held && lightingFits(held, sizes) ? held : makeHairLightingSet(rt, device, view, sizes)
+}
+
+/** The set `ensureHairLightingSet` makes. A function of its own: the closures that make it read the arguments, which would put
+ *  them in a context every call made, the call that finds its set held too. */
+function makeHairLightingSet(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  view: HairViewGpu,
+  sizes: LightingSizes,
+) {
+  const { stride, perBatch, lights, batches, ranks, side } = sizes
   const made = ensureSet<ReturnType<typeof allocateLighting>, LightingExtra>(
     view.lighting,
     device,
@@ -177,13 +200,7 @@ function ensureHairLightingSet(
       key: [stride, perBatch, lights, batches, ranks, side],
       what: 'the light of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}light`,
-      fits: (held) =>
-        held.stride === stride &&
-        held.side === side &&
-        held.ranks >= ranks &&
-        held.lights >= lights &&
-        held.perBatch <= room &&
-        held.batches >= ceilDiv(Math.max(count, 1), held.perBatch),
+      fits: (held) => lightingFits(held, sizes),
     },
     (allocator) => allocateLighting(allocator, stride, perBatch, lights, batches, ranks, side),
     () => ({

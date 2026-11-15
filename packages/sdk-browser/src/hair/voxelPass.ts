@@ -254,7 +254,7 @@ const cpuVoxelSize = (settings: HairVoxelSettings) =>
 const adaptiveOnGpu = (settings: HairVoxelSettings) => settings.adaptive && settings.gpuDriven
 
 /** What `encodeHairVoxels` reads of the image. */
-interface HairVoxelFrame {
+export interface HairVoxelFrame {
   readonly settings: HairVoxelSettings
   readonly macroGroups: readonly MacroGroup<HairInstance>[]
   readonly bounds: HairBoundsGpu
@@ -267,22 +267,43 @@ interface HairVoxelFrame {
   readonly fail: (error: unknown) => void
 }
 
-/** The volume of `state` for `settings`, made when it asks for more or other than it holds (a volume the
- *  device's budget refuses is told to `fail`). */
-function ensureVoxels(device: GPUDevice, state: HairVoxelState, frame: HairVoxelFrame) {
+/** @internal The volume of `state` for `settings`: the one held where it is for the pages and the index they ask — compared in
+ *  place, its making not asked (`makeVoxels`) —, made when they ask for more or other than it holds (a volume the device's budget
+ *  refuses is told to `fail`). */
+export function ensureVoxels(device: GPUDevice, state: HairVoxelState, frame: HairVoxelFrame) {
   const { settings } = frame
   const pageCount = voxelPageCount(
     settings.pageCountPerDim,
     settings.pageResolution,
     storageBufferCap(device.limits),
   )
-  const stride = voxelPageStride(settings.pageResolution)
-  const size = cpuVoxelSize(settings)
   // The GPU's page index is kept at the greatest the settings name; the CPU's holds what the groups need.
   const ceiling = settings.maxPageIndexResolution ** 3
   const indexCapacity = settings.gpuDriven
     ? ceiling
-    : Math.max(ceiling, pageEntries(frame.macroGroups, settings, size))
+    : Math.max(ceiling, pageEntries(frame.macroGroups, settings, cpuVoxelSize(settings)))
+  const held = state.set
+  return held &&
+    held.key[0] === settings.pageResolution &&
+    held.key[1] === pageCount &&
+    held.key[2] === indexCapacity
+    ? held
+    : makeVoxels(device, state, frame, pageCount, indexCapacity)
+}
+
+/** The volume `ensureVoxels` makes for `pageCount` pages and an index of `indexCapacity` entries. A function of its own: the
+ *  closures that make it read the arguments, which would put them in a context every call made, the call that finds its volume
+ *  held too. */
+function makeVoxels(
+  device: GPUDevice,
+  state: HairVoxelState,
+  frame: HairVoxelFrame,
+  pageCount: number,
+  indexCapacity: number,
+) {
+  const { settings } = frame
+  const stride = voxelPageStride(settings.pageResolution)
+  const size = cpuVoxelSize(settings)
   const made = ensureSet<ReturnType<typeof allocateVoxels>, VoxelExtra>(
     state.set,
     device,

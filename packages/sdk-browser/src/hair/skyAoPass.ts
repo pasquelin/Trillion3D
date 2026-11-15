@@ -67,8 +67,18 @@ const pipelineOf = (() => {
 const hairSkyAoWanted = (rt: WebgpuPagesRuntime) =>
   readHairStrandsSetting(rt, 'hairSkyAO') && !!rt.gpu.hair?.visible && !!rt.gpu.hair.voxel.set
 
-/** The view's occlusion pass set for `size`, made where it is not held; none where the device has no room. */
-function ensureSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [number, number]) {
+/** @internal The view's occlusion pass set for `size`: the one it holds where it is for that size — compared in place, its making
+ *  not asked (`makeSkyAo`) —, else made; none where the device has no room. */
+export function ensureSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [number, number]) {
+  const held = view.skyAo
+  return held && held.key[0] === size[0] && held.key[1] === size[1]
+    ? held
+    : makeSkyAo(view, device, size)
+}
+
+/** The set `ensureSkyAo` makes. A function of its own: the closures that make it read the arguments, which would put them in a
+ *  context every call made, the call that finds its set held too. */
+function makeSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [number, number]) {
   const made = ensureSet<ReturnType<typeof allocateSkyAo>, SkyAoExtra>(
     view.skyAo,
     device,
@@ -88,9 +98,7 @@ function ensureSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [numbe
     }),
   )
   if (!made.resources) return undefined
-  const set = made.resources
-  view.skyAo = set
-  return made.resources && (view.skyAo = made.resources)
+  return (view.skyAo = made.resources)
 }
 
 /** The parameters of the pass: the settings of the strands' occlusion and the image's own. */
