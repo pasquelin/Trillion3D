@@ -43,7 +43,8 @@ const said = (world: ReturnType<typeof createWorld>) => {
 }
 
 test('the physics module starts and stops the life bound to it, and stops it with the modules', () => {
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
+  let changes = 0
+  const modules = createWorldModules({ canvas: {} as never, changed: () => void changes++ })
   let running = false
   const switchTo = modules.bindPhysics({
     start: () => void (running = true),
@@ -59,6 +60,11 @@ test('the physics module starts and stops the life bound to it, and stops it wit
   modules.page.clear('physics')
   assert.deepEqual([running, modules.page.state('physics').by], [false, 'default'], 'back to off')
   modules.page.set('physics', true)
+  modules.page.set('physics', true)
+  assert.equal(changes, 0, 'the physics draws nothing: no light written again')
+  modules.page.set('sky', true)
+  modules.page.set('sky', true)
+  assert.equal(changes, 1, 'a module drawn, once it starts; a word that changes nothing, none')
   modules.dispose()
   assert.equal(running, false, 'the modules disposed: stopped')
 })
