@@ -215,6 +215,23 @@ test('the car’s page drives it at the speed chosen, and the pause stands it', 
   const paused = x()
   world.render()
   assert.equal(x(), paused, 'paused, it stands')
+  assert.equal(world.drawing, true, 'paused, the world draws on')
+})
+
+// Mutant: `stand` leaving the drawing on, red on the frozen world.
+test('a freeze stands the world and draws no image till it is let go', async (t) => {
+  const page = globalThis as { benchControls?: unknown }
+  const kept = page.benchControls
+  delete page.benchControls
+  t.after(() => (page.benchControls = kept))
+  for (const chart of CHARTS.filter(({ controls }) => controls && 'freeze' in controls)) {
+    const { world, dressed: chartWorld } = await dressed(t, chart)
+    controls(chart.controls ?? {}, chartWorld.onChange)
+    pressControl('freeze', true)
+    assert.deepEqual([world.clock.paused, world.drawing], [true, false], `${chart.id}: frozen`)
+    pressControl('freeze', false)
+    assert.deepEqual([world.clock.paused, world.drawing], [false, true], `${chart.id}: let go`)
+  }
 })
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
