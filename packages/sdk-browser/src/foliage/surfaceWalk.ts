@@ -1,4 +1,5 @@
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import { hangsUnder } from '../../../sdk-core/src/world/object/hangsUnder.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import type { Model } from '../physics/tiles/engine.ts'
@@ -24,11 +25,9 @@ export type Models = { forEach(visit: (model: Model) => void): void }
 /** What of a query's options picks the models it tests. */
 type Picks = Pick<SurfaceQueryOptions, 'objects' | 'skip' | 'helpers'>
 
-/** Whether `node` or a node above it is one of `list`. */
-function under(node: Object3D, list: readonly Object3D[]) {
-  for (let at: Object3D | null = node; at; at = at.parent) if (list.includes(at)) return true
-  return false
-}
+/** Whether `node` or a node above it is one of `list` (`hangsUnder`). */
+const under = (node: Object3D, list: readonly Object3D[]) =>
+  list.some((root) => hangsUnder(node, root))
 
 /** Whether `node` and every node above it is shown. */
 function shown(node: Object3D) {
