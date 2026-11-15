@@ -60,21 +60,21 @@ export function encodePoint(
   }
 }
 
-/** The round each runtime was told of, by the row's rank: one telling an arrival, however often a
- *  frame asks it. */
-const told = new WeakMap<WebgpuPagesRuntime, (Promise<void> | undefined)[]>()
+/** The runtimes that will be told of each row's code's arrival, by the row's rank: one telling a
+ *  runtime, whatever asks it after. */
+const awaiting = PASS_SLOTS.map(() => new WeakSet<WebgpuPagesRuntime>())
 
-/** `rt` told once `round`, the code of the row of rank `at` on its way, ended with the code arrived:
- *  its resources move, so a view at rest draws again, the row taken in (`CAUSE.programLanded`). */
-function tellArrival(rt: WebgpuPagesRuntime, at: number, round: Promise<void>) {
-  let rounds = told.get(rt)
-  if (!rounds) told.set(rt, (rounds = []))
-  if (rounds[at] === round) return
-  rounds[at] = round
-  const family = families[PASS_SLOTS[at].family]
-  round.then(() => {
-    if (family.arrived) rt.run.gate.resourcesChanged(CAUSE.programLanded)
-  })
+/** `rt` told once the code of the row of rank `at` arrives, whichever round brings it — its own, a
+ *  capture's, another runtime's (`onDemand`'s `arrival`) —: its resources move, so a view at rest
+ *  draws again, the row taken in (`CAUSE.programLanded`). Held weakly: a session closed before the
+ *  code arrives is let go. */
+function tellArrival(rt: WebgpuPagesRuntime, at: number) {
+  if (awaiting[at].has(rt)) return
+  awaiting[at].add(rt)
+  const runtime = new WeakRef(rt)
+  void families[PASS_SLOTS[at].family]
+    .arrival()
+    .then(() => runtime.deref()?.run.gate.resourcesChanged(CAUSE.programLanded))
 }
 
 /**
@@ -83,8 +83,9 @@ function tellArrival(rt: WebgpuPagesRuntime, at: number, round: Promise<void>) {
  * the round is tracked on the compile ledger as one the frames wait for (`track`, held), and
  * prepare's end waits for it, as for a program its first image binds; a round refused settles, the
  * refusal told on the world's error channel, and the first image is drawn without the row. After the
- * preparation no frame waits for a code: the image draws on without the row, and the round's
- * arrival moves the view's resources (`tellArrival`), so the frame after it takes the row in; a
+ * preparation no frame waits for a code: the image draws on without the row, and the code's
+ * arrival, whichever round brings it, moves the view's resources (`tellArrival`), so the frame after
+ * it takes the row in; a
  * round refused is told once, and the next entry's ask starts the family's next round, which waits
  * out the family's own pause first (`onDemand.ts`). The last ask of a frame's entry
  * (`askFramePipelines`).
@@ -96,7 +97,7 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
     const family = families[slot.family]
     family.get()
     if (preparing) track(device, family.settled(), true, CODE_LABELS[at])
-    else tellArrival(rt, at, family.settled())
+    else tellArrival(rt, at)
   }
 }
 
