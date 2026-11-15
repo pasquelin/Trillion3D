@@ -34,6 +34,8 @@ function composed(source: string, value: object, read: object, view: object) {
     asIsFlags: {},
     asIsBase: {},
     view,
+    // The pipeline that keeps the sharpening (`SHARPENS`): the view's strength alone decides it.
+    SHARPENS: true,
     textureLoad: (texture: object) => (texture === hdr ? value : read),
     // The source at the display's size: its pixel as it is (`sourceValue`), with no colour fringe
     // (`sceneColor`), no local exposure (`gainOf`), nothing done to it (`shownAt`), no dither.
