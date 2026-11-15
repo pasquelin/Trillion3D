@@ -47,7 +47,7 @@ computed on an ask or a release; the frame path reads one integer. Closed, no pa
 (`diagnostic/time/gpu/admission.ts`). An image is decided at its first timed submission, after
 `drawFrameAt` set its steering, by the engine's own cadence (`controllerEvery`): 1 for an image the
 controller measures, 6 for one it does not; at a fixed render scale 1 while the default fraction's
-guard holds the scale off it (`ScaleControl.guarding`) or the pace's schedule is tight, 12 while
+guard holds the scale under it (`ScaleControl.guarding`) or the pace's schedule is tight, 12 while
 the frame pace wants its frames' cost, none else; the images counted by their
 number (`run.frame`: an image drawn or held still moves it on, a frame held on an answer does not); the
 cadence's last image moved when an image opens; the image right after one sampled at the cadence sampled

@@ -48,7 +48,7 @@ function sessionCadence(rt: WebgpuPagesRuntime) {
  * before that submission —, `UNMEASURED_EVERY` one it does not (a texture convergence's); every
  * image of a view drawn beside the main one (`beside`), its time read by the next measured one
  * (`besideMs`). At a fixed render scale, every one while the default fraction's guard holds the
- * scale off it (`ScaleControl.guarding`), as the controller's own: it steps down as soon as the
+ * scale under it (`ScaleControl.guarding`), as the controller's own: it steps down as soon as the
  * middle of its nine newest times passes its target, five images on, where one in twelve and its
  * neighbour read that middle a second late; one in `READER_EVERY` and its neighbour while the frame
  * pace wants its frames' cost (`ScaleControl.pacing`) — every one while the pace's schedule has
@@ -269,7 +269,7 @@ function timersOf(rt: WebgpuPagesRuntime, images: GpuTiming) {
 
 /** The work outside the images the engine times for its own weighing: one round in
  *  `READER_EVERY` while the render scale is a controller's, the frame pace wants its frames' cost
- *  (`ScaleControl.pacing`) or the default fraction's guard holds the scale off it
+ *  (`ScaleControl.pacing`) or the default fraction's guard holds the scale under it
  *  (`ScaleControl.guarding`), none while a fixed scale's loop keeps up at every refresh. */
 const engineOutsideEvery = ({ views }: WebgpuPagesRuntime) => {
   const { scale } = views.main

@@ -32,9 +32,8 @@ const clampScale = (value: number | undefined, fallback: number, least = MIN_REN
 
 /** The least scale the engine picks of its own: half the display per axis, the reference's least
  *  temporal upscale. The display's default fraction is kept at it at least, so a display denser
- *  than 3840×2160 draws half of itself per axis, the controller's floor is at most it, and the
- *  default fraction's guard never goes under it for a faster rate (`scaleGuard.ts` `rate`). */
-export const ENGINE_LEAST = 0.5
+ *  than 3840×2160 draws half of itself per axis, and the controller's floor is at most it. */
+const ENGINE_LEAST = 0.5
 
 /** The least the controller draws at on a display whose default fraction is `fallback`, where the
  *  page names no minimum: the lesser of `ENGINE_LEAST` and half the default's pixels (`√½` of it
