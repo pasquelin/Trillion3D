@@ -2,7 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createChangedRuns } from '../residency/ranges.ts'
 import type { DeformationOutput } from '../selection/types.ts'
 import type { RootOffsetRow } from '../rows/page/offsetRow.ts'
-import { deformCountWord, deformOutputWord } from '../../deformation/outputs.ts'
+import { deformCountWord, deformOutputWord } from '../../deformation/engine.ts'
 import {
   NO_OUTPUTS,
   PLACEMENT_EVALUATE,

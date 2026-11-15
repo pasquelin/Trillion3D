@@ -1,9 +1,12 @@
-import type { PooledTable, pooledDeformationRows } from '../../../deformation/pooledRows.ts'
+import type {
+  PooledTable,
+  pooledDeformationRows,
+  SessionDeformation,
+} from '../../../deformation/engine.ts'
 import { hasPage } from '../../rows/page/pageSlots.ts'
 
 import type { PageRec, DeformationOutput } from '../../selection/types.ts'
 import type { GeometryBlock } from '../../rows/page/pageRowMaterial.ts'
-import type { SessionDeformation } from '../../../deformation/session.ts'
 
 import { createVertexPool, type VertexPool } from './geometryPool.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'

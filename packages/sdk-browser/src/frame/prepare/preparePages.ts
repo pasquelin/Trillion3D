@@ -17,8 +17,7 @@ import {
   type PrepareStep,
 } from './preparePhases.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { deformationAhead } from '../../deformation/prepare.ts'
-import { deformsAny } from '../../deformation/session.ts'
+import { deformationAhead, deformsAny } from '../../deformation/engine.ts'
 import { mainCanvasImage } from '../io/displayRead.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A

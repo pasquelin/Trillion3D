@@ -8,9 +8,12 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
-import { createDeformationFrame } from '../../../deformation/frame.ts'
 import { holdOffsetReach, holdReach } from '../../../geometry/dag/placement/rootReach.ts'
-import { deformationRuntime, unitRoot } from '../../../deformation/deformationRuntime.fixture.ts'
+import {
+  createDeformationFrame,
+  deformationRuntime,
+  unitRoot,
+} from '../../../deformation/kit.fixture.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { A, diffKernel } from './castDiffKernel.fixture.ts'

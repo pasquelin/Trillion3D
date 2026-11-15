@@ -1,6 +1,6 @@
 // The soft bodies' drawn vertices: each simulated state kept in two steps by slot, every frame
 // drawn at the bodies' time into the page's geometry or a compiled model's source.
-import { receiveSoftSource } from '../../deformation/soft/softSource.ts'
+import { receiveSoftSource } from '../../deformation/soft/engine.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { SOFT_STATE_WORDS } from '../../../../sdk-core/src/physics/soft/softLayout.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
