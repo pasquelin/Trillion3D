@@ -1,5 +1,6 @@
 import { ANIMATION_MODULE } from './animation/engine.ts'
 import { AUDIO_MODULE } from './audio/engine.ts'
+import { BENCHMARK_MODULE } from './benchmark/engine.ts'
 import { EFFECTS_MODULE } from './effects/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
@@ -23,6 +24,7 @@ export const ENGINE_MODULES = Object.freeze([
   AUDIO_MODULE,
   ANIMATION_MODULE,
   EFFECTS_MODULE,
+  BENCHMARK_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

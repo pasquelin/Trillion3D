@@ -235,10 +235,12 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/benchmark/', 'sdk-core/src/modules/benchmark/'],
     // The module's price, which the core reads through its light doors
     // (`modules/benchmark/engine.ts` in both packages): the world's benchmark — the result kept for
-    // its adapter, read without a run — and the levels that result gives.
+    // its adapter, read without a run, and the life its module stops —, the levels that result
+    // gives, and the descriptor the table lists.
     held: [
       'sdk-browser/src/modules/benchmark/benchmarkSource.js',
       'sdk-core/src/modules/benchmark/benchmarkResult.js',
+      'sdk-core/src/modules/benchmark/descriptor.js',
     ],
   },
   {

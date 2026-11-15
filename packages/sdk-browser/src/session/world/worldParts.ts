@@ -19,7 +19,7 @@ import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'
 import { worldSwitches, type WorldSwitches } from './switches.ts'
-import { worldBenchmark as benchmarkOf } from '../../modules/benchmark/engine.ts'
+import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benchmark/engine.ts'
 import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
@@ -91,16 +91,19 @@ function diagnosticOf(
 }
 
 /** What a world draws with: its device (the page's, else the engine's one, `worldDevice`), a loss
- *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it; for a
- *  headless world, its own and none. */
+ *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it, with the
+ *  life its module (`modules`) stops and whose runs read its state; for a headless world, its own
+ *  and none. */
 function worldDrawing(
   options: WorldOptions,
   headless: HeadlessParts | undefined,
   runtime: () => WorldParts['runtime'],
+  modules: () => WorldParts['modules'],
 ) {
   if (headless) return { device: headless.device, benchmark: undefined }
   const device = worldDevice(options.device, (lostAt) => runtime().renew('device-lost', lostAt))
-  return { device, benchmark: benchmarkOf(device) }
+  const life = benchmarkLife(() => modules().page.state('benchmark'))
+  return { device, benchmark: { life, quality: benchmarkOf(device, life) } }
 }
 
 /** The world's model loader (`loader.ts`), on its device, its signal and its page cache, telling
@@ -241,10 +244,12 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 }
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
- *  made with their lives: a drawn module started, updated or stopped writes the lights again
- *  (`displayChanged`), a backdrop's picture written asks a frame (`pictured`). */
+ *  made with their lives — its benchmark's, made with its device (`worldDrawing`), among them —: a
+ *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
+ *  backdrop's picture written asks a frame (`pictured`). */
 function particlesAndModules(
-  parts: Pick<WorldParts, 'canvas' | 'switches'> & ListenerParts,
+  parts: Pick<WorldParts, 'canvas' | 'switches'> &
+    ListenerParts & { benchmark: ReturnType<typeof worldDrawing>['benchmark'] },
   runtime: () => WorldParts['runtime'],
   pictured: () => void,
 ) {
@@ -260,6 +265,7 @@ function particlesAndModules(
     // scene, where the physics' ragdolls read it.
     animation: createWorldAnimation(pictured, parts.scene),
     effects: worldEffectsOf(parts, runtime),
+    benchmark: parts.benchmark?.life,
   })
   return { particles, listener, modules }
 }
@@ -302,7 +308,7 @@ function builtParts(
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const { device, benchmark } = worldDrawing(options, headless, () => runtime)
+  const { device, benchmark } = worldDrawing(options, headless, () => runtime, () => modules)
   taken.push(device)
   const loader = worldLoaderOf(
     { device, options, pools },
@@ -312,10 +318,10 @@ function builtParts(
   const scene = new Scene(loader)
   const guides = () => switches.guides
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
-  const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
+  const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark?.quality)
   taken.push(switches)
   const { particles, listener, modules } = particlesAndModules(
-    { canvas, switches, frames, state, headless, scene, physics: () => physics },
+    { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },
     () => runtime,
     invalidate,
   )
