@@ -7,29 +7,31 @@
 // twin law, `ghostPlay.ts`, reads a pass that keeps its mover inside its boxes). The owner's law of
 // light behind a mover: its light and shade follow it as a rough shape of it, nothing stays where
 // it was, nothing comes and goes like smoke. So the image a moved world shows at a pose is the
-// image of a world that has always stood at that pose, on every smooth surface, to a history's
-// residue. One moved world, its mark shown, played on the chart's fixed step (`playWalk.ts`); its
+// image of a world that has always stood at that pose, on every smooth surface, to the play's
+// tolerance (`Bounds.tolerance`, `tolerance.ts`): each pixel to the histories' residue, the display's
+// dither — the references drew theirs at other images — and the store's step, the blocks round it to
+// the residue. One moved world, its mark shown, played on the chart's fixed step (`playWalk.ts`); its
 // references, held images of fresh worlds of the chart at the poses it is read at
 // (`references.ts`), taken before it opens. In motion, at each instant read, against the reference
-// at the pose it shows: the pixels the mover left, by age, past the levels beyond the images its
+// at the pose it shows: the pixels the mover left, by age, past the tolerance beyond the images its
 // pass takes to follow a mover and the motion blur's streak; and the room it never covered, past
-// the levels — smoke, or light lagging far from the mover. After the stop, each image till the
+// the tolerance — smoke, or light lagging far from the mover. After the stop, each image till the
 // moved world holds, against the reference at the rest: the left pixels by age; from its pass's
 // forgetting images on, every pixel by region. Only where the reference is smooth round a pixel
 // (`smoothOf`, `SMOOTH_LEVELS`) and off the mover's edges: each reading says how many pixels it
 // read and skipped, and a case that read none where the mover left some — at an instant, or of its
 // wake after the stop — fails by name (`ghostFailures.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import { grown, NEVER, restRegions, wakeOf } from './wake.ts'
-import { apartByRegion, foldAfter, leftOver, levelsHeld, type AfterFold } from './ghostReading.ts'
+import { apartByRegion, foldAfter, leftOver, type AfterFold } from './ghostReading.ts'
+import type { Blocks } from './blocks.ts'
+import { toleranceWords } from './tolerance.ts'
 import { capture, drawFrame, openChart, settle } from './ghostWorld.ts'
 import { SMOOTH_LEVELS, type CaseReads, type Reference, type ReferenceStore } from './references.ts'
 import {
-  allowedIn,
+  apartCount,
   boundsOf,
-  count,
   HOLD_WITHIN,
   mostApart,
   placeAlong,
@@ -46,19 +48,6 @@ import {
   type WorstKept,
 } from './playWalk.ts'
 
-/**
- * The levels a channel of the moved world may stand apart from a world that always stood at its
- * pose, in motion as at rest: the residue of two histories, under one display step each
- * (`levelsHeld`, `DISPLAY_STEPS`). One is the reference's: held (`held`), each of its histories ran
- * its forgetting images since its world opened (`imagesToForget`), so lies under a step of what it
- * converges to. The other is the moved world's: after the stop, from its pass's forgetting images
- * on, the kit's own bound of a history that followed a change; in motion no count the engine states
- * bounds a history that follows a change still going on, and the bound is the owner's law — light
- * follows its mover, nothing lags it — held to the same residue, as the passes state no images to
- * follow a mover (`ghostPasses.ts`, `follows`).
- */
-const LEVELS = levelsHeld(2 / DISPLAY_STEPS)
-
 interface PresenceAsk extends PlayAsk {
   /** The run's references (`referenceStore`), and where this play reads them (`readsOf`). */
   references: ReferenceStore
@@ -70,8 +59,11 @@ type Taken = Awaited<ReturnType<typeof takeAll>>
 type Box = ReturnType<typeof apartByRegion>['box']
 
 /** A reading in motion: the left pixels by age, the pixels round which the reference is smooth, and
- *  the room's — read, and apart past the levels, in their box. */
-type Moving = Left & { smooth: number; room: { read: number; over: number; box: Box } }
+ *  the room's — read, apart past the tolerance, the blocks round them, in their box. */
+type Moving = Left & {
+  smooth: number
+  room: { read: number; over: number; blocks: Blocks; box: Box }
+}
 
 /** The pixels a reading skips: on the mover's `edges`, or where the reference is not smooth. */
 const unreadOf = (edges: Uint8Array, smooth: Uint8Array) =>
@@ -126,7 +118,8 @@ async function playAgainst(ask: PresenceAsk, rt: WebgpuPagesRuntime, live: Opene
       scale,
       forget,
       streak,
-      levels: LEVELS,
+      levels: bounds.tolerance.residue,
+      tolerance: toleranceWords(bounds.tolerance),
       smoothLevels: SMOOTH_LEVELS,
       restSmooth: sum(taken.rest.smooth),
       startHeld,
@@ -141,9 +134,9 @@ async function playAgainst(ask: PresenceAsk, rt: WebgpuPagesRuntime, live: Opene
 /** The motion, the moved world drawn each image: at each instant read, against the world that
  *  always stood at the pose it shows, off the mover's edges as far as that image reaches
  *  (`Bounds.reach`), where that world is smooth — the pixels the mover left, by age, past the
- *  levels beyond the images its pass takes to follow it and the motion blur's streak; the room it
- *  never covered, past the levels. Each reference let go once read. What it read, and where it
- *  stopped (`Stop`). */
+ *  tolerance beyond the images its pass takes to follow it and the motion blur's streak; the room
+ *  it never covered, past the tolerance. Each reference let go once read. What it read, and where
+ *  it stopped (`Stop`). */
 async function presenceInMotion(
   ask: PresenceAsk,
   live: Opened,
@@ -154,7 +147,8 @@ async function presenceInMotion(
 ) {
   const { frames, sheet, ages } = walk
   const { screen } = live
-  const allowed = allowedIn(Math.max(bounds.streak, bounds.follows), LEVELS)
+  const within = Math.max(bounds.streak, bounds.follows)
+  const held = { within, tolerance: bounds.tolerance, width: screen.width }
   // Every pixel in the room's region (`ROOM`): the room is the mask read.
   const room = new Uint8Array(screen.width * screen.height)
   const moving: Moving[] = []
@@ -175,23 +169,24 @@ async function presenceInMotion(
     const image = await capture(live)
     const at = `${(j / ask.cadence).toFixed(3)} s`
     const unread = unreadOf(grown(screen, covered, stop.reach), reference.smooth)
-    const left = leftOver(image, reference.image, ages, j, unread, allowed)
+    const left = leftOver(image, reference.image, ages, j, unread, held)
     const inRoom = unread.map((skip, p) => (!skip && ages.age(p, j) === NEVER ? 1 : 0))
-    const found = apartByRegion(image, reference.image, room, screen.width, LEVELS, inRoom)
-    const { box } = found
-    const roomRead = { read: sum(inRoom), over: found.counts.room, box }
+    const found = apartByRegion(image, reference.image, room, screen.width, held.tolerance, inRoom)
+    const blocks = { ...found.blocks, over: found.blocks.over.room }
+    const roomRead = { read: sum(inRoom), over: found.counts.room, blocks, box: found.box }
     const smooth = sum(reference.smooth)
     moving.push({ at, reach: stop.reach, ...left, smooth, room: roomRead })
-    worst.keep(left.over + roomRead.over, `${playName(ask)} at ${at}`, image, reference.image)
+    const score = left.over + left.blocks.over + apartCount(found)
+    worst.keep(score, `${playName(ask)} at ${at}`, image, reference.image)
   }
   return { moving, stop }
 }
 
 /** After the stop, each image till the moved world holds, against the world that always stood at
  *  the rest, where it is smooth: the pixels left, off the mover's edges as far as the stop's image
- *  reaches — the scale of every image after it —, by age, past the levels beyond the images its
+ *  reaches — the scale of every image after it —, by age, past the tolerance beyond the images its
  *  pass takes to follow a mover; from its pass's forgetting images on, every pixel by region, past
- *  the levels. */
+ *  the tolerance. */
 async function presenceAfter(
   ask: PresenceAsk,
   live: Opened,
@@ -204,7 +199,8 @@ async function presenceAfter(
   const { screen } = live
   const regions = restRegions(screen, walk.ages.swept, covered, reach)
   const unread = unreadOf(grown(screen, covered, reach), rest.smooth)
-  const allowed = allowedIn(bounds.follows, LEVELS)
+  const { tolerance } = bounds
+  const held = { within: bounds.follows, tolerance, width: screen.width }
   let after: AfterFold = null
   let apart: Apart | null = null
   let holds = false
@@ -216,14 +212,14 @@ async function presenceAfter(
     walk.ages.cover(covered, j)
     const image = await capture(live)
     if (walk.sheet?.wants(images)) walk.sheet.keep(images, walk.rest, image, rest.image)
-    const left = leftOver(image, rest.image, walk.ages, j, unread, allowed)
+    const left = leftOver(image, rest.image, walk.ages, j, unread, held)
     const where = `${playName(ask)}, ${images} images after the stop`
     after = foldAfter(after, images, left)
-    worst.keep(left.over, where, image, rest.image)
+    worst.keep(left.over + left.blocks.over, where, image, rest.image)
     if (images < bounds.forget) continue
-    const found = apartByRegion(image, rest.image, regions, screen.width, LEVELS, rest.smooth)
+    const found = apartByRegion(image, rest.image, regions, screen.width, tolerance, rest.smooth)
     apart = mostApart(apart, images, found)
-    worst.keep(count(found.counts), where, image, rest.image)
+    worst.keep(apartCount(found), where, image, rest.image)
   }
   // The wake's pixels the reading after the stop reads: where the rest's world is smooth.
   const wake = wakeOf(regions, rest.smooth)

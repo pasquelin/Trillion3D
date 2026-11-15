@@ -1,45 +1,26 @@
 // What a ghost proof reads of its images (#1598), a moved world's against what its law reads it
-// against. The twin law (`ghostPlay.ts`), a chart whose pass keeps its mover inside its boxes — the
-// image's history, a shadow map, a contact shadow, a reflection —: against its twin's, the same
-// chart walking the same motion on the same sequences, its mover's mark hidden till the stop;
-// everything but what the past keeps of the mark is drawn alike in both, so the difference is the
-// trail: a pixel the mover left, in motion and after the stop, is the twin's past the images its
-// pass takes to follow a mover (`ghostPasses.ts`) to the residue two histories keep under one
-// display step each (`residueLevels`) — under a step is the engine's own definition of forgotten,
-// in both worlds —; once the pass's forgetting images after the stop have passed, every pixel is,
-// to that residue, by region (`wake.ts`). The presence law (`presencePlay.ts`), a chart whose pass
-// carries its mover past its boxes — the bounce, every pass at once —: against a world that always
-// stood at the pose the moved one shows, on the pixels round which that world is smooth
-// (`smoothOf`) — the left pixels by age, the room it never covered, every pixel by region from the
-// forgetting images on —, to a history's residue each. A reading of the pixels left says beside
-// its verdict how many differ at all and by how many levels at most: the size of the tail under
-// the residue. The mover's signature (`GhostDressed.signature`) tells where its mark shows at rest:
-// the chart's soundness.
+// against. The twin law (`ghostPlay.ts`), a chart whose pass keeps its mover's mark inside its
+// boxes — the image's history, a contact shadow, a reflection —: against its twin's, the same chart
+// walking the same motion on the same sequences, its mover's mark hidden till the stop; everything
+// but what the past keeps of the mark is drawn alike in both, so the difference is the trail: a
+// pixel the mover left, in motion and after the stop, is the twin's past the images its pass takes
+// to follow a mover (`ghostPasses.ts`); once the pass's forgetting images after the stop have
+// passed, every pixel is, by region (`wake.ts`). The presence law (`presencePlay.ts`), a chart
+// whose pass carries its mover's mark past its boxes — the bounce, a shadow's filtered tail, every
+// pass at once —: against a world that always stood at the pose the moved one shows, on the pixels
+// round which that world is smooth (`smoothOf`) — the left pixels by age, the room it never
+// covered, every pixel by region from the forgetting images on. Both read a trail as what a pixel
+// shares with its neighbours (`tolerance.ts`): (a) each pixel, each channel, to the histories'
+// residue and what is its own — the store's rounding, the display's dither —, (b) the signed mean
+// of a block round each pixel read to the residue (`blocks.ts`). A reading of the pixels left says
+// beside its verdict how many differ at all and by how many levels at most: the size of the tail
+// under its bound. The mover's signature (`GhostDressed.signature`) tells where its mark shows at
+// rest: the chart's soundness.
 import type { Vec3 } from '../../../bench/kit/charts/chart.ts'
-import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
 import { channelDifference } from '../../kit/device/differingPixels.ts'
+import { blocksOf, type Blocks } from './blocks.ts'
+import { pixelPast, type Tolerance } from './tolerance.ts'
 import { MOVER, NEVER, RIM, ROOM, WAKE, type CoverAges } from './wake.ts'
-
-/** The display's levels over its range: a capture's channel is a byte. */
-const LEVELS = 255
-
-/** The levels a channel may differ by between two images where one history holds the share `share`
- *  of a change of the whole range that the other does not: the share of the range, rounded up — 0
- *  where it holds none, the two images then alike to the bit. */
-export const levelsHeld = (share: number) => Math.ceil(share * LEVELS)
-
-/** The histories that differ between a moved world and its twin once a change is followed: the
- *  moved world's, which forgets its motion, and the twin's, which forgets the mark it had hidden. */
-const HISTORIES = 2
-
-/** The levels a channel of a pixel the mover left may differ by between a moved world and its twin,
- *  in motion as at rest, past the images its pass takes to follow a mover: the residue of the two
- *  histories (`HISTORIES`) under one display step each — a history under a step of what it
- *  converges to is forgotten, by the engine's own definition (`DISPLAY_STEPS`, `imagesToForget`),
- *  so a tail under it is no trail, in either world —; none, to the bit, for a pass that keeps no
- *  history, which forgets in no image (`forget` 0). */
-export const residueLevels = (forget: number) =>
-  forget > 0 ? levelsHeld(HISTORIES / DISPLAY_STEPS) : 0
 
 /** The signature of each pixel of `live` over `twin`, display levels: how much more of the mover's
  *  measure (`dot(rgb, signature)`) the live image holds there. */
@@ -102,28 +83,49 @@ export function smoothOf(image: Uint8Array, width: number, levels: number) {
  *  over; none where none was. */
 type Ages = readonly [number, number] | null
 
+/** The youngest and the oldest of the ages told it (`add`), every age a pixel left has, one at
+ *  least. */
+function agesSpan() {
+  let youngest = Infinity,
+    oldest = 0
+  return {
+    add(age: number) {
+      youngest = Math.min(youngest, age)
+      oldest = Math.max(oldest, age)
+    },
+    get: (): Ages => (oldest > 0 ? [youngest, oldest] : null),
+  }
+}
+
+/** What a reading of the pixels left holds them to: past `within` images since the mover left —
+ *  those its pass takes to follow it, in motion the motion blur's streak —, `tolerance`, on images
+ *  `width` pixels to a row. */
+export type Held = { within: number; tolerance: Tolerance; width: number }
+
 /** The pixels the mover left — covered once, not now — at image `j`: those `skip` holds (its edges,
- *  and for the presence law the reference's rough pixels), not read (`skipped`); the others, read
- *  (`left`); of them, those past the images their age lets off (`allowed(age)` finite), how many
- *  differ from `against`'s — the twin's, or the reference's — at all (`differ`) and by the most
- *  levels in a channel (`most`): the tail under the bound, said beside the verdict; how many by
- *  more than `allowed(age)` levels (`over`), and the span of their ages: counts and a range,
- *  whatever the images hold. A reading that skipped every pixel left proved nothing. */
+ *  and for the presence law the reference's rough pixels), not read (`skipped`); the others, left
+ *  (`left`); of them, those past the images `held` lets off read: how many differ from `against`'s —
+ *  the twin's, or the reference's — at all (`differ`) and by the most levels in a channel (`most`),
+ *  the tail under the bound, said beside the verdict; how many a channel of which passes what the
+ *  tolerance lets it (`over`, a), by the most levels (`overBy`); the blocks round them (`blocks`,
+ *  b); the span of the ages of both. Counts and a range, whatever the images hold. A reading that
+ *  skipped every pixel left proved nothing. */
 export function leftOver(
   live: Uint8Array,
   against: Uint8Array,
   ages: CoverAges,
   j: number,
   skip: Uint8Array,
-  allowed: (age: number) => number,
+  { within, tolerance, width }: Held,
 ) {
   let left = 0,
     skipped = 0,
     differ = 0,
     most = 0,
     over = 0,
-    youngest = Infinity,
-    oldest = 0
+    overBy = 0
+  const span = agesSpan()
+  const read = new Uint8Array(skip.length)
   for (let p = 0; p < skip.length; p++) {
     const age = ages.age(p, j)
     if (age === NEVER || age === 0) continue
@@ -132,52 +134,59 @@ export function leftOver(
       continue
     }
     left++
-    const bound = allowed(age)
-    if (bound === Infinity) continue
+    if (age <= within) continue
+    read[p] = 1
     const levels = channelDifference(live, against, 4 * p)
     if (levels > 0) differ++
     most = Math.max(most, levels)
-    if (levels <= bound) continue
+    if (!pixelPast(tolerance, live, against, 4 * p)) continue
     over++
-    youngest = Math.min(youngest, age)
-    oldest = Math.max(oldest, age)
+    overBy = Math.max(overBy, levels)
+    span.add(age)
   }
-  const span: Ages = over ? [youngest, oldest] : null
-  return { left, skipped, differ, most, over, ages: span }
+  const blocks = blocksOf(live, against, read, width, tolerance.block, (p) =>
+    span.add(ages.age(p, j)),
+  )
+  return { left, skipped, differ, most, over, overBy, blocks, ages: span.get() }
 }
 
 /** The left pixels read after the stop, image by image, folded (`foldAfter`): how many images held
- *  pixels over, the first and the last of them, the span of the ages over across them, and the
- *  worst — its image, its pixels read and over. None while no image held any. */
+ *  pixels or blocks over, the first and the last of them, the span of the ages over across them,
+ *  and the worst — its image, its pixels read and over, its blocks over. None while no image held
+ *  any. */
 export type AfterFold = {
   images: number
   first: number
   last: number
   ages: readonly [number, number]
-  worst: { image: number; left: number; over: number }
+  worst: { image: number; left: number; over: number; blocks: number }
 } | null
 
 /** `fold` with the reading `read` (`leftOver`) of the image `image` after the stop folded in. */
 export function foldAfter(
   fold: AfterFold,
   image: number,
-  read: Pick<ReturnType<typeof leftOver>, 'left' | 'over' | 'ages'>,
+  read: Pick<ReturnType<typeof leftOver>, 'left' | 'over' | 'ages'> & {
+    blocks: Pick<Blocks, 'over'>
+  },
 ): AfterFold {
   const { left, over, ages } = read
   if (!ages) return fold
-  const here = { image, left, over }
+  const here = { image, left, over, blocks: read.blocks.over }
   if (!fold) return { images: 1, first: image, last: image, ages, worst: here }
+  const worse = over + here.blocks > fold.worst.over + fold.worst.blocks
   return {
     images: fold.images + 1,
     first: fold.first,
     last: image,
     ages: [Math.min(fold.ages[0], ages[0]), Math.max(fold.ages[1], ages[1])],
-    worst: over > fold.worst.over ? here : fold.worst,
+    worst: worse ? here : fold.worst,
   }
 }
 
 /** A count for each region at rest (`restRegions`). */
 type ByRegion = { room: number; wake: number; mover: number; rim: number }
+const byRegion = (): ByRegion => ({ room: 0, wake: 0, mover: 0, rim: 0 })
 const NAMES = { [ROOM]: 'room', [WAKE]: 'wake', [MOVER]: 'mover', [RIM]: 'rim' } as const
 
 /** A box of pixels: first column and row, last column and row, rows from the bottom; none, empty. */
@@ -189,25 +198,30 @@ const holding = (box: Box, x: number, y: number): Box =>
     ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)]
     : [x, y, x, y]
 
-/** The pixels `read` holds — every one where left out — of each region of `regions` on which `live`
- *  differs from `against` by more than `levels` in a channel, and the box they lie in (none where
- *  none does). */
+/** Of the pixels `read` holds — every one where left out —, those of each region of `regions` a
+ *  channel of which passes what `tolerance` lets it differ from `against`'s by (`counts`, a); the
+ *  blocks round them (b), read, over by the region of their pixel, and their largest mean
+ *  (`blocks`); and the box all those over lie in (none where none does). */
 export function apartByRegion(
   live: Uint8Array,
   against: Uint8Array,
   regions: Uint8Array,
   width: number,
-  levels: number,
+  tolerance: Tolerance,
   read?: Uint8Array,
 ) {
-  const counts: ByRegion = { room: 0, wake: 0, mover: 0, rim: 0 }
-  let box: Box = null
-  for (let p = 0; p < regions.length; p++) {
-    if ((read && !read[p]) || channelDifference(live, against, 4 * p) <= levels) continue
-    counts[NAMES[regions[p] as keyof typeof NAMES]]++
-    box = holding(box, p % width, Math.floor(p / width))
+  const counts = byRegion(),
+    blocked = byRegion()
+  const over: { box: Box } = { box: null }
+  const past = (p: number, into: ByRegion) => {
+    into[NAMES[regions[p] as keyof typeof NAMES]]++
+    over.box = holding(over.box, p % width, Math.floor(p / width))
   }
-  return { counts, box }
+  const mask = read ?? new Uint8Array(regions.length).fill(1)
+  for (let p = 0; p < regions.length; p++)
+    if (mask[p] && pixelPast(tolerance, live, against, 4 * p)) past(p, counts)
+  const found = blocksOf(live, against, mask, width, tolerance.block, (p) => past(p, blocked))
+  return { counts, blocks: { read: found.read, over: blocked, most: found.most }, box: over.box }
 }
 
 /** `|live − against|` eight times over, opaque: the difference image a failing proof writes. */

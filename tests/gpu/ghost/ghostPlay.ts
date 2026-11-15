@@ -14,13 +14,8 @@
 // (`presencePlay.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { grown, restRegions, wakeOf } from './wake.ts'
-import {
-  apartByRegion,
-  foldAfter,
-  leftOver,
-  residueLevels,
-  type AfterFold,
-} from './ghostReading.ts'
+import { apartByRegion, foldAfter, leftOver, type AfterFold } from './ghostReading.ts'
+import { toleranceWords } from './tolerance.ts'
 import {
   capture,
   drawFrame,
@@ -30,9 +25,8 @@ import {
   sequencesOf,
 } from './ghostWorld.ts'
 import {
-  allowedIn,
+  apartCount,
   boundsOf,
-  count,
   HOLD_WITHIN,
   mostApart,
   placeAlong,
@@ -125,6 +119,7 @@ async function playTwins(ask: PlayAsk, rt: WebgpuPagesRuntime, twins: Twins) {
       scale,
       forget,
       streak,
+      tolerance: toleranceWords(bounds.tolerance),
       startHeld: bothRest.holds,
       parted: twins.parted(),
       moving,
@@ -136,9 +131,10 @@ async function playTwins(ask: PlayAsk, rt: WebgpuPagesRuntime, twins: Twins) {
 
 /** The motion, both worlds drawn each image, the twin's mark shown from the stop's: at each instant
  *  read, the pixels the mover left, off its edges as far as that image reaches (`Bounds.reach`),
- *  are the twin's to two histories' residue (`residueLevels`) past the images its pass takes to
- *  follow it and the motion blur's streak — the bound at rest: one law, one tolerance. What it
- *  read, and where it stopped (`Stop`). */
+ *  are the twin's to the play's tolerance (`Bounds.tolerance`: each pixel to two histories'
+ *  residue and its store's step, the blocks round them to the residue) past the images its pass
+ *  takes to follow it and the motion blur's streak — the bound at rest: one law, one tolerance.
+ *  What it read, and where it stopped (`Stop`). */
 async function twinsInMotion(
   ask: PlayAsk,
   twins: Twins,
@@ -148,7 +144,8 @@ async function twinsInMotion(
 ) {
   const { frames, sheet } = walk
   const { screen } = twins.live
-  const allowed = allowedIn(Math.max(bounds.streak, bounds.follows), residueLevels(bounds.forget))
+  const within = Math.max(bounds.streak, bounds.follows)
+  const held = { within, tolerance: bounds.tolerance, width: screen.width }
   const moving: Left[] = []
   // The reach of the image drawn last: the rest's, till the motion draws one.
   const stop: Stop = { covered: new Uint8Array(0), reach: bounds.reach() }
@@ -168,17 +165,18 @@ async function twinsInMotion(
     const [image, other] = await twins.capture()
     const at = `${(j / ask.cadence).toFixed(3)} s`
     const edges = grown(screen, covered, stop.reach)
-    const left = leftOver(image, other, walk.ages, j, edges, allowed)
+    const left = leftOver(image, other, walk.ages, j, edges, held)
     moving.push({ at, reach: stop.reach, ...left })
-    worst.keep(left.over, `${playName(ask)} at ${at}`, image, other)
+    worst.keep(left.over + left.blocks.over, `${playName(ask)} at ${at}`, image, other)
   }
   return { moving, stop }
 }
 
 /** After the stop, each image till both hold: the pixels left are the twin's past the images the
  *  pass takes to follow a mover, and from the pass's forgetting images on every pixel is, by region,
- *  both to two histories' residue (`residueLevels`) — to the bit for a pass that keeps none —; the
- *  mover's edges as far as the stop's image reaches, the scale of every image after it. */
+ *  both to the play's tolerance (`Bounds.tolerance`) — to the bit for a pass that keeps no history
+ *  and an image no store rounds —; the mover's edges as far as the stop's image reaches, the scale
+ *  of every image after it. */
 async function twinsAfter(
   ask: PlayAsk,
   twins: Twins,
@@ -190,8 +188,8 @@ async function twinsAfter(
   const { screen } = twins.live
   const regions = restRegions(screen, walk.ages.swept, covered, reach)
   const near = grown(screen, covered, reach)
-  const levels = residueLevels(bounds.forget)
-  const allowed = allowedIn(bounds.follows, levels)
+  const { tolerance } = bounds
+  const heldTo = { within: bounds.follows, tolerance, width: screen.width }
   let after: AfterFold = null
   let apart: Apart | null = null
   let held = { live: false, twin: false }
@@ -209,16 +207,17 @@ async function twinsAfter(
     walk.ages.cover(covered, j)
     const [image, other] = await twins.capture()
     if (walk.sheet?.wants(images)) walk.sheet.keep(images, walk.rest, image, other)
-    const left = leftOver(image, other, walk.ages, j, near, allowed)
+    const left = leftOver(image, other, walk.ages, j, near, heldTo)
     const where = `${playName(ask)}, ${images} images after the stop`
     after = foldAfter(after, images, left)
-    worst.keep(left.over, where, image, other)
+    worst.keep(left.over + left.blocks.over, where, image, other)
     if (images < bounds.forget) continue
-    const found = apartByRegion(image, other, regions, screen.width, levels)
+    const found = apartByRegion(image, other, regions, screen.width, tolerance)
     apart = mostApart(apart, images, found)
-    worst.keep(count(found.counts), where, image, other)
+    worst.keep(apartCount(found), where, image, other)
   }
   const holds = held.live && held.twin
   const wakePixels = wakeOf(regions).pixels
+  const levels = tolerance.residue
   return { reach, levels, holds, heldAfter: images, wakePixels, after, apart }
 }
