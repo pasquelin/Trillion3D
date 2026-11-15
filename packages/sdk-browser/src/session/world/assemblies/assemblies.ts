@@ -24,6 +24,7 @@ import { Waiting } from './waiting.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites, nodesWrittenSince } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import {
+  awaitSteps,
   changed,
   goLive,
   leftAside,
@@ -34,7 +35,7 @@ import {
   type Parts,
 } from './assemblyState.ts'
 import { later, quietNow } from '../quietWindow.ts'
-import { mergeReady, place, quietRun, stepCell } from './stepping.ts'
+import { mergeReady, place, quietRun, setView, stepCell } from './stepping.ts'
 import { stepSpan } from '../residentWait.ts'
 
 /** `mesh` joins the group `key` its batch, casting and switches name, to be placed once quiet —
@@ -93,7 +94,10 @@ function leave(state: AssemblyState, mesh: Mesh, inPlace = true) {
   if (!cell) group.unplaced.remove(joined)
   else if (cell.members.delete(mesh)) {
     if (!leftAside(state, cell, joined, inPlace)) changed(state, cell)
-    if (!cell.members.size && !cell.merged) group.cells.delete(cell.key)
+    if (!cell.members.size && !cell.merged) {
+      group.cells.delete(cell.key)
+      state.far.delete(cell)
+    }
   }
   if (group.count || group.cells.size) return
   state.groups.delete(group.key)
@@ -123,7 +127,7 @@ function reopen(state: AssemblyState) {
       // A merge refused is refused again, whatever the session; a merged mesh that never drew may draw.
       else if (cell.given === undefined || cell.given === cell.refused) continue
       cell.given = undefined
-      state.pending.add(cell)
+      awaitSteps(state, cell)
     }
 }
 
@@ -233,6 +237,7 @@ function dispose(state: AssemblyState) {
   state.volatile.clear()
   state.unplaced.clear()
   state.pending.clear()
+  state.far.clear()
 }
 
 /** Quiet placements placed in their cells, quiet cells merged, merged cells resident given way to.
@@ -251,7 +256,7 @@ function stepAll(state: AssemblyState, session: ModelSession | undefined) {
   // A session that cannot tell when a merged mesh is resident merges nothing.
   const resident = session?.sourceResident
   if (!resident) return false
-  if (state.pending.size) state.view?.set()
+  setView(state)
   let waiting = false
   for (const cell of state.pending) waiting = stepCell(state, cell, resident, t, dt) || waiting
   mergeReady(state)

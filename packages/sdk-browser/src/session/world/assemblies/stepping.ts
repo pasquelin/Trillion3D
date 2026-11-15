@@ -14,6 +14,7 @@ import type { Cell, Group, Joined } from './cells.ts'
 import { assemblyRequest } from './request.ts'
 import { castAs } from './merged.ts'
 import {
+  awaitSteps,
   changed,
   giveUp,
   goLive,
@@ -229,15 +230,31 @@ export function stepCell(
     else giveUp(state, cell)
   } else if (cell.merging !== undefined) return false
   else if (cell.given !== cell.version && cell.members.size > 1) {
-    // Not quiet: a frame is asked once it is. Out of view and far: the steps the view's moves
-    // draw find it again.
+    // Not quiet: a frame is asked once it is. Out of view and far: set aside, tested again once
+    // the view may reach it (`setView`).
     if (t - cell.changed < QUIET_MS) later(state, QUIET_MS - (t - cell.changed))
     else if (!state.view || state.view.reaches(cell)) state.ready.push(cell)
+    else {
+      state.pending.delete(cell)
+      state.far.add(cell)
+    }
     return false
   }
   // Drawn, given up, or nothing left to merge: it waits on nothing.
   state.pending.delete(cell)
   return false
+}
+
+/** The view set as its camera stands now (`AssemblyView.set`), while a cell waits on the steps or
+ *  stands aside (`AssemblyState.far`), and those standing aside it may reach now back among those
+ *  each step visits: tested again only once it may reach them (`AssemblyView.rewalk`), none while
+ *  it stands still. Takes no number: a step's frame boxes none. */
+export function setView(state: AssemblyState) {
+  const { view, far, pending } = state
+  if (!view || !(pending.size || far.size)) return
+  view.set()
+  if (view.rewalk(!far.size))
+    for (const cell of far) if (view.reaches(cell)) awaitSteps(state, cell)
 }
 
 /** The lower rank by distance from the view first (`Cell.rank`). */
