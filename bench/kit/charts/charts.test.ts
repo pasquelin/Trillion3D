@@ -184,6 +184,19 @@ test('the car’s page drives it at the speed chosen, and the pause stands it', 
   assert.equal(world.drawing, true, 'paused, the world draws on')
 })
 
+// Mutant: `keepOut` writing nothing for `false`, red on the switch turned back on.
+test('the car’s switch keeps a pass out and gives it back to the world’s preset', async (t) => {
+  freshPanels(t)
+  const { world, dressed: chartWorld } = await dressed(t, car)
+  const preset = world.indirectLight.screenProbes
+  controls(car.controls ?? {}, chartWorld.onChange)
+  pressControl('indirectLight', false)
+  assert.equal(world.indirectLight.screenProbes, 'off', 'switched off')
+  pressControl('indirectLight', true)
+  assert.notEqual(preset, 'off', 'the preset runs the pass')
+  assert.equal(world.indirectLight.screenProbes, preset, 'switched on, the preset')
+})
+
 // Mutant: the car's walk without its `move` (the body set at the pose's place), red on the ride.
 test('the car placed at a pose rides on its wheels, turned by the way run', async (t) => {
   const { dressed: chartWorld } = await dressed(t, car)
