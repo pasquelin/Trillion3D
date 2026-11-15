@@ -1,3 +1,4 @@
+import { sameRange } from '../../../../../../math/src/matrix/matrixElements.ts'
 import {
   cascadeCacheMode,
   writeScrollOverlap,
@@ -208,10 +209,6 @@ const cacheState = {
   extraStaticSubjects: 0,
 }
 
-/** Whether two triples are the same, compared here: a shared helper reads any caller's arrays, and a double read so is boxed. */
-const sameTriple = (a: readonly number[], b: readonly number[]) =>
-  a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
-
 const boundsNow: Bounds = { centre: [0, 0, 0], radius: 0 }
 const boundsCached: Bounds = { centre: [0, 0, 0], radius: 0 }
 
@@ -238,8 +235,8 @@ export function planCascadeCaches(
     if (record) {
       cacheState.valid = !now.levelChanged
       cacheState.sameProjection =
-        sameTriple(record.direction, light.direction) && record.radius === now.radius
-      cacheState.sameCentre = sameTriple(record.centre, now.centre)
+        sameRange(record.direction, light.direction, 3) && record.radius === now.radius
+      cacheState.sameCentre = sameRange(record.centre, now.centre, 3)
       cacheState.extraStaticSubjects = record.extra
     }
     const mode: CascadeCacheMode = cascadeCacheMode(
