@@ -94,16 +94,17 @@ function told({ phases, p95, turns, hidden, widths, mutant }: Soak) {
 }
 
 /** `phase` ends as it began, or holds less: none of its live resources more by kind, nor of its
- *  ledger's bytes and allocations — a compaction gives some back, a leak never does —, neither grown
- *  by the cycle either (`grownByCycle` over the ledger's bytes and the live resources read after
- *  each cycle), its retire list empty, nothing it destroyed still reached, and what the program
- *  keeps grown by no cycle past its bound. */
+ *  ledger's allocations — a compaction gives some back, a leak never does —, its ledger's bytes
+ *  and its live resources grown by no cycle (`grownByCycle` over what each cycle read): the cut's
+ *  lists are sized by the pages it packed when it was last made, which a reading finds either
+ *  side of an edit, 1.8 KB apart — they come and go, a leak's floor rises —; its retire list
+ *  empty, nothing it destroyed still reached, and what the program keeps grown by no cycle past
+ *  its bound. */
 function assertSteady(phase: Phase) {
   const { name, start, end, cycles } = phase
   const labels = JSON.stringify(moved(start.labels, end.labels))
   for (const [kind, count] of Object.entries(end.kinds))
     assert.ok(count <= (start.kinds[kind] ?? 0), `${name}: ${kind}s live more, by label ${labels}`)
-  assert.ok(end.bytes <= start.bytes, `${name}: the session ledger's bytes grew`)
   assert.ok(end.allocations <= start.allocations, `${name}: the session ledger's allocations grew`)
   for (const [what, of] of [
     ['ledger bytes', (read: CycleRead) => read.bytes],

@@ -15,7 +15,8 @@ import type { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 
 /** Past the idle holds of what the page's frames keep (`holdIdle`, a second): what a burst of
  *  frames kept for itself is let go before a reading, at its start as at its end. The page workers'
- *  hold (ten seconds) is not one of them: the proof runs where no worker is made. */
+ *  hold (ten seconds) is not one of them: the workers its cuts ask stay from a reading to the next,
+ *  as many at each, and hand each request's bytes back with its answer (`handedOver`). */
 const REST_MS = 2000
 /** The folder each phase writes a heap snapshot into after its start's and its end's readings,
  *  `soak-<phase>-<start|end>.heapsnapshot`; none by default. */
