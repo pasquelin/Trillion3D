@@ -26,7 +26,7 @@ import {
   createWebgpuPagesRuntime,
   type WebgpuPagesRuntime,
 } from '../../../frame/backend/runtime.ts'
-import { engineWorld } from '../engineWorld.fixture.ts'
+import { answeringLate, engineWorld, pause } from '../engineWorld.fixture.ts'
 
 /** A display frame's span, and the milliseconds each frame moves the world's clock. */
 const FRAME_MS = 16
@@ -43,19 +43,6 @@ const PROBE = 'Trillion3D pool probe'
 
 type Made = { label?: string; size: number }
 type World = ReturnType<typeof engineWorld>
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
-
-/** `world`'s device answering its scopes two display frames after it is asked, as a loaded
- *  browser's GPU process does: what waits on one outlasts the gap between two frames. */
-function answeringLate({ gpu }: World) {
-  const device = gpu.device as { popErrorScope: () => Promise<GPUError | null> }
-  const pop = device.popErrorScope.bind(device)
-  device.popErrorScope = () => {
-    const answer = pop()
-    return pause(2 * FRAME_MS).then(() => answer)
-  }
-}
 
 /** The joins the catalogue of `rt` takes from now on: each one pushes the records of its source in
  *  one run (`growCatalogue`), told from the run before by that source — two joins that landed in
@@ -133,7 +120,8 @@ async function cellsWorld<M>(
     placed = place(world)
   const cell = cellFrames(world, rt, clock, seen)
   await cell.until(() => shown(placed).every(world.draws), 'the meshes shown draw')
-  if (view.late) answeringLate(world)
+  // Two display frames late: what waits on a scope outlasts the gap between two frames.
+  if (view.late) answeringLate(world, 2 * FRAME_MS)
   await cell.merged('the cells merged first', view.cells)
   return { ...cell, world, rt, placed, camera }
 }
