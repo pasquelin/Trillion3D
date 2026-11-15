@@ -8,6 +8,7 @@ import type { WebgpuPagesRuntime } from '../runtime.ts'
 import type { RenderScale } from '../../scale/renderScaleOption.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { frameStart } from '../../scheduling.ts'
+import { imageTimeMs } from '../../../materials/graph/clocks.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 import { taaWanted } from './gpu.ts'
 import { replacesStages } from '../../../diagnostic/experiments/gpuVariant.ts'
@@ -178,11 +179,40 @@ const chosen = { scale: 1, steered: false }
 /** The frame each runtime's main view was counted ahead for (`countMainImage`). */
 const countedAhead = new WeakMap<WebgpuPagesRuntime, number>()
 
+/** Each runtime's main view on the image's own clock (`imageTimeMs`), ms: when its last image began
+ *  (`countMainImage`), and the interval from the one before (`imageIntervalMs`), NaN after the first. */
+const imageClocks = new WeakMap<WebgpuPagesRuntime, { at: number; interval: number }>()
+
 /**
- * Counts the main view's image about to be drawn: its scale controller reads the display's cadence at the frame's start, and the image is
- * numbered among the main view's. The image's entry does it (`ahead` false); a pass that must know the size of the image before then
- * (the custom depth) does it first (`ahead`), and the entry of the same frame leaves it as done. An image withheld while the view loads
- * (`../../loop/firstImage.ts`, read as the last image left it) paces nothing.
+ * THE INTERVAL BETWEEN TWO IMAGES, ON THE CLOCK THE WORLD LIVES BY: from the main view's image
+ * before to its last (`countMainImage`), ms, on the image's own clock (`imageTimeMs`) — the world's
+ * step where it lives on a fixed one (`WorldOptions.fixedTimeStep`), whatever the wall clock did
+ * between the two images, as the reference's real time steps by `-FixedTimeStep`; the gap between
+ * their display frames where it lives on the wall clock —; null before two images, or where the
+ * clock stood between them. What ages image state by the time between images reads it, whichever
+ * view is drawn — the flicker measure's rates (`../../../post/taa/flickerRates.ts`) —, never the
+ * gap the resolution controller measures (`ScaleControl.frameIntervalMs`), which is the wall
+ * clock's whatever the world lives by.
+ */
+export function imageIntervalMs(rt: WebgpuPagesRuntime) {
+  const interval = imageClocks.get(rt)?.interval ?? Number.NaN
+  return interval > 0 ? interval : null
+}
+
+/** The main view's image begins at `now`, ms of the image's own clock (`imageIntervalMs`). */
+function imageBegins(rt: WebgpuPagesRuntime, now: number) {
+  const clock = imageClocks.get(rt)
+  if (!clock) return void imageClocks.set(rt, { at: now, interval: Number.NaN })
+  clock.interval = now - clock.at
+  clock.at = now
+}
+
+/**
+ * Counts the main view's image about to be drawn: its scale controller reads the display's cadence at the frame's start, the image's own
+ * clock moves the interval between images on (`imageIntervalMs`), and the image is numbered among the main view's. The image's entry does
+ * it (`ahead` false); a pass that must know the size of the image before then (the custom depth) does it first (`ahead`), and the entry of
+ * the same frame leaves it as done. An image withheld while the view loads (`../../loop/firstImage.ts`, read as the last image left it)
+ * paces nothing.
  */
 export function countMainImage(rt: WebgpuPagesRuntime, ahead = false) {
   const at = frameStart()
@@ -192,5 +222,6 @@ export function countMainImage(rt: WebgpuPagesRuntime, ahead = false) {
   }
   if (ahead) countedAhead.set(rt, at)
   rt.views.main.scale.tick(at, rt.timing.gpuTiming?.supported === true, rt.run.imageWithheld)
+  imageBegins(rt, imageTimeMs(rt))
   rt.views.mainImages++
 }

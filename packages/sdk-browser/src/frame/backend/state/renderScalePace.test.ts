@@ -15,6 +15,8 @@ test("a main image withheld while its view loads paces nothing: the frame's entr
     views: { main: { scale }, mainImages: 0 },
     timing: { gpuTiming: { supported: true } },
     run: { imageWithheld: false },
+    // A world on the wall clock: the image's own clock is the frame's timestamp (`imageTimeMs`).
+    context: {},
   } as unknown as WebgpuPagesRuntime
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document'),
     timeline = { currentTime: 0 },
