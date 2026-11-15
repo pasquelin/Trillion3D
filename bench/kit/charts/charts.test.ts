@@ -193,6 +193,22 @@ test('the car’s page drives it at the speed chosen, and the pause stands it', 
   assert.equal(world.drawing, true, 'paused, the world draws on')
 })
 
+// Mutant: the car's walk without its `move` (the body set at the pose's place), red on the ride.
+test('the car placed at a pose rides on its wheels, turned by the way run', async (t) => {
+  const { dressed: chartWorld } = await dressed(t, car)
+  assert.ok(isGhost(chartWorld))
+  const { mover, motions, place } = chartWorld
+  const wheel = mover.children.at(-1)!
+  const at = (time: number) => {
+    place(motions.object!.at(time))
+    return [mover.position.y, wheel.rotation.z] as const
+  }
+  const [startY, startTurn] = at(0)
+  const [endY, endTurn] = at(motions.object!.seconds)
+  assert.ok(startY > 0 && startY === endY, `the body rides at ${startY}, then ${endY}`)
+  assert.notEqual(startTurn, endTurn, 'the wheels turn')
+})
+
 // Mutant: `stand` leaving the drawing on, red on the frozen world.
 test('a freeze stands the world and draws no image till it is let go', async (t) => {
   const page = globalThis as { benchControls?: unknown }
