@@ -36,6 +36,11 @@ export type WorldCells = {
   /** Whether cell file `file` of instance `instance` was shown as its main cell at the last cut
    *  (`worldFiles.ts`). */
   fileShown(instance: number, file: number): boolean
+  /** Whether cell file `file` of instance `instance` was loaded and held back at the last cut under
+   *  the actor drawn over its HLOD 0 cell — which draws its area, and stands for every file of the
+   *  cell —, to show in the sync its cell turns visible (`worldHeld.ts`): what a load blocking on
+   *  slow streaming waits for no more (`../../partition/slowStreaming.ts`). */
+  fileHeld(instance: number, file: number): boolean
   /** The slot of the word of cell file `file` of instance `instance`, -1 while no placement of the
    *  cut lies in it. */
   fileSlot(instance: number, file: number): number

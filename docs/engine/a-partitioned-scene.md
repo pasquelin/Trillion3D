@@ -46,9 +46,11 @@ while its cell is visible and the cell it stands for is not.
 
 - Cell file = a main grid cell's part of an HLOD 0 cell: rows draw while its main cell is visible
   (`geometry/dag/worlds/worldFiles.ts`) or while its HLOD 0 cell is, all its files loaded. A file
-  loaded while an actor stands over its HLOD 0 cell (the cell's own or one above it, the cell wished
-  and not yet visible) waits for that cell and shows in the image the cell does: its sources never
-  draw under an actor that stands for the whole cell. Under no actor, it shows once loaded.
+  loaded while an actor is drawn over its HLOD 0 cell (the cell's own or one above it, built and
+  resident, the cell wished and not yet visible) waits for that cell and shows in the image the
+  cell does: its sources never draw under an actor that stands for the whole cell. Under no actor,
+  it shows once loaded. Its `shown` event (`partition().onCell`) and `isStreamingComplete` come
+  then, with its cell's swap, not as its own placements land.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
 - Actor whose layer asks no cluster DAG (`clusterDag`, on by default for a merged mesh, off for an
   approximated or simplified one) = level 0 alone, drawn whole, no error cut
@@ -69,11 +71,13 @@ while its cell is visible and the cell it stands for is not.
 
 A main grid compiled to block on slow streaming (`blockOnSlowStreaming`,
 [COMPILER.md](../COMPILER.md)) waits for near cells after the first image
-(`geometry/partition/slowStreaming.ts`): a wished unshown cell file blocks when its ratio (square
+(`geometry/partition/slowStreaming.ts`): a wished unshown cell file — not held under an actor, whose
+area is drawn — blocks when its ratio (square
 grid: content distance from eye less half side over grid loading range; loose grid: distance to
 streamed bounds over view radius) is at most 0 or under `worldStreamingBlockOnSlowStreamingRatio`; a
 view radius under 10⁻¹⁰ m blocks nothing. While one blocks, no image is presented; every wished cell
-loads at once, no HLOD cell turns visible, no other file shows, no switch waits on a warm-up. HLOD
+loads at once, no HLOD cell turns visible, no other file shows — nor one held under an actor —, no
+switch waits on a warm-up. HLOD
 grids never block. With `hlodEnabled` off: no HLOD cell held or told, none draws its actor or HLOD
 0 actor, every cell file streams on its own main grid alone.
 

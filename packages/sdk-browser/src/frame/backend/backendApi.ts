@@ -88,6 +88,7 @@ function wakingWorld(world: WorldCells, wake: () => void) {
       visible: world.visible,
       draws: world.draws,
       fileShown: world.fileShown,
+      fileHeld: world.fileHeld,
       fileSlot: world.fileSlot,
       get slotRevision() {
         return world.slotRevision

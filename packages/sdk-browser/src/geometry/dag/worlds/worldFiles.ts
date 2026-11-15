@@ -27,10 +27,11 @@
  * cell is shown alone (`../../hlod/hlodSolo.ts`) —; the actors always loaded, which no cell holds,
  * stay drawn.
  *
- * While a load blocks on slow streaming, a file it does not block on stays hidden, wished and
- * loaded; a file it blocks on shows once loaded, whatever stands over its cell. A file held back is
- * asked again at each sync, till what held it ends (`settle`). The files wished and not shown are
- * counted: none left, every main cell within range is visible (`shown`).
+ * While a load blocks on slow streaming, a file it does not block on stays hidden too, wished and
+ * loaded; one it blocks on shows once loaded, but under an actor, held as ever — the load waits for
+ * no such file (`worldHeld.ts`). A file held back is asked again at each sync, till what held it
+ * ends (`settle`). The files wished and not shown are counted: none left, every main cell within
+ * range is visible (`shown`).
  *
  * A file takes a word slot while a placement of the cut lies in it, given back with its last: the
  * placements' slots bound them (`PackedWorld.files`). Only the files something moved for are
@@ -77,14 +78,20 @@ type Files = {
 const slotAt = (f: Files, instance: number, file: number) =>
   instance < f.instances ? f.slotOf.get(file * f.instances + instance) : undefined
 
+/** Whether slot `g`'s file is wished: every placement of it says its main cell is. */
+const wishedIn = (f: Files, g: number) => f.members[g] > 0 && f.mains[g] === f.members[g]
+
+/** Whether slot `g`'s file is loaded: the roots of each of its placements resident and none of its
+ *  rows waiting for one. */
+const loadedIn = (f: Files, g: number) => f.uncovered[g] === 0 && !f.waitingOf.get(f.keyOf[g])
+
 /** Slot `g` switched as its counts stand, its word written — a file `holding` keeps hidden held
  *  back —; a word that moved is noted in `changed`. */
 function settleSlot(f: Files, g: number) {
   const { shown, words } = f
-  const wished = f.members[g] > 0 && f.mains[g] === f.members[g],
-    loaded = f.uncovered[g] === 0 && !f.waitingOf.get(f.keyOf[g])
+  const wished = wishedIn(f, g)
   if (shown[g] && !wished) shown[g] = 0
-  else if (!shown[g] && wished && loaded) {
+  else if (!shown[g] && wished && loadedIn(f, g)) {
     if (f.holding?.(g)) f.heldBack.push(g)
     else shown[g] = 1
   }
@@ -203,6 +210,8 @@ const fileSlots = (f: Files) => ({
     const g = slotAt(f, instance, file)
     return g !== undefined && f.shown[g] === 1
   },
+  /** Whether the file whose slot is `g` is wished and loaded, and not shown: held back. */
+  pending: (g: number) => f.shown[g] === 0 && wishedIn(f, g) && loadedIn(f, g),
   open: (key: number) => openSlot(f, key),
   close: (g: number) => closeSlot(f, g),
 })
