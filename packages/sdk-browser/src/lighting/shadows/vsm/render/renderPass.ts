@@ -63,12 +63,7 @@ import {
   vsmRenderContext,
   type VsmRenderContext,
 } from './renderPipes.ts'
-import {
-  vsmViewPasses,
-  vsmViewsPerPass,
-  type VsmViewPass,
-  type VsmViewPasses,
-} from './renderViewPasses.ts'
+import { vsmViewPasses, vsmViewsPerPass, type VsmViewPasses } from './renderViewPasses.ts'
 import {
   renderGroups,
   vsmEncodeRaster,
@@ -230,6 +225,7 @@ const layout: VsmRenderLayout = {
   lights: 0,
   recordCapacity: 0,
   passes: [],
+  passCount: 0,
 }
 const sizes = {} as VsmListSizes
 /** What the frame's lists are sized for (`sizeLists`): the records, whether the budget's room held
@@ -279,7 +275,7 @@ export function encodeVsmRender(
       0,
       throttle.feedbackWords * 4,
     )
-  const drawn = empty ? 0 : passes.list.length
+  const drawn = empty ? 0 : passes.count
   return said(stats, drawn, sized.records, sized.roomLimited, empty)
 }
 
@@ -315,7 +311,7 @@ function writeWork(
   const { ctx } = work
   work.res = res
   work.scene = scene
-  work.passes = passes.list.length
+  work.passes = passes.count
   work.mostMaps = passes.mostMaps
   work.lights = frame.lightCount
   work.views = sized.descentSizes.views
@@ -341,9 +337,9 @@ function sizeLists(
   passes: VsmViewPasses,
 ) {
   const lights = frame.lightCount
-  descentSizesOf(res, scene, lights, passes.list, true)
+  descentSizesOf(res, scene, lights, passes, true)
   if (!recordsWithinRoom(ctx, res, scene, frame, passes)) {
-    descentSizesOf(res, scene, lights, passes.list, false)
+    descentSizesOf(res, scene, lights, passes, false)
     if (!recordsWithinRoom(ctx, res, scene, frame, passes)) return false
   }
   listSizes(ctx, scene, frame, passes, sized.records)
@@ -361,7 +357,7 @@ function listSizes(
   return vsmListSizes(
     sizes,
     ctx.slots,
-    passes.list.length,
+    passes.count,
     passes.mostMaps,
     passes.mostMips,
     frame.lightCount,
@@ -404,6 +400,7 @@ function bindFrame(
   layout.viewCap = sized.descentSizes.views
   layout.recordCapacity = sized.records
   layout.passes = passes.list
+  layout.passCount = passes.count
   vsmWriteRenderParams(device, scene, layout, lists.params, ctx.slots)
   const listed = descent.flags!.view
   work.world = vsmWorldGroup(device, ctx.world, ctx.candidates.groups[1], scene.world, listed)
@@ -422,13 +419,13 @@ function descentSizesOf(
   res: VsmResources,
   scene: VsmRenderScene,
   lights: number,
-  passes: readonly Pick<VsmViewPass, 'mips'>[],
+  passes: VsmViewPasses,
   grown: boolean,
 ) {
   const { block, caps } = scene.descent.info
   const nodes = block[viewWord('nodeBudget')]!
   let mips = 0
-  for (let p = 0; p < passes.length; p++) mips += passes[p]!.mips
+  for (let p = 0; p < passes.count; p++) mips += passes.list[p]!.mips
   const views = Math.max(1, mips)
   const peak = Math.min(2 * vsmDescentPeakNodes(res), caps.nodes)
   const into = sized.descentSizes

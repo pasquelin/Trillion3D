@@ -83,9 +83,9 @@ export const vsmCandidatesWorldEntries = () => [
 ]
 
 /** What a frame's raster is laid out for: `casterCap` candidates, `lights` lights of the frame
- *  (`vsmWriteLights`), `recordCapacity` records a view pass holds, and its view passes
- *  (`renderViewPasses.ts`: the maps each lists, at most those the GPU then lists as having pages
- *  to draw). */
+ *  (`vsmWriteLights`), `recordCapacity` records a view pass holds, and its view passes, the first
+ *  `passCount` of `passes` (`renderViewPasses.ts`: the maps each lists, at most those the GPU then
+ *  lists as having pages to draw; a list never shortened). */
 export interface VsmRenderLayout {
   casterCap: number
   /** The word of the shadow views' descent's flags its listed pages start at (`../traversal/`). */
@@ -95,6 +95,7 @@ export interface VsmRenderLayout {
   lights: number
   recordCapacity: number
   passes: readonly Pick<VsmViewPass, 'first' | 'maps'>[]
+  passCount: number
 }
 
 /** What the parameters take of a raster's scene: its camera, its cut's world switch, the draw
@@ -140,7 +141,7 @@ function vsmRenderParams(
   const { f, u } = image
   const { at } = VSM_RENDER_PARAMS
   for (let a = 0; a < 3; a++) writeSplitDouble(eye, a, 4 + a, camera.eye[a])
-  for (let p = 0; p < frame.passes.length; p++) {
+  for (let p = 0; p < frame.passCount; p++) {
     const pass = frame.passes[p]!
     const o = p * slotWords
     for (let a = 0; a < 3; a++) {
@@ -184,7 +185,7 @@ export function vsmWriteRenderParams(
   paramsBuffer: GPUBuffer,
   slots: UniformSlots,
 ) {
-  const total = frame.passes.length
+  const total = frame.passCount
   const words = total * slots.strideWords
   if (paramsImage.u.length < words) {
     const raw = new ArrayBuffer(grownLength(paramsImage.u.length, words) * 4)
