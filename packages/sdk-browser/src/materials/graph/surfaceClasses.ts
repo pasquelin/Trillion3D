@@ -231,14 +231,24 @@ export function keepPrograms(byText: Map<string, unknown>, live: ReadonlySet<str
   for (const text of byText.keys()) if (!live.has(text)) byText.delete(text)
 }
 
-/** The keys each wearer — a session, by its visibility state — wore at its last census. */
-const wornBy = new Map<object, ReadonlySet<number>>()
+/** The keys each wearer — a session, by its visibility state — wore at its last census, by the
+ *  wearer: an entry goes with its wearer, which the module never keeps. */
+const wornBy = new WeakMap<object, ReadonlySet<number>>()
+/** How many wearers' last censuses hold each class, by its key: what a census reads (`worn`). */
+const wearers = new Map<number, number>()
+
+/** `keys` counted once more (`by` 1) or once less (-1) among the wearers' censuses. */
+function count(keys: ReadonlySet<number> | undefined, by: 1 | -1) {
+  if (keys)
+    for (const key of keys) {
+      const left = (wearers.get(key) ?? 0) + by
+      if (left > 0) wearers.set(key, left)
+      else wearers.delete(key)
+    }
+}
 
 /** Whether a wearer's last census holds `key`. */
-function worn(key: number) {
-  for (const keys of wornBy.values()) if (keys.has(key)) return true
-  return false
-}
+const worn = (key: number) => wearers.has(key)
 
 /** One census of every wearer's classes: a class one of them wears is in use, every other is
  *  released — let go `LET_GO` censuses later, its pipelines then kept a while by the device alone
@@ -263,13 +273,20 @@ function takeCensus() {
  * is in use once more, its pipelines found kept a while by the device.
  */
 export function releaseGraphClasses(live: readonly number[], wearer: object) {
-  wornBy.set(wearer, new Set(live))
+  const keys = new Set(live)
+  count(wornBy.get(wearer), -1)
+  count(keys, 1)
+  wornBy.set(wearer, keys)
   takeCensus()
 }
 
 /** `wearer` is gone, its session given back: the classes it alone wore are released. */
 export function forgetGraphClassWearer(wearer: object) {
-  if (wornBy.delete(wearer)) takeCensus()
+  const keys = wornBy.get(wearer)
+  if (!keys) return
+  wornBy.delete(wearer)
+  count(keys, -1)
+  takeCensus()
 }
 
 /** What the program of the class `key` reads, none where no class is. */
