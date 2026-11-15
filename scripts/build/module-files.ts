@@ -48,6 +48,9 @@ export const MODULE_FILES = {
   },
   terrain: { families: ['terrain', 'terrainGrass'], workers: [], resources: [] },
   particles: { families: ['particles'], workers: [], resources: [] },
+  // A world whose audio is off asks it not; the page's own `loader.sound` names no world and
+  // fetches it still. No worker, no worklet.
+  audio: { families: ['audio'], workers: [], resources: [] },
   // A world whose animation is off asks neither; the page's own `animation.graph`,
   // `animation.sequence`, `animation.curve` and `camera.cine` name no world and fetch them still.
   animation: { families: ['animationGraph', 'cinematics'], workers: [], resources: [] },
