@@ -472,32 +472,16 @@ function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
   const held = state.tiles
   if (held && held.capacity >= tiles) return held
   if (held?.capacity) retireTiles(device, held)
-  const make = (label: keyof typeof TILE_LIST_BYTES, capacity: number) =>
-    device.createBuffer({
-      label: `${VSM_DENOISE_TILES_PASS}.${label}`,
-      size: TILE_LIST_BYTES[label](capacity),
-      usage: GPUBufferUsage.STORAGE,
-    })
+  const make = (label: string, size: number, usage = GPUBufferUsage.STORAGE) =>
+    device.createBuffer({ label: `${VSM_DENOISE_TILES_PASS}.${label}`, size, usage })
   const capacity = tileCapacity(tiles, held?.capacity ?? 0)
   const made: TileBuffers = {
     capacity,
-    stats: make('stats', capacity),
-    flags: make('flags', capacity),
-    list: make('list', capacity),
-    args:
-      held?.args ??
-      device.createBuffer({
-        label: `${VSM_DENOISE_TILES_PASS}.args`,
-        size: 16,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-      }),
-    counter:
-      held?.counter ??
-      device.createBuffer({
-        label: `${VSM_DENOISE_TILES_PASS}.counter`,
-        size: 4,
-        usage: GPUBufferUsage.STORAGE,
-      }),
+    stats: make('stats', TILE_LIST_BYTES.stats(capacity)),
+    flags: make('flags', TILE_LIST_BYTES.flags(capacity)),
+    list: make('list', TILE_LIST_BYTES.list(capacity)),
+    args: held?.args ?? make('args', 16, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
+    counter: held?.counter ?? make('counter', 4),
   }
   state.tiles = made
   return made
