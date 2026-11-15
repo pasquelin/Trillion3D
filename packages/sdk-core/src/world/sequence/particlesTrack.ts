@@ -17,6 +17,10 @@ export interface SequenceParticleEffect {
   restart(): void
   /** Steps it `seconds` ahead, paused or not. */
   advance(seconds: number): void
+  /** The times it was emptied, whoever emptied it — its `restart`, its pool woken from a cull to
+   *  clear, its module started again —, when it tells them: a head that sets its age brings it
+   *  back to that age after one it did not ask (`ParticleHandle.restarts`). */
+  readonly restarts?: number
 }
 
 /** What an effect does once the head passes its section's end (`ParticlesTrack.endBehavior`):
@@ -58,6 +62,9 @@ class ParticlesRun implements TrackRun {
   private phase = NONE
   /** The age the head last set, in `desiredAge`: the effect's age, which the next step goes from. */
   private age = 0
+  /** The effect's restarts (`SequenceParticleEffect.restarts`) as its last restart by the track
+   *  left them: one more since, it was emptied under the track, its age 0 again. */
+  private restarts: number | undefined
   private readonly track: Required<Omit<ParticlesTrack, 'kind'>>
   constructor(track: Required<Omit<ParticlesTrack, 'kind'>>) {
     this.track = track
@@ -70,6 +77,12 @@ class ParticlesRun implements TrackRun {
     // The head sets the age from the section's start on, past its end too, as Unreal's.
     if (ageUpdate !== 'desiredAge' || phase === BEFORE) return
     const desired = t - start
+    // Emptied under it — the page's own `restart`, its pool woken from a cull to clear, the
+    // particles module started again —: from 0, brought back to the head's age as on a jump.
+    if (effect.restarts !== this.restarts) {
+      this.restarts = effect.restarts
+      this.age = 0
+    }
     if (desired < this.age - AGE_SLACK) this.restart()
     if (desired > this.age) effect.advance(desired - this.age)
     this.age = desired
@@ -99,7 +112,9 @@ class ParticlesRun implements TrackRun {
   }
   /** Empties the effect, its age back at 0. */
   private restart() {
-    this.track.effect.restart()
+    const { effect } = this.track
+    effect.restart()
+    this.restarts = effect.restarts
     this.age = 0
   }
   release() {

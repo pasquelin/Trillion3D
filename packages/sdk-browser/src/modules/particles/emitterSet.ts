@@ -91,6 +91,10 @@ export interface ParticleHandle {
    *  instance count): 0 until the first count lands, and while the particles module is off; a read
    *  keeping the counts coming. */
   readonly alive: number
+  /** The times it was emptied, whoever emptied it: its `restart`, its pool woken from a cull to
+   *  clear, the particles module started again. A sequence's particles track that sets its age
+   *  (`ageUpdate: 'desiredAge'`) brings it back to the head's age after one it did not ask. */
+  readonly restarts: number
   /** Stops it and gives its pool back; its live particles go with it. */
   dispose(): void
 }
@@ -175,6 +179,9 @@ function emitterHandle(
       const { pool } = emitter
       pool.counted = true
       return set.running ? pool.alive : 0
+    },
+    get restarts() {
+      return emitter.pool.restarts
     },
     // Once: the remover forgets the pool.
     dispose: forget,

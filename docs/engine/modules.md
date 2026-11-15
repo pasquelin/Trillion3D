@@ -95,7 +95,9 @@ order, each restarted as if made then (its warm-up asked, no count of before), s
 ties on the order they came draws as before. While the module runs, the last pool let go keeps
 the renderer's particles: a page that plays short effects one after another does not pay their
 pipelines again. After the module starts again, an effect a sequence drives by its desired age
-(`ageUpdate: 'desiredAge'`) plays from its beginning until the playhead moves back.
+(`ageUpdate: 'desiredAge'`) is stepped back to the playhead's age at the sequence's next write:
+the track reads the handle's restarts (`ParticleHandle.restarts`) and takes one it did not ask as
+a jump.
 
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
