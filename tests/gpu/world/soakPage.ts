@@ -288,12 +288,19 @@ export const run = () =>
       ...{ device, interactive: false, pixelRatio: 1, renderScale: 1 },
       ...{ temporalAntialiasing: true, fixedTimeStep: 1000 / 60 },
     })
+    // A reader of the frame's time open throughout, as a stats panel keeps one: every session
+    // times its images from its first, so each reading finds its session's GPU timer made — where
+    // the timer is made at the first image the pace samples, which a session shown for a few
+    // frames reached or not, a start and an end then holding it or not.
+    let time: { close(): void } | undefined
     try {
       await world.ready
+      time = await world.diagnostic.time.open()
       furnish(world)
       await world.awaitPages()
       await soak({ world, canvas, device, counter, runtime }, result)
     } finally {
+      time?.close()
       world.dispose()
       canvas.remove()
     }
