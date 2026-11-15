@@ -20,6 +20,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { sessionHandle, sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 import { pipelinesKept } from '../../gpu/core/pipelineCache.ts'
 import { buildComputePipeline } from '../../lighting/deferred/fullscreen.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** A stand-in for the program of `name`: the classes read only its text (`compiled.key`). */
 const program = (name: string) => ({ compiled: { key: name } }) as unknown as SurfaceProgram
@@ -66,6 +67,18 @@ test('a class one world freed and another wears is in use again, and freed once 
   assert.ok(released())
   forgetGraphClassWearer(first)
   forgetGraphClassWearer(second)
+})
+
+test('the censuses keep no world: one counted, then dropped unforgotten, is collected', async () => {
+  const key = graphClassKey(program('a world dropped unforgotten'), 4)!
+  let dropped: WeakRef<object> | undefined
+  ;(() => {
+    const wearer = {}
+    dropped = new WeakRef(wearer)
+    releaseGraphClasses([key], wearer)
+    censuses(wearer, [key])
+  })()
+  assert.ok(await collectUntil(() => dropped!.deref() === undefined), 'its world collected')
 })
 
 test("a world's end gives back the keys of the classes it alone wore", () => {
