@@ -16,6 +16,17 @@
  * bar, which it hides and uncovers. A green left on the wall where the bar no longer is, or the
  * bar seen through where the pillar was, is a history the pass kept: a trail. The bar casts no
  * shadow, so the shadow maps' own history does not enter it.
+ *
+ * What the bar crosses an image on a 1080-row view (6 m away under 40°: 247 pixels a metre; at
+ * `normal` 1.4 m a second), against its own width of 59 pixels:
+ *
+ *   speed      ×      120/s   60/s   30/s   12/s
+ *   slow       0.25   0.7     1.4    2.9    7.2
+ *   normal     1      2.9     5.8    11.5   28.8
+ *   fast       4      11.5    23     46     115
+ *   veryFast   16     46      92     185    461
+ *
+ * The strafe moves the wall 7.5 m away 290 pixels a second at `normal`, the pillar 4 m away 545.
  */
 import type { Chart, ChartPose, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostMotions, ghostPlayer } from './ghost.ts'

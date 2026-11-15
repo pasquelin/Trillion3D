@@ -1,10 +1,11 @@
 // The temporal resolve leaves no trail (#1598), on its chart (`bench/kit/charts/temporal-resolve.ts`):
 // a saturated green bar before a grey wall, a grey pillar before it. The bar slides and stops, the
-// camera strafes past the pillar and stops, or both, at 12, 30 and 120 images a second
-// (`ghostProof.ts` asserts, `ghostPage.ts` reads). At rest the moved world draws the fresh world's
-// image, and its wake reads no green past the room's once the temporal history's forgetting images
-// have passed (`taaForgettingImages`); in motion, no pixel the bar left two images before or more
-// holds more of its green than the room does anywhere (`ghostPasses.ts`).
+// camera strafes past the pillar and stops, or both, slow, normal and very fast, at 12 and 120
+// images a second, and at 30 at the normal speed (`ghostProof.ts` asserts and plans, `ghostPage.ts`
+// reads): 42 small worlds, by estimate 15 to 25 minutes, not measured. At rest the moved world
+// draws the fresh world's image, and its wake reads no green past the room's once the temporal
+// history's forgetting images have passed (`taaForgettingImages`); in motion, no pixel the bar left
+// two images before or more holds more of its green than the room does anywhere (`ghostPasses.ts`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/ghost/temporal-resolve.gpu.ts
 //
