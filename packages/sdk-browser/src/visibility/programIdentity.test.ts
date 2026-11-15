@@ -7,7 +7,6 @@
 // named by a program of a session that draws copies (`copyShaders`), so the proof follows the
 // feature and no edit of the rest of a program moves it.
 import test from 'node:test'
-import assert from 'node:assert/strict'
 import { decodePlanSource, decodeSource } from './decode/decodeWgsl.ts'
 import { binsSource } from './bins/binsWgsl.ts'
 import { measureSource } from '../geometry/dag/info/measureWgsl.ts'
@@ -23,6 +22,7 @@ import { VIS_SHADER } from './shader/visShader.fixture.ts'
 import { maskGraphSets } from '../gpu/core/engineShaders.mask.fixture.ts'
 import { CUSTOM_DEPTH_SHADERS } from '../gpu/core/engineShaders.customDepth.fixture.ts'
 import { copyShaders } from '../gpu/core/engineShaders.copies.fixture.ts'
+import { assertNoCopyWords, type CopyWord } from '../gpu/core/copyWords.fixture.ts'
 import { PAGE_INFO } from './pageInfo.ts'
 import { PLACEMENT_INFO } from '../geometry/dag/info/placementInfoLayout.ts'
 
@@ -30,16 +30,13 @@ import { PLACEMENT_INFO } from '../geometry/dag/info/placementInfoLayout.ts'
  *  (`PAGE_INFO`, `PLACEMENT_INFO`), the copies' fade groups (`fades`, `decode/decodeWgsl.ts`), a
  *  mask that reads a copy and the copy's words it is set from (`maskReadsCopy`, `instanceMask`,
  *  `shader/pageWgsl.ts`). */
-const COPY_WORDS: readonly (string | RegExp)[] = [
+const COPY_WORDS: readonly CopyWord[] = [
   PAGE_INFO.wgsl,
   PLACEMENT_INFO.wgsl,
   /var<storage,read> fades:/,
   /\bmaskReadsCopy\(/,
   /\binstanceMask\(/,
 ]
-
-const names = (text: string, word: string | RegExp) =>
-  typeof word === 'string' ? text.includes(word) : word.test(text)
 
 test('the visibility’s programs of a session that draws no copy name no word of a copy', () => {
   const masks = maskGraphSets()
@@ -79,12 +76,5 @@ test('the visibility’s programs of a session that draws no copy name no word o
     shade,
     customDepth: Object.values(CUSTOM_DEPTH_SHADERS),
   }
-  const copies = Object.values(copyShaders())
-  for (const word of COPY_WORDS) {
-    const said = String(word).slice(0, 48)
-    assert.ok(copies.some((text) => names(text, word)), `${said}, named by a copies’ program`)
-    for (const [family, texts] of Object.entries(plain))
-      for (const text of texts)
-        assert.ok(!names(text, word), `${said} in the ${family} of a session that draws no copy`)
-  }
+  assertNoCopyWords(plain, Object.values(copyShaders()), COPY_WORDS)
 })
