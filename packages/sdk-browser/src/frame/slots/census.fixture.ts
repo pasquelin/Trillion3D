@@ -156,7 +156,7 @@ const hashOfData = (value: unknown) => hashOf(JSON.stringify(stableOf(value)) ??
 /** `items` with each run of one item folded into one entry, its count after it (`label ×3`). */
 export function runs(items: readonly string[]) {
   const out: string[] = []
-  for (let at = 0; at < items.length; ) {
+  for (let at = 0; at < items.length;) {
     let end = at + 1
     while (end < items.length && items[end] === items[at]) end++
     out.push(end - at > 1 ? `${items[at]} ×${end - at}` : items[at])
@@ -206,7 +206,8 @@ function stageOf(stage: unknown) {
 const layoutOf = (layout: unknown) => (layout === 'auto' ? 'auto' : hashOfData(layout))
 
 /** `stage` without its module, which `stageOf` reads apart. */
-const withoutModule = (stage: unknown) => (isObject(stage) ? { ...stage, module: undefined } : stage)
+const withoutModule = (stage: unknown) =>
+  isObject(stage) ? { ...stage, module: undefined } : stage
 
 /** One render pipeline as a fact: its label, each stage's entry point and code, its layout and the
  *  rest of its state (targets, blend, primitive, depth), each as a hash. */
@@ -331,7 +332,9 @@ const shown = (value: unknown) =>
 /** The first `few` of `items`, and how many more. */
 function fewOf(items: readonly string[], few = 6) {
   const listed = items.slice(0, few).map((item) => `"${item}"`)
-  return items.length > few ? `${listed.join(', ')} and ${items.length - few} more` : listed.join(', ')
+  return items.length > few
+    ? `${listed.join(', ')} and ${items.length - few} more`
+    : listed.join(', ')
 }
 
 /** The items of `a` that `b` lacks, counted as a multiset. */
@@ -369,7 +372,9 @@ function listDifferences(path: string, recorded: unknown[], now: unknown[], out:
   }
   const at = was.findIndex((item, i) => item !== is[i])
   if (at >= 0)
-    out.push(`${path}: the same facts in another order, first at [${at}]: "${was[at]}" recorded, "${is[at]}" now`)
+    out.push(
+      `${path}: the same facts in another order, first at [${at}]: "${was[at]}" recorded, "${is[at]}" now`,
+    )
 }
 
 /**
@@ -397,55 +402,237 @@ export function censusDifferences(
   return out
 }
 
-/** The golden the census compares with, beside this file. */
-const CENSUS_GOLDEN = new URL('./census.golden.json', import.meta.url)
-
-/** Whether this run records the golden (`CENSUS_RECORD=1`) rather than compares with it. */
-const CENSUS_RECORDING = process.env.CENSUS_RECORD === '1'
-
-/** The command that records the golden, said where it is missing or behind. */
-const RECORD = 'CENSUS_RECORD=1 node --experimental-strip-types --test packages/sdk-browser/src/frame/slots/census.test.ts'
-
-/** `value` as the golden holds it: its JSON read back, nothing undefined left. */
+/** `value` as the census files hold it: its JSON read back, nothing undefined left. */
 const asJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value) ?? 'null')
 
+/** Whether `value` is a record: an object, no list. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  isObject(value) && !Array.isArray(value)
+
+/** The items of a part: a list's entries, a record's keys, one for a value. */
+const countOf = (value: unknown) =>
+  Array.isArray(value) ? value.length : isRecord(value) ? Object.keys(value).length : 1
+
 /**
- * The census `record` of `section`'s `name` against `golden`: written there while `recording`
- * (the section's names sorted), compared otherwise — a golden that is missing, or holds no such
- * name, fails saying how to record it; one that differs fails naming every fact that moved
- * (`censusDifferences`).
+ * The parts of a run's record, each by its path: an element of a list of records (a session's frames,
+ * an occlusion's images) gives a part for each of its lists (`frames[2].commands`) and one of its
+ * other values (`frames[2]`: its name, verdict, what it owes); a record of lists gives a part for each
+ * (`opening.commands`); anything else is one part (`pipelines`, `metrics`).
+ */
+function partsOf(record: unknown): [string, unknown][] {
+  if (!isRecord(record)) return [['record', record]]
+  const parts: [string, unknown][] = []
+  for (const key of Object.keys(record).sort()) {
+    const value = record[key]
+    if (Array.isArray(value) && value.length > 0 && value.every(isRecord))
+      value.forEach((item, at) => {
+        const values: Record<string, unknown> = {}
+        for (const field of Object.keys(item).sort())
+          if (Array.isArray(item[field])) parts.push([`${key}[${at}].${field}`, item[field]])
+          else values[field] = item[field]
+        parts.push([`${key}[${at}]`, values])
+      })
+    else if (isRecord(value) && countOf(value) > 0 && Object.values(value).every(Array.isArray))
+      for (const field of Object.keys(value).sort())
+        parts.push([`${key}.${field}`, value[field]])
+    else parts.push([key, value])
+  }
+  return parts
+}
+
+/** A run's digest: for each part of its record (`partsOf`), the hash of the part's canonical JSON and
+ *  its count of items, as `<hash> <count>`. */
+export type CensusDigest = Record<string, string>
+
+/** The digest of a run's record (`CensusDigest`), read as the golden holds it. */
+export const digestOf = (record: unknown): CensusDigest =>
+  Object.fromEntries(
+    partsOf(asJson(record)).map(([part, value]) => [
+      part,
+      `${hashOfData(value)} ${countOf(value)}`,
+    ]),
+  )
+
+/** Every part whose digest moved between `recorded` and `now`, each a sentence naming it under
+ *  `path`: moved, gone or new. */
+export function digestDifferences(recorded: CensusDigest, now: CensusDigest, path: string) {
+  const out: string[] = []
+  for (const part of [...new Set([...Object.keys(recorded), ...Object.keys(now)])].sort()) {
+    const was = recorded[part],
+      is = now[part]
+    if (was === is) continue
+    out.push(`${path}.${part}: ${was ?? 'absent'} recorded, ${is ?? 'absent'} now`)
+  }
+  return out
+}
+
+/** Whether two records hold the same facts, their names aside. */
+const sameFacts = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+  JSON.stringify(stableOf({ ...a, name: undefined })) ===
+  JSON.stringify(stableOf({ ...b, name: undefined }))
+
+/**
+ * A run's record as the detail holds it: in each list of records, an element whose facts are those of
+ * the element before it, its name aside, is held as its name and `sameAs` that one's (a still frame
+ * that repeats the frame before). Nothing is lost: `unfoldRecord` gives the record back.
+ */
+export function foldRecord(record: unknown): unknown {
+  if (!isRecord(record)) return record
+  const folded: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(record))
+    folded[key] =
+      Array.isArray(value) && value.every(isRecord)
+        ? value.map((item, at) =>
+            at > 0 && sameFacts(item, value[at - 1])
+              ? { name: item.name, sameAs: value[at - 1].name }
+              : item,
+          )
+        : value
+  return folded
+}
+
+/** The record `foldRecord` folded, whole again: each element held `sameAs` the one before is that
+ *  one, its own name kept. */
+export function unfoldRecord(record: unknown): unknown {
+  if (!isRecord(record)) return record
+  const whole: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(record)) {
+    if (!Array.isArray(value)) {
+      whole[key] = value
+      continue
+    }
+    const items: unknown[] = []
+    for (const item of value) {
+      const before = items.at(-1)
+      items.push(
+        isRecord(item) && 'sameAs' in item && isRecord(before)
+          ? { ...before, name: item.name }
+          : item,
+      )
+    }
+    whole[key] = items
+  }
+  return whole
+}
+
+/** Where a census is kept: the committed golden, the digest of every run (`digestOf`), and the detail
+ *  beside it, today's whole records, which a record run writes and git never tracks. */
+export interface CensusFiles {
+  golden: URL
+  detail: URL
+}
+
+/** The detail a record run writes beside the golden: the digest of each run it holds, which says
+ *  which golden it details, and each run's record, folded (`foldRecord`). */
+interface CensusDetail {
+  digest: Record<string, Record<string, CensusDigest>>
+  runs: Record<string, Record<string, unknown>>
+}
+
+/** This folder's census files. */
+const CENSUS_FILES: CensusFiles = {
+  golden: new URL('./census.golden.json', import.meta.url),
+  detail: new URL('./census.detail.json', import.meta.url),
+}
+
+/** Whether this run records the census (`CENSUS_RECORD=1`) rather than compares with it. */
+export const CENSUS_RECORDING = process.env.CENSUS_RECORD === '1'
+
+/** The command that records the census, said where it is missing or behind. */
+const RECORD =
+  'CENSUS_RECORD=1 node --experimental-strip-types --test packages/sdk-browser/src/frame/slots/census.test.ts'
+
+/** What a failure says where no detail of the golden is there to name the facts that moved. */
+const NO_DETAIL = `No detail of this golden is here to name the facts that moved: on the commit that last wrote census.golden.json (git log -1 -- packages/sdk-browser/src/frame/slots/census.golden.json), record it with ${RECORD}, then run the census again on your change.`
+
+/** The JSON `file` holds, none where it is missing. */
+const readJson = <T>(file: URL) =>
+  existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as T) : undefined
+
+/** `value` written into `file` as the formatter lays JSON out. */
+const writeJson = (file: URL, value: unknown) =>
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`)
+
+/** `table` with `section`'s run `name` set to `value`, its sections and their runs sorted. */
+function withRun<T>(
+  table: Record<string, Record<string, T>>,
+  section: string,
+  name: string,
+  value: T,
+) {
+  const sortedBy = <V>(of: Record<string, V>) =>
+    Object.fromEntries(
+      Object.keys(of)
+        .sort()
+        .map((key) => [key, of[key]]),
+    )
+  return sortedBy({ ...table, [section]: sortedBy({ ...table[section], [name]: value }) })
+}
+
+/** The golden's runs, as `<section>: <name>`, sorted; none where it is missing. */
+export function recordedRuns(files: CensusFiles = CENSUS_FILES) {
+  const golden = readJson<Record<string, Record<string, CensusDigest>>>(files.golden)
+  return golden && Object.entries(golden).flatMap(([section, runs]) =>
+    Object.keys(runs).map((name) => `${section}: ${name}`),
+  ).sort()
+}
+
+/**
+ * The census `record` of `section`'s run `name` against `files`. While `recording`: its digest written
+ * into the golden and its record, folded, into the detail with the same digest. Otherwise its digest
+ * compared with the golden's: a golden that is missing, or holds no such run, fails saying how to
+ * record it; one that differs fails naming every part that moved (`digestDifferences`), then, where
+ * the detail beside it holds this run under the golden's digest, every fact that moved
+ * (`censusDifferences`) — a detail of another golden is never read —, else how to get such a detail.
  */
 export function checkCensus(
-  golden: URL,
+  files: CensusFiles,
   recording: boolean,
   section: string,
   name: string,
   record: unknown,
 ) {
   const now = asJson(record)
-  const held = existsSync(golden)
-    ? (JSON.parse(readFileSync(golden, 'utf8')) as Record<string, Record<string, unknown>>)
-    : undefined
+  const digest = digestOf(now)
+  const golden = readJson<Record<string, Record<string, CensusDigest>>>(files.golden)
   if (recording) {
-    const all = held ?? {}
-    const names = { ...all[section], [name]: now }
-    all[section] = Object.fromEntries(Object.keys(names).sort().map((key) => [key, names[key]]))
-    writeFileSync(golden, `${JSON.stringify(all, null, 2)}\n`)
+    const detail = readJson<CensusDetail>(files.detail) ?? { digest: {}, runs: {} }
+    writeJson(files.golden, withRun(golden ?? {}, section, name, digest))
+    writeJson(files.detail, {
+      digest: withRun(detail.digest, section, name, digest),
+      runs: withRun(detail.runs, section, name, foldRecord(now)),
+    })
     return
   }
-  if (!held)
-    assert.fail(`No frame census at ${fileURLToPath(golden)}: record it on today's code with ${RECORD}`)
-  const recorded = held[section]?.[name]
+  if (!golden)
+    assert.fail(
+      `No frame census at ${fileURLToPath(files.golden)}: record it on today's code with ${RECORD}`,
+    )
+  const recorded = golden[section]?.[name]
   if (recorded === undefined)
     assert.fail(`The frame census holds no ${section} "${name}": record it with ${RECORD}`)
-  const differences = censusDifferences(recorded, now, `${section}.${name}`)
-  if (differences.length)
-    assert.fail(
-      `${section} "${name}" differs from its census in ${differences.length} facts:\n${differences.slice(0, 40).join('\n')}`,
+  const moved = digestDifferences(recorded, digest, `${section}.${name}`)
+  if (!moved.length) return
+  const detail = readJson<CensusDetail>(files.detail)
+  const detailDigest = detail?.digest[section]?.[name]
+  const detailed =
+    detailDigest !== undefined && digestDifferences(detailDigest, recorded, '').length === 0
+  const lines = [
+    `${section} "${name}" differs from its census in ${moved.length} parts:`,
+    ...moved.slice(0, 40),
+  ]
+  if (detailed) {
+    const exact = censusDifferences(
+      unfoldRecord(detail?.runs[section]?.[name]),
+      now,
+      `${section}.${name}`,
     )
+    lines.push('The facts that moved, from the detail of this golden:', ...exact.slice(0, 40))
+  } else lines.push(NO_DETAIL)
+  assert.fail(lines.join('\n'))
 }
 
-/** The census `record` of `section`'s `name` against this folder's golden, as this run asks
+/** The census `record` of `section`'s run `name` against this folder's files, as this run asks
  *  (`CENSUS_RECORDING`). */
 export const assertCensus = (section: string, name: string, record: unknown) =>
-  checkCensus(CENSUS_GOLDEN, CENSUS_RECORDING, section, name, record)
+  checkCensus(CENSUS_FILES, CENSUS_RECORDING, section, name, record)
