@@ -154,7 +154,7 @@ test('as the column slides by three centimetres an image, the spread level of th
     const probeLevels = new Array<number>(49 * PROBE_LEVEL_WORDS).fill(0)
     for (let i = 0; i < 49; i++) probeLevels[i * PROBE_LEVEL_WORDS] = STAMP
     const run = shaderRun<{
-      spLevelTexel: (probe: object, pixel: number[], t: number[], index: number) => number[]
+      spLevelTexel: (p: object, px: number[], t: number[], index: number, fresh: number[]) => object
     }>(filter, ['spLevelTexel'], {
       sp: { size: [112, 112, 16, FRAME], mode: [0, 0, F.moverLevel, 0], ...moverBits },
       view: { display: [0, 0, 0, 0] },
@@ -162,11 +162,11 @@ test('as the column slides by three centimetres an image, the spread level of th
       moverLightIn: light,
       probeLevels,
       spMaxRay: () => 1,
-      spLevelBackground: () => [0, 0, 0, 255],
+      spLevelTrack: () => ({ light: [0, 0, 0], code: 255, images: 7 }),
     })
     for (let i = 0; i < 49; i++) {
       const probe = { P: at(i % 7, Math.floor(i / 7)), depth: 4, N: [0, 0, 1], foliage: false }
-      for (let t = 0; t < 64; t++) run.spLevelTexel(probe, [0, 0], [t % 8, t >> 3], i)
+      for (let t = 0; t < 64; t++) run.spLevelTexel(probe, [0, 0], [t % 8, t >> 3], i, [0, 0, 0, 0])
       probeLevels[i * PROBE_LEVEL_WORDS + 4] = bits(0.5)
       at(i % 7, Math.floor(i / 7)).forEach(
         (v, k) => (probeLevels[i * PROBE_LEVEL_WORDS + 1 + k] = bits(v)),
