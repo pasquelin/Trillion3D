@@ -40,7 +40,7 @@ import {
 } from './liveShadingState.ts'
 import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
-import { volumesModuleDraws } from './wanted.ts'
+import { drawsVolumes } from './wanted.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
@@ -97,22 +97,27 @@ export interface FrameContext {
   ping: number
 }
 
+/** The store of the volumes this image draws: one that holds a volume its module draws (`drawsVolumes`), the volumes switched on and allowed by the
+ *  settings; none otherwise. */
+function drawnVolumes(rt: WebgpuPagesRuntime) {
+  const drawn =
+    drawsVolumes(rt.context) &&
+    !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumes') &&
+    !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesAllowed')
+  return drawn ? rt.context.sceneHeterogeneousVolumes : undefined
+}
+
 /** The state of the runtime for this image, none (and everything let go) where the scene has no volume, its module is off or the settings turn them off, or while the sparse
  *  volumes' file is read. */
 function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   const { gpu } = rt
   // The camera map is the image's own: made again by the image, or none.
   if (phase === 'image') publishHeterogeneousCamera(gpu, undefined)
-  const store = rt.context.sceneHeterogeneousVolumes
   let found = states.get(viewKey(gpu))
   // Every image of every view ticks the keeping delay of a scene part no view holds any more, whichever way its last holder left.
   dropIdleScene(rt)
-  if (
-    !store?.count ||
-    !volumesModuleDraws(rt.context) ||
-    !readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumes') ||
-    !readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesAllowed')
-  ) {
+  const store = drawnVolumes(rt)
+  if (!store) {
     // The scene's part is freed with the last view that held it, not by the first that turns the volumes off.
     releaseViewVolumes(gpu)
     return undefined
