@@ -13,7 +13,7 @@ import { createTileResidency, type Seat, type SeatHooks, type TileResidency } fr
 /** What a seat is opened with: the session's handle, its budgets and clock, and its hooks. */
 export type SeatOptions = Pick<
   TileStreamerOptions,
-  'device' | 'budgetBytes' | 'budgetMs' | 'clock'
+  'device' | 'budgetBytes' | 'budgetMs' | 'clock' | 'now'
 > &
   SeatHooks
 

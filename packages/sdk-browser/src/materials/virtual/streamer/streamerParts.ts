@@ -35,6 +35,9 @@ export type TileStreamerOptions = {
   /** The session's one main-thread clock (`WebgpuPagesRuntime.clock`): a pass is a stage of it,
    *  after the arrivals, and stops where the frame's share or its own ceiling is spent. */
   clock: FrameClock
+  /** The CPU's clock a pass is timed on, apart from `clock`, which a session on a fixed time step
+   *  stands: the engine's (`cpuNow`) unless a test drives it. */
+  now?: () => number
   onFailure: (phase: string, error: unknown) => void
   /** A picture changed size: its tiles were laid out at the old one (`../sources/sources.ts`). */
   onPictureSize: (texture: Texture, kind: 'color' | 'data') => void
