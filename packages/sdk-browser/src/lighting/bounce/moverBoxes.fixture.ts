@@ -2,14 +2,8 @@
 // level: a box each, the eye at the world's origin and the probes' frame the world's.
 import { f32Bits } from '../../../../math/src/float/bits.ts'
 
-/** A world box. */
-interface Box {
-  low: number[]
-  high: number[]
-}
-
-/** The blue column of the colour-bounce room, its sizes binary-exact: 0.75 wide, 1.5 tall, 0.625 deep, its low z face 1.75 m behind the eye's plane. */
-export const COLUMN: Box = { low: [-0.375, 0, -1.75], high: [0.375, 1.5, -1.125] }
+/** The blue column of the colour-bounce room, a world box, its sizes binary-exact: 0.75 wide, 1.5 tall, 0.625 deep, its low z face 1.75 m behind the eye's plane. */
+export const COLUMN = { low: [-0.375, 0, -1.75], high: [0.375, 1.5, -1.125] }
 
 /** The greatest finite float's bits: the record's nearest mover where no box is near (`SP_LEVEL_FAR`). */
 export const FAR = 0x7f7fffff
@@ -24,7 +18,7 @@ const order = (x: number) => {
 }
 
 /** The list's uniform over `boxes`, box `c` the cluster `c`: its bit held, its low corner's words complemented, its high corner's kept. */
-export function clusters(boxes: readonly Box[]) {
+export function clusters(boxes: readonly (typeof COLUMN)[]) {
   const words: number[][] = Array.from({ length: 64 }, () => [0, 0, 0, 0])
   let held = 0
   boxes.forEach(({ low, high }, c) => {
