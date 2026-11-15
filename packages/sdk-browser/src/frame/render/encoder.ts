@@ -2,7 +2,7 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { sampledDebugSubmitted } from '../../lighting/manyLightsSampled/debug/frame.ts'
 import { translucencyVolumeDebugSubmitted } from '../../lighting/translucency/debug.ts'
 import { sceneDebugSubmitted } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
-import { subsurfaceDebugSubmitted } from '../../lighting/subsurface/frame.ts'
+import { subsurfaceDebugSubmitted } from '../../modules/subsurface/frame.ts'
 import { oitDebugSubmitted } from '../../blend/oit/oitDebug.ts'
 import { oitSubmitted } from '../../blend/oit/oitResources.ts'
 import {

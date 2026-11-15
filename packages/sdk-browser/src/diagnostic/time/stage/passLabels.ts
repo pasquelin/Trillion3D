@@ -196,7 +196,7 @@ export const TRACED_TRANSLUCENCY_COMPOSE_PASS = 'Trillion3D traced translucency 
  *  one that writes the texture the lighting reads (`../../../lighting/ao/frame.ts`). */
 export const AMBIENT_OCCLUSION_PASS = 'Trillion3D ambient occlusion'
 /** The screen-space subsurface scattering: the tile classification, the setup, the two scatterings and the recombine
- *  (`../../../lighting/subsurface/frame.ts`). */
+ *  (`../../../modules/subsurface/frame.ts`). */
 export const SUBSURFACE_PASS = 'Trillion3D subsurface scattering'
 /** The clear of the responsiveness the blends write and the temporal analysis reads
  *  (`../../../blend/responsive.ts`). */
