@@ -312,18 +312,7 @@ function litCalls(p: LitState) {
     ) {
       return drawLit(p, pass, draws, step, perLight, toonData)
     },
-    /** What the pass that lights the strands' samples is made over (`../../hair/hairLightPass.ts`): the layouts of its group 0 —
-     *  the local lights' with the clouds' shade for the lights, the indirect pass's for the sky light —, and what its
-     *  program is made from. Its groups follow the last `bind` (`hairGroup`, `hairSkyGroup`). */
-    hair: {
-      layout: p.layouts.hair,
-      skyLayout: p.layouts.indirect,
-      key: p.key,
-      cubed: p.cubed,
-      label: p.label,
-    },
-    hairGroup: (masks: HairMasks) => p.held?.hair(masks),
-    hairSkyGroup: () => p.held?.indirect,
+    ...hairCalls(p),
     /** The per-light path's pipelines (`createPerLightProgram`): whether they are compiled, read by the draw (`ready`), swapped in by
      *  the frame's entry (`swappedIn`). */
     perLight: p.perLight,
@@ -342,6 +331,24 @@ function litCalls(p: LitState) {
       p.held = undefined
       for (const named of Object.values(p.named)) named.length = 0
     },
+  }
+}
+
+/** The calls of a lit program the pass that lights the strands' samples reads (`../../hair/hairLightPass.ts`). */
+function hairCalls(p: LitState) {
+  return {
+    /** What the pass that lights the strands' samples is made over (`../../hair/hairLightPass.ts`): the layouts of its group 0 —
+     *  the local lights' with the clouds' shade for the lights, the indirect pass's for the sky light —, and what its
+     *  program is made from. Its groups follow the last `bind` (`hairGroup`, `hairSkyGroup`). */
+    hair: {
+      layout: p.layouts.hair,
+      skyLayout: p.layouts.indirect,
+      key: p.key,
+      cubed: p.cubed,
+      label: p.label,
+    },
+    hairGroup: (masks: HairMasks) => p.held?.hair(masks),
+    hairSkyGroup: () => p.held?.indirect,
   }
 }
 
