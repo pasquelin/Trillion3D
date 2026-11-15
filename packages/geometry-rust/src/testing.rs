@@ -1,5 +1,6 @@
 //! Helpers the tests of this crate and of the compiler share: a seeded sequence, a grid's triangles,
-//! the shapes they make, and a shape's hierarchy.
+//! the shapes they make, boxes as a modeller writes them, and a shape's hierarchy.
+pub mod boxes;
 pub mod random;
 
 use crate::dag::{
