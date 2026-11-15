@@ -8,17 +8,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CENSUS_RECORDING, assertCensus, recordedRuns } from './census.fixture.ts'
-import {
-  OCCLUSION_METHODS,
-  PROGRAM_KEYS,
-  SCENE_SHAPES,
-  blendPrograms,
-  censusScene,
-  commandsOf,
-  occlusionCensus,
-  occlusionOracle,
-  opaquePrograms,
-} from './censusRuns.fixture.ts'
+import { SCENE_SHAPES } from './censusShapes.fixture.ts'
+import { censusScene, commandsOf } from './censusScene.fixture.ts'
+import { OCCLUSION_METHODS, occlusionCensus, occlusionOracle } from './censusOcclusion.fixture.ts'
+import { PROGRAM_KEYS, blendPrograms, opaquePrograms } from './censusPrograms.fixture.ts'
 
 /** A whole session, run twice: the bound of a census's test. */
 const SCENE_TIMEOUT = 600_000
