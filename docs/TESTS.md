@@ -9,7 +9,8 @@
 - `tests/fixtures/`: data builders; `formats/` holds the compiler's golden fixtures
   ([README](../tests/fixtures/formats/README.md)); its local corpus stays off git;
 - `tests/kit/`: what the tests share — the fake GPU device `fakeDevice/`, the proofs' real device
-  `device/`, static server `server/`, comparisons `assert/`.
+  `device/`, static server `server/`, comparisons `assert/`, scene caches `scenes/`, the GPU error
+  guard `gpuErrors.ts` and its census at WebGPU's default limits `gpuSites.ts`.
 
 A test-only module is named `*.fixture.ts`. Git hooks (`.githooks/`, shims onto
 `scripts/git/hooks/*.ts`): proved by `tests/integration/workflow-gates.test.ts`. Compiler tests: `packages/asset-compiler-rust/src/tests/`,
