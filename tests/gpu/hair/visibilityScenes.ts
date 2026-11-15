@@ -3,15 +3,19 @@
 // to the plane by a product, and a ribbon covers it when the sample lies within its half width of its axis
 // and between its ends —, and a strand that crosses the near plane.
 import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
-import { parseHairStrands } from '../../../packages/sdk-core/src/hair/hairStrandsFile.ts'
-import { hairStrandsFixture } from '../../../packages/sdk-core/src/hair/hairStrandsFile.fixture.ts'
+import {
+  hairStrandsFixture,
+  parseHairStrands,
+} from '../../../packages/sdk-core/src/hair/kit.fixture.ts'
+import {
+  hairMinRadiusAtDepth1,
+  pixelSizeAtDepth1,
+} from '../../../packages/sdk-browser/src/hair/kit.fixture.ts'
 import {
   createEngineCamera,
   writeEngineCamera,
 } from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
 import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
-import { pixelSizeAtDepth1 } from '../../../packages/sdk-browser/src/hair/scene.ts'
-import { hairMinRadiusAtDepth1 } from '../../../packages/sdk-browser/src/hair/visibilityMath.ts'
 
 export const WIDTH = 640
 export const HEIGHT = 360

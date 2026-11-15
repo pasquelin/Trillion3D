@@ -7,7 +7,7 @@ import {
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_OFFSET_BITS,
   HAIR_NODE_OFFSET_MASK,
-} from '../../hair/visibilityMath.ts'
+} from '../../hair/visibility/engine.ts'
 import { PIXEL_ANIMATED, PIXEL_RESTARTS, TEXEL_TILE, VECTOR_FORMAT } from './velocityWgsl.ts'
 
 /** The velocity stage's bindings: what the velocity passes read, then the vectors written. */

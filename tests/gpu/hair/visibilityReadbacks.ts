@@ -7,7 +7,7 @@ import {
   HAIR_NODE_OFFSET_MASK,
   HAIR_TILE_LISTS,
   HAIR_TILE_SIZE,
-} from '../../../packages/sdk-browser/src/hair/visibilityMath.ts'
+} from '../../../packages/sdk-browser/src/hair/visibility/engine.ts'
 import { HEIGHT, SAMPLES, WIDTH } from './visibilityScenes.ts'
 
 /** The rank of the first compacted sample of a pixel, and how many it has, from its descriptor. */

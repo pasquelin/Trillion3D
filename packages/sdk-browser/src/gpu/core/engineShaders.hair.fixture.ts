@@ -3,52 +3,79 @@
 // and the clear of them, and the compaction, each in the forms the device picks (the 64-bit maximum or two phases, two,
 // four or eight samples a pixel), the visibility by the hardware raster and its resolve, the materials of the samples, the depth of the nearest strand and the patch of
 // the surfaces, and the shadow maps' marking and projection over the strands.
-import { GROUP_BOUNDS_WGSL, MACRO_BOUNDS_WGSL } from '../../hair/boundsWgsl.ts'
-import { compactWgsl, NODE_ARGS_WGSL } from '../../hair/compactionWgsl.ts'
-import { MSAA_FILL_WGSL, MSAA_WGSL, msaaResolveWgsl } from '../../hair/msaaWgsl.ts'
-import { clearWgsl, rasterWgsl } from '../../hair/rasterWgsl.ts'
 import {
+  ADD_INDIRECT_WGSL,
+  ADD_NODE_WGSL,
+  ALLOCATE_PAGE_INDEX_WGSL,
+  ALLOCATE_PAGES_WGSL,
+  ARGS_WGSL,
+  binnedWgsl,
+  CLEAR_PAGES_WGSL,
+  CLEAR_TARGETS_WGSL,
+  clearWgsl,
+  compactWgsl,
+  DEBUG_ATLAS_WGSL,
+  DEBUG_LINES_DRAW_WGSL,
+  DEBUG_LINES_GPU_WGSL,
+  debugVoxelWgsl,
   DEEP_SHADOW_ALLOCATE_WGSL,
   DEEP_SHADOW_MASK_WGSL,
   DEEP_SHADOW_RASTER_WGSL,
-} from '../../hair/deepShadowWgsl.ts'
-import { FORWARD_BIN_WGSL, FORWARD_DEPTH_GRID_WGSL } from '../../hair/forward/forwardBinWgsl.ts'
-import { FORWARD_CLEAR_WGSL } from '../../hair/forward/forwardClearWgsl.ts'
-import { FORWARD_CULL_WGSL } from '../../hair/forward/forwardCullWgsl.ts'
-import { FORWARD_GATHER_WGSL } from '../../hair/forward/forwardGatherWgsl.ts'
-import { forwardRasterWgsl } from '../../hair/forward/forwardRasterWgsl.ts'
-import { binnedWgsl } from '../../hair/binnedWgsl.ts'
-import { RENDER_CURVE_BINNING_WGSL } from '../../hair/renderCurve/binningWgsl.ts'
-import { RENDER_CURVE_COMPACTION_WGSL } from '../../hair/renderCurve/compactionWgsl.ts'
-import {
-  RENDER_CURVE_CLUSTER_CULL_WGSL,
-  RENDER_CURVE_INSTANCE_CULL_WGSL,
-} from '../../hair/renderCurve/cullWgsl.ts'
-import { RENDER_CURVE_HZB_WGSL } from '../../hair/renderCurve/hzbWgsl.ts'
-import { RENDER_CURVE_INDIRECT_ARGS_WGSL } from '../../hair/renderCurve/indirectArgsWgsl.ts'
-import {
-  RENDER_CURVE_COMPOSE_WGSL,
-  RENDER_CURVE_RASTER_WGSL,
-} from '../../hair/renderCurve/rasterWgsl.ts'
-import { RENDER_CURVE_SCENE_TILE_DEPTH_WGSL } from '../../hair/renderCurve/sceneTileDepthWgsl.ts'
-import { HAIR_CUSTOM_DEPTH_WGSL } from '../../hair/customDepthWgsl.ts'
-import { DEBUG_LINES_DRAW_WGSL, DEBUG_LINES_GPU_WGSL } from '../../hair/debugLinesWgsl.ts'
-import { DEBUG_ATLAS_WGSL, debugVoxelWgsl } from '../../hair/debugPanelsWgsl.ts'
-import {
+  FEEDBACK_WGSL,
+  FORWARD_BIN_WGSL,
+  FORWARD_CLEAR_WGSL,
+  FORWARD_CULL_WGSL,
+  FORWARD_DEPTH_GRID_WGSL,
+  FORWARD_GATHER_WGSL,
+  forwardRasterWgsl,
+  GROUP_BOUNDS_WGSL,
+  HAIR_COVERAGE_COUNT_WGSL,
+  HAIR_COVERAGE_MAP_WGSL,
+  HAIR_CUSTOM_DEPTH_WGSL,
   HAIR_DEPTH_OVERRIDE_WGSL,
+  HAIR_DEPTH_WGSL,
   HAIR_GBUFFER_WRITE,
+  HAIR_LUT_WGSL,
+  hairComposeWgsl,
+  hairEnvKernel,
+  hairEnvSkyProgram,
   hairGbufferOverrideWgsl,
-} from '../../hair/gbufferOverrideWgsl.ts'
-import { hairComposeWgsl } from '../../hair/compositionWgsl.ts'
-import { HAIR_COVERAGE_COUNT_WGSL, HAIR_COVERAGE_MAP_WGSL } from '../../hair/coverageMapWgsl.ts'
-import { hairEnvKernel, hairEnvSkyProgram } from '../../hair/envWgsl.ts'
-import { hairSkyAoWgsl } from '../../hair/skyAoWgsl.ts'
-import { hairStaticLightWgsl } from '../../hair/staticLightWgsl.ts'
+  hairGbufferWgsl,
+  hairLightPassWgsl,
+  hairSkyAoWgsl,
+  hairSkyPassWgsl,
+  hairStaticLightWgsl,
+  hairSurfaceShadowWgsl,
+  MACRO_BOUNDS_WGSL,
+  MARK_VALID_WGSL,
+  MATERIAL_WGSL,
+  MIP_ARGS_WGSL,
+  MIP_WGSL,
+  MSAA_FILL_WGSL,
+  MSAA_WGSL,
+  msaaResolveWgsl,
+  NODE_ARGS_WGSL,
+  rasterWgsl,
+  RENDER_CURVE_BINNING_WGSL,
+  RENDER_CURVE_CLUSTER_CULL_WGSL,
+  RENDER_CURVE_COMPACTION_WGSL,
+  RENDER_CURVE_COMPOSE_WGSL,
+  RENDER_CURVE_HZB_WGSL,
+  RENDER_CURVE_INDIRECT_ARGS_WGSL,
+  RENDER_CURVE_INSTANCE_CULL_WGSL,
+  RENDER_CURVE_RASTER_WGSL,
+  RENDER_CURVE_SCENE_TILE_DEPTH_WGSL,
+  RESOLVE_WGSL,
+  SAMPLE_COVERAGE_WGSL,
+  SUBGROUP_TILES_WGSL,
+  TANGENT_WGSL,
+  TRANSMITTANCE_WGSL,
+  VOXEL_INJECT_WGSL,
+  VOXEL_RASTER_WGSL,
+  voxelTransmittanceWgsl,
+  WORKGROUP_TILES_WGSL,
+} from '../../hair/kit.fixture.ts'
 import { screenStageShader } from '../../lighting/bounce/screen/stageShader.ts'
-import { hairLightPassWgsl, hairSkyPassWgsl } from '../../hair/hairLightWgsl.ts'
-import { HAIR_LUT_WGSL } from '../../hair/hairLutWgsl.ts'
-import { HAIR_DEPTH_WGSL, hairGbufferWgsl } from '../../hair/gbufferWgsl.ts'
-import { MATERIAL_WGSL, SAMPLE_COVERAGE_WGSL } from '../../hair/materialWgsl.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'
@@ -57,26 +84,6 @@ import {
   vsmLocalsProjectionWgsl,
   vsmSunsProjectionWgsl,
 } from '../../lighting/shadows/vsm/projection/projectionWgsl.ts'
-import { TANGENT_WGSL } from '../../hair/tangentWgsl.ts'
-import { MIP_ARGS_WGSL, MIP_WGSL } from '../../hair/voxelMipWgsl.ts'
-import { VOXEL_INJECT_WGSL, VOXEL_RASTER_WGSL } from '../../hair/voxelRasterWgsl.ts'
-import { hairSurfaceShadowWgsl } from '../../hair/surfaceShadowWgsl.ts'
-import { voxelTransmittanceWgsl } from '../../hair/voxelTransmittanceWgsl.ts'
-import {
-  ADD_INDIRECT_WGSL,
-  ADD_NODE_WGSL,
-  ALLOCATE_PAGE_INDEX_WGSL,
-  ALLOCATE_PAGES_WGSL,
-  CLEAR_PAGES_WGSL,
-  FEEDBACK_WGSL,
-  MARK_VALID_WGSL,
-} from '../../hair/voxelWgsl.ts'
-import { ARGS_WGSL, SUBGROUP_TILES_WGSL, WORKGROUP_TILES_WGSL } from '../../hair/tilesWgsl.ts'
-import {
-  CLEAR_TARGETS_WGSL,
-  RESOLVE_WGSL,
-  TRANSMITTANCE_WGSL,
-} from '../../hair/transmittanceWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
 const COUNTS = [2, 4, 8] as const

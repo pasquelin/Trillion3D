@@ -5,7 +5,7 @@ import {
   namedEntries,
 } from '../../../gpu/core/computeBindings.ts'
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
-import { HAIR_ALL_TILES_DISPATCH } from '../../../hair/visibilityMath.ts'
+import { HAIR_ALL_TILES_DISPATCH } from '../../../hair/visibility/engine.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { MARK_HAIR_BINDINGS as H, MARK_HAIR_SHADER } from './poolMarkHairWgsl.ts'
 import type { PoolMarker } from './pool.ts'
