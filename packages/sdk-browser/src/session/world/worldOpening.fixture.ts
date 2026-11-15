@@ -108,13 +108,13 @@ export function worldOn(
 export function heldOpening(t: TestContext, lives: Lives, prepare: () => void) {
   const world = worldOn(regrantedDevice().device, () => undefined, { lives })
   t.after(() => world.runtime.dispose())
+  // Each opening waits for its own arrival: the last one asked is the one `arrive` lets through.
   let arrive = () => {}
-  const arrival = new Promise<void>((done) => (arrive = done))
   t.mock.method(families.session, 'load', async () => ({
     openMeasuredWorld: async (canvas: unknown, options: MeasuredWorldOptions) => {
       const session = await world.openMeasuredWorld(canvas, options)
       prepare()
-      await arrival
+      await new Promise<void>((done) => (arrive = done))
       return session
     },
   }))
@@ -127,6 +127,19 @@ export async function openedWith(world: ReturnType<typeof heldOpening>, during: 
   world.runtime.ask()
   await until(() => world.given.length === 1)
   assert.equal(world.runtime.explorer, null, 'opening: no session to give anything back')
+  during()
+  world.arrive()
+  await until(() => world.runtime.explorer !== null)
+}
+
+/** Opens the session of `world` (`openedWith`), then opens it again (`renew`), `during` written
+ *  while the second opened — the first closed, the second's preparation done, no session there —,
+ *  and returns once the second is open. */
+export async function reopenedWith(world: ReturnType<typeof heldOpening>, during: () => void) {
+  await openedWith(world, () => {})
+  world.runtime.renew('option')
+  await until(() => world.given.length === 2)
+  assert.equal(world.runtime.explorer, null, 'the first closed, the second not there yet')
   during()
   world.arrive()
   await until(() => world.runtime.explorer !== null)
