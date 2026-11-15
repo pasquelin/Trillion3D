@@ -21,19 +21,21 @@ export const TEARDOWN_FORGOT = 'teardown-forgot'
 export function sweepSession(session: PagesSession, onDiagnostic: EngineContext['onDiagnostic']) {
   const forgotten = gpuDeviceLedgerOf(session.claim?.device)?.sweep() ?? []
   if (!forgotten.length) return
-  const byLabel: Record<string, number> = {}
+  // Bytes by label, as the ledger tallies them: any label a key, one of no bytes kept (a texture of
+  // a format the table lacks).
+  const tally = new Map<string, number>()
   let bytes = 0
-  for (const each of forgotten) {
-    byLabel[each.label] = (byLabel[each.label] ?? 0) + each.bytes
-    bytes += each.bytes
+  for (const { label, bytes: held } of forgotten) {
+    tally.set(label, (tally.get(label) ?? 0) + held)
+    bytes += held
   }
-  const named = Object.entries(byLabel).map(([label, held]) => `${label} (${held} B)`)
+  const named = Array.from(tally, ([label, held]) => `${label} (${held} B)`)
   const message = `A session's teardown forgot ${forgotten.length} GPU resources, ${bytes} B, destroyed at its close`
   log.error(`${message}: ${named.join(', ')}`)
   sendEngineDiagnostic(onDiagnostic, TEARDOWN_FORGOT, message, {
     kind: 'error',
     count: forgotten.length,
     bytes,
-    byLabel,
+    byLabel: Object.fromEntries(tally),
   })
 }
