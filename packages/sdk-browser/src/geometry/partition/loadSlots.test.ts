@@ -122,7 +122,6 @@ test('a load that blocks on slow streaming lifts the cap: every wished cell star
       solo: () => false,
       blockingLoad() {},
       fileShown: () => false,
-      fileHeld: () => false,
     } as never
     await settled(cells, eye, port, noBudget)
     return [...new Set(asked.map((url) => url.split('/').at(-1)))].sort()

@@ -241,7 +241,7 @@ test('a cell its sources only load holds no image back: the cells a source activ
   const { port, asked } = io(bytes)
   port.world = {
     ...{ activated() {}, hlodEnabled() {}, solo: () => false },
-    ...{ blockingLoad() {}, fileShown: () => false, fileHeld: () => false },
+    ...{ blockingLoad() {}, fileShown: () => false },
   } as never
   // The camera only loads; a source activates, far from every cell.
   port.streaming = resolveWorldStreaming({

@@ -23,7 +23,6 @@ const drawnChain = () =>
     solo: () => false,
     blockingLoad() {},
     fileShown: () => false,
-    fileHeld: () => false,
   }) as never
 
 /** The cells placed at x = `x` (2 000 by default) with HLOD level `forced` forced, the chain drawn

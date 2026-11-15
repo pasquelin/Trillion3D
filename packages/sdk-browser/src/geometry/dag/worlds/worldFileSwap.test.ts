@@ -96,11 +96,7 @@ test("a cell file shown before its cell's actor landed is hidden again as it lan
   follower.placeInCell(0, 0, 0, 0, true)
   follower.show(0, 0, CELL_TOLD.wished)
   follower.sync()
-  assert.deepEqual(
-    [follower.fileShown(0, 0), follower.fileHeld(0, 0)],
-    [true, false],
-    'no actor there over its cell: it shows',
-  )
+  assert.equal(follower.fileShown(0, 0), true, 'no actor there over its cell: it shows')
   away.clear()
   reach()
   follower.sync()
@@ -188,11 +184,11 @@ test('a cell file under a cell only loaded, whose own actor stands for nothing, 
   assert.equal(follower.fileShown(0, 0), true, 'its file loaded draws its sources')
 })
 
-// A load blocking on slow streaming shows the files it waits for, but never one under an actor: its
-// cell, which no block lets turn visible, would hold the images back for good, and the file and
-// that actor would draw together once the load ends (`worldHeld.ts`,
+// A load blocking on slow streaming waits for the files near the eye, one held under an actor too,
+// and the cells swap as they load meanwhile, with no warm-up: the first image after the block draws
+// the sources it waited for, never the actor over them nor both (`worldHeld.ts`,
 // `../../partition/slowStreaming.ts`).
-test('a load blocking on slow streaming shows no file held under an actor, and waits for none', () => {
+test('a load blocking on slow streaming waits for a held file, its cell swapping in within the block', () => {
   const { follower, drawn } = followed()
   follower.placeInCell(0, 0, 0, 0, true)
   follower.show(0, 0, CELL_TOLD.wished)
@@ -200,13 +196,15 @@ test('a load blocking on slow streaming shows no file held under an actor, and w
   follower.blockingLoad(0, new Set([0]))
   follower.sync()
   assert.deepEqual(drawn([0]), [[false, true]], "held under its cell's actor while the load blocks")
-  assert.equal(follower.fileHeld(0, 0), true, 'its area drawn: the load waits for it no more')
-  // The load over and the cell placed whole: the cell shows, its file with it.
-  follower.blockingLoad(0, new Set())
+  assert.equal(follower.fileShown(0, 0), false, 'not shown: the load still waits for it')
+  // The cell placed whole while the load blocks: it swaps in, its file with it, in the block.
   follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
   follower.sync()
-  assert.deepEqual(drawn([0]), [[true, false]])
-  assert.equal(follower.fileHeld(0, 0), false, 'shown')
+  assert.deepEqual(drawn([0]), [[true, false]], 'shown within the block')
+  assert.equal(follower.fileShown(0, 0), true, 'the load waits for it no more')
+  follower.blockingLoad(0, new Set())
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[true, false]], 'the first image after the block: its sources')
 })
 
 // A hold lasts only while its cell is waited for: a cell that can never show — a file of it
