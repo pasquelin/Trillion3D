@@ -5,7 +5,7 @@
 // program's resources, its history's convergence, its metric — as its code gives it, or as an image
 // that drew none while it is absent.
 import { families, familiesArriving } from '../../session/host/families.ts'
-import { track } from '../../lighting/deferred/compileLedger.ts'
+import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -83,13 +83,13 @@ function tellArrival(rt: WebgpuPagesRuntime, at: number) {
  * the round is tracked on the compile ledger as one the frames wait for (`track`, held), and
  * prepare's end waits for it, as for a program its first image binds; a round refused settles, the
  * refusal told on the world's error channel, and the first image is drawn without the row. After the
- * preparation no frame waits for a code: the image draws on without the row, and the code's
- * arrival, whichever round brings it, moves the view's resources (`tellArrival`), so the frame after
- * it takes the row in; a
- * round refused is told once per round, and while its pause runs (`resting`) no round is asked and
- * nothing waits for it; the first entry after the pause asks the next round (`onDemand.ts`). The last
- * ask of a frame's entry
- * (`askFramePipelines`).
+ * preparation no frame waits for a code: the image draws on without the row, the round tracked as a
+ * program swapped in (`trackSwapped`), which a page's read waits for (`swapsSettled`, a flush, a
+ * capture's landings) so the image it reads is drawn with the row, and the code's arrival, whichever
+ * round brings it, moves the view's resources (`tellArrival`), so the frame after it takes the row
+ * in; a round refused is told once per round, and while its pause runs (`resting`) no round is asked
+ * and nothing waits for it; the first entry after the pause asks the next round (`onDemand.ts`). The
+ * last ask of a frame's entry (`askFramePipelines`).
  */
 export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
   for (let at = 0; at < PASS_SLOTS.length; at++) {
@@ -101,6 +101,7 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
     if (family.resting()) continue
     family.get()
     if (preparing) track(device, family.settled(), true, CODE_LABELS[at])
+    else trackSwapped(device, family.settled(), CODE_LABELS[at])
   }
 }
 

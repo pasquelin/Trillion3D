@@ -93,7 +93,7 @@ test('a session that wants the occlusion ends its preparation once its code arri
   }
 })
 
-test('a view that comes to want the occlusion draws on without it, never held, and draws it once its code arrived', async () => {
+test('a view that comes to want the occlusion draws on without it, never held, and a read waits for its code and reads it drawn', async () => {
   const served = servedOcclusion(loadOcclusionCode)
   const session = litSession()
   try {
@@ -103,13 +103,17 @@ test('a view that comes to want the occlusion draws on without it, never held, a
     await draw(session.backend, 2)
     assert.equal(served.tries(), 0)
     session.backend.setDiagnostic('beauty')
-    await draw(session.backend, 2)
+    for (let image = 0; image < 2; image++) session.backend.render(cameraAt(0.1 + image * 0.02, 5))
     assert.equal(session.waitedFor().includes('ambientOcclusion code'), false, 'no frame waits')
     assert.equal(session.occlusionPasses(), 0, 'drawn without it while it is on its way')
+    // A page's read (a flush, as before a capture of the canvas) waits for the code swapped in.
+    let read = false
+    const reading = session.backend.flush().then(() => void (read = true))
+    for (let waited = 0; waited < 50; waited++) await turn()
+    assert.equal(read, false, 'the read waits for the code')
     served.open()
-    await served.demand.load()
-    await draw(session.backend, 3)
-    assert.ok(session.occlusionPasses() > 0, 'drawn once the code arrived')
+    await reading
+    assert.ok(session.occlusionPasses() > 0, 'the image read is drawn with the occlusion')
   } finally {
     session.close()
     served.restore()
