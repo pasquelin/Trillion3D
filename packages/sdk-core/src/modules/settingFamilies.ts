@@ -16,7 +16,9 @@ import type { EngineModuleName } from './table.ts'
  * `pathTracing` is the page's word on the module. The heterogeneous volumes'
  * (`heterogeneousVolumeRendering`) are the volumes': only their passes, and the lit passes' read of
  * the shadows they cast, read them. The Gaussian blur's is no module's: the local exposure blurs by
- * it too. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by
+ * it too. The subsurface scattering's (`subsurfaceScattering`) is no module's: the lighting reads its
+ * transmittance distance — the thin subsurface model's hue shift — and its sampling channel — the
+ * profiles' rows the lights read — whatever the subsurface module says. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by
  * a page: the CDN bundle holds none of it.
  */
 export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, EngineModuleName>>> = {

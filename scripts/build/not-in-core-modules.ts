@@ -5,8 +5,8 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
- *  deformation, the heterogeneous volumes, the decals —, each with its folders and the files of it
- *  the core holds all the same (`NotInCore`). */
+ *  deformation, the heterogeneous volumes, the decals, the subsurface scattering —, each with its
+ *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
     // The guides: their pass, its packer and their pick, fetched with the guides family by the
@@ -194,6 +194,21 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/decals/world/gate.js',
       'sdk-core/src/modules/decals/descriptor.js',
+    ],
+  },
+  {
+    // The subsurface scattering: its row, its passes, their programs and debug views, fetched with
+    // the renderer and its family by the first image whose surfaces may carry the model while its
+    // module runs.
+    name: 'the subsurface scattering',
+    under: ['sdk-browser/src/modules/subsurface/', 'sdk-core/src/modules/subsurface/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/subsurface/world/engine.ts`, `sdk-core/src/modules/subsurface/engine.ts`): the
+    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/subsurface/world/gate.js',
+      'sdk-core/src/modules/subsurface/descriptor.js',
     ],
   },
 ]
