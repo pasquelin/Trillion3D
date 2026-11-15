@@ -58,7 +58,7 @@ export function familiesInCore(dist: string, files = coreFiles(dist)) {
 
 /** The files any page that draws downloads: the renderer's chunk (the `webgpu` family's) and the
  *  chunks it imports statically, transitively (`coreFiles`); none where the build made no chunk of it. */
-export function rendererFiles(dist: string) {
+function rendererFiles(dist: string) {
   const [renderer] = familyChunks(dist, 'webgpu')
   return renderer?.chunk ? coreFiles(dist, renderer.chunk) : []
 }
