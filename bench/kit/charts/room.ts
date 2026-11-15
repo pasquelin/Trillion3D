@@ -5,14 +5,16 @@
  * the upper left, a white sky light, a neutral background, no sky drawn, a fixed exposure: an
  * automatic one would keep a history of its own. Its floor and wall cast nothing on what the charts
  * read. A chart keeps out of its world the passes that are not under test (`keepOut`, `keepFrom`).
- * The car's street is this room made wide, its sun behind the car and a sky's blue behind all.
+ * The car's street is this room made wide, its sun behind the car and a sky's blue behind all; the
+ * colour bounce's street is too, its wall white.
  */
 import type { ChartBox, ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
 
 /** Where the room's back wall stands, `wallZ` its front face's depth (metres, the room's back
  *  −z); its floor's `width` (x) and `depth` (z), and the wall's height; the length of the sun's
  *  contact shadow, a share of the screen's height (`contactShadowLength`, none by default); where
- *  the sun stands (`SUN_AT` by default) and the background's colour (a neutral grey by default). */
+ *  the sun stands (`SUN_AT` by default), the background's colour (a neutral grey by default) and
+ *  the wall's (the room's grey by default). */
 interface RoomSize {
   wallZ: number
   width?: number
@@ -21,6 +23,7 @@ interface RoomSize {
   sunContact?: number
   sunAt?: Vec3
   background?: string
+  wallColour?: string
 }
 
 /** Where the room's sun stands, its light falling toward the origin: upper left, before the wall. */
@@ -30,6 +33,8 @@ export const SUN_AT: Vec3 = [-4, 9, 7]
 const FLOOR = '#8c8c8c',
   WALL = '#9e9e9e',
   BACKGROUND = '#5e5e5e'
+/** The sky's blue a street stands under, the background of the room made a street. */
+export const SKY = '#9fb4c8'
 
 /** The passes a chart keeps out of its world, so that only the pass under test can leave the trail
  *  it looks for — each chart's header says which and why that hides no interaction it judges: the
@@ -121,7 +126,7 @@ export function pillar({ geometry, material, object }: ChartEngine, at: Vec3, ha
   return { node, box }
 }
 
-/** Builds the room in `world`; returns its floor, its wall and its sun. */
+/** Builds the room in `world`; returns its floor, its wall, its sun and its sky light. */
 export function room(
   world: Pick<ChartWorld, 'scene' | 'exposure'>,
   { geometry, light, material, math, object }: ChartEngine,
@@ -133,6 +138,7 @@ export function room(
     sunContact = 0,
     sunAt = SUN_AT,
     background = BACKGROUND,
+    wallColour = WALL,
   }: RoomSize,
 ) {
   const floor = object.mesh(
@@ -142,7 +148,7 @@ export function room(
   floor.position.y = -0.1
   const wall = object.mesh(
     geometry.box(width, height, 0.2),
-    material.meshStandard({ color: WALL, roughness: 0.9 }),
+    material.meshStandard({ color: wallColour, roughness: 0.9 }),
   )
   wall.position.set(0, height / 2, wallZ - 0.1)
   const sun = light.directional({
@@ -152,14 +158,10 @@ export function room(
     position: [...sunAt],
     contactShadowLength: sunContact,
   })
+  const sky = light.hemisphere({ color: '#ffffff', groundColor: '#7a7a7a', intensity: 1 })
   world.scene.background = math.color(background)
   world.scene.sky = { atmosphere: false, sun: false, skyLight: false, clouds: false }
   world.exposure = 1
-  world.scene.add(
-    floor,
-    wall,
-    sun,
-    light.hemisphere({ color: '#ffffff', groundColor: '#7a7a7a', intensity: 1 }),
-  )
-  return { floor, wall, sun }
+  world.scene.add(floor, wall, sun, sky)
+  return { floor, wall, sun, sky }
 }

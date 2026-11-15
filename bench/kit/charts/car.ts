@@ -1,11 +1,11 @@
 /**
  * CAR (#1598): the case a person sees in a street, made small — a car of blocks, a body, a cabin
- * and four wheels that turn, driven to and fro on a grey ground before a grey wall, under a sun
- * that casts its shadow, a building beside its way shading half of it, a light low wall behind the
- * sunlit end of its way, which the car's red tints as it stands there, every pass of a page's world
- * left as a page leaves it: the shadow maps and their filter, the indirect light, the short-range
- * occlusion, the reflections, the temporal antialiasing (the contact shadow, which a light casts
- * only when asked, is not). Whatever darkens or smears the ground or the wall round a car that moves
+ * and four wheels that turn (`blockCar.ts`), driven to and fro on a grey ground before a grey wall,
+ * under a sun that casts its shadow, a building beside its way shading half of it, a light low wall
+ * behind the sunlit end of its way, which the car's red tints as it stands there, every pass of a
+ * page's world left as a page leaves it: the shadow maps and their filter, the indirect light, the
+ * short-range occlusion, the reflections, the temporal antialiasing (the contact shadow, which a
+ * light casts only when asked, is not). Whatever darkens or smears the ground or the wall round a car that moves
  * shows here, on surfaces that hold nothing else; each pass has its switch in the panel, so the one
  * that leaves the smear is the one whose switch takes it away. The charts of one pass each
  * (`shadow-cache.ts`, `contact-shadow.ts`, `indirect-light.ts`, `temporal-resolve.ts`, the
@@ -24,13 +24,13 @@ import {
   turned,
   type Chart,
   type ChartBox,
-  type ChartNode,
   type ChartPose,
   type GhostDressed,
   type Vec3,
 } from './chart.ts'
+import { blockCar, carBox, TOP } from './blockCar.ts'
 import { ghostDressed, stand } from './ghost.ts'
-import { keepOut, LIGHTING_SWITCHES, room } from './room.ts'
+import { keepOut, LIGHTING_SWITCHES, room, SKY } from './room.ts'
 
 /** The street, the room made wide (`room`): its ground's width and depth, its top at 0, the wall's
  *  height at the ground's back and its front face's depth; how far the car drives each way from the
@@ -45,40 +45,17 @@ const BUILDING_AT: Vec3 = [-4.5, 3, -2.5]
  *  the way far enough back that its shadow, cast toward the eye, stops short of the car. */
 const LIGHT_WALL: Vec3 = [3.2, 1.2, 0.4]
 const LIGHT_WALL_AT: Vec3 = [3.5, 0.6, -2]
-/** The car's parts, each a box by its sizes; the wheels' side and the axles' distance from the
- *  middle; how high the body rides over the axles. */
-const BODY: Vec3 = [2.6, 0.5, 1.2]
-const CABIN: Vec3 = [1.3, 0.42, 1.1]
-const ROOF: Vec3 = [1.2, 0.04, 1.0]
-const WHEEL = 0.56
-const WHEEL_WIDTH = 0.22
-const AXLES = 0.85
-const RIDE = 0.05
-/** How far back of the body's middle the cabin and the roof sit. */
-const CABIN_BACK = 0.1
 /** Where the sun stands, its light falling toward the origin: behind the car, upper left, so the
  *  shadow lies on the ground before it, toward the eye. */
 const SUN_AT: Vec3 = [-5, 9, -6]
-/** The car's red; the sky's blue behind all. */
+/** The car's red. */
 const RED = '#c0392b'
-const SKY = '#9fb4c8'
 /** Where everything stands once a proof's motion stops: the car at the right end of its way, the
  *  eye, its aim; where it starts, at the left end. */
 const REST: ChartPose = { mover: [REACH, 0, 0], eye: [0, 2.2, 9], target: [0, 0.5, 0] }
 const FROM: Vec3 = [-REACH, 0, 0]
 /** The speed the car drives at by default, metres a second: its way end to end in a motion. */
 export const SPEED = 8
-
-/** The body's middle over the ground, the axles' over it, the car's top over the ground. */
-const AXLE = WHEEL / 2
-const BODY_Y = AXLE + BODY[1] / 2 + RIDE
-const TOP = BODY_Y + BODY[1] / 2 + CABIN[1] + ROOF[1]
-
-/** The car's box with its ground point at `x`: its wheels, its body, its cabin and roof. */
-const carBox = (x: number): ChartBox => ({
-  centre: [x, TOP / 2, 0],
-  half: [Math.max(BODY[0] / 2, AXLES + AXLE), TOP / 2, BODY[2] / 2 + WHEEL_WIDTH / 2],
-})
 
 /** Where the sun's light carries a point down to the ground over a metre of height: its way along
  *  the light, from the sun's place toward the origin. */
@@ -125,33 +102,14 @@ export const car: Chart<GhostDressed> = {
   dress(world, engine) {
     const { geometry, material, object } = engine
     const { sun } = room(world, engine, { ...STREET, sunAt: SUN_AT, background: SKY })
-    const matte = (color: string, roughness = 0.9) => material.meshStandard({ color, roughness })
+    const matte = (color: string) => material.meshStandard({ color, roughness: 0.9 })
     const building = object.mesh(geometry.box(...BUILDING), matte('#b9b2a6'))
     building.position.set(...BUILDING_AT)
     const lightWall = object.mesh(geometry.box(...LIGHT_WALL), matte('#ececec'))
     lightWall.position.set(...LIGHT_WALL_AT)
-    const part = (size: Vec3, color: string, roughness = 0.6) =>
-      object.mesh(geometry.box(...size), matte(color, roughness))
     // The body carries the car's other parts: placing it places the car.
-    const body = part(BODY, RED)
-    const cabin = part(CABIN, '#9a9a9a')
-    cabin.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] / 2, 0)
-    const roof = part(ROOF, RED)
-    roof.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] + ROOF[1] / 2, 0)
-    body.add(cabin, roof)
-    const wheels: ChartNode[] = []
-    for (let k = 0; k < 4; k++) {
-      const wheel = part([WHEEL, WHEEL, WHEEL_WIDTH], '#1c1c1c', 0.8)
-      wheel.position.set(k < 2 ? AXLES : -AXLES, AXLE - BODY_Y, (k % 2 ? 1 : -1) * (BODY[2] / 2))
-      body.add(wheel)
-      wheels.push(wheel)
-    }
+    const { body, drive } = blockCar(engine, RED)
     world.scene.add(building, lightWall, body)
-    /** The car with its ground point at `x`, its wheels turned by the way run. */
-    const drive = (x: number) => {
-      body.position.set(x, BODY_Y, 0)
-      for (const wheel of wheels) wheel.rotation.z = -x / AXLE
-    }
     const walked = ghostDressed(world, engine, body, {
       rest: REST,
       from: FROM,
