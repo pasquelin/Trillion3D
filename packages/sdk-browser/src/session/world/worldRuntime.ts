@@ -186,6 +186,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         ...switches.shading,
         ...sessionPools(pools),
         pawns: waitingOf(parts.pawns),
+        // What its animation module lets its frames wait for, read live.
+        animation: modules.animation,
         // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.
         beforeFrame: () => runtime.beforeFrame(parts.step),
         worldClock: frames.clock,

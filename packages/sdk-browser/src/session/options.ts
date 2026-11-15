@@ -163,6 +163,9 @@ export interface MeasuredWorldOptions extends SettingOptions {
   guides?: import('../guides/guideSet.ts').GuideSet
   /** Particle pools, held by the world (`world.particles`). */
   particles?: readonly import('../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
+  /** What the world's animation module lets its frames do, read live (`world.modules`): off, no
+   *  frame waits for the mixers' rich update (`frameFamilies.ts`). None: they wait, as ever. */
+  animation?: import('../modules/animation/engine.ts').AnimationRuns
   /** The world's controls (`world.controls`), read live: while they wait for the pawn family — the
    *  character or a pawn asked before it came —, a session opening loads it with its scene; once
    *  open, no frame waits for it (`familyUse.ts`). */

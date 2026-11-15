@@ -25,6 +25,8 @@ import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
 import { createWorldModules } from './worldModules.ts'
 import { createParticleSet } from '../../modules/particles/engine.ts'
+import { WorldListener } from '../../modules/audio/engine.ts'
+import { createWorldAnimation } from '../../modules/animation/engine.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
@@ -200,22 +202,49 @@ function worldParticlesOf(
   )
 }
 
-/** The world's particles (`worldParticlesOf`) and its modules, made with the particles' life: a
- *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
- *  backdrop's picture written asks a frame (`pictured`). */
+/** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
+ *  line-of-sight queries asking its physics and its session once they exist; made idle — nothing
+ *  of the sound runs before a sound plays —, ahead of the world's modules, whose audio module starts
+ *  and stops its life from their first start. A headless world's plays nothing. */
+const worldListenerOf = (
+  { scene, frames, state, headless, physics }: ListenerParts,
+  runtime: () => WorldParts['runtime'],
+) =>
+  new WorldListener({
+    scene,
+    camera: () => state.camera,
+    frames,
+    clock: frames.worldClock,
+    physics: () => physics().session(),
+    engine: () => runtime().explorer?.engine,
+    silent: !!headless,
+  })
+
+/** What the world's listener is made of: its parts made before it, and its physics, made after. */
+type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'> & {
+  physics: () => WorldParts['physics']
+}
+
+/** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
+ *  made with their lives: a drawn module started, updated or stopped writes the lights again
+ *  (`displayChanged`), a backdrop's picture written asks a frame (`pictured`). */
 function particlesAndModules(
-  parts: Pick<WorldParts, 'canvas' | 'switches' | 'frames' | 'state' | 'headless'>,
+  parts: Pick<WorldParts, 'canvas' | 'switches'> & ListenerParts,
   runtime: () => WorldParts['runtime'],
   pictured: () => void,
 ) {
   const particles = worldParticlesOf(parts, runtime)
+  const listener = worldListenerOf(parts, runtime)
   const modules = createWorldModules({
     canvas: parts.canvas,
     changed: () => runtime().displayChanged(),
     pictured,
     particles: particles.life,
+    audio: listener._life,
+    // Started again, it asks a frame as a picture written does: the world's own ask.
+    animation: createWorldAnimation(pictured),
   })
-  return { particles, modules }
+  return { particles, listener, modules }
 }
 
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
@@ -268,8 +297,8 @@ function builtParts(
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
   taken.push(switches)
-  const { particles, modules } = particlesAndModules(
-    { canvas, switches, frames, state, headless },
+  const { particles, listener, modules } = particlesAndModules(
+    { canvas, switches, frames, state, headless, scene, physics: () => physics },
     () => runtime,
     invalidate,
   )
@@ -294,12 +323,12 @@ function builtParts(
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
   const loop = controlsLoop(controls)
   const ahead = (by: typeof controls | null) =>
-    (state.animating = frames.step(by && loop, scene, physics))
+    (state.animating = frames.step(by && loop, scene, physics, modules.animation))
   const live = liveOf(state, runtime)
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
     ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },
-    ...{ partition, particles },
+    ...{ partition, particles, listener },
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */
@@ -328,4 +357,6 @@ export interface WorldParts {
   partition: PartitionFeed
   /** Its particle emitters and their life (`createParticleSet`). */
   particles: ReturnType<typeof createParticleSet>
+  /** Its ears (`world.listener`), whose life the audio module starts and stops. */
+  listener: WorldListener
 }
