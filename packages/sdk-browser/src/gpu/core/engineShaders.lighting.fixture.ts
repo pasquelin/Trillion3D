@@ -35,14 +35,14 @@ import { VLM_VISUALIZE_WGSL } from '../../lighting/volumetricLightmap/visualizeW
 import { VOLUMETRIC_LIGHT_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { lightFunctionRenderWgsl } from '../../lighting/lightFunction/renderWgsl.ts'
 import { graphSlotWgsl, graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
-import { aoShaders } from '../../lighting/ao/shaders.fixture.ts'
-import { AO_SETUP_WGSL } from '../../lighting/ao/setupWgsl.ts'
-import { AO_SMOOTH_WGSL } from '../../lighting/ao/smoothWgsl.ts'
 import {
+  AO_SETUP_WGSL,
+  AO_SMOOTH_WGSL,
   HORIZON_SPATIAL_WGSL,
   HORIZON_TEMPORAL_WGSL,
   HORIZON_UPSAMPLE_WGSL,
-} from '../../lighting/ao/horizon/filterWgsl.ts'
+  aoShaders,
+} from '../../lighting/ao/kit.fixture.ts'
 import { DFAO_SHADERS, dfaoShadersOf } from '../../lighting/distanceField/ao/shaders.ts'
 import { DFSH_SHADERS } from '../../lighting/distanceField/shadow/shaders.ts'
 import { ALLOCATE_SHADER, LISTS_SHADER } from '../../lighting/distanceField/allocateWgsl.ts'

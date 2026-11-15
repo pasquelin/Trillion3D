@@ -21,6 +21,7 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { servedOcclusion } from './passSlot.fixture.ts'
+import { loadOcclusionCode } from '../../lighting/ao/kit.fixture.ts'
 
 /** A session of the lit quad under the sun, the bounce off, on a device roomy enough for its shadows;
  *  the commands its device recorded of the occlusion's passes, and the compiles its frames wait for
@@ -68,7 +69,7 @@ async function draw(backend: ReturnType<typeof litSession>['backend'], count: nu
 const turn = () => new Promise<void>((done) => setImmediate(done))
 
 test('a session that wants the occlusion ends its preparation once its code arrived, and draws it', async () => {
-  const served = servedOcclusion(() => import('../../lighting/ao/aoCode.ts'))
+  const served = servedOcclusion(loadOcclusionCode)
   const session = litSession()
   try {
     let prepared = false
@@ -90,7 +91,7 @@ test('a session that wants the occlusion ends its preparation once its code arri
 })
 
 test('a view that comes to want the occlusion draws on without it, never held, and draws it once its code arrived', async () => {
-  const served = servedOcclusion(() => import('../../lighting/ao/aoCode.ts'))
+  const served = servedOcclusion(loadOcclusionCode)
   const session = litSession()
   try {
     // A raw view wants none: the preparation ends with no code asked.
@@ -115,7 +116,7 @@ test('a view that comes to want the occlusion draws on without it, never held, a
 test('a code refused keeps the view drawing without it, the refusal told once', async () => {
   // Every load of the first round refused (`HTTP_ATTEMPTS`): the next round waits out the family's
   // pause (`RETRY_AFTER_CAP_MS`), past the frames below.
-  const served = servedOcclusion(() => import('../../lighting/ao/aoCode.ts'), 2)
+  const served = servedOcclusion(loadOcclusionCode, 2)
   served.open()
   const session = litSession()
   try {
@@ -138,7 +139,7 @@ test('a code refused keeps the view drawing without it, the refusal told once', 
 })
 
 test('a view that never wants the occlusion runs its frames and never loads its code', async () => {
-  const served = servedOcclusion(() => import('../../lighting/ao/aoCode.ts'))
+  const served = servedOcclusion(loadOcclusionCode)
   served.open()
   const session = litSession()
   try {
