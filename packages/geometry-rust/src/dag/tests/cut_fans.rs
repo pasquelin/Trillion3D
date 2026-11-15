@@ -84,3 +84,29 @@ fn a_collapse_taking_a_triangle_from_a_held_position_weighs_again_the_pair_acros
     assert!(triangles <= 3, "two collapses made");
     assert!(holds, "the row's end drawn");
 }
+
+// Behaviour: a solve takes away whole no piece cut off at a held position from what the input
+// joined it to there. The fan met at `p` alone by a sliver `(p, x, y)`, its free edge `x y` four
+// centimetres long, a metre off `p`, and a triangle apart, its vertices free. `s` onto `r` goes
+// first, the cheapest, `p` still drawn by the sliver — a piece on its own from then on, whose
+// collapse costs its area, less than the triangle apart's, and takes `p`'s last triangle: the
+// fan's triangles left in its piece of the input, it costs as merging two locked positions, and
+// the triangle apart goes instead. Judged on the piece left as it was, the sliver went: `p` drawn
+// by nothing, while `s`, which the input joined to it there, is drawn at `r` — the solve refused
+// (`HeldCut::holds`), its group stalled. Mutant: `Simplifier::takes_pieces` answering true
+// (`simplify/region/collapse/held.rs`) takes the sliver away, and this fails.
+#[test]
+fn a_solve_takes_away_whole_no_piece_cut_off_at_a_held_position() {
+    let (x, y, q) = (6, 7, 8);
+    let more = [
+        [-0.52, -2.0, 0.0],
+        [-0.48, -2.0, 0.0],
+        [3.0, 0.0, 0.0],
+        [3.5, 0.0, 0.0],
+        [3.25, 0.2, 0.0],
+    ];
+    let (positions, indices) = fan(&more, &[P, x, y, q, q + 1, q + 2]);
+    let (holds, triangles) = solve(&positions, &indices, &[S, x, y, q, q + 1, q + 2], 3);
+    assert!(triangles <= 3, "two collapses made");
+    assert!(holds, "the row's end drawn");
+}
