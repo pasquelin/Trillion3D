@@ -75,6 +75,9 @@ function worldIn(t: TestContext) {
     for (const mixer of mixers) mixer.stopAll()
     advanceMixers(scene, 0) // each stopped mixer leaves the playing ones
     for (const sequence of sequences) sequence.pause()
+    // A mixer still fading asked once more as it was advanced, its world gone: nothing asked
+    // outlives the test.
+    richUpdate.asked = false
   })
   return {
     modules,
