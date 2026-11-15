@@ -15,7 +15,6 @@ import {
 } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/index.ts'
-import type { PhysicsLife } from '../../../../sdk-core/src/modules/physics/descriptor.ts'
 import { ENGINE_MODULES, type EngineModuleName } from '../../../../sdk-core/src/modules/table.ts'
 import type { RenderSettingSource } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
@@ -35,6 +34,16 @@ export interface ModuleInfo extends Pick<
 > {
   /** Whether it runs now, who decided, and its merged parts (`world.modules.state(name)`). */
   readonly state: ModuleState
+}
+
+/** What the physics module starts and stops: the world's physics' own life (`createWorldPhysics`),
+ *  each call harmless where the simulation already stands so. Declared here, beside the hooks that
+ *  call it, so the physics' folders import it and no file outside them imports theirs. */
+export interface PhysicsLife {
+  /** Starts the simulation: its session opens, its code fetched the first time. */
+  start(): void
+  /** Ends the simulation: its session and its worker. */
+  stop(): void
 }
 
 /** What the sky module gives the world while it runs: its parts resolved, and its own lights. */
