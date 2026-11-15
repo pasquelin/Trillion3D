@@ -230,8 +230,8 @@ export class WorldListener {
     this.audio?.listenerChanged(key)
   }
   /** Runs `task` on the world's sound, made first: now once it is, else once the family arrived;
-   *  never while the world plays nothing (`silent`). Asks the audio module's stop let go are left:
-   *  the family arrives unused, and no context is made for them. */
+   *  never while the world plays nothing (`silent`). Asks the audio module's stop or the world's
+   *  disposal let go are left: the family arrives unused, and no context is made for them. */
   private sounding(task: Task) {
     if (this.disposed || this.silent) return
     if (this.audio) return task(this.audio)
@@ -260,7 +260,6 @@ export class WorldListener {
   private arrived(audio: WorldAudio, held: PageContextHold, ask: Task[]) {
     this.audio = audio
     this.held = held
-    if (this.disposed) return this.release(false)
     for (const [name, mix] of this.classes) audio.mixClass(name, mix)
     for (const run of ask) run(audio)
     this.asked = null
@@ -329,6 +328,7 @@ export class WorldListener {
   /** The world's sound stopped and taken off the speakers; nothing is asked of it any more. */
   _dispose() {
     this.disposed = true
+    this.asked = null
     this.release(false)
     this.tracer.dispose()
   }
