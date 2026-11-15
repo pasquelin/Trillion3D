@@ -190,9 +190,10 @@ fn all_sky(sky: &[bool], instances: &[Instance], members: &[usize]) -> bool {
 type CellFaces<'a> = (usize, Option<&'a Box6>);
 
 /// The flat mesh's build — its DAG when `hlod`'s `clusterDag` asks it, built as its `meshBuild`
-/// says (`build`), holding the faces of its cell's box if given — and the actor of cell `cell`
-/// around it, its atlas cooked into its images and let go; what its DAG build and its images' cook
-/// took added to `spent`.
+/// says (`build`), holding the faces of its cell's box if given and recording how far the mesh
+/// stands off its sources (`Flat::deviation`) — and the actor of cell `cell` around it, its atlas
+/// cooked into its images and let go; what its DAG build and its images' cook took added to
+/// `spent`.
 fn actor(
     ((cell, faces), hlod, sky): (CellFaces, &crate::HlodLayer, bool),
     (flat, atlas): (crate::hlod::flatten::Flat, crate::hlod::flatten::Atlas),
@@ -231,7 +232,7 @@ fn actor(
     let flat_mesh = (&geometry.0[..], &geometry.2[..], atlas.double_sided);
     let (field, cards) = fields::mesh_fields((cell, hlod), flat_mesh, (builder, &mut *spent))?;
     let shaping = (builder, hlod.cluster_dag, &hlod.mesh_build.shaping);
-    let cut = (&pieces[..], faces);
+    let cut = (&pieces[..], faces, flat.deviation);
     let built = timed(&mut spent.ms[DAG], || build((geometry, cut), shaping))?;
     spent.tone_gap = Some(crate::hlod::flatten::tone_gap(atlas.tone));
     let double_sided = atlas.double_sided;

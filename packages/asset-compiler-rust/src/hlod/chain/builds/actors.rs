@@ -175,13 +175,12 @@ pub(super) fn merged_side(hlod: &HlodLayer, families: usize) -> usize {
 /// The actor of cell `cell` of the merged layer `hlod` wearing its own flattened material, its
 /// materials merged: the cut `parts` of the cell's original objects `members`, an atlas sized as
 /// the layer says and its bytes allow (`merged_sides`), each of the materials baked into its own
-/// cell (`merge::merged_flat`); its DAG holds the faces of the cell's box `faces`.
+/// cell (`merge::merged_flat`), standing `deviation` off them; its DAG holds the cell's `faces`.
 fn flat_merge(
-    parts: Vec<merge::Part>,
+    (parts, deviation): (Vec<merge::Part>, f64),
     (source, (seen, cell, faces)): (MergeSource<'_, '_>, (f64, usize, &Box6)),
     (hlod, builder, spent): (&HlodLayer, &Builder, Spent),
 ) -> Result<Job> {
-    let (instances, members) = source;
     let merging = &hlod.merging;
     let families = builder.o.texture_formats.len();
     let atlas = merged_sides(&parts, (source, seen), (hlod, families));
@@ -197,8 +196,9 @@ fn flat_merge(
     };
     let mut made = merge::merged_flat(&parts, (builder.library, builder.checkpoint), &flattening)?;
     made.lowered = atlas.lowered();
+    made.flat.deviation = deviation;
     drop(parts);
-    let sky = all_sky(builder.sky, instances, members);
+    let sky = all_sky(builder.sky, source.0, source.1);
     flattened_actor((hlod, (cell, Some(faces)), sky), Ok(made), (builder, spent))
 }
 
@@ -211,9 +211,9 @@ fn flat_merge(
 /// the layer says (`merge::atlas_sides`, `seen` the distance a `drawDistance` sizing reads) and
 /// each of its materials baked into its own cell (`merge::merged_flat`). Each actor's mesh is
 /// given a cluster DAG when the layer asks for one (`clusterDag`), which holds the border a cut
-/// made of the mesh on the faces of `faces` too: the line the actors of two cells side by side
-/// meet along. A merged mesh keeping its materials keeps its sources' vertex colours when the
-/// layer asks (`bakeVertexColors`, `merge::sections`).
+/// made of the mesh on the faces of `faces` too — where two cells' actors meet —, and how far the
+/// objects stand off their own level 0 (`merge::merged`). A merged mesh keeping its materials
+/// keeps its sources' vertex colours when the layer asks (`bakeVertexColors`, `merge::sections`).
 pub(super) fn merged_actors(
     instances: &[Instance],
     (seen, cell, faces): (f64, usize, &Box6),
@@ -229,7 +229,7 @@ pub(super) fn merged_actors(
         false => builder.kept_classes,
     };
     let classes = merging.collapse.then_some(classes);
-    let parts = timed(&mut spent.ms[MERGE], || {
+    let (parts, deviation) = timed(&mut spent.ms[MERGE], || {
         merge::merged(instances, members, (cut, classes))
     });
     let triangles: usize = parts.iter().map(|p| p.geometry.2.len() / 3).sum();
@@ -243,7 +243,7 @@ pub(super) fn merged_actors(
     (builder.checkpoint)()?;
     if hlod.merge_materials {
         let cell_of = ((instances, members), (seen, cell, faces));
-        return flat_merge(parts, cell_of, (hlod, builder, spent));
+        return flat_merge((parts, deviation), cell_of, (hlod, builder, spent));
     }
     let sections = merge::sections(parts, merging.keep_colours);
     // The field and the cards of the cell's sections together, on the first actor.
@@ -253,7 +253,7 @@ pub(super) fn merged_actors(
     for ((material, geometry), pieces) in sections {
         let triangles = geometry.2.len() / 3;
         let shaping = (builder, hlod.cluster_dag, &hlod.mesh_build.shaping);
-        let cut = (&pieces[..], Some(faces));
+        let cut = (&pieces[..], Some(faces), deviation);
         let built = timed(&mut spent.ms[DAG], || build((geometry, cut), shaping))?;
         made.push(Actor {
             cell,
