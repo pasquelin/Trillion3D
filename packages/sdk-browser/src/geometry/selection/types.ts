@@ -179,7 +179,7 @@ export type ClusterRoot<T> = {
    *  (`rootWorldBox`, `rootWorld.ts`): read through it, never directly. */
   worldBox?: Float64Array
   /** The local box of which `worldBox` is the image. Shared by every placement of the primitive,
-   *  so it is read, never written. */
+   *  so it is read, never written; let go by a root let go for good (`left`, `letGoForGood`). */
   localBox?: Float64Array
   /** The version its world moved at (`worldMoved`), and what the memos of its box and stretch were
    *  taken at (`rootWorld.ts`). */
