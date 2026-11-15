@@ -238,7 +238,7 @@ export type { WorldRoots, WorldRootsBundle } from './manifest/worldRoots.ts'
 /** Named by signatures of the public API (views, materials' graphs, lights, collision): exported so
  *  a caller can name what it is handed. */
 export type { ClipPlane, ClipPlaneValues } from './contracts/viewOptions.ts'
-export type { CollisionEnabled, CollisionOptions } from './physics/body/engine.ts'
+export type { CollisionEnabled, CollisionOptions } from './physics/index.ts'
 export type {
   ExposureCurveExtrapolation,
   ExposureCurveInterpolation,

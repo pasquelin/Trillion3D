@@ -18,7 +18,7 @@ import type {
 } from '../../../sdk-core/src/contracts/compilerJob.ts'
 import { clampLowWins } from '../../../math/src/scalar/reals.ts'
 import { readCompiledManifest } from '../../../sdk-core/src/manifest/compiled.ts'
-import type { RagdollAsset } from '../../../sdk-core/src/physics/index.ts'
+import type { RagdollAsset } from '../../../sdk-core/src/physics/ragdoll/engine.ts'
 import { readTableRagdoll } from '../../../sdk-core/src/scene/core/tableRagdoll.ts'
 import { createDeferred } from '../../../sdk-core/src/runtime/deferred.ts'
 import {

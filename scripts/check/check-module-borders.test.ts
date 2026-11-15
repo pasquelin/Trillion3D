@@ -28,8 +28,8 @@ const crossingsOf = (importers: Record<string, string>) =>
 // Behaviour: outside, a file imports the module's light door, and nothing else of it statically.
 test('a static import of an inside file from outside is refused, its index.ts is accepted', () => {
   const importers = {
-    'packages/sdk-browser/src/world/door.ts': "import { door } from '../physics/index.ts'\n",
-    'packages/sdk-browser/src/world/folder.ts': "import { door } from '../physics'\n",
+    'packages/sdk-browser/src/index.ts': "export { door } from './physics/index.ts'\n",
+    'tests/world/folder.ts': "import { door } from '../../packages/sdk-browser/src/physics'\n",
     'packages/sdk-core/src/world/core.ts': "\nimport { SIZE } from '../physics/options.ts'\n",
     'packages/sdk-core/src/world/again.ts': "export { SIZE } from '../physics/options.ts'\n",
   }
@@ -166,6 +166,30 @@ test('the kit is imported by tests, fixtures, benches, scripts and tests’ tool
       'packages/sdk-core/src/world/f.ts': fromWorld,
     }),
     [`packages/sdk-core/src/world/f.ts:1 ${CORE}kit.fixture.ts`],
+  )
+})
+
+// Behaviour: index.ts is a page's face: the packages' public indexes publish it, the tests and the
+// tools read it; engine source reads the module through its engine.ts doors, types included.
+test('a module’s index.ts is read by the public indexes, the tests and the tools alone', () => {
+  const publish = "export { coreDoor } from './physics/index.ts'\n"
+  const read = "import { coreDoor } from '../physics/index.ts'\n"
+  assert.deepEqual(
+    crossingsOf({
+      'packages/sdk-core/src/index.ts': publish,
+      'packages/sdk-core/src/namedTypes.ts': publish,
+      'packages/sdk-browser/src/index.ts': "export * from '../../sdk-core/src/physics/index.ts'\n",
+      'packages/sdk-core/src/world/a.test.ts': read,
+      'scripts/b.ts': "import { coreDoor } from '../packages/sdk-core/src/physics/index.ts'\n",
+      'packages/sdk-core/src/world/c.ts': read,
+      'packages/sdk-core/src/world/d.ts': "import type { coreDoor } from '../physics/index.ts'\n",
+      'packages/sdk-core/src/llm/e.ts': read,
+    }),
+    [
+      `packages/sdk-core/src/world/c.ts:1 ${CORE}index.ts`,
+      `packages/sdk-core/src/world/d.ts:1 ${CORE}index.ts`,
+      `packages/sdk-core/src/llm/e.ts:1 ${CORE}index.ts`,
+    ],
   )
 })
 

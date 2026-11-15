@@ -1,4 +1,4 @@
-import type { CollisionChannel } from '../physics/index.ts'
+import type { CollisionChannel } from '../physics/body/engine.ts'
 import type { Object3D } from '../world/object/object3d.ts'
 
 /**

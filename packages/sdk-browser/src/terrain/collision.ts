@@ -1,7 +1,7 @@
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { HEIGHT_FIELD_HOLE } from '../../../sdk-core/src/physics/engine.ts'
-import type { PhysicsHeightField } from '../../../sdk-core/src/physics/index.ts'
+import type { PhysicsHeightField } from '../../../sdk-core/src/physics/body/engine.ts'
 import { componentRank, spanWithin } from './grid.ts'
 import { markInternal } from '../session/world/helperMark.ts'
 import { dominantLayer } from './layers.ts'

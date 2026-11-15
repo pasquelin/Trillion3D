@@ -1,8 +1,10 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { CollisionChannel } from '../../../../sdk-core/src/physics/index.ts'
-import type { CollisionOptions } from '../../../../sdk-core/src/physics/body/engine.ts'
+import type {
+  CollisionChannel,
+  CollisionOptions,
+} from '../../../../sdk-core/src/physics/body/engine.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
 import type {
@@ -19,8 +21,13 @@ import { drawnAspect } from '../../api/viewportApi.ts'
 import { drawnRect, rectAspect } from './viewRect.ts'
 import { drawnView, drawnZoom, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
 import type { ViewRect, WorldView } from './views.ts'
-import { asksPhysics, physicsRaycast, type PhysicsRaycastOptions } from '../../physics/engine.ts'
-import type { OverlapShape, RagdollPartControl } from '../../physics/index.ts'
+import {
+  asksPhysics,
+  physicsRaycast,
+  type OverlapShape,
+  type PhysicsRaycastOptions,
+} from '../../physics/engine.ts'
+import type { RagdollPartControl } from '../../physics/ragdoll/engine.ts'
 import type { PhysicsSession } from '../../physics/session/engine.ts'
 
 /** A point of the canvas, in CSS pixels from its top-left corner: `event.offsetX`, `offsetY`. */
