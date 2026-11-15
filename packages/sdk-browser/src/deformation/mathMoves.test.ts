@@ -4,7 +4,7 @@
 // body's reach, read as a float32 and as the half float of its mark word (`softSource.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { receiveSoftSource, type SoftSource } from './softSource.ts'
+import { receiveSoftSource, type SoftSource } from './soft/softSource.ts'
 import { rootMark } from '../geometry/dag/placement/rootReach.ts'
 import { hypot3 } from '../../../math/src/float/hypot.ts'
 import {

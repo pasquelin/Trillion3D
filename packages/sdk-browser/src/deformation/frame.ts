@@ -3,7 +3,7 @@ import { PALETTE_FLOATS, type Skeleton } from '../../../sdk-core/src/world/anima
 import type { BankTrack } from '../../../sdk-core/src/scene/core/animationBanks.ts'
 import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 import { heldInverse, wavesChanged, writeWaves } from './waveFrame.ts'
-import { writeSoftSource, type SoftSource } from './softSource.ts'
+import { writeSoftSource, type SoftSource } from './soft/softSource.ts'
 import {
   appendRecords,
   deformationRecords,
