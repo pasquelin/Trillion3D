@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createDeformationFrame } from './frame.ts'
-import { recordLayout, KIND_SOFT } from './layout.ts'
+import { createDeformationFrame } from '../frame.ts'
+import { recordLayout, KIND_SOFT } from '../layout.ts'
 import { receiveSoftSource, type SoftSource } from './softSource.ts'
-import { placementDeformation } from './placementSource.ts'
-import type { PlacementRows } from '../placement/rows/rows.ts'
-import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
+import { placementDeformation } from '../placementSource.ts'
+import type { PlacementRows } from '../../placement/rows/rows.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 
 const sourceOf = (): SoftSource => ({
   rest: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
