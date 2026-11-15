@@ -36,6 +36,7 @@ import {
   type SavedPose,
   type SavedScene,
   type SavedTerrainSource,
+  isSavedTerrain,
 } from './format.ts'
 
 type SceneLike = Object3D & {
@@ -202,8 +203,7 @@ function kindOf(o: Object3D): SavedNode['kind'] {
   if ((o as Light).isLight) return 'light'
   if ((o as LoadedModel).isLoadedModel) return 'model'
   if ((o as WaterExclusionVolume).isWaterExclusionVolume) return 'waterExclusion'
-  const land = o as SavedTerrainSource
-  if (land.isTerrain || land.isDeclaredTerrain) return 'terrain'
+  if (isSavedTerrain(o)) return 'terrain'
   return (o as { isGroup?: boolean }).isGroup ? 'group' : 'object'
 }
 

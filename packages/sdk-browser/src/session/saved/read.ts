@@ -28,6 +28,7 @@ import {
   type SavedNode,
   type SavedPose,
   type SavedTerrain,
+  isSavedTerrain,
 } from './format.ts'
 import { legacySky, type LegacySkyLight } from './legacySky.ts'
 import { readAside } from './modelAside.ts'
@@ -225,20 +226,26 @@ function readBody(o: Object3D, physics: SavedNode['physics']) {
   }
 }
 
+/** `o` taken out of the scene by a read: each terrain in it, built or declared, leaves its world as
+ *  its `dispose` makes it — one taken out still bound would build for ever, one declared held for
+ *  ever —, then `o` leaves its parent. */
+function leave(o: Object3D) {
+  const lands: { dispose(): void }[] = []
+  o.traverse((node) => void (isSavedTerrain(node) && lands.push(node)))
+  for (const land of lands) land.dispose()
+  o.removeFromParent()
+}
+
 /** A model or a terrain that could not be read leaves the scene as it was: every load still running
  *  is waited for — one may start another under it — and every model that arrived goes again, every
- *  terrain made leaves its world. */
+ *  terrain made leaves its world (`leave`). */
 async function dropLoads(loads: Promise<Object3D>[]) {
   for (let settled = -1; settled !== loads.length;) {
     settled = loads.length
     await Promise.allSettled(loads)
   }
-  for (const load of await Promise.allSettled(loads)) {
-    if (load.status !== 'fulfilled') continue
-    const made = load.value as Object3D & { isTerrain?: true; dispose(): void }
-    if (made.isTerrain) made.dispose()
-    else made.removeFromParent()
-  }
+  for (const load of await Promise.allSettled(loads))
+    if (load.status === 'fulfilled') leave(load.value)
 }
 
 /** The terrain `saved` describes, made again in the world `scene` is the scene of, wearing
@@ -281,8 +288,8 @@ function nameBodies(tops: readonly SavedNode[], built: ReadonlyMap<SavedNode, Ob
 /**
  * Fills `scene` with a saved scene (`format.ts`) in place of what it held, its `helper` marks
  * excepted: every node, shape, material and light built again through the families, each loaded
- * model loaded again from its address, siblings in their order. `camera`, when given, is put where
- * the scene was saved from. Another format or version, or a model that cannot be loaded, is
+ * model loaded again from its address, siblings in their order; each terrain of what it held
+ * leaves its world (`leave`). `camera`, when given, is put where the scene was saved from. Another format or version, or a model that cannot be loaded, is
  * refused by name and the scene is left as it was; a node's body that does not read is reported
  * and left out, the node and the rest read (`readBody`).
  */
@@ -336,7 +343,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     throw error
   }
   nameBodies(json.children, built)
-  for (const child of before) scene.remove(child)
+  for (const child of before) leave(child)
   for (const child of children) scene.add(child)
   scene.background = json.background && new Color().setRGB(...json.background)
   scene.sky =

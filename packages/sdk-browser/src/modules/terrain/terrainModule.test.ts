@@ -378,6 +378,63 @@ test('a saved terrain read while it is off is refused as it is while it runs, th
   }
 })
 
+/** A saved scene of one terrain of `OPTIONS` and a group named `model` after it, its own world
+ *  let go. */
+function savedLand() {
+  const source = moduleWorld()
+  const land = createTerrain(source.world, OPTIONS)
+  const model = new Group()
+  model.name = 'model'
+  source.scene.add(model)
+  const saved = JSON.parse(JSON.stringify(source.scene.toJSON()))
+  land.dispose()
+  return saved
+}
+
+test('a terrain declared while it is off leaves with a read that fails and with a read again: its start asks the family for the one terrain left', async (t) => {
+  const saved = savedLand()
+  // The group a model whose load fails, which makes the whole read fail.
+  const failing = structuredClone(saved)
+  Object.assign(failing.children[1], { kind: 'model', model: { url: 'missing.json' } })
+  const reader = moduleWorld()
+  reader.modules.page.set('terrain', false)
+  t.mock.method(reader.scene, 'load', async () => {
+    throw new Error('no such model')
+  })
+  await assert.rejects(reader.scene.fromJSON(failing))
+  assert.equal(reader.scene.children.length, 0, 'the scene as it was')
+  await reader.scene.fromJSON(saved)
+  await reader.scene.fromJSON(saved)
+  const loads = familyLoads(t)
+  reader.modules.page.set('terrain', true)
+  await new Promise((wake) => setImmediate(wake))
+  assert.equal(loads.terrain.mock.callCount(), 1, 'the family asked for the terrain held alone')
+  assert.equal((reader.scene.children[0] as Partial<Terrain>).isTerrain, true, 'and it built')
+  ;(reader.scene.children[0] as Terrain).dispose()
+})
+
+test('a terrain declared while it is off and destroyed is forgotten: its start asks no family', async (t) => {
+  const reader = moduleWorld()
+  reader.modules.page.set('terrain', false)
+  await reader.scene.fromJSON(savedLand())
+  reader.scene.children[0].destroy()
+  const loads = familyLoads(t)
+  reader.modules.page.set('terrain', true)
+  await new Promise((wake) => setImmediate(wake))
+  assert.equal(loads.terrain.mock.callCount(), 0)
+})
+
+test('a terrain built and taken out by a read again leaves its world', async () => {
+  const reader = moduleWorld()
+  const land = createTerrain(reader.world, OPTIONS)
+  reader.frame(2)
+  assert.equal(reader.steps.size, 2)
+  const empty = JSON.parse(JSON.stringify(moduleWorld().scene.toJSON()))
+  await reader.scene.fromJSON(empty)
+  assert.equal(reader.steps.size, 0, 'no frame step, no budget left')
+  assert.ok(stateOf(land).detach === null, 'bound to no world')
+})
+
 test('a world that makes no terrain fetches nothing and holds nothing as its module starts and stops', (t) => {
   const loads = familyLoads(t)
   const { modules, steps } = moduleWorld()
