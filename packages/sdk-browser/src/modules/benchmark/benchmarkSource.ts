@@ -7,6 +7,7 @@ import { moduleOff } from '../../../../sdk-core/src/contracts/errorCodes.ts'
 import type { ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { families } from '../../session/host/families.ts'
+import type { BenchmarkLife } from '../../session/world/worldModules.ts'
 
 /** What a run of the hardware benchmark asks: its work, a whole number from 1 to 1000 (10 by
  *  default: ten runs of each processor test, and graphics passes at ten times their base work, a
@@ -76,6 +77,10 @@ const loadRun = () => families.benchmark.load().then((module) => module.runHardw
 /** The call a run answers, which the quality's `'auto'` makes too: what a refusal names. */
 const RUN_CALL = 'world.quality.benchmark()'
 
+/** The benchmark's life in a world as its runs read it: the module's stop (`BenchmarkLife`), and
+ *  the signal a run asked now stops by. */
+type BenchmarkRuns = BenchmarkLife & { signal(): AbortSignal }
+
 /**
  * The benchmark module's life in a world (`BenchmarkLife`), its state read by `state`
  * (`world.modules.state('benchmark')`): `signal` gives the signal a run asked now stops by, and
@@ -84,7 +89,7 @@ const RUN_CALL = 'world.quality.benchmark()'
  * under way with that refusal — its worker terminated, nothing kept. Its start starts nothing: a run
  * the module's stop ended is asked again by the page, never resumed.
  */
-export function benchmarkLife(state: () => ModuleState) {
+export function benchmarkLife(state: () => ModuleState): BenchmarkRuns {
   let runs = new AbortController()
   return {
     signal(): AbortSignal {
@@ -98,7 +103,6 @@ export function benchmarkLife(state: () => ModuleState) {
     },
   }
 }
-type BenchmarkRuns = ReturnType<typeof benchmarkLife>
 
 /**
  * The page's benchmark for a world drawing on `device` (`undefined` while none is granted), stopped
