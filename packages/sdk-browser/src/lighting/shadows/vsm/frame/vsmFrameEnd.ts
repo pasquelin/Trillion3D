@@ -9,6 +9,7 @@ import { noteVsmFrame, stampVsmStats } from '../../../../frame/backend/state/vsm
 import type { EngineVsm } from './engineVsm.ts'
 import { vsmDescentRequestsSubmitted } from '../traversal/requests.ts'
 import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
+import { letGoViewPassLights } from '../render/renderViewPasses.ts'
 
 /** The pages the pool of `vsm` holds are no longer known to be those its cache kept: the next frame
  *  that shadows draws every light uncached, as a pool newly made is, reads no previous frame's
@@ -62,16 +63,19 @@ function holdFrameEnd(vsm: EngineVsm, encoder: GPUCommandEncoder) {
  *  frame's end, or its image dropped: the projection context is no longer this frame's, and what the
  *  frame named of the image and the session — its encoder, its camera, its plan, a projection held
  *  and never encoded, the device, the depth pyramid and the camera's view the context read, the
- *  lights its raster drew and what the raster's frame named, the image's targets, light lists and
- *  masks the projection's source and target and the marking's view read (`letGoImageInputs`) — is
- *  let go, written again by the next frame that draws before any reads it (`vsmFrameOf`,
- *  `projectionContext`, `rasterLights`, `encodeVsmRaster`, `fillOpaqueSource`, `fillTarget`,
- *  `fillMarkingView`), every reader between two frames reading the context only while `projecting`;
+ *  lights its raster drew and what the raster's frame named, the lights its view passes were taken
+ *  in (`letGoViewPassLights`), the image's targets, light lists and masks the projection's source and
+ *  target and the marking's view read (`letGoImageInputs`) — is let go, written again by the next
+ *  frame that draws before any reads it (`vsmFrameOf`, `projectionContext`, `rasterLights`,
+ *  `encodeVsmRaster`, `vsmViewPasses`, `fillOpaqueSource`, `fillTarget`, `fillMarkingView`), every
+ *  reader between two frames reading the context only while `projecting`;
  *  a stretch of frames with no shadow, or a view removed, keeps none of it alive. What names only
  *  the set's own stays: the projection's records a rank, kept once made, the atlas's plan and buffer,
  *  the throttle, the marking's tables and settings, the frame's runtime and device. Nothing made: the
  *  raster's list of lights keeps its length and its store, its entries written over. */
 function endFrameScratch(vsm: Pick<EngineVsm, 'frameScratch' | 'rasterScene'> | undefined) {
+  // The view passes' lists are the module's, whichever set drew.
+  letGoViewPassLights()
   const raster = vsm?.rasterScene?.frame
   if (raster) {
     raster.device = undefined as never
