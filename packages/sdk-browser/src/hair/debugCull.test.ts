@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { armHairCullTrace, drawHairCull } from './debugCull.ts'
-import { createDebugLines } from './debugLines.ts'
+import { createDebugLines } from '../diagnostic/see/debugLines.ts'
 import { createHairShadowPlan, hairReachedByLight, hairShadowPlan } from './shadowCasters.ts'
 import { GROOM, VIEW, sunAlong } from './shadowView.fixture.ts'
 

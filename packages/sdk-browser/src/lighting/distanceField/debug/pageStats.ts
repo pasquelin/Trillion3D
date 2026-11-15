@@ -1,7 +1,7 @@
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { DEBUG_COLORS } from '../../../hair/debugLines.ts'
+import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { pageTableClipmapResolution } from '../../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'

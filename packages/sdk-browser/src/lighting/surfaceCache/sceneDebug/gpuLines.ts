@@ -3,7 +3,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel, dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { DEBUG_LINE_SPACE, DEBUG_LINE_STRUCT } from '../../../hair/debugLinesWgsl.ts'
 import type { DebugAppendedLines } from '../../../hair/debugLinesPass.ts'
-import { debugColor } from '../../../hair/debugLines.ts'
+import { debugColor } from '../../../diagnostic/see/debugLines.ts'
 
 /**
  * THE LINES THE GPU APPENDS, one mechanism for every view that draws what a kernel finds: the kernel appends lines (`gpuLineSink`) to a buffer of its own with one atomic count, a

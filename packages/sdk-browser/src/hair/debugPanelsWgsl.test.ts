@@ -1,7 +1,7 @@
 // The text of the debug views' programs: what they read and where the lines go.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEBUG_CPU_LINES } from './debugLines.ts'
+import { DEBUG_CPU_LINES } from '../diagnostic/see/debugLines.ts'
 import { DEBUG_GPU_LINES, DEBUG_LINES_DRAW_WGSL, DEBUG_LINES_GPU_WGSL } from './debugLinesWgsl.ts'
 import { DEBUG_ATLAS_WGSL, debugVoxelWgsl } from './debugPanelsWgsl.ts'
 import { voxelTraversalWgsl } from './voxelTraversalWgsl.ts'
