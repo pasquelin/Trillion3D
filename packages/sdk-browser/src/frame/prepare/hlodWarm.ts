@@ -15,10 +15,11 @@
  * (`ActorWarmth.release`, `../../geometry/dag/worlds/worldFollow.ts`).
  *
  * Each image (`warmWorldActors`), every actor warming whose bounds the drawn view's frustum meets
- * asks its geometry — as its count starts, for `HlodWarmup.frames` updates of the streaming; while
- * it stands at zero, for one: the pages of its first `PREFETCH_BUNDLES` bundles past its root page
- * (`hlodWarmBundles.ts`), the coarsest, ahead of the views' requests, the nearer the switch the
- * higher (`../../geometry/residency/pageRequests.ts`, `prefetch`) —, and the textures of each
+ * asks its geometry once no ask of its own runs — for as many updates of the streaming as its count
+ * has left, `HlodWarmup.frames` as it starts; while it stands at zero, for one: the pages of its
+ * first `PREFETCH_BUNDLES` bundles past its root page (`hlodWarmBundles.ts`), the coarsest, ahead
+ * of the views' requests, the nearer the switch the higher
+ * (`../../geometry/residency/pageRequests.ts`, `prefetch`) —, and the textures of each
  * material its clusters wear at the pixels its bounds cover (`hlodWarmView.ts`) — the diameter of
  * the sphere around them over their distance, at the view's scale, twice — times `textureScale`,
  * `textureClamp` texels at most, a texture several ask at the most of theirs, beside the feedback
@@ -47,9 +48,15 @@ import { createViewPixels } from './hlodWarmView.ts'
 /** A map of an actor's material: its atlas and its texture, its slot there read as it stands. */
 type ActorMap = { kind: 'color' | 'data'; texture: Texture }
 
-/** An actor warming: the frames its switch still waits, the frame it was last asked at, and the
- *  bounds its geometry and textures are asked by, in the world. */
-type Warming = { left: number; askedAt: number; bounds: Float64Array }
+/** An actor warming: the frames its switch still waits, the frame it was last asked at, the
+ *  bounds its geometry and textures are asked by, in the world, and the last ask of its geometry —
+ *  spent once its `left` is 0. */
+type Warming = {
+  left: number
+  askedAt: number
+  bounds: Float64Array
+  ask: { readonly left: number } | undefined
+}
 
 /** A runtime's warm-up: what its cut's world cells ask (`warmth`), and each image's asks for the
  *  geometry and the textures of the actors warming (`ask`). */
@@ -128,7 +135,7 @@ function createWarmth(
         frame = rt.views.mainImages
       let state = actors.get(slot)
       if (!state || state.askedAt + 1 < frame) {
-        state ??= { left: 0, askedAt: frame, bounds: new Float64Array(BOX_VALUES) }
+        state ??= { left: 0, askedAt: frame, bounds: new Float64Array(BOX_VALUES), ask: undefined }
         state.left = settingsOf(rt).frames
         contentOf(hold, instance, cell, state.bounds)
         actors.set(slot, state)
@@ -165,25 +172,25 @@ function createPrefetchOf(dag: Dag, cells: number) {
   }
 }
 
-/** The actor of cell slot `slot`, in view, asks its geometry (`HlodWarmup.geometry`): as its
- *  count starts, for as many updates as the count; standing at zero, for one. */
+/** The actor of cell slot `slot`, in view, warming as `state` stands, asks its geometry
+ *  (`HlodWarmup.geometry`) once no ask of its own runs: for as many updates as its count has left,
+ *  one while it stands at zero — a count past the updates an ask lasts at most asked again as each
+ *  is spent. */
 function createPrefetch(
   rt: WebgpuPagesRuntime,
   cells: number,
   prefetchOf: (cell: number) => number[],
 ) {
-  return (slot: number, left: number) => {
-    const { geometry, frames } = settingsOf(rt),
-      world = rt.run.gpuSelection?.world
-    const updates = left === frames ? frames : left === 0 ? 1 : 0
-    if (!geometry || !world || !updates) return
+  return (slot: number, state: Warming) => {
+    const world = rt.run.gpuSelection?.world
+    if (!settingsOf(rt).geometry || !world || (state.ask?.left ?? 0) > 0) return
     const actor = slot % cells,
       ranks = prefetchOf(actor)
     if (!ranks.length) return
     const base = world.pageBase((slot - actor) / cells)
-    rt.services.residency.prefetch(
+    state.ask = rt.services.residency.prefetch(
       ranks.map((rank) => base + rank),
-      updates,
+      Math.max(state.left, 1),
     )
   }
 }
@@ -213,10 +220,10 @@ function createWarmUp(rt: WebgpuPagesRuntime): WarmUp {
       settings = settingsOf(rt)
     sizes.clear()
     if (actors.size) seeView()
-    for (const [slot, { left, bounds }] of actors) {
-      const seen = pixelsOf(bounds)
+    for (const [slot, state] of actors) {
+      const seen = pixelsOf(state.bounds)
       if (!(seen > 0)) continue
-      prefetch(slot, left)
+      prefetch(slot, state)
       const own = materials.get(slot % cells)
       if (!settings.textures || !own) continue
       const pixels = Math.min(seen * settings.textureScale, settings.textureClamp)

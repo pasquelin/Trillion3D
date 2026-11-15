@@ -9,10 +9,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { warmHeldFiles } from './heldWarm.ts'
 import { PREFETCH_BUNDLES } from './hlodWarmBundles.ts'
+import { viewAhead } from './hlodWarmView.fixture.ts'
 
 const IDENTITY = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
-/** A frustum that keeps what lies ahead of the eye, along -z: five planes that reject nothing. */
-const AHEAD = Float64Array.from([0, 0, -1, 0, ...[1, 2, 3, 4, 5].flatMap(() => [0, 0, 0, 1])])
 
 /** A placement of a primitive of `pages`, its pages packed from `packedBase`, a 2 m box whose far
  *  side lies at `z` along the view axis. */
@@ -60,16 +59,13 @@ test('held placements in view ask, nearest first, a primitive once, one actor’
     spent.push(ask)
     return ask
   }
+  const { setup, selectionUniforms, gate } = viewAhead()
   const rt = {
     context: {},
-    setup: { viewport: [1, 1] },
+    setup,
     layout: { selectionRoots: roots },
     services: { residency: { prefetch } },
-    run: {
-      selectionUniforms: { pixelScale: [1, 1], cameraWorld: [0, 0, 0] },
-      gate: { cam: { planesRelative: AHEAD } },
-      gpuSelection: { world: { heldPlacements } },
-    },
+    run: { selectionUniforms, gate, gpuSelection: { world: { heldPlacements } } },
   }
   const image = () => warmHeldFiles(rt as never)
   image()
