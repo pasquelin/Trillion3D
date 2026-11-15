@@ -2,7 +2,8 @@
 // for its cover (`joinCatalogued`) — lets them go for good (`leaveCatalogue`): the census, which
 // counted them in as the catalogue took them, counts them out, so that the classes they drew under
 // can be let go. Where they stayed counted, every refused join held its classes for the session's
-// life.
+// life. The primitive a refused join brought leaves the manifest (`leavePrimitive`): asked again,
+// the join brings it anew.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -83,6 +84,25 @@ test('a join refused once the catalogue took its records lets the pages it broug
     // What the session opened with draws as before.
     assert.ok(setup.coverUrls.has(opened.url) && holders(opened) === 1)
     assert.ok(setup.bootstrap.includes(opened))
+  } finally {
+    world.dispose()
+  }
+})
+
+test('a join refused lets the primitive it brought leave the manifest: asked again, it joins', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    const opened = [...rt.context.metadata.primitives]
+    const hasBytes = rt.services.hasBytes
+    rt.services.hasBytes = () => false
+    await refusedJoin(rt, G.basicSurface({ color: 0xff00ff, side: G.DOUBLE_SIDE }))
+    assert.deepEqual(rt.context.metadata.primitives, opened, 'out of the manifest')
+    assert.equal(rt.setup.collector.primitiveOf({ meshes: 8 }), undefined, 'found no more')
+    // The host has the bytes now: the same ranks join, from pages of their own.
+    rt.services.hasBytes = hasBytes
+    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+    assert.equal((await world.join(1, primitive(8, 'again'))).refused, undefined, 'it joins')
   } finally {
     world.dispose()
   }
