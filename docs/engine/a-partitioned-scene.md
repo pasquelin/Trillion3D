@@ -18,7 +18,8 @@ cells found around every source's eye:
 
 - `hashSet`, default: bounds within or on the radius, sector around the view axis; on non-flat grids
   a sphere, sector = cone that the box's bounding sphere meets. Load order: higher source priority
-  (the highest of the sources meeting it), higher level, lower grid priority (main grid's, each HLOD grid's 0), lower distance ratio: squared eye-to-box distance over
+  (the highest of the sources meeting it), higher level, lower grid priority (main grid's, each HLOD grid's 0), lower distance ratio: squared eye-to-box distance (on the
+  ground for a flat grid, as its cells are wished: the cell under a view high above ranks first) over
   squared radius, at most 1, times half the cosine of view axis with box-to-eye way, plus a half
   (0 from within), the least of the sources meeting it. `sortByExtent`, `sortByPriority`,
   `angleWeight` rank nothing here.
