@@ -10,7 +10,7 @@ import {
 import { indirectModules } from '../lighting/deferred/indirectPassWgsl.ts'
 import { lightingBase, pixelCellWgsl } from '../lighting/direct/lightingWgsl.ts'
 import { SIMPLE_HEADER } from '../../../sdk-core/src/scene/light/fields.ts'
-import { hairScatteringWgsl } from './hairBsdfWgsl.ts'
+import { hairScatteringWgsl } from '../lighting/direct/hairBsdfWgsl.ts'
 import { HAIR_SAMPLE_WGSL } from './sampleWgsl.ts'
 import { HAIR_NODE_COUNTER_STORED } from './visibilityMath.ts'
 

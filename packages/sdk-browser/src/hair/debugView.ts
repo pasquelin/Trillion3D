@@ -6,7 +6,7 @@ import { drawHairCull } from './debugCull.ts'
 import { DEBUG_COLORS, createDebugLines, type DebugLines } from '../diagnostic/see/debugLines.ts'
 import { createDebugLinesGpu, type DebugGpuBoxes, type DebugLinesGpu } from './debugLinesPass.ts'
 import { createDebugPanelsGpu, type DebugPanelsGpu } from './debugPanelsPass.ts'
-import { HAIR_COMPONENT } from './hairBsdfWgsl.ts'
+import { HAIR_COMPONENT } from '../lighting/direct/hairBsdfWgsl.ts'
 import { lastMacroGroups } from './macroGroups.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 

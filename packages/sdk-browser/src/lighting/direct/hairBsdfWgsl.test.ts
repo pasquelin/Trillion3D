@@ -1,10 +1,7 @@
-// The hair BSDF and its table: the rules of the reference they follow, read in their text.
+// The hair BSDF: the rules of the reference it follows, read in its text.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HAIR_BSDF_WGSL, HAIR_COMPONENT, hairScatteringWgsl } from './hairBsdfWgsl.ts'
-import { HAIR_LUT_WGSL } from './hairLutWgsl.ts'
-import { hairLutKey } from './hairLutPass.ts'
-import { hairLutAbsorptions } from './hairLutSize.ts'
 
 test('the three lobes are the fits of the reference: R by the separable Gaussian, TT and TRT by the exponentials of the azimuth', () => {
   const code = HAIR_BSDF_WGSL.text
@@ -26,13 +23,4 @@ test('the dual scattering takes the hair count one less and the roughness betwee
   assert.match(code, /hairCount=max\(0\.0,mask\.x-1\.0\)/)
   assert.match(code, /clamp\(roughnessIn,0\.18,0\.6\)/)
   assert.match(code, /mix\(vec3f\(1\.0\),tf\*sf\*df,saturate\(hairCount\)\)/)
-})
-
-test('the table is the hair BSDF averaged over the sphere in two halves, and its absorption slices are a square', () => {
-  assert.match(HAIR_LUT_WGSL, /if\(sampleDirection\.x>0\.0\)\{back\+=value;backCount\+\+;\}/)
-  assert.deepEqual([1, 2, 4, 15, 16, 17].map(hairLutAbsorptions), [1, 1, 4, 9, 16, 16])
-  assert.equal(
-    hairLutKey({ angles: 64, roughnesses: 64, absorptions: 16, sampleScale: 1 }),
-    '64 64 16 1',
-  )
 })

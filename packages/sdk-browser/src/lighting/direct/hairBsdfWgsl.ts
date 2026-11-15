@@ -1,6 +1,6 @@
-import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
-import { PI } from '../../../math/src/wgsl/constants.ts'
-import { fastAcos, sinFromCosUnclamped } from '../../../math/src/wgsl/geometry.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { PI } from '../../../../math/src/wgsl/constants.ts'
+import { fastAcos, sinFromCosUnclamped } from '../../../../math/src/wgsl/geometry.ts'
 
 /** The bits of a hair BSDF's components: reflection (R), transmission through the fibre (TT), the internal
  *  reflection (TRT), the local and the global scattering of the dual scattering model, the multiple scattering
