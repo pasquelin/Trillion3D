@@ -159,7 +159,7 @@ function guardFrame(p: ScaleParts, gpuMs: number, scale: number, edgeMs: number,
     { guard: g, aimed } = w
   if (!g.on || g.withheld) return
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
-  guardTimed(g)
+  guardTimed(g, scale)
   if (!refresh.settled) return
   readBeside(cap.pace.reading, aimed)
   readRefresh(p, aimed)
