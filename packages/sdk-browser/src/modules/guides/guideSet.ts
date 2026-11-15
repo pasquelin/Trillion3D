@@ -131,14 +131,19 @@ function assertRoom(held: number, count: number) {
     )
 }
 
+/** What a set holds, as its readers below read it: its guides, and how many of them are shown. */
+type HeldGuides = { readonly entries: ReadonlySet<HeldEntry>; readonly shown: () => number }
 /** The guide each handle draws, and the guides each set holds: what a pick reads
  *  (`./guidePick.ts`), the handles and the sets this module makes alone. */
 const drawnBy = new WeakMap<GuideHandle, HeldEntry>(),
-  heldBy = new WeakMap<Guides, ReadonlySet<HeldEntry>>()
+  heldBy = new WeakMap<Guides, HeldGuides>()
 /** The guide `handle` draws, none for a handle no set made. */
 export const guideOf = (handle: GuideHandle) => drawnBy.get(handle)
 /** The guides `guides` holds now, none for a set `createGuideSet` did not make. */
-export const guidesHeld = (guides: Guides) => heldBy.get(guides)
+export const guidesHeld = (guides: Guides) => heldBy.get(guides)?.entries
+/** Whether `guides` holds a guide shown, in any view: what the guides' code is fetched for — the
+ *  pass made (`askGuidePass`), a pick run (`world.raycast`) —, never for guides all hidden. */
+export const anyGuideShown = (guides: Guides) => !!heldBy.get(guides)?.shown()
 /** `handle` made a guide the engine draws for itself — a transform control's handles, a spring arm's lag markers —, which a
  *  page's `clear` leaves: what drew it takes it away (`remove`). */
 export function engineGuide<H extends GuideHandle>(handle: H) {
@@ -147,12 +152,19 @@ export function engineGuide<H extends GuideHandle>(handle: H) {
   return handle
 }
 
-/** The handle of `entry`, held in `entries`, which it names (`HeldEntry.handle`): `changed` asks
- *  for a frame, `left` gives its vertices back. */
+/** What a guide's handle tells its set: `changed` asks for a frame, `turned` counts it shown or
+ *  hidden, then asks one, `left` gives its vertices back. */
+type HandleHearing = {
+  changed: (entry: FollowedEntry) => void
+  turned: (entry: FollowedEntry) => void
+  left: (entry: FollowedEntry) => void
+}
+
+/** The handle of `entry`, held in `entries`, which it names (`HeldEntry.handle`), telling `on`. */
 function guideHandle(
   entry: HeldEntry,
   entries: Set<FollowedEntry>,
-  on: { changed: (entry: FollowedEntry) => void; left: (entry: FollowedEntry) => void },
+  on: HandleHearing,
 ): GuideHandle {
   const handle: GuideHandle = {
     get visible() {
@@ -161,7 +173,7 @@ function guideHandle(
     setVisible(visible) {
       if (entry.visible === visible || !entries.has(entry)) return handle
       entry.visible = visible
-      on.changed(entry)
+      on.turned(entry)
       return handle
     },
     setTransform(matrix) {
@@ -291,22 +303,29 @@ function createGuideGroups() {
   }
 }
 
-/** The entries a set holds in `groups`, the vertices they count and the set's revision: what admits
- *  a guide against the ceiling, rewrites its piece and hears its handle (`on`), each change stamped
- *  on its group and told to `onChange`; `stamp` alone stamps, telling no one. */
+/** The entries a set holds in `groups`, the vertices they count, how many are shown and the set's
+ *  revision: what admits a guide against the ceiling, rewrites its piece and hears its handle
+ *  (`on`), each change stamped on its group and told to `onChange`; `stamp` alone stamps, telling
+ *  no one. */
 function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChange: () => void) {
   const entries = new Set<HeldEntry>()
   let vertices = 0,
+    shown = 0,
     revision = 0
   const stamp = (entry: HeldEntry) => void (entry.group.stamp = entry.group.shaped = ++revision)
   const changed = (entry: FollowedEntry) => {
     stamp(entry as HeldEntry)
     onChange()
   }
-  const on = {
+  const on: HandleHearing = {
     changed,
-    left(entry: FollowedEntry) {
+    turned(entry) {
+      shown += entry.visible ? 1 : -1
+      changed(entry)
+    },
+    left(entry) {
       vertices -= entry.vertices
+      if (entry.visible) shown--
       ;(entry as HeldEntry).group.entries.delete(entry as HeldEntry)
     },
   }
@@ -319,6 +338,7 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
     entries.add(entry)
     group.entries.add(entry)
     vertices += entry.vertices
+    shown++
     followNode(entry)
     changed(entry)
     return entry
@@ -342,6 +362,7 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
   return {
     entries,
     vertices: () => vertices,
+    shown: () => shown,
     revision: () => revision,
     stamp,
     on,
@@ -350,17 +371,18 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
   }
 }
 
-/** The entries a set holds, the vertices they count, its revision and each group's packing: the
- *  guides a page opens, those that follow a node moved with it. */
+/** The entries a set holds, the vertices they count, how many are shown, its revision and each
+ *  group's packing: the guides a page opens, those that follow a node moved with it. */
 function createGuideStore(onChange: () => void) {
   const groups = createGuideGroups()
-  const { entries, vertices, revision, stamp, on, admit, rewrite } = createGuideEntries(
+  const { entries, vertices, shown, revision, stamp, on, admit, rewrite } = createGuideEntries(
     groups,
     onChange,
   )
   return {
     entries,
     vertices,
+    shown,
     revision,
     revisionFor: groups.revisionFor,
     open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
@@ -437,7 +459,7 @@ export function createGuideSet(onChange: () => void = () => {}) {
     visibleInstances: (camera?: object) => store.drawn(false, camera) + store.drawn(true, camera),
     pack: store.pack,
   })
-  heldBy.set(set, store.entries)
+  heldBy.set(set, { entries: store.entries, shown: store.shown })
   return set
 }
 
