@@ -17,17 +17,15 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createDeferredPlaceholders } from '../../../deferred/setup.ts'
 import { reflectionFront } from '../../../reflections/frontDepth.fixture.ts'
 import { createFogStandIns } from '../../../fog/read.ts'
-import { volumeGroup } from '../../../../modules/volumes/liveShadingGroup.ts'
 import {
+  ensureStandIns,
   HV_BINDING,
   HV_FORMAT,
   liveShadingLayoutEntries,
-} from '../../../../modules/volumes/liveShadingProgram.ts'
-import {
-  ensureStandIns,
+  volumeGroup,
   type Program,
   type State,
-} from '../../../../modules/volumes/liveShadingState.ts'
+} from '../../../../modules/volumes/kit.fixture.ts'
 import { vsmOrStandIns } from './vsmConsumers.ts'
 import { projectedMaps } from './vsmConsumers.fixture.ts'
 

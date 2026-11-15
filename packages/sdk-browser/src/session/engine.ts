@@ -32,7 +32,7 @@ import { createScenePlanarReflectionStore } from '../../../sdk-core/src/scene/pl
 import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/localFog/store.ts'
 import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
 import { createSceneHeterogeneousVolumeStore } from '../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
-import { sparseVolumesReader } from '../modules/volumes/file/sparseVolumeLoad.ts'
+import { sparseVolumesReader } from '../modules/volumes/file/engine.ts'
 import { dagWarningsDiagnostic } from '../../../sdk-core/src/contracts/dagWarnings.ts'
 import { createTextureCaches, type TextureCache } from '../materials/texture/textureCaches.ts'
 import { resolveDiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'

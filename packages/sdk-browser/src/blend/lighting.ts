@@ -9,7 +9,7 @@ import { FLAGS_VIEW } from '../materials/surface/surfaceOutputs.ts'
 import { translucencyVolumeView } from '../lighting/translucency/frame.ts'
 import { translucencyGiSampler, translucencyGiView } from '../lighting/translucencyGi/frame.ts'
 import { lightProfileResources } from '../lighting/lightProfile/frame.ts'
-import { cameraStandIn, heterogeneousCameraOf } from '../modules/volumes/cameraMap.ts'
+import { cameraStandIn, heterogeneousCameraOf } from '../modules/volumes/engine.ts'
 import { lightProfileStandIn } from '../lighting/lightProfile/profileStandIn.ts'
 import { objectShadowReadResources } from './objectShadow/objectShadowSelf.ts'
 
