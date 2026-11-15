@@ -1,9 +1,9 @@
 // What a ghost proof reads of a moved world against its twin (`ghostReading.ts`), with no GPU: a
-// left pixel counts where its signature passes what its age allows; at rest, a pixel counts in its
+// left pixel counts where a channel passes what its age allows; at rest, a pixel counts in its
 // region where a channel passes the levels allowed, and the box holds them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apartByRegion, excess, leftOver, levelsHeld, signatureBound } from './ghostReading.ts'
+import { apartByRegion, excess, leftOver, levelsHeld } from './ghostReading.ts'
 import { coverAges, MOVER, ROOM, WAKE } from './wake.ts'
 
 /** Pixels, RGBA, each `[r, g, b]`. */
@@ -17,24 +17,27 @@ test('a history holding nothing allows no level; one holding a share, that share
   assert.equal(levelsHeld(1 / 256), 1)
   assert.equal(levelsHeld(2 / 256), 2)
   assert.equal(levelsHeld(0.5), 128)
-  assert.equal(signatureBound(GREEN, 2), 4)
+})
+
+test('the signature a pixel holds over the twin’s is its measure of the difference', () => {
+  const live = image([100, 120, 100], [0, 255, 0])
+  const twin = image([100, 100, 100], [90, 90, 90])
+  assert.deepEqual([...excess(live, twin, GREEN)], [20, 255])
 })
 
 // Mutant: `leftOver` reading pixels covered now, red on the count of the left.
-test('a left pixel counts where its signature passes what its age allows, covered and near ones aside', () => {
+test('a left pixel counts where a channel passes what its age allows, covered and near ones aside', () => {
   const ages = coverAges(4)
   ages.cover(Uint8Array.of(1, 1, 1, 0), 0)
   ages.cover(Uint8Array.of(0, 0, 1, 0), 3)
   const live = image([100, 120, 100], [100, 101, 100], [0, 255, 0], [100, 140, 100])
   const twin = image([100, 100, 100], [100, 100, 100], [90, 90, 90], [100, 100, 100])
-  const values = excess(live, twin, GREEN)
-  assert.deepEqual([...values], [20, 1, 255, 40])
   const near = Uint8Array.of(0, 0, 0, 0)
-  const read = leftOver(values, ages, 3, near, (age) => (age === 3 ? 1 : 0))
   // The third pixel is covered now, the fourth never was: two left, the first past its bound.
+  const read = leftOver(live, twin, ages, 3, near, (age) => (age === 3 ? 1 : Infinity))
   assert.deepEqual(read, { left: 2, over: { 3: 1 } })
   assert.deepEqual(
-    leftOver(values, ages, 3, Uint8Array.of(1, 0, 0, 0), () => 0),
+    leftOver(live, twin, ages, 3, Uint8Array.of(1, 0, 0, 0), () => 0),
     {
       left: 1,
       over: { 3: 1 },

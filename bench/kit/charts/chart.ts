@@ -119,6 +119,9 @@ export interface GhostDressed extends Dressed {
   /** The boxes whose image a motion moves at `pose` — the mover's first, then what it lights or
    *  shades, a foreground a moving camera sweeps: the wake is the screen they swept and left. */
   boxes(pose: ChartPose): readonly ChartBox[]
+  /** Where the mover's signature shows at rest, which its proof finds it at (the chart's
+   *  soundness); its boxes at rest where left out. */
+  readonly showsAt?: readonly ChartBox[]
 }
 
 /** Whether `dressed` is a ghost chart's: it walks motions. */
