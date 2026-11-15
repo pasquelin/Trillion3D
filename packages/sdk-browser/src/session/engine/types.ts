@@ -14,7 +14,7 @@ import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.t
 import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
-import type { HairStrandsReader } from '../../hair/strandsLoad.ts'
+import type { HairStrandsReader } from '../../hair/file/engine.ts'
 import type { LightProfileReader } from '../../lighting/lightProfile/profileFile.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
@@ -39,10 +39,7 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
 import type { EffectsGate } from '../../modules/effects/world/engine.ts'
-import type { PathTracingGate } from '../../modules/pathTracing/world/engine.ts'
-import type { VolumesGate } from '../../modules/volumes/world/engine.ts'
-import type { DecalsGate } from '../../modules/decals/world/engine.ts'
-import type { SubsurfaceGate } from '../../modules/subsurface/world/engine.ts'
+import type { SlotGate } from '../world/worldModules.ts'
 import type { SampledLightsGate } from '../../modules/sampledLights/world/engine.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
@@ -418,18 +415,18 @@ export interface EngineContext extends SettingOptions {
   /** The effects module's word on the chain (`EffectsGate`): the kinds it lets draw, read live;
    *  absent, every kind draws. */
   effectsGate?: EffectsGate
-  /** The path tracing module's word on the views (`PathTracingGate`): whether they are drawn by the
+  /** The path tracing module's word on the views (`SlotGate`): whether they are drawn by the
    *  path tracer, read live; absent, the context's own `pathTracing` setting decides. */
-  pathTracingGate?: PathTracingGate
-  /** The volumes module's word on the heterogeneous volumes (`VolumesGate`): whether they draw,
+  pathTracingGate?: SlotGate
+  /** The volumes module's word on the heterogeneous volumes (`SlotGate`): whether they draw,
    *  read live; absent, they do. */
-  volumesGate?: VolumesGate
-  /** The decals module's word on the scene's decals (`DecalsGate`): whether they draw, read live;
+  volumesGate?: SlotGate
+  /** The decals module's word on the scene's decals (`SlotGate`): whether they draw, read live;
    *  absent, they do. */
-  decalsGate?: DecalsGate
-  /** The subsurface module's word on the images (`SubsurfaceGate`): whether they scatter the light
+  decalsGate?: SlotGate
+  /** The subsurface module's word on the images (`SlotGate`): whether they scatter the light
    *  under the subsurface-profile surfaces, read live; absent, they do. */
-  subsurfaceGate?: SubsurfaceGate
+  subsurfaceGate?: SlotGate
   /** The sampled lights module's word on the images (`SampledLightsGate`): whether they are lit by
    *  the sampled lighting, read live; absent, the session's own `sampledLights` setting says. */
   sampledLightsGate?: SampledLightsGate

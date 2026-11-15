@@ -274,9 +274,8 @@ the part is off no body is asked nor its family fetched; its start asks one agai
 object, mode, space and size the control holds then. The other guides draw on while the part
 alone is off.
 
-The path tracing keeps it so (`modules/pathTracing/world/`, the world's `PathTracingGate`; its
-life a slot module's, `createSlotLife`): a render mode of the world's views, off by default. Its
-one switch is the
+The path tracing keeps it so (`modules/pathTracing/world/`, the world's `SlotGate` and its
+`createSlotLife`): a render mode of the world's views, off by default. Its one switch is the
 module's word: the `pathTracing` setting the page writes (`createWorld`'s `pathTracing`,
 `world.pathTracing`, the settings by name) is the page's word on it (`followPathTracingWord`, at
 each change of the setting's value), as `world.modules.set('pathTracing', on)` is, and the editor's
@@ -298,7 +297,7 @@ that wants it and makes nothing of the tracer — the first image that traces ma
 so its life hears no opening. Its doors: `world/engine.ts` is the core's (the gate, the life, the
 setting followed), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
 
-The volumes keep it so (`modules/volumes/`, the world's `VolumesGate` and its `createSlotLife`): the
+The volumes keep it so (`modules/volumes/`, the world's `SlotGate` and its `createSlotLife`): the
 heterogeneous volumes are declarations of a session's store (`addHeterogeneousVolume`, the measured
 world's API: no world method makes one), drawn behind a row of the renderer's pass slots
 (`VOLUMES_SLOT`, at the `preLight`, `underTransparents` and `overTransparents` points, the hold's
@@ -323,7 +322,7 @@ compiled again. A view parked or let go gives back its share (`releaseSlotViews`
 read side the renderer's programs bind: the camera's beer map, the shadows' buffer, their shader
 text), `file/engine.ts` a session's (the reader of their file).
 
-The decals keep it so (`modules/decals/`, the world's `DecalsGate` and its `createSlotLife`): a
+The decals keep it so (`modules/decals/`, the world's `SlotGate` and its `createSlotLife`): a
 decal is a declaration — a mesh that wears `material.deferredDecal`, which the world writes into its
 session's store of decals (`session/world/decals.ts`), or one a session declares (`addDecal`) —,
 held in the store whatever the module says, and drawn behind a row of the renderer's pass slots
@@ -348,7 +347,7 @@ read, kept and written back as nodes whatever the module says. Its doors: `world
 core's (the gate), `engine.ts` the renderer's (its row), `kit.fixture.ts` the tests' and the shader
 texts' (a decal's program).
 
-The subsurface scattering keeps it so (`modules/subsurface/`, the world's `SubsurfaceGate` and its
+The subsurface scattering keeps it so (`modules/subsurface/`, the world's `SlotGate` and its
 `createSlotLife`): what it governs is the passes that spread the diffuse light of a
 subsurface-profile pixel over its neighbours and their debug views, drawn behind a row of the
 renderer's pass slots (`SUBSURFACE_SLOT`: the passes at the `beforeSky` point, the debug views at

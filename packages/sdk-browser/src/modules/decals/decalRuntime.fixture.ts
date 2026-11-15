@@ -8,10 +8,10 @@ import type { SceneDecalStore } from '../../../../sdk-core/src/scene/decal/store
 import { viewProj } from '../../frame/backend/helpers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import type { DecalsGate } from './world/gate.ts'
+import type { SlotGate } from '../../session/world/worldModules.ts'
 
 /** What a frame of the decals is drawn under besides its decals. */
-type Under = { diagnostic?: string; targets?: boolean; gate?: DecalsGate }
+type Under = { diagnostic?: string; targets?: boolean; gate?: SlotGate }
 
 /** A frame of `store` on the tests' device: its runtime, its camera and its device's records. */
 export function decalRuntime(

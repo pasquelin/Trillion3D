@@ -1,4 +1,5 @@
 import type { WorldSettings } from '../../../session/world/settings.ts'
+import type { SlotGate } from '../../../session/world/worldModules.ts'
 
 /**
  * THE PATH TRACING MODULE'S WORD ON A WORLD'S VIEWS, one for the world's life, held with its
@@ -8,12 +9,7 @@ import type { WorldSettings } from '../../../session/world/settings.ts'
  * start, as the module is by default. A session opened with none, a measurement's, reads its own
  * `pathTracing` setting instead.
  */
-export interface PathTracingGate {
-  drawn: boolean
-}
-
-/** A world's gate (`PathTracingGate`): no view drawn by the path tracer until the module starts. */
-export const createPathTracingGate = (): PathTracingGate => ({ drawn: false })
+export const createPathTracingGate = (): SlotGate => ({ drawn: false })
 
 /** What the page's word on the path tracing module is written through (`world.modules`'s own). */
 interface PathTracingWords {
@@ -27,7 +23,7 @@ interface PathTracingWords {
  * (`createWorld`'s `pathTracing`, `world.pathTracing`, the settings by name) written as the page's
  * word (`words`) — read once, as the world's options wrote it, then at each change of its value —,
  * and taken back with it: a page that no more holds the setting holds no word. One switch: the
- * frame reads the module's word alone (`PathTracingGate`), never the setting beside it.
+ * frame reads the module's word alone (`createPathTracingGate`), never the setting beside it.
  */
 export function followPathTracingWord(
   settings: Pick<WorldSettings, 'get' | 'holds' | 'watch'>,

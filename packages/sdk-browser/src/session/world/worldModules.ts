@@ -114,6 +114,14 @@ export interface BenchmarkLife extends ModuleLife {
   stop(): void
 }
 
+/** A slot module's word on a world's sessions, one for the world's life, held with its switches
+ *  and handed by reference to every session it opens (`EngineContext`'s gates), so each reads it
+ *  live: `drawn`, whether they draw what the module's row of the pass slots draws — written in
+ *  place by the module's life (`createSlotLife`). Each module makes its own, with its default. */
+export interface SlotGate {
+  drawn: boolean
+}
+
 /** What a module behind a row of the renderer's pass slots starts and stops — the path tracer's,
  *  the volumes', the decals', the subsurface scattering's —: its life (`createSlotLife`), its gate
  *  on the world's sessions written as the module runs, each call harmless where the gate already

@@ -17,7 +17,8 @@ import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
 import { followSubsurfaceSettings } from '../../lighting/subsurfaceProfile/viewProfiles.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { createSubsurfaceGate, type SubsurfaceGate } from './world/engine.ts'
+import type { SlotGate } from '../../session/world/worldModules.ts'
+import { createSubsurfaceGate } from './world/engine.ts'
 import { SUBSURFACE_SLOT } from './engine.ts'
 import { passSlot } from './subsurfaceCode.ts'
 
@@ -45,7 +46,7 @@ const shareOf = (device: GPUDevice) => ({
 /** A session's runtime on `device` under `gate`: its main view drawn and a view beside it, both
  *  holding the model's target, the settings at their defaults (the scattering on); `side`, the same
  *  runtime drawing the view beside. */
-function runtimeOf(device: GPUDevice, gate: SubsurfaceGate) {
+function runtimeOf(device: GPUDevice, gate: SlotGate) {
   const main = { gpu: shareOf(device) }
   const beside = { gpu: shareOf(device) }
   const rt = {

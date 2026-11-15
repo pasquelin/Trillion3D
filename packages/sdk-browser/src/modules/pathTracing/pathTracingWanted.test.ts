@@ -1,7 +1,7 @@
 // The path tracer's row of the pass slots wants every image its code would draw in
 // (`PATH_TRACING_SLOT.wanted`, `./engine.ts`): over every combination of what decides it — the
 // session's own `pathTracing` setting, and the world's word on the module where a world hands one
-// (`PathTracingGate`) —, wherever the code, arrived, traces a view, the row wants the image, so the
+// (`SlotGate`) —, wherever the code, arrived, traces a view, the row wants the image, so the
 // code is fetched for every image it would draw. The row reads the session's context alone, as it
 // does while the code is absent; it wants none where the module's word is off, whatever the setting.
 import test from 'node:test'

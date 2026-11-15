@@ -1,11 +1,4 @@
-import type { SlotLife } from './worldModules.ts'
-
-/** A module's word on a world's sessions, one for the world's life and read live by every session
- *  it opens: whether they draw what the module's row of the pass slots draws (the volumes' gate,
- *  the decals'). */
-interface SlotGate {
-  drawn: boolean
-}
+import type { SlotGate, SlotLife } from './worldModules.ts'
 
 /**
  * The life of a module behind a row of the renderer's pass slots (`SlotLife`) — the path tracer's,

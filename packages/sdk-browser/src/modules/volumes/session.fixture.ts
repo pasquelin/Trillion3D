@@ -1,7 +1,7 @@
 // A lit session holding the heterogeneous volumes a test declares (`litSession`, the pass slots'
 // own), their sparse volumes file read by a reader that never answers — so the volumes' code holds
 // a view's state and the scene's part, and asks the file, without a pass to draw —, under a world's
-// word on the module (`VolumesGate`); and the volumes' family served by the test (`servedFamily`),
+// word on the module (`SlotGate`); and the volumes' family served by the test (`servedFamily`),
 // the points its code is called at recorded. For the volumes' tests (`volumesArrival.test.ts`,
 // `volumesModule.test.ts`).
 import { createSceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'

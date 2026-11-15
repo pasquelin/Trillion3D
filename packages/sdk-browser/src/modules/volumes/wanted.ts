@@ -14,7 +14,7 @@ type VolumesContext = Pick<
 >
 
 /** Whether the volumes module lets the session draw its volumes: its world's word, read live
- *  (`VolumesGate.drawn`); a session no world opened draws them. */
+ *  (`SlotGate.drawn`); a session no world opened draws them. */
 const volumesModuleDraws = (context: VolumesContext) => context.volumesGate?.drawn !== false
 
 /** Whether the session's store holds a volume its module lets it draw. */
