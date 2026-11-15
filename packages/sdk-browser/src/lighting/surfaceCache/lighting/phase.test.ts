@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { lightingPhase } from './phase.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { HORIZON_PARAMS_SOURCE } from '../../ao/kit.fixture.ts'
 
 /** A world with a temporal state of its own (rank `sample`) at image `frame`, its light begun at `begunAt` or not yet. */
 const world = (frame: number, sample: number, begunAt?: number) =>
@@ -68,7 +69,7 @@ test('the screen probes, the occlusion, the shadows and the subsurface read the 
 
 test('the occlusion’s horizon noise turns on the lighting phase, its history age on the image number', () => {
   assert.match(
-    readFileSync(new URL('../../ao/horizon/params.ts', import.meta.url), 'utf8'),
+    readFileSync(HORIZON_PARAMS_SOURCE, 'utf8'),
     /pauseJitter \? 0 : image\.noiseIndex/,
   )
   assert.match(
