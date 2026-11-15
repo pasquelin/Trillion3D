@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
-import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { ensureSet, heldAnswer, type HeldSet } from '../gpu/core/heldTextures.ts'
 import { dispatchRows } from '../gpu/dispatch/grid.ts'
 import { boundGroups, type DrawnInstance } from './ribbonBinds.ts'
 import {
@@ -69,8 +69,27 @@ export const allocateBinned = (
   ),
 })
 
-/** The resources of the compute raster for `geometry`, kept while what sizes them stays, or made; none where the device's budget refuses them. */
+/** The resources of the compute raster for `geometry`, kept while what sizes them stays — compared in place, their making not
+ *  asked (`makeHairBinned`) —, or made; none where the device's budget refuses them. */
 export function ensureHairBinned(
+  held: (HairBinned & HeldSet) | undefined,
+  device: GPUDevice,
+  geometry: HairRasterGeometry,
+  plan: HairRasterPlan,
+) {
+  return held &&
+    held.key[0] === geometry.gridWords &&
+    held.key[1] === geometry.tileWords &&
+    held.key[2] === geometry.primWords &&
+    held.key[3] === geometry.listWords &&
+    held.key[4] === plan.compaction
+    ? heldAnswer(held)
+    : makeHairBinned(held, device, geometry, plan)
+}
+
+/** The resources `ensureHairBinned` makes. A function of its own: the closures that make them read the arguments, which would put
+ *  them in a context every call made, the call that finds them held too. */
+function makeHairBinned(
   held: (HairBinned & HeldSet) | undefined,
   device: GPUDevice,
   geometry: HairRasterGeometry,

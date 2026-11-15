@@ -192,14 +192,30 @@ export interface HairDeepShadows {
 const slotWords = new Uint32Array(HAIR_DEEP_SHADOW_LIGHT_WORDS * HAIR_DEEP_SHADOW_MAX_SLOTS)
 const slotFloats = new Float32Array(slotWords.buffer)
 
-/** The deep shadows' resources for `resolution`, made when they are not held. */
-function ensureDeepShadow(
+/** @internal The deep shadows' resources for `resolution`: those held where they are for it and the device's stride — compared in
+ *  place, their making not asked (`makeDeepShadow`) —, else made. */
+export function ensureDeepShadow(
   device: GPUDevice,
   state: HairDeepShadowState,
   resolution: number,
   fail: (error: unknown) => void,
 ) {
-  const stride = strideOf(device.limits)
+  const stride = strideOf(device.limits),
+    held = state.set
+  return held && held.key[0] === resolution && held.key[1] === stride
+    ? held
+    : makeDeepShadow(device, state, resolution, stride, fail)
+}
+
+/** The resources `ensureDeepShadow` makes. A function of its own: the closures that make them read the arguments, which would
+ *  put them in a context every call made, the call that finds them held too. */
+function makeDeepShadow(
+  device: GPUDevice,
+  state: HairDeepShadowState,
+  resolution: number,
+  stride: number,
+  fail: (error: unknown) => void,
+) {
   const made = ensureSet<DeepResources, DeepExtra>(
     state.set,
     device,

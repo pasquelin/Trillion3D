@@ -68,7 +68,7 @@ const masksFit = (
   (!format || (!!masks.locals && masks.localFormat === format))
 
 /** The masks of a set and the groups of the passes, kept on the set (`HAIR_STATES`). */
-interface HairProjectionHeld {
+export interface HairProjectionHeld {
   masks?: VsmHairMasks & HeldSet
   suns: HeldGroup
   locals: HeldGroup
@@ -96,8 +96,9 @@ export function releaseVsmHairProjection(res: VsmResources) {
   HAIR_STATES.delete(res)
 }
 
-/** The strands' masks of the asked size, the ones held where they fit, else made (and grown only: a view that shrinks keeps the larger masks). */
-function ensureHairMasks(
+/** @internal The strands' masks of the asked size, the ones held where they fit — compared in place, their making not asked
+ *  (`makeHairMasks`) —, else made (and grown only: a view that shrinks keeps the larger masks). */
+export function ensureHairMasks(
   device: GPUDevice,
   held: HairProjectionHeld,
   target: VsmProjectionTarget,
@@ -106,34 +107,46 @@ function ensureHairMasks(
   sunLayers: number,
   format: VsmProjectionTarget['localFormat'] | undefined,
 ) {
-  if (!(held.masks && masksFit(held.masks, width, height, sunLayers, format))) {
-    // Made at the asked size and grown only: a view that shrinks keeps the larger masks.
-    const made = ensureSet<HairMaskImages, VsmHairMasks>(
-      held.masks,
-      device,
-      {
-        key: [width, height, sunLayers, format],
-        what: 'the shadow masks of the hair strands',
-        label: 'Trillion3D hair shadow masks',
-      },
-      (allocator) => ({
-        sunsImage: sunLayers
-          ? allocator.image('suns', [width, height, sunLayers], VSM_SUN_MASK_FORMAT)
-          : undefined,
-        localsImage: format ? allocator.image('locals', [width, height], format) : undefined,
-      }),
-      (images) => ({
-        suns: images.sunsImage?.createView({ dimension: '2d-array' }),
-        locals: images.localsImage?.createView(),
-        localFormat: target.localFormat,
-        width,
-        height,
-        sunLayers,
-      }),
-    )
-    held.masks = made.resources
-  }
+  if (!(held.masks && masksFit(held.masks, width, height, sunLayers, format)))
+    held.masks = makeHairMasks(device, held, target, width, height, sunLayers, format)
   return held.masks
+}
+
+/** The masks `ensureHairMasks` makes, at the asked size: a view that shrinks keeps the larger masks. A function of its own: the
+ *  closures that make them read the arguments, which would put them in a context every call made, the call that finds them
+ *  held too. */
+function makeHairMasks(
+  device: GPUDevice,
+  held: HairProjectionHeld,
+  target: VsmProjectionTarget,
+  width: number,
+  height: number,
+  sunLayers: number,
+  format: VsmProjectionTarget['localFormat'] | undefined,
+) {
+  return ensureSet<HairMaskImages, VsmHairMasks>(
+    held.masks,
+    device,
+    {
+      key: [width, height, sunLayers, format],
+      what: 'the shadow masks of the hair strands',
+      label: 'Trillion3D hair shadow masks',
+    },
+    (allocator) => ({
+      sunsImage: sunLayers
+        ? allocator.image('suns', [width, height, sunLayers], VSM_SUN_MASK_FORMAT)
+        : undefined,
+      localsImage: format ? allocator.image('locals', [width, height], format) : undefined,
+    }),
+    (images) => ({
+      suns: images.sunsImage?.createView({ dimension: '2d-array' }),
+      locals: images.localsImage?.createView(),
+      localFormat: target.localFormat,
+      width,
+      height,
+      sunLayers,
+    }),
+  ).resources
 }
 
 /** What the strands' projection passes share: the device, the state and its groups, the frame and the strands. */
