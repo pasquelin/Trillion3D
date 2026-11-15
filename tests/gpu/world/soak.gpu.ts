@@ -1,8 +1,8 @@
 // One world soaked through three phases (`soakPage.ts`) — a long play, the camera on a closed
 // loop; the canvas resized from one box to another and back; the page hidden past its delay and
 // shown again — ends each phase as it began it: the session ledger's bytes and allocations, the
-// device's live buffers, textures and query sets, an empty retire list, a heap within its noise;
-// and the play's last turn draws no slower than its first. Each phase is read after a warm-up of
+// device's live buffers, textures and query sets, an empty retire list, a heap that grows by no
+// cycle past its noise; and the play's last turn draws no slower than its first. Each phase is read after a warm-up of
 // its own (the play's two turns of the loop, one resize, one hide), so what grows once to its
 // steady size is in its start. The JIT is held still while it reads (`STILL_JIT`): what grows then
 // is what the program keeps.
@@ -39,12 +39,12 @@ const STILL_JIT = [
 ]
 for (const flag of STILL_JIT) setFlagsFromString(flag)
 
-/** The heap's objects a phase may grow by, compiled code left out (`heapBytes`: the JIT tiering a
- *  function up grows the heap with no object kept): four times the spread of the objects read back
- *  to back, collected, at its start (`heapBound`) — a move of that size is the collector's, not the
- *  code's —, and no less than 32 KB for a phase whose reads did not move at all: under a third of
- *  what the `closure` mutant keeps over the play (1800 closures, some 60 bytes each with their
- *  context), a leak of 18 bytes a frame caught. */
+/** The heap's objects a phase may grow by the cycle (`grownByCycle`), compiled code left out
+ *  (`heapBytes`: the JIT tiering a function up grows the heap with no object kept): four times the
+ *  spread of the objects read back to back, collected, at its start (`heapBound`) — a move of that
+ *  size is the collector's, not the code's —, and no less than 32 KB for a phase whose reads did
+ *  not move at all: under half of what the `closure` mutant keeps over the play's last two cycles
+ *  (1200 closures, some 60 bytes each with their context), a leak of 27 bytes a frame caught. */
 const HEAP_FLOOR = 32 << 10
 /** How much slower the play's last turn may draw than its first, at the 95th percentile. */
 const SLOWER = 1.1
@@ -53,6 +53,20 @@ const WITHIN_MS = 10 * 60_000
 
 /** The heap `phase` may grow by (`heapBound`, `HEAP_FLOOR`). */
 const phaseBound = (phase: Phase) => heapBound(phase.noise, HEAP_FLOOR)
+
+/** How much `phase`'s heap grew by the cycle: the least its objects read after its last third of
+ *  cycles over the least after its first third. A leak grows them cycle after cycle; what grows
+ *  once to a steady size, or comes and goes within a few cycles — a table's room following the
+ *  most resources a resize holds at once, a ring's turn —, is left out by the least. */
+function grownByCycle({ cycles }: Phase) {
+  const third = Math.max(1, Math.floor(cycles.length / 3))
+  let first = Infinity,
+    last = Infinity
+  for (let at = 0; at < third; at++) first = Math.min(first, cycles[at].objects)
+  for (let at = cycles.length - third; at < cycles.length; at++)
+    last = Math.min(last, cycles[at].objects)
+  return last - first
+}
 
 /** The counts of `end` that differ from `start`'s, by key, as `end` less `start`. */
 function moved(start: Record<string, number>, end: Record<string, number>) {
@@ -76,7 +90,8 @@ function told({ phases, p95, hidden, widths, mutant }: Soak) {
     phases: phases.map((phase) => {
       const { name, base, noise, cycles, start, end } = phase
       return {
-        ...{ name, noise, bound: phaseBound(phase), objects: end.objects - base.objects },
+        ...{ name, noise, bound: phaseBound(phase), byCycle: grownByCycle(phase) },
+        objects: end.objects - base.objects,
         heap: end.heap - base.heap,
         cycles: cycles.map(({ objects }) => objects - base.objects),
         cyclesHeap: cycles.map(({ heap }) => heap - base.heap),
@@ -91,9 +106,9 @@ function told({ phases, p95, hidden, widths, mutant }: Soak) {
 }
 
 /** `phase` ends as it began: its live resources, its ledger, its retire list, nothing it destroyed
- *  still reached and, within its bound, its heap's objects. */
+ *  still reached, and its heap's objects grown by no cycle past its bound. */
 function assertSteady(phase: Phase) {
-  const { name, base, start, end } = phase
+  const { name, start, end } = phase
   const labels = JSON.stringify(moved(start.labels, end.labels))
   assert.deepEqual(end.kinds, start.kinds, `${name}: live resources by kind, by label ${labels}`)
   assert.equal(end.bytes, start.bytes, `${name}: the session ledger's bytes`)
@@ -106,9 +121,12 @@ function assertSteady(phase: Phase) {
     `${name}: a session's encoder orphaned`,
   )
   assert.deepEqual(end.reached, {}, `${name}: destroyed, still reached once the collector ran`)
-  const grown = end.objects - base.objects
+  const grown = grownByCycle(phase)
   const bound = phaseBound(phase)
-  assert.ok(grown <= bound, `${name}: the heap's objects grew ${grown} bytes, past ${bound}`)
+  assert.ok(
+    grown <= bound,
+    `${name}: the heap's objects grew ${grown} bytes by the cycle, past ${bound}`,
+  )
 }
 
 test(
