@@ -3,7 +3,14 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
-import { anyGuideShown, type GuideSet, type GuideViewer } from '../../modules/guides/engine.ts'
+import {
+  anyGuideShown,
+  guidesGate,
+  type GuideSet,
+  type GuideViewer,
+} from '../../modules/guides/engine.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
+import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import { frameRecord } from '../frameRecord.ts'
 
 /** The page's camera the drawn view looks through (`ViewCamera.drawnFrom`): whose own guides it
@@ -45,11 +52,11 @@ const guideCode = (guides: GuideSet) =>
  *  every view's is shown), the pass made for a hidden one where the code is here already; and its
  *  pipeline started once it is made, before a camera or a show draws one (`createGuidePrograms`);
  *  asked once the drawn view shows one, the frames held where it has not landed — the last resort.
- *  A growth of its buffers the memory budget refuses is said by name (`onContentRefused`,
- *  `content-refused`). */
+ *  None while the guides module is off (`guidesGate`). A growth of its buffers the memory budget
+ *  refuses is said by name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
-  if (!context.guides?.vertexCount) return
+  if (!context.guides?.vertexCount || guidesGate(context.guides)?.drawn === false) return
   gpu.guides ??= guideCode(context.guides)?.createWebgpuGuidePass(device, (reason) =>
     context.onContentRefused?.('guides', reason),
   )
@@ -83,4 +90,17 @@ export function encodeWebgpuGuides(
     viewer,
   )
   if (drawn) rt.run.gpuDrawCalls++
+}
+
+/** The guides module stopped (`Engine.releaseGuides`): the session's guide pass given back whole —
+ *  its programs, each packing's buffers and uniform, each view's depth of the foreground —, retired
+ *  so an image still being encoded that names them keeps them till it is submitted
+ *  (`../../gpu/core/frameRetire.ts`); made again by the first image that shows a guide once it
+ *  starts. Whether there was one: an image drawn since showed none where none was made. */
+export function releaseGuidePass(gpu: Pick<WebgpuGpuState, 'guides' | 'device'>) {
+  const pass = gpu.guides
+  if (!pass || !gpu.device) return false
+  gpu.guides = undefined
+  retire(gpu.device, { destroy: pass.dispose })
+  return true
 }

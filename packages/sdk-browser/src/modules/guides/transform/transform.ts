@@ -1,6 +1,6 @@
 import { Group, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import type { Guides } from '../guideSet.ts'
+import { guidesGate, type Guides, type TransformLife } from '../guideSet.ts'
 import type { ViewRect } from '../../../session/world/views.ts'
 import { createListeners, type Listeners } from '../../../../../sdk-core/src/runtime/listeners.ts'
 import { families } from '../../../session/host/families.ts'
@@ -108,7 +108,8 @@ export type TransformHeld = {
 }
 
 /** A control's body, made by its family (`startTransformControl`): what it does to put the handles
- *  on an object, take them off or change what a drag does, each checked first; its drag; its end. */
+ *  on an object, take them off or change what a drag does, each checked first; its drag; its end,
+ *  which ends a drag under way and takes the handles off the image. */
 export type TransformWork = {
   actions: {
     attach(target: Object3D): void
@@ -143,17 +144,23 @@ function createTransformEvents() {
 /** A control's body to come (`TransformWork`): asked of the family now — made at once once it has
  *  arrived, else when it arrives, unless the control was disposed meanwhile —, and asked again by
  *  the next action after a refusal (told on the world's error channel). Until it is made, an action
- *  only writes the state it reads then (`record`). */
+ *  only writes the state it reads then (`record`). While the guides module's part `transform` is off
+ *  on the world's guides (`GuidesGate.transform`) none is asked, nor its code fetched: the part's
+ *  stop lets the body go — its handles off the image and out of `root`, its listeners off the
+ *  canvas, what the page set kept —, its start asks one again, made as the control stands then. */
 function transformBody(held: TransformHeld) {
-  const { state } = held
+  const { state, root } = held
+  // The guides module's word on the guides the handles are drawn as; none for guides no world holds.
+  const gate = guidesGate(held.host.guides)
   let work: TransformWork | undefined,
     asking = false,
     disposed = false
+  const may = () => !disposed && gate?.transform !== false
   const begin = (code: { startTransformControl: (held: TransformHeld) => TransformWork }) => {
-    if (!work && !disposed) work = code.startTransformControl(held)
+    if (!work && may()) work = code.startTransformControl(held)
   }
   const ask = () => {
-    if (work || asking || disposed) return
+    if (work || asking || !may()) return
     const arrived = families.transformControls.get()
     if (arrived) return begin(arrived)
     asking = true
@@ -169,6 +176,16 @@ function transformBody(held: TransformHeld) {
     setSpace: (next) => void (state.space = next),
     setSize: (share) => void (state.size = share),
   }
+  const life: TransformLife = {
+    start: ask,
+    stop() {
+      const body = work
+      work = undefined
+      root.clear()
+      body?.dispose()
+    },
+  }
+  gate?.controls.add(life)
   return {
     ask,
     /** The actions of the body, or the record of them until it is made. */
@@ -177,6 +194,7 @@ function transformBody(held: TransformHeld) {
     dispose() {
       work?.dispose()
       disposed = true
+      gate?.controls.delete(life)
     },
   }
 }
@@ -197,7 +215,8 @@ function transformBody(held: TransformHeld) {
  * and a still scene draws none. Their body — the handles built, drawn, picked and dragged — is a
  * family fetched by the first control (`transformCode.ts`): until it arrives, `handles` is an
  * empty group, nothing is drawn nor taken, and what the page sets is kept and drawn once it has —
- * a frame or so later.
+ * a frame or so later. So it stands too while its world's guides module, or the module's part
+ * `transform`, is off: made and set all the same, no code fetched, drawn once the part runs.
  */
 export function createTransformControls(
   host: TransformHost,

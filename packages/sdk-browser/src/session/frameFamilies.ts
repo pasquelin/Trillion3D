@@ -22,7 +22,7 @@ const used: FamilyName[] = []
 /**
  * The optional families (`host/families.ts`) the next frame of a session draws with: the
  * particles of its pools, the passes of its effect chain once one can draw (`effects`), its guides
- * once one is shown, the
+ * once one is shown while the guides module runs (`visibleInstances`, none while it is off), the
  * mixers' update of layers, masks, fades, listeners and root motion once a mixer asked it (with
  * the animation graph's family: its pose is never drawn without it) — while the world's animation
  * module runs, its frames waiting for none of it while it is off. Those the scene's surfaces

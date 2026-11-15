@@ -7,6 +7,7 @@
  * control itself, its options checked, its state and its events, is the core's (`transform.ts`).
  */
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
+import { reportUncaught } from '../../../diagnostic/events/thrown.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
@@ -43,6 +44,8 @@ function createHandleDrawing(host: TransformHost, parts: Parts, state: Transform
   }
   return {
     own: own as readonly GuideHandle[],
+    /** Takes the handles drawn off the image. */
+    clear,
     /** Draws the handles of the mode shown anew, for the views of the host's camera alone; none
      *  while no object holds them, nor while the guides hold no room for them (`GUIDE_CEILING`):
      *  drawn again at the next change, and taken once drawn. */
@@ -134,6 +137,7 @@ function createHandlePlacing(host: TransformHost, parts: Parts, state: Transform
   const handleFit = createHandleFit(host, parts, state)
   return {
     own: drawing.own,
+    clear: drawing.clear,
     start: handleFit.start,
     sync() {
       drawing.sync()
@@ -198,7 +202,7 @@ function createTransformActions(held: {
 export function startTransformControl(held: TransformHeld): TransformWork {
   const { host, options, look, root, state, emit, controls } = held
   const parts = buildTransformHandles(options, root, look)
-  const { fit, sync, start, own } = createHandlePlacing(host, parts, state)
+  const { fit, sync, start, own, clear } = createHandlePlacing(host, parts, state)
   const pick = createHandlePick(host.guides, parts.parts, own, parts.pickTolerance)
   const control = {
     object: () => state.object,
@@ -218,8 +222,16 @@ export function startTransformControl(held: TransformHeld): TransformWork {
     actions: createTransformActions({ state, fit, sync, drag }),
     dragging: drag.dragging,
     dispose() {
+      // A drag the guides module's stop cuts short ends first, lit no more (a page's own dispose
+      // ended it before): what the page's listener throws is said and gone past.
+      try {
+        drag.end()
+      } catch (error) {
+        reportUncaught("A transform control's dragEnd listener threw; its handles were let go", error)
+      }
       unhook()
       drag.dispose()
+      clear()
     },
   }
 }

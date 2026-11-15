@@ -4,7 +4,10 @@ import { createTransformControls } from './transform.ts'
  *  `world.controls` already drives. */
 export const controls = {
   /**
-   * Handles that move, turn and scale one object with the mouse (`transform.ts`).
+   * Handles that move, turn and scale one object with the mouse (`transform.ts`). While the
+   * world's guides module, or its part `transform`, is off (`world.modules`), the control is made
+   * and set all the same, its handles neither drawn nor taken and its code not fetched until the
+   * part runs.
    * @param host - The world whose camera the handles are seen through and whose guides draw them.
    * @param options - Mode, axes, snapping and screen size; saying nothing is the usual case.
    * @example const gizmo = controls.transform(world).attach(box);

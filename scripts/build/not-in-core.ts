@@ -165,16 +165,31 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
-    // The transform control's body — its handles built, drawn, picked and dragged —, fetched with
-    // the transformControls family by the first `controls.transform`.
-    name: 'the transform control',
-    under: ['sdk-browser/src/modules/guides/transform/', 'math/src/geometry/planarDistance.js'],
-    // The control a page makes at once: its options checked, its state and events (`transform.ts`,
-    // `transformStyle.ts`), and the `controls` family that names it.
+    // The guides: their pass, its packer and their pick, fetched with the guides family by the
+    // first guide shown, and the transform control's body — its handles built, drawn, picked and
+    // dragged —, fetched with the transformControls family by the first `controls.transform`; a
+    // world whose guides module is off fetches neither.
+    name: 'the guides',
+    under: [
+      'sdk-browser/src/modules/guides/',
+      'sdk-core/src/modules/guides/',
+      'math/src/geometry/planarDistance.js',
+    ],
+    // The module's price, which the core reads through its light doors
+    // (`modules/guides/engine.ts`, `transform/index.ts`, `sdk-core/src/modules/guides/engine.ts`):
+    // the world's guide set — the declarations a page makes, the module's word on them — and the
+    // life its hooks switch; the control a page makes at once — its options checked, its state and
+    // events (`transform.ts`, `transformStyle.ts`) — and the `controls` family that names it; and
+    // the descriptor the table lists.
     held: [
+      'sdk-browser/src/modules/guides/guideObject.js',
+      'sdk-browser/src/modules/guides/guideSet.js',
+      'sdk-browser/src/modules/guides/guideShape.js',
+      'sdk-browser/src/modules/guides/guidesLife.js',
       'sdk-browser/src/modules/guides/transform/index.js',
       'sdk-browser/src/modules/guides/transform/transform.js',
       'sdk-browser/src/modules/guides/transform/transformStyle.js',
+      'sdk-core/src/modules/guides/descriptor.js',
     ],
   },
   {

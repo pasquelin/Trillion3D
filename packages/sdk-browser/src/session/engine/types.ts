@@ -112,6 +112,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   releaseEffects(
     off: readonly import('../../../../sdk-core/src/world/effect/chain.ts').EffectKind[],
   ): boolean
+  /** The guides module stopped: the session's guide pass — its programs, buffers and depths of
+   *  the foreground — given back at once, made again by the first image that shows a guide once it
+   *  starts. Whether there was one. */
+  releaseGuides(): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */

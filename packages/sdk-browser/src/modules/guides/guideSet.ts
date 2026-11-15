@@ -131,8 +131,35 @@ function assertRoom(held: number, count: number) {
     )
 }
 
-/** What a set holds, as its readers below read it: its guides, and how many of them are shown. */
-type HeldGuides = { readonly entries: ReadonlySet<HeldEntry>; readonly shown: () => number }
+/** A transform control as the guides module's part `transform` switches it
+ *  (`./transform/transform.ts`): its body made, or let go of, what the page set kept. */
+export type TransformLife = { start(): void; stop(): void }
+
+/**
+ * THE GUIDES MODULE'S WORD ON ONE WORLD'S GUIDES, held by its set (`guidesGate`) and read live by
+ * what draws, picks and fetches for them: `drawn` while the module runs — off, every guide of the
+ * set is a declaration no view draws nor picks, no frame is asked for one, their code is never
+ * fetched —, and `transform` while its part `transform` runs, the body of each transform control
+ * drawn on the set (`controls`) started and stopped with it. Both on in a set no world switches.
+ */
+export interface GuidesGate {
+  readonly drawn: boolean
+  readonly transform: boolean
+  readonly controls: Set<TransformLife>
+  /** The module's word, written by its life alone (`createGuidesLife`): the controls stopped
+   *  before the guides are drawn no more, started once they are drawn again; a turn of `drawn`
+   *  moves the set's revision and asks a frame, the guides drawn no more letting go of their
+   *  packings. */
+  switch(drawn: boolean, transform: boolean): void
+}
+
+/** What a set holds, as its readers below read it: its guides, how many of them the module lets be
+ *  drawn shown, and the module's word on it. */
+type HeldGuides = {
+  readonly entries: ReadonlySet<HeldEntry>
+  readonly shown: () => number
+  readonly gate: GuidesGate
+}
 /** The guide each handle draws, and the guides each set holds: what a pick reads
  *  (`./guidePick.ts`), the handles and the sets this module makes alone. */
 const drawnBy = new WeakMap<GuideHandle, HeldEntry>(),
@@ -141,9 +168,13 @@ const drawnBy = new WeakMap<GuideHandle, HeldEntry>(),
 export const guideOf = (handle: GuideHandle) => drawnBy.get(handle)
 /** The guides `guides` holds now, none for a set `createGuideSet` did not make. */
 export const guidesHeld = (guides: Guides) => heldBy.get(guides)?.entries
-/** Whether `guides` holds a guide shown, in any view: what the guides' code is fetched for — the
- *  pass made (`askGuidePass`), a pick run (`world.raycast`) —, never for guides all hidden. */
+/** Whether `guides` holds a guide shown, in any view, its module running: what the guides' code is
+ *  fetched for — the pass made (`askGuidePass`), a pick run (`world.raycast`) —, never for guides
+ *  all hidden, nor while the module is off. */
 export const anyGuideShown = (guides: Guides) => !!heldBy.get(guides)?.shown()
+/** The guides module's word on `guides` (`GuidesGate`), none for a set `createGuideSet` did not
+ *  make. */
+export const guidesGate = (guides: Guides) => heldBy.get(guides)?.gate
 /** `handle` made a guide the engine draws for itself — a transform control's handles, a spring arm's lag markers —, which a
  *  page's `clear` leaves: what drew it takes it away (`remove`). */
 export function engineGuide<H extends GuideHandle>(handle: H) {
@@ -283,6 +314,8 @@ function createGuideGroups() {
   }
   return {
     of,
+    /** Every view's pair: the scene's group and the foreground's. */
+    shared,
     /** The change the views through `camera` last saw moved: their groups' and every view's. */
     revisionFor(camera?: object) {
       const own = of(camera)
@@ -364,6 +397,8 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
     vertices: () => vertices,
     shown: () => shown,
     revision: () => revision,
+    /** The set's revision moved with no guide changed: what a turn of the module's word stamps. */
+    turn: () => ++revision,
     stamp,
     on,
     admit,
@@ -375,15 +410,19 @@ function createGuideEntries(groups: ReturnType<typeof createGuideGroups>, onChan
  *  group's packing: the guides a page opens, those that follow a node moved with it. */
 function createGuideStore(onChange: () => void) {
   const groups = createGuideGroups()
-  const { entries, vertices, shown, revision, stamp, on, admit, rewrite } = createGuideEntries(
-    groups,
-    onChange,
-  )
+  const { entries, vertices, shown, revision, turn, stamp, on, admit, rewrite } =
+    createGuideEntries(groups, onChange)
   return {
     entries,
     vertices,
     shown,
     revision,
+    turn,
+    /** Lets go of every group's packing, each made again whole by its next read (`packGroup`). */
+    drop() {
+      for (const group of groups.shared) group.packing = undefined
+      for (const entry of entries) entry.group.packing = undefined
+    },
     revisionFor: groups.revisionFor,
     open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
       return guideHandle(admit(pieces, layer, node), entries, on)
@@ -418,14 +457,60 @@ function createGuideStore(onChange: () => void) {
   }
 }
 
+/** The guides module's word on a set over `store` (`GuidesGate`), a turn told to `onChange`; and
+ *  the change the views through a camera last saw moved, frozen while the guides are not drawn and
+ *  moved at each turn, so a view held on its image draws it again. */
+function createGuideGate(store: ReturnType<typeof createGuideStore>, onChange: () => void) {
+  let drawn = true,
+    transform = true,
+    turnedAt = 0
+  const controls = new Set<TransformLife>()
+  const turnControls = (on: boolean) => {
+    transform = on
+    for (const control of controls)
+      if (on) control.start()
+      else control.stop()
+  }
+  const gate: GuidesGate = {
+    get drawn() {
+      return drawn
+    },
+    get transform() {
+      return transform
+    },
+    controls,
+    switch(nextDrawn, nextTransform) {
+      if (transform && !nextTransform) turnControls(false)
+      if (drawn !== nextDrawn) {
+        drawn = nextDrawn
+        if (!drawn) store.drop()
+        // Guides held drawn again or taken away: a view held on its image draws it again. A set
+        // that holds none asks nothing.
+        const held = store.entries.size > 0
+        turnedAt = held ? store.turn() : store.revision()
+        if (held) onChange()
+      }
+      if (!transform && nextTransform) turnControls(true)
+    },
+  }
+  return {
+    gate,
+    revisionFor: (camera?: object) =>
+      drawn ? Math.max(store.revisionFor(camera), turnedAt) : turnedAt,
+  }
+}
+
 /**
  * The guides of one world: lines and points a page draws ABOUT its scene — an axis, a grid, a
  * box, a measured segment — outside the scene's clusters. Held by the world, read by whichever
  * session draws it; `onChange` asks the world for a frame. Nothing is packed, uploaded or drawn
- * while the set is empty: `revision` and `visibleInstances` are what a pass reads first.
+ * while the set is empty: `revision` and `visibleInstances` are what a pass reads first. While the
+ * guides module is off (`GuidesGate.drawn`) the page's guides are held as made and none is drawn,
+ * followed or picked, nor asks a frame.
  */
 export function createGuideSet(onChange: () => void = () => {}) {
-  const store = createGuideStore(onChange)
+  const store = createGuideStore(() => void (gate.drawn && onChange()))
+  const { gate, revisionFor } = createGuideGate(store, onChange)
   const { open, openShape } = store
   const set = joined({
     ceiling: GUIDE_VERTEX_CEILING,
@@ -436,7 +521,7 @@ export function createGuideSet(onChange: () => void = () => {}) {
     get revision() {
       return store.revision()
     },
-    follow: store.follow,
+    follow: () => void (gate.drawn && store.follow()),
     lines: (lines: GuideLines) =>
       openShape({ dots: false, width: lines.width ?? 1 }, lines, lines.positions),
     points: (points: GuidePoints) =>
@@ -453,13 +538,15 @@ export function createGuideSet(onChange: () => void = () => {}) {
       for (const entry of store.entries) if (!entry.engine) entry.handle!.remove()
     },
     /** The change the views through `camera` last saw moved (`revision` moves at every change). */
-    revisionFor: store.revisionFor,
+    revisionFor,
     /** Instances and face corners the views through `camera` draw now, both layers', every view's
-     *  guides and that camera's: zero when nothing is shown, and then no pass runs. */
-    visibleInstances: (camera?: object) => store.drawn(false, camera) + store.drawn(true, camera),
+     *  guides and that camera's: zero when nothing is shown, the module off included, and then no
+     *  pass runs. */
+    visibleInstances: (camera?: object) =>
+      gate.drawn ? store.drawn(false, camera) + store.drawn(true, camera) : 0,
     pack: store.pack,
   })
-  heldBy.set(set, { entries: store.entries, shown: store.shown })
+  heldBy.set(set, { entries: store.entries, shown: () => (gate.drawn ? store.shown() : 0), gate })
   return set
 }
 
