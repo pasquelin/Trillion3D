@@ -10,10 +10,11 @@
 // the shared vector helpers' reads are any caller's, each double boxed; a volume's tiles are worked
 // where they are written, handed no radius (`shadowTileSide`), where a radius crossed calls, and the
 // cones' radius is the shared rule's, a number back (`largestAxisScale`); every word of a sun's
-// parameters is written where it is worked out or read, the calls handed records and word indices
-// alone, a tile side handed back as a 32-bit integer, and the snap texels worked as one only once
-// their resolution or the device moves — a number handed to or back from a call left in place is
-// boxed, a whole one too: 64 bytes an image with two suns. The lighting's call of the lists
+// parameters is written where it is worked out or read, four at a time by the shared writer
+// (`putVec4`) and the eye split by the shared rule (`writeSplitDouble`), a tile side handed back as
+// a 32-bit integer, and the snap texels worked as one only once their resolution or the device
+// moves — a number handed to or back from a call left in place is boxed, a whole one too: 64 bytes
+// an image with two suns. The lighting's call of the lists
 // (`meshShadowOf`) hands them the volume the state holds and hands its passes the state's record of
 // the lists and their program, both written in place — where each image made the volume and the
 // record, 48 bytes; the record of the shadows through the distance fields it is part of
