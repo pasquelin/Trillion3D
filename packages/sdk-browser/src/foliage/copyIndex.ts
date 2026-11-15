@@ -145,17 +145,8 @@ type Visit = (copy: number) => boolean
 
 /** Whether copy `at` of `index`, a leaf of its tree, is drawn of `count` by the `kept` rule, met
  *  and visited to its end. */
-function leaf(
-  index: CopyIndex,
-  at: number,
-  count: number,
-  kept: Kept,
-  meets: Meets,
-  visit: Visit,
-) {
-  return (
-    !index.stale[at] && copyDrawn(at, count, kept) && meets(index.boxes, 6 * at) && visit(at)
-  )
+function leaf(index: CopyIndex, at: number, count: number, kept: Kept, meets: Meets, visit: Visit) {
+  return !index.stale[at] && copyDrawn(at, count, kept) && meets(index.boxes, 6 * at) && visit(at)
 }
 
 /**
@@ -165,12 +156,7 @@ function leaf(
  * `surface` is the box of the model's surface in its own frame (`HeldSurface.box`). One walk at a
  * time: a visit walks no copies itself.
  */
-export function eachCopy(
-  model: ModelInstances,
-  surface: Float64Array,
-  meets: Meets,
-  visit: Visit,
-) {
+export function eachCopy(model: ModelInstances, surface: Float64Array, meets: Meets, visit: Visit) {
   const index = indexOf(model, surface),
     count = model.count
   const kept = families.modelCopies.arrived
