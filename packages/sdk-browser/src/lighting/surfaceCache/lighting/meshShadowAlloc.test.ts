@@ -5,9 +5,10 @@
 // groups, the offsets and a group of the lists. No context is made for the closures that make the
 // store and the view, which read the calls' arguments (64 bytes each an image); a sun's bounds are
 // made again only once it or the reach moved; and the parameters' words worked out of no small
-// integer are written where they are worked, none boxed at a call; a sun's length is compared, and
-// its direction made unit, where the reads see a sun's direction alone (`castingSun`, `towardSun`):
-// the shared vector helpers' reads are any caller's, each double boxed; a volume's tiles are worked
+// integer are written where they are worked, none boxed at a call; a sun's squared length is the
+// shared helper's, a number back (`lengthSqVector3`), and its direction made unit where the reads see
+// a sun's direction alone (`towardSun`): the shared vector helpers' reads are any caller's, each
+// double boxed; a volume's tiles are worked
 // where they are written, handed no radius (`shadowTileSide`), where a radius crossed calls, and the
 // cones' radius is the shared rule's, a number back (`largestAxisScale`); every word of a sun's
 // parameters is written where it is worked out or read, four at a time by the shared writer

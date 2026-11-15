@@ -1,3 +1,4 @@
+import { lengthSqVector3 } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { VsmLightAllocation } from '../../shadows/vsm/frameSetup.ts'
@@ -16,14 +17,12 @@ export type HeldSun = { toLight: [number, number, number]; bounds: VolumeBounds;
 /** The least squared length of a sun's direction that points somewhere. */
 const SUN_DIRECTION_SQ = 1e-12
 
-/** The sun of a map of the frame where it casts a shadow from a direction, else none. Its squared length worked and compared here,
- *  in `lengthSqVector3`'s order: the shared helper's reads are any caller's, and a double it reads or returns is boxed where the
- *  optimiser leaves the call in place — the comparison hands on a boolean alone. */
+/** The sun of a map of the frame where it casts a shadow from a direction (its squared length, `lengthSqVector3`, at least
+ *  `SUN_DIRECTION_SQ`), else none. */
 const castingSun = (projected: VsmLightAllocation) => {
   const sun = projected.clipmap?.light
   if (!sun?.shadow) return undefined
-  const d = sun.direction
-  return d[0] * d[0] + d[1] * d[1] + d[2] * d[2] >= SUN_DIRECTION_SQ ? sun : undefined
+  return lengthSqVector3(sun.direction) >= SUN_DIRECTION_SQ ? sun : undefined
 }
 
 /** The centre of the cards' volume, from the eye. */
