@@ -3,19 +3,22 @@
 // its failures, one line a case, bounded (`ghostFailures.ts`). Its plan, unless the chart's proof
 // names its own: every motion at 12 and at 120 images a second (the reached), slow, normal and very
 // fast — under a pixel an image to past the mover's width —, and at 30 at the normal speed, the
-// temporal sequences running as a page's run them. A chart is read by one of two laws, by what
-// carries its mover's mark (`Isolation.carrier`):
+// temporal sequences running as a page's run them. A chart is read by one of two laws, by whether
+// its pass carries the mover past its boxes (`PassLaw.spreads`, `ghostPasses.ts`), whatever carries
+// its mark:
 //
-// - THE TWIN LAW, a colour, a shadow, a contact shadow: each moved world beside its twin, the same
-//   chart walking the same motion on the same sequences, its mover's mark hidden till the stop
-//   (`ghostPlay.ts`). In motion, at its instants, and after the stop, each image till both hold:
-//   every pixel the mover left is the twin's to the bit past the images its pass takes to follow a
-//   mover (`ghostPasses.ts`: none stated, none) and, in motion, the motion blur's streak. From the
-//   pass's forgetting images after the stop on: every pixel, every channel, the twin's, to the two
+// - THE TWIN LAW, a pass that keeps the mover within its boxes — the image's history, a shadow map,
+//   a contact shadow, a reflection —: each moved world beside its twin, the same chart walking the
+//   same motion on the same sequences, its mover's mark hidden till the stop (`ghostPlay.ts`). In
+//   motion, at its instants, and after the stop, each image till both hold: every pixel the mover
+//   left is the twin's to the bit past the images its pass takes to follow a mover
+//   (`ghostPasses.ts`: none stated, none) and, in motion, the motion blur's streak. From the pass's
+//   forgetting images after the stop on: every pixel, every channel, the twin's, to the two
 //   histories' residue under one display step each — to the bit for a pass that keeps no history.
 //   The two worlds draw each image from the same sequences, or the proof fails where they part.
-// - THE PRESENCE LAW, the mover's presence in every pass that lights the room (the car's): no twin,
-//   one moved world against worlds that always stood at the poses it shows (`presencePlay.ts`,
+// - THE PRESENCE LAW, a pass that carries the mover past its boxes — the light it bounces (the
+//   indirect light's), its presence in every pass (the car's) —: no twin, which would carry none of
+//   it, one moved world against worlds that always stood at the poses it shows (`presencePlay.ts`,
 //   `references.ts`), on the pixels round which they are smooth, to two histories' residue: in
 //   motion the pixels it left past the same images and the room it never covered; after the stop
 //   the pixels it left, and from the forgetting images on every pixel, against the rest's.
