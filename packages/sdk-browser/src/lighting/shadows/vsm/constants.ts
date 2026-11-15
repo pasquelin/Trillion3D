@@ -29,6 +29,13 @@ export const VSM_UNIT_PER_CM = 1 / VSM_CM_PER_UNIT
 export const VSM_LOG2_PAGE = 7
 export const VSM_PAGE_TEXELS = 1 << VSM_LOG2_PAGE // 128
 const VSM_PAGE_TEXEL_MASK = VSM_PAGE_TEXELS - 1
+/** The texels of a side of a tile of the pool's edge bounds (`edgeBoundsWgsl.ts`). */
+export const VSM_EDGE_TILE_TEXELS = 4
+/** The edge bounds' tiles across a page. */
+export const VSM_EDGE_TILES_ACROSS = VSM_PAGE_TEXELS / VSM_EDGE_TILE_TEXELS
+/** The bytes of a page's edge bounds: two words a tile, an eighth of the page's own — a size the
+ *  memory budget reads (`layoutBytes.ts`) with no shader text. */
+export const VSM_EDGE_PAGE_BYTES = VSM_EDGE_TILES_ACROSS * VSM_EDGE_TILES_ACROSS * 2 * 4
 /** Declared: level 0 of a map is 128 pages a side. Derived from it: the mips down to one page
  *  (log2 128 + 1 = 8) and the map's width in texels (128 pages of 128 texels = 16384). */
 const VSM_LOG2_LEVEL0_PAGES = 7

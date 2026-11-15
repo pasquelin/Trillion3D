@@ -8,6 +8,7 @@ import {
   FEEDBACK_MESSAGE_BYTES,
   VSM_STATS_WORDS,
   VSM_DIRTY_SLICES,
+  VSM_EDGE_PAGE_BYTES,
   VSM_KEPT_RECTS_WIDTH,
   VSM_MIPS,
   VSM_PAGE_LISTS,
@@ -19,7 +20,6 @@ import {
 } from './constants.ts'
 import { alignUp, ceilDiv, floorPow2, mipSize } from '../../../../../math/src/scalar/integers.ts'
 import type { VsmFrameBuffers } from './resources.ts'
-import { VSM_EDGE_PAGE_BYTES } from './edgeBoundsWgsl.ts'
 import type { VsmLayout } from './layout.ts'
 import {
   VSM_FILTER_ARGS_WORDS,
