@@ -1,0 +1,127 @@
+// The readings of the soak proof's page (`soakPage.ts`): what a phase's start or end reads of the
+// world and its device — the session's ledger, the device's live resources by kind from outside the
+// engine (`liveResources.ts`), the destroyed ones still reached, what the program keeps, the retire
+// list's backlog —, once it rested past the engine's idle holds, drained the device's queue and
+// collected the heap; a phase: read, its cycles run, the heap read after each, read again; and the
+// play's turns, each frame's draw on the CPU told from the wait for its work on the GPU.
+import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
+import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import { retireBacklog } from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
+import { gpuDeviceLedgerOf } from '../../../packages/sdk-browser/src/gpu/core/deviceLedger.ts'
+import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
+import { collectedHeapBytes, heapNoise, writeSnapshot } from '../../kit/device/objectHeap.ts'
+import type { countLive } from '../../kit/device/liveResources.ts'
+import type { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
+
+/** Past the idle holds of what the page's frames keep (`holdIdle`, a second): what a burst of
+ *  frames kept for itself is let go before a reading, at its start as at its end. The page workers'
+ *  hold (ten seconds) is not one of them: the proof runs where no worker is made. */
+const REST_MS = 2000
+/** The folder each phase writes a heap snapshot into after its start's and its end's readings,
+ *  `soak-<phase>-<start|end>.heapsnapshot`; none by default. */
+const SNAPSHOTS = process.env.TRILLION3D_SOAK_SNAPSHOTS ?? null
+
+export type World = ReturnType<typeof createWorld>
+export type Soaked = {
+  world: World
+  canvas: HTMLCanvasElement
+  device: GPUDevice
+  counter: ReturnType<typeof countLive>
+  runtime: ReturnType<typeof keepWorldRuntime>
+}
+
+/** What a phase's start or end reads: the session ledger's bytes and allocations, the device's
+ *  live resources by kind and by label, the destroyed ones something still reaches once the
+ *  collector ran (`countLive().reached`), the heap in use after a collection — its objects,
+ *  compiled code left out, and in all (`heapBytes`) —, the retire list. */
+export type Reading = {
+  bytes: number
+  allocations: number
+  kinds: Record<string, number>
+  labels: Record<string, number>
+  reached: Record<string, number>
+  objects: number
+  heap: number
+  buffers: number
+  kept: number
+  backlog: ReturnType<typeof retireBacklog>
+}
+/** A phase read at its start and its end, with the heap its growth is read from (`base`: read
+ *  with its start's reading held, as its end's heap is, so the counts that reading holds are no
+ *  growth), the objects' noise there and the heap, collected, after each of its cycles. */
+type Cycle = Awaited<ReturnType<typeof collectedHeapBytes>>
+export type Phase = {
+  name: string
+  base: Cycle
+  noise: number
+  cycles: Cycle[]
+  start: Reading
+  end: Reading
+}
+/** What the world holds now, read once it rested and the device's queue drained: the destroyed
+ *  resources the collector let go are dropped from the count's watch (`reachable`) before the heap
+ *  is read, so the proof's own instrument keeps none of them; the heap is read before the counts,
+ *  which the reading then holds. */
+export async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
+  await new Promise((done) => setTimeout(done, REST_MS))
+  await counter.settled()
+  await collectUntil(() => counter.reachable() === 0)
+  const heap = await collectedHeapBytes()
+  const ledger = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot()
+  return {
+    bytes: ledger?.bytes ?? 0,
+    allocations: ledger?.live ?? 0,
+    kinds: counter.kinds(),
+    labels: counter.labels(),
+    reached: counter.reached(),
+    ...heap,
+    backlog: retireBacklog(device),
+  }
+}
+
+/** What a phase runs: `cycles` runs of `cycle`, a heap snapshot at its start and end when
+ *  `snapshots` (`SNAPSHOTS`). */
+export type Cycles = { cycles: number; cycle: () => Promise<void>; snapshots?: boolean }
+
+/** Phase `name`: read, the heap read again back to back — the first its base — for its noise, its
+ *  cycles run, the heap collected and read after each, then read again. */
+export async function phase(name: string, soaked: Soaked, run: Cycles): Promise<Phase> {
+  const start = await reading(soaked)
+  const base = await collectedHeapBytes()
+  const noise = await heapNoise(base.kept)
+  if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-start`, 'soak')
+  const cycles: Cycle[] = []
+  for (let at = 0; at < run.cycles; at++) {
+    await run.cycle()
+    await collectUntil(() => soaked.counter.reachable() === 0)
+    cycles.push(await collectedHeapBytes())
+  }
+  const end = await reading(soaked)
+  if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-end`, 'soak')
+  return { name, base, noise, cycles, start, end }
+}
+
+/** Each frame's time of the play, ms, from its draw to its work done on the GPU (`frame`), and its
+ *  draw's on the CPU alone (`render`). */
+export type PlayTimes = { frame: Float64Array; render: Float64Array }
+/** A turn of the play: the median and 95th percentile of its frames' draws on the CPU (`render`),
+ *  of the wait for their work on the GPU after (`wait`) and of both (`frame`), ms — a turn slower
+ *  than the first told as the CPU's, or the device's. */
+export type Turn = Record<'render' | 'wait' | 'frame', [number, number]>
+
+/** The play's turns, each `loop` frames of `times`. */
+export function turnsOf({ frame, render }: PlayTimes, loop: number): Turn[] {
+  const wait = frame.map((total, at) => total - render[at])
+  const spread = (all: Float64Array, from: number): [number, number] => {
+    const turn = all.subarray(from, from + loop)
+    return [quantileOf(turn, 0.5) ?? NaN, quantileOf(turn, 0.95) ?? NaN]
+  }
+  const turns: Turn[] = []
+  for (let from = 0; from < frame.length; from += loop)
+    turns.push({
+      render: spread(render, from),
+      wait: spread(wait, from),
+      frame: spread(frame, from),
+    })
+  return turns
+}

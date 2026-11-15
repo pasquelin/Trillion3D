@@ -1,35 +1,40 @@
 // The page of the soak proof (`soak.gpu.ts`): one world a page opens with `createWorld` on the
 // proof's device — a floor, an opaque box, a clear glass and a metal mirror under a sun casting
 // its shadow, antialiased over time: the dispose proof's generated subjects in one scene — played
-// through three phases, each read at its start and at its end: a long play, the camera on a closed
-// loop; the canvas resized from one box to another and back; the page hidden past its delay, the
+// through four phases, each read at its start and at its end: a long play, the camera on a closed
+// loop; edits of a merged cell, a box moved and back, another hidden and shown, a mesh of its own
+// added and removed; the canvas resized from one box to another and back; the page hidden past its delay, the
 // world giving its session back (`pageLeave.ts`), then shown, the session opened again. A reading
-// rests past the engine's idle holds, drains the device's queue and collects the heap first; it
-// reads the session's ledger, the device's live resources by kind from outside the engine
-// (`liveResources.ts`), the retire list's backlog and the heap; the heap is read again, collected,
-// after each cycle of a phase, so a growth by the cycle is told from a growth once. A mutant
+// (`soakReading.ts`) rests past the engine's idle holds, drains the device's queue and collects the
+// heap first; the heap is read again, collected, after each cycle of a phase, so a growth by the
+// cycle is told from a growth once. A mutant
 // (`TRILLION3D_SOAK_MUTANT`) adds a leak or a slowdown to every frame of the play, for the proof
 // to catch; a folder (`TRILLION3D_SOAK_SNAPSHOTS`) takes each phase's snapshots.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { HIDDEN_RELEASE_MS } from '../../../packages/sdk-browser/src/session/world/pageLeave.ts'
-import {
-  openEncoder,
-  retireBacklog,
-} from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
-import { gpuDeviceLedgerOf } from '../../../packages/sdk-browser/src/gpu/core/deviceLedger.ts'
+import { openEncoder } from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
-import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
-import { collectedHeapBytes, heapNoise, writeSnapshot } from '../../kit/device/objectHeap.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { countLive } from '../../kit/device/liveResources.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
+import {
+  phase,
+  turnsOf,
+  type Phase,
+  type PlayTimes,
+  type Soaked,
+  type Turn,
+  type World,
+} from './soakReading.ts'
+
+export type { Phase, Reading } from './soakReading.ts'
 
 /** The frames before the play's first reading: two turns of the camera's loop, every pose seen,
  *  every cache and pool grown to what the loop asks, every program compiled. */
@@ -58,10 +63,6 @@ const HIDES = 10
 const SHOWN_FRAMES = 60
 /** Past the page's hidden delay, the time the session's release takes to land. */
 const RELEASE_GRACE_MS = 1000
-/** Past the idle holds of what the page's frames keep (`holdIdle`, a second): what a burst of
- *  frames kept for itself is let go before a reading, at its start as at its end. The page workers'
- *  hold (ten seconds) is not one of them: the proof runs where no worker is made. */
-const REST_MS = 2000
 /** The boxes of the cell the edits phase merges and edits, one geometry, one material
  *  (`furnish`); the frames each of its edits draws, past the quiet window a cell merges after
  *  (`QUIET_MS`) and its merge landed; its cycles read, after one that warms them. */
@@ -70,47 +71,6 @@ const EDIT_FRAMES = 60
 const EDITS = 6
 /** The mutant the proof runs with, none by default (`mutate`). */
 const MUTANT = process.env.TRILLION3D_SOAK_MUTANT ?? null
-/** The folder each phase writes a heap snapshot into after its start's and its end's readings,
- *  `soak-<phase>-<start|end>.heapsnapshot`; none by default. */
-const SNAPSHOTS = process.env.TRILLION3D_SOAK_SNAPSHOTS ?? null
-
-type World = ReturnType<typeof createWorld>
-type Soaked = {
-  world: World
-  canvas: HTMLCanvasElement
-  device: GPUDevice
-  counter: ReturnType<typeof countLive>
-  runtime: ReturnType<typeof keepWorldRuntime>
-}
-
-/** What a phase's start or end reads: the session ledger's bytes and allocations, the device's
- *  live resources by kind and by label, the destroyed ones something still reaches once the
- *  collector ran (`countLive().reached`), the heap in use after a collection — its objects,
- *  compiled code left out, and in all (`heapBytes`) —, the retire list. */
-export type Reading = {
-  bytes: number
-  allocations: number
-  kinds: Record<string, number>
-  labels: Record<string, number>
-  reached: Record<string, number>
-  objects: number
-  heap: number
-  buffers: number
-  kept: number
-  backlog: ReturnType<typeof retireBacklog>
-}
-/** A phase read at its start and its end, with the heap its growth is read from (`base`: read
- *  with its start's reading held, as its end's heap is, so the counts that reading holds are no
- *  growth), the objects' noise there and the heap, collected, after each of its cycles. */
-type Cycle = Awaited<ReturnType<typeof collectedHeapBytes>>
-export type Phase = {
-  name: string
-  base: Cycle
-  noise: number
-  cycles: Cycle[]
-  start: Reading
-  end: Reading
-}
 /** What the page reads: the phases, the 95th percentile of the play's first and last turns'
  *  frame times (ms), the live resources while each hide held the page hidden, the canvas widths
  *  the resizes reached, and the mutant run. */
@@ -122,31 +82,6 @@ export type Soak = {
   widths: number[]
   sizes: typeof SIZES
   mutant: string | null
-}
-
-/** Each frame's time of the play, ms, from its draw to its work done on the GPU (`frame`), and its
- *  draw's on the CPU alone (`render`). */
-type PlayTimes = { frame: Float64Array; render: Float64Array }
-/** A turn of the play: the median and 95th percentile of its frames' draws on the CPU (`render`),
- *  of the wait for their work on the GPU after (`wait`) and of both (`frame`), ms — a turn slower
- *  than the first told as the CPU's, or the device's. */
-export type Turn = Record<'render' | 'wait' | 'frame', [number, number]>
-
-/** The play's turns, each `LOOP_FRAMES` frames of `times`. */
-function turnsOf({ frame, render }: PlayTimes): Turn[] {
-  const wait = frame.map((total, at) => total - render[at])
-  const spread = (all: Float64Array, from: number): [number, number] => {
-    const turn = all.subarray(from, from + LOOP_FRAMES)
-    return [quantileOf(turn, 0.5) ?? NaN, quantileOf(turn, 0.95) ?? NaN]
-  }
-  const turns: Turn[] = []
-  for (let from = 0; from < PLAY_FRAMES; from += LOOP_FRAMES)
-    turns.push({
-      render: spread(render, from),
-      wait: spread(wait, from),
-      frame: spread(frame, from),
-    })
-  return turns
 }
 
 /** What the mutants keep: a leak is held for good. */
@@ -197,49 +132,6 @@ async function frameAt(soaked: Soaked, at: number, play = false) {
   if (play && MUTANT) mutate(soaked, at)
   await device.queue.onSubmittedWorkDone()
   return performance.now() - start
-}
-
-/** What the world holds now, read once it rested and the device's queue drained: the destroyed
- *  resources the collector let go are dropped from the count's watch (`reachable`) before the heap
- *  is read, so the proof's own instrument keeps none of them; the heap is read before the counts,
- *  which the reading then holds. */
-async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
-  await new Promise((done) => setTimeout(done, REST_MS))
-  await counter.settled()
-  await collectUntil(() => counter.reachable() === 0)
-  const heap = await collectedHeapBytes()
-  const ledger = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot()
-  return {
-    bytes: ledger?.bytes ?? 0,
-    allocations: ledger?.live ?? 0,
-    kinds: counter.kinds(),
-    labels: counter.labels(),
-    reached: counter.reached(),
-    ...heap,
-    backlog: retireBacklog(device),
-  }
-}
-
-/** What a phase runs: `cycles` runs of `cycle`, a heap snapshot at its start and end when
- *  `snapshots` (`SNAPSHOTS`). */
-type Cycles = { cycles: number; cycle: () => Promise<void>; snapshots?: boolean }
-
-/** Phase `name`: read, the heap read again back to back — the first its base — for its noise, its
- *  cycles run, the heap collected and read after each, then read again. */
-async function phase(name: string, soaked: Soaked, run: Cycles): Promise<Phase> {
-  const start = await reading(soaked)
-  const base = await collectedHeapBytes()
-  const noise = await heapNoise(base.kept)
-  if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-start`, 'soak')
-  const cycles: Cycle[] = []
-  for (let at = 0; at < run.cycles; at++) {
-    await run.cycle()
-    await collectUntil(() => soaked.counter.reachable() === 0)
-    cycles.push(await collectedHeapBytes())
-  }
-  const end = await reading(soaked)
-  if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-end`, 'soak')
-  return { name, base, noise, cycles, start, end }
 }
 
 /** The page shown or hidden, as a browser tells it. */
@@ -350,7 +242,7 @@ async function soak(soaked: Soaked, members: Mesh[], result: Partial<Soak>) {
   const p95 = (from: number) =>
     quantileOf(times.frame.subarray(from, from + LOOP_FRAMES), 0.95) ?? NaN
   result.p95 = { first: p95(0), last: p95(PLAY_FRAMES - LOOP_FRAMES) }
-  result.turns = turnsOf(times)
+  result.turns = turnsOf(times, LOOP_FRAMES)
   await editCycle(soaked, members)
   const edits = { cycles: EDITS, cycle: () => editCycle(soaked, members), snapshots: true }
   phases.push(await phase('edits', soaked, edits))
