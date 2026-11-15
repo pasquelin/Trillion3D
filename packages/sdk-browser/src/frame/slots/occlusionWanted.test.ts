@@ -16,6 +16,7 @@ function runtimeOf(has: Parameters<typeof combinationInto>[1]) {
     bounce: { wanted: false },
     run: { diagnostic: 'beauty' },
     lights: { store: { unlit: false } },
+    views: { active: { overrides: { lighting: true } } },
   } as unknown as WebgpuPagesRuntime
   combinationInto(rt, has)
   return rt
@@ -49,5 +50,13 @@ test('the row wants an image a scene trace would draw the ray-traced occlusion i
 test('the row wants nothing in an unlit store, whatever its settings', () => {
   const rt = runtimeOf((dimension) => dimension !== 'bounce')
   Object.assign(rt.lights.store, { unlit: true })
+  assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(rt), false)
+})
+
+test('the row wants nothing in a view whose own switch draws no light', () => {
+  // The sky light's capture of the emission alone: the frame calls none of the occlusion's code there.
+  const rt = runtimeOf((dimension) => dimension !== 'bounce')
+  assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(rt), true)
+  Object.assign(rt.views.active.overrides, { lighting: false })
   assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(rt), false)
 })

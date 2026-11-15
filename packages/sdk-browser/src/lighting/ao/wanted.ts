@@ -13,7 +13,7 @@ import type { AmbientOcclusionMethod } from '../../../../sdk-core/src/contracts/
 import type { AmbientOcclusionFrameMetrics } from '../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import { readShortRangeOcclusion } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { wantsContractLighting } from '../../frame/prepare/lit.ts'
+import { litView } from '../../frame/prepare/lit.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 
 /** A runtime's reading of the occlusion's settings: resolved again only when one moved, so a frame
@@ -66,13 +66,16 @@ export function occlusionMode(
 
 /**
  * Whether the image would draw the occlusion, or leave the lighting a word of it: a view of the
- * contract's lighting that draws light (`wantsContractLighting`, `drawsLit`), in a mode that draws
- * (`occlusionMode`) — read with the ray-traced method both drawn and not where its setting asks it,
- * since the code draws it only where the image's scene trace is there for it. A SUPERSET of what
- * the code draws: the code draws nothing outside such a view, nor in mode `none`.
+ * contract's lighting whose own switch draws light (`litView`) and whose mode shows it lit
+ * (`drawsLit`), in a mode that draws (`occlusionMode`) — read with the ray-traced method both drawn
+ * and not where its setting asks it, since the code draws it only where the image's scene trace is
+ * there for it. A SUPERSET of what the code draws: the frame calls the code only in a view whose
+ * switch draws light (`render/preLight.ts`, `overrides.lighting`), and the code draws nothing in a
+ * view not shown lit, nor in mode `none`; a view that draws none — the sky light's capture of the
+ * emission alone — fetches nothing.
  */
 export function occlusionWanted(rt: WebgpuPagesRuntime) {
-  if (!wantsContractLighting(rt) || !drawsLit(rt.run.diagnostic)) return false
+  if (!litView(rt) || !drawsLit(rt.run.diagnostic)) return false
   const settings = settingsOf(rt)
   if (occlusionMode(rt, settings, false, rowIndirect) !== 'none') return true
   return settings.rayTraced.wanted && occlusionMode(rt, settings, true, rowIndirect) !== 'none'
