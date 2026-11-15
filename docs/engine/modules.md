@@ -162,11 +162,13 @@ governs the rich update for the mixers of its own scene alone: the ask of a mixe
 a fade, a listener, root motion) whose root hangs under the scene of a world whose animation is off
 is held by that world (`richUpdate.held`, `holdsRich`) — nothing fetched, no frame waiting —, and
 any other mixer's, under no world's scene or under one that animates, fetches at once; no frame of
-a world whose module is off waits for it (`waitsForRich`). A world destroyed loses nothing a living
-mixer asked: what it held of a mixer the page moved out of its scene asks again where it stands,
-what it held of one still under its scene goes with the scene. The stop has nothing to release:
-the mixers and the sequences are the page's, held where they stand. The start lets them go on from
-there — no time the world did not live is caught up —, asks again what it held, and asks a
+a world whose module is off waits for it (`waitsForRich`). The world keeps no mixer for it: a held
+mixer asks again at its next call or update, wherever it stands then, and the world's start asks
+ahead of its first step for the mixers playing under its scene that need it (`askRichUnder`, read
+from the playing mixers, held weakly by their roots) — one the page dropped or took out meanwhile
+is not asked for. The stop has nothing to release: the mixers and the sequences are the page's,
+held where they stand. The start lets them go on from there — no time the world did not live is
+caught up —, asks the rich update its playing mixers need, and asks a
 frame where a mixer or a sequence still plays; a world that never played one asks nothing. The
 part `cinematics` off stops the sequences alone. A ragdoll's get-up in a world whose animation is
 off plays no clip and rises as one with none does, and a clip the module stops under it is let go

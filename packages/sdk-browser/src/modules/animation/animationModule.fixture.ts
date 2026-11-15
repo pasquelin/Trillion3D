@@ -97,12 +97,13 @@ function worldIn(t: TestContext) {
       sequences.push(sequence)
       return sequence
     },
-    /** A layered call on a mixer of a node of its own under the scene (`layered`); the node. */
+    /** A layered call on a mixer of a node of its own under the scene (`layered`); the mixer. */
     layered() {
       const node = new Object3D()
       scene.add(node)
-      mixers.push(layered(node))
-      return node
+      const mixer = layered(node)
+      mixers.push(mixer)
+      return mixer
     },
   }
 }
