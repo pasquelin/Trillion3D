@@ -1,8 +1,18 @@
 import { viewKey } from './viewKey.ts'
 
 /** Each stage that keeps a state by view, registered once as its module loads: its release of a
- *  view's state, and the bytes the state holds where it counts them, both by the view's key. */
-const stages: { release(key: object): void; bytes(key: object): number }[] = []
+ *  view's state, and, where its state holds targets, its count of the bytes a view's state holds,
+ *  both by the view's key. */
+const stages: { release(key: object): void; count?(key: object): number }[] = []
+
+/** The count of the bytes a stage's state holds for a view's key, by its `bytes`: none where the
+ *  view holds no state. */
+const countOf =
+  <T extends object>(held: WeakMap<object, T>, bytes: (state: T) => number) =>
+  (key: object) => {
+    const state = held.get(key)
+    return state ? bytes(state) : 0
+  }
 
 /**
  * The state a stage keeps for each view (`viewKey`): made by the stage at the first image of a view,
@@ -25,10 +35,7 @@ export function viewState<T extends object>(
   }
   stages.push({
     release,
-    bytes(key) {
-      const state = held.get(key)
-      return state && bytes ? bytes(state) : 0
-    },
+    count: bytes && countOf(held, bytes),
   })
   return {
     /** The view's state, none before the stage made it. */
@@ -54,6 +61,6 @@ export function viewStateBytes(gpu: { viewKey?: object }) {
   const key = gpu.viewKey
   if (!key) return 0
   let sum = 0
-  for (const stage of stages) sum += stage.bytes(key)
+  for (const stage of stages) if (stage.count) sum += stage.count(key)
   return sum
 }
