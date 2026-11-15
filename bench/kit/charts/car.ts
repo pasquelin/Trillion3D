@@ -17,19 +17,18 @@
  *
  * Its page drives the car to and fro at the speed chosen, a turn at each end; the pause stands it,
  * the freeze stands it and draws no image, keeping the last on screen (`stand`). A proof walks its
- * motions (`ghostMotions`): the car from the shaded end of its way to the sunlit one at the default
+ * motions (`ghostDressed`): the car from the shaded end of its way to the sunlit one at the default
  * speed, stopping by the light wall, the camera strafed, both.
  */
 import type { Chart, ChartBox, ChartNode, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { ghostMotions, stand } from './ghost.ts'
-import { keepOut } from './room.ts'
+import { ghostDressed, stand } from './ghost.ts'
+import { keepOut, LIGHTING_SWITCHES, room } from './room.ts'
 
-/** The ground's size, its top at 0, and how far the car drives each way from the middle, metres. */
-const GROUND: Vec3 = [60, 0.2, 30]
+/** The street, the room made wide (`room`): its ground's width and depth, its top at 0, the wall's
+ *  height at the ground's back and its front face's depth; how far the car drives each way from the
+ *  middle, metres. */
+const STREET = { width: 60, depth: 30, height: 10, wallZ: -6.9 }
 const REACH = 3.5
-/** The wall at the ground's back: its sizes and how far behind the car's way it stands. */
-const WALL: Vec3 = [60, 10, 0.2]
-const WALL_BACK = 7
 /** The building beside the way, between the sun and the left half of it: its sizes and its place.
  *  Its shadow lies across the ground there, so the car drives from the shade into the sun and back. */
 const BUILDING: Vec3 = [4, 6, 1]
@@ -52,14 +51,13 @@ const CABIN_BACK = 0.1
 /** Where the sun stands, its light falling toward the origin: behind the car, upper left, so the
  *  shadow lies on the ground before it, toward the eye. */
 const SUN_AT: Vec3 = [-5, 9, -6]
-const FOV = 40
-/** The car's red. */
+/** The car's red; the sky's blue behind all. */
 const RED = '#c0392b'
+const SKY = '#9fb4c8'
 /** Where everything stands once a proof's motion stops: the car at the right end of its way, the
- *  eye, its aim; where it starts, at the left end; how far off its rest the strafing camera starts. */
+ *  eye, its aim; where it starts, at the left end. */
 const REST: ChartPose = { mover: [REACH, 0, 0], eye: [0, 2.2, 9], target: [0, 0.5, 0] }
 const FROM: Vec3 = [-REACH, 0, 0]
-const STRAFE: Vec3 = [-2.2, 0, 0]
 /** The speed the car drives at by default, metres a second: its way end to end in a motion. */
 export const SPEED = 8
 
@@ -97,17 +95,6 @@ function shadowBox(x: number): ChartBox {
   }
 }
 
-/** The switches by which a node takes part in the passes that light the room: its shadow, its
- *  contact shadow, its cards and its distance fields, the reflections' captures and rays. */
-const LIGHTING_SWITCHES = [
-  'castShadow',
-  'castContactShadow',
-  'affectIndirectLighting',
-  'affectDistanceFieldLighting',
-  'visibleInReflections',
-  'visibleInRayTracing',
-] as const
-
 export const car: Chart<GhostDressed> = {
   id: 'car',
   title: 'Car: blocks that drive on a ground',
@@ -127,12 +114,10 @@ export const car: Chart<GhostDressed> = {
     smoothing: true,
   },
   stats: true,
-  dress(world, { geometry, light, material, math, object }) {
+  dress(world, engine) {
+    const { geometry, material, object } = engine
+    const { sun } = room(world, engine, { ...STREET, sunAt: SUN_AT, background: SKY })
     const matte = (color: string, roughness = 0.9) => material.meshStandard({ color, roughness })
-    const ground = object.mesh(geometry.box(...GROUND), matte('#8c8c8c'))
-    ground.position.y = -GROUND[1] / 2
-    const wall = object.mesh(geometry.box(...WALL), matte('#9e9e9e'))
-    wall.position.set(0, WALL[1] / 2, -WALL_BACK)
     const building = object.mesh(geometry.box(...BUILDING), matte('#b9b2a6'))
     building.position.set(...BUILDING_AT)
     const lightWall = object.mesh(geometry.box(...LIGHT_WALL), matte('#ececec'))
@@ -153,44 +138,19 @@ export const car: Chart<GhostDressed> = {
       body.add(wheel)
       wheels.push(wheel)
     }
-    const sun = light.directional({
-      color: '#ffffff',
-      intensity: 3,
-      castShadow: true,
-      position: [...SUN_AT],
-    })
-    world.scene.background = math.color('#9fb4c8')
-    world.scene.sky = { atmosphere: false, sun: false, skyLight: false, clouds: false }
-    world.exposure = 1
-    world.scene.add(
-      ground,
-      wall,
-      building,
-      lightWall,
-      body,
-      sun,
-      light.hemisphere({ color: '#ffffff', groundColor: '#7a7a7a', intensity: 1 }),
-    )
-    const { camera } = world
+    world.scene.add(building, lightWall, body)
     /** The car with its ground point at `x`, its wheels turned by the way run. */
     const drive = (x: number) => {
       body.position.set(x, BODY_Y, 0)
       for (const wheel of wheels) wheel.rotation.z = -x / AXLE
     }
-    const place = (pose: ChartPose) => {
-      drive(pose.mover[0])
-      camera.fov = FOV
-      camera.position.set(...pose.eye)
-      camera.lookAt(...pose.target)
-      camera.updateMatrixWorld(true)
-    }
-    place(REST)
-    drive(-REACH)
-
-    let speed = SPEED
-    let hooked = false
-    return {
-      mover: body,
+    const walked = ghostDressed(world, engine, body, {
+      rest: REST,
+      from: FROM,
+      seconds: (2 * REACH) / SPEED,
+      signature: [1, -0.5, -0.5],
+      boxes: ({ mover }) => [carBox(mover[0]), shadowBox(mover[0])],
+      move: ([x]) => drive(x),
       isolates: {
         history: 'every',
         carrier: 'presence',
@@ -199,11 +159,13 @@ export const car: Chart<GhostDressed> = {
             for (const name of LIGHTING_SWITCHES) node[name] = shown
           }),
       },
-      motions: ghostMotions(REST, FROM, STRAFE, (2 * REACH) / SPEED),
-      fov: FOV,
-      signature: [1, -0.5, -0.5],
-      place,
-      boxes: ({ mover }) => [carBox(mover[0]), shadowBox(mover[0])],
+    })
+    drive(-REACH)
+
+    let speed = SPEED
+    let hooked = false
+    return {
+      ...walked,
       showsAt: [
         {
           centre: [LIGHT_WALL_AT[0], LIGHT_WALL_AT[1], LIGHT_WALL_AT[2] + LIGHT_WALL[2] / 2],

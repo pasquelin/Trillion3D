@@ -193,8 +193,9 @@ export function colourMark(material: ChartMaterial, field: 'color' | 'emissive',
 /** What a ghost chart walks: its rest, where its mover starts, how far off its rest the strafing
  *  camera starts, the motion's seconds at the normal speed, the camera's field — the three the
  *  shared walk's (`WALK`) where left out —, the mover's signature, the boxes its image moves
- *  (`GhostDressed.boxes`), how long a page holds the stop, and what it isolates where a ghost proof
- *  holds it (`Isolation`). */
+ *  (`GhostDressed.boxes`), how long a page holds the stop, what it isolates where a ghost proof
+ *  holds it (`Isolation`), and how its mover is set at a pose's place where more than its position
+ *  moves (the car's wheels turn). */
 interface GhostWalk {
   rest: ChartPose
   from: Vec3
@@ -205,6 +206,7 @@ interface GhostWalk {
   boxes(pose: ChartPose): readonly ChartBox[]
   hold?: number
   isolates?: Isolation
+  move?: (at: Vec3) => void
 }
 
 /** A ghost chart's `dress` hands back, `mover` its moving node: the motions (`ghostMotions`), the
@@ -219,9 +221,10 @@ export function ghostDressed(
 ): GhostDressed {
   const { rest, from, strafe = WALK.strafe, seconds = WALK.seconds, fov = WALK.fov } = walk
   const { signature, boxes, isolates, hold = HOLD_SECONDS } = walk
+  const { move = (at: Vec3) => mover.position.set(...at) } = walk
   const { camera } = world
   const place = (pose: ChartPose) => {
-    mover.position.set(...pose.mover)
+    move(pose.mover)
     camera.fov = fov
     camera.position.set(...pose.eye)
     camera.lookAt(...pose.target)
