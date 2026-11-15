@@ -63,7 +63,18 @@ Colour before the layers is
 in perceptual space (`post/taa/translucencyWgsl.ts`) trims the thin geometry's relaxation weight, from
 0.05 to 0.6, and, past `temporalThinGeometryRejectTranslucency`, keeps the translucency bit alone in the
 coverage history (`thinGeometryWgsl.ts`). Flicker discounts by `1 − transmittance`;
-shading rejection (`rejectionWgsl.ts`) uses the colour before the layers.
+shading rejection (`rejectionWgsl.ts`) uses the colour before the layers, and the light they add
+read sharp, by its share, where a layer moves apart from the history's vector (`layeredInput`).
+
+On an image that is not still, the layers drawn at the image's size, a pass after the responsiveness
+marks draws each layer's own motion (`drawLayerMotion`, `blend/layerMotion.ts`), once an image, in the
+draw whose translucency the temporal pass reads: the blend programs that do not sort per pixel draw
+the layers of its colour view again, wherever a layer's opacity is above none, the step its point
+took since the last image — its placement's, from the poses the last drawn frame drew, read by the
+pass's own vertex stage (`vsMoved`) — into a target of their own (`rg16float`, one of the frame's targets), which
+the temporal pass follows where the layers' light holds the pixel; a still image draws none, and a
+program that sorts per pixel none (temporal-antialiasing.md, "What the layers give the history to
+follow").
 
 **The clouds on the translucent surfaces, per vertex.** Two vertex readings: the clouds' shade, where
 the project switch `cloudShadowOnTranslucent` is on (off by default, read at session opening,
@@ -123,6 +134,11 @@ takes its direct light from a volume built each image (`lighting/translucency/`)
   `TRANSLUCENCY_LIGHTING_MODEL_SHIFT`), then of the item's flags (`translucencyLightingFlags`,
   `lighting/translucency/modeWgsl.ts`), read by the fragment (`translucencyLightingOf`).
 - Pipeline by lighting program (`blendLightingOf`: forward, volume, lightless, unlit; `BLEND_LIGHTING`).
+- Under a view of the lit image (`BlendView.lightView`, [Direct lighting](direct-lighting.md)) a lit
+  layer shows the view's term at its coverage by the opaque passes' rules (`blendViewLight`,
+  `blend/litViewWgsl.ts`): in the shadows' view a forward layer walks its lights as a catcher, a
+  volume-lit one shows white; its light in the lighting view comes from its own program (forward,
+  volume or the sampled front layer's).
 - A layer its own stage lights, a transmissive one or the single-layer water (`blendLightSource`'s
   `own`), reads no mode: whatever mode its material names, the front pass writes it reflecting and the
   radiance mark marks the cache cells it reads (`ownLayerText`, `blend/frontStageWgsl.ts`; on the CPU
@@ -184,7 +200,7 @@ words are fields of the blend's view block (`BlendView.volumeCorner`, `volumeSca
 view making none binds a one-cell stand-in and writes 0 cells a side (black).
 Injection and filters (`injectWgsl.ts`, `filterWgsl.ts`): groups of four cells a side; injection binds
 five storage buffers, two storage textures, three sampled, four uniform.
- A refused
+A refused
 memory budget (`ledgerAdmitted`, `createHeldTextures`, `gpu/core/heldTextures.ts`) reads black.
 
 ```js

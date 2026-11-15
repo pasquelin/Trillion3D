@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// Plays an example page of the site in the system's Chrome against the engine of a chosen checkout,
+// and writes its cadence the boss's way (bench/runner/README.md, "Site pages in Chrome"):
+//   node bench/runner/sitePlay/sitePlay.ts --page <example> [--paths <control>[:<s>],turn,…]
+//        [--engine site|<checkout>|<commit>] [--passes 3] [--warm 10] [--lock <file>] …
+// One page load, one tab, the bench's GPU lock and `--lock` held throughout; refused on battery or
+// with the GPU driver holding far more than it uses. Writes `.mesure/out/site-play/<stamp>-<page>`
+// `.json` and `.md`, beside them a folder of the panel's JSON per path and the pictures asked;
+// prints last the Node bench's line of each set of levels the play ran at (`quality.ts`), to paste.
+import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { git } from '../../../scripts/git/git-paths.ts'
+import { lockHolder, processAlive, tryLock } from '../../../scripts/native/machine-lock.ts'
+import { measureOutput } from '../../core/paths.ts'
+import { takeBenchLock } from '../../dawn/runs/lock.ts'
+import { playPage } from './driver.ts'
+import { machineRefusals, readMachine } from './machine.ts'
+import { readSitePlayOptions } from './options.ts'
+import { pageCamera } from './pageFacts.ts'
+import { playLevels } from './quality.ts'
+import { writeReport } from './report.ts'
+import { servePages } from './server.ts'
+import { gitSays } from '../../dawn/page/engineRoot.ts'
+import { pageSource, pageTree, pageWords } from './tree.ts'
+
+/** The site's checkout when `--site` is not given: `TRILLION3D_SITE`, else `Trillion3D-Site`
+ *  beside the main checkout of this repository (a worktree's included). */
+function defaultSite() {
+  if (process.env.TRILLION3D_SITE) return process.env.TRILLION3D_SITE
+  const common = git(REPOSITORY_ROOT, 'rev-parse', '--git-common-dir')
+  return join(dirname(dirname(realpathSync(resolve(REPOSITORY_ROOT, common)))), 'Trillion3D-Site')
+}
+
+/** Holds the lock file at `path` for the play (`machine-lock.ts`: a holder whose process died is
+ *  taken over); refused while a live process holds it, or when it holds no holder that mechanism
+ *  wrote (a lock of another kind is never taken over). Released on every exit. */
+function takeFileLock(path: string, what: string) {
+  if (existsSync(path) && !lockHolder(path))
+    throw new Error(`SITE_PLAY_LOCK_FOREIGN: ${path} holds no holder this play can read`)
+  const holder = { pid: process.pid, since: new Date().toISOString(), what }
+  const taken = tryLock(path, holder, processAlive)
+  if (!taken) throw new Error(`SITE_PLAY_LOCK: ${path} could not be taken`)
+  if ('holder' in taken)
+    throw new Error(`SITE_PLAY_LOCK_BUSY: pid ${taken.holder.pid} holds ${path}`)
+  const release = () => void taken.release()
+  process.once('exit', release)
+  return release
+}
+
+/** The play: refusals first, then the locks, the page tree, its server, Chrome, the report. */
+async function main() {
+  const options = readSitePlayOptions(process.argv.slice(2), {
+    site: defaultSite,
+    out: measureOutput('site-play'),
+    isDirectory: (path) => existsSync(path) && statSync(path).isDirectory(),
+  })
+  const machine = await readMachine()
+  const refused = machineRefusals(machine, options)
+  if (refused.length) throw new Error(refused.join('\n'))
+  const releases = [takeBenchLock(`site play ${options.page}`)]
+  try {
+    if (options.lock) releases.push(takeFileLock(options.lock, `site play ${options.page}`))
+    const started = new Date()
+    const name = `${started.toISOString().replace(/[:.]/g, '-')}-${options.page}`
+    const files = join(options.out, name)
+    const uploads = join(files, 'pictures')
+    mkdirSync(files, { recursive: true })
+    const tree = await pageTree(options.site, options.engine, name)
+    // A play ended by a signal leaves no scratch tree behind either.
+    process.once('exit', tree.remove)
+    try {
+      const camera = pageCamera(pageSource(tree, options.page))
+      const turnHeights = options.turnHeights ?? camera.heights
+      if (turnHeights === null && options.paths.some(({ kind }) => kind === 'turn'))
+        throw new Error(
+          `SITE_PLAY_TURN: the page's camera (${camera.control ?? 'none named'}) turns by no ` +
+            'known drag: give --turn <canvas heights of a full turn>',
+        )
+      const { port, isolation } = options
+      const server = await servePages(tree.root, { port, isolation, uploads })
+      try {
+        const words = pageWords(tree, options.lang)
+        const result = await playPage(options, {
+          origin: server.origin,
+          words,
+          turnHeights,
+          files,
+          uploads,
+        })
+        const setup = {
+          options,
+          engine: tree.engine,
+          site: { dir: options.site, commit: gitSays(options.site, 'rev-parse', 'HEAD') },
+          machine,
+          turnHeights,
+          startedAt: started.toISOString(),
+          seconds: (Date.now() - started.getTime()) / 1000,
+        }
+        console.log(writeReport(join(options.out, name), setup, result))
+        console.log(`report: ${join(options.out, name)}.md`)
+        // Last, the Node bench's line of each set of levels the play ran at, ready to paste.
+        for (const { reads, bench } of playLevels(result.reads))
+          console.log(`levels of ${reads.join(', ')}:\n${bench ?? '(unread or changed: no line)'}`)
+        process.exitCode = result.stopped ? 1 : 0
+      } finally {
+        await server.close()
+      }
+    } finally {
+      tree.remove()
+    }
+  } finally {
+    for (const release of releases) release()
+  }
+}
+
+main().then(
+  () => process.exit(),
+  (error: unknown) => {
+    console.error(error instanceof Error ? error.message : error)
+    process.exit(1)
+  },
+)

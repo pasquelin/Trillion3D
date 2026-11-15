@@ -34,7 +34,9 @@ const clustersOf = (shadingModel?: string) => {
 const runtime = (context: object, store = createSceneLightStore(), model?: string) =>
   ({
     context,
+    // The frame and the scene frame the shadow settings are read with (`vsmMapSettings`).
     run: { frame: 0 },
+    views: { mainImages: 0 },
     lights: { store },
     // The thin target holds the pixel models' data once a resident surface of a model asked for it.
     gpu: { surfaces: { hasSubsurface: !!model } },

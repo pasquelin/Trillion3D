@@ -39,14 +39,22 @@ function water() {
   return program
 }
 
-/** Develop's digests of the same texts, printed there. */
+/** Develop's digests of the same texts, printed there; the front stage's, the object shadow's and the
+ *  radiance mark's retaken when the vertex stage they share came to carry the item's rank in its fourth
+ *  flat word (`ITEM_WORD`, 13951859de), the layers' motion stage reading its item's motion at it. Every
+ *  one but the graphs' blocks retaken (#1598) at the digests the head that merged develop printed —
+ *  develop's own changes (55fc919389) beside the branch's: the layers' motion a vertex stage of its own
+ *  (`vsMoved`, 076b5b2617), and the view gained the view of the lit image (`BlendView.lightView`) and every
+ *  lit layer — the blend's, the transmissive stages', the water's — came to show that view's term in place of
+ *  its light (`litViewWgsl.ts`, dda6d53e9f). The water's to retake once more: its reflectance written as the
+ *  bytes of an integer target (`waterSpecularBytes`). */
 const DEVELOP = {
-  module: '4364cf1a67625eba5bca8e95b9904b617768c87f84c8267371210b5a6da06367',
-  front: 'f3120c3213217b7550ddf5291d487c960afa2f3beb23a1727470e7d35ce1b0e1',
-  objectShadow: '8227f83e9619fb4f23899f89cca63c781a6c7a2997bb2d44ee133a8afe950030',
-  radianceMark: '2ad15f78d9209e2eaec9173068160ceb7f775a357f19a09ff42a25edeee4316a',
-  transmission: 'c849d83a86d69f08686e7675b6b2df2460f2b62195ecab611f2c1507eda49544',
-  water: '1bf5993725ba8ee03d85e87a509481bd40ee8be0c2b73f4c32aa3dbd139a3e6e',
+  module: '3d8addf82875c29c1edad7f5bbb485b913dce4833d6f809a0daaf3ebc461c8b4',
+  front: 'eb950533575e64eee1fb919b0ee6a3458b1cb8a841dae839d5caa36efa589f70',
+  objectShadow: 'b2d4197aa28747c09e0747e87d0e3a9d3ee95365f306966baa373fabf1a9d4e7',
+  radianceMark: 'c4cf88b28dec1945a4f14c62648d88a8d9b081ac0398f37ab5c8a95d9901fe4e',
+  transmission: 'e48c4a0b2c717db0efd2ca3dbd5e7d6a0f1c9274c75e2c25c016aec5461af2b8',
+  water: '2eb9839eb19a2af9a7a72212169e0ff14ea460d9f3669eed42c9b87b060f2398',
   graphBlocks: '9abf3a06a815279b3c0d93dfa70089148b984621494d9d174267a560e1a77b1c',
 }
 

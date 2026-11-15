@@ -91,6 +91,26 @@ function numbersOf(play: BenchPlay, pass: string, cut: string | null): Variant {
   }
 }
 
+/** A module a pass runs, as the listing play saw it: its hash, its cuts, the times it was set. */
+export type SeenModule = { hash: string; cuts: string[]; count: number }
+
+/**
+ * The module of `pass` a dissect cuts, among `modules` (those holding cuts, the most set first): the
+ * one the pass sets most, the one its segment runs; or, `cut` named (`--dissect-cut`), the one set
+ * most whose cuts hold that name — a pass that runs several kernels, each with its own cuts —,
+ * refused by name where none does.
+ */
+export function cutModule(modules: readonly SeenModule[], pass: string, cut?: string) {
+  const found = cut === undefined ? modules[0] : modules.find(({ cuts }) => cuts.includes(cut))
+  if (!found)
+    throw new Error(
+      `BENCH_DISSECT_CUT: no shader of "${pass}" holds a cut "${cut}" (its modules' cuts: ${modules
+        .map(({ hash, cuts }) => `${hash} ${cuts.join(' ')}`)
+        .join('; ')})`,
+    )
+  return found
+}
+
 /** Dissects `pass` on the first measured segment of the run's scenario. Resolves to the report's path. */
 export async function dissect(options: BenchOptions, pass: string, segmentName?: string) {
   const out = measureOutput('bench-gpu')
@@ -131,7 +151,7 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
         `BENCH_DISSECT: no shader of "${pass}" holds a "// @cut name keep: …" line (modules seen: ${held.join(', ') || 'none'})`,
       )
     }
-    const [{ hash, cuts }] = modules
+    const { hash, cuts } = cutModule(modules, pass, options.dissectCut)
     const run = (cut: string | null) =>
       playVariant(
         options,

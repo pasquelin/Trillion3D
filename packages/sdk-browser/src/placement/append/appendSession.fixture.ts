@@ -24,9 +24,12 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
 const structure = { version: 1, roots: [0], groups: [] }
-/** A primitive of one page, `layer` coplanar layers deep. */
-export const primitive = (mesh: number, url: string, layer = 0): Primitive => {
-  const { pages } = dagRoots([{ ...rootPage(url, [-1, -1, 0], [1, 1, 0]), depthLayer: layer }])
+/** A primitive of one page of `triangles`, `layer` coplanar layers deep. */
+export const primitive = (mesh: number, url: string, layer = 0, triangles = 1): Primitive => {
+  const page = rootPage(url, [-1, -1, 0], [1, 1, 0])
+  const { pages } = dagRoots([
+    { ...page, count: 3 * triangles, bytes: page.bytes * triangles, depthLayer: layer },
+  ])
   return {
     mesh,
     primitive: 0,
@@ -35,6 +38,18 @@ export const primitive = (mesh: number, url: string, layer = 0): Primitive => {
     structure,
     culling: manifestCulling(pages),
   } as never
+}
+
+/** A primitive of mesh `mesh` whose one page, `url`, a cooked mesh's root page, lies in the bundle
+ *  `bundle` (`streams`): its records ask for that bundle (`PageRec.streamUrl`). */
+export const streamed = (mesh: number, url: string, bundle: string): Primitive => {
+  const made = primitive(mesh, url)
+  Object.assign(made.pages[0], { stream: 0, streamOffset: 0 })
+  made.streams = {
+    ...{ version: 1, pinned: 1, bundleBytes: 65536, dependencyBound: 0, maxDependencies: 0 },
+    pages: [{ url: bundle, sha256: 'x', bytes: made.pages[0].bytes, count: 1, dependencies: [] }],
+  }
+  return made
 }
 
 /** `count` rows of identity poses on a grid, all live. */
@@ -84,9 +99,11 @@ export async function session(
   } as never)
   await prepareWebgpuBackend(rt, gpu.device)
   let made = 0
-  const join = async (count: number, brings?: Primitive) => {
+  /** `count` placements of a new mesh joined, of the primitive `brings` (the held one by default),
+   *  of the session's geometry or, `own`, of a geometry of its own. */
+  const join = async (count: number, brings?: Primitive, own = false) => {
     const added = G.mesh(
-      geometry,
+      own ? triangleGeometry() : geometry,
       G.basicSurface({ color: 0x00ff00 + ++made, side: G.DOUBLE_SIDE }),
     )
     const rows = rowsOf(count)

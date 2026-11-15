@@ -52,7 +52,11 @@ test("the first closure's classification and integration texts are the view's: t
   const flowing = integrateShader(1, 2, 0, [4, 4], false, false, 1, true, true)
   assertProgramAssembles(flowing, 'integrateSimple', 'the overflow integration')
   assert.match(flowing, /if\(any\(local>=vec2u\(8u\/SP_INTEGRATE_DOWNSAMPLE\)\)\)\{return;\}/)
-  assert.match(flowing, /vec2u\(tile&0xffffu,tile>>16u\)\*\(8u\/SP_INTEGRATE_DOWNSAMPLE\)\+local/)
+  assert.match(
+    flowing,
+    /let first=vec2u\(tile&0xffffu,tile>>16u\)\*\(8u\/SP_INTEGRATE_DOWNSAMPLE\);/,
+  )
+  assert.match(flowing, /\{return;\}\n spIntegrateCell\(first\+local,mode\);/)
   // Where the tiles are not classified there is nothing to list: every cell is integrated for every closure (`LumenScreenProbeGather.cpp:1688-1740`).
   assert.doesNotMatch(
     integrateShader(1, 1, 0, [4, 4], false, false, 1, false, true),

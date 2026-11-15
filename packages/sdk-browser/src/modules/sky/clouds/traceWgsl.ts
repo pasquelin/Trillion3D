@@ -8,11 +8,12 @@ import {
   DEFAULT_AIR_SHAPE,
   type AirShape,
 } from '../../../lighting/atmosphere/shape.ts'
+import { wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { cloudMaterialBindings } from './materialWgsl.ts'
 import { CLOUD_FORMAT, DEVICE_DEPTH_FLOOR } from './reconstructLayout.ts'
 import { cloudDepthBinding, cloudSceneDepthFn } from './traceDepthWgsl.ts'
-import { CLOUD_TRACE_BINDING as B, CLOUD_TRACE_LAYOUT } from './traceLayout.ts'
+import { CLOUD_FACES_LAYOUT, CLOUD_TRACE_BINDING as B, CLOUD_TRACE_LAYOUT } from './traceLayout.ts'
 import { AIR_FOG_BINDINGS } from '../../../lighting/atmosphere/programs.ts'
 import { fogBlockOf } from '../../../lighting/fog/readWgsl.ts'
 import { cloudLightWgsl } from './traceLightWgsl.ts'
@@ -48,27 +49,39 @@ export const CLOUD_DEPTH_RANGE_FORMAT: GPUTextureFormat = 'rg16float'
 /** The threads of a group along each axis. */
 export const CLOUD_TRACE_GROUP_SIZE = 8
 
+/** The type of an image the tracing writes: a layer of an array for each face where it traces the
+ *  faces of a cube (`CloudTraceKey.faces`), which writes no depth image (the capture reads none). */
+const written = (key: CloudTraceKey) =>
+  `texture_storage_2d${key.faces ? '_array' : ''}<${CLOUD_FORMAT},write>`
+
+/** The faces' block and the face the thread traces, where the trace covers the faces of a cube. */
+const FACES_BINDING = `
+${CLOUD_FACES_LAYOUT.wgsl}
+@group(${G}) @binding(${B.faces}) var<uniform> cloudFaces:CloudFaces;
+/** The face the thread traces: the dispatch's first one past its slice of threads. */
+var<private> cloudFace:u32;`
+
 /** The tracing's layout, the bindings of its group and its structs. */
 const traceBindings = (key: CloudTraceKey) => `${CLOUD_TRACE_LAYOUT.wgsl}
 @group(${G}) @binding(${B.block}) var<uniform> cloudTrace:CloudTraceBlock;${cloudMaterialBindings(G, B.material)}
 ${cloudDepthBinding(G, B.depthRange, key.depth)}
-@group(${G}) @binding(${B.colour}) var colourOut:texture_storage_2d<${CLOUD_FORMAT},write>;${
+@group(${G}) @binding(${B.colour}) var colourOut:${written(key)};${
   key.minMaxDepth
     ? `
-@group(${G}) @binding(${B.secondary}) var secondaryOut:texture_storage_2d<${CLOUD_FORMAT},write>;`
+@group(${G}) @binding(${B.secondary}) var secondaryOut:${written(key)};`
     : ''
 }
-@group(${G}) @binding(${B.depth}) var depthOut:texture_storage_2d<${CLOUD_FORMAT},write>;${
+${key.faces ? '' : `@group(${G}) @binding(${B.depth}) var depthOut:${written(key)};`}${
   key.closestDepth
     ? `
-@group(${G}) @binding(${B.closest}) var closestOut:texture_storage_2d<${CLOUD_FORMAT},write>;`
+@group(${G}) @binding(${B.closest}) var closestOut:${written(key)};`
     : ''
 }${
   key.holdout
     ? `
-@group(${G}) @binding(${B.holdout}) var holdoutOut:texture_storage_2d<${CLOUD_FORMAT},write>;`
+@group(${G}) @binding(${B.holdout}) var holdoutOut:${written(key)};`
     : ''
-}
+}${key.faces ? FACES_BINDING : ''}
 struct CloudRay{origin:vec3f,dir:vec3f,tMin:f32,tMax:f32,tTop:vec2f,tBottom:vec2f,}
 struct CloudTraced{colour:vec4f,secondary:vec4f,depth:vec4f,closest:f32,${key.holdout ? 'holdout:f32,' : ''}}
 struct CloudDepth{closestCm:f32,furthestCm:f32,km:vec4f,}`
@@ -136,21 +149,34 @@ ${
  return out;
 }`
 
-/** The compute entry: one thread to a texel of the traced image. */
-const traceMain = (
-  key: CloudTraceKey,
-) => `@compute @workgroup_size(${CLOUD_TRACE_GROUP_SIZE},${CLOUD_TRACE_GROUP_SIZE},1)
+/** The compute entry: one thread to a texel of the traced image — of each face's, the face the
+ *  dispatch's first past the thread's third coordinate, where it traces the faces of a cube, and
+ *  then no depth written (the capture reads none). */
+const traceMain = (key: CloudTraceKey) => {
+  // The texel a thread writes: its face's layer where the tracing covers the faces of a cube.
+  const at = key.faces ? 'id.xy,cloudFace' : 'id.xy'
+  return `@compute @workgroup_size(${CLOUD_TRACE_GROUP_SIZE},${CLOUD_TRACE_GROUP_SIZE},1)
 fn cloudTraceMain(@builtin(global_invocation_id) id:vec3u){
- if(id.x>=cloudTrace.traced.x||id.y>=cloudTrace.traced.y){return;}
+ if(id.x>=cloudTrace.traced.x||id.y>=cloudTrace.traced.y){return;}${
+   key.faces ? '\n cloudFace=cloudFaces.first.x+id.z;' : ''
+ }
  cloudStart();
  cloudLampsStart(id.xy,f32(cloudTrace.mapping.y));
  let traced=cloudRayTrace(id.xy);
- textureStore(colourOut,id.xy,traced.colour);${
-   key.minMaxDepth ? '\n textureStore(secondaryOut,id.xy,traced.secondary);' : ''
- }${key.closestDepth ? '\n textureStore(closestOut,id.xy,vec4f(traced.closest));' : ''}${
-   key.holdout ? '\n textureStore(holdoutOut,id.xy,vec4f(traced.holdout,0.0,0.0,0.0));' : ''
- }
- textureStore(depthOut,id.xy,traced.depth);}`
+ textureStore(colourOut,${at},traced.colour);${
+   key.minMaxDepth ? `\n textureStore(secondaryOut,${at},traced.secondary);` : ''
+ }${key.closestDepth ? `\n textureStore(closestOut,${at},vec4f(traced.closest));` : ''}${
+   key.holdout ? `\n textureStore(holdoutOut,${at},vec4f(traced.holdout,0.0,0.0,0.0));` : ''
+ }${key.faces ? '}' : '\n textureStore(depthOut,id.xy,traced.depth);}'}`
+}
+
+/** The matrix a trace over the faces of a cube unprojects a thread's rays through: its face's
+ *  (`CLOUD_FACES_LAYOUT`), in the place of the trace block's (`CLOUD_RAY_WGSL`'s default). */
+const CLOUD_FACE_VIEW = wgslFn(
+  'cloudInverseView',
+  [],
+  'fn cloudInverseView()->mat4x4f{return cloudFaces.inverseView[cloudFace];}',
+)
 
 /**
  * THE VIEW TRACING: one thread to a texel of the traced image, a ray from the eye through the view
@@ -174,6 +200,14 @@ fn cloudTraceMain(@builtin(global_invocation_id) id:vec3u){
  * The frame's options vary the program (\`traceExtraWgsl.ts\`): the empty-space table, the sun's
  * opaque shadow and the lamps. A reflection or a capture (\`options.y\`) places the first sample of
  * a ray in the middle of its step, not by the blue noise.
+ *
+ * The sky light's capture traces the faces of its cube a frame draws in one dispatch
+ * (\`CloudTraceKey.faces\`): a face is a slice of threads along the third axis, its rays
+ * unprojected through its own matrix (\`CLOUD_FACES_LAYOUT\`), its colour its layer of an image
+ * array, no depth written, which the capture reads none of; every other value of the trace block
+ * and of the air's frame the trace reads is the same for every face. Its dispatch holds a few
+ * thousand threads a face, each a long march: one face alone leaves most of the device idle while
+ * its longest rays run, and the faces of one dispatch run beside each other.
  *
  * Lengths are centimetres; the shell is intersected in kilometres from the planet's centre.
  */
@@ -211,6 +245,7 @@ export function cloudTraceProgram(key: CloudTraceKey, shape: AirShape = DEFAULT_
         DEVICE_DEPTH_FLOOR,
         preExposedWgsl('cloudTrace.sky.w'),
         CLOUD_RAY_WGSL,
+        ...(key.faces ? [CLOUD_FACE_VIEW] : []),
         HAZE_READ_WGSL,
         SEPARATED_READ_WGSL,
         blueNoiseWgsl(G, B.blueNoise),

@@ -54,11 +54,12 @@ test("a session's own loop: the frame waits for its pools' code, neither stepped
     canvas,
     options: { width: 4, height: 4, pixelRatio: 1 },
     ownedControls: [],
-    state: { disposed: false },
+    state: { disposed: false, drawing: true },
     frameWaits: () => frameWaits(held),
     engine: {
       holdsFrame: () => false,
       skipsFrame: () => false,
+      drawsApart: () => false,
     },
     // As the host runtime answers (`sessionRuntime.ts`): the frame that waited draws on arrival.
     pendingFrame: async () => !!(await frameWaits(held)?.then(() => true)),

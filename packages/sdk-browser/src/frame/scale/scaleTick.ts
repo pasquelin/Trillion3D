@@ -34,9 +34,14 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   }
   refresh.tick(now)
   const period = refresh.display
+  // The display's own refresh where the browser gives the page fewer ticks: an image put on the
+  // canvas at a tick is shown at it (`../framePace.ts` `vsync`).
+  cap.pace.vsync = refresh.vsync
   if (moved || (refresh.settled && !samePeriod(period, w.at))) {
+    // Measured, from a refresh measured before on this display: the costs follow it.
+    const followed = refresh.settled && Number.isFinite(w.at)
     w.at = refresh.settled ? period : Number.NaN
-    resetFrameCap(cap, period)
+    resetFrameCap(cap, period, followed)
     forgetHistory(w)
   }
   const gpu = timed && w.images - w.timedAt < HISTORY
@@ -67,7 +72,8 @@ function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean
 /**
  * The GPU busy time of an image drawn at `scale`, `gpuMs`, null where the timer read none, and the
  * time of its visibility passes, `edgeMs`, and of its shadow raster's, `vsmMs` (`NO_TIMING` where
- * none): a cost of the pace's, whatever the scale (`paceCost`), and one frame of the history, then
+ * none): a cost of the pace's, whatever the scale, its paced frames' or the loop's on time as the
+ * image was drawn (`drawnPaced`, `paceCost`), and one frame of the history, then
  * the fractions refreshed (`dynamicResolution.ts`). An image not drawn at the controller's scale
  * (`steered`), or of a scale that is fixed or a timer silent, is recorded by none. The budget is the
  * page's (`dynamicResolutionFrameTimeBudgetMs`), the frame cap's interval where it names none, less
@@ -80,13 +86,15 @@ export function observeFrame(
   steered: boolean,
   edgeMs: number,
   vsmMs: number,
+  drawnPaced?: boolean,
 ) {
   const { w, refresh, cap } = p
   if (gpuMs === null) return
   w.timedAt = w.images
   // An image drawn above the least scale the dynamic resolution could still lower is no cost of
   // the pace's (`paceDrawn`): read a frame or two late, it would be filed after the pace begins.
-  if (!(w.bounds.auto && scale > w.bounds.min)) paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
+  if (!(w.bounds.auto && scale > w.bounds.min))
+    paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs, drawnPaced)
   if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
   const {

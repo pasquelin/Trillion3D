@@ -28,15 +28,15 @@ import {
   webgpuMaterialClassRefusal,
 } from '../../frame/io/refreshMaterials.ts'
 
-/** A source of one triangle wearing `surface`, drawn by `count` live rows, at mesh rank 7. */
-export function rowSource(surface: PageSurface, count = 1) {
+/** A source of one triangle wearing `surface`, drawn by `count` live rows, at mesh rank `mesh`. */
+export function rowSource(surface: PageSurface, count = 1, mesh = 7) {
   const rows = createPlacementRows(count)
   for (let row = 0; row < count; row++) {
     rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, row, 0, 0, 1], row * 16)
     rows.live[row] = 1
   }
   return drawSourceOf(G.mesh(triangleGeometry(), surface), {
-    meshes: 7,
+    meshes: mesh,
     primitives: 0,
     placements: rows,
   })
@@ -115,8 +115,13 @@ export const still = (rt: WebgpuPagesRuntime) =>
   !pendingClassMoves(rt)?.size && !rt.growth?.roots.length && !rt.growth?.copies.length
 
 /** A session on the quad's scene emptied — no node, no primitive, no draw —, its page index ready
- *  for the page a source brings. `options`, the session's; `device`, its mock's. */
-export const emptySession = (options: Partial<EngineContext> = {}, device?: FakeDeviceOptions) =>
+ *  for the page a source brings: `held`, of one triangle, and those of `pages`. `options`, the
+ *  session's; `device`, its mock's. */
+export const emptySession = (
+  options: Partial<EngineContext> = {},
+  device?: FakeDeviceOptions,
+  pages: Readonly<Record<string, Uint32Array>> = {},
+) =>
   drawnQuad(
     { maxResidentPages: 64, ...options },
     {
@@ -124,7 +129,7 @@ export const emptySession = (options: Partial<EngineContext> = {}, device?: Fake
       source: new Group(),
       pages: [],
       metadata: { ...QUAD_MANIFEST, primitives: [] },
-      indices: new Map([['held', new Uint32Array([0, 1, 2])]]),
+      indices: new Map([['held', new Uint32Array([0, 1, 2])], ...Object.entries(pages)]),
       associations: new Map(),
       draws: [],
     } as unknown as ReturnType<typeof quadScene>,

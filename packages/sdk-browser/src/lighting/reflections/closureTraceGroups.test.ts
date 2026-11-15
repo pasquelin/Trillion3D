@@ -36,6 +36,7 @@ const traceInputs = (extra: object = {}) =>
     field: deep,
     hit: deep,
     vectors: view('vectors'),
+    layerMotion: view('layer motion'),
     blue: view('blue'),
   }) as unknown as TraceInputs
 
@@ -108,4 +109,43 @@ test('the front surface resolves into pixels of its own once it reflects, so the
   assert.equal(entryOf(after.front.temporal[0]!, B.temporalIn), reflection.front.views.resolved)
   assert.equal(entryOf(after.opaque.resolve[0]!, B.resolvedOut), reflection.resolvedView)
   assert.equal(entryOf(after.opaque.temporal[0]!, B.temporalIn), reflection.resolvedView)
+})
+
+test('each parity’s classification binds the marks of the empty tiles of its own history and those of the resolved pixels, each surface its own (#1598)', () => {
+  const { device } = fakeDevice()
+  const reflection = createScreenReflection(device, 16, 8, false)
+  const layouts = traceLayouts(descriptors, false, 'r32uint')
+  const groups = traceGroups(
+    joined(reflection, { device: descriptors }),
+    {},
+    layouts,
+    traceInputs(),
+  )
+  const marks = reflection.grids.emptyMarks(reflection.resolvedView)
+  for (const parity of [0, 1]) {
+    const classify = groups.opaque.classify[parity]!
+    assert.equal(entryOf(classify, B.emptyResolved), marks.resolved)
+    assert.equal(entryOf(classify, B.emptyHistory), marks.history[parity], `parity ${parity}`)
+  }
+  const front = reflection.front.grids.emptyMarks(reflection.resolvedView)
+  assert.equal(entryOf(groups.front.classify[1]!, B.emptyHistory), front.history[1])
+  assert.notEqual(front.texture, marks.texture, 'the front surface’s own')
+})
+
+test('both surfaces’ accumulations bind the layers’ motion at either parity, the front one telling its stillness by it pixel by pixel; another target makes the groups again (#1598)', () => {
+  const { device } = fakeDevice()
+  const reflection = createScreenReflection(device, 16, 8, false)
+  const layouts = traceLayouts(descriptors, false, 'r32uint')
+  const inputs = traceInputs()
+  const resources = () => joined(reflection, { device: descriptors })
+  const groups = traceGroups(resources(), {}, layouts, inputs)
+  for (const surface of [groups.front, groups.opaque])
+    for (const parity of [0, 1])
+      assert.equal(entryOf(surface.temporal[parity]!, B.layerMotion), inputs.layerMotion)
+  const resolve = entryOf(groups.front.resolve[0]!, B.layerMotion)
+  assert.equal(resolve, undefined, 'the accumulation’s alone')
+  inputs.layerMotion = view('another layer motion')
+  const again = traceGroups(resources(), {}, layouts, inputs)
+  assert.notEqual(again, groups)
+  assert.equal(entryOf(again.front.temporal[0]!, B.layerMotion), inputs.layerMotion)
 })

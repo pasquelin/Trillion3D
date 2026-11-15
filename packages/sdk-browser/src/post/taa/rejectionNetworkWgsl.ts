@@ -5,8 +5,8 @@ import type { Wave } from './waveOps.ts'
 
 /** The side of the square of render texels a workgroup of the shading rejection works on, in its
  *  workgroup memory, and the texels of it each side that are only read — its operators' results
- *  there are wrong, the tile's neighbourhood wrapping around — so a workgroup writes the inner
- *  `REJECT_SHADING_STRIDE` square. */
+ *  there are cut, the tile's neighbourhood held at its edge (`networkOf`) — so a workgroup writes the
+ *  inner `REJECT_SHADING_STRIDE` square. */
 export const REJECT_SHADING_TILE = 32
 export const REJECT_SHADING_OVERSCAN = 3
 export const REJECT_SHADING_STRIDE = REJECT_SHADING_TILE - 2 * REJECT_SHADING_OVERSCAN
@@ -166,8 +166,9 @@ ${values.map(store).join('\n')}
 /** The network's tile in workgroup memory, the cells every width reads. */
 const networkTileText = (p: Precision) => `
 var<workgroup> network:array<${p.V4},${slotsOf(p) * SLOT_CELLS}>;
-fn networkAt(x:i32,y:i32,s:u32)->u32{return s*${SLOT_CELLS}u+u32((y&${REJECT_SHADING_TILE - 1})*${REJECT_SHADING_TILE}+(x&${REJECT_SHADING_TILE - 1}));}
-/** The cell \`dx\` texels across and \`dy\` rows down from the lane's first, in slot \`s\`. */
+fn networkAt(x:i32,y:i32,s:u32)->u32{return s*${SLOT_CELLS}u+u32(clamp(y,0,${REJECT_SHADING_TILE - 1})*${REJECT_SHADING_TILE}+clamp(x,0,${REJECT_SHADING_TILE - 1}));}
+/** The cell \`dx\` texels across and \`dy\` rows down from the lane's first, in slot \`s\`: past the
+ *  tile's edge, the edge's. */
 fn cell(dx:i32,dy:i32,s:u32)->${p.V4}{return network[networkAt(laneX+dx,laneRow+dy,s)];}`
 
 /** The exchanges and the reads of the width `n` over the tile in workgroup memory. */
@@ -200,9 +201,10 @@ const edgeCells = (rows: LaneRows) => 2 * edgeGroups(rows) * REJECT_SHADING_TILE
 /**
  * The wave network's tile: a subgroup is a row of the tile's lanes, so a column across is the
  * neighbouring lane's, which the lane takes from it by a shuffle (`across`, in the value's own type,
- * with no widening conversion), the lane at the tile's edge wrapping to its other side as the
- * workgroup memory's reads do; only the first and last row of each subgroup's rows go through workgroup
- * memory (`share`, `above`, `below`), the rows the subgroups above and below read. Two exchanges
+ * with no widening conversion), the lane at the tile's edge reading its own column as the workgroup
+ * memory's reads do; only the first and last row of each subgroup's rows go through workgroup
+ * memory (`share`, `above`, `below`), the rows the subgroups above and below read — the first and
+ * the last subgroup reading their own past the tile's edge. Two exchanges
  * alternate (`sharePhase`): an exchange writes the half the one before last was read from, and
  * every lane read that one before it reached the last exchange's barrier, so one barrier an
  * exchange is enough. A `share2` stores two values' rows, a slot each, in the one exchange.
@@ -210,9 +212,9 @@ const edgeCells = (rows: LaneRows) => 2 * edgeGroups(rows) * REJECT_SHADING_TILE
 const waveTileText = (rows: LaneRows, p: Precision) => `
 var<workgroup> network:array<${p.V4},${2 * slotsOf(p) * edgeCells(rows)}>;
 var<private> sharePhase:u32;
-/** The shared first (\`bottom\` 0) or last row of the rows of subgroup \`group\`, at column \`x\`, in
- *  slot \`s\` of the half of the current exchange. */
-fn edgeAt(group:i32,bottom:i32,x:i32,s:u32)->u32{return (sharePhase*${slotsOf(p)}u+s)*${edgeCells(rows)}u+u32(((group&${edgeGroups(rows) - 1})*2+bottom)*${REJECT_SHADING_TILE}+(x&${REJECT_SHADING_TILE - 1}));}`
+/** The shared first (\`bottom\` 0) or last row of the rows of subgroup \`group\`, at column \`x\` — past
+ *  the tile's edge, the edge's —, in slot \`s\` of the half of the current exchange. */
+fn edgeAt(group:i32,bottom:i32,x:i32,s:u32)->u32{return (sharePhase*${slotsOf(p)}u+s)*${edgeCells(rows)}u+u32(((group&${edgeGroups(rows) - 1})*2+bottom)*${REJECT_SHADING_TILE}+clamp(x,0,${REJECT_SHADING_TILE - 1}));}`
 
 /** The exchanges and the reads of the width `n` over the wave network's edge rows. */
 const widthWaveText = (rows: LaneRows, p: Precision, n: Channels) => {
@@ -226,11 +228,11 @@ const widthWaveText = (rows: LaneRows, p: Precision, n: Channels) => {
  network[edgeAt(laneRow/${rows},1,laneX,${s}u)]=${toCell(p, n, `${x}[${rows - 1}]`)};`,
     'workgroupBarrier();',
   )}
-fn above${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, `network[edgeAt(laneRow/${rows}-1,1,laneX+dx,s)]`)};}
-fn below${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, `network[edgeAt(laneRow/${rows}+1,0,laneX+dx,s)]`)};}
+fn above${w}(dx:i32,s:u32)->${T}{let g=laneRow/${rows};return ${fromCell(n, `network[select(edgeAt(g-1,1,laneX+dx,s),edgeAt(g,0,laneX+dx,s),g==0)]`)};}
+fn below${w}(dx:i32,s:u32)->${T}{let g=laneRow/${rows};return ${fromCell(n, `network[select(edgeAt(g+1,0,laneX+dx,s),edgeAt(g,1,laneX+dx,s),g==${edgeGroups(rows) - 1})]`)};}
 fn across${w}(v:Px${w},dx:i32,s:u32)->Px${w}{
  var o:Px${w};
- let source=u32((laneX+dx)&${REJECT_SHADING_TILE - 1});
+ let source=u32(clamp(laneX+dx,0,${REJECT_SHADING_TILE - 1}));
  for(var r=0;r<${rows};r++){o[r]=subgroupShuffle(v[r],source);}
  return o;
 }`
@@ -501,9 +503,16 @@ const waveDirectives = ({ pinned }: Wave) =>
  * accumulators of the four texels and dropped — a cell of the 6 rows × 3 columns their
  * neighbourhoods cover is read once, not once for each texel that reads it, and no more than a
  * column is live at a time —: the column above and below first, then across, as a separable
- * convolution. Past the tile's edge the neighbourhood wraps around to its other side, so a value
- * `n` operators deep is exact only `n` texels in from the edge — the texels the workgroup only
- * reads (`REJECT_SHADING_OVERSCAN`) absorb that error.
+ * convolution. Past the tile's edge a texel reads the tile's edge, as the load reads the screen's
+ * (`pixel`, `rejectionWgsl.ts`): a value `n` operators deep is exact only `n` texels in from the
+ * edge, and nearer it is the value of a neighbourhood cut at the edge — never one of the tile's
+ * other side, 26 texels away. The texels the workgroup only reads (`REJECT_SHADING_OVERSCAN`) take
+ * the first three texels of that cut, not all of it: the chain reads six deep, ten with the flicker
+ * measure, so the written texels three to five in from the edge (three to nine) read a neighbourhood
+ * cut at it — 276 of the 676 a workgroup writes (532 with the flicker measure). How far that moves
+ * their rejection against the same rejection run untiled, `rejectionSeams.test.ts` prints; a margin
+ * of the chain's reach would make them exact at 69 % more workgroups (four to seven times as many
+ * with the flicker measure).
  * - `minMax3x3`, `min3x3`, `max3x3`; `boxAndPlus3x3`, the box and the one over the texel and its
  *   four nearest, from one share;
  * - `weightedSum3x3` — the column weights `w` (above, own, below), then the row's `h` —, `blur3x3`,

@@ -31,8 +31,14 @@ transparents.
 
 Single-term views (`lightView`, `LIT_VIEWS` in `visibility/shader/shadeMode.ts`) draw only the passes
 giving that term: reflection (1) and bounced irradiance (4, `BOUNCE_LIGHT_VIEW`, `lightingView`
-`'bounce'`): indirect pass; lighting on a white surface (3): three passes; shadows (2): a local-lights
-pass showing the share shadows let through.
+`'bounce'`): indirect pass; lighting on a grey of 0.3, no metal, no specular (3): three passes; shadows
+(2): a local-lights pass showing the share shadows let through; indirect diffuse on a grey of 0.18 (5):
+the indirect pass's own variant. The surface and shadow rules are one block every lit program calls
+(`LIT_VIEW_WGSL`, `lighting/direct/litViewWgsl.ts`). Translucent layers read the same view
+(`BlendView.lightView`) and show the same term at their coverage, no emission, no fog: blend layers
+(`blendViewLight`), transmissive layers (`thinViewAdd`; lighting view: no Fresnel, tint and coverage kept),
+water (its view section; reflection still added by its composite). View 4 and a shadow catcher outside
+view 2 draw nothing.
 
 ## Light grid and shadows
 
@@ -106,7 +112,7 @@ the shadow itself.
   specular): pixel occlusion `ao` where the light has no shadow bits, its shadow where it has some;
   mesh hair none.
   - Transmission shadow weighs transmitted terms (thin back, skin, subsurface, profile, hair tint,
-  soft diffuse, eye diffuse): the shadow, 1 where the light has none.
+    soft diffuse, eye diffuse): the shadow, 1 where the light has none.
 - The shadow alone is the thickness a profile's optical depth and a subsurface colour read.
 - Contact shadow multiplies the first two.
 

@@ -44,7 +44,7 @@ function recordOf(owner: ClusterRoot<PageRec>, capacities: Capacities) {
  * is.
  */
 export function deformsAny(roots: readonly ClusterRoot<PageRec>[]) {
-  const capacities: Capacities = new Map()
+  const capacities: Capacities = new WeakMap()
   const rowsAnimate = createRowsAnimate(),
     playable = createRootTracks()
   return roots.some(
@@ -57,6 +57,10 @@ export function deformsAny(roots: readonly ClusterRoot<PageRec>[]) {
 
 /** What a session's deformation keeps by rank (`createSessionDeformation`). */
 type Held = {
+  /** The capacity measured for the rows its roots stand on, by the rows, weakly
+   *  (`placementDeformation`): rows no root of the session stands on any more — their last let go
+   *  by the compaction that packs the ranks without it (`renumberSession`), or replaced by a
+   *  growth — take theirs with them. */
   capacities: Capacities
   frame: ReturnType<typeof createDeformationFrame>
   tracks: ReturnType<typeof createBankTracks>
@@ -97,6 +101,35 @@ function rebindWorlds(
   rekeyRebound(byWorld, rebound, (rank, world) => frame.rebind(rankEntry[rank], world))
 }
 
+/** A session's deformation holding no root yet: its frame of records, its banks' tracks. */
+function createHeld(): Held {
+  const frame = createDeformationFrame()
+  return {
+    ...{ capacities: new WeakMap(), frame, tracks: createBankTracks(frame) },
+    ...{ rankEntry: [], recordRanks: [], byWorld: new Map() },
+  }
+}
+
+/** What the rows of the root at `rank` carry (`rowWord`), the block lying from float `base` of the
+ *  pool: one plus the first float of the record they read, the track's or the root's own. */
+function wordOfRank({ frame, tracks, rankEntry }: Held, base: number, rank: number) {
+  const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
+  return at ? base + at : 0
+}
+
+/** Where the vertices of the root at `rank` lie (`frame.posedBox`), into `out` at `o`: none for a
+ *  root whose rows read a bank's track or nothing, nor for one the session holds no record of. */
+function posedBoxOfRank(
+  { frame, tracks, rankEntry }: Held,
+  rank: number,
+  out: Float32Array,
+  o: number,
+) {
+  const entry = rankEntry[rank] ?? -1,
+    named = tracks.named(rank)
+  return entry >= 0 && (named === undefined || named === entry) && frame.posedBox(entry, out, o)
+}
+
 /** The root at `rank` parked for good by a class move, or drawn again (`ClusterRoot.retired`):
  *  its own record written by no frame meanwhile, and cold the frame it is drawn again
  *  (`frame.rest`); a root that can play a bank's track played by no frame meanwhile, and its
@@ -105,12 +138,6 @@ function restRank({ frame, rankEntry, tracks }: Held, rank: number, retired: boo
   const entry = rankEntry[rank]
   if (entry !== undefined) frame.rest(entry, retired)
   tracks.rest(rank, retired)
-}
-
-/** What the rows of root `rank` carry (`rowWord`), the block lying from pool float `base`. */
-function wordOfRank({ frame, tracks, rankEntry }: Held, base: number, rank: number) {
-  const at = frame.bases[tracks.named(rank) ?? rankEntry[rank]] ?? 0
-  return at ? base + at : 0
 }
 
 /**
@@ -156,19 +183,17 @@ function renumberSession(held: Held, roots: readonly ClusterRoot<PageRec>[], ran
  * while it animates and none while it rests. Roots joining the session later take records behind
  * the others' (`append`), at the rank the cut gives them, the tracks of the banks they name before
  * theirs: a root's rank names its own record through `entryOf`, the word its rows carry through
- * `rowWord`, a transparent item's world through `wordOfWorld`. A root playing a bank's tracks
+ * `rowWord`, a transparent item's world through `wordOfWorld`, and that item's root's rank through
+ * `rankOfWorld`. A root playing a bank's tracks
  * alone — no source of its rows moving it (`createRowsAnimate`) — takes no record of its own.
  */
 export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] = []) {
   let base = 0
-  const frame = createDeformationFrame()
-  const held: Held = {
-    ...{ capacities: new Map(), frame, tracks: createBankTracks(frame) },
-    ...{ rankEntry: [], recordRanks: [], byWorld: new Map() },
-  }
-  const { tracks, rankEntry, byWorld } = held
+  const held = createHeld()
+  const { frame, tracks, rankEntry, byWorld } = held
   const append = (added: readonly ClusterRoot<PageRec>[]) => appendRoots(held, added)
   append(roots)
+  /** What the rows of root `rank` carry (`rowWord`). */
   const wordOf = (rank: number) => wordOfRank(held, base, rank)
   return {
     frame,
@@ -183,6 +208,10 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     /** The roots with a record of their own, increasing. */ recordRanks: held.recordRanks,
     /** The record of the root at `rank`, -1 for a rank the session holds none of. */
     entryOf: (rank: number) => rankEntry[rank] ?? -1,
+    /** Where the vertices of the root at `rank` lie this frame and the last, in its palette's
+     *  space (`frame.posedBox`), into `out` at `o`: none for a root whose rows read a bank's track
+     *  or nothing, the track's palette the GPU's, nor for one the session holds no record of. */
+    posedBoxOf: (rank: number, out: Float32Array, o = 0) => posedBoxOfRank(held, rank, out, o),
     /** The root at `rank` parked for good by a class move, or drawn again (`restRank`). */
     retire: (rank: number, retired: boolean) => restRank(held, rank, retired),
     /** The records at the ranks a compaction keeps of `roots`, the roots before it
@@ -216,6 +245,10 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
       const rank = byWorld.get(world)
       return rank === undefined ? 0 : wordOf(rank)
     },
+    /** The rank of the root placed by `world` — its placement's in the cut's worlds and in the poses the
+     *  last drawn frame drew (`../geometry/dag/previousPoses.ts`) —, `none` where no root is: a
+     *  transparent item's, which the layers' motion takes its step at (`../blend/layerMotionWgsl.ts`). */
+    rankOfWorld: (world: object, none: number) => byWorld.get(world) ?? none,
   }
 }
 

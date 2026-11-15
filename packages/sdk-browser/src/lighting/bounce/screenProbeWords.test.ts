@@ -6,35 +6,51 @@ import { SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 
-test('the frames byte keeps the fast update and the frames as it packs them, and only none is none', () => {
+test('the frames word keeps the light’s frames, the fast update and the occlusion’s frames as it packs them, each apart, and only none is none', () => {
   const longest = 10
   const frames = shaderRun<{
-    spFramesOf: (frames: number, fast: number) => number
+    spFramesOf: (frames: number, fast: number, occlusion: number) => number
     spFramesHeld: (code: number) => number
     spFastHeld: (code: number) => number
-  }>(wgslModule(spHistory(9, 10, 8)), ['spFramesOf', 'spFramesHeld', 'spFastHeld'], {
-    sp: { counts: [longest, 0, 0, 0] },
-  })
+    spOcclusionFramesHeld: (code: number) => number
+  }>(
+    wgslModule(spHistory(9, 10, 8)),
+    ['spFramesOf', 'spFramesHeld', 'spFastHeld', 'spOcclusionFramesHeld'],
+    { sp: { counts: [longest, 0, 0, 0] } },
+  )
   for (const held of [0, 1, 4, 9.5, 10]) {
-    const code = frames.spFramesOf(held, 0)
-    assert.ok(code < 256, 'one byte')
+    const code = frames.spFramesOf(held, 0, 0)
+    assert.ok(code < 16, 'four bits')
     assert.ok(Math.abs(frames.spFramesHeld(code) - held) <= longest / 30 + 1e-9, `${held} frames`)
     assert.equal(frames.spFastHeld(code), 0)
+    assert.equal(frames.spOcclusionFramesHeld(code), 0)
+    const occluded = frames.spFramesOf(0, 0, held)
+    assert.ok(occluded < 4096, 'twelve bits')
+    assert.ok(
+      Math.abs(frames.spOcclusionFramesHeld(occluded) - held) <= longest / 30 + 1e-9,
+      `${held} frames of occlusion`,
+    )
+    assert.equal(frames.spFramesHeld(occluded), 0, 'the occlusion’s leave the light’s alone')
+    assert.equal(frames.spFastHeld(occluded), 0, 'and the fast update')
   }
-  assert.equal(frames.spFramesHeld(frames.spFramesOf(longest, 0)), longest, 'the most is the most')
-  assert.equal(frames.spFramesHeld(frames.spFramesOf(3 * longest, 0)), longest, 'held to it')
   assert.equal(
-    frames.spFastHeld(frames.spFramesOf(5, 0.001)),
+    frames.spFramesHeld(frames.spFramesOf(longest, 0, 0)),
+    longest,
+    'the most is the most',
+  )
+  assert.equal(frames.spFramesHeld(frames.spFramesOf(3 * longest, 0, 0)), longest, 'held to it')
+  assert.equal(frames.spOcclusionFramesHeld(frames.spFramesOf(0, 0, 3 * longest)), longest)
+  assert.equal(
+    frames.spFastHeld(frames.spFramesOf(5, 0.001, 0)),
     1 / 15,
     'a fast update, however small, is one',
   )
-  assert.equal(frames.spFastHeld(frames.spFramesOf(5, 0.9)), 14 / 15)
-  assert.equal(frames.spFastHeld(frames.spFramesOf(5, 2)), 1, 'held to one')
-  assert.equal(
-    frames.spFramesHeld(frames.spFramesOf(5, 1)),
-    frames.spFramesHeld(frames.spFramesOf(5, 0)),
-    'the fast update leaves the frames alone',
-  )
+  assert.equal(frames.spFastHeld(frames.spFramesOf(5, 0.9, 0)), 14 / 15)
+  assert.equal(frames.spFastHeld(frames.spFramesOf(5, 2, 0)), 1, 'held to one')
+  const all = frames.spFramesOf(4, 1, 10)
+  assert.equal(frames.spFramesHeld(all), frames.spFramesHeld(frames.spFramesOf(4, 0, 0)))
+  assert.equal(frames.spOcclusionFramesHeld(all), longest)
+  assert.equal(frames.spFastHeld(all), 1, 'the fast update leaves both counts alone')
   const fifteen = shaderRun<typeof frames>(
     wgslModule(spHistory(9, 10, 8)),
     ['spFramesOf', 'spFramesHeld'],
@@ -43,7 +59,7 @@ test('the frames byte keeps the fast update and the frames as it packs them, and
     },
   )
   assert.equal(
-    fifteen.spFramesHeld(fifteen.spFramesOf(14, 0)),
+    fifteen.spFramesHeld(fifteen.spFramesOf(14, 0, 0)),
     14,
     'fourteen of fifteen stay fourteen',
   )
@@ -55,9 +71,9 @@ test('the frames byte keeps the fast update and the frames as it packs them, and
       sp: { counts: [40, 0, 0, 0] },
     },
   )
-  assert.equal(wide.spFramesHeld(wide.spFramesOf(14, 0)), 14)
-  assert.equal(wide.spFramesHeld(wide.spFramesOf(15, 0)), 40, 'fifteen frames code the most')
-  assert.equal(wide.spFramesHeld(wide.spFramesOf(40, 0)), 40)
+  assert.equal(wide.spFramesHeld(wide.spFramesOf(14, 0, 0)), 14)
+  assert.equal(wide.spFramesHeld(wide.spFramesOf(15, 0, 0)), 40, 'fifteen frames code the most')
+  assert.equal(wide.spFramesHeld(wide.spFramesOf(40, 0, 0)), 40)
 })
 
 test('the shading word keeps the normal in 10-10-10 bits and whether the pixel has backface diffuse light in the two above, and its depth is a texture of its own, as the float it is', () => {

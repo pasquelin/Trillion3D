@@ -45,11 +45,12 @@ test('a tiled pass reads its span at every stage: the tile and its rings, over i
   // 16×16 texels: 26² slots of four, 20² of one, 16² of one (the translucency's share, which read
   // the colour and the translucency target on the tile, is the weight relaxation's pass now).
   assert.equal(P.thin.perTexel, (26 * 26 * 4 + 20 * 20 + 16 * 16) / 256)
-  // The shading rejection reads each texel of its 32×32 tile once and writes the inner 26×26: ten
-  // fetches a render texel, fourteen a 2×2 (a gather of the words, four colours, a tap of the
-  // translucency, a gather of the depths), a grid texel each.
-  assert.equal(P.reject.perTexel[1], (10 * 32 * 32) / (26 * 26))
-  assert.equal(P.reject.perTexel[2], (14 * 32 * 32) / (26 * 26))
+  // The shading rejection reads each texel of its 32×32 tile once and writes the inner 26×26: eleven
+  // fetches a render texel, eighteen a 2×2 (a gather of the words, four colours, a tap of the
+  // translucency, a gather of the depths, the colour history where each of its four texels sampled),
+  // a grid texel each.
+  assert.equal(P.reject.perTexel[1], (11 * 32 * 32) / (26 * 26))
+  assert.equal(P.reject.perTexel[2], (18 * 32 * 32) / (26 * 26))
   // The flicker measure, the first stage of its entry, takes the word, the colour and the
   // translucency from the rejection's loads and reads of each texel of the tile once more the
   // flicker luma measured before the translucency, the marks and its history at the point the
@@ -64,17 +65,18 @@ test('the analysis scales with the render texels a display pixel holds, the upda
     half = countTaaFetches(0.5)
   assert.equal(full.analysis, half.analysis)
   // The finest level: a history of four pixels a display pixel, each reading its vector, rejection
-  // (a bilinear tap of the grid and its bits), reprojection word and anti-aliaser's offset, the
-  // field's four and ten history taps (the five kernel colours are words of the scene colour's
-  // buffer since it left the textures), then the resolve's sixteen colours (no share since the
-  // as-is pixels are composed after the temporal pass).
-  assert.equal(full.resolve, (5 + 4 + 10) * 4 + 16)
+  // (a bilinear tap of the grid, its bits and a gather of the four the tap blends) and
+  // anti-aliaser's offset, the field's boundary and jacobian — on a flat surface it sends the pixel
+  // to its own texel, whose rejection is read once — and ten history taps (the five kernel colours
+  // and the reprojection word are words of the scene colour's buffer), then the resolve's sixteen
+  // colours (no share since the as-is pixels are composed after the temporal pass).
+  assert.equal(full.resolve, (5 + 2 + 10) * 4 + 16)
   assert.equal(half.perDisplayPixel, half.analysis / 4 + full.resolve)
   // A level at the display's size resolves nothing, and without the field reads none of its words.
   assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 15, 'five, ten taps')
-  assert.equal(countTaaFetches(1, { kept: false }).resolve, (5 + 4) * 4 + 16)
-  // On the render texels the grid's rejection is the texel's: one fetch less, one less on the field.
-  assert.equal(countTaaFetches(1, { thin: true }).resolve, (4 + 3 + 10) * 4 + 16)
+  assert.equal(countTaaFetches(1, { kept: false }).resolve, (5 + 2) * 4 + 16)
+  // On the render texels the grid's rejection is the texel's: two fetches less.
+  assert.equal(countTaaFetches(1, { thin: true }).resolve, (3 + 2 + 10) * 4 + 16)
   assert.equal(
     countTaaFetches(1, { level: 'low', kept: false }).resolve,
     5,
@@ -114,7 +116,7 @@ test('a level leaves out what it does not run', () => {
   const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9)
   // Without the flicker measure, nor its luma measured before the translucency.
   // The shading rejection's rows a grid texel each, four render texels.
-  near(medium, max - P.reject.flicker / 4 - P.measure.luma - P.velocity.field)
+  near(medium, max - P.reject.flicker / 4 - P.measure.luma)
   near(
     countTaaFetches(1, { level: 'low' }).analysis,
     medium - P.antiAlias.perTexel - P.guide.perTexel - P.reject.resurrection / 4,

@@ -126,8 +126,16 @@ test('a play merged from a run file older than the held and programs counts prin
     heldEmpty: [undefined, { pipelines: 2 }],
     programsAsked: [undefined, ['a']],
   } as unknown as Segment
-  const cells = row(reportText(report([merged])), 'merged')
-  assert.deepEqual(cells.slice(-2), ['? · 2 (pipelines 2)', '? · 1'])
+  const text = reportText(report([merged]))
+  // Read by the columns' names: a column added to the table moves none of them.
+  const header = row(text, 'segment')
+  const cells = row(text, 'merged')
+  const cell = (name: string) => cells[header.findIndex((column) => column.startsWith(name))]
+  assert.deepEqual(
+    [cell('held empty'), cell('programs asked'), cell('scene drawn')],
+    ['? · 2 (pipelines 2)', '? · 1', '—'],
+    'and no census, which a run file older than it holds none of',
+  )
   assert.equal(
     segmentDetail(merged).find((line) => line.startsWith('Programs asked')),
     'Programs asked (first play): not recorded.',

@@ -6,19 +6,21 @@
 
 use crate::attributes::UV_FLAGS;
 use crate::bits::grid::PageGrid;
-use crate::encode::deformation::{Deformation, MorphTarget};
+use crate::encode::deformation::{Deformation, MorphTarget, UnknownJoints};
 use crate::encode::{encode_deformed, Attribute};
 use crate::wasm::held::hold;
 use crate::wasm::math::{view, view_mut};
 use crate::{Header, FLAG_COLOR, FLAG_NORMAL};
 
 /// Words of a request block. Offsets are bytes in linear memory, 0 for an absent array.
-pub const REQUEST_WORDS: usize = 21;
+pub const REQUEST_WORDS: usize = 22;
 /// The request's words: `indices` (`index_count` words), `positions` (`vertex_count` × 3 floats),
 /// the optional `normals` (× 3), `uv0` to `uv7` (× 2), `colors` (× `color_width`, 3 or 4); the
 /// position precision of the grid (signed: the step is `2^-precision` centimetre), which a cut
 /// takes from `grid.rs`; the skin's `joints` (words) and `weights` (floats), `influences` each per
-/// vertex; the morph `targets`, a table of two offsets (position, normal) each over every vertex.
+/// vertex; the morph `targets`, a table of two offsets (position, normal) each over every vertex;
+/// the joints of the skin the triangles are drawn through plus one, 0 where none is known, past
+/// which a weight is left out (`Deformation::leave_unknown_joints`, `Request::unknown`).
 pub mod request {
     pub const INDICES: usize = 0;
     pub const INDEX_COUNT: usize = 1;
@@ -41,6 +43,22 @@ pub mod request {
     pub const UV5: usize = 18;
     pub const UV6: usize = 19;
     pub const UV7: usize = 20;
+    pub const SKIN_JOINTS: usize = 21;
+}
+
+/// The words of the request block this module reads (`REQUEST_WORDS`), which the loader compares
+/// with the block it writes when the engine is made (`sdk-browser/src/geometry/decode/
+/// batchState.ts`, `contracted`): a module of another layout is refused by name once.
+#[no_mangle]
+pub extern "C" fn request_words() -> u32 {
+    REQUEST_WORDS as u32
+}
+
+/// The geometry page format this module writes and checks (`VERSION`), compared as
+/// `request_words` is: a module of another format would refuse every cooked page it is handed.
+#[no_mangle]
+pub extern "C" fn page_version() -> u32 {
+    crate::VERSION
 }
 
 /// Words of the block `encode_page` and the decoder's `page_check` (`decode.rs`) answer in.
@@ -69,14 +87,16 @@ pub mod meta {
 }
 
 /// A request block read (`request`): its triangles, its positions, the attributes it carries, its
-/// skin and morph targets, and the position precision of its grid. The run-time cut reads its
-/// triangles the same way (`trillion3d-geometry`, `runtime_cut`).
+/// skin and morph targets, the position precision of its grid, and the weights left out of its skin
+/// on joints the skin does not have (`unknown`), which the run-time cut tells. The run-time cut
+/// reads its triangles the same way (`trillion3d-geometry`, `runtime_cut`).
 pub struct Request<'a> {
     pub indices: &'a [u32],
     pub positions: &'a [f32],
     pub attributes: Vec<Attribute>,
     pub deformation: Deformation,
     pub precision: i32,
+    pub unknown: Option<UnknownJoints>,
 }
 
 /// The request block at `request`.
@@ -141,12 +161,15 @@ pub unsafe fn read_request<'a>(request: u32) -> Request<'a> {
             });
         }
     }
+    let skin = r[request::SKIN_JOINTS].checked_sub(1);
+    let unknown = skin.and_then(|joints| deformation.leave_unknown_joints(joints as usize));
     Request {
         indices,
         positions,
         attributes,
         deformation,
         precision: r[request::POSITION_PRECISION] as i32,
+        unknown,
     }
 }
 
@@ -164,6 +187,7 @@ pub unsafe extern "C" fn encode_page(request: u32, meta: u32) -> u32 {
         attributes,
         deformation,
         precision,
+        ..
     } = read_request(request);
     let carried: Vec<&Attribute> = attributes.iter().collect();
     match encode_deformed(

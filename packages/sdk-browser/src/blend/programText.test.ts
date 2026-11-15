@@ -41,7 +41,15 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // Retaken (with the module) when the lobe extension came to hold the coat normal's second scale per
 // frame (`PhysicalInfo.coatNormalScale`, three scales, the graph's law zero in `physicalAt`): the
 // text changed there and nowhere else, the old digests coming back with those edits undone.
-const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d'
+// Retaken when the fourth flat word came to carry, in a program that does not sort its layers per
+// pixel, the rank of the item the vertex belongs to (`ITEM_WORD`, `out.words.w`), which the layers'
+// motion stage reads its item's motion at (13951859de): the interpolants' `words` four wide in
+// every program, the paint order's word in the one that sorts.
+// Retaken (#1598) when the fourth flat word no longer carried the item's rank, the layers' motion
+// read at its placement's poses by a stage of its own (`vsMoved`, 076b5b2617), and the view gained
+// the view of the lit image every lit layer shows a term of (`BlendView.lightView`, in the word the
+// reduced pair left: the size the same, dda6d53e9f): the digest the merged head's run printed.
+const VERTEX = 'd5508938f4fdd4f3f21c4c90e778184a1c1f0623f4a83199ae05a9d7cc780f9d'
 // Retaken when the blend module took that vertex, the per-material responsiveness it writes for
 // the temporal pass where its material asks one, and the stored tangents' frame in a
 // module of its own (`tangentFrameWgsl.ts`) for the normal map and the lobes both, and then the
@@ -174,7 +182,12 @@ const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d
 // the same float through `bitcast<f32>`.
 // Retaken when a kept layer's surface became a function of its own, the single-layer water's too
 // (`blendLayerBegin`): the same operations, in the same order.
-const BLEND = '352e73a489c0183b34e81fc781c83a142baf5ce54311a3f7f6f92849e96c44aa'
+// Retaken (#1598) when that vertex came to hand the layers' motion a stage of its own (076b5b2617)
+// and a lit layer came to show the term of the view of the lit image in place of its light, by the opaque passes'
+// rules (`blendViewLight`, `blendViewSurface`, `litViewWgsl.ts`), the stage's tail laid by one function (`blendShownOut`) and the fog's
+// inscattering share a text of its own (`INSCATTER_SHARE_TEXT`): the lit image's operations the same, past one test of the view's word
+// (dda6d53e9f); the digest the merged head's run printed.
+const BLEND = '98c6f6ba5ca1da395dd4edb8c2d07a6054ac00a3c1843cd1670e940e69277c3b'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */

@@ -14,8 +14,10 @@ export const REFLECTION_CONSTANTS = {
    *  a share of the surface's depth instead (`reflectionRelativeDepthThickness`). */
   REFLECTION_THICKNESS: 4,
   /** The roughness of the top layer under which a lobe is a mirror: the resolve reconstructs it from no neighbour's ray, and
-   *  the history of a pixel traced at full resolution is lerped down to two images (`reflectionMaxFrames`), its noise left to the
-   *  temporal anti-aliasing; from it up, the history has all the images the setting gives it. */
+   *  the history of a pixel traced at full resolution is lerped down to two images (`reflectionMaxFrames`, the short law), but for
+   *  a near mirror's history read at rest from a hit whose motion is known, a still view's one texel (`temporalMostImages`); from it
+   *  up, the history has all the images the setting gives it. Under it, a history settled at rest holds more, up to the setting's for
+   *  each turn of the view's noise at a roughness of zero (`temporalRestImages`). */
   REFLECTION_MIRROR_ROUGHNESS: 0.05,
   /** The least value of a divisor of radiance and of a weight that scales it (the denoiser's tonemap, the history's clamp): 2⁻¹¹, under half
    *  a step of an 8-bit channel of a radiance of one. */
@@ -35,6 +37,10 @@ export const REFLECTION_CONSTANTS = {
    *  smooth sky — has a width near zero, against which any history moved across the whole window and
    *  counted for a quarter of its images, image after image. */
   REFLECTION_CLAMP_FLOOR: 0.1,
+  /** How near a texel's centre, in pixels of the last image, a history is read at to take that texel alone (`temporalHistory`):
+   *  1/256, past the rounding of a still view's reprojection, the change of jitter taken out, and under any motion a history's
+   *  image shows. A still view reads one texel of each history, not four. */
+  REFLECTION_STILL_READ: 1 / 256,
   /** The floor of the reflections' normalised lengths, of a sum of upsample weights and of a hit's slab: under it, the value is none. Under math's
    *  `DIVISOR_FLOOR` (1e-20) on purpose: these values can fall between the two — an axis a hair
    *  off the reflection, a neighbour's faint weight, a slab at a far depth —, where 1e-20 would
@@ -46,6 +52,9 @@ export const REFLECTION_CONSTANTS = {
   /** The half voxels of the clipmap that holds the point the screen stopped knowing a ray at, by which the march
    *  through the field begins before it: the surface expansion needs a start outside the surface. */
   REFLECTION_PULLBACK: 4,
+  /** The trace distances of the meshes' fields (`msdf.distances.y`) a ray is traced through them for a hit at most while it stands in the
+   *  field's blind band over its surface (`reflectionFieldBand`): twice the reach within which a mesh is listed near the ray's pixel. */
+  REFLECTION_MESH_BAND_MOST: 2,
   /** The metres (2 cm) by which the screen stage lengthens the distance of a ray it traced and missed: the distance a screen march
    *  reports is not reliable, so a ray that reached the longest ray stays past it and is not traced again by the scene stage, one that did
    *  not is corrected by the pull back of the march that follows (`reflectionScreenEnd`). */
@@ -57,6 +66,13 @@ export const REFLECTION_CONSTANTS = {
   /** The least angle of the cone of a ray, whatever its lobe's sampling density says. */
   REFLECTION_MIN_CONE: 0.00001,
 } as const
+
+/** The images the view's noise turns over before it repeats: the frame index modulo it (`ReflectionView.temporal.y`, `viewWrite.ts`),
+ *  which every draw of a ray's way from image to image reads — a hit's chance at the screen's border, the depth it is held to, the
+ *  march's step, the resolve's discs, the history's threshold. A mirror's history settled at rest holds the setting's images for each of
+ *  them (`temporalRestImages`, `temporalWgsl.ts`, the one program that reads it): its rays' answers, which those draws turn between,
+ *  averaged over every turn as often as the setting asks. */
+export const REFLECTION_NOISE_TURNS = 8
 
 /** The storage buffers the field's scene stage holds where it counts its rays (`reflectionStatistics`), one past WebGPU's guarantee. */
 export const REFLECTION_COUNTED_STORAGE = 9

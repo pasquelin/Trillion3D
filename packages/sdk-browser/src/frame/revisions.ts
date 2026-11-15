@@ -23,8 +23,9 @@ export interface FrameRevisions {
 /** The revisions before any change; the frame gate's moves alone write them (`../gate/gateCore.ts`). */
 export const createFrameRevisions = (): FrameRevisions => ({ scene: 1, view: 1, resources: 1 })
 
-/** A view's noise clock before its first image (`FrameHold.noise`). */
-const noiseClock = () => ({
+/** A view's noise clock before its first image (`FrameHold.noise`), and as a restart of a
+ *  deterministic session's sequences finds it again (`restartImageSequences`). */
+export const noiseClock = () => ({
   changed: true,
   lit: true,
   accumulating: false,

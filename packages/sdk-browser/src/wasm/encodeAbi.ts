@@ -4,7 +4,7 @@
 /**
  * Words of a request block. Offsets are bytes in linear memory, 0 for an absent array.
  */
-export const REQUEST_WORDS = 21
+export const REQUEST_WORDS = 22
 
 /**
  * Words of the block `encode_page` and the decoder's `page_check` (`decode.rs`) answer in.
@@ -41,6 +41,7 @@ export const REQUEST = {
   UV5: 18,
   UV6: 19,
   UV7: 20,
+  SKIN_JOINTS: 21,
 } as const
 
 /** The answer's words on success. */

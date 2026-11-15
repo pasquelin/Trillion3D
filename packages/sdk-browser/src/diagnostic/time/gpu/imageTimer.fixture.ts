@@ -20,9 +20,9 @@ export const ns = (...ms: number[]) =>
 export const PART_ALIGN = 32
 
 /** The kit's device with timestamp queries, as a timer is measured on (`supported`); without them
- *  when not. */
-export const timedDevice = (supported = true) =>
-  fakeDevice({ features: supported ? ['timestamp-query'] : [] })
+ *  when not. Its mappings settle with `mapping`, at once when not given. */
+export const timedDevice = (supported = true, mapping?: Promise<void>) =>
+  fakeDevice({ features: supported ? ['timestamp-query'] : [], mapping })
 
 /** A timer on the timed device; `image(frame, passes)` encodes one image whose passes the
  *  device timed at `passes` (ms pairs) and submits it, its readback not yet landed. */
@@ -55,15 +55,23 @@ export function timer(sampleEveryFrames = 1) {
 /** A session on a timed device (without timestamp queries when `supported` is false), its world's
  *  record of the frame's time in its context (`time`, a record of its own by default), its timer
  *  prepared through the session's handle (`prepareGpuTiming`; the device itself, no handle, with
- *  `bare`): no trace, no stage profile, no listened channel; a fixed render scale unless `auto`.
- *  `rt.run.frame` is the image the next frame enters with. */
+ *  `bare`): no trace, no stage profile, no listened channel; a fixed render scale unless `auto`;
+ *  its readbacks land once `mapping` settles (`timedDevice`). `rt.run.frame` is the image the next
+ *  frame enters with. */
 export function timedSession({
   auto = false,
   time = createTimeRecord(),
   bare = false,
   supported = true,
-}: { auto?: boolean; time?: TimeRecord; bare?: boolean; supported?: boolean } = {}) {
-  const f = timedDevice(supported),
+  mapping,
+}: {
+  auto?: boolean
+  time?: TimeRecord
+  bare?: boolean
+  supported?: boolean
+  mapping?: Promise<void>
+} = {}) {
+  const f = timedDevice(supported, mapping),
     session = bare ? { device: f.device } : sessionHandle(f.device, '@t3d:1')
   const main = {
     scale: {

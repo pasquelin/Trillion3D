@@ -18,6 +18,7 @@ import { createVolumetricLightPass } from './volumetricLightPass.ts'
 import { createToonDataTargets, type ToonDataViews } from './toonData.ts'
 import { HDR_COMPOSITION_PASS, HDR_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { onRetryLanded, type LandingGate } from './compileLedger.ts'
+import { createRestingPrograms, type RestingPrograms } from './restingPrograms.ts'
 
 /** Whether these resources light with the bounce program. */
 const bounceOf = ({ bounceGrid }: DirectLightResources) => !!bounceGrid
@@ -47,6 +48,8 @@ type ContractVariants = ReturnType<typeof createContractVariants>
  *  (`renderScale.ts`). */
 type LightingState = {
   active: LitProgram | undefined
+  /** The programs no longer lent, each giving its groups back once it rested long enough. */
+  readonly resting: RestingPrograms<LitProgram>
   surface?: SurfaceBuffer
   depth?: GPUTextureView
   hdr?: GPUTextureView
@@ -340,6 +343,7 @@ function lightingOf(parts: LightingParts) {
   const { view, placeholders, tone, variants, statics, litReady, onReady } = parts
   const state: LightingState = {
     active: undefined,
+    resting: createRestingPrograms<LitProgram>(),
     direct: {},
     rawOutput: false,
     lightView: 0,
@@ -365,6 +369,11 @@ function lightingOf(parts: LightingParts) {
     /** The lit program the frame was bound to, none for the unlit view's: the strands' light is made over its layouts and groups. */
     get litProgram() {
       return state.active
+    },
+    /** The view of the lit image the frame is lit for (`setLightView`, `LIT_VIEWS`), zero the lit image: the translucent layers show the
+     *  same term (`../../blend/uniforms.ts`, `BlendView.lightView`). */
+    get lightView() {
+      return state.lightView
     },
     /** Writes the view uniform of this image (`view.ts`). */
     update: viewUpdate(state, view),
@@ -427,8 +436,9 @@ function programBind(
   ) => {
     // A program still compiling lends the frame the best one ready, the toon one only once its pipelines are compiled, the frame waiting for it meanwhile (`awaited`):
     // the one resolver of the frame's program (`litResolver`, `contractVariants.ts`).
-    const active = wantsContract ? variants.pick(...litKeyOf(direct, onFailure)) : undefined
-    state.active = active || undefined
+    const active = (wantsContract && variants.pick(...litKeyOf(direct, onFailure))) || undefined
+    state.resting.lend(state.active, active)
+    state.active = active
     state.surface = surface
     state.depth = depth
     state.hdr = hdr

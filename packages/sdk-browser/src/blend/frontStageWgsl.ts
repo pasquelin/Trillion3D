@@ -14,14 +14,18 @@ import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../math/src/wgsl/number.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../lighting/reflections/constantsWgsl.ts'
-import { FRONT_OUTPUTS, type FrontOutputs } from '../lighting/reflections/frontLayer.ts'
+import {
+  FRONT_OUTPUTS,
+  FRONT_SPLIT_OUTPUTS,
+  type FrontOutputs,
+} from '../lighting/reflections/frontLayer.ts'
 import {
   FRONT_TILE_BINDING,
   FRONT_TILE_FORMAT,
   FRONT_TILE_GROUP,
   FRONT_TILE_SIZE,
 } from '../lighting/reflections/frontTiles.ts'
-import { fragmentMembers, fragmentZeros } from '../gpu/core/fragmentOutputs.ts'
+import { fragmentMembers, fragmentZeros, type FragmentField } from '../gpu/core/fragmentOutputs.ts'
 import type { VisMaterial } from '../visibility/materialType.ts'
 import { NO_VERTEX_WORDS, type CloudVertexText } from './cloudVertexText.ts'
 import { withWaterBody } from './water/waterBodyLane.ts'
@@ -116,19 +120,29 @@ fn frontLit(flags:u32,own:bool)->bool{return blendLit(flags)&&(own||!translucenc
     : ''
 }`
 
+/** The base colour and metalness of a fragment the sampled lighting lights, of its surface `s` (`blendSurface`): what the lit layer's
+ *  base target holds, in one pass or in the second of two (`frontBaseText`). */
+const FRONT_BASE = 'vec4f(s.rgb,s.metal)'
+
 /** The end of the front stage's fragment, after its depth: with `outputs` zero the depth alone; past it, a fragment that does not
  *  reflect its depth and zeros, one that reflects the surface its lighting would reflect from — the physical model's flag, its normal
- *  and roughness (a water's none), with `outputs` two its lobes texel, with three its own model's flag, its base colour and the tile
- *  it marks for the sampled lighting. */
-const frontWritesText = (outputs: FrontOutputs, graphs: readonly SurfaceProgram[]) => {
+ *  and roughness (a water's none), with `outputs` two its lobes texel, with three its own model's flag, its base colour where its
+ *  targets `written` hold it (not in the first of the two passes a split layer is drawn in, `FRONT_SPLIT_OUTPUTS`) and the tile it
+ *  marks for the sampled lighting. */
+const frontWritesText = (
+  outputs: FrontOutputs,
+  graphs: readonly SurfaceProgram[],
+  written: (typeof FRONT_OUTPUTS)[number],
+) => {
   if (outputs === 0) return ' return FrontOut(depth,0u);'
   const lobes = outputs >= 2,
     lights = outputs === 3,
+    based = written.some(({ name }) => name === 'base'),
     flags = flagsOf(graphs),
     rough = waterOf(graphs)
       ? `select(s.rough,0.0,(g.graph.flags&${GRAPH_FLAG.water}u)!=0u)`
       : 's.rough'
-  return ` if(!reflects){return FrontOut(depth,${fragmentZeros(FRONT_OUTPUTS[outputs].slice(1))});}
+  return ` if(!reflects){return FrontOut(depth,${fragmentZeros(written.slice(1))});}
  blendPhysicalBegin(in,g);
 ${lobes && graphs.length ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);${
     lights
@@ -142,8 +156,49 @@ ${
    lights
      ? `select(model,model|${PHYSICAL_SURFACE_FLAG}u,lobed.on&&surfaceReflects(model))`
      : `select(${MODEL_FLAG.physical}u,${MODEL_FLAG.physical | PHYSICAL_SURFACE_FLAG}u,lobed.on)`
- },vec4f(s.N,${rough}),lobed.texel${lights ? ',vec4f(s.rgb,s.metal)' : ''});`
+ },vec4f(s.N,${rough}),lobed.texel${based ? `,${FRONT_BASE}` : ''});`
     : ` return FrontOut(depth,${MODEL_FLAG.physical}u,vec4f(s.N,${rough}));`
+}`
+}
+
+/** The head of a front stage's fragment entry `entry`, of output struct `out` whose members are `written`, up to the fragment it
+ *  keeps: its maps read, whether it covers its pixel and whether it reflects — with `outputs` three, whether the sampled lighting
+ *  lights it —, and the discard of a fragment the blend would not keep, that does neither or (`cut`) that the water's cut leaves. The
+ *  one text heads both entries of a split layer (`frontBaseText`): the two passes keep the same fragments. */
+const frontKeptText = (
+  entry: string,
+  out: string,
+  written: readonly FragmentField[],
+  outputs: FrontOutputs,
+  graphs: readonly SurfaceProgram[],
+  cut: boolean,
+) => `@fragment fn ${entry}(in:VSOut,@builtin(front_facing) front:bool)->${out}{
+ let g=blendGrads(in);
+ let base=blendBase(in,g);
+ // A thin translucent layer (a transmissive record) covers its pixel whole, whatever its opacity, and is cut by none; a layer its
+ // own stage lights (\`own\`: it, the single-layer water) covers its pixel whole and is never a medium.
+ let thin=materialAt(in.${WORDS.material}&${FACING_MATERIAL_MASK}u).transmission>0.0;
+ let own=${ownLayerText(graphs)};
+ let covers=own||blendAlpha(in,base)>=REFLECTION_FRONT_COVERAGE;
+ let reflects=${outputs > 0 ? `${outputs === 3 ? 'frontLit' : 'frontReflects'}(${flagsOf(graphs)},own)` : 'false'};
+ if(!blendFragmentKept(in,base,thin,front)||!(covers||reflects)${cut ? '||waterCut(in)' : ''}){discard;return ${out}(${fragmentZeros(written)});}`
+
+/**
+ * THE BASE COLOUR'S PASS of a lit layer a device draws in two (`fsFrontBase`, `FRONT_SPLIT_OUTPUTS`), after the first (`fsFront`
+ * without the base): the same head (`frontKeptText`), so the same fragments kept, drawn over the depth the first wrote, tested
+ * equal and not written — at each pixel the fragment the first pass kept, the last of the nearest in the runs' order, as the one
+ * pass keeps it —, and writing what the one pass writes into the base target: zero for a fragment the sampled lighting does not
+ * light, else the base colour and metalness of the same surface (`blendSurface`). No tile marked, no lobe written.
+ */
+const frontBaseText = (graphs: readonly SurfaceProgram[], cut: boolean) => {
+  const [, written] = FRONT_SPLIT_OUTPUTS
+  return `
+struct FrontBaseOut{${fragmentMembers(written)}}
+${frontKeptText('fsFrontBase', 'FrontBaseOut', written, 3, graphs, cut)}
+ if(!reflects){return FrontBaseOut(${fragmentZeros(written)});}
+ blendPhysicalBegin(in,g);
+${graphs.length ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);
+ return FrontBaseOut(${FRONT_BASE});
 }`
 }
 
@@ -156,19 +211,21 @@ ${
  * reflect from: the physical model's flag, its normal and
  * roughness as the blend's (`blendSurface`), and, with `outputs` two, the lobes texel of its anisotropic
  * and clear-coat lobes under `PHYSICAL_SURFACE_FLAG` (`blendLobedTexel`). A fragment that does neither discards; of the others, the pass's depth
- * test keeps the nearest. No colour, no feedback.
+ * test keeps the nearest. No colour, no feedback. With `split`, the lit layer (`outputs` three) drawn in two passes: this stage writes
+ * the first's targets (`FRONT_SPLIT_OUTPUTS`), the base colour's stage beside it (`frontBaseText`).
  */
 const frontStageWgsl = (
   outputs: FrontOutputs,
   graphs: readonly SurfaceProgram[],
   cut: CloudVertexText | undefined,
+  split: boolean,
 ) => {
   const lobes = outputs >= 2,
     // With the base colour (outputs 3) the surface is written wherever the sampled lighting lights the layer, whatever the model.
     lights = outputs === 3,
-    written = FRONT_OUTPUTS[outputs]
+    written = split ? FRONT_SPLIT_OUTPUTS[0] : FRONT_OUTPUTS[outputs]
   return wgslBlock(
-    `frontStageWgsl(${outputs}${graphs.length ? ', graphs' : ''}${cut ? ', exclusion volumes' : ''})`,
+    `frontStageWgsl(${outputs}${graphs.length ? ', graphs' : ''}${cut ? ', exclusion volumes' : ''}${split ? ', split' : ''})`,
     [
       stageSurface(lobes, graphs),
       materialTableWgsl(BLEND_BINDINGS.material),
@@ -184,19 +241,10 @@ const frontStageWgsl = (
       ...(cut ? [WATER_EXCLUSION_WGSL, ...cut.declared] : []),
     ],
     `${cut ? WATER_CUT_TEXT : ''}${frontTestsText(written, lights)}
-@fragment fn fsFront(in:VSOut,@builtin(front_facing) front:bool)->FrontOut{
- let g=blendGrads(in);
- let base=blendBase(in,g);
- // A thin translucent layer (a transmissive record) covers its pixel whole, whatever its opacity, and is cut by none; a layer its
- // own stage lights (\`own\`: it, the single-layer water) covers its pixel whole and is never a medium.
- let thin=materialAt(in.${WORDS.material}&${FACING_MATERIAL_MASK}u).transmission>0.0;
- let own=${ownLayerText(graphs)};
- let covers=own||blendAlpha(in,base)>=REFLECTION_FRONT_COVERAGE;
- let reflects=${outputs > 0 ? `${lights ? 'frontLit' : 'frontReflects'}(${flagsOf(graphs)},own)` : 'false'};
- if(!blendFragmentKept(in,base,thin,front)||!(covers||reflects)${cut ? '||waterCut(in)' : ''}){discard;return FrontOut(${fragmentZeros(written)});}
+${frontKeptText('fsFront', 'FrontOut', written, outputs, graphs, !!cut)}
  let depth=vec4f(select(0.0,in.position.z*FRONT_BEHIND,covers),0.0,0.0,0.0);
-${frontWritesText(outputs, graphs)}
-}`,
+${frontWritesText(outputs, graphs, written)}
+}${split ? frontBaseText(graphs, !!cut) : ''}`,
   )
 }
 
@@ -204,6 +252,43 @@ ${frontWritesText(outputs, graphs)}
  *  variant draws only the water's items. */
 const WATER_CUT_TEXT = `fn waterCut(in:VSOut)->bool{return waterExcluded(in.view,waterBodyRank(in));}
 `
+
+/** The clip position as every struct of the vertex stage's output declares it (`vsOutWgsl`), and as `invariantPosition` marks it. */
+const POSITION = '@builtin(position) position:vec4f'
+const INVARIANT_POSITION = '@builtin(position) @invariant position:vec4f'
+
+/** `code` with the clip position its vertex stage writes marked `@invariant`, in each struct that carries it — the output and, cut at
+ *  a view's plane by distance, its clipped twin: the two passes of a split layer meet at depth equal, which holds only where both
+ *  pipelines compute the position alike, which WGSL guarantees of an invariant position alone. */
+function invariantPosition(code: string) {
+  const marked = code.replaceAll(POSITION, INVARIANT_POSITION)
+  if (marked === code)
+    throw new Error('the front stage declares no clip position to mark invariant')
+  return marked
+}
+
+/** The module of a front stage: the blend's vertex stage, its maps and the stage of `outputs` (`frontStageWgsl`, `split` as it
+ *  says, its clip position then invariant); the rest as `blendFrontShader`. */
+function frontShader(
+  outputs: FrontOutputs,
+  clipping: Clipping | undefined,
+  graphs: readonly SurfaceProgram[],
+  offsets: WpoSet,
+  cut: boolean,
+  split: boolean,
+) {
+  // The variant that cuts the water's surface takes the body's lane in its vertex stage (`withWaterBody`).
+  const words = cut
+    ? withWaterBody(NO_VERTEX_WORDS, { clouds: false, fog: false }, false)
+    : NO_VERTEX_WORDS
+  const code = wgslModule(
+    blendVertexWgsl(outputs >= 2, clipping, withCopies(words, graphs), offsets, graphs.length > 0),
+    BLEND_MAPS_WGSL,
+    frontStageWgsl(outputs, graphs, cut ? words : undefined, split),
+    ...clipDirective(clipping),
+  )
+  return cutBlendByPixel(split ? invariantPosition(code) : code, clipping)
+}
 
 /** The front stage's module (`fsFront`) of `outputs`: the blend's vertex stage, its maps, and the stage;
  *  with `graphs`, the programs of the graphs its items wear, `offsets` those that move their vertices; with `cut`, the variant for the water's items that
@@ -214,16 +299,15 @@ export const blendFrontShader = (
   graphs: readonly SurfaceProgram[] = [],
   offsets: WpoSet = NO_WPO,
   cut = false,
-) => {
-  // The variant that cuts the water's surface takes the body's lane in its vertex stage (`withWaterBody`).
-  const words = cut
-    ? withWaterBody(NO_VERTEX_WORDS, { clouds: false, fog: false }, false)
-    : NO_VERTEX_WORDS
-  const code = wgslModule(
-    blendVertexWgsl(outputs >= 2, clipping, withCopies(words, graphs), offsets, graphs.length > 0),
-    BLEND_MAPS_WGSL,
-    frontStageWgsl(outputs, graphs, cut ? words : undefined),
-    ...clipDirective(clipping),
-  )
-  return cutBlendByPixel(code, clipping)
-}
+) => frontShader(outputs, clipping, graphs, offsets, cut, false)
+
+/** The module of the lit layer (`FrontOutputs` 3) a device that holds fewer colour bytes a sample than its five targets take draws
+ *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's stage (`fsFront`: the covering depth, the surface, its lobes, the lit tiles) and
+ *  the base colour's (`fsFrontBase`) on one vertex stage whose clip position is invariant (`invariantPosition`); the rest as
+ *  `blendFrontShader`. */
+export const blendFrontSplitShader = (
+  clipping?: Clipping,
+  graphs: readonly SurfaceProgram[] = [],
+  offsets: WpoSet = NO_WPO,
+  cut = false,
+) => frontShader(3, clipping, graphs, offsets, cut, true)

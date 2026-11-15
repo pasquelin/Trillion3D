@@ -1,10 +1,15 @@
 // A light's pose is kept once, per light, and says both things that read it (`vsmLightPose`): whether
-// the light moved lately (`vsmMobilityAt`, the bias) and whether its entry's pages are stale
+// the light moved lately (`writeMobility`, the bias) and whether its entry's pages are stale
 // (`VsmLightCache.updateLocal`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VsmLightCache } from './lightCache.ts'
-import { vsmLightMobility, vsmLightPose, vsmMobilityAt, type VsmLightMove } from './mapSettings.ts'
+import {
+  vsmLightPose,
+  writeLightMobility,
+  writeMobility,
+  type VsmLightMove,
+} from './mapSettings.ts'
 
 test('a light moved at the frame it is first asked and when its pose differs, and is kept by the light', () => {
   const moves = new Map<string, VsmLightMove>()
@@ -22,12 +27,15 @@ test('a light moved at the frame it is first asked and when its pose differs, an
 test('the mobility falls from 1 to 0 over the active frames after the move', () => {
   const moves = new Map<string, VsmLightMove>()
   const move = vsmLightPose(moves, 'lamp', [0], 5)
+  const terms = { mobility: NaN, screen: 0, bias: 0 }
   assert.deepEqual(
-    [5, 6, 7, 9].map((frame) => vsmMobilityAt(move, frame, 4)),
+    [5, 6, 7, 9].map((frame) => (writeMobility(terms, move, frame, 4), terms.mobility)),
     [1, 0.75, 0.5, 0],
   )
-  assert.equal(vsmLightMobility(moves, 'lamp', [0], 7, 4), 0.5, 'the same ask, in one call')
-  assert.equal(vsmLightMobility(moves, 'lamp', [1], 7, 4), 1, 'moved: back to 1')
+  writeLightMobility(terms, moves, 'lamp', [0], 7, 4)
+  assert.equal(terms.mobility, 0.5, 'the same ask, in one call')
+  writeLightMobility(terms, moves, 'lamp', [1], 7, 4)
+  assert.equal(terms.mobility, 1, 'moved: back to 1')
 })
 
 test('an entry is stale when its light moved or stopped being distant, not for a light that stands', () => {

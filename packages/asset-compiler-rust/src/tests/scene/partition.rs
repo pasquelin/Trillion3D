@@ -245,7 +245,7 @@ fn objects_streaming_on_another_grid_have_cells_of_its_own() {
     let (_options, tables, directory) = compiled_job(nodes.clone(), job);
     let root = &tables["partition"];
     assert_eq!(root["hlod"]["mains"], json!(3));
-    assert_eq!(root["version"], json!(16), "several mains: next version");
+    assert_eq!(root["version"], json!(18), "several mains: next version");
     // Each grid's name, the main ones the job's, the first the reference's default.
     let names = root["hlod"]["names"].as_array().expect("names");
     assert_eq!(
@@ -290,7 +290,7 @@ fn objects_streaming_on_another_grid_have_cells_of_its_own() {
     // A job naming no grids writes no rank of a main grid and no count, in the version before.
     let (_options, plain, directory) = compiled(nodes, false);
     assert!(plain["partition"]["hlod"].get("mains").is_none());
-    assert_eq!(plain["partition"]["version"], json!(15));
+    assert_eq!(plain["partition"]["version"], json!(17));
     assert!(cells(&directory)
         .iter()
         .all(|record| record.get("main").is_none()));

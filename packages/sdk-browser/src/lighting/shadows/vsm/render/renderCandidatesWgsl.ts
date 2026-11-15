@@ -269,6 +269,55 @@ const CASTER_RESIDENT_WORDS_WGSL = wgslFn(
   'fn residentWords()->u32{return ceilDiv(params.pageCount,32u);}',
 )
 
+/**
+ * THE TIGHT BOX OF A CLUSTER OF A SKIN (`vsmTightBox`): its rest box `lo`..`hi` grown by the reach
+ * `reach` bounds its vertices under any pose the reach allows; the box the skin's posed joint balls
+ * fill (`vsmRootPosedBox`, `deformation/posedBox.ts`), under this frame's palette and the last, bounds
+ * them under these two. Their meet — the rest box's side widened past its corners' roundings — is
+ * carried to the world as the cluster's box is (`casterSphere`), and kept as its centre's shift from
+ * the candidate's sphere centre (`high`, `low`) and, for each half axis of the candidate's box
+ * (`axes`), the factor that holds the meet's: grown by the slack of the shift's roundings, the factor
+ * rounded up. False, nothing written, where the posed box bounds nothing, a half axis is none, two
+ * are further from square than an eighth (a sheared placement) or the meet is empty.
+ */
+const VSM_TIGHT_BOX_WGSL = wgslBlock(
+  'VSM_TIGHT_BOX_WGSL',
+  [VSM_CASTER_SPHERE_WGSL, ROOT_WORDS_WGSL, casterReachWgsl, VSM_RENDER_PARAMS_WGSL],
+  `fn vsmTightBox(w:u32,lo:vec3f,hi:vec3f,reach:f32,high:vec4f,low:vec3f,axes:array<vec3f,3>,out:ptr<function,array<vec4f,2>>)->bool{
+ let posed=vsmRootPosedBox(w);
+ let grown=casterReach(reach);
+ if(!vsmPosedBounds(posed)||!(grown<UNBOUNDED_EXTENT)){return false;}
+ let edge=(max(abs(lo),abs(hi))+vec3f(grown))*VSM_TIGHT_ROUNDING;
+ let meetLo=max(lo-vec3f(grown)-edge,posed[0]);
+ let meetHi=min(hi+vec3f(grown)+edge,posed[1]);
+ if(any(meetLo>meetHi)){return false;}
+ var tightHigh:vec4f;var tightLow:vec3f;var tight:array<vec3f,3>;
+ casterSphere(w,meetLo,meetHi,0.0,&tightHigh,&tightLow,&tight);
+ let shift=(tightHigh.xyz-high.xyz)+(tightLow-low);
+ let slack=(dot(abs(shift)+abs(tightLow)+abs(low),vec3f(1.0))+length(tight[0])+length(tight[1])+length(tight[2]))*VSM_TIGHT_ROUNDING;
+ var fit=vec3f(0.0);
+ for(var j=0u;j<3u;j++){
+  let full=length(axes[j]);
+  let next=axes[(j+1u)%3u];
+  // A frame square within an eighth (\`VSM_TIGHT_SQUARE\`): a margin grown along an axis widens its
+  // slab by no less than 0.86 of it, which the margins' share covers many times over.
+  if(!(full>0.0)||abs(dot(axes[j],next))>VSM_TIGHT_SQUARE*full*length(next)){return false;}
+  fit[j]=(length(tight[j])+2.0*slack)/full*(1.0+VSM_TIGHT_ROUNDING);
+ }
+ (*out)[0]=vec4f(shift,slack);
+ (*out)[1]=vec4f(fit,0.0);
+ return true;
+}`,
+)
+
+/** A cluster's tight box where it has one (`vsmTightBox`): a skin's cluster that deforms now — one at
+ *  rest, cached as any still caster, weighs none and costs one test —, that wears no offset, no
+ *  displacement and no voxels, of a placement of its own; in a session that draws copies of models'
+ *  instances, none (`copies`), each copy's cluster bounded as its whole box is. */
+const tightText = (copies: boolean) => `
+ var tightBox=array<vec4f,2>(vec4f(0.0),vec4f(1.0));
+ let tightened=${copies ? 'false' : `(flags&VSM_RENDER_CAND_DEFORMING)!=0u&&!worldPlaced(w)&&record.wpo==0u&&!tessellated&&(record.flags&${FLAG_VOXEL}u)==0u&&vsmTightBox(w,lo,hi,reach,high,low,axes,&tightBox)`};`
+
 /** The binding of the placements' records in the candidates of a session that draws copies of
  *  models' instances that fade (`copyCullWgsl.ts`): a session that draws none binds none. */
 export const VSM_RENDER_COPIES_BINDING = 8
@@ -309,6 +358,7 @@ const vsmRenderCastersWgsl = (copies: boolean) =>
       VSM_PREV_SHIFT_WGSL,
       DAG_AXIS_SCALES_WGSL,
       ROOT_WORDS_WGSL,
+      VSM_TIGHT_BOX_WGSL,
       LIGHTING_CHANNELS_WGSL,
       ...(copies ? [copyRecordsWgsl(0, VSM_RENDER_COPIES_BINDING)] : []),
     ],
@@ -481,13 +531,15 @@ fn vsmRenderCaster(i:u32,w:u32){
  // a placement whose linear part stood still (they are the current ones).
  var prevAxes:array<vec3f,3>;
  if(!still){vsmRenderPrevAxes(w,lo,hi,reach,&prevAxes);}
+ // A skin's cluster that wears no offset, no displacement and no voxels: its posed box bounds its
+ // vertices this frame, where its records' pages are drawn (\`vsmTightBox\`).${tightText(copies)}
  // The instance's ball from the cluster's centre: what each map judges the instance by whole, the same for every cluster of it.
  let ball=vsmRenderInstance(w,object);
  let inst=vec4f(ball.xyz-(pose*vec4f(centre,1.0)).xyz,ball.w);
  let lod=vec4f(l*(own.xyz-centre),own.w*stretch);
  let parent=vec4f(l*(cluster.parentSphere.xyz-centre),cluster.parentSphere.w*stretch);
  let errors=vsmRenderErrors(cluster.lodError,cluster.parentError,maxAxisScale(l));
- candidates[slot]=VsmRenderCandidate(high,low,slot,axes[0],corners,axes[1],flags,axes[2],vsmRenderPrevShift(w,centre,high.xyz,low),vsmRenderEdge(n,record.flags,stretch),lod,parent,inst,errors,select(0.0,roots.disableSq,offsetEvaluated||placementOffset),roots.viewBits,vec4f(axisFit,prevAxes[0].x),vec4f(prevAxes[0].yz,prevAxes[1].xy),vec4f(prevAxes[1].z,prevAxes[2]),vec4f(record.displacementReach*stretch,record.displacementFadeOut,0.0,0.0));
+ candidates[slot]=VsmRenderCandidate(high,low,slot,axes[0],corners,axes[1],flags|select(0u,VSM_RENDER_CAND_TIGHT,tightened),axes[2],vsmRenderPrevShift(w,centre,high.xyz,low),vsmRenderEdge(n,record.flags,stretch),lod,parent,inst,errors,select(0.0,roots.disableSq,offsetEvaluated||placementOffset),roots.viewBits,vec4f(axisFit,prevAxes[0].x),vec4f(prevAxes[0].yz,prevAxes[1].xy),vec4f(prevAxes[1].z,prevAxes[2]),vec4f(record.displacementReach*stretch,record.displacementFadeOut,0.0,0.0),tightBox[0],tightBox[1]);
  let at=VISIBLE_HEADER_WORDS+VISIBLE_RECORD_WORDS*slot;
  casters[at]=i;
  casters[at+1u]=w;

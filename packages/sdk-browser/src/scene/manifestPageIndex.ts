@@ -5,6 +5,7 @@ import type {
   StreamBundle,
 } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { GeometryPageDescriptor } from '../../../sdk-core/src/page/contracts.ts'
+import { followManifest } from './primitiveLookup.ts'
 
 /**
  * Manifest pages deduplicated by URL in a single pass: the geometry pages, each a slice of its
@@ -45,18 +46,84 @@ export function primitivePages(primitive: Primitive) {
   return pages
 }
 
-/** The object each page url of the manifest belongs to, as its primitive's place in the manifest:
- *  the pages and bundles a primitive is read through (`primitivePages`), those of a primitive
- *  joined to the manifest later too. A url the manifest does not name belongs to none. */
-export function indexManifestObjects(metadata: ClusterManifest) {
-  const objectByUrl = new Map<string, number>()
+/** What `primitives` holds, followed as the indexes made over it follow it: `join` hears each
+ *  primitive on it, those pushed later at the first `read` after their push, and `leave` each one it
+ *  heard that leaves it (`leaveManifest`) — what a join or a leave costs is its own pages', never a
+ *  walk of the others. Returns `read`. */
+function followPrimitives(
+  primitives: readonly Primitive[],
+  join: (primitive: Primitive) => void,
+  leave: (gone: Primitive) => void,
+) {
   let indexed = 0
+  followManifest(primitives, (at, gone) => {
+    if (at >= indexed) return
+    indexed--
+    leave(gone)
+  })
+  return () => {
+    for (; indexed < primitives.length; indexed++) join(primitives[indexed])
+  }
+}
+
+/** The object each page url of the manifest belongs to, a number for each primitive in the order
+ *  the manifest lists them — its place in it, while none left it —: the pages and bundles a
+ *  primitive is read through (`primitivePages`), those of a primitive joined to the manifest later
+ *  too. A url the manifest does not name belongs to none, nor one of a primitive that left it
+ *  (`leaveManifest`): the others keep their numbers. */
+export function indexManifestObjects(metadata: ClusterManifest) {
+  const objectByUrl = new Map<string, number>(),
+    numbers = new WeakMap<Primitive, number>()
+  let next = 0
+  const read = followPrimitives(
+    metadata.primitives,
+    (primitive) => {
+      numbers.set(primitive, next)
+      for (const page of primitivePages(primitive)) objectByUrl.set(page.url, next)
+      next++
+    },
+    (gone) => {
+      const object = numbers.get(gone)
+      for (const page of primitivePages(gone))
+        if (objectByUrl.get(page.url) === object) objectByUrl.delete(page.url)
+    },
+  )
   return (url: string) => {
-    for (; indexed < metadata.primitives.length; indexed++)
-      for (const page of primitivePages(metadata.primitives[indexed]))
-        objectByUrl.set(page.url, indexed)
+    read()
     return objectByUrl.get(url)
   }
+}
+
+/** The one count of each primitives array, whoever asks it (`manifestUrlCount`). */
+const counts = new WeakMap<readonly Primitive[], (url: string) => number>()
+
+/** How many primitives of `primitives` are read through `url` (`primitivePages`), those joined
+ *  later too; one that left it (`leaveManifest`) counted out, so a url no primitive names any more
+ *  counts 0 and is found by the pages of the one that left alone. ONE count per array, made at its
+ *  first ask. */
+export function manifestUrlCount(primitives: readonly Primitive[]) {
+  let count = counts.get(primitives)
+  if (count) return count
+  const byUrl = new Map<string, number>()
+  const read = followPrimitives(
+    primitives,
+    (primitive) => {
+      for (const { url } of primitivePages(primitive)) byUrl.set(url, (byUrl.get(url) ?? 0) + 1)
+    },
+    (gone) => {
+      for (const { url } of primitivePages(gone)) {
+        const left = byUrl.get(url)! - 1
+        if (left) byUrl.set(url, left)
+        else byUrl.delete(url)
+      }
+    },
+  )
+  count = (url: string) => {
+    read()
+    return byUrl.get(url) ?? 0
+  }
+  counts.set(primitives, count)
+  return count
 }
 
 /** Manifest streaming bundles, deduplicated by URL, in order of appearance. */

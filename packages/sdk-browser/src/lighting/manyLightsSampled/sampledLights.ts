@@ -487,6 +487,8 @@ function traceLayouts(
     trace: layout([
       computeTextureEntry(D.colours, 'unfilterable-float', '2d-array'),
       computeTextureEntry(D.words, 'uint', '2d-array'),
+      // The lights its rays go toward, and whose channels the surface a ray meets must share.
+      computeBufferEntry(D.lights, 'read-only-storage'),
       computeBufferEntry(B.params, 'uniform'),
       // The blue noise the pick of a pixel's closure reads, where the view's pixels hold several.
       computeTextureEntry(B.blue, 'unfilterable-float'),
@@ -1503,12 +1505,16 @@ function traceScreen(c: EncodeContext, t: Compaction) {
   const { lists, compactGroup, argsOver } = t
   run(compacts[0]!.list, compactGroup, lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
   run(compacts[0]!.args, argsOver[0]!, 1)
-  const traceGroup = groups.trace.get([colours, words, inputs.noise, ...rayKeys(r)], () => [
-    { binding: D.colours, resource: colours },
-    { binding: D.words, resource: words },
-    { binding: B.blue, resource: inputs.noise },
-    ...rayEntries(r),
-  ])
+  const traceGroup = groups.trace.get(
+    [colours, words, inputs.lights, inputs.noise, ...rayKeys(r)],
+    () => [
+      { binding: D.colours, resource: colours },
+      { binding: D.words, resource: words },
+      { binding: D.lights, resource: { buffer: inputs.lights } },
+      { binding: B.blue, resource: inputs.noise },
+      ...rayEntries(r),
+    ],
+  )
   pass.setPipeline((inputs.key.closures ? traceClosures() : traceStage).get()!)
   pass.setBindGroup(0, traceGroup)
   pass.setBindGroup(1, inputs.reflection)
@@ -1652,16 +1658,22 @@ function encodeShading(c: EncodeContext) {
   }
 }
 
+/** One set of the denoisers' history; the two take turns with the guides. */
+type HistorySet = ReturnType<typeof historySet>
+
 /** The resolved light blended with the history of the image before, then filtered over the neighbours. */
 function encodeDenoise(c: EncodeContext) {
-  const { pass, inputs, g, r, current, colours, words, vectors } = c
+  const turnOf = c.r.guides.indexOf(c.current)
+  const written = c.r.histories[turnOf]!
+  encodeTemporal(c, c.r.histories[turnOf ^ 1]!, written)
+  encodeSpatial(c, written)
+}
+
+/** The resolved light blended with the history `read` of the image before, into `written`. */
+function encodeTemporal(c: EncodeContext, read: HistorySet, written: HistorySet) {
+  const { pass, inputs, g, r, colours, words, vectors } = c
   const { temporalStage, historySampler } = c.stages
-  const { groups } = c
-  // The resolved light blended with the history of the image before (the sets take turns with the guides).
-  const turnOf = r.guides.indexOf(current)
-  const written = r.histories[turnOf]!
-  const read = r.histories[turnOf ^ 1]!
-  const temporalGroup = groups.temporal.get(
+  const temporalGroup = c.groups.temporal.get(
     [
       colours,
       words,
@@ -1682,6 +1694,7 @@ function encodeDenoise(c: EncodeContext) {
     ],
     () => [
       { binding: D.colours, resource: colours },
+      { binding: D.words, resource: words },
       { binding: B.params, resource: { buffer: r.params } },
       { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
       { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
@@ -1700,7 +1713,11 @@ function encodeDenoise(c: EncodeContext) {
   pass.setBindGroup(0, temporalGroup)
   pass.setBindGroup(1, inputs.reflection)
   pass.dispatchWorkgroups(ceilDiv(g.view[0], SAMPLED_GROUP), ceilDiv(g.view[1], SAMPLED_GROUP))
-  // The filtered light filtered over the neighbours, its detail put back: the light to add to the lit image.
+}
+
+/** The light `written` by the temporal pass filtered over the neighbours, its detail put back: the light to add to the lit image. */
+function encodeSpatial(c: EncodeContext, written: HistorySet) {
+  const { pass, inputs, g, r, groups } = c
   const debugPixels = inputs.debugPixels
   const spatialGroup = (debugPixels ? groups.spatialDebug : groups.spatial).get(
     [

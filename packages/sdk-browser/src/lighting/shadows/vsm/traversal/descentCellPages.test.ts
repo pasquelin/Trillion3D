@@ -5,7 +5,11 @@
 // sun's or a local light's view and a page pyramid each level of which holds the union of the level
 // below, as the GPU builds it. A member's box is any box inside its cell's (turned, or sharing its
 // faces); a member whose box is its cell's, drawn into one layer and asked no receiver cover, is
-// kept exactly where its cell is.
+// kept exactly where its cell is. The cell a member's group is, kept, hands it the layers that draw
+// under its box (`vsmDescentGroupDraws`), and the member is tested only where its own class draws in
+// one (`vsmDescentMemberTested`): the cell's rule asked of that class alone, which never leaves a
+// member the levels keep, and leaves the others at their group (the mutant that tests every member,
+// or hands no word, leaves none).
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,6 +40,10 @@ const NAMES = [
   'vsmDescentNotDrawn',
   'vsmDescentChannelMismatch',
   'vsmDescentMemberClass',
+  'vsmDescentGroupDraws',
+  'vsmDescentMemberTested',
+  'vsmDescentCellDraws',
+  'vsmDescentCellBox',
 ]
 const MEMBER = 3,
   CELL = 1,
@@ -127,7 +135,7 @@ for (const prefilteredDistant of [false, true]) {
 
   test(`a cell a view rejects holds no member its levels keep, on the shipped text whole${prefilteredDistant ? ', prefiltered levels' : ''}`, () => {
     const d = inputs(prefilteredDistant ? 15781 : 1578)
-    const counts = { kept: 0, rejected: 0, exact: 0, localKept: 0, localRejected: 0 }
+    const counts = { kept: 0, rejected: 0, exact: 0, localKept: 0, localRejected: 0, left: 0 }
     for (let k = 0; k < 6000; k++) {
       const light = lightView(d, 1 + (k % 2))
       const directional = light.directional
@@ -170,6 +178,7 @@ for (const prefilteredDistant of [false, true]) {
       const f = run(program, NAMES, {
         ...C,
         cutView: { cameraWorld: eye },
+        ...{ cellLow: () => lo, cellHigh: () => hi },
         descentView: 0,
         descentViewWord: () => MAP | (mip << 16) | (channels << 19),
         vsmHandleFromId: (id: number) => ({ id, tableOrigin: 0, finestMip: 0 }),
@@ -207,6 +216,13 @@ for (const prefilteredDistant of [false, true]) {
         (f.vsmDescentMemberClass!(MEMBER) as number) |
         (exact ? 0 : d.pick([0, 0, C.CELL_DYNAMIC!, C.CELL_TURNED!]))
       const outside = f.vsmDescentCellOutside!(CELL, lo, hi) as boolean
+      // The kept group's word, and its member's gate: the cell's rule on the member's own class.
+      const tested = f.vsmDescentMemberTested!(MEMBER, f.vsmDescentGroupDraws!(CELL)) as boolean
+      const own = f.vsmDescentMemberClass!(MEMBER)
+      const rule = f.vsmDescentCellDraws!({ id: MAP }, pd, f.vsmDescentCellBox!(pd, lo, hi), own)
+      assert.equal(tested, rule, `case ${k}: the member's gate is the cell's rule on its class`)
+      if (kept) assert.ok(tested, `case ${k}: a member kept, left at its group`)
+      else if (!tested) counts.left++
       if (kept) {
         counts.kept++
         if (!directional) counts.localKept++
@@ -224,5 +240,6 @@ for (const prefilteredDistant of [false, true]) {
     assert.ok(counts.kept > 300 && counts.rejected > 300, JSON.stringify(counts))
     assert.ok(counts.localKept > 80 && counts.localRejected > 300, JSON.stringify(counts))
     assert.ok(counts.exact > 300, JSON.stringify(counts))
+    assert.ok(counts.left > 100, `members left at their group: ${JSON.stringify(counts)}`)
   })
 }

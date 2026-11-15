@@ -50,6 +50,7 @@ function sceneRay(
       missed: number,
       coord: number[],
       side: number,
+      dither: number,
     ) => { radiance: Vec3; word: number[] }
   }>(traceSceneShader(8, [4, 4], !!fog, [], undefined, false), ['spSceneRay'], {
     sp: {
@@ -63,7 +64,7 @@ function sceneRay(
     SP_FLAG_POSES_MOVING: 2,
     spFlag: (bit: number) => (bit === 1 && on) || (bit === 2 && !!pose),
     stHitVelocity: (...args: unknown[]) => (asked.push(args), [pose!.speed, 0, 0]),
-    spLocalReach: () => 20,
+    spLocalReachBiased: () => 20,
     spMarch: (_: object, __: Vec3, begin: number, reach: number, coord: number[], side: number) => {
       marches.push({ begin, reach, coord, side })
       return {
@@ -81,7 +82,7 @@ function sceneRay(
     ...(fog && fogScope(fog)),
   })
   const probe = { P: [1, 1, 1], depth: 10, N: [0, 1, 0], speed }
-  const ray = spSceneRay(probe, [1, 0, 0], missed, [3, 4], 8)
+  const ray = spSceneRay(probe, [1, 0, 0], missed, [3, 4], 8, 0.5)
   return { ray, marches, far, asked }
 }
 

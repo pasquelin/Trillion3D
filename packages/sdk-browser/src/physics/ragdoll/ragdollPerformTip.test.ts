@@ -20,8 +20,10 @@ test('a tip shown on a body standing on its calves strikes its trunk, every push
   ragdoll.show('teeter')
   const strikes = strikesOf(ragdoll)
   assert.equal(strikes.length, 3, 'its pelvis, spine and chest')
-  for (const { impulse, point } of strikes)
+  for (const { impulse, point } of strikes) {
+    assert.ok(point, 'a blow on its capsule, never a push at its centre of mass')
     assert.ok([...impulse, ...point].every(Number.isFinite), `${impulse} at ${point}`)
+  }
 })
 
 test("a tip's push is sized by the centre of mass the module runs, its masses as the page makes them (no module)", () => {

@@ -3,7 +3,10 @@
 import { prepareDenoise } from '../denoise/denoisePass.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
-import { sourceRadiusOf, spotConesOf } from '../../../../../../sdk-core/src/scene/light/fields.ts'
+import {
+  spotConesInto,
+  writeSourceRadius,
+} from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { hasDistanceFields } from '../../../distanceField/frame.ts'
@@ -11,6 +14,7 @@ import {
   commitVirtualShadowFrame,
   planVirtualShadowFrame,
   type VsmFrameLight,
+  type VsmFramePlan,
 } from '../frameSetup.ts'
 import type { VsmCameraInput } from '../clipmap.ts'
 import { viewOriginTarget } from './vsmViewOrigin.ts'
@@ -41,7 +45,7 @@ import {
   vsmCountersOn,
   type EngineVsm,
 } from './engineVsm.ts'
-import { mapSlotsFor, wholeTableRows } from './vsmLightMaps.ts'
+import { mapSlotsFor, vsmSunOccluders, wholeTableRows } from './vsmLightMaps.ts'
 import { VSM_OVERFLOW_MAP_SLOTS } from '../constants.ts'
 import { vsmCastMaps } from '../invalidation/castInvalidation.ts'
 import { vsmCastPipes } from '../invalidation/castStale.ts'
@@ -65,7 +69,7 @@ import {
 import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
 import { chainReady, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
 import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
-import { vsmProjectionPipeline } from '../projection/projectionPipelines.ts'
+import { vsmProjectionStages } from '../projection/projectionPipelines.ts'
 import { onePassMaskFormat } from '../projection/maskFormat.ts'
 import {
   readShadowSetting,
@@ -79,6 +83,9 @@ import { lightDrawViewOf, type LightDrawView } from '../../../lightDrawRange.ts'
 import { castDiffStages, followRoots, prepareCastDiff } from '../../casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
 import { prepareCasterDecode } from '../../casters/casterFeed.ts'
+import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
+import { compiledOrSwapped } from '../../../deferred/compileLedger.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 const seenPlanes = new Float64Array(FRUSTUM_PLANE_VALUES)
@@ -242,13 +249,11 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
     ...(vsmThrottled(vsmMapSettings(rt).shadows)
       ? throttledPipelines(rt, device, layout).map((stage) => stage.prepare())
       : []),
-    vsmProjectionPipeline(
+    ...vsmProjectionStages(
       device,
       layout,
       onePassMaskFormat(readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')),
-    )
-      .prepare()
-      .then(() => undefined),
+    ).map((stage) => stage.prepare()),
     ...(readShadowSetting(rt, 'shadowDenoise')
       ? prepareDenoise(device, [
           ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')
@@ -264,6 +269,8 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
             : []),
         ])
       : []),
+    // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
+    ...(vsmSunOccluders(rt) ? prepareDenoise(device, ['penumbra']) : []),
     prepareCastDiff(device),
     prepareCasterDecode(device),
   ].filter((compile): compile is Promise<void> => compile !== undefined)
@@ -361,6 +368,8 @@ function framePipelines(
     // layer, where the project traces their shadow, and the ones that mark the water's surface, drawn
     // ahead of the lights where the scene has water.
     ...fronts.flatMap((front) => waters.map((water) => marking.pixels(front, water))),
+    // The classic maps' marking of the pages their fixed resolutions take (`viewMarking` 'dense').
+    ...(layout.classic ? [marking.dense()] : []),
     ...Object.values(vsmPageManagementPipes(device, layout, vsmCountersOn(device))).map(
       ({ pipe }) => pipe,
     ),
@@ -407,11 +416,15 @@ interface CompiledFor {
 const compiledFor = new WeakMap<VsmLayout, CompiledFor>()
 
 /** The families of the raster the frame draws, every pipeline of its passes over `layout` compiled
- *  (the two-sided tiers' always, the voxel tiers' where the session holds voxel bricks), or none
- *  while one compiles, the missing ones asked at once (`chainReady`): the marking, the page
- *  management, the raster and the stale write what the next read and advance the cache, so the frame
- *  plans nothing while one compiles. Compiled pipelines stay so: nothing is looked up again for the
- *  same graphs and settings. */
+ *  (the two-sided tiers' always, the voxel tiers' where the session holds voxel bricks) and the
+ *  pipelines the frame binds after the plan (`setStages`: the projection's, a classic set's atlas),
+ *  or none while one compiles, the missing ones swapped in at once (`compiledOrSwapped`): the
+ *  marking, the page management, the raster and the stale write what the next read and advance the
+ *  cache, so the frame plans nothing while one compiles. Before the session's first image the frames
+ *  wait for them; after it — a setting that makes the set again, `shadowVirtualEnable` among them —
+ *  none is held: the images go on without the set's shadows, every view drawn, and the landing draws
+ *  them again (`programLanded`), the set's frame whole from its first plan. Compiled pipelines stay
+ *  so: nothing is looked up again for the same graphs and settings. */
 function framePipelinesCompiled(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -440,10 +453,37 @@ function framePipelinesCompiled(
     known.tiers.twoSided = now.tiers.twoSided
     return known.tiers
   }
-  if (!chainReady(...framePipelines(rt, device, layout, pageLayout, now.tiers.voxels)))
-    return undefined
+  const stages = [
+    ...framePipelines(rt, device, layout, pageLayout, now.tiers.voxels),
+    ...setStages(rt, device, layout, pageLayout, now.tiers.voxels),
+  ]
+  let ready = true
+  for (const stage of stages)
+    ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
+  if (!ready) return undefined
   compiledFor.set(layout, now)
   return now.tiers
+}
+
+/** The pipelines a frame over `layout` binds after its plan, swapped in with its passes' at once
+ *  (`framePipelinesCompiled`), so that none is asked of the frame that binds it: the projection's
+ *  over the image's pixels (`vsmProjectionStages`) and, for classic maps, the atlas's
+ *  (`atlasStages`) — its one-sided and two-sided tiers, its layers (the static one where the pages
+ *  are kept), its sort over one page of layers, the first frame's atlas. */
+function setStages(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  voxels: boolean,
+) {
+  const most = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
+  const projection = vsmProjectionStages(device, layout, onePassMaskFormat(most))
+  if (!layout.classic) return projection
+  const layers = layout.cacheEnabled ? 2 : 1
+  const tiers = atlasTiers(vsmRenderTiersDrawn({ twoSided: true, voxels }))
+  const atlas = { layers, buckets: layers, tiers }
+  return [...projection, ...atlasStages(device, layout, pageLayout, rt.vis.rasters, atlas)]
 }
 
 /** The shadow views' descent's kernels (`vsmDescentPipes`). */
@@ -452,40 +492,80 @@ function descentPipes(device: GPUDevice, layout: VsmLayout) {
   return [...Object.values(rest), ...levels]
 }
 
-/** The light as the projection pass reads it. */
-export function projectionLight(
+/** A light as the projection pass reads it (`VsmProjectionLight`), kept by its frame and written again at each (`writeProjectionLight`):
+ *  every kind's fields in one shape, those its kind has not at rest — a sun's no position, range nor cone, a local light's no first-person
+ *  map, a point's or a rectangle's no cone. */
+export type ProjectionLightRecord = {
+  type: VsmProjectionLight['type']
+  mapId: number
+  firstPersonMapId: number | undefined
+  direction: ArrayLike<number>
+  sourceRadius: number
+  shadowBias: number | undefined
+  shadowSlopeBias: number | undefined
+  shadowSharpen: number | undefined
+  position: ArrayLike<number>
+  radius: number
+  coneAngle: number
+}
+
+/** Where a light that names no direction points: down. */
+const DOWN = [0, -1, 0]
+/** The position a sun's record holds: none it is read by. */
+const NOWHERE = [0, 0, 0]
+/** A spot's cone half-angles, inner then outer, written at each light (`spotConesInto`). */
+const cones = new Float64Array(2)
+
+/** A record for `writeProjectionLight`, at rest. */
+export const createProjectionLight = (): ProjectionLightRecord => ({
+  type: 'directional',
+  mapId: 0,
+  firstPersonMapId: undefined,
+  direction: DOWN,
+  sourceRadius: 0,
+  shadowBias: undefined,
+  shadowSlopeBias: undefined,
+  shadowSharpen: undefined,
+  position: NOWHERE,
+  radius: 0,
+  coneAngle: 0,
+})
+
+/** The light as the projection pass reads it, written into `into`, which it returns: a frame that keeps a record a light writes it again,
+ *  with nothing made. */
+export function writeProjectionLight(
   light: SceneLight,
   firstId: number,
-  firstPersonId?: number,
+  firstPersonId: number | undefined,
+  into: ProjectionLightRecord,
 ): VsmProjectionLight {
-  const direction = light.direction ?? [0, -1, 0]
-  if (light.kind === 'directional')
-    return {
-      type: 'directional',
-      mapId: firstId,
-      firstPersonMapId: firstPersonId,
-      direction,
-      // A sun without its own disk takes the engine's published one.
-      sourceRadius: Math.sin(light.angularRadius ?? LIGHT_SETTINGS.sunAngularRadius),
-      shadowBias: light.shadowBias,
-      shadowSlopeBias: light.shadowSlopeBias,
-      shadowSharpen: light.shadowSharpen,
-    }
+  into.type = light.kind
+  into.mapId = firstId
+  into.direction = light.direction ?? DOWN
+  into.shadowBias = light.shadowBias
+  into.shadowSlopeBias = light.shadowSlopeBias
+  into.shadowSharpen = light.shadowSharpen
+  if (light.kind === 'directional') {
+    into.firstPersonMapId = firstPersonId
+    // A sun without its own disk takes the engine's published one, each branch written apart: the
+    // light's angle merged with the setting was boxed.
+    if (light.angularRadius === undefined)
+      into.sourceRadius = Math.sin(LIGHT_SETTINGS.sunAngularRadius)
+    else into.sourceRadius = Math.sin(light.angularRadius)
+    into.position = NOWHERE
+    into.radius = 0
+    into.coneAngle = 0
+    return into as VsmProjectionLight
+  }
   // A shadowed point, spot or rectangle holds its position and range, a spot its cone
   // (`validateSceneLight`), the outer one the lighting lights it by (`spotConesOf`).
-  const local = {
-    mapId: firstId,
-    direction,
-    position: light.position!,
-    radius: light.range!,
-    sourceRadius: sourceRadiusOf(light),
-    shadowBias: light.shadowBias,
-    shadowSlopeBias: light.shadowSlopeBias,
-    shadowSharpen: light.shadowSharpen,
-  }
-  return light.kind === 'spot'
-    ? { ...local, type: 'spot', coneAngle: spotConesOf(light)[1] }
-    : { ...local, type: light.kind }
+  into.firstPersonMapId = undefined
+  into.position = light.position!
+  into.radius = light.range!
+  writeSourceRadius(light, into)
+  if (light.kind === 'spot') spotConesInto(light, cones)
+  into.coneAngle = light.kind === 'spot' ? cones[1]! : 0
+  return into as VsmProjectionLight
 }
 
 /**
@@ -620,6 +700,21 @@ function readyVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) 
   return { list, vsm, tiers }
 }
 
+/** @internal `plan`, the record every plan writes again (`planVirtualShadowFrame`), kept as the
+ *  frame's of `vsm`, the raster's families its pipelines were compiled for (`tiers`) and whether the
+ *  compute throttle's are too written into it: nothing made, where each shadowed frame copied the
+ *  plan into a record of its own. */
+export function keepFramePlan(
+  vsm: Pick<EngineVsm, 'plan'>,
+  plan: VsmFramePlan,
+  tiers: CompiledTiers,
+  throttleReady: boolean,
+) {
+  plan.tiers = tiers
+  plan.throttleReady = throttleReady
+  vsm.plan = plan
+}
+
 /**
  * Plans the frame's virtual shadow maps on the CPU and gives every shadowed light its mask
  * channel; called before the light buffer goes up. Returns false when the frame has none.
@@ -674,7 +769,7 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   }
   applyCascades(rt, cam, plan, state.maps.shadows, device.limits.maxTextureDimension2D)
   commitVirtualShadowFrame(state, plan)
-  vsm.plan = { ...plan, tiers, throttleReady: throttleOn(rt, device, vsm.res.layout, state.maps) }
+  keepFramePlan(vsm, plan, tiers, throttleOn(rt, device, vsm.res.layout, state.maps))
   vsm.pendingBoxes = boxes
   vsm.pendingDiff = diff
   vsm.pendingCastMaps = castMaps

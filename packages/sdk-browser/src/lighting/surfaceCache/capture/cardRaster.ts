@@ -9,6 +9,7 @@ import { presentClassKeys } from '../../../gpu/core/presentClasses.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { noiseViewOn } from '../../../gpu/noise/blueNoiseTextures.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
+import { LEVEL_LANES } from '../../../geometry/dag/shader/levelWgsl.ts'
 import { FLAG_TABLE } from '../../../geometry/dag/cut/cutTables.ts'
 import type { CutTables } from '../../../geometry/dag/cut/cutReaders.ts'
 import { DAG_ARGS, DAG_ARGS_INITIAL, dagArmEntries } from '../../../geometry/dag/shader/armWgsl.ts'
@@ -561,7 +562,8 @@ function encodeCull(
   pass.setPipeline(stages.prepare.pipeline!)
   dispatchRows(pass, ceilDiv(Math.max(n, tables.descent.liveBlocks), WORKGROUP_THREADS))
   pass.setPipeline(stages.levels[0]!.pipeline!)
-  dispatchRows(pass, ceilDiv(n, WORKGROUP_THREADS))
+  // `LEVEL_LANES` threads an entry (`levelWgsl.ts`), as the deeper levels' groups are opened.
+  dispatchRows(pass, ceilDiv(n * LEVEL_LANES, WORKGROUP_THREADS))
   for (let level = 1; level < tables.descent.levels; level++) {
     armDescent(pass, stages.arm.pipeline!, g)
     pass.setPipeline(stages.levels[level % 3]!.pipeline!)

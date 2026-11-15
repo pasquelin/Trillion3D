@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
-import { spProbeWord, spSurface, spWeights } from './probesWgsl.ts'
+import { spProbeWord, spSurface, spWay, spWeights } from './probesWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { LANE_SCAN_WGSL, laneRunOffsets } from '../../../gpu/core/laneScanWgsl.ts'
 import { spVectors } from './vectorsWgsl.ts'
@@ -98,7 +98,7 @@ fn probeArgs(){
  */
 const PLACE_ADAPTIVE = wgslBlock(
   'PLACE_ADAPTIVE',
-  [PLACE_DECLARATIONS, LANE_SCAN_WGSL],
+  [PLACE_DECLARATIONS, LANE_SCAN_WGSL, spWay],
   `/** A thread a sample of a tile: its tile, its rank among the tile's samples. */
 struct SpSample{tile:vec2u,rank:u32,valid:bool,}
 fn spSampleOf(id:vec2u)->SpSample{
@@ -114,8 +114,36 @@ fn adaptiveMark(@builtin(global_invocation_id) id:vec3u){
  if(any(pix>=sp.size.xy)){return;}
  let s=spSurfaceAt(pix);
  if(!s.lit){return;}
- let covered=spInterpolation(pix,vec2f(0.0),s.P,s.N,spDepthOf(s.P),s.foliage);
- if(dot(covered.w,vec4f(1.0))<SP_MIN_WEIGHT){atomicOr(&mask[at.tile.y*sp.grid.x+at.tile.x],1u<<at.rank);}
+ // The placement weighs its samples' probes by their plane alone (no \`seen\`): a probe behind a step covers no sample by its way (\`spCoversSample\`).
+ let covered=spInterpolation(pix,vec2f(0.0),s.P,s.N,spDepthOf(s.P),s.foliage,vec3f(0.0));
+ if(!spCoversSample(pix,s,covered)){atomicOr(&mask[at.tile.y*sp.grid.x+at.tile.x],1u<<at.rank);}
+}
+/** Whether the probe at the pixel \`to\` and the point \`Q\` stands on the surface of the sample \`pix\` (\`s\`) as the image shows it, the way
+ *  read only where the probe could lie behind a step, off both the shading plane and the image's own (\`spWayCanFailSeen\`,
+ *  \`spOnSurfaceOnScreen\`); a sheet's sample, lit from its back, as before. */
+fn spSampleSees(pix:vec2u,s:SpSurface,to:vec2u,Q:vec3f)->bool{
+ if(s.foliage||!spWayCanFailSeen(spWayTo(pix,s.P,s.z,to),pix,s.P,s.N,s.z,Q)){return true;}
+ return spOnSurfaceOnScreen(pix,s.P,s.N,s.z,to,Q);
+}
+/**
+ * Whether the uniform probes round the sample \`pix\` (\`s\`), weighing \`covered\`, cover it: their weights reach the minimum, those
+ * behind a step of the image's surface from the sample — or across the sky — left out (\`spSampleSees\`, #1598). A van's rear face
+ * whose one covering probe stood on its wheel under the bumper, half weighed by the plane, was covered: no adaptive probe of its own,
+ * the wheel's dark nook its light. Where no probe is left out the test is the sum's alone, as before.
+ */
+fn spCoversSample(pix:vec2u,s:SpSurface,covered:SpWeights)->bool{
+ var held=dot(covered.w,vec4f(1.0));
+ if(held<SP_MIN_WEIGHT){return false;}
+ for(var corner=0u;corner<4u;corner++){
+  let w=covered.w[corner];
+  if(!(w>0.0)){continue;}
+  let tile=min(covered.tile+vec2u(corner%2u,corner/2u),sp.grid.xy-vec2u(1u));
+  if(!spSampleSees(pix,s,spUniformPixel(tile,sp.mode.x),spCornerProbe(tile).P)){
+   held-=w;
+   if(held<SP_MIN_WEIGHT){return false;}
+  }
+ }
+ return true;
 }
 /** Whether the sample \`pix\` of rank \`rank\` is covered by a marked sample of a lower rank round it. */
 fn spCovered(pix:vec2u,rank:u32,s:SpSurface,depth:f32)->bool{
@@ -130,8 +158,10 @@ fn spCovered(pix:vec2u,rank:u32,s:SpSurface,depth:f32)->bool{
    bits^=1u<<k;
    if(k>=rank){break;}
    let other=spAdaptivePixel(cornerTile,k);
-   let weight=spAdaptiveWeight(pix,s.P,s.N,depth,s.foliage,other,spSurfaceAt(other).P);
-   covered[corner]=max(covered[corner],weight.x);
+   let Q=spSurfaceAt(other).P;
+   let weight=spAdaptiveWeight(pix,s.P,s.N,depth,s.foliage,other,Q,vec3f(0.0));
+   // A sample behind a step of the image's surface covers none (\`spSampleSees\`): the face keeps its own probe.
+   if(weight.x>covered[corner]&&spSampleSees(pix,s,other,Q)){covered[corner]=weight.x;}
    if(covered.x+covered.y+covered.z+covered.w>=SP_MIN_WEIGHT){return true;}
   }
  }

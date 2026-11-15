@@ -208,3 +208,41 @@ test('a window the receiver’s own lift keeps lit is answered lit by the edge t
     }
   }
 })
+
+// An occluder flat a hundredth of a depth unit over a flat receiver's plane, every texel of every tile: the window is in
+// umbra, answered from the bounds without a tap, and its occluder's distance — which the penumbra a sun's disk spreads
+// reads (`../denoise/penumbraWgsl.ts`) — is the taps' own, one unit of the light view's distance (`edgeWorld.fixture.ts`).
+test('a window the edge test answers in umbra holds its occluder at the tiles’ farthest depth: the taps’ distance', () => {
+  const world = edgeWorld(1558, [0, 0], { still: ['occluder'], moving: ['none'] })
+  const [tested, taps, flipped] = MODES.map(
+    (mode) => shaderRun<Reads>(CODE[mode], ['vsmSunFiltered'], world.scope).vsmSunFiltered,
+  ) as Reads['vsmSunFiltered'][]
+  // Windows over one tile, and one over two along u (its first texel the third of its tile).
+  for (const [i, j, along] of [
+    [2, 3, 1.75],
+    [16, 20, 1.75],
+    [7, 11, 3.75],
+  ]) {
+    const u = (125 * VSM_PAGE_TEXELS + 4 * i! + along!) / VSM_LEVEL0_TEXELS,
+      v = (21 * VSM_PAGE_TEXELS + 4 * j! + 1.75) / VSM_LEVEL0_TEXELS
+    const read = (run: Reads['vsmSunFiltered'], shareAlone: boolean) =>
+      run(
+        { handle: { id: SUN, tableOrigin: 0, finestMip: 0 }, level: { id: -1 }, pInMap: [0, 0, 0] },
+        [u, v, world.surface(u, v)],
+        [0, 0, 1],
+        shareAlone,
+      )
+    const [answered, exact, other] = [read(tested!, true), read(taps!, false), read(flipped!, true)]
+    const at = `tile ${i},${j}`
+    assert.equal(answered.shadowFactor, 0, `${at}: in umbra`)
+    assert.notEqual(other.shadowFactor, answered.shadowFactor, `${at}: answered without a tap`)
+    assert.ok(
+      Math.abs(exact.occluderDistance - 1) < 1e-4,
+      `${at}: the taps' ${exact.occluderDistance}`,
+    )
+    assert.ok(
+      Math.abs(answered.occluderDistance - exact.occluderDistance) < 1e-6,
+      `${at}: ${answered.occluderDistance} against the taps' ${exact.occluderDistance}`,
+    )
+  }
+})

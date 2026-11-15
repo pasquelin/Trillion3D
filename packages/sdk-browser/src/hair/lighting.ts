@@ -1,6 +1,7 @@
 import { readHairStrandsSetting } from '../../../sdk-core/src/contracts/hairStrandsOptions.ts'
 import { alignUp, ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { ComputeRun } from '../gpu/core/lazyComputePass.ts'
 import type { HairVelocityInputs } from '../post/taa/velocity.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
@@ -163,13 +164,54 @@ interface LightingSizes {
   readonly count: number
 }
 
-/** The view's lighting set for `sizes`: the one it holds where it fits, else made; none, said, where the device has no room. */
-function ensureHairLightingSet(
+/** Sizes of nothing yet, every field of its kind from its making: what `lightingSizesOf` writes into. */
+const blankLightingSizes = (): { -readonly [K in keyof LightingSizes]: number } => ({
+  stride: 0,
+  perBatch: 0,
+  lights: 0,
+  batches: 0,
+  ranks: 0,
+  side: 0,
+  room: 0,
+  count: 0,
+})
+
+/** The sizes an image writes in place (`lightingSizesOf`), read while it is lit: numbers alone. */
+const imageSizes = frameRecord(blankLightingSizes())
+
+/** Whether `held` holds the light of `sizes`, compared in place: what a set made for those sizes holds too. */
+const lightingFits = (held: HairLighting, sizes: LightingSizes) =>
+  held.stride === sizes.stride &&
+  held.side === sizes.side &&
+  held.ranks >= sizes.ranks &&
+  held.lights >= sizes.lights &&
+  held.perBatch <= sizes.room &&
+  held.batches >= ceilDiv(Math.max(sizes.count, 1), held.perBatch)
+
+/** @internal The view's lighting set for `sizes`: the one it holds where it fits — compared in place, its making not asked
+ *  (`makeHairLightingSet`) —, else made; none, said, where the device has no room, the view then holding none: the set it held was
+ *  given back. */
+export function ensureHairLightingSet(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   view: HairViewGpu,
-  { stride, perBatch, lights, batches, ranks, side, room, count }: LightingSizes,
+  sizes: LightingSizes,
 ) {
+  const held = view.lighting
+  return held && lightingFits(held, sizes) ? held : makeHairLightingSet(rt, device, view, sizes)
+}
+
+/** The set `ensureHairLightingSet` makes. A function of its own: the closures that make it read the arguments, which would put
+ *  them in a context every call made, the call that finds its set held too. Its key is the sizes it is made for: a held set of the
+ *  same key fits the sizes (`lightingFits`, its batches counted from them), so one the fit refused has another key, and the
+ *  making asks no fit again. */
+function makeHairLightingSet(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  view: HairViewGpu,
+  sizes: LightingSizes,
+) {
+  const { stride, perBatch, lights, batches, ranks, side } = sizes
   const made = ensureSet<ReturnType<typeof allocateLighting>, LightingExtra>(
     view.lighting,
     device,
@@ -177,13 +219,6 @@ function ensureHairLightingSet(
       key: [stride, perBatch, lights, batches, ranks, side],
       what: 'the light of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}light`,
-      fits: (held) =>
-        held.stride === stride &&
-        held.side === side &&
-        held.ranks >= ranks &&
-        held.lights >= lights &&
-        held.perBatch <= room &&
-        held.batches >= ceilDiv(Math.max(count, 1), held.perBatch),
     },
     (allocator) => allocateLighting(allocator, stride, perBatch, lights, batches, ranks, side),
     () => ({
@@ -206,14 +241,13 @@ function ensureHairLightingSet(
       lit: false,
     }),
   )
-  if (!made.resources) {
+  view.lighting = made.resources
+  if (!view.lighting)
     rt.diag.diagnosticFailure(
       'hair-strands-light-failed',
       new Error(`the light of the hair strands cannot be made: ${made.why ?? 'no room'}`),
     )
-    return undefined
-  }
-  return (view.lighting = made.resources)
+  return view.lighting
 }
 
 /** What a batch of the strands' light reads: the image's, the traced lights and the pipelines (`encodeHairLighting`). */
@@ -388,28 +422,29 @@ function writeSlotTable(device: GPUDevice, set: HairLighting, traced: readonly T
   writeChanged(device, set.slotTable, set.table, 0, set.ranks)
 }
 
-/** The sizes of the light of `count` traced lights over `nodes`; none where the device's binding cannot hold one mask. */
-function lightingSizesOf(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  nodes: HairNodes,
+/** @internal The sizes of the light of `count` traced lights over `nodes`, written into `into` (the image's record by default) and
+ *  handed back: an image makes nothing. None where the device's binding cannot hold one mask, `into` then left as it stood. */
+export function lightingSizesOf(
+  rt: Pick<WebgpuPagesRuntime, 'lights'>,
+  device: Pick<GPUDevice, 'limits'>,
+  nodes: Pick<HairNodes, 'capacity'>,
   count: number,
+  into = imageSizes,
 ): LightingSizes | undefined {
   const stride = alignUp(nodes.capacity, HAIR_NODE_GROUP_SIZE)
   const room = Math.floor(device.limits.maxStorageBufferBindingSize / (stride * 4))
   if (room < 1) return undefined
   const lights = alignUp(Math.max(count, 1), SLOT_STEP)
   const perBatch = Math.min(lights, room)
-  return {
-    stride,
-    perBatch,
-    lights,
-    batches: ceilDiv(Math.max(count, 1), perBatch),
-    ranks: alignUp(Math.max(rt.lights.store.count, 1), RANK_STEP),
-    side: hairLightSide(nodes.capacity),
-    room,
-    count,
-  }
+  into.stride = stride
+  into.perBatch = perBatch
+  into.lights = lights
+  into.batches = ceilDiv(Math.max(count, 1), perBatch)
+  into.ranks = alignUp(Math.max(rt.lights.store.count, 1), RANK_STEP)
+  into.side = hairLightSide(nodes.capacity)
+  into.room = room
+  into.count = count
+  return into
 }
 
 /** What the light of the strands needs this image: its view and the resources and pipelines of the lighting; none (the light of the image marked not lit) while one is missing or a pipeline compiles. */

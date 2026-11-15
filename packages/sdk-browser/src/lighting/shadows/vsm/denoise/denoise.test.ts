@@ -5,11 +5,23 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { VSM_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { denoiseTileReach, vsmDenoiseMarkWgsl, vsmDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
-import { denoisePasses, denoiseProjected, writeDenoiseParams } from './denoisePass.ts'
+import {
+  denoisePasses,
+  denoiseProjected,
+  PENUMBRA_SUN_WORDS,
+  writeDenoiseParams,
+} from './denoisePass.ts'
+import { PN_REACH } from './penumbraWgsl.ts'
 import { vsmDenoiseWgsl, DENOISE_PARAM_WORDS, type DenoiseKind } from './denoiseWgsl.ts'
 import { NEAR, SHADOW_MAP_DEFAULTS_FOR_TEST, SIZE, depthAt, filterOf } from './denoise.fixture.ts'
 
-const KINDS: DenoiseKind[] = ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint']
+const KINDS: Exclude<DenoiseKind, 'penumbra'>[] = [
+  'sun',
+  'light',
+  'r32uint',
+  'rg32uint',
+  'rgba32uint',
+]
 
 test('the pass is labelled vsm.denoise', () => {
   assert.equal(VSM_DENOISE_PASS, 'vsm.denoise')
@@ -62,6 +74,32 @@ test('the pass parameters carry the projection, the rect, the step and the copy 
   assert.deepEqual([into[24], into[25], into[26]], [0, 1, 0], 'the last copies')
   writeDenoiseParams(into, view, [0, 0, 8, 8], 2, 1)
   assert.deepEqual([into[24], into[25], into[26], into[27]], [2, 0, 1, 1])
+  assert.ok(
+    into.subarray(32).every((v) => v === 0),
+    'no penumbra, no sun',
+  )
+})
+
+test('the penumbra’s parameters carry its reach, its marks’ tiles, its suns and the layer of their occluders', () => {
+  const into = new Float32Array(DENOISE_PARAM_WORDS)
+  const suns = new Float32Array(PENUMBRA_SUN_WORDS)
+  suns.set([0, 0.6, 0.8, 0.0064], 4)
+  writeDenoiseParams(into, SHADOW_MAP_DEFAULTS_FOR_TEST.view, [0, 0, 8, 8], 1, 0, 2, {
+    suns,
+    occluders: 2,
+  })
+  assert.deepEqual([into[24], into[25], into[26], into[27]], [PN_REACH, 0, 0, 1])
+  assert.deepEqual(
+    [...new Int32Array(into.buffer, 112, 2)],
+    [2, 2],
+    'the layers, then the occluders',
+  )
+  assert.deepEqual([...into.subarray(36, 40)], [...suns.subarray(4, 8)], 'the second sun')
+  writeDenoiseParams(into, SHADOW_MAP_DEFAULTS_FOR_TEST.view, [0, 0, 8, 8], 1, 1, 2, {
+    suns,
+    occluders: 2,
+  })
+  assert.deepEqual([into[24], into[25], into[26]], [0, 1, 0], 'the copy')
 })
 
 test('the tiles a filter reaches: the sum of its probes in whole tiles', () => {

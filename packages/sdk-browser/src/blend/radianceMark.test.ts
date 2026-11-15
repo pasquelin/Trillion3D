@@ -6,7 +6,8 @@ import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { checkStageLimits } from '../../../../tests/kit/fakeDevice/limitRules.ts'
 import { blendLayoutEntries } from '../gpu/bind/blendBindEntries.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { holdVolumeMarks, radianceMarker } from './radianceMark.ts'
+import { holdVolumeMarks, radianceMarker, releaseRadianceMark } from './radianceMark.ts'
+import { destroyAllRetired } from '../gpu/core/frameRetire.ts'
 import { BLEND_BINDINGS } from '../gpu/bind/bindLayout.ts'
 import { BLEND_VIEW_SIZE } from './viewLayout.ts'
 import {
@@ -48,13 +49,17 @@ test('the stage is a fragment with no output, hidden fragments discarded before 
 function scene({ runs = 1, depth = true, ready = true } = {}) {
   const passes: { draws: number[]; groups: number[] }[] = []
   const asked: string[] = []
+  /** The labels of the buffers and textures destroyed. */
+  const destroyed: string[] = []
+  const destroy = (label: string) => () => void destroyed.push(label)
   const pipeline = {} as GPURenderPipeline
   const device = {
     queue: { writeBuffer() {} },
-    createBuffer: () => ({}),
-    createTexture: ({ size }: { size: { width: number; height: number } }) => ({
-      ...size,
+    createBuffer: ({ label }: GPUBufferDescriptor) => ({ destroy: destroy(label!) }),
+    createTexture: ({ size, label }: GPUTextureDescriptor) => ({
+      ...(size as { width: number; height: number }),
       createView: () => ({}),
+      destroy: destroy(label!),
     }),
     createBindGroupLayout: () => ({}),
     createBindGroup: () => ({}),
@@ -112,7 +117,7 @@ function scene({ runs = 1, depth = true, ready = true } = {}) {
       {} as GPUBuffer,
       SETTINGS,
     ) as unknown as number
-  return { rt, device, passes, asked, draw }
+  return { rt, device, passes, asked, draw, destroyed }
 }
 
 test('the pass is encoded with runs, a depth pyramid and the stage compiled: a pass of the target the view divided by the downsample, the mark group set', () => {
@@ -205,4 +210,27 @@ test('the volume marks an image holds are bound by the next pass that draws, the
   )
   holdVolumeMarks(rt, device, undefined)
   assert.equal(draw(), 1, 'a pass without held marks binds the stand-ins')
+})
+
+// Behaviour: a session's teardown gives back what the mark kept for it — its parameters, its target
+// and the stand-ins its pass binds where it marks none —, where they stayed for the handle's sweep at
+// every close; a runtime that never marked has nothing to give back. Mutant: `releaseRadianceMark`
+// left out of `disposeBlend` leaves them to the sweep (`frame/io/teardown.test.ts`).
+test('a session torn down gives back what the mark kept for it', () => {
+  const { rt, device, draw, destroyed } = scene()
+  releaseRadianceMark(rt)
+  assert.deepEqual(destroyed, [], 'nothing kept before a mark')
+  assert.equal(draw(), 1)
+  releaseRadianceMark(rt)
+  // The target is retired, the image being encoded may still name it: it goes with the teardown's
+  // last step, as every retired resource (`destroyAllRetired`).
+  destroyAllRetired(device)
+  assert.deepEqual(destroyed.sort(), [
+    'Trillion3D translucent radiance mark no volume frame',
+    'Trillion3D translucent radiance mark no volume marks',
+    'Trillion3D translucent radiance mark parameters',
+    'Trillion3D translucent radiance mark target',
+  ])
+  releaseRadianceMark(rt)
+  assert.equal(destroyed.length, 4, 'given back once')
 })

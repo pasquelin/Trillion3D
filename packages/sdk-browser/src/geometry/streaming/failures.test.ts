@@ -1,7 +1,7 @@
 // A read that failed, whatever the failure, is asked again at once, as many times as its owner's
 // tries allow, then given up; a refusal that asks a wait (Retry-After) waits it. No timer serves a
 // wait of 0; the waits a server asked are one heap and one timer, whatever the failures; a failure
-// is said at its first failure in a row and when its key is given up.
+// is said once: when its key is given up, or, for a key tried without end, at its first failure.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { refusing, sha } from './failures.fixture.ts'
@@ -19,8 +19,8 @@ test('a read that failed is asked again at once, with no wait, as many times as 
   await failed
   assert.deepEqual(
     [streamer.failed('a.bin'), said],
-    [true, ['a.bin', 'a.bin']],
-    'given up, said at the first failure and when given up',
+    [true, ['a.bin']],
+    'given up, said once: when given up',
   )
   await until(5_000)
   assert.equal(sent.length, 4, 'never asked again')
@@ -30,7 +30,21 @@ test('an owner that gives no count has the default tries: three, then given up',
   const { streamer, sent, said, settle } = refusing(t, 503)
   await assert.rejects(streamer.request(['a.bin'], { signal: streamer.signal }), /after 4 attempts/)
   await settle()
-  assert.deepEqual([sent.length, said], [4, ['a.bin', 'a.bin']])
+  assert.deepEqual([sent.length, said], [4, ['a.bin']])
+})
+
+// One read that fails for good is one message to the host, never two: a first failure asked again
+// may pass, and is no news.
+test('a read that fails and then lands before its tries are spent is never said', async (t) => {
+  const { streamer, said, until, settle } = refusing(t, 503, ['a.bin'], { 'retry-after': '1' }, 3)
+  const read = streamer.readBytes('a.bin', streamer.signal)
+  await settle()
+  const bytes = new Uint8Array([7, 0, 0, 0])
+  t.mock.method(globalThis, 'fetch', async () => new Response(bytes))
+  streamer.admit([{ url: 'a.bin', bytes: 4, sha256: await sha(bytes) }])
+  await until(1_500)
+  assert.deepEqual([...(await read)], [7, 0, 0, 0])
+  assert.deepEqual(said, [], 'it passed: nothing to say')
 })
 
 test('a negative count tries without end: a read waiting on its server’s Retry-After is asked again each time, its asker still waiting, said once', async (t) => {
@@ -65,7 +79,7 @@ test('a read that failed lands once its source answers: its asker never told it 
   assert.equal(streamer.stats().failed, 0, 'its failures in a row are over')
 })
 
-test('a read the server does not hold (404) is asked again as any failed read, its three tries, then given up, said twice', async (t) => {
+test('a read the server does not hold (404) is asked again as any failed read, its three tries, then given up, said once', async (t) => {
   const { streamer, sent, said, until } = refusing(t, 404)
   await assert.rejects(
     streamer.request(['a.bin'], { signal: streamer.signal }),
@@ -76,7 +90,7 @@ test('a read the server does not hold (404) is asked again as any failed read, i
     streamer.request(['a.bin'], { signal: streamer.signal }),
     /PAGE_STREAM_FAILED/,
   )
-  assert.deepEqual([sent, said, streamer.failed('a.bin')], [[0, 0, 0, 0], ['a.bin', 'a.bin'], true])
+  assert.deepEqual([sent, said, streamer.failed('a.bin')], [[0, 0, 0, 0], ['a.bin'], true])
 })
 
 test('a read waiting its turn whose last asker lets go is dropped: never asked again', async (t) => {

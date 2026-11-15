@@ -1,11 +1,14 @@
 // Runs whole WGSL functions — vectors, swizzles, matrices, loops — in JavaScript, where
 // `shaderFunctions` (`shaderRule.fixture.ts`) takes scalar ones. The shipped text is parsed, not
 // matched: an edit of the shader is what the test runs.
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { reachedFunctions } from './shaderRule.fixture.ts'
 import { builtins } from './shaderRunBuiltins.fixture.ts'
 import { structMakers, structZero } from './shaderRunStructs.fixture.ts'
 import { Translator } from './shaderRunTranslator.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
+import { programTypes } from './shaderRunTypes.fixture.ts'
+import { gatherOver } from './shaderRunGather.fixture.ts'
 import { type WgslSource, wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 
 const NAMED =
@@ -28,18 +31,34 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
   let held = compiled.get(key)
   if (!held) {
     const zero = structZero(source),
-      makers = structMakers(source)
-    const all: Record<string, unknown> = { ...builtins, ...makers, $zero: zero, ...scope }
+      makers = structMakers(source),
+      types = programTypes(source)
+    const all: Record<string, unknown> = {
+      ...builtins,
+      ...makers,
+      $zero: zero,
+      textureGather: gatherOver(scope),
+      ...scope,
+    }
     const text = reachedFunctions(source, names, all).replace(/bitcast<(\w+)>/g, 'bitcast_$1')
     const js = [...text.matchAll(/(?:@\w+(?:\([^)]*\))?\s*)*fn \w+\(/g)]
       .map((header, i, all) =>
-        new Translator(tokens(text.slice(header.index, all[i + 1]?.index))).functionText(),
+        new Translator(tokens(text.slice(header.index, all[i + 1]?.index)), types).functionText(),
       )
       .join('\n')
     // A private variable with an initial value is a variable the functions may write, its own. A
-    // constant is taken where the functions name it or a constant taken names it, in the text's
-    // order (`const TV_L0 = PI`).
-    const declared = [...source.matchAll(NAMED)].filter(([, , name]) => !(name in all))
+    // constant is taken where the functions name it or a constant taken names it (`const TV_L0 = PI`),
+    // after the constants it names: WGSL's module scope holds in any order — a fragment's constant may
+    // name one its program declares below it (`SP_TILE_SIDE` of `SP_GROUP`) —, JavaScript's `const`
+    // is read only once written. The text's order where none names another.
+    const listed = [...source.matchAll(NAMED)].filter(([, , name]) => !(name in all))
+    const declared: typeof listed = []
+    while (listed.length) {
+      const at = listed.findIndex(([, , name, by]) =>
+        listed.every(([, , other]) => other === name || !new RegExp(`\\b${other}\\b`).test(by)),
+      )
+      appendAll(declared, listed.splice(Math.max(at, 0), 1))
+    }
     const named = (name: string, by: string) => new RegExp(`\\b${name}\\b`).test(by)
     const taken = new Set<string>()
     const wanted = (name: string) =>
@@ -56,7 +75,7 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
       .filter(([, , name]) => taken.has(name))
       .map(
         ([, kind, name, value]) =>
-          `${kind === 'var<private>' ? 'let' : 'const'} ${name}=${new Translator(tokens(value)).expression()};`,
+          `${kind === 'var<private>' ? 'let' : 'const'} ${name}=${new Translator(tokens(value), types).expression().js};`,
       )
     const body = `${constants.join('')}${js};return {${names}};`
     held = {
@@ -66,10 +85,12 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
     }
     compiled.set(key, held)
   }
+  // The same names in the same order as the compile's: `textureGather` on this scope's reads.
   const all: Record<string, unknown> = {
     ...builtins,
     ...held.makers,
     $zero: held.zero,
+    textureGather: gatherOver(scope),
     ...scope,
   }
   return held.run(...Object.values(all)) as T

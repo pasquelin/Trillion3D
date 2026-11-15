@@ -1,9 +1,13 @@
 import type { TaaFrameState } from './frameState.ts'
-import { historySamples } from './historyWgsl.ts'
+import { historySamples, STILL_HISTORIES } from './historyWgsl.ts'
 import { TEMPORAL_DEFAULTS } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { dropFrames } from './historyFrames.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { saturate } from '../../../../math/src/scalar/reals.ts'
+import { sameMatrixBits } from '../../../../math/src/matrix/matrixElements.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
+import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
 
 /** The history describes no image the view can still show — a view cut, new targets, the pass
  *  switched: dropped, and the jitter back to phase zero, so the new history starts on the
@@ -13,7 +17,56 @@ export function dropTaaHistory(frame: TaaFrameState | undefined) {
   frame.hasHistory = false
   frame.sample = 0
   frame.accumulated = 0
+  frame.stood = 0
   dropFrames(frame.ring)
+}
+
+/** Drops the history of `frame` where its view was cut since the image it holds — the view's
+ *  temporal `revision` (`gate.temporalRevision`) moved —, the revision noted: the temporal pass's
+ *  entry and the velocity stage both follow it, so a view whose temporal pass is off measures no
+ *  vector from the camera of the view before either. A view with no revision told cuts nothing. */
+export function followViewCut(frame: TaaFrameState, revision: number | undefined) {
+  if (revision === undefined || revision === frame.viewSeen) return
+  dropTaaHistory(frame)
+  frame.viewSeen = revision
+}
+
+/** Whether the camera of the image about to be drawn stood since the image the history holds: that
+ *  image's camera kept (`TaaFrameState.before`, which the velocity stage sets for this image) and its
+ *  view-projection this camera's to the bit. */
+export const cameraStood = (frame: TaaFrameState, cam: EngineCamera) =>
+  frame.hasHistory &&
+  frame.before.image !== NEVER_SEEN &&
+  sameMatrixBits(frame.before.viewProjection, cam.viewProjection)
+
+/** Counts the image about to be drawn among those its camera stood in a row
+ *  (`TaaFrameState.stood`): one more where it stood (`cameraStood`), none where it moved or the
+ *  history holds no image. */
+export function standCamera(frame: TaaFrameState, cam: EngineCamera) {
+  frame.stood = cameraStood(frame, cam) ? frame.stood + 1 : 0
+}
+
+/**
+ * The whole histories beyond one a still pixel's history may weigh on this image (`stillReach`,
+ * `resolveWgsl.ts`, through `TaaView.layers.w`), images drawn `render` pixels wide on a display
+ * `display` wide: none until the camera has stood (`TaaFrameState.stood`) the images a history takes
+ * to fill (`taaHistoryImages`), `STILL_HISTORIES − 1` once it has stood those a history takes to
+ * forget the view before it (`taaForgettingImages`), in proportion between. A pixel's history the
+ * camera's motion left keeps that motion's softer samples — its four, a quarter of a whole history,
+ * when it fills again —: a reach of four at once would forget them four times slower and keep the
+ * view softer for seconds after the camera stops; grown while a history of one forgets them, about
+ * a fiftieth of the history is still theirs at full reach, by estimate.
+ */
+export function stillReachOf(
+  frame: TaaFrameState,
+  render: number,
+  display: number,
+  maxSamples = TEMPORAL_DEFAULTS.temporalHistorySampleCount,
+) {
+  const filled = taaHistoryImages(frame, render, display, maxSamples),
+    forgotten = taaForgettingImages(frame, render, display, maxSamples)
+  const grown = saturate((frame.stood - filled) / Math.max(forgotten - filled, 1))
+  return (STILL_HISTORIES - 1) * grown
 }
 
 /**

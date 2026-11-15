@@ -12,7 +12,7 @@ import { CLOUD_MATERIAL_WGSL } from './materialWgsl.ts'
  * A march reads a point in two steps, as the material's conservative density asks: `cloudProbeAt`
  * gives its altitude in the layer and its layout, `cloudProbeDense` tells whether the density bound
  * is above 0, and only then `cloudPointOf` reads the rest of the material. A point whose bound is
- * zero costs the layout's four reads alone.
+ * zero costs the layout's reads and the distortion's (`cloudSiteAt`), which the rest waits on.
  */
 export const CLOUD_POINT_WGSL = wgslBlock(
   'CLOUD_POINT_WGSL',
@@ -76,21 +76,35 @@ fn cloudPointAt(rel:vec3f)->CloudPoint{return cloudPointOf(cloudProbeAt(rel),rel
 /** The cloud's own shadow toward a light, marched through the material (the material's
  *  `rayMarchVolumeShadow`, the default): the extinction of the material along `toward`. */
 const SHADOW_MARCH = `/** What the cloud lets through toward a light from the point \`rel\`, an order a channel: the extinction
- *  of the material marched along \`toward\`, its samples spread by their square. The material's extinction is grey: one sum serves every order. */
+ *  of the material marched along \`toward\`, its samples spread by their square. The material's extinction is grey: one sum serves every order.
+ *  Each sample reads the probe of the sample after it (\`ahead\`) before its own material, the next
+ *  point and segment worked out first: a probe asks its point alone, so its reads are in flight while
+ *  the sample's material reads, and a sample waits on one read in a row, not two. The last sample
+ *  reads none past it. */
 fn cloudShadow(rel:vec3f,toward:vec3f,o:CloudOctaves)->vec3f{
  var depth=0.0;
  let reach=cloudTrace.samples.z;
  let each=cloudShadowEach;
  var before=0.0;
- for(var s=each;s<=1.00001;s+=each){
-  let after=s*s;
-  let share=after-before;
-  let at=rel+toward*(reach*(before+share*CLOUD_SHADOW_JITTER));
+ var s=each;
+ var after=s*s;
+ var share=after-before;
+ var at=rel+toward*(reach*(before+share*CLOUD_SHADOW_JITTER));
+ var ahead=cloudProbeAt(at);
+ loop{
+  if(!(s<=1.00001)){break;}
+  let probe=ahead;
+  let probed=at;
+  let part=share;
+  s+=each;
   before=after;
-  let probe=cloudProbeAt(at);
+  after=s*s;
+  share=after-before;
+  at=rel+toward*(reach*(before+share*CLOUD_SHADOW_JITTER));
+  if(s<=1.00001){ahead=cloudProbeAt(at);}
   if(!cloudProbeDense(probe)){continue;}
   if(probe.norm<=0.0||probe.norm>=1.0){break;}
-  depth+=cloudPointOf(probe,at).spot.extinction.x*share;
+  depth+=cloudPointOf(probe,probed).spot.extinction.x*part;
  }
  return exp(-depth*(reach*CLOUD_CM_TO_M)*o.extinction);
 }`

@@ -15,6 +15,7 @@ import { PROBE_FILTER_BINDINGS } from './probeFilterWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { STOCHASTIC_BINDINGS } from './stochasticWgsl.ts'
 import { TEMPORAL_BINDINGS } from './temporalWgsl.ts'
+import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS } from './youngWgsl.ts'
 import { rayFogBindEntries } from '../../reflections/rayFog.ts'
 import {
   TRACE_SCENE_BINDINGS,
@@ -151,10 +152,10 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   }
 }
 
-/** The composite into the octahedron (and, with the temporal filter of the probes, into the history texture of this turn, which the filter reads beside the last turn's). */
+/** The composite into the octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes,
+ *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history. */
 function compositeGroups(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, last, turn, common, records } = g
-  const composited = features.filterProbes ? r.probeHistory[turn] : r.gather[0]
   return {
     composite: groupOf(
       device,
@@ -165,27 +166,27 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         ray: r.ray,
         radiance: r.radiance,
         hit: r.hit,
-        gather: composited,
+        gather: r.gather[1],
         blue: inputs.blue,
         ...(features.extraAo && { ao: r.extraAo[0] }),
         ...buffers({ moving: r.moving }),
       }),
     ),
-    probeFilter:
-      kernels.probeFilter &&
-      groupOf(
-        device,
-        kernels.probeFilter,
-        namedEntries(PROBE_FILTER_BINDINGS.at, {
-          ...common,
-          ...records,
-          historyInfo: r.info[last],
-          history: r.probeHistory[last],
-          composite: r.probeHistory[turn],
-          filtered: r.gather[0],
-          vectors: inputs.vectors,
-        }),
-      ),
+    probeFilter: groupOf(
+      device,
+      kernels.probeFilter,
+      namedEntries(PROBE_FILTER_BINDINGS.at, {
+        ...common,
+        ...records,
+        historyInfo: r.info[last],
+        history: r.probeHistory[last],
+        composite: r.gather[1],
+        filtered: r.gather[0],
+        historyOut: r.probeHistory[turn],
+        vectors: inputs.vectors,
+        ...buffers({ moving: r.moving }),
+      }),
+    ),
   }
 }
 
@@ -264,7 +265,7 @@ export function filterGroups(g: GroupParts, kernels: CastKernels) {
 /** The short-range occlusion pass's group. */
 function occlusionGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   const { device, r, inputs, features, last, common, surface } = g
-  // A closure past the first has its occlusion searched over its overflow tiles (`LumenScreenSpaceBentNormal.cpp:455-545`): none where its region of the closure tiles is not there yet.
+  // A closure past the first has its occlusion searched over its overflow tiles alone: none where its region of the closure tiles is not there yet.
   const flowing = g.closure !== undefined
   const kernel = flowing ? kernels.cast.occlusionOverflow : kernels.occlusion
   if (!kernel || (flowing && !g.overflow)) return undefined
@@ -286,13 +287,13 @@ function occlusionGroup(g: GroupParts, kernels: ScreenProbeKernels) {
 
 /** The integration of the probes: the classification of the tiles it is dispatched over, the texel each pixel reads where it is downsampled, the integration. */
 function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
-  const { device, r, inputs, common, probe, surface } = g
+  const { device, r, inputs, common, surface } = g
   const { cast } = kernels
   // The closures past the first integrate the tiles their pixels are in (the overflow tiles, `closureTilesOf`), not every tile of the view; where their region is not there yet, they integrate none.
   const flowing = g.closure !== undefined
   const tiles = flowing ? cast.tileOverflow : cast.tile
   const integration = (flowing ? cast.integrateOverflow : cast.integrate) ?? cast.integrateEvery
-  const integrated = { light: r.light, rough: r.rough, back: r.back }
+  const integrated = { integrated: r.integrated }
   return {
     tile:
       tiles &&
@@ -320,40 +321,50 @@ function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
           blue: inputs.blue,
         }),
       ),
-    integrate:
-      integration &&
-      groupOf(
-        device,
-        integration,
-        namedEntries(INTEGRATE_BINDINGS.at, {
-          ...common,
-          ...surface,
-          ...probe,
-          ...integrated,
-          occlusion: r.occlusion,
-          irradiance: r.irradiance,
-          gather: r.mips.all,
-          blue: inputs.blue,
-          lobes: inputs.lobes,
-          base: inputs.base,
-          emissiveAo: inputs.emissiveAo,
-          ...buffers({
-            pixels: r.pixels,
-            header: r.header,
-            indices: r.indices,
-            moving: r.moving,
-            counts: r.counts,
-          }),
-          ...(tiles && buffers({ tiles: r.tileList, args: r.tileArgs })),
-        }),
-      ),
+    integrate: integration && integrateGroup(g, integration, tiles),
   }
+}
+
+/** The integration's group on its kernel (`integration`), reading the lists of the classified
+ *  tiles where they are classified (`tiles`). */
+function integrateGroup(
+  g: GroupParts,
+  integration: { layout: GPUBindGroupLayout },
+  tiles: CastKernels['tile'],
+) {
+  const { device, r, inputs, common, probe, surface } = g
+  const integrated = { integrated: r.integrated }
+  return groupOf(
+    device,
+    integration,
+    namedEntries(INTEGRATE_BINDINGS.at, {
+      ...common,
+      ...surface,
+      ...probe,
+      ...integrated,
+      occlusion: r.occlusion,
+      irradiance: r.irradiance,
+      gather: r.mips.all,
+      blue: inputs.blue,
+      lobes: inputs.lobes,
+      base: inputs.base,
+      emissiveAo: inputs.emissiveAo,
+      ...buffers({
+        pixels: r.pixels,
+        header: r.header,
+        indices: r.indices,
+        moving: r.moving,
+        counts: r.counts,
+      }),
+      ...(tiles && buffers({ tiles: r.tileList, args: r.tileArgs })),
+    }),
+  )
 }
 
 /** The temporal pass's group, which blends what the integration left. */
 function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   const { device, r, inputs, features, last, turn, common, surface } = g
-  const integrated = { light: r.light, rough: r.rough, back: r.back }
+  const integrated = { integrated: r.integrated }
   return groupOf(
     device,
     kernels.temporal,
@@ -369,8 +380,11 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       shadingOut: r.shading[turn],
       keptDepth: r.keptDepth[last],
       keptDepthOut: r.keptDepth[turn],
+      short: r.short[last],
+      shortOut: r.short[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
+      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
       ...(features.shortRangeGi && {
         giNew: r.shortRangeGi,
         giHistory: r.shortRangeGiHistory[last],
@@ -380,11 +394,59 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   )
 }
 
-/** The pixels: the short-range occlusion, the integration of the probes and the temporal pass. */
+/** The young history's filter's group: what the temporal pass wrote this turn, the filtered words, the history's other turn the words are set
+ *  aside in, the young tiles and the material's occlusion. */
+function youngGroup(g: GroupParts, kernels: ScreenProbeKernels) {
+  const { device, r, inputs, turn, last, common, surface } = g
+  return groupOf(
+    device,
+    kernels.young,
+    namedEntries(YOUNG_BINDINGS.at, {
+      ...common,
+      words: r.history[turn],
+      shading: r.shading[turn],
+      keptDepth: r.keptDepth[turn],
+      filtered: r.youngWords,
+      aside: r.history[last],
+      ...buffers({ tiles: r.young, marks: r.youngMarks }),
+      base: inputs.base,
+      flags: surface.flags,
+      emissiveAo: inputs.emissiveAo,
+      blue: inputs.blue,
+    }),
+  )
+}
+
+/** The groups of the copy of the words set aside over the young tiles: `scatter`, this turn's filtered words over this turn's history, which
+ *  the lighting reads; `restore`, at the image after, the words set aside (in its turn's texture) back over the last turn's history, which its
+ *  temporal pass reads — the shading of the turn that set them aside saying where, its list not yet emptied. */
+function youngCopyGroups(g: GroupParts, kernels: ScreenProbeKernels) {
+  const { device, r, turn, last, common } = g
+  const copy = (shading: GPUTextureView, source: GPUTextureView, target: GPUTextureView) =>
+    groupOf(
+      device,
+      kernels.youngCopy,
+      namedEntries(YOUNG_COPY_BINDINGS.at, {
+        ...common,
+        shading,
+        source,
+        target,
+        ...buffers({ tiles: r.young }),
+      }),
+    )
+  return {
+    scatter: copy(r.shading[turn], r.youngWords, r.history[turn]),
+    restore: copy(r.shading[last], r.history[turn], r.history[last]),
+  }
+}
+
+/** The pixels: the short-range occlusion, the integration of the probes, the temporal pass, the young history's filter and its copies. */
 export function pixelGroups(g: GroupParts, kernels: ScreenProbeKernels) {
   return {
     occlusion: occlusionGroup(g, kernels),
     ...integrationGroups(g, kernels),
     temporal: temporalGroup(g, kernels),
+    young: youngGroup(g, kernels),
+    ...youngCopyGroups(g, kernels),
   }
 }

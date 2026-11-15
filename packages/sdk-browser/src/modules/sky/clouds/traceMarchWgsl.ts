@@ -1,4 +1,4 @@
-import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { pixelToNdc, unprojectPoint } from '../../../../../math/src/wgsl/projection.ts'
 import { ATMOSPHERE_SLOT } from '../../../../../sdk-core/src/scene/core/atmospherePack.ts'
 
@@ -7,18 +7,28 @@ import { ATMOSPHERE_SLOT } from '../../../../../sdk-core/src/scene/core/atmosphe
  * march with the finish of a ray's colour.
  */
 
+/** The inverse view-projection a traced texel's ray is unprojected through: the trace block's, a
+ *  default that a trace over the faces of a cube replaces with its face's own
+ *  (`CloudTraceKey.faces`, `traceWgsl.ts`). */
+const CLOUD_INVERSE_VIEW = wgslFn(
+  'cloudInverseView',
+  [],
+  'fn cloudInverseView()->mat4x4f{return cloudTrace.inverseView;}',
+  { weak: true },
+)
+
 /** The traced texel's ray: its centre in normalised device coordinates, shifted by the jitter, and
  *  the point at a device depth on it. */
 export const CLOUD_RAY_WGSL = wgslBlock(
   'CLOUD_RAY_WGSL',
-  [pixelToNdc, unprojectPoint],
+  [pixelToNdc, unprojectPoint, CLOUD_INVERSE_VIEW],
   `/** The traced texel's ray, shifted to pass through the centre of the pixel it traces. */
 fn cloudNdc(p:vec2u)->vec2f{
  return pixelToNdc(vec2f(p)+0.5,vec2f(cloudTrace.traced.xy))-cloudTrace.jitter.xy;
 }
 /** The point at device depth \`z\` on the ray of \`ndc\`. */
 fn cloudUnproject(ndc:vec2f,z:f32)->vec3f{
- return unprojectPoint(cloudTrace.inverseView,vec3f(ndc,z));
+ return unprojectPoint(cloudInverseView(),vec3f(ndc,z));
 }
 /** A ray in the scene: its origin in metres and its unit direction. */
 struct CloudViewRay{origin:vec3f,dir:vec3f,}
@@ -135,6 +145,17 @@ fn cloudFootprint(t:f32,dir:vec3f,rayX:CloudViewRay,rayY:CloudViewRay){
  cloudDdx=vec3f(dx.x,dx.z,dx.y);
  cloudDdy=vec3f(dy.x,dy.z,dy.y);
 }
+/** The probe of the view's sample at \`t\` along \`dir\` (\`cloudProbeAt\`), its pattern read at its own
+ *  footprint (\`cloudFootprint\`), which it leaves set. */
+fn cloudProbeAhead(t:f32,dir:vec3f,rayX:CloudViewRay,rayY:CloudViewRay)->CloudProbe{
+ cloudFootprint(t,dir,rayX,rayY);
+ return cloudProbeAt(dir*t);
+}
+/** The march of the ray \`r\`. Each step reads the probe of the step after it (\`ahead\`) before its own
+ *  material: a probe asks its sample's place alone, so its reads are in flight while the step's
+ *  material reads and its light is gathered, and a step waits on one read in a row, not two. The
+ *  footprint is then set back to the step's own sample, which its shadow rays keep. A step over empty
+ *  air longer than one sample (\`onEmpty\`) reads the probe after it again. */
 fn cloudMarch(r:CloudRay,closestCm:f32,p:vec2u)->CloudMarched{
  var m:CloudMarched;
  m.seen.transmittance=vec3f(1.0);
@@ -153,17 +174,20 @@ fn cloudMarch(r:CloudRay,closestCm:f32,p:vec2u)->CloudMarched{
  if(cloudTrace.options.y==0u){jitter=blueNoiseScalar(pixel,cloudTrace.sizes.x);}
  var t=r.tMin+jitter*stepT;
  var i=cloudStartSteps(p,&t,stepT);
+ var ahead=cloudProbeAhead(t,r.dir,rayX,rayY);
  loop{
   if(i>=steps){break;}
   let rel=r.dir*t;
+  let probe=ahead;
+  ahead=cloudProbeAhead(t+stepT,r.dir,rayX,rayY);
   cloudFootprint(t,r.dir,rayX,rayY);
-  let probe=cloudProbeAt(rel);
 ${
   debug
     ? '  if(cloudDebugEmpty(rel,probe)){cloudDebugZero++;}\n'
     : `  if(!cloudProbeDense(probe)){
    i+=onEmpty;
    t+=f32(onEmpty)*stepT;
+   if(onEmpty>0u){ahead=cloudProbeAhead(t+stepT,r.dir,rayX,rayY);}
    continue;
   }
 `

@@ -16,6 +16,12 @@ import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { STILL_PAST_WGSL } from '../../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../constantsWgsl.ts'
 import { REFLECTION_DISC_WGSL } from '../resolveWgsl.ts'
+import { REFLECTION_YOUNG_FILTER_WGSL } from '../bilateralWgsl.ts'
+import {
+  edgeWeight,
+  weightedTonemap,
+  weightedUntonemap,
+} from '../../../../../math/src/wgsl/youngHistory.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
 import {
   REFLECTION_GROUP,
@@ -252,8 +258,9 @@ fn ${RTT_TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
    let window=rttWindow(pixel,toYcocg(lighting));
    let hitY=toYcocg(fromHit.radiance);
    let surfaceY=toYcocg(fromSurface.radiance);
+   // The surface's history whole where the hit has none, the hit's alone where the surface has none (never weighed against its black).
    var alpha=0.0;
-   if(length(window.centre-hitY)>length(window.centre-surfaceY)+0.01/max(view.preExposure.x,REFLECTION_EPSILON)){alpha=0.8;}
+   if(fromSurface.valid&&length(window.centre-hitY)>length(window.centre-surfaceY)+0.01/max(view.preExposure.x,REFLECTION_EPSILON)){alpha=0.8;}
    alpha=select(1.0,alpha,fromHit.valid);
    let history=mix(hitY,surfaceY,alpha);
    let extent=window.extent*select(1.0,2.0,reconstructed);
@@ -263,29 +270,76 @@ fn ${RTT_TEMPORAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;
    let held=select(fromHit.count,fromSurface.count,alpha>0.5);
-   // A full-resolution mirror leans on the temporal anti-aliasing for the rest of its noise.
-   var most=reflectionView.denoise.x;
-   if(block==1u){most=reflectionMaxFrames(most,rough);}
-   count=accumulationCount(held*trust,1.0,most);
+   // The reflections' short law (reflectionHistoryLaw): the transparents' front surface has no vector, so the motion of what is seen
+   // through it is never known, and a near mirror's history at full resolution keeps two images lerped up by its roughness.
+   count=accumulationCount(held*trust,1.0,reflectionHistoryLaw(rough,block==1u));
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
    moment=mix(mix(fromHit.moment,fromSurface.moment,alpha),moment,fresh);
    lighting=mix(fromYcocg(clamped),lighting,fresh);
   }
  }
- // Neither an infinity nor a NaN reaches the history: the radiance and its moment are made finite, then held above zero.
- textureStore(rttHistoryOut,pixel,vec4f(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),count));
+ textureStore(rttHistoryOut,pixel,rttStored(lighting,count));
  textureStore(rttPastOut,pixel,vec4f(reflectionLinearOfDevice(frontZ),max(makeFinite(moment),0.0),0.0,0.0));
+}
+/** The history a pixel stores of its accumulated lighting (the denoiser's space) and its count: neither an infinity nor a NaN reaches
+ *  it, the radiance made finite, then held above zero, and turned back under the most a path brings back (rtt.limits.y), the traced
+ *  translucency's ceiling, never past it. */
+fn rttStored(lighting:vec3f,count:f32)->vec4f{
+ return vec4f(reflectionLinearUnder(max(makeFinite3(lighting),vec3f(0.0)),rtt.limits.y),count);
 }`
 
 const SPATIAL_TEXT = `@group(0) @binding(${D.history}) var rttHistory:texture_2d<f32>;
 @group(0) @binding(${D.past}) var rttPast:texture_2d<f32>;
 @group(0) @binding(${D.normals}) var rttNormals:texture_2d<f32>;
 @group(0) @binding(${D.finalRadiance}) var rttFinalRadiance:texture_storage_2d<${RTT_FINAL_FORMAT},write>;
-/** A radiance of the denoiser's space tonemapped by the disocclusion heavy, c / (1 + heavy L(c)), which keeps one firefly of a pixel new to the screen from lighting its neighbours; rttUntonemap turns it back. */
-fn rttTonemap(c:vec3f,heavy:f32)->vec3f{return c/(1.0+heavy*luminance(c));}
-fn rttUntonemap(c:vec3f,heavy:f32)->vec3f{return c/(1.0-heavy*luminance(c));}
-/** The spatial filter, after the temporal accumulation: a pixel whose history is short (its disocclusion, one minus its images over the disocclusion frames) or noisy (the standard deviation of its luminance the second moment gives, past half
- *  its luminance) takes the mean of a disc of neighbours, each weighed by its depth against the pixel's plane, its normal against the pixel's lobe, and its luminance against the pixel's spread; a converged, quiet pixel keeps its own. */
+/** The spatial filter, after the temporal accumulation, on the reflections' young history's law (REFLECTION_YOUNG_FILTER_WGSL), at the pixel whose history is held and its past
+ *  (its front depth, its luminance's second moment): a pixel whose history is young (its share, one at no image, none once it holds the images the accumulation's law holds, reflectionHistoryLaw) or noisy (the standard deviation of its luminance the second moment gives, past half
+ *  its luminance) takes the mean of a disc of neighbours, each weighed by its edge against the pixel's plane and lobe (edgeWeight), its luminance against the pixel's spread, and a quiet pixel's by the square of its share; a converged, quiet pixel keeps its own. */
+fn rttSpatial(pixel:vec2i,held:vec4f,past:vec2f)->vec3f{
+ let normal=textureLoad(rttNormals,pixel,0);
+ let N=normalize(normal.xyz);
+ let rough=normal.a;
+ let mine=reflectionDenoised(held.rgb);
+ let lum=luminance(mine);
+ let deviation=sqrt(max(past.y-lum*lum,0.0));
+ let noisy=deviation/max(lum,0.1)>0.5;
+ let share=reflectionYoungShare(held.a,reflectionHistoryLaw(rough,rtt.size.z==1u),noisy);
+ let young=share>0.0;
+ // The one rule of a last filter's radius (reflectionFilterRadius) over the transmitted lobe's term, the setting's radius times
+ // saturate(8 r): a transmitted lobe spreads by the indices of refraction of both faces, not by the reflected lobe's 3 r². A smooth
+ // front's path is its answer, kept as it is.
+ let radius=reflectionFilterRadius(reflectionView.spread.y*saturate(rough*8.0),!(rough>0.0),share,held.a);
+ var result=held.rgb;
+ if(reflectionDone(REFLECTION_BILATERAL)&&(noisy||young)&&radius>=1.0){
+  let taps=reflectionFilterTaps(share,held.a);
+  // The lobe's half angle, a normal weighs nothing past it: widened four times as the history is young.
+  let halfAngle=clamp((fastAtan(3.0*rough*rough)+0.01)*mix(1.0,4.0,share),0.01,0.5*PI);
+  // A quiet young pixel's neighbours weigh the square of its share, fading out as its own images grow; a noisy one's, whole.
+  let reach=select(share*share,1.0,noisy);
+  let size=vec2i(view.viewport.xy);
+  let P=worldAt(vec2f(pixel)+vec2f(0.5),reflectionFrontDepth(pixel));
+  let depth=reflectionLinearOfDevice(reflectionFrontDepth(pixel));
+  let seed=reflectionReuseSeed(pixel%vec2i(2));
+  var sum=weightedTonemap(mine,share);
+  var total=1.0;
+  for(var k=0u;k<taps;k++){
+   let tap=vec2i(vec2f(pixel)+radius*reflectionReuseTap(k,taps,seed)+vec2f(0.5));
+   if(any(tap<vec2i(0))||any(tap>=size)){continue;}
+   let theirPast=textureLoad(rttPast,tap,0).rg;
+   if(!(theirPast.x>0.0)){continue;}
+   let off=abs(dot(worldAt(vec2f(tap)+vec2f(0.5),reflectionFrontDepth(tap))-P,N))/depth;
+   let angle=fastAcos(saturate(dot(N,normalize(textureLoad(rttNormals,tap,0).xyz))));
+   let across=1.0-saturate(angle/halfAngle);
+   let theirs=reflectionDenoised(textureLoad(rttHistory,tap,0).rgb);
+   let near=mix(exp2(-abs(lum-luminance(theirs))/max(deviation,0.001)),1.0,share);
+   let w=edgeWeight(-reflectionView.reach.w,off,across)*near*reach;
+   sum+=w*weightedTonemap(theirs,share);
+   total+=w;
+  }
+  result=reflectionLinearUnder(weightedUntonemap(sum/total,share),rtt.limits.y);
+ }
+ return result;
+}
 @compute @workgroup_size(8,8,1)
 fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  if(any(vec2f(id.xy)>=view.viewport.xy)){return;}
@@ -295,48 +349,7 @@ fn ${RTT_SPATIAL_ENTRY}(@builtin(global_invocation_id) id:vec3u){
   textureStore(rttFinalRadiance,pixel,vec4f(0.0));
   return;
  }
- let held=textureLoad(rttHistory,pixel,0);
- let normal=textureLoad(rttNormals,pixel,0);
- let N=normalize(normal.xyz);
- let rough=normal.a;
- var disocclusion=0.0;
- if(u32(reflectionMaxFrames(reflectionView.denoise.x,rough))>1u&&reflectionView.spread.w>0.0){
-  disocclusion=1.0-saturate(held.a/reflectionView.spread.w);
- }
- let radius=reflectionView.spread.y*saturate(rough*8.0);
- let mine=reflectionDenoised(held.rgb);
- let lum=luminance(mine);
- let deviation=sqrt(max(past.y-lum*lum,0.0));
- let noisy=deviation/max(lum,0.1)>0.5;
- var result=held.rgb;
- if(reflectionDone(REFLECTION_BILATERAL)&&(noisy||disocclusion>0.01)&&radius>1.0){
-  let taps=u32(mix(f32(reflectionView.taps.y),f32(2u*reflectionView.taps.y),disocclusion)+0.5);
-  // The lobe's half angle, a normal weighs nothing past it: widened four times as the disocclusion grows.
-  let halfAngle=clamp((fastAtan(3.0*rough*rough)+0.01)*mix(1.0,4.0,disocclusion),0.01,0.5*PI);
-  let size=vec2i(view.viewport.xy);
-  let P=worldAt(vec2f(pixel)+vec2f(0.5),reflectionFrontDepth(pixel));
-  let depth=reflectionLinearOfDevice(reflectionFrontDepth(pixel));
-  let seed=reflectionReuseSeed(pixel%vec2i(2));
-  var sum=rttTonemap(mine,disocclusion);
-  var total=1.0;
-  for(var k=0u;k<taps;k++){
-   let tap=vec2i(vec2f(pixel)+radius*reflectionReuseTap(k,taps,seed)+vec2f(0.5));
-   if(any(tap<vec2i(0))||any(tap>=size)){continue;}
-   let theirPast=textureLoad(rttPast,tap,0).rg;
-   if(!(theirPast.x>0.0)){continue;}
-   let off=abs(dot(worldAt(vec2f(tap)+vec2f(0.5),reflectionFrontDepth(tap))-P,N))/depth;
-   let level=exp2(-reflectionView.reach.w*off*off);
-   let angle=fastAcos(saturate(dot(N,normalize(textureLoad(rttNormals,tap,0).xyz))));
-   let across=1.0-saturate(angle/halfAngle);
-   let theirs=reflectionDenoised(textureLoad(rttHistory,tap,0).rgb);
-   let near=mix(exp2(-abs(lum-luminance(theirs))/max(deviation,0.001)),1.0,disocclusion);
-   let w=level*across*near;
-   sum+=w*rttTonemap(theirs,disocclusion);
-   total+=w;
-  }
-  result=reflectionLinear(rttUntonemap(sum/total,disocclusion));
- }
- textureStore(rttFinalRadiance,pixel,vec4f(result,0.0));
+ textureStore(rttFinalRadiance,pixel,vec4f(rttSpatial(pixel,textureLoad(rttHistory,pixel,0),past),0.0));
 }`
 
 const SHARED = [
@@ -377,6 +390,17 @@ export const tracedTranslucencyDenoiseProgram = (entry: keyof typeof RTT_PASS_EN
       ? SHARED
       : entry === RTT_TEMPORAL_ENTRY
         ? [...SHARED, ...TEMPORAL_BLOCKS]
-        : [...SHARED, ...TEMPORAL_BLOCKS, REFLECTION_DISC_WGSL, PI, fastAcos, fastAtan]
+        : [
+            ...SHARED,
+            ...TEMPORAL_BLOCKS,
+            REFLECTION_DISC_WGSL,
+            REFLECTION_YOUNG_FILTER_WGSL,
+            weightedTonemap,
+            weightedUntonemap,
+            edgeWeight,
+            PI,
+            fastAcos,
+            fastAtan,
+          ]
   return wgslProgram(`${RTT_PARAMS_DECLARATION}\n${text}`, blocks)
 }

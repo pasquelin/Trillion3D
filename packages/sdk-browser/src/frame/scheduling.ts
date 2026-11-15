@@ -56,29 +56,54 @@ export function later(report: () => void, delayMs: number) {
 const HOLD_IDLE_MS = 1000
 
 /** THE idle timer of every hold: `restart(onIdle)` runs `onIdle` once nothing restarted it for
- *  `ms`; `stop()` cancels it. A host process never waits on it. */
+ *  `ms` — `delayMs`, the time left of a hold its owner stamps (`../geometry/pages/workerLatch.ts`)
+ *  —; `stop()` cancels it. A host process never waits on it. */
 export function holdIdle(ms = HOLD_IDLE_MS) {
   let timer: ReturnType<typeof setTimeout> | undefined
   return {
-    restart(onIdle: () => void) {
+    restart(onIdle: () => void, delayMs = ms) {
       clearTimeout(timer)
-      timer = later(onIdle, ms)
+      timer = later(onIdle, delayMs)
     },
     stop: () => clearTimeout(timer),
   }
 }
 
 /**
- * Yields to the event loop — not only to the microtask queue: a `MessageChannel` is a real task,
- * without the four-millisecond ceiling a nested `setTimeout` eventually suffers, and it runs in a
- * hidden tab, where no animation frame ever comes.
+ * `run` posted in a task of its own: a message to a port of its own, the channel made at the first
+ * post and closed by `close`. A real task, run after the one that posts it and the browser's
+ * rendering update it ends in — without the four-millisecond ceiling a nested `setTimeout`
+ * eventually suffers, and in a hidden tab, where no animation frame ever comes. Each post runs
+ * `run` once; nothing is made past the first. Closed, a post on its way runs nothing: its port
+ * hears no message from then on — a port closed still hands the one already queued to its
+ * listener, which a scheduler disposed between its post and its task would draw.
  */
+export function taskPoster(run: () => void) {
+  let channel: MessageChannel | undefined
+  return {
+    post() {
+      if (!channel) {
+        channel = new MessageChannel()
+        channel.port1.onmessage = run
+      }
+      channel.port2.postMessage(undefined)
+    },
+    close() {
+      if (!channel) return
+      channel.port1.onmessage = null
+      channel.port1.close()
+      channel.port2.close()
+      channel = undefined
+    },
+  }
+}
+
+/** Yields to the event loop — not only to the microtask queue: a task of its own (`taskPoster`). */
 export const yieldToEventLoop = () =>
   new Promise<void>((done) => {
-    const channel = new MessageChannel()
-    channel.port1.onmessage = () => {
-      channel.port1.close()
+    const poster = taskPoster(() => {
+      poster.close()
       done()
-    }
-    channel.port2.postMessage(0)
+    })
+    poster.post()
   })

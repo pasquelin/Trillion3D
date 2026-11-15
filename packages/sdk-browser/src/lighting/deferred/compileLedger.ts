@@ -121,8 +121,9 @@ const followed = new WeakSet<object>()
  * `gate` told `cause` once `pipeline` lands, where it compiles still (`followCompile`): its landing draws the view again, a still one
  * too, as no frame asks it meanwhile. Followed once a compile — a lookup while it compiles, nothing once it ended —, for a caller that
  * asks at each frame's entry; a refused compile tells nothing. Nothing is made unless it is followed: a pipeline refused and waiting
- * for its retry, asked at each frame's entry, allocates nothing. In `device`'s ledger meanwhile as a program swapped in: no frame
- * waits for it, a page's read does (`swapsSettled`).
+ * for its retry, asked at each frame's entry, allocates nothing — the landing's closure is made apart (`followTold`), as a function
+ * whose arguments a closure captures makes their context at each call, a call that returns before the closure included. In
+ * `device`'s ledger meanwhile as a program swapped in: no frame waits for it, a page's read does (`swapsSettled`).
  */
 export function followLanding(
   device: GPUDevice,
@@ -131,13 +132,17 @@ export function followLanding(
   cause: number,
 ) {
   if (!pipeline.pending || followed.has(pipeline)) return
-  const compile = follow(pipeline, (landed) => {
-    followed.delete(pipeline)
-    if (landed) gate.resourcesChanged(cause)
-  })
+  const compile = followTold(pipeline, gate, cause)
   followed.add(pipeline)
   enter(device, compile, SWAPPED, pipeline.label)
 }
+
+/** `pipeline`'s compile followed (`follow`): its follow over once it ended, `gate` told `cause` where it landed. */
+const followTold = (pipeline: Compiling, gate: LandingGate, cause: number) =>
+  follow(pipeline, (landed) => {
+    followed.delete(pipeline)
+    if (landed) gate.resourcesChanged(cause)
+  })
 
 /**
  * Whether `pipeline` is compiled; one that is not is swapped in: asked while `device`'s session has not shown its first image — that image

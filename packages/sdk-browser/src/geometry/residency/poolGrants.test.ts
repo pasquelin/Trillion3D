@@ -8,6 +8,7 @@ import { texturePoolFor } from './memoryBudgets.ts'
 import { laneCounts, poolEncoding } from '../../materials/texture/blockFormats.ts'
 import { noTails } from '../../materials/texture/noTails.fixture.ts'
 import { poolLayerBytes, TILES_PER_LAYER } from '../../materials/texture/tiles.ts'
+import { createPageBuffer } from '../pages/pool/resize.ts'
 import {
   budgetBeside,
   geometryProbe,
@@ -50,7 +51,9 @@ const geometry = (budgetBytes: number) =>
 test('a geometry pool the device refuses is drawn at half its bytes until granted, and said', async () => {
   const { device, made, scopes } = refusingDevice(200)
   const { seen, diagnose } = diagnostics()
-  const granted = await grantedGeometryPool(device, 800, geometry, diagnose, geometryProbe(device))
+  // The pool itself, as a session's prepare makes it (`../../frame/prepare/cache.ts`).
+  const pool = (drawn: { allocatedBytes: number }) => createPageBuffer(device, drawn.allocatedBytes)
+  const granted = await grantedGeometryPool(device, 800, geometry, diagnose, pool)
   // The scene's 800 bytes, then 400, 200 and 100 bytes of streaming slots, each beside the root
   // cover's 16: 800 → 416 → 216 → 112 bytes, the first three refused, the fourth granted.
   assert.equal(granted?.pool.allocatedBytes, 112)
@@ -68,6 +71,27 @@ test('a geometry pool the device refuses is drawn at half its bytes until grante
   assert.deepEqual(seen, [
     { kind: 'warning', pool: 'geometry', requestedBytes: 800, grantedBytes: 112, clamp: null },
   ])
+})
+
+// A probe stands for a pool a resize lays out after it (`../../frame/io/memory.ts`): it asks the
+// device the same halvings, and lets go of each allocation as it is made, the one granted too — no
+// frame is drawn beside a probe while the device answers.
+test('a probe the device refuses is drawn at half its bytes until granted, every allocation let go', async () => {
+  const { device, made, scopes } = refusingDevice(200)
+  const { diagnose } = diagnostics()
+  const granted = await grantedGeometryPool(device, 800, geometry, diagnose, geometryProbe(device))
+  assert.equal(granted?.pool.allocatedBytes, 112)
+  assert.deepEqual(
+    made().map((entry) => [entry.bytes, entry.destroyed]),
+    [
+      [800, true],
+      [416, true],
+      [216, true],
+      [112, true],
+    ],
+    'each probe let go, the one granted too',
+  )
+  assert.equal(scopes.length, 0, 'every scope opened is closed')
 })
 
 test('a budget pays first for the bytes held beside its pool, and a refusal halves the pool alone', async () => {

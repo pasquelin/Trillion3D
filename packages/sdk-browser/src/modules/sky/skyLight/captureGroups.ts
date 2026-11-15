@@ -12,12 +12,12 @@ import {
   cloudTraceExtraHeld,
   cloudTraceKeyText,
 } from '../clouds/traceExtraLayout.ts'
-import { CLOUD_TRACE_LAYOUT, cloudTraceEntries } from '../clouds/traceLayout.ts'
+import { CLOUD_FACES_LAYOUT, CLOUD_TRACE_LAYOUT, cloudTraceEntries } from '../clouds/traceLayout.ts'
 import { CLOUD_TRACE_AIR } from '../clouds/traceWgsl.ts'
 import { capturedClouds, type CapturedClouds } from './captureClouds.ts'
 import { sameHeld, type Held, type SkyLightInputs } from './captureInputs.ts'
 import { FACE_LAYOUT, SKY_FACE_AIR, SKY_FACE_AIR_SHADOWED, skyViewCapture } from './faceWgsl.ts'
-import { BLOCK_STRIDE, CUBE_FACES } from './layout.ts'
+import { CUBE_FACES } from './layout.ts'
 import type { SkyLightPipelines } from './pipelines.ts'
 import type { SkyLightTargets } from './targets.ts'
 import type { SkyMeshes } from './skyMeshes.ts'
@@ -37,7 +37,8 @@ export interface FaceHolds {
   /** The face block with the depth of each face of the sky meshes' cube beside it, for the fog laid at their distance. */
   depthGroups?: { for: [SkyLightTargets, SkyMeshes]; groups: GPUBindGroup[] }
   traceHeld?: Held
-  traceGroups: { air: GPUBindGroup; cloud: GPUBindGroup }[]
+  /** The clouds' tracing's groups 0 and 1: one pair for the faces a frame traces at once. */
+  trace?: { air: GPUBindGroup; cloud: GPUBindGroup }
   /** The clouds' tracing's group 2, where its key has one (`CloudTraceKey`): the sun's shadow maps
    *  and the sky light's harmonics. */
   extraGroup?: GPUBindGroup
@@ -118,8 +119,8 @@ function skyAndFogGroups(
   }
 }
 
-/** The clouds' tracing groups, one pair a face: the air and the frame's block, then the material,
- *  the trace block and the images. */
+/** The clouds' tracing groups, one pair for the faces of a dispatch: the air and the frame's block,
+ *  then the material, the trace block, the faces' block and every face's layer of the colour. */
 function traceGroupsOf(
   device: GPUDevice,
   made: SkyLightPipelines,
@@ -128,7 +129,7 @@ function traceGroupsOf(
   fog: NonNullable<SkyLightInputs['fog']>,
 ) {
   const cloudTrace = made.cloudTrace(key)
-  return Array.from({ length: CUBE_FACES }, (_, face) => ({
+  return {
     air: device.createBindGroup({
       layout: cloudTrace.air,
       entries: [
@@ -137,7 +138,7 @@ function traceGroupsOf(
           transmittance: air.transmittance,
           sampler: air.sampler,
           volumes: { buffer: air.volumes },
-          frame: { buffer: t.blocks.frame, offset: face * BLOCK_STRIDE, size: FRAME_FLOATS * 4 },
+          frame: { buffer: t.blocks.frame, size: FRAME_FLOATS * 4 },
         }),
         ...fogReadBindEntries(AIR_FOG_BINDINGS, fog),
       ],
@@ -145,18 +146,14 @@ function traceGroupsOf(
     cloud: device.createBindGroup({
       layout: cloudTrace.cloud,
       entries: cloudTraceEntries(clouds.material, {
-        block: {
-          buffer: t.blocks.trace,
-          offset: face * BLOCK_STRIDE,
-          size: CLOUD_TRACE_LAYOUT.words * 4,
-        },
+        block: { buffer: t.blocks.trace, size: CLOUD_TRACE_LAYOUT.words * 4 },
         blueNoise: clouds.blueNoise,
         depthRange: t.cloudViews.depthRange,
         colour: t.cloudViews.colour,
-        depth: t.cloudViews.depth,
+        faces: { buffer: t.blocks.faces, size: CLOUD_FACES_LAYOUT.words * 4 },
       }),
     }),
-  }))
+  }
 }
 
 /** The groups of the face block and the depth of the sky meshes' cube, made again when either is. */
@@ -228,7 +225,7 @@ export function groupsFor(
   ]
   if (sameHeld(holds.traceHeld, traceKey)) return
   holds.traceHeld = traceKey
-  holds.traceGroups = traceGroupsOf(device, made, t, traced, input.fog)
+  holds.trace = traceGroupsOf(device, made, t, traced, input.fog)
   const { extra: layout } = made.cloudTrace(key)
   holds.extraGroup = layout
     ? device.createBindGroup({ layout, entries: cloudTraceExtraEntries(key, extra) })

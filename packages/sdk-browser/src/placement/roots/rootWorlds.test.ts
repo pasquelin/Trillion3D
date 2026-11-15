@@ -3,8 +3,9 @@
 // pass reads a zeroed world between the growth and the next composition; and roots the running cut
 // took in place before they join are sent at their ranks and listed for the root boxes pass, the
 // one writer of their stretch; a compaction of the ranks keeps every table of a root that stays at
-// its new rank, copied on the GPU, and what is still to send at it. Generated roots, one composed
-// under a parent.
+// its new rank, copied on the GPU, and what is still to send at it; and the old tables, replaced by a
+// growth or a compaction, are named no more by the group the transparent entries' pass made over
+// them, which a still scene never runs again. Generated roots, one composed under a parent.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -15,6 +16,8 @@ import { noteRootWorld, sendRootWorlds } from './rootWorlds.ts'
 import { ROOT_WORLD_WORDS } from './rootWorldSends.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
+import { createEntryCorners } from '../../blend/transparent/entryCorners.ts'
+import { liveBuffer } from '../../gpu/bind/liveEntries.ts'
 
 const at = (x: number) => ({
   world: { elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1) },
@@ -142,4 +145,51 @@ test('a compaction keeps each root that stays at its new rank: its composed worl
   assert.deepEqual(rank(words, 2), rank(sent, 3), 'the last world, at its new rank')
   assert.deepEqual([held.sent, held.held], [3, 3], 'the roots that stay')
   assert.deepEqual(Array.from(held.moved.take()), [2], 'the move still to send, at its new rank')
+})
+
+/** The transparent entries' pass's state over `rt`'s worlds, its group bound as its run binds it
+ *  (`encodeEntryCorners`, `composeGroup`): what the group names, its identity holds. */
+function entriesOver(rt: { rootWorlds?: { worlds?: GPUBuffer } }) {
+  const entries = createEntryCorners()
+  entries.group.identity.entries[0] = [
+    { binding: 1, resource: liveBuffer(() => rt.rootWorlds?.worlds) },
+  ]
+  return entries
+}
+const bound = (entries: ReturnType<typeof entriesOver>) => {
+  const moved = entries.group.identity.entriesMoved('pipeline')
+  entries.group.group = {} as GPUBindGroup
+  return moved
+}
+
+test('root tables replaced are named no more by the transparent entries pass, which a still scene does not run', () => {
+  const fake = fakeDevice(),
+    device = fake.device as unknown as GPUDevice
+  const selectionRoots = [at(1), at(2), at(3), at(4)]
+  const rt = { layout: { selectionRoots } } as never as Parameters<typeof sendRootWorlds>[0]
+  const entries = entriesOver(rt)
+  rt.blendState = { occlusionEntries: entries } as never
+  sendRootWorlds(rt, device)
+  const first = rt.rootWorlds!.worlds!
+  bound(entries)
+  assert.ok(entries.group.identity.next.includes(first), 'its group names the worlds')
+  // The tables outgrown: no entry moved, the pass does not run.
+  for (let x = 5; x <= 40; x++) selectionRoots.push(at(x))
+  sendRootWorlds(rt, device)
+  const grown = rt.rootWorlds!.worlds!
+  assert.notEqual(grown, first, 'the tables grew')
+  assert.equal(entries.group.group, undefined, 'its group let go')
+  assert.ok(!entries.group.identity.next.includes(first), 'and the worlds it named')
+  assert.ok(bound(entries), 'made again at its next run')
+  assert.ok(entries.group.identity.next.includes(grown), 'over the new worlds')
+  // A compaction remakes them: the same.
+  const none = renumberingOf(0, () => true)
+  renumberHeld(rt.layout, {
+    roots: renumberingOf(selectionRoots.length, (old) => old !== 1),
+    packed: none,
+    items: none,
+  })
+  assert.notEqual(rt.rootWorlds!.worlds, grown, 'copied into new tables')
+  assert.equal(entries.group.group, undefined, 'its group let go at the compaction')
+  assert.ok(!entries.group.identity.next.includes(grown), 'and the worlds it named')
 })

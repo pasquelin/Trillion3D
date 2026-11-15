@@ -142,6 +142,17 @@ export interface EngineSceneUpdates extends PlacementGrowth {
   /** `updatePlacements` of the `runs` runs of rows `pairs` holds as `[first, last]`, increasing:
    *  the roots of them all follow before their cells are linked, the scene moved once. */
   updatePlacementRuns(rows: PlacementRows, pairs: ArrayLike<number>, runs: number): void
+  /** Rows `moves[2i]` of `rows` hold, since the last send, the instance row `moves[2i + 1]` of
+   *  `from` held — `rows` by default; -1, one new to its slot —, `count` pairs: the motion of each
+   *  is measured from the pose the other had at the last drawn frame, a newcomer's from its own
+   *  (`placement/webgpuPlacements.ts`, `followWebgpuPlacements`). None where the engine measures no
+   *  motion. */
+  followPlacements?(
+    rows: PlacementRows,
+    moves: ArrayLike<number>,
+    count: number,
+    from?: PlacementRows,
+  ): void
   /** Rows `links` follow `parent`, whose world is `world`; the engine composes them on the
    *  GPU. `whole`: they are every row that follows it, none unlinks it; otherwise rows it holds,
    *  at a new local matrix. False where it took none: a parent holding none yet, while the kernels

@@ -12,6 +12,7 @@ const FLAGS = new Set(
 const PARENT = new Set([
   '--dissect',
   '--dissect-segment',
+  '--dissect-cut',
   '--rounds',
   '--least',
   '--scenario',
@@ -21,6 +22,17 @@ const PARENT = new Set([
 ])
 /** Flags the parent keeps to itself: the machine is measured once, not by every child, and the mode of the run is the parent's. */
 const ALONE = new Set(['--recalibrate', '--ab-images'])
+
+/** The run's own `args` for its plays, the engine's `root` in place of what `--engine` named — a
+ *  commit's export, which the plays read rather than export again (`benchEngine`) —, added where
+ *  `--engine` named none. */
+export function withEngine(args: readonly string[], root: string) {
+  const kept: string[] = []
+  for (let i = 0; i < args.length; i++)
+    if (args[i] === '--engine') i++
+    else if (!args[i].startsWith('--engine=')) kept.push(args[i])
+  return [...kept, '--engine', root]
+}
 
 /** `args` (the run's own, page included) less what the parent decides. */
 export function childArgs(args: readonly string[]) {

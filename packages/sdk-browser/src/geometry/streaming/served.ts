@@ -1,4 +1,5 @@
 import { MAIN_THREAD_FRAME_MS } from '../../session/engine/common.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { createFrameBudget } from '../integration/frameBudget.ts'
 import { createServedTurns } from './servedTurns.ts'
 
@@ -8,8 +9,23 @@ const held = new Map<string, Uint8Array>()
 let serial = 0
 /** The addresses served for an owner, let go once it is collected (`releaseWith`). */
 const owned = new FinalizationRegistry<readonly string[]>((urls) => served.release(urls))
-/** One clock for every read served on this thread, whichever session asks (`createServedTurns`). */
-const turn = createServedTurns(createFrameBudget(MAIN_THREAD_FRAME_MS))
+/** The sessions on a fixed time step open on this thread (`standServed`). */
+let standing = 0
+/** One clock for every read served on this thread, whichever session asks (`createServedTurns`):
+ *  the CPU's, or one that stands while a session on a fixed time step is open. */
+const turn = createServedTurns(
+  createFrameBudget(MAIN_THREAD_FRAME_MS, { now: () => (standing ? 0 : cpuNow()) }),
+)
+
+/** A session on a fixed time step (`WorldOptions.fixedTimeStep`) opened on this thread until
+ *  `signal` aborts: every read served meanwhile is handed out in the turn that asks it, so a frame
+ *  sees the same pages whatever the machine's speed, as the session's own frame budget stands
+ *  (`sessionFrameBudget`, #1598). */
+export function standServed(signal: AbortSignal) {
+  if (signal.aborted) return
+  standing++
+  signal.addEventListener('abort', () => standing--, { once: true })
+}
 
 /**
  * THE BYTES SERVED FROM MEMORY: the pages made at run time — a run-time cut's

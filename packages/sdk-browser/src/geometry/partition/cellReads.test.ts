@@ -163,7 +163,7 @@ test('the actors always loaded open at the first frame of the initial load, what
   assert.equal(world.cells.stats().held, 0)
 })
 
-test('a reader that refuses a cell’s read is asked again at once, with no wait, each failure after the first unsaid', async (t) => {
+test('a reader that refuses a cell’s read is asked again at once, with no wait, a failure read within its tries never said', async (t) => {
   const clock = 0
   t.mock.method(performance, 'now', () => clock)
   t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -188,10 +188,8 @@ test('a reader that refuses a cell’s read is asked again at once, with no wait
   assert.equal(heldBy(world.roots).length, 2 * CELLS, 'every cell held, asked again at once')
   const gaps = [...asked.values()].flatMap((times) => times.slice(1).map((at, i) => at - times[i]))
   assert.ok(gaps.length > 0 && gaps.every((gap) => gap === 0), 'no wait between its asks')
-  assert.deepEqual(
-    [said.length, new Set(said).size],
-    [said.length, said.length],
-    'each said once, at its first failure',
-  )
-  assert.ok(said.length >= 1)
+  // A failure asked again may pass, and is no news (`../streaming/failures.ts`): each read here
+  // passes at its third ask, within the session's tries (`DEFAULT_STREAMING_NUM_RETRIES`), and none
+  // is given up.
+  assert.deepEqual(said, [], 'no failure said')
 })

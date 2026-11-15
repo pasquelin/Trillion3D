@@ -75,6 +75,7 @@ pub(crate) fn field(cover: &SourceCover, side: usize) -> Vec<Instance<'_>> {
                 node: k,
                 mesh: 0,
                 track: None,
+                follow: None,
                 fallback: None,
             }
         })

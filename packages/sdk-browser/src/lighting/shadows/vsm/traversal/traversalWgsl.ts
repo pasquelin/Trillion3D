@@ -28,7 +28,11 @@
  *   left out, as the reference tests a chunk of its instance hierarchy against the uncached pages
  *   of the view, its static chunks apart: a cell whose members draw into the static layer alone
  *   asks for its stale pages alone. What its members may draw into is its class, rebuilt each frame
- *   before the levels (`vsmDescentGroupClasses`, `vsmDescentCellClasses`);
+ *   before the levels (`vsmDescentGroupClasses`, `vsmDescentCellClasses`). A kept group hands its
+ *   members the layers of its class that draw under its box (`vsmDescentGroupDraws`), and a member
+ *   whose own class draws in none of them is left there, untested (`vsmDescentMemberTested`): a group
+ *   kept for the car it holds would else have every still member beside it tested whole in each view,
+ *   for pages none of them draws;
  * - its subtree needed at the view's mip (`vsmDescentNeeded`): the error its clusters replace
  *   (`maxParentError`) shown at the edge scale of the node's ball (`vsmRenderEdgeScale`), multiplied
  *   out as the cull's own comparison is (`vsmRenderErrorShows`). A scale that only grows as the ball
@@ -48,7 +52,13 @@
  *   the views of the running view pass) tests the nodes held again against this frame's
  *   (`vsmHiddenNow`): seen, a node enters queue 0 and every level runs again on it; hidden in both
  *   layers, it is gone. A box that hides holds every box under it, so no cluster the cull would
- *   draw is lost.
+ *   draw is lost. A box whose rect lies past the pyramid level where a page is 4x4 texels — more
+ *   than 2x2 pages: a car's root at the finest levels, a cell over a district, a group a car has
+ *   driven away from — is seen untested in either pass (`vsmBoxPastPageLevel`), as the reference's
+ *   culls of its nodes, instances and chunks leave such a rect: its test reads its pages one by
+ *   one, in one thread, and a box hidden on every page — a car in a building's shade — reads them
+ *   all, for a box its children narrow, each tested in turn, down to the clusters the cull tests
+ *   page by page. A box seen walks more, never draws less: the pages hold the same depths.
  * A kept leaf asks for its pages in each view that keeps it (`depositLeaf`, `requestPage`, the
  * shadow views' priority word, `vsmDescentPriority`, at the category the reference gives them),
  * and lists its resident pages once, whichever views keep it (`candAppend`): the casters' kernel
@@ -149,6 +159,7 @@ export const VSM_DESCENT_SHAPE: DescentShape = {
   cameraSubtree: false,
   floor: 'views',
   cellOutside: 'vsmDescentCellOutside(t,lo,hi)',
+  members: { groupWord: 'vsmDescentGroupDraws(t)', memberTested: 'vsmDescentMemberTested(k,held)' },
   priority: 'vsmDescentPriority(node,w)',
   resets: '',
 }
@@ -173,14 +184,18 @@ const VIEW_CHANNELS_SHIFT = VIEW_MIP_SHIFT + 3
 
 /** The bits of a class of the placement tree's nodes (`vsmDescentMemberClass`): the layers a member
  *  may draw into in a view — the static one, the static one where its cache state turned in the view,
- *  the dynamic one —, a member the levels keep whatever the pages, and, from `CELL_CHANNELS_SHIFT`,
- *  the lighting channels of the members that cast. A node's class is the union of its members'. */
+ *  the dynamic one (`CELL_LAYERS`, the three) —, a member the levels keep whatever the pages, and, from
+ *  `CELL_CHANNELS_SHIFT`, the lighting channels of the members that cast. A node's class is the union
+ *  of its members'. The word a kept group hands its members (`vsmDescentGroupDraws`) holds the layers
+ *  that draw under its box, and `GROUP_DRAWS_ASKED`, past every bit of a class. */
 const CELL_CLASS_BITS = {
   CELL_STATIC: 1,
   CELL_TURNED: 2,
   CELL_DYNAMIC: 4,
+  CELL_LAYERS: 7,
   CELL_UNTESTED: 8,
   CELL_CHANNELS_SHIFT: 4,
+  GROUP_DRAWS_ASKED: 1 << 16,
 }
 /** The most levels a walk down the placement tree takes before its groups: past any tree's depth. */
 const TREE_MAX_LEVELS = 8
@@ -394,8 +409,43 @@ const descentCellText = `/** Whether the running entry's view does not need cell
 fn vsmDescentCellOutside(t:u32,lo:vec3f,hi:vec3f)->bool{
  let h=vsmHandleFromId(descentMap());
  let pd=vsmProjectionOf(h);
- let box=vsmDescentBox(pd,vsmDescentCellBall(lo,hi),vec3f(0.0),vsmDescentCellAxes(lo,hi));
+ let box=vsmDescentCellBox(pd,lo,hi);
  return !vsmDescentBoxInMap(pd,box)||!vsmDescentCellDraws(h,pd,box,vsmDescentCellClass(t));
+}
+/** A cell's render-frame box \`lo\`..\`hi\` in map \`pd\`'s shifted space: its sphere and its half
+ *  extents (\`vsmDescentBox\`), the eye carrying it. */
+fn vsmDescentCellBox(pd:VsmProjectionData,lo:vec3f,hi:vec3f)->VsmDescentBox{
+ return vsmDescentBox(pd,vsmDescentCellBall(lo,hi),vec3f(0.0),vsmDescentCellAxes(lo,hi));
+}
+/** The word kept group \`t\` hands the members it deposits (\`openCell\`): the layers of its class
+ *  (\`vsmDescentCellClass\`) that draw under its box in the running entry's view, each asked alone in
+ *  the group's channels as its cell test asks a class (\`vsmDescentCellDraws\`), a class bit each, with
+ *  \`GROUP_DRAWS_ASKED\`; none where its class is untested, its members then tested whole. */
+fn vsmDescentGroupDraws(t:u32)->u32{
+ let held=vsmDescentCellClass(t);
+ if((held&CELL_UNTESTED)!=0u){return 0u;}
+ let h=vsmHandleFromId(descentMap());
+ let pd=vsmProjectionOf(h);
+ let box=vsmDescentCellBox(pd,cellLow(t),cellHigh(t));
+ var draws=GROUP_DRAWS_ASKED;
+ for(var k=0u;k<3u;k++){
+  let layer=CELL_STATIC<<k;
+  if((held&layer)!=0u&&vsmDescentCellDraws(h,pd,box,layer|(held&~CELL_LAYERS))){draws|=layer;}
+ }
+ return draws;
+}
+/** Whether member \`k\` of a kept group whose entries carry \`draws\` (\`vsmDescentGroupDraws\`) is
+ *  tested: its own class (\`vsmDescentMemberClass\`) asked of its group's box as the cell test asks a
+ *  class (\`vsmDescentCellDraws\`) — untested, or in a channel of the view's light with a layer that
+ *  draws there. That test keeps every member the levels keep (a member's box lies in its group's),
+ *  so a member it leaves is one its own test drops (\`vsmDescentNotDrawn\`): a still member beside a
+ *  mover in a cached view is left at its group, as the reference's chunk cull leaves a static chunk,
+ *  where it cost a level its whole test. Every member of a group whose layers were not asked. */
+fn vsmDescentMemberTested(k:u32,draws:u32)->bool{
+ if((draws&GROUP_DRAWS_ASKED)==0u){return true;}
+ let held=vsmDescentMemberClass(k);
+ if((held&CELL_UNTESTED)!=0u){return true;}
+ return ((held>>CELL_CHANNELS_SHIFT)&descentChannels())!=0u&&(held&draws&CELL_LAYERS)!=0u;
 }
 /** Whether a member of a cell of class \`held\` (\`vsmDescentMemberClass\`) could be drawn under the
  *  cell's box \`box\` into the running entry's map \`h\` (\`pd\`): one of the light's channels held, and a
@@ -430,13 +480,7 @@ fn vsmDescentCellAxes(lo:vec3f,hi:vec3f)->array<vec3f,3>{
 fn vsmDescentCellBall(lo:vec3f,hi:vec3f)->vec4f{
  let world=0.5*(lo+hi)+cutView.cameraWorld;
  return vec4f(world,length(0.5*(hi-lo)));
-}
-/** Whether the pyramid of map \`h\` (\`pd\`) hides the box \`box\` of the running entry (its centre
- *  \`prev\` further on and its half axes \`prevAxes\` where the previous image drew it) in its mip: in the
- *  main pass the previous frame's, the box tested where the previous image drew it (the casters'
- *  cull tests a cluster so: \`vsmHiddenBefore\`), in both layers of the map; in the post
- *  pass this frame's, each layer's stale rect clipped as the cull clips it, and a layer with no
- *  page to draw under the box hides it. */`
+}`
 
 const descentBallText = (prefiltered: boolean) =>
   /* wgsl */ `${descentGrowthText}\n${descentViewText}${descentDrawnText(prefiltered)}\n${descentScalesText}\n${descentFloorText}\n${descentCellText}`
@@ -529,22 +573,35 @@ fn vsmClassesAsked(lane:u32)->bool{
 `
 
 const descentHiddenText = /* wgsl */ `
+/** Whether the pyramid of map \`h\` (\`pd\`) hides the box \`box\` of the running entry (its centre
+ *  \`prev\` further on and its half axes \`prevAxes\` where the previous image drew it) in its mip: in the
+ *  main pass the previous frame's, the box tested where the previous image drew it (the casters'
+ *  cull tests a cluster so: \`vsmHiddenBefore\`), in both layers of the map; in the post
+ *  pass this frame's, each layer's stale rect clipped as the cull clips it, and a layer with no
+ *  page to draw under the box hides it. A box too wide for a test of its pages
+ *  (\`vsmBoxPastPageLevel\`: its rect under the previous view in the main pass, under this one in
+ *  the post pass) is hidden by no pyramid. */
 fn vsmDescentHidden(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,prev:vec3f,prevAxes:array<vec3f,3>)->bool{
  let mip=descentMip();
  let texels=i32(VSM_LEVEL0_TEXELS>>mip);
  let nearClip=pd.lightKind!=LIGHT_KIND_DIRECTIONAL;
  if(cutPass()==CUT_POST){
-  return vsmDescentHiddenNow(h,mip,box.cull,texels,true)&&vsmDescentHiddenNow(h,mip,box.cull,texels,false);
+  let wide=vsmBoxPastPageLevel(box.cull,texels);
+  return vsmDescentHiddenNow(h,mip,box.cull,texels,true,wide)&&vsmDescentHiddenNow(h,mip,box.cull,texels,false,wide);
  }
  if(!vsmPrevViewHolds(pd,mip)){return false;}
  let cull=vsmPrevBoxInView(pd,box.center+prev,prevAxes[0],prevAxes[1],prevAxes[2],nearClip);
+ // A box too wide for a test of its pages is seen (\`vsmBoxPastPageLevel\`): its children are tested.
+ if(vsmBoxPastPageLevel(cull,texels)){return false;}
  return vsmHiddenBefore(pd,cull,mip,texels,true)&&vsmHiddenBefore(pd,cull,mip,texels,false);
 }
 /** The post pass's test in one layer of the map: the box's pixels clipped to the layer's stale rect,
- *  hidden if none is left or the pyramid hides every page of the layer's the box lies on. */
-fn vsmDescentHiddenNow(h:VsmHandle,mip:u32,cull:VsmBoxInView,texels:i32,staticLayer:bool)->bool{
+ *  hidden if none is left or, unless the box is too wide for a test of its pages (\`wide\`,
+ *  \`vsmBoxPastPageLevel\`), the pyramid hides every page of the layer's the box lies on. */
+fn vsmDescentHiddenNow(h:VsmHandle,mip:u32,cull:VsmBoxInView,texels:i32,staticLayer:bool,wide:bool)->bool{
  let pixels=vsmStalePixels(cull,h,mip,staticLayer,false);
  if(any(pixels.zw<pixels.xy)){return true;}
+ if(wide){return false;}
  let marks=select(VSM_PAGE_DYNAMIC_STALE,VSM_PAGE_STATIC_STALE,staticLayer);
  return vsmHiddenNow(h,mip,cull,texels,pixels,marks,staticLayer);
 }
@@ -559,7 +616,7 @@ fn boxSight(lo:vec3f,hi:vec3f,w:u32)->u32{
  var hidden:bool;
  if(w==NO_INDEX){
   let pd=vsmProjectionOf(h);
-  let box=vsmDescentBox(pd,vsmDescentCellBall(lo,hi),vec3f(0.0),vsmDescentCellAxes(lo,hi));
+  let box=vsmDescentCellBox(pd,lo,hi);
   hidden=vsmDescentHidden(h,pd,box,vec3f(0.0),box.axes);
  }else{
   let box=descentHeld.box;

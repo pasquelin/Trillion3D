@@ -22,6 +22,7 @@ function historyOf(A = 0, jitter: [number, number, number, number] = [0, 0, 0, 0
   const identity = builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, lastX, lastY, A + B, 1)
   const depths = new Map<string, number>()
   const foliages = new Map<string, boolean>()
+  const normals = new Map<string, number[]>()
   const texels = [
     [31, 31],
     [32, 31],
@@ -44,7 +45,7 @@ function historyOf(A = 0, jitter: [number, number, number, number] = [0, 0, 0, 0
       size: [64, 64, 16, 0],
       counts: [10, 0, 0, 0],
       mode: [0, 0, SCREEN_PROBE_FLAGS.temporal, 0],
-      scene: [0, 0.01, 0, 0.03],
+      scene: [0, 0.01, Math.cos(Math.PI / 4), 0.03],
       motion: [0.005, 10, 0.9, 0],
     },
     reflectionView: {
@@ -60,12 +61,18 @@ function historyOf(A = 0, jitter: [number, number, number, number] = [0, 0, 0, 0
       const at = String(texel)
       // A texel the test sets no depth keeps none: a device depth of zero.
       if (texture === depthIn) return [depths.has(at) ? A + B / depths.get(at)! : 0, 0, 0, 0]
-      return [run.spShadingPack([0, 0, 1], foliages.get(at) ?? false), 0x2b, 0, 0]
+      return [
+        run.spShadingPack(normals.get(at) ?? [0, 0, 1], foliages.get(at) ?? false),
+        0x2b,
+        0,
+        0,
+      ]
     },
   })
   return {
     set: (values: number[]) => texels.forEach((t, i) => depths.set(String(t), values[i])),
     mark: (values: boolean[]) => texels.forEach((t, i) => foliages.set(String(t), values[i])),
+    face: (values: number[][]) => texels.forEach((t, i) => normals.set(String(t), values[i])),
     put: (texel: number[], depth: number) => depths.set(String(texel), depth),
     reproject: (N: number[], noise: number, foliage = false, P = [0, 0, 0]) =>
       run.spReproject([32, 32], P, N, foliage, noise),
@@ -73,7 +80,7 @@ function historyOf(A = 0, jitter: [number, number, number, number] = [0, 0, 0, 0
 }
 
 test("a history texel counts where its depth is the expected one within a threshold the noise and the surface's slope move", () => {
-  const { set, reproject } = historyOf()
+  const { set, face, reproject } = historyOf()
   const weights = (N: number[], noise: number) => reproject(N, noise).weights
   set([1, 1, 1.08, 1])
   assert.deepEqual(
@@ -81,11 +88,16 @@ test("a history texel counts where its depth is the expected one within a thresh
     [0.25, 0.25, 0, 0.25],
     'a tap on another surface is nothing',
   )
+  // The same grazing surface the image before: its texels faced the way the pixel does.
+  const grazing = [1, 0, 0]
+  face([grazing, grazing, grazing, grazing])
   assert.deepEqual(
-    weights([1, 0, 0], 0.5),
+    weights(grazing, 0.5),
     [0.25, 0.25, 0.25, 0.25],
     'a grazing surface lets its threshold grow tenfold',
   )
+  const up = [0, 0, 1]
+  face([up, up, up, up])
   set([1, 1.008, 1, 1])
   assert.equal(weights([0, 0, 1], 0)[1], 0, 'the noise narrows the threshold to a half')
   assert.equal(weights([0, 0, 1], 1)[1], 0.25, 'and widens it by a half')
@@ -144,6 +156,24 @@ test('a still pixel reads its own texel of the last image whatever the jitter of
   )
 })
 
+test("a history texel whose surface faced another way than the pixel's is another surface's, whatever its depth and whatever the settings: a moving object leaves no streak of light on the ground under it", () => {
+  const { set, face, reproject } = historyOf()
+  // Four texels at the pixel's very depth, the last image's: the ground (facing up, as the pixel),
+  // a wheel's side (a quarter turn off), a bumper's slope (30° off), the car's underside.
+  set([1, 1, 1, 1])
+  face([
+    [0, 0, 1],
+    [1, 0, 0],
+    [0, 0.5, Math.sqrt(0.75)],
+    [0, 0, -1],
+  ])
+  assert.deepEqual(
+    reproject([0, 0, 1], 0.5).weights,
+    [0.25, 0, 0.25, 0],
+    'past 45° the texel is nothing; within it, its bilinear weight',
+  )
+})
+
 test('a pixel with backface diffuse light takes the history of such pixels alone, within a wider threshold', () => {
   const { set, mark, reproject } = historyOf()
   // A depth 2 % off: past the threshold (1 %) of a solid surface, within a foliage pixel's (3 %).
@@ -190,7 +220,12 @@ test('a pixel the camera alone moves keeps its exact reprojection and no speed, 
       motion: [0.005, 10, 0.9, 0],
       previous: identity,
     },
-    reflectionView: { radianceViewProj: identity, viewProj: identity, slab: [1, 0, 0, 1] },
+    reflectionView: {
+      radianceViewProj: identity,
+      viewProj: identity,
+      slab: [1, 0, 0, 1],
+      jitter: [0, 0, 0, 0],
+    },
     view: { camera: [0, 0, 10, 1] },
     sceneVectors: {},
     textureLoad: () => [encodeOwnVector(vector, own), 0, 0, 0],

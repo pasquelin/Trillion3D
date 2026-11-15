@@ -5,6 +5,7 @@ import type { createTileRequests, TileRequest } from './requests.ts'
 import type { TileCounters } from './counters.ts'
 import type { TileTexture } from './tileTexture.ts'
 import type { createResidencyBias } from './residencyBias.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
 /** What a tile pass reads: the streamer's parts (`./streamer/streamer.ts`). */
 type PumpParts = {
@@ -152,43 +153,20 @@ export const createTilePump = (p: PumpParts) => {
   let heardAt = 0
   return (frame: number, unbounded = false) => {
     const { clock, requests, counters } = p
+    // The pass is timed on the CPU's clock, apart from the frame's clock that admits its pieces: a
+    // session on a fixed time step stands that one (`sessionFrameBudget`), which would time it 0.
+    const startedAt = cpuNow()
     clock.stage(p.budgetMs)
     if (!unbounded) p.residency.follow(requests.coverageOf)
-    let served = 0,
-      bytes = 0,
-      stop = false,
-      colorLanded = false,
-      encoder: GPUCommandEncoder | undefined
-    const open = () =>
-      (encoder ??= p.device.createCommandEncoder({ label: 'Trillion3D texture tiles' }))
     const wanted = requests.take(frame),
-      at = requests.frame
+      pass = startPass(p, requests.frame, unbounded)
     counters.worked = wanted.to > wanted.from || requests.askedCount > 0
     counters.clearMissing()
-    /** One request served, unless it resides: counted, the budgets read after it. */
-    const serve = (request: TileRequest) => {
-      const { atlas, key } = request
-      if (atlas.resides(key)) return
-      const evicted = atlas.evictions
-      const verdict = serveOrRefuse(p, request, at, open)
-      // The colour that follows a change of its page table is told all the same.
-      if (countLanded(atlas, key, evicted) && atlas === p.color) colorLanded = true
-      if (verdict === 'waiting') {
-        counters.leave(atlas.kind, key.slot, atCoarsestLevel(atlas, key))
-        waiting.keep(atlas, key)
-      } else if (verdict === 'served') {
-        served++
-        bytes += request.atlas.poolOf(request.key.slot).tileBytes
-        clock.spend()
-        stop =
-          !unbounded && (served >= MAX_TILES_PER_PASS || bytes >= p.budgetBytes || !clock.admits())
-      }
-    }
     /** Requests `from` to `to` of `list` served while the budgets allow; those they left are pending too (`leave`): offered again next
      *  image, they keep the view drawing. Returns the first one left. */
     const serveFrom = (list: readonly TileRequest[], from: number, to: number) => {
       let at = from
-      for (; at < to && !stop; at++) serve(list[at])
+      for (; at < to && !pass.stop; at++) serveRequest(p, pass, waiting, list[at])
       leavePending(counters, list, at, to)
       return at
     }
@@ -198,11 +176,68 @@ export const createTilePump = (p: PumpParts) => {
     waiting.keepLeft(requests.asked, reached, requests.askedCount)
     requests.clearAsked()
     waiting.ask(requests)
-    heardAt = closePass(p, encoder, at, index, served, bytes, heardAt)
+    heardAt = closePass(p, pass.encoder, pass.at, index, pass.served, pass.bytes, heardAt)
     // What follows the landed colour tiles is the pass's cost too: timed before the clock stops.
-    if (colorLanded) p.onColorChanged()
-    counters.pass(clock.stageMs(), unbounded)
+    if (pass.colorLanded) p.onColorChanged()
+    counters.pass(cpuNow() - startedAt, unbounded)
     clock.pause()
-    return { served, pending: counters.pending }
+    return { served: pass.served, pending: counters.pending }
+  }
+}
+
+/** One pass of the pump as it serves (`createTilePump`): the frame its list came from (`at`), no
+ *  budget where `unbounded`; the tiles and bytes it served, whether a budget stopped it, whether a
+ *  colour tile landed, and its encoder, opened by its first copy (`open`). */
+interface Pass {
+  readonly at: number
+  readonly unbounded: boolean
+  readonly open: () => GPUCommandEncoder
+  served: number
+  bytes: number
+  stop: boolean
+  colorLanded: boolean
+  encoder: GPUCommandEncoder | undefined
+}
+
+/** A pass of `p` over the list of frame `at`, nothing served yet. */
+function startPass(p: PumpParts, at: number, unbounded: boolean): Pass {
+  const pass: Pass = {
+    at,
+    unbounded,
+    open: () =>
+      (pass.encoder ??= p.device.createCommandEncoder({ label: 'Trillion3D texture tiles' })),
+    served: 0,
+    bytes: 0,
+    stop: false,
+    colorLanded: false,
+    encoder: undefined,
+  }
+  return pass
+}
+
+/** One request of `pass` served, unless it resides: counted, the budgets read after it; one
+ *  waiting for its bytes kept in `waiting`. */
+function serveRequest(
+  p: PumpParts,
+  pass: Pass,
+  waiting: ReturnType<typeof createWaitingTiles>,
+  request: TileRequest,
+) {
+  const { atlas, key } = request
+  if (atlas.resides(key)) return
+  const evicted = atlas.evictions
+  const verdict = serveOrRefuse(p, request, pass.at, pass.open)
+  // The colour that follows a change of its page table is told all the same.
+  if (countLanded(atlas, key, evicted) && atlas === p.color) pass.colorLanded = true
+  if (verdict === 'waiting') {
+    p.counters.leave(atlas.kind, key.slot, atCoarsestLevel(atlas, key))
+    waiting.keep(atlas, key)
+  } else if (verdict === 'served') {
+    pass.served++
+    pass.bytes += request.atlas.poolOf(request.key.slot).tileBytes
+    p.clock.spend()
+    pass.stop =
+      !pass.unbounded &&
+      (pass.served >= MAX_TILES_PER_PASS || pass.bytes >= p.budgetBytes || !p.clock.admits())
   }
 }

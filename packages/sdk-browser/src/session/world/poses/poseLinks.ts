@@ -16,10 +16,13 @@ import {
   touchRows,
   type PoseFrame,
   type PoseState,
+  type RowFollowSend,
+  type RowsOwner,
 } from './poseState.ts'
 import { writeSeat } from './poseSeat.ts'
 import type { ModelDraws } from '../models/models.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
+import { followEverySlot, holdMoves, sendSlotMoves, type SlotMoves } from './poseSlots.ts'
 
 /** Whether `model`, linked under the session's composition, is linked as it stands: drawn, and
  *  its rows taking of it what they took then (`rootCasting`, `maxDrawDistance`). */
@@ -94,7 +97,8 @@ export function writeModel(
  * Otherwise every copy that may be drawn is written (`writeEveryCopy`) and, where the session
  * composes, linked at its matrix times each mesh's world within the graph: the session composes
  * their matrices from then on, a move sending one. Refused (`PoseComposer.link`), they are written
- * again as with no composer, every matrix the CPU's, and its next write links them.
+ * again as with no composer, every matrix the CPU's, and its next write links them. The copies that
+ * took another's instance are told with their rows (`sendCopyMoves`).
  */
 function writeCopiesWhole(
   state: PoseState,
@@ -108,8 +112,12 @@ function writeCopiesWhole(
     return void composer.link(model, model.matrixWorld.elements, NONE, false)
   // Every copy written below: the runs written since are no longer to write.
   dropInstanceMarks(state, model)
+  const moves = followEverySlot(state.slots, model, shown)
   const links: PlacementLink[] | undefined = composer && []
-  writeEveryCopy(state, models, model, shown, links)
+  const draws = writeEveryCopy(state, models, model, shown, links)
+  // Outside a frame's write, the frame's write tells them (`PoseState.heldMoves`).
+  if (frame.follow) sendCopyMoves(frame, model, draws, moves)
+  else if (draws) holdMoves(state.heldMoves, model, moves, draws)
   if (!composer || !links?.length) return void dropLink(state, model)
   if (composer.link(model, model.matrixWorld.elements, links, true) !== false)
     return holdLinked(state, model, shown)
@@ -118,7 +126,8 @@ function writeCopiesWhole(
 }
 
 /** Every copy of `model` that may be drawn written (`WorldModels.copies`) and noted for the
- *  session, each linked into `links` where given — its matrices then left to the session. */
+ *  session, each linked into `links` where given — its matrices then left to the session. The draws
+ *  written; none for a model never placed. */
 function writeEveryCopy(
   state: PoseState,
   models: PoseFrame['models'],
@@ -127,9 +136,54 @@ function writeEveryCopy(
   links?: PlacementLink[],
 ) {
   const copies = models.copies(model, shown, links)
-  if (!copies) return
+  if (!copies) return undefined
   const last = copies.write(0, model.instanceMatrix.count - 1)
   modelRowsWritten(state, model, copies.draws, 0, last)
+  return copies.draws
+}
+
+/** The frame's `follow` while `sendCopyMoves` tells the rows a copy took of its model's one cell,
+ *  and the one pair it tells at a time: scratches, never made per call. */
+let cellFollow: RowFollowSend | undefined
+const cellMove = new Int32Array(2)
+
+/** Row `row` of `owner`'s rows, of a copy's cell, holds the instance row `was` held — -1, one new
+ *  to it —: told alone. */
+function followCellRow(owner: RowsOwner, row: number, was: number) {
+  if (!owner.rows || !cellFollow) return
+  cellMove[0] = row
+  cellMove[1] = was
+  cellFollow(owner.rows, cellMove, 1)
+}
+
+/**
+ * The moves of `model`'s last write (`poseSlots.ts`, `followSlots`), a model's instances, told to
+ * the frame's `follow` in every row a copy lies at: copy `c`'s row `first + c` of each source of
+ * `draws` — every variant a copy may be dressed in — and of its world DAG's poses, and each row it
+ * took of its model's one cell (`eachCellRowMoved`, the copies' family). None for a model never
+ * placed, or outside a frame's write.
+ */
+export function sendCopyMoves(
+  frame: PoseFrame,
+  model: ModelInstances,
+  draws: ModelDraws | undefined,
+  moves: SlotMoves,
+) {
+  const { follow } = frame
+  if (!follow || !draws || !moves.count) return
+  const first = placementIndex(model)
+  for (let s = 0; s < draws.rowed.length; s++)
+    sendSlotMoves(follow, draws.rowed[s].rows, first, moves)
+  if (draws.world) sendSlotMoves(follow, draws.world.rows, first, moves)
+  const copies = families.modelCopies.get()
+  if (!copies) return
+  cellFollow = follow
+  try {
+    for (let i = 0; i < moves.count; i++)
+      copies.eachCellRowMoved(model, moves.pairs[2 * i], moves.pairs[2 * i + 1], followCellRow)
+  } finally {
+    cellFollow = undefined
+  }
 }
 
 /** `model`'s rows at its rank, in each of its record's sources and the world DAG's poses, were

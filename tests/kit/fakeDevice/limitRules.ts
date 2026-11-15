@@ -1,7 +1,8 @@
 /**
  * The limits a device holds and the per-stage counts a layout takes of them, as the kit's devices
- * check them (`bindRules.ts`): a fake device's limits are those its test granted, WebGPU's
- * defaults otherwise — 16 sampled textures, 8 storage buffers, 4 storage textures a stage.
+ * check them (`bindRules.ts`, `pipelineRules.ts`): a fake device's limits are those its test granted,
+ * WebGPU's defaults otherwise — 16 sampled textures, 8 storage buffers, 4 storage textures a stage,
+ * 8 colour targets of 32 bytes a sample, 16 inter-stage variables, 256 invocations a workgroup.
  */
 
 type Entry = GPUBindGroupLayoutEntry
@@ -19,6 +20,16 @@ export const WEBGPU_DEFAULT_LIMITS = {
   minUniformBufferOffsetAlignment: 256,
   minStorageBufferOffsetAlignment: 256,
   maxUniformBufferBindingSize: 65536,
+  maxColorAttachments: 8,
+  maxColorAttachmentBytesPerSample: 32,
+  maxInterStageShaderVariables: 16,
+  maxVertexBuffers: 8,
+  maxVertexAttributes: 16,
+  maxVertexBufferArrayStride: 2048,
+  maxComputeWorkgroupSizeX: 256,
+  maxComputeWorkgroupSizeY: 256,
+  maxComputeWorkgroupSizeZ: 64,
+  maxComputeInvocationsPerWorkgroup: 256,
 }
 export type CountedLimit = keyof typeof WEBGPU_DEFAULT_LIMITS
 

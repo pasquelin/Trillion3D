@@ -108,6 +108,18 @@ export const isJoinedCall = (node: ts.Node): node is ts.CallExpression =>
 /** The one part a call of `joined` makes its object of (`isJoinedCall`). */
 export const joinedPart = (node: ts.Node) => (isJoinedCall(node) ? node.arguments[0] : undefined)
 
+/** The call of `joined` the expression `node` is a part of, of any number of parts
+ *  (`joined({ … }, passes(…))`), where it is one. */
+export function joinedOf(node: ts.Node): ts.CallExpression | undefined {
+  const call = node.parent
+  const joins =
+    ts.isCallExpression(call) &&
+    ts.isIdentifier(call.expression) &&
+    call.expression.text === 'joined' &&
+    call.arguments.includes(node as ts.Expression)
+  return joins ? call : undefined
+}
+
 /** The name the function `fn` is called by: its own, its constant's, its property's, its class's. */
 export function nameOf(fn: ts.SignatureDeclaration): string | undefined {
   if (ts.isConstructorDeclaration(fn)) return fn.parent.name?.text

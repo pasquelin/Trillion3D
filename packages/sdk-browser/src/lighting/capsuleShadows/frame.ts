@@ -42,8 +42,10 @@ import {
   ensureCapsuleView,
   slotOffsets,
   windowOf,
+  type CapsuleShape,
   type CapsuleView,
 } from './view.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 const LABEL = 'Trillion3D capsule shadows'
 const SHADOW_PASS: GPUComputePassDescriptor = { label: `${LABEL} shadow` }
@@ -201,18 +203,25 @@ function ensureView(
   }
   const held = state.view?.shape
   const records = data.records ? data.records.length / LIGHT_DIRECTION_WORDS : 0
-  const { view, why } = ensureCapsuleView(state.view, device, {
-    extent: image.extent,
-    downsample,
-    shapes: Math.max(held?.shapes ?? 0, capsuleRoom(data.count)),
-    records: Math.max(held?.records ?? 0, capsuleRoom(records)),
-    casters: Math.max(held?.casters ?? 0, capsuleRoom(data.casters?.length ?? 0)),
-    bent: bent ?? held?.bent,
-  })
-  state.view = view
-  state.why = why
-  return view
+  asked.extent = image.extent
+  asked.downsample = downsample
+  asked.shapes = Math.max(held?.shapes ?? 0, capsuleRoom(data.count))
+  asked.records = Math.max(held?.records ?? 0, capsuleRoom(records))
+  asked.casters = Math.max(held?.casters ?? 0, capsuleRoom(data.casters?.length ?? 0))
+  asked.bent = bent ?? held?.bent
+  return ensureCapsuleView(state, device, asked)
 }
+
+/** The shape a pass asks, written in place (`ensureView`): a frame record, the extent of a closed
+ *  session's image let go (`frameRecord`). */
+const asked: CapsuleShape = frameRecord({
+  extent: [0, 0],
+  downsample: 1,
+  shapes: 0,
+  records: 0,
+  casters: 0,
+  bent: undefined,
+})
 
 /** Writes the pass's data into its windows of the view's buffers. */
 function upload(pass: Pass) {

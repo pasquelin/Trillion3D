@@ -173,17 +173,34 @@ function filteredLab([yy, cx, cz]: Planes, p: number, out: Float64Array) {
   )
 }
 
-/** The per-pixel LDR-FLIP error of `test` against `reference`, both sRGB RGBA8 of `w × h`, in
- *  [0, 1]; alpha is not read. */
-function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: number) {
-  const n = w * h,
-    ref = opponent(reference, n),
-    tst = opponent(test, n)
-  const [fr, ft] = [ref, tst].map(
-    ({ planes }) => planes.map((p, c) => csf(p, w, h, CSF[c])) as Planes,
-  )
-  const featRef = features(ref.luminance, w, h),
-    featTst = features(tst.luminance, w, h)
+/** What LDR-FLIP reads of one image, whichever image it is held to: its opponent planes filtered
+ *  by the contrast sensitivity (`csf`), and the edge and point strengths of its luminance
+ *  (`features`). Made once an image (`flipImage`), however many images it is held to. */
+export interface FlipImage {
+  width: number
+  height: number
+  planes: Planes
+  edges: Float32Array
+  points: Float32Array
+}
+
+/** What LDR-FLIP reads of `rgba`, an sRGB RGBA8 image of `w × h` (`FlipImage`). */
+export function flipImage(rgba: Uint8Array, w: number, h: number): FlipImage {
+  const { planes, luminance } = opponent(rgba, w * h)
+  const filtered = planes.map((p, c) => csf(p, w, h, CSF[c])) as Planes
+  const { edges, points } = features(luminance, w, h)
+  return { width: w, height: h, planes: filtered, edges, points }
+}
+
+/** The per-pixel LDR-FLIP error of `test` against `reference`, both read by `flipImage` at one
+ *  size, in [0, 1], row-major as the images are. */
+export function flipBetween(reference: FlipImage, test: FlipImage) {
+  if (reference.width !== test.width || reference.height !== test.height)
+    throw new Error(
+      `BENCH_FLIP_SIZE: an image of ${test.width}×${test.height} against one of ${reference.width}×${reference.height}`,
+    )
+  const n = reference.width * reference.height,
+    [fr, ft] = [reference.planes, test.planes]
   const labRef = new Float64Array(3),
     labTst = new Float64Array(3),
     out = new Float32Array(n)
@@ -191,14 +208,67 @@ function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: number) 
     const e = hyab(filteredLab(fr, p, labRef), filteredLab(ft, p, labTst)) ** 0.7
     const colour = e < PCCMAX ? (0.95 / PCCMAX) * e : 0.95 + ((e - PCCMAX) / (CMAX - PCCMAX)) * 0.05
     const feature = Math.max(
-      Math.abs(featRef.edges[p] - featTst.edges[p]),
-      Math.abs(featRef.points[p] - featTst.points[p]),
+      Math.abs(reference.edges[p] - test.edges[p]),
+      Math.abs(reference.points[p] - test.points[p]),
     )
     out[p] = colour ** (1 - Math.sqrt(feature / Math.SQRT2))
   }
   return out
 }
 
+/** The per-pixel LDR-FLIP error of `test` against `reference`, both sRGB RGBA8 of `w × h`, in
+ *  [0, 1], row-major as the images are; alpha is not read. */
+export const flipMap = (reference: Uint8Array, test: Uint8Array, w: number, h: number) =>
+  flipBetween(flipImage(reference, w, h), flipImage(test, w, h))
+
 /** The mean LDR-FLIP error of `test` against `reference` (`flipMap`), 0 identical to 1. */
 export const flipMean = (reference: Uint8Array, test: Uint8Array, w: number, h: number) =>
   mean(flipMap(reference, test, w, h))
+
+/** The largest value of an error map (`flipMap`), 0 for an empty one. */
+export function mapWorst(map: Float32Array) {
+  let worst = 0
+  for (let i = 0; i < map.length; i++) if (map[i] > worst) worst = map[i]
+  return worst
+}
+
+/** Counts of a 16-bit half of a value's bits. */
+const HALF = 1 << 16
+
+/**
+ * The value at nearest rank `q` (in (0, 1]) of an error map, exactly what `quantileOf` of
+ * `packages/math/src/scalar/quantile.ts` gives (`sorted[ceil(q · n) - 1]`), with no sorted copy:
+ * the bits of a non-negative float order as its value, so two counting passes over 2^16 bins — the
+ * high half of the bits, then the low half inside the bin that holds the rank — find the value
+ * itself, in 256 KB whatever the picture. The map holds no negative value nor NaN, as `flipMap`'s.
+ */
+export function mapQuantile(map: Float32Array, q: number) {
+  if (!map.length || !(q > 0 && q <= 1))
+    throw new Error(`BENCH_FLIP_RANK: rank ${q} of ${map.length} values`)
+  const bits = new Uint32Array(map.buffer, map.byteOffset, map.length),
+    counts = new Uint32Array(HALF)
+  let rank = Math.ceil(q * map.length)
+  for (let i = 0; i < bits.length; i++) counts[bits[i] >>> 16]++
+  let high = 0
+  while (rank > counts[high]) rank -= counts[high++]
+  counts.fill(0)
+  for (let i = 0; i < bits.length; i++) if (bits[i] >>> 16 === high) counts[bits[i] & 0xffff]++
+  let low = 0
+  while (rank > counts[low]) rank -= counts[low++]
+  return new Float32Array(Uint32Array.of(high * HALF + low).buffer)[0]
+}
+
+/** The mean of an error map over the pixels `mask` holds (not 0), added left to right; `null` for
+ *  a mask that holds none. */
+export function mapMeanIn(map: Float32Array, mask: Uint8Array) {
+  if (mask.length !== map.length)
+    throw new Error(`BENCH_FLIP_SIZE: a mask of ${mask.length} pixels on a map of ${map.length}`)
+  let total = 0,
+    count = 0
+  for (let i = 0; i < map.length; i++)
+    if (mask[i]) {
+      total += map[i]
+      count++
+    }
+  return count ? total / count : null
+}

@@ -51,8 +51,9 @@ export type BlendGpuItem = {
   /** True on the item of a generation a class move replaced: skipped for good, whatever its row
    *  says (`placement/append/classMoveSettle.ts`). */
   retired?: boolean
-  /** True once its root is let go for good (`ClusterRoot.left`): never drawn again, dropped with
-   *  its root by the next cut made beside (`../placement/ranks/compactSession.ts`). */
+  /** True once its root is let go for good (`ClusterRoot.left`): never drawn again, its boxes let
+   *  go at once, dropped with its root by the next cut made beside
+   *  (`../placement/ranks/compactSession.ts`). */
   left?: true
   /** The copy it was made of (`setup.blendCopies`), which leaves the session's list with it. */
   copy?: BlendCopy
@@ -168,6 +169,10 @@ function translucentState() {
     /** An item's surface carries a responsiveness (`ITEM_NEEDS.responsive`): under a temporal
      *  pass, the blends write it (`blendResponsiveTargets`). Set with the records. */
     responsive: false,
+    /** An item, not a sky surface, is deformed or its surface's offset moves its vertices
+     *  (`ITEM.deform`, `ITEM.wpo`): its layer may move by itself with no pose moved, wherever a
+     *  deformation or an offset that reads a clock moves (`layerMovers`). Set with the records. */
+    unposed: false,
     /** An item's object is in a lighting channel set other than the default's (`ITEM_NEEDS.channelled`): the
      *  translucent lights hold the test of the channels (`ContractKey.channelless`). Set with the records. */
     channelled: false,
@@ -204,6 +209,10 @@ function recordState(view: Float32Array<ArrayBuffer>) {
     /** A blended placement's row turned to draw as another HLOD level — its cell's HLOD 0 actor or
      *  back (`RowCell.proxy`) —: its items' records follow at the next image (`ITEM_HLOD`). */
     proxiesMoved: false,
+    /** The image (`run.frame`) whose walk of the poses found an item's world moved, or whose records
+     *  were written whole (`refreshBlendScene`): a see-through surface may move by itself in that
+     *  image (`layerMovers`), none in another. -1 before any. */
+    posesMovedAt: -1,
     /** The copies' fade groups' table the records hold the words of (`writeItemCopy`): another — a
      *  group made or let go, a new scale of the view's distances — writes them at the next image;
      *  none while the session draws no copy. */

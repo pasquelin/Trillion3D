@@ -68,14 +68,15 @@ pub(super) fn mesh_fields(
 /// The field and the cards of the `sections` that cell `cell` of layer `hlod` makes, each wearing
 /// its material of the scene — drawing both faces or not, a blended one left out of the field, not
 /// of the cards —: no field when the layer does not allow a distance field, the cards all the same.
+/// Each section comes with its pieces (`merge::sections`), which neither reads.
 pub(super) fn sections_fields(
     (cell, hlod): (usize, &HlodLayer),
-    sections: &[Section],
+    sections: &[(Section, Vec<u32>)],
     context: (&Builder, &mut Spent),
 ) -> Result<Representations> {
     let library = context.0.library;
     let parts: Vec<ActorTriangles<'_>> = (sections.iter())
-        .map(|(material, geometry)| ActorTriangles {
+        .map(|((material, geometry), _)| ActorTriangles {
             positions: &geometry.0,
             indices: &geometry.2,
             two_sided: library.double_sided(*material),

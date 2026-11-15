@@ -27,6 +27,8 @@ import {
 } from '../../../packages/sdk-browser/src/post/taa/rejectionNetworkWgsl.ts'
 import { ringTexels, type TilePlan } from '../../../packages/sdk-browser/src/post/taa/tileWgsl.ts'
 import { analysisStepOf, taaKnobs } from '../../../packages/sdk-browser/src/post/taa/levels.ts'
+import { velocityTileSlots } from '../../../packages/sdk-browser/src/post/taa/nearestSurfaceWgsl.ts'
+import { TEXEL_TILE } from '../../../packages/sdk-browser/src/post/taa/velocityWgsl.ts'
 
 /** A tiled pass's fetches: per stage, its ring and what a slot of it fetches. */
 type TiledPass = { plan: TilePlan; stages: readonly { ring: number; fetches: number }[] }
@@ -49,21 +51,22 @@ const perRejectTexel = (fetches: number) =>
  * included, whether its entry reaches them or not.
  */
 export const TAA_PASS_FETCHES = {
-  // 9 depths, the velocity word of the texel it takes the nearest surface's from (the velocity
-  // stage's vector, read where that surface moves by itself, the camera's alone computed else), the
-  // flags of its pixel (the stage's second word) and the responsiveness the layers over it carry; a
-  // second vector where it takes a neighbour's velocity, none on a flat surface; the boundary's
-  // depth browse only where the texel's vector differs from its dilated one. On the field's levels
-  // (`reprojectionField`), the 3×3's vectors besides. The pass reads no page record, no placement's
-  // pose and no displacement atlas: the stage measured them (its text holds 7 sites, not 13).
-  velocity: { perTexel: 9 + 1 + 1 + 1, field: 9, sites: 7 },
+  // The workgroup's tile and its ring (`velocityTileWgsl`): each place's depth and velocity stage's
+  // words loaded once, the 3×3's depths, vectors, flags and, on the field's levels, motions read from
+  // it; the responsiveness the layers over the texel carry; the boundary's depth browse only where
+  // the texel's vector differs from its dilated one. The pass reads no page record, no placement's
+  // pose and no displacement atlas: the stage measured them (its text holds 5 sites, not 13).
+  velocity: { perTexel: (2 * velocityTileSlots(TEXEL_TILE)) / TEXEL_TILE ** 2 + 1, sites: 5 },
   // The marks, the closest word, its dilated vector (`dilatedVector`: its offset's code in the marks
   // and the vector it names; the closest surface's depth only where that vector is the camera's
   // alone), the thin geometry coverage, the image's colour it packs for the history update; the 3×3
   // dilated vectors of the reprojection edge only where the texel's velocity is offset (none on a
   // flat surface). Its text also holds the closest surface's depth the resurrection reads
-  // (`guide`).
-  reproject: { perTexel: 1 + 1 + 2 + 1 + 1, sites: 8 },
+  // (`guide`), and the four reads of the vector a pixel's history follows (`followedVector`,
+  // fb9f11a270): the distortion's offsets, the layers' motion, the image's colour and the
+  // translucency of the layers' share, loaded only on an image whose layers move or refract — none
+  // on a still one, nor here.
+  reproject: { perTexel: 1 + 1 + 2 + 1 + 1, sites: 12 },
   // Where the level resurrects, in the reprojection: the marks and the depth the closest offset
   // names, whether the point lies off the frame's screen.
   guide: { perTexel: 2 },
@@ -93,7 +96,9 @@ export const TAA_PASS_FETCHES = {
   // by four loads (the image is bound unfiltered), the translucency by one bilinear tap and the
   // quad's closest texel by one gather of its depths; then the closest texel's dilated vector (its
   // offset's code in the marks and the vector it names) and the last image's shading history at the
-  // point it names, five Catmull-Rom taps (`bicubicRead`'s site besides); the thin geometry mask,
+  // point it names, five Catmull-Rom taps (`bicubicRead`'s site besides); a still quad — every quad
+  // of a still image (`standsStill`) — the colour history where each of its texels sampled
+  // (`phaseColorAt`, dbc9b49973), a load a render texel, four on the 2×2; the thin geometry mask,
   // read once for the flicker measure's relaxation and the rejection's, where the detection runs;
   // where the level resurrects, the resurrected frame's shading history at the point the closest
   // surface falls at there (the marks and the depth of that surface, a bilinear read); the flicker
@@ -102,13 +107,19 @@ export const TAA_PASS_FETCHES = {
   // gather on the 2×2) — it takes the word, the colour and the translucency from the rejection's own
   // loads, and passes its error and count in registers. Its text also holds both steps' reads, the
   // resurrected pixels' field (on the 2×2 the word of each texel of the quad, then the marks and the
-  // depth of those it restarts) and the analysis views' reads.
+  // depth of those it restarts), the analysis views' reads, and the three reads of the vector a
+  // pixel's history follows past the dilated one's (`followedVector`, fb9f11a270: the distortion's
+  // offsets, the layers' motion and the image's colour beside the translucency), loaded only on an
+  // image whose layers move or refract — none on a still one, nor here.
   reject: {
-    perTexel: { 1: perRejectTexel(1 + 1 + 1 + 2 + 5), 2: perRejectTexel(1 + 4 + 1 + 1 + 2 + 5) },
+    perTexel: {
+      1: perRejectTexel(1 + 1 + 1 + 2 + 5 + 1),
+      2: perRejectTexel(1 + 4 + 1 + 1 + 2 + 5 + 4),
+    },
     flicker: perRejectTexel(3),
     thin: perRejectTexel(1),
     resurrection: perRejectTexel(3),
-    sites: 28,
+    sites: 31,
   },
   // Where the level runs it, the rejection's bits and the reprojection's word; where they ask for it —
   // a rejected or disoccluded edge, none in a still, kept image — its 3×3 lumas and the samples a
@@ -116,13 +127,17 @@ export const TAA_PASS_FETCHES = {
   // occluder words, a storage buffer's: no fetch.
   antiAlias: { perTexel: 2, sites: 2 },
   // Per history pixel: the vector, the rejection (by the step of its grid: the texel's, or a bilinear
-  // tap of the grid and the bits of the grid texel), the reprojection's word, the anti-aliaser's
-  // offset (the kernel's five colours are words of the scene colour's buffer, `sceneColorAt`: no
-  // fetch); a kept pixel's history, five Catmull-Rom taps of the colour and of the validity; on the
-  // field's levels the boundary, the dilated texel's rejection and its jacobian. Its text also holds,
-  // on the 2×2, the word of the pixel's own texel where the field sends it to another, read on the
-  // boundary's texels alone.
-  update: { perPixel: { 1: 4, 2: 5 }, history: 5 * 2, field: { 1: 3, 2: 4 }, sites: 13 },
+  // tap of the grid, the bits of the grid texel and a gather of the four the tap blends, whether some
+  // are resurrected and some not, 0ce5a59743), the anti-aliaser's offset (the kernel's five colours
+  // and the reprojection's words are words of the scene colour's buffer, `sceneColorAt`,
+  // `sceneWordAt`: no fetch); a kept pixel's history, five Catmull-Rom taps of the colour and of the
+  // validity; on the field's levels the boundary and the jacobian. Its text also holds the rejection
+  // of the texel the field sends the pixel to, read only where that texel is another — on the
+  // boundary's texels alone, none on a flat surface —, the vector of a far texel of the kernel's
+  // (`otherSurface`, 65d23f2834), read on an image where surfaces may move apart, none on a still
+  // one, the history's centre tap a colour of negative lobes falls back to, and the bits of a grid
+  // texel alone (`analysisBitsAt`), which the anti-aliaser reads.
+  update: { perPixel: { 1: 3, 2: 5 }, history: 5 * 2, field: 1 + 1, sites: 13 },
   // Per display pixel, where the history is larger than the display's: the sixteen history pixels
   // around it, their colour.
   resolveHistory: { perPixel: 16, sites: 1 },
@@ -157,7 +172,7 @@ export function countTaaFetches(
   const passes = {
     measureFlickeringLuma: work.flicker || work.thin ? P.measure.luma : 0,
     measureThinCoverage: work.thin ? P.measure.coverage : 0,
-    dilateVelocity: P.velocity.perTexel + (knobs.reprojectionField ? P.velocity.field : 0),
+    dilateVelocity: P.velocity.perTexel,
     decimateHistory: P.reproject.perTexel + (knobs.resurrection ? P.guide.perTexel : 0),
     detectThinGeometry: work.thin ? P.thin.perTexel : 0,
     relaxThinGeometry: work.thin ? P.relaxation.perTexel : 0,
@@ -170,7 +185,7 @@ export function countTaaFetches(
     spatialAntiAliasing: knobs.antiAliasIterations > 0 ? P.antiAlias.perTexel : 0,
     updateHistory:
       (P.update.perPixel[step] +
-        (knobs.reprojectionField ? P.update.field[step] : 0) +
+        (knobs.reprojectionField ? P.update.field : 0) +
         (kept ? P.update.history : 0)) *
       factor *
       factor,

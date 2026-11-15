@@ -109,6 +109,7 @@ export function disposeVis(rt: WebgpuPagesRuntime) {
   vis.shadeUniform?.destroy()
   vis.visUniform?.destroy()
   vis.zeroRows?.destroy()
+  vis.graphFrame.dispose()
   vis.textures?.destroy()
   vis.textures = undefined
   vis.vertexPool = undefined

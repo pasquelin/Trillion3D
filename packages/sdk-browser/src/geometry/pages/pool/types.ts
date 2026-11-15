@@ -26,6 +26,9 @@ export type GpuPageContext = {
   roots: RootSlots
   /** Each streaming page's width and home (`homes.ts`): the allocator's (`placement.ts`). */
   homes?: PageHomes
+  /** The streaming pages the catalogue let go since the last layout (`letGo`): their homes are
+   *  holes from the next one on (`resize.ts`), which lays them out behind the loads in flight. */
+  released: Set<string>
   /** Each address's streaming page and offset there (`homes.ts`). */
   units?: PageUnitsOf
   buffer: GPUBuffer

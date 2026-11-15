@@ -67,8 +67,9 @@ world.shadows = { shadowDynamicResolutionPerVsmBiasHistoryWeight: 0.5 } // ease 
 world.shadows = { shadowDynamicResolutionLoadBudget: null } // back to the default: off
 ```
 
-Trace options: every lane traces exactly `shadowRayCountDirectional` / `shadowRayCountLocal` rays (1 each by
-default: one jittered ray per pixel per frame, integrated by the spatial denoise and the temporal antialiasing; the
+Trace options: every lane traces exactly `shadowRayCountDirectional` / `shadowRayCountLocal` rays (0 each by
+default and at every level: the map read through a filter of 4 by 4 texels, `reading-the-shadow.md`; one or more,
+jittered rays a pixel a frame, integrated by the spatial denoise and the temporal antialiasing; the
 reference's adaptive ray count, a block vote, is not kept: declared deviation, it biases sparse occlusion into 8x4
 blocks; the count is per frame for an integrated frame, while a still capture (frozen temporal sequences), a view without temporal antialiasing and a translucent fragment's own trace, which no mask denoise filters, take at least `VSM_UNFILTERED_RAYS` = 8, `VsmProjectionFrame.integrates`), `shadowSmrtMaxRayAngleFromLight` (0.03), `shadowSmrtExtrapolateMaxSlopeLocal` (0.05) and
 `...Directional` (5), `shadowSmrtTexelDitherScaleLocal` (2) and `...Directional` (2),
@@ -81,9 +82,21 @@ plane bias `2 * max(0, dot(slope, step))` (slope held to 0.05) less the offset's
 ## The shadow mask denoise (`shadowDenoise`, true by default)
 
 A deliberate addition beyond the reference. After the projection wrote the masks, an edge-aware a-trous
-filter (5x5 taps, `shadowDenoiseIterations` passes over the local lights' masks, 2 by default, 0 to 4; `shadowDenoiseIterationsDirectional` over the suns', 1 by default, 0 to 4) smooths the per-pixel grain of the one-ray trace in the penumbra, before the lighting reads them. Weights: distance to the
+filter (5x5 taps, `shadowDenoiseIterations` passes over the local lights' masks, 2 by default, 0 to 4; `shadowDenoiseIterationsDirectional` over the suns', 1 by default, 0 to 4) smooths the per-pixel grain of a traced penumbra, before the lighting reads them; a kind of light that traces no ray (the default) has none to smooth and takes no pass. Weights: distance to the
 receiver's plane (depth with the normal), the normal, the shadow value. Pixels whose 3x3 neighbourhood is wholly
 0 or wholly 1 are skipped. Pass `vsm.denoise`. Measured on orbit-around-a-clockwork at max: 2 iterations cost about 3.9 ms (+4.4 ms on the frame), 1 iteration 2.0 ms. It is on by default because the grain is a visible defect; a penumbra tile list will bring the cost down. `false` (or 0 passes) leaves the masks as written.
+
+## The penumbra of a sun of no ray
+
+Where the suns trace no ray (`shadowRayCountDirectional` 0, every level's default), their filtered read draws an
+edge one to two pixels wide; the penumbra their disk spreads (`angularRadius`) is drawn in the screen once the masks hold
+every shadow laid before the denoise, whatever `shadowDenoise` says (`vsm/denoise/penumbraWgsl.ts`, the pass
+`vsm.denoise` on the tiles of `vsm.denoise.tiles`): its half width across the light the mean occluder distance of the
+shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to a tile (8
+pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
+layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory), the tile pass's read of the shares, and on the
+pixels of the listed tiles 17 shares read, with the distance, depth and normal of the shadowed ones, then 16 shares,
+depths and normals, about 1300 operations; two scratch layers a sun.
 
 ## The prefiltered distant shadow
 
@@ -127,17 +140,17 @@ world.shadows = { shadowPrefilteredDistant: null } // back to the default: off
 pixels a screen-traced shadow (`lighting/shadows/firstPerson/selfShadow.ts`) after the suns' masks
 are projected. Four kernels:
 
-- *downsample*: per half-resolution pixel, keeps the first-person pixel of its four with the
+- _downsample_: per half-resolution pixel, keeps the first-person pixel of its four with the
   closest or farthest depth
   (`shadowFirstPersonSelfShadowDownsampleCheckerboardMode`: 0 closest, 1 farthest, 2 alternately);
-- *trace*: marches the depth pyramid toward the sun up to
+- _trace_: marches the depth pyramid toward the sun up to
   `shadowFirstPersonSelfShadowMaxTraceDistance` metres (1) in at most
   `shadowFirstPersonSelfShadowMaxHzbTraceIterations` steps (512); a hit less far behind a tile than
   `shadowFirstPersonSelfShadowRelativeDepthThickness` (0.2) of its depth counts; gives up when
   `shadowFirstPersonSelfShadowMinimumHzbTraceOccupancy` lanes or fewer still walk (0, never);
-- *blur*: 3 x 3, depth weights (`shadowFirstPersonSelfShadowBilateralFilterDepthThreshold`, 1),
+- _blur_: 3 x 3, depth weights (`shadowFirstPersonSelfShadowBilateralFilterDepthThreshold`, 1),
   contact hardening by the neighbours' mean distance to the hit;
-- *upsample*: four grid pixels around each first-person pixel; minimum of the sun's mask and the
+- _upsample_: four grid pixels around each first-person pixel; minimum of the sun's mask and the
   shadow.
 
 `shadowFirstPersonSelfShadowRawFullResolution` (false): every pixel, unfiltered.

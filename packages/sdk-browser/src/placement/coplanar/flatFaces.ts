@@ -1,5 +1,6 @@
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
+import { everyTriangle } from '../../../../sdk-core/src/world/geometry/corners.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
@@ -21,7 +22,7 @@ export interface FlatFaces {
 }
 
 /** Groups a table keeps at most, the largest by area. */
-export const FLAT_FACES_MAX = 64
+const FLAT_FACES_MAX = 64
 /** Cells of a mask's side, and its words. */
 export const MASK_SIDE = 16,
   MASK_WORDS = (MASK_SIDE * MASK_SIDE) / 32
@@ -198,7 +199,7 @@ function cover(p: readonly (readonly [number, number])[], masks: Uint32Array, ba
     }
 }
 
-/** The flat faces of the triangles of `points` by `index` (none: a list, three vertices a triangle). */
+/** @internal The flat faces of the triangles of `points` by `index` (none: a list, three vertices a triangle). */
 export function flatFaces(points: ArrayLike<number>, index: ArrayLike<number> | null): FlatFaces {
   const triangles = Math.floor((index ? index.length : points.length / 3) / 3)
   const groups = gather(points, index, triangles)
@@ -223,7 +224,8 @@ export function flatFacesOf(geometry: Geometry): FlatFaces | undefined {
   if (!position) return undefined
   const held = made.get(geometry)
   if (held?.version === geometry.version) return held.faces
-  const faces = flatFaces(readPoints(position), geometry.index?.array ?? null)
+  // Every triangle's corners, read as the engine reads a geometry's (an index naming no vertex left out).
+  const faces = flatFaces(readPoints(position), everyTriangle(geometry))
   made.set(geometry, { version: geometry.version, faces })
   return faces
 }

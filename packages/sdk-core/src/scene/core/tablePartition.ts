@@ -28,11 +28,13 @@ import {
 } from './tablePages.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
-/** The version of the partition and of its pages this runtime reads: 15, the one that names each
- *  grid (`PartitionGrid.name`), and 16, which adds several main grids (`PartitionGrid.main`); and
- *  13 and 14 before them, whose grids have no name. What each version changed is listed in
- *  `docs/FORMAT.md` (the partition's versions). */
-const PARTITION_VERSION = 15,
+/** The version of the partition and of its pages this runtime reads: 17, whose objects that move
+ *  take their HLOD layer, and 18, which adds several main grids (`PartitionGrid.main`); 15 and 16
+ *  before them, laid out alike, from which each grid is named (`PartitionGrid.name`); and 13 and 14
+ *  before those, whose grids have no name. What each version changed is listed in `docs/FORMAT.md`
+ *  (the partition's versions). */
+const PARTITION_VERSION = 17,
+  NAMED_VERSION = 15,
   UNNAMED_VERSION = 13
 /** The bits of a grid's flags in the root: a load blocks on its slow streaming, cell files stream
  *  on it, and it lies flat unlike the root's `flat`, the first grid's. */
@@ -49,7 +51,13 @@ const GRID_DIGITS = 16 + 16 + 3 * 8,
 const CELL_PAGES: PageKind = {
   prefix: 'scene-page-',
   version: PARTITION_VERSION,
-  alsoVersions: [PARTITION_VERSION + 1, UNNAMED_VERSION, UNNAMED_VERSION + 1],
+  alsoVersions: [
+    PARTITION_VERSION + 1,
+    NAMED_VERSION,
+    NAMED_VERSION + 1,
+    UNNAMED_VERSION,
+    UNNAMED_VERSION + 1,
+  ],
   records: 'cells',
   unsupported: 'UNSUPPORTED_SCENE_TABLES',
   invalid: 'INVALID_SCENE_TABLES',
@@ -210,7 +218,7 @@ function hlodShaped(root: Partial<TablePartitionRoot>) {
     coarser.every((grid) => grid === null || hexes([grid], COARSER_DIGITS)) &&
     hexes([root.hlod?.cells], 8) &&
     // Its names, one a grid, each a text, from the version that names them; none before.
-    (root.version! >= PARTITION_VERSION
+    (root.version! >= NAMED_VERSION
       ? Array.isArray(root.hlod?.names) &&
         root.hlod.names.length === grids.length &&
         root.hlod.names.every((name) => typeof name === 'string')

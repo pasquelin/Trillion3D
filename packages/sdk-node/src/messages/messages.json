@@ -261,7 +261,7 @@
       "level": "error",
       "message": "A ray tracing tree needs more stack than the shader's walk holds.",
       "cause": "A primitive's or a cut's tree of boxes is deeper than the walk's stack can follow, so a ray could miss part of it",
-      "action": "Report it as a compiler bug, with the model and the primitive the error names."
+      "action": "Report it as a compiler bug, with what the error names: the mesh and its primitive, or the HLOD actor, its cell and its level."
     },
     {
       "id": "T3D-E106",
@@ -2622,6 +2622,14 @@
       "message": "A channel of no node whose keys do not read is left out of its clip's length; the note names the animation and the channel.",
       "cause": "A glTF animation channel with no `target.node` and no extension naming its target — what `scene.exportGlb` writes to keep a clip's length — whose sampler or key times do not read (an index out of range, a time that is not a finite number): glTF ignores such a channel, so the clip is as long as its other channels and the job goes on",
       "action": "Fix the channel's sampler and its input accessor, or export the clip again with `scene.exportGlb`."
+    },
+    {
+      "id": "T3D-W248",
+      "code": "SKIN_JOINT_UNKNOWN",
+      "level": "warn",
+      "message": "Vertices of a skinned primitive name joints its skin does not have, and those weights are left out of its pages; the note names the mesh and the skin as the file names them, the skin's joint count, the highest joint named past it and the weights left out.",
+      "cause": "A `JOINTS_n` value at or past the joint count of the skin a node draws the mesh through (`skins[].joints`, the fewest of its skins), or, for a mesh cut at run time, of the skeleton it is drawn through: a joint index names a joint of the skin, so each vertex is weighed by the joints its skin has, its other weights summed as before, and the job goes on",
+      "action": "Export the mesh again with its skin, or bind its vertices to joints the skin lists."
     },
     {
       "id": "T3D-E109",

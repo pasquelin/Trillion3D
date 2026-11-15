@@ -132,9 +132,15 @@ export function dispatchOn(
   if (!pipeline) return
   pass.setPipeline(pipeline)
   if (offset === undefined) pass.setBindGroup(0, group)
-  else pass.setBindGroup(0, group, [offset])
+  else {
+    dynamicOffset[0] = offset
+    pass.setBindGroup(0, group, dynamicOffset)
+  }
   pass.dispatchWorkgroups(x, y)
 }
+
+/** The one dynamic offset `dispatchOn` binds at, written at each dispatch: the call reads it as it is made. */
+const dynamicOffset = [0]
 
 /** The creation of the pipeline layout of the bind-group layouts `layouts`, group by group. */
 const layoutMaker = (device: GPUDevice, layouts: readonly GPUBindGroupLayout[]) => () =>

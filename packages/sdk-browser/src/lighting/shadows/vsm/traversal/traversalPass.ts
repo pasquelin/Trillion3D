@@ -22,6 +22,7 @@ import { COMPUTE, computeBufferEntry } from '../../../../gpu/core/computeBinding
 import { createRecordTexture } from '../../../../gpu/core/recordTexture.ts'
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../../gpu/dispatch/grid.ts'
+import { LEVEL_LANES } from '../../../../geometry/dag/shader/levelWgsl.ts'
 import type { CutTables } from '../../../../geometry/dag/cut/cutReaders.ts'
 import { FLAG_TABLE } from '../../../../geometry/dag/cut/cutTables.ts'
 import { copiedWords } from '../../../../geometry/dag/readoutWords.ts'
@@ -435,7 +436,8 @@ export function encodeVsmDescent(
     dispatchRows(pass, Math.max(1, info.tree.cells))
   }
   pass.setPipeline(first)
-  dispatchRows(pass, ceilDiv(Math.max(1, seeds), WORKGROUP_THREADS))
+  // `LEVEL_LANES` threads an entry (`levelWgsl.ts`), as the deeper levels' groups are opened.
+  dispatchRows(pass, ceilDiv(Math.max(1, seeds) * LEVEL_LANES, WORKGROUP_THREADS))
   encodeLevels(pass, d, 1, info.levels, VSM_RENDER_FIRST_SLOT)
   arm(pass, d)
   pass.setPipeline(close.pipeline)

@@ -1,6 +1,6 @@
 //! The world's trees cut every actor at its own error into a record of its own, naming its cell
 //! and wearing its flags and material rank; the directory has an entry for each, standing where a triangle does;
-//! a cluster no gate names holds none.
+//! a cluster no gate names holds none; an actor whose tree is refused is named.
 use super::cluster;
 use crate::ray_tracing::abi::*;
 use crate::ray_tracing::encode::encode;
@@ -51,7 +51,7 @@ fn every_actor_is_cut_at_its_own_error_into_a_record_naming_its_cell() {
         Some(gate(1)),
         None,
     ];
-    let trees = world_trees((&positions, &[]), &dag, &gates)
+    let trees = world_trees((&positions, &[]), &dag, &gates, |_| 1)
         .expect("trees")
         .expect("triangles");
     assert_eq!(trees.actors.len(), 2);
@@ -113,7 +113,7 @@ fn every_actor_is_cut_at_its_own_error_into_a_record_naming_its_cell() {
 fn a_world_of_voxel_pages_alone_has_no_trees() {
     let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0];
     let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
-    assert!(world_trees((&positions, &[]), &dag, &[None])
+    assert!(world_trees((&positions, &[]), &dag, &[None], |_| 1)
         .unwrap()
         .is_none());
 }
@@ -145,6 +145,7 @@ fn an_actor_whose_mask_reads_a_later_set_keeps_the_corners_attributes_and_that_s
         (&positions, &carried),
         &dag,
         &[gate(RAY_TRACING_FLAG_MASKED | set)],
+        |_| 1,
     )
     .expect("trees")
     .expect("triangles");
@@ -161,9 +162,32 @@ fn an_actor_whose_mask_reads_a_later_set_keeps_the_corners_attributes_and_that_s
         (&positions, &only_first),
         &dag,
         &[gate(RAY_TRACING_FLAG_MASKED | set)],
+        |_| 1,
     )
     .expect("trees")
     .expect("triangles");
     assert!(absent.actors[0].mask.is_empty());
     assert_eq!(absent.actors[0].traced.flags & RAY_TRACING_FLAG_MASK_SET, 0);
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn an_actor_whose_tree_is_refused_is_named_by_its_rank_its_cell_and_its_level() {
+    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
+    // A cell past the file's 32-bit words, which its record cannot name.
+    let cell = u32::MAX as usize + 1;
+    let gate = WorldGate {
+        actor: 4,
+        cell,
+        flags: 0,
+    };
+    // The level of its cell, as the chain's tree gives it.
+    let level_of = |at| if at == cell { 3 } else { 0 };
+    let refused = world_trees((&positions, &[]), &dag, &[Some(gate)], level_of)
+        .err()
+        .expect("refused");
+    assert_eq!(refused.code, "RAY_TRACING_TOO_LARGE");
+    let named = format!("HLOD actor 4 of cell {cell} at HLOD level 3: ");
+    assert!(refused.message.starts_with(&named), "{}", refused.message);
 }

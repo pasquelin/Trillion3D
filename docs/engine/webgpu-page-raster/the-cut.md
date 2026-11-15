@@ -56,6 +56,26 @@ Occlusion (`cutTwoPassOcclusion`, `cutOcclusionCulling`; `geometry/dag/shader/oc
   `previous · current⁻¹` of the two worlds at the eye, per texel of a placement with differing pose
   words (`post/taa/nearestSurfaceWgsl.ts`, `placementMotion`). A view drawn less often than its frame
   measures from the same kept poses and keeps its temporal history: one previous pose a placement.
+- Motion follows an instance, not its slot (`geometry/dag/poseFollows.ts`). A write of an
+  instanced mesh or a model's instances compares each slot's local matrix with the ones its slots
+  held at the object's last write (`session/world/poses/poseSlots.ts`): a slot whose new local is,
+  to the bit, the one another slot held takes that slot's kept pose, copied from the worlds' table
+  as the frame opens — before it sends a pose, a held frame having sent none —; one new to its slot
+  takes its own once the frame posed it, after the host's sends and the composition, before the cut
+  (`posed`). Across held frames the follows chain back to the last drawn frame. An instance moved and
+  re-slotted in one write is no slot's: a newcomer, or measured from its slot's former instance.
+  A mesh handed over to the rows it moved to tells every slot the row it left, which the last
+  drawn frame drew it from (`sendSeatMoves`): its new rows, written hidden, follow a parent the
+  session composes only once linked. Another write outside the frame's — a seat given rows, a
+  model written as it joins — is told at the frame's next write, in the rows it is seated on then
+  (`heldMoves`). A row seated on another mesh is a newcomer there; one shown again after it was
+  parked is one too, unless the session named whom it follows (`weak`). A placement its parent
+  stops composing takes the host's pose as the next cut syncs, after the keep read the pose it
+  was drawn at (`rewriteUnlinked`). A grown cut that replaces the running one takes its kept
+  poses, the follows not yet copied, whether a view was drawn since, the placements unlinked and
+  not written yet, and its worlds: the new worlds hold those the parents compose as they were
+  packed — frames before, on a slow device — till its first roots pass, after the keep
+  (`adoptKept`).
 - A box covering no pixel centre is culled in every pass; a box across the near plane is always seen;
   a placement no camera culls (constant-size sprite) is never judged.
 - Every view runs both passes, main and each aside view (`geometry/dag/aside.ts`), against its own last

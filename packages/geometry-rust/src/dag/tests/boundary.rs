@@ -1,5 +1,7 @@
 use super::*;
 use crate::dag::border::Border;
+use trillion3d_page_codec::edges::position_key;
+use trillion3d_page_codec::hash::WordSet;
 
 /// The border of the group of `slots` among `clusters`, whose external edges `outer` counts.
 fn border_of(
@@ -11,7 +13,27 @@ fn border_of(
         .flat_map(|&s| clusters[s].iter().copied())
         .collect();
     let edges: Vec<&[u8]> = slots.iter().map(|&s| &outer[s][..]).collect();
-    Border::of(positions, weld, &corners, &edges)
+    Border::of(positions, (weld, &WordSet::default()), &corners, &edges)
+}
+
+// Behaviour: the border a cut made of the mesh (`cut_border`) is a group's own: a lone group whose
+// children share no edge locks every position of the sheet's rim on its box and no other, and
+// holds the clusters that rim fills (`cut_clusters`) — a stalled group's report counts them locked
+// (`diagnosis.rs`). Mutant: `Border::of` leaving the cut out locks none, and this fails.
+#[test]
+fn a_lone_group_locks_the_border_a_cut_made() {
+    let (positions, indices) = grid(16);
+    let cut = cut_border(&positions, &indices, (&[], None));
+    assert_eq!(cut.len(), 4 * 16, "the sheet's rim");
+    let weld = weld_positions(&positions, &indices);
+    let outer = vec![0u8; indices.len()];
+    let border = Border::of(&positions, (&weld, &cut), &indices, &[&outer[..]]);
+    for &v in &indices {
+        let on = cut.contains(&position_key(&positions, v));
+        assert_eq!(border.locks(weld[v as usize]), on, "vertex {v}");
+    }
+    let held = cut.len().div_ceil(DAG_CLUSTER_TRIANGLES - 2);
+    assert_eq!(border.holding, held);
 }
 
 #[test]
@@ -65,7 +87,8 @@ fn group_simplification_locks_shared_vertices_and_frees_the_open_boundary() {
         .iter()
         .flat_map(|c| c.indices.iter().copied())
         .collect();
-    let welds = crate::dag::welds::Welds::of(&positions, DagAttributes::default(), &indices);
+    let attributes = DagAttributes::default();
+    let welds = crate::dag::welds::Welds::of(&positions, attributes, &indices, WordSet::default());
     let input = welds.input(&positions, &[], &[], Default::default());
     let reduction = reduce_group(&input, &group, &edges, 0).expect("reduce");
     assert!(reduction.stall.is_none(), "group must simplify");
@@ -99,7 +122,8 @@ fn an_isolated_sheet_simplifies_its_whole_boundary() {
         .collect();
     let group: Vec<&DagCluster> = children.iter().collect();
     let edges: Vec<&[u8]> = outer.iter().map(|o| &o[..]).collect();
-    let welds = crate::dag::welds::Welds::of(&positions, DagAttributes::default(), &indices);
+    let attributes = DagAttributes::default();
+    let welds = crate::dag::welds::Welds::of(&positions, attributes, &indices, WordSet::default());
     let input = welds.input(&positions, &[], &[], Default::default());
     let reduction = reduce_group(&input, &group, &edges, 0).expect("reduce");
     assert!(reduction.stall.is_none(), "an unlocked sheet must simplify");

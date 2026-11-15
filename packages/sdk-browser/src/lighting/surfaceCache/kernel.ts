@@ -1,4 +1,4 @@
-import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
+import { heldGroup, type HeldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStages, type ComputeStages } from '../../gpu/core/computeStages.ts'
 import { LIGHTING_PARAMS } from './lighting/layout.ts'
@@ -12,9 +12,16 @@ export interface Kernel<E extends string> {
   readonly pending: boolean
   /**
    * The bind group `at` (0 the kernel's own, then those of `layouts` of `createKernel`) of the resources `identity`
-   * lists, `entries` what it is made of where one of them moved.
+   * lists, `entries` what it is made of where one of them, or the layout, moved. Held by the kernel, as long as its
+   * device, unless `held` holds it — the caller's, which lets it go with what it names: a group of a scene's objects
+   * the kernel held would keep them, and what they reach, past their release.
    */
-  group(identity: readonly unknown[], entries: () => GPUBindGroupEntry[], at?: number): GPUBindGroup
+  group(
+    identity: readonly unknown[],
+    entries: () => GPUBindGroupEntry[],
+    at?: number,
+    held?: HeldGroup,
+  ): GPUBindGroup
 }
 
 /** What a kernel is made with beside its program: the override constants of its module, the bytes of its parameters'
@@ -29,8 +36,9 @@ export interface KernelOptions {
  * THE SURFACE CACHE'S ONE KERNEL: the bind group layout — its parameters at binding 0, a uniform of
  * `parameterBytes`, then `layoutEntries` —, the pipeline layout, the module of `code` and its entry points compiled off
  * the frame (`startedComputeStages`), and a bind group for each group it has, made again only when a resource its `group`
- * names moved. A kernel that reads what another library binds in groups of its own has their layouts in `layouts`, in
- * the pipeline layout after the first, from group 1.
+ * names moved — held by the kernel, or by the caller where what it names is the caller's to let go (`Kernel.group`). A
+ * kernel that reads what another library binds in groups of its own has their layouts in `layouts`, in the pipeline
+ * layout after the first, from group 1.
  */
 export function createKernel<E extends string>(
   device: GPUDevice,
@@ -67,8 +75,8 @@ class SurfaceKernel<E extends string> implements Kernel<E> {
   readonly #label: string
   readonly #stages: ComputeStages<E>
   readonly #layouts: readonly GPUBindGroupLayout[]
-  readonly #bound: ReturnType<typeof createWebgpuBindIdentity>[]
-  readonly #held: (GPUBindGroup | undefined)[] = []
+  /** The group of each slot the kernel holds itself, and what it names (`group` without `held`). */
+  readonly #bound: HeldGroup[]
   constructor(
     device: GPUDevice,
     label: string,
@@ -79,7 +87,7 @@ class SurfaceKernel<E extends string> implements Kernel<E> {
     this.#label = label
     this.#stages = stages
     this.#layouts = layouts
-    this.#bound = layouts.map(() => createWebgpuBindIdentity())
+    this.#bound = layouts.map(() => heldGroup())
   }
   pipeline = (entry: E) => {
     if (!this.#stages.ready)
@@ -92,17 +100,24 @@ class SurfaceKernel<E extends string> implements Kernel<E> {
   get pending() {
     return this.#stages.pending
   }
-  group = (identity: readonly unknown[], entries: () => GPUBindGroupEntry[], at = 0) => {
-    const identities = this.#bound[at],
-      held = this.#held
-    identities.next.length = identity.length
-    identity.forEach((resource, k) => (identities.next[k] = resource))
-    if (identities.moved() || !held[at])
-      held[at] = this.#device.createBindGroup({
+  group = (
+    identity: readonly unknown[],
+    entries: () => GPUBindGroupEntry[],
+    at = 0,
+    held = this.#bound[at],
+  ) => {
+    // The layout first: a group the caller holds may be bound by another kernel of its family (a format's).
+    const layout = this.#layouts[at],
+      next = held.identity.next
+    next.length = identity.length + 1
+    next[0] = layout
+    for (let k = 0; k < identity.length; k++) next[k + 1] = identity[k]
+    if (held.identity.moved() || !held.group)
+      held.group = this.#device.createBindGroup({
         label: `Trillion3D surface cache ${this.#label} group ${at}`,
-        layout: this.#layouts[at],
+        layout,
         entries: entries(),
       })
-    return held[at]
+    return held.group
   }
 }

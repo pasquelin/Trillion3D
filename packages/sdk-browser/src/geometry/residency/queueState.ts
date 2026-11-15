@@ -45,6 +45,9 @@ export type QueueOptions = {
   streamingSlots: () => number
   getCache: () => GpuPageCache | undefined
   getFrame: () => number
+  /** Whether the session's image clock is the world's (`EngineContext.worldImageClock`): the
+   *  installs are then paced on no wall clock (`createFrameGate`). */
+  standing?: boolean
   isLost: () => boolean
   /** The root cover's pins, followed before each update (`pinUpdater.ts`). */
   updatePins: () => void
@@ -61,6 +64,9 @@ export type QueueOptions = {
   invalid: (page: PageRec) => boolean
   /** The rank of a page a later holder brought into the root cover: the lowest loaded first. */
   coverRank: (page: PageRec) => number
+  /** The pages of a streaming page given up for good, or taken back (`refused`): who reads the
+   *  refusal is told (`../clusters/clusterResidency.ts`). */
+  refusalMoved?: (pages: readonly PageRec[]) => void
   signal?: AbortSignal
   markLost: (error: unknown) => void
   traceEnabled: boolean
@@ -198,7 +204,7 @@ function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitPar
       covers: sets.covers,
       coverHolders: sets.coverHolders,
       followCover: sets.followCover,
-      keyCount: () => tracking.keyCount,
+      filed: () => tracking.filed,
       closure: o.closure,
       roots: o.roots,
       placement: o.placement,
@@ -209,7 +215,7 @@ function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitPar
     limits: limitsOf(o.settings),
     pressure: createPoolPressure(),
     /** The engine's frames, which pace the installs (`createFrameGate`). */
-    gate: createFrameGate(),
+    gate: createFrameGate(o.standing),
   }
 }
 

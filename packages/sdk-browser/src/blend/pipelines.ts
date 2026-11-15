@@ -14,8 +14,10 @@ import {
   ofLayerKind,
   pipelinesByVariant,
   stageDescriptors,
+  startedRanked,
   type BlendModePipelines,
   type FilteredProgram,
+  type RankedPipelines,
   type TransmitPipelines,
 } from './stagePipelines.ts'
 import {
@@ -46,6 +48,9 @@ import {
 import { feedbackConstants } from '../materials/virtual/requestWgsl.ts'
 import { blendTargets } from './blendTargets.ts'
 import { RESPONSIVE_TARGET } from './responsive.ts'
+import { LAYER_MOTION_TARGET, LAYER_MOTION_VERTEX, layerMotionLayout } from './layerMotionWgsl.ts'
+import { BLEND_LAYER_MOTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
+import { madeOnce } from '../gpu/core/madeOnce.ts'
 import { HOLDOUT_TARGET } from './holdout.ts'
 import { blendModeConstant } from '../materials/surface/materialBlending.ts'
 import { createFrontStages, prepareFrontStage } from './frontStage.ts'
@@ -94,6 +99,8 @@ type BlendProgramSetup = {
   variant: DiagnosticGpuVariant | undefined
   feedback: boolean
   responsive: boolean
+  /** Whether each program starts its layers' motion pass as it is built (`BlendPipelineOptions.layerMotion`). */
+  layerMotion: boolean
   reach: Reach
   /** The pass's lit programs, once made: what a frame's pick reads. */
   programs: () => ForwardVariants<BlendProgram>
@@ -266,6 +273,10 @@ export interface BlendPipelineOptions {
   /** Whether the settings mark the radiance cache from the translucent surfaces (`screenProbeTranslucencyReflectionsRadianceCache`): the mark stage
    *  (`radianceMarkStage.ts`) is then compiled with the scene, else at the first frame that asks it. */
   radianceMark?: boolean
+  /** Whether the temporal pass runs (`taaWanted`): each program then starts its layers' motion pass
+   *  (`movedOf`) as it is built, no frame waiting, so the first image that draws layers finds it
+   *  started; else that image starts it (`drawLayerMotion`). */
+  layerMotion?: boolean
   /** What the world asks of the programs (`BlendVariant`): with `exclusion`, the world holds a water exclusion volume, the water programs cut the surface inside a volume that excludes its body and the vertex stage carries the body's rank; with `objectShadow`, the volumetric translucent shadows are cast (`volumetricShadowsOn`: the project switch `translucentObjectShadows`, with the classic maps), the programs read their object's shadow, on a device that grants it (`objectShadowAtlasRead`), and their group-0 layouts hold the read's bindings; with `oit`, the project switch `oitSortedPixels`, the programs hold the stage that collects the layers a pixel sorts, on a device that grants it. Programs and layouts are built again when it changes (`followBlendWorld`). */
   world?: BlendVariant
   /** The closures per pixel the graph programs are compiled for (`limitOf`, the runtime's applied limit): the programs of a material with a closure tree hold that many. */
@@ -368,11 +379,13 @@ function blendProgramSetup(
     waterSeparate = false,
     world = PLAIN_VARIANT,
     closures,
+    layerMotion = false,
   } = options
   const graphs = graphProgramsOf(items, closures)
   const offsets = blendWpo(rasters, graphs)
   return {
     ...base,
+    layerMotion,
     reach: reachOf(items, base.responsive, base.variant),
     graphs,
     oit: oitProgramsWanted(!!world.oit && !base.variant, base.device, world.objectShadow),
@@ -380,7 +393,7 @@ function blendProgramSetup(
     waterSeparate,
     world,
     offsets,
-    front: createFrontStages(base.device, base.layout, clipping, graphs, offsets, world),
+    front: createFrontStages(base.device, clipping, graphs, offsets, world),
     radianceMark: createRadianceMarkStage(base.device, clipping, graphs, offsets),
     objectShadow: createObjectShadowStage(base.device, clipping, graphs, offsets, world),
     transmitted: [],
@@ -413,6 +426,7 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
     setup.reads,
     asksOfItsOwn(setup.translucentShadow.materials!),
     scene,
+    setup.oit,
   )
   return blendShader(key, {
     stage,
@@ -481,6 +495,26 @@ function responsivePipelines(
   )
 }
 
+/** The layers' motion pass of the blends: its own vertex stage (`vsMoved`), one target, its own group,
+ *  no light, no feedback, the three culls, made at their first start (`movedOf`). */
+const movedPipelines = (device: GPUDevice, module: GPUShaderModule, layout: GPUBindGroupLayout) =>
+  madeOnce(() =>
+    cullPipelines(
+      device,
+      module,
+      layout,
+      {
+        module,
+        entryPoint: 'fsBlendMoved',
+        constants: feedbackConstants(false),
+        targets: [LAYER_MOTION_TARGET],
+      },
+      [layerMotionLayout(device)],
+      BLEND_LAYER_MOTION_PASS,
+      LAYER_MOTION_VERTEX,
+    ),
+  )
+
 /** The alpha holdout's accumulation: one target, no light, no feedback, a mode's three culls compiled
  *  once the holdout is reached (`reach.ts`), the mode a constant of the pipeline; the variants it is asked by are the modes' in the forward lighting. */
 function holdoutPipelines(device: GPUDevice, module: GPUShaderModule, layout: GPUBindGroupLayout) {
@@ -533,6 +567,25 @@ const responsiveOf = (
   ofLayerKind(transmission && ((rank) => transmission.responsive.at(rank)), (rank) =>
     blends[cullOf(rank)].get(),
   )
+
+/** The layers' motion pipeline of a rank: the transmissive stages' where it transmits. None is waited
+ *  for (`startedRanked`): the pass goes without one still compiling, the image then following no
+ *  layer's motion; `start` compiles both kinds ahead, called here already where `ahead`
+ *  (`BlendProgramSetup.layerMotion`). */
+const movedOf = (
+  transmission: TransmitPipelines | undefined,
+  blends: ReturnType<typeof movedPipelines>,
+  ahead: boolean,
+): RankedPipelines => {
+  const transmitted = transmission?.moved,
+    own = startedRanked(blends)
+  const start = () => {
+    own.start!()
+    transmitted?.start?.()
+  }
+  if (ahead) start()
+  return { ...ofLayerKind(transmitted && ((rank) => transmitted.at(rank)), own.at), start }
+}
 
 /** The holdout pipeline of a rank: the transmissive stages' where it transmits. */
 const holdoutOf = (
@@ -622,6 +675,23 @@ function catchUpReach(
   }
 }
 
+/** The single-layer water's pipelines of `module`, in a scene that holds some (`setup.water`). */
+function waterOf(setup: BlendProgramSetup, module: GPUShaderModule) {
+  const { device, layout, feedback } = setup
+  return setup.water
+    ? createWaterPipelines(device, module, layout, feedback, setup.waterSeparate, setup.world)
+    : undefined
+}
+
+/** The stage of `module` that collects the layers a pixel sorts, in a program that sorts them
+ *  (`setup.oit`). */
+function oitOf(setup: BlendProgramSetup, module: GPUShaderModule) {
+  const { device, layout, feedback } = setup
+  return setup.oit
+    ? createOitPipelines(device, module, layout, feedback, foldsDepth(setup.objectShadowRead))
+    : undefined
+}
+
 /** The module lit with the code `key` leaves in, and its pipelines, each made at its first use or by
  *  `precompile`. */
 async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise<BlendProgram> {
@@ -633,6 +703,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
   const filtered = filteredProgram(setup, key, module, label)
   const set = blendModeSet(setup, module, filtered, selected)
   const responsiveBlends = responsivePipelines(device, module, layout)
+  const movedBlends = movedPipelines(device, module, layout)
   const holdoutBlends = holdoutPipelines(device, module, layout)
   const transmission = transmissionOf(setup, module, filtered, key)
   const dualPasses = transmission?.dual
@@ -640,9 +711,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
         pipelines.at(...a),
       )
     : undefined
-  const water = setup.water
-    ? createWaterPipelines(device, module, layout, feedback, setup.waterSeparate, setup.world)
-    : undefined
+  const water = waterOf(setup, module)
   const blendsCatchUp = blendCatchUp(device, reach, set, responsiveBlends, holdoutBlends, !!variant)
   const others = otherStages(reach, transmission, dualPasses, water)
   // What the program is built with is awaited here; what the scene reaches later is asked, the
@@ -675,10 +744,11 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     litAwaited: (frame, lobed) => setup.programs().awaited(frame, lobed),
     skyFace: createSkyFacePipelines(device, module, layout, selected, feedback),
     responsive: responsiveOf(transmission, responsiveBlends),
+    // A program that sorts its layers per pixel carries the primitive's order where the motion stage
+    // reads the item's rank: it draws no layers' motion, the image following none.
+    moved: setup.oit ? undefined : movedOf(transmission, movedBlends, setup.layerMotion),
     holdout: holdoutOf(transmission, holdoutBlends),
-    oit: setup.oit
-      ? createOitPipelines(device, module, layout, feedback, foldsDepth(setup.objectShadowRead))
-      : undefined,
+    oit: oitOf(setup, module),
     at: blendAtOf(transmission, set),
   }
   return { module, pipelines }

@@ -30,12 +30,13 @@ import { demandSurfaceCache, litFieldReach, surfaceHitReads } from '../surfaceCa
 import { mostClosures } from '../../frame/prepare/closures.ts'
 import { encodeReflectionTrace, type ClosureInputs } from './trace/traceEncode.ts'
 import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
-import { reflectionMeshesOf } from './trace/meshes.ts'
+import { fieldBandOf, reflectionMeshesOf } from './trace/meshes.ts'
 import { radianceCacheStage } from './radianceCache/stage.ts'
 import { screenProbeVectors } from '../bounce/screen/vectorSource.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { reflects } from '../../frame/backend/state/viewOverrides.ts'
 import { waterFrontOf } from '../../blend/water/waterReflection.ts'
+import { layerMotionTarget, layersOwnMotion, noLayerMotion } from '../../blend/layerMotionHeld.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
@@ -70,6 +71,8 @@ const reconstructs: [boolean, boolean] = [false, false]
 
 /** The sphere that holds the first-person stand-ins, the scratch every image fills (`firstPersonBoundsOf`). */
 const firstPerson = new Float64Array(4)
+/** The global field's band over a surface, the scratch every image fills (`fieldBandOf`). */
+const fieldBand: [number, number] = [0, 0]
 
 /** What the traced reflections of the closures past the first read of the frame, filled in place for the trace (`traceReflections`). */
 const closureInputs = frameRecord({
@@ -104,11 +107,24 @@ function writeFrame(
   // The depth the last trace kept is the lit image's, where it is the same image.
   frame.depthKept = held.valid && reflection.depthImage === held.image
   frame.jitter = jitterOf(rt)
+  // The engine's own stillness of the image, the velocity stage's, measured this image before the lighting (`imageStill`).
+  const velocity = gpu.velocity
+  frame.still = !!velocity?.measured && velocity.still
+  // Whether something in the image moves by itself (`imageMovers`): none measured, it may.
+  frame.movers = !velocity?.measured || velocity.movers
+  // Whether a see-through surface moves by itself (`layerMovers`): none measured, one may; and where one does, whether the
+  // layers' motion the last image drew tells each pixel's (`layersOwnMotion`).
+  frame.layerMovers = !velocity?.measured || velocity.layerMovers
+  frame.layersOwn = layersOwnMotion(rt)
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
   frame.cardDepthBias = mirrorRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
   frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
+  // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
+  // where its rays go through the scene's triangles.
+  const marched = settings.marchesField && !reflectionSceneRays(rt, settings)
+  frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, marched, fieldBand)
   frame.settings = settings
   frame.hitUnlit = false
   stageReflectionImage(reflection, frame)
@@ -187,6 +203,7 @@ function bindTraceInputs(
   // The vectors are this image's motion since the image before: read only against that image's history.
   const reach = vectorsReach(reflection.lit.held, reflection.frame.image ?? NEVER_SEEN)
   inputs.vectors = (reach && screenProbeVectors(rt)) || reflection.noVectors
+  inputs.layerMotion = layerMotionTarget(rt) ?? noLayerMotion(reflection.device)
   // The blue noise a ray's direction is drawn from (`blueNoiseNow`): the device's texture, holding
   // the stand-in until its file lands.
   blueNoiseNow(reflection.device)

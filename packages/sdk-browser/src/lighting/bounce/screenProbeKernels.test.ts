@@ -84,9 +84,11 @@ test('every kernel reads the blue noise where the probes need a random number â€
     probeFilter: ['spTargetDither(id.xy,10)'],
     fixup: ['spTargetDither(id.xy,0)'],
     mip1: ['spTargetDither(id.xy,i32(SP_MIP_LEVEL)+13)'],
+    // The texel's dither is drawn where the entry hands it its texel (`spFilterTexel(id.xy,â€¦)`, its `id`): the same noise as ever.
     spatial: [
       'blueNoiseVec2(tile,sp.mode.w)',
-      'blueNoiseScalar(id.xy,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u)',
+      'spFilterTexel(id.xy,wg.xy)',
+      'blueNoiseScalar(id,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u)',
     ],
     rays: ['blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)'],
     traceScreen: [
@@ -96,7 +98,8 @@ test('every kernel reads the blue noise where the probes need a random number â€
     traceField: ['blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)'],
     traceScene: ['blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)'],
     screenData: ['blueNoiseScalar(pixel,sp.frames.z)'],
-    occlusion: ['blueNoiseVec2(pixel,sp.frames.x)', 'fourRooksJitter(cell,sp.frames.x)'],
+    // The occlusion draws its slices and steps at its texel (`id`), not at the pixel the texel stands for, which the jitter moves.
+    occlusion: ['blueNoiseVec2(id.xy,sp.frames.x)', 'fourRooksJitter(cell,sp.frames.x)'],
     integrate: [
       'blueNoiseScalar(pixel,sp.frames.y)',
       'blueNoiseScalar(cell,sp.size.w%8u)',
@@ -105,6 +108,12 @@ test('every kernel reads the blue noise where the probes need a random number â€
     temporal: [
       'blueNoiseScalar(id.xy,sp.frames.z)',
       'blueNoiseScalar(id.xy,sp.frames.x)',
+      'ditherLight(',
+    ],
+    // The young history's filter turns its disc by the pixel's blue noise and rounds its words as the temporal pass does.
+    young: [
+      'blueNoiseVec2(vec2u(at),sp.frames.x)',
+      'blueNoiseScalar(vec2u(at),sp.frames.x)',
       'ditherLight(',
     ],
   }

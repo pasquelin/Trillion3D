@@ -9,6 +9,8 @@ import { noteVsmFrame, stampVsmStats } from '../../../../frame/backend/state/vsm
 import type { EngineVsm } from './engineVsm.ts'
 import { vsmDescentRequestsSubmitted } from '../traversal/requests.ts'
 import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
+import { letGoViewPassLights } from '../render/renderViewPasses.ts'
+import { letGoProjectionImage } from './projectionImage.ts'
 
 /** The pages the pool of `vsm` holds are no longer known to be those its cache kept: the next frame
  *  that shadows draws every light uncached, as a pool newly made is, reads no previous frame's
@@ -58,14 +60,76 @@ function holdFrameEnd(vsm: EngineVsm, encoder: GPUCommandEncoder) {
   onSettled(encoder, end.settled)
 }
 
+/** What a set's frames rebuild in place (`EngineVsm.frameScratch`, `EngineVsm.rasterScene`) past its
+ *  frame's end, or its image dropped: the projection context is no longer this frame's, and what the
+ *  frame named of the image and the session — its encoder, its camera, its plan, a projection held
+ *  and never encoded, the device, the depth pyramid and the camera's view the context read, the
+ *  lights its raster drew and what the raster's frame named, the lights its view passes were taken
+ *  in (`letGoViewPassLights`), what the projection's image named — its context, masks, source, grid,
+ *  the strands', the self shadow's and the rays' inputs, the denoise and the depth and normals its
+ *  view read (`letGoProjectionImage`) —, the image's targets, light lists and masks the projection's
+ *  source and target and the marking's view read (`letGoImageInputs`) — is let go, written again by
+ *  the next frame that draws before any reads it (`vsmFrameOf`, `projectionContext`, `rasterLights`,
+ *  `encodeVsmRaster`, `vsmViewPasses`, `encodeVsmProjection`, `fillOpaqueSource`, `fillTarget`,
+ *  `fillMarkingView`), every reader between two frames reading the context only while `projecting`;
+ *  a stretch of frames with no shadow, or a view removed, keeps none of it alive. What names only
+ *  the set's own stays: the projection's records a rank, kept once made, the atlas's plan and buffer,
+ *  the throttle, the marking's tables and settings, the frame's runtime and device. Nothing made: the
+ *  raster's list of lights keeps its length and its store, its entries written over. */
+function endFrameScratch(vsm: Pick<EngineVsm, 'frameScratch' | 'rasterScene'> | undefined) {
+  // The view passes' lists and the projection's image are the modules', whichever set drew.
+  letGoViewPassLights()
+  letGoProjectionImage()
+  const raster = vsm?.rasterScene?.frame
+  if (raster) {
+    raster.device = undefined as never
+    raster.lights = undefined as never
+    raster.lightCount = 0
+    raster.throttle = undefined
+    raster.atlas = undefined
+  }
+  const scratch = vsm?.frameScratch
+  if (!scratch) return
+  scratch.projecting = false
+  scratch.held = undefined
+  scratch.holding.frame = undefined as never
+  scratch.holding.views = undefined as never
+  const { frame, context, raster: drawn } = scratch
+  frame.encoder = undefined as never
+  frame.cam = undefined as never
+  frame.plan = undefined as never
+  context.device = undefined as never
+  context.hizDepth = undefined as never
+  context.camera.view = undefined as never
+  for (let k = 0; k < drawn.length; k++) drawn[k] = undefined as never
+  letGoImageInputs(scratch)
+}
+
+/** The image's targets, light lists, light grid and masks the projection's source and target and the marking's view of
+ *  the engine's frame name, let go: the image's depth, normals and flags, the strands' shadow, the water's depth, the front
+ *  layer and the sampled lighting's samples among them, which a stretch of frames with no shadow kept alive. */
+function letGoImageInputs(scratch: NonNullable<EngineVsm['frameScratch']>) {
+  const { opaque, target, markingView: view, marking } = scratch
+  opaque.depth = opaque.normalRough = opaque.flags = undefined as never
+  opaque.subsurface = opaque.lobes = undefined as never
+  opaque.deferredView = opaque.directLights = opaque.tileLights = undefined
+  target.suns = undefined as never
+  target.locals = target.lightGrid = target.capsule = target.hairShadow = undefined
+  view.depth = view.normalRough = view.flags = undefined as never
+  view.view = view.directLights = view.tileLights = view.lightGrid = undefined as never
+  view.lightVsmIds = view.sunMapIds = undefined as never
+  view.front = view.water = view.hair = view.samples = view.frontSamples = undefined
+  marking.view = undefined
+}
+
 /** Frame end: the feedback copy, the uncached mark of a skipped raster and the frame data extraction
  *  (the frame's buffers become the previous frame's; a frame with no map leaves the previous one in
  *  place), all of it standing once the queue takes `encoder` (`holdFrameEnd`). */
 export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const vsm = rt.lights.vsm,
     plan = vsm?.plan
-  // The frame's projection context is this frame's alone.
-  if (vsm?.frameScratch) vsm.frameScratch.projecting = false
+  // The frame's projection context and what its frame named are this frame's alone.
+  endFrameScratch(vsm)
   if (!vsm || !plan) return
   vsm.plan = undefined
   holdFrameEnd(vsm, encoder)
@@ -87,7 +151,7 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
       vsm.state.maps.shadows.shadowAccumulateStats,
       (csv) => rt.diag.engineDiagnostic('shadow-stats', csv, {}),
     )
-  const rendered = vsm.renderedPlan === plan
+  const rendered = vsm.renderedStamp === plan.frameStamp
   noteVsmFrame(
     vsm.settle,
     rt.run.frame,
@@ -97,7 +161,7 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
     rendered,
   )
   finishVirtualShadowFrame(vsm.state, plan, rendered)
-  vsm.renderedPlan = undefined
+  vsm.renderedStamp = 0
   // The prefiltered distant shadow's history is kept from every frame with data whose blend asks it;
   // a frame with none leaves it, as it leaves the rest of the previous frame.
   if (hasData)
@@ -123,8 +187,8 @@ export function vsmImageDropped(rt: { lights: { vsm?: EngineVsm } }) {
   if (!vsm?.plan) return
   forgetVsmPages(vsm)
   vsm.plan = undefined
-  vsm.renderedPlan = undefined
-  if (vsm.frameScratch) vsm.frameScratch.projecting = false
+  vsm.renderedStamp = 0
+  endFrameScratch(vsm)
 }
 
 /** After the frame's submit: the feedback, counters and shadow views' requests

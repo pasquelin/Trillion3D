@@ -1,8 +1,11 @@
-//! A skinned, morphed page written by the compiler reads back through the shared decoder.
+//! A skinned, morphed page written by the compiler reads back through the shared decoder; the
+//! joints' balls hold what its pages decode (`balls.rs`).
+mod balls;
 
 use super::declare_soft;
 use super::reach::reach;
 use trillion3d_page_codec::bits::grid::PageGrid;
+use trillion3d_page_codec::cut::reach::Balls;
 use trillion3d_page_codec::encode::deformation::{Deformation, MorphTarget};
 use trillion3d_page_codec::encode::encode_deformed;
 
@@ -59,7 +62,12 @@ fn soft_ids_survive_welding_permutation_and_reduction_origins() {
     declare_soft(&mut deformation, &source, 0, &POSITIONS).expect("soft mapping");
     // The declared kind reaches the manifest: the runtime draws a cloth on both faces.
     assert_eq!(deformation.soft_source, Some("cloth"));
-    assert_eq!(reach(&deformation, &POSITIONS)["softKind"], "cloth");
+    let soft = reach(&deformation, &Balls::default());
+    assert_eq!(soft["softKind"], "cloth");
+    // Its simulation's vertices, the four positions welded to three, no ball and no still box.
+    assert_eq!(soft["softVertices"], 3);
+    assert_eq!(soft["joints"], serde_json::json!([]));
+    assert_eq!(soft.get("still"), None);
     let mut positions = POSITIONS.to_vec();
     // A reduction's new point follows source vertex 2's displacement, not its absolute position.
     positions.extend([0.25, 1.0, 0.0]);
@@ -121,9 +129,33 @@ fn all_influences_and_float_weights_survive_large_joint_separation() {
     let page = encode_deformed(&[0, 1, 2], &POSITIONS[..9], &[], (&half, &[]), grid()).unwrap();
     let decoded = trillion3d_page_codec::decode(&page.bytes, 1 << 24).unwrap();
     assert_eq!(decoded.attribute(13).unwrap()[1] * 1000.0, 500.0);
-    let reach = reach(&half, &POSITIONS[..9]);
+    let reach = reach(&half, &Balls::default());
     let delta = decoded.attribute(14).unwrap();
     let radius =
         trillion3d_math::vector::vecn::length([0, 1, 2].map(|axis| f64::from(delta[axis])));
     assert!(reach["targets"][0].as_f64().unwrap() >= radius);
+}
+
+// Behaviour: a skin's record says the box of the vertices no joint moves, each bound read back to
+// the float it was, and `[]` where every vertex has a weight — never absent, which the runtime
+// reads as a record older than it; a primitive with morph targets alone says none.
+#[test]
+fn a_skin_publishes_its_still_box_and_a_morph_none() {
+    let box_of = |still| Balls {
+        joints: vec![[0.0, 0.0, 0.0, 1.0]],
+        still,
+    };
+    let lo = 0.1f32;
+    let still = reach(
+        &deformation(),
+        &box_of(Some([lo, 0.0, -2.0, 1.0, 0.5, 3.0])),
+    );
+    let bounds = still["still"].as_array().expect("a box");
+    assert_eq!(bounds.len(), 6);
+    assert_eq!(bounds[0].as_f64().map(|x| x as f32), Some(lo));
+    let none = reach(&deformation(), &box_of(None));
+    assert_eq!(none["still"], serde_json::json!([]));
+    let mut morph = deformation();
+    morph.skin = None;
+    assert_eq!(reach(&morph, &Balls::default()).get("still"), None);
 }

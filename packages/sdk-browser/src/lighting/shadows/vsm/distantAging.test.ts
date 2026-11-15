@@ -19,6 +19,7 @@ import { claimFrame } from './cacheAging.fixture.ts'
 import { PROJECTION, VIEW, mapsOf } from './clipmap.fixture.ts'
 import { giveDistantTurns } from './distantLights.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData } from './localLight.ts'
+import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const VSM_LIGHT_KEEP_FRAMES = VSM_DEFAULT_SHADOWS.shadowCacheMaxLightAgeSinceLastRequest
 
@@ -234,4 +235,17 @@ test('the unseen entries are given ids a run at a time: the maps of one page fir
   cache.beginFrame(VSM_LIGHT_KEEP_FRAMES + 2)
   claimFrame(cache, ids)
   assert.deepEqual([...cache.entries.keys()], [])
+})
+
+test('a distant light given its turn is named by no pick once its plan gave the turns: removed after it, it is let go though no later plan gives turns', async () => {
+  const cache = { cacheEnabled: true, takeTurns: () => true, world: { changedAt: 1 } }
+  const light = (() => {
+    const entry = {
+      ...{ scheduledFrame: -1, mapCaches: [], owesTurn: () => true },
+      ...{ markScheduled() {}, invalidate() {} },
+    }
+    giveDistantTurns(cache as never, [{ cacheEntry: entry as never }], 1, 5, '')
+    return new WeakRef(entry)
+  })()
+  assert.ok(await collectUntil(() => !light.deref()), 'the picks hold it no longer')
 })

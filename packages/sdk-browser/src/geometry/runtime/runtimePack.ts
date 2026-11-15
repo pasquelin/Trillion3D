@@ -4,8 +4,9 @@ import { drawnKind } from '../../../../sdk-core/src/world/geometry/drawnKind.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 
 /** The words before the arrays: five lengths, whether they are faces, whether a blended material
- *  wears them, a deformation's influences and targets, then whether the cut builds coarser levels. */
-const HEADER_WORDS = 10
+ *  wears them, a deformation's influences and targets, whether the cut builds coarser levels, then
+ *  the joints of the skeleton a skin is drawn through plus one, 0 where none is known. */
+const HEADER_WORDS = 11
 const drawnFaces = (d: DrawnTriangles) => drawnKind(d) === 'faces'
 
 /** Drawn triangles as one buffer: its header (`HEADER_WORDS`), then the five arrays, every one
@@ -25,6 +26,7 @@ export function packDrawn(drawn: DrawnTriangles, blended: boolean, levels: boole
   packed[7] = deformation?.joints && deformation.weights ? (deformation.influences ?? 4) : 0
   packed[8] = deformation?.targets.length ?? 0
   packed[9] = Number(levels)
+  packed[10] = packed[7] && deformation?.skinJoints !== undefined ? deformation.skinJoints + 1 : 0
   let at = HEADER_WORDS
   for (const part of parts)
     if (part) {
@@ -77,6 +79,7 @@ export function unpackDrawn(buffer: ArrayBuffer): {
             joints: list(vertices * header[7]),
             weights: list(vertices * header[7]),
             influences: header[7],
+            ...(header[10] ? { skinJoints: header[10] - 1 } : {}),
           }
         : {}),
       targets: Array.from({ length: header[8] }, () => ({

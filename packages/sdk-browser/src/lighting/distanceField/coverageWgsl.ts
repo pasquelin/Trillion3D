@@ -60,12 +60,15 @@ ${
 ${textured ? '@group(1) @binding(6) var<storage,read_write> gdfPageAtlas:array<u32>;' : ''}
 fn coverageBase()->u32{return ${textured ? '0u' : 'clip.maxPages*128u'};}
 var<workgroup> uncovered:atomic<u32>;
-var<workgroup> voxels:array<u32,64>;`
+var<workgroup> voxels:array<u32,64>;
+var<workgroup> listedPages:u32;`
 
 /** The kernel itself: a group a page, its voxels marked covered or not. */
 const coverageKernel = `@compute @workgroup_size(4,4,4) fn ${COVERAGE_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(num_workgroups) n:vec3u){
  let thread=(local.z*4u+local.y)*4u+local.x;
- let pageGrid=unpackTile(tiles[clip.tiles.y+group.x+group.y*n.x]);
+ if(thread==0u){listedPages=tiles[GDF_LISTED_COMPOSED];}
+ if(!gdfListedGroup(group,n,1u,workgroupUniformLoad(&listedPages))){return;}
+ let pageGrid=takeTile(tiles[clips[0].tiles.y+group.x+group.y*n.x]);
  let tableCoord=pageTableCoord(pageGrid);
  let own=textureLoad(pageTable,tableCoord).x;
  let texel=local*COVERAGE_FACTOR;

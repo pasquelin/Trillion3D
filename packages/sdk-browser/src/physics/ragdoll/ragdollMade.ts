@@ -38,6 +38,10 @@ import type { RagdollHandle, RagdollSessionLink } from './ragdoll.ts'
 /** A ragdoll made in a session's module (`createMade`). */
 export interface Made {
   readonly ragdoll: RagdollHandle
+  /** What its session gave its ragdoll to answer by (`RagdollHandle._session`), null until it is
+   *  made in the module: a ragdoll another world made since holds that world's, not this one
+   *  (`dropMade`). */
+  link: RagdollSessionLink | null
   id: number
   readonly engines: readonly number[]
   /** The engine id of an object's body, -1 while it is not simulated (`ragdollReach.ts`). */
@@ -76,9 +80,6 @@ export interface Made {
    *  first: a ragdoll whose limits never change holds none. */
   limited: number
   limits: Float32Array | null
-  /** The link its make handed its ragdoll (`RagdollHandle._session`): its drop lets go of the
-   *  ragdoll's state only while the ragdoll still holds it (`dropMade`). */
-  link: RagdollSessionLink | null
   /** The count of its parts' poses changed it last wrote at (`RagdollHandle._poseChanges`), and
    *  the poses it wrote (`POSE_TURNS` a part), made by the first: a ragdoll made holds none. */
   posed: number
@@ -114,7 +115,7 @@ export function createMade(
 ): Made {
   const parts = engines.length
   return {
-    ...{ ragdoll, id, engines, idOf, start, rig, pose },
+    ...{ ragdoll, link: null, id, engines, idOf, start, rig, pose },
     from: new Float32Array(parts * PART_POSE_WORDS),
     to: new Float32Array(parts * PART_POSE_WORDS),
     arcs: new Float64Array(parts * 3),
@@ -127,7 +128,7 @@ export function createMade(
     tuned: -1,
     tune: new Float32Array(RAGDOLL_TUNING_COUNT),
     reachSent: createReachSent(),
-    ...{ limited: ragdoll._limits, limits: null, link: null, posed: 0, poses: null },
+    ...{ limited: ragdoll._limits, limits: null, posed: 0, poses: null },
     collided: ragdoll._collisions > 0 ? -1 : 0,
     ...{ filter: 0, collision: null, reading: null },
   }

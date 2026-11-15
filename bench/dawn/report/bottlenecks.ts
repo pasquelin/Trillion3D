@@ -101,9 +101,19 @@ export function floorsOf(pass: Pick<BenchPass, 'encoded' | 'kind'>, machine: Mac
   return { floorMs, floorMaxMs: Math.max(floorMs, moved + stores), launch, stores, moved }
 }
 
+/** The programs a compute pass ran, past one (`PassWork.programs`), its time theirs together: the
+ *  steps of a run timed as one pass under its first step's label, or a module's kernels; 0 for a
+ *  pass of one, a render pass, and a run file older than the count, which holds none. */
+const programsOf = (pass: Pick<BenchPass, 'encoded' | 'kind'>) => {
+  const programs = Math.round(pass.encoded.programs)
+  return pass.kind === 'compute' && programs > 1 ? programs : 0
+}
+
 /** The cause the numbers prove, and the numbers that prove it. A cause is named only when its floor
  *  alone is most of the pass's time; the others a floor rules out are said, so what is left to
- *  find — the shader's own cost — is told as such. */
+ *  find — the shader's own cost — is told as such. A pass of several programs sizes no shader: the
+ *  bytes it binds count once though several of them read them, so it rules nothing out, and its
+ *  steps are to be timed apart before one is dissected. */
 function causeOf(
   pass: BenchPass,
   floors: ReturnType<typeof floorsOf>,
@@ -138,6 +148,12 @@ function causeOf(
     return [
       'occupancy',
       `${pass.encoded.groups} workgroups cannot fill the GPU, ${inMs(work)} measured`,
+    ]
+  const programs = programsOf(pass)
+  if (programs)
+    return [
+      'unproven',
+      `${programs} programs in one pass: floor ${inMs(floors.floorMs)} to ${inMs(floors.floorMaxMs)} against ${inMs(work)} for them all, each binding counted once though several may read it; nothing is ruled out. Time each apart (BENCH_SPLIT_DISPATCH=1) before dissecting one.`,
     ]
   const ruled = [
     floors.launch < 0.5 * work ? 'launch' : '',
@@ -179,8 +195,12 @@ export function rankBottlenecks(
         floorMs: floors.floorMs,
         floorMaxMs: floors.floorMaxMs,
         gainMs: Math.max(0, pass.mean - floors.floorMs),
-        // What cannot be said of an unsized encoding is nothing: its time is not explained either.
-        unexplainedMs: pass.encoded.unsized > 0 ? 0 : Math.max(0, pass.mean - floors.floorMaxMs),
+        // What cannot be said of an unsized encoding, or of several programs' bytes counted once,
+        // is nothing: its time is not explained either.
+        unexplainedMs:
+          pass.encoded.unsized > 0 || programsOf(pass)
+            ? 0
+            : Math.max(0, pass.mean - floors.floorMaxMs),
         cause,
         evidence,
         source: sources.get(pass.name) ?? null,

@@ -17,6 +17,7 @@ import { forwardNodeCount } from './forward/forwardMath.ts'
 import { encodeHairClearSamples, encodeHairRaster, rasterPipelines } from './rasterPass.ts'
 import { ensureHairBinned, sendHairBinnedParams } from './binnedRasterPass.ts'
 import {
+  blankRasterGeometry,
   HAIR_RASTER_DEFAULTS,
   hairRasterGeometry,
   hairRasterPlan,
@@ -24,6 +25,7 @@ import {
   type HairRasterPlan,
 } from './rasterModes.ts'
 import { storageBufferCap } from '../session/memory/pools.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { pixelSizeAtDepth1 } from './scene.ts'
 import type { MacroGroup } from './macroGroups.ts'
 import { clearHairTiles, encodeHairTiles, tilePipelines } from './tilesPass.ts'
@@ -173,8 +175,12 @@ function programsFor(
   return undefined
 }
 
+/** The compute raster's geometry an image writes in place (`hairRasterGeometry`), which the raster's resources made for it read
+ *  (`HairBinned.geometry`): numbers alone, the image's own once it wrote them. */
+const rasterGeometry = frameRecord(blankRasterGeometry())
+
 /** The resources of the compute raster for this image, kept or made, with the image's parameters written; none where the device refuses them
- *  (`fail` is told once). */
+ *  (`fail` is told once). The instance of most points is found by index, where a reduce made its callback at each image. */
 function ensureRasterBinned(
   device: GPUDevice,
   gpu: HairViewGpu,
@@ -182,13 +188,15 @@ function ensureRasterBinned(
   fail: (error: unknown) => void,
 ) {
   const { inputs, members } = gpu
-  const points = members.reduce((most, { group }) => Math.max(most, group.pointCount), 0)
+  let points = 0
+  for (let k = 0; k < members.length; k++) points = Math.max(points, members[k]!.group.pointCount)
   const geometry = hairRasterGeometry(
     inputs.raster ?? HAIR_RASTER_DEFAULTS,
     plan,
     inputs.size,
     points,
     storageBufferCap(device.limits),
+    rasterGeometry,
   )
   const { resources, why } = ensureHairBinned(gpu.binned, device, geometry, plan)
   gpu.binned = resources

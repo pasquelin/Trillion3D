@@ -80,14 +80,15 @@ test('the passes count their shipped constants', () => {
   // composed after the temporal pass), read and written by the update (40) beside the half-size
   // image (1: a quarter texel of the history's colour format, 11-11-10 floats), and the history's resolve (16 read, 4 written: its colour in the history's 11-11-10
   // format, no share);
-  // and 138 B a render pixel: the analysis's 52 B of targets written and read back (the scene
-  // colour's 8 B — two half words, which the update decodes as halves — and the luma's 1 B buffers
+  // and 142 B a render pixel: the analysis's 56 B of targets written and read back (the scene
+  // colour's 12 B — two half words, which the update decodes as halves, and the reprojection word
+  // beside them, which the update reads there — and the luma's 1 B buffers
   // among them, the four bytes of the measures taken before the translucency and of the thin
   // geometry's outputs since their passes are their own; the rejection, the shading and the flicker
   // histories, 20 B, on the grid of 2×2, 5 B a render pixel), less the 4 B of the shading and
   // flicker histories' pairs neither read nor written (one read, the other written), plus the
-  // reprojection word read again by the anti-aliaser and the update and the rejection by the
-  // anti-aliaser (9 B), 21 B of inputs — colour, depth, identifier, the r32uint flags, the blends'
+  // reprojection word and the rejection read again by the anti-aliaser (5 B), 21 B of
+  // inputs — colour, depth, identifier, the r32uint flags, the blends'
   // responsiveness — and the colour read again (8 B: the reprojection packs it, the shading
   // rejection analyses it).
   const rows = TAA_LABELS.map((label) => pass(label).work(frame))
@@ -96,23 +97,24 @@ test('the passes count their shipped constants', () => {
   // To the last bits: the shading rejection's fetches a texel are a share of its tile (32² read,
   // 26² written), no longer a sum of powers of two.
   assert.ok(Math.abs(sum('texels') / frame.D - (fetches.analysis / 4 + fetches.resolve)) < 1e-9)
-  assert.ok(Math.abs(sum('bytes') - (61 * frame.D + 138 * frame.P)) < 1e-3)
+  assert.ok(Math.abs(sum('bytes') - (61 * frame.D + 142 * frame.P)) < 1e-3)
   assert.ok(
     Math.abs(sum('bytes') - (TAA_DISPLAY_BYTES * frame.D + TAA_RENDER_BYTES * frame.P)) < 1e-3,
   )
   // Each pass its own: the two measures 1 B a render pixel each, the nearest velocity 33, the
-  // reprojection 38 (the colour read, the scene colour and the LDR luma written), the thin geometry's
-  // detection 5 and relaxation 6, the shading rejection 19 (its histories and its rejection on its
-  // grid of 2×2, a quarter of their bytes a render pixel; and the flicker measure that begins it: the
-  // flicker history read and written, 4 B a grid texel each, and the flicker luma, 1 B; its error and
-  // count pass in registers), the anti-aliaser 8 (the grid's rejection and the word read beside the
-  // luma), the update 27 and 41 a display pixel (the scene colour 8 B a render pixel: two half words),
-  // the resolve 20 a display pixel; the display layers' resolve none in this frame.
+  // reprojection 42 (the colour read, the scene colour with its word and the LDR luma written), the
+  // thin geometry's detection 5 and relaxation 6, the shading rejection 19 (its histories and its
+  // rejection on its grid of 2×2, a quarter of their bytes a render pixel; and the flicker measure
+  // that begins it: the flicker history read and written, 4 B a grid texel each, and the flicker
+  // luma, 1 B; its error and count pass in registers), the anti-aliaser 8 (the grid's rejection and
+  // the word read beside the luma), the update 27 and 41 a display pixel (the scene colour 12 B a
+  // render pixel: two half words and the reprojection word beside them, where it read the word's
+  // texture), the resolve 20 a display pixel; the display layers' resolve none in this frame.
   const per = (unit: Pick<Frame, 'P' | 'D'>) =>
     TAA_LABELS.map((label) => pass(label).work({ ...frame, ...unit }).bytes ?? Number.NaN)
   // The measures before the translucency, a byte each; the thin geometry's word between the detection
   // and its weight relaxation, the mask and the coverage history bytes it writes.
-  assert.deepEqual(per({ P: 1, D: 0 }), [1, 1, 33, 38, 5, 6, 19, 8, 27, 0, 0])
+  assert.deepEqual(per({ P: 1, D: 0 }), [1, 1, 33, 42, 5, 6, 19, 8, 27, 0, 0])
   assert.deepEqual(per({ P: 0, D: 1 }), [0, 0, 0, 0, 0, 0, 0, 0, 41, 20, 0])
   // One sun: one ray of five samples, two fetches each, plus the screen ray's start and four samples.
   const vsm = pass('vsm.projection').work(frame)

@@ -1,12 +1,13 @@
 import { flagIf } from '../../../../math/src/scalar/bits.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import {
   eyeToPixelSpread,
   screenRelativeThickness,
   screenSlabInto,
 } from '../../visibility/hiz/gpu/screenSlab.ts'
-import type { HeldImage } from './litImage.ts'
+import { screenTraceable, type HeldImage } from './litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from './viewLayout.ts'
 import { usedAxis } from './grids.ts'
 import { HIT_LIGHT, hitLightWord } from './hitLighting/constants.ts'
@@ -14,10 +15,10 @@ import {
   defaultReflections,
   type ReflectionSettings,
 } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
-import { REFLECTION_COUNTS } from './constants.ts'
+import { REFLECTION_COUNTS, REFLECTION_NOISE_TURNS } from './constants.ts'
 
 /** The frames the noise of the view repeats over. */
-const NOISE_FRAMES = 8
+const NOISE_FRAMES = REFLECTION_NOISE_TURNS
 
 /** What an image tells its reflection view (`createReflectionViewWriter`). */
 export type ReflectionFrame = {
@@ -43,6 +44,20 @@ export type ReflectionFrame = {
   image?: number
   /** The engine's index of the frame, which the noise of the view turns with (`ReflectionView.temporal`: `y` modulo eight, `z` as it is): zero when absent. */
   frameIndex?: number
+  /** Whether the image is still — its camera where it stood, nothing in it moved — as the velocity stage measured it (`imageStill`,
+   *  `ReflectionView.temporal.w`'s lowest bit): not when absent. */
+  still?: boolean
+  /** Whether something in the image moves by itself — a placement, a deformation, an offset that reads a clock — as the velocity
+   *  stage measured it (`imageMovers`; `ReflectionView.temporal.w`'s second bit set where nothing does): it may when absent. */
+  movers?: boolean
+  /** Whether a see-through surface moves by itself — a transparent item's pose, its deformation or its offset — as the velocity
+   *  stage measured it (`layerMovers`; `ReflectionView.temporal.w`'s third bit set where none does, whatever else moves, the
+   *  transparents' front surface then moving by the camera alone): it may when absent. */
+  layerMovers?: boolean
+  /** Whether the layers' motion the last image drew is, at each pixel of this one, the motion of its own the layer covering it drew
+   *  (`layersOwnMotion`; `ReflectionView.temporal.w`'s fourth bit, which the accumulation tells the front surface's stillness by,
+   *  pixel by pixel, `frontStillAt`): none when absent. */
+  layersOwn?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
   /** The centimetres a texel of a card may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface cache's
@@ -55,6 +70,10 @@ export type ReflectionFrame = {
   firstPerson?: ArrayLike<number>
   /** The metres from the eye along an axis a ray through the fields can meet a surface the cards light (`litFieldReach`): a screen hit on a surface the fields hold within them is the scene trace's (`ReflectionView.fieldReach`); none when absent. */
   fieldReach?: number
+  /** The half voxel of the global field's finest clipmap, metres, and the half voxel of the clipmap that holds a point at most per metre of its distance
+   *  from the eye (`fieldBandOf`, `ReflectionView.fieldVoxel`, `fieldSlope`): the meshes' fields stage traces a ray through the band they make over its
+   *  surface for a hit; none when absent. */
+  fieldBand?: readonly [number, number]
   /** What a ray may spend and which of its stages run (`reflectionOptions.ts`): the settings' defaults when absent. */
   settings?: ReflectionSettings
   /** The pre-exposure this image's light is written multiplied by: the ceiling of a ray's radiance, in the display's white, is divided by it,
@@ -238,9 +257,18 @@ function createTraceWriter(staged: Float32Array) {
   }
 }
 
+/** The velocity stage's words of the image, a bit each (`ReflectionView.temporal.w`): it is still (1);
+ *  nothing in it moves by itself (2, a still image's too); no see-through surface does (4); the layers'
+ *  motion the last image drew is their own at this image's pixels (8). A word unsaid sets none. */
+const stillnessOf = ({ still, movers, layerMovers, layersOwn }: ReflectionFrame) =>
+  (still ? 1 : 0) |
+  (still || movers === false ? 2 : 0) |
+  (layerMovers === false ? 4 : 0) |
+  (layersOwn ? 8 : 0)
+
 /**
  * The writer of a view uniform `buffer`: it stages this image's view — the view-projection, the
- * lit image's view-projection and drawn size, the geometry of a
+ * lit image's view-projection, its inverse and its drawn size, the geometry of a
  * surface's thickness (`screenSlabInto`) with the world size of a
  * pixel at a unit clip `w` — 2 /
  * (height · |row y of the view-projection|), the projection's vertical scale —, whether the screen
@@ -256,30 +284,24 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
   const front = lanesOf(staged, 'front')
   const temporal = lanesOf(staged, 'temporal')
   const writeTrace = createTraceWriter(staged)
+  /** The inverse of the lit image's view-projection, made again at each call into the same doubles. */
+  const inverse = new Float64Array(16)
   let defaults: ReflectionSettings | undefined
   return (frame: ReflectionFrame, held: HeldImage) => {
     const m = frame.viewProjection
     copyMatrix4(staged, m, REFLECTION_VIEW_AT.viewProj)
-    copyMatrix4(staged, held.viewProjection, REFLECTION_VIEW_AT.radianceViewProj)
+    stageHeldImage(staged, frame, held, inverse)
     const [, height] = frame.size
-    staged[REFLECTION_VIEW_AT.radiance] = held.size[0]
-    staged[REFLECTION_VIEW_AT.radiance + 1] = held.size[1]
-    staged[REFLECTION_VIEW_AT.radiance + 2] = frame.exposure ?? 1
-    staged[REFLECTION_VIEW_AT.radiance + 3] = 1 / held.preExposure
     screenSlabInto(staged, REFLECTION_VIEW_AT.slab, m, height, frame.eye)
     staged[REFLECTION_VIEW_AT.eyeSpread] = eyeToPixelSpread(m, height)
-    traced[0] = frame.depthDrawn && held.valid && !frame.historyCut ? 1 : 0
+    traced[0] = screenTraceable(frame, held) ? 1 : 0
     traced[1] = frame.depthKept ? 1 : 0
     front[0] = frame.front ? 1 : 0
     temporal[0] = frame.turn ?? 0
     temporal[1] = (frame.frameIndex ?? 0) % NOISE_FRAMES
     temporal[2] = frame.frameIndex ?? 0
-    staged[REFLECTION_VIEW_AT.jitter] = frame.jitter?.[0] ?? 0
-    staged[REFLECTION_VIEW_AT.jitter + 1] = frame.jitter?.[1] ?? 0
-    staged[REFLECTION_VIEW_AT.jitter + 2] = held.jitter[0]
-    staged[REFLECTION_VIEW_AT.jitter + 3] = held.jitter[1]
-    for (let k = 0; k < 4; k++)
-      staged[REFLECTION_VIEW_AT.firstPerson + k] = frame.firstPerson?.[k] ?? 0
+    temporal[3] = stillnessOf(frame)
+    stageJitters(staged, frame, held)
     const trace = frame.settings ?? (defaults ??= defaultReflections())
     writeTrace(
       trace,
@@ -288,16 +310,62 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
       frame.preExposure ?? 1,
       frame.hitUnlit ?? false,
     )
-    // The lit image is tested against the depth with the same per-projection scale as the march (orthographic views only).
-    staged[REFLECTION_VIEW_AT.light + 1] = screenRelativeThickness(m, trace.sampleDepthThickness)
-    staged[REFLECTION_VIEW_AT.thickness] = screenRelativeThickness(m, trace.relativeThickness)
-    staged[REFLECTION_VIEW_AT.historyThickness] = screenRelativeThickness(
-      m,
-      trace.historyDepthThickness,
-    )
-    staged[REFLECTION_VIEW_AT.reconstructionScale] = trace.reconstructionRoughnessScale
-    staged[REFLECTION_VIEW_AT.firstPersonMinimum] = trace.firstPersonMinimumHitDistance
-    staged[REFLECTION_VIEW_AT.fieldReach] = trace.screenFieldlessOnly ? (frame.fieldReach ?? 0) : 0
+    stageTraceDepths(staged, m, trace, frame)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }
+}
+
+/** The lit image `held` staged beside `frame`'s view: its view-projection and that one's inverse
+ *  (made into `inverse`), its drawn size, the image's exposure and the lit image's pre-exposure
+ *  undone. */
+function stageHeldImage(
+  staged: Float32Array,
+  frame: ReflectionFrame,
+  held: HeldImage,
+  inverse: Float64Array,
+) {
+  copyMatrix4(staged, held.viewProjection, REFLECTION_VIEW_AT.radianceViewProj)
+  copyMatrix4(
+    staged,
+    invertMatrix4(inverse, held.viewProjection),
+    REFLECTION_VIEW_AT.radianceInverse,
+  )
+  staged[REFLECTION_VIEW_AT.radiance] = held.size[0]
+  staged[REFLECTION_VIEW_AT.radiance + 1] = held.size[1]
+  staged[REFLECTION_VIEW_AT.radiance + 2] = frame.exposure ?? 1
+  staged[REFLECTION_VIEW_AT.radiance + 3] = 1 / held.preExposure
+}
+
+/** The jitters of `frame`'s image and of the lit image `held`, then the first-person view's lanes
+ *  (none said, 0). */
+function stageJitters(staged: Float32Array, frame: ReflectionFrame, held: HeldImage) {
+  staged[REFLECTION_VIEW_AT.jitter] = frame.jitter?.[0] ?? 0
+  staged[REFLECTION_VIEW_AT.jitter + 1] = frame.jitter?.[1] ?? 0
+  staged[REFLECTION_VIEW_AT.jitter + 2] = held.jitter[0]
+  staged[REFLECTION_VIEW_AT.jitter + 3] = held.jitter[1]
+  for (let k = 0; k < 4; k++)
+    staged[REFLECTION_VIEW_AT.firstPerson + k] = frame.firstPerson?.[k] ?? 0
+}
+
+/** The depths the rays of `trace` test against, at the view-projection `m`'s scale, the scale of
+ *  their reconstruction, the nearest hit of a first-person view, and the distance fields' reach and
+ *  band `frame` hands the screen's hits over by. */
+function stageTraceDepths(
+  staged: Float32Array,
+  m: ReflectionFrame['viewProjection'],
+  trace: ReflectionSettings,
+  frame: ReflectionFrame,
+) {
+  // The lit image is tested against the depth with the same per-projection scale as the march (orthographic views only).
+  staged[REFLECTION_VIEW_AT.light + 1] = screenRelativeThickness(m, trace.sampleDepthThickness)
+  staged[REFLECTION_VIEW_AT.thickness] = screenRelativeThickness(m, trace.relativeThickness)
+  staged[REFLECTION_VIEW_AT.historyThickness] = screenRelativeThickness(
+    m,
+    trace.historyDepthThickness,
+  )
+  staged[REFLECTION_VIEW_AT.reconstructionScale] = trace.reconstructionRoughnessScale
+  staged[REFLECTION_VIEW_AT.firstPersonMinimum] = trace.firstPersonMinimumHitDistance
+  staged[REFLECTION_VIEW_AT.fieldReach] = trace.screenFieldlessOnly ? (frame.fieldReach ?? 0) : 0
+  staged[REFLECTION_VIEW_AT.fieldVoxel] = frame.fieldBand?.[0] ?? 0
+  staged[REFLECTION_VIEW_AT.fieldSlope] = frame.fieldBand?.[1] ?? 0
 }

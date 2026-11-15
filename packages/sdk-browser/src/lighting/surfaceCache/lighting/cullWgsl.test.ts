@@ -3,7 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { wgslBufferBindings } from '../../../gpu/core/wgslBindings.fixture.ts'
-import { CULL_BINDINGS, cullWgsl } from './cullWgsl.ts'
+import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { CULL_BINDINGS, CULL_ENTRY, cullWgsl } from './cullWgsl.ts'
 
 test("the tile's box spans the depth range of its word where the cull to the tile's depth range is on, the card's whole depth, 0 to 1, where it is off", () => {
   const text = wgslSource(cullWgsl(4))
@@ -54,4 +56,74 @@ test('the cull binds eight storage buffers, the guaranteed limit: the tables, th
     { binding: B.depthRanges, type: 'read-only-storage' },
     { binding: B.standalone, type: 'read-only-storage' },
   ])
+})
+
+test('the cull makes a round of its reduction for each light the tile keeps, and one more where it keeps fewer than the most: the same picks, the heaviest first', () => {
+  const most = 4
+  for (const count of [0, 1, 3, 4, 9]) {
+    // Every light reaches the tile, keyed by its rank: the heaviest the last. The thread run is the first, which holds the lightest.
+    const keys = Array.from({ length: count }, (_, rank) => 100 + rank)
+    const heaviest = [...keys].sort((a, b) => b - a)
+    const turns: number[] = []
+    const tilePicks: number[] = []
+    let kept = -1
+    const { cullLights } = shaderRun<{
+      cullLights: (group: number[], n: number[], lane: number) => void
+    }>(cullWgsl(most), [CULL_ENTRY], {
+      ctxListed: () => 1,
+      ctxTile: () => 0,
+      lgFlag: () => false,
+      tileBox: () => ({}),
+      directLights: { count, items: keys.map(() => ({})) },
+      tileLightWeight: () => 1,
+      lightKey: (_weight: number, rank: number) => keys[rank],
+      standaloneLight: () => false,
+      // The workgroup's greatest head each round, over all its threads: the heaviest key not picked yet, none once all are.
+      groupMax: (_lane: number, _mine: number, turn: number) => {
+        turns.push(turn)
+        return heaviest[turns.length - 1] ?? 0
+      },
+      tilePicks,
+      appendTileLights: (_tile: number, wanted: number) => {
+        kept = wanted
+      },
+    })
+    cullLights([0, 0, 0], [1, 1, 1], 0)
+    assert.equal(kept, Math.min(count, most), `${count} lights`)
+    assert.deepEqual(tilePicks.slice(0, kept), heaviest.slice(0, most))
+    assert.equal(turns.length, Math.min(count + 1, most), `${count} lights: the rounds`)
+    // Each round takes the half of the reduction's memory the round before did not.
+    assert.deepEqual(
+      turns,
+      turns.map((_, k) => k & 1),
+    )
+  }
+})
+
+test('the cull keeps a thread’s keys in descending order, its none last, so that a round that picks none is the last that picks any', () => {
+  const { keepKey } = shaderRun<{
+    keepKey: (best: { get: () => number[]; set: (v: number[]) => void }, key: number) => void
+  }>(cullWgsl(8), ['keepKey'], {})
+  const random = lcgRandom(1527)
+  for (let trial = 0; trial < 50; trial++) {
+    let best = new Array<number>(8).fill(0)
+    const ref = { get: () => best, set: (v: number[]) => void (best = v) }
+    const kept: number[] = []
+    for (let i = 0; i < trial % 13; i++) {
+      const key = Math.floor(random() * 4096) + 1
+      keepKey(ref, key)
+      kept.push(key)
+    }
+    const expected = [...kept].sort((a, b) => b - a).slice(0, 8)
+    assert.deepEqual(best, [...expected, ...new Array<number>(8 - expected.length).fill(0)])
+  }
+})
+
+test('the cull’s reduction alternates the halves of its memory and reads its greatest through the workgroup’s uniform load, no barrier after it, and stops at a round that picks none', () => {
+  const text = wgslSource(cullWgsl(4))
+  assert.match(text, /var<workgroup> reduction:array<u32,128>;/)
+  assert.match(text, /let at=lane\+turn\*64u;/)
+  assert.match(text, /return workgroupUniformLoad\(&reduction\[turn\*64u\]\);\s*\}/)
+  assert.match(text, /let picked=groupMax\(lane,mine,k&1u\);/)
+  assert.match(text, /if\(picked==0u\)\{break;\}/)
 })

@@ -12,7 +12,7 @@ import {
   readParityFile,
 } from './parityScenario.ts'
 import { readScenario } from './scenario.ts'
-import { runTrack } from './trackFrames.ts'
+import { runShots } from './trackFrames.ts'
 
 /** Row `i` of a path: the eye walks along -z, the target is 100 m ahead, the clip's time is `i / 60`. */
 const row = (i: number) => [i, i / 60, 0, 1.7, 12 - i, 0, 1.7, -88 - i, i / 60]
@@ -20,6 +20,7 @@ const row = (i: number) => [i, i / 60, 0, 1.7, 12 - i, 0, 1.7, -88 - i, i / 60]
 const made: string[] = []
 afterEach(() => {
   delete process.env.PARITY_PATHS
+  delete process.env.PARITY_SHOTS
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -71,6 +72,16 @@ test('a file whose schema, columns, rows or captures do not agree is refused', (
   refused((json) => (json.paths.walk.rows = []), /no image/)
   refused((json) => delete json.fps, /fps/)
   refused((json) => (json.warmupFrames = -1), /warmupFrames/)
+  refused((json) => (json.density = 0), /density/)
+  refused((json) => (json.density = 3), /no whole CSS size at density 3/)
+})
+
+test('the canvas is the file’s image at its density, as the site serves it: 1420×1010 CSS at 2', () => {
+  writeFile((json) => Object.assign(json, { width: 2840, height: 2020, density: 2 }))
+  assert.equal(readParityFile().density, 2)
+  assert.deepEqual(parityScenario('walk').display, { width: 2840, height: 2020, ratio: 2 })
+  writeFile()
+  assert.equal(readParityFile().density, 1, 'a file without a density: one pixel a CSS pixel')
 })
 
 test('a path is played after its warm-up, held on the first pose, at the file’s size', () => {
@@ -105,6 +116,35 @@ test('a path is played after its warm-up, held on the first pose, at the file’
     'no warm-up to play',
   )
   assert.throws(() => parityScenario('nowhere'), /no path nowhere; one of walk, hold/)
+})
+
+test('a group plays its paths in the file’s order, a list in the order it names them; an unknown one is refused by name', () => {
+  writeFile((json) => (json.groups = { pair: ['hold', 'walk'] }))
+  const names = (name: string) => parityScenario(name).segments.map((segment) => segment.name)
+  assert.deepEqual(names('@pair'), ['hold warm', 'hold', 'walk warm', 'walk'])
+  assert.deepEqual(names('walk,hold'), ['walk warm', 'walk', 'hold warm', 'hold'])
+  assert.equal(parityScenario('@pair').name, 'parity:@pair')
+  assert.throws(() => parityScenario('@none'), /no group none; one of pair/)
+  assert.throws(() => parityScenario('walk,nowhere'), /no path nowhere/)
+  writeFile((json) => (json.groups = { pair: ['hold', 'nowhere'] }))
+  assert.throws(() => readParityFile(), /group pair: not a list of the file's paths/)
+})
+
+test('`PARITY_SHOTS` names the list each path is captured at; a path played without that list is refused, one of the file left unplayed is not', () => {
+  writeFile((json) => {
+    json.paths.walk.viewShots = [1, 2]
+    json.paths.hold.viewShots = [0]
+  })
+  process.env.PARITY_SHOTS = 'viewShots'
+  assert.deepEqual(parityScenario('walk').segments.at(-1)!.track!.shots, [1, 2])
+  delete process.env.PARITY_SHOTS
+  assert.deepEqual(parityScenario('walk').segments.at(-1)!.track!.shots, [0, 4])
+  writeFile((json) => (json.paths.walk.viewShots = [1]))
+  process.env.PARITY_SHOTS = 'viewShots'
+  assert.deepEqual(parityScenario('walk').segments.at(-1)!.track!.shots, [1])
+  assert.equal(readParityFile().paths.hold!.shots, undefined)
+  assert.throws(() => parityScenario('hold'), /path hold has no list viewShots/)
+  assert.throws(() => parityScenario('walk,hold'), /path hold has no list viewShots/)
 })
 
 test('`--scenario parity:<path>` names the scenario; its page is `PARITY_PAGE`, none when that is not set', () => {
@@ -172,10 +212,11 @@ test('the images a path asks for are captured among its frames, each after its o
   const frame = { drawn: true }
   const rig = {} as never
   // `runFrames` is the engine's loop; the path's chunks are told apart by the frames they pose.
-  const frames = await runTrack(
+  const frames = await runShots(
     rig,
     { time: 0, frame: 0, frozen: false, step: 1000 / 60 },
-    track!,
+    track!.rows.length,
+    track!.shots,
     (i) => log.push(`pose ${i}`),
     async (i) => log.push(`shot ${i}`) && i,
     async (_, __, count, before) => {

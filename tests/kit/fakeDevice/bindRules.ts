@@ -1,4 +1,7 @@
-import { layoutProblems } from '../../../packages/sdk-browser/src/gpu/core/wgslLayoutMatch.fixture.ts'
+import {
+  autoLayoutGroups,
+  layoutProblems,
+} from '../../../packages/sdk-browser/src/gpu/core/wgslLayoutMatch.fixture.ts'
 import { BUFFER, READ_WRITE_FORMATS, TEXTURE, isStorageFormat, type Features } from './formats.ts'
 import type { BufferInfo } from './bufferRules.ts'
 import type { ViewInfo } from './textureRules.ts'
@@ -155,32 +158,51 @@ export function checkPipelineLayout(
   }
 }
 
+type Stage = { module?: { code?: string }; entryPoint?: string }
+
+/** The stages of a pipeline whose text the kit holds: its code and entry point each. */
+const written = (stages: readonly (Stage | undefined)[]) =>
+  stages.flatMap((stage) =>
+    typeof stage?.module?.code === 'string' && stage.entryPoint
+      ? [{ code: stage.module.code, entryPoint: stage.entryPoint }]
+      : [],
+  )
+
 /**
  * What WebGPU refuses of a pipeline whose layout is its own: a binding its entry points read that the layout lacks, or holds of
  * another kind, type, format or dimension, or hides from the stage that reads it. The texts of the shader modules
- * are read for the groups and bindings each entry point names (`layoutProblems`).
+ * are read for the groups and bindings each entry point names (`layoutProblems`). A layout of `'auto'` is the one those bindings
+ * make (`autoLayoutGroups`), which the device counts against its `limits` as it counts a layout it is handed (`checkPipelineLayout`).
  */
-export function checkPipelineShaders(descriptor: {
-  label?: string
-  layout?: unknown
-  vertex?: { module?: { code?: string }; entryPoint?: string }
-  fragment?: { module?: { code?: string }; entryPoint?: string }
-  compute?: { module?: { code?: string }; entryPoint?: string }
-}) {
+export function checkPipelineShaders(
+  descriptor: {
+    label?: string
+    layout?: unknown
+    vertex?: Stage
+    fragment?: Stage
+    compute?: Stage
+  },
+  limits?: Record<string, number>,
+) {
+  const stages = written([descriptor.vertex, descriptor.fragment, descriptor.compute])
   const layout = descriptor.layout as
     | { bindGroupLayouts?: Iterable<{ entries?: Iterable<GPUBindGroupLayoutEntry> }> }
     | string
     | undefined
+  if (layout === 'auto') {
+    const bindGroupLayouts = autoLayoutGroups(stages) as unknown as GPUBindGroupLayout[]
+    return checkPipelineLayout(
+      { label: `auto ${descriptor.label ?? ''}`, bindGroupLayouts },
+      limits,
+    )
+  }
   if (!layout || typeof layout === 'string' || !layout.bindGroupLayouts) return
   const groups = [...layout.bindGroupLayouts].map((group) =>
     group?.entries ? [...group.entries] : undefined,
   )
   const problems: string[] = []
-  for (const stage of [descriptor.vertex, descriptor.fragment, descriptor.compute]) {
-    const code = stage?.module?.code
-    if (typeof code !== 'string' || !stage?.entryPoint) continue
-    appendAll(problems, layoutProblems(code, groups, stage.entryPoint))
-  }
+  for (const { code, entryPoint } of stages)
+    appendAll(problems, layoutProblems(code, groups, entryPoint))
   if (problems.length)
     throw new Error(`[Pipeline "${descriptor.label ?? ''}"]: ${problems.join('; ')}.`)
 }

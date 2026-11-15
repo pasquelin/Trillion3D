@@ -9,6 +9,8 @@ import { voidCuts, type DagRun, type RootsOnGpu } from './runtimeOps.ts'
 import type { DagResources } from '../resources.ts'
 import { createPlacementBoxes } from '../placement/placementBoxes.ts'
 import { followRecords } from '../recordsFollow.ts'
+import { createChangedRuns } from '../../residency/ranges.ts'
+import { rewriteUnlinked } from './runtimeWorlds.ts'
 import {
   selectionCut,
   selectionPlacements,
@@ -41,6 +43,7 @@ export function createDagRuntime(
     // Each HLOD cell's one representation (`../worlds/worldFollow.ts`).
     links: createLinkFollower(resources),
     moves: new Int32Array(8),
+    unlinked: createChangedRuns(),
   }
   return selectionOver(run, roots)
 }
@@ -52,14 +55,18 @@ function selectionOver(run: DagRun, roots: RootsOnGpu): GpuSelection {
   if (roots.composed) frames.composedBy(roots.composed)
   const live = () => !state.disposed && !state.dead
   // The one step every cut on these tables takes before it encodes, the main view's and each view
-  // aside's: the root and mark words parked or marked since go up (`flushWords`), the roots'
-  // worlds, boxes and stretches are written, the tree fits what moved again over their leaves, the
-  // world's links and cell states that moved go up — a cut made before them is not the cut now,
-  // the main view's and each view aside's alike (`sameCut`).
+  // aside's: the root and mark words parked or marked since go up (`flushWords`), the placements
+  // unlinked since take the host's poses (`rewriteUnlinked`), the roots' worlds, boxes and
+  // stretches are written, the instances new to their slot take the poses those worlds hold as
+  // their previous ones (`posed`), the tree fits what moved again over their leaves, the world's
+  // links and cell states that moved go up — a cut made before them is not the cut now, the main
+  // view's and each view aside's alike (`sameCut`).
   const syncTables = () => {
     if (!live()) return
     frames.flushWords()
+    rewriteUnlinked(run)
     roots.roots(frames.rows)
+    frames.previous.posed()
     run.tree?.sync()
     // The cut's groups follow the placements' records they bind, made again only for another view.
     followRecords(resources)

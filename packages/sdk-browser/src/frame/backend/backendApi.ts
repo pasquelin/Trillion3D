@@ -19,6 +19,7 @@ import {
 } from './state/persistentView.ts'
 import { captureImage, drawnCamera, rasterView, syncResident } from '../io/hostApi.ts'
 import { freezeWebgpuCut } from '../render/cutFreeze.ts'
+import { imageSequences, restartImageSequences } from '../render/imageSequences.ts'
 import { pendingUrls, retainedRanks } from '../io/hostLists.ts'
 import { acceptPage, dropPage } from '../io/pageApi.ts'
 import { createArrivalSpecs } from '../../geometry/integration/arrivalSpecs.ts'
@@ -56,7 +57,13 @@ import { claimWebgpuDevice, markWebgpuLost, stopped } from '../io/lost.ts'
 import { setViewOriginCast } from '../../lighting/shadows/vsm/frame/vsmViewOrigin.ts'
 import type { GpuDeviceClaim } from '../../gpu/core/deviceOwners.ts'
 import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
-import { holdsWebgpuFrame, pendingWebgpuFrame, skipsWebgpuFrame } from '../loop/interactiveFrame.ts'
+import {
+  drawsApartWebgpuFrame,
+  holdsWebgpuFrame,
+  liveWebgpuFrame,
+  pendingWebgpuFrame,
+  skipsWebgpuFrame,
+} from '../loop/interactiveFrame.ts'
 import { dropOwed } from '../loop/slot.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
@@ -182,13 +189,15 @@ export async function prepareSession(
 }
 
 /** Inert and read as lost at once; torn down once, after the preparation stopped, then swept
- *  (`sweepSession`). A preparation that failed tears nothing down, but the session's forced draws
- *  stop following its world (`WebgpuTimingState.forced`), which outlives it. */
+ *  (`sweepSession`) and its device's tenure let go (`GpuDeviceClaim.release`): a stand-in the
+ *  preparation still asks after the close is made in the tenure the session holds, which its end
+ *  destroys. A preparation that failed tears nothing down, but the session's forced draws stop
+ *  following its world (`WebgpuTimingState.forced`), which outlives it. */
 export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
   const { setup } = rt
   rt.closer.abort(ABANDONED)
   gpuDeviceLedgerOf(session.claim?.device)?.releaseAdmission()
-  session.claim?.release()
+  session.claim?.close()
   markWebgpuLost(rt)
   // A frame holding its submit for its slot is dropped unsent: its encoder holds nothing past it.
   dropOwed(rt)
@@ -202,7 +211,13 @@ export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
           },
         )
       : disposeWebgpuPages(rt)
-  ).finally(() => sweepSession(session)))
+  ).finally(() => {
+    try {
+      sweepSession(session)
+    } finally {
+      session.claim?.release()
+    }
+  }))
 }
 
 /** A view of the engine for the host: its render, resize, scale and temporal settings, and release. */
@@ -232,9 +247,13 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     feedbackAbSpatial: async () => (await views()).feedbackAbSpatial(rt),
     inspectFrame: async () => (await views()).inspectFrame(rt),
     freezeCut: (frozen) => freezeWebgpuCut(rt, frozen),
+    imageSequences: () => imageSequences(rt),
+    restartSequences: () => restartImageSequences(rt),
     pendingFrame: () => pendingWebgpuFrame(rt),
     holdsFrame: () => holdsWebgpuFrame(rt),
+    foreseeImage: () => liveWebgpuFrame(rt),
     skipsFrame: () => skipsWebgpuFrame(rt),
+    drawsApart: () => drawsApartWebgpuFrame(rt),
     initialLoad: () => run.initialLoad,
     streamingBlocks: (blocked) => void (run.streamingBlocks = blocked),
     flush: (options?: { image?: boolean }) => flushWebgpuPages(rt, options),

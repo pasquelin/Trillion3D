@@ -3,6 +3,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { createFrameHold } from '../revisions.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { createCameraJump } from '../../camera/cameraJump.ts'
 
 /**
  * Origin of the view revision. The camera is not written by the engine: the host hands it over
@@ -41,7 +42,8 @@ function createViewRevision() {
  *  fingerprint, its view revision and the frame it last kept, none yet, `seenAt` the causes
  *  stamped so far (`createFrameHold`); `moves`, the images its view moved at, counted by the
  *  gate (`viewChanged`): the camera's pose and projection, the viewport and the quality threshold,
- *  never a view the engine replaced (a mirror, the sky meshes, a shadow setting). */
+ *  never a view the engine replaced (a mirror, the sky meshes, a shadow setting); `jump`, whether its
+ *  camera was put elsewhere since the last frame entry (`createCameraJump`). */
 export type ViewHold = ReturnType<typeof createViewHold>
 export const createViewHold = (values: number, view: number, seenAt: number) => ({
   fingerprint: createViewRevision(),
@@ -49,6 +51,7 @@ export const createViewHold = (values: number, view: number, seenAt: number) => 
   view,
   camera: undefined as ViewCamera | undefined,
   cameraRevision: 0,
+  jump: createCameraJump(),
   /** The projection's clip-w weight its last image was drawn under (`EngineCamera.perspective`). */
   perspective: 1,
   temporalRevision: 0,

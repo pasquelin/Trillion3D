@@ -126,7 +126,7 @@ export const VSM_UNIFORMS_BYTES = 224
 
 /** Bytes of one candidate of the raster's cull (`VsmRenderCandidate`, `render/renderParamsWgsl.ts`)
  *  and of one record it emits (vec4u, `render/renderCullWgsl.ts`). */
-export const VSM_RENDER_CANDIDATE_BYTES = 224
+export const VSM_RENDER_CANDIDATE_BYTES = 256
 export const VSM_RENDER_RECORD_BYTES = 16
 /** Bytes of a light of the frame in the raster's table (`vsmWriteLights`): its first map's id, its map count and
  *  its lighting channels, padded to a `vec4u`. */
@@ -169,6 +169,10 @@ const VSM_META_UNSEEN = 1 << (VSM_PAGE_MARK_BITS + 7)
  *  only), and a page whose invalidation waits for its budget. */
 const VSM_META_FORCE_CACHED = 1 << (VSM_PAGE_MARK_BITS + 8)
 const VSM_META_DEFERRED = 1 << (VSM_PAGE_MARK_BITS + 9)
+/** A page this frame's occlusion pyramid was built over (`occlusion/occlusionWgsl.ts`): a later build
+ *  of the frame lists it again only where the raster drew it since. The keep rule leaves it off the
+ *  next frame's words, as it leaves the drawn bits. */
+const VSM_META_PYRAMID_BUILT = 1 << (VSM_PAGE_MARK_BITS + 10)
 const VSM_META_ANY_CLEARED = VSM_META_DYNAMIC_CLEARED | VSM_META_STATIC_CLEARED
 const VSM_META_ANY_STALE = VSM_META_DYNAMIC_STALE | VSM_META_STATIC_STALE
 
@@ -370,6 +374,7 @@ ${wgslConsts({
   VSM_META_UNSEEN,
   VSM_META_FORCE_CACHED,
   VSM_META_DEFERRED,
+  VSM_META_PYRAMID_BUILT,
   VSM_META_ANY_CLEARED,
   VSM_META_ANY_STALE,
   VSM_ENTRY_DRAWABLE_BIT,

@@ -19,6 +19,19 @@ row; one material, one `visible`, one `castShadow` for all. Its placements start
   casting no shadow, projecting no decal —, and only its row is written and sent; `getVisibleAt`
   reads it, a copy (`clone`) keeps it, a glTF export leaves a hidden placement out. A lamp of many
   turned on or off is one call, never a `setMatrices` that reorders the placements.
+- Motion — what the motion blur and the temporal antialiasing read — follows a placement, not its
+  rank. A page that writes a placement at another rank — a list kept compact as it culls, a pool
+  that reuses its places — needs to say nothing: the engine compares the matrices written. A rank
+  whose new matrix is, all sixteen numbers to the bit, the one another rank held at the last drawn
+  frame takes that rank's former pose as its own: the placement changed rank, not place, and moves
+  by the mesh's own move alone. A rank whose matrix no rank held is a new placement, drawn with no
+  motion, when it was not drawn then or when the placement it held then now stands at another rank;
+  otherwise its placement moved where it stands. Equal matrices are one look: of the ranks that
+  held it, the one that took it last is followed. A placement that both moved and changed rank in
+  one write cannot be followed: that frame it is drawn with no motion when its rank's former
+  placement stands elsewhere now or its rank was not drawn, and otherwise is measured from the pose
+  of the placement its rank held — as a move in place. The comparison costs one per placement
+  written whose matrix stayed, a few lookups per one whose matrix changed, nothing for the others.
 - A ray that meets one answers the mesh as `object` and the placement's rank as `instanceId`.
 - A write past the capacity, a count that is no whole number up to it, matrices that are not
   sixteen numbers each, or a visibility that is no `boolean` are refused (`INVALID_INSTANCES`).
@@ -55,7 +68,8 @@ its bounds' centre (`InstanceEndCullDistance` under Nanite), and stands in for t
 of the file names; `visible`, `castShadow` (`true`: the meshes cast as the file
 says) and a material set in a slot (`setMaterial`) are one for all. A ray that meets a copy answers
 the object and the copy's rank as `instanceId`; an outline or a ray filter naming the object names
-every copy.
+every copy. A copy written at another rank keeps its motion as an instanced mesh's placement does
+(above): every mesh of it follows the rank whose matrix it took.
 
 What each copy carries to its surfaces' graphs, as the reference's instanced static mesh:
 

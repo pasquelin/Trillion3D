@@ -48,6 +48,7 @@ const config: KnipConfig = {
         // Run by the pre-commit hook.
         'scripts/lint/format-staged.ts',
         'bench/runner/bench.ts',
+        'bench/runner/sitePlay/sitePlay.ts',
         // The GPU bench in Node (`pnpm run bench:gpu`, `bench:gpu:suite`), its recorder, and the
         // first module of its worker threads, started by URL (`bench/kit/worker.ts`).
         'bench/dawn/{run,suite,recorder}.ts',
@@ -56,6 +57,8 @@ const config: KnipConfig = {
         'bench/dawn/{laws/sweep,laws/cook,laws/table,model/run}.ts',
         // The water and anisotropy costs on Dawn, launched by hand.
         'bench/dawn/costs/{waterCost,anisotropyCost}.ts',
+        // The reference matrix's digest of a run and its report, launched by hand (#1598).
+        'bench/dawn/parity/{digest,compare}.ts',
         'bench/runner/trajectory/trajectory.ts',
         'bench/runner/references/reference.ts',
         // Compiled by path by the public types audit (`public-types-audit.test.ts`), never imported.

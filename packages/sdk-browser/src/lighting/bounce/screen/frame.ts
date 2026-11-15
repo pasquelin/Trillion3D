@@ -22,8 +22,9 @@ import {
   reflectionLightView,
 } from '../../reflections/group.ts'
 import { rayFogReadOf } from '../../reflections/rayFog.ts'
+import { screenTraceable } from '../../reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../surfaceCache/frame.ts'
-import { sceneRaysOf, type SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
+import { sceneRaysOf } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { MarkProbes } from '../pool/pool.ts'
 import { lightingPhase } from '../../surfaceCache/lighting/phase.ts'
 import { bounceHitLightingOf } from '../../../frame/render/bounceHitLighting.ts'
@@ -57,7 +58,12 @@ import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
 import type { ScreenProbeStore } from './store.ts'
 import { screenProbeStoreOf } from './settingsOf.ts'
 import { SCREEN_CLOSURES_GATHERED, type ScreenProbeGeometry } from './screenProbeLayout.ts'
-import { ensureScreenProbeView, imageGeometry, type ScreenProbeView } from './view.ts'
+import {
+  admitYoungWords,
+  ensureScreenProbeView,
+  imageGeometry,
+  type ScreenProbeView,
+} from './view.ts'
 import { screenProbeVectors } from './vectorSource.ts'
 import { closureTilesOf } from '../../../visibility/closureTiles/closureTiles.ts'
 
@@ -283,14 +289,14 @@ interface PlacedProbes {
  *  the radiance cache where it is on, and the thickness and depth settings. */
 function writeImageParameters(
   rt: WebgpuPagesRuntime,
-  state: Pick<ScreenProbeView, 'write' | 'previousInverse'>,
+  state: Pick<ScreenProbeView, 'write' | 'previousInverse'> &
+    Partial<Pick<ScreenProbeView, 'young'>>,
   geometry: ScreenProbeGeometry,
   settings: ScreenProbeSettings,
   reflection: Needed['reflection'],
   { history, screen, velocity }: PlacedProbes['read'],
   lobes: ReflectionSettings,
-  rays: SceneRays | undefined,
-  hitLight = 0,
+  traced: ReturnType<typeof tracedSceneOf>,
 ) {
   const { held } = reflection.lit
   const cacheViews = rt.bounce.probes?.cache.views
@@ -319,9 +325,11 @@ function writeImageParameters(
     posesMoving: !!rt.run.gpuSelection?.posesMoving,
     eye: rt.run.gate.cam.eye,
     exactLight: settings.cache.light !== 'r11g11b10',
-    rays,
-    hitLight,
+    rays: traced?.rays,
+    hitLight: traced?.hitLit ? singleBounceLightWord(lobes.hit) : 0,
     exposure: preExposureOf(rt).exposure,
+    historyView: rt.run.diagnostic === 'screen-probe-history-frames',
+    youngHistory: !!state.young,
   })
 }
 
@@ -439,9 +447,15 @@ function runOf(
   bound: ScreenProbeRun['groups'],
   traced: ReturnType<typeof tracedSceneOf>,
   meshes: ScreenProbeRun['meshes'],
-  occlusionTriangles: ScreenProbeRun['occlusionTriangles'],
 ): ScreenProbeRun {
   const { device, reflection, depth, lightView } = needed
+  const occlusionTriangles = occlusionTrianglesStageOf(
+    rt,
+    device,
+    settings,
+    bound.occlusionTriangles,
+    bound.closures.map((closure) => closure.occlusionTriangles),
+  )
   return {
     kernels,
     resources: state.resources,
@@ -458,6 +472,27 @@ function runOf(
     closureTiles: store.inputs?.closureTiles,
     stage: stageOf(rt, store, device, settings, kernels),
   }
+}
+
+/** What the image reads of the last: its geometry, its history where one is kept (`historyKept`),
+ *  the screen where it is traced — the depth drawn and the lit image held of this view, no cut since (`screenTraceable`); the view of the
+ *  indirect diffuse light alone traces no screen (the reference skips it for that view): the rays
+ *  all go to the scene stage —, and the surfaces' `vectors` where the history is read. */
+function imageReads(
+  rt: WebgpuPagesRuntime,
+  state: ScreenProbeView,
+  settings: ScreenProbeSettings,
+  { reflection }: Needed,
+  vectors: ReturnType<typeof screenProbeVectors>,
+) {
+  const { held } = reflection.lit
+  const geometry = imageGeometry(state, rt.gpu.targetSize, settings)
+  const history = historyKept(rt, state, settings, geometry, reflection)
+  const screen =
+    screenTraceable(reflection.frame, held) &&
+    lightViewCode(rt.run.diagnostic) !== INDIRECT_DIFFUSE_LIGHT_VIEW
+  const velocity = history && !!vectors
+  return { geometry, history, screen, velocity }
 }
 
 /**
@@ -479,16 +514,12 @@ function placeProbes(
   // The rays marched through the field read the surface cache at their hits: it is made for the images to come.
   if (settings.values.screenProbeSceneTraces) demandSurfaceCache(rt)
   const vectors = screenProbeVectors(rt)
+  // The young history's words, admitted on their own: refused, the probes are drawn without its filter.
+  admitYoungWords(state, device, (why) =>
+    rt.diag.engineDiagnostic('young-history-refused', why, { kind: 'warning' }),
+  )
   const groups = groupsOf(state, device, kernels, settings)
-  const { held } = reflection.lit
-  const geometry = imageGeometry(state, rt.gpu.targetSize, settings)
-  const history = historyKept(rt, state, settings, geometry, reflection)
-  // The view of the indirect diffuse light alone traces no screen (the reference skips it for that view): the rays all go to the scene stage.
-  const screen =
-    reflection.frame.depthDrawn &&
-    held.valid &&
-    lightViewCode(rt.run.diagnostic) !== INDIRECT_DIFFUSE_LIGHT_VIEW
-  const velocity = history && !!vectors
+  const { geometry, history, screen, velocity } = imageReads(rt, state, settings, needed, vectors)
   const bound = groups(state.turn, inputsOf(rt, needed, store, vectors, kernels.features.light))
   const lobes = reflection.settings(rt.context, waterFrontOf(rt))
   const traced = tracedSceneOf(rt, store, device, settings, bound, kernels.features.light, state)
@@ -504,36 +535,8 @@ function placeProbes(
     state.resources.meshRays,
   )
   const read = { history, screen, velocity, traced: !!traced }
-  writeImageParameters(
-    rt,
-    state,
-    geometry,
-    settings,
-    reflection,
-    read,
-    lobes,
-    traced?.rays,
-    traced?.hitLit ? singleBounceLightWord(lobes.hit) : 0,
-  )
-  const occlusionTriangles = occlusionTrianglesStageOf(
-    rt,
-    device,
-    settings,
-    bound.occlusionTriangles,
-    bound.closures.map((closure) => closure.occlusionTriangles),
-  )
-  const run = runOf(
-    rt,
-    store,
-    state,
-    kernels,
-    settings,
-    needed,
-    bound,
-    traced,
-    meshes,
-    occlusionTriangles,
-  )
+  writeImageParameters(rt, state, geometry, settings, reflection, read, lobes, traced)
+  const run = runOf(rt, store, state, kernels, settings, needed, bound, traced, meshes)
   // The turn the records are marked from is this image's: the hand-over, after the trace, moves it on.
   const cast = encodeProbePlacement(encoder, run)
   return {
@@ -616,7 +619,7 @@ function encodeTileOcclusion(
     reflection,
     {
       history: false,
-      screen: reflection.frame.depthDrawn && held.valid,
+      screen: screenTraceable(reflection.frame, held),
       velocity: false,
       traced: false,
     },

@@ -10,11 +10,14 @@ import { finerGroup, rootCounts } from './links.ts'
  * A group is READY when every cluster it replaces is resident and every group that replaces its
  * outputs is ready — a cluster nothing replaces standing for itself, with the others the group
  * that produced it left unreplaced: a group's roots stand in together or not at all. Readiness is therefore
- * closed upward: a ready group has ready ancestors, whatever order pages arrived or left in. For a
- * cluster:
+ * closed upward: a ready group has ready ancestors, whatever order pages arrived or left in. A
+ * root given up for good (`refuse`) — its bytes never come — holds none of its siblings back: the
+ * readable rest stands in without it, and it is never ready itself; taken back, it holds them
+ * again. For a cluster:
  *
- * - `isReady` (the rule's `resident(c)`): its own group is ready, or, nothing replacing it, it and
- *   every root the group that produced it outputs are resident (`rootCounts`);
+ * - `isReady` (the rule's `resident(c)`): its own group is ready, or, nothing replacing it, it is
+ *   resident and so is every root the group that produced it outputs, those given up apart
+ *   (`rootCounts`);
  * - `isChildReady` (the rule's `resident(childGroup(c))`): the finer group it waits on is ready
  *   (`finerGroup`): the group that produced it, unless that group holds no child of its own — an
  *   assembly's group over its instances' roots alone, whose finer level is the instances — or
@@ -26,10 +29,10 @@ import { finerGroup, rootCounts } from './links.ts'
  * it reads `isChildReady` (`../dag/shader/floorWgsl.ts`): the others are the only ones the rule may
  * draw with an error above it.
  *
- * Bounded by the view, not the catalogue: the state is held for the resident pages only — the
- * resident set with each group's count of its resident roots, and the ready groups (all of whose
- * members are resident). Every other page reads its value with nothing resident, derived from the
- * DAG.
+ * Bounded by the view, not the catalogue: the state is held for the resident and the refused pages
+ * only — those sets with each group's count of its roots that stand, and the ready groups (all of
+ * whose members are resident). Every other page reads its value with nothing resident, derived
+ * from the DAG.
  *
  * A placement without group links has no replacement to name: each cluster stands for itself.
  */
@@ -39,10 +42,12 @@ export type CutReadiness = ReturnType<typeof createCutReadiness>
 type SparseInts = ReturnType<typeof createSparseInts>
 
 interface ReadinessState {
-  /** The resident pages and, past every page (`rootsKey`), each group's count of its resident roots:
-   *  its roots stand in together when it holds them all (`roots`), an answer read and moved without
-   *  walking them. */
+  /** The resident pages and, past every page (`rootsKey`), each group's count of its roots that
+   *  stand (`stands`): its roots stand in together when it holds them all (`roots`), an answer
+   *  read and moved without walking them. */
   resident: SparseInts
+  /** The pages given up for good (`refuse`): their bytes never come. */
+  refused: SparseInts
   groupReady: SparseInts
   pending: number[]
   work: number[]
@@ -53,7 +58,8 @@ interface ReadinessState {
   rootsMoved: number[]
 }
 
-/** Where `resident` counts group `g`'s resident roots: from the top of its ids down, past any page. */
+/** Where `resident` counts group `g`'s roots that stand: from the top of its ids down, past any
+ *  page. */
 const rootsKey = (g: number) => SPARSE_IDS - 1 - g
 
 /** Which groups are in the worklist of the `propagate` running, each once: a group of thousands of
@@ -98,8 +104,9 @@ function propagate(structure: ClusterStructureIndex | undefined, state: Readines
       else if (source < 0) touchedPages.push(page)
       else enqueue(work, source)
     }
-    // A root stands in with its sibling roots: their readiness moves when the last of them arrives
-    // or the first leaves, whichever of them it is, and not for the others.
+    // A root stands in with its sibling roots: their readiness moves when the last of them comes to
+    // stand — arrives, or is given up — or the first stops, whichever of them it is, and not for the
+    // others.
     for (const g of rootsMoved)
       for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++)
         if (s.owners[s.outputs[i]] < 0) touchedPages.push(s.outputs[i])
@@ -127,8 +134,13 @@ function propagate(structure: ClusterStructureIndex | undefined, state: Readines
   }
 }
 
-/** Page `page` came or left: when it is a root, its group's count follows, and says when the group
- *  comes to hold them all or stops. */
+/** Whether page `page` stands for its sibling roots: resident, or given up for good — it never
+ *  comes, so none waits for it. */
+const stands = (state: ReadinessState, page: number) =>
+  state.resident.get(page) !== 0 || state.refused.get(page) !== 0
+
+/** Page `page` came to stand or stopped: when it is a root, its group's count follows, and says
+ *  when the group comes to hold them all or stops. */
 function countRoot(
   s: ClusterStructureIndex | undefined,
   state: ReadinessState,
@@ -142,8 +154,26 @@ function countRoot(
   if (held === (value ? all : all - 1)) state.rootsMoved.push(g)
 }
 
-/** The rule's `resident(c)`: the cluster's own group is ready, or, nothing replacing it, it and
- *  every root the group that produced it outputs are resident. */
+/** Page `page` marked `value` in `marks` — its residency, or whether it was given up —: pending
+ *  for the next settle, its group's count moved if it came to stand or stopped. True when it
+ *  changed. */
+function mark(
+  structure: ClusterStructureIndex | undefined,
+  state: ReadinessState,
+  marks: SparseInts,
+  page: number,
+  value: boolean,
+) {
+  const stood = stands(state, page)
+  if (marks.set(page, value ? 1 : 0) === (value ? 1 : 0)) return false
+  state.pending.push(page)
+  const now = stands(state, page)
+  if (now !== stood) countRoot(structure, state, page, now)
+  return true
+}
+
+/** The rule's `resident(c)`: the cluster's own group is ready, or, nothing replacing it, it is
+ *  resident and every root the group that produced it outputs stands (`stands`). */
 function isReadyIn(
   structure: ClusterStructureIndex | undefined,
   state: ReadinessState,
@@ -151,9 +181,9 @@ function isReadyIn(
 ) {
   const owner = structure ? structure.owners[page] : -1
   if (owner >= 0) return state.groupReady.get(owner) !== 0
+  if (state.resident.get(page) === 0) return false
   const source = structure ? structure.sources[page] : -1
-  if (source < 0) return state.resident.get(page) !== 0
-  return state.resident.get(rootsKey(source)) === state.roots![source]
+  return source < 0 || state.resident.get(rootsKey(source)) === state.roots![source]
 }
 
 /** The rule's `resident(childGroup(c))`: the finer group the cluster waits on (`finerGroup`), if
@@ -171,6 +201,7 @@ function isChildReadyIn(
 function emptyState(structure: ClusterStructureIndex | undefined): ReadinessState {
   return {
     resident: createSparseInts(),
+    refused: createSparseInts(),
     groupReady: createSparseInts(),
     pending: [],
     work: [],
@@ -182,8 +213,8 @@ function emptyState(structure: ClusterStructureIndex | undefined): ReadinessStat
 
 export function createCutReadiness(structure: ClusterStructureIndex | undefined) {
   const state = emptyState(structure)
-  const { resident, groupReady, pending, touchedPages } = state
-  const bytes = () => resident.byteLength + groupReady.byteLength
+  const { resident, refused, groupReady, pending, touchedPages } = state
+  const bytes = () => resident.byteLength + refused.byteLength + groupReady.byteLength
   /** The bytes the last `settle` handed over. */
   let reported = 0
   const isReady = (page: number) => isReadyIn(structure, state, page)
@@ -191,19 +222,17 @@ export function createCutReadiness(structure: ClusterStructureIndex | undefined)
   return {
     isReady,
     isChildReady,
-    /** Bytes of the state: what the resident pages hold, never the catalogue. Reads are
-     *  functions, never accessors, which would make the readiness a dictionary. */
+    /** Bytes of the state: what the resident and the refused pages hold, never the catalogue.
+     *  Reads are functions, never accessors, which would make the readiness a dictionary. */
     hostBytes: bytes,
-    /** True when nothing is resident and nothing is pending: the state reads as one just made. */
-    holdsNothing: () => !pending.length && !resident.size && !groupReady.size,
+    /** True when nothing is resident, refused or pending: the state reads as one just made. */
+    holdsNothing: () => !pending.length && !resident.size && !refused.size && !groupReady.size,
     /** Records page `page`'s residency; `settle` propagates it. True when it changed. */
-    set(page: number, value: boolean) {
-      if (resident.set(page, value ? 1 : 0) === (value ? 1 : 0)) return false
-      pending.push(page)
-      countRoot(structure, state, page, value)
-      return true
-    },
-    /** Propagates what `set` recorded, then hands over the pages whose `isReady` or
+    set: (page: number, value: boolean) => mark(structure, state, resident, page, value),
+    /** Records whether page `page` was given up for good — its bytes never come —, or taken back;
+     *  `settle` propagates it. True when it changed. */
+    refuse: (page: number, value: boolean) => mark(structure, state, refused, page, value),
+    /** Propagates what `set` and `refuse` recorded, then hands over the pages whose `isReady` or
      *  `isChildReady` changed, each possibly more than once: from the state with nothing resident,
      *  which a reader derives from the accessors. Returns what `hostBytes` gained, or lost when
      *  negative, since the last settle: what a running total of many readinesses adds, so that it

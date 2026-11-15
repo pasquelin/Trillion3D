@@ -47,10 +47,14 @@ export function poolWorkers() {
   return held?.alive ? held.workers : held || pool.broken ? 0 : null
 }
 
-/** Closes the pool without cutting an in-flight task. */
+/** Closes the pool without cutting an in-flight task: a task asked before opens none. */
 export function closePool() {
   pool.release()
 }
+
+/** The pool's epoch, which a task reads as it is asked and opens the pool with (`asked`): one its
+ *  world's release overtook makes no worker (`createWorkerLatch`). */
+export const poolEpoch = () => pool.epoch
 
 /**
  * A task that is never urgent — a `cut`, a partition's `cells` or `cellPage` (#575), a texture
@@ -62,8 +66,9 @@ export async function patientTask(
   op: Exclude<PageTaskOp, 'rayTracing'>,
   source: Uint8Array,
   carried: Pick<PageTaskRequest, 'name' | 'blocks' | 'field' | 'transient'> = {},
+  asked?: number,
 ) {
-  const open = pool.open()
+  const open = pool.open(asked)
   const copy = () => source.slice().buffer as ArrayBuffer
   const answer = open ? await open.submit(op, copy(), carried) : null
   if (answer && !(!answer.ok && answer.code === 'PAGE_TASK_WORKER')) return answer
@@ -73,8 +78,12 @@ export async function patientTask(
 
 /** A tile record's BC blocks decoded to RGBA8 off the main thread (`patientTask`), `width` ×
  *  `height` texels of whole blocks — BC5 when `twoChannel` (`materials/texture/blockDecode.ts`). */
-export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTaskBlocks) {
-  const answer = await patientTask('blocks', blocks, { blocks: surface })
+export async function decodeBlocksOffThread(
+  blocks: Uint8Array,
+  surface: PageTaskBlocks,
+  asked?: number,
+) {
+  const answer = await patientTask('blocks', blocks, { blocks: surface }, asked)
   if (!answer.ok || !answer.texels) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
   return new Uint8Array(answer.texels)
 }
@@ -85,8 +94,9 @@ export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
   transient = false,
+  asked?: number,
 ): Promise<PageCutPayload> {
-  const answer = await patientTask(op, new Uint8Array(packed), { transient })
+  const answer = await patientTask(op, new Uint8Array(packed), { transient }, asked)
   if (!answer.ok || !answer.cut) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
   return answer.cut
 }
@@ -96,8 +106,12 @@ export async function cutPagesOffThread(
  * same task. What the task found, or none where the worker vanished with the buffer: the pool is then broken, and the caller's next
  * read runs here.
  */
-export async function rayTracingOffThread(buffer: ArrayBuffer, sidecar: PageTaskSidecar) {
-  const open = pool.open()
+export async function rayTracingOffThread(
+  buffer: ArrayBuffer,
+  sidecar: PageTaskSidecar,
+  asked?: number,
+) {
+  const open = pool.open(asked)
   const op = 'rayTracing' as const
   const answer = open
     ? await open.submit(op, buffer, { sidecar })
@@ -114,8 +128,9 @@ const bytesOf = (view: Float32Array) =>
 
 /** The first CPU half of the distance field of a mesh made at run time (`prepareDistanceField`), in a worker where one lives: `positions`
  *  are its triangles, nine floats each. None for a mesh with no triangle to measure. */
-async function planFieldOffThread(positions: Float32Array, doubleSided: boolean) {
-  const answer = await patientTask('fieldPlan', bytesOf(positions), { field: { doubleSided } })
+async function planFieldOffThread(positions: Float32Array, doubleSided: boolean, asked?: number) {
+  const field = { doubleSided }
+  const answer = await patientTask('fieldPlan', bytesOf(positions), { field }, asked)
   if (!answer.ok) throw new Error(answer.message)
   return answer.fieldPlan ?? undefined
 }
@@ -126,6 +141,7 @@ async function finishFieldOffThread(
   positions: Float32Array,
   doubleSided: boolean,
   { voxels, doubtful }: Measured,
+  asked?: number,
 ) {
   const { at, settled } = doubtfulArrays(doubtful)
   const field = {
@@ -135,7 +151,7 @@ async function finishFieldOffThread(
     doubtfulAt: at.buffer,
     doubtfulSettled: settled.buffer,
   }
-  const answer = await patientTask('fieldFinish', bytesOf(positions), { field })
+  const answer = await patientTask('fieldFinish', bytesOf(positions), { field }, asked)
   if (!answer.ok) throw new Error(answer.message)
   return answer.distanceField ?? undefined
 }

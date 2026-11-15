@@ -15,7 +15,7 @@ import {
   writeTruthRecord,
   type TruthRecord,
 } from './record.ts'
-import { TRUTH_SETTINGS, truthEnvironment, truthTimeoutS } from './settings.ts'
+import { GHOST_SETTINGS, referenceEnvironment, TRUTH_SETTINGS, truthTimeoutS } from './settings.ts'
 import { SHADOW_RULES } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
 import { REFLECTION_RULES } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
 import { settingFits } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
@@ -127,7 +127,7 @@ test('a truth run draws the reference mode at the preset and the maxima, over th
       sky: { a: 1 },
     }),
   }
-  truthEnvironment(env)
+  referenceEnvironment(env, TRUTH_SETTINGS)
   assert.deepEqual(JSON.parse(env.BENCH_REFERENCE!), {
     factor: 4,
     holdFrames: TRUTH_SETTINGS.holdFrames,
@@ -160,4 +160,29 @@ test('each maximum is a setting of its group, within the range it takes', () => 
 test('a truth play’s timeout covers each camera’s hold and samples past the run’s own', () => {
   assert.equal(truthTimeoutS(600, 0), 600)
   assert.ok(truthTimeoutS(600, 3) - truthTimeoutS(600, 2) > TRUTH_SETTINGS.holdSeconds)
+})
+
+test('a ghost’s reference is drawn at the play’s own quality and settings, 64 samples, and held to them', () => {
+  const world = '{"shadows":{"shadowMaxPhysicalPages":16384}}'
+  const env: NodeJS.ProcessEnv = { BENCH_QUALITY: 'fine', BENCH_WORLD: world }
+  referenceEnvironment(env, GHOST_SETTINGS)
+  assert.equal(JSON.parse(env.BENCH_REFERENCE!).factor, 8, '64 samples a pixel')
+  assert.deepEqual([env.BENCH_QUALITY, env.BENCH_WORLD], ['fine', world], 'the play’s own')
+  const ghost = { ...options, ghost: 'reference' } as BenchOptions
+  const held = truthSubject(ghost, env)
+  assert.deepEqual([held.quality, held.world], ['fine', world])
+  const drawn = record('still', { ...held, settings: GHOST_SETTINGS })
+  assert.doesNotThrow(() => checkTruth(drawn, held))
+  assert.throws(() => checkTruth(drawn, truthSubject(ghost, { ...env, BENCH_QUALITY: 'max' })), {
+    message: /^BENCH_GHOST_QUALITY: the reference of still was drawn for quality "fine"/,
+  })
+  assert.throws(() => checkTruth(drawn, truthSubject(ghost, { ...env, BENCH_WORLD: '{}' })), {
+    message: /^BENCH_GHOST_WORLD/,
+  })
+  // A browser's levels set over the preset are part of the quality: a play at others is refused.
+  const groups = { ...env, BENCH_QUALITY_GROUPS: '{"shadows":"max"}' }
+  assert.throws(() => checkTruth(drawn, truthSubject(ghost, groups)), {
+    message: /^BENCH_GHOST_QUALITY: .* this run plays "fine \{\\"shadows\\":\\"max\\"\}"/,
+  })
+  assert.equal(truthSubject(options, env).quality, undefined, 'a truth is held at any quality')
 })

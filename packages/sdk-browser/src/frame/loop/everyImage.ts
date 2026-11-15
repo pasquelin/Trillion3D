@@ -24,7 +24,12 @@ import { noteProgress } from '../../diagnostic/why/image.ts'
 import { imagesSinceChange } from '../render/noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
+import { offsetsMoving } from '../../materials/graph/offsetClocks.ts'
 import { ALL_ASKS, EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/names.ts'
+
+/** Whether a graph of the classes the views draw, or a caster's raster output, reads a clock that
+ *  moved (`WebgpuVisState.graphsAnimated`, `clockMoves`): the image moves with it. */
+const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAnimated)
 
 /**
  * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides
@@ -58,7 +63,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   lightProfiles: lightProfilesWaiting,
   ambientCubemap: ambientCubemapPending,
   lightShapes: lightShapesAnimating,
-  graphsAnimated: (rt) => clockMoves(rt, rt.vis.graphsAnimated),
+  graphsAnimated: graphsMoving,
   blendGraphsAnimated: (rt) => clockMoves(rt, rt.vis.blendPipelines?.graphClocks ?? 0),
   fogVolumeAnimated: (rt) => clockMoves(rt, rt.gpu.fogVolume?.gpu?.animated ?? 0),
   heterogeneousVolumesPlaying,
@@ -95,6 +100,11 @@ function taaConverging(rt: WebgpuPagesRuntime) {
   // The noise's final image is drawn on a converged history only (`beginNoiseImage`), and moves the jitter on: the view is held
   // on it, until a change clears it.
   if (rt.run.gate?.hold?.noise?.final) return false
+  // An offset that reads a moving clock sways the image's vertices: no image of it is still (`imageStill`), so the history
+  // converges on nothing while that clock runs — its images are the clock's, the term that draws the view for it
+  // (`graphsMoving`, whose graphs hold that offset's) their reason. The clock stood, the images are still again and the
+  // history converges on them.
+  if (graphsMoving(rt) && offsetsMoving(rt)) return false
   const render = rt.gpu.targetSize[0],
     display = rt.gpu.displaySize[0],
     most = readTemporalSetting(rt, 'temporalHistorySampleCount')

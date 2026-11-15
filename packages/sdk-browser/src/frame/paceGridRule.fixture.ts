@@ -1,9 +1,11 @@
 // The rule the frame pace is held to, for the pace grid (`paceGrid*.test.ts`) and the device's
 // played display (`tests/gpu/frame`), written from the rule and from nothing the pace computes:
 // what a window of a played run shows (`judge`), whether it is even (`even`, rule (b)), the images
-// a second a cost allows (`allowed`, rules (c) and (d)), and the line a row prints.
+// a second a cost allows (`allowed`, rules (c) and (d)), the bounds a drift crosses (`crossingsOf`,
+// rule (e)), and the line a row prints.
+import { LINE_COSTS } from './framePaceTrend.ts'
 import { countBy } from '../../../math/src/sequence/counts.ts'
-import { periodAt, type Shot } from './paceGridQueue.fixture.ts'
+import { periodAt, PRESENT_MS, type Shot } from './paceGridQueue.fixture.ts'
 
 /** The margin the rule gives a frame's GPU cost, ms: one image every cost and 1 ms. */
 export const MARGIN_MS = 1
@@ -28,12 +30,21 @@ export const BETTER_SAME = 1.01,
 export const allowed = (hz: number, gpu: number) => Math.min(hz, 1000 / (gpu + MARGIN_MS))
 
 /** What the images begun in `[from, to)` ms of a run show: the images a second shown, the mean
- *  interval between them (`spacing`, refreshes), the histograms of their delays — the refreshes from
- *  each frame's begin to its image shown — and of the intervals, the changes of delay from image to
- *  image, the turns of the pace's `presentsAfter`, the images never shown, shown twice or out of
- *  order, the frames that held their submit and the longest hold (refreshes), the frames the pace
- *  slotted on a refresh it had not measured, and the costliest GPU time. */
-export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number, to: number) {
+ *  interval between them (`spacing`, the page's refreshes), the histograms of their delays — the
+ *  display's refreshes from each frame's begin to its image shown — and of the intervals, the
+ *  changes of delay from image to image, the turns of the pace's `presentsAfter`, the images never
+ *  shown, shown twice or out of order, the frames that held their submit and the longest hold (the
+ *  page's refreshes), the frames the pace slotted on a refresh it had not measured, and the
+ *  costliest GPU time. The page's refresh spans `every` of the display's: two where the browser
+ *  gives it every other — the ticks its frames are begun at, its schedule's whole intervals, and
+ *  the tick a held frame waits for. */
+export function judge(
+  shots: readonly Shot[],
+  vsyncs: Float64Array,
+  from: number,
+  to: number,
+  every = 1,
+) {
   const begun = shots.filter((shot) => shot.at >= from && shot.at < to),
     seen = begun.filter((shot) => Number.isFinite(shot.shown)),
     delays = new Map<number, number>(),
@@ -46,13 +57,14 @@ export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number
   for (let j = 0; j < seen.length; j++) {
     countBy(delays, seen[j].shown - seen[j].k, 1)
     if (j === 0) continue
-    countBy(intervals, seen[j].shown - seen[j - 1].shown, 1)
+    countBy(intervals, (seen[j].shown - seen[j - 1].shown) / every, 1)
     if (seen[j].shown - seen[j].k !== seen[j - 1].shown - seen[j - 1].k) delayChanges++
     if (seen[j].order < seen[j - 1].order) outOfOrder++
   }
   for (let j = 0; j < begun.length; j++) {
     if (j > 0 && begun[j].after !== begun[j - 1].after) turns++
-    if (begun[j].held) maxHeld = Math.max(maxHeld, begun[j].heldMs / periodAt(vsyncs, begun[j].k))
+    if (begun[j].held)
+      maxHeld = Math.max(maxHeld, begun[j].heldMs / (every * periodAt(vsyncs, begun[j].k)))
     gpu = Math.max(gpu, begun[j].gpu)
   }
   const first = seen[0],
@@ -61,7 +73,7 @@ export function judge(shots: readonly Shot[], vsyncs: Float64Array, from: number
   return {
     images: seen.length,
     rate: span > 0 ? ((seen.length - 1) * 1000) / span : 0,
-    spacing: seen.length > 1 ? (last.shown - first.shown) / (seen.length - 1) : NaN,
+    spacing: seen.length > 1 ? (last.shown - first.shown) / (seen.length - 1) / every : NaN,
     delays,
     intervals,
     delayChanges,
@@ -105,6 +117,51 @@ export const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : String(
 /** What a window shows, as a row prints it. */
 export const shows = (j: Judged) =>
   `${fixed(j.rate)}/s, delays ${tally(j.delays)}, intervals ${tally(j.intervals)} (spacing ${fixed(j.spacing)}), delay changes ${j.delayChanges}, pace turns ${j.turns}, skipped ${j.skipped}, twice ${j.twice}, out of order ${j.outOfOrder}, held ${j.held} (${fixed(j.maxHeld)} refresh at most)`
+
+/** The refresh bounds a drifting cost crosses from image to image of `costs` — each one's GPU time
+ *  and CPU lead, ms — on refreshes of `period` ms, rule (e)'s: its GPU time and the margin; its
+ *  lead, GPU time, the margin and its present; and two frames in flight, the one after a short
+ *  interval behind the one before it — the lead, two GPU times, the margin and their two
+ *  presents —; each passing a whole number of refreshes. */
+export function crossingsOf(costs: readonly { gpu: number; lead: number }[], period: number) {
+  const bounds = ({ gpu, lead }: { gpu: number; lead: number }) => [
+    Math.ceil((gpu + MARGIN_MS) / period),
+    Math.ceil((lead + gpu + MARGIN_MS + PRESENT_MS) / period),
+    Math.ceil((lead + 2 * gpu + MARGIN_MS + 2 * PRESENT_MS) / period),
+  ]
+  let crossings = 0
+  for (let i = 1; i < costs.length; i++) {
+    const now = bounds(costs[i]),
+      last = bounds(costs[i - 1])
+    for (let b = 0; b < now.length; b++) crossings += Number(now[b] !== last[b])
+  }
+  return crossings
+}
+
+/** The images a drift may show a refresh late before its rise is read, rule (e)'s and
+ *  framePaceDwell's drift test's alike: those begun before the trend holds the `LINE_COSTS` costs it
+ *  reads a line through (`framePaceTrend.ts`), the first of them the drift's own. */
+const UNREAD_RISE_IMAGES = LINE_COSTS - 1
+
+/** Whether `shot` is shown a refresh past its schedule's delay, or later. */
+export const shownLate = (shot: Shot) =>
+  Number.isFinite(shot.shown) && shot.shown - shot.k > shot.after + 1
+
+/** The images of a drift begun at `begin` ms that are `late` before the pace read its rise, which
+ *  rule (e) excuses: those begun from `begin` to the first frame whose pace read its costs rising
+ *  (`rising`), that one among them — each begun at an interval set before the rise was read —;
+ *  none where more than `UNREAD_RISE_IMAGES` are, or where the pace never read it. Every other late
+ *  image counts. Rule (e)'s and framePaceDwell's drift test's alike. */
+export function unreadRise<T extends { at: number; rising: boolean }>(
+  images: readonly T[],
+  begin: number,
+  late: (image: T) => boolean,
+) {
+  const read = images.find((image) => image.at >= begin && image.rising)
+  if (!read) return new Set<T>()
+  const early = images.filter((image) => image.at >= begin && image.at <= read.at && late(image))
+  return new Set(early.length <= UNREAD_RISE_IMAGES ? early : [])
+}
 
 /** What window `j` breaks of rules (b) and (d) — its cost `gpu` ms on a page given `hz` ticks a
  *  second — and of (f) — a frame slotted on a refresh never measured —, said with `tag`. */

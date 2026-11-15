@@ -8,8 +8,11 @@ import type { readCellPage } from '../scene/core/tablePartition.ts'
 import type { DrawnTriangles } from '../world/geometry/drawn.ts'
 
 /**
- * Off-main-thread page-task contract, version 18: `cut` turns drawn triangles into pages, which
- * come back as views on the one buffer they were cut in (version 18) with their descriptors, in the
+ * Off-main-thread page-task contract, version 21: `cut` turns drawn triangles into pages, which
+ * come back as views on the one buffer they were cut in (version 18) with their descriptors and
+ * the reach of their deformation measured over what they decode (version 19) — a skin's with the
+ * box of the vertices no joint moves (version 20) — and the weights left out on joints its skin
+ * does not have (version 21), in the
  * order of the culling hierarchy that comes back with them (version 10), each with the bytes it takes in the pool once installed (version 13);
  * `cells` reads a partition's cell file into the rows it places, each naming the source node it
  * draws (version 14), `cellPage` a page of its cell index (#575), `fieldPlan` and `fieldFinish` the two CPU halves of a run-time mesh's
@@ -29,7 +32,7 @@ import type { DrawnTriangles } from '../world/geometry/drawn.ts'
  * synchronous fallback) returns exactly the same values: the contract does not say how the work
  * travels, only what it returns.
  */
-export const PAGE_TASK_PROTOCOL = 18
+export const PAGE_TASK_PROTOCOL = 21
 
 /** `assemble`: the roots of parts and the placements of them (`packAssembly`), merged into the
  *  levels above them. `cut`: drawn triangles, packed as five lengths, whether they are faces, whether a blended
@@ -80,6 +83,15 @@ export interface PageCutPayload {
   /** An assembly's placements' parents, in their order: per placement the error and the ball of
    *  the group that replaces its root in its part's space, five doubles, a radius of 0 for none. */
   parents?: Float64Array
+  /** How far the deformation of a cut of a skin or of morph targets moves it, as the compiler
+   *  measures a primitive's (`Primitive.deformation`): each joint's ball over the vertices its pages
+   *  decode, `[x, y, z, radius]` flat, each target's largest displacement, and a skin's box of the
+   *  vertices no joint moves (`still`). */
+  deformation?: { joints: number[]; targets: number[]; still?: number[] }
+  /** The weights its skin named on joints the skin it is drawn through does not have, left out of
+   *  its pages as the compiler leaves them out (`DrawnDeformation.skinJoints`,
+   *  `SKIN_JOINT_UNKNOWN`): the highest such joint and how many weights went. */
+  unknownJoints?: { joint: number; weights: number }
 }
 
 /** The triangles a level cut's roots draw — static: no deformation —, the error they were made at

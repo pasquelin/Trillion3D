@@ -8,12 +8,13 @@
  * limb the body lacks — no thigh with a calf, no upper arm with a forearm — is a person's share of
  * its height (`RAGDOLL_PROPORTIONS`), and a body with no head is as tall as its capsules. Where its
  * soles stand from its root part — under it (`stand`), ahead of it along its front (`toe`) — is
- * read from the same rest, and so are the pairs of its parts its make keeps apart (`pairsApart`).
- * Once a make: nothing here runs per frame.
+ * read from the same rest, and so are the pairs of its parts its make keeps apart (`pairsApart`);
+ * its parts' masses as the module runs them (`partMasses`) are read from its asset alone. Once a
+ * make: nothing here runs per frame.
  */
 import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
-import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { sum } from '../../../../math/src/scalar/quantile.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import {
   crossVector3,
   distanceVector3,
@@ -249,7 +250,7 @@ export function measureBody(body: Body): RagdollBodyMeasures {
   }
 }
 
-/** The parts' masses of `asset`, kg, each held within `least` and `most` times its parent's along
+/** @internal The parts' masses of `asset`, kg, each held within `least` and `most` times its parent's along
  *  its chain from the root — its ratio to the root's the product of each part-to-parent ratio so
  *  held —, their total kept: at 0.8 and 1.2, Jolt's own evening (`RagdollSettings::Stabilize`). */
 export function chainMasses(asset: RagdollAsset, least: number, most: number) {

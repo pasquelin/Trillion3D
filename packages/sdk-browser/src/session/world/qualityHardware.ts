@@ -34,6 +34,34 @@ function levelsOnce() {
   }
 }
 
+/** What a reader is handed of the known `result` (`world.quality.hardware`, the instruments'
+ *  report), `null` without one: a copy of its own, its arrays and levels too — the steps are the
+ *  kept result's, the levels those the frames draw at (`levels`) —, so nothing a page writes in
+ *  it reaches the engine. */
+function hardwareView(
+  result: HardwareBenchmarkResult | null,
+  levels: () => ReturnType<typeof resultLevels> | null,
+): QualityHardware | null {
+  if (!result) return null
+  const groups = levels()?.groups
+  return {
+    ...result,
+    cpuSteps: [...result.cpuSteps],
+    gpuSteps: [...result.gpuSteps],
+    groups: groups ? { ...groups } : null,
+  }
+}
+
+/** `attempt` waited for `BENCHMARK_LIMIT_MS` at most: settled then, whether it answered or not. */
+const withinLimit = (attempt: Promise<void>) =>
+  Promise.race([
+    attempt,
+    new Promise<void>((done) => {
+      const timer = setTimeout(done, BENCHMARK_LIMIT_MS)
+      void attempt.finally(() => clearTimeout(timer))
+    }),
+  ])
+
 /**
  * The world quality's hold on the hardware benchmark `benchmark`: the result it knows, read from
  * what is kept once `auto` is asked (`look`) or found by a run the page asks, or by the one run
@@ -49,8 +77,8 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
   const levelsOf = levelsOnce()
   /** The levels the known result gives, `null` without one. */
   const levels = () => (result ? levelsOf(result) : null)
-  const view = (): QualityHardware | null =>
-    result && { ...result, groups: levels()?.groups ?? null }
+  /** What a reader is handed (`hardwareView`). */
+  const view = () => hardwareView(result, levels)
   return {
     levels,
     /** Reads the result kept for the world's adapter; where none is kept, runs the benchmark,
@@ -72,13 +100,7 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
         .catch(() => {})
         .finally(() => void (looking = false))
       // A benchmark that never answers leaves the world at its default level after `BENCHMARK_LIMIT_MS`: the first session is not held for it longer.
-      looked ??= Promise.race([
-        attempt,
-        new Promise<void>((done) => {
-          const timer = setTimeout(done, BENCHMARK_LIMIT_MS)
-          void attempt.finally(() => clearTimeout(timer))
-        }),
-      ])
+      looked ??= withinLimit(attempt)
     },
     /** Settled once the decision is made: the kept result read or the run done, at once where `look` was never asked. */
     settled: () => looked ?? Promise.resolve(),

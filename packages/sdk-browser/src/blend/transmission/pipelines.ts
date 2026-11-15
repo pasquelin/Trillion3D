@@ -3,6 +3,7 @@ import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import {
   cullPipelines,
   reflectedGroups,
+  startedRanked,
   type FilteredProgram,
   type TransmitPipelines,
 } from '../stagePipelines.ts'
@@ -10,6 +11,10 @@ import { chromaRank, cullOf, refractsRank, transmitsRank } from '../plan/planCul
 import { displayMaskLayout } from '../display/displayFilter.ts'
 import { layerOnlyTargets, marksTargets, overTargets } from '../blendTargets.ts'
 import { RESPONSIVE_TARGET } from '../responsive.ts'
+import { LAYER_MOTION_TARGET, LAYER_MOTION_VERTEX, layerMotionLayout } from '../layerMotionWgsl.ts'
+
+/** The name of the transmissive stages' layers' motion pipelines and of their layout. */
+const TRANSMIT_LAYER_MOTION_LABEL = 'Trillion3D transmissive layers motion'
 import { HOLDOUT_TARGET } from '../holdout.ts'
 import { ADD_ONE, KEEP } from '../equations.ts'
 import { DISTORTION_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
@@ -56,8 +61,54 @@ interface TransmitStages {
   modulateOf: () => Culls
   coverageOf: () => Culls
   responsiveOf: () => Culls
+  movedOf: () => Culls
   holdoutOf: () => Culls
   distortionOf: () => Culls
+}
+
+/** The blend program a transmissive stage's culls are made on (`transmitStages`). */
+interface StageProgram {
+  device: GPUDevice
+  module: GPUShaderModule
+  layout: GPUBindGroupLayout
+  display: FilteredProgram
+  feedback: boolean
+}
+
+/** What a stage's culls bind besides the blend group, and how they are named and drawn. */
+interface CullGroups {
+  mask?: GPUBindGroupLayout
+  own?: GPUBindGroupLayout[]
+  route?: boolean
+  label?: string
+  vertex?: string
+}
+
+/** The culls of `program`'s fragment `entryPoint` writing `targets`, on its `groups`. */
+function stageCulls(
+  program: StageProgram,
+  entryPoint: string,
+  targets: (GPUColorTargetState | null)[],
+  groups: CullGroups = {},
+  constants = feedbackConstants(program.feedback),
+): Culls {
+  const { device, module, layout, display } = program
+  // The pipelines that bind the display mask are made on the display-filtered program's module and layout.
+  const on = groups.mask ? { module: display.module(), layout: display.layout } : { module, layout }
+  return cullPipelines(
+    device,
+    on.module,
+    on.layout,
+    {
+      module: on.module,
+      entryPoint,
+      targets,
+      constants: groups.route ? { ...constants, DISPLAY_ROUTE: 1 } : constants,
+    },
+    groups.own ?? reflectedGroups(device, groups.mask),
+    groups.label,
+    groups.vertex,
+  )
 }
 
 /** The stages' cull sets of the blend program on `module`, each compiled at its first use. */
@@ -68,29 +119,13 @@ function transmitStages(
   display: FilteredProgram,
   feedback: boolean,
 ): TransmitStages {
+  const program: StageProgram = { device, module, layout, display, feedback }
   const culls = (
     entryPoint: string,
     targets: (GPUColorTargetState | null)[],
-    groups: { mask?: GPUBindGroupLayout; own?: GPUBindGroupLayout[]; route?: boolean } = {},
-    constants = feedbackConstants(feedback),
-  ): Culls => {
-    // The pipelines that bind the display mask are made on the display-filtered program's module and layout.
-    const on = groups.mask
-      ? { module: display.module(), layout: display.layout }
-      : { module, layout }
-    return cullPipelines(
-      device,
-      on.module,
-      on.layout,
-      {
-        module: on.module,
-        entryPoint,
-        targets,
-        constants: groups.route ? { ...constants, DISPLAY_ROUTE: 1 } : constants,
-      },
-      groups.own ?? reflectedGroups(device, groups.mask),
-    )
-  }
+    groups?: CullGroups,
+    constants?: ReturnType<typeof feedbackConstants>,
+  ) => stageCulls(program, entryPoint, targets, groups, constants)
   // The fallback by display layers (`+filtered`).
   const plain = lazy(() => culls('fsTransmit', overTargets(feedback, false)))
   const filtered = lazy(() =>
@@ -118,6 +153,14 @@ function transmitStages(
     coverageOf: lazy(() => culls('fsTransmitCoverage', marksTargets(), { own: [] })),
     // The responsiveness pass: its one target, no light, no feedback.
     responsiveOf: lazy(() => culls('fsTransmitResponsive', [RESPONSIVE_TARGET], { own: [] })),
+    // The layers' motion pass: its own vertex stage, its one target, its own group, no light, no feedback.
+    movedOf: lazy(() =>
+      culls('fsTransmitMoved', [LAYER_MOTION_TARGET], {
+        own: [layerMotionLayout(device)],
+        label: TRANSMIT_LAYER_MOTION_LABEL,
+        vertex: LAYER_MOTION_VERTEX,
+      }),
+    ),
     // The alpha holdout's accumulation: its one target, no light, no feedback, made at its first image.
     holdoutOf: lazy(() => culls('fsTransmitHoldout', [HOLDOUT_TARGET], { own: [] })),
     distortionOf: lazy(() => culls('fsDistortion', [DISTORTION_TARGET], own())),
@@ -172,18 +215,11 @@ export function createTransmitPipelines(
   shared?: TransmitPipelines,
 ): TransmitPipelines {
   const stages = transmitStages(device, module, layout, display, feedback)
-  const { overOf, dualOf, greyOf, modulateOf, distortionOf } = stages
+  const { overOf, modulateOf, distortionOf } = stages
   const over: TransmitPipelines['over'] = {
     at: (rank, filtered = false) => overOf(filtered)[cullOf(rank)].get(),
   }
-  // The colour pass under the dual blend: a chromatic layer dual, any other one blend over on the
-  // same target; the modulation pass draws the chromatic layers alone.
-  const chromatic = ranked(dualOf, chromaRank),
-    grey = ranked(greyOf, (rank) => transmitsRank(rank) && !chromaRank(rank))
-  const colour: NonNullable<TransmitPipelines['dual']> = {
-    at: (rank) => (chromaRank(rank) ? chromatic : grey).at(rank),
-    skips: (rank) => !transmitsRank(rank),
-  }
+  const colour = dualColour(stages)
   const modulate = ranked(modulateOf, chromaRank)
   if (shared)
     return {
@@ -209,6 +245,8 @@ export function createTransmitPipelines(
     dualModulate: dual ? modulate : undefined,
     coverage: ranked(stages.coverageOf),
     responsive: ranked(stages.responsiveOf),
+    // The layers' motion pass goes without a pipeline still compiling: none is waited for.
+    moved: startedRanked(stages.movedOf, transmitsRank),
     holdout: ranked(stages.holdoutOf),
     distortion: ranked(distortionOf, refractsRank),
     apply,
@@ -216,15 +254,35 @@ export function createTransmitPipelines(
     applyEmpty: emptyGroup(device),
     distortionGroup,
     applyGroup,
-    /** What the scene reaches compiles off the frame: the colour pass's, the modulation pass's request
-     *  stage, the responsiveness pass's, and where an item refracts the distortion's accumulation and
-     *  application. */
-    precompile: (reached) =>
-      Promise.all([
-        ...(reached.refracts
-          ? [apply.prepare(), ...distortionOf().map((pipeline) => pipeline.prepare())]
-          : []),
-        ...reachedSets(stages, dual, reached, true, feedback),
-      ]),
+    /** What the scene reaches compiles off the frame (`precompileOwn`). */
+    precompile: (reached) => precompileOwn(stages, apply, reached, dual, feedback),
   }
 }
+
+/** The colour pass under the dual blend: a chromatic layer dual, any other one blend over on the
+ *  same target; the modulation pass draws the chromatic layers alone. */
+function dualColour({ dualOf, greyOf }: TransmitStages): NonNullable<TransmitPipelines['dual']> {
+  const chromatic = ranked(dualOf, chromaRank),
+    grey = ranked(greyOf, (rank) => transmitsRank(rank) && !chromaRank(rank))
+  return {
+    at: (rank) => (chromaRank(rank) ? chromatic : grey).at(rank),
+    skips: (rank) => !transmitsRank(rank),
+  }
+}
+
+/** What the scene `reached` compiles off the frame of a program that shares no stage: the colour
+ *  pass's, the modulation pass's request stage, the responsiveness pass's, and where an item
+ *  refracts the distortion's accumulation and application (`apply`). */
+const precompileOwn = (
+  stages: TransmitStages,
+  apply: TransmitPipelines['apply'],
+  reached: Parameters<TransmitPipelines['precompile']>[0],
+  dual: boolean,
+  feedback: boolean,
+) =>
+  Promise.all([
+    ...(reached.refracts
+      ? [apply.prepare(), ...stages.distortionOf().map((pipeline) => pipeline.prepare())]
+      : []),
+    ...reachedSets(stages, dual, reached, true, feedback),
+  ])
