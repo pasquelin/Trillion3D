@@ -39,6 +39,7 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
 import type { EffectsGate } from '../../modules/effects/world/engine.ts'
+import type { GuideSet } from '../../modules/guides/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineProbes } from './probes.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
@@ -404,7 +405,7 @@ export interface EngineContext extends SettingOptions {
    *  absent, every kind draws. */
   effectsGate?: EffectsGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
-  guides?: import('../../modules/guides/engine.ts').GuideSet
+  guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
   sceneLights?: SceneLightStore // the host's contract lights, shared by the session's engines
   /** The meshes' distance fields the cache carries (`distanceFields.bin`), none for a cache without. */

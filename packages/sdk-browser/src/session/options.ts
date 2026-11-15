@@ -13,6 +13,7 @@ import type { EngineDiagnostic, DiagnosticDetail } from '../diagnostic/events/ty
 import type { EngineFactory } from './engine/factory.ts'
 import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import type { EffectsGate } from '../modules/effects/world/engine.ts'
+import type { GuideSet } from '../modules/guides/engine.ts'
 
 /** A named view of a scene a page can jump to. */
 export type PointOfInterest = {
@@ -165,7 +166,7 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  code. */
   effectsGate?: EffectsGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
-  guides?: import('../modules/guides/engine.ts').GuideSet
+  guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */
   particles?: readonly import('../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
   /** What the world's animation module lets its frames do, read live (`world.modules`): off, no
