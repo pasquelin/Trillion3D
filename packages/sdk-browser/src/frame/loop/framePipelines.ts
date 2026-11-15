@@ -36,7 +36,6 @@ import {
   startDisplacedClasses,
 } from '../../visibility/tessellation/prismFrame.ts'
 import { startWaterWaved } from '../../blend/water/waterFrame.ts'
-import { askDecalPrograms } from '../../modules/decals/decalFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
@@ -300,12 +299,11 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   askEffectChain(rt, device, preparing)
   askVelocity(rt, device)
   askFusedVelocity(rt)
-  askDecalPrograms(rt, device)
   if (rt.gpu.depthView) ensureGpuRaster(rt, device)
   // The primed pyramid's targets and kernel, once a view asks one (`hizPrime`).
   askPrimeHiz(rt)
   // The code of the pass slots' rows the image wants, fetched: waited for at the preparation, swapped
-  // in after it (`askPassSlots`).
+  // in after it; and the programs of the rows whose code arrived, asked (`askPassSlots`).
   askPassSlots(rt, device, preparing)
   if (!preparing) startProgramsAhead(rt)
 }

@@ -92,7 +92,6 @@ import {
 } from '../../lighting/manyLightsSampled/frame.ts'
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
-import { encodeDecalEmission, encodeDecals } from '../../modules/decals/decalFrame.ts'
 import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
 import { frameRecord } from '../frameRecord.ts'
 
@@ -544,9 +543,9 @@ export function encodeSurfaceLighting(
     throw new Error('DEFERRED_UNAVAILABLE')
   // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
   beginCamera(rt, cam)
-  // The decals laid over the surfaces the resolve wrote, before any pass reads them
-  // (`decalFrame.ts`).
-  run.gpuDrawCalls += encodeDecals(rt, device, encoder, cam)
+  // The rows standing at the surfaces the resolve wrote, before any pass reads them: the decals laid
+  // over them.
+  encodePoint(rt, 'writtenSurfaces', device, encoder, cam)
   const overrides = encodeViewOverrides(rt, device, encoder, gpu.surfaces)
   // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`volumetricLightmapVisualize`).
   encodeVolumetricLightmapVisualize(rt, device, encoder, cam)
@@ -563,9 +562,8 @@ export function encodeSurfaceLighting(
   // drawn only where none stands in for it.
   encodePoint(rt, 'litImage', device, encoder, cam)
   lightSurfaces(rt, encoder, clear, raw, direct, !slotsReplaceLighting(rt))
-  // The decals' emissions, added to the lit surfaces.
-  run.gpuDrawCalls += encodeDecalEmission(rt, device, encoder)
-  // The rows' images over the lit surfaces (the path tracer's, where it stands in for them).
+  // The rows' images over the lit surfaces: the decals' emissions added, then the path tracer's,
+  // where it stands in for them.
   encodePoint(rt, 'overLitImage', device, encoder, cam)
   // The sky lit by rays, added to the lit image once the lights are on it (the reference composites it after the subsurface pass); the indirect pass cut the sky's diffuse for it.
   encodeSkyLightTraced(rt, device, encoder, cam)

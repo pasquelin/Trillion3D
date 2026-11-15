@@ -13,12 +13,13 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  where it stands in the frame, never by a module; a point is declared with the first row encoded
  *  there. `occlusion`: after the reflections, before the lighting (`../render/preLight.ts`);
  *  `litImage`: the lighting set up, before the lit image is drawn — a row may stand in for it
- *  (`PassSlotCode.replacesLighting`) —; `overLitImage`: over the lit surfaces and their decals'
- *  emission, before the sky lit by rays (`../render/surfaceLighting.ts`); `preLight`: at the head
- *  of the pre-light step, after the direct lights and the transparents' front pass
- *  (`prepareLighting`); `underTransparents`: over the lit image, the sky, the fog and a see-through
- *  view's background on it, before the transparents (`drawOverLit`); `overTransparents`: over the
- *  lit image once the transparents are on it. */
+ *  (`PassSlotCode.replacesLighting`) —; `overLitImage`: over the lit surfaces, before the sky lit by
+ *  rays — the decals' emissions added first, by the table's order (`../render/surfaceLighting.ts`);
+ *  `writtenSurfaces`: once the opaque resolve wrote the surfaces, before any pass reads them;
+ *  `preLight`: at the head of the pre-light step, after the direct lights and the transparents'
+ *  front pass (`prepareLighting`); `underTransparents`: over the lit image, the sky, the fog and a
+ *  see-through view's background on it, before the transparents (`drawOverLit`);
+ *  `overTransparents`: over the lit image once the transparents are on it. */
 export type PassPoint =
   | 'occlusion'
   | 'litImage'
@@ -26,6 +27,7 @@ export type PassPoint =
   | 'preLight'
   | 'underTransparents'
   | 'overTransparents'
+  | 'writtenSurfaces'
 
 /** What a point hands the passes encoded at it: one record, refilled at each call. */
 export interface PassFrame {
@@ -49,6 +51,11 @@ export interface PassSlotCode {
   metrics?(rt: WebgpuPagesRuntime): PublishedMetrics[SlotMetricKey]
   /** Whether its history still converges (`PassSlot.settles`). */
   settling?(rt: WebgpuPagesRuntime): boolean
+  /** Asks the programs its next image binds, as a frame's entry asks the renderer's own
+   *  (`askPassSlots`, at each entry once its code arrived — the preparation's included): a code
+   *  that arrived by the preparation's end has them made for the first image, one after it holds
+   *  the frame that binds them on them, as any program a frame binds. */
+  ask?(rt: WebgpuPagesRuntime, device: GPUDevice): void
   /** Whether the image it prepared at its `litImage` point stands in for the lit image
    *  (`slotsReplaceLighting`): the lighting is set up all the same, and not drawn. */
   replacesLighting?(rt: WebgpuPagesRuntime): boolean

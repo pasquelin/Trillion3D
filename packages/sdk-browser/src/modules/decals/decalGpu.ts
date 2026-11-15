@@ -20,6 +20,8 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
 const LABEL = 'Trillion3D decals'
 /** The vertices of a box's faces: six faces of two triangles. */
 const BOX_VERTICES = 36
+/** No decal, no program: what a release keeps. */
+const NOTHING: ReadonlySet<string> = new Set()
 
 /** The stages of a decal (`decalWgsl.ts`): the fade and the lay over the surfaces, the emission. */
 export type DecalStage = 'fade' | 'lay' | 'emit'
@@ -199,19 +201,11 @@ const passOver = (encoder: GPUCommandEncoder, label: string, targets: GPUTexture
     colorAttachments: targets.map((view) => ({ view, loadOp: 'load', storeOp: 'store' })),
   })
 
-/**
- * THE DECALS ON WEBGPU (`decalWgsl.ts`): each decal's program compiled off the frame — until its
- * pipelines land it is left out, and the frame drawn again (`decalsWaiting`) —, kept while a decal
- * of the scene wears it; its uniform and its group, kept by its id while the scene holds it and
- * made again where its bytes moved. `lay` draws the decals of an image over the surfaces' base and
- * normal targets, each faded then laid, in their order, in one render pass; `emit` adds their
- * emissions to the lit image. A pixel outside every decal's box is never drawn.
- */
-export function createDecalGpu(device: GPUDevice) {
-  const kit = layouts(device)
-  const view = uniformBlock(device, `${LABEL} view`, DECAL_VIEW.words * 4)
-  const pipelines = decalPipelines(device, kit)
-  const groups = decalGroups(device, kit, view)
+/** The uniforms of the decals on `device`, by decal id: `given` the one of a decal of `bytes` bytes,
+ *  made, or made again where its bytes moved — the old one let go with its group —; `keep` lets go
+ *  of those of the decals no longer held (`alive`); `bytes` counts them. Each let go is retired with
+ *  the image that may still name it. */
+function decalUniforms(device: GPUDevice, groups: ReturnType<typeof decalGroups>) {
   const states = new Map<string, { given: UniformBlock; bytes: number }>()
   /** Lets go of a uniform and of its group. */
   const drop = (given: UniformBlock) => {
@@ -219,14 +213,6 @@ export function createDecalGpu(device: GPUDevice) {
     groups.forget(given)
   }
   return {
-    /** The view's uniform, which the frame writes once an image (`DECAL_VIEW`). */
-    view,
-    /** Whether `program`'s pipelines for `stages` are compiled, each asked where it is not: all
-     *  of them at once, so that none waits for another's compile. */
-    ready: (program: DecalProgram, stages: readonly DecalStage[]) =>
-      stages.map((stage) => !!pipelines.of(program, stage)).every(Boolean),
-    /** The uniform of decal `id`, of `bytes` bytes: made, or made again where the bytes moved —
-     *  the old one let go with its group. */
     given(id: string, bytes: number) {
       let state = states.get(id)
       if (state && state.bytes === bytes) return state.given
@@ -235,15 +221,57 @@ export function createDecalGpu(device: GPUDevice) {
       states.set(id, state)
       return state.given
     },
-    /** Lets go of the uniforms of the decals the scene no longer holds (`alive`), and of the
-     *  programs none of its decals wears (`worn`, by their keys). */
-    keep(alive: ReadonlySet<string>, worn: ReadonlySet<string>) {
+    keep(alive: ReadonlySet<string>) {
       for (const [id, state] of states)
         if (!alive.has(id)) {
           drop(state.given)
           states.delete(id)
         }
-      pipelines.keep(worn)
+    },
+    get bytes() {
+      let bytes = 0
+      for (const { bytes: given } of states.values()) bytes += given
+      return bytes
+    },
+  }
+}
+
+/**
+ * THE DECALS ON WEBGPU (`decalWgsl.ts`): each decal's program compiled off the frame — until its
+ * pipelines land it is left out, and the frame drawn again (`decalsWaiting`) —, kept while a decal
+ * of the scene wears it; its uniform and its group, kept by its id while the scene holds it and
+ * made again where its bytes moved (`decalUniforms`). `lay` draws the decals of an image over the
+ * surfaces' base and normal targets, each faded then laid, in their order, in one render pass;
+ * `emit` adds their emissions to the lit image. A pixel outside every decal's box is never drawn.
+ * `release` lets all of it go: the decals module stopped.
+ */
+export function createDecalGpu(device: GPUDevice) {
+  const kit = layouts(device)
+  const view = uniformBlock(device, `${LABEL} view`, DECAL_VIEW.words * 4)
+  const pipelines = decalPipelines(device, kit)
+  const groups = decalGroups(device, kit, view)
+  const uniforms = decalUniforms(device, groups)
+  /** Lets go of the uniforms of the decals the scene no longer holds (`alive`), and of the
+   *  programs none of its decals wears (`worn`, by their keys). */
+  const keep = (alive: ReadonlySet<string>, worn: ReadonlySet<string>) => {
+    uniforms.keep(alive)
+    pipelines.keep(worn)
+  }
+  return {
+    /** The view's uniform, which the frame writes once an image (`DECAL_VIEW`). */
+    view,
+    /** Whether `program`'s pipelines for `stages` are compiled, each asked where it is not: all
+     *  of them at once, so that none waits for another's compile. */
+    ready: (program: DecalProgram, stages: readonly DecalStage[]) =>
+      stages.map((stage) => !!pipelines.of(program, stage)).every(Boolean),
+    /** The uniform of decal `id`, of `bytes` bytes (`decalUniforms`). */
+    given: uniforms.given,
+    keep,
+    /** Lets go of all it holds — every uniform and its group, every program and its pipelines, the
+     *  view's uniform —, each buffer retired with the image that may still name it. */
+    release() {
+      keep(NOTHING, NOTHING)
+      retire(device, view.buffer)
     },
     /** Each decal of `draws` faded then laid over the surfaces' `base` and `normal` targets. */
     lay(
@@ -268,9 +296,7 @@ export function createDecalGpu(device: GPUDevice) {
     },
     /** Bytes of the uniforms held. */
     get bytes() {
-      let bytes = DECAL_VIEW.words * 4
-      for (const { bytes: given } of states.values()) bytes += given
-      return bytes
+      return DECAL_VIEW.words * 4 + uniforms.bytes
     },
   }
 }

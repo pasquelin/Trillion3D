@@ -16,7 +16,6 @@ import { cloudsMoved } from '../render/encodeClouds.ts'
 import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
-import { decalsWaiting } from '../../modules/decals/decalFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
 import { noteProgress } from '../../diagnostic/why/image.ts'
@@ -43,7 +42,7 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
  * follows the image's number (`finishAnimated`); a post-process material whose graph reads a
  * clock that moved; a decal whose program compiles, whose textures are not read at full detail or whose graph
- * reads a clock that moved (`decalsWaiting`). The temporal pass running (`taaConverging`) and the
+ * reads a clock that moved (`decalsWaiting`, their row of the pass slots). The temporal pass running (`taaConverging`) and the
  * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
  * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
@@ -66,7 +65,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   blendGraphsAnimated: (rt) => clockMoves(rt, rt.vis.blendPipelines?.graphClocks ?? 0),
   fogVolumeAnimated: (rt) => clockMoves(rt, rt.gpu.fogVolume?.gpu?.animated ?? 0),
   heterogeneousVolumesPlaying: (rt) => slotDrawsAgain(rt, 'heterogeneousVolumesPlaying'),
-  decals: decalsWaiting,
+  decals: (rt) => slotDrawsAgain(rt, 'decals'),
   clouds: cloudsMoved,
   skyCubemaps: skyCubemapsPending,
   skyCaptureOwed,

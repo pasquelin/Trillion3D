@@ -15,6 +15,7 @@ import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.
 import type { EffectsGate } from '../modules/effects/world/engine.ts'
 import type { PathTracingGate } from '../modules/pathTracing/world/engine.ts'
 import type { VolumesGate } from '../modules/volumes/world/engine.ts'
+import type { DecalsGate } from '../modules/decals/world/engine.ts'
 import type { GuideSet } from '../modules/guides/engine.ts'
 
 /** A named view of a scene a page can jump to. */
@@ -173,6 +174,9 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** The volumes module's word on the world's heterogeneous volumes (`VolumesGate`), read live by
    *  the frame and by the code it asks: absent, they draw (a measurement's session). */
   volumesGate?: VolumesGate
+  /** The decals module's word on the scene's decals (`DecalsGate`), read live by the frame and by
+   *  the code it asks: absent, they draw (a measurement's session). */
+  decalsGate?: DecalsGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */
