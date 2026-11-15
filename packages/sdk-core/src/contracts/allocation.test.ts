@@ -51,6 +51,8 @@ test("a size no store may ask is the engine's defect, told before anything is as
     [Number.NaN, 4],
     [4.5, 4],
     [-1, 4],
+    [8, 0],
+    [8, 0.5],
   ]) {
     let asked = 0
     assert.throws(

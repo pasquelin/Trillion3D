@@ -2,10 +2,10 @@ import { WORD_RANGE } from '../../../math/src/constants.ts'
 import { EngineError } from './cache.ts'
 
 /**
- * The most bytes one store the engine makes may ever ask — a table, a WebAssembly memory —: the
- * 4 GiB a 32-bit WebAssembly memory addresses, which the tables' indices, written in 32-bit words
- * for the GPU, address too. No store of the engine is meant to come near it: a size past it, or
- * one that is no whole count, is the engine's own defect, never the page's memory.
+ * The most bytes one store the engine makes may ever ask — a WebAssembly memory, the only store
+ * that goes through `madeAt` —: the 4 GiB a 32-bit WebAssembly memory addresses. No store of the
+ * engine is meant to come near it: a size past it, or one that is no whole count, is the engine's
+ * own defect, never the page's memory.
  */
 const STORE_CEILING_BYTES = WORD_RANGE
 
@@ -28,7 +28,7 @@ const refusal = (thrown: unknown) => thrown instanceof RangeError || !(thrown in
 /**
  * THE ENGINE'S DOOR TO A STORE IT MAKES — a WebAssembly memory, the SDK module's or a
  * compilation's —: `door` names it, `count` × `unit` the bytes it asks. The size is checked first:
- * a count that is no whole number, or more bytes than any store may ask (`STORE_CEILING_BYTES`), is
+ * a count that is no whole number, a unit that is no whole positive number, or more bytes than any store may ask (`STORE_CEILING_BYTES`), is
  * the engine's own defect (`INTERNAL`, the bytes and the door). Then `make`, the store's
  * constructor on that sane size: a refusal it throws, or its promise rejects with (`refusal`), is
  * `MEMORY_REFUSED` (`memoryRefusal`). Decided here, where the size asked is known — never by
@@ -36,7 +36,13 @@ const refusal = (thrown: unknown) => thrown instanceof RangeError || !(thrown in
  */
 export function madeAt<T>(door: string, count: number, unit: number, make: () => T): T {
   const bytes = count * unit
-  if (!Number.isSafeInteger(count) || count < 0 || bytes > STORE_CEILING_BYTES)
+  if (
+    !Number.isSafeInteger(count) ||
+    count < 0 ||
+    !Number.isSafeInteger(unit) ||
+    unit <= 0 ||
+    bytes > STORE_CEILING_BYTES
+  )
     throw new EngineError(
       'INTERNAL',
       `${door} asked ${bytes} bytes (${count} of ${unit}), which no store of the engine may ask ` +
