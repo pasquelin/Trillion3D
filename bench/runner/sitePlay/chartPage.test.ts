@@ -1,0 +1,31 @@
+// A chart's page as the site play builds it (`chartPage.ts`): the chart of its id dressed in a world
+// of the runtime's engine, its controls in the runtime's kit; the engine's charts read from its
+// index; a chart the index does not list refused before anything is built or written.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { CHARTS } from '../../kit/charts/index.ts'
+import { buildChartPage, chartIds, chartPageHtml } from './chartPage.ts'
+
+test('a chart’s page dresses the chart of its id with the runtime’s engine and kit', () => {
+  const html = chartPageHtml('cadence')
+  assert.match(html, /import \* as engine from '\.\.\/runtime\/engine\.js'/)
+  assert.match(html, /import \{ controls \} from '\.\.\/runtime\/kit\.js'/)
+  assert.match(html, /each\.id === "cadence"/)
+  assert.match(
+    html,
+    /controls\(chart\.controls \?\? \{\}, chart\.dress\(world, engine\)\.onChange\)/,
+  )
+})
+
+// Mutant: the id checked against nothing, red on the refusal.
+test('the engine’s charts are its index’s, and one it does not list is refused before any build', async () => {
+  assert.deepEqual(
+    await chartIds(REPOSITORY_ROOT),
+    CHARTS.map(({ id }) => id),
+  )
+  await assert.rejects(
+    buildChartPage(REPOSITORY_ROOT, 'no-such-chart', '/nowhere'),
+    /SITE_PLAY_CHART: no chart no-such-chart; the engine's charts are temporal-resolve, cadence/,
+  )
+})

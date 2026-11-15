@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Plays an example page of the site in the system's Chrome against the engine of a chosen checkout,
-// and writes its cadence the boss's way (bench/runner/README.md, "Site pages in Chrome"):
-//   node bench/runner/sitePlay/sitePlay.ts --page <example> [--paths <control>[:<s>],turn,…]
+// Plays an example page of the site — or an engine chart's page (`--chart`, `chartPage.ts`) — in
+// the system's Chrome against the engine of a chosen checkout, and writes its cadence the boss's
+// way (bench/runner/README.md, "Site pages in Chrome"):
+//   node bench/runner/sitePlay/sitePlay.ts --page <example> | --chart <id>
+//        [--paths <control>[:<s>],set:<key>=<value>[:<s>],turn,…]
 //        [--engine site|<checkout>|<commit>] [--passes 3] [--warm 10] [--lock <file>] …
 // One page load, one tab, the bench's GPU lock and `--lock` held throughout; refused on battery or
 // with the GPU driver holding far more than it uses. Writes `.mesure/out/site-play/<stamp>-<page>`
@@ -16,7 +18,7 @@ import { measureOutput } from '../../core/paths.ts'
 import { takeBenchLock } from '../../dawn/runs/lock.ts'
 import { playPage } from './driver.ts'
 import { machineRefusals, readMachine } from './machine.ts'
-import { readSitePlayOptions } from './options.ts'
+import { pageAddress, readSitePlayOptions } from './options.ts'
 import { pageCamera } from './pageFacts.ts'
 import { playLevels } from './quality.ts'
 import { writeReport } from './report.ts'
@@ -66,11 +68,12 @@ async function main() {
     const files = join(options.out, name)
     const uploads = join(files, 'pictures')
     mkdirSync(files, { recursive: true })
-    const tree = await pageTree(options.site, options.engine, name)
+    const chart = options.chart ? options.page : null
+    const tree = await pageTree(options.site, options.engine, name, chart)
     // A play ended by a signal leaves no scratch tree behind either.
     process.once('exit', tree.remove)
     try {
-      const camera = pageCamera(pageSource(tree, options.page))
+      const camera = pageCamera(pageSource(tree, pageAddress(options)))
       const turnHeights = options.turnHeights ?? camera.heights
       if (turnHeights === null && options.paths.some(({ kind }) => kind === 'turn'))
         throw new Error(

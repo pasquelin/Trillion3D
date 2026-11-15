@@ -3,15 +3,18 @@
 // before any build, server or browser (`Flags.refuseUnread`).
 import { basename, resolve } from 'node:path'
 import { parseArgs } from '../harness/flags.ts'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 
-/** One path of a pass: a page control pressed by its key (`press`), a drag that turns the camera a
- *  full turn in its first second (`turn`), or nothing done (`idle`); read for `seconds` from its
- *  start, or, a press's `null`, while the view moves (a camera path whose length on the clock is
- *  its frames over the frame rate). */
+/** One path of a pass: a page control pressed by its key (`press`), the page's settings given
+ *  values by their keys (`set`, `settings` in order: a slider, a choice, a toggle, a colour), a
+ *  drag that turns the camera a full turn in its first second (`turn`), or nothing done (`idle`);
+ *  read for `seconds` from its start, or, a press's `null`, while the view moves (a camera path
+ *  whose length on the clock is its frames over the frame rate). */
 export interface PathStep {
   readonly name: string
-  readonly kind: 'press' | 'turn' | 'idle'
+  readonly kind: 'press' | 'set' | 'turn' | 'idle'
   readonly seconds: number | null
+  readonly settings?: readonly (readonly [key: string, value: string])[]
 }
 
 /** The engine the page runs: the site's own built runtime, a checkout's (`dir`, its changes
@@ -31,8 +34,10 @@ export interface PicturesAsked {
 }
 
 export interface SitePlayOptions {
-  /** The example's id: its file under `examples/` without `.html`. */
+  /** The example's id: its file under `examples/` without `.html`; or, with `chart`, the engine's
+   *  chart's (`bench/kit/charts/`), whose page the play builds (`chartPage.ts`). */
   readonly page: string
+  readonly chart: boolean
   /** The site's checkout: its built tree (`dist/site`) is what the play serves. */
   readonly site: string
   readonly engine: EngineChoice
@@ -62,13 +67,22 @@ export interface SitePlayOptions {
   readonly out: string
 }
 
+/** The folder of its tree the play builds a chart's page in (`chartPage.ts`), beside the built
+ *  site's entries, none of which it is. */
+export const CHART_FOLDER = 'engine-charts'
+
+/** Where the play's page is served in its tree: an example's under `examples/`, a chart's under
+ *  `CHART_FOLDER`. */
+export const pageAddress = ({ page, chart }: Pick<SitePlayOptions, 'page' | 'chart'>) =>
+  `${chart ? CHART_FOLDER : 'examples'}/${page}.html`
+
 /** The port of the site's own session: never served by a play. */
 const SITE_SESSION_PORT = 4220
 /** The boss's display: the page's canvas in CSS pixels, and its pixel ratio. */
 const DISPLAY = { width: 1566, height: 1054, dpr: 2 }
 /** How long each kind of path is read when no length is given, seconds; a turn is read past its
  *  one second of drag. */
-const DEFAULT_SECONDS = { press: 10, turn: 2, idle: 10 } as const
+const DEFAULT_SECONDS = { press: 10, set: 10, turn: 2, idle: 10 } as const
 /** The drag of a turn lasts this long, seconds: a turn is never read shorter. */
 export const TURN_SECONDS = 1
 /** Past this many GB of the driver's allocation above its use, the play refuses to open: the
@@ -78,13 +92,35 @@ const ALLOC_GAP_GB = 24
 /** A press's length that reads the path while the view moves. */
 const MOVING = 'moving'
 
-/** The paths of `--paths`: `<control>[:<seconds>|:moving]`, `turn[:<seconds>]`, `idle[:<seconds>]`,
- *  comma separated, each name once. */
+/** A path that gives settings: `set:<key>=<value>[+<key>=<value>…][:<seconds>]`, named by its
+ *  settings (`gpuLoad=64+cpuLoad=8`). */
+const SET = 'set:'
+
+/** The `set` path `one` (`SET`). */
+function readSet(one: string): PathStep {
+  const [name = '', seconds, ...rest] = one.slice(SET.length).split(':')
+  const settings = name.split('+').map((pair) => pair.split('='))
+  const wellFormed = settings.every(
+    ([key, value, ...more]) =>
+      !more.length && /^\w+$/.test(key ?? '') && /^[\w.#-]+$/.test(value ?? ''),
+  )
+  if (rest.length || !wellFormed)
+    throw new Error(`--paths: "${one}" is no set:<key>=<value>[+<key>=<value>…][:<seconds>]`)
+  const read = seconds === undefined ? DEFAULT_SECONDS.set : Number(seconds)
+  if (!(read > 0))
+    throw new Error(`--paths: ${name} is read for ${seconds} s, not a length it can take`)
+  const given = settings.map(([key, value]) => [key!, value!] as const)
+  return { name, kind: 'set', seconds: read, settings: given }
+}
+
+/** The paths of `--paths`: `<control>[:<seconds>|:moving]`, `set:<key>=<value>…[:<seconds>]`,
+ *  `turn[:<seconds>]`, `idle[:<seconds>]`, comma separated, each name once. */
 function readSteps(text: string): PathStep[] {
   const steps = text
     .split(',')
     .filter(Boolean)
     .map((one): PathStep => {
+      if (one.startsWith(SET)) return readSet(one)
       const [name, seconds, ...rest] = one.split(':')
       if (rest.length || !/^\w+$/.test(name))
         throw new Error(`--paths: "${one}" is no <control>[:<seconds>|:moving]`)
@@ -161,8 +197,23 @@ export function readSitePlayOptions(argv: string[], context: OptionContext): Sit
     return value
   }
   const on = (name: string) => flags.get(name) === 'true'
-  const page = flags.get('page')
-  if (!page) throw new Error('--page <example> is required (long-district, ragdoll-wall-slide, …)')
+  const [page, chart] = [flags.get('page'), flags.get('chart')]
+  if (page && chart) throw new Error('--page and --chart: a play plays one page')
+  if (!page && !chart)
+    throw new Error(
+      '--page <example> is required (long-district, ragdoll-wall-slide, …), or --chart <id>',
+    )
+  // A chart's page is built over the runtime the play builds: this checkout's engine by default,
+  // never the site's built tree, which holds no chart.
+  const engine = chart
+    ? flags.has('engine')
+      ? readEngine(flags.get('engine')!, on('dirty'), context.isDirectory)
+      : ({ kind: 'checkout', dir: REPOSITORY_ROOT, dirty: on('dirty') } as const)
+    : readEngine(flags.get('engine') ?? 'site', on('dirty'), context.isDirectory)
+  if (chart && engine.kind === 'site')
+    throw new Error(
+      "--chart: a chart's page is built over the runtime the play builds: --engine <checkout>|<commit>, this checkout by default",
+    )
   const passes = number('passes', 3)
   const pictures = readPictures(flags.get('view'), flags.get('series'), flags.get('definition'))
   if (!Number.isInteger(passes) || (passes === 0 && !pictures))
@@ -176,9 +227,10 @@ export function readSitePlayOptions(argv: string[], context: OptionContext): Sit
   const turn = flags.has('turn') ? number('turn', 0) : null
   if (turn === 0) throw new Error('--turn: the drag of a turn in canvas heights, above 0')
   const options: SitePlayOptions = {
-    page: pageId(page),
+    page: pageId((page ?? chart)!),
+    chart: Boolean(chart),
     site: resolve(flags.get('site') ?? context.site()),
-    engine: readEngine(flags.get('engine') ?? 'site', on('dirty'), context.isDirectory),
+    engine,
     paths: readSteps(flags.get('paths') ?? 'idle'),
     turnHeights: turn,
     warmSeconds: number('warm', 10),

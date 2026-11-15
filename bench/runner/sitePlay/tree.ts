@@ -8,8 +8,9 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } 
 import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts'
-import type { EngineChoice } from './options.ts'
+import { CHART_FOLDER, type EngineChoice } from './options.ts'
 import { buildRuntime } from './runtime.ts'
+import { buildChartPage } from './chartPage.ts'
 
 /** The built site's runtime: the one entry a scratch tree builds instead of linking. */
 const RUNTIME = 'runtime'
@@ -73,7 +74,8 @@ function present(path: string) {
 /**
  * The tree a play of `site` with `engine` serves, named `stamp`: the built site itself for the
  * site's own runtime; else a scratch tree (`linkPlan`) whose runtime is built from the checkout
- * (refused dirty unless asked, `engineRoot`) or the commit (`commitEngine`). A tree made half way
+ * (refused dirty unless asked, `engineRoot`) or the commit (`commitEngine`), and, for a `chart`,
+ * that engine's chart's page beside (`buildChartPage`, under `CHART_FOLDER`). A tree made half way
  * is removed before the error goes on; `remove` takes off the links first, so nothing past them is
  * ever touched.
  */
@@ -81,6 +83,7 @@ export async function pageTree(
   site: string,
   engine: EngineChoice,
   stamp: string,
+  chart: string | null = null,
 ): Promise<PageTree> {
   const built = builtSite(site)
   if (engine.kind === 'site') return { root: built, engine: siteEngine(site), remove: () => {} }
@@ -99,6 +102,7 @@ export async function pageTree(
     mkdirSync(tree, { recursive: true })
     for (const { link, target } of plan) symlinkSync(target, link)
     await buildRuntime(site, source.root, join(tree, RUNTIME))
+    if (chart) await buildChartPage(source.root, chart, join(tree, CHART_FOLDER))
     return { root: tree, engine: { kind: engine.kind, ...source }, remove }
   } catch (error) {
     remove()
@@ -106,9 +110,10 @@ export async function pageTree(
   }
 }
 
-/** The page `id`'s source in `tree`: what the play reads of its camera (`pageFacts.ts`). */
-export const pageSource = (tree: PageTree, id: string) =>
-  readFileSync(join(tree.root, 'examples', `${id}.html`), 'utf8')
+/** The source of the page at `address` in `tree` (`pageAddress`): what the play reads of its
+ *  camera (`pageFacts.ts`). */
+export const pageSource = (tree: PageTree, address: string) =>
+  readFileSync(join(tree.root, address), 'utf8')
 
 /** The examples' words in `lang` in `tree`, else English's, as the site's kit reads them. */
 export function pageWords(tree: PageTree, lang: string): unknown {

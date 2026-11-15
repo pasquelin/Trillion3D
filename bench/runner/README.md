@@ -624,8 +624,20 @@ so the GPU is timed on every image, as when a viewer opens Details.
   moved (`viewMoved`), 300 s at most; `turn[:<seconds>]` turns the view a full turn in its first
   second by a pointer drag (one canvas height on an orbit, two on a person's head, in strokes that
   stay on the canvas with the pointer lock refused meanwhile; another camera needs `--turn <canvas
-heights>`), read 2 s by default; `idle[:<seconds>]` does nothing. Each path begins with the panel's
-  reset (↺): its windows hold that path alone.
+heights>`), read 2 s by default; `idle[:<seconds>]` does nothing;
+  `set:<key>=<value>[+<key>=<value>…][:<seconds>]` gives the page's settings — a slider, a list, a
+  toggle (`true`/`false`), a colour — those values in its panel, by their labels, lets the regime
+  take hold 4 s, then reads it 10 s by default; it is named by its settings
+  (`gpuLoad=64+cpuLoad=8`). Each path begins with the panel's reset (↺): its windows hold that path
+  alone.
+- **A chart.** `--chart <id>` plays the page of an engine chart (`bench/kit/charts/`, `chartPage.ts`)
+  instead of an example: built over the runtime the play builds, under `engine-charts/` of its
+  scratch tree, from this checkout's engine by default (`--engine <checkout>|<commit>` another; never
+  the site's built tree, which holds no chart). The cadence chart's proof is one play and its check:
+
+      node bench/runner/sitePlay/sitePlay.ts --chart cadence --passes 1 --paths \
+        set:gpuLoad=0+cpuLoad=0,set:gpuLoad=0+cpuLoad=8,set:gpuLoad=0+cpuLoad=36,set:gpuLoad=64+cpuLoad=0,set:gpuLoad=64+cpuLoad=8,set:gpuLoad=64+cpuLoad=36,set:gpuLoad=256+cpuLoad=0,set:gpuLoad=256+cpuLoad=8,set:gpuLoad=256+cpuLoad=36
+      node bench/runner/charts/cadenceCheck.ts .mesure/out/site-play/<stamp>-cadence.json
 - **Passes.** Every path in turn, `--passes` times (3), all in the one page load (`--reload` loads the
   page again before each later pass). A device loss (`WEBGPU_LOST` on the console), a crash,
   `--timeout` or any refusal stops the play at once: what was read is written, the panel's report of

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Browser, Page } from 'playwright'
 import { onFreshPage } from '../harness/chrome.ts'
-import type { SitePlayOptions } from './options.ts'
+import { pageAddress, type SitePlayOptions } from './options.ts'
 import * as inPage from './pageSide.ts'
 import { playPath, type PathContext, type PathRead } from './path.ts'
 import { BLANK_PATH } from './server.ts'
@@ -163,7 +163,7 @@ export async function playPage(
   options: SitePlayOptions,
   { origin, ...where }: { origin: string } & Omit<PathContext, 'page' | 'id' | 'wait'>,
 ): Promise<PlayResult> {
-  const url = `${origin}/examples/${options.page}.html?workbench&lang=${options.lang}`
+  const url = `${origin}/${pageAddress(options)}?workbench&lang=${options.lang}`
   const blank = `${origin}${BLANK_PATH}`
   const result: PlayResult = { url, chrome: null, reads: [], stopped: null, console: [] }
   const stopper = makeStopper()

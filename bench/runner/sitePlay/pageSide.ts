@@ -123,6 +123,38 @@ export function closeDetails() {
 }
 
 /**
+ * Gives each of the page's settings labelled `label` its `value`, as a person sets it in the kit's
+ * panel: the row of that label (`[data-rows] > label`, its first span), its field — a list, a
+ * slider, a toggle (`true`/`false`), a colour — given the value, then told `input` and `change`, so
+ * the kit tells the page's `onChange`. Says what is missing instead — a label no row wears, a value
+ * a list does not offer —, nothing given.
+ */
+export function giveSettings(settings: { label: string; value: string }[]) {
+  const { everywhere } = (globalThis as Globals).__sitePlay!
+  const rows = everywhere<HTMLLabelElement>('[data-rows] > label')
+  const nameOf = (row: Element) => row.querySelector('span')?.textContent?.trim() ?? ''
+  const fields = settings.map(({ label, value }) => {
+    const row = rows.find((one) => nameOf(one) === label)
+    const field = row?.querySelector<HTMLInputElement | HTMLSelectElement>('select, input') ?? null
+    return { label, value, field }
+  })
+  for (const { label, value, field } of fields) {
+    if (!field)
+      return `no setting "${label}" among ${rows.map((row) => `"${nameOf(row)}"`).join(', ')}`
+    if (field instanceof HTMLSelectElement && ![...field.options].some((o) => o.value === value))
+      return `"${label}" offers no ${value}`
+  }
+  for (const { value, field } of fields) {
+    if (field instanceof HTMLInputElement && field.type === 'checkbox')
+      field.checked = value === 'true'
+    else field!.value = value
+    field!.dispatchEvent(new Event('input'))
+    field!.dispatchEvent(new Event('change'))
+  }
+  return null
+}
+
+/**
  * Begins a path: the panel's windows cleared by its own reset (the button marked ↺), the windows
  * kept forgotten, the start marked, the series of pictures started when asked, then the page's
  * control labelled `label` pressed (`null`: none). Says what is missing instead, nothing done.
