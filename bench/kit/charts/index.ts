@@ -3,6 +3,7 @@
  * array, never the folder. A chart added is listed here.
  */
 import type { Chart } from './chart.ts'
+import { cadence } from './cadence.ts'
 import { temporalResolve } from './temporal-resolve.ts'
 
-export const CHARTS: readonly Chart[] = [temporalResolve]
+export const CHARTS: readonly Chart[] = [temporalResolve, cadence]
