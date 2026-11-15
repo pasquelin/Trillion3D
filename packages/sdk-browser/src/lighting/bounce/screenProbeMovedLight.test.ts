@@ -238,7 +238,12 @@ test('a still world — no ray on a mover now nor at the last image — writes t
   assert.deepEqual([...still.word, ...still.shading], [...before.word, ...before.shading])
 })
 
-test('the screen probes follow a mover the image their rays find it: the screen’s light one image old', () => {
-  assert.equal(imagesToFollow({ values: { screenProbeScreenTraces: true } } as never), 1)
-  assert.equal(imagesToFollow({ values: { screenProbeScreenTraces: false } } as never), 0)
+test('the screen probes follow a mover the image their rays find it where the cache and the scene stage cast through the triangles: the screen’s light one image old; where the cache is marched, by no count', () => {
+  const screen = (screenProbeScreenTraces: boolean) =>
+    ({ values: { screenProbeScreenTraces } }) as never
+  assert.equal(imagesToFollow(screen(true), true), 1)
+  assert.equal(imagesToFollow(screen(false), true), 0)
+  // The global distance field merges a mover in: the marched cache holds it where its rays last met it.
+  assert.equal(imagesToFollow(screen(true), false), Infinity)
+  assert.equal(imagesToFollow(screen(false), false), Infinity)
 })
