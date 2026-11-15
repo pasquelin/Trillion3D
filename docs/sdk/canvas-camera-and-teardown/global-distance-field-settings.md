@@ -15,7 +15,9 @@ centimetres. Each setting is the reference console variable of that name, with i
 - `globalDistanceFieldCacheMostlyStaticSeparately` (`true`), `globalDistanceFieldPartialUpdates`
   (`true`), `globalDistanceFieldStaggeredUpdates` (`true`), `globalDistanceFieldUpdatesPerFrame`
   (`2`), `globalDistanceFieldForceFullUpdate` (`false`), `globalDistanceFieldForceUpdateOnce`
-  (`false`).
+  (`false`). The stagger paces the clipmaps following the camera; what objects change (a car
+  moving, an object shown or hidden) is composited at once in every clipmap, whatever its turn,
+  unless the clipmap waits for its turn to be composited whole (partial updates off, 1024 regions).
 - `globalDistanceFieldFastCameraMode` (`false`), `globalDistanceFieldCameraVelocityDecay` (`0.7`),
   `globalDistanceFieldAverageCulledObjectsPerCell` (`512`).
 - `globalDistanceFieldRecacheOnStreaming` (`true`), `globalDistanceFieldForceRecacheOnStreaming`

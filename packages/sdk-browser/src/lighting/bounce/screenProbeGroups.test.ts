@@ -7,6 +7,7 @@ import type { ScreenProbeInputs } from './screen/groupParts.ts'
 import type { ScreenProbeKernels } from './screen/kernels.ts'
 import type { ScreenProbeResources } from './screen/resources.ts'
 import { TILE_OVERFLOW_BINDINGS } from './screen/integratePassWgsl.ts'
+import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS } from './screen/youngWgsl.ts'
 import { closureRegionOf } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 
 /** Inputs whose every resource is an object of its own, tagged `tag`. */
@@ -64,6 +65,8 @@ const kernelsOf = (kernel: object, castKernel: (key: string) => object = () => k
     features: {},
     occlusion: kernel,
     temporal: kernel,
+    young: kernel,
+    youngCopy: kernel,
     // The kernels over the probes: each one a kernel of the same kind, the levels of the filtered radiance none.
     cast: new Proxy({ mips: [] } as Record<string, unknown>, {
       get: (target, key: string) => (key in target ? target[key] : castKernel(key)),
@@ -74,16 +77,18 @@ const pair = () => [{}, {}]
 
 /** The resources one closure set holds. */
 const own = () => ({
-  light: {},
-  rough: {},
-  back: {},
+  integrated: {},
   occlusion: {},
   offsets: {},
   shortRangeGi: {},
   shortRangeGiHistory: pair(),
   history: pair(),
+  youngWords: {},
+  young: {},
+  youngMarks: {},
   shading: pair(),
   keptDepth: pair(),
+  short: pair(),
 })
 
 /** The resources of a view with the closures past the first described by `closures`. */
@@ -114,14 +119,13 @@ test('a group set is made again when an input comes back after another, never th
     counts: {},
     pixels: {},
     normal: {},
-    light: {},
-    rough: {},
-    back: {},
+    integrated: {},
     occlusion: {},
     info: pair(),
     history: pair(),
     shading: pair(),
     keptDepth: pair(),
+    short: pair(),
   }) as unknown as ScreenProbeResources
   const groupsOf = createScreenProbeGroups(device, kernels, resources, [])
   const a = inputsOf('a'),
@@ -159,6 +163,13 @@ test("the pixels of each closure past the first have groups of their own over th
     (group as unknown as GPUBindGroupDescriptor).entries as GPUBindGroupEntry[]
   const reads = (group: unknown, resource: unknown) =>
     entriesOf(group).some((entry) => entry.resource === resource)
+  const boundAt = (group: unknown, binding: number) =>
+    entriesOf(group).find((entry) => entry.binding === binding)?.resource
+  // The resources at `bindings` of a group, each the very one named (the stand-ins are alike but for who they are).
+  const boundAre = (group: unknown, bindings: number[], resources: unknown[], what: string) =>
+    bindings.forEach((binding, k) =>
+      assert.equal(boundAt(group, binding), resources[k], `${what}: ${binding}`),
+    )
   // The closure's occlusion pass reads its own normals and writes its own texture, and the first closure's pass is left as it was.
   for (const [at, closure] of set.closures.entries()) {
     assert.ok(reads(closure.occlusion, a.closureNormals[at]), `closure ${at + 1} reads its normals`)
@@ -166,6 +177,41 @@ test("the pixels of each closure past the first have groups of their own over th
     assert.ok(reads(closure.occlusion, a.flags), "under the first closure's flags")
     assert.ok(!reads(set.occlusion, a.closureNormals[at]))
     assert.ok(reads(closure.temporal, sets[at]!.history[0]), 'and keeps its own history')
+    // Its young history's filter reads what its own temporal pass wrote this turn, sets its words aside in its history's other turn and
+    // writes its own filtered words, over its own list; its copies lay those over the history of this turn, and, at the next image, the
+    // words set aside back over it, where the shading of this turn says.
+    const { history, youngWords, young, shading } = sets[at]!
+    const filter = YOUNG_BINDINGS.at
+    boundAre(
+      closure.young,
+      [filter.words, filter.shading, filter.aside, filter.filtered],
+      [history[0], shading[0], history[1], youngWords],
+      'the filter',
+    )
+    assert.ok(
+      entriesOf(closure.young).some(
+        (entry) => (entry.resource as GPUBufferBinding)?.buffer === young,
+      ),
+    )
+    const copy = YOUNG_COPY_BINDINGS.at
+    const copied = [copy.shading, copy.source, copy.target]
+    boundAre(
+      closure.scatter,
+      copied,
+      [shading[0], youngWords, history[0]],
+      'the filtered words over the history the lighting reads',
+    )
+    boundAre(
+      closure.restore,
+      copied,
+      [shading[1], history[0], history[1]],
+      'the words this turn sets aside back over its history, at the next image',
+    )
+    assert.equal(
+      (boundAt(closure.restore, copy.tiles) as GPUBufferBinding).buffer,
+      young,
+      'over the list this turn leaves',
+    )
   }
   assert.ok(reads(set.occlusion, a.normals))
   assert.equal(groupsOf(0, a), set, 'the same inputs: the set held')

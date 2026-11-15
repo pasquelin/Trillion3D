@@ -1,6 +1,7 @@
 import type { PageRec, ClusterRoot, ClusterStructureIndex } from '../selection/types.ts'
 import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
+import { finerGroup } from '../cut/links.ts'
 import { hasPage } from '../rows/page/pageSlots.ts'
 import type { PageUnits } from './pageUnits.ts'
 import type { CutRequests } from '../../gpu/core/selection.ts'
@@ -130,17 +131,20 @@ function heldGroup(
 }
 
 /** Group `g` of `structure`, whose pages `pages` hold, walked down: its members' records reached,
- *  and each group that output one of them, in turn — every group whose closure holds `g`
- *  (`../cut/groupClosure.ts`, `reach`). Only the groups the requests' closure holds: one it does
- *  not hold is no request's, and neither is any below it, so the walk follows the requests, never
- *  the primitive's whole DAG. */
+ *  and each group that output one of them and holds a member (`finerGroup`), in turn — every group
+ *  whose closure holds `g` (`../cut/groupClosure.ts`, `reach`). Only the groups the requests'
+ *  closure holds: one it does not hold is no request's, and neither is any below it, so the walk
+ *  follows the requests, never the primitive's whole DAG. `g` holds a member, its first the key it
+ *  is marked by: a group of none — an HLOD actor's roots joined alone (`../hlod/worldHlod.ts`,
+ *  `cellTopGroups`), an assembly's over its instances' roots — is no request's closure, which
+ *  enters a group through a member, so no request reaches a page through it. */
 function markDown(
   r: Reach,
   structure: ClusterStructureIndex,
   pages: readonly PageRec[],
   g: number,
 ) {
-  const { children, childOffsets, sources } = structure,
+  const { children, childOffsets } = structure,
     first = r.o.keyOf(pages[children[childOffsets[g]]])
   if (r.marks.get(first) & GROUP) return
   r.marks.set(first, r.marks.get(first) | GROUP)
@@ -150,13 +154,14 @@ function markDown(
     r.marks.set(key, r.marks.get(key) | RECORD)
   }
   for (let i = childOffsets[g]; i < childOffsets[g + 1]; i++) {
-    const source = sources[children[i]]
-    if (source >= 0) markDown(r, structure, pages, source)
+    const finer = finerGroup(structure, children[i])
+    if (finer >= 0) markDown(r, structure, pages, finer)
   }
 }
 
 /** Record `rec`, of a ranked streaming page, reached: by a request of its own, and by every request
- *  whose closure holds it — its group's, or for a page no group replaces, the group that output it. */
+ *  whose closure holds it — its group's, or for a page no group replaces, the group that output it
+ *  when that one holds a member (`markDown`). */
 function markRecord(r: Reach, rec: PageRec) {
   const { o } = r,
     key = o.keyOf(rec)
@@ -168,7 +173,7 @@ function markRecord(r: Reach, rec: PageRec) {
   if (!placed || !structure) return
   const page = rank - (o.placement.baseOfRoot[root] ?? 0),
     owner = structure.owners[page],
-    group = owner >= 0 ? owner : structure.sources[page]
+    group = owner >= 0 ? owner : finerGroup(structure, page)
   if (group >= 0) markDown(r, structure, placed.pages, group)
 }
 
@@ -192,9 +197,9 @@ function reaches(r: Reach, list: RequestList, at: number) {
  * the highest any request reaching it gives, through its group closure or a lift
  * (`./pageRequests.ts`). So the streaming pages ranked are the missing ones and those that lift one
  * of them; their records are reached, and walked down the groups — each group whose closure holds
- * one, through the group that output each member (`sources`) —; a request naming a reached record
- * is one whose walk gives a ranked page its priority. The others are left unwalked: on a converged
- * view, all of them.
+ * one, through the group that output each member when it holds a member of its own (`finerGroup`,
+ * `markDown`) —; a request naming a reached record is one whose walk gives a ranked page its
+ * priority. The others are left unwalked: on a converged view, all of them.
  */
 export function createRequestReach(o: ReachOptions) {
   const r: Reach = {

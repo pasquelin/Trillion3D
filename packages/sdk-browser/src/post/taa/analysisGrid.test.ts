@@ -153,33 +153,35 @@ test('the analysis takes its step as a pipeline constant; the passes after it re
   )
   const update = wgslSource(taaResolveShader())
   // At the step 1 the texel's own rejection, as the render-resolution analysis wrote it; at 2 a
-  // bilinear tap of the grid at the texel's centre, its bits the grid texel's.
+  // bilinear tap of the grid at the texel's centre, its bits the grid texel's (run by
+  // `resurrectionGrid.test.ts`).
   assert.match(update, /if\(view\.shadingStep\.x==1\.0\)\{return textureLoad\(rejection,c,0\);\}/)
-  assert.match(
-    update,
-    /textureSampleLevel\(rejection,historySampler,at,0\.0\)\.rgb,textureLoad\(rejection,analysisCell\(c\),0\)\.a/,
-  )
+  assert.match(update, /let own=textureLoad\(rejection,analysisCell\(c\),0\);/)
+  assert.match(update, /textureSampleLevel\(rejection,historySampler,at,0\.0\)\.rgb,own\.a/)
   assert.match(update, /let rejected=vec4f\(analysisAt\(at\)\);/)
-  assert.match(update, /let dilated=vec4f\(analysisAt\(dilatedAt\)\);/)
+  assert.match(update, /if\(any\(dilatedAt!=at\)\)\{dilated=vec4f\(analysisAt\(dilatedAt\)\);\}/)
   // Whether the pixel restarts is its texel's reprojection word's, never the grid's.
-  assert.match(update, /let word=textureLoad\(reprojected,dilatedAt,0\)\.r;/)
+  assert.match(update, /let word=sceneWordAt\(dilatedAt\);/)
   assert.match(update, /let disoccluded=!offScreen&&isRestarted\(word\);/)
-  // A restart and a resurrection are a render texel's own: on the grid of 2×2 the analysis zeroes no
-  // quad's lift or drop for a restart and resurrects only the texels its word restarts; the update
-  // takes the lift and the drop of the texel that restarts, never of its quad or of its neighbours —
-  // the pixel's own texel and the one the field sends it to, as the step 1's least of the two.
+  // A restart is a render texel's own: on the grid of 2×2 the analysis zeroes no quad's lift or
+  // drop for a restart; the update takes the lift and the drop of the texel that restarts, never of
+  // its quad or of its neighbours — the pixel's own texel and the one the field sends it to, as the
+  // step 1's least of the two. A resurrection is the quad's: the analysis resurrects only a quad
+  // whose texels restart alike and sends each of its texels to that frame, and the update takes
+  // that frame's history wherever it takes that frame's words.
   assert.match(analysis, /let reset=STEP==1&&restarted&&!resurrect\[r\];/)
   assert.match(
     analysis,
-    /\(STEP!=1&&!isRestarted\(textureLoad\(reprojected,t,0\)\.r\)\)\)\{continue;\}/,
+    /resurrect\[r\]=closer\[r\]&&fromOther\.blend\[r\]-blend\[r\]>[^;]*&&inner\[r\]&&quadRestartsAlike\(pixel\[r\]\);/,
   )
   assert.match(
-    update,
-    /let resurrected=\(bits&1u\)!=0u&&\(view\.shadingStep\.x==1\.0\|\|isRestarted\(word\)\);/,
+    analysis,
+    /let t=quadCorner\(g\)\+vec2i\(k%STEP,k\/STEP\);\s*if\(any\(t>=vec2i\(view\.render\.xy\)\)\)\{continue;\}/,
   )
+  assert.match(update, /let resurrected=\(bits&1u\)!=0u;/)
   assert.match(
     update,
-    /if\(view\.shadingStep\.x!=1\.0\)\{\s*var reset=isRestarted\(word\)&&!resurrected;\s*if\(any\(dilatedAt!=at\)\)\{reset=reset\|\|\(isRestarted\(textureLoad\(reprojected,at,0\)\.r\)&&\(ownBits&1u\)==0u\);\}\s*if\(reset\)\{clampLift=f32\(0\.0\);validityDrop=f32\(1\.0\);\}/,
+    /if\(view\.shadingStep\.x!=1\.0\)\{\s*var reset=isRestarted\(word\)&&!resurrected;\s*if\(any\(dilatedAt!=at\)\)\{reset=reset\|\|\(isRestarted\(sceneWordAt\(at\)\)&&\(ownBits&1u\)==0u\);\}\s*if\(reset\)\{clampLift=f32\(0\.0\);validityDrop=f32\(1\.0\);\}/,
   )
   const antiAlias = wgslSource(spatialAntiAliasingShader())
   assert.match(antiAlias, /let bits=analysisBitsAt\(p\);/)

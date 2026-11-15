@@ -22,12 +22,16 @@ const HIT: Hit = { ...MISS, hit: true, distance: 2.5, placement: 7, object: 9, n
 /** The biases of the view (`ReflectionView.hardware`): 1 mm along the ray, 1 mm off the surface, 8 cm of pullback, 10 cm of depth bias. */
 const HARDWARE = [0.001, 0.001, 0.08, 10]
 
-/** What the stage asks and answers: `trace` the scene trace's answer, `complete` whether it was whole, `light` what the cards give the hit. */
+/** The light a surface no card lights is taken to give, where the stage asks for it (`reflectionUncardedLight`, its own proof `sceneStage.test.ts`'s). */
+const UNCARDED: Vec3 = [0.1, 0.2, 0.3]
+
+/** What the stage asks and answers: `trace` the scene trace's answer, `complete` whether it was whole, `light` what the cards give the hit
+ *  (none: no card gives any). */
 function stage(
   options: {
     trace?: Hit
     complete?: boolean
-    light?: Vec3
+    light?: Vec3 | null
     traces?: boolean
     longest?: number
     hardware?: number[]
@@ -99,7 +103,11 @@ fn testWork()->u32{return reflectionWork;}`,
       stComplete: complete,
       scHitPlacement: (object: number) => object + 100,
       scPlacementMeshCards: (instance: number) => instance + 1000,
-      scEvaluateMeshCards: (...args: unknown[]) => ((asked.cards = args), { radiance: light }),
+      scEvaluateMeshCards: (...args: unknown[]) => (
+        (asked.cards = args),
+        { radiance: light ?? [0, 0, 0], valid: light !== null }
+      ),
+      reflectionUncardedLight: () => UNCARDED,
       reflectionHitSpread: (cone: number) => cone,
       // The lit image is read once for the mark and for what the hit shows: here it never wins.
       reflectionEdgeNoise: () => 0.5,
@@ -212,12 +220,12 @@ test('the lit image a hit may take is read once, for the mark of the hits to lig
   assert.equal(hit.split('reflectionLitHolds(').length - 1, 1)
   assert.equal(hit.split('reflectionEdgeNoise(').length - 1, 1)
   assert.match(hit, /!light\.valid&&!screen/)
-  assert.match(hit, /reflectionSeenFrom\(light\.radiance,held,screen,at,hit\.normal\)/)
+  assert.match(hit, /reflectionSeenFrom\(given,held,screen,at,hit\.normal\)/)
 })
 
-test('a hit no card lights is black, a hit all the same; a trace that stopped holding no hit leaves the field’s answer, one that held a hit gives the cards’ light', () => {
-  const dark = stage({ trace: HIT, light: [0, 0, 0] })(0)
-  assert.deepEqual([dark.fate, dark.answer.hit, dark.answer.color], ['hit', true, [0, 0, 0]])
+test('a hit no card lights is lit all the same, never black, a hit; a trace that stopped holding no hit leaves the field’s answer, one that held a hit gives the cards’ light (kills: reflectionHardwareHit answering the cards’ black)', () => {
+  const dark = stage({ trace: HIT, light: null })(0)
+  assert.deepEqual([dark.fate, dark.answer.hit, dark.answer.color], ['hit', true, UNCARDED])
   const stopped = stage({ trace: HIT, complete: false })(0)
   assert.deepEqual(
     [stopped.fate, stopped.answer.hit, stopped.answer.color, stopped.open],

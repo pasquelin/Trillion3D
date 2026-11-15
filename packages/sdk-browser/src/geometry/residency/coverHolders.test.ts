@@ -4,6 +4,32 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
 import { byRank } from './coverHolders.ts'
+import { rec, world } from './sets.fixture.ts'
+
+// No place at open is no failure: a page of the cover the opening's pool could not place stays in
+// the cover, missing, and the streaming's next updates load it as a later holder's
+// (`../../frame/loop/bootstrap.ts`, `lack`).
+test('a page of the open cover the pool found no place for is missing again; a page out of the cover is not', () => {
+  const page = rec('a', 0),
+    stray = rec('b', 0)
+  const { sets } = world([stray], [page])
+  assert.deepEqual(
+    sets.coverMissing(() => false),
+    [],
+    'loaded at open: not missing',
+  )
+  sets.lackCover([page, stray])
+  assert.deepEqual(
+    sets.coverMissing(() => false),
+    [page],
+    'no place at open: missing, loaded next',
+  )
+  assert.deepEqual(
+    sets.coverMissing(() => true),
+    [],
+    'in the pool: missing no more',
+  )
+})
 
 /** A page standing for a record: its place in the list and its rank. */
 type Ranked = PageRec & { place: number; rank: number }

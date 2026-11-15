@@ -21,6 +21,7 @@ import type { TranslucentMaterialShadow } from '../lighting/direct/shadowWgsl.ts
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import {
   CULL_MODES,
+  cullOf,
   modulatesRank,
   transmitsRank,
   variantBlending,
@@ -42,6 +43,8 @@ import type { OitPipelines } from './oit/oitPipelines.ts'
 export type RankedPipelines = {
   at(rank: number, filtered?: boolean): GPURenderPipeline | undefined
   skips?(rank: number): boolean
+  /** Starts compiling every pipeline of the set off the frame, none waiting for it (`startedRanked`). */
+  start?(): void
 }
 
 /** The ranks a pass of one target draws: the translucency target's — every mode that adds to it, the
@@ -79,6 +82,8 @@ export interface TransmitPipelines {
   readonly dualModulate?: RankedPipelines
   readonly coverage: RankedPipelines
   readonly responsive: RankedPipelines
+  /** The layers' motion pass's (`drawLayerMotion`). */
+  readonly moved?: RankedPipelines
   /** The alpha holdout's accumulation (`holdout.ts`). */
   readonly holdout: RankedPipelines
   readonly distortion: RankedPipelines
@@ -123,6 +128,10 @@ export type FrontStagePipelines = RankedPipelines & {
   /** Starts the culls' compiles, no frame waiting for them (`PreparedPipeline.start`). */
   start(): void
   prepare(): Promise<unknown>
+  /** The second pass's culls of the lit layer a device draws in two (`FRONT_SPLIT_OUTPUTS`,
+   *  `splitStage`): the base colour alone, tested equal over the depth the first wrote; none where
+   *  one pass holds the layer. Compiled with the set. */
+  readonly base?: FrontStagePipelines
 }
 
 /** What a transparent pass compiles per blend variant (`variantOf`: a blending mode in a lighting program): each
@@ -295,6 +304,9 @@ export interface BlendModePipelines extends RankedPipelines {
   readonly skyFace: RankedPipelines
   /** The responsiveness pass's, the layers' marks in their own target (`drawResponsive`). */
   readonly responsive: RankedPipelines
+  /** The layers' motion pass's, the motion each layer drew in its own target (`drawLayerMotion`):
+   *  compiled at its first image. */
+  readonly moved?: RankedPipelines
   /** The stage that collects the layers the pixels sort (`./oit/oitPipelines.ts`), none in a program made without it. */
   readonly oit?: OitPipelines
   /** The alpha holdout's, what each layer leaves of the background visible, in a target of its own
@@ -322,7 +334,8 @@ export const reflectedGroups = (device: GPUDevice, mask?: GPUBindGroupLayout) =>
  *  translucent depth state — tested near or equal, no bias, the distortion's and the front layer
  *  pass's alike —, so the depth the front stage stores is the one a forward fragment's position
  *  carries, which the front test compares within `FRONT_DEPTH_THRESHOLD` units
- *  (`frontDepthMatches`). */
+ *  (`frontDepthMatches`). The vertex stage is the module's `vertex` entry: every pass's `vs`, the
+ *  layers' motion pass's own (`vsMoved`). */
 export function stageDescriptors(
   device: GPUDevice,
   module: GPUShaderModule,
@@ -334,28 +347,52 @@ export function stageDescriptors(
     format: DEPTH_FORMAT,
     depthCompare: DEPTH_COMPARE_OR_EQUAL,
   },
+  label?: string,
+  vertex = 'vs',
 ): GPURenderPipelineDescriptor[] {
-  const pipelineLayout = pipelineLayoutOf(device, [layout, ...groups])
+  const pipelineLayout = pipelineLayoutOf(device, [layout, ...groups], label)
   return CULL_MODES.map((cullMode) => ({
+    ...(label ? { label } : {}),
     layout: pipelineLayout,
-    vertex: { module, entryPoint: 'vs' },
+    vertex: { module, entryPoint: vertex },
     fragment,
     primitive: { topology: 'triangle-list', cullMode, frontFace: 'ccw' },
     depthStencil: { ...depth, depthWriteEnabled: depthWrite },
   }))
 }
 
-/** `stageDescriptors` of a stage that draws no depth, each cull made a pipeline. */
+/** `stageDescriptors` of a stage that draws no depth, each cull made a pipeline, its layout and
+ *  pipelines named `label` where given, its vertex stage the module's `vertex` entry. */
 export const cullPipelines = (
   device: GPUDevice,
   module: GPUShaderModule,
   layout: GPUBindGroupLayout,
   fragment: GPUFragmentState,
   groups: readonly GPUBindGroupLayout[],
+  label?: string,
+  vertex?: string,
 ) =>
-  stageDescriptors(device, module, layout, fragment, false, groups).map((descriptor) =>
-    preparedPipeline(device, descriptor),
+  stageDescriptors(device, module, layout, fragment, false, groups, undefined, label, vertex).map(
+    (descriptor) => preparedPipeline(device, descriptor),
   )
+
+/** The pipelines of a pass the image can go without, by a plan rank's cull of `culls`: the cull's once
+ *  compiled, none before — its compile started off the frame (`PreparedPipeline.start`), no frame
+ *  waiting for it, the pass's draws of that rank left out meanwhile (`BlendRuns.waiting`); `start`
+ *  starts every cull ahead of the first image that draws them. Every rank `drawn` refuses is skipped. */
+export const startedRanked = (
+  culls: () => readonly PreparedPipeline<GPURenderPipeline>[],
+  drawn?: (rank: number) => boolean,
+): RankedPipelines => ({
+  at: (rank) => {
+    const cull = culls()[cullOf(rank)]
+    return cull.start().ready ? cull.get() : undefined
+  },
+  ...(drawn && { skips: (rank: number) => !drawn(rank) }),
+  start: () => {
+    for (const cull of culls()) cull.start()
+  },
+})
 
 /** The pipeline of a stage both kinds of layer draw (request, responsiveness, holdout) by a plan
  *  rank: `transmitted`, the transmissive stage's where the rank is a transmissive one, else the

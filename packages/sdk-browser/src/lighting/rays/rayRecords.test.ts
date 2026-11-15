@@ -32,7 +32,10 @@ function rig() {
   const rt = {
     layout: {
       recordOf: (page: number) => recs[page],
-      clusters: { offsetOf: (page: number) => slots.get(recs[page]?.url) ?? -1 },
+      clusters: {
+        offsetOf: (page: number) => slots.get(recs[page]?.url) ?? -1,
+        refusedFlag: () => 0,
+      },
       placement: { baseOfRoot: [0, 1], packedCount: 2 },
       packedPages: recs,
     },
@@ -98,4 +101,74 @@ test("a record carries its cluster's own coplanar layer as the rasters lift its 
   assert.ok(flags(records.words, 5) & RECORD_DRAWABLE, 'the flags under them kept')
   // The most a record lifts a hit by, which bounds the batch's measure (`rqLowest`).
   assert.equal(records.deepestUnits, depthLayerUnits(LINE_DEPTH_LAYER))
+})
+
+/** One placement of a group whose leaf, page 0, two roots replace — pages 1 (`a`) and 2 (`b`),
+ *  which stand in together —: their records 2 to 4; a page given up for good is in `refused`. */
+function siblingRig() {
+  const slots = new Map<string, number>(),
+    refused = new Set<string>()
+  const record = (url: string) => ({
+    url,
+    depthLayer: 0,
+    attributes: {},
+    geometryPage: { url, vertexCount: 3, indexCount: 3, flags: 0, bytes: 64 },
+    material: { version: 0, lineWidth: 0 },
+  })
+  const recs = [record('leaf'), record('a'), record('b')]
+  const structure = {
+    groupCount: 1,
+    childOffsets: Int32Array.from([0, 1]),
+    children: Int32Array.from([0]),
+    outputOffsets: Int32Array.from([0, 2]),
+    outputs: Int32Array.from([1, 2]),
+    sources: Int32Array.from([-1, 0, 0]),
+    owners: Int32Array.from([0, -1, -1]),
+    error: new Float64Array(1),
+    sphere: new Float64Array(4),
+    roots: [1, 2],
+  }
+  const rt = {
+    layout: {
+      recordOf: (page: number) => recs[page],
+      clusters: {
+        offsetOf: (page: number) => slots.get(recs[page]?.url) ?? -1,
+        refusedFlag: (page: number) => +refused.has(recs[page]?.url),
+      },
+      placement: { baseOfRoot: [0], packedCount: 3 },
+      packedPages: recs,
+    },
+    vis: { geometryBlocks: new Map() },
+  } as unknown as WebgpuPagesCore
+  const tables = {
+    views: undefined,
+    treeRoot: NO_INDEX,
+    placements: 1,
+    recordCount: 8,
+    cutLinks: [{ pageBase: 0, pageCount: 3, structure }],
+    shares: [0],
+    recordShift: new Uint32Array([2]),
+  } as unknown as CutTables
+  return { records: createRayRecords(rt), tables, slots, refused }
+}
+
+// Load at best: a ray tests the roots the pool holds once their sibling's bytes are given up.
+test('a root whose sibling root was given up for good is tested; taken back, it waits for it again', () => {
+  const { records, tables, slots, refused } = siblingRig()
+  slots.set('a', 40)
+  records.sync(tables)
+  assert.equal(flags(records.words, 3) & RECORD_DRAWABLE, 0, 'its sibling may still come: it waits')
+  refused.add('b')
+  records.moved(2)
+  assert.ok(flags(records.words, 3) & RECORD_DRAWABLE, 'given up: the rest is tested')
+  assert.equal(flags(records.words, 4) & RECORD_DRAWABLE, 0, 'never the one given up')
+  refused.delete('b')
+  records.moved(2)
+  assert.equal(flags(records.words, 3) & RECORD_DRAWABLE, 0, 'taken back: waited for again')
+  // A table built while it is given up reads it so at once.
+  const built = siblingRig()
+  built.slots.set('a', 40)
+  built.refused.add('b')
+  built.records.sync(built.tables)
+  assert.ok(flags(built.records.words, 3) & RECORD_DRAWABLE, 'read at the build')
 })

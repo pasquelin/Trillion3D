@@ -146,3 +146,67 @@ fn the_cells_whose_atlas_was_lowered_are_gathered() {
         [(1, 6, [8192, 4096]), (0, 7, [2048, 1024])]
     );
 }
+
+// Behaviour: an object that moves stands in its actors on a row hanging where its cell row does —
+// the core node it hangs under, its pose there, whether that node's host mesh animates it —, laid
+// as four words then its matrix; a still one stands under the scene root at its world matrix, on
+// its fallback where its layer asks it, its parent `u32::MAX` and its flags none.
+#[test]
+fn a_moving_object_stands_in_its_actors_on_a_row_following_its_node() {
+    use super::instanced::{actor_rows, lay_rows, ROW_BYTES};
+    use crate::compiler::tables::partition::Follow;
+    use trillion3d_math::matrix::translation;
+    let covers = crate::hlod::chain::tests::covers();
+    let (world, local) = (translation([5.0, 0.0, 7.0]), translation([0.0, 2.0, 0.0]));
+    let follows = Follow {
+        parent: Some(3),
+        local,
+        source: true,
+        track: None,
+    };
+    let instance = |node, follow: Option<Follow>| Instance {
+        hlod: 0,
+        material: Some(0),
+        matrix: world,
+        cover: &covers[0],
+        instanced: true,
+        node,
+        mesh: 0,
+        track: None,
+        follow,
+        fallback: follow.is_none().then_some(9),
+    };
+    let instances = [instance(1, None), instance(2, Some(follows))];
+    let rows = actor_rows(&instances, &[0, 1], true);
+    let still = ActorRow {
+        mesh: 9,
+        matrix: world,
+        track: None,
+        parent: None,
+        source: false,
+    };
+    let moving = ActorRow {
+        mesh: 0,
+        matrix: local,
+        track: None,
+        parent: Some(3),
+        source: true,
+    };
+    assert_eq!(rows, vec![still, moving]);
+    let (mut payload, mut bundles) = (Vec::new(), Vec::new());
+    let mut held = vec![BTreeSet::new()];
+    let laid = lay_rows(&[rows], (&mut payload, &mut bundles), &mut held).expect("laid");
+    assert_eq!((laid, payload.len()), (vec![(Some(0), 2)], 2 * ROW_BYTES));
+    let word = |at: usize| u32::from_le_bytes(payload[at..at + 4].try_into().expect("a word"));
+    let float = |at: usize| f64::from_le_bytes(payload[at..at + 8].try_into().expect("a float"));
+    let words = |row: usize| [0, 4, 8, 12].map(|k| word(row * ROW_BYTES + k));
+    assert_eq!(words(0), [9, u32::MAX, u32::MAX, 0], "the still one");
+    assert_eq!(
+        words(1),
+        [0, u32::MAX, 3, 1],
+        "the moving one: its node, drawn from it"
+    );
+    // Each matrix after the four words: the still one's world, the moving one's pose under its node.
+    assert_eq!(float(16 + 12 * 8), 5.0);
+    assert_eq!(float(ROW_BYTES + 16 + 13 * 8), 2.0);
+}

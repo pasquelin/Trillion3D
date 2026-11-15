@@ -7,6 +7,7 @@ import { meshGridCommonWgsl } from '../../rays/meshTrace/commonWgsl.ts'
 import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../bounce/screen/traceMeshWgsl.ts'
 import { spCompact, type SceneCompaction } from '../../bounce/screen/traceWgsl.ts'
 import { REFLECTION_SIDE } from '../constants.ts'
+import { REFLECTION_CONSTANTS_WGSL } from '../constantsWgsl.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from './traceBindings.ts'
 
 /** The word a ray's entry in the list of the rays the screen missed takes once the meshes' fields stage answered it whole: the scene stage leaves it. It is a
@@ -79,14 +80,91 @@ fn compactReflectionMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_
 }`,
   )
 
+/** How far a ray traces the meshes: the cards' interpolation radius, a point's distance from the
+ *  camera, the field's band over a surface (`reflectionFieldBand`) and the reach it gives the trace
+ *  (`reflectionMeshReach`). */
+const MESH_REACH_TEXT = `const MESH_CARD_RADIUS:f32=${CARD_INTERPOLATION_RADIUS}.0;
+/** The distance from the camera of the point P (centimetres): its depth under an orthographic view. */
+fn reflectionMeshEyeDistance(P:vec3f,depth:f32)->f32{
+ return 100.0*select(depth,length(view.camera.xyz-P),view.camera.w!=0.0);
+}
+/** The metres a ray along \`R\` from a surface of normal \`N\`, \`eye\` metres from the eye, goes before it stands \`REFLECTION_PULLBACK\` half voxels
+ *  of the global field over the surface's plane: the band in which the field, whose voxels are coarser than the gap under what stands on the
+ *  surface — a car's floor over a road —, holds the two as one, so that a march begun in it slides through the gap. A half voxel of the finest
+ *  clipmap at least, of the clipmap that holds a point as far from the eye at most (\`ReflectionView.fieldVoxel\`, \`fieldSlope\`); none without
+ *  a field. */
+fn reflectionFieldBand(N:vec3f,R:vec3f,eye:f32)->f32{
+ let voxel=max(reflectionView.fieldVoxel,reflectionView.fieldSlope*eye);
+ return REFLECTION_PULLBACK*voxel/max(dot(R,N),REFLECTION_EPSILON);
+}
+/** The metres along a ray the meshes are traced for a hit, \`handover\` the metres from which the field takes the ray up: farther while the ray
+ *  stands in the field's band over its surface (\`band\`, \`reflectionFieldBand\`), no farther than \`REFLECTION_MESH_BAND_MOST\` trace
+ *  distances nor \`most\`, the longest ray. */
+fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
+ return max(handover,min(band,min(REFLECTION_MESH_BAND_MOST*msdf.distances.y*0.01,most)));
+}
+`
+
+/** The meshes' trace kernel (`traceReflectionMeshes`): each ray listed traced from where the
+ *  screen stopped knowing it, its hit lit by its mesh's cards and answered, or handed to the scene
+ *  stage. */
+const TRACE_MESHES_TEXT = `@compute @workgroup_size(${THREADS})
+fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
+ let rank=flatIndex(thread,groups,${THREADS}u);
+ if(rank>=meshRaysIn.count){return;}
+ let slot=meshRaysIn.entries[rank];
+ let entry=pendingMesh.entries[slot];
+ let g=vec2u(entry.x&0xffffu,entry.x>>16u);
+ let coord=vec2i(reflectionPickedPixel(g));
+ let own=reflectingPixelAt(REFLECTION_LAYER,coord,surfaceFlagsAt(coord));
+ let stored=reflectionStoredRay(vec2i(g));
+ let R=stored.ray.R;
+ let bias=reflectionView.reach.x;
+ let begin=max(bitcast<f32>(entry.y)-bias,0.0);
+ // Where the field takes the ray up: the trace distance, not past the longest ray. A hit is looked for farther while the ray stands in the
+ // field's band over its surface, where the field would not tell what stands on it from it.
+ let handover=min(msdf.distances.y*0.01,reflectionFar()-bias);
+ let eye=reflectionMeshEyeDistance(own.P,own.z);
+ let farthest=reflectionMeshReach(handover,reflectionFieldBand(own.N,R,eye*0.01),reflectionFar()-bias);
+ let start=(own.P+R*bias)*100.0;
+ let traced=MsdfRay(start,R,begin*100.0,farthest*100.0,false,0.0,false,vec2f(g));
+ let hit=msdfTraceCell(traced,msdfCellIndex(vec2u(coord),own.z*100.0));
+ var left=max(handover,begin);
+ if(hit.distance<traced.maxTrace){
+  left=hit.distance*0.01;
+  let derived=msdfTraceDerived(traced,hit);
+  var face=derived.normal;
+  if(dot(face,R)>0.0){face=-face;}
+  // Faded out over the last third of the reach it was looked for in (centimetres).
+  let reach=select(msdf.distances.y,farthest*100.0,farthest>handover);
+  var fade=saturate(4.0*eye/msdf.distances.x-3.0);
+  fade=max(fade,saturate((hit.distance-reach*0.7)/(reach*0.3)));
+  if(fade<interleavedGradientNoise(vec2f(g)+vec2f(0.5),0.0)){
+   let surface=scMeshHit(start+R*hit.distance,face,derived.instance,reflectionHitSpread(stored.cone)*hit.distance,MESH_CARD_RADIUS,reflectionDone(REFLECTION_HI_RES_SURFACE),g);
+   // A surface no card lights takes the light such a surface is taken to give (\`reflectionUncardedLight\`), never black.
+   var lit=surface.radiance;
+   if(!surface.valid){lit=reflectionUncardedLight(face);}
+   let radiance=reflectionClampRay(reflectionFogged(lit,own.P,R*(bias+left))+reflectionSkylightLeak(vec3f(0.0)));
+   textureStore(traceOut,vec2i(g),freshPack(radiance,bias+left));
+   pendingMesh.entries[slot]=vec2u(entry.x,${REFLECTION_MESH_ANSWERED});
+   return;
+  }
+ }
+ // The distance's lowest bit stays what the screen stage said of it (\`reflectionScreenMet\`), while the distance is the one it said it of.
+ pendingMesh.entries[slot]=vec2u(entry.x,select(bitcast<u32>(left)&~1u,entry.y,left==bitcast<f32>(entry.y)));
+}`
+
 /**
  * THE MESHES' FIELDS STAGE (`traceReflectionMeshes`), a thread a ray of the list the first compaction made, before the scene stage: the ray is marched through the meshes the cell of its pixel in
  * the view's grid lists (`msdfTraceCell`, the cell of the pixel and the depth of its surface), from where the screen stopped knowing it (the bias back) to the farthest a ray traces the meshes,
- * not past the longest ray, the surface expanded by the largest distance read (`expandByTime` false). A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card
+ * not past the longest ray, the surface expanded by the largest distance read (`expandByTime` false). Past that a ray goes on for a hit while it stands in the global field's band over its
+ * surface (`reflectionFieldBand`, `reflectionMeshReach`): there the field, its voxels coarser than the gap under what stands on the surface, holds the two as one, and its march slides through
+ * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card
  * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray. The hit fades out with the pixel's distance from the
- * camera (a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the trace); it answers where the fade is under the pixel's noise: the fresh
+ * camera (a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
  * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the
- * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest it traced.
+ * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest a ray traces the meshes — never past it for a ray that met none in the band,
+ * whose meshes it listed are the near ones alone.
  */
 const traceBlock = () =>
   wgslBlock(
@@ -103,49 +181,9 @@ const traceBlock = () =>
       }),
       FLAT_INDEX_WGSL,
       interleavedGradientNoise,
+      REFLECTION_CONSTANTS_WGSL,
     ],
-    `const MESH_CARD_RADIUS:f32=${CARD_INTERPOLATION_RADIUS}.0;
-/** The distance from the camera of the point P (centimetres): its depth under an orthographic view. */
-fn reflectionMeshEyeDistance(P:vec3f,depth:f32)->f32{
- return 100.0*select(depth,length(view.camera.xyz-P),view.camera.w!=0.0);
-}
-@compute @workgroup_size(${THREADS})
-fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
- let rank=flatIndex(thread,groups,${THREADS}u);
- if(rank>=meshRaysIn.count){return;}
- let slot=meshRaysIn.entries[rank];
- let entry=pendingMesh.entries[slot];
- let g=vec2u(entry.x&0xffffu,entry.x>>16u);
- let coord=vec2i(reflectionPickedPixel(g));
- let own=reflectingPixelAt(REFLECTION_LAYER,coord,surfaceFlagsAt(coord));
- let stored=reflectionStoredRay(vec2i(g));
- let R=stored.ray.R;
- let bias=reflectionView.reach.x;
- let begin=max(bitcast<f32>(entry.y)-bias,0.0);
- let farthest=min(msdf.distances.y*0.01,reflectionFar()-bias);
- let start=(own.P+R*bias)*100.0;
- let traced=MsdfRay(start,R,begin*100.0,farthest*100.0,false,0.0,false,vec2f(g));
- let hit=msdfTraceCell(traced,msdfCellIndex(vec2u(coord),own.z*100.0));
- var left=max(farthest,begin);
- if(hit.distance<traced.maxTrace){
-  left=hit.distance*0.01;
-  let derived=msdfTraceDerived(traced,hit);
-  var face=derived.normal;
-  if(dot(face,R)>0.0){face=-face;}
-  var fade=saturate(4.0*reflectionMeshEyeDistance(own.P,own.z)/msdf.distances.x-3.0);
-  fade=max(fade,saturate((hit.distance-msdf.distances.y*0.7)/(msdf.distances.y*0.3)));
-  if(fade<interleavedGradientNoise(vec2f(g)+vec2f(0.5),0.0)){
-   let surface=scMeshHit(start+R*hit.distance,face,derived.instance,reflectionHitSpread(stored.cone)*hit.distance,MESH_CARD_RADIUS,reflectionDone(REFLECTION_HI_RES_SURFACE),g);
-   let lit=select(vec3f(0.0),surface.radiance,surface.valid);
-   let radiance=reflectionClampRay(reflectionFogged(lit,own.P,R*(bias+left))+reflectionSkylightLeak(vec3f(0.0)));
-   textureStore(traceOut,vec2i(g),freshPack(radiance,bias+left));
-   pendingMesh.entries[slot]=vec2u(entry.x,${REFLECTION_MESH_ANSWERED});
-   return;
-  }
- }
- // The distance's lowest bit stays what the screen stage said of it (\`reflectionScreenMet\`), while the distance is the one it said it of.
- pendingMesh.entries[slot]=vec2u(entry.x,select(bitcast<u32>(left)&~1u,entry.y,left==bitcast<f32>(entry.y)));
-}`,
+    MESH_REACH_TEXT + TRACE_MESHES_TEXT,
   )
 
 /** The kernels of the meshes' fields stage — the first compaction and the trace — as the reflection's program lists them (`reflectionTraceShader`). */

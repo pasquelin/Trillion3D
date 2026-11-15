@@ -35,6 +35,7 @@ fn stage_mesh_products(
         g, bin, mesh_map, ..
     } = *scene;
     let settings: Vec<VoxelSettings> = mesh_builds.iter().map(|build| build.voxels).collect();
+    let skin_joints = crate::compiler::pages::record::deform::skin_joints(g);
     let voxel_inputs = VoxelInputs {
         g,
         bin,
@@ -43,6 +44,7 @@ fn stage_mesh_products(
         primitives,
         seeds: voxel_seeds,
         settings: &settings,
+        skin_joints: &skin_joints,
     };
     let voxels = pool.install(|| stage_voxels(&voxel_inputs, directory, progress))?;
     let field_settings: Vec<_> = mesh_builds

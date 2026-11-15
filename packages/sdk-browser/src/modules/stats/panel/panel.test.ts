@@ -149,8 +149,8 @@ test("the summary's hints hold the frame's details: counts, bounds, held, stutte
   const limited = panel
     .byClass('t3s-line')
     .find((line) => line.children[0].textContent === 'Limited by')!
-  assert.equal(limited.children[1].textContent, 'display pacing', "the frame's own bound")
-  assert.match(hint('Limited by'), /Neither processor: the display's refresh/)
+  assert.equal(limited.children[1].textContent, 'display refresh', "the frame's own bound")
+  assert.match(hint('Limited by'), /An image every refresh: the display's own rate/)
   panel.stop()
 })
 
@@ -161,7 +161,8 @@ test("a script reads the instruments' last windows, each with its options, and w
   await opening()
   panel.tick(1000)
   const { report } = panel.instruments!
-  assert.equal(report.schema, 'trillion3d-stats/1')
+  assert.equal(report.schema, 'trillion3d-stats/3')
+  assert.equal(report.quality, null, 'a world with no quality says none')
   assert.deepEqual(report.readers, { why: 'reading', time: 'reading' })
   assert.deepEqual(report.missing, [])
   assert.deepEqual(report.world, { index: 0, count: 1, waiting: false })

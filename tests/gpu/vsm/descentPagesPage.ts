@@ -34,9 +34,13 @@ import * as K from '../../kit/device/sharedSceneProof.ts'
 import { untag } from '../../kit/fakeDevice/fakeWebgpuDevice.ts'
 
 /** The descent's count of what it rejects, and its test of a cell (`placementTreeWgsl.ts`): both
- *  engines count the cells alone. */
-const COUNTED = 'atomicAdd(&out.frustumRejected,1u);',
-  CELL_TEST = 'if(vsmDescentCellOutside(t,lo,hi)){'
+ *  engines count the cells alone (`countCells`); the wide boxes' proof counts its own
+ *  (`descentWidePage.ts`). */
+export const COUNTED = 'atomicAdd(&out.frustumRejected,1u);'
+const CELL_TEST = 'if(vsmDescentCellOutside(t,lo,hi)){'
+/** The descent's text made to count the cells alone. */
+const countCells = (code: string) =>
+  code.replaceAll(COUNTED, '').replace(CELL_TEST, CELL_TEST + COUNTED)
 
 const VIEWPORT: [number, number] = [256, 256]
 /** The casters' grid: `SIDE` × `SIDE` squares of half-side `HALF`, `GAP` apart, `LIFT` before the
@@ -137,17 +141,21 @@ type DescentEngine = {
   variant?: 'descent-cells-untested'
 }
 
-/** `device` made an engine's, under `variant`: its descent's modules count the cells alone (`COUNTED`);
- *  its descent's readout kept as it is made, known by its label without the session's tag
- *  (`sessionHandle.ts` joins it to every label the engine writes). */
-function patchDevice(device: GPUDevice, variant?: DescentEngine['variant']): DescentEngine {
+/** `device` made an engine's, under `variant`: its descent's modules rewritten by `rewrite`, which
+ *  counts the cells alone (`COUNTED`) unless a proof counts its own; its descent's readout kept as
+ *  it is made, known by its label without the session's tag (`sessionHandle.ts` joins it to every
+ *  label the engine writes). */
+export function patchDevice(
+  device: GPUDevice,
+  variant?: DescentEngine['variant'],
+  rewrite = countCells,
+): DescentEngine {
   const engine: DescentEngine = { patched: 0, variant }
   const create = device.createShaderModule.bind(device)
   device.createShaderModule = (descriptor) => {
     if (!descriptor.code.includes(CELL_TEST)) return create(descriptor)
     engine.patched++
-    const code = descriptor.code.replaceAll(COUNTED, '').replace(CELL_TEST, CELL_TEST + COUNTED)
-    return create({ ...descriptor, code })
+    return create({ ...descriptor, code: rewrite(descriptor.code) })
   }
   const buffer = device.createBuffer.bind(device)
   device.createBuffer = (descriptor) => {
@@ -160,7 +168,7 @@ function patchDevice(device: GPUDevice, variant?: DescentEngine['variant']): Des
 
 /** One play on `device` (`engine`): the view held, a slide that asks pages beside the cached ones,
  *  the mover's frames and those after it stops, the view held again. */
-async function play(device: GPUDevice, events: unknown[], engine: DescentEngine) {
+export async function play(device: GPUDevice, events: unknown[], engine: DescentEngine) {
   engine.out = undefined
   const prepared = scene()
   const sceneLights = createSceneLightStore()

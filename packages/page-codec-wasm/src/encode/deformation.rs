@@ -44,6 +44,37 @@ impl Deformation {
             (None, None) => 0,
         }
     }
+
+    /// Every weight of its skin on a joint at or past `joints` — one the skin does not have — left
+    /// out, as a load at best leaves out what it cannot read: its weight zero and its joint 0, so
+    /// the GPU's blend weighs the vertex by the joints it does have (`deformSkin`, over their
+    /// total). The one rule of the compiler (`unknown_joints`) and of the run-time cut
+    /// (`runtime_cut`). What went, none where every joint is the skin's, for no skin, or for a soft
+    /// body's, whose joints are its simulation's vertices.
+    pub fn leave_unknown_joints(&mut self, joints: usize) -> Option<UnknownJoints> {
+        let (Some((ids, weights)), None) = (self.skin.as_mut(), self.soft_source) else {
+            return None;
+        };
+        let mut unknown: Option<UnknownJoints> = None;
+        for (id, weight) in ids.iter_mut().zip(weights.iter_mut()) {
+            if (*id as usize) < joints {
+                continue;
+            }
+            let told = unknown.get_or_insert_default();
+            told.highest = told.highest.max(*id);
+            told.weights += usize::from(*weight != 0.0);
+            (*id, *weight) = (0, 0.0);
+        }
+        unknown
+    }
+}
+
+/// What `Deformation::leave_unknown_joints` left out: the highest joint named past the skin's, and
+/// how many weights went that were not zero.
+#[derive(Debug, Default, PartialEq)]
+pub struct UnknownJoints {
+    pub highest: u32,
+    pub weights: usize,
 }
 
 impl PageDeformation {
@@ -75,9 +106,20 @@ pub fn join(cells: Vec<Cell>, fields: &[Vec<u32>]) -> (Vec<Cell>, Vec<&[u32]>) {
     (cells, table)
 }
 
+/// The source vertex whose joints, weights and displacements primitive vertex `v` takes, over a
+/// deformation of `source` vertices: itself, or, for a rank past the source's — a vertex the build
+/// laid again or a solved reduction placed —, its `origin`. The one rule a page is written by
+/// (`page_deformation`) and a joint's ball is measured by (`cut::reach::drawn_balls`).
+pub fn deformed_as(v: u32, source: usize, origin: &[u32]) -> u32 {
+    match (v as usize).checked_sub(source) {
+        Some(placed) if source > 0 => origin[placed],
+        _ => v,
+    }
+}
+
 /// The page's deformation over its vertices `original` (primitive ranks, in local order):
 /// joints on the page's own base and width, weights and displacements as exact float32. A
-/// rank past the source's is a vertex a solved reduction placed: it deforms as its `origin`.
+/// rank past the source's deforms as its `origin` (`deformed_as`).
 pub fn page_deformation(
     deformation: &Deformation,
     original: &[u32],
@@ -85,10 +127,7 @@ pub fn page_deformation(
 ) -> Result<PageDeformation> {
     let source = deformation.vertices();
     let original: Vec<u32> = (original.iter())
-        .map(|&v| match (v as usize).checked_sub(source) {
-            Some(placed) if source > 0 => origin[placed],
-            _ => v,
-        })
+        .map(|&v| deformed_as(v, source, origin))
         .collect();
     let original = original.as_slice();
     let mut fields = vec![Vec::new(); original.len()];

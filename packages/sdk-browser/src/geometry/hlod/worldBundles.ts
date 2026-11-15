@@ -19,9 +19,9 @@
  * (`src/hlod/cells.rs`) — hold theirs as any other, with no budget of their own: always loaded is
  * loaded whatever it weighs.
  *
- * Who follows the cells' bundles watches each as the first cell holds it and the last lets it go
- * (`watch`): the roots they carry join the cut's cache cover while held
- * (`../../frame/prepare/worldRoot.ts`).
+ * Who follows the cells' bundles watches each as the first cell holds it, the last lets it go, or
+ * its read is refused for good (`watch`, `BundleMove`): the roots they carry join the cut's cache
+ * cover while held, and are given up once refused (`../../frame/prepare/worldRoot.ts`).
  *
  * Cost, for C cells in reach holding b bundles each, K transfers and t the time of one read: at
  * most K requests in flight and K / t started a second whatever C, each bundle read once while it
@@ -48,8 +48,12 @@ type Held = {
   pinnedIn?: PageQueue
   failed?: boolean
 }
-/** Told that `bundle` is held by a cell now, or by none any more. */
-type Watcher = (bundle: number, held: boolean) => void
+/** What became of a bundle the cells hold, as its watchers hear it: held by a first cell
+ *  (`held`), let go by the last (`released`), or its read refused for good while held (`failed`):
+ *  its roots never come. */
+export type BundleMove = 'held' | 'released' | 'failed'
+/** Told what became of `bundle` (`BundleMove`). */
+type Watcher = (bundle: number, move: BundleMove) => void
 
 /** The bundles of `table` the cells hold, each counted once whatever the cells sharing it; and
  *  each cell's bundles, listed on its first hold. Its `watchers` hear each bundle the cells start
@@ -69,25 +73,26 @@ function createBundleCounts(
     take(bundle: number) {
       let own = held.get(bundle)
       if (!own) held.set(bundle, (own = { cells: 0, priority: Infinity }))
-      if (own.cells++ === 0) watchers.emit(bundle, true)
+      if (own.cells++ === 0) watchers.emit(bundle, 'held')
       return own
     },
-    /** `bundle` held by one cell less: let go, unpinned, with the last. */
+    /** `bundle` held by one cell less: let go, unpinned, with the last. One refused for good was
+     *  told so (`failed`): its leave tells nothing more, a later hold telling it held anew. */
     letGo(bundle: number) {
       const own = held.get(bundle)
       if (!own || --own.cells > 0) return
-      if (!own.failed) watchers.emit(bundle, false)
+      if (!own.failed) watchers.emit(bundle, 'released')
       held.delete(bundle)
       if (own.pinnedIn && !own.pinnedIn.signal.aborted)
         own.pinnedIn.unpin(worldBundleAddress(table, url, bundle))
     },
     /** `bundle`'s read failed for good: its cells still hold it till they leave, but its roots,
-     *  which can never load, leave who follows it at once. */
+     *  which can never load, are told given up at once (`failed`), never as a release. */
     failed(bundle: number) {
       const own = held.get(bundle)
       if (!own || own.failed) return
       own.failed = true
-      watchers.emit(bundle, false)
+      watchers.emit(bundle, 'failed')
     },
     /** Whether who follows the cells' bundles holds `bundle`: a cell does, its read not refused. */
     followed: (bundle: number) => held.has(bundle) && !held.get(bundle)!.failed,
@@ -254,11 +259,11 @@ export function createWorldBundles(table: WorldRoots, url: string) {
       ),
     /** The bundles the cells hold now, ascending, those refused for good left out. */
     held: () => [...held.keys()].filter(counts.followed).sort((a, b) => a - b),
-    /** Tells `watcher` each bundle the cells hold from now on, those held already first; returns
-     *  what stops it. */
+    /** Tells `watcher` what becomes of each bundle the cells hold from now on, those held already
+     *  first — each held, or refused for good —; returns what stops it. */
     watch(watcher: Watcher) {
       const stop = watchers.subscribe(watcher)
-      for (const bundle of held.keys()) if (counts.followed(bundle)) watcher(bundle, true)
+      for (const [bundle, own] of held) watcher(bundle, own.failed ? 'failed' : 'held')
       return stop
     },
     /** The session's queue the bundles are read through: they join its catalogue, once. */

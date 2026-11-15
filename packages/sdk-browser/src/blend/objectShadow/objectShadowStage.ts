@@ -1,8 +1,7 @@
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { stageDescriptors, type FrontStagePipelines } from '../stagePipelines.ts'
-import { stageOfCulls } from '../frontStage.ts'
-import { radianceMarkBlendLayout } from '../radianceMarkStage.ts'
+import { radianceMarkBlendLayout, stageOfCulls } from '../radianceMarkStage.ts'
 import {
   blendObjectShadowShader,
   cutsWater,

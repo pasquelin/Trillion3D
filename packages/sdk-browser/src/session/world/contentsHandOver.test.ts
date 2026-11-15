@@ -99,6 +99,27 @@ test('a switch written moves its mesh without a frame that draws it nowhere', as
   contents.cuts.dispose()
 })
 
+// Its new row was written hidden at its pose, but one its parent composes follows the parent only
+// once linked: its motion is measured from the row the last drawn frame drew it from (#1598).
+test('a mesh handed over tells the session the row it left, as the hand-over writes it', async () => {
+  const { contents, cube, cubePaint, drawn, handed, session } = await cubeAndFloor()
+  const held = contents.seats.get(cube)!
+  const told: unknown[] = []
+  session.followPlacements = (rows, moves, count, from) =>
+    void told.push([rows, Array.from(moves).slice(0, count * 2), from])
+  cubePaint.roughness = 0.2
+  contents.stale(cube)
+  await contents.resolve()
+  contents.seat(session)
+  contents.handOver(session)
+  assert.deepEqual(told, [], 'none while its new row waits')
+  drawn.add(handed[0].rows!)
+  contents.handOver(session)
+  const moved = contents.seats.get(cube)!
+  assert.deepEqual(told, [[moved.batch.rows, [moved.row, held.row], held.batch.rows]])
+  contents.cuts.dispose()
+})
+
 /** Where row `row` of `batch` stands on x. */
 const xOf = ({ batch, row }: Seat) => batch.rows!.matrices[row * 16 + 12]
 

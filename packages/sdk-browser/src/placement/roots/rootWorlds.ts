@@ -20,6 +20,10 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { grownByCopy, remadeByCopy } from '../../gpu/core/tableGrowth.ts'
+import { forgetGroup } from '../../gpu/bind/bindIdentity.ts'
+import { forgetRootList } from './rootListPass.ts'
+import { letCastDiffTablesGo } from '../../lighting/shadows/casters/castDiff.ts'
+import { letCasterWorldsGo } from '../../lighting/shadows/casters/casterFeed.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { joinedRanges, joinedSpans } from '../../geometry/dag/runWrites.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -91,6 +95,39 @@ export function noteRootWorld(rt: Pick<WebgpuPagesRuntime, 'rootWorlds'>, rank: 
   held.moved.mark(rank)
 }
 
+/** The passes whose groups name the tables while they do not run (`letReadersGo`). */
+type Readers = Pick<WebgpuPagesRuntime, 'blendState' | 'rootBoxes' | 'treeLeaves' | 'compose'> & {
+  lights?: Pick<WebgpuPagesRuntime['lights'], 'casts' | 'casters'>
+}
+
+/** The tables just replaced (`ensureTables`, `renumberTables`): every group a pass made over the
+ *  old ones is let go, made again at its next run — the transparent entries'
+ *  (`../../blend/transparent/entryCorners.ts`), the root boxes' and the tree leaves', of copies too
+ *  (`rootListPass.ts`: the roots listed, then the composed ones), the composition's two
+ *  (`../compose/gpuComposeEncode.ts`), the shadows' diff of the boxes, its entries too
+ *  (`letCastDiffTablesGo`), and the casters' decode, with the worlds its inputs name
+ *  (`letCasterWorldsGo`). Each runs only once what it follows moved — an entry, a root's world, a
+ *  leaf, a composed world, a placement's box —, the casters' decode in a frame that casts, and a
+ *  still scene runs none: kept, its group named the old tables, retired and destroyed after the
+ *  frame's submit, for as long as nothing moved (a compaction moves no root). The camera's decode
+ *  and the depth pyramid's test bind them at every image they draw. */
+function letReadersGo(rt: Readers) {
+  const entries = rt.blendState?.occlusionEntries
+  if (entries) forgetGroup(entries.group)
+  forgetRootList(rt.rootBoxes?.pass)
+  forgetRootList(rt.treeLeaves?.pass)
+  forgetRootList(rt.treeLeaves?.copies)
+  const compose = rt.compose?.gpu
+  if (compose) {
+    forgetGroup(compose.rootGroup)
+    forgetGroup(compose.worldsGroup)
+  }
+  const casts = rt.lights?.casts,
+    casters = rt.lights?.casters
+  if (casts) letCastDiffTablesGo(casts)
+  if (casters) letCasterWorldsGo(casters)
+}
+
 /** Words a root holds in each table, in the order `tablesOf` lists them: its world, its world box,
  *  its local box. */
 const TABLE_WORDS = [ROOT_WORLD_WORDS, ROOT_BOX_WORDS, ROOT_LOCAL_WORDS] as const
@@ -101,9 +138,10 @@ const tablesOf = (held: RootWorlds) => [held.worlds, held.boxes, held.locals] as
 /** The tables at `roots` roots, grown when they no longer hold them by the one growth's release
  *  (`grownByCopy`): the roots held so far copied on the GPU into the new ones — worlds the
  *  composition wrote and boxes the root boxes pass derived among them —, never zeroed nor sent
- *  again, and the old ones retired, freed after the frame's submit that may still name them. */
+ *  again, and the old ones retired, freed after the frame's submit that may still name them.
+ *  Whether it replaced tables. */
 function ensureTables(device: GPUDevice, held: RootWorlds, roots: number) {
-  if (held.worlds && held.capacity >= roots) return
+  if (held.worlds && held.capacity >= roots) return false
   const capacity = grownLength(held.capacity, Math.max(1, roots)),
     usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC
   const table = (label: string, words: number) =>
@@ -120,6 +158,7 @@ function ensureTables(device: GPUDevice, held: RootWorlds, roots: number) {
       encoder.copyBufferToBuffer(old[k]!, 0, made[k]!, 0, kept * words * 4),
     )
   grownByCopy(device, old, kept ? copy : undefined, 'Trillion3D root worlds growth')
+  return !!old[0]
 }
 
 /**
@@ -129,10 +168,10 @@ function ensureTables(device: GPUDevice, held: RootWorlds, roots: number) {
  * derived, stay with their root, never sent nor derived again —; the roots sent and held are those
  * of them that stay, so a root the running cut took in place past the session's is sent again at
  * its new rank (`sendTaken`); and the roots still to send or to derive are named at their new
- * ranks. O(runs) copies, once a compaction.
+ * ranks. O(runs) copies, once a compaction. Whether it replaced tables.
  */
 function renumberTables(device: GPUDevice, held: RootWorlds, r: Renumbering) {
-  if (!held.worlds) return
+  if (!held.worlds) return false
   // Past the roots held, the tables hold nothing yet.
   const placed = runsWithin(r, held.held)
   ;[held.worlds, held.boxes, held.locals] = remadeByCopy(
@@ -145,6 +184,7 @@ function renumberTables(device: GPUDevice, held: RootWorlds, r: Renumbering) {
   held.held = keptBefore(r, held.held)
   renumberMarks(held.moved, r)
   renumberMoved(held.roots, r)
+  return true
 }
 
 /** The ranks `[from, to)`. */
@@ -187,9 +227,9 @@ export function sendRootWorlds(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // Tables made from none follow every compaction of the roots' ranks, on this device.
   if (!held.worlds)
     holdRanks(rt.layout, 'rootWorlds', ({ roots: ranks }) => {
-      if (rt.rootWorlds) renumberTables(device, rt.rootWorlds, ranks)
+      if (rt.rootWorlds && renumberTables(device, rt.rootWorlds, ranks)) letReadersGo(rt)
     })
-  ensureTables(device, held, all)
+  if (ensureTables(device, held, all)) letReadersGo(rt)
   if (held.whole) {
     held.whole = false
     held.moved.take()

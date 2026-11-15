@@ -218,3 +218,28 @@ test('a primed draw that fails is said and the image is cut without it', async (
   assert.ok(events.some((event) => event.phase === 'hiz-prime-failed'))
   assert.equal((rt.run.selectionUniforms.occlusion ?? 0) & 1, 1, 'the previous image’s pyramid')
 })
+
+test('a cut of the view leaves the previous image’s pyramid standing for nothing: the cut runs one pass, or primes where the setting says so', async () => {
+  const { rt, uniforms } = await primed({})
+  assert.equal((uniforms.occlusion ?? 0) & 1, 1, 'the previous image’s pyramid')
+  const cut = camera() as ReturnType<typeof camera> & { temporalRevision?: number }
+  cut.temporalRevision = 1
+  renderWebgpuPages(rt, cut)
+  await flushWebgpuPages(rt)
+  assert.equal(
+    (rt.run.selectionUniforms.occlusion ?? 0) & 1,
+    0,
+    'another view’s depth hides nothing',
+  )
+  assert.equal(previousPyramid(rt), undefined, 'nor a patch')
+  assert.equal(
+    pyramidSources.get(rt.gpu)?.revision,
+    rt.run.gate.temporalRevision,
+    'the cut’s own image built the pyramid its next image tests against',
+  )
+  const whenMissing = await primed({ hizPrime: 'whenMissing', hizPrimeFarFieldOnly: false })
+  whenMissing.rt.run.gate.cutView()
+  renderWebgpuPages(whenMissing.rt, camera())
+  await flushWebgpuPages(whenMissing.rt)
+  assert.ok(builtOfLastImage(whenMissing.rt), 'no pyramid of this view before: primed')
+})

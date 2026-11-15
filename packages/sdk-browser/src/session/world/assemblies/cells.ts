@@ -39,6 +39,14 @@ export type Cell = {
   /** The version the merge refused by name (`INVALID_ASSEMBLY`): a session opened anew does not ask
    *  it again. */
   refused?: number
+  /** Whether a merge of it ever landed: a placement that changes in place in it from then on is
+   *  volatile (`assemblyState.ts`, `leftAside`, `placedAside`). */
+  landed?: boolean
+  /** The box of its placements in the world and the version it was measured at, and its rank by
+   *  distance from the view, the lower merged first (`ahead.ts`). */
+  box?: Float64Array
+  boxed?: number
+  rank?: number
 }
 /** A group: its key, its cells' side, the placements it was sized from, those it holds, its cells
  *  and the placements still to place, in the order they joined. */
@@ -52,9 +60,10 @@ export type Group = {
   cells: Map<string, Cell>
   unplaced: Waiting
 }
-/** A placement in a group: the batch it joined from, when, the cell it is placed in once placed. */
-/** A placement of a group: `at` the last time it moved or joined, `moved` once it only waited again
- *  since it last read its group (`assemblies.ts`), `cell` once placed, and, none set, its neighbours
+/** A placement of a group: the batch it joined from, `at` the last time it moved or joined, `moved`
+ *  once it only waited again since it last read its group (`assemblies.ts`), `changing` when it
+ *  joined by a change in place — shown, given another material, switches or casting —, `world` its
+ *  world's version (`_worldVersion`) when placed, `cell` once placed, and, none set, its neighbours
  *  among those its group has waiting (`Waiting`). */
 export type Joined = {
   mesh: Mesh
@@ -62,6 +71,8 @@ export type Joined = {
   batch: Batch
   at: number
   moved: boolean
+  changing: boolean
+  world: number
   cell: Cell | undefined
   before: Joined | null
   after: Joined | null

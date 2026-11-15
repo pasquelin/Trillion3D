@@ -52,6 +52,10 @@ function mobilityReaders(s: ReturnType<typeof createMobilityState>) {
     get reach() {
       return s.reach
     },
+    /** Each placement's posed box, in six planes of the room (`writeRootWords`). */
+    get posed() {
+      return s.posed
+    },
     /** How many placements stand for a first-person object (`MOBILITY_WORLD_SPACE`), as the words
      *  last written hold them. */
     get worldSpace() {

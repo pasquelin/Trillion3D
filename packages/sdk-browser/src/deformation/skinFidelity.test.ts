@@ -4,7 +4,6 @@ import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { BufferAttribute } from '../../../sdk-core/src/world/buffer/attribute.ts'
 import { drawnTriangles } from '../../../sdk-core/src/world/geometry/drawn.ts'
 import { packDrawn, unpackDrawn } from '../geometry/runtime/runtimePack.ts'
-import { runtimeDeformation } from '../geometry/runtime/runtimeDeformation.ts'
 
 function geometry() {
   const g = new Geometry()
@@ -28,10 +27,10 @@ function geometry() {
   return g
 }
 
-test('runtime cutter transfer and conservative joint bounds preserve influences beyond four', () => {
+test('runtime cutter transfer preserves influences beyond four', () => {
   const drawn = drawnTriangles(geometry(), 'triangles')!
   const copied = unpackDrawn(packDrawn(drawn, false, false)).drawn
   assert.equal(copied.deformation!.influences, 8)
   assert.deepEqual(copied.deformation!.joints, drawn.deformation!.joints)
-  assert.equal(runtimeDeformation(copied)!.joints.length, 8 * 4)
+  assert.deepEqual(copied.deformation!.weights, drawn.deformation!.weights)
 })

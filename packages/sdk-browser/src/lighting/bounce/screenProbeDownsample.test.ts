@@ -235,7 +235,7 @@ test('a level whose integration is downsampled has the pass that picks the texel
   )
   assert.match(full.tile!.code, /const SP_INTEGRATE_DOWNSAMPLE:u32=2u;/)
   assert.match(full.integrate!.code, /const SP_INTEGRATE_DOWNSAMPLE:u32=2u;/)
-  assert.match(full.temporal.code, /var offsetsIn:texture_storage_2d<r32uint,read>;/)
+  assert.match(full.temporal.code, /var offsetsIn:texture_2d<u32>;/)
   assert.doesNotMatch(plain.temporal.code, /offsetsIn/)
   // The occlusion applied in the integration is read at the cell’s texel; the targets are dithered by the cell’s noise.
   assert.match(full.integrate!.code, /spSkyAt\(at,s\.N,spStrengthOf\(s\.foliage\)\)/)
@@ -256,7 +256,7 @@ test('the integration’s tile classification looks at every pixel of the block 
     code,
     /for\(var block=0u;block<SP_INTEGRATE_DOWNSAMPLE\*SP_INTEGRATE_DOWNSAMPLE;block\+\+\)\{/,
   )
-  assert.match(code, /textureStore\(lightOut,vec2i\(cell\),vec4f\(0\.0\)\);/)
+  assert.match(code, /textureStore\(integratedOut,vec2i\(cell\),vec4u\(0u\)\);/)
 })
 
 test('the integration’s textures and tile lists are those of the cells: a fourth of the image’s pixels at a reduction of two, the offsets added', () => {

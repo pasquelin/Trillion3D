@@ -176,6 +176,16 @@ const HAIR_SUN_STORE = `  var held=select(1.0,r.shadowFactor,r.rayCount>0u);
   if(i32(k)<i32(textureNumLayers(vsmHairShadow))){held=min(held,textureLoad(vsmHairShadow,pixel.pos,i32(k),0).x);}
   textureStore(vsmSunMask,pixel.pos,k,vec4f(held));`
 
+/** The occluder's distance of each sun at the pixel, in the layer past the suns' that a mask of suns of no ray holds
+ *  (`../frame/vsmMask.ts`, `occluders`): what the trace stopped at where it shadowed, −1 where it shadowed nothing; the
+ *  penumbra the sun's disk spreads its shadow by reads it (`../denoise/penumbraWgsl.ts`). Every pixel is written, so that
+ *  none keeps a distance of an earlier image under a shadow laid into the mask after the projection. A mask of no such
+ *  layer (the strands', the water's) takes none. */
+const OCCLUDER_STORE = `
+  if(vsmView.sunCount+k<textureNumLayers(vsmSunMask)){
+   textureStore(vsmSunMask,pixel.pos,vsmView.sunCount+k,vec4f(select(-1.0,r.occluderDistance,r.rayCount>0u&&r.shadowFactor<1.0)));
+  }`
+
 /** The local lights' share under the strands' shadow (the `hair` cut), as the capsules' is. */
 const HAIR_LOCAL_SHARE = `
    if(i32(k)<i32(textureNumLayers(vsmHairShadow))){
@@ -183,7 +193,8 @@ const HAIR_LOCAL_SHARE = `
    }`
 
 /** The suns' kernel: every sun of the frame (the first `sunCount` records), a layer of the suns' mask a
- *  sun, each pixel of the rect written (a pixel no sun shades, 1). A thread out of the rect writes nothing and returns once its pixel is read; one out of a sun's
+ *  sun, each pixel of the rect written (a pixel no sun shades, 1), and its occluder's distance in the layer `sunCount` past
+ *  where the mask holds one (`OCCLUDER_STORE`). A thread out of the rect writes nothing and returns once its pixel is read; one out of a sun's
  *  region traces as a no-op. With `prefiltered`, each sun is first sampled in its prefiltered distant
  *  shadow (`PREFILTERED_TRACE`). */
 export const vsmSunsEntryWgsl = (
@@ -201,7 +212,7 @@ fn vsmProjectSuns(@builtin(workgroup_id) groupId:vec3u,${t.groups}@builtin(local
   let inLight=vsmLightParticipates(k,pixel.info,pixel.shifted);${t.each}
 ${prefiltered ? PREFILTERED_TRACE : '  let own=vsmTraceLight(vsmView.lights[k],pixel,receiver,inLight);'}
   let r=vsmSubsurfaceShadow(vsmFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
-${hair ? HAIR_SUN_STORE : '  textureStore(vsmSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));'}
+${hair ? HAIR_SUN_STORE : '  textureStore(vsmSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));'}${OCCLUDER_STORE}
  }
 }
 `

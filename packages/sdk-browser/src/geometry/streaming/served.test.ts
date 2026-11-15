@@ -7,7 +7,7 @@ import { packDrawn } from '../runtime/runtimePack.ts'
 import { createPageStreamer } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
 import { sha256Hex } from './sha256Hex.ts'
-import { served } from './served.ts'
+import { served, standServed } from './served.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
@@ -52,6 +52,33 @@ test('a run-time cut is read in the one buffer it was cut in: no Blob, URL or fe
     await assert.rejects(served.read(pages[0].url), /HELD_PAGE_RELEASED/)
     assert.equal(served.holds(pages[0].url), true, 'released, the address is still never fetched')
   }))
+
+test('while a session on a fixed time step is open, a read served from memory is handed out in the turn that asks it; on the CPU clock, a slice at a time (#1598)', async () => {
+  const urls: string[] = []
+  const { url } = served.page(new Uint8Array(8), '', urls)
+  /** The tasks that ran while ten reads were served, each read followed by 1 ms of work. */
+  const tasksOverTenReads = async () => {
+    let tasks = 0,
+      reading = true
+    const tick = () => {
+      tasks++
+      if (reading) setImmediate(tick)
+    }
+    setImmediate(tick)
+    for (let i = 0; i < 10; i++) {
+      await served.read(url)
+      for (const end = performance.now() + 1; performance.now() < end;);
+    }
+    reading = false
+    return tasks
+  }
+  const session = new AbortController()
+  standServed(session.signal)
+  assert.equal(await tasksOverTenReads(), 0, 'no read waits a task for the CPU clock')
+  session.abort()
+  assert.ok((await tasksOverTenReads()) >= 2, 'closed, the reads go back to their slices')
+  served.release(urls)
+})
 
 test('bytes served for an owner are let go once the owner is collected, never before', async () => {
   const kept: string[] = [],

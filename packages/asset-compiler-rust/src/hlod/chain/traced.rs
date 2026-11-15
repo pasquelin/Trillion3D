@@ -5,6 +5,7 @@
 use super::builds::{Actor, Wears};
 use super::merge::WorldDag;
 use crate::compiler::primitive::drawn_blended;
+use crate::compiler::tables::partition::HlodNode;
 use crate::hlod::flatten::bake::publish::{coverage_of, wear_coverage};
 use crate::ray_tracing::abi::RAY_TRACING_FLAG_SKY;
 use crate::ray_tracing::{material_flags, world_trees, WorldGate, WorldTrees};
@@ -40,11 +41,11 @@ pub(super) fn flags_of(wears: &Wears, materials: &[Value], sky: &[bool]) -> u32 
 }
 
 /// The world's trees for ray tracing over `world`, whose actors `actors` wear materials of the
-/// published scene `materials`; none when no actor holds a triangle, an error when a tree is too
-/// large. A voxel actor's clusters hold a box's corners, no surface (`WorldDag::voxels`): they are
-/// left out.
+/// published scene `materials` and stand in the cells of the chain `tree`; none when no actor holds
+/// a triangle, an error naming the actor, its cell and its level when its tree is too large. A voxel
+/// actor's clusters hold a box's corners, no surface (`WorldDag::voxels`): they are left out.
 pub(super) fn ray_tracing(
-    world: &WorldDag,
+    (world, tree): (&WorldDag, &[HlodNode]),
     actors: &[Actor],
     (materials, sky): (&[Value], &[bool]),
 ) -> Result<Option<WorldTrees>> {
@@ -53,14 +54,20 @@ pub(super) fn ray_tracing(
         .collect();
     let gates: Vec<Option<WorldGate>> = (0..world.clusters.len())
         .map(|slot| {
-            let actor = world.actors[slot];
+            let (actor, cell) = (world.actors[slot], world.hlod(slot));
             world.voxels[slot].is_none().then(|| WorldGate {
                 actor,
-                cell: world.hlod(slot),
+                cell,
                 flags: flags[actor],
             })
         })
         .collect();
     let carried: Vec<&Attribute> = world.carried.iter().collect();
-    world_trees((&world.decoded, &carried), &world.clusters, &gates)
+    let level_of = |cell: usize| tree[cell].actor_level;
+    world_trees(
+        (&world.decoded, &carried),
+        &world.clusters,
+        &gates,
+        level_of,
+    )
 }

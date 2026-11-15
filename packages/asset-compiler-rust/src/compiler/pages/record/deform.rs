@@ -84,3 +84,58 @@ pub(crate) fn page_deformation(
         soft_source: None,
     })
 }
+
+/// The refusal's code of a weight on a joint the skin does not have (`unknown_joints`).
+pub(crate) const SKIN_JOINT_UNKNOWN: &str = "SKIN_JOINT_UNKNOWN";
+
+/// The skin a source mesh is drawn through: the fewest joints a skin it is drawn through names
+/// (`skins[].joints`) — a vertex naming a joint at or past them names one its skin does not
+/// have —, and the names the file gives the mesh and that skin, `null` where it gives none.
+#[derive(Debug, PartialEq)]
+pub(crate) struct SkinJoints {
+    pub joints: usize,
+    pub mesh: Value,
+    pub skin: Value,
+}
+
+/// Per source mesh some node of `g` draws through a skin, that skin (`SkinJoints`): of several,
+/// the first of the fewest joints.
+pub(crate) fn skin_joints(g: &Value) -> BTreeMap<usize, SkinJoints> {
+    let mut fewest: BTreeMap<usize, SkinJoints> = BTreeMap::new();
+    for node in g["nodes"].as_array().into_iter().flatten() {
+        let mesh = node.get("mesh").and_then(crate::support::json::as_usize);
+        let skin = node.get("skin").and_then(crate::support::json::as_usize);
+        let (Some(mesh), Some(skin)) = (mesh, skin) else {
+            continue;
+        };
+        let joints = g["skins"][skin]["joints"].as_array().map_or(0, Vec::len);
+        if fewest.get(&mesh).is_some_and(|held| held.joints <= joints) {
+            continue;
+        }
+        let named = SkinJoints {
+            joints,
+            mesh: g["meshes"][mesh]["name"].clone(),
+            skin: g["skins"][skin]["name"].clone(),
+        };
+        fewest.insert(mesh, named);
+    }
+    fewest
+}
+
+/// Every weight of `d`'s skin on a joint its skin `skin` does not have left out
+/// (`Deformation::leave_unknown_joints`, the codec's rule, which the run-time cut runs too), and
+/// told by name (`SKIN_JOINT_UNKNOWN`: the mesh and the skin as the file names them, the skin's
+/// joints, the highest joint named past them and how many weights went); none when every joint
+/// is the skin's, for no skin, no skinning node (`None`) or a soft body's.
+pub(crate) fn unknown_joints(d: &mut Deformation, skin: Option<&SkinJoints>) -> Option<Value> {
+    let skin = skin?;
+    let unknown = d.leave_unknown_joints(skin.joints)?;
+    Some(json!({
+        "code": SKIN_JOINT_UNKNOWN,
+        "mesh": skin.mesh,
+        "skin": skin.skin,
+        "joints": skin.joints,
+        "joint": unknown.highest,
+        "weights": unknown.weights,
+    }))
+}

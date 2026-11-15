@@ -20,14 +20,14 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
 import { REFLECTION_TEMPORAL_WGSL } from '../temporalWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL } from '../resolveWgsl.ts'
-import { REFLECTION_BILATERAL_WGSL } from '../bilateralWgsl.ts'
+import { BILATERAL_HIT_NOISY_LIT, REFLECTION_BILATERAL_WGSL } from '../bilateralWgsl.ts'
 import { REFLECTION_SAMPLE_WGSL } from '../sampleWgsl.ts'
 import { REFLECTION_SURFACES_WGSL } from '../surfacesWgsl.ts'
 import { REFLECTION_STORED_RAY_WGSL } from '../storedRayWgsl.ts'
 import { reflectionCensusWgsl } from '../censusWgsl.ts'
 import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../viewLayout.ts'
 import { REFLECTION_LOBE_RAYS_WGSL } from '../weight.ts'
-import { REFLECTION_CLASSIFY_WGSL } from '../tiles.ts'
+import { REFLECTION_CLASSIFY_WGSL, REFLECTION_EMPTY_TILES_WGSL } from '../tiles.ts'
 import { reflectionStagesWgsl } from '../wgsl.ts'
 import { reflectionSceneTraceWgsl } from '../sceneTrace.ts'
 import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
@@ -180,7 +180,7 @@ const screenEndWgsl = (
 ) => `/** The end of the screen stage of grid texel \`g\`, \`marched\` the march of its cast: its fresh texel written where the screen hit; otherwise the
  *  ray missed, returned as its pending entry. */
 fn traceScreenEnd(begun:ReflectionScreenTexel,marched:ScreenHit,g:vec2u)->ReflectionMissed{
- let b=reflectionScreenEnd(begun.own.P,begun.own.topN,begun.stored.ray,begun.aimed,marched,g);
+ let b=reflectionScreenEnd(begun.own.P,begun.own.topN,begun.stored.ray,begun.stored.cone,begun.aimed,marched,g);
  ${statistics ? 'countScreen(b.hit);countScreenEnded(begun,marched,b.hit,g);' : ''}
  if(b.hit){
   textureStore(traceOut,vec2i(g),freshPack(b.radiance,b.distance));
@@ -460,20 +460,7 @@ export const reflectionTraceShader = (
       LOBES_DECODE_WGSL,
       REFLECTION_LAYER_WGSL,
       reflectionLightViewWgsl(REFLECTION_GROUP),
-      reflectionStagesWgsl(
-        REFLECTION_GROUP,
-        hardware
-          ? reflectionSceneTraceHardwareWgsl(
-              light,
-              programs,
-              lit === 'finish' ? REFLECTION_INDIRECT_BINDINGS : REFLECTION_HIT_BINDINGS,
-              lit !== 'none',
-            )
-          : reflectionSceneTraceWgsl(light, filterableMip),
-        hardware,
-        lanes,
-        statistics,
-      ),
+      traceStagesWgsl(statistics, hardware, lanes, light, programs, lit, filterableMip),
       REFLECTION_LOBE_RAYS_WGSL,
       REFLECTION_SURFACES_WGSL,
       REFLECTION_STORED_RAY_WGSL,
@@ -484,28 +471,47 @@ export const reflectionTraceShader = (
       REFLECTION_RESOLVE_WGSL,
       REFLECTION_TEMPORAL_WGSL,
       REFLECTION_BILATERAL_WGSL,
+      // The last filter reads the hit lighting's words only where the module lights its hits.
+      ...(hardware && lit !== 'none' ? [BILATERAL_HIT_NOISY_LIT] : []),
       REFLECTION_CLASSIFY_WGSL,
+      // The marks of the empty tiles the grid's classification keeps, in place of the closures' none.
+      REFLECTION_EMPTY_TILES_WGSL,
       ...(statistics ? [reflectionCensusWgsl(B.census)] : []),
-      listWgsl({
-        name: 'pendingOut',
-        group: 0,
-        binding: B.pendingOut,
-        entry: 'vec2u',
-        append: true,
-      }),
-      listWgsl({
-        name: 'refinedOut',
-        group: 0,
-        binding: B.refinedOut,
-        entry: 'vec2u',
-        append: true,
-      }),
-      listWgsl({
-        name: 'pendingIn',
-        group: 0,
-        binding: B.pendingIn,
-        entry: 'vec2u',
-        append: false,
-      }),
+      ...traceListsWgsl(),
     ],
   )
+
+/** The trace's stages (`reflectionStagesWgsl`) over the scene's answer to the rays the screen
+ *  left: through the scene's triangles where `hardware` — the hit read back where `lit` finishes
+ *  the hit lighting, kept for it where it lights the hits —, else through the field. */
+const traceStagesWgsl = (
+  statistics: boolean,
+  hardware: boolean,
+  lanes: MarchLanes,
+  light: LightAtlasFormat,
+  programs: SceneMaskPrograms,
+  lit: HitLitMode,
+  filterableMip: boolean,
+) =>
+  reflectionStagesWgsl(
+    REFLECTION_GROUP,
+    hardware
+      ? reflectionSceneTraceHardwareWgsl(
+          light,
+          programs,
+          lit === 'finish' ? REFLECTION_INDIRECT_BINDINGS : REFLECTION_HIT_BINDINGS,
+          lit !== 'none',
+        )
+      : reflectionSceneTraceWgsl(light, filterableMip),
+    hardware,
+    lanes,
+    statistics,
+  )
+
+/** The lists the trace appends its rays to and reads them back from: the rays still pending, those
+ *  refined, and the pending ones read. */
+const traceListsWgsl = () => [
+  listWgsl({ name: 'pendingOut', group: 0, binding: B.pendingOut, entry: 'vec2u', append: true }),
+  listWgsl({ name: 'refinedOut', group: 0, binding: B.refinedOut, entry: 'vec2u', append: true }),
+  listWgsl({ name: 'pendingIn', group: 0, binding: B.pendingIn, entry: 'vec2u', append: false }),
+]

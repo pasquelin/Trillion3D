@@ -7,6 +7,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { quadBackend } from '../backend/testScenes.fixture.ts'
 import type { Engine } from '../../session/engine/types.ts'
+import { clearVolumeView } from '../../gpu/core/standIns.ts'
 
 test('a backend closed while it prepares stops there, and leaves nothing on the device', async () => {
   installGpuGlobals()
@@ -27,6 +28,32 @@ test('a backend closed while it prepares stops there, and leaves nothing on the 
   )
   assert.ok(!phases.includes('webgpu-prepare-failed'), 'cancelled, not failed')
   assert.ok(!phases.includes('material-pipeline-failed'))
+  fixture.geometry.dispose()
+  fixture.material.dispose()
+})
+
+// The device's tenure is let go once the preparation stopped and the session was torn down, never
+// at the close: a stand-in the preparation still asks after it (`deviceTenure.ts`) is made in the
+// tenure the session holds, which its end destroys — let go at the close, it began a tenure nobody
+// holds, and its texture outlived the session on the device.
+test('a stand-in asked while a closed backend still prepares is destroyed with it', async () => {
+  installGpuGlobals()
+  const { device, textures, destroyed } = fakeDevice(BACKEND)
+  let closing: ReturnType<Engine['dispose']> | undefined
+  const { fixture, backend } = quadBackend(device, {
+    preparationStep: (step) => {
+      if (step !== 'textures') return
+      closing = backend.dispose()
+      clearVolumeView(device)
+    },
+  })
+  await assert.rejects(backend.prepare(), { name: 'AbortError' })
+  await closing
+  assert.deepEqual(
+    textures.filter((texture) => !destroyed.includes(texture)).map((texture) => texture.label),
+    [],
+    'nothing left on the device',
+  )
   fixture.geometry.dispose()
   fixture.material.dispose()
 })

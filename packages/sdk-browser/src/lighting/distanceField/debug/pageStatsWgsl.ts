@@ -3,7 +3,7 @@
  * the statistics' words (group 1).
  *
  *   stats    array<atomic<u32>>   0 the pages of the clipmaps in use, 1 those of them holding no surface, 2 the pages composited this image, 3 the free pages
- *   control  array<u32>           the field's control words (`CONTROL`): the free list's allocator, then the counters of each clipmap rank
+ *   control  array<u32>           the field's control words (`CONTROL`): the free list's allocator, the counts of a pass's lists, the pages composited this image
  */
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'

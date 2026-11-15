@@ -5,7 +5,13 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { TRANSLUCENCY_WGSL } from './translucencyWgsl.ts'
-import { DITHER_WGSL, sceneColorWgsl } from './colorSpaceWgsl.ts'
+import {
+  codeStepOf,
+  DITHER_INTO_FLOAT_WGSL,
+  DITHER_WGSL,
+  ditherIntoFloat,
+  sceneColorWgsl,
+} from './colorSpaceWgsl.ts'
 import { close, type Vec } from './taaBuiltins.fixture.ts'
 
 test('the temporal passes read how much of the colour the translucency makes, from the composed colour and the layers', () => {
@@ -137,5 +143,82 @@ test('the dither of a float target makes its rounding toward zero average to the
         `channel ${c} of ${colour}: ${means[c]} against ${value}`,
       )
     })
+  }
+})
+
+// A normalised target rounds to the nearest of its codes, `1/(2^bits − 1)` apart: the dither moves
+// the value by its step times the draw less a half, so the rounding averages to the value. The draws
+// are the 2^16 equal shares of [0, 1): a step of `2^-bits` in place of the codes' distance would miss a
+// value a quarter of the way between two codes by a quarter of a thousandth of a step, sixteen times
+// the shares' resolution.
+test('the dither of a normalised target makes its rounding to the nearest code average to the value', () => {
+  const { ditherUnorm } = shaderRun<{
+    ditherUnorm: (colour: Vec, draw: number, step: number) => Vec
+  }>(wgslProgram('', [DITHER_WGSL]), ['ditherUnorm'], {})
+  const draws = 2 ** 16
+  for (const [format, bits] of [
+    ['rgb10a2unorm', 10],
+    ['rgba8unorm', 8],
+  ] as const) {
+    const codes = 2 ** bits - 1
+    const step = codeStepOf(format)
+    // Three values a quarter, a half and three quarters of the way between two codes, low, mid, high.
+    const colour = [3.25, Math.floor(codes / 2) + 0.5, codes - 4.25].map((code) => code / codes)
+    const means = [0, 0, 0]
+    for (let i = 0; i < draws; i++)
+      ditherUnorm(colour, (i + 0.5) / draws, step).forEach((value, c) => {
+        means[c] += Math.round(Math.min(Math.max(value, 0), 1) * codes) / codes / draws
+      })
+    colour.forEach((value, c) =>
+      assert.ok(
+        Math.abs(means[c] - value) <= step / draws,
+        `${format}, channel ${c}: ${means[c] * codes} codes against ${value * codes}`,
+      ),
+    )
+  }
+})
+
+/** `value` cut toward zero to a float of `m` mantissa bits. */
+const cutTo = (value: number, m: number) => {
+  const step = 2 ** (Math.floor(Math.log2(value)) - m)
+  return Math.floor(value / step) * step
+}
+
+// WGSL leaves the rounding of a conversion to a narrower float to the device: a colour rounded into
+// a float target is cut to the target's bits before its store, so every device stores the value it
+// is handed. The cut is the rounding toward zero the dither is made for: it still averages to the
+// value. The draws are the 1024 equal shares of [0, 1).
+test('a colour rounded into a float target is handed to it with the target’s bits alone, and averages to the value', () => {
+  for (const [format, bits] of [
+    ['rgba16float', [10, 10, 10]],
+    ['rg11b10ufloat', [6, 6, 5]],
+  ] as const) {
+    const text = `fn into(c:vec3f,e:f32)->vec3f{return ${ditherIntoFloat('c', 'e', format)};}`
+    const { into } = shaderRun<{
+      into: (colour: Vec, draw: number) => Vec
+    }>(wgslProgram(text, [DITHER_INTO_FLOAT_WGSL]), ['into'], {})
+    const draws = 1024
+    for (const colour of [
+      [0.3, 17.25, 3],
+      [0.001, 100.7, 0.51],
+    ]) {
+      const means = [0, 0, 0]
+      for (let i = 0; i < draws; i++)
+        into(colour, (i + 0.5) / draws).forEach((value, c) => {
+          assert.equal(
+            cutTo(value, bits[c]),
+            value,
+            `${format}, channel ${c}: ${value} is not stored as it is`,
+          )
+          means[c] += value / draws
+        })
+      colour.forEach((value, c) => {
+        const step = 2 ** (Math.floor(Math.log2(value)) - bits[c])
+        assert.ok(
+          Math.abs(means[c] - value) <= (step / draws) * 1.001,
+          `${format}, channel ${c} of ${colour}: ${means[c]} against ${value}`,
+        )
+      })
+    }
   }
 })

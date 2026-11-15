@@ -31,9 +31,10 @@ export interface HistoryFormats {
   readonly color: GPUTextureFormat
   /** The history's metadata: its validity in red, eight bits (the weights' sum, kept rounded up). */
   readonly validity: GPUTextureFormat
-  /** The render-resolution shading history (`rejectionWgsl.ts`): the colour in the perceptual space,
-   *  ten bits a channel, beside the reprojection edge in two bits; where the device stores no
-   *  packed format, half floats, whose ten bits of mantissa keep the same steps. */
+  /** The render-resolution shading history (`rejectionWgsl.ts`, `guideWgsl.ts`): the colour in the
+   *  perceptual space, ten bits a channel, beside the reprojection edge in two bits; where the device
+   *  stores no packed format, half floats, rounded to their own ten bits of mantissa — a step of at
+   *  most the value's 2^-10, finer than the ten-bit channel's below one. */
   readonly guide: GPUTextureFormat
   /** The anti-aliaser's target: its offset in red, its noise filtering in green, eight bits each. */
   readonly antiAlias: GPUTextureFormat

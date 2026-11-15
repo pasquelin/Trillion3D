@@ -58,6 +58,8 @@ import {
   vsmAtlasBinWgsl,
 } from './atlasBinWgsl.ts'
 import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
+import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 
 const LABEL = `${RENDER_LABEL}.atlas`
 /** The labels of the atlas's draws, sort and copy out in a view pass's first raster call and in its
@@ -210,34 +212,94 @@ function copyInPipes(device: GPUDevice, layout: VsmLayout) {
   return { copyGroup, copyIn }
 }
 
-/** The atlas's pipelines for `layout` on the shadow page group `pageLayout`, its cutouts and offsets the session's (`held`). */
+/** What the atlas's render pipelines are made of: the shadow page group (`pageLayout`, the device's one), the set's layout
+ *  and the session's graphs (`held`, the casters' cutouts and offsets), which the casters' text and the copy in's are made of. */
+interface AtlasSource {
+  pageLayout: GPUBindGroupLayout
+  layout: VsmLayout
+  held: GraphRasters
+}
+
+/** The atlas's layouts and render pipelines — the casters' group 1 and a pipeline a tier, the copy in's group and a pipeline a
+ *  layer —, made once a device and texts (the casters' and the copy in's, which key them): every atlas of a layout and of the
+ *  session's graphs binds the same ones, so a set made again finds them as they were asked or compiled, and what asks them
+ *  ahead of the frame that binds them (`atlasStages`) asks those. Each module is made from its generator, named at its call,
+ *  which the list of the engine's texts reads (`../../../../gpu/core/engineShaders.test.ts`). */
+const atlasPipes = oncePerDevice((device: GPUDevice) =>
+  preparedPipelines(
+    ({ pageLayout, layout, held }: AtlasSource) => {
+      const raster1 = device.createBindGroupLayout({
+        label: `${LABEL}.raster1`,
+        entries: [
+          computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
+          ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
+          ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
+          computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
+        ],
+      })
+      const rasterModule = device.createShaderModule({
+        label: `${LABEL}.raster`,
+        code: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
+      })
+      const rasterLayout = device.createPipelineLayout({ bindGroupLayouts: [pageLayout, raster1] })
+      const tiers = casterTiers(device, rasterModule, rasterLayout)
+      return { raster1, tiers, ...copyInPipes(device, layout) }
+    },
+    // Keyed by the two modules' texts, side by side: a key, never one shader.
+    ({ layout, held }) =>
+      [
+        vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
+        vsmAtlasCopyInWgsl(layout),
+      ].join('\n'),
+  ),
+)
+
+/** The atlas's pipelines of `device` for `layout` on the shadow page group `pageLayout`, its cutouts and offsets the session's
+ *  (`held`): the device's ones (`atlasPipes`). */
+const atlasPipesOf = (
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  held: GraphRasters,
+) => atlasPipes(device).of({ pageLayout, layout, held })
+
+/**
+ * The pipelines a classic frame's atlas binds over `layout` (`atlasCompiled`) — the copy in of each of its `layers`, the copy out,
+ * the second sort's three over `buckets` texture layers, the casters' of each of `tiers` —, the ones every atlas of that layout and
+ * of the session's graphs (`held`) binds: what the plan of a set asks of the device with the rest of its frame's pipelines, all at
+ * once, before a frame binds them (`../../vsm/frame/vsmPlan.ts`).
+ */
+export function atlasStages(
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  held: GraphRasters,
+  { layers, buckets, tiers }: { layers: number; buckets: number; tiers: readonly number[] },
+) {
+  const pipes = atlasPipesOf(device, layout, pageLayout, held)
+  return [
+    ...pipes.copyIn.slice(0, layers),
+    copyOutPipeOf(device, layout, layers).prepared,
+    ...sortPipesOf(device, buckets, layers).map((pipe) => pipe.prepared),
+    ...tiers.map((t) => pipes.tiers[t]),
+  ].filter((stage) => stage !== undefined)
+}
+
+/** The atlas for `layout` on the shadow page group `pageLayout`, its cutouts and offsets the session's (`held`): the device's
+ *  pipelines for them (`atlasPipesOf`), and the atlas's own sort, copy out and texture. */
 export function createAtlasRaster(
   device: GPUDevice,
   layout: VsmLayout,
   pageLayout: GPUBindGroupLayout,
   held: GraphRasters = NO_RASTERS,
 ): AtlasRaster {
-  const raster1 = device.createBindGroupLayout({
-    label: `${LABEL}.raster1`,
-    entries: [
-      computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
-      ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
-      ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
-      computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
-    ],
-  })
-  const rasterModule = device.createShaderModule({
-    label: `${LABEL}.raster`,
-    code: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
-  })
-  const rasterLayout = device.createPipelineLayout({ bindGroupLayouts: [pageLayout, raster1] })
-  const { copyGroup, copyIn } = copyInPipes(device, layout)
+  const { raster1, tiers, copyGroup, copyIn } = atlasPipesOf(device, layout, pageLayout, held)
   const atlas: AtlasRaster = {
     device,
     layout,
     raster1,
     copyGroup,
-    tiers: casterTiers(device, rasterModule, rasterLayout),
+    tiers,
     sort: new Map(),
     copyIn,
     copyOut: new Map(),
@@ -252,52 +314,58 @@ export function createAtlasRaster(
   return atlas
 }
 
-/** The copy out's pipe for `layers` layers, made the first time it is asked. */
+/** The copy out's pipe of `device` for `layout` and `layers` layers: the device's one for that text and those layers
+ *  (`vsmComputePipe`). */
+const copyOutPipeOf = (device: GPUDevice, layout: VsmLayout, layers: number) =>
+  vsmComputePipe(
+    device,
+    `${LABEL}.copyOut`,
+    vsmAtlasCopyOutWgsl(layout),
+    'vsmAtlasCopyOut',
+    [
+      [
+        computeBufferEntry(ATLAS_COPY_ATLAS_BINDING, 'read-only-storage'),
+        ...vsmBindGroupLayoutEntries(atlasCopySpecs('atomic'), COMPUTE),
+      ],
+      [computeTextureEntry(0, 'depth', '2d-array')],
+    ],
+    { ATLAS_LAYERS: layers },
+  )
+
+/** The copy out's pipe of `atlas` for `layers` layers (`copyOutPipeOf`), found once. */
 function copyOutPipe(atlas: AtlasRaster, layers: number) {
   let pipe = atlas.copyOut.get(layers)
-  if (!pipe) {
-    pipe = vsmComputePipe(
-      atlas.device,
-      `${LABEL}.copyOut`,
-      vsmAtlasCopyOutWgsl(atlas.layout),
-      'vsmAtlasCopyOut',
-      [
-        [
-          computeBufferEntry(ATLAS_COPY_ATLAS_BINDING, 'read-only-storage'),
-          ...vsmBindGroupLayoutEntries(atlasCopySpecs('atomic'), COMPUTE),
-        ],
-        [computeTextureEntry(0, 'depth', '2d-array')],
-      ],
-      { ATLAS_LAYERS: layers },
-    )
-    atlas.copyOut.set(layers, pipe)
-  }
+  if (!pipe) atlas.copyOut.set(layers, (pipe = copyOutPipeOf(atlas.device, atlas.layout, layers)))
   return pipe
 }
 
-/** The second sort's three pipes (count, offsets, scatter) for `buckets` texture layers of `layers` a page, made the first time they are asked. */
+/** The second sort's three pipes (count, offsets, scatter) of `device` for `buckets` texture layers of `layers` a page: the
+ *  device's ones for those counts (`vsmComputePipe`). */
+function sortPipesOf(device: GPUDevice, buckets: number, layers: number) {
+  const code = vsmAtlasBinWgsl()
+  const groups = [
+    [
+      computeBufferEntry(ATLAS_BIN_ATLAS_BINDING, 'read-only-storage'),
+      computeBufferEntry(1, 'read-only-storage'),
+      computeBufferEntry(2, 'read-only-storage'),
+      computeBufferEntry(3, 'storage'),
+      computeBufferEntry(4, 'storage'),
+      computeBufferEntry(5, 'storage'),
+    ],
+  ]
+  return [ATLAS_BIN_COUNT_ENTRY, ATLAS_BIN_OFFSETS_ENTRY, ATLAS_BIN_SCATTER_ENTRY].map((entry) =>
+    vsmComputePipe(device, `${LABEL}.${entry}`, code, entry, groups, {
+      ATLAS_BUCKETS: buckets,
+      ATLAS_LAYERS: layers,
+    }),
+  )
+}
+
+/** The second sort's pipes of `atlas` for `buckets` texture layers of `layers` a page (`sortPipesOf`), found once. */
 function sortPipes(atlas: AtlasRaster, buckets: number, layers: number) {
-  let pipes = atlas.sort.get(buckets * 4 + layers)
-  if (!pipes) {
-    const code = vsmAtlasBinWgsl()
-    const groups = [
-      [
-        computeBufferEntry(ATLAS_BIN_ATLAS_BINDING, 'read-only-storage'),
-        computeBufferEntry(1, 'read-only-storage'),
-        computeBufferEntry(2, 'read-only-storage'),
-        computeBufferEntry(3, 'storage'),
-        computeBufferEntry(4, 'storage'),
-        computeBufferEntry(5, 'storage'),
-      ],
-    ]
-    pipes = [ATLAS_BIN_COUNT_ENTRY, ATLAS_BIN_OFFSETS_ENTRY, ATLAS_BIN_SCATTER_ENTRY].map((entry) =>
-      vsmComputePipe(atlas.device, `${LABEL}.${entry}`, code, entry, groups, {
-        ATLAS_BUCKETS: buckets,
-        ATLAS_LAYERS: layers,
-      }),
-    )
-    atlas.sort.set(buckets * 4 + layers, pipes)
-  }
+  const key = buckets * 4 + layers
+  let pipes = atlas.sort.get(key)
+  if (!pipes) atlas.sort.set(key, (pipes = sortPipesOf(atlas.device, buckets, layers)))
   return pipes
 }
 
@@ -357,19 +425,26 @@ function atlasTexture(atlas: AtlasRaster, width: number, height: number, layers:
   })
 }
 
-/** What a frame of the atlas draws with: the plan (the tiles and the atlas's size), the atlas buffer, the maps there are and whether the static layer is kept. */
+/** What a frame of the atlas draws with: the plan (the tiles and the atlas's size), the atlas buffer the dense marking wrote — none while
+ *  its pipeline compiles: the frame asks the atlas's pipelines for its plan then (`beginAtlas`) —, the maps there are and whether the
+ *  static layer is kept. */
 export interface AtlasFrame {
-  plan: Pick<AtlasPlan, 'words' | 'width' | 'height' | 'pages' | 'left'>
-  buffer: GPUBuffer
+  plan: Pick<AtlasPlan, 'words' | 'width' | 'height' | 'pages' | 'leftCount'>
+  buffer: GPUBuffer | undefined
   mapCount: number
   cached: boolean
 }
+
+/** A frame of the atlas whose buffer the dense marking wrote. */
+type MarkedFrame = AtlasFrame & { buffer: GPUBuffer }
+
+const marked = (frame: AtlasFrame): frame is MarkedFrame => frame.buffer !== undefined
 
 /** What a frame of the atlas works with between the clear and copy in and the draws, held by the atlas (`passes`) and
  *  written again at each frame (`beginAtlas`), as the raster's own work is (`VsmRasterWork`). */
 export interface AtlasPasses {
   atlas: AtlasRaster
-  frame: AtlasFrame
+  frame: MarkedFrame
   /** The tiers the draws bind (`atlasTiers` of the frame's), every one compiled (`beginAtlas`). */
   tiers: readonly number[]
   /** The atlas's layers a page: 2 where the static layer is kept. */
@@ -450,8 +525,9 @@ function atlasCompiled(
 /**
  * The atlas cleared and filled from the pool, before the frame's view passes: each layer a render pass that clears its layer to zero and draws a triangle over each tile (the cached
  * depths copied in). Returns the passes' state for the draws of `tiers` and the copy out — the atlas's own object (`passes`), written again —, none
- * while a pipeline they bind still compiles (`atlasCompiled`): the frame draws every row the pool raster's way then, for no tile, and none is left out.
- * `buffers` are the raster's lists: the cull's `sorted` list and the `args` the second sort reads.
+ * while a pipeline they bind still compiles (`atlasCompiled`) or the dense marking wrote no buffer: the frame draws every row the pool raster's way then, for no tile, and none is left
+ * out. The pipelines are asked by the frame that plans the atlas before its marking ran, beside the marking's own compile: the first frame it runs draws into the atlas, where they
+ * were asked by that frame, a compile later. `buffers` are the raster's lists: the cull's `sorted` list and the `args` the second sort reads.
  */
 export function beginAtlas(
   encoder: GPUCommandEncoder,
@@ -466,7 +542,7 @@ export function beginAtlas(
   const layers = frame.cached ? 2 : 1
   const total = layers * frame.plan.pages
   const sort = sortBuffersFor(atlas, sorted.size, total)
-  if (!atlasCompiled(atlas, layers, sort.buckets, tiers)) return undefined
+  if (!atlasCompiled(atlas, layers, sort.buckets, tiers) || !marked(frame)) return undefined
   const passes = (atlas.passes ??= {
     ...{ atlas, frame, tiers, layers, sort, sorted, args },
     // Written below, as every field, at each frame.

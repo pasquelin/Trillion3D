@@ -14,7 +14,7 @@ import {
   tileOf,
   type Texel,
   TILE,
-  wrapped,
+  heldInTile,
 } from './rejectionNetwork.fixture.ts'
 import { GUARANTEED_WORKGROUP_BYTES } from '../../gpu/core/textureLimits.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -107,7 +107,7 @@ test('the box beside its plus, from one share, is the box and the box over the t
         [0, 1],
         [-1, 0],
         [1, 0],
-      ].map(([dx, dy]) => first[wrapped(row + r + dy) * TILE + wrapped(x + dx)])
+      ].map(([dx, dy]) => first[heldInTile(row + r + dy) * TILE + heldInTile(x + dx)])
     const channels = Array.from({ length: n }, (_, k) => k)
     around.plus.lo.forEach((lo, r) =>
       assert.deepEqual(

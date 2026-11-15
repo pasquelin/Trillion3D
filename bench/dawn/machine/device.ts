@@ -11,6 +11,7 @@ import { installWorkHooks } from '../passes/passWorkHooks.ts'
 import { installPipelineNames, splitComputePass } from '../passes/splitDispatch.ts'
 import { profiledAdapter } from '../report/profiles.ts'
 import { guardLayouts } from './layoutGuard.ts'
+import { countDeviceAnswers } from './deviceAnswers.ts'
 import { pipelineLabel } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import {
   TIMED_APART,
@@ -104,6 +105,8 @@ export function installGpu(profile: {
   }
   const timer = createPassTimer(quiet)
   const g = globals as unknown as Record<string, { prototype: Proto }>
+  // The answers the device owes, which a frame lets land before the next (`settleDevice`).
+  const answers = countDeviceAnswers(g)
   counted(g.GPUQueue.prototype, 'submit', (_args, queue) => {
     if (quietNow) return
     add('submits')
@@ -213,6 +216,8 @@ export function installGpu(profile: {
     held,
     timer,
     quiet,
+    /** The answers the device owes now: programs compiled aside, maps, work done. */
+    answers,
     /** This frame's counts, and the next frame's start from zero. */
     take(): Counts {
       const taken = zero()

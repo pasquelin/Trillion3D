@@ -5,6 +5,7 @@
 // same answers on every play.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Worker as Thread } from 'node:worker_threads'
+import { readCounter } from './fileFetch.ts'
 
 /** The workers alive on this thread. */
 const live = new Set<NodeWorker>()
@@ -38,7 +39,9 @@ export class NodeWorker extends EventTarget {
   constructor(url: URL | string) {
     super()
     const search = globalThis.location?.search ?? ''
-    this.#thread = new Thread(BOOT, { workerData: { url: String(url), search } })
+    // Its file reads count on this thread's counter (`fileFetch.ts`): a frame waits for them too.
+    const reads = readCounter()
+    this.#thread = new Thread(BOOT, { workerData: { url: String(url), search, reads } })
     live.add(this)
     this.#thread.on('exit', () => live.delete(this))
     this.#thread.on('message', (data) => {
@@ -84,7 +87,8 @@ export class NodeWorker extends EventTarget {
 }
 
 /** The messages that went both ways between this thread and its workers. */
-const messages = () => [...live].reduce((sum, worker) => sum + worker.posted + worker.heard, 0)
+export const workerMessages = () =>
+  [...live].reduce((sum, worker) => sum + worker.posted + worker.heard, 0)
 /** Their busy time so far, ms. */
 const busy = () => [...live].reduce((sum, worker) => sum + worker.busyMs, 0)
 /** The messages counted when the workers were last seen idle. */
@@ -97,20 +101,27 @@ const IDLE_SHARE = 0.05
 /**
  * Waits until every worker this thread started is idle — no message exchanged and under
  * `IDLE_SHARE` of the time busy over `quietMs` — or `maxMs` passed; at once when no message went
- * either way since they were last idle. Resolves to the time waited, ms.
+ * either way since they were last idle. Resolves to the time waited, ms. `whole`: a deterministic
+ * play's wait (#1598), which a worker still busy at `maxMs` ends by name (`BENCH_WORKERS`) rather
+ * than let it answer inside a frame on a slow play and before it on a fast one.
  */
-export async function settleWorkers(quietMs = 2, maxMs = 50) {
-  if (!live.size || messages() === settled) return 0
+export async function settleWorkers(quietMs = 2, maxMs = 50, whole = false) {
+  if (!live.size || workerMessages() === settled) return 0
   const start = performance.now()
-  let heard = messages(),
-    spent = busy()
+  let heard = workerMessages(),
+    spent = busy(),
+    idle = false
   while (performance.now() - start < maxMs) {
     await sleep(quietMs)
-    const [nowHeard, nowSpent] = [messages(), busy()]
-    if (nowHeard === heard && nowSpent - spent < IDLE_SHARE * quietMs) break
+    const [nowHeard, nowSpent] = [workerMessages(), busy()]
+    if ((idle = nowHeard === heard && nowSpent - spent < IDLE_SHARE * quietMs)) break
     ;[heard, spent] = [nowHeard, nowSpent]
   }
-  settled = messages()
+  if (whole && !idle)
+    throw new Error(
+      `BENCH_WORKERS: ${live.size} workers still busy ${(maxMs / 1000).toFixed(1)} s after the frame that asked them`,
+    )
+  settled = workerMessages()
   return performance.now() - start
 }
 

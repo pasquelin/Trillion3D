@@ -32,10 +32,11 @@ test('a caster that moved and stopped casts the shadow of a caster set there', a
     `the scene is drawn: ${JSON.stringify(read.drawn)}`,
   )
   assert.notDeepEqual(read.firstPose, read.midPose, 'the clip moved the lamp')
-  // On red: the pixels on the lamp and off it, the shadow mask's texels apart, and each world's pose and matrices as its
-  // view held.
+  // On red: the pixels on the lamp and off it, the shadow mask's texels apart, the mixer's mask against the other ways'
+  // (none apart: every moved lamp holds one shadow, the fresh lamp another), and each world's pose and matrices as its view
+  // held.
   const where = (way: 'mixer' | 'script' | 'jump') =>
-    `${JSON.stringify(read.against[way])} masks ${JSON.stringify(read.masks[way])} ${JSON.stringify({ [way]: read.atRead[way], fresh: read.atRead.fresh })}`
+    `${JSON.stringify(read.against[way])} masks ${JSON.stringify(read.masks[way])} moved ${JSON.stringify(read.movedMasks)} ${JSON.stringify({ [way]: read.atRead[way], fresh: read.atRead.fresh })}`
   assert.equal(read.against.mixer.differing, 0, `the mixer left no stale shadow: ${where('mixer')}`)
   assert.equal(
     read.against.script.differing,

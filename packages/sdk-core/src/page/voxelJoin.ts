@@ -11,6 +11,7 @@ import {
   VOXEL_PAGE_MAGIC,
   type VoxelPage,
 } from './voxelPage.ts'
+import { holdBricks } from './voxelReach.ts'
 
 /**
  * THE VOXEL LEVELS JOINED TO THE DAG THEY CONTINUE (`../contracts/voxel.ts`): a group's bricks
@@ -63,8 +64,10 @@ function addPage(join: VoxelJoin, voxels: VoxelPage, producer: Producer) {
 }
 
 /** The bricks of `group` as pages of `join`, in the file's order — near bricks together —,
- *  `VOXEL_PAGE_BRICKS` a page: their indices. */
+ *  `VOXEL_PAGE_BRICKS` a page: their indices. The joints' balls of `join`'s primitive hold the
+ *  bricks a joint carries (`holdBricks`). */
 function brickPages(file: VoxelFile, group: VoxelGroup, join: VoxelJoin, producer: Producer) {
+  holdBricks(join.primitive, file, group)
   const ids: number[] = []
   let voxel = group.firstVoxel
   for (let b = 0; b < group.bricks; b += VOXEL_PAGE_BRICKS) {

@@ -12,6 +12,8 @@ import {
 } from '../../materials/surface/surfaceBuffer.ts'
 import { RESPONSIVE_BYTES } from '../../blend/responsive.ts'
 import { programsResponsive } from './responsiveTarget.ts'
+import { programsMoved } from '../../blend/layerMotionHeld.ts'
+import { LAYER_MOTION_BYTES } from '../../blend/layerMotionWgsl.ts'
 import { waterBytes } from '../../blend/water/waterBytes.ts'
 import { backdropBytes } from '../../blend/transparent/transmission.ts'
 import { translucencyBytes } from '../../blend/translucency.ts'
@@ -107,6 +109,9 @@ export function frameTargetAllocation(rt: WebgpuPagesRuntime, size: FrameSize, a
     emissiveAoBytes(width, height, rt.vis.writesEmissiveAo) -
     emissiveAoBytes(width, height, true) +
     (programsResponsive(rt) ? width * height * RESPONSIVE_BYTES : 0) +
+    // The layers' motion target, while the temporal pass runs over layers that draw it, but at a size
+    // the budget refused a plan holding it (`programsMoved`, `dropLayerMotion`).
+    (programsMoved(rt, width, height) ? width * height * LAYER_MOTION_BYTES : 0) +
     additional +
     // frameTargetBytes already counts the 1×1 placeholder.
     SUBSURFACE_TARGET.bytes(width, height, wantsSubsurface(rt)) -

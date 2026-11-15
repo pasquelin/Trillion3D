@@ -45,8 +45,9 @@ impl Collider {
     }
 }
 
-/// The pages of the DAG `built`, whose clusters index the positions `pos` and the attributes
-/// `carried`, on `grid`: each cluster encoded, then the streaming pages, over the encoded bytes —
+/// The pages of the DAG `built`, whose clusters index the positions `pos` (`decoded`, as `grid`
+/// decodes them: `PageGrid::decoded`) and the attributes `carried`, on `grid`: each cluster
+/// encoded, then the streaming pages, over the encoded bytes —
 /// the cluster ranks are their fill order, and the hierarchy's leaves their group parts
 /// (`compiler/hierarchy.rs`); metres per object unit, by `object_units`, band them —,
 /// then the `collider` and the pages' bytes side by side.
@@ -59,7 +60,7 @@ impl Collider {
 /// every byte is the serial cook's, and the cook's error still comes first.
 pub(super) fn page_dag(
     (o, laps): (&Options, &mut crate::support::perf::Laps),
-    (built, pos, carried): (&DagBuild, &[f32], &[&encode::Attribute]),
+    (built, (pos, decoded), carried): (&DagBuild, (&[f32], &[f32]), &[&encode::Attribute]),
     (grid, root_pages, scale, collider): (PageGrid, usize, Option<f64>, Collider),
     encode_packed: EncodePage<'_>,
 ) -> Result<Paged> {
@@ -68,7 +69,7 @@ pub(super) fn page_dag(
     let origin = (built.grown.as_ref()).map_or(&[][..], |grown| grown.origin.as_slice());
     // One box per cluster, over the positions its page decodes to, for the hierarchy and the page
     // record alike: a vertex lands on the grid's cell, up to half a cell off where it was.
-    let clusters = crate::dag::bounds::culling_clusters(&grid.decoded(pos), dag);
+    let clusters = crate::dag::bounds::culling_clusters(decoded, dag);
     let encode = |slice: &[u32]| encode_packed(slice, pos, carried, origin, grid);
     let encoded = encode_clusters(o, (dag, &clusters), pos, &encode)?;
     laps.lap("encodeMs");

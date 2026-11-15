@@ -1,0 +1,93 @@
+// The reflections' last filter of one pixel (`bilateralTop`, run in JavaScript by `shaderRun`) on a field of neighbours the test
+// writes. The texels are told by the functions that read them (`texelRadiance`, …), the surface by the targets' readers.
+import assert from 'node:assert/strict'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
+
+export type Vec3 = [number, number, number]
+/** A history texel as the fake readers below tell it: its grey radiance, whether it holds, its luminance's second
+ *  moment, its count. */
+export type Texel = [number, number, number, number]
+
+export interface Field {
+  /** The pixel's own history, and every neighbour's. */
+  own: Texel
+  other: Texel
+  /** The roughness of the lobe the pixel traces, as it is traced, and the normal and the offset along the pixel's normal of every
+   *  neighbour. */
+  rough?: number
+  normal?: Vec3
+  lift?: number
+  /** The images a history holds (`ReflectionView.denoise.x`), the disocclusion frames (`spread.w`, the least a young history
+   *  is settled at; zero turns the young filter off), and the block of pixels a ray (one by default). */
+  frames?: number
+  disocclusion?: number
+  block?: number[]
+  /** One tap of the disc for every neighbour, instead of the ring round the pixel, and the texels the neighbours are read at. */
+  tap?: number[]
+  read?: number[][]
+  /** The hit's distance the pixel's resolved texel holds (20 m by default), and the texels the hit is read at. */
+  hit?: number
+  fresh?: number[][]
+}
+
+const COORD = [32, 16]
+/** The resolved pixels, the texels a hit's distance is read from. */
+const RESOLVED = {}
+/** What the pixel (32, 16), 10 m deep, facing the eye, reflects of the field `f` (its red). */
+export const filtered = (f: Field) => {
+  const run = shaderRun<{
+    bilateralTop: (coord: number[], own: object, held: Texel, layer: number) => number[]
+  }>(wgslModule(REFLECTION_BILATERAL_WGSL), ['bilateralTop'], {
+    reflectionView: {
+      denoise: [f.frames ?? 12, 1, 0.03, 10],
+      spread: [8, 8, 0, f.disocclusion ?? 2],
+      taps: [5, 4, 1024, 0],
+      reach: [0, 0, 0, 10000],
+      // A perspective whose pixel is a millimetre wide a metre away.
+      slab: [0.001, 0, 0, 1],
+      // No hit lighting: a true mirror's ray carries no noise of the image.
+      translucent: [0, 0, 0, 0],
+    },
+    reflectionDone: () => true,
+    reflectionBlock: () => f.block ?? [1, 1],
+    reflectionViewport: () => [64, 32],
+    surfaceLinearDepth: () => 10,
+    surfacePointAt: () => [0, 0, 10 + (f.lift ?? 0)],
+    surfaceNormalAt: () => [...(f.normal ?? [0, 0, 1]), 0],
+    bilateralIn: {},
+    temporalIn: RESOLVED,
+    freshHit: () => f.hit ?? 20,
+    textureLoad: (texture: object, at: number[]) =>
+      texture === RESOLVED ? (f.fresh?.push(at), [0, 0]) : (f.read?.push(at), f.other),
+    texelRadiance: (t: number[]) => [t[0], t[0], t[0]],
+    historyValid: (t: number[]) => t[1] > 0,
+    historyMoment: (t: number[]) => t[2],
+    historyCount: (t: number[]) => t[3],
+    reflectionDenoised: (c: number[]) => c,
+    reflectionLinear: (c: number[]) => c,
+    // Eight taps at 0.9 of the radius, round the pixel.
+    reflectionReuseSeed: () => [0, 0],
+    reflectionReuseTap: (k: number, taps: number) =>
+      f.tap ?? [0.9 * Math.cos((2 * Math.PI * k) / taps), 0.9 * Math.sin((2 * Math.PI * k) / taps)],
+  })
+  const own = {
+    P: [0, 0, 10],
+    N: [0, 0, 1],
+    V: [0, 0, 1],
+    rough: f.rough ?? 0.5,
+    top: f.rough ?? 0.5,
+  }
+  return run.bilateralTop(COORD, own, f.own, 0)[0]!
+}
+export const near = (a: number, b: number, what: string, tolerance = 1e-4) =>
+  assert.ok(Math.abs(a - b) < tolerance, `${what}: ${a} against ${b}`)
+
+/** A history of radiance `radiance`, its spread `spread`, `count` images held. */
+export const history = (radiance: number, spread: number, count: number): Texel => [
+  radiance,
+  1,
+  radiance * radiance + spread * spread,
+  count,
+]

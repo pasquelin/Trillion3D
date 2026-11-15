@@ -218,12 +218,17 @@ function followTree(r: Readiness) {
   r.shift = shift
 }
 
-/** Page `rank` of share `s` (`links`) resident or not, as its first placement's packed page reads
- *  it in `resident`: every placement of the share reads the same slots. */
+/** Page `rank` of share `s` (`links`) resident or not, and given up for good or not, as its first
+ *  placement's packed page reads it in `resident`: every placement of the share reads the same
+ *  slots. A share holds a state of its own for a page given up as for a resident one. */
 function set(r: Readiness, s: number, links: DagCutLinks, rank: number, resident: PageResidency) {
-  const value = !!resident.flag(links.pageBase + rank)
-  if (!value && !r.held[s]) return
-  if (!own(r, s, links).set(rank, value)) return
+  const at = links.pageBase + rank,
+    value = !!resident.flag(at),
+    refused = !!resident.refused?.(at)
+  if (!value && !refused && !r.held[s]) return
+  const state = own(r, s, links)
+  if (state.refuse(rank, refused)) r.dirty.mark(s)
+  if (!state.set(rank, value)) return
   r.dirty.mark(s)
   // The page joins or leaves the levels the descent reaches.
   const level = Math.min((links.depth?.[rank] ?? 0) + r.shift, r.levels.length - 1)

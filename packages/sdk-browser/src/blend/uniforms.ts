@@ -27,7 +27,8 @@ import { heterogeneousCameraOf } from '../lighting/heterogeneousVolumes/cameraMa
 import { holdoutOn } from '../frame/prepare/alphaHoldout.ts'
 
 /** Diagnostic bits that the WHOLE pass carries: they do not depend on the item. None for beauty
- *  and a view of the lit image, which the transparents light as beauty (`drawsLit`). */
+ *  and a view of the lit image, which the transparents light through the lit path (`drawsLit`), showing the
+ *  view's term where it asks one (`BlendView.lightView`). */
 const diagnosticBits = (diagnostic: DiagnosticMode) =>
   drawsLit(diagnostic)
     ? 0
@@ -40,8 +41,9 @@ const diagnosticBits = (diagnostic: DiagnosticMode) =>
  * Everything that belonged to an item — its matrix, its colour, its six maps — now lives in the
  * record the shader reads at the rank the vertex index carries (`items.ts`). What
  * remains here is only what changes from one image to the next and holds for every item at once:
- * the projection, the eye, this image's lamp tiles and the diagnostic view. No loop over items,
- * no allocation, a single buffer write.
+ * the projection, the eye, this image's lamp tiles, the diagnostic view and the view of the lit image
+ * the layers show a term of (`BlendView.lightView`). No loop over items, no allocation, a single buffer
+ * write.
  */
 export function writeBlendView(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { run, blendState } = rt,
@@ -68,6 +70,9 @@ export function writeBlendView(rt: WebgpuPagesRuntime, device: GPUDevice) {
   packed[VIEW.lightTiles] = tiles[1]
   packed[VIEW.lightTiles + 1] = tiles[2]
   writeViewFrame(rt, tiles)
+  // The view of the lit image the opaque surfaces are lit for (`setLightView`, set by the lit pass before the
+  // layers are drawn): every lit layer shows the same term (`litViewWgsl.ts`).
+  blendState.viewInts[VIEW.lightView] = rt.gpu.deferred?.lightView ?? 0
   device.queue.writeBuffer(
     buffer,
     0,

@@ -71,31 +71,53 @@ export type ForwardSettings = Pick<HairRasterSettings, 'numBinners' | 'numRaster
 const forwardGridWords = (tiles: number, numBinners: number) =>
   (FORWARD_LAYER.count * numBinners + 1) * tiles
 
+/** A layout written in place (`forwardLayout`'s `into`): the one an image writes, held from image to image. */
+export type HeldForwardLayout = {
+  -readonly [K in keyof ForwardLayout]: K extends 'binRes' | 'rasterRes' ? [number, number] : number
+}
+
+/** A layout of nothing yet, every field of its kind from its making: what `forwardLayout` writes into. */
+export const blankForwardLayout = (): HeldForwardLayout => ({
+  binRes: [0, 0],
+  rasterRes: [0, 0],
+  numBinners: 0,
+  numRasterizers: 0,
+  maxTiles: 0,
+  primWords: 0,
+  gridWords: 0,
+})
+
 /**
  * The layout of the forward raster for an image of `size`: the binners (1 to 256), the rasterizers (1 to 1024) and the lists of tiles
- * (1024 to 262144) the settings ask, the lists held to what one binding of `bindingBytes` holds of segments. None where a side of the image
- * is more than 2^16 tiles of 32 pixels wide (a tile's coordinates are two halves of a word).
+ * (1024 to 262144) the settings ask, the lists held to what one binding of `bindingBytes` holds of segments, written into `into` (a layout
+ * of its own by default) and handed back: an image that holds its record makes nothing, the bounds read by index rather than spread
+ * into a call. None where a side of the image is more than 2^16 tiles of 32 pixels wide (a tile's coordinates are two halves of a
+ * word), `into` then left as it stood.
  */
 export function forwardLayout(
   size: readonly [number, number],
   settings: ForwardSettings,
   bindingBytes: number,
+  into: HeldForwardLayout = blankForwardLayout(),
 ): ForwardLayout | undefined {
-  const binRes = [ceilDiv(size[0], FORWARD_BIN_TILE), ceilDiv(size[1], FORWARD_BIN_TILE)] as const
-  if (binRes[0] > 0xffff || binRes[1] > 0xffff || binRes[0] < 1 || binRes[1] < 1) return undefined
+  const binX = ceilDiv(size[0], FORWARD_BIN_TILE),
+    binY = ceilDiv(size[1], FORWARD_BIN_TILE)
+  if (binX > 0xffff || binY > 0xffff || binX < 1 || binY < 1) return undefined
+  const B = HAIR_RASTER_BOUNDS
   const fits = Math.floor(bindingBytes / (FORWARD_TILE_PRIMS * 4))
-  const maxTiles = Math.min(clampInt(settings.maxTiles, ...HAIR_RASTER_BOUNDS.maxTiles), fits)
+  const maxTiles = Math.min(clampInt(settings.maxTiles, B.maxTiles[0], B.maxTiles[1]), fits)
   if (maxTiles < 1) return undefined
-  const numBinners = clampInt(settings.numBinners, ...HAIR_RASTER_BOUNDS.numBinners)
-  return {
-    binRes,
-    rasterRes: [ceilDiv(size[0], FORWARD_RASTER_TILE), ceilDiv(size[1], FORWARD_RASTER_TILE)],
-    numBinners,
-    numRasterizers: clampInt(settings.numRasterizers, ...HAIR_RASTER_BOUNDS.numRasterizers),
-    maxTiles,
-    primWords: maxTiles * FORWARD_TILE_PRIMS,
-    gridWords: forwardGridWords(binRes[0] * binRes[1], numBinners),
-  }
+  const numBinners = clampInt(settings.numBinners, B.numBinners[0], B.numBinners[1])
+  into.binRes[0] = binX
+  into.binRes[1] = binY
+  into.rasterRes[0] = ceilDiv(size[0], FORWARD_RASTER_TILE)
+  into.rasterRes[1] = ceilDiv(size[1], FORWARD_RASTER_TILE)
+  into.numBinners = numBinners
+  into.numRasterizers = clampInt(settings.numRasterizers, B.numRasterizers[0], B.numRasterizers[1])
+  into.maxTiles = maxTiles
+  into.primWords = maxTiles * FORWARD_TILE_PRIMS
+  into.gridWords = forwardGridWords(binX * binY, numBinners)
+  return into
 }
 
 /** The control points the drawn instances make, the samples the forward raster lights. */

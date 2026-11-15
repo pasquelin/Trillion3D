@@ -8,7 +8,7 @@ import type { ScreenReflection } from './gpu.ts'
 import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
 import { heldProgramGroup, keptProgramGroup } from '../../gpu/bind/programGroups.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
-import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDeviceKey } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import {
   grantsTranslucentReflection,
@@ -86,7 +86,7 @@ interface ForwardScene {
 
 /** The resources a forward program binds in place of the radiance cache where it is not made, whose levels cover no point (the grid's zeroes): the cache's
  *  parameters, the levels' uniform, the cell table and the three maps in the formats the cache keeps them in (`light`). One for the device and format. */
-const noCache = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) => {
+const noCache = oncePerSharedDeviceKey((device: GPUDevice, light: LightAtlasFormat) => {
   const F = radianceCacheFormats(light)
   const uniform = GPUBufferUsage.UNIFORM
   return {

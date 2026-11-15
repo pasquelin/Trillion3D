@@ -140,11 +140,11 @@ impl<'a> Fields<'a> {
         String::from_utf8(self.bytes()?).ok()
     }
     /// `N` values, each read by `read`.
-    pub(crate) fn array<const N: usize, T: Copy + Default>(
+    pub(crate) fn array<const N: usize, T: Default>(
         &mut self,
         read: impl Fn(&mut Self) -> Option<T>,
     ) -> Option<[T; N]> {
-        let mut out = [T::default(); N];
+        let mut out: [T; N] = std::array::from_fn(|_| T::default());
         for value in &mut out {
             *value = read(self)?;
         }

@@ -28,8 +28,13 @@ export function interactiveSize(canvas: HTMLCanvasElement, options: MeasuredWorl
   return { width, height, pixelRatio }
 }
 
+/** The session's own options: a session that runs its own loop sized from the canvas's CSS box
+ *  and the display's ratio (`interactiveSize`), one its page leads as the host gave them. A copy
+ *  either way: the session writes what it measures into its options (`canvasFollower`) and reads
+ *  the host's for what the host set — the same object, the first size measured would read as the
+ *  host's and the canvas never be followed again. */
 export function interactiveOptions(canvas: HTMLCanvasElement, options: MeasuredWorldOptions) {
-  if (!explorerSwitch(options, 'interactive')) return options
+  if (!explorerSwitch(options, 'interactive')) return { ...options }
   if (!canvas.ownerDocument.defaultView)
     throw new EngineError('CANVAS_WINDOW_UNAVAILABLE', 'Interactive rendering requires a window')
   return { ...options, ...interactiveSize(canvas, options) }

@@ -122,7 +122,7 @@ struct VsmClipmapTexel{
  poolTexel:vec2u,
  depthLevelBias:f32,
  depthLevelInverse:f32,
- /** The texels of the sampled level the texel read spans on a side: 1 on its own level, 2^k on one k levels coarser. */
+ // The texels of the sampled level the texel read spans on a side: 1 on its own level, 2^k on one k levels coarser.
  span:f32,
 }
 fn vsmClipmapTexel(h:VsmHandle,page:VsmClipmapPage,mapUvAt:vec2f)->VsmClipmapTexel{

@@ -1,86 +1,19 @@
-// The reflections' last filter (`bilateralTop`, run in JavaScript by `shaderRun`) on a field of neighbours the test
-// writes: when it filters, how a neighbour is weighed by its plane, its normal and its luminance, and the heavier
-// tonemap its samples take while the pixel's history is new. The history's texels are told by the functions that
-// read them (`texelRadiance`, `historyValid`, …), the surface by the ones that read the targets.
+// The reflections' last filter (`bilateralTop`, run in JavaScript by `shaderRun`) on a field of neighbours the test writes: when it
+// filters, how a neighbour is weighed by its plane, its normal and its luminance, and the young history's law — its reach, taps, fade
+// and heavier tonemap. The texels are told by the functions that read them (`texelRadiance`, …), the surface by the targets' readers.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
+import { type Vec3, filtered, history, near } from './bilateralTop.fixture.ts'
 
-type Vec3 = [number, number, number]
-/** A history texel as the fake readers below tell it: its grey radiance, whether it holds, its luminance's second
- *  moment, its count. */
-type Texel = [number, number, number, number]
-
-interface Field {
-  /** The pixel's own history, and every neighbour's. */
-  own: Texel
-  other: Texel
-  /** The pixel's roughness, and the normal and the offset along the pixel's normal of every neighbour. */
-  rough?: number
-  normal?: Vec3
-  lift?: number
-  /** The images a history holds (`ReflectionView.denoise.x`), the disocclusion frames (`spread.w`). */
-  frames?: number
-  disocclusion?: number
-  /** One tap of the disc for every neighbour, instead of the ring round the pixel, and the texels the neighbours are read at. */
-  tap?: number[]
-  read?: number[][]
-}
-
-const COORD = [32, 16]
-const filtered = (f: Field) => {
-  const run = shaderRun<{
-    bilateralTop: (coord: number[], own: object, held: Texel, layer: number) => number[]
-  }>(wgslModule(REFLECTION_BILATERAL_WGSL), ['bilateralTop'], {
-    reflectionView: {
-      denoise: [f.frames ?? 12, 1, 0.03, 10],
-      spread: [8, 8, 0, f.disocclusion ?? 2],
-      taps: [5, 4, 1024, 0],
-      reach: [0, 0, 0, 10000],
-    },
-    reflectionDone: () => true,
-    reflectionViewport: () => [64, 32],
-    surfaceLinearDepth: () => 10,
-    surfacePointAt: () => [0, 0, 10 + (f.lift ?? 0)],
-    surfaceNormalAt: () => [...(f.normal ?? [0, 0, 1]), 0],
-    bilateralIn: {},
-    textureLoad: (_: object, at: number[]) => (f.read?.push(at), f.other),
-    texelRadiance: (t: number[]) => [t[0], t[0], t[0]],
-    historyValid: (t: number[]) => t[1] > 0,
-    historyMoment: (t: number[]) => t[2],
-    historyCount: (t: number[]) => t[3],
-    reflectionDenoised: (c: number[]) => c,
-    reflectionLinear: (c: number[]) => c,
-    // Eight taps at 0.9 of the radius, round the pixel.
-    reflectionReuseSeed: () => [0, 0],
-    reflectionReuseTap: (k: number, taps: number) =>
-      f.tap ?? [0.9 * Math.cos((2 * Math.PI * k) / taps), 0.9 * Math.sin((2 * Math.PI * k) / taps)],
-  })
-  const own = {
-    P: [0, 0, 10],
-    N: [0, 0, 1],
-    V: [0, 0, 1],
-    rough: f.rough ?? 0.5,
-    top: f.rough ?? 0.5,
-  }
-  return run.bilateralTop(COORD, own, f.own, 0)[0]
-}
-const near = (a: number, b: number, what: string, tolerance = 1e-4) =>
-  assert.ok(Math.abs(a - b) < tolerance, `${what}: ${a} against ${b}`)
-
-/** A history of radiance `radiance`, its spread `spread`, `count` images held. */
-const history = (radiance: number, spread: number, count: number): Texel => [
-  radiance,
-  1,
-  radiance * radiance + spread * spread,
-  count,
-]
-
-test('a converged, quiet pixel keeps its own history, and so does a mirror, whatever its spread', () => {
-  near(filtered({ own: history(0.5, 0, 12), other: history(2, 0, 12) }), 0.5, 'quiet')
+test('a converged, quiet pixel keeps its own history, reading nothing more, and so does a mirror, whatever its spread', () => {
+  const read: number[][] = []
+  const fresh: number[][] = []
+  near(filtered({ own: history(0.5, 0, 12), other: history(2, 0, 12), read, fresh }), 0.5, 'quiet')
+  assert.deepEqual([read, fresh], [[], []], 'no neighbour, no hit')
   near(
     filtered({ own: history(0.5, 0.9, 12), other: history(2, 0, 12), rough: 0.01 }),
     0.5,
@@ -154,11 +87,44 @@ test('a neighbour is the pixel plus the tap’s offset and a half, cut to a whol
   )
 })
 
-test('the neighbours read are the taps of the setting raised by the disocclusion and rounded by half: 4 to 8 at 0.4 is 5.6, six', () => {
-  const read: number[][] = []
-  // Two frames of disocclusion and 1.2 images held: a disocclusion of 0.4.
-  filtered({ own: history(0.5, 0, 1.2), other: history(2, 0, 12), read })
-  assert.equal(read.length, 6)
+test('the neighbours read are the setting’s, twice as many over the images plus one while young, never fewer: eight at none, six at half an image, four from one on', () => {
+  const read = (count: number) => {
+    const taps: number[][] = []
+    filtered({ own: history(0.5, 0, count), other: history(2, 0, 12), read: taps })
+    return taps.length
+  }
+  assert.deepEqual([read(0), read(0.5), read(1), read(3)], [8, 6, 4, 4])
+})
+
+test('a near mirror new to the screen is filtered over the young reach, though its lobe spans under a pixel: a roughness of 0.03, one image held, its hit 20 m on', () => {
+  // The material's 0.03 drawn toward a mirror as the rays are, 0.03 · 0.3² · (3 − 0.6): a lobe under an eighth of a pixel. Its law
+  // holds 2 + 10 · r / 0.05 images, its share young one less one over them: four neighbours 8 / √2 pixels round it, weighed whole by
+  // plane and normal, by the share for luminance and its square for a quiet pixel, in the tonemap c / (1 + share · c), turned back.
+  const rough = 0.03 * 0.3 ** 2 * (3 - 2 * 0.3)
+  const share = 1 - 1 / (2 + (10 * rough) / 0.05)
+  const [w, tonemap] = [share ** 3, (c: number) => c / (1 + share * c)]
+  const mean = (tonemap(0.5) + 4 * w * tonemap(2)) / (1 + 4 * w)
+  const value = filtered({ own: history(0.5, 0, 1), other: history(2, 0, 1), rough })
+  near(value, mean / (1 - share * mean), 'a pixel round it')
+})
+
+test('a true mirror, new or settled, and a settled pixel whose lobe spans under a pixel keep their own history bit for bit, reading no neighbour; a lobe narrower than a pixel at a unit depth reads no hit', () => {
+  // Roughness, images held, the hit's distance, the hits read: a mirror new and settled; a near mirror settled; a rough lobe settled
+  // whose ray met the scene 5 cm on, 0.05 · 0.12 / (0.001 · 10.05) = 0.6 pixel.
+  const cases: [number, number, number, number][] = [
+    [0, 0, 20, 0],
+    [0, 12, 20, 0],
+    [0.0065, 12, 20, 0],
+    [0.2, 12, 0.05, 1],
+  ]
+  for (const [rough, count, hit, reads] of cases) {
+    const read: number[][] = []
+    const fresh: number[][] = []
+    const own = history(0.3, 0.9, count)
+    const value = filtered({ own, other: history(2, 0, 12), rough, hit, read, fresh })
+    assert.equal(value, 0.3, `kept bit for bit: ${rough}, ${count} images`)
+    assert.deepEqual([read.length, fresh.length], [0, reads], `${rough}: neighbours and hits read`)
+  }
 })
 
 /** The pass's blend and shares (`bilateralBlended`, `bilateralShares`), the roughness's share of a ray standing as `1 − α`. */

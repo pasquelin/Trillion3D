@@ -5,30 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HIDDEN_RELEASE_MS, pageShown, watchPageLeave } from './pageLeave.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-
-/** A page whose visibility and leaving the test drives, its globals given back after `t`. */
-function fakePage(t: { after(fn: () => void): void }) {
-  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
-  const win = new EventTarget()
-  const g = globalThis as unknown as Record<string, unknown>
-  const names = ['document', 'addEventListener', 'removeEventListener'] as const
-  const saved = names.map((name) => [name, Object.getOwnPropertyDescriptor(g, name)] as const)
-  g.document = doc
-  g.addEventListener = win.addEventListener.bind(win)
-  g.removeEventListener = win.removeEventListener.bind(win)
-  t.after(() => {
-    for (const [name, descriptor] of saved)
-      if (descriptor) Object.defineProperty(g, name, descriptor)
-      else delete g[name]
-  })
-  const show = (state: string) => {
-    doc.visibilityState = state
-    doc.dispatchEvent(new Event('visibilitychange'))
-  }
-  const leave = (persisted: boolean) =>
-    win.dispatchEvent(Object.assign(new Event('pagehide'), { persisted }))
-  return { show, leave }
-}
+import { fakePage } from './fakePage.fixture.ts'
 
 /** A world whose leaving is said in `said`. */
 const sayingWorld = (said: string[]) => ({

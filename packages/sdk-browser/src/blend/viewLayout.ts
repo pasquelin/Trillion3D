@@ -30,7 +30,9 @@ import { lightStrengthWgsl } from '../lighting/direct/lightStrengthWgsl.ts'
  * exponent of the roughness a material takes from its vertex normal's change (`../materials/surface/pixelModel.ts`); `reduced` the
  * size the pass draws at over the image's, a side each: (1, 1) in every pass but those of the layers drawn into targets smaller than the
  * image (`translucencyScale.ts`), which set it between passes (`selectReduced`), the vertex stage measuring the pixels of the smaller target
- * and the fragment stage scaling its pixel back to the image's (`scenePosition`).
+ * and the fragment stage scaling its pixel back to the image's (`scenePosition`); `lightView` the view of the lit image the frame is lit for
+ * (`LIT_VIEW`, the opaque passes' `views.x`), zero the lit image itself, which every lit layer shows its own term of (`litViewWgsl.ts`), in the
+ * word the reduced pair leaves before the struct's last 16-byte boundary.
  */
 const BLEND_VIEW_FIELDS = [
   ['viewProj', 'mat4x4f'],
@@ -67,6 +69,7 @@ const BLEND_VIEW_FIELDS = [
   ['volumeCameraFactor', 'f32'],
   ['normalCurvature', 'vec3f'],
   ['reduced', 'vec2f'],
+  ['lightView', 'u32'],
 ] as const
 const LAYOUT = fieldLayout('BlendView', BLEND_VIEW_FIELDS)
 

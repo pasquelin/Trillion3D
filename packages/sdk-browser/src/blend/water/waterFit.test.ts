@@ -93,8 +93,9 @@ function grantsAt(sampled: number, sorts: boolean) {
   return `${[...granted].join()} ${objectShadowAtlasRead(device, sorts)}`
 }
 
-/** The rungs of the blends' grant ladder, their layers sorted or not: from WebGPU's sixteen to every feature granted, each limit where a
- *  set of grants begins — its tightest, where a reader of that set has the least room. */
+/** The rungs of the blends' grant ladder, their layers sorted or not: from WebGPU's sixteen to every feature granted
+ *  (`BLEND_SAMPLED_TEXTURES_ALL`), each limit where a set of grants begins — its tightest, where a reader of that set has
+ *  the least room. */
 const ladder = (sorts: boolean) =>
   Array.from({ length: BLEND_SAMPLED_TEXTURES_ALL - 15 }, (_, at) => 16 + at).filter(
     (sampled) => sampled === 16 || grantsAt(sampled, sorts) !== grantsAt(sampled - 1, sorts),

@@ -77,8 +77,21 @@ const drawnTargets = (drawn: DrawnTriangles): PageTarget[] =>
 /** A group link of the answer, null for none (`NONE`). */
 const link = (word: number) => (word === NONE ? null : word)
 
+/** How far a cut's deformation moves it, as the compiler measures a primitive's (`runtime::Reach`):
+ *  each joint's ball over what its pages decode, four doubles, each morph target's radius, then the
+ *  box of the vertices no joint moves (`still`), six doubles or none where every vertex has a
+ *  weight, which a cut of a skin always says; none for a cut that does not deform. */
+function readReach(head: Uint32Array, doubles: (count: number) => Float64Array) {
+  const joints = Array.from(doubles(head[HEADER.BALLS] * 4)),
+    targets = Array.from(doubles(head[HEADER.TARGETS])),
+    still = Array.from(doubles(head[HEADER.STILL]))
+  if (!joints.length && !targets.length) return undefined
+  return { joints, targets, ...(joints.length ? { still } : {}) }
+}
+
 /** The pages, groups and culling hierarchy of the cut `answer` holds (`geometry-rust/src/wasm.rs`),
- *  each page's index and geometry bytes views on `answer`, beside their digests. */
+ *  each page's index and geometry bytes views on `answer`, beside their digests, and the reach of
+ *  its deformation. */
 async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
   const head = new Uint32Array(answer, 0, CUT_HEADER_WORDS)
   if (head[HEADER.VERSION] !== CUT_VERSION) throw new Error('RUNTIME_CUT_VERSION')
@@ -112,18 +125,26 @@ async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
   const parents = head[HEADER.PARENTS]
     ? doubles(head[HEADER.PARENTS] * CUT_PARENT_FLOATS).slice()
     : undefined
+  const deformation = readReach(head, doubles)
   const vertices = head[HEADER.COVER_VERTICES]
   const roots = vertices
     ? readRoots(doubles(CUT_COVER_FLOATS), words, floats, [vertices, head[HEADER.COVER_CORNERS]])
     : undefined
   const pages = readPages(answer, pageCount, { pageWords, pageFloats, corners, geometryAt })
   const groups = readGroups(groupCount, { groupWords, groupFloats, lists })
+  // The weights its skin named on joints the skin does not have, left out (`leave_unknown_joints`).
+  const unknown = head[HEADER.UNKNOWN_JOINT]
+  const unknownJoints = unknown
+    ? { joint: unknown - 1, weights: head[HEADER.UNKNOWN_WEIGHTS] }
+    : undefined
   return {
     pages: await Promise.all(pages),
     groups,
     culling: { stride: CULLING_STRIDE, count: nodes, nodes: Array.from(culling) },
     ...(parents && { parents }),
+    ...(deformation && { deformation }),
     ...(roots && { roots }),
+    ...(unknownJoints && { unknownJoints }),
   }
 }
 
@@ -207,7 +228,7 @@ function readGroups(
   })
 }
 
-/** The roots a level cut keeps (`geometry-rust/src/wasm.rs`, section 11), copied out of the
+/** The roots a level cut keeps (`geometry-rust/src/wasm.rs`, section 12), copied out of the
  *  answer: their error and ball (`head`), then the columns `words` and `floats` read next. */
 function readRoots(
   head: Float64Array,
@@ -270,6 +291,7 @@ export async function cutDrawnTriangles(
       if (module.runtime_cut(request, flags, meta) !== 0) refused(read())
       return takeHeld(module, [read()[0]])[0]
     },
+    drawn.deformation?.skinJoints,
   )
   return readCut(answer)
 }

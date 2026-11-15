@@ -12,6 +12,12 @@ import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 export type SdkWasm = {
   memory: WebAssembly.Memory
   math_contract(): number
+  /** The layout of the run-time cut's answer it writes (`CUT_VERSION`), the words of the request
+   *  block it reads (`REQUEST_WORDS`) and the geometry page format it checks: checked with its
+   *  compute contract when the engine is made (`../geometry/decode/batchState.ts`, `contracted`). */
+  cut_version(): number
+  request_words(): number
+  page_version(): number
   math_simd(): number
   arena_alloc(bytes: number): number
   arena_free(offset: number, bytes: number): void

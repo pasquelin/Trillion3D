@@ -33,7 +33,11 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *  - `temporal`, the reflections' turn (`x`: the image's rank in the samples' sequence, advanced
  *    every image, `stageReflectionImage`; `y`: the frame index modulo eight, which dithers the noise of the hits, the
  *    resolve's discs, the history's clamp and the march's step; `z`: the frame index itself, which turns the pixel a block of
- *    pixels traces its ray from, `reflectionJitter`, whatever the period of the ray directions; `w` unused);
+ *    pixels traces its ray from, `reflectionJitter`, whatever the period of the ray directions; `w`, the velocity stage's words, a
+ *    bit each: one where the image is still (`imageStill`), which spares the accumulation its reading of a mirror's neighbours,
+ *    `reflectionImageStill`; two where nothing in it moves by itself (`imageMovers`, `reflectionNoMovers`); four where no see-through
+ *    surface does (`layerMovers`, `reflectionFrontStill`); eight where the layers' motion the last image drew is their own at this
+ *    image's pixels (`layersOwnMotion`, `frontStillAt`));
  *  - `grid`, the grid's extent over the drawn size (`xy`, `gridExtent`, `grids.ts`), the blocks of pixels a texel
  *    traces one ray of, across (`z`) and down (`w`, the level's row: the same unless the checkerboard);
  *  - `scene`, what a ray may spend (`../../../../sdk-core/src/contracts/reflectionOptions.ts`): the iterations of
@@ -61,13 +65,20 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *  - `firstPerson`, the sphere that holds the stand-ins of the first-person objects (`firstPersonBounds.ts`): its centre in the world (`xyz`) and its
  *    radius (`w`), none when it is 0; `firstPersonMinimum`, the metres at least a ray the screen missed is handed to the scene trace at when it meets that
  *    sphere (`reflectionClipFirstPerson`, `firstPerson.ts`); `fieldReach`, the metres from the eye along an axis within which the scene trace answers for a surface the fields hold (`reflectionSceneAnswers`, `seen.ts`), none when it is 0;
+ *    `fieldVoxel`, the half voxel of the global field's finest clipmap in metres, and `fieldSlope`, the half voxel of the clipmap that holds a point at
+ *    most, per metre of its distance from the eye (`fieldBandOf`): the band over a surface in which the field holds the surface and what stands on it as one,
+ *    which the meshes' fields stage traces a ray through for a hit (`reflectionFieldBand`, `trace/meshesWgsl.ts`), and the voxel a screen hit's footprint is
+ *    weighed against before the field takes it (`reflectionSceneAnswers`, `seen.ts`), none when both are 0;
  *  - `cache`, for the rough reflections that read the radiance cache (`cacheLimits`, `cacheReads`, `radianceCache/wgsl.ts`): the roughness it is read from (`x`) and
  *    the one the rays are shortest at (`y`), the width of the noise added to a roughness (`z`), the scale of the sphere a probe is read through (`w`);
  *    `cacheTrace`: the metres a ray goes at the first roughness (`x`) and at the second (`y`), and whether the probes are drawn stochastically (`z`);
  *  - `translucent`, what the forward programs reflect of the scene (`translucentWgsl.ts`): the quality of the march of the last lit image (`x`, 0: none) and whether they
  *    read the radiance cache (`y`, one or zero), the hit lighting's switches (`z`) and its mode (`w`, `hitLighting/constants.ts`);
  *  - `jitter`, the device offset the temporal anti-aliasing shifts `viewProj` by (`xy`) and the one it shifted
- *    `radianceViewProj` by (`zw`): what the surfaces' vectors, drawn without it, are compared after.
+ *    `radianceViewProj` by (`zw`): what the surfaces' vectors, drawn without it, are compared after;
+ *  - `radianceInverse`, the inverse of `radianceViewProj` (zero where it has none): its third column the last image's eye as a
+ *    homogeneous point, the one every ray of the last view leaves from — a direction, its `w` zero, under an orthographic projection —,
+ *    which the accumulation measures the depth the last image saw a mirror's plane at by (`temporalMirrorDepth`).
  */
 const LAYOUT = fieldLayout('ReflectionView', [
   ['viewProj', 'mat4x4f'],
@@ -96,9 +107,12 @@ const LAYOUT = fieldLayout('ReflectionView', [
   ['firstPerson', 'vec4f'],
   ['firstPersonMinimum', 'f32'],
   ['fieldReach', 'f32'],
+  ['fieldVoxel', 'f32'],
+  ['fieldSlope', 'f32'],
   ['cache', 'vec4f'],
   ['cacheTrace', 'vec4f'],
   ['translucent', 'vec4u'],
+  ['radianceInverse', 'mat4x4f'],
 ] as const)
 
 /** Each field's first word in the view. */

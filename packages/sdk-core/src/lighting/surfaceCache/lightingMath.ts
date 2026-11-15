@@ -48,19 +48,28 @@ export const updateFrameFrozen = (settings: SurfaceCacheSettings) =>
 /** The tiles each update lights in an image of a `side` atlas, under `settings`: the size the lists are made at, which a
  *  frozen cache keeps (its updates light none, `litTiles`). */
 export const updateTilesOf = (settings: SurfaceCacheSettings, side: number) => ({
-  direct: updateTiles(
+  direct: directUpdateTiles(settings, side),
+  indirect: indirectUpdateTiles(settings, side),
+})
+
+/** The tiles each update of the direct light lights (`updateTilesOf`'s `direct`), a number alone: what the lighting's shape,
+ *  written in place at each image, reads, no record made. */
+export const directUpdateTiles = (settings: SurfaceCacheSettings, side: number) =>
+  updateTiles(
     side,
     settings.surfaceCacheDirectLightingUpdateFactor,
     settings.surfaceCacheLightingUpdateSpeed,
     settings.surfaceCacheLightingForceFullUpdate,
-  ),
-  indirect: updateTiles(
+  )
+
+/** The tiles each update of the radiosity lights (`updateTilesOf`'s `indirect`), a number alone. */
+export const indirectUpdateTiles = (settings: SurfaceCacheSettings, side: number) =>
+  updateTiles(
     side,
     settings.surfaceCacheRadiosityUpdateFactor,
     settings.surfaceCacheLightingUpdateSpeed,
     settings.surfaceCacheLightingForceFullUpdate,
-  ),
-})
+  )
 
 /** The tiles an update that is made for `tiles` lights in an image: none while the cache is frozen. */
 export const litTiles = (settings: SurfaceCacheSettings, tiles: number) =>

@@ -7,7 +7,7 @@ import type { Velocity } from '../../post/taa/velocity.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { layersApart } from '../../blend/translucency.ts'
-import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
+import { frameStart } from '../scheduling.ts'
 import { noiseFrame } from './noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { frameRecord } from '../frameRecord.ts'
@@ -92,7 +92,9 @@ export function readResolveFrame(
   frame.render = gpu.targetSize
   frame.depth = gpu.depthView!
   frame.session = rt.context
-  frame.now = cpuNow()
+  // The tick's time, as the image's clocks take it: the interval its motion blur scales by is the
+  // display's between two images, wherever their frames were drawn.
+  frame.now = frameStart()
   resolveCamera.projection = cam.projection
   resolveCamera.perspective = cam.perspective !== 0
   resolveCamera.near = cam.near

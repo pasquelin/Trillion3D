@@ -10,21 +10,30 @@
 //!    by `OVERSHOOT` triangles (`dag::find_cut`), and the cut's clusters are merged: their
 //!    vertices equal in every float are one vertex, their triangles one region, their areas
 //!    summed. Every edge of the region is shared with another cluster of the cut or is the
-//!    mesh's own border, so no position of it is locked.
+//!    mesh's own border; of that border, the positions a cut made of the source — where a
+//!    neighbouring source meets it, the far field's tiles side by side (`dag::cut_border`, read on
+//!    its level 0) — are locked, as every level of its DAG keeps them: a border each source
+//!    simplified apart opened a crack between them, the sky seen through it.
 //! 3. The region is simplified (`Region::solve_to`), its attributes weighed as a group's are
 //!    (`dag::attributes::group_weighted`) and every rule of the build kept (`SolveRules`): the
 //!    collapses go on past the triangles until one costs the error, and stop at `LIMIT` triangles,
-//!    or at the triangles the cut asks when they are fewer.
+//!    or at the triangles the cut asks when they are fewer — never under those that hold the
+//!    border a cut made (`HeldCut::triangles`), whose positions it holds drawn as a group's solve
+//!    does (`HeldCut::of`). A solve that moved one of them, or left it drawn by none of its
+//!    triangles while it drew what they joined it to (`HeldCut::holds`), is not taken: the region
+//!    stays as the DAG's cut made it, which holds that border, as each neighbour's does.
 //! 4. What remains is the fallback: its vertices compacted, each carrying every attribute the
 //!    source carries, those the simplifier weighs as it solved them.
 use super::Geometry;
 use crate::dag::attributes::{group_weighted, key, row_offset};
-use crate::dag::{clusters_area, find_cut, relative_size, DagAttributes, DagCluster, DagGroup};
-use crate::simplify::region::Region;
-use crate::simplify::{compact_region, push_vertex, SolveRules};
+use crate::dag::{clusters_area, cut_border, find_cut, relative_size, HeldCut};
+use crate::dag::{DagAttributes, DagCluster, DagGroup};
+use crate::simplify::region::{Region, SolvedRegion};
+use crate::simplify::{self, compact_region, push_vertex, SolveRules};
 use crate::Result;
 use trillion3d_math::geometry::aabb::aabb_of_f32;
 use trillion3d_math::vector::vec3::point_checked_f32;
+use trillion3d_page_codec::edges::position_key;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::hash::{word_map, WordMap};
 
@@ -37,7 +46,7 @@ const AT_LEAST: usize = 64;
 /// The triangles the cut goes on past the target by (`dag::find_cut`).
 const OVERSHOOT: usize = 4096;
 /// The triangles a fallback's simplification stops at whatever its error, the lesser of this and
-/// the triangles it aims at.
+/// the triangles it aims at, at least those that hold the border a cut made.
 const LIMIT: usize = 256;
 
 /// The fallback of the source whose clusters are `dag`, made by `groups`, over `pos` and the
@@ -68,24 +77,49 @@ pub(super) fn of(
 
     let weighted = DagAttributes { carried }.weighted();
     let weighted = group_weighted(&weighted, &welded, rules);
-    let region = Region::of(pos, &weighted, &|_| false, &welded, area, rules)?;
-    let solved = region.solve_to((triangles, error), triangles.min(LIMIT));
+    // The border of the source's own level 0, as every level of its DAG keeps it.
+    let source: Vec<u32> = level0().flat_map(|c| c.indices.iter().copied()).collect();
+    let border = cut_border(pos, &source, (&[], None));
+    let locked = |v: u32| border.contains(&position_key(pos, v));
+    let mut region = Region::of(pos, &weighted, &locked, &welded, area, rules)?;
+    // Past the locks, the simplifier merges the border's positions to reach its limit: each source
+    // would thin the row it shares with its neighbour its own way, a crack between them.
+    let cut_held = HeldCut::of(&border, &mut region);
+    let limit = triangles.min(LIMIT).max(cut_held.triangles());
+    let solved = match region.solve_to((triangles, error), limit) {
+        solved if cut_held.holds(&solved) => solved,
+        _ => region.unsimplified(),
+    };
 
     let (positions, indices, used) = compact_region(&solved.positions, &solved.indices);
+    let attributes = carried_on(&solved, (&weighted, carried), &used);
+    Ok((positions, attributes, indices))
+}
+
+/// Each attribute of `carried` on the vertices `used` of the solve `solved`, in its region's
+/// numbering: one the simplifier weighs (`weighted`) as the solve left it, any other as the source
+/// carries it.
+fn carried_on(
+    solved: &SolvedRegion,
+    (weighted, carried): (&[simplify::Attribute], &[&Attribute]),
+    used: &[u32],
+) -> Vec<Attribute> {
     let stride = solved.stride();
-    let attributes = carried
-        .iter()
+    (carried.iter())
         .map(|&a| {
-            let row = row_offset(&weighted, a);
+            let row = row_offset(weighted, a);
             let mut values = Vec::with_capacity(used.len() * a.width);
-            for &local in &used {
+            for &local in used {
                 let local = local as usize;
                 match row {
                     Some(at) => {
                         let from = local * stride + at;
                         values.extend_from_slice(&solved.values[from..from + a.width]);
                     }
-                    None => push_vertex(&mut values, &a.values, a.width, region.remap[local]),
+                    None => {
+                        let source = solved.region.remap[local];
+                        push_vertex(&mut values, &a.values, a.width, source);
+                    }
                 }
             }
             Attribute {
@@ -94,6 +128,5 @@ pub(super) fn of(
                 values,
             }
         })
-        .collect();
-    Ok((positions, attributes, indices))
+        .collect()
 }

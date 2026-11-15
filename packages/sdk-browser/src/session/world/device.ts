@@ -3,6 +3,7 @@ import { log } from '../../diagnostic/events/log.ts'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
 import { webgpuLost } from '../../api/capability/capabilities.ts'
 import { later } from '../../frame/scheduling.ts'
+import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
@@ -44,6 +45,58 @@ function regrant(losses: number, message: string, wait: (ms: number) => Promise<
   return wait(waitMs)
 }
 
+/** What a world's device holds across its grants (`holdWorldDevice`): who hears a regrant, the
+ *  machine's grant and time, the world's disposal, the device and its tenure, the losses in a row,
+ *  and the grant asked last. */
+type HeldDevice = {
+  readonly regranted: (lostAt: number) => void
+  readonly probe: () => Promise<GPUDevice>
+  readonly clock: DeviceClock
+  readonly disposal: AbortController
+  gpuDevice: GPUDevice | undefined
+  losses: number
+  /** The device granted, or a session last opened on it; a loss soon after asked too much. */
+  since: number
+  /** The world holds the granted device's tenure across its sessions (`deviceTenure.ts`). */
+  tenure: (() => void) | undefined
+  pending: Promise<void>
+}
+
+/** Whether the world that holds `h` was disposed. */
+const disposed = (h: HeldDevice) => h.disposal.signal.aborted
+
+/** A device asked of the machine and held, its loss heard (`lost`). */
+function grant(h: HeldDevice): Promise<void> {
+  return h.probe().then((granted) => {
+    // A world disposed while its device was asked for keeps nothing it was granted.
+    if (disposed(h)) return granted.destroy()
+    h.gpuDevice = granted
+    h.tenure = holdDeviceTenure(granted)
+    h.since = h.clock.now()
+    void granted.lost.then((info) => {
+      if (disposed(h) || info.reason === 'destroyed' || h.gpuDevice !== granted) return
+      lost(h, granted, info.message)
+    })
+  })
+}
+
+/** `granted` lost for `message`: given back now (not once its objects are collected), the next
+ *  asked after its wait or none, the session told. */
+function lost(h: HeldDevice, granted: GPUDevice, message: string) {
+  const at = h.clock.now()
+  h.gpuDevice = undefined
+  h.tenure?.()
+  granted.destroy()
+  h.losses = at - h.since < STEADY_MS ? h.losses + 1 : 1
+  const wait = (ms: number) => h.clock.wait(ms, h.disposal.signal)
+  h.pending = regrant(h.losses, message, wait).then(() => grant(h))
+  // A refusal is the reopened session's to report, never an unhandled rejection.
+  h.pending.catch(() => {})
+  // After the session's own hearing of the loss (a reaction on `lost` registered after this
+  // one), which announces it: closed first, it would hear nothing.
+  later(() => disposed(h) || h.regranted(at), 0)
+}
+
 /**
  * The engine's WebGPU device, held while a world draws on it (`shareWorldDevice`, every world of
  * the page sharing it): every session of those worlds draws on it. A device
@@ -64,58 +117,39 @@ export function holdWorldDevice(
   probe: () => Promise<GPUDevice> = probeWorldDevice,
   clock: DeviceClock = MACHINE_CLOCK,
 ) {
-  // `since`: the device granted, or a session last opened on it; a loss soon after asked too much.
-  let gpuDevice: GPUDevice | undefined,
-    losses = 0,
-    since = 0
-  const disposal = new AbortController()
-  const disposed = () => disposal.signal.aborted
-  const grant = (): Promise<void> =>
-    probe().then((granted) => {
-      // A world disposed while its device was asked for keeps nothing it was granted.
-      if (disposed()) return granted.destroy()
-      gpuDevice = granted
-      since = clock.now()
-      void granted.lost.then((info) => {
-        if (disposed() || info.reason === 'destroyed' || gpuDevice !== granted) return
-        lost(granted, info.message)
-      })
-    })
-  /** `granted` lost for `message`: given back now (not once its objects are collected), the next
-   *  asked after its wait or none, the session told. */
-  const lost = (granted: GPUDevice, message: string) => {
-    const at = clock.now()
-    gpuDevice = undefined
-    granted.destroy()
-    losses = at - since < STEADY_MS ? losses + 1 : 1
-    pending = regrant(losses, message, (ms) => clock.wait(ms, disposal.signal)).then(grant)
-    // A refusal is the reopened session's to report, never an unhandled rejection.
-    pending.catch(() => {})
-    // After the session's own hearing of the loss (a reaction on `lost` registered after this
-    // one), which announces it: closed first, it would hear nothing.
-    later(() => disposed() || regranted(at), 0)
+  const h: HeldDevice = {
+    regranted,
+    probe,
+    clock,
+    disposal: new AbortController(),
+    gpuDevice: undefined,
+    losses: 0,
+    since: 0,
+    tenure: undefined,
+    pending: undefined as unknown as Promise<void>,
   }
-  let pending = grant()
+  h.pending = grant(h)
   // A refusal is the world's `ready` to report, never an unhandled rejection.
-  pending.catch(() => {})
+  h.pending.catch(() => {})
   return {
-    ready: pending,
+    ready: h.pending,
     /** The grant asked last: a session opens once it settles, never in a device's absence. */
     get pending() {
-      return pending
+      return h.pending
     },
     /** The device every session opens on, `undefined` while one is asked again. */
     get gpuDevice() {
-      return gpuDevice
+      return h.gpuDevice
     },
     /** A session opened on the device: a loss within `STEADY_MS` of it counts in a row. */
     opened() {
-      since = clock.now()
+      h.since = clock.now()
     },
     /** Gives the device back and stops a wait for the next; a grant pending, once it arrives. */
     dispose() {
-      disposal.abort(ABANDONED)
-      gpuDevice?.destroy()
+      h.disposal.abort(ABANDONED)
+      h.tenure?.()
+      h.gpuDevice?.destroy()
     },
   }
 }

@@ -4,6 +4,9 @@
 pixels taken aside from the view. A capture waits for what the world will draw first
 (`world.awaitPages()`): taken as the world opens, as a model loads or as a shape joins, it shows
 them, an empty scene its background; a world whose session cannot open is refused by name.
+A capture is the instant it is asked at: it draws images of the view alone, never a frame of the
+world — no step of its clock, its clips or its physics, none of its `onFrame` hooks —, so the frame
+after it is the one the world would have drawn without it.
 A graph material that joined is compiled before the capture draws it. `capture.graphNode(graph, pin)`
 previews one node of a material graph with no world ([node previews](material-graph/previews.md)).
 `capture.model(world, model, { width, height, direction })` is a compiled model's image taken in the

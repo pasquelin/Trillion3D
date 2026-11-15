@@ -24,6 +24,7 @@ export function start(
     pixelRatio = 1,
     config = { pixelRatio: 1 },
     holds = () => false,
+    drawing = true,
     reference,
   }: {
     width?: number
@@ -34,6 +35,8 @@ export function start(
     config?: Partial<MeasuredWorldOptions>
     /** Whether the engine holds the frame that began (`Engine.holdsFrame`). */
     holds?: () => boolean
+    /** Whether the session draws its frames (`SessionState.drawing`). */
+    drawing?: boolean
   } = {},
 ) {
   const view = {
@@ -47,12 +50,13 @@ export function start(
     canvas,
     options: { width, height, pixelRatio, reference },
     ownedControls: [],
-    state: { disposed: false },
+    state: { disposed: false, drawing },
     pendingFrame: async () => false,
     frameWaits: () => undefined,
     engine: {
       holdsFrame: holds,
       skipsFrame: () => false,
+      drawsApart: () => false,
     },
   }
   const invalidate = startInteractiveExplorer(
@@ -64,5 +68,5 @@ export function start(
       diagnose() {},
     },
   )
-  return { canvas, invalidate }
+  return { canvas, invalidate, runtime }
 }

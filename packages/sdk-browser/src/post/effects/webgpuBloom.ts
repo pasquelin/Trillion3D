@@ -1,62 +1,14 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
-import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { putVec4 } from '../../gpu/core/fieldLayout.ts'
-import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { BLOOM_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { fullscreenDraw } from '../filters/fullscreenDraw.ts'
+import type { PostFrame } from '../finish/finish.ts'
 import { createBloomPrograms } from './bloom/bloomPrograms.ts'
+import { createBloomComposite } from './bloom/bloomComposite.ts'
 import { convolutionArriving } from './bloom/convolution/convolutionPrograms.ts'
 import { createBloomSet, type BloomSet } from './bloom/bloomSet.ts'
 import { createBloomTargets, type BloomTargets } from './bloom/bloomTargets.ts'
-import { BLOOM_LOOK, BLOOM_LOOK_BYTES } from './bloom/bloomWgsl.ts'
 import { dirtLevel, dirtShows } from './bloom/dirtMask.ts'
 import type { ValuesOf } from './kindRules.ts'
 import { type FusedBlend, type WebgpuEffectKind } from './webgpuKinds.ts'
-
-type BloomPrograms = Awaited<ReturnType<typeof createBloomPrograms>>
-
-/** Writes a `vec4f` of the composite's uniform: the three numbers `rgb` and a 1 where `on`, else 0s. */
-function putLook(words: Float32Array, at: number, on: boolean, rgb: readonly number[]) {
-  putVec4(words, at, on ? rgb[0] : 0, on ? rgb[1] : 0, on ? rgb[2] : 0, on ? 1 : 0)
-}
-
-/** The composite of a glow into the image the next pass reads: the glow times the dirt the mask
- *  shows and the image times what the glow left it, as `blend` says, summed. Its groups over the image, the glow and the mask, the images the input
- *  alternates between each keeping theirs. */
-function createComposite(device: GPUDevice, programs: BloomPrograms) {
-  const draw = fullscreenDraw(BLOOM_PASS)
-  const look = uniformBlock(device, BLOOM_PASS, BLOOM_LOOK_BYTES)
-  const inputs = createWebgpuBindIdentity(4),
-    groups: GPUBindGroup[] = []
-  return (
-    encoder: GPUCommandEncoder,
-    input: GPUTextureView,
-    blend: FusedBlend,
-    output: GPUTextureView,
-  ) => {
-    const mask = blend.mask ?? programs.filters.empty
-    inputs.next[0] = input
-    inputs.next[1] = blend.glow
-    inputs.next[2] = mask
-    if (inputs.moved())
-      groups[inputs.slot] = device.createBindGroup({
-        layout: programs.compositeLayout,
-        entries: sequentialEntries([
-          input,
-          blend.glow,
-          programs.filters.clamped,
-          mask,
-          { buffer: look.buffer, size: BLOOM_LOOK_BYTES },
-        ]),
-      })
-    putLook(look.words.f, BLOOM_LOOK.at.keep, blend.keeps, blend.keep)
-    putLook(look.words.f, BLOOM_LOOK.at.dirt, blend.mask !== undefined, blend.factor)
-    look.send()
-    draw(encoder, output, programs.composite, groups[inputs.slot])
-  }
-}
 
 /**
  * WHAT THE CHAIN'S BLOOMS DREW THIS IMAGE: whether any drew a setup, a convolution, a dirt mask.
@@ -120,6 +72,71 @@ function writeBlend(
   return shows
 }
 
+/** What the bloom holds across its images (`createWebgpuBloom`): its images, a set of passes and a
+ *  blend for each bloom of the chain, the composite and what the chain drew, and the glow the last
+ *  `encode` left to the composition. */
+type BloomState = {
+  readonly targets: BloomTargets
+  readonly sets: BloomSet[]
+  readonly blends: FusedBlend[]
+  readonly composite: ReturnType<typeof createBloomComposite>
+  readonly usage: ReturnType<typeof createUsage>
+  blend: FusedBlend | undefined
+}
+
+/** Every set of passes disposed, the images freed and the composite's looks retired: a bloom drawn
+ *  again makes them anew. */
+function releaseBloom(s: BloomState) {
+  for (const set of s.sets) set.dispose()
+  s.sets.length = s.blends.length = 0
+  s.blend = undefined
+  s.targets.dispose()
+  s.composite.release()
+}
+
+/** @internal The chain's blooms held to `count`: a set of passes (`make`), a blend and a composite's look for each, those
+ *  past it given back — their sets disposed, and their blends dropped with the glow and mask views of those sets they named,
+ *  the glow left to the composition by one of them as well. */
+export function keepBlooms(s: BloomState, count: number, make: () => BloomSet) {
+  const { sets, blends } = s
+  while (sets.length < count) sets.push(make())
+  while (sets.length > count) sets.pop()!.dispose()
+  if (blends.length > count) {
+    if (s.blend && blends.indexOf(s.blend) >= count) s.blend = undefined
+    blends.length = count
+  }
+  s.composite.keep(count)
+}
+
+/** Draws the nth bloom's glow over `input`, into `output` when there is one, else leaves it to the
+ *  composition (`s.blend`), and returns the passes drawn: none where every level is left out. */
+function encodeBloom(
+  s: BloomState,
+  encoder: GPUCommandEncoder,
+  bloom: Bloom,
+  nth: number,
+  input: GPUTextureView,
+  output: GPUTextureView | undefined,
+  post: PostFrame,
+  settings: ValuesOf<'bloom'>,
+) {
+  s.blend = undefined
+  const set = s.sets[nth]
+  const drawn = set.encode(encoder, bloom, post, settings, input)
+  // Kept for the bloom and its frames: the composition takes the same object each frame.
+  const made = (s.blends[nth] ??= newBlend(input))
+  const masked = drawn > 0 && writeBlend(made, s.targets, encoder, set, bloom, post.scene.imageSize)
+  s.usage.note(set, masked, nth, s.sets.length)
+  if (!drawn) return 0
+  made.glow = set.view!
+  if (!output) {
+    s.blend = made
+    return drawn
+  }
+  s.composite.draw(encoder, input, made, output, nth)
+  return drawn + 1
+}
+
 /**
  * The WebGPU bloom: the images every bloom of the chain draws on (`bloom/bloomTargets.ts`), one
  * after the other, and a set of passes for each bloom (`bloom/bloomSet.ts`), made as the chain
@@ -137,17 +154,18 @@ export async function createWebgpuBloom(
 ): Promise<WebgpuEffectKind<Bloom, ValuesOf<'bloom'>>> {
   const programs = await createBloomPrograms(device)
   const targets = createBloomTargets(device)
-  const sets: BloomSet[] = [],
-    blends: FusedBlend[] = []
-  const composite = createComposite(device, programs)
-  const usage = createUsage(targets)
-  let blend: FusedBlend | undefined
-  const release = () => {
-    for (const set of sets) set.dispose()
-    sets.length = blends.length = 0
-    blend = undefined
-    targets.dispose()
+  const s: BloomState = {
+    targets,
+    sets: [],
+    blends: [],
+    composite: createBloomComposite(device, programs),
+    usage: createUsage(targets),
+    blend: undefined,
   }
+  const { sets } = s
+  const release = () => releaseBloom(s)
+  // Made once: `resize` runs every frame the bloom is in the chain, and a maker made there would be a closure an image.
+  const makeSet = () => createBloomSet(device, programs, targets)
   return joined({
     /** The compile of a convolution's transform the frame asked for while it drew: the image drawn
      *  meanwhile lacks the glow, and is drawn again once it landed. */
@@ -158,37 +176,20 @@ export async function createWebgpuBloom(
     get bytes() {
       return sets.reduce((bytes, set) => bytes + set.bytes, targets.bytes)
     },
-    /** Holds a set of passes for each of `count` blooms; none frees them and the images. A set
-     *  sizes itself at its first frame, from the scene's chain. */
+    /** Holds a set of passes, a blend and a composite's look for each of `count` blooms (`keepBlooms`); none frees them
+     *  and the images. A set sizes itself at its first frame, from the scene's chain. */
     resize(_width: number, _height: number, count: number) {
       if (!count) return release()
-      while (sets.length < count) sets.push(createBloomSet(device, programs, targets))
-      while (sets.length > count) sets.pop()!.dispose()
+      keepBlooms(s, count, makeSet)
     },
     /** The glow the last `encode` left to the composition. */
     get blend() {
-      return blend
+      return s.blend
     },
     /** Draws the nth bloom's glow over `input`, into `output` when there is one, and returns the
      *  passes drawn: none where every level is left out. */
-    encode(encoder, bloom, nth, input, output, post, settings) {
-      blend = undefined
-      const set = sets[nth]
-      const drawn = set.encode(encoder, bloom, post, settings, input)
-      // Kept for the bloom and its frames: the composition takes the same object each frame.
-      const made = (blends[nth] ??= newBlend(input))
-      const masked =
-        drawn > 0 && writeBlend(made, targets, encoder, set, bloom, post.scene.imageSize)
-      usage.note(set, masked, nth, sets.length)
-      if (!drawn) return 0
-      made.glow = set.view!
-      if (!output) {
-        blend = made
-        return drawn
-      }
-      composite(encoder, input, made, output)
-      return drawn + 1
-    },
+    encode: (encoder, bloom, nth, input, output, post, settings) =>
+      encodeBloom(s, encoder, bloom, nth, input, output, post, settings),
     dispose: release,
   })
 }

@@ -1,0 +1,39 @@
+{
+  "name": "highOrbit",
+  "warm": 120,
+  "segments": [
+    {
+      "name": "highOrbit start settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false,
+      "press": [{ "frame": 0, "control": "highOrbit" }]
+    },
+    {
+      "name": "highOrbit start",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    },
+    {
+      "name": "highOrbit",
+      "frames": 3600,
+      "capture": true,
+      "shots": { "windows": [120, 1800], "every": 400 }
+    },
+    {
+      "name": "highOrbit end settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false
+    },
+    {
+      "name": "highOrbit end",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    }
+  ]
+}

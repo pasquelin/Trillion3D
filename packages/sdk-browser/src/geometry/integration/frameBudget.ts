@@ -1,6 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { yieldToEventLoop } from '../../frame/scheduling.ts'
+import { MAIN_THREAD_FRAME_MS } from '../../session/engine/common.ts'
 
 /**
  * The main thread's budget, one definition for every stage that spends it (CONTRIBUTING.md
@@ -87,6 +88,19 @@ export function createFrameBudget(ms: number, { now = cpuNow }: FrameBudgetOptio
   }
 }
 
+/** A clock that stands: no time passes within a frame read on it. */
+const STANDING = () => 0
+
+/**
+ * A session's one clock a frame (`EngineContext.frameBudget`, `MAIN_THREAD_FRAME_MS`): on the CPU's
+ * clock; for a world on a fixed time step (`WorldOptions.fixedTimeStep`), on one that stands, so
+ * every stage admits all that arrived before the frame and none is put off for the machine's speed
+ * — two runs of one sequence of frames integrate the same pieces at the same frames, as the
+ * reference's `-FixedTimeStep` runs do (#1598). Its other bounds, counts and bytes, hold either way.
+ */
+export const sessionFrameBudget = (fixedTimeStep: number | undefined) =>
+  createFrameBudget(MAIN_THREAD_FRAME_MS, fixedTimeStep === undefined ? {} : { now: STANDING })
+
 /** The longest a wait for a frame lasts on a visible page: past it, a page whose frames stopped
  *  (an iframe scrolled out of view, a host drawing no more) goes on as a hidden one does. */
 const FRAME_WAIT_MS = 100
@@ -102,9 +116,13 @@ const pageVisible = () =>
  * them, `next` resolves at the next one. When none comes — a hidden page, at once a task later; a
  * visible one whose frames stopped, `FRAME_WAIT_MS` later — the wait counts as a frame and ends, so
  * a stage paced on frames never waits for good: a barrier that draws none still settles
- * (`../residency/queue.ts`).
+ * (`../residency/queue.ts`). A session whose image clock is the world's (`standing`: a fixed time
+ * step, a reference; `EngineContext.worldImageClock`) paces nothing on the wall clock: each wait
+ * counts as a frame at once, so what arrived before a frame is all taken before it, as its frame
+ * budget stands (`sessionFrameBudget`) — a wait the wall clock ended took another count of pages
+ * between the same two frames as the machine went (#1598).
  */
-export function createFrameGate() {
+export function createFrameGate(standing = false) {
   let count = 0
   const waiting: (() => void)[] = []
   const frame = () => {
@@ -119,6 +137,10 @@ export function createFrameGate() {
     frame,
     /** The next frame, or the end of a wait for one that does not come. */
     next() {
+      if (standing) {
+        frame()
+        return Promise.resolve()
+      }
       return new Promise<void>((done) => {
         const at = count
         let timer: ReturnType<typeof setTimeout> | undefined

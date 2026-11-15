@@ -10,6 +10,7 @@ import { commandArgs, type PassCommands } from './fakeRenderPass.ts'
 import { asWebgpuDevice } from './fakeWebgpuDevice.ts'
 import type { FakeBuffer, FakeTexture } from './fakeRecords.ts'
 import { taking } from './takenArgs.ts'
+import { assertRefused } from '../gpuErrors.ts'
 import { BYTES, KEPT, kept, type Calls, type Table } from './webgpuTyping.ts'
 import {
   bufferEntry,
@@ -173,7 +174,7 @@ test('a copy is checked on the arguments the device took: a typed extent of thre
   const texture = device.createTexture({ size: [4, 3], format: 'r32uint', usage })
   const buffer = device.createBuffer({ size: 4096, usage: GPUBufferUsage.COPY_DST })
   const encoder = device.createCommandEncoder()
-  assert.throws(
+  assertRefused(
     () => encoder.copyTextureToBuffer({ texture }, { buffer }, Uint32Array.of(4, 3)),
     /bytesPerRow missing for 3 rows/,
     'typed extent refused',

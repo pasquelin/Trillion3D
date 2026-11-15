@@ -17,8 +17,8 @@ type Inputs = {
   budget: FrameClock
 }
 
-/** A page read failed, at its first failure or given up (`givenUp`): `degraded`, never `fatal` — a
- *  first failure is asked again at once and may pass; one given up leaves its geometry out, a page
+/** A page read failed, given up (`givenUp`) — or, tried without end, at its first failure —:
+ *  `degraded`, never `fatal` — one tried again may pass; one given up leaves its geometry out, a page
  *  of the root cover dropped from what the opening waits for (`../../frame/loop/bootstrap.ts`), and
  *  the view draws the rest —; said once per failure by its caller, `failedPages` the reads failing
  *  now. */
@@ -79,7 +79,7 @@ export function createExplorerStreaming(session: ExplorerSession, inputs: Inputs
   const { signal } = session
   const { streamer, engine, state, budget } = inputs
   let streamingError: string | null = null,
-    reads: Promise<void>[] = []
+    reads: readonly Promise<void>[] = []
   // Arrivals are stacked and drained, bounded, at the head of `render()`, before the next
   // frame's selection. The ceiling is TIME, the frame's one integration budget (`frameBudget`);
   // the page ceiling doubles it, never replaces it: a packet's cluster count is unknown in

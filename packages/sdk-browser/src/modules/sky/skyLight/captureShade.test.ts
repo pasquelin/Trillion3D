@@ -61,7 +61,7 @@ function setUp(shadowFromOpaque: boolean) {
       air,
       clouds: shade && { cloudShadow: shade },
     }) as unknown as SkyLightInputs
-  const holds: FaceHolds = { traceGroups: [] }
+  const holds: FaceHolds = {}
   const groups = (shade?: ReturnType<typeof cloudShadowStandIn>) =>
     groupsFor(device, made, holds, targets, input(shade))
   return { kit, holds, groups, texture, targets }

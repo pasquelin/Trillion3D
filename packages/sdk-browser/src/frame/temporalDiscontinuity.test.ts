@@ -71,3 +71,24 @@ test('a projection switched on the page’s camera reaches the view, and cuts it
   assert.deepEqual([gate.cam.perspective, drawn.orthographic], [1, null])
   assert.equal(gate.temporalRevision, first + 2)
 })
+
+test('a camera put elsewhere by its pose alone cuts its view once; a turn past 75° too', () => {
+  const gate = createFrameGateCore(1)
+  const camera = G.perspectiveCamera() as ViewCamera
+  enter(gate, camera)
+  const first = gate.temporalRevision
+  camera.position.z = -1
+  enter(gate, camera)
+  assert.equal(gate.temporalRevision, first, 'a step is motion')
+  camera.position.set(-80, 6, -1795)
+  enter(gate, camera)
+  assert.equal(gate.temporalRevision, first + 1, 'a cut across the town')
+  enter(gate, camera)
+  assert.equal(gate.temporalRevision, first + 1, 'kept from then on')
+  camera.rotation.y = Math.PI / 6
+  enter(gate, camera)
+  assert.equal(gate.temporalRevision, first + 1, 'a turn of 30° is motion')
+  camera.rotation.y += Math.PI / 2
+  enter(gate, camera)
+  assert.equal(gate.temporalRevision, first + 2, 'a turn of 90° in one image is a cut')
+})

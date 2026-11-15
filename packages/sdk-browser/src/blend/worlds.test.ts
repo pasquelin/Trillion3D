@@ -111,3 +111,16 @@ test('an item that cannot be rejected, with no local box, or whose matrix carrie
   refreshBlendBounds(douteux)
   assert.equal(douteux.bounds, undefined, 'non-finite bounds do not hide a transparent')
 })
+
+// An item let go for good (`letGoForGood`, `BlendGpuItem.left`) stays at its rank till the next
+// compaction, drawn never again: no walk of the poses reads it. Mutant: the item let go walked as
+// the others, red.
+test('an item let go for good is walked no more: its box is not taken again, its winding flips no plan', () => {
+  const left = Object.assign(item(new Vector3(0, 0, 0)), { left: true as const })
+  left.drawSource.node.scale.set(-1, 1, 1)
+  left.worlds.refresh()
+  const state = createWebgpuBlendState()
+  state.blendGpu.push(left)
+  assert.equal(refreshBlendWorlds(state), false, 'no plan made again for it')
+  assert.equal(state.keyStale[0], 0, 'its record not written again')
+})

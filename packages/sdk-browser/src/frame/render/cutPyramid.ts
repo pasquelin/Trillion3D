@@ -22,8 +22,8 @@ import { cutPyramid, pyramidSources, standingSource } from './pyramidSources.ts'
  * (`../../geometry/dag/previousPoses.ts`).
  *
  * A pyramid stands for the view's next image while it is the one in place — the texture a resize
- * makes again is another —, whatever size that image draws at: a box is tested in the previous
- * image's pixels (`prevSize`). Then, and only when the host asks it (`cutTwoPassOcclusion`,
+ * makes again is another — and the view was not cut since (`PyramidSource.revision`), whatever size
+ * that image draws at: a box is tested in the previous image's pixels (`prevSize`). Then, and only when the host asks it (`cutTwoPassOcclusion`,
  * `cutOcclusionCulling`), the view's cut — the main one, or a view's aside — runs its two passes;
  * otherwise one, no pyramid hiding anything: a view's first image, a capture's only one.
  */
@@ -59,7 +59,9 @@ export function notePyramidBuilt(
       size: LEVELS_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     }),
+    revision: 0,
   }
+  source.revision = rt.run.gate.temporalRevision
   source.viewProj.set(taaRenderMatrix(rt, cam))
   writeClipDepth(source.depthMap, cam.projection)
   source.size[0] = rt.gpu.targetSize[0]

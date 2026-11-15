@@ -36,8 +36,9 @@ import { REFLECTION_RAY_FORMAT } from './grids.ts'
  * sharpest lobe the pixel shows, the one a ray is worth spending on —,
  * its physical lobes decoded (`lobesAt`) where `flags` carry them, none elsewhere. `surfaceTopAt`: that
  * lobe alone, its normal and roughness, of a pixel no kernel opens whole — a neighbour whose ray it
- * reuses; `surfaceTopRawAt`, the same with the roughness unbiased, which the temporal accumulation reads. The roughness of the lobe traced (\`top\`, the second's \`w\`) is biased toward a mirror by the setting
- * (\`reflectionSmoothed\`); the base roughness \`rough\`, which the lights read, is not.
+ * reuses, its roughness biased as it is traced, which the temporal accumulation reads; `surfaceTopRawAt`, the same with the roughness
+ * unbiased, whose normal the accumulation compares a mirror's neighbours' by. The roughness of the lobe traced (\`top\`, the second's \`w\`)
+ * is biased toward a mirror by the setting (\`reflectionSmoothed\`); the base roughness \`rough\`, which the lights read, is not.
  */
 export const REFLECTION_SURFACES_WGSL = wgslBlock(
   'REFLECTION_SURFACES_WGSL',
@@ -98,11 +99,11 @@ fn surfaceTopOf(w:vec4u,normal:vec4f)->vec4f{
  if(coat.x>0.0){return vec4f(lobeOctDecode(w.y),coat.y);}
  return vec4f(normalize(normal.xyz),normal.a);
 }
-/** The lobe the pixel \`coord\` of flags \`flags\` traces: its normal and its roughness as the material gives it, which the accumulation reads. */
+/** The lobe the pixel \`coord\` of flags \`flags\` traces: its normal and its roughness as the material gives it. */
 fn surfaceTopRawAt(coord:vec2i,flags:u32)->vec4f{
  return surfaceTopOf(surfaceLobeWordsAt(coord,flags),surfaceNormalAt(coord));
 }
-/** The same lobe with its roughness biased (\`reflectionSmoothed\`), as the rays are drawn, resolved and filtered. */
+/** The same lobe with its roughness biased (\`reflectionSmoothed\`), as the rays are drawn, resolved, accumulated and filtered. */
 fn surfaceTopAt(coord:vec2i,flags:u32)->vec4f{
  let top=surfaceTopRawAt(coord,flags);
  return vec4f(top.xyz,reflectionSmoothed(top.w));

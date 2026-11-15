@@ -226,3 +226,26 @@ test('the render jitter is the one the render matrix carries, in the pixels of t
   assert.ok(same(jitter(), [0.15, -0.1]), `${jitter()}`)
   assert.ok(same(carried(), taaRenderMatrix(rt, cam)), 'the lent one')
 })
+
+test('the shading history draws by the noise clock’s index word for word, and by one more each image while the temporal sequences are frozen', () => {
+  const { rt, frame } = runtime()
+  const NOISE = TAA_VIEW.at.jitter + 2,
+    DRAW = TAA_VIEW.at.draws
+  const drawOf = (u: Float32Array) => new Uint32Array(u.buffer, u.byteOffset, u.length)[DRAW]
+  // Not frozen, the index is the noise clock's word for word (`view.jitter.z`), image after image.
+  const noises: number[] = []
+  for (let i = 0; i < 12; i++) {
+    const u = frame(false)!
+    noises.push(u[NOISE]!)
+    assert.equal(drawOf(u), u[NOISE], `image ${i}`)
+  }
+  assert.equal(new Set(noises).size, noises.length, 'the clock runs')
+  // Frozen, the clock stands at zero and the index runs on from where it was.
+  Object.assign(rt.context, { freezeTemporalSequences: true })
+  let last = noises.at(-1)!
+  for (let i = 0; i < 12; i++) {
+    const u = frame(false)!
+    assert.equal(u[NOISE], 0, 'the clock stands')
+    assert.equal(drawOf(u), ++last, `frozen image ${i}: the draw index runs on`)
+  }
+})

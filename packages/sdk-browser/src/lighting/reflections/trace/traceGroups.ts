@@ -41,6 +41,9 @@ export type TraceInputs = {
   /** The surfaces' vectors of the image, which the accumulation reprojects a moving surface's history by
    *  (`../../bounce/screen/vectorSource.ts`); the view's stand-in of none where the velocity stage drew none. */
   vectors: GPUTextureView
+  /** The layers' motion target of the view's set (`layerMotionTarget`), which the accumulation reads where the view says the last image
+   *  drew it as the layers' own motion (`frontStillAt`); the reflection's stand-in where the set holds none. */
+  layerMotion: GPUTextureView
   /** The blue noise the ray generation draws a ray's direction from (`noiseViewOn`: the engine's
    *  once asked, a neutral texel before). */
   blue: GPUTextureView
@@ -116,13 +119,18 @@ export type TraceResources = {
 /** A buffer as a binding resource. */
 const list = (buffer: GPUBuffer) => ({ buffer })
 
-/** The classification's group: the surface's pixels and the four lists it fills. */
+/** The classification's group at the history's parity `parity`: the surface's pixels, the four lists it fills, and the marks of the tiles a
+ *  clear left empty (`grids.emptyMarks` over the resolved pixels `resolved`): the resolved pixels', and the history's of that parity, the one its
+ *  clear writes. */
 function classifyGroup(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   surface: { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView },
   grids: ReflectionGrids,
+  resolved: GPUTextureView,
+  parity: number,
 ) {
+  const empty = grids.emptyMarks(resolved)
   return device.createBindGroup({
     layout,
     entries: namedEntries(REFLECTION_TRACE_BINDINGS, {
@@ -133,6 +141,8 @@ function classifyGroup(
       clearTracingOut: list(grids.clearTracing),
       resolveOut: list(grids.resolve),
       clearOut: list(grids.clear),
+      emptyResolved: empty.resolved,
+      emptyHistory: empty.history[parity],
     }),
   })
 }
@@ -167,10 +177,12 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
   const { device, layouts, scene, surface, grids, field, past, group } = kit
   const { rays } = grids
   return {
-    // The classification fills the four lists; the ray generation draws the rays of the texels of the tracing tiles into the ray texture;
+    // The classification fills the four lists and keeps the marks of the empty tiles of its parity's history; the ray generation draws the rays of the texels of the tracing tiles into the ray texture;
     // the screen stage — reading them as the storage they are written through — writes the fresh grid of the rays it hit and lists the rays it
     // missed, which the scene stage finishes into the fresh grid.
-    classify: shared(classifyGroup(device, layouts.classify, surface, grids)),
+    classify: parities((p) =>
+      classifyGroup(device, layouts.classify, surface, grids, kit.resolved, p),
+    ),
     generate: shared(
       group(layouts.generate, {
         rays,
@@ -223,7 +235,7 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
  *  accumulation reads them and the last history into the other, and the last pass reads both. */
 function resolvingGroups(
   kit: SurfaceKit,
-  vectors: GPUTextureView,
+  { vectors, layerMotion }: Pick<SurfacesShare, 'vectors' | 'layerMotion'>,
   last: { bilateral: GPUBindGroupLayout; clear: GPUBindGroupLayout; out: Named },
 ) {
   const { layouts, grids, resolved, field, group } = kit
@@ -252,6 +264,7 @@ function resolvingGroups(
         tiles: resolve,
         temporalIn: resolved,
         vectors,
+        layerMotion,
         historyIn: history[1 - p],
         historyOut: history[p],
       }),
@@ -261,6 +274,7 @@ function resolvingGroups(
         ...field,
         ...last.out,
         tiles: resolve,
+        temporalIn: resolved,
         bilateralIn: history[p],
       }),
     ),
@@ -274,6 +288,7 @@ type SurfacesShare = {
   scene: Named
   sceneEntries: SceneEntries
   vectors: GPUTextureView
+  layerMotion: GPUTextureView
   depth: GPUTextureView
 }
 
@@ -281,12 +296,13 @@ type SurfacesShare = {
  *  `resolved`, for both parities: the classification's and each kernel's, the last pass and its clear
  *  writing `out` through their layouts `last`. */
 function surfaceGroups(
-  { device, layouts, scene, sceneEntries, vectors, depth }: SurfacesShare,
+  share: SurfacesShare,
   surface: { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView },
   grids: ReflectionGrids,
   resolved: GPUTextureView,
   last: { bilateral: GPUBindGroupLayout; clear: GPUBindGroupLayout; out: Named },
 ): SurfaceGroups {
+  const { device, layouts, scene, sceneEntries, vectors, depth } = share
   const { flags, normals, lobes } = surface
   const { rays } = grids
   const kit: SurfaceKit = {
@@ -313,7 +329,7 @@ function surfaceGroups(
         ],
       }),
   }
-  return { ...tracingGroups(kit, sceneEntries), ...resolvingGroups(kit, vectors, last) }
+  return { ...tracingGroups(kit, sceneEntries), ...resolvingGroups(kit, share, last) }
 }
 
 /** The resources the trace's groups name, recorded in the identity they are made again when it moves. */
@@ -336,6 +352,7 @@ function recordGroupInputs(reflection: TraceResources, stages: object, inputs: T
   next.push(inputs.normals, inputs.lobes, inputs.lights)
   next.push(inputs.fog.cubemap, inputs.fog.sampler)
   next.push(inputs.field, inputs.field.readGeneration, inputs.vectors, inputs.blue)
+  next.push(inputs.layerMotion)
   const { hit } = inputs
   next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.grid, hit.instances)
   for (const side of reflection.closureSides?.sides ?? [])
@@ -370,6 +387,7 @@ export function traceGroups(
       meshes: [...surfaceHitCardsEntries(REFLECTION_HIT_BINDINGS, inputs.hit), ...fog],
     },
     vectors: inputs.vectors,
+    layerMotion: inputs.layerMotion,
     depth: depthView,
   }
   return (trace.groups = {

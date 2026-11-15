@@ -130,30 +130,9 @@ fn oitNodeRef(node:u32)->u32{return ((oitParams.pixels*(oitParams.samples-oitPar
 fn oitDebugAt()->u32{return oitParams.pixels*(oitParams.samples-oitParams.low)*${OIT_SLOT_WORDS}u+oitParams.nodes*${OIT_NODE_WORDS}u;}`,
 )
 
-/**
- * THE COLLECTION, the fragment stage of the blend module that draws the layers of the modes it sorts (`normal`, `additive`) in place
- * of blending them: the layer's fragment is lit as the blend stage lights it, and its light and transmittance (one minus its opacity, for
- * the additive layers too) are put in the pixel's storage instead of being blended (`fsBlendOit`); its output writes nothing. A fragment the
- * depth the blended path tests against hides adds nothing — the test is made here, for a shader that writes memory may run before the depth
- * test. Every fragment is kept (whatever the method: the combination always merges as the reference does) with the order key its primitive
- * carries (`oitOrder.ts`): the count of the pixel's fragments is taken by an atomic add, and the first `samples` take the slots the pixel
- * owns, the others up to `OIT_LIST_BOUND` a node of the pool by an atomic add, linked at the head of the pixel's list by an atomic exchange. There
- * is no lock and no wait, and no order between fragments: the combination sorts them. A fragment past the bound, or one the pool has no node for
- * (the pool is grown to the demand counted, a few images late), is never dropped: it is summed into the pixel's spill (`oitSpill`), light per channel
- * in a fixed point and transmittance as the fixed point of its negative logarithm, by atomic adds that commute: the spill of a given set of fragments is
- * the same whatever the order they arrive in. Which fragments are in that set depends on the arrival order (the ones past the bound, the ones the pool
- * had no node for). A sum that wraps past its 32 bits sets its flag (`OIT_HEADER_SPILL_SAT`) and reads as the top.
- * A fragment of an invocation that covers no sample of the primitive (a helper invocation, whose atomics are undefined) adds nothing: the reference
- * returns early there too, for the wait of its raster-ordered view hangs the GPU (the return of its insertion, the comment that says it avoids a hang).
- */
-export const oitCollectWgsl = (
-  shade: { readonly entry: string },
-  depthRead = OIT_DEPTH_TEXTURE_WGSL,
-) =>
-  wgslBlock(
-    `oitCollectWgsl(${depthRead.name})`,
-    [OIT_PACK_WGSL, ADDRESS, depthRead],
-    `@group(${OIT_GROUP}) @binding(0) var<storage,read_write> oit:array<atomic<u32>>;
+/** The collection's storage and parameters, and the insertion of a fragment (`oitAdd`): in the
+ *  pixel's slots or the pool's nodes (`oitPut`), or summed into the pixel's spill (`oitSpill`). */
+const OIT_ADD_TEXT = `@group(${OIT_GROUP}) @binding(0) var<storage,read_write> oit:array<atomic<u32>>;
 @group(${OIT_GROUP}) @binding(1) var<uniform> oitParams:OitParams;
 @group(${OIT_GROUP}) @binding(3) var<storage,read_write> oitB:array<atomic<u32>>;
 // The fragments below this opacity add nothing.
@@ -203,13 +182,18 @@ fn oitAdd(pixel:vec2u,f:OitFrag,key:vec2u){
  oitPut(frag,${OIT_NODE_KEY}u,key.x);
  oitPut(frag,${OIT_NODE_TRI}u,key.y);
 }
-// The sorted layers' stage: the blend stage's fragment, its light and its transmittance collected, nothing written to the targets. The
+`
+
+/** The sorted layers' fragment stage (`fsBlendOit`) over the blend stage's fragment, `shade.entry`
+ *  opening it. */
+const oitFragmentText = (shade: { readonly entry: string }) =>
+  `// The sorted layers' stage: the blend stage's fragment, its light and its transmittance collected, nothing written to the targets. The
 // depth stored is the fragment's negated (the depth is reversed: the larger is the nearer), so that the smaller is the nearer.
-@fragment fn fsBlendOit(in:VSOut,@builtin(front_facing) front:bool,@builtin(sample_mask) covered:u32)->BlendOut{${shade.entry}
+@fragment fn fsBlendOit(in:VSOut,@builtin(front_facing) front:bool)->BlendOut{${shade.entry}
  let o=blendFragment(sceneVsOut(in),front,0.0);
  let alpha=o.color.a;
  let pixel=vec2u(in.position.xy);
- if(covered!=0u&&alpha>OIT_OPACITY_THRESHOLD&&in.position.z>=oitSceneDepth(pixel)){
+ if(alpha>OIT_OPACITY_THRESHOLD&&in.position.z>=oitSceneDepth(pixel)){
   var f:OitFrag;
   f.colour=o.color.rgb*alpha;
   f.depth=-in.position.z;
@@ -218,7 +202,34 @@ fn oitAdd(pixel:vec2u,f:OitFrag,key:vec2u){
  }
  return BlendOut(vec4f(0.0),o.request,vec4f(0.0),vec4f(0.0));
 }
-`,
+`
+
+/**
+ * THE COLLECTION, the fragment stage of the blend module that draws the layers of the modes it sorts (`normal`, `additive`) in place
+ * of blending them: the layer's fragment is lit as the blend stage lights it, and its light and transmittance (one minus its opacity, for
+ * the additive layers too) are put in the pixel's storage instead of being blended (`fsBlendOit`); its output writes nothing. A fragment the
+ * depth the blended path tests against hides adds nothing — the test is made here, for a shader that writes memory may run before the depth
+ * test. Every fragment is kept (whatever the method: the combination always merges as the reference does) with the order key its primitive
+ * carries (`oitOrder.ts`): the count of the pixel's fragments is taken by an atomic add, and the first `samples` take the slots the pixel
+ * owns, the others up to `OIT_LIST_BOUND` a node of the pool by an atomic add, linked at the head of the pixel's list by an atomic exchange. There
+ * is no lock and no wait, and no order between fragments: the combination sorts them. A fragment past the bound, or one the pool has no node for
+ * (the pool is grown to the demand counted, a few images late), is never dropped: it is summed into the pixel's spill (`oitSpill`), light per channel
+ * in a fixed point and transmittance as the fixed point of its negative logarithm, by atomic adds that commute: the spill of a given set of fragments is
+ * the same whatever the order they arrive in. Which fragments are in that set depends on the arrival order (the ones past the bound, the ones the pool
+ * had no node for). A sum that wraps past its 32 bits sets its flag (`OIT_HEADER_SPILL_SAT`) and reads as the top.
+ * A helper invocation — one that covers no sample of the primitive, run for its quad's derivatives — adds nothing: WGSL performs none of
+ * its stores nor atomics (their results indeterminate), and the insertion holds no wait a value read there could hang (the reference
+ * returns early for the wait of its raster-ordered view). The stage takes no sample mask to tell it: with the front face and a program's
+ * two extras its inputs are the sixteen inter-stage variables a device grants (`interStage.test.ts`), the mask a seventeenth.
+ */
+export const oitCollectWgsl = (
+  shade: { readonly entry: string },
+  depthRead = OIT_DEPTH_TEXTURE_WGSL,
+) =>
+  wgslBlock(
+    `oitCollectWgsl(${depthRead.name})`,
+    [OIT_PACK_WGSL, ADDRESS, depthRead],
+    OIT_ADD_TEXT + oitFragmentText(shade),
   )
 
 /**

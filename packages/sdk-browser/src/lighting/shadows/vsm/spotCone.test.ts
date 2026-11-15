@@ -16,7 +16,7 @@ import { CORNER_FACTORS_WGSL } from '../../../visibility/tessellation/viewWgsl.t
 import { VsmCacheManager } from './cacheManager.ts'
 import { PROJECTION, VIEW } from './clipmap.fixture.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData } from './localLight.ts'
-import { projectionLight } from './frame/vsmPlan.ts'
+import { createProjectionLight, writeProjectionLight } from './frame/vsmPlan.ts'
 import { spotConesOf } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { spotAnglesOf } from '../../../../../sdk-core/src/scene/light/spotAngles.ts'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
@@ -63,7 +63,7 @@ test('the projection takes the outer cone the lighting lights the spot by', () =
   const spot = { ...base, color: [1, 1, 1], intensity: 1, castsShadow: true, outerConeAngle: 0.8 }
   for (const innerConeAngle of [undefined, 0.4, 0.8]) {
     const light = { ...spot, innerConeAngle } as SceneLight
-    const projected = projectionLight(light, 8192)
+    const projected = writeProjectionLight(light, 8192, undefined, createProjectionLight())
     assert.equal(projected.type === 'spot' && projected.coneAngle, spotConesOf(light)[1])
   }
 })
@@ -96,7 +96,7 @@ test("a spot's projection is the shared forward perspective, bit for bit, for a 
   for (let i = 0; i < near.length; i++) {
     if (near[i] === far[i]) continue
     const old = oldSpotProjection(scale, near[i], far[i])
-    forwardPerspectiveProjection(now, scale, near[i], far[i])
+    forwardPerspectiveProjection(now, { scale, near: near[i], far: far[i] })
     for (let k = 0; k < 16; k++)
       assert.ok(Object.is(old[k], now[k]), `near ${near[i]} far ${far[i]} entry ${k}`)
   }

@@ -10,7 +10,8 @@ import { BLEND_BINDINGS } from '../gpu/bind/bindLayout.ts'
 import { hizDepthEntries } from '../visibility/hiz/gpu/pyramidTexture.ts'
 import { TRANSLUCENT_MARK_BINDINGS } from '../lighting/bounce/pool/translucentMark.ts'
 import { stageDescriptors, type FrontStagePipelines } from './stagePipelines.ts'
-import { stageOfCulls } from './frontStage.ts'
+import { preparedPipeline, type PreparedPipeline } from '../lighting/deferred/fullscreen.ts'
+import { cullOf } from './plan/planCull.ts'
 import { BLEND_VIEW_SIZE } from './viewLayout.ts'
 import { MARK_FORMAT } from '../lighting/translucency/layout.ts'
 import {
@@ -50,16 +51,43 @@ const MARK_BLEND_BINDINGS: ReadonlySet<number> = new Set([
 export const readByRadianceMark = (entry: { binding: number }) =>
   MARK_BLEND_BINDINGS.has(entry.binding)
 
-/** The first group's layout of the mark stage, once a device: the blend group's entries it reads, as the blend layout declares them
- *  (`blendLayoutEntries`), none of the others, so that its fragment stage holds two storage buffers of the eight a stage is granted, with the bitmap's. */
+/** The first group's layout of the stages that draw the transparent runs and light nothing — the mark stage, the translucent object
+ *  shadows' depth stage and the front stage (`frontStage.ts`) —, once a device: the blend group's entries they read, as the blend layout
+ *  declares them (`blendLayoutEntries`), none of the others. Their fragment stage so holds two storage buffers of the eight and none of the
+ *  four storage textures a device at WebGPU's defaults grants a stage, where the blend group's holds them all: a group of their own fits
+ *  beside it (the mark's bitmap, the lit front layer's tile mask). */
 export const radianceMarkBlendLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
-    label: 'Trillion3D translucent radiance mark items',
+    label: 'Trillion3D translucent items',
     entries: blendLayoutEntries(BLEND_VIEW_SIZE, grantsVertexTextures(device)).filter(
       readByRadianceMark,
     ),
   }),
 )
+
+/** A stage's three culls behind one envelope (`FrontStagePipelines`): `describe` is called once, at the first ask or prepare, and each
+ *  descriptor is made a prepared pipeline; a rank picks its cull's. Nothing is described nor compiled before. */
+export function stageOfCulls(
+  device: GPUDevice,
+  describe: () => GPURenderPipelineDescriptor[],
+): FrontStagePipelines {
+  let culls: PreparedPipeline<GPURenderPipeline>[] | undefined
+  const made = () =>
+    (culls ??= describe().map((descriptor) => preparedPipeline(device, descriptor)))
+  return {
+    get ready() {
+      return !!culls && culls.every((cull) => cull.ready)
+    },
+    ask() {
+      for (const cull of made()) cull.ask()
+    },
+    start() {
+      for (const cull of made()) cull.start()
+    },
+    prepare: () => Promise.all(made().map((cull) => cull.prepare())),
+    at: (rank) => made()[cullOf(rank)].get(),
+  }
+}
 
 /** The mark group's layout (after the blend group's), once a device: the parameters and the levels' uniform, the bitmap the fragments mark,
  *  the depth pyramid, and the translucency volume's frame and marks (`translucencyVolumeMarkWgsl`), all seen by the fragment stage. */

@@ -2,7 +2,7 @@
 // scenes, and the test, which computes the expected centre of each from the same numbers.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { Color } from '../../../packages/sdk-core/src/world/math/color.ts'
-import { colorBytesPerSample } from '../../../packages/sdk-browser/src/gpu/core/colorBytes.fixture.ts'
+import { colorBytesPerSample } from '../../../packages/sdk-browser/src/gpu/core/colorBytes.ts'
 import { blendTargets } from '../../../packages/sdk-browser/src/blend/blendTargets.ts'
 import {
   ALPHA_ONLY,

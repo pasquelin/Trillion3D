@@ -4,6 +4,7 @@ import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import type { GpuPageCache } from '../../geometry/pages/pool/pages.ts'
+import { forWantOfPlace } from '../../geometry/pages/pool/noPlace.ts'
 import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvents.ts'
 import type { WebgpuPageTracking } from '../../geometry/rows/page/pageTracking.ts'
 
@@ -21,6 +22,9 @@ type BootstrapOptions = {
   /** The cover's pages that could not be read or loaded, and the first failure: they leave the
    *  cover, said by name — the opening goes on without them. */
   leaveOut: (pages: readonly PageRec[], cause: unknown) => void
+  /** The cover's pages the pool found no place for at open (`forWantOfPlace`): no failure for good,
+   *  they stay in the cover, missing, loaded as room comes. */
+  lack: (pages: readonly PageRec[]) => void
   engineDiagnostic: WebgpuDiagnosticChannel['engineDiagnostic']
   traceDiagnostic: WebgpuDiagnosticChannel['traceDiagnostic']
   diagnosticFailure: WebgpuDiagnosticChannel['diagnosticFailure']
@@ -31,8 +35,10 @@ type BootstrapOptions = {
  * holds, read and loaded at open. A page that cannot be — its read given up, its bytes let go with
  * its geometry meanwhile (`HELD_PAGE_RELEASED`), its load refused — is dropped from what the
  * opening waits for, its failure said (`coverage-bootstrap-failed`) and its geometry left out
- * (`leaveOut`): the cover is ready with the rest, one geometry never fails the session. A stop —
- * the session closed, the device lost — still fails it.
+ * (`leaveOut`): the cover is ready with the rest, one geometry never fails the session. One the
+ * pool found no place for is no failure: dropped from what the opening waits for, it stays in the
+ * cover, loaded as room comes (`lack`). A stop — the session closed, the device lost — still fails
+ * it.
  */
 export function createWebgpuBootstrap(options: BootstrapOptions) {
   const { pages, readPage, hasBytes, diagnosticFailure } = options
@@ -78,10 +84,12 @@ async function loadCover(options: BootstrapOptions, onReady: () => void) {
     slots: getSlots(),
     queueWaitMs: 0,
   }))
-  const left = new Map<PageRec, unknown>()
+  const left = new Map<PageRec, unknown>(),
+    placeless: PageRec[] = []
   await readMissing(options, left)
-  await pinCover(options, left)
+  await pinCover(options, left, placeless)
   if (left.size) leaveOut(options, left)
+  if (placeless.length) options.lack(placeless)
   onReady()
   engineDiagnostic('coverage-bootstrap-ready', 'Full cover available on the GPU', {
     version: 1,
@@ -130,9 +138,13 @@ async function readMissing(options: BootstrapOptions, left: Map<PageRec, unknown
  * Every cover page read is asked for at once, then awaited in order: a page whose bytes the cache
  * must still read starts that read immediately instead of waiting for the previous page's round
  * trip, and the cache's own queue keeps the uploads in order and bounded. One whose load fails
- * joins `left`; a stop is thrown.
+ * joins `left`, one the pool found no place for `placeless` (`forWantOfPlace`); a stop is thrown.
  */
-async function pinCover(options: BootstrapOptions, left: Map<PageRec, unknown>) {
+async function pinCover(
+  options: BootstrapOptions,
+  left: Map<PageRec, unknown>,
+  placeless: PageRec[],
+) {
   const { pages, signal, getCache } = options
   const loads = pages.map((page) => {
     if (left.has(page)) return undefined
@@ -145,7 +157,8 @@ async function pinCover(options: BootstrapOptions, left: Map<PageRec, unknown>) 
     // Held on arrival, inside the cache's queue: a resize queued meanwhile cannot evict it.
     await loads[i]?.catch((cause: unknown) => {
       stopped(options)
-      left.set(pages[i], cause)
+      if (forWantOfPlace(cause)) placeless.push(pages[i])
+      else left.set(pages[i], cause)
     })
   }
 }

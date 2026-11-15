@@ -17,6 +17,11 @@ import { blendLayoutsFor } from './groupLayouts.ts'
 import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { layerMotionPass } from './layerMotion.ts'
+import { taaWanted } from '../frame/backend/state/gpu.ts'
+import { markLayerMotionDrawn } from './layerMotionHeld.ts'
+import { LAYER_MOTION_GROUP } from './layerMotionWgsl.ts'
+import { NO_LAYER_MOTION } from './responsive.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
 import { holdoutTargetOf } from './holdout.ts'
 import { encodeOit, prepareOit } from './oit/oitPass.ts'
@@ -45,6 +50,7 @@ import {
   DISPLAY_MASK_PASS,
   BLEND_HOLDOUT_PASS,
   BLEND_RESPONSIVE_PASS,
+  BLEND_LAYER_MOTION_PASS,
   TRANSLUCENCY_MODULATION_PASS,
   TRANSPARENTS_PASS,
 } from '../diagnostic/time/stage/passLabels.ts'
@@ -202,7 +208,8 @@ export type BlendRuns = {
  * first (`composeTranslucency`). Virtual-texture feedback is opened by `feedbackAttachment`, which
  * alone knows whether a pass of the frame already wrote it; the function says whether it opened a
  * pass. `key`, the frame's lights' key (`directLightResources`, resolved here when not given), picks
- * the program (`createForwardVariants`).
+ * the program (`createForwardVariants`). `motion`: the draw is the one whose translucency the temporal
+ * pass reads, which alone draws the layers' motion (`drawLayerMotion`).
  */
 export function drawBlendPass(
   rt: WebgpuPagesRuntime,
@@ -210,6 +217,7 @@ export function drawBlendPass(
   encoder: GPUCommandEncoder,
   key?: Partial<ContractKey>,
   views: DrawViews = ALL_VIEWS,
+  motion = false,
 ): boolean {
   const { gpu, blendState } = rt,
     filter = gpu.displayFilter?.active ? gpu.displayFilter : undefined
@@ -251,6 +259,7 @@ export function drawBlendPass(
   )
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)
+  if (motion) encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)
   if (target.apart) {
     encoded += layReducedFeedback(rt, device, encoder)
     selectReduced(encoder, rt, false)
@@ -320,6 +329,19 @@ const RESPONSIVE: GPURenderPassDescriptor = frameRecord({
 })
 /** The marks of the smaller layers' responsiveness, cleared by the pass that draws them. */
 const marksCleared = frameRecord(clearedAttachment())
+/** The layers' motion, cleared to none drawn by the pass that draws it. */
+const motionCleared: GPURenderPassColorAttachment = frameRecord({
+  view: undefined as never,
+  loadOp: 'clear',
+  storeOp: 'store',
+  clearValue: [NO_LAYER_MOTION, NO_LAYER_MOTION, 0, 0],
+})
+const motionTargets: (GPURenderPassColorAttachment | null)[] = [null]
+const MOVED: GPURenderPassDescriptor = frameRecord({
+  label: BLEND_LAYER_MOTION_PASS,
+  colorAttachments: motionTargets,
+  depthStencilAttachment: blendDepth,
+})
 const HOLDOUT: GPURenderPassDescriptor = {
   label: BLEND_HOLDOUT_PASS,
   colorAttachments: [holdoutColour],
@@ -410,6 +432,52 @@ function drawResponsive(
   if (target.apart) upsampleResponsive(device, encoder, set, responsive.view, gpu.targetSize)
   return encoded
 }
+
+/**
+ * The layers' motion pass (`layerMotion.ts`), the translucent layers of the draw's colour `view` drawn
+ * again from far to near into the target of their motion, cleared to none drawn (`NO_LAYER_MOTION`),
+ * through their own vertex stage (`vsMoved`, where each point stood in the last image): each layer
+ * covering a pixel writes the motion it drew there (`fsBlendMoved`, `fsTransmitMoved`,
+ * `layerMotionOf`), the nearest covering last, as the responsiveness pass tests the depth. Drawn only on
+ * an image the velocity stage finds not still where the layers are drawn at the image's size
+ * (`layerMotionPass`), and where the view keeps a layer: none else — no pass, no byte written, the
+ * target not told drawn. Its every pipeline found, the temporal pass follows it this
+ * image (`markLayerMotionDrawn`); one still compiling leaves it unfollowed. Returns the draws encoded.
+ */
+function drawLayerMotion(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  pipelines: BlendModePipelines,
+  view: number,
+  target: LayersTarget,
+) {
+  const moved = pipelines.moved
+  // A view that keeps no layer draws nothing: the image follows no layer's motion.
+  if (!moved || target.apart || view < 0) return 0
+  // Started with each program where the temporal pass ran as it was built (`layerMotion`); one turned
+  // on later starts them at its first image that draws layers, still ones included, so the first
+  // moving image finds them made. One still compiling is never waited for (`startedRanked`): its
+  // draws are left out and the image follows no layer's motion.
+  if (taaWanted(rt.gpu)) moved.start?.()
+  const motion = layerMotionPass(rt, device)
+  if (!motion) return 0
+  blendDepth.view = target.depth
+  motionTargets[0] = attached(motionCleared, motion.view)
+  const pass = encoder.beginRenderPass(MOVED)
+  pass.setViewport(0, 0, target.size[0], target.size[1], 0, 1)
+  pass.setBindGroup(LAYER_MOTION_GROUP, motion.group)
+  motionWaiting.slots = 0
+  motionRuns.view = view
+  const encoded = drawBlendRuns(rt, device, pass, moved, motionRuns)
+  pass.end()
+  if (motionWaiting.slots === 0) markLayerMotionDrawn(rt)
+  return encoded
+}
+/** What the motion pass draws its runs with, rewritten by each image: no reflection read, the slots
+ *  whose pipeline is still compiling counted. */
+const motionWaiting = { slots: 0 }
+const motionRuns: BlendRuns = { reflected: false, view: 0, waiting: motionWaiting }
 
 /**
  * The alpha holdout (`holdout.ts`), the translucent layers drawn again from far to near into the target

@@ -7,9 +7,12 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { TRUTH_SETTINGS } from './settings.ts'
+import type { ReferenceSettings } from './settings.ts'
+import type { CameraRecord } from './depthView.ts'
 import type { BenchOptions } from '../runs/options.ts'
 import type { Scenario } from '../runs/scenario.ts'
+import { shotFrames } from '../runs/shots.ts'
+import { qualityAsked } from '../runs/benchQuality.ts'
 
 type Display = { width: number; height: number; ratio: number }
 
@@ -25,6 +28,11 @@ export interface TruthSubject {
   switches: string[]
   /** The page's search the switches make. */
   search: string
+  /** A ghost's reference alone: the quality preset (`BENCH_QUALITY`) with the groups' levels set
+   *  over it (`BENCH_QUALITY_GROUPS`, `qualityAsked`) and the settings groups (`BENCH_WORLD`) the
+   *  play ran at, which the live play runs at too. */
+  quality?: string | null
+  world?: string | null
 }
 
 /** What a truth's record holds. */
@@ -36,7 +44,7 @@ export interface TruthRecord extends TruthSubject {
   /** Samples a pixel the capture accumulated. */
   samples: number
   /** The preset and the maxima it was drawn with (`settings.ts`). */
-  settings: typeof TRUTH_SETTINGS
+  settings: ReferenceSettings
   /** Seconds the capture took, the hold and the samples. */
   seconds: number
   /** Frames and seconds the view took to hold before the samples. */
@@ -44,10 +52,25 @@ export interface TruthRecord extends TruthSubject {
   secondsToHold: number
   /** The PNG of the truth, beside the record. */
   image: string
+  /** The world's poses at the frame (`../capture/poses.ts`): a live play's capture of the camera
+   *  bears its own, the same where the two plays reached the same world. */
+  poses?: string
+  /** What the engine drew at that frame, and the first things the world could not draw
+   *  (`../ghost/census.ts`); none in a record older than them. */
+  census?: Record<string, number>
+  refusals?: string[]
+  /** The camera it was drawn from, and its depth in metres where a window's mask reads it
+   *  (`depthView.ts`). */
+  camera?: CameraRecord
+  depth?: string
 }
 
-/** What a truth is judged against: what the run plays, on what. */
-export const truthSubject = (options: BenchOptions): TruthSubject => ({
+/** What a truth is judged against: what the run plays, on what; a ghost's reference, at what
+ *  quality and settings as well. */
+export const truthSubject = (
+  options: BenchOptions,
+  env: NodeJS.ProcessEnv = process.env,
+): TruthSubject => ({
   page: options.name,
   scenario: options.scenario.name,
   digest: createHash('sha256').update(JSON.stringify(options.scenario)).digest('hex'),
@@ -56,6 +79,7 @@ export const truthSubject = (options: BenchOptions): TruthSubject => ({
   profile: options.profileName,
   switches: options.switches,
   search: options.search,
+  ...(options.ghost ? { quality: qualityAsked(env), world: env.BENCH_WORLD ?? null } : {}),
 })
 
 /** A name as a file name's part. */
@@ -66,15 +90,18 @@ const slug = (name: string) => name.replace(/\W+/g, '-')
 export const shotName = (segment: string, frame?: number) =>
   frame === undefined ? slug(segment) : `${slug(segment)}-f${String(frame).padStart(5, '0')}`
 
-/** The cameras a run captures, each segment's: its last frame, or each shot of its path. */
-export const capturedShots = (scenario: Scenario) =>
+/** The cameras a run draws references of, each segment's: its last frame, each shot of its path,
+ *  or in a ghost run (`planned`) each frame its plan captures; none of a still view (`stand`),
+ *  whose frames are held to one another. */
+export const capturedShots = (scenario: Scenario, planned = false) =>
   scenario.segments
-    .filter((segment) => segment.capture)
-    .flatMap((segment) =>
-      segment.track
-        ? [...new Set(segment.track.shots)].map((frame) => shotName(segment.name, frame))
-        : [shotName(segment.name)],
-    )
+    .filter((segment) => segment.capture && !segment.stand)
+    .flatMap((segment) => {
+      const frames = shotFrames(segment, planned)
+      return frames
+        ? frames.map((frame) => shotName(segment.name, frame))
+        : [shotName(segment.name)]
+    })
 
 /** Where `--truth` writes when no `--truth-dir` is given: beside the repository's other kept
  *  references, never under `.mesure/out` (deleted once its numbers are posted), one folder a page,
@@ -110,20 +137,22 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Refuses, by name, a truth drawn for another subject than the run's (`TruthSubject`, each key).
  *  Its commit is no cause: the record carries it for the report. */
 export function checkTruth(record: TruthRecord, subject: TruthSubject) {
+  const kind = record.settings?.name === 'ghost' ? 'GHOST' : 'TRUTH'
   for (const key of Object.keys(subject) as (keyof TruthSubject)[])
     if (!same(record[key], subject[key]))
       throw new Error(
-        `BENCH_TRUTH_${key.toUpperCase()}: the truth of ${record.shot} was drawn for ${key} ` +
+        `BENCH_${kind}_${key.toUpperCase()}: the reference of ${record.shot} was drawn for ${key} ` +
           `${JSON.stringify(record[key])}, this run plays ${JSON.stringify(subject[key])}`,
       )
 }
 
-/** The truths a run is judged against, one for each camera it captures (`capturedShots`): read
- *  from `dir` and checked against the run before any play (`checkTruth`). */
+/** The truths a run is judged against, one for each camera it captures (`capturedShots`), or the
+ *  references a ghost run is held to, one for each frame its plans capture: read from `dir` and
+ *  checked against the run before any play (`checkTruth`). */
 export function loadTruths(dir: string, options: BenchOptions) {
   const subject = truthSubject(options)
   return new Map(
-    capturedShots(options.scenario).map((shot) => {
+    capturedShots(options.scenario, Boolean(options.ghost)).map((shot) => {
       const record = readTruthRecord(dir, shot)
       checkTruth(record, subject)
       return [shot, record] as const

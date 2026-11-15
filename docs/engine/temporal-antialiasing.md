@@ -2,11 +2,17 @@
 
 A temporal upscaler (`taa/`): jittered image, motion derived from the visibility buffer, history
 update with shading rejection, spatial anti-aliaser before the update; all compute dispatches, one
-update for every render scale. The pass runs on every frame drawn; history resets only on a camera cut.
+update for every render scale. The pass runs on every frame drawn; history resets only on a camera cut:
+the camera's `temporalRevision` moved, another camera or projection, or the camera put elsewhere by
+its pose — its eye past 100 m (across its axis for an orthographic one) or an axis turned past 75°
+since the last frame entry (`camera/cameraJump.ts`) —, which drops every history of the view at once.
 
 A still view is drawn until every history pixel holds its most samples, 16 at the display's
 resolution and 4 at twice it (`taaConverged`, `historySampleLaws`), then held (`taaConverging`,
-`frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing.
+`frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing. An image whose offsets
+sway with a moving clock is not still (`imageStill`): its history converges on nothing while that
+clock runs, and each of its images is drawn for the clock (`graphsAnimated`), not for the history
+(`offsetsMoving`); the clock stood, the history converges on the still images.
 
 The level (`off`, `low`, `medium`, `high`, `max`, `taa/levels.ts`) sets the kernel, flicker rejection,
 spatial anti-aliaser, history resolution, resurrection and reprojection by a field. Flicker rejection,
@@ -26,16 +32,28 @@ and its validity at display size times the level's percent (`levels.ts`: 100, 20
 up; past the device's widest texture it is made at display size (`historyFactor`). Targets are storage textures; the 11-11-10, 1- and 2-channel 8-bit and 16-bit
 formats are storable only under `texture-formats-tier1`.
 
-| Target | With `texture-formats-tier1` | Without |
-| - | - | - |
-| colour (history's and resolved image's) | `rg11b10ufloat` | half floats |
-| validity | `r8unorm` | `rgba8unorm` |
-| shading history (on the analysis grid) | `rgb10a2unorm` (reprojection edge in the 2 bits) | `rgba16float` |
-| anti-aliaser's target | `rg8uint` | `rgba8uint` |
+| Target                                  | With `texture-formats-tier1`                     | Without       |
+| --------------------------------------- | ------------------------------------------------ | ------------- |
+| colour (history's and resolved image's) | `rg11b10ufloat`                                  | half floats   |
+| validity                                | `r8unorm`                                        | `rgba8unorm`  |
+| shading history (on the analysis grid)  | `rgb10a2unorm` (reprojection edge in the 2 bits) | `rgba16float` |
+| anti-aliaser's target                   | `rg8uint`                                        | `rgba8uint`   |
 
 (`historyFormatsOf`, `session/gpuDevice.ts`.) The LDR luma the anti-aliaser browses is an `r8unorm`
 storage texture where the device has `texture-formats-tier1`, else a byte a texel of a buffer. The
-update dithers the colour to the format's precision.
+update dithers the colour to the format's precision and cuts it to the format's bits before it is
+stored (`ditherIntoFloat`), in 32 bits whatever the program's precision — a 16-bit program makes its
+last blend again in 32 bits and converts the cut value, which a half float holds: WGSL leaves the
+rounding of a conversion to a narrower float, and of a 16-bit add, to the device, so the store is
+handed a value it holds as it is and every device keeps the same colour. The depth of field's
+history does the same.
+
+The colour's rounding and the shading history's draw by the pixel and the image's draw index
+(`view.draws.x`, `guideDrawOf`): the noise clock's, or one more an image where a session freezes its
+temporal sequences. A history moves a step of its format toward the image only where a draw passes
+one less the image's share of that step; a pixel meeting the same eight draws every eight images
+stopped short of a still image — at the image's whole weight, 1/16, six pixels in ten a step or more
+— and stayed there (`historyDraws.test.ts`).
 
 The frames follow a sequence (`frameSequenceOf`):
 
@@ -62,10 +80,74 @@ size, the analysis on its grid of 2 × 2):
 A debug view's as-is pixels (`AS_IS_FLAG`) are none of the history's: the composition draws them over
 its output ([The display finishing](the-display-finishing.md#the-display-finishing)).
 
+## A moving history's four samples
+
+A pixel moving at the speed setting (`temporalVelocityWeightClampingPixelSpeed`, half a display
+pixel an image) keeps at most four samples of history at the display's size
+(`temporalVelocityWeightClampingSampleCount`, `movingDrop`); at twice that size it keeps them all.
+The reason is the history's read (`historyRead`, the five-tap Catmull-Rom), which loses detail at
+every image the history is moved. All figures are at half the history's Nyquist frequency (a period
+of four texels), half a texel off (`historyKernel.test.ts`):
+
+- **One read** passes 0.884 of the detail along an axis and 0.781 on the diagonal. On the diagonal
+  that is the square of the axis', what the full 4 × 4 reads.
+- **Sixteen moves** compounded keep 0.139 along an axis.
+- **The history's steady state.** The image weighs 0.353 of a sample an image here (its alignment
+  at the ratio 1.76). A history of four samples then keeps 0.43 of that detail; a whole one of
+  sixteen would keep 0.16.
+
+A sharper read would let a moving history keep more samples at equal sharpness, but no read of
+four taps an axis (the five taps', or the full 4 × 4 in nine bilinear taps) can be sharper there.
+For a symmetric four-tap kernel half a texel off, with outer taps `−e`, the response is
+`(1 + 8e)·c − 8e·c³` at `c = cos(ω/2)`. Above Catmull-Rom's `e = 1/16` it passes more than one at
+some lower frequency, and the history would compound that gain into a sharpening: in a
+four-sample history, ×1.25 near a seven-texel period for the 0.95 at half Nyquist that a sharper
+cubic gives. Three things follow:
+
+- the four samples stand;
+- only a history finer than the display can hold more of them in motion;
+- reading the validity with one tap, which would pay for nine colour taps, buys no sharpness and
+  is not done.
+
+## A still pixel's longer reach
+
+At half the display's side the jitter's 37 phases reach a display pixel with about a quarter of a
+sample an image, ten a cycle: a history of sixteen spans under two cycles, so a still pixel's colour
+follows the cycle, each well aligned image moving it by up to a sixteenth of the contrast it meets —
+a wire's against the sky, a mullion's against the glass. That is one shimmer of thin edges at a
+still view, the history update's, not the lighting's; the other, the shading rejection's cut of
+detail under a render texel, is under "A still quad's history".
+
+On an image where something moves (`TaaView.layers.z`; a still image's view is held once its history
+is whole, `taaConverged`), a pixel whose history is whole, that slides under `STILL_SLIDE` (a 1024th
+of a pixel an image) and is no pixel animation weighs up to `STILL_HISTORIES`, four, whole histories
+(`stillReach`, `view.layers.w`): its colour keeps accumulating toward the cycle's mean, moved four
+times less an image. The reach grows as the camera stands (`TaaFrameState.stood`, `stillReachOf`):
+none until a history has filled (`taaHistoryImages`), four once one has forgotten the view before
+(`taaForgettingImages`), so the softer samples the camera's motion left fade as fast as before. What
+stays:
+
+- a moving pixel, a pixel animation, a history still filling and a still image: updated as before,
+  bit for bit;
+- the rejection: the history weighs at most `(1 − b) / b` of the image's weight, so a change the
+  analysis rejects is taken as fast as before;
+- the validity: one whole history at most, as the hold and the next image read it;
+- the kernel and its weights: a still pixel converges to the same mean (`stillSettles.test.ts`: a
+  wire 0.6 of a pixel wide moves under two fifths as much an image, its mean within 4 % of its
+  contrast).
+
+It costs a few operations a pixel. A change the analysis does not reject — under its clamp error,
+within a textured surface's box — is followed up to four times slower at a still pixel of such an
+image.
+
 ## The passes
 
-Compute dispatches (`analysis.ts`, `historyUpdate.ts`), timed under `TAA_*_PASS`
-(`diagnostic/time/stage/passLabels.ts`).
+Compute dispatches (`analysis.ts`, `historyUpdate.ts`), each with its label `TAA_*_PASS`
+(`diagnostic/time/stage/passLabels.ts`), the steps of one compute run (`ComputeRun`,
+`gpu/core/lazyComputePass.ts`): from the dilated velocity to the resolve they are one compute pass,
+timed as one under its first step's label, `temporal dilate velocity`, unless the image times the
+steps apart (`gpuTimingDetail`; the bench's `BENCH_SPLIT`, `BENCH_SPLIT_DISPATCH`). That label's time
+is the chain's, not the dilation's.
 
 Before the sky, fog, clouds and translucency (`measureBeforeTranslucency`, `post/taa/frame.ts`, at the
 head of `encodeSkyAndClouds`) it measures the flicker luma (gamma space, eight bits) and, for the thin
@@ -119,13 +201,17 @@ again for it once and the history restarts there (`drawnWork`).
   grid read bilinearly there — the transition between kept and rejected history is smoother —, held
   half a grid texel inside this image's grid; the history update at the pixel's texel and at the one
   the reprojection field sends it to, the least of the two; the bits (`REJECTION_BITS`) of the grid
-  texel holding it, never interpolated.
+  texel holding it, never interpolated. The bilinear read blends the words of one history only:
+  where the grid texels it reads are some resurrected and some not (one gather of their bits), the
+  texel takes its own grid texel's words, those of the history it takes.
 
 Against the analysis on the render texels it replaces, the image differs by design in five ways:
 the shading and flicker histories are no longer stored and requantized between the reprojection and
 the analysis; the anti-aliaser tests aliasing on the texel's own 3×3 LDR lumas; the analysis pools
 2 × 2 texels, its rejection the wider for it; the passes after it read the grid bilinearly; and a
-texel restarts, or is resurrected, by its own reprojection word. On the render texels (the step 1)
+texel restarts by its own reprojection word, a quad being resurrected only where its four texels
+restart alike, all or none (`quadRestartsAlike`) — a quad whose texels restart apart keeps the last
+image's rejection, its restarting texels restarting. On the render texels (the step 1)
 only the first two apply. On the grid proofs' scene (a tile on a ground, an image of 96 × 96 pixels,
 `analysisGridPage.ts`): at the step 1 a still view is equal to the bit and a pan differs by up to 26
 code values of 255 on up to 8 % of its pixels; at the step 2 the first five images are equal, then a
@@ -139,7 +225,9 @@ Settings read each image (`world.temporal`, `TEMPORAL_RULES`):
 - The laws (`temporalHistorySampleCount`, `temporalShadingRejectionSampleCount`,
   `temporalVelocityWeightClampingSampleCount`, `temporalVelocityWeightClampingPixelSpeed`) are
   `view.history`, `view.fraction` and `view.rates.y` (`historySampleLaws`); they set the still view's
-  convergence too.
+  convergence too. See [A moving history's four samples](#a-moving-historys-four-samples) for the
+  clamp in motion, [A still pixel's longer reach](#a-still-pixels-longer-reach) for the still
+  pixels of an image where something moves.
 - Flicker period, frame rate cap and parallax speed: `view.exposure.zw` and `view.rates.x`
   (`flickerRates.ts`); a period of 0 skips the measure.
 - Offset in stops: `view.preExposure.y`, multiplying the exposure in the flicker, thin geometry and
@@ -159,7 +247,11 @@ the motion blur; at `'high'` the scene chain draws it with the wide filter (`hal
 - With subgroups of size 16, 32 or 64 (the adapter's only size, else one pinned with
   `subgroup-size-control`) the update gathers the half-size image by `subgroupShuffleXor`; without, by
   workgroup memory.
-- With `shader-f16` the spatial anti-aliaser runs in half floats (`spatialAntiAliasingShader`'s `half`).
+- With `shader-f16` the shading rejection and the spatial anti-aliaser run in half floats
+  (`rejectShadingShader`'s and `spatialAntiAliasingShader`'s `half`); the shading history the
+  rejection keeps, and the frame a texel may be resurrected from, are read, updated and rounded in
+  32 bits, and so is the colour history's last blend and its rounding. The rejection compares in
+  offsets, so its 16 and 32 bits reject alike (below).
 - A changed setting compiles its programs off the frame. A program a driver refuses is replaced: wave
   programs by plain ones, then the packed formats' by the core's (`createTaaResolves`).
 
@@ -167,13 +259,24 @@ the motion blur; at `'high'` the scene chain draws it with the wide filter (`hal
 
 (`flickerMeasureWgsl.ts`.) First stage of the shading rejection, on its grid, run where the level
 rejects by it (or an analysis view is shown); writes the flicker history (two textures taking turns),
-passes error and count on.
+passes error and count on. A flicker is a swing back within the flicker period: the gradient the
+history keeps is carried over one image without a swing where the period, rounded to whole images,
+holds two, and dropped else (its eight bits mark it, the gradient held to ±63/127), so a step held
+past the period — a shadow leaving a still road, a lamp switched — counts none and widens no clamp,
+where the reference carries the gradient of the change before it until it fades.
 
 ## The shading rejection
 
 (`rejectionWgsl.ts`.) One dispatch, a workgroup of 256 lanes (512 where the device grants them) over
 32 × 32 texels of the analysis grid, writing the inner 26 × 26 (the three texels each side, six
-render texels at the step 2, are only read; the tile's neighbourhood wraps past its edge). In order:
+render texels at the step 2, are only read). Past its edge the tile reads its own edge, as the load
+reads the screen's: a texel near a seam sees a neighbourhood cut at the seam, never the tile's other
+side. That cure is partial: the chain reads six texels deep, ten with the flicker measure, so the
+written texels three to five in from a seam (three to nine) — 276 of the 676 a workgroup writes, 532
+with the flicker measure — still read a neighbourhood cut there. `rejectionSeams.test.ts` prints how
+far that moves their rejection against the same rejection run untiled; a margin of the chain's reach
+would make them exact at 69 % more workgroups (four to seven times as many with the flicker measure).
+In order:
 
 1. the flicker measure, where the level rejects by it;
 2. rejection of the last image's history;
@@ -181,12 +284,85 @@ render texels at the step 2, are only read; the tile's neighbourhood wraps past 
    texel is closer to it and rejected below a half;
 4. writes this image's shading history, the rejection (an analysis view's words in its place) with its
    bits — the resurrection frame holds the history better, rejected below a quarter —, and the
-   reprojection of the resurrected pixels: each render texel of a resurrected quad whose own
-   reprojection word restarts it, the others keeping the last image's history.
+   reprojection of the resurrected pixels: each render texel of a resurrected quad, at its own
+   depth.
 
-It binds four storage textures. The spatial anti-aliaser browses a render texel whose history is
+It binds four storage textures and fifteen sampled ones, of the sixteen WebGPU guarantees a stage.
+The spatial anti-aliaser browses a render texel whose history is
 rejected below a quarter or restarts, where aliasing is visible in the texel's own 3×3 LDR lumas
 (`aaAskedWgsl`), on the render texels whatever the grid's step.
+
+The shading history it compares against and keeps (`guideWgsl.ts`) is stored on a grid: ten-bit
+codes `1/1023` apart, or half floats, whose step is at most the value's `2^-10`. Where the image
+does not change, the history is never rejected, and it fills:
+
+- The history is updated in 32 bits whatever the program's precision: its least move in an image,
+  the share a whole history takes (1/65 at half the display's side) of one step, is about `2^-16`,
+  which 16-bit math rounds away.
+- It is rounded stochastically onto its grid by a draw of its own grid texel and of the image's
+  draw index (`view.draws.x`, `guideDrawOf`): the noise clock's, which runs on through a burst of
+  changes, and one more each image where the temporal sequences are frozen (a test setting), whose
+  noise clock stands at zero. Unbiased at each texel over the images, so from any value it reaches
+  the two grid points around a constant input and stays on them; no draw comes back at a texel
+  every eight images, none repeats from one workgroup to the next. A half float is cut to its ten
+  bits before it is stored, so every device stores the same value.
+- The rejection widens its clamp, past the display's step, by how far such a history may stand
+  from the value it follows, in the measurement space: one step `s` of its store, `s(2√m + s)` for
+  the ten-bit codes over the 3×3 blur `m` of the history, `m·2^-10(2 + 2^-10)` for half floats. A
+  larger change of the shading is still rejected, a little less than before: the share of the
+  history it keeps rises by that widening over the change.
+- The rejection compares the history as its offset from the filtered input, and the box as its
+  bounds' offsets from it (`measureRejection`): the same values, each rounded at an offset's size,
+  never at the colour's. In half floats a colour's rounding is the display's half step itself; an
+  offset's is a small share of it. So the 16-bit program needs no widening of its own: a history
+  its store rounds is never rejected in either precision, and a change is rejected alike, but where
+  it stands right at the clamp's edge (`rejectionPrecision.test.ts` runs both at their own
+  precisions).
+
+### A still quad's history
+
+The shading history is, at a still view, the image's mean over the jitter's cycle on the grid. Where
+the scene holds detail under a render texel — a façade's mullions at half the display's side, a
+wire —, a phase's samples meet it or miss it, and the image differs from that mean however still the
+view. Where that moves a texel's whole 3×3 alike, a regular pattern's moiré, the input's box cannot
+hold the mean: the history is rejected, and the history update clamps the pixels it gathered at the
+display's resolution to that phase's five samples, takes the image at least at the rejection's share
+and through the coarse kernel. The detail is cut and grown back image after image, with the jitter's
+period: a still view's shimmer the native resolution does not show.
+
+So where a quad stands still (`standsStill`) the rejection compares the image as composed against the
+colour history at the points its texels sampled this image (`phaseColorAt`): each sample's point, its
+texel's centre less the jitter as the history update places it, falls in a pixel of the last image's
+history, loaded as it is and pooled as the image's colour is. A phase meets there what the earlier
+samples of those places left, so only detail under a history pixel differs, as at the native
+resolution. The rest of the rejection is the same; the shading history is kept as before
+(`keptGuide`), and a quad that does not stand still is measured against it as before, bit for bit
+where no texel of its neighbourhood stands still.
+
+- A quad stands still where the history describes something (`view.params.x`), its texels restart
+  nothing and hold no pixel animation, the vector its history follows slides it under `STILL_SLIDE`
+  history pixels an image with no layer's motion apart from it, and the layers over it, where some
+  cover it, stand with it: every motion is none on a still image (`TaaView.layers.z`); on another,
+  only where their own motion was drawn (`view.layers.x`) and stands where it covers the quad
+  (`layersStandOver`): some texel of the quad drew its layer's motion, known (`layerMotionAt`), and
+  none drew one past the still slide. A texel the layers do not cover drew none, as a layer of no
+  known motion does: a quad on a mullion's edge, the pane over one of its texels under one image's
+  jitter, was told moving by its closest texel, the mullion's, and measured against the shading
+  history one image in two under traffic, where a standing view phased it every image (#1598). A
+  layer whose motion is not known anywhere over the quad, a particle, may move over a still scene:
+  its quads keep the shading history. Three loads more a quad the layers cover, on an image that
+  follows their motion.
+- The image is compared as composed, its layers sharp, since the colour history gathered it so:
+  glass and the reflections it carries are compared like with like.
+- The colour history's own rounding (`HistoryFormats.color`: stochastic, unbiased, five or six bits
+  of mantissa in the 11-11-10 floats) is not widened for: the pooling, the 3×3 blur and the median
+  average it under the display's step the clamp is widened by.
+- It costs one load a render texel of a still quad, from the frame the history update reads.
+
+`stillPhase.test.ts`: the read is the image's own pooled colour wherever the history holds the scene,
+at every phase, both steps, past the odd edge; a façade's mullions half a render texel wide are
+rejected against the shading history at every phase of the cycle and against the colour history at
+none.
 
 ## Resurrection
 
@@ -196,10 +372,77 @@ rejects may take its history from a kept frame. Resurrected when:
 - the frame is closer to the image than the last image's, by more than 0.05 a channel on average over a
   texel's 3×3, for more than four of the nine texels around it;
 - the texel does not fall off that frame's screen;
-- its rejection is better by more than 0.1.
+- its rejection is better by more than 0.1, the frame's history measured as it stands against the
+  image's own 3 × 3. The reference brings the two onto each other first (each within the other's
+  3 × 3 box), as for the last image's history; the frame's 3 × 3 is of another time, and a frame whose
+  neighbours span the image's value — a kerb's lines, the edge of a shadow since gone — measured as
+  the image there whatever its texel held, so that disoccluded under the car that cast it, a kerb took
+  back the shadow of an older image, image after image.
 
 Resurrected pixels take that frame's reprojection vector, jacobian and colour; the decision is the
-analysis grid's, each render texel of a resurrected quad taking its own vector and jacobian.
+analysis grid's, each render texel of a resurrected quad taking its own vector and jacobian. A pixel
+applies the words measured of the history it takes, never the resurrected frame's to the last
+image's history, nor the last image's to the resurrected frame's:
+
+- on the grid of 2 × 2 a quad is resurrected only where its four texels restart alike: none (an
+  object come back in front of what was seen meanwhile, a limb swinging back) or all (a
+  disocclusion); a quad whose texels restart apart keeps the last image's rejection, its
+  restarting texels restarting;
+- the update sends every texel of a resurrected quad to that frame, and blends the grid's words
+  bilinearly only among grid texels all resurrected or none (`analysisAt`).
+
+The restarting texels of a quad whose texels restart apart — the one-quad ring along a
+disocclusion's edges — restart: no word of the grid measures the history they would take. The grid
+measures the frame at the quad's closest texel's depth (`quadClosest`, `resurrectedGuideAt`),
+against the quad's mean colour (`quadColor`). In a mixed quad that texel is the occluder. The
+restarting texels behind it would take the frame at their own depth, `f·T·(1/z_near − 1/z_far)`
+render pixels away, with `T` the camera's travel since that frame (31 to 62 images). That is 46 to
+92 render pixels for an occluder at 2 m before a wall at 6 m, a 1497-pixel render at a 90° field of
+view, and a strafe at 0.25 m/s at 42 images a second. Only a camera that turns without travelling
+reads one place, and it reveals nothing. A moving object under a still camera does read one place,
+but against a mean that is half the object. While the scene moves, the speed clamp holds every
+moving history at four samples, the resurrected one's too (its vector spans the camera's travel).
+A restarted texel gains the image's weight each image, 0.353/16 of a display pixel's samples on
+average at a ratio of 1.76 (`historyKernel.test.ts`). So it reaches those four samples within
+0.25 / 0.022 ≈ 11 images, 0.27 s at 42 images a second. That is all the ring lags.
+
+Where it showed: `taa-validity` holds the resurrected frame's validity from the first image a pixel
+is resurrected (white at once where that frame was whole), and `taa-rejection` the resurrected
+frame's rejection there. The views 4 to 9 (`taa-flicker` to `taa-material-history`) run the
+analysis on the render texels (the step 1) and restart the history: they never show what the grid
+of 2 × 2 decides for the page's own image.
+
+## What the update's views show
+
+(`resolveWgsl.ts`, `viewText`.) A view is stored to a target of its own (`viewOut`), at the
+history's size in its colour format, which the composition reads in place of the frame's colour
+(the resolve brings it down where the history is larger). The frames are written as the beauty
+writes them: a view shows the page's own histories, image after image. The target is made by the
+first image that shows a view, counted in the history's bytes and given back with its frames
+(`createTaaHistoryTargets`, `view`). The beauty's program, its layout and its group are what they
+were: the view's is a program of its own (`viewed`), compiled off the frame when a view is first
+shown. Until it is, or where the device binds no storage texture more
+(`maxStorageTexturesPerShaderStage`), the beauty's program draws the view in place of the colour,
+which its history then holds: whatever the view, its weights are then its own, only the analysis
+the beauty's.
+
+At the history pixel:
+
+- `taa-input`: the image received at the render texel the pixel falls in.
+- `taa-rejection`: the share of its history the pixel keeps, by cause (`rejectionShown`).
+  - Red: against the shading's change, the analysis's low frequency rejection.
+  - Green: against the reprojection's magnification. Where the level reprojects by the field, a
+    history the jacobian stretches over more pixels holds fewer samples each, so it keeps the
+    inverse of the stretch (`reprojectionUpscale`): the ground near the camera of a fast forward
+    run, by the sample-density law alone.
+  - Blue: the share the blend applies, the least of the two.
+  - White is the history kept, black off screen; a pixel only the shading rejects is green, one
+    only magnified red.
+- `taa-validity`: the validity written, the beauty's. Drawn in place of the colour — the beauty's
+  program, while the view's compiles —, the colour history would hold the view's own grey, and
+  where the speed clamp binds the contrast that lifts it (`stable`) would compare the grey with the
+  image: the view would show more validity than the beauty holds (96/255 for 80/255 at a pixel
+  moving three pixels an image, `viewTarget.test.ts`).
 
 ## The reprojection field
 
@@ -262,8 +505,17 @@ A history all over the budget is forgotten and moves the render scale at once; e
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
 percent unless it reaches a bound, and a rise goes `dynamicResolutionIncreaseAmortization` of the way.
 Bounds: the page's `renderScale`. Absent, the scale is the display's default fraction
-(`displayResolutionFraction`), fixed, as the reference's screen percentage, whose dynamic resolution
-is off by default: the controller runs only where the page asks `'auto'` (from the controller's floor
+(`displayResolutionFraction`), as the reference's screen percentage, whose dynamic resolution is off
+by default; under 30 images a second a guard steps it down by whole sixteenths of it
+(`frame/scale/scaleGuard.ts`: the fewest that bring the middle of the newest GPU times since its
+last step, five at least, every image timed while it holds the scale down, brought to each rung by
+the power its nine newest times go as, under 30 a second's target, as soon as that middle passes
+it; back up, in one step, once the cost
+left a tenth of a higher rung's target free for 4 s; the frames begun that interval apart at the
+least while it holds the scale down, the pace begun again at it by a step down), never where the
+world's clock is its own (a fixed time step, a reference). The history at the drawn size — the screen probes' —
+starts over at each step, the indirect light gathering again for a few images; this pass's history,
+at the display's size, reprojects through it. The heuristic runs only where the page asks `'auto'` (from the controller's floor
 to that default; `AUTO_RESOLUTION` in `world.quality.resolution`) or `{ min, max }` (a resolution
 mode made dynamic: half its share to its share, the native mode 50 % to 100 %); the floor is the
 lesser of 50 % and half the default's pixels (`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160
@@ -273,26 +525,35 @@ mode's, the upscalers' Ultra Performance): every mode draws at its own share. Th
 grows with the ratio (`upscalePhases`: 73 phases at a third), so the resolve rebuilds it.
 
 With no budget named (0, the default; the reference fixes 33.3 ms), the budget is the page's frame
-cap interval: the display's refresh unless the page caps its frames.
+cap interval — the display's refresh unless the page caps its frames — or the aim's, the slower
+(`frame/scale/scaleAim.ts`): where the history's cost at the floor (each frame's time brought there
+by its area) passes the refresh's target, the fewest whole refreshes whose target holds it, never
+more than the slowest that shows 30 images a second (4 at 120 Hz, 2 at 60, 4 at 144, 5 at 165); a
+faster aim only where the floor's cost leaves a tenth of its target free. Each frame's time is
+brought to the floor by its scale's ratio to the power the history's times go as (the slope of
+their logarithms on those of their scales, within 0 and 2, learnt where the scales spread 5 % and
+kept where they do not; 2, the area, at first): an image's shadows, fields and geometry fall with
+none of its area. The loop begins its frames that many refreshes apart and the pace slots their
+images; the scale rises to the most the aim holds.
 
 The scale never follows the camera: a view whose camera stands is drawn at the scale the controller
 holds, as one that moves (`scaleOfImage`, `frame/backend/state/renderScale.ts`). A switch at the stop
 would draw the screen-space lighting at another density, and the image would jump as the camera
 stops.
 
-| Field | Meaning | Default |
-| - | - | - |
-| `dynamicResolutionFrameTimeBudgetMs` | GPU time budget, ms; 0 is the page's frame cap interval | `0` (the reference: 33.3) |
-| `dynamicResolutionThrottlingMaxPercent` | Greatest render scale, percent of display, 0 to 100; 0, none | `0` |
-| `dynamicResolutionHeadroomPercent` | Budget share left free, 0 to 99 | `10` |
-| `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99 | `0` |
-| `dynamicResolutionHistorySize` | GPU times kept, whole 1 to 4096 | `16` |
-| `dynamicResolutionFrameWeightExponent` | Weight per frame back, 0 or more | `0.9` |
-| `dynamicResolutionChangePeriod` | Fewest GPU times between changes, whole, at least 0 | `8` |
-| `dynamicResolutionIncreaseAmortization` | How far a rise goes at once, 0 to 1 | `0.9` |
-| `dynamicResolutionChangePercentThreshold` | Change under which the scale does not move, percent 0 to 100 | `2` |
-| `dynamicResolutionMaxOverBudgetFrames` | Frames in a row over budget past which older ones do not count; whole, at least 0, read no lower than 2 | `2` |
-| `dynamicResolutionUseCpuTimeLogic` | A frame whose CPU time passes the budget (or budget less headroom) is not over budget by GPU time | `false` |
+| Field                                        | Meaning                                                                                                 | Default                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `dynamicResolutionFrameTimeBudgetMs`         | GPU time budget, ms; 0 is the page's frame cap interval, or the aim's where slower                      | `0` (the reference: 33.3) |
+| `dynamicResolutionThrottlingMaxPercent`      | Greatest render scale, percent of display, 0 to 100; 0, none                                            | `0`                       |
+| `dynamicResolutionHeadroomPercent`           | Budget share left free, 0 to 99                                                                         | `10`                      |
+| `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99                                                      | `0`                       |
+| `dynamicResolutionHistorySize`               | GPU times kept, whole 1 to 4096                                                                         | `16`                      |
+| `dynamicResolutionFrameWeightExponent`       | Weight per frame back, 0 or more                                                                        | `0.9`                     |
+| `dynamicResolutionChangePeriod`              | Fewest GPU times between changes, whole, at least 0                                                     | `8`                       |
+| `dynamicResolutionIncreaseAmortization`      | How far a rise goes at once, 0 to 1                                                                     | `0.9`                     |
+| `dynamicResolutionChangePercentThreshold`    | Change under which the scale does not move, percent 0 to 100                                            | `2`                       |
+| `dynamicResolutionMaxOverBudgetFrames`       | Frames in a row over budget past which older ones do not count; whole, at least 0, read no lower than 2 | `2`                       |
+| `dynamicResolutionUseCpuTimeLogic`           | A frame whose CPU time passes the budget (or budget less headroom) is not over budget by GPU time       | `false`                   |
 
 The eleven settings are each also a `createWorld` option, set by `world.dynamicResolution`,
 `explorer.setDynamicResolution(field, value)` and tool `trillion3d_set_dynamic_resolution`, applied
@@ -303,3 +564,91 @@ A number out of range, or not a number, is refused with the field named; no qual
 them. With a numeric render scale none does anything. Differences from the reference: no shadow
 raster budget nor translucency budget (no separate pass to size); no quantization of the render
 targets' upper bound (targets made once at the bounds' maximum); no game-thread critical path.
+
+## What the layers give the history to follow
+
+(`followedVector`, `reprojectHelpersWgsl.ts`.) The layers composed before the temporal pass draw no
+surface in the visibility buffer: a pixel under a pane carries the vector of the opaque surface
+behind it. A pixel's history follows what its colour mostly is:
+
+- the scene the pixel shows: through a refracting layer, the texel the distortion's offsets moved
+  the pixel to (`refractedTexel`, as the distortion's application reads them) — its vector, marks
+  and closest depth are read there, and the parallax test looks its occluders up where that surface
+  left its word, at that texel less its vector;
+- the motion the nearest layer over the pixel drew (`TaaInputs.layerMotion`, `rg16float` in render
+  pixels), where the layers' light holds more than half of the pixel's perceptual luma
+  (`translucencyRatio`) and that motion stands apart from the scene's — past a 64th of a pixel, or
+  past the step of the half float it is stored in at that speed, `2^-10` of it: the parallax test is
+  then passed and no jacobian kept;
+- where the layers' light holds less, the scene's; the layer is then astray, and the shading
+  rejection reads the light the layers add sharp by its share of the colour (`layeredInput`) and
+  lifts the clamp no further than that share's complement (`layeredLift`), in branches the uniform's
+  word holds — an image whose layers' motion is not followed evaluates none of it;
+- where no layer drew a motion — a particle, a deformed or offset layer, none at all —, the scene's
+  and nothing more, as on a still image.
+
+The reprojection writes the vector in the field the history update reads; the shading analysis
+brings its histories along the same (`historyPlace`), and the `taa-motion` view shows in red how far
+it moves the pixel at the grid texel's closest render texel, in full from 16 render pixels an image.
+The uniform says which this image follows (`TaaView.layers`, `writeLayers`): the refraction where the
+distortion was drawn, the layers' motion where its pass drew it whole, both only on an image the
+velocity stage finds not still (`Velocity.still`: the camera, a placement, a deformation, an offset
+that reads a moving clock or the resources moved). On a still image both are 0 and every pass reads
+the dilated vector at the pixel, nothing more loaded.
+
+The layers' motion pass (`drawLayerMotion`, `layerMotion.ts`, `layerMotionWgsl.ts`) runs after the
+responsiveness marks, once an image, in the draw whose translucency the temporal pass reads, on an
+image where that pass runs with a history, the layers are drawn at the image's size and the image is
+not still — a layer standing over a moving scene gives the history its own motion, none. Each blend
+program that does not sort its layers per pixel draws the layers of that draw's colour view again,
+wherever a layer's opacity is above none, the step its fragment's point took since the last image,
+in render pixels, `y` down, without jitter (`fsBlendMoved`, `fsTransmitMoved`). The motion is the
+placement's, read where the velocity stage reads the opaque surfaces': the pass's own vertex stage
+(`vsMoved`) takes each point, anchored at the eye, to where it stood by its placement's two poses —
+the cut's worlds and the poses the last drawn frame drew (`previousPoses.ts`), at the item's
+placement (`BlendItem.placement`), `placementMotionAtEye` —, then to the last image's clip space,
+and hands that position down (`layerBefore`); the fragment takes its own point to this image's
+(`layerMotionOf`). The pass's interpolants are the stage's but its extras — the fog's, the clouds',
+the object's shadow's and the water body's lanes, which no coverage reads —, the last position in the
+first extra's location (`VSMoved`): fourteen, fifteen with the front face, where the heaviest colour
+program holds sixteen, the default limit. The CPU writes the view alone (`LayerMotionView`: the two
+view-projections anchored at the eye, the grid, the eye in single precision and in doubles, 192
+bytes), nothing per item, whatever the number of layers. The target is cleared to none
+(`NO_LAYER_MOTION`) and each covering layer writes over it, so the motion of the last layer painted
+stays — the nearest, unless a priority paints a farther one after it —; whether the history follows
+it is the share rule above alone. A motion the pass cannot tell is none: a deformed or offset item,
+an item no root of the cut places, a particle (the pools draw no motion), a point the last image saw
+behind its eye. A placement made since the last drawn frame took its pose at once: it stood. A view
+drawn less often than its frame measures from the last drawn frame's poses, as the velocity stage
+does. A sprite's step is its placement's, exact at its centre alone. A program that sorts its layers
+per pixel draws none, nor do the layers drawn smaller, nor the layers the split depth of field
+composes in front of the focus (`translucencyPhase.ts`), whose light the share does not count
+either. The motion pipelines are started by every image that draws layers under the temporal pass
+and never waited for: an image that finds one still compiling — a new light key's first images —
+follows no layer's motion.
+
+The target, 4 bytes a pixel at the targets' size, is a member of the frame's target set
+(`gpu.layerMotion`, one of a view's targets): counted in their plan while the temporal pass runs over
+layers that draw a motion (`programsMoved`), funded with them before the pools, made with them
+(`buildTargets`) — a set built beside those in place makes its own —, traded and given back with
+them. A need that comes or goes — the temporal pass turned, the first layer, the programs' sorting —
+asks the set again (`targetsFit`), the set in place drawn in meanwhile; no frame makes, frees or
+counts it. A plan the budget refuses for the target's bytes — the room it holds takes the plan
+without it (`motionCoversRefusal`) — is asked again at that size without it (`dropLayerMotion`), the
+temporal history and the display shown kept, until the scale's memory wait is out
+(`memoryRefused`, doubled at each refusal), when the plan counts it again; the images drawn
+meanwhile follow no layer's motion. A larger deficit, or the device's own refusal, is the plan's own:
+the scale steps down or waits. It is bound wherever the set holds it, read by an image whose pass drew it
+(`TaaView.layers`), so the analysis's groups stay from a moving image to a still one; the layers
+drawn smaller keep it unwritten. Cost on a moving image: each
+layer's vertices and fragments drawn once more, each vertex reading its placement's two poses (twelve
+texels) and inverting a 3×3 where it moved, the target cleared and each covered pixel writing 4
+bytes blended (6.03 MB cleared and stored at 1497×1007); 192 bytes of view; in the reprojection, 4
+bytes a texel for the layer's motion, 16 for the translucency and the image where that motion stands
+apart, 8 for the distortion's offsets where the refraction is followed — and again at the closest
+texel of each grid texel in the shading rejection. Held: a uniform of 192 bytes and a group a view.
+At rest: no pass, no write, the target bound and unread, the rejection's share array of zeros and a
+uniform test or two a texel.
+
+Open: a reflection on a pane moves like the reflected scene, which neither motion describes; a
+particle and a deformed layer follow the scene, with no motion of their own drawn.

@@ -56,7 +56,13 @@ test('invalid targets fail before any network request, including job targets', a
 
 test('interactive options derive CSS size and DPR with explicit overrides; manual defaults stay intact', () => {
   const element = canvas()
-  assert.equal(interactiveOptions(element, options), options)
+  const manual = interactiveOptions(element, options)
+  assert.notEqual(
+    manual,
+    options,
+    'a copy: what the session measures is never written in the host’s',
+  )
+  assert.deepEqual(manual, options)
   const automatic = interactiveOptions(element, { ...options, interactive: true, scope: 'full' })
   assert.deepEqual([automatic.width, automatic.height, automatic.pixelRatio], [640, 360, 2])
   // #274: no engine is forced here; the WebGPU raster renders unless the host injects one.

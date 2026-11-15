@@ -197,10 +197,13 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 10 */
     screenProbeMaxRayIntensity: positive('screenProbeMaxRayIntensity', 10),
     /** Whether a pixel's indirect light is blended with its history, reprojected through the last
-     *  image's view; false, each image stands alone. @defaultValue true */
+     *  image's view; false, each image stands alone — and, holding no image of history, every pixel
+     *  is shown through the young history's filter, its neighbours' mean, never its raw noise.
+     *  @defaultValue true */
     screenProbeTemporal: flag('screenProbeTemporal', true),
     /** Whether the probes' history is cleared at every image, for debugging: each image then stands
-     *  alone, as after a camera cut. @defaultValue false */
+     *  alone, as after a camera cut, every pixel shown through the young history's filter (its
+     *  neighbours' mean, never its raw noise). @defaultValue false */
     screenProbeClearHistoryEveryFrame: flag('screenProbeClearHistoryEveryFrame', false),
     /** Whether the probes are the slow reference of the indirect light: tiles of 16 pixels, 32 rays
      *  along a probe's side (workgroups of 1024 threads: a device granting fewer refuses the
@@ -389,10 +392,14 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  where its surface stood (those on its plane, within two percent of its depth), weighed by
      *  screenProbeTemporalFilterProbesHistoryWeight. @defaultValue false */
     screenProbeTemporalFilterProbes: flag('screenProbeTemporalFilterProbes', false),
-    /** The share of the last image's radiance the temporal filter of the probes keeps (0.5 by
-     *  default), where the last image's probes were found round the probe: 0 is the new radiance
-     *  alone, 1 the history alone; used only with screenProbeTemporalFilterProbes. @defaultValue
-     *  0.5 */
+    /** The share of its radiance history a settled temporal filter of the probes keeps (0.5 by
+     *  default), where the last image's probes were found round the probe: the history holds
+     *  1 / (1 − weight) images at most, rounded (two by default), and a younger one weighs the
+     *  images it holds; 0 is the new radiance alone, 1 or more the longest history the filter
+     *  counts (2048 images); used only with screenProbeTemporalFilterProbes. Changed meaning
+     *  (#1598): a weight was the history's share at every image, the new radiance's the rest, and
+     *  1 or more kept the history alone; it now gives the images counted, 1 / (1 − weight) — 0.5,
+     *  the default, the same two. @defaultValue 0.5 */
     screenProbeTemporalFilterProbesHistoryWeight: number(
       'screenProbeTemporalFilterProbesHistoryWeight',
       0.5,
@@ -443,7 +450,9 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     screenProbeOcclusionIntensity: number('screenProbeOcclusionIntensity', 1, [0, 1]),
     /** Whether the short-range occlusion is blended with its history, held to the mean and
      *  deviation of its neighbourhood (screenProbeOcclusionClampScale); false, each image stands
-     *  alone. @defaultValue true */
+     *  alone, counted as the light's history: a still view shows the raw search, which the
+     *  antialiasing settles, and the young history's filter takes it where the light's history is
+     *  cut. @defaultValue true */
     screenProbeOcclusionTemporal: flag('screenProbeOcclusionTemporal', true),
     /** Whether the short-range occlusion keeps the direction of the open sky it finds (the bent
      *  normal) beside its amount, over a level that allows it (ultra and cinematic do; high does
@@ -640,12 +649,9 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
       'screenProbeHistoryDistanceThresholdForFoliage',
       0.03,
     ),
-    /** Whether a pixel's history is also dropped where the surface kept there faces another way
-     *  than the pixel's (past screenProbeNormalThreshold): it removes the streaks a moving object
-     *  leaves on the ground under it, for a little more cost. @defaultValue false */
-    screenProbeRejectBasedOnNormal: flag('screenProbeRejectBasedOnNormal', false),
-    /** The angle, in degrees, past which a history texel's normal is another surface's (with
-     *  screenProbeRejectBasedOnNormal on). Takes a number from 0 to 180. @defaultValue 45 */
+    /** The angle, in degrees, past which a history texel's normal is another surface's: its
+     *  history is dropped, so a moving object leaves no streak of light on the ground under it.
+     *  Takes a number from 0 to 180. @defaultValue 45 */
     screenProbeNormalThreshold: number('screenProbeNormalThreshold', 45, [0, 180]),
     /** The speed difference, over the probe's depth (a metre at least), from which the end of a ray
      *  counts as moving against its probe. Takes a finite number above 0. @defaultValue 0.005 */
@@ -657,9 +663,6 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     /** The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to
      *  follow the change and noisier. Takes a number from 0 to 1. @defaultValue 0.9 */
     screenProbeMaxFastUpdate: number('screenProbeMaxFastUpdate', 0.9, [0, 1]),
-    /** Whether the history is held to the new light's three-by-three neighbourhood around the
-     *  moving objects. @defaultValue false */
-    screenProbeFastUpdateClamp: flag('screenProbeFastUpdateClamp', false),
     /** Whether the importance sampling also follows the light that reaches the probe: each
      *  direction's probability is the cosine lobes' times the light's; false, the cosine lobes
      *  alone (with screenProbeImportanceSampling on). @defaultValue true */

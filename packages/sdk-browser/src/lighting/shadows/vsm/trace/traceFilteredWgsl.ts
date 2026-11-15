@@ -24,8 +24,10 @@
  * Only the pixels on a shadow's edge need the filter: before any tap, the window is compared through the bounds of the 4×4
  * tiles its texels lie in (`vsmPcfEdge`). Where every texel it reads compares lit, the share is 1 without a tap; where every
  * one compares blocked, the weights are summed as the taps sum them without a read — for a receiver whose share alone is
- * read, the occluder's distance being the taps' alone. The test is conservative: it answers only what the taps answer, to
- * the bit, and leaves every other window to them. A local light's window is the taps' at once, whatever the host: its
+ * read, its occluder's depth the mean of the tiles' farthest depths from the light (`vsmPcfUmbraDepth`), the occluder's side
+ * nearest the receiver, which the penumbra a sun's disk spreads reads (`../denoise/penumbraWgsl.ts`); a subsurface receiver
+ * takes the taps' own. The test is conservative: its share is the taps', to the bit, and it leaves every other window to
+ * them. A local light's window is the taps' at once, whatever the host: its
  * windows, receivers near their light and often lit at a grazing angle, are seldom decided, and the test read before each
  * one's taps cost the open world's eight lamps more than it saved (`vsm.projection` on its pebble bed, 10.8 → 12.5 ms); the
  * bounds are built for a sun's pages alone (`SELECT_EDGES`, `../physicalPagesWgsl.ts`).
@@ -55,14 +57,18 @@ const VSM_PCF_UMBRA:u32=2u;
 /** The edge test of the window (`vsmPcfEdge`). */
 const EDGE_TEST_TEXT = /* wgsl */ `
 const VSM_PCF_EDGE_ROUNDING:f32=${wgslF32(VSM_PCF_EDGE_ROUNDING)};
+/** The occluder's depth of the last window the edge test answered in umbra: the mean of its tiles' farthest depths from
+ *  the light, every one over the receiver's plane — the side of the occluder nearest the receiver. Its initial value is
+ *  written: a private variable the shader runner reads is one with a value (\`shaderRun.fixture.ts\`). */
+var<private> vsmPcfUmbraDepth:f32=0.0;
 /** The edge test of the window \`vsmPcfWindow\` reads through \`ray\` on map \`h\` (its texels' place \`position\`, \`size\` texels a
  *  side, the plane's lift \`halfClimb\`), from the bounds of the 4×4 tiles its texels lie in (\`vsmEdgeWord\`): \`VSM_PCF_LIT\`
  *  where the nearest depth of each tile lies under the plane's least over the tile's texels of the window, so that every texel
  *  compares lit; \`VSM_PCF_UMBRA\` (asked by \`umbra\`) where the farthest of each lies over the plane's greatest, so that every
- *  texel compares blocked; \`VSM_PCF_TAPS\` otherwise. The texels are the taps' own, held inside the map; their pages are read
- *  as the taps read them (\`vsmPageKept\`), and one not mapped at the window's level or mip — none, or a coarser one in its
- *  place, whose texels, depths and lift are others — leaves the window to the taps. A local map's window is left to them
- *  before any read: no bound of its pages is built. */
+ *  texel compares blocked, the mean of those farthest depths kept (\`vsmPcfUmbraDepth\`); \`VSM_PCF_TAPS\` otherwise. The
+ *  texels are the taps' own, held inside the map; their pages are read as the taps read them (\`vsmPageKept\`), and one not
+ *  mapped at the window's level or mip — none, or a coarser one in its place, whose texels, depths and lift are others —
+ *  leaves the window to the taps. A local map's window is left to them before any read: no bound of its pages is built. */
 fn vsmPcfEdge(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f,position:vec2f,size:f32,halfClimb:f32,umbra:bool)->u32{
  if(!(*ray).clipmap){return VSM_PCF_TAPS;}
  let last=vec2i(i32(size)-1);
@@ -72,6 +78,8 @@ fn vsmPcfEdge(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f,posit
  let up=slope>=vec2f(0.0);
  var lit=true;
  var shade=umbra;
+ var farthest=0.0;
+ var tiles=0.0;
  for(var ty=lo.y>>VSM_EDGE_TILE_SHIFT;ty<=hi.y>>VSM_EDGE_TILE_SHIFT;ty++){
   for(var tx=lo.x>>VSM_EDGE_TILE_SHIFT;tx<=hi.x>>VSM_EDGE_TILE_SHIFT;tx++){
    let corner=vec2i(tx,ty)<<vec2u(VSM_EDGE_TILE_SHIFT);
@@ -89,10 +97,17 @@ fn vsmPcfEdge(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f,posit
    let most=point.z+dot(slope,high)+halfClimb;
    let rounding=(abs(point.z)+dot(abs(slope),max(abs(low),abs(high)))+halfClimb)*VSM_PCF_EDGE_ROUNDING;
    lit=lit&&vsmEdgeNearest(vsmEdgeBoundsLoad(at))<=least-rounding;
-   shade=shade&&bitcast<f32>(vsmEdgeBoundsLoad(at+1u))>most+rounding;
+   if(shade){
+    let far=bitcast<f32>(vsmEdgeBoundsLoad(at+1u));
+    shade=far>most+rounding;
+    farthest+=far;
+    tiles+=1.0;
+   }
    if(!(lit||shade)){return VSM_PCF_TAPS;}
   }
  }
+ // Not lit, so in umbra: every tile was read for its farthest depth.
+ if(!lit){vsmPcfUmbraDepth=farthest/tiles;}
  return select(VSM_PCF_UMBRA,VSM_PCF_LIT,lit);
 }`
 
@@ -117,9 +132,9 @@ const tapsText = (edge: boolean) => /* wgsl */ `
  var r=vec3f(0.0);
  for(var y=0u;y<4u;y++){
   for(var x=0u;x<4u;x++){
-   // Every texel compares blocked: none is read, the weights summed as the taps sum them.
+   // Every texel compares blocked: none is read, the weights summed as the taps sum them, at the occluder's depth the bounds give.
    var blocked=edge==VSM_PCF_UMBRA;
-   var stored=0.0;
+   var stored=${edge ? 'vsmPcfUmbraDepth' : '0.0'};
    if(!blocked){
     let centre=clamp(first+vec2f(f32(x),f32(y))*texel,inside,1.0-inside);
     let t=vsmRayTexel(ray,h,centre);
@@ -141,8 +156,8 @@ const tapsText = (edge: boolean) => /* wgsl */ `
 const windowText = (visualize: boolean, edge: boolean) => /* wgsl */ `
 /** The 4 by 4 window around \`point\` (UV and depth) of map \`h\` read through \`ray\` (its kind, mip and kept page set): the
  *  blocked weight (x), that weight times the stored depths (y), and the weight of the texels of it that are mapped (z), 9 where all are: a texel of no page is no light, and a window that holds less than one texel's weight says little of the shadow.
- *  \`umbra\`: the caller reads the share alone, never the occluder's distance (y), which a window the edge test finds
- *  blocked everywhere leaves at 0. */
+ *  \`umbra\`: the caller reads the share alone and an occluder's distance (y) never farther than the taps', which a window the
+ *  edge test finds blocked everywhere takes at the bounds' depth (\`vsmPcfUmbraDepth\`). */
 fn vsmPcfWindow(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f,umbra:bool)->vec3f{${visualize ? '\n vsmSeen.map=NO_INDEX;' : ''}
 ${WINDOW_PRELUDE}${tapsText(edge)}
 }

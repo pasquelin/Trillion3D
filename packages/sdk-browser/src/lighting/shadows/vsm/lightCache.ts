@@ -12,6 +12,10 @@
 import { VSM_SUN_DEPTH_KEEP, VSM_NEXT_KEEPS_PAGES } from './constants.ts'
 import { copyInto, sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import {
+  LIGHT_SHADOW_FIELDS,
+  type LightShadow,
+} from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
+import {
   vsmDefaultProjectionData,
   type VsmProjectionDataValues,
 } from './projection/projectionData.ts'
@@ -36,6 +40,28 @@ interface VsmLevelCache {
   wpoThreshold: number
 }
 
+/** What a clipmap level asks of its cache entry (`VsmMapCache.updateLevel`), centimetres: the level's cell in the pages' grid, its radius,
+ *  the depth it is centred at and the depth radius it holds, its world-position-offset threshold and whether a change of it draws the
+ *  pages again. Written by the asker before it asks. */
+export interface VsmLevelAsk {
+  readonly pageOrigin: readonly [number, number]
+  readonly radius: number
+  readonly depthCentre: number
+  readonly depthRadius: number
+  readonly wpoThreshold: number
+  readonly wpoInvalidates: boolean
+}
+
+/** A level's ask to write (`VsmLevelAsk`). */
+export const createLevelAsk = (): { -readonly [K in keyof VsmLevelAsk]: VsmLevelAsk[K] } => ({
+  pageOrigin: [0, 0],
+  radius: 0,
+  depthCentre: 0,
+  depthRadius: 0,
+  wpoThreshold: 0,
+  wpoInvalidates: false,
+})
+
 /** One shadow map's cache entry (clipmap level, cube face or spot map). */
 export class VsmMapCache {
   nextMaps: VsmNextMap = { flags: 0, nextMapId: -1, pageShift: [0, 0] }
@@ -51,18 +77,17 @@ export class VsmMapCache {
    *  (`occlusion/occlusionView.ts`). */
   occlusionView = { current: occlusionViewOf(), prev: occlusionViewOf() }
 
-  /** Updates a clipmap level's cache state (centimetres): its pages are kept unless the light has
-   *  not been drawn, the depth range changed or left its margin, or — `wpoInvalidates` — the level's
-   *  world-position-offset threshold `wpoThreshold` is not the one its pages were drawn with. */
-  updateLevel(
-    perLight: VsmLightCache,
-    levelPageOrigin: [number, number],
-    levelRadius: number,
-    depthCentre: number,
-    depthRadius: number,
-    wpoThreshold: number,
-    wpoInvalidates: boolean,
-  ) {
+  /** Updates a clipmap level's cache state (centimetres) to what `ask` names: its pages are kept unless the light has not been drawn, the
+   *  depth range changed or left its margin, or — `wpoInvalidates` — the level's world-position-offset threshold `wpoThreshold` is not
+   *  the one its pages were drawn with. Handed one record, its depths read here: a double handed to a call the optimiser leaves in place
+   *  is boxed, and the levels are asked at each frame. */
+  updateLevel(perLight: VsmLightCache, ask: VsmLevelAsk) {
+    const levelPageOrigin = ask.pageOrigin
+    const levelRadius = ask.radius
+    const depthCentre = ask.depthCentre
+    const depthRadius = ask.depthRadius
+    const wpoThreshold = ask.wpoThreshold
+    const wpoInvalidates = ask.wpoInvalidates
     moveOcclusionView(this.occlusionView)
     const c = this.clipmap
     let cacheValid = perLight.renderedFrame >= 0
@@ -106,14 +131,40 @@ export class VsmMapCache {
   }
 }
 
-/** A clipmap's cache key: a change invalidates. `shadow` is the light's own shadow settings, each
- *  a number, in the order of `LIGHT_SHADOW_FIELDS` (the distance, the cascades,
- *  the distance-field cascade's): a sun re-created by another of them has no cached page of the old one, whatever the
- *  edge, the view's scale or its switches make of it each frame. */
+/** A clipmap's cache key: a change invalidates. `shadow` is the light's own shadow settings, the
+ *  record resolved once a light (`shadowOfLight`, the defaults for a light that names none), its
+ *  fields (the distance, the cascades, the distance-field cascade's) compared as numbers: a sun
+ *  re-created by another of them has no cached page of the old one, whatever the edge, the view's
+ *  scale or its switches make of it each frame. */
 interface VsmSunCacheKey {
   lightDirection: [number, number, number]
   firstLevel: number
+  shadow: LightShadow
+}
+
+/** The key an entry holds: the shadow settings' numbers, in the order of `LIGHT_SHADOW_FIELDS`, and
+ *  the record they were last read from. */
+interface VsmHeldSunKey {
+  lightDirection: [number, number, number]
+  firstLevel: number
   shadow: number[]
+  shadowFrom: LightShadow | undefined
+}
+
+/** Whether the shadow settings `shadow` ask other numbers than the key `held` holds, which takes
+ *  them. A record is never written once resolved: read field by field only when another than the
+ *  last is handed — a read of a field by its name boxes its number, and the suns are keyed at each
+ *  frame. */
+function takeShadowKey(held: VsmHeldSunKey, shadow: LightShadow) {
+  if (shadow === held.shadowFrom) return false
+  held.shadowFrom = shadow
+  let changed = false
+  for (let f = 0; f < LIGHT_SHADOW_FIELDS.length; f++) {
+    const value = Number(shadow[LIGHT_SHADOW_FIELDS[f]!])
+    changed ||= value !== held.shadow[f]
+    held.shadow[f] = value
+  }
+  return changed
 }
 
 /** What recreating a local light's proxy, hence its cache entry, keys by (`VsmLocalShape`): the word
@@ -160,7 +211,9 @@ export class VsmLightCache {
   /** Whether its maps keep no page from one frame to the next, as its last setup asked: drawn whole,
    *  uncached, on every frame for the image that shows them — the cache off, a sun's first-person
    *  clipmap, `shadowPrefilteredDistant`, the forced invalidations. Their draw is no cause of the
-   *  maps' settle (`markVirtualShadowRendered`). */
+   *  maps' settle (`markVirtualShadowRendered`). A classic sun's cascades keep theirs on a frame
+   *  nothing they show moved (`classicSunMoved`): drawn uncached on the frame that moved them, a
+   *  cause. */
   keepsNothing = false
   useCover = false
   seenThisFrame = false
@@ -170,8 +223,8 @@ export class VsmLightCache {
    *  key that is its entry's alone (its pose is the light's, `vsmLightPose`). */
   private wasDistant: boolean | undefined
   /** A sun's clipmap key of the last frame, rewritten in place when it changes. */
-  private clipmapCacheKey: VsmSunCacheKey = {
-    ...{ lightDirection: [NaN, NaN, NaN], firstLevel: 0, shadow: [NaN] },
+  private clipmapCacheKey: VsmHeldSunKey = {
+    ...{ lightDirection: [NaN, NaN, NaN], firstLevel: 0, shadow: [], shadowFrom: undefined },
   }
   /** A sun's clipmap (`buildVsmClipmap`), a local light's setup (`addVsmLocalLightShadow`): kept
    *  with the entry, rewritten in place every frame, made anew with a new entry. */
@@ -222,13 +275,14 @@ export class VsmLightCache {
   private recordChangedAt = 0
   private recordBias = Number.NaN
   private recordFlags = -1
-  /** The plan of stamp `frameStamp` writes its maps' records with the resolution bias `levelBias`
-   *  (a moving light's falls frame after frame) and the flags `flags`: where either differs from the
-   *  last plan's, the record changed then. */
-  noteRecord(levelBias: number, flags: number, frameStamp: number) {
-    if (levelBias === this.recordBias && flags === this.recordFlags) return
-    this.recordBias = levelBias
-    this.recordFlags = flags
+  /** The plan of stamp `frameStamp` writes its maps' records with the resolution bias
+   *  `record.levelBias` (a moving light's falls frame after frame) and the flags `record.flags`:
+   *  where either differs from the last plan's, the record changed then. Handed the record, the bias
+   *  read here: a double handed to a call the optimiser leaves in place is boxed. */
+  noteRecord(record: { readonly levelBias: number; readonly flags: number }, frameStamp: number) {
+    if (record.levelBias === this.recordBias && record.flags === this.recordFlags) return
+    this.recordBias = record.levelBias
+    this.recordFlags = record.flags
     this.recordChangedAt = frameStamp
   }
   /** Whether it was drawn since the world last changed, at the plan stamp `worldChangedAt`
@@ -254,12 +308,12 @@ export class VsmLightCache {
     this.mapId = next
   }
 
-  /** Invalidates the entry for a changed key, a forced invalidation — a setup whose maps keep
-   *  nothing (`keepsNothing`) — or a cover turned on or off; a cached <-> uncached transition
+  /** Invalidates the entry for a changed key, every frame of a setup whose maps keep nothing
+   *  (`keepsNothing`, drawn uncached) or a cover turned on or off; a cached <-> uncached transition
    *  invalidates too. */
-  private updateCommon(keyChanged: boolean, forceInvalidate: boolean, useCover: boolean) {
-    if (forceInvalidate || keyChanged || useCover !== this.useCover) this.renderedFrame = -1
-    this.keepsNothing = forceInvalidate
+  private updateCommon(keyChanged: boolean, keepsNothing: boolean, useCover: boolean) {
+    if (keepsNothing || keyChanged || useCover !== this.useCover) this.renderedFrame = -1
+    this.keepsNothing = keepsNothing
     this.useCover = useCover
     // An invalidated light renders the next frame uncached; uncached <-> cached transitions invalidate.
     const newIsUncached = this.renderedFrame < 0
@@ -269,18 +323,19 @@ export class VsmLightCache {
     }
   }
 
-  /** Updates a clipmap's cache entry: a changed key invalidates it. */
-  updateClipmap(key: VsmSunCacheKey, forceInvalidate: boolean, useCover: boolean) {
+  /** Updates a clipmap's cache entry: a changed key invalidates it, as a frame that `moved` what its
+   *  kept maps show does; `keepsNothing` whether its setup draws it uncached on every frame. */
+  updateClipmap(key: VsmSunCacheKey, moved: boolean, keepsNothing: boolean, useCover: boolean) {
     const k = this.clipmapCacheKey
+    // The settings first: their numbers are taken whether or not the rest of the key moved.
     const changed =
+      takeShadowKey(k, key.shadow) ||
       !sameValues(key.lightDirection, k.lightDirection) ||
-      key.firstLevel !== k.firstLevel ||
-      !sameValues(key.shadow, k.shadow)
-    this.updateCommon(changed, forceInvalidate, useCover)
+      key.firstLevel !== k.firstLevel
+    this.updateCommon(changed || moved, keepsNothing, useCover)
     if (changed) {
       copyInto(k.lightDirection, key.lightDirection)
       k.firstLevel = key.firstLevel
-      copyInto(k.shadow, key.shadow)
     }
   }
 
@@ -288,7 +343,8 @@ export class VsmLightCache {
    *  shape differs from the one it was last asked at, `vsmLightPose`) or a changed `distant` (whether
    *  the light is, `vsmDistantOf`) invalidates it. */
   updateLocal(poseChanged: boolean, distant: boolean, forceInvalidate: boolean, useCover: boolean) {
-    this.updateCommon(poseChanged || distant !== this.wasDistant, forceInvalidate, useCover)
+    const keyChanged = poseChanged || distant !== this.wasDistant
+    this.updateCommon(keyChanged, forceInvalidate, useCover)
     this.wasDistant = distant
   }
 }

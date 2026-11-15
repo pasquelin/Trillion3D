@@ -1,11 +1,12 @@
 //! Virtualized-geometry cluster DAG.
 //!
 //! Level 0 is a partition of the source triangles' graph into small clusters. Every level after
-//! that groups 8 to 32 neighbouring clusters, simplifies the merged group with its border locked,
-//! and re-splits the result into clusters of the same size. Each cluster therefore carries two
-//! monotone quantities: `lod_error`, the error of the group that produced it, and `parent_error`,
-//! the error of the group that replaces it. A flat runtime cut `parent_error > t >= lod_error`
-//! then covers the surface exactly once.
+//! that groups 8 to 32 neighbouring clusters, simplifies the merged group with its border locked —
+//! and the border a cut made of the whole mesh, where its neighbour meets it
+//! (`border::cut_border`) —, and re-splits the result into clusters of the same size. Each cluster
+//! therefore carries two monotone quantities: `lod_error`, the error of the group that produced
+//! it, and `parent_error`, the error of the group that replaces it. A flat runtime cut
+//! `parent_error > t >= lod_error` then covers the surface exactly once.
 //!
 //! Indices point at the source vertices, then at the vertices a reduction placed (`grown.rs`).
 //! Before anything, the source is read as a mesh build reads it: each vertex built, a triangle
@@ -71,22 +72,31 @@ impl DagStrategy {
 /// groups keeps (`SolveRules`), and whether a triangle two of whose corners lie within
 /// `simplify::NEAR_POINTS` of each other is dropped before anything (`drop_near_collapsed`, the
 /// default `DEFAULT_DROP_NEAR_COLLAPSED`), or only one two of whose corners are one point, and how
-/// the source is read — its frames rebuilt, its skinned weld (`input`, `InputRules`); the defaults
-/// for a strategy alone.
+/// the source is read — its frames rebuilt, its skinned weld (`input`, `InputRules`), and the
+/// pieces whose own boxes, beside the mesh's, the border a cut made of the mesh is read on, which
+/// stays where it is at every level (`border::cut_border`, a piece's box where it spans enough of
+/// the mesh; `pieces`: the end of each one's triangles among the source's, in order — each object a
+/// merged mesh places —; none, the whole mesh one piece), and the cell whose faces it is read on
+/// too (`cell`: a merged actor's, its cell's box on its grid, where its neighbour's mesh meets it;
+/// none for a primitive); the defaults for a strategy alone.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DagSettings {
+pub struct DagSettings<'a> {
     pub strategy: DagStrategy,
     pub rules: SolveRules,
     pub drop_near_collapsed: bool,
     pub input: InputRules,
+    pub pieces: &'a [u32],
+    pub cell: Option<CellBox>,
 }
-impl From<DagStrategy> for DagSettings {
+impl From<DagStrategy> for DagSettings<'_> {
     fn from(strategy: DagStrategy) -> Self {
         Self {
             strategy,
             rules: SolveRules::default(),
             drop_near_collapsed: crate::DEFAULT_DROP_NEAR_COLLAPSED,
             input: InputRules::default(),
+            pieces: &[],
+            cell: None,
         }
     }
 }
@@ -164,9 +174,9 @@ pub fn append_dag(
 ///
 /// `children` is the fine representation of the group's surface, `outputs` the coarse one its
 /// simplification produced. Either one covers the group exactly, never both, so a runtime that
-/// cannot show every child can fall back to the outputs without drawing twice. A stalled group
-/// (`DagStall`) has no outputs: past its error its surface is drawn by nothing — unless every group
-/// of its level stalled, which keeps no group at all, its children the DAG's roots.
+/// cannot show every child can fall back to the outputs without drawing twice. A group that
+/// stalls (`DagStall`) is kept as none: its children are passed up as they are, grouped again at
+/// the next level or the DAG's roots (`levels.rs`), so no surface is left drawn by nothing.
 #[derive(Clone, Debug)]
 pub struct DagGroup {
     pub level: usize,
@@ -212,6 +222,7 @@ mod trim;
 mod welds;
 
 pub use attributes::DagAttributes;
+pub use border::{cut_border, CellBox, HeldCut};
 pub use build::laid_source;
 pub use build::{build_dag, DagBuild};
 use clusters::*;

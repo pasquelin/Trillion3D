@@ -1,6 +1,8 @@
-// What a truth image is drawn with (#1553): the highest quality preset, the maxima of the shadows
-// and the reflections below, and the engine's reference mode at 16 samples a pixel. The table is
-// data, printed in every truth's record: change a value here and the next truth says so.
+// What a reference image is drawn with: a truth (#1553) at the highest quality preset, the maxima
+// of the shadows and the reflections below, and the engine's reference mode at 16 samples a pixel;
+// a ghost's reference (#1598) at the play's own quality and settings, 64 samples a pixel, so that
+// what it is held to differs from the live image by the image's memory alone. Each table is data,
+// printed in every reference's record: change a value here and the next reference says so.
 
 /** The quality preset a truth is drawn at: the highest. */
 const TRUTH_PRESET = 'cinematic'
@@ -51,8 +53,23 @@ const TRUTH_MAXIMA = {
   },
 } as const
 
+/** What a reference's record says it was drawn with: its kind, the preset (`null`: the play's own,
+ *  `BENCH_QUALITY` or the page's), the samples a pixel and axis and a pixel, the bounds of its hold
+ *  and of its samples, the maxima over the preset (`null`: the play's own settings). */
+export interface ReferenceSettings {
+  readonly name: 'truth' | 'ghost'
+  readonly preset: string | null
+  readonly factor: number
+  readonly samples: number
+  readonly holdFrames: number
+  readonly holdSeconds: number
+  readonly samplesSeconds: number
+  readonly maxima: typeof TRUTH_MAXIMA | null
+}
+
 /** What the record of a truth says it was drawn with. */
 export const TRUTH_SETTINGS = {
+  name: 'truth',
   preset: TRUTH_PRESET,
   factor: TRUTH_FACTOR,
   samples: TRUTH_FACTOR ** 2,
@@ -60,32 +77,46 @@ export const TRUTH_SETTINGS = {
   holdSeconds: TRUTH_HOLD_SECONDS,
   samplesSeconds: TRUTH_SAMPLES_SECONDS,
   maxima: TRUTH_MAXIMA,
-} as const
+} as const satisfies ReferenceSettings
 
-/** The seconds a truth play may take: the run's own `timeout` for the page's load, warm-up and
+/** Samples a pixel and axis of a ghost's reference: 8 gives its 64 samples. */
+const GHOST_FACTOR = 8
+
+/** What the record of a ghost's reference says it was drawn with: the play's own quality and
+ *  settings, no maxima — a quality the live play does not draw would add its own error to the
+ *  image's memory —, 64 samples, the truth's bounds. */
+export const GHOST_SETTINGS = {
+  name: 'ghost',
+  preset: null,
+  factor: GHOST_FACTOR,
+  samples: GHOST_FACTOR ** 2,
+  holdFrames: TRUTH_HOLD_FRAMES,
+  holdSeconds: TRUTH_HOLD_SECONDS,
+  samplesSeconds: TRUTH_SAMPLES_SECONDS,
+  maxima: null,
+} as const satisfies ReferenceSettings
+
+/** The seconds a reference play may take: the run's own `timeout` for the page's load, warm-up and
  *  segments, and for each camera it captures (`shots`) the most its hold and its samples take — so a
  *  view that never holds ends as the engine's refusal (`REFERENCE_NOT_HELD`), never as the play's
- *  timeout. */
+ *  timeout. The truth's bounds, a ghost's too. */
 export const truthTimeoutS = (timeoutS: number, shots: number) =>
   timeoutS + shots * (TRUTH_HOLD_SECONDS + TRUTH_SAMPLES_SECONDS)
 
-/** The groups `BENCH_WORLD` holds, the truth's maxima over any the run was given. */
-function truthGroups(given: string | undefined) {
+/** The groups `BENCH_WORLD` holds, `maxima` over any the run was given. */
+function withMaxima(given: string | undefined, maxima: typeof TRUTH_MAXIMA) {
   const groups = JSON.parse(given || '{}') as Record<string, Record<string, unknown>>
-  for (const [group, maxima] of Object.entries(TRUTH_MAXIMA))
-    groups[group] = { ...groups[group], ...maxima }
+  for (const [group, values] of Object.entries(maxima))
+    groups[group] = { ...groups[group], ...values }
   return groups
 }
 
-/** Puts the truth's world into `env`, where the page's `createWorld` reads it (`page/page.ts`): the
- *  reference mode, the preset, the maxima. */
-export function truthEnvironment(env: NodeJS.ProcessEnv) {
-  env.BENCH_REFERENCE = JSON.stringify({
-    factor: TRUTH_FACTOR,
-    holdFrames: TRUTH_HOLD_FRAMES,
-    holdSeconds: TRUTH_HOLD_SECONDS,
-    samplesSeconds: TRUTH_SAMPLES_SECONDS,
-  })
-  env.BENCH_QUALITY = TRUTH_PRESET
-  env.BENCH_WORLD = JSON.stringify(truthGroups(env.BENCH_WORLD))
+/** Puts the world `settings` draws its references with into `env`, where the page's `createWorld`
+ *  reads it (`page/page.ts`): the reference mode; the preset and the maxima where it has them, the
+ *  run's own where it has none. */
+export function referenceEnvironment(env: NodeJS.ProcessEnv, settings: ReferenceSettings) {
+  const { factor, holdFrames, holdSeconds, samplesSeconds, preset, maxima } = settings
+  env.BENCH_REFERENCE = JSON.stringify({ factor, holdFrames, holdSeconds, samplesSeconds })
+  if (preset) env.BENCH_QUALITY = preset
+  if (maxima) env.BENCH_WORLD = JSON.stringify(withMaxima(env.BENCH_WORLD, maxima))
 }

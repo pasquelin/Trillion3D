@@ -6,12 +6,13 @@ import {
   pageTableClipmapResolution,
   GLOBAL_DISTANCE_FIELD_CULL_GRID_FACTOR as CULL_FACTOR,
   GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
+  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS as MAX,
   GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION as PAGE,
   GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION_IN_ATLAS as IN_ATLAS,
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
-import { ARGS_WORDS, CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL } from './clipmapBlock.ts'
+import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL, LISTED } from './clipmapBlock.ts'
 import type { ClipmapPlan } from './updateRegions.ts'
 import type { UpdateBound, Vec3 } from './regionBounds.ts'
 
@@ -33,7 +34,8 @@ export function clipmapSizes(settings: GlobalDistanceFieldSettings) {
     cells,
     pageGrid,
     cullGrid,
-    /** The words of one clipmap's lists of tiles: updated pages, composed pages, culling cells. */
+    /** The words one clipmap adds to the lists of tiles a pass's clipmaps share: updated pages,
+     *  composed pages, culling cells. */
     tiles: 2 * pageGrid + cullGrid,
     /** The words of one clipmap's culling grid: a header of two words a cell, then the objects. */
     cull: 2 * cullGrid + cullGrid * perCell,
@@ -114,13 +116,14 @@ function writeBlockPlace(
   putU3(ints, at, 'cullGrid', sizes.cells, sizes.cells, sizes.cells)
   ints[at + field.updateBounds] = plan.updates.length
   ints[at + field.boundsBase] = inputs.boundsBase
-  const tiles = rank * sizes.tiles
-  putU3(ints, at, 'tiles', tiles, tiles + sizes.pageGrid, tiles + 2 * sizes.pageGrid)
+  // The lists every clipmap of the pass shares, past their counts, room for each clipmap's tiles in each.
+  const lists = LISTED.words
+  putU3(ints, at, 'tiles', lists, lists + MAX * sizes.pageGrid, lists + 2 * MAX * sizes.pageGrid)
   const cull = rank * sizes.cull
   ints[at + field.cullHeader] = cull
   ints[at + field.cullArray] = cull + 2 * sizes.cullGrid
-  ints[at + field.control] = CONTROL.counters + rank * CONTROL.countersPerClipmap
-  ints[at + field.args] = rank * ARGS_WORDS
+  ints[at + field.control] = CONTROL.grids + rank
+  ints[at + field.spare] = 0
   ints[at + field.packed] = rank
   ints[at + field.objectStride] = inputs.objectStride
   ints[at + field.maxPages] = inputs.maxPages

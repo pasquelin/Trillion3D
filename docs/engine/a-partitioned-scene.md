@@ -36,7 +36,10 @@ per level; it ranks after every reached cell, starts only while room is left, ta
 (`geometry/hlod/hlodTops.ts`). A starting cell's reads ask the session queue in a lane ahead of cut
 pages (`geometry/streaming/priority.ts`, `geometry/partition/loadOrder.ts`, `geometry/partition/loadSlots.ts`). Unstarted cells are
 re-ranked every frame. Initial load holds none back; the first image waits for it: every cell wished
-visible, content placed, roots resident (`frame/loop/firstImage.ts`).
+visible, content placed, roots resident (`frame/loop/firstImage.ts`). Nor does a camera put
+elsewhere, its eye past 100 m from the last frame's (`sourceVelocity.ts` `jumped`, the distance that
+cuts the view), till the place it was put in has started every cell it wishes — the index's pages
+in reach read, no cell waiting for a slot (`cells.ts` `admitCells`) —; no image is held.
 
 A cell is visible once wished and loaded (`geometry/dag/worlds/worldFollow.ts`); an HLOD actor draws
 while its cell is visible and the cell it stands for is not.
@@ -44,11 +47,15 @@ while its cell is visible and the cell it stands for is not.
 - Cell file = a main grid cell's part of an HLOD 0 cell: rows draw while its main cell is visible
   (`geometry/dag/worlds/worldFiles.ts`) or while its HLOD 0 cell is, all its files loaded.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
-- Actor whose layer asks no cluster DAG (`clusterDag`, off by default for merged, approximated or
-  simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
+- Actor whose layer asks no cluster DAG (`clusterDag`, on by default for a merged mesh, off for an
+  approximated or simplified one) = level 0 alone, drawn whole, no error cut
+  (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked
-  `hlodInstance`) = its rows (`geometry/hlod/hlodRows.ts`): linked to its cell (`ACTOR_ROW`,
-  `geometry/dag/worlds/worldLinks.ts`), drawn while that cell draws the actor, counted in readiness.
+  `hlodInstance`, every object that moves) = its rows (`geometry/hlod/hlodRows.ts`): linked to its
+  cell (`ACTOR_ROW`, `geometry/dag/worlds/worldLinks.ts`), drawn while that cell draws the actor,
+  counted in readiness. A moving object's row hangs where its cell row does (world roots 40): under
+  that core node, composed with it as any row under a moved parent: it moves as the node does, its
+  motion vectors those of any composed row; its cell shown, its own row draws and the actor's not.
 - A switch drawing an actor whose layer asks a warm-up (every builder's but `instanced`'s) waits
   `hlodWarmupFrames` frames (`frame/prepare/hlodWarm.ts`), counted once a frame (main view's image);
   meanwhile the actor asks its geometry (pages of its first 16 bundles past root page) and its

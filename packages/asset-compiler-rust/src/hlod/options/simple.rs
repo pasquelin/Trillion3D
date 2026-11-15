@@ -11,7 +11,8 @@
 //! reads; under `hashSet` they name nothing, its levels on the main grid's doubled —, the last
 //! streamed on its grid like any layer: the first instanced — the objects themselves, batched —,
 //! every coarser level merged (`merged`) — one mesh per cell, its objects at their lowest LOD
-//! wearing one atlas.
+//! wearing one atlas, given a cluster DAG as a merged layer's mesh is by default, so that each
+//! level, first drawn twice as far as the one below, draws a coarser cut of it.
 use super::fields::counted;
 use super::*;
 use crate::compiler::args::name_match::present;
@@ -21,10 +22,11 @@ use serde_json::json;
 /// The fields the simple form may hold.
 const SIMPLE_FIELDS: [&str; 3] = ["levels", "default", "assign"];
 
-/// The settings of every merged level of the chain: the reference's default merged layer. The LOD
-/// of each source is its lowest, the materials merge into one atlas sized by the distance its actor
-/// is first drawn, no flattened material draws both faces, and the normal, roughness, metallic,
-/// specular and emissive images are baked beside the base colour; every other setting its default.
+/// The settings of every merged level of the chain: the reference's default merged layer, its mesh
+/// simplified. The LOD of each source is its lowest, the materials merge into one atlas sized by
+/// the distance its actor is first drawn, no flattened material draws both faces, and the normal,
+/// roughness, metallic, specular and emissive images are baked beside the base colour; every other
+/// setting its default, the mesh's cluster DAG among them (`clusterDag`, `layer::cluster_dag_of`).
 fn merged() -> Map<String, Value> {
     let maps = json!({"normal": true, "roughness": true, "metallic": true, "specular": true,
                       "emissive": true});

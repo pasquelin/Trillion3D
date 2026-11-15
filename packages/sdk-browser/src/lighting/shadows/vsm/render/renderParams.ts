@@ -83,9 +83,9 @@ export const vsmCandidatesWorldEntries = () => [
 ]
 
 /** What a frame's raster is laid out for: `casterCap` candidates, `lights` lights of the frame
- *  (`vsmWriteLights`), `recordCapacity` records a view pass holds, and its view passes
- *  (`renderViewPasses.ts`: the maps each lists, at most those the GPU then lists as having pages
- *  to draw). */
+ *  (`vsmWriteLights`), `recordCapacity` records a view pass holds, and its view passes, the first
+ *  `passCount` of `passes` (`renderViewPasses.ts`: the maps each lists, at most those the GPU then
+ *  lists as having pages to draw; a list never shortened). */
 export interface VsmRenderLayout {
   casterCap: number
   /** The word of the shadow views' descent's flags its listed pages start at (`../traversal/`). */
@@ -95,6 +95,7 @@ export interface VsmRenderLayout {
   lights: number
   recordCapacity: number
   passes: readonly Pick<VsmViewPass, 'first' | 'maps'>[]
+  passCount: number
 }
 
 /** What the parameters take of a raster's scene: its camera, its cut's world switch, the draw
@@ -140,7 +141,7 @@ function vsmRenderParams(
   const { f, u } = image
   const { at } = VSM_RENDER_PARAMS
   for (let a = 0; a < 3; a++) writeSplitDouble(eye, a, 4 + a, camera.eye[a])
-  for (let p = 0; p < frame.passes.length; p++) {
+  for (let p = 0; p < frame.passCount; p++) {
     const pass = frame.passes[p]!
     const o = p * slotWords
     for (let a = 0; a < 3; a++) {
@@ -184,7 +185,7 @@ export function vsmWriteRenderParams(
   paramsBuffer: GPUBuffer,
   slots: UniformSlots,
 ) {
-  const total = frame.passes.length
+  const total = frame.passCount
   const words = total * slots.strideWords
   if (paramsImage.u.length < words) {
     const raw = new ArrayBuffer(grownLength(paramsImage.u.length, words) * 4)
@@ -199,23 +200,24 @@ export function vsmWriteRenderParams(
 let lightImage = new Uint32Array(0)
 
 /**
- * The frame's `lights` laid in `buffer` for the views' kernel (`renderViewsWgsl.ts`): a `vec4u` a
- * light — its first map's id, its map count, its lighting channels as a mask (the default's for a
- * light that names none), a pad word —, only the words that changed going up
- * (`writeChanged`): a still frame sends none.
+ * The frame's first `count` `lights` (every one by default) laid in `buffer` for the views' kernel
+ * (`renderViewsWgsl.ts`): a `vec4u` a light — its first map's id, its map count, its lighting
+ * channels as a mask (the default's for a light that names none), a pad word —, only the words that
+ * changed going up (`writeChanged`): a still frame sends none.
  */
 export function vsmWriteLights(
   device: GPUDevice,
   buffer: GPUBuffer,
   lights: readonly Pick<VsmBoundLight, 'firstId' | 'count' | 'channels'>[],
+  count = lights.length,
 ) {
-  const words = lights.length * 4
+  const words = count * 4
   if (lightImage.length < words)
     lightImage = new Uint32Array(new ArrayBuffer(grownLength(lightImage.length, words) * 4))
-  for (let k = 0; k < lights.length; k++) {
-    const { firstId, count, channels } = lights[k]!
+  for (let k = 0; k < count; k++) {
+    const { firstId, count: maps, channels } = lights[k]!
     lightImage[4 * k] = firstId
-    lightImage[4 * k + 1] = count
+    lightImage[4 * k + 1] = maps
     lightImage[4 * k + 2] = channels ?? DEFAULT_LIGHTING_CHANNELS_MASK
   }
   writeChanged(device, buffer, lightImage, 0, words)

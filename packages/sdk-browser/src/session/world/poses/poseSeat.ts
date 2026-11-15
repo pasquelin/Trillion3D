@@ -1,13 +1,22 @@
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Seat } from '../batches.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
-import { drawnAs, dropInstanceMarks, touchRows, type PoseState } from './poseState.ts'
+import { drawnAs, dropInstanceMarks, touchRows, type Handed, type PoseState } from './poseState.ts'
+import { rowsOf } from '../seats.ts'
 import { seatMaxDrawDistance, writePlacementRow } from '../../../placement/rows/rows.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import type { PageInstancedMesh } from '../../../geometry/pages/pageMesh.ts'
 import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import {
+  followEverySlot,
+  holdMoves,
+  IN_PLACE,
+  sendSeatMoves,
+  sendSlotMoves,
+  type SlotMoves,
+} from './poseSlots.ts'
 
 /** A sprite's row, rewritten at every write (`spriteRow`). */
 const spriteScratch = new Float64Array(16)
@@ -82,12 +91,52 @@ export function writeInstances(
 }
 
 /** Writes one seated mesh's world matrix and flags into the row it is drawn from — whether it is
- *  shown (`writeRows`) — and into the rows it moves to, hidden (`writeMoves`). */
-export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, chain: boolean) {
-  // Every placement written: the runs written since are no longer to write.
-  if (isInstancedNode(mesh)) dropInstanceMarks(state, mesh)
-  writeRows(state, mesh, seat, drawnAs(state, mesh, chain))
+ *  shown (`writeRows`) — and into the rows it moves to, hidden (`writeMoves`). An instanced mesh
+ *  seated so — given rows, a session that opens — writes every slot: the moves of the instances it
+ *  wrote since its last write (`followEverySlot`) are held for the frame's write, which tells them
+ *  in the rows it is seated on then (`PoseState.heldMoves`) — a session that opens lets them go.
+ *  One `handed` over from the rows it was drawn from tells every slot at once (`sendHanded`). */
+export function writeSeat(
+  state: PoseState,
+  mesh: Mesh,
+  seat: Seat,
+  chain: boolean,
+  handed?: Handed,
+) {
+  const shown = drawnAs(state, mesh, chain)
+  if (isInstancedNode(mesh)) {
+    // Every placement written: the runs written since are no longer to write.
+    dropInstanceMarks(state, mesh)
+    const moves = followEverySlot(state.slots, mesh, shown)
+    if (handed) sendHanded(state, mesh, seat, handed, moves)
+    else holdMoves(state.heldMoves, mesh, moves)
+  } else if (handed) sendHanded(state, mesh, seat, handed, IN_PLACE)
+  writeRows(state, mesh, seat, shown)
   writeMoves(state, mesh)
+}
+
+/**
+ * `mesh`, handed over to `seat` from the seat it was drawn from (`Handed`, `../seats.ts`
+ * `handOver`): each slot told the row of the seat it left where the last drawn frame drew its
+ * instance — its own, or that of the instance `moves` says it took in the same write
+ * (`sendSeatMoves`) —, now, while the session still reads the rows it left, which this write parks
+ * and may let go (`../contents.ts`, `letGoEmptied`); the rows it still moves to are told `moves`
+ * among themselves. Its new rows were written hidden at its pose meanwhile, but under a parent the
+ * session composes they follow that parent only once linked, and their roots join after the link:
+ * they may hold a pose no frame drew.
+ */
+function sendHanded(
+  state: PoseState,
+  mesh: Mesh,
+  seat: Seat,
+  { from, follow }: Handed,
+  moves: SlotMoves,
+) {
+  if (!seat.batch.rows || seat.row < 0 || !from.batch.rows || from.row < 0) return
+  sendSeatMoves(follow, seat, from, moves, rowsOf(mesh))
+  if (!moves.count) return
+  for (const { batch, row } of state.movesOf(mesh))
+    if (batch.rows && row >= 0) sendSlotMoves(follow, batch.rows, row, moves)
 }
 
 /** Writes `seat`, a row `mesh` moves to while it is drawn from another (`../seats.ts`), at its pose,

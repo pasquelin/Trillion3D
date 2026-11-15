@@ -55,6 +55,25 @@ test('a batch no mesh wears any more leaves at the next opening', () => {
   )
 })
 
+test('a batch the session holds that its last wearer leaves is let go, the last of its resource', () => {
+  const batches = createWorldBatches(() => {}, wear, createWorldRanks())
+  // A mesh gone from the world, and a merged cell's mesh its cell undid: no hand-over either.
+  const [gone, owner, kept] = [mesh(), mesh(), mesh()]
+  batches.seat(gone, cutOf('a'), entry)
+  batches.seat(owner, cutOf('merged'), entry)
+  batches.seat(kept, cutOf('b'), entry)
+  batches.reopen() // the session holds the three batches
+  batches.unseat(gone)
+  batches.unseat(owner)
+  const released: [string, boolean][] = []
+  batches.takeEmptied((batch, last) => released.push([batch.cut.key, last]))
+  assert.deepEqual(released, [
+    ['a', true],
+    ['merged', true],
+  ])
+  assert.equal(batches.emptied, false, 'none left to let go')
+})
+
 test('a batch keeps the order it was given at its first seat, whichever batches leave', () => {
   const batches = createWorldBatches(() => {}, wear, createWorldRanks())
   const [a, b, c] = [mesh(), mesh(), mesh()]

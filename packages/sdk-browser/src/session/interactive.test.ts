@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
+import { decided, frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { queued, start } from './interactive.fixture.ts'
 
 test('the first image is drawn at start even for a host with no frame hook', async () => {
@@ -184,6 +184,25 @@ test('the loop holds its frames while the engine captures aside, and draws once 
   capturing = false
   assert.ok(frames.run())
   assert.equal(drawn, before + 1, 'drawn again once the capture gave the view back')
+})
+
+// A tick the loop holds — a family on its way, a capture in flight — runs no tick of the engine's
+// pace (`skipsFrame`): what the engine says of a tick (`drawsApart`) is then of an earlier one, which
+// put a paced image on the canvas, and a frame drawn apart for it would post a task that draws nothing.
+test('a frame held for a family on its way asks the engine nothing of its pace: neither left out nor drawn apart', async () => {
+  const frames = frameQueue()
+  const log: string[] = []
+  const explorer = { render: () => (log.push('render'), {}), resize() {} }
+  const { runtime } = start(explorer, queued(frames), { config: { interactive: true } })
+  const { engine } = runtime
+  engine.skipsFrame = () => (log.push('skip'), false)
+  // The tick before put a paced image on the canvas, and the engine still says so.
+  engine.drawsApart = () => (log.push('apart'), true)
+  Object.assign(runtime, { frameWaits: () => new Promise<void>(() => {}) })
+  log.length = 0
+  assert.ok(frames.run())
+  await decided()
+  assert.deepEqual(log, [], 'held: nothing asked of the engine, nothing drawn')
 })
 
 test('in reference mode the loop draws no frame while the capture draws its own, and draws again once it is over', async () => {

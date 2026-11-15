@@ -120,9 +120,13 @@ test('the composite writes the dithered light, the code of the nearest hit, and 
 test('each pass of the spatial filter dithers its light by the blue noise of its own rank, and reads the hits as codes', () => {
   const spatial = code('spatial')
   assert.match(spatial, /var<uniform> spatialPass:vec4u;/)
+  // The texel's dither is drawn in its own function (`spFilterTexel`, #1598), whose `id` is the thread's texel, `id.xy`: the same blue noise,
+  // at the same texel and the same index, as when the entry drew it itself.
+  assert.match(spatial, /spFilterTexel\(id\.xy,wg\.xy\);/)
+  assert.match(spatial, /fn spFilterTexel\(id:vec2u,wg:vec2u\)\{/)
   assert.match(
     spatial,
-    /let dither=blueNoiseScalar\(id\.xy,sp\.size\.w%SP_TILE_JITTERS\+spatialPass\.x\+11u\);/,
+    /let dither=blueNoiseScalar\(id,sp\.size\.w%SP_TILE_JITTERS\+spatialPass\.x\+11u\);/,
   )
   assert.match(
     spatial,

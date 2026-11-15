@@ -76,9 +76,15 @@ export const transmitWgsl = (
   reads: VertexReads = NO_VERTEX_READS,
   marks = false,
   scene: TranslucentScene = DEFAULT_TRANSLUCENT_SCENE,
+  ordered = false,
 ) => {
   const lit = translucentLitKey(key, scene)
-  const o = stageOptions(lit, graphs, reads, marks)
+  const plain = stageOptions(lit, graphs, reads, marks)
+  // In a module that sorts its layers per pixel (`ordered`) the vertex stage's fourth flat word is the
+  // primitive's order, not the item's rank: the stages hold no motion stage (`responsiveStageText`).
+  const o = ordered
+    ? { ...plain, shade: { ...plain.shade, key: `${plain.shade.key}, ordered`, ordered: true } }
+    : plain
   return wgslBlock(
     `transmitWgsl(${dual}, ${stageLabel(o)})`,
     [

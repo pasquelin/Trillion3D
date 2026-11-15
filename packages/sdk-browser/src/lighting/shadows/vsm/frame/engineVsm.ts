@@ -28,7 +28,6 @@ import { forgetVsmPages, type VsmFrameEnd } from './vsmFrameEnd.ts'
 import { releaseVsmOcclusion } from '../occlusion/occlusionPass.ts'
 import { createVsmFrameState, type VsmFrameState } from '../frameState.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
-import type { CompiledTiers } from '../render/renderParamsWgsl.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { VsmFeedbackReadback, vsmFeedbackReadbackBytes } from '../feedbackReadback.ts'
 import { VsmOverflowLog } from '../overflowLog.ts'
@@ -81,11 +80,12 @@ export interface EngineVsm {
   projectionHold: ReturnType<typeof createVsmProjectionHold>
   /** This frame's plan, until `finishVsmFrame` or its image dropped (`vsmImageDropped`), with the
    *  raster's families the frame's pipelines were compiled for and whether the compute throttle's
-   *  are too (`planVsmFrame`). */
-  plan: (VsmFramePlan & { tiers: CompiledTiers; throttleReady: boolean }) | undefined
-  /** The plan whose pages the raster drew (or that had none to draw): another one's pages are not
-   *  kept as cached (`finishVirtualShadowFrame`). */
-  renderedPlan: VsmFramePlan | undefined
+   *  are too (`keepFramePlan`): the record every plan writes again (`planVirtualShadowFrame`). */
+  plan: VsmFramePlan | undefined
+  /** The stamp of the plan whose pages the raster drew (or that had none to draw), 0 for none — a
+   *  plan's stamp is 1 at least: another plan's pages are not kept as cached
+   *  (`finishVirtualShadowFrame`). A stamp, as every frame's plan is the same record. */
+  renderedStamp: number
   /** The memory limits already said for these maps, by what they held back. */
   said: Set<'raster' | 'mask' | 'atlas'>
   /** The frame a pool drawn short of the full one may ask to grow again at (`vsmGrant.ts`). */
@@ -201,7 +201,7 @@ export function createEngineVsm(
       mask: undefined,
       projectionHold: createVsmProjectionHold(),
       plan: undefined,
-      renderedPlan: undefined,
+      renderedStamp: 0,
       said: new Set(),
       regrowFrame: 0,
       poolAsked: 0,
@@ -258,7 +258,7 @@ export function releaseEngineVsm(lights: WebgpuPagesRuntime['lights']) {
 export function dropEngineVsmCache(vsm: EngineVsm, frame: number) {
   forgetVsmPages(vsm)
   vsm.plan = undefined
-  vsm.renderedPlan = undefined
+  vsm.renderedStamp = 0
   vsm.pendingBoxes = null
   vsm.pendingDiff = null
   vsm.pendingCastMaps = null

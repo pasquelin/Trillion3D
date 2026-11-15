@@ -27,6 +27,8 @@ export type RootWordsSource = {
   disableSq: (rank: number) => number
   /** The reach of the root's deformation (`ClusterRoot.deformReach`), 0 for none. */
   deformReach: (rank: number) => number
+  /** Where the root's skin lies this frame and the last (`SessionDeformation.posedBoxOf`). */
+  posedBox: (rank: number, out: Float32Array, o: number) => boolean
 }
 
 /** The sections the host writes (`ROOT_SECTION`, `rootWordsWgsl.ts`), and the arrays of the mobility
@@ -60,6 +62,15 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
           first,
           count,
         )
+      // The posed box's six planes, each a section of its own.
+      for (let k = 0; k < 6; k++)
+        source.device.queue.writeBuffer(
+          rootWords!,
+          ((ROOT_SECTION.posedLoX + k) * room + first) * 4,
+          mobility.posed,
+          k * room + first,
+          count,
+        )
       // The diff and the state per view walk the placements whose words moved (`castDiffList.ts`).
       noteWords(lights.casts, first, count)
     },
@@ -83,6 +94,7 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       return row ? row.disable * row.disable : 0
     },
     deformReach: (rank) => selectionRoots[rank]?.deformReach ?? 0,
+    posedBox: (rank, out, o) => !!rt.vis.deformation?.posedBoxOf(rank, out, o),
   }
   lights.mobilitySource = source
   return source

@@ -1,15 +1,23 @@
 // The page of `reflection-under-jitter.gpu.ts`: the reference proof's lamp world (a small bright lamp before a dim wall,
 // `lampWorld`, its bounce off) and bulbs as bright, two pixels across, over a polished floor, which reflects them and the wall:
-// an opaque metal mirror, whose reflection the trace answers (`reflectionPast`), or a half-transparent pane over nothing, whose
-// reflection the march of the last lit image answers (`translucentScreen`, its front layer not traced). The lit image (before any
-// antialiasing, what the next image's reflections read) is read over 64 drawn frames held steady, then over 64 drawn with the
-// temporal antialiasing's own sub-pixel jitter; the mean light of the floor where it shows the lamp, the bulbs and the wall
-// (`floorRegions`), each.
+// an opaque metal mirror, whose reflection the trace answers (`reflectionPast`), the same with the reflections' accumulation off
+// (`reflectionTemporal`: each image's rays alone), or a half-transparent pane over nothing, whose reflection the march of the last
+// lit image answers (`translucentScreen`, its front layer not traced). The lit image (before any antialiasing, what the next image's
+// reflections read) is read over frames drawn at each of the temporal antialiasing's offsets held in turn (lent to the view as a
+// reference capture lends its samples', the antialiasing off), then over as many drawn with the antialiasing's own jitter going
+// through the same offsets; the mean light of the floor where it shows the lamp, the bulbs and the wall (`floorRegions`), each.
+// Against the offsets held, not one image drawn without a jitter: a bulb's edges do not fall on pixel boundaries, so how many pixels
+// it covers, and how many of the floor show it, depend on the offset — 1.87 pixels wide, each bulb covers two columns in an image
+// drawn without a jitter and 1.82 or 1.91 on average over the eleven offsets, so a renderer with no defect at all reads its reflection
+// 5 to 9 % darker under the jitter than in that one image, by its columns alone; held, each offset draws the reflection it draws when nothing moves
+// between two images, and the jitter, going through them, must lose none of it.
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { createLentJitter } from '../../../packages/sdk-browser/src/frame/backend/state/viewOverrides.ts'
+import { TAA_SAMPLES, taaJitter } from '../../../packages/sdk-browser/src/post/taa/jitter.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
@@ -19,20 +27,25 @@ import { lampWorld } from '../frame/referenceTruth.ts'
 
 type World = ReturnType<typeof createWorld>
 
-/** The frames each run reads, after as many drawn and not read. */
-const FRAMES = 64
+/** The images read at each offset held, after `SETTLE` drawn and not read at it; under the jitter, the cycles of its offsets read,
+ *  after `SETTLE` cycles drawn and not read: as many images of each offset either way. */
+const EACH = 6
+const SETTLE = 6
 /** The height of the floor's top, under the lamp. */
 const FLOOR = -0.5
 /** Bulbs before the wall above the lamp, as bright: cubes of `side`, two pixels across, their centres at `xs`, `y` and `z`. */
 const BULBS = { xs: [-2.4, -1.2, 1.2, 2.4], y: 0.6, z: 0.3, side: 0.12 }
+/** The regions read. */
+const REGIONS = ['lamp', 'bulbs', 'wall'] as const
 
-/** The lamp world over a polished floor at `FLOOR`, the bulbs (`BULBS`) above its lamp: an opaque metal mirror, or, `pane`, a
- *  half-transparent polished pane over nothing, its front layer not traced and the march of the last lit image on, so that its
- *  reflection is that march's. */
-const floorWorld = (pane: boolean) => (world: World) => {
+/** The lamp world over a polished floor at `FLOOR`, the bulbs (`BULBS`) above its lamp: an opaque metal mirror, the same with the
+ *  reflections' accumulation off (`raw`), or, `pane`, a half-transparent polished pane over nothing, its front layer not traced and
+ *  the march of the last lit image on, so that its reflection is that march's. */
+const floorWorld = (kind: 'floor' | 'raw' | 'pane') => (world: World) => {
   lampWorld(false)(world)
   world.screenSpaceTracing = { reflectionMethod: 'scene' }
-  if (pane)
+  if (kind === 'raw') world.reflections = { reflectionTemporal: false }
+  if (kind === 'pane')
     world.reflections = { reflectionFrontLayer: false, reflectionTranslucencyScreenQuality: 1 }
   const glow = material.meshStandard({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: 60 })
   for (const x of BULBS.xs) {
@@ -43,7 +56,9 @@ const floorWorld = (pane: boolean) => (world: World) => {
   const polished = { color: 0xffffff, metalness: 1, roughness: 0 }
   const floor = object.mesh(
     geometry.box(20, 0.02, 20),
-    material.meshStandard(pane ? { ...polished, transparent: true, opacity: 0.5 } : polished),
+    material.meshStandard(
+      kind === 'pane' ? { ...polished, transparent: true, opacity: 0.5 } : polished,
+    ),
   )
   floor.position.set(0, FLOOR - 0.01, 0)
   world.scene.add(floor)
@@ -87,9 +102,20 @@ const KERNEL = `@group(0) @binding(0) var lit:texture_2d<f32>;
  out[id.y*${W}u+id.x]=(c.r+c.g+c.b)/3.0;
 }`
 
-/** The floor's mean light, steady and jittered, in the world `pane` names. */
-async function site(pane: boolean) {
-  const lit = await openWorld(undefined, floorWorld(pane))
+/** What a run read: each image's mean light of each region, and the offsets its images were drawn at. */
+type Reading = { lamp: number[]; bulbs: number[]; wall: number[]; jitters: Set<string> }
+const reading = (): Reading => ({ lamp: [], bulbs: [], wall: [], jitters: new Set() })
+const summed = ({ lamp, bulbs, wall, jitters }: Reading) => ({
+  frames: lamp.length,
+  jitters: jitters.size,
+  lamp: mean(lamp),
+  bulbs: mean(bulbs),
+  wall: mean(wall),
+})
+
+/** The floor's mean light in the world of `kind`, at the offsets held and under the jitter. */
+async function site(kind: 'floor' | 'raw' | 'pane') {
+  const lit = await openWorld(undefined, floorWorld(kind))
   flat(lit.world)
   const steadyHeld = await held(lit.world)
   const rt = lit.runtime()!
@@ -99,46 +125,50 @@ async function site(pane: boolean) {
     autoKernel(device.createShaderModule({ code: KERNEL })),
   )
   const regions = floorRegions()
-  const frames = async (keep: boolean) => {
+  /** Draws `count` images, each one's floor read into `into` where it is given. */
+  const frames = async (count: number, into?: Reading) => {
     const reader = await lit.world.diagnostic.time.open({ drawStill: true })
-    const light = { lamp: [] as number[], bulbs: [] as number[], wall: [] as number[] }
-    const jitters = new Set<string>()
     let drawn = 0
-    for (let frame = 0; drawn < FRAMES && frame < 4 * FRAMES; frame++) {
+    for (let frame = 0; drawn < count && frame < 4 * count; frame++) {
       lit.world.render()
       await engine.flush({ image: false })
       const { verdict } = lit.frames.at(-1)!
       if (verdict !== 'drawn' && verdict !== 'noiseFinal') continue
       drawn++
-      if (!keep) continue
+      if (!into) continue
       const kept = rt.gpu.reflection?.lit
       if (!kept?.held.valid) continue
-      if (kept.held.jitter.some((offset) => offset !== 0)) jitters.add(kept.held.jitter.join())
+      if (kept.held.jitter.some((offset) => offset !== 0)) into.jitters.add(kept.held.jitter.join())
       const pixels = (await computeReadback(device, pipeline, W * H * 4, [W / 8, H / 8], {
         inputs: [kept.image.view],
       })) as number[]
-      for (const name of ['lamp', 'bulbs', 'wall'] as const)
-        light[name].push(mean(regions[name].map((p) => pixels[p]!)))
+      for (const name of REGIONS) into[name].push(mean(regions[name].map((p) => pixels[p]!)))
     }
     reader.close()
-    return {
-      frames: light.lamp.length,
-      jitters: jitters.size,
-      lamp: mean(light.lamp),
-      bulbs: mean(light.bulbs),
-      wall: mean(light.wall),
-    }
   }
-  await frames(false)
-  const steady = await frames(true)
+  // Each of the antialiasing's offsets lent to the view in turn, its grid the target's pixels, the antialiasing off.
+  const offsets = reading()
+  const lent = createLentJitter()
+  const { main } = rt.views
+  main.overrides = { ...main.overrides, jitter: lent }
+  for (let sample = 0; sample < TAA_SAMPLES; sample++) {
+    taaJitter(sample, lent.offset)
+    lent.grid[0] = rt.gpu.targetSize[0]
+    lent.grid[1] = rt.gpu.targetSize[1]
+    await frames(SETTLE)
+    await frames(EACH, offsets)
+  }
+  // A lent jitter of no grid lends none.
+  lent.grid.fill(0)
+  const jittered = reading()
   lit.world.temporalAntialiasing = 'high'
-  await frames(false)
-  const jittered = await frames(true)
+  await frames(SETTLE * TAA_SAMPLES)
+  await frames(EACH * TAA_SAMPLES, jittered)
   const jitteredHeld = await held(lit.world)
   lit.close()
-  return { held: steadyHeld && jitteredHeld, steady, jittered }
+  return { held: steadyHeld && jitteredHeld, offsets: summed(offsets), jittered: summed(jittered) }
 }
 
 export async function run() {
-  return { floor: await site(false), pane: await site(true) }
+  return { floor: await site('floor'), raw: await site('raw'), pane: await site('pane') }
 }

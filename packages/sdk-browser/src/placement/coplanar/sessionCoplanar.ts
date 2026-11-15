@@ -1,7 +1,7 @@
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { grantDepthLayers } from '../../frame/prepare/layerGrowth.ts'
-import { depthLayerSlots } from '../../frame/prepare/visibility.ts'
+import { depthLayerSlots } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { rootBlended } from '../../geometry/selection/collectBlend.ts'
 import { rootSource } from '../hidden.ts'
@@ -58,7 +58,7 @@ const drawnOver = (root: Roots[number] | undefined) =>
  * clusters on the layers the compiler stacked its surfaces to; lines take the deepest layer a face is drawn on, placed or
  * compiled (`drawnOver`, `compiled`), their own lifting them over every face.
  */
-export function createSessionCoplanar(rt: WebgpuPagesRuntime) {
+function createSessionCoplanar(rt: WebgpuPagesRuntime) {
   let layers: CoplanarLayers = createCoplanarLayers(sourceOf(rt))
   let known = 0,
     compiled = 0

@@ -11,7 +11,12 @@ import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { liveBuffer } from '../../gpu/bind/liveEntries.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { composeGroup, heldGroup, type HeldGroup } from '../../gpu/bind/bindIdentity.ts'
+import {
+  composeGroup,
+  forgetGroup,
+  heldGroup,
+  type HeldGroup,
+} from '../../gpu/bind/bindIdentity.ts'
 import { passParams, writePassParams } from '../../gpu/core/passParams.ts'
 
 /** The first `count` words of `words` into `held`, made again when they outgrow it
@@ -81,6 +86,12 @@ export function sendRootList(
   count: number,
 ) {
   list.list = sendWords(device, list.list, ranks, count, list.listLabel)
+}
+
+/** Both dispatches' groups let go, and what they name (`forgetGroup`), their entries kept: a table
+ *  they name replaced while the pass does not run (`rootWorlds.ts`, `letReadersGo`). */
+export function forgetRootList(list: RootList | undefined) {
+  if (list) for (const held of list.groups) forgetGroup(held)
 }
 
 /** The pass's buffers, destroyed with the session. */

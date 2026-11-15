@@ -84,7 +84,9 @@ export function sessionPools(pools: Pools) {
         pools.activeGpu = { ...active }
         // A ceiling over the pool asked, never grown past it: prepare's tables are its (768 KiB on
         // memory-on-a-budget), and growing it refused the frame targets. The grant held is
-        // a ceiling too, never under the floor the split keeps.
+        // a ceiling too, never under the floor the split keeps: the texture pool's, within its
+        // budget; a byte for the geometry pool's, whose floor lies beside its budget
+        // (`admittedPools`).
         const under = (
           asked: number | undefined,
           held: number | undefined,
@@ -96,7 +98,7 @@ export function sessionPools(pools: Pools) {
             pools.geometryPool,
             granted?.geometryPoolBytes,
             split.geometryPool,
-            active.geometryMinimum,
+            1,
           ),
           texturePoolBytes: under(
             pools.texturePool,

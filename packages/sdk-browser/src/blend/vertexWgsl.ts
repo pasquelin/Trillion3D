@@ -10,8 +10,10 @@ import {
   VERTEX_READS_COPY_WGSL,
   VERTEX_READS_WGSL,
   WORDS,
+  vsMovedWgsl,
   vsOutWgsl,
 } from './vertexReadsWgsl.ts'
+import { LAYER_MOTION_VERTEX, LAYER_MOTION_WGSL } from './layerMotionWgsl.ts'
 import * as itemFlags from '../visibility/types.ts'
 import {
   MODEL_LANE_BITS,
@@ -36,6 +38,7 @@ import {
   ITEM_HLOD,
   ITEM_HOLDOUT,
   ITEM_RESPONSIVE_SHIFT,
+  NO_PLACEMENT,
 } from './items.ts'
 import { clipReturn, clipReturnType, cutByPixel, type Clipping } from '../gpu/core/clipDistances.ts'
 import { planeDistance } from '../../../math/src/wgsl/geometry.ts'
@@ -144,7 +147,10 @@ const LAYOUTS = {
  * the cloud image (`cloudFogOver`), and hands them over as two extras of its output (`cloudVertexText.ts`,
  * `vertexExtras.ts`). With `graphs`, a graph item's colour lane is its vertex colour alone; where the words say a graph
  * of the module reads what a copy of a model's instances carries (`CloudVertexText.copies`), the fourth lane of the
- * barycentric weights hands it over (`copyLane.ts`).
+ * barycentric weights hands it over (`copyLane.ts`). With `motion`, the module of a program that draws the layers'
+ * motion (one that does not sort its layers per pixel): the same stage once more as the motion pass's (`vsMoved`), its
+ * output the interpolants but the extras (`vsMovedWgsl`), whose lanes it leaves unworked, and the point's position in
+ * the last image (`layerBefore`).
  */
 export const blendVertexWgsl = (
   lobes: boolean,
@@ -152,12 +158,23 @@ export const blendVertexWgsl = (
   clouds: CloudVertexText = NO_VERTEX_WORDS,
   wpo: WpoSet = NO_WPO,
   graphs = false,
+  motion = false,
 ) => {
   const layout = LAYOUTS[lobes ? 'lobed' : 'lobeless'],
     copies = clouds.copies === true
   const moved = wpo.programs.length > 0
+  const stage = (entry: VertexEntry) =>
+    blendVertexStage(
+      layout,
+      clipping,
+      clouds,
+      moved ? offsetPage(layout.page, wpo, copies) : '',
+      graphs,
+      copies,
+      entry,
+    )
   return wgslBlock(
-    `blendVertexWgsl(${lobes}${clipping ? `, ${clipping}` : ''}${clouds.key}${moved ? `, offsets ${wpoKey(wpo)}` : ''}${graphs ? ', graphs' : ''})`,
+    `blendVertexWgsl(${lobes}${clipping ? `, ${clipping}` : ''}${clouds.key}${moved ? `, offsets ${wpoKey(wpo)}` : ''}${graphs ? ', graphs' : ''}${motion ? ', motion' : ''})`,
     [
       PAGE_GEOMETRY_WGSL,
       NORMAL_TRANSFORM_WGSL,
@@ -182,9 +199,35 @@ export const blendVertexWgsl = (
       ...(clipping ? [planeDistance] : []),
       ...(moved ? [wpoGraphWgsl(wpo)] : []),
       ...(copies ? [BLEND_COPY_LANE_WGSL] : []),
+      ...(motion ? [vsMovedWgsl(layout.uv, layout.ids, clipping, copies), LAYER_MOTION_WGSL] : []),
     ],
-    `${blendVertexStage(layout, clipping, clouds, moved ? offsetPage(layout.page, wpo, copies) : '', graphs, copies)}${clipping === 'pixel' ? BLEND_CLIPPED : ''}`,
+    `${stage(COLOUR_ENTRY)}${motion ? `\n${stage(MOTION_ENTRY)}` : ''}${clipping === 'pixel' ? BLEND_CLIPPED : ''}`,
   )
+}
+
+/** What a vertex stage is written as (`blendVertexStage`): its entry's name, the struct it hands over,
+ *  the value of that struct it returns of its output `out` — at a dropped lane, `dropped` — and whether
+ *  it works out the extras' lanes. */
+interface VertexEntry {
+  readonly name: string
+  readonly struct: string
+  readonly value: (dropped: boolean) => string
+  readonly lanes: boolean
+}
+
+/** The colour's stage (`vs`), every pass's but the layers' motion: its output as it is. */
+const COLOUR_ENTRY: VertexEntry = { name: 'vs', struct: 'VSOut', value: () => 'out', lanes: true }
+
+/** The layers' motion pass's stage (`vsMoved`): its output but the extras, whose lanes it leaves
+ *  unworked, with the point's position in the last image's clip space (`layerBefore`) — none, `w` 0,
+ *  at a dropped lane, and where the poses cannot tell the item's motion: a deformed one or one an offset
+ *  moves, whose vertices move by more than its placement. */
+const MOTION_ENTRY: VertexEntry = {
+  name: LAYER_MOTION_VERTEX,
+  struct: 'VSMoved',
+  value: (dropped) =>
+    `vsMovedOf(out,${dropped ? 'vec4f(0.0)' : `layerBefore(select(it.placement,${NO_PLACEMENT}u,it.deform!=0u||it.wpo!=0u),out.view)`})`,
+  lanes: false,
 }
 
 /** What a module that moves vertices by `wpo` adds to the page its vertex stage builds from the item:
@@ -209,9 +252,9 @@ const VERTEX_PAGE = ` let span=clusterSpans[slot.y];
  }
  out.${WORDS.material}=(it.material&${FACING_MATERIAL_MASK}u)|(facing<<${FACING_SHIFT}u);`
 
-/** The corner's colour, position, diagnostics and frame, the clouds' values (`clouds`, `cloudVertexText.ts`)
+/** The corner's colour, position, diagnostics and frame, the extras' `lanes` (the clouds' values, `cloudVertexText.ts`)
  *  written once it has its place. */
-const vertexCorner = (clouds: CloudVertexText, copies: boolean) => ` let v=corners[local%3u];
+const vertexCorner = (lanes: string, copies: boolean) => ` let v=corners[local%3u];
  // The material colour times the vertex colour, alpha included, as the forward path reads it.
  if((flags&${itemFlags.FLAG_HAS_COLOR}u)!=0u){out.color*=pageColor(page,h,v);}
  let p=pagePosition(page,h,v);
@@ -235,7 +278,7 @@ const vertexCorner = (clouds: CloudVertexText, copies: boolean) => ` let v=corne
   if(blendDiagnosticCode(uni.viewFlags)==${DIAGNOSTIC_VIEWS.hlod.code}u){out.${WORDS.diagId}=diagnosticDrawnAs(out.${WORDS.diagId},(it.flags>>${ITEM_HLOD.shift}u)&${ITEM_HLOD.mask}u);}
   if(blendDiagnosticCode(uni.viewFlags)==${DIAGNOSTIC_VIEWS['screen-error'].code}u){out.${WORDS.diagId}=bitcast<u32>(diagnosticWorldError(out.${WORDS.diagId},it.world));}
  }
- ${clouds.vertexLanes}out.bary=${copies ? 'vec4f(cornerBarycentric(local%3u),blendCopyLane(it))' : 'cornerBarycentric(local%3u)'};
+ ${lanes}out.bary=${copies ? 'vec4f(cornerBarycentric(local%3u),blendCopyLane(it))' : 'cornerBarycentric(local%3u)'};
  out.normal=vec4f(vec3f(0.0),out.normal.w);
  if((flags&${itemFlags.FLAG_HAS_NORMAL}u)!=0u){out.normal=vec4f(xformNormal(it.world,pageNormal(page,h,v)),out.normal.w);}
  out.tangent=vec4f(vec3f(0.0),out.tangent.w);out.bitangent=vec4f(vec3f(0.0),out.bitangent.w);
@@ -259,7 +302,7 @@ const vertexCorner = (clouds: CloudVertexText, copies: boolean) => ` let v=corne
  * of the vertex in the low: the indirect argument of a slice starts at vertex base << vertexShift.
  * That is what lets a whole slice fit in ONE call, with nothing to bind between two plan entries —
  * firstInstance would say the same, but WebGPU only opens it to an indirect call under an
- * extension.
+ * extension. Written as `entry` (`VertexEntry`): the colour's, or the layers' motion pass's.
  */
 const blendVertexStage = (
   { ids, word, page, write }: (typeof LAYOUTS)['lobed'],
@@ -268,7 +311,8 @@ const blendVertexStage = (
   offsets: string,
   graphs: boolean,
   copies: boolean,
-) => `@vertex fn vs(@builtin(vertex_index) vertexIndex:u32,@builtin(instance_index) instance:u32)->${clipReturnType('VSOut', clipping)}{
+  { name, struct, value, lanes }: VertexEntry,
+) => `@vertex fn ${name}(@builtin(vertex_index) vertexIndex:u32,@builtin(instance_index) instance:u32)->${clipReturnType(struct, clipping)}{
  var out:VSOut;
  let slot=planInstances[(vertexIndex>>uni.vertexShift)+instance];
  let it=items[slot.x&${INSTANCE_ITEM_MASK}u];
@@ -279,7 +323,7 @@ const blendVertexStage = (
  page.flags=flags;page.vertexBase=it.vertexBase;page.deform=it.deform;${page}${offsets}
 ${VERTEX_PAGE}
  // A padding or dropped lane leaves the clip volume; every output but \`material\` and the normal stays zero, as declared.
- if(local>=count||facing==${FACING_DROP}u){out.position=vec4f(0.0,0.0,2.0,1.0);out.normal=vec4f(0.0,0.0,1.0,0.0);return ${clipReturn('VSOut', clipping, 'out', '1.0')};}
+ if(local>=count||facing==${FACING_DROP}u){out.position=vec4f(0.0,0.0,2.0,1.0);out.normal=vec4f(0.0,0.0,1.0,0.0);return ${clipReturn(struct, clipping, value(true), '1.0')};}
  // Its surface's record (\`materialAt\`): its factors, maps, model and fog, read once a drawn
  // vertex, never by a padding or dropped lane.
  let m=materialAt(it.material);
@@ -292,9 +336,9 @@ ${VERTEX_PAGE}
  out.pbr=vec4f(m.roughness,m.metalness,m.normalScale,select(m.normalScaleY,m.tangentNormalScaleY,(it.flags&${itemFlags.FLAG_HAS_TANGENT}u)!=0u));
  out.emissive=vec4f(m.emissive,f32(m.subsurfaceMap));
  out.normal.w=m.subsurface.x;out.tangent.w=m.subsurface.y;out.bitangent.w=m.subsurface.z;
-${vertexCorner(clouds, copies)}
+${vertexCorner(lanes ? clouds.vertexLanes : '', copies)}
  ${write}
- return ${clipReturn('VSOut', clipping, 'out', 'planeDistance(uni.clipPlane,out.view)')};
+ return ${clipReturn(struct, clipping, value(false), 'planeDistance(uni.clipPlane,out.view)')};
 }`
 
 /** Whether a fragment of a module that cuts by pixel lies behind the view's plane, from its world
@@ -304,6 +348,13 @@ fn blendClipped(in:VSOut)->bool{return planeDistance(uni.clipPlane,in.view)<0.0;
 `
 
 /** `code`, a blend module, as it cuts at the view's plane (`clipping`): by pixel, each fragment entry
- *  leaves the pixel behind it (`blendClipped`); as it is by distance, or not at all. */
+ *  leaves the pixel behind it (`blendClipped`) — the layers' motion pass's, which takes its own
+ *  interpolants (`VSMoved`), as the stage's input it builds of them (`vsOutOfMoved`); as it is by
+ *  distance, or not at all. */
 export const cutBlendByPixel = (code: string, clipping?: Clipping) =>
-  cutByPixel(code, 'VSOut', 'if(blendClipped(in)){discard;}', clipping)
+  cutByPixel(
+    cutByPixel(code, 'VSOut', 'if(blendClipped(in)){discard;}', clipping),
+    'VSMoved',
+    'if(blendClipped(vsOutOfMoved(in))){discard;}',
+    clipping,
+  )

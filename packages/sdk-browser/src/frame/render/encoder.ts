@@ -364,6 +364,8 @@ export function sampleSubmitted(
       drawCalls: run.gpuDrawCalls,
       renderScale: rt.views.active.scale.drawn,
       scaleSteered: rt.views.active.scale.steered,
+      // The pace is the main loop's: a view drawn beside it has none of its own (`../view/viewScale.ts`).
+      scalePaced: rt.views.main.scale.paced,
       transparentDrawCalls: run.blendDrawCalls,
       transparentSubmittedTriangles: run.blendSubmittedTriangles,
     })

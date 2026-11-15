@@ -32,6 +32,8 @@ import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { displayApart, type FrameSize } from '../backend/state/renderScale.ts'
 import { makeResponsive, programsResponsive } from './responsiveTarget.ts'
+import { programsMoved } from '../../blend/layerMotionHeld.ts'
+import { makeLayerMotionTarget } from '../../blend/layerMotion.ts'
 import {
   drawsLateTranslucency,
   drawsTranslucency,
@@ -43,11 +45,16 @@ import {
 import { BUDGET_EXCEEDED, GpuBudgetExceeded } from '../../gpu/core/ledgerBooks.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 
-/** True when the drawn view's frame targets in place are those of `size`, both sizes alike. */
+/** True when the drawn view's frame targets in place are those of `size`, both sizes alike, the
+ *  layers' motion target among them exactly where their plan counts it (`programsMoved`): a need that
+ *  comes or goes — the temporal pass turned, the first layer, the programs' sorting — asks the set
+ *  again, never a target made or freed within a frame. A set without it is still one the frames draw
+ *  in meanwhile (`targetsHold`): an image follows no layer's motion there. */
 export function targetsFit(rt: WebgpuPagesRuntime, size: FrameSize) {
   const { gpu } = rt
   return (
     targetsHold(rt, size.apart) &&
+    !!gpu.layerMotion === programsMoved(rt) &&
     gpu.allocatedSize[0] === size.renderWidth &&
     gpu.allocatedSize[1] === size.renderHeight &&
     gpu.displaySize[0] === size.width &&
@@ -200,6 +207,8 @@ function makeRenderTargets(
     closures: viewClosureMax(rt),
   })
   if (programsResponsive(rt)) makeResponsive(rt, device, width, height)
+  // The layers' motion target, where the plan counted it (`frameTargetAllocation`).
+  if (programsMoved(rt, width, height)) makeLayerMotionTarget(rt, device, width, height)
 }
 
 /** The display's texture and the views of the display, depth and HDR targets. */

@@ -12,6 +12,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { writeSelectionPlanes, writeSelectionProjection } from './selectionProjection.ts'
 import type { AsideCut } from './aside.ts'
 import type { RecordTexture } from './recordTexture.ts'
+import type { Kept } from '../../geometry/dag/previousPoses.ts'
 import type { CutPyramid } from '../../geometry/dag/occlusion.ts'
 import type { DagRoot } from '../../geometry/dag/types.ts'
 import type { DrawDistance, RootParent } from '../../geometry/selection/types.ts'
@@ -26,8 +27,14 @@ import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 export type { SelectionUniforms }
 
 /** Each packed page's residency flag as the host's cluster residency sets it, what the cut reads: at
- *  the pages a change names, every page at a rebuild (`../../geometry/clusters/pageState.ts`). */
-export type PageResidency = { readonly length: number; flag(page: number): number }
+ *  the pages a change names, every page at a rebuild (`../../geometry/clusters/pageState.ts`); and,
+ *  beside it, whether the page was given up for good (`refused`): its bytes never come, so a root
+ *  among them holds its sibling roots back no longer (`../../geometry/cut/readiness.ts`). */
+export type PageResidency = {
+  readonly length: number
+  flag(page: number): number
+  refused?(page: number): number
+}
 /** The cut's requests, `count` of them, one per leaf it keeps and sees, in the order its threads
  *  asked them: the leaf's first packed page, how many pages it names from there — one group's,
  *  which may lie in more than one streaming page —, and its priority, the larger the more urgent
@@ -164,18 +171,30 @@ export type GpuSelection = JoinedObject & {
   keepPoses(): void
   /** A view of this frame is drawn at the poses the worlds hold: the next frame keeps them. */
   posesDrawn(): void
+  /** Placements `pairs[2i]` hold, since the last send, the instance placement `pairs[2i + 1]`
+   *  held — -1, one new to its slot —, `count` pairs: each takes as its previous pose the one the
+   *  other held at the last drawn frame, a newcomer its own
+   *  (`../../geometry/dag/previousPoses.ts`, `follow`); `weak`, each only where nothing was named
+   *  of it since that frame (`../../geometry/dag/poseFollows.ts`). */
+  followPoses(pairs: Int32Array, count: number, weak?: boolean): void
   /** Whether a pose moved since the kept poses were copied. */
   readonly posesMoving: boolean
-  /** The kept poses' table and the placements it holds (`../../geometry/dag/previousPoses.ts`). */
-  readonly poses: { readonly table: RecordTexture; readonly count: number }
+  /** The kept poses' table, the placements it holds, and what it copies from and into, which the
+   *  cut that replaces this one takes (`../../geometry/dag/previousPoses.ts`, `adopt`). */
+  readonly poses: { readonly table: RecordTexture; readonly count: number; readonly kept: Kept }
   /** The poses `older`, the cut this one replaces, kept of the placements both hold, taken as this
    *  cut's — each at its new rank where `ranks` compacted them —: the velocity measures from the
-   *  poses the last drawn frame drew across the swap. */
+   *  poses the last drawn frame drew across the swap; and the placements it unlinked and did not
+   *  write yet (`unlinked`), written by this one at their ranks. */
   keepPosesOf(older: GpuSelection, ranks?: Renumbering): void
   /** Placement `world` is posed on the GPU by its parent from now on, or no longer
    *  (`../../placement/compose/gpuCompose.ts`): its tree group opens while it is; unlinked, the pose the
-   *  host holds is written again over the one its parent composed. */
+   *  host holds is written again over the one its parent composed, as the next cut syncs its tables
+   *  — after the frame's kept poses read the composed one (`runtime/runtimeWorlds.ts`). */
   composedPlacement(world: number, composed: boolean): void
+  /** The placements unlinked since its last cut, their host poses not written yet: the cut that
+   *  replaces it takes them (`keepPosesOf`). */
+  readonly unlinked: { take(): Int32Array }
   /** Whether its cut follows a placement tree (`../../geometry/dag/tree/treeFollow.ts`), or one
    *  asleep in its room that it follows once woken: what the kernel writing the tree's leaves is
    *  compiled for, no frame waiting for them (`../../placement/roots/rootPasses.ts`). */
@@ -195,9 +214,12 @@ export type GpuSelection = JoinedObject & {
    *  them — the levels, the frustum and the raster split follow the composed poses. `rows` are the
    *  placements whose worlds it wrote: the proxy makes their boxes again and no other. */
   worldsMovedOnGpu(rows: Iterable<number>): void
-  /** True while its lists or regions are made again between two frames (`../../geometry/dag/queueGrowth.ts`):
-   *  no root is appended meanwhile, and the appending caller asks again at its next frame. */
-  readonly growing: boolean
+  /** Its lists or regions made again between two frames (`../../geometry/dag/queueGrowth.ts`), settled
+   *  once they are in place or refused, never rejected — a failure is its own work's, which `flush`
+   *  awaits —; none while none is: no root is appended meanwhile — the appending caller asks again
+   *  at its next frame, and a join waits for it (`../../placement/growth/grownCutStart.ts`,
+   *  `cutAhead`). */
+  readonly growing: Promise<void> | undefined
   /** True while no cut may run on its tables (`../../geometry/dag/queueGrowth.ts`, `tablesHeld`): the frames
    *  draw the last cut committed, so no page it may draw leaves the pool meanwhile. */
   readonly cutHeld: boolean

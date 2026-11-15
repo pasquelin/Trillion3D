@@ -6,18 +6,19 @@ import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import {
+  directUpdateTiles,
   hemisphereResolution,
+  indirectUpdateTiles,
   lightsPerTile,
   lightTilesPerType,
   litTiles,
   probeSpacing,
   updateFrameFrozen,
-  updateTilesOf,
 } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
 import { CARD_TILE_SIZE } from '../../../../../sdk-core/src/lighting/surfaceCache/cardResolution.ts'
 import type { SceneTrace, SceneTraceWords } from '../../rays/sceneTrace/sceneTraceResources.ts'
 import type { AtlasFormat } from '../../lightFunction/renderWgsl.ts'
-import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
+import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { lightWordsOf } from '../../../gpu/core/lightWords.ts'
 import {
   CARD_TILE_OFFSET_WORDS,
@@ -32,7 +33,7 @@ import {
  * WHAT AN IMAGE'S LIGHTING IS SIZED BY, and the parameters written from it (`LIGHTING_PARAMS`): the settings' numbers made
  * what the kernels read — the tiles each update lights, the lists' capacities and places, the radiosity's spacing and
  * hemisphere —, the frustum the pages' priority is measured against, and the eye. `shapeOf` is what the resources and the
- * programs are made for (`shapeKey` says when they must be made again); `writeLightingParams` is the image's.
+ * programs are made for (`sameShape` says when they must be made again); `writeLightingParams` is the image's.
  */
 
 /** The limits of the device that decide whether the traced rays' buffers fit: the most a storage buffer binds and a buffer holds. */
@@ -75,8 +76,29 @@ export interface LightingShape {
   readonly probeOcclusion: boolean
 }
 
+/** A shape written in place (`shapeOf`'s `out`): the one the lighting holds and writes at each image. */
+export type HeldShape = { -readonly [K in keyof LightingShape]: LightingShape[K] }
+
+/** A shape of nothing yet, every field of its kind from its making: what `shapeOf` writes into. */
+export const blankShape = (): HeldShape => ({
+  side: 0,
+  compressed: false,
+  light: WORD_LIGHT_FORMAT,
+  directTiles: 0,
+  indirectTiles: 0,
+  maxLights: 0,
+  radiosity: false,
+  spacing: 0,
+  hemisphere: 0,
+  radiosityTiles: 0,
+  probesPerTile: 0,
+  raysPerProbe: 0,
+  probeOcclusion: false,
+})
+
 /**
- * The shape of the lighting of an atlas of `side` texels, `compressed` or not, its light stored in `light`, under `settings`. It names nothing of the
+ * The shape of the lighting of an atlas of `side` texels, `compressed` or not, its light stored in `light`, under `settings`, written
+ * into `out` — the lighting's held shape at each image, a new one by default — and returned. It names nothing of the
  * traced shadows: their buffers are a set of their own (`ensureTracedShadows`), so that turning the traced path on or off
  * leaves the lighting's memory, and the radiosity's history, as they were.
  */
@@ -85,8 +107,9 @@ export function shapeOf(
   side: number,
   compressed: boolean,
   light: LightAtlasFormat,
+  out: HeldShape = blankShape(),
 ): LightingShape {
-  const tiles = updateTilesOf(settings, side)
+  const indirect = indirectUpdateTiles(settings, side)
   const spacing = probeSpacing(
     settings.surfaceCacheRadiosityProbeSpacing,
     settings.surfaceCacheLightingQuality,
@@ -97,22 +120,38 @@ export function shapeOf(
   )
   const tileSize = spacing >= 4 ? spacing : CARD_TILE_SIZE
   const along = CARD_TILE_SIZE / tileSize
-  return {
-    side,
-    compressed,
-    light,
-    directTiles: tiles.direct,
-    indirectTiles: tiles.indirect,
-    maxLights: lightsPerTile(settings.surfaceCacheDirectLightingMaxLightsPerTile),
-    radiosity: settings.surfaceCacheRadiosity,
-    spacing,
-    hemisphere,
-    radiosityTiles: tiles.indirect * along * along,
-    probesPerTile: (tileSize / spacing) ** 2,
-    raysPerProbe: hemisphere * hemisphere,
-    probeOcclusion: probeOcclusionOf(settings),
-  }
+  out.side = side
+  out.compressed = compressed
+  out.light = light
+  out.directTiles = directUpdateTiles(settings, side)
+  out.indirectTiles = indirect
+  out.maxLights = lightsPerTile(settings.surfaceCacheDirectLightingMaxLightsPerTile)
+  out.radiosity = settings.surfaceCacheRadiosity
+  out.spacing = spacing
+  out.hemisphere = hemisphere
+  out.radiosityTiles = indirect * along * along
+  out.probesPerTile = (tileSize / spacing) ** 2
+  out.raysPerProbe = hemisphere * hemisphere
+  out.probeOcclusion = probeOcclusionOf(settings)
+  return out
 }
+
+/** Whether `a` and `b` are the same shape, field by field, compared in place: two images of the same shape use the same
+ *  resources and programs. */
+export const sameShape = (a: LightingShape, b: LightingShape) =>
+  a.side === b.side &&
+  a.compressed === b.compressed &&
+  a.light === b.light &&
+  a.directTiles === b.directTiles &&
+  a.indirectTiles === b.indirectTiles &&
+  a.maxLights === b.maxLights &&
+  a.radiosity === b.radiosity &&
+  a.spacing === b.spacing &&
+  a.hemisphere === b.hemisphere &&
+  a.radiosityTiles === b.radiosityTiles &&
+  a.probesPerTile === b.probesPerTile &&
+  a.raysPerProbe === b.raysPerProbe &&
+  a.probeOcclusion === b.probeOcclusion
 
 /** The strength of the probes' occlusion, held from 0 to 1. */
 const probeOcclusionStrength = (settings: SurfaceCacheSettings) =>
@@ -125,9 +164,6 @@ const probeOcclusionOf = (settings: SurfaceCacheSettings) =>
   settings.surfaceCacheRadiosityHardwareRayTracing &&
   settings.surfaceCacheRadiosityProbeOcclusion &&
   probeOcclusionStrength(settings) > 0
-
-/** The shape as a key: two images with the same key use the same resources and programs. */
-export const shapeKey = (shape: LightingShape) => JSON.stringify(shape)
 
 /** The words of the context's buffer, the light tiles' lists and the filtered rays of a shape, and its probes' atlas sizes. The light
  *  tiles of the direct list are at most `maxLights` a tile: the culled, the compacted and the tiles' own lists hold as many. */

@@ -119,9 +119,12 @@ function worldLoop(parts: WorldParts) {
   const { canvas, frames, invalidate, diagnostic, runtime, ahead, live } = parts
   return {
     /** Runs a function after every drawn frame, with its time and metrics — the world's own,
-     *  rewritten in place each frame: copy what is kept (`FrameMetrics`); returns its remover. */
+     *  rewritten in place each frame: copy what is kept (`FrameMetrics`); returns its remover. None
+     *  runs while the world does not draw (`world.drawing`): the first after is handed the seconds
+     *  lived since the last. */
     onFrame: frames.add,
-    /** Runs a function ahead of every drawn frame, with `{ delta, time }`; returns its remover.
+    /** Runs a function ahead of every frame, with `{ delta, time }`; returns its remover. A frame
+     * the world lives without drawing (`world.drawing`) runs them too: the world still ticks.
      * A frame runs: the camera's controller (unless `controls.autoUpdate` is false or the host
      * leads, `render()`), the clips, the physics, these hooks in their order, the draw, then the
      * `onFrame` hooks. What a hook places — a body on the camera, a cockpit — is drawn in this

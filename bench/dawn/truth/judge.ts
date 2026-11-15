@@ -7,8 +7,19 @@ import type { BenchReport } from '../report/merge.ts'
 import { spread } from '../report/summary.ts'
 import type { TruthRecord } from './record.ts'
 
-/** A capture a play took, under its camera's name (`shotName`). */
-export type Capture = { shot: string; path: string }
+/** A capture a play took, under its camera's name (`shotName`): along a segment, the frame it is
+ *  of, and the world's poses there (`../capture/poses.ts`) — none in a run file older than them. */
+export type Capture = {
+  shot: string
+  path: string
+  frame?: number
+  poses?: string
+  phase?: string
+  /** What the engine drew at the frame, and the first things the world could not draw
+   *  (`../ghost/census.ts`). */
+  census?: Record<string, number>
+  refusals?: string[]
+}
 
 /** A camera whose truth the engine refused, with the failure as it named it (`takeTruth`). */
 export type TruthRefusal = { shot: string; refused: string }
@@ -76,13 +87,14 @@ export function judgeShots(
 }
 
 /** `report` with each segment's `truth`: its cameras held to `truths` (`judgeShots`), none for a
- *  segment that captures nothing. A variant's segment is held to its camera's truth. */
+ *  segment that captures nothing nor for a still view, which has none. A variant's segment is held
+ *  to its camera's truth. */
 export function withTruth(report: BenchReport, truths: ReadonlyMap<string, TruthRecord>) {
   return {
     ...report,
     segments: report.segments.map((segment) => ({
       ...segment,
-      truth: judgeShots(segment.captures, truths),
+      truth: segment.stand ? [] : judgeShots(segment.captures, truths),
     })),
   }
 }

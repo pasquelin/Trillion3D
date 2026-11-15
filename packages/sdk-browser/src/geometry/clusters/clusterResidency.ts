@@ -49,6 +49,8 @@ interface Records {
   displacedClasses: PresentClasses
   casterClocks: PresentClasses
   onResidenceChange: (rec: PageRec, page: number) => void
+  refused?: (rec: PageRec) => boolean
+  onRefused?: (page: number) => void
   pageOf: ReturnType<typeof createSparseInts>
   slotOf: ReturnType<typeof createSparseInts>
   epochOf: ReturnType<typeof createSparseInts>
@@ -181,6 +183,17 @@ const setResident = (r: Records, page: number, rec: PageRec, resident: boolean) 
   if (castsIntoMaps(rec)) clusters.casterCount += resident ? 1 : -1
 }
 
+/** Page `page`'s refusal as `refused` has it — given up for good, or taken back —: its flag, which
+ *  the cut reads beside its residency (`PageResidency.refused`), noted and told when it moved. */
+const followRefusal = (r: Records, page: number, rec: PageRec) => {
+  const { clusters } = r,
+    value = r.refused?.(rec) ? 1 : 0
+  if (clusters.refusedFlag(page) === value) return
+  clusters.setRefusedFlag(page, value)
+  clusters.noteResidencyChange(page)
+  r.onRefused?.(page)
+}
+
 /** The cut was made anew: its packing may rank the records otherwise, and its buffer holds none.
  *  Every record held is let go and every resident page walked, so each cluster in the pool has
  *  its record written in the new buffer — none of a page left (`PageRec.left`). */
@@ -244,6 +257,7 @@ const followTouched = (r: Records, target: InfoTarget) => {
     setResident(r, page, rec, resident)
     // A page that keeps its flag but moved in its slot is still announced: the image reads it.
     if (resident && wasResident) r.onResidenceChange(rec, page)
+    followRefusal(r, page, rec)
   }
 }
 
@@ -318,7 +332,9 @@ const recordBytes = (r: Records) =>
  * `castsIntoMaps`) — what moves an image and a shadow. A record counts there while one placement
  * of its primitive shows it — not parked, and for the views not hidden, for the casters marked to
  * cast into the maps (`showsOf`) —, read as the roots are written (`rootsRevision`), and leaves with
- * its record.
+ * its record. Beside its residency, each page named is flagged given up for good or not, as
+ * `refused` has it (`followRefusal`): a root whose bytes never come holds its sibling roots back no
+ * longer in the cut (`../cut/readiness.ts`, `refuse`).
  */
 export function createClusterResidency(options: {
   clusters: ClusterState
@@ -336,6 +352,12 @@ export function createClusterResidency(options: {
   casterClocks: PresentClasses
   /** Called when a page enters residency, leaves it or moves in its slot. */
   onResidenceChange: (rec: PageRec, page: number) => void
+  /** Whether a page was given up for good — its bytes never come (`../residency/queue.ts`,
+   *  `refused`) —, read as the journal names it: whoever gives one up or takes it back names its
+   *  pages there (`touchPage`). None: no page is. */
+  refused?: (rec: PageRec) => boolean
+  /** Called when a page's refusal moved, once it is flagged. */
+  onRefused?: (page: number) => void
 }) {
   const { clusters } = options
   const r: Records = {

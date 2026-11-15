@@ -75,6 +75,7 @@ test('any input that changed runs the projection again', () => {
     'the key of the shadows laid into the masks': (i) => (i.contributors = 2),
     'the passes of the masks’ denoise': (i) => (i.denoise = 2),
     'the passes of the suns’ denoise': (i) => (i.denoiseDirectional = 2),
+    'the suns’ penumbra': (i) => (i.penumbra = 1),
   }
   for (const [name, change] of Object.entries(changes)) assert.equal(frame(change), false, name)
 })

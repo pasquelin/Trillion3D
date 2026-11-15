@@ -43,6 +43,16 @@ stand-in air (`airlessAirOf`, `writeAirlessFrame`): white transmittance, no haze
 lights capture's clouds (key program `captureCloudKey`), which read the shadow map (`cloudSampleLightShadowMap`); capture waits for
 the program to compile (`cloudsCompiled`).
 
+**Capture's faces in one dispatch.** The real-time capture traces the clouds of every face a frame
+draws (`skyLightFacesPerFrame`, six for a whole cube) in one dispatch, a slice of threads a face
+(`CloudTraceKey.faces`, `traceFaces`): each face's rays through its own matrix
+(`CLOUD_FACES_LAYOUT`), into its own layer of the clouds' colour, which its face pass then lays; no
+depth written, which the capture reads none of. One trace block and one air's frame, the first
+face's: the trace reads none of the frame's fields a face turns (matrices, axes). The rays and the
+image are those of a dispatch a face; a face is a few thousand long marches that leave most of the
+GPU idle, so the faces run side by side, where one texture shared by the faces made each trace wait
+for the previous face's pass.
+
 **Clouds' time.** Clouds drift by the image's world time (`WebgpuRun.graphClocks.time`; wall clock
 with no world). A held image is redrawn (`cloudsMoved`) when the world clock moved while wind drifts
 clouds, a storm flashes, or a cut leaves rebuilding unfinished; not for the wall clock alone.

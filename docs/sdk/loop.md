@@ -7,7 +7,16 @@ order (2.25 ticks: 2, 2, 2, 3), each image shown a fixed number of ticks after i
 A tick is what the browser gives the page, held half a second: a display that falls to 60 Hz and a
 browser that gives every other refresh of 120 Hz are one 60-Hz tick, a display back at 120 Hz is
 followed the same, and the schedule is taken anew once; a hidden page, a tick late or run twice,
-or a script that outlasts its tick move nothing. The 1 ms of margin assumes an image is shown at the first vsync after its work and its present's
+or a script that outlasts its tick move nothing.
+A browser that gives the page fewer ticks than the display refreshes — a battery saver's every
+other refresh — leaves its frames to begin on those ticks alone: a frame that costs more than a
+tick is begun one and two ticks apart in turn, as many images a second as the cost allows on them,
+evenly. Where the display still refreshes between those ticks, an image whose work ends before the
+refresh between two ticks is shown a refresh sooner than one whose work ends after it: the delay
+alternates between two refreshes next to each other, in a pattern that repeats with the gaps. This
+is a limit: the page cannot tell that display from one that shows it at its ticks alone, where the
+delay is one, and one delay on both would cost 6 to 7.5 % of the images and a tick of latency; the
+rate is kept. The 1 ms of margin assumes an image is shown at the first vsync after its work and its present's
 copy end on the device — no compositor deadline before that vsync, the copy within the margin; a
 device proof that sees images a tick late on time by this rule says the margin is too short. Each
 copy is a quarter of it, and the device runs it before the next frame's work: a run of more than
@@ -31,11 +40,31 @@ image. A paced image goes on the canvas `ceil(s) − 1` ticks
 after its frame began — `ceil(s)` where shown a tick later —, not as its work ends — composed onto
 it then where nothing else draws on it —, so each image is shown after the one before by the ticks
 its frame began after the last one's, the time the world stepped; an image whose work runs past is
-shown as it ends. A paced image the device still runs a tick past the vsync it was due at holds the
-loop's next frame till the device ran out, a pause at most: one heavy image leaves itself and the
-frame begun behind it late, the next begun on an idle device at the schedule's delay, never a queue
-drained for seconds. An `'auto'` render scale that can still lower its cost fits it to the tick
-first.
+shown as it ends. A frame whose image waits for a later tick's slot, and whose lead read high
+passes the refresh, is drawn — its script, the host's `beforeFrame` and `onFrame` with it — in a
+task right after the browser's rendering update that follows its tick, at its tick's time: the
+image the tick put on the canvas is handed to the display in that update, never once a long script
+ends past the next vsync, where it would show a refresh late and the image after it never. What
+that task puts on the canvas is handed by the next tick's update: no image it draws is on the
+display before then. That task is one message on one channel the loop opens once, posted only for
+such a frame; nothing else is made per frame. Any other frame is drawn in its tick: a lead within
+the refresh hands the tick's image in time, and the task would only begin the frame's work later.
+A frame's lead runs from its tick to its script's end — the callbacks before its own and, drawn
+after the update, that update in it —: the pace spaces its images by it, read high. The loop keeps
+its own account of the device: a paced image ends its lead and its GPU time read high after its
+frame's tick, once the device ran the image before it by its mean. The GPU timer's reading of an
+image, as it lands, corrects that at once: an image that ran past its high reading moves its end,
+and those of the images behind it, on by as much. The device's answer that an image ran comes
+later than its end — through the browser, a few milliseconds and at times two ticks —, so an image
+the account has ended is on its way, no longer on the device, while its answer is no later than
+the answers have come: the fourth latest of those of the last two seconds, each seen still to come
+at a tick the browser gave on time. The loop begins no frame while two images are on the device
+by that account, or four answers are awaited: the queue the device holds is four images at most.
+A paced image on the device a tick past the vsync it was due at — its end by the account past it,
+or its answer later than answers come, the device behind — holds the loop's next frame till the
+device answered all it holds: one heavy image leaves itself and the frames begun behind it late,
+the next begun on an idle device at the schedule's delay. Where the pace spaces no image, or no
+timer reads the GPU, the answers alone say what the device runs. An `'auto'` render scale that can still lower its cost fits it to the tick first.
 `onFrame` is the per-frame hook.
 
 ```js
@@ -159,6 +188,11 @@ belongs in `beforeFrame` (in `onFrame` it is a frame late). `delta` is the world
 last frame and `time` its seconds since it began: both on the world's clock. `realDelta` is the real
 seconds since the last frame whatever that clock (Unreal's `FApp::GetDeltaTime`): what a page's own
 camera or interface steps by while the world is paused or dilated.
+While `world.drawing` is `false` — a loading screen over the canvas
+([Render scale, dynamic resolution and frame rate](canvas-camera-and-teardown/render-scale-and-frame-rate.md))
+— each frame, its loop's or a `render()`, is still lived: the controller, the clips, the physics
+and the `beforeFrame` hooks step, and no frame is drawn, so no `onFrame` hook runs; the first one
+after is handed the seconds lived since the last.
 
 ```js
 world.beforeFrame(() => {

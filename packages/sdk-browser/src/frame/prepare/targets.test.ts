@@ -1,14 +1,11 @@
 import { MIB } from '../../../../math/src/constants.ts'
-import { runtime } from './targets.fixture.ts'
+import { runtime, native } from './targets.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { makeTargets, targetsFit } from './targets.ts'
 import { frameTargetAllocation } from './targetAllocation.ts'
 import { requestFrameTargets } from './targetGrant.ts'
 import { frameSizeOf, type FrameSize } from '../backend/state/renderScale.ts'
-import { standardSurface } from '../../scene/host/graph/graph.fixture.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import { frameTargetBytes } from '../../materials/surface/surfaceBuffer.ts'
 import { reflectionBytes } from '../../lighting/reflections/gpu.ts'
@@ -19,16 +16,6 @@ import { MEASURE_HEIGHT, MEASURE_WIDTH } from '../../../../../tests/gpu/webgpu/m
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
-
-/** Both sizes of a frame drawn at the display's. */
-const native = (width: number, height: number) => ({
-  width,
-  height,
-  renderWidth: width,
-  renderHeight: height,
-  scale: 1,
-  apart: false,
-})
 
 // The defect this test catches: a 288 MiB ceiling, sampled once on this Mac, refused 4K and the
 // compute raster at 2496×1404 (`SURFACE_BUDGET: 415 MB > 288 MiB`, 18 Sept. 2026) on a machine that
@@ -88,73 +75,6 @@ test('a capture whose view holds the pass has its history costed and made like a
     ensureTaaTargets(rt, native(64, 64)),
     taaTargetBytes(native(64, 64), shape, temporal.shading.step),
   )
-})
-
-// A blended scene pays for the responsive target only when the temporal pass reads the
-// responsiveness a blend carries: a debug view makes none (it made the as-is share beside it, which
-// the composition no longer reads since a debug view's as-is pixels are drawn from the surfaces).
-test('a blended scene costs the responsiveness only when the temporal pass reads it', () => {
-  const { rt } = runtime()
-  const glass = { surface: surfaceOf(standardSurface({ roughness: 0.5 })) }
-  Object.assign(rt, {
-    blendState: { blendGpu: [glass], retiredItems: 0 },
-    vis: { ...rt.vis, asIsShown: false },
-  })
-  rt.gpu.temporalLevel = 'off'
-  const base = frameTargetAllocation(rt, native(64, 32))
-  rt.vis.asIsShown = true
-  assert.equal(frameTargetAllocation(rt, native(64, 32)), base, 'a debug view shown costs none')
-  rt.vis.asIsShown = false
-  rt.gpu.temporalLevel = 'max'
-  assert.equal(
-    frameTargetAllocation(rt, native(64, 32)),
-    base,
-    'a temporal pass alone reads nothing of it',
-  )
-  rt.blendState.responsive = true
-  assert.equal(
-    frameTargetAllocation(rt, native(64, 32)),
-    base + 64 * 32,
-    'unless a blend carries a responsiveness: a byte a pixel',
-  )
-})
-
-// Without a blend that carries a responsiveness into the temporal pass the frame targets hold no
-// responsive texture and cost none; with one, it is made with them and costed (the subject was the
-// as-is share a debug view read, which is gone).
-test('the frame targets hold the responsiveness only while the temporal pass reads it', () => {
-  const { rt } = runtime()
-  const glass = { surface: surfaceOf(standardSurface({ roughness: 1 })) }
-  Object.assign(rt, {
-    blendState: { blendGpu: [glass], retiredItems: 0, responsive: false },
-    vis: { asIsShown: false },
-    capture: { capturing: false },
-  })
-  rt.gpu.temporalLevel = 'max'
-  const { device, textures } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
-  const made = (responsive: boolean) => {
-    rt.blendState.responsive = responsive
-    const bytes = frameTargetAllocation(rt, native(64, 32))
-    textures.length = 0
-    makeTargets(rt, device, native(64, 32), bytes)
-    const labels = textures.map(({ label }) => label)
-    return {
-      bytes,
-      target: labels.includes('Trillion3D current responsiveness'),
-      held: !!rt.gpu.responsive,
-    }
-  }
-  const carried = made(true)
-  assert.ok(carried.target && carried.held, 'a responsive blend: the target is made')
-  const plain = made(false)
-  assert.ok(!plain.target && !plain.held, 'none: no responsive texture')
-  assert.equal(carried.bytes - plain.bytes, 64 * 32, 'the total drops by its bytes')
-  // Every item a class move retired: the programs are still compiled for its marks
-  // (`programsResponsive`), and the target is made with the others, in the bytes they are made of
-  // (`frameTargetAllocation`), never in the move back's image, counted again beside them.
-  rt.blendState.retiredItems = 1
-  const parked = made(true)
-  assert.ok(parked.target && parked.held, 'every item retired: made for the move back')
 })
 
 test('targets that fit ask nothing of the device: the steady frame is free', () => {

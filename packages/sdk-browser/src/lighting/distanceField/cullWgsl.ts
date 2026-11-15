@@ -1,10 +1,10 @@
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { squaredDistanceBetweenBoxes } from './aabbWgsl.ts'
-import { CONTROL } from './clipmapBlock.ts'
 import { clipmapCommonWgsl } from './clipmapCommonWgsl.ts'
 import { OBJECT_FLAGS } from './layout.ts'
 import { meshFieldWgsl } from './meshFieldWgsl.ts'
@@ -21,10 +21,12 @@ import { meshFieldWgsl } from './meshFieldWgsl.ts'
  * `buildGridTiles` finds, per cell of the culling grid (a group of 4 × 4 × 4 pages), the pages
  * that an update region reaches: first which regions reach the cell, then which of those reach each
  * page; the cell is listed if any page is, and each page that is. A region that asks for it is
- * grown by the influence range.
+ * grown by the influence range. One dispatch serves every clipmap of the pass, their cells one
+ * above the other along the grid's third axis; the lists are the pass's, each tile naming its
+ * clipmap (`packRankTile`).
  *
- * `cullObjectsToGrid` lists, per listed cell, the clipmap's placements within the influence range of
- * the cell.
+ * `cullObjectsToGrid` lists, per listed cell of any clipmap, that clipmap's placements within the
+ * influence range of the cell.
  */
 
 /** The block of the culling of placements to clipmaps. */
@@ -56,7 +58,6 @@ const CONSTANTS = wgslConsts({
   FLAG_EMISSIVE: OBJECT_FLAGS.emissive,
   FLAG_VISIBLE: OBJECT_FLAGS.visible,
   FLAG_HIDDEN_LIGHTING: OBJECT_FLAGS.affectsIndirectLightingHidden,
-  CONTROL_COUNTERS: CONTROL.counters,
 })
 
 /** `cullObjectsToClipmap`: the scene in group 0, the pass's own bindings in group 1. */
@@ -98,6 +99,19 @@ fn loadPackedClipmap(rank:u32)->PackedClipmap{
   [meshFieldWgsl(0), squaredDistanceBetweenBoxes, FLAT_INDEX_WGSL],
 )
 
+/** @internal The cell of the culling grid and the rank of its clipmap that workgroup `group` of the tiles'
+ *  dispatch takes: the grids of the pass's clipmaps, `cells` a side, one above the other along the
+ *  third axis. */
+export const CELL_OF_GROUP_WGSL = wgslBlock(
+  'CELL_OF_GROUP_WGSL',
+  [],
+  `
+fn gdfCellOfGroup(group:vec3u,cells:u32)->vec4u{
+ let rank=group.z/cells;
+ return vec4u(group.xy,group.z-rank*cells,rank);
+}`,
+)
+
 /** `buildGridTiles`, in group 0. */
 export const GRID_TILES_SHADER = wgslProgram(
   `${CONSTANTS}
@@ -119,7 +133,13 @@ fn cellMarked(local:vec3u)->bool{
 fn boundBox(b:u32)->vec4f{return updateBounds[(clip.boundsBase+b)*2u];}
 fn boundExtent(b:u32)->vec3f{return updateBounds[(clip.boundsBase+b)*2u+1u].xyz;}
 fn boundRadiusSq(b:u32)->f32{return select(0.0,clip.influenceRadiusSq,boundBox(b).w>0.0);}
-@compute @workgroup_size(4,4,4) fn ${CULL_ENTRIES.tiles}(@builtin(workgroup_id) group:vec3u,@builtin(global_invocation_id) page:vec3u,@builtin(local_invocation_id) local:vec3u){
+@compute @workgroup_size(4,4,4) fn ${CULL_ENTRIES.tiles}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
+ // The pass's clipmaps one above the other: the cell's clipmap, then the cell and the page in it.
+ let taken=gdfCellOfGroup(group,clips[0].cullGrid.z);
+ let rank=taken.w;
+ clip=clips[rank];
+ let cell=taken.xyz;
+ let page=cell*CULL_FACTOR+local;
  let thread=local.x+(local.y+local.z*4u)*4u;
  if(thread==0u){
   atomicStore(&cellMask[0],0u);
@@ -127,8 +147,8 @@ fn boundRadiusSq(b:u32)->f32{return select(0.0,clip.influenceRadiusSq,boundBox(b
   atomicStore(&culledCount,0u);
  }
  workgroupBarrier();
- if(all(group<clip.cullGrid)){
-  let cellCentre=vec3f(group)*clip.cullToCentreScale+clip.cullToCentreBias;
+ if(all(cell<clip.cullGrid)){
+  let cellCentre=vec3f(cell)*clip.cullToCentreScale+clip.cullToCentreBias;
   for(var b=thread;b<clip.updateBounds;b+=64u){
    let apart=squaredDistanceBetweenBoxes(boundBox(b).xyz,boundExtent(b),cellCentre,clip.cullTileExtent);
    if(apart<=boundRadiusSq(b)){
@@ -151,17 +171,16 @@ fn boundRadiusSq(b:u32)->f32{return select(0.0,clip.influenceRadiusSq,boundBox(b
   }
  }
  workgroupBarrier();
- let countersAt=CONTROL_COUNTERS+clip.packed*${CONTROL.countersPerClipmap}u;
  if(thread==0u&&(atomicLoad(&cellMask[0])|atomicLoad(&cellMask[1]))!=0u){
-  let at=atomicAdd(&control[countersAt+1u],1u);
-  tiles[clip.tiles.z+at]=packTile(group);
+  let at=atomicAdd(&control[GDF_CELL_TILES],1u);
+  tiles[clip.tiles.z+at]=packRankTile(cell,rank);
  }
  if(cellMarked(local)){
-  let at=atomicAdd(&control[countersAt],1u);
-  tiles[clip.tiles.x+at]=packTile(page);
+  let at=atomicAdd(&control[GDF_PAGE_TILES],1u);
+  tiles[clip.tiles.x+at]=packRankTile(page,rank);
  }
 }`,
-  [clipmapCommonWgsl(0, 0), squaredDistanceBetweenBoxes],
+  [clipmapCommonWgsl(0, 0), squaredDistanceBetweenBoxes, CELL_OF_GROUP_WGSL],
 )
 
 /** `cullObjectsToGrid`: the scene in group 0, the pass's own bindings in group 1. */
@@ -173,6 +192,7 @@ export const CULL_GRID_SHADER = wgslProgram(
 @group(1) @binding(4) var<storage,read_write> cullGrid:array<u32>;
 var<workgroup> cellCount:atomic<u32>;
 var<workgroup> cellStart:u32;
+var<workgroup> listedCells:u32;
 fn objectInCell(object:u32,cellCentre:vec3f)->bool{
  let bounds=loadDfObjectBounds(object);
  let centre=dfToTranslated(bounds.center,DfVec3(clip.translationHigh,clip.translationLow));
@@ -180,7 +200,9 @@ fn objectInCell(object:u32,cellCentre:vec3f)->bool{
 }
 @compute @workgroup_size(256) fn ${CULL_ENTRIES.grid}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(num_workgroups) n:vec3u){
  let thread=local.x;
- let cell=unpackTile(tiles[clip.tiles.z+group.x+group.y*n.x]);
+ if(thread==0u){listedCells=tiles[GDF_LISTED_CELLS];}
+ if(!gdfListedGroup(group,n,1u,workgroupUniformLoad(&listedCells))){return;}
+ let cell=takeTile(tiles[clips[0].tiles.z+group.x+group.y*n.x]);
  let linear=(cell.z*clip.cullGrid.y+cell.y)*clip.cullGrid.x+cell.x;
  if(thread==0u){atomicStore(&cellCount,0u);}
  workgroupBarrier();
@@ -195,7 +217,7 @@ fn objectInCell(object:u32,cellCentre:vec3f)->bool{
  workgroupBarrier();
  if(thread==0u){
   let count=atomicLoad(&cellCount);
-  cellStart=atomicAdd(&control[CONTROL_COUNTERS+clip.packed*${CONTROL.countersPerClipmap}u+3u],count);
+  cellStart=atomicAdd(&control[clip.control],count);
   cullGrid[clip.cullHeader+linear*2u]=count;
   cullGrid[clip.cullHeader+linear*2u+1u]=cellStart;
   atomicStore(&cellCount,0u);

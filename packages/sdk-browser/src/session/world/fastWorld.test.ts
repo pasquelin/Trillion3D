@@ -78,6 +78,7 @@ test("a drawn world's runtime, link, batches and world keep fast properties", as
     camera: () => new Camera('perspective'),
     viewport: () => undefined,
     options: () => ({ manifestUrl: '', interactive: false }),
+    drawing: () => true,
     ...{ opened() {}, frame() {}, drawn: () => false },
     display: () => ({ exposure: 1, toneMapping: 'filmic' }),
     modules: createWorldModules({ canvas, changed: () => {} }),

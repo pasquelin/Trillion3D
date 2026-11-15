@@ -13,6 +13,7 @@ import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { heldImage } from './heldImage.fixture.ts'
+import { temporalPixelOf } from './temporalPixel.fixture.ts'
 import { vectorsReach } from './litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from './viewLayout.ts'
 import { createReflectionViewWriter } from './viewWrite.ts'
@@ -91,10 +92,7 @@ test('a dynamic pixel’s histories are read where its vector carries its centre
     'the hit: carried by the same motion',
   )
   // No reading of the jitter beside `stillPast`'s.
-  assert.equal(
-    wgslModule(REFLECTION_TEMPORAL_WGSL).match(/reflectionView\.jitter/g)?.length,
-    1,
-  )
+  assert.equal(wgslModule(REFLECTION_TEMPORAL_WGSL).match(/reflectionView\.jitter/g)?.length, 1)
 })
 
 test('a still view reads its history at the pixel’s centre whatever the jitter of either image', () => {
@@ -137,14 +135,21 @@ test('the vectors are read against the image just before alone, and the view tel
   assert.deepEqual([...words.slice(at, at + 4)], [0.25, -0.5, 0.125, 0.75])
 })
 
-test('a history is held within the neighbourhood alone: twice its extent for a reconstructed sample, never its own spread', () => {
+test('a history is held within the neighbourhood: twice its extent for a reconstructed sample, its own noise only where it was read at rest', () => {
   const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
-  assert.match(text, /let extent=window\.extent\*select\(1\.0,2\.0,reconstructed\);/)
-  assert.doesNotMatch(text, /extent=max\(/)
+  // The scatter the box reaches at rest (temporalNoise.test.ts), none for a history read between texels.
+  assert.match(
+    text,
+    /let extent=max\(window\.extent\*select\(1\.0,2\.0,reconstructed\),vec3f\(scatter\)\);/,
+  )
+  assert.match(
+    text,
+    /let scatter=select\(0\.0,reflectionView\.denoise\.y\*sqrt\(heldSpread\)\*atLight,atRest\);/,
+  )
 })
 
-test('the history of the hit is read where the reflection seems to lie: the pixel’s view ray, a hit’s distance deeper than the surface', () => {
-  // A perspective looking down +z from the origin: a point's clip `w` is its depth.
+test('the history of the hit is read where a flat mirror shows the hit: its image across the mirror’s plane, a hit’s distance on along the pixel’s view ray, off the view’s axis and under either projection', () => {
+  // A perspective looking down +z from the origin, a point's clip `w` its depth, and an orthographic projection: what either would read.
   const viewProj = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0])
   const hitPoint = (slab: number[]) =>
     shaderRun<{ temporalHitPoint: (P: number[], V: number[], hit: number) => number[] }>(
@@ -152,30 +157,32 @@ test('the history of the hit is read where the reflection seems to lie: the pixe
       ['temporalHitPoint'],
       { reflectionView: { slab, viewProj }, view: { camera: [0, 0, 0, 1] } },
     ).temporalHitPoint
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  const along = (a: number[], b: number[], t: number) => a.map((x, k) => x + t * b[k])
+  const unit = (a: number[]) => a.map((x) => x / Math.sqrt(dot(a, a)))
+  // A pane at P, 17° off the view's axis, tilted toward the eye; the eye's ray mirrored by it meets the scene 5 m on.
   const P = [3, 1, 10]
-  const toEye = P.map((x) => -x / Math.hypot(...P))
-  const seen = hitPoint([0, 0, 0, 1])(P, toEye, 5)
-  near(
-    seen.map((x, k) => x / P[k]),
-    [1.5, 1.5, 1.5],
-    'on the ray',
-  )
-  assert.ok(Math.abs(seen[2] - 15) < 2e-3, `the depth, 10 and the hit’s 5: ${seen[2]}`)
-  // An orthographic projection: the hit's distance along the view direction.
-  near(hitPoint([0, 0, 0, 0])(P, [0, 0, -1], 5), [3, 1, 15], 'orthographic')
+  const N = unit([-0.2, 0.5, -1])
+  const ray = unit(P)
+  const hit = along(P, along(ray, N, -2 * dot(ray, N)), 5)
+  const image = along(hit, N, -2 * dot(along(hit, P, -1), N))
+  const toEye = ray.map((x) => -x)
+  near(hitPoint([0, 0, 0, 1])(P, toEye, 5), image, 'perspective')
+  near(hitPoint([0, 0, 0, 0])(P, toEye, 5), image, 'orthographic')
 })
 
-test('a history holds what it read as its second moment and what it stores is finite and above zero', () => {
+test('a history carries its second moment with the light the clamp left it at, and what it stores is finite and above zero', () => {
   const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
-  assert.match(text, /moment=mix\(heldMoment,moment,fresh\);/)
-  assert.doesNotMatch(text, /variance/, 'the moment is not derived again from the spread')
+  // Its spread round its own luminance kept round the clamped one's (temporalNoise.test.ts).
+  assert.match(text, /moment=mix\(heldSpread\+clampedLuminance\*clampedLuminance,moment,fresh\);/)
+  assert.doesNotMatch(text, /variance/, 'the history stores a moment, never a variance')
   assert.match(
     text,
-    /historyPack\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count\)/,
+    /historyPack\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count,moverHit\)/,
   )
 })
 
-test('the images a history holds are the setting’s, down to two for a mirror, over the mirror’s roughness', () => {
+test('the images a history holds are the setting’s, down to two for a mirror, over the mirror’s roughness, never past the setting', () => {
   const { reflectionMaxFrames } = shaderRun<{
     reflectionMaxFrames: (f: number, r: number) => number
   }>(wgslModule(REFLECTION_TEXEL_WGSL), ['reflectionMaxFrames'], {})
@@ -184,6 +191,8 @@ test('the images a history holds are the setting’s, down to two for a mirror, 
   // The roughness at the mirror's bar, read as the shader reads it (both in f32): the whole history.
   assert.equal(reflectionMaxFrames(12, Math.fround(0.05)), 12)
   assert.equal(reflectionMaxFrames(12, 0.5), 12)
+  // Never more than the setting: one image for a mirror where the setting holds one.
+  assert.equal(reflectionMaxFrames(1, 0), 1)
 })
 
 test('a dynamic pixel’s depth is carried by its own step: the step the velocity stage drew less the depth the camera alone takes off it', () => {
@@ -243,30 +252,11 @@ test('a fresh hit is held at the miss distance, 65504 cm, as far as a ray goes; 
 })
 
 test('a view cut, a lit image no cut has left alone and the temporal setting off each start the history again: the pixel keeps its fresh light and counts no image', () => {
-  const written = (traced: number, accumulating: boolean) => {
-    const { temporalPixel } = shaderRun<{
-      temporalPixel: (coord: Vec2, local: Vec2, layer: number) => { light: number[]; count: number }
-    }>(wgslModule(REFLECTION_TEMPORAL_WGSL), ['temporalPixel'], {
-      reflectionView: { traced: [traced, 0, 0, 0] },
+  const written = (traced: number, accumulating: boolean) =>
+    temporalPixelOf(0.5, {
+      reflectionView: { traced: [traced, 0, 0, 0], lobe: [0, 0, 0, 0] },
       reflectionDone: () => accumulating,
-      temporalShare: () => [0.5, 0.25, 0.125, 1],
-      fromYcocg: (c: number[]) => c,
-      luminance: (c: number[]) => c[0],
-      surfaceFlagsAt: () => 0,
-      surfaceTopRawAt: () => [0, 0, 1, 0.5],
-      surfacePointAt: () => [0, 0, 0],
-      viewToEye: () => [0, 0, 1],
-      surfaceLinearDepth: () => 1,
-      reflectionLinear: (c: number[]) => c,
-      makeFinite3: (c: number[]) => c,
-      makeFinite: (x: number) => x,
-      historyPack: (light: number[], _depth: number, _moment: number, count: number) => ({
-        light,
-        count,
-      }),
     })
-    return temporalPixel(coord, [0, 0], 0)
-  }
   // The share the resolve wrote is the pixel's light as it is, no history mixed in, whichever way the history is refused.
   for (const [traced, accumulating, why] of [
     [0, true, 'the screen is not traced against the last image: a view cut'],

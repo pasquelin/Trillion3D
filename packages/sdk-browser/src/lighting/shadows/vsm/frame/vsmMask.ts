@@ -1,4 +1,5 @@
-// The projection's masks (`engineVsm.ts`), the opaque surfaces': the suns' array, a layer a sun, and,
+// The projection's masks (`engineVsm.ts`), the opaque surfaces': the suns' array, a layer a sun (and, for suns of no ray,
+// a layer of the occluder's distance of each after them), and,
 // by the path the local lights take (`shadowOnePassProjection`), their texture, a texel a pixel, or the
 // per-light path's array, a layer a light (`perLightPass.ts`): made whole or not at all at the targets'
 // size, and the bytes they take.
@@ -21,6 +22,9 @@ import { viewGpu, type WebgpuView } from '../../../../frame/backend/state/view.t
  *  the per-light path's mask (`perLightLayers`, none for a frame with no shadowed local light). */
 export interface VsmMaskNeeds {
   suns: number
+  /** The suns trace no ray (`vsmSunOccluders`): their array holds past their layers the occluder's distance of each, which the
+   *  penumbra their disk spreads reads (`../denoise/penumbraWgsl.ts`); absent, it holds their shares alone. */
+  occluders?: boolean
   onePass: boolean
   localLights: number
   perLightLayers: number
@@ -51,11 +55,13 @@ export interface VsmMask {
   perLight?: VsmPerLightMask
 }
 
-const sunLayers = (suns: number) => Math.max(1, suns)
+/** The layers of the suns' array: a share a sun (one at least), and as many occluders' distances after them where `needs` ask. */
+const sunLayers = ({ suns, occluders }: Pick<VsmMaskNeeds, 'suns' | 'occluders'>) =>
+  Math.max(1, suns) * (occluders ? 2 : 1)
 
-const sunsDescriptor = (width: number, height: number, suns: number) => ({
+const sunsDescriptor = (width: number, height: number, needs: VsmMaskNeeds) => ({
   label: 'vsm.engine.sunMask',
-  size: [width, height, sunLayers(suns)],
+  size: [width, height, sunLayers(needs)],
   format: VSM_SUN_MASK_FORMAT,
   usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
 })
@@ -81,7 +87,7 @@ const perLightDescriptor = (width: number, height: number, layers: number) => ({
 
 /** Bytes of the masks `ensureMask` makes for `needs` at `width` × `height`. */
 const maskBytes = (width: number, height: number, needs: VsmMaskNeeds) =>
-  textureBytesOf(sunsDescriptor(width, height, needs.suns))! +
+  textureBytesOf(sunsDescriptor(width, height, needs))! +
   (needs.onePass
     ? textureBytesOf(localsDescriptor(width, height, needs.localLights))!
     : needs.perLightLayers
@@ -109,29 +115,29 @@ export const destroyMask = (mask: VsmMask | undefined) => {
  *  `needs` (`ensureMask` frees the held ones first). */
 function maskGrowth(vsm: EngineVsm, width: number, height: number, needs: VsmMaskNeeds) {
   const held = vsm.mask
-  const keepSuns = !!held && fitsSuns(held.suns, width, height, needs.suns, true),
+  const keepSuns = !!held && fitsSuns(held.suns, width, height, needs, true),
     keepLocals = !!held && fitsLocals(held, width, height, needs, true),
     keepPerLight = !!held && fitsPerLight(held, width, height, needs, true)
   if (keepSuns && keepLocals && keepPerLight) return 0
   return maskBytes(width, height, needs) - heldMaskBytes(vsm)
 }
 
-/** Whether the suns' array holds `suns` layers over `width` × `height`: exactly when `exact`, else at
- *  least. */
+/** Whether the suns' array holds the layers `needs` ask (`sunLayers`) over `width` × `height`: exactly when `exact`, else
+ *  at least (the occluders' layers are read at the frame's own count of suns past the first, which an array of more holds). */
 const fitsSuns = (
   texture: GPUTexture,
   width: number,
   height: number,
-  suns: number,
+  needs: VsmMaskNeeds,
   exact: boolean,
 ) =>
   exact
     ? texture.width === width &&
       texture.height === height &&
-      texture.depthOrArrayLayers === sunLayers(suns)
+      texture.depthOrArrayLayers === sunLayers(needs)
     : texture.width >= width &&
       texture.height >= height &&
-      texture.depthOrArrayLayers >= sunLayers(suns)
+      texture.depthOrArrayLayers >= sunLayers(needs)
 
 /** Whether the local lights' texture is what `needs` ask over `width` × `height`: on the one-pass path of the
  *  format `localLights` asks, exactly the size when `exact`, else at least it; on the per-light path none — save the
@@ -191,7 +197,7 @@ export function ensureMask(
   exact = false,
 ): VsmMask {
   const held = vsm.mask
-  const keepSuns = !!held && fitsSuns(held.suns, width, height, needs.suns, exact),
+  const keepSuns = !!held && fitsSuns(held.suns, width, height, needs, exact),
     keepLocals = !!held && fitsLocals(held, width, height, needs, exact),
     keepPerLight = !!held && fitsPerLight(held, width, height, needs, exact)
   if (held && keepSuns && keepLocals && keepPerLight) return held
@@ -202,7 +208,7 @@ export function ensureMask(
     return (vsm.mask = constructGpuResources(device, () => {
       const suns = keepSuns
         ? held!.suns
-        : device.createTexture(sunsDescriptor(width, height, needs.suns))
+        : device.createTexture(sunsDescriptor(width, height, needs))
       const locals = keepLocals
         ? held!.locals
         : needs.onePass

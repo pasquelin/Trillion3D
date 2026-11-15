@@ -22,11 +22,11 @@ test('the cube a mesh is drawn as has outward faces, each corner on three', () =
 })
 
 test('the grid of tiles is a radius over the tile and one, held to 256 and rounded up to 64', () => {
-  assert.equal(shadowTileSide(5000, 200), 64)
-  assert.equal(shadowTileSide(20000, 200), 128)
-  assert.equal(shadowTileSide(50000, 200), 256)
-  assert.equal(shadowTileSide(500000, 200), 256)
-  assert.equal(shadowTileSide(10, 200), 64)
+  assert.equal(shadowTileSide({ radius: 5000 }, 200), 64)
+  assert.equal(shadowTileSide({ radius: 20000 }, 200), 128)
+  assert.equal(shadowTileSide({ radius: 50000 }, 200), 256)
+  assert.equal(shadowTileSide({ radius: 500000 }, 200), 256)
+  assert.equal(shadowTileSide({ radius: 10 }, 200), 64)
 })
 
 test('the volume holds the cube: the sphere holds it, the hull is open toward the light', () => {
@@ -102,7 +102,7 @@ test('the uniform of a sun places the shadow space, the eye, the trace and the g
     [0, 1, 0],
   )
   // The grid of tiles, its room, the meshes, the cube.
-  const side = shadowTileSide(bounds.radius, 200)
+  const side = shadowTileSide(bounds, 200)
   assert.equal(words[field('tiles')], side)
   assert.equal(words[field('tiles', 1)], 128 * side * side)
   assert.equal(words[field('tiles', 2)], 1)

@@ -109,7 +109,12 @@ export function encodeRows(
     )
   const raster = recordingRaster(device, 200_000)
   const lights = [{ kind: 'directional' as const, firstId: 0, count: 17 }]
-  return encodeVsmRender(encoder, res, { device, lights }, { ...raster.scene, ...scene })!
+  return encodeVsmRender(
+    encoder,
+    res,
+    { device, lights, lightCount: lights.length },
+    { ...raster.scene, ...scene },
+  )!
 }
 
 /** A sun's 17 clipmap levels, then `points` point lights of six faces, in the order of their ids. */
@@ -143,7 +148,7 @@ export async function encodeLights(
   const { device } = fake
   const res = createVsmResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
   const raster = recordingRaster(device, 20_000)
-  const frame = { device, lights },
+  const frame = { device, lights, lightCount: lights.length },
     drawn = { ...raster.scene, ...scene }
   const stats = (await compiled(fake, () =>
     encodeVsmRender(device.createCommandEncoder(), res, frame, drawn),

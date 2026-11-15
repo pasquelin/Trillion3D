@@ -24,14 +24,21 @@ export const POSE: CameraPose = {
 }
 
 /** A world of the scene: its meshes built with their distance fields or not (`fields`), the screen probes tracing them or not (`trace`: `meshDistanceFieldTrace` and
- *  `screenProbeMeshDistanceFieldTrace` both). */
-export type MeshProbesCase = { fields: boolean; trace: boolean; turn?: boolean }
+ *  `screenProbeMeshDistanceFieldTrace` both); `invalidate`, the settled view drawn again after an invalidate alone, the setting untouched, before the turn (`turn`). */
+export type MeshProbesCase = {
+  fields: boolean
+  trace: boolean
+  turn?: boolean
+  invalidate?: boolean
+}
 
 /** What a case read: its image (RGBA, bottom row first), the rays the screen left to the scene stage and those the meshes' fields stage traced,
  *  the devices' errors and why the world was not ready for the counts. */
 export type MeshProbesReading = {
   held: boolean
   pixels: number[]
+  /** Its image once an invalidate alone redrew the still view (`MeshProbesCase.invalidate`). */
+  invalidated?: number[]
   /** Its image once the setting is turned off under the still view (`MeshProbesCase.turn`). */
   turnedOff?: number[]
   sceneRays: number
@@ -79,6 +86,7 @@ export async function drawCase({
   fields,
   trace,
   turn,
+  invalidate,
 }: MeshProbesCase): Promise<MeshProbesReading> {
   const sink = listenToWorldDevices()
   const { openMeasuredWorld } = await measurementSdk()
@@ -122,10 +130,15 @@ export async function drawCase({
     // The head of a list is its indirect arguments (three words), then its count.
     reading.sceneRays = await wordOf(device, probes.resources.sceneRays, 3)
     reading.meshRays = await wordOf(device, probes.resources.meshRays, 3)
+    if (invalidate) {
+      rt!.run.gate.resourcesChanged(CAUSE.invalidate)
+      reading.held &&= (await settle(world, POSE)) !== null
+      reading.invalidated = Array.from(new Uint8Array(await world.capture()))
+    }
     if (turn) {
       world.setMeshDistanceFieldTrace('meshDistanceFieldTrace', false)
       rt!.run.gate.resourcesChanged(CAUSE.invalidate)
-      reading.held = (await settle(world, POSE)) !== null
+      reading.held &&= (await settle(world, POSE)) !== null
       reading.turnedOff = Array.from(new Uint8Array(await world.capture()))
     }
     return reading

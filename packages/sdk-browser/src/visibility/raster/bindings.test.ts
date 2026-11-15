@@ -167,26 +167,26 @@ test('the shadow maps’ tessellation waits for its pipelines, then takes the ki
       run: { selectionUniforms: { pixelError: 1 }, gate: { pixelError: 1 } },
       services: { residency: { qualityScale: 1 } },
     }) as unknown as WebgpuPagesRuntime
-  const vsm = { res, renderedPlan: 'plan' as unknown }
+  const vsm = { res, renderedStamp: 7 }
   const ask = (context: object) => vsmShadowTessellation(rtOf(context), device, vsm, pageLayout)
   // Its pipelines asked, the maps are drawn flat and the frame is not drawn as far as the cache goes,
   // to draw them again.
   assert.equal(ask({}), undefined)
-  assert.equal(vsm.renderedPlan, undefined)
+  assert.equal(vsm.renderedStamp, 0)
   await new Promise((done) => setTimeout(done, 0))
   // Ready: both kinds of light take it by default, one alone when the other's setting is off.
-  vsm.renderedPlan = 'plan'
+  vsm.renderedStamp = 7
   assert.equal(ask({})?.kinds, 3)
   assert.equal(ask({ tessellationShadowsLocal: false })?.kinds, 1)
   assert.equal(ask({ tessellationShadowsDirectional: false })?.kinds, 2)
-  assert.equal(vsm.renderedPlan, 'plan', 'drawn whole')
+  assert.equal(vsm.renderedStamp, 7, 'drawn whole')
   // Both off, or the tessellation off: nothing is asked and nothing waits.
   for (const context of [
     { tessellationShadowsDirectional: false, tessellationShadowsLocal: false },
     { tessellation: false },
   ])
     assert.equal(ask(context), undefined, JSON.stringify(context))
-  assert.equal(vsm.renderedPlan, 'plan', 'nothing waits')
+  assert.equal(vsm.renderedStamp, 7, 'nothing waits')
   // The patches' factors take the one scale of the shadows' level of detail (`shadowLodScale`).
   const { shadow } = raster.tessellation!
   const prepare = shadow.prepare

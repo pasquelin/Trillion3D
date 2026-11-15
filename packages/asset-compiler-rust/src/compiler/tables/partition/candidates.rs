@@ -32,6 +32,8 @@ use super::scene::batch_roots;
 use super::split::assign_grids;
 use super::*;
 use crate::compiler::args::objects::DrawDistance;
+use crate::compiler::source::node_transform::local_matrix;
+use trillion3d_math::matrix::IDENTITY;
 
 /// How a cell draws a node it holds: its mesh at the node's declared pose under its nearest core
 /// node (`Posed`); its mesh at no pose under its own core node, which the core keeps for the nodes
@@ -121,6 +123,38 @@ impl Candidate {
             entry["rootParents"] = roots.clone();
         }
         (core_parent, entry)
+    }
+
+    /// What its row stands on in every HLOD actor of its chain when it moves (`Follow`): the core
+    /// node its cell row hangs under, as `entry` names it, its pose there — a posed node's declared
+    /// pose, none for any other —, whether that node's host mesh is its animation source
+    /// (`Source`), and the item it plays (`Track`).
+    pub(super) fn follow(
+        &self,
+        table: &[Value],
+        parent: &[Option<usize>],
+        rank: &[Option<usize>],
+    ) -> Result<Follow> {
+        let id = self.node;
+        let at = |parent: Option<usize>, local, source, track| Follow {
+            parent,
+            local,
+            source,
+            track,
+        };
+        Ok(match self.row {
+            Row::Posed => at(
+                parent[id].and_then(|p| rank[p]),
+                local_matrix(&table[id])?,
+                false,
+                None,
+            ),
+            Row::Own => at(rank[id], IDENTITY, false, None),
+            Row::Track { item, frame } => {
+                at(frame.and_then(|f| rank[f]), IDENTITY, false, Some(item))
+            }
+            Row::Source => at(rank[id], IDENTITY, true, None),
+        })
     }
 }
 

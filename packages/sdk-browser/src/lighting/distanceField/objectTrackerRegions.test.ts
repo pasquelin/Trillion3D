@@ -128,6 +128,25 @@ test('placements moved in one frame each keep their own box', () => {
   assert.deepEqual(tracker.takeModified()[CACHE_FULL], [])
 })
 
+test('a placement whose rank changes names its box, where the object grid named it by the old one', () => {
+  const at = (x: number) => ({
+    mesh: 0,
+    world: { elements: Float64Array.from(IDENTITY, (v, k) => (k === 12 ? x : v)) },
+  })
+  const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
+  const kept = at(0)
+  tracker.sync([kept], () => false, 0, 1e9)
+  tracker.takeUpload()
+  tracker.takeModified()
+  // A root before it: the placement that stood still is the second now, its records written again.
+  tracker.sync([at(50), kept], () => false, 0, 1e9)
+  assert.equal(tracker.objects.find((entry) => entry.root === kept)?.instance, 1)
+  assert.deepEqual(tracker.takeModified(), [[...boxAt(0), ...boxAt(50)], []])
+  // Read again as it stands, it names nothing.
+  tracker.sync([at(50), kept], () => false, 0, 1e9)
+  assert.deepEqual(tracker.takeModified(), [[], []])
+})
+
 test('a mesh that took a mip names the regions of its shown placements, and none of another mesh', () => {
   const other = { ...field, mesh: 1 } as MeshDistanceField
   const assets = new Map([

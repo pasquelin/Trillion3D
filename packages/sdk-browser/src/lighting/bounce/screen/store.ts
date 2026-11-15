@@ -267,28 +267,40 @@ function sceneKernels(
 }
 
 /** What kernels asked of a device answer to (`askerOf`). */
-type Asker = { owned(): boolean; landed(): void }
+type Asker = { landed(): void; refused(why: string): void }
 
-/** What kernels asked of `device` answer to: whether it still owns `store` (`ownerOf`), and their landing, told to `landed` once
- *  where an image was drawn without them meanwhile (`ScreenProbeStore.drawnWithout`). */
+/** What kernels asked of `device` answer to while it still owns `store` (`ownerOf`): their landing, told to `landed` once where an image
+ *  was drawn without them meanwhile (`ScreenProbeStore.drawnWithout`), and their refusal, the store's reason, told to `refused` the first
+ *  time the owner refuses — no frame asks for them again and every image is lit without the probes, which the metrics alone held. A device
+ *  that no longer owns the store tells nothing. */
 const askerOf = (
   store: ScreenProbeStore,
   device: GPUDevice,
   ownerOf: () => GPUDevice | undefined,
   landed: () => void,
+  refused: (why: string) => void,
 ): Asker => ({
-  owned: () => ownerOf() === device,
   landed() {
     if (ownerOf() !== device || !store.drawnWithout) return
     store.drawnWithout = false
     landed()
   },
+  refused(why) {
+    if (ownerOf() !== device) return
+    const first = store.reason === null
+    store.reason = why
+    if (first) refused(why)
+  },
 })
 
 /** A store with no kernel and no settings read. `landed` is told when kernels it asked off the frame land on the device that owns it
  *  after an image was drawn without them (`drawnWithout`): what that image showed was the sky light's stand-in, and nothing else moves
- *  for it, so the hearer moves a revision and a view at rest draws again (`settingsOf.ts`, `screenProbeStoreOf`). */
-export function createScreenProbeStore(landed: () => void = () => {}): ScreenProbeStore {
+ *  for it, so the hearer moves a revision and a view at rest draws again (`settingsOf.ts`, `screenProbeStoreOf`). `refused` is told why
+ *  the first time a device that owns it refuses kernels it asked: the hearer says it (`screen-probes-refused`). */
+export function createScreenProbeStore(
+  landed: () => void = () => {},
+  refused: (why: string) => void = () => {},
+): ScreenProbeStore {
   let owner: GPUDevice | undefined
   const caches = createKernelCaches()
   const { kernels, sets } = caches
@@ -302,7 +314,7 @@ export function createScreenProbeStore(landed: () => void = () => {}): ScreenPro
     shapes.reset()
     store.reason = null
   }
-  const askedBy = (device: GPUDevice) => askerOf(store, device, () => owner, landed)
+  const askedBy = (device: GPUDevice) => askerOf(store, device, () => owner, landed, refused)
   const stands = createStandIns()
   const store: ScreenProbeStore = {
     reason: null,
@@ -315,20 +327,13 @@ export function createScreenProbeStore(landed: () => void = () => {}): ScreenPro
       const asked = lightShapeOf(shapeOf(wanted), light, overflow)
       const set = sets.get(asked.key)
       if (set) return set
-      return assemble(store, device, kernels, sets, asked, askedBy(device))
+      return assemble(device, kernels, sets, asked, askedBy(device))
     },
     meshes: newMeshStageState(),
     ...sceneKernels(own, shapeOf, caches),
     occlusionFor(device, wanted) {
       own(device)
-      const source = occlusionSource(shapeOf(wanted).shape)
-      const key = `occlusion|${source.key}`
-      if (!kernels.has(key))
-        startKernels(store, device, kernels, [['occlusion', source]], askedBy(device))
-      const kernel = kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined
-      // The image asks it to draw: without it, it draws none of the occlusion.
-      if (!kernel) store.drawnWithout = true
-      return kernel
+      return fieldOcclusionKernel(store, device, shapeOf(wanted).shape, kernels, askedBy)
     },
     fieldOcclusion: undefined,
     noVectors: stands.vectors,
@@ -347,10 +352,28 @@ export function createScreenProbeStore(landed: () => void = () => {}): ScreenPro
   return store
 }
 
+/** The field's short-range occlusion kernel of `shape` (`ScreenProbeStore.occlusionFor`), asked of
+ *  `device` (`askedBy`) where it is not compiled yet: none until it lands, the image that asks it
+ *  drawn without it meanwhile (`drawnWithout`). */
+function fieldOcclusionKernel(
+  store: ScreenProbeStore,
+  device: GPUDevice,
+  shape: KernelShape,
+  kernels: Map<string, KernelEntry>,
+  askedBy: (device: GPUDevice) => Asker,
+) {
+  const source = occlusionSource(shape)
+  const key = `occlusion|${source.key}`
+  if (!kernels.has(key)) startKernels(device, kernels, [['occlusion', source]], askedBy(device))
+  const kernel = kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined
+  // The image asks it to draw: without it, it draws none of the occlusion.
+  if (!kernel) store.drawnWithout = true
+  return kernel
+}
+
 /** The kernels of the shape `asked` from what is compiled, those missing asked of `device` together off the frame (the frames
  *  drawn without the probes meanwhile, `track`); the set once all are made, else none. */
 function assemble(
-  store: ScreenProbeStore,
   device: GPUDevice,
   kernels: Map<string, KernelEntry>,
   sets: Map<string, ScreenProbeKernels>,
@@ -368,16 +391,15 @@ function assemble(
     ),
   ) as [string, KernelSource<string>][])
   const missing = sources.filter(([name, source]) => !kernels.has(`${name}|${source.key}`))
-  if (missing.length) startKernels(store, device, kernels, missing, asker)
+  if (missing.length) startKernels(device, kernels, missing, asker)
   const made: Record<string, Kernel<string>> = {}
   for (const [name, source] of sources) {
     const kernel = kernels.get(`${name}|${source.key}`)?.kernel
     if (!kernel) return undefined
     made[name] = kernel
   }
-  const { occlusion, temporal, ...rest } = made
-  const { extraAo, filterProbes, gatherMips, integrate, heightFog, shortRangeGi, light } =
-    asked.shape
+  const { occlusion, temporal, young, youngCopy, ...rest } = made
+  const { extraAo, gatherMips, integrate, heightFog, shortRangeGi, light } = asked.shape
   // The kernels of the coarser levels of the filtered radiance are kept in the order of their levels.
   const mips: Kernel<string>[] = [],
     cast: Record<string, Kernel<string> | Kernel<string>[]> = { mips }
@@ -387,9 +409,11 @@ function assemble(
     else cast[name] = kernel
   }
   const set = {
-    features: { extraAo, filterProbes, gatherMips, integrate, heightFog, shortRangeGi, light },
+    features: { extraAo, gatherMips, integrate, heightFog, shortRangeGi, light },
     occlusion,
     temporal,
+    young,
+    youngCopy,
     cast,
   } as unknown as ScreenProbeKernels
   sets.set(asked.key, set)
@@ -398,13 +422,12 @@ function assemble(
 }
 
 /** Asks `device` for the `missing` kernels together, their entries held until they land, which the store's hearer is told
- *  (`Asker.landed`); a refusal is the store's reason. */
+ *  (`Asker.landed`); a refusal is the store's reason, told once (`Asker.refused`). */
 function startKernels(
-  store: ScreenProbeStore,
   device: GPUDevice,
   kernels: Map<string, KernelEntry>,
   missing: readonly (readonly [string, KernelSource<string>])[],
-  { owned, landed }: Asker,
+  asker: Asker,
 ) {
   const entries = missing.map(([name, source]) => {
     const entry: KernelEntry = {}
@@ -413,16 +436,13 @@ function startKernels(
   })
   // A refused kernel stays an entry without a pipeline: the set is never made, and no frame asks for it again. The refusal of a
   // device that is no longer the owner is none of the store's: its entries went with it.
-  const refuse = (why: string) => {
-    if (owned()) store.reason = why
-  }
   const compile = compileScreenProbeKernels(device, missing).then(
     ({ value, refused }) => {
-      if (!value) return refuse(refused ?? 'the device refused the screen probes')
+      if (!value) return asker.refused(refused ?? 'the device refused the screen probes')
       for (const [at, [name]] of missing.entries()) entries[at].kernel = value[name]
-      landed()
+      asker.landed()
     },
-    (error: unknown) => refuse(String(error)),
+    (error: unknown) => asker.refused(String(error)),
   )
   track(device, compile, false, 'screen probe kernels')
 }

@@ -35,7 +35,8 @@ test('the screen probes flags say what each image can read: the screen, the hist
       F.fullResDepth |
       F.skipFoliageHits |
       F.backfaceDiffuse |
-      F.materialAo,
+      F.materialAo |
+      F.movingHistory,
   )
   const high = screenProbeSettings({ screenProbes: 'high' })
   assert.equal(
@@ -67,9 +68,9 @@ test('the screen probes flags leave out what an image has not: no history, no ve
   }
   assert.equal(
     screenProbeFlags(ultra, first) &
-      (F.screenTraces | F.radianceHistory | F.temporal | F.cache | F.velocity),
+      (F.screenTraces | F.radianceHistory | F.temporal | F.cache | F.velocity | F.movingHistory),
     0,
-    'no history, so neither its vectors',
+    'no history, so neither its vectors nor the moving probes’ own',
   )
   assert.equal(
     screenProbeFlags(screenProbeSettings({ screenProbeTemporal: false }), IMAGE_READS) & F.temporal,
@@ -80,11 +81,6 @@ test('the screen probes flags leave out what an image has not: no history, no ve
     screenProbeFlags(screenProbeSettings(options), IMAGE_READS) & F.sceneTraces
   assert.equal(scene({}), F.sceneTraces, 'on by default')
   assert.equal(scene({ screenProbeSceneTraces: false }), 0)
-  assert.equal(
-    screenProbeFlags(screenProbeSettings({ screenProbeFastUpdateClamp: true }), IMAGE_READS) &
-      F.fastUpdateClamp,
-    F.fastUpdateClamp,
-  )
   // The occlusion weighs the rough specular at the integration only where asked: off by default.
   const integration = (options: Parameters<typeof screenProbeSettings>[0]) =>
     screenProbeFlags(screenProbeSettings(options), IMAGE_READS) & F.occlusionInIntegration
@@ -192,8 +188,8 @@ test('the screen probes parameters are the words of the settings and the image, 
   )
   assert.deepEqual(
     floats(at.screen),
-    [0.02, 0.5, 5, 0.5].map(Math.fround),
-    'the hair bias of the screen trace, the history weight of the probes’ temporal filter, the extra occlusion’s furthest hit and exponent',
+    [0.02, 2, 5, 0.5].map(Math.fround),
+    'the hair bias of the screen trace, the images the probes’ radiance history holds at most (a history weight of a half: two), the extra occlusion’s furthest hit and exponent',
   )
   assert.deepEqual(
     floats(at.leak),

@@ -30,12 +30,20 @@ export function indirectDraws(draws: readonly FakeDraw[]) {
 
 /** The transparent passes' draws of an image — the blends', the transmissive layers' — on the blend vertex stage,
  *  the front pass's and the radiance mark's left out: they draw every run once more, for the transparents' front alone
- *  (`src/blend/frontPass.ts`) and for the cells the radiance cache reads (`src/blend/radianceMark.ts`). */
+ *  (`src/blend/frontPass.ts`) and for the cells the radiance cache reads (`src/blend/radianceMark.ts`). The layers'
+ *  motion pass, which draws them once more on an image that moves, draws through a vertex stage of its own
+ *  (`layerMotionDraws`). */
 export const transparentDraws = (draws: readonly FakeDraw[]) =>
   draws.filter(
     (draw) =>
       draw.entryPoint === 'vs' && !['fsFront', 'fsRadianceMark'].includes(draw.fragment ?? ''),
   )
+
+/** The layers' motion pass's draws of an image (`src/blend/draw.ts`, `drawLayerMotion`): the transparent
+ *  passes' runs once more, through the pass's own vertex stage (`vsMoved`), on an image the velocity stage
+ *  finds moving under the temporal pass. */
+export const layerMotionDraws = (draws: readonly FakeDraw[]) =>
+  draws.filter((draw) => draw.entryPoint === 'vsMoved')
 
 /** WebGPU's error classes, one each for the whole process: an error made before a later install is
  *  still an instance of the class the engine tests it against. */

@@ -1,0 +1,39 @@
+{
+  "name": "fastStrafe",
+  "warm": 120,
+  "segments": [
+    {
+      "name": "fastStrafe start settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false,
+      "press": [{ "frame": 0, "control": "fastStrafe" }]
+    },
+    {
+      "name": "fastStrafe start",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    },
+    {
+      "name": "fastStrafe",
+      "frames": 720,
+      "capture": true,
+      "shots": { "windows": [60, 360, 650], "every": 60 }
+    },
+    {
+      "name": "fastStrafe end settle",
+      "frames": 64,
+      "stand": true,
+      "measure": false
+    },
+    {
+      "name": "fastStrafe end",
+      "frames": 32,
+      "stand": true,
+      "capture": true,
+      "shots": { "every": 1 }
+    }
+  ]
+}

@@ -47,6 +47,7 @@ fn wantedStep(s:u32){
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn dagWanted(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lid:u32){
  let s=candFirst()+flatIndex(id,n,WORKGROUP_THREADS);
+ // @cut wanted
  if(s<min(atomicLoad(&work[candCounter()]),cutView.candCap)){wantedStep(s);}
  flushTally(lid);
 }

@@ -2,6 +2,7 @@ import { wgslConsts } from '../../../../../../math/src/wgsl/consts.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { ceilDivWgsl } from '../../../../../../math/src/wgsl/integer.ts'
+import { wgslF32 } from '../../../../../../math/src/wgsl/number.ts'
 import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
 import { LIGHTING_CHANNELS_WGSL } from '../../../lightingChannelsWgsl.ts'
 import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
@@ -236,10 +237,24 @@ export const VSM_RENDER_PARAMS_WGSL = wgslBlock(
  *  offset (\`casterSphere\`). The twelve floats that close it fill the pads of its vec3 members: the factor
  *  each half axis keeps where a map does not grow the bounds by that reach (\`vsmOffsetGrows\`), one for
  *  a placement with none (\`vsmCandFit\`), then the three half axes of the previous pose
- *  (\`vsmCandPrevAxes\`), left out for a placement that stood still (\`VSM_RENDER_CAND_STILL\`). */
-struct VsmRenderCandidate{c:vec4f,l:vec3f,row:u32,a0:vec3f,corners:u32,a1:vec3f,flags:u32,a2:vec3f,prevShift:vec3f,edge:f32,own:vec4f,parent:vec4f,inst:vec4f,errors:vec2f,offsetDisableSq:f32,viewBits:u32,tail0:vec4f,tail1:vec4f,tail2:vec4f,tess:vec4f,}
+ *  (\`vsmCandPrevAxes\`), left out for a placement that stood still (\`VSM_RENDER_CAND_STILL\`).
+ *  Then, for a cluster of a skin its posed box bounds (\`VSM_RENDER_CAND_TIGHT\`), the box its vertices
+ *  lie in this frame: its centre's shift from the sphere's and the slack its roundings take
+ *  (\`tight\`), and the factor of each half axis (\`tightFit\`): where a record's pages are drawn and
+ *  marked, never which caster is drawn (\`renderCullWgsl.ts\`). */
+struct VsmRenderCandidate{c:vec4f,l:vec3f,row:u32,a0:vec3f,corners:u32,a1:vec3f,flags:u32,a2:vec3f,prevShift:vec3f,edge:f32,own:vec4f,parent:vec4f,inst:vec4f,errors:vec2f,offsetDisableSq:f32,viewBits:u32,tail0:vec4f,tail1:vec4f,tail2:vec4f,tess:vec4f,tight:vec4f,tightFit:vec4f,}
 const VSM_RENDER_CAND_DYNAMIC:u32=1u;
 const VSM_RENDER_CAND_DEFORMING:u32=2u;
+/** Bit 4: the candidate's vertices lie in its tight box (\`tight\`, \`tightFit\`), its skin's posed box
+ *  met with its rest box grown by the reach (\`vsmTightBox\`). */
+const VSM_RENDER_CAND_TIGHT:u32=16u;
+/** The share of a tight box's magnitudes it is grown by past the roundings of its corners, its
+ *  centre's shift and the cull's sum of that shift (\`vsmTightBox\`, \`vsmRenderCullViews\`): a few
+ *  units of the last place each, 2^-22 of those magnitudes, sixteen times over. */
+const VSM_TIGHT_ROUNDING:f32=${wgslF32(2 ** -18)};
+/** How far from square two half axes of a tight box may lie, the cosine of their angle: a margin
+ *  grown along an axis then widens its slab by at least \`√(1-2·0.125)\` ≈ 0.86 of it (\`vsmTightBox\`). */
+const VSM_TIGHT_SQUARE:f32=0.125;
 /** Bit 2: the row's triangles face the light clockwise in world space — a mirroring placement
  *  or a back-side row (\`FLAG_BACK\`), not both (\`vsmRenderCaster\`). */
 const VSM_RENDER_CAND_FLIPPED:u32=4u;

@@ -14,6 +14,10 @@ export const worldNoticeListeners = createListeners<[notice: EngineDiagnostic]>(
 /** A world's channel (`createWorldNotices`): what its tables folded is said there once. */
 export type WorldNotices = ReturnType<typeof createWorldNotices>
 
+/** The refusals a world keeps in its census (`createWorldNotices`, `refused`): a content refused
+ *  again at every read is not kept without end. */
+const REFUSED_KEPT = 256
+
 /** How a notice names `mesh`: its name, or its type where it has none. */
 export const noticeName = (mesh: Object3D) => mesh.name || `(unnamed ${mesh.type})`
 
@@ -29,11 +33,19 @@ export function createWorldNotices() {
   })
   const said = new Set<string>()
   const saidOf = new WeakSet<object>()
-  const say = (kind: string, message: string, context: Record<string, unknown> = {}) =>
+  const refused: { what: string; reason: string }[] = []
+  const say = (kind: string, message: string, context: Record<string, unknown> = {}) => {
+    if (kind === 'content-refused' && refused.length < REFUSED_KEPT)
+      refused.push({ what: String(context.what), reason: String(context.reason) })
     channel.emit({ phase: kind, message, context })
+  }
   return {
     /** Says `message` under `kind`: an event the world lives through, each time. */
     say,
+    /** What the world could not take, in the order it said so on `content-refused`
+     *  (`noticeRefused`): the census of what it does not draw — the first `REFUSED_KEPT` —, read
+     *  on `world.diagnostic.refused`. */
+    refused,
     /** Says `message` under `kind`, unless this world already said something of that kind. */
     once(kind: string, message: string, context: Record<string, unknown> = {}) {
       if (said.has(kind)) return
@@ -88,6 +100,36 @@ export function noticeMissingVertices(notices: Pick<WorldNotices, 'onceOf' | 'sa
     `Mesh "${name}": ${leftOut} corners of its index name no vertex of its ${vertices} positions: the points, segments or triangles holding one are left out`,
     { kind: 'warning', mesh: name, leftOut },
   )
+}
+
+/**
+ * Mesh `mesh`, whose vertices weigh joints past the `joints` of the skeleton it is drawn through:
+ * its cut left those weights out, each vertex weighed by the joints it has, as the compiler leaves
+ * them out of a model (`SKIN_JOINT_UNKNOWN`), `unknown` saying the highest such joint and how many
+ * weights went. Said once a cut, on `skin-joint-unknown`.
+ */
+export function noticeUnknownJoints(
+  notices: Pick<WorldNotices, 'say'>,
+  mesh: Mesh,
+  joints: number,
+  unknown: { joint: number; weights: number },
+) {
+  const name = noticeName(mesh)
+  notices.say(
+    'skin-joint-unknown',
+    `Mesh "${name}": its vertices weigh joints up to ${unknown.joint}, past the ${joints} of its skeleton: those ${unknown.weights} weights are left out`,
+    { kind: 'warning', code: 'SKIN_JOINT_UNKNOWN', mesh: name, joints, ...unknown },
+  )
+}
+
+/**
+ * Mesh `mesh`, whose triangles' cut failed (`../../session/world/cuts.ts`): refused or thrown by the
+ * SDK module, or by the task that ran it. Said on `content-refused` (`noticeRefused`) by the mesh's
+ * name, once a failed cut: the mesh draws nothing until a later read cuts it, never in silence.
+ */
+export function noticeCutFailed(notices: Pick<WorldNotices, 'say'>, mesh: Mesh, error: unknown) {
+  const reason = error instanceof Error ? error.message : String(error)
+  noticeRefused(notices, `the geometry of mesh "${noticeName(mesh)}"`, `its cut failed: ${reason}`)
 }
 
 /**

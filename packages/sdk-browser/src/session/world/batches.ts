@@ -137,9 +137,10 @@ export function createWorldBatches(
     join: (seated: (mesh: Mesh) => void, grow?: PlacementGrowth) =>
       joinBatches(state, seated, grow),
     /** Hands each moving mesh over to the newest row it moved to that draws, `dt` after the last
-     *  call (`seats.ts`, `handOver`), `seated` told; true while one waits on a frame. */
+     *  call (`seats.ts`, `handOver`), `seated` told with the seat it leaves; true while one waits
+     *  on a frame. */
     handOver: (
-      seated: (mesh: Mesh) => void,
+      seated: (mesh: Mesh, left?: Seat) => void,
       resident: PlacementGrowth['sourceResident'],
       dt: number,
       asked?: EngineSceneUpdates['sourceAsked'],
@@ -147,10 +148,11 @@ export function createWorldBatches(
     /** How far `mesh` draws from its seat (`seats.ts`, `seatArrival`). */
     arrival: (mesh: Mesh, resident: PlacementGrowth['sourceResident']) =>
       seatArrival(state, mesh, resident),
-    /** The batches a hand-over emptied, their join settled, leave the table, each handed to
-     *  `released` with whether it was its resource's last (`seats.ts`, `takeEmptied`). */
+    /** The batches the session holds that their last wearer left, their join settled, leave the
+     *  table, each handed to `released` with whether it was its resource's last (`seats.ts`,
+     *  `takeEmptied`). */
     takeEmptied: (released: (batch: Batch, last: boolean) => void) => takeEmptied(state, released),
-    /** Whether a hand-over emptied a batch the session holds. */
+    /** Whether a batch the session holds lost its last wearer. */
     get emptied() {
       return state.emptied.size > 0
     },

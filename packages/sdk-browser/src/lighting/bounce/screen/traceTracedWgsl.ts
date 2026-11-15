@@ -39,7 +39,7 @@ import { spRays } from './traceWgsl.ts'
  * A thread is a listed ray (`spListed`). The ray leaves the probe's surface along the normal by `screenProbeHardwareRayTracingNormalBias`
  * (turned toward the ray on a probe with backface diffuse light), from where the screen lost it — its end, `missed` — pulled
  * back by the pull-back bias (not nearer than the ray bias, `screenProbeHardwareRayTracingBias`, the hair's for a hair pixel) to the
- * probe's reach (`spLocalReach`, no nearer than the ray bias): a ray whose start is not before its end is not traced. It passes the translucent
+ * probe's reach (`spLocalReachBiased` at the probe's `spCacheDither`, no nearer than the ray bias): a ray whose start is not before its end is not traced. It passes the translucent
  * primitives and avoids the geometry it starts on as `surfaceCacheHardwareRayTracingAvoidSelfIntersections` says (`SELF_INTERSECTION`):
  * the back faces of the primitives that are not two-sided culled; or traced again from past a first hit that is a back face nearer than
  * the trace's `skipBackFaceDistance` or a two-sided hit nearer than its `skipTwoSidedDistance`; or such hits passed as it travels.
@@ -208,7 +208,7 @@ fn traceTriangles(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroup
  let index=spIndexOf(listed.atlas);
  let own=probePixels[index];
  let probe=listed.probe;
- let reach=spLocalReach(probe.P);
+ let reach=spLocalReachBiased(probe.P,0u,spCacheDither(index));
  var ray=SpTraced(vec3f(0.0),reach,false,0.0);
  let direction=spRayDirection(listed.atlas,t,index);
  if(spFlag(SP_FLAG_SCENE_TRACES)){

@@ -150,6 +150,20 @@ Some proofs read compiled scenes under `.mesure/assets/` (off git): `node bench/
 builds them ([Assets](../bench/runner/README.md#assets)); default `DEFAULT_SCENE` = `'sponza'`
 (`bench/runner/assets/scene.ts`). A sibling worktree has none: set `TRILLION3D_ASSETS`.
 
+The ghost measure — how much the live image keeps of what moved — is a bench run, not a proof
+([The GPU bench on Dawn](../bench/runner/README.md#the-gpu-bench-on-dawn), "The ghost measure"):
+a path's references drawn once (`--ghost`), live plays held to them (`--ghost-from`) or to each
+other (`--ghost-aa`). Read its section of the report thus: a frame's error is the LDR-FLIP of the
+live image against the reference of the same instant, 0 identical to 1, its mean, 95th percentile
+and worst pixel; `window.mean.k` is the error inside what a frame uncovered, k frames later — 0
+at every k is an image with no memory of what moved, a slow fall from `+0` is a ghost —;
+`still.over3` the share of a still view's pixels that flicker past 3 levels of 255. A number is
+read beside its spread over the plays and the A/A floor — each capture of a play past the first held
+to the first play's, the mean and 95th percentile of its image error, their mean and their largest
+over the captures with the worst capture named (0 expected) —: a difference inside them
+is none. Its pure parts (shot plans, options, digests, the report's block) have unit tests beside
+them; nothing of it runs in `test:gpu`.
+
 ### Chrome Proofs
 
 System Chrome proves absence of WebGPU (`world/no-webgpu`) and per-material fixtures on screen

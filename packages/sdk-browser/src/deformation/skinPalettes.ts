@@ -9,6 +9,7 @@ import { sameRange } from '../../../math/src/matrix/matrixElements.ts'
 import { compactList, type Renumbering } from '../placement/ranks/rankMap.ts'
 import type { Deformed } from './frame.ts'
 import { keepPrevious } from './layout.ts'
+import { joinBox, posedSkinBox } from './posedBox.ts'
 
 /** The world a placement's palette is made in: that of its bones. */
 const frameOf = (entry: Deformed) => entry.mesh.frame ?? entry.world.elements
@@ -28,6 +29,32 @@ type Held = {
   whole: boolean
   /** Else the input whose change was enough: a bone, the placement's world (-1) or none (-2). */
   last: number
+  /** The box of the vertices under the palette last written (`posedSkinBox`), `lo.xyz, hi.xyz`,
+   *  then its join with the one before it: where the skin lies this frame and the last. */
+  posed: Float32Array
+  /** Whether the first box bounds the palette last written: none written yet, a ball missing or
+   *  not finite, or a record older than the box of its vertices of no weight, and it bounds
+   *  nothing. */
+  bounded: boolean
+  /** Whether the join bounds that palette and the one before it. */
+  joined: boolean
+}
+
+/** The box a palette's joints carry their balls to, before it is held. */
+const fresh = new Float32Array(6)
+
+/** Placement `own`'s boxes once a palette is written: `fresh` its pose's where it bounds
+ *  (`bounded`), joined with the box of the palette before it — none where the record starts
+ *  `cold`, nothing before it to bound. */
+function holdPose(own: Held, bounded: boolean, cold: boolean) {
+  own.joined = bounded && (cold || own.bounded)
+  if (own.joined) {
+    own.posed.copyWithin(6, 0, 6)
+    if (cold) own.posed.set(fresh, 6)
+    else joinBox(own.posed, 6, fresh, 0)
+  }
+  if (bounded) own.posed.set(fresh, 0)
+  own.bounded = bounded
 }
 
 /** Where each placement's joints rank, what each holds, and each bone as last read with its
@@ -53,6 +80,9 @@ function appendPlacements(inputs: Inputs, entries: readonly (Deformed | null)[])
       settled: false,
       whole: false,
       last: -2,
+      posed: new Float32Array(12),
+      bounded: false,
+      joined: false,
     })
     for (let j = 0; j < joints; j++) {
       bones.push(null)
@@ -161,6 +191,15 @@ export function createSkinPalettes(placed: readonly (Deformed | null)[], block: 
     },
     /** Placement `i`'s palette reach, as last measured. */
     reachOf: (i: number) => held[i].reach,
+    /** Where placement `i`'s skin lies under the palette last written and the one before it
+     *  (`holdPose`), written as `lo.xyz, hi.xyz` at `out[o..o+6]`; false, `out` untouched, where
+     *  they are not both bounded or a record was written over. */
+    boxOf(i: number, out: Float32Array, o = 0) {
+      const own = held[i]
+      if (!own?.joined || overran) return false
+      for (let k = 0; k < 6; k++) out[o + k] = own.posed[6 + k]
+      return true
+    },
     /** Something wrote past its record, over what follows in the block: no stretch is kept from
      *  here on (`stretchOf`). */
     overrun() {
@@ -187,15 +226,32 @@ export function createSkinPalettes(placed: readonly (Deformed | null)[], block: 
       const skeleton = entry.mesh.skeleton!
       skeleton.palette(frameOf(entry), kept, at)
       overran ||= skeleton.bones.length * PALETTE_FLOATS > floats
-      const own = held[i]
-      own.stretch = -1
-      own.reach = paletteReach(kept, at, entry.shape.joints, entry.reach.joints)
-      if (cold) keepPrevious(kept, at, floats)
-      else if (moved || !sameRange(kept, kept, floats, at, at + floats)) {
-        own.settled = false
-        return true
-      }
-      return moved
+      return holdPalette(held[i], entry, kept, at, floats, cold, moved, overran)
     },
   }
+}
+
+/** Placement `own`'s palette just written into `block`, `floats` long from `at`: its reach and
+ *  its pose's box held, no stretch kept, none of the box where a record was written over
+ *  (`overran`), the last frame's taken for it when `cold`; returns whether the record moved:
+ *  `moved`, or the palette did. */
+function holdPalette(
+  own: Held,
+  entry: Deformed,
+  block: Float32Array,
+  at: number,
+  floats: number,
+  cold: boolean,
+  moved: boolean,
+  overran: boolean,
+) {
+  own.stretch = -1
+  own.reach = paletteReach(block, at, entry.shape.joints, entry.reach.joints)
+  holdPose(own, !overran && posedSkinBox(block, at, entry.shape.joints, entry.reach, fresh), cold)
+  if (cold) keepPrevious(block, at, floats)
+  else if (moved || !sameRange(block, block, floats, at, at + floats)) {
+    own.settled = false
+    return true
+  }
+  return moved
 }

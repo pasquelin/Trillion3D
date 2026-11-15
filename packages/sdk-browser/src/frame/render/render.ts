@@ -61,7 +61,8 @@ function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number 
   )
     return void captureDrawing(capture)
   // A frame that holds its submit for its last image's slot is sent before any other image
-  // begins: nothing reaches the device ahead of its work (`../loop/slot.ts`).
+  // begins: nothing reaches the device ahead of its work, the image it waited for drawn aside for
+  // its own slot (`../loop/slot.ts` `releaseHeld`).
   releaseHeld(rt)
   const main = isMainImage(rt)
   const gpuDevice = enterImage(rt, camera, aspect)

@@ -12,6 +12,7 @@ import {
   variantOf,
 } from './analysisPipelines.ts'
 import type { FrameSlices } from './historyFrames.ts'
+import type { HistoryFrame } from './historyTargets.ts'
 import type { TaaExecution } from './waveOps.ts'
 import {
   createAnalysisTargets,
@@ -306,7 +307,8 @@ function fusedDispatch(
  * running it again drops the history (`encodeTaaPass`); the thin geometry detection is left out
  * where the level runs none, the passes that read its mask then reading none (`view.quality.w`).
  * The frames of `slices` are those the image reads, resurrects from and writes; the reprojection
- * and the shading rejection resurrect where they say the history `resurrects`. The two flicker
+ * and the shading rejection resurrect where they say the history `resurrects`; the shading rejection
+ * reads the colour of the history's frame `slices.previous` among `history`. The two flicker
  * histories take turns, each image reading the one the last image wrote. Without the
  * anti-aliaser, its target is left as it is: the history update, which takes the neutral offset
  * where the level runs none, reads none (`view.quality.y`). The programs are those `run` executes
@@ -327,13 +329,14 @@ function createAnalysisEncoding(
     render: readonly [number, number],
     orthographic: boolean,
     slices: FrameSlices,
+    history: readonly HistoryFrame[],
     work: AnalysisWork = FULL_ANALYSIS,
     run: TaaExecution,
   ) => {
     const t = targets.views
     if ((orthographic ? 2 : 1) > t.occluderSlices) targets.addOccluderSlice(t)
     // The groups first: the nearest velocity's that flattens the blur's motion follows their inputs.
-    const set = groups.of(inputs, t, slices, flicker)
+    const set = groups.of(inputs, t, slices, flicker, history)
     flicker = 1 - flicker
     const fused = fusedDispatch(device, programs, groups, inputs, t)
     const { resurrects } = slices
@@ -428,7 +431,8 @@ function createMeasureEncoding(
  *    (`analysisStepOf`: 2×2 render texels pooled, or the render texels where the thin geometry
  *    detection runs), which brings its histories to this image — the
  *    shading history of the last image's frame and, where the history resurrects, of the frame a
- *    pixel may be resurrected from, and the flicker history (`analysisHistoriesWgsl.ts`) —, measures
+ *    pixel may be resurrected from, the flicker history, and where a quad stands still the last
+ *    image's colour history at the points its texels sampled (`analysisHistoriesWgsl.ts`) —, measures
  *    the flicker first (`flickerMeasureWgsl.ts`), where the level rejects by it, writing the flicker
  *    history of this image, rejects each frame's history widened by the flicker's error, decides the
  *    frame each pixel keeps, writes the rejection the history update reads, the shading history

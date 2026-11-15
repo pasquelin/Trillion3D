@@ -60,6 +60,54 @@ test('a shadow ray reads the material of the samples whose density bound is abov
   assert.ok(Math.abs(partly.through[0] - Math.exp(-0.75 * 10)) < 1e-6)
 })
 
+/** A shadow ray of three samples along x, 1800 cm long (their points 100, 500 and 1300 cm out, their
+ *  segments 1/9, 3/9 and 5/9 of the ray), over a material of an extinction of the point's distance
+ *  over 10⁵ that leaves the layer past `top` centimetres: what is read, in order, and what it lets
+ *  through. */
+function shadowOrder(top: number) {
+  const log: (string | number)[][] = []
+  const { cloudShadow } = shaderRun<{
+    cloudShadow: (rel: number[], toward: number[], o: object) => number[]
+  }>(cloudTraceProgram(KEY), ['cloudShadow'], {
+    cloudTrace: { samples: [0, 0, 1800, 0] },
+    cloudShadowEach: 1 / 3,
+    cloudProbeAt: (at: number[]) => (
+      log.push(['probe', Math.round(at[0])]),
+      { at: at[0], norm: at[0] > top ? 1 : 0.5 }
+    ),
+    cloudProbeDense: () => true,
+    cloudPointOf: (probe: { at: number }, at: number[]) => (
+      log.push(['point', Math.round(at[0]), Math.round(probe.at)]),
+      { spot: { extinction: [at[0] / 1e5, 0, 0] }, norm: 0.5 }
+    ),
+  })
+  const through = cloudShadow([0, 0, 0], [1, 0, 0], { count: 1, extinction: [1, 1, 1] })
+  return { log, through: through[0] }
+}
+
+test('a shadow ray reads the probe of the sample after it before its own material, and none past its last', () => {
+  const { log, through } = shadowOrder(Infinity)
+  assert.deepEqual(log, [
+    ['probe', 100],
+    ['probe', 500],
+    ['point', 100, 100],
+    ['probe', 1300],
+    ['point', 500, 500],
+    ['point', 1300, 1300],
+  ])
+  // Each sample's extinction over its own segment: 1/9, 3/9, 5/9 of 18 m.
+  const depth = (100 / 9 + (500 * 3) / 9 + (1300 * 5) / 9) / 1e5
+  assert.ok(Math.abs(through - Math.exp(-depth * 18)) < 1e-12)
+  // A ray that leaves the layer at its second sample stops there: the probe read ahead is the one more read.
+  const out = shadowOrder(400)
+  assert.deepEqual(
+    out.log.filter(([kind]) => kind === 'point'),
+    [['point', 100, 100]],
+  )
+  assert.equal(out.log.filter(([kind]) => kind === 'probe').length, 3)
+  assert.ok(Math.abs(out.through - Math.exp((-100 / 9 / 1e5) * 18)) < 1e-12)
+})
+
 test('the ground bounce reads the material of the samples whose density bound is above 0 alone', () => {
   const run = (from: number) => {
     const world = counted(from)
@@ -112,10 +160,109 @@ const functionText = (code: string, name: string) => {
 test('the view march probes a point, skips it where its density bound is zero, and reads the rest after', () => {
   const march = functionText(cloudTraceProgram(KEY), 'cloudMarch')
   const at = (word: string) => march.indexOf(word)
-  assert.ok(at('cloudProbeAt(') > 0 && at('cloudProbeDense(') > at('cloudProbeAt('))
+  assert.ok(at('cloudProbeAhead(') > 0 && at('cloudProbeDense(') > at('cloudProbeAhead('))
   assert.ok(at('cloudPointOf(') > at('cloudProbeDense('), 'the material after the density bound')
   assert.ok(at('cloudPointOf(') > at('probe.norm<=0.0'), 'and after the altitude test')
   assert.ok(!march.includes('cloudPointAt('), 'no read of the whole material at a point')
+})
+
+/** The view march (`cloudMarch`) of a ray of four samples along x, a sample 1000 cm long from 500 cm
+ *  on, over stubs that log what is read and the footprint it is read at: `dense` the samples whose
+ *  density bound is above 0, `onEmpty` the samples a step over empty air skips past its own, each
+ *  sample letting through `kept` of the light. */
+function marchRun(dense: (t: number) => boolean, onEmpty: number, kept: number) {
+  const log: (string | number)[][] = []
+  let footprint = NaN
+  const { cloudMarch } = shaderRun<{
+    cloudMarch: (r: object, closestCm: number, p: number[]) => { seen: { transmittance: number[] } }
+  }>(cloudTraceProgram(KEY), ['cloudMarch'], {
+    cloudTrace: {
+      counts: [2, 1000, onEmpty + 1, 1],
+      samples: [4, 0, 0, 1],
+      options: [0, 1, 0, 0],
+      mapping: [0, 1, 0, 0],
+      sizes: [0, 0, 0, 0],
+      layer: [0, 0, 0, 0.005],
+    },
+    cloudOctaves: () => ({}),
+    cloudLights: () => ({}),
+    cloudNdc: (p: number[]) => p,
+    cloudViewRay: () => ({ origin: [0, 0, 0], dir: [1, 0, 0] }),
+    blueNoiseScalar: () => 0.5,
+    cloudFootprint: (t: number) => void (footprint = t),
+    cloudProbeAt: (rel: number[]) => (
+      log.push(['probe', rel[0], footprint]),
+      { at: rel[0], norm: 0.5 }
+    ),
+    cloudProbeDense: (probe: { at: number }) => dense(probe.at),
+    cloudPointOf: (probe: { at: number }, rel: number[]) => (
+      log.push(['point', rel[0], probe.at]),
+      { spot: {}, norm: 0.5 }
+    ),
+    cloudSampleStep: (rel: number[], ...rest: unknown[]) => {
+      log.push(['step', rel[0], footprint])
+      const march = rest[7] as { get(): { seen: { transmittance: number[] } } }
+      const { seen } = march.get()
+      seen.transmittance = seen.transmittance.map((v) => v * kept)
+    },
+  })
+  const ray = {
+    origin: [0, 0, 0],
+    dir: [1, 0, 0],
+    tMin: 0,
+    tMax: 4000,
+    tTop: [0, 0],
+    tBottom: [0, 0],
+  }
+  const marched = cloudMarch(ray, 1e9, [3, 4])
+  return { log, through: marched.seen.transmittance[0] }
+}
+
+test('the view march reads the probe of the step after it before its own material, each probe at its own footprint', () => {
+  const { log, through } = marchRun(() => true, 0, 0.5)
+  assert.deepEqual(log, [
+    ['probe', 500, 500],
+    ['probe', 1500, 1500],
+    ['point', 500, 500],
+    ['step', 500, 500],
+    ['probe', 2500, 2500],
+    ['point', 1500, 1500],
+    ['step', 1500, 1500],
+    ['probe', 3500, 3500],
+    ['point', 2500, 2500],
+    ['step', 2500, 2500],
+    ['probe', 4500, 4500],
+    ['point', 3500, 3500],
+    ['step', 3500, 3500],
+  ])
+  assert.equal(through, 0.5 ** 4, 'the four samples, each once')
+  // A ray that turns opaque at its first sample ends there: the probe read ahead is the one more read.
+  const opaque = marchRun(() => true, 0, 0.001)
+  assert.deepEqual(
+    opaque.log.filter(([kind]) => kind !== 'probe'),
+    [
+      ['point', 500, 500],
+      ['step', 500, 500],
+    ],
+  )
+  assert.equal(opaque.log.filter(([kind]) => kind === 'probe').length, 2)
+})
+
+test('a step over empty air longer than one sample reads the probe of the sample it lands on', () => {
+  // The first sample is empty and the step over it is three samples: the march lands on the fourth.
+  const { log, through } = marchRun((t) => t !== 500, 2, 0.5)
+  assert.deepEqual(
+    log.filter(([kind]) => kind !== 'probe'),
+    [
+      ['point', 3500, 3500],
+      ['step', 3500, 3500],
+    ],
+  )
+  assert.deepEqual(
+    log.find(([kind, t]) => kind === 'probe' && t === 3500),
+    ['probe', 3500, 3500],
+  )
+  assert.equal(through, 0.5, 'one sample taken')
 })
 
 test('a sample that holds no medium leaves before any light is gathered, at the floor of the extinction', () => {
@@ -140,7 +287,9 @@ test('a program with no lamp holds no line of them along a ray, and one with lam
 test('the layout’s texture gradients of a point are worked out once, by its site, and the material reads them from it', () => {
   const code = cloudTraceProgram(KEY)
   const worked = (name: string) => functionText(code, name).split('cloudLayoutGrad(').length - 1
-  assert.ok(code.includes('struct CloudSite{place:vec3f,pattern:vec4f,gx:vec2f,gy:vec2f,}'))
+  assert.ok(
+    code.includes('struct CloudSite{place:vec3f,pattern:vec4f,gx:vec2f,gy:vec2f,distortion:f32,}'),
+  )
   assert.equal(worked('cloudSiteAt'), 2, 'the site: one for each screen axis')
   for (const name of ['cloudMaterialAt', 'cloudLightning', 'cloudStormEmissive'])
     assert.equal(worked(name), 0, `${name} reads the site’s`)

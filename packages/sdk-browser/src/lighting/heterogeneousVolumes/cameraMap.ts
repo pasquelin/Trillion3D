@@ -1,5 +1,5 @@
 import { viewPublished } from '../../frame/backend/state/viewPublished.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 
 /**
@@ -24,7 +24,7 @@ export const heterogeneousCameraOf = published.of
 export const publishHeterogeneousCamera = published.publish
 
 /** The one-texel two-layer array a pass that reads no map binds. */
-export const cameraStandIn = oncePerDevice((device: GPUDevice) =>
+export const cameraStandIn = oncePerSharedDevice((device: GPUDevice) =>
   standInTexture(device, 'Trillion3D heterogeneous volume camera map stand-in', 'rgba16float', {
     layers: 2,
   }).createView({ dimension: '2d-array' }),

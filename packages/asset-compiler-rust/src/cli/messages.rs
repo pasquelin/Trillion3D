@@ -74,4 +74,19 @@ mod tests {
         decorate(&mut unknown);
         assert_eq!(unknown, json!({"code":"NOT_A_CODE"}));
     }
+
+    // Behaviour: the warning a compile tells of weights on joints a skin does not have (the
+    // library's `SKIN_JOINT_UNKNOWN`, `compiler/pages/record/deform.rs`) leaves the command line
+    // under its public id, a warning, the fields that name the mesh and the skin kept as told.
+    #[test]
+    fn a_weight_left_out_for_an_unknown_joint_leaves_under_its_public_id() {
+        let mut event = json!({"phase":"primitive","warnings":[{"code":"SKIN_JOINT_UNKNOWN",
+            "mesh":"Wrist","skin":"Arm","joints":2,"joint":7,"weights":4}]});
+        decorate(&mut event);
+        let told = &event["warnings"][0];
+        assert_eq!(told["id"], "T3D-W248");
+        assert_eq!(told["level"], "warn");
+        assert_eq!(told["mesh"], "Wrist");
+        assert_eq!(told["weights"], 4);
+    }
 }

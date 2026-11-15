@@ -53,7 +53,7 @@ function aheadOf(device: GPUDevice, layout: VsmLayout, variant: OnePassVariant) 
  * self shadow lays one there, with the strands' shadow where strands cast —, and the suns' strands pass where a sun projects. Read
  * by the frame entries among the programs no frame waits for (`startProgramsAhead`): the open waits for none of them, and a caster
  * that comes after it is caught at the next frame. None with the setting on, with no shadowed local light, or for the plain
- * variant, the set's own (`vsmProjectionPipeline`).
+ * variant, the set's own (`vsmProjectionStages`).
  */
 export function startOnePassVariants(rt: WebgpuPagesRuntime) {
   const vsm = rt.lights.vsm,

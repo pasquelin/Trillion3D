@@ -58,6 +58,8 @@ pub struct Region {
     corrected: Corrected,
     /// Per compact vertex: its position is locked.
     pub locked: Vec<bool>,
+    /// Per compact vertex, none for none: its locked position is held drawn (`Region::hold`).
+    held: Vec<bool>,
     /// The source positions in the frame.
     frame: Vec<f32>,
     /// Per position of the frame, by its bits, the first compact vertex that lies there (`SHARED`
@@ -163,6 +165,7 @@ impl Region {
         let frame: Vec<f32> = source.iter().map(|&x| to_frame(x, scale)).collect();
         Ok(Self {
             locked: remap.iter().map(|&v| locked(v)).collect(),
+            held: Vec::new(),
             frame,
             frame_at: OnceCell::new(),
             materials: crate::simplify::region::prepare::mirrored(

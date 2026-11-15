@@ -1,6 +1,6 @@
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { standInTexture } from '../../gpu/core/standIns.ts'
+import { zeroImage } from '../../gpu/core/standIns.ts'
 import { computeSamplerEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import type { RectAtlasBindings } from './readWgsl.ts'
 
@@ -33,7 +33,7 @@ export const rectAtlasBindEntries = (
  * THE ATLAS OF A SCENE WITH NO PICTURE: one texel of zero and the atlas's sampler, made once a device. A program that reads the
  * pictures is given it where the scene names none; a slot of width 0 never samples it.
  */
-export const rectAtlasStandIn = oncePerDevice((device: GPUDevice): RectAtlasResources => ({
-  view: standInTexture(device, 'Trillion3D no rect light picture', 'rgba16float').createView(),
+export const rectAtlasStandIn = oncePerSharedDevice((device: GPUDevice): RectAtlasResources => ({
+  view: zeroImage(device, 'rgba16float').createView(),
   sampler: postSamplers(device).mipped,
 }))

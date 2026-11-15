@@ -46,7 +46,8 @@ import { NEVER } from './cadence.ts'
  * resolves their pairs at once and reads them back, then frees them. An admitted round that
  * submitted none is a 0 sample with no readback, and one of copies alone no sample at all, as a
  * round not sampled, never a measured 0; one in which a pass found no free pair is given up (a
- * failed sample: `droppedSamples`), the ring let go and another made for the next (`letGo`). A pair
+ * failed sample: `droppedSamples`), the rounds before it still read back given up too (`failPending`),
+ * the ring let go and another made for the next (`letGo`). A pair
  * whose buffer never submits, or is submitted in a round not sampled, stays held, and the ring skips it. An encoder made while its round is
  * not admitted is the device's own, untimed wherever it is submitted; a pass opened then is untimed
  * too, and gives up the admitted round its buffer is submitted in. The last
@@ -191,6 +192,7 @@ function timedPass<D extends GPURenderPassDescriptor | GPUComputePassDescriptor>
   if (pair < 0) {
     keys.push(NO_PAIR)
     timer.whole = false
+    failPending(state)
     letGo(timer)
     return descriptor
   }
@@ -223,14 +225,28 @@ function heardSubmit(timer: OutsideTimer, buffers: Iterable<GPUCommandBuffer>) {
   }
 }
 
+/** The rounds admitted before, whose readbacks are still in flight as a pass finds no pair free mid-session: each given up by
+ *  a failed sample of its own (`GPU_TIMING_RING_LET_GO`) before the ring is let go (`letGo`), whose readbacks it destroys —
+ *  their reads land nowhere, a read its ring's `destroy` cut short being no sample of anyone's —, where they vanished with no
+ *  sample and their rounds went unreported. The last reader's close lets them go unread, as it drops the round under way. */
+function failPending(state: TimingState) {
+  const { pending } = state
+  for (let k = 0; k < pending.length; k++) {
+    state.emit(failedSample(pending[k]!, 'GPU_TIMING_RING_LET_GO'))
+    state.tally.completedSamples++
+  }
+}
+
 /**
- * The ring let go, never destroyed: a buffer not yet submitted may still name its query set, and a
- * submit naming a destroyed one fails, its work dropped — the image would change. The GC takes it,
- * its resolve buffer and readbacks once nothing names them; the next round that may be sampled
- * makes others (`nextOutsideRound`). Its pairs, held or submitted, go with it.
+ * The ring let go, what it made given back by its timer (`destroyTimingResources`): its query set
+ * and resolve buffer handed to the engine's retire list — a buffer not yet submitted may still
+ * name the set, and a submit naming a destroyed one fails, its work dropped: the image would
+ * change —, its readbacks destroyed, a read in flight landing nowhere, its rounds no more pending.
+ * The next round that may be sampled makes others (`admits`). Its pairs, held or submitted, go
+ * with it.
  */
 function letGo({ state, pairs }: OutsideTimer) {
-  state.resources = undefined
+  destroyTimingResources(state, (resource) => retire(state.device, resource))
   pairs.held.fill(0)
   pairs.next = pairs.count = 0
   pairs.ring++
@@ -340,17 +356,16 @@ function admits(state: TimingState, round: number, every: number) {
 }
 
 /** The last reader closed: the round under way is dropped unread — nothing resolved, read back
- *  nor sampled — and the ring let go, its pairs, held or submitted, with it (`letGo`). */
+ *  nor sampled — and the ring let go, its pairs, held or submitted, and what it made with it
+ *  (`letGo`). */
 export function releaseOutside(timer: OutsideTimer) {
   timer.admitted = false
   letGo(timer)
 }
 
-/** The timer given up: its round unread, its query set and resolve buffer handed to the engine's
- *  retire list (an encoder not yet submitted may still name them), its readbacks destroyed. */
+/** The timer given up: its round unread, its ring let go (`releaseOutside`), no round admitted
+ *  again. */
 export function disposeOutside(timer: OutsideTimer) {
-  timer.admitted = false
-  const { state } = timer
-  state.disposed = true
-  destroyTimingResources(state, (resource) => retire(state.device, resource))
+  timer.state.disposed = true
+  releaseOutside(timer)
 }

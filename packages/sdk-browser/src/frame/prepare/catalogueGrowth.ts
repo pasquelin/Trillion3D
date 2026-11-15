@@ -3,31 +3,35 @@
  * open made once for the pages it held — the request ranks and their stamps, the host's rank delta,
  * the residency keys, the pages by request, the slot widths and the root cover —
  * take the new records behind the ones they hold, by the rule the open numbered them with: an
- * address or a request key the session knows keeps its rank, a new one takes the next. Nothing is
- * walked but the records added.
+ * address or a request key the session knows keeps its rank, a new one takes the first a compaction
+ * gave back (`../../placement/ranks/compactKeys.ts`), else the next. Nothing is walked but the
+ * records added.
  *
  * What the pool must hold for them is drawn again from the catalogue (`growWebgpuPagePool`): the
- * homes of the new streaming pages behind the others, a slot widened where a page asks it.
+ * homes of the new streaming pages behind the others, a slot widened where a page asks it. The draw
+ * batches grow to the widest page the catalogue holds, as the open sizes them for its own
+ * (`../render/visibleTables.ts` `drawCorners`): a session opened on less — on nothing, a world whose model joins later —
+ * takes a page of every cluster the format holds, its bins made again for it
+ * (`../render/visibleTables.ts`).
  */
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 
 /** What a record let go for good wears: the surface of no material, one record never written. */
 const NO_SURFACE = surfaceOf([])
-import {
-  indexPageRequests,
-  indexPagesByUrl,
-  pageRequestUrl,
-} from '../../geometry/selection/requests.ts'
+/** And what it reads of its source's vertices: none (`PageRec.attributes`). */
+const NO_ATTRIBUTES: PageRec['attributes'] = Object.freeze({})
+import { indexPagesByUrl, rankPageRequests } from '../../geometry/selection/requests.ts'
 import {
   describePageSlots,
+  forgetPageSlots,
   pageAddress,
-  pageCorners,
   paddedPageBytes,
   pageUnit,
+  unaddressedPage,
 } from '../../geometry/rows/page/pageSlots.ts'
 import { indexSourceBytes, takeHeldBytes } from '../io/catalogue.ts'
-import { growCoverKeys } from '../../geometry/residency/coverKeys.ts'
+import { fitCoverKeys } from '../../geometry/residency/coverKeys.ts'
 import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { addRootUrls, coverPagesOf, rootRegionOf } from './rootCover.ts'
@@ -36,13 +40,16 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 /** What a collection of a source brings the catalogue (`createCollector`). */
 export type Brought = { allPages: PageRec[]; roots: ClusterRoot<PageRec>[] }
 
-/** Why the catalogue cannot take `pages` where it stands, said by name; none when it can. */
+/** Why the catalogue cannot take `pages` where it stands, said by name — a page past what a
+ *  visibility identifier addresses named, with its corners (`unaddressedPage`) —; none when it can. A page wider than the draw batches is taken, the batches
+ *  grown to it (`growCatalogue`). */
 export function catalogueRefusal(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) {
-  const { census, maxCorners } = rt.setup
+  const { census } = rt.setup
   for (const page of pages) {
-    if (pageCorners(page) > maxCorners) return 'a page wider than the draw batches'
-    const address = pageAddress(page),
-      home = census.homes.get(address)
+    const unaddressed = unaddressedPage(page)
+    if (unaddressed) return unaddressed
+    const address = pageAddress(page)
+    const home = census.homes.get(address)
     if (home === undefined) continue
     if (census.geometryUrls.get(address) !== page.geometryPage?.url)
       return 'an address of two pages'
@@ -62,14 +69,12 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
     { allPages, roots } = brought
   // The request ranks, and every table indexed by rank.
   const urls = setup.requestUrls
-  indexPageRequests(allPages, setup.requests)
-  for (const page of allPages)
-    if (page.requestIndex === urls.length) urls.push(pageRequestUrl(page))
+  rankPageRequests(allPages, setup.requests, urls, setup.requestsGiven)
   setup.requestStamps.grow(urls.length)
   // The residency keys, and the table of the cover over them.
   const { tracking } = setup
   tracking.append(allPages)
-  growCoverKeys(setup.bootstrapKey, tracking.keyCount)
+  fitCoverKeys(setup.bootstrapKey, tracking.keyCount)
   indexPagesByUrl(allPages, setup.byUrl)
   takeHeldBytes(allPages, setup.sourceBytes)
   indexSourceBytes(allPages, setup.sourceBytes)
@@ -84,6 +89,7 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
     const { unit } = pageUnit(page)
     if (!census.unitWidths.has(unit)) fresh.add(unit)
   }
+  // The draw batches hold the widest page from now on (`drawCorners`): the bins made again for it.
   describePageSlots(allPages, census)
   const widths = new Map<string, number>()
   let added = 0
@@ -98,28 +104,64 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
   const cover = growCover(setup, roots)
   // The retained ranks' tables, by rank and by page: the cover's rows its new pages included.
   setup.hostRanks.grow(urls.length, allPages)
-  // The root region the catalogue now asks: never fewer grains than it holds.
-  const asked = rootRegionOf(census, setup.coverUrls, setup.rootUrls)
+  followShape(rt, widths, added)
+  return { grown: { pageBytes: setup.pageBytes, widths } satisfies GrownPages, cover }
+}
+
+/** No streaming page joining. */
+const NO_WIDTHS: ReadonlyMap<string, number> = new Map()
+
+/**
+ * The catalogue's shape the pool's rule reads (`setup.geometryShape`), followed: the widest streaming
+ * page, how many streaming pages there are, the bytes their homes span with those `widths` names
+ * joined — the pool's own count, the streaming pages let go freed first (`joinedHomeBytes`), else
+ * `added` more — and the root region the catalogue asks (`rootRegionOf`): never fewer grains than it
+ * holds while its root pages need them, never more than those it has, the least it opens at at
+ * least, each grain the widest root page's.
+ */
+function followShape(rt: WebgpuPagesRuntime, widths: ReadonlyMap<string, number>, added = 0) {
+  const { setup } = rt,
+    shape = setup.geometryShape,
+    cache = rt.gpu.cache
+  const asked = rootRegionOf(setup.census, setup.coverUrls, setup.rootUrls)
   const region = Object.assign(setup.rootRegion, asked)
-  Object.assign(setup.geometryShape, {
+  Object.assign(shape, {
     pageBytes: setup.pageBytes,
-    uniquePages: census.unitWidths.size,
-    homeBytes: (setup.geometryShape.homeBytes ?? 0) + added,
-    rootPages: Math.max(setup.geometryShape.rootPages, region.least),
+    uniquePages: setup.census.unitWidths.size,
+    homeBytes: cache ? cache.joinedHomeBytes(widths) : (shape.homeBytes ?? 0) + added,
+    rootPages: Math.max(region.least, Math.min(shape.rootPages, region.most)),
     rootBytes: region.bytes,
   })
-  return { grown: { pageBytes: setup.pageBytes, widths } satisfies GrownPages, cover }
+}
+
+/**
+ * The streaming pages of `records`, which the session let go for good with their source
+ * (`../../placement/append/webgpuRelease.ts`, `letPagesGo`) — their pages unloaded —, leave the
+ * census (`forgetPageSlots`): their addresses, and each streaming page none of whose addresses
+ * stays, its width. The pool frees their homes at its next layout (`GpuPageCache.letGo`), holes the
+ * pages joining after them take, and the shape the pool's rule reads follows (`followShape`): a
+ * cell of an assembly merged again and again holds the pool at one cell's bytes, where every merge
+ * grew it for good.
+ */
+export function forgetCatalogueUnits(rt: WebgpuPagesRuntime, records: Iterable<PageRec>) {
+  const gone = forgetPageSlots(rt.setup.census, records)
+  if (!gone.length) return
+  rt.gpu.cache?.letGo(gone)
+  followShape(rt, NO_WIDTHS)
 }
 
 /** `pages`, which the catalogue took (`growCatalogue`), leave the session for good
  *  (`PageRec.left`) — their join refused once it took them, or their source or generation let go
  *  (`../../placement/append/classMoveParked.ts`) —: the census counts out the surfaces they wore
  *  (`ShadeCensus.count`), once each, so that the classes they drew under can be let go, and each
- *  wears the surface of no material from then on (`surfaceOf([])`) and names no source, letting go
- *  of its own and of the source it was drawn from — a world's batch, its entry, its material's copy
- *  and its graph —, which the world dropped with the entry no batch wears. Their ranks stay until
- *  the next cut made beside packs the roots without theirs
- *  (`../../placement/ranks/compactSession.ts`). */
+ *  wears the surface of no material from then on (`surfaceOf([])`), reads no vertex
+ *  (`NO_ATTRIBUTES`) and names no source, letting go of its own and of the source it was drawn
+ *  from — a world's batch, its entry, its material's copy and its graph, and the geometry whose
+ *  attributes it read —, which the world dropped with the entry no batch wears and the resource no
+ *  mesh draws. Their ranks stay until the next cut made beside packs the roots without theirs
+ *  (`../../placement/ranks/compactSession.ts`), and the residency names a record of each address
+ *  until a compaction finds none names it (`../../geometry/residency/pageUnits.ts`): a record that
+ *  kept its attributes kept its geometry, every triangle of a mesh added then removed, for as long. */
 export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>) {
   const left: PageRec[] = []
   for (const rec of pages) {
@@ -131,6 +173,7 @@ export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>)
   rt.vis.shadeCensus?.count(left, -1)
   for (const rec of left) {
     rec.material = NO_SURFACE
+    rec.attributes = NO_ATTRIBUTES
     rec.drawSource = undefined
   }
 }

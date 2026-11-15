@@ -51,10 +51,13 @@ export const WATER_TILE_BINDINGS = {
 export const WATER_SHADOW_BINDINGS = { params: 0, mask: 1, tiles: 2 } as const
 
 /** The pixels across a tile of the lists (`waterTileKernels`) and the water's surface targets' formats:
- *  the normal and the roughness in half floats, the reflectance and the water flag in bytes. */
+ *  the normal and the roughness in half floats, the reflectance and the water flag in bytes — an
+ *  integer target, the bytes a normalized one would store (`waterSpecularBytes`), which costs a pass
+ *  four bytes a sample where that one costs eight: the shading's five targets hold in WebGPU's 32,
+ *  and the clouds read the flag from it (`isWaterPixel`). */
 export const WATER_TILE_PIXELS = 8
 export const WATER_NORMALS_FORMAT: GPUTextureFormat = 'rgba16float'
-export const WATER_SPECULAR_FORMAT: GPUTextureFormat = 'rgba8unorm'
+export const WATER_SPECULAR_FORMAT: GPUTextureFormat = 'rgba8uint'
 
 /** The reflection techniques as the fragment reads them (`singleLayerWaterReflection`'s names). */
 export const WATER_REFLECTION_CODE = {

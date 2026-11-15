@@ -1,6 +1,7 @@
 // A bench report as Markdown: what was played and how, each segment's frame (GPU, CPU, hitches,
-// stability, same images), its GPU by stage and pass and its commands, the CPU by engine step and
-// by function, the engine's counters, and what went wrong.
+// stability, same images), the truths and the ghost measure it was held to, its GPU by stage and
+// pass and its commands, the CPU by engine step and by function, the engine's counters, and what
+// went wrong.
 import { table } from '../../core/table.ts'
 import { MIB } from '../../../packages/math/src/constants.ts'
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
@@ -10,6 +11,17 @@ import { insightsText, type Insights } from './insights.ts'
 import { segmentDetail } from './segmentText.ts'
 import type { Spread } from './summary.ts'
 import { truthRefusals, truthSection } from '../truth/truthText.ts'
+import { ghostSection } from './ghostText.ts'
+import type { GhostBlock } from './ghostRun.ts'
+
+/** A segment's census as its table cell: nodes · clusters · triangles · refused, `—` where none was
+ *  read. */
+const drawnScene = (census: Record<string, number> | undefined) =>
+  census
+    ? [census.nodes, census.clusters, census.triangles, census.refused]
+        .map((n) => n ?? '—')
+        .join(' · ')
+    : '—'
 
 export const ms = (value: number | null | undefined, digits = 2) =>
   value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(digits)
@@ -83,7 +95,10 @@ function slowText(report: BenchReport) {
   ]
 }
 
-export function reportText(report: BenchReport, insights?: Insights) {
+export function reportText(
+  report: BenchReport & { ghost?: GhostBlock | null; anchor?: string | null },
+  insights?: Insights,
+) {
   const { bench } = report
   // A play the other programs kept the GPU busy around (`../machine/gpuBusy.ts`) is marked disturbed.
   const busy = report.gpuBusy
@@ -96,7 +111,8 @@ export function reportText(report: BenchReport, insights?: Insights) {
   const measured = report.segments.filter((segment) => segment.measured)
   const engine = report.engine as Record<string, unknown>
   const lines = [
-    `# GPU bench — ${bench.page}, scenario ${bench.scenario}${bench.switches.length ? ` (${bench.switches.join(', ')})` : ''}`,
+    // A ghost run's anchor verdict first (`ghostAnchor.ts`): the look its images were held to.
+    `# GPU bench — ${bench.page}, scenario ${bench.scenario}${bench.switches.length ? ` (${bench.switches.join(', ')})` : ''}${report.anchor ? ` — ${report.anchor}` : ''}`,
     '',
     `${bench.title} · engine ${bench.engine} at ${bench.commit.slice(0, 10)} “${bench.subject}”${bench.dirty ? ` with ${bench.dirty} UNCOMMITTED files` : ''} · ${bench.date} · ${bench.gpu} · Node ${bench.node} (Dawn, no browser)`,
     `Profile ${bench.profile}${bench.featuresOff.length ? ` without ${bench.featuresOff.join(', ')}` : ''}: ` +
@@ -125,6 +141,7 @@ export function reportText(report: BenchReport, insights?: Insights) {
         'drew',
         'held empty (answer)',
         'programs asked',
+        'scene drawn (nodes · clusters · triangles · could not draw)',
       ],
       report.segments.map((s) => [
         (s.measured ? s.name : `${s.name} (unmeasured)`) + (heldEmpty(s) ? ' HELD EMPTY' : ''),
@@ -149,6 +166,8 @@ export function reportText(report: BenchReport, insights?: Insights) {
         programsOf(s)
           .map((labels) => (labels ? labels.length : '?'))
           .join(' · '),
+        // What the engine drew at the segment's end: a frame time is never read without it.
+        drawnScene(s.census),
       ]),
     ),
     '',
@@ -158,6 +177,7 @@ export function reportText(report: BenchReport, insights?: Insights) {
     ...slowText(report),
     ...truthRefusals(report.segments),
     ...truthSection(report.segments),
+    ...ghostSection(report.ghost),
     '## GPU by segment',
     '',
     ...measured.flatMap(segmentDetail),

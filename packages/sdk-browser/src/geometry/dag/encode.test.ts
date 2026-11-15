@@ -66,7 +66,8 @@ test('every level past the first is dispatched on what the level before it depos
 })
 
 test('a flat dispatch past the device width runs in rows of it', () => {
-  // Pass 0 over 1000 placements: 16 groups on a device four groups wide.
+  // Pass 0 over 1000 placements, four lanes each (`LEVEL_LANES`): 63 groups on a device four
+  // groups wide, sixteen rows.
   const base = cutResources(2),
     device = { limits: { maxComputeWorkgroupsPerDimension: 4 } }
   const wide = { ...base, packed: { worldCount: 1000 }, device } as unknown as typeof base
@@ -76,7 +77,7 @@ test('a flat dispatch past the device width runs in rows of it', () => {
   const levels = dispatches
     .filter((l) => /^dagLevel/.test(l.kernel))
     .map((l) => `${l.groups}x${l.rows ?? 1}`)
-  assert.deepEqual(levels, ['4x4', 'indirectx1'])
+  assert.deepEqual(levels, ['4x16', 'indirectx1'])
 })
 
 test('with a tree, level 1 walks the members drawn whatever the view beside the tree nodes', () => {
@@ -124,5 +125,5 @@ test('the room past what the roots fill seeds no thread: prepare and pass 0 run 
   const { dispatches } = witness.read()
   const of = (kernel: string) => dispatches.filter((l) => l.kernel === kernel).map((l) => l.groups)
   assert.deepEqual(of('dagPrepare'), [2], '100 blocks and 100 roots, not 4,096 blocks')
-  assert.deepEqual(of('dagLevel0'), [2], 'a root a live placement, not one a slot of the room')
+  assert.deepEqual(of('dagLevel0'), [7], 'four lanes a live placement, not a slot of the room')
 })

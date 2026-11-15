@@ -160,8 +160,8 @@ fn split((points, triangles, normals): CornerMesh<'_>, corners: Vec<[f64; 2]>) -
         normals: Vec::with_capacity(vertices.len() * 3),
         uvs: Vec::with_capacity(vertices.len() * 2),
         tangents: Vec::with_capacity(vertices.len() * 4),
-        colours: Vec::new(),
         indices,
+        ..Flat::default()
     };
     for (w, tangent) in vertices {
         let (v, n, uv) = wedges[w as usize];
@@ -260,7 +260,7 @@ fn atlas_sides(
 /// first drawn `seen` metres away, its images cooked for `families` block families
 /// (`atlas_sides`). `stages` its triangles after each step, `ms` the milliseconds of the steps
 /// before, given the unwrap's and the bake's here. `Err` when its atlas could not be baked.
-fn baked(
+pub(super) fn baked(
     (positions, indices, normals): (Vec<f32>, Vec<u32>, Vec<[f32; 3]>),
     (objects, (framed, seen), library): (Vec<Object>, Framing, &Library),
     (layer, families): (&HlodLayer, usize),

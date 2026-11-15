@@ -122,44 +122,59 @@ export const grantedTexturePool = <R extends Made>(
     diagnose,
   })
 
-/** A geometry pool's probe: its buffer, under the probe's label. */
-export const geometryProbe = (device: GPUDevice) => (pool: GeometryPool) =>
-  createPageBuffer(device, pool.allocatedBytes, PROBE_LABEL)
+/** What a probe hands its grant: nothing left to let go. */
+const LET_GO: Made = { destroy() {} }
+
+/** A probe of the device's room: what `make` allocates, let go as soon as it is made. The device
+ *  answers the scope its allocation was asked under (`deviceMade`) frames later in a browser; the
+ *  answer is the allocation's, not the resource's, so none waits for it alive: no frame is drawn
+ *  beside a probe. */
+function probeOnly(make: () => readonly Made[]): Made {
+  for (const made of make()) made.destroy()
+  return LET_GO
+}
+
+/** A geometry pool's probe: the buffer the pool is laid out in — `bytesOf` it, its rule's bytes
+ *  where none is said —, under the probe's label (`probeOnly`). */
+export const geometryProbe =
+  (device: GPUDevice, bytesOf = (pool: GeometryPool) => pool.allocatedBytes) =>
+  (pool: GeometryPool) =>
+    probeOnly(() => [createPageBuffer(device, bytesOf(pool), PROBE_LABEL)])
 
 /** A texture pool's probe: one texture per lane it takes and each atlas's place words
- *  (`tileUseBuffer`), as the pool makes them, under the probe's label. */
+ *  (`tileUseBuffer`), as the pool makes them, under the probe's label (`probeOnly`). */
 export const textureProbe =
   (device: GPUDevice, encoding: PoolEncoding) =>
-  (pool: TexturePool): Made => {
-    const made: Made[] = (['color', 'data'] as const).flatMap((kind) => {
-      const lanes = POOL_LANES.filter((lane) => pool.layers[kind][lane] > 0)
-      const places = lanes.reduce((sum, lane) => sum + pool.layers[kind][lane], 0) * TILES_PER_LAYER
-      return [
-        ...lanes.map((lane) =>
-          device.createTexture({
-            ...tilePoolTexture({
-              kind,
-              lane,
-              format: encoding.formatOf(kind, lane),
-              texelBytes: encoding.texelBytes(lane),
-              layers: pool.layers[kind][lane],
+  (pool: TexturePool): Made =>
+    probeOnly(() =>
+      (['color', 'data'] as const).flatMap((kind) => {
+        const lanes = POOL_LANES.filter((lane) => pool.layers[kind][lane] > 0)
+        const layers = lanes.reduce((sum, lane) => sum + pool.layers[kind][lane], 0)
+        return [
+          ...lanes.map((lane) =>
+            device.createTexture({
+              ...tilePoolTexture({
+                kind,
+                lane,
+                format: encoding.formatOf(kind, lane),
+                texelBytes: encoding.texelBytes(lane),
+                layers: pool.layers[kind][lane],
+              }),
+              label: PROBE_LABEL,
             }),
+          ),
+          device.createBuffer({
+            ...tileUseBuffer(kind, layers * TILES_PER_LAYER),
             label: PROBE_LABEL,
           }),
-        ),
-        device.createBuffer({ ...tileUseBuffer(kind, places), label: PROBE_LABEL }),
-      ]
-    })
-    return { destroy: () => made.forEach((resource) => resource.destroy()) }
-  }
+        ]
+      }),
+    )
 
-/** The pool a probe was granted, the probe released: a resize allocates the pool itself when it
- *  copies into it, and the probe is gone before. */
-export async function probed<P>(granted: Promise<Granted<P, Made> | undefined>) {
-  const result = await granted
-  result?.made.destroy()
-  return result?.pool
-}
+/** The pool a probe was granted: a resize allocates the pool itself when it lays it out, the probe
+ *  let go as it was made (`probeOnly`). */
+export const probed = async <P>(granted: Promise<Granted<P, Made> | undefined>) =>
+  (await granted)?.pool
 
 /** True when two texture pools hold the same layers in every lane: nothing to replace. */
 export const sameLayers = (a: TexturePool, b: TexturePool) =>

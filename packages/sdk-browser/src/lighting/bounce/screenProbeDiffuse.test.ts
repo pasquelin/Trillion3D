@@ -167,7 +167,7 @@ test('a ray the radiance cache answers keeps the distance it reads, but the furt
   assert.deepEqual(farOf(false, 655.03), { radiance: [7, 8, 9], distance: 200, stored: 200 })
 })
 
-test('the temporal filter of the probes blends the last image’s probes on the same plane at the same texel by the setting’s weight, dithers the result as the reference does, and leaves the radiance alone without a history', () => {
+test('the temporal filter of the probes blends the last image’s probes on the same plane at the same texel by the images their history holds, dithers the result as the reference does, and leaves the radiance alone without a history', () => {
   const all = screenProbeSources(
     kernelShapeOf(
       screenProbeSettings({ screenProbes: 'ultra', screenProbeTemporalFilterProbes: true }),
@@ -179,15 +179,33 @@ test('the temporal filter of the probes blends the last image’s probes on the 
     false,
   )
   const code = all.probeFilter!.code
-  assert.match(code, /if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return vec4f\(0\.0\);\}/)
-  assert.match(code, /if\(exp2\(SP_FILTER_PLANE_SCALE\*away\*away\)>SP_FILTER_MIN_WEIGHT\)\{/)
+  // Where the point stood in the last image is one function (`spHistoryTile`, #1598): none behind the eye or off that image, and each
+  // reader of the history gives none there.
+  assert.match(
+    code,
+    /fn spHistoryTile\(probe:SpProbe,pixel:vec2u\)->vec3f\{\n.*\n.*\n if\(clip\.w<=0\.0\)\{return vec3f\(0\.0\);\}\n.*\n if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return vec3f\(0\.0\);\}/,
+  )
+  assert.equal(
+    code.split('let tile=spHistoryTile(probe,pixel);\n if(tile.z<=0.0){return none;}').length - 1,
+    2,
+    'both readers',
+  )
+  // The plane test is one function (`spHistoryOnPlane`), which both readers ask.
+  assert.match(
+    code,
+    /fn spHistoryOnPlane\(probe:SpProbe,neighbour:vec2u\)->bool\{[^}]*\}[^}]*return exp2\(SP_FILTER_PLANE_SCALE\*away\*away\)>SP_FILTER_MIN_WEIGHT;\n\}/,
+  )
+  assert.match(code, /if\(spHistoryOnPlane\(probe,neighbour\)\)\{/)
+  assert.match(code, /if\(!spHistoryOnPlane\(probe,neighbour\)\)\{continue;\}/)
   assert.match(code, /const SP_FILTER_PLANE_SCALE:f32=-10000;/)
   assert.match(code, /const SP_FILTER_MIN_WEIGHT:f32=0\.1;/)
-  assert.match(code, /var out=fresh;\n if\(probe\.depth>0\.0&&spFlag\(SP_FLAG_PROBE_TEMPORAL\)\)\{/)
-  assert.match(code, /mix\(fresh\.rgb,kept\.rgb,select\(0\.0,sp\.screen\.y,kept\.w>0\.0\)\)/)
+  assert.match(
+    code,
+    /var out=fresh;\n.*\n var images=1\.0;\n let filtering=spFlag\(SP_FLAG_PROBE_TEMPORAL\);\n if\(probe\.depth>0\.0&&filtering\)\{/,
+  )
   assert.match(code, /let dither=spTargetDither\(id\.xy,10\);/)
   assert.match(code, /out=vec4f\(spQuantize\(mixed,dither\),fresh\.w\);/)
-  // The composite goes into the history of this turn, which the filter reads beside the last turn’s; the spatial passes start from the filtered texture.
+  // The composite goes into the second gathered texture, which the filter reads beside the last turn’s history; the spatial passes start from the filtered texture.
   assert.doesNotMatch(all.composite!.code, /aoOut/)
 })
 
@@ -212,10 +230,13 @@ test('a pixel with backface diffuse light is told apart by what its material is,
   }
   assert.match(
     high.place!.code,
-    /spInterpolation\(pix,vec2f\(0\.0\),s\.P,s\.N,spDepthOf\(s\.P\),s\.foliage\)/,
+    /spInterpolation\(pix,vec2f\(0\.0\),s\.P,s\.N,spDepthOf\(s\.P\),s\.foliage,vec3f\(0\.0\)\)/,
   )
   assert.match(high.place!.code, /spAdaptiveWeight\(pix,s\.P,s\.N,depth,s\.foliage,other/)
-  assert.match(high.integrate!.code, /spInterpolation\(pixel,offset,s\.P,s\.N,depth,s\.foliage\)/)
+  assert.match(
+    high.integrate!.code,
+    /spInterpolation\(pixel,offset,s\.P,s\.N,depth,s\.foliage,seen\)/,
+  )
   assert.match(high.screenData!.code, /spPdfLobe\(s\.N,s\.hair\|\|s\.foliage\)/)
   assert.match(high.screenData!.code, /spReproject\(pixel,s\.P,s\.N,s\.foliage,/)
   assert.match(high.temporal!.code, /spReproject\(id\.xy,s\.P,s\.N,s\.foliage,noise\)/)

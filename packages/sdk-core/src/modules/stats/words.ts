@@ -79,8 +79,16 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Mean main-thread time of a frame over the last second; rises with the work sent to the GPU.',
   ),
   'summary.wait': word(
-    'Wait',
-    'The mean frame less the busier processor: time spent waiting for the next refresh, the two processors running side by side.',
+    'Frame − busier',
+    "The mean frame less the busier processor's mean: a difference, not a measured wait. It holds every refresh the loop left out, a submit held for its slot, the work the device ran between the images and its idle; 'Refreshes skipped' counts what left them out.",
+  ),
+  'summary.leftOut': word(
+    'Refreshes skipped',
+    "The display refreshes that drew no image, per image drawn over the last second, and what left the most of them out: the frame pace, the device's drain, a full device, the page's frame cap, or the browser giving no tick. Counted at each refresh, never deduced from the times.",
+  ),
+  'summary.leftOutValue': word(
+    '{n} / image',
+    'Refreshes that drew no image for each image drawn: 2 is one image in three refreshes.',
   ),
   'summary.toNext': word(
     'One refresh sooner',
@@ -88,7 +96,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'summary.bound': word(
     'Limited by',
-    "What held the frame over the last second: the processor whose time set how many refreshes a typical image stayed on screen, or the display's pacing when neither did.",
+    "What held the frame over the last second: the processor whose time alone set how many refreshes a typical image stayed on screen — the GPU's with the work it ran between the images —; else what the loop counted leaving the most refreshes out — the frame pace with the rule that refused one refresh fewer, the device's drain, a full device, the page's frame cap, the browser —; the display's refresh at one image a refresh.",
   ),
   'summary.screen': word(
     'Screen {hz} Hz',
@@ -114,7 +122,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'summary.world': word('world', 'A world of the page other than the main view.'),
   'summary.budget': word(
     'budget',
-    'The time one display refresh allows a frame; the dashed line of the graph.',
+    "The frame time the engine aims each image at: one display refresh, the page's frame cap, or the whole refreshes a dynamic resolution aims at where its lowest scale cannot hold one, 30 images a second at least; the dashed line of the graph.",
   ),
   'panel.label': word('Statistics', 'The profiler overlay.'),
   'panel.hint': word('Click: compact · drag: move · key ` / ²', 'The header line gestures.'),
@@ -168,6 +176,50 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'detail.cpuClock': word(
     'CPU clock {us} µs',
     "The CPU clock's step: 5 µs cross-origin isolated, else 100 µs.",
+  ),
+  'detail.ticks': word(
+    'ticks {ticks} · drawn {drawn} · no tick {missed}',
+    'The display ticks the loop read over the window, the images it drew, and the refreshes the browser gave no tick for.',
+  ),
+  'detail.leftOut': word(
+    'left out: pace {pace} · drain {drain} · full device {saturated} · cap {cap} · measuring {measuring}',
+    "The ticks the loop left out, by what left each out: the frame pace's interval, the wait for the device to run out after a late image, two images on the device, the page's frame cap, the display's refresh being measured.",
+  ),
+  'detail.heldSubmits': word(
+    'held submits {n}, {ms} ms each',
+    "The frames that held their image's submit for its slot, and the mean time each waited to be sent.",
+  ),
+  'detail.answer': word(
+    'device answer {ms} ms after submit · {late} ms after its GPU work at most',
+    "The time from a main image's submit to the device saying its work is done, and how late that came after the image's own GPU work, over the images timed that began on an idle device.",
+  ),
+  'detail.pace': word(
+    'pace {spacing} refreshes ({low}–{high}) · shown after {delay} · late {share} % · GPU {gpu} high, {gpuMean} mean · CPU {cpu} high, {cpuMean} mean ms',
+    "The frame pace at the last frame: the refreshes between two frames on average and their range over the window, the refreshes each image is shown after its frame began, the share of its window's frames late, and the costs it sized on.",
+  ),
+  'paceRule.mean': word(
+    'mean work',
+    "The frames' mean work and the margin take {need} ms: more than {n} refreshes ({have} ms), so no image every {n} refreshes.",
+  ),
+  'paceRule.script': word(
+    'main thread',
+    "The main thread's mean, {need} ms, passes {n} refreshes ({have} ms), so no image every {n} refreshes.",
+  ),
+  'paceRule.serial': word(
+    'CPU + GPU in series',
+    "The pace counts a frame's CPU then its GPU one after the other: read high, with its late start and the margin, they take {need} ms, more than the {delay} refreshes ({have} ms) an image every {n} refreshes is shown after.",
+  ),
+  'paceRule.chained': word(
+    'GPU high in a row',
+    'The GPU of {frames} frames in a row, read high, with their margin takes {need} ms: more than their {n} refreshes each and the room the first frame left ({have} ms), so no image every {n} refreshes.',
+  ),
+  'paceRule.late': word(
+    'frames late',
+    'The costs hold an image every {n} refreshes, but {share} % of the frames of its window came late: the pace never speeds up while one does.',
+  ),
+  'paceRule.kept': word(
+    'kept in its band',
+    'The costs hold an image every {n} refreshes; the pace keeps its schedule till its costs read neither a rise nor a fall for its window.',
   ),
 
   'why.strip': word(
@@ -294,13 +346,27 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'image.refreshes': word('Refreshes', 'The whole display refreshes the image stayed on screen.'),
   'image.bound': word(
     'Bound by',
-    "What set its refreshes: the GPU, the CPU or the display's pacing.",
+    "What set its refreshes: the GPU, the CPU, or the display at one refresh; an image alone carries no count of what left refreshes out, the window's does.",
   ),
   'bound.gpu': word('GPU', "The graphics processor's time set it."),
   'bound.cpu': word('CPU', "The main thread's time set it."),
-  'bound.pacing': word(
-    'display pacing',
-    "Neither processor: the display's refresh, the page or a frame cap set it.",
+  'bound.display': word('display refresh', "An image every refresh: the display's own rate."),
+  'bound.pace': word(
+    'frame pace',
+    'The frame pace left the refreshes out: its law shows no schedule of one refresh fewer, for the rule said beside it.',
+  ),
+  'bound.drain': word(
+    'device drain',
+    'The loop left the refreshes out waiting for the device to run out, after an image shown a refresh late.',
+  ),
+  'bound.saturated': word(
+    'full device',
+    'The loop left the refreshes out while the device ran two of its images.',
+  ),
+  'bound.cap': word('frame cap', "The page's frame cap left the refreshes out."),
+  'bound.browser': word(
+    'no tick',
+    'The browser gave no tick for the refreshes: the main thread busy past a refresh, or a page it slowed.',
   ),
   'image.cpuMs': word('CPU', "The frame's main-thread time."),
   'image.gpuMs': word('GPU', "The image's GPU time; none when the timer did not sample it."),
@@ -309,8 +375,8 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'The GPU passes submitted beside the image in its frame; copies alone read nothing.',
   ),
   'image.waitMs': word(
-    'Wait',
-    'The interval less the busier processor: time waiting for a refresh.',
+    'Interval − busier',
+    'The interval less the busier processor: a difference, not a measured wait.',
   ),
   'image.toNextRefreshMs': word(
     'One refresh sooner',
@@ -492,7 +558,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'view.taa-rejection': word(
     'TAA rejection',
-    'How much history each pixel keeps — white: history kept, black: rejected (a change of shading, off screen).',
+    'How much history each pixel keeps — red: against a change of shading, green: against the stretch of a fast motion, blue: what is kept of both. White: history kept, black: off screen.',
   ),
   'view.taa-validity': word(
     'TAA history',
@@ -512,7 +578,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'view.taa-motion': word(
     'TAA motion',
-    'The motion the accumulation sees — red: moving for the flicker measure, green: a pixel animation, blue: the reprojection edge (white: flat motion).',
+    'The motion the accumulation follows — red: how far the followed vector moves the pixel (full at 16 render pixels), green: a pixel animation, blue: the reprojection edge (white: flat motion).',
   ),
   'view.taa-thin': word(
     'TAA thin geometry',
@@ -719,6 +785,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'view.screen-probe-traces': word(
     'screen probes: rays',
     'The rays of the probe nearest the cursor, coloured by their light.',
+  ),
+  'view.screen-probe-history-frames': word(
+    'screen probes: history',
+    'How many images of bounced light each pixel has gathered — red: its light, green: its contact shadow; full: settled, dark: just started. Blue: the pixel is smoothed with its neighbours meanwhile.',
   ),
   'view.reflection-traces': word(
     'reflection ray',
@@ -2111,20 +2181,40 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'GPU work outside the image, the instruments’ own, and passes no stage declares.',
   ),
   'overview.said': word(
-    'The image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
-    "The frame in one sentence while nothing tells what holds it yet: the processors' times and the wait for the display.",
+    'The image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms: {wait} ms beyond the busier, on a {budget} ms refresh.',
+    "The frame in one sentence while nothing tells what holds it yet: the processors' times and what the frame holds beyond the busier.",
   ),
   'overview.said.gpu': word(
-    'Limited by the GPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
-    "The frame in one sentence: the GPU's time set how many refreshes an image stays on screen; then the processors' times and the wait for the display.",
+    'Limited by the GPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms: {wait} ms beyond the busier, on a {budget} ms refresh.',
+    "The frame in one sentence: the GPU's time set how many refreshes an image stays on screen; then the processors' times and what the frame holds beyond the busier.",
   ),
   'overview.said.cpu': word(
-    'Limited by the CPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
-    "The frame in one sentence: the main thread's time set how many refreshes an image stays on screen; then the processors' times and the wait for the display.",
+    'Limited by the CPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms: {wait} ms beyond the busier, on a {budget} ms refresh.',
+    "The frame in one sentence: the main thread's time set how many refreshes an image stays on screen; then the processors' times and what the frame holds beyond the busier.",
   ),
-  'overview.said.pacing': word(
-    "Limited by the display's pacing — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.",
-    "The frame in one sentence: neither processor set how many refreshes an image stays on screen, the display's refresh, the page or a frame cap did; then the processors' times and the wait for the display.",
+  'overview.said.display': word(
+    "Limited by the display's refresh — an image every refresh: the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms, on a {budget} ms refresh.",
+    "The frame in one sentence: an image every refresh, the display's own rate; then the processors' times.",
+  ),
+  'overview.said.pace': word(
+    'Limited by the frame pace ({rule}) — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms: {wait} ms beyond the busier, on a {budget} ms refresh.',
+    "The frame in one sentence: the frame pace left the refreshes out, its law refusing one refresh fewer for the rule named; then the processors' times and what the frame holds beyond the busier.",
+  ),
+  'overview.said.drain': word(
+    'Limited by the device drain — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms: {wait} ms beyond the busier, on a {budget} ms refresh.',
+    "The frame in one sentence: the loop left the refreshes out waiting for the device to run out after a late image; then the processors' times and what the frame holds beyond the busier.",
+  ),
+  'overview.said.saturated': word(
+    'Limited by a full device — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms: {wait} ms beyond the busier, on a {budget} ms refresh.',
+    "The frame in one sentence: the loop left the refreshes out while the device ran two of its images; then the processors' times and what the frame holds beyond the busier.",
+  ),
+  'overview.said.cap': word(
+    "Limited by the page's frame cap — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms: {wait} ms beyond the busier, on a {budget} ms refresh.",
+    "The frame in one sentence: the page's frame cap left the refreshes out; then the processors' times and what the frame holds beyond the busier.",
+  ),
+  'overview.said.browser': word(
+    'Limited by the browser — no tick for the refreshes: the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms: {wait} ms beyond the busier, on a {budget} ms refresh.',
+    "The frame in one sentence: the browser gave no tick for the refreshes left out; then the processors' times and what the frame holds beyond the busier.",
   ),
   'overview.unread': word(
     'No time read yet',
@@ -2188,6 +2278,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'pass.blend responsiveness': word(
     'blend responsiveness',
     'Marks where the transparents ask the temporal filter to follow them faster; rises with the transparent pixels.',
+  ),
+  'pass.blend layers motion': word(
+    'blend layers motion',
+    'Draws the motion each transparent layer moved by, which the temporal filter lets a pixel’s history follow; rises with the transparent pixels.',
   ),
   'pass.alpha holdout start': word(
     'alpha holdout start',

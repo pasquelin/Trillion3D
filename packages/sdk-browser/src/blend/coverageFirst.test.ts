@@ -31,20 +31,27 @@ test('the blend and transmissive stages take every derivative before their cover
   const taking = [...STAGES.matchAll(/fn (\w+)\(/g)]
     .map(([, name]) => name)
     .filter((name) => DERIVATIVE.test(functionsOf(STAGES, [name])))
+  // The layers' motion stages share the responsiveness stages' head (`layerHead`): the derivatives
+  // and the gradients, then the coverage's return; after it, the motion of the point the vertex stage
+  // handed down (`layerMotionOf`) takes none.
   assert.deepEqual(taking, [
     'blendGrads',
     'blendFragment',
     'fsBlendCoverageBody',
+    'fsBlendMovedBody',
     'fsBlendResponsiveBody',
     'transmitFragment',
     'fsTransmitCoverageBody',
+    'fsTransmitMovedBody',
     'fsTransmitResponsiveBody',
   ])
   for (const [stage, text] of [
     ['blendFragment', STAGES],
     ['fsBlendCoverageBody', STAGES],
+    ['fsBlendMovedBody', STAGES],
     ['fsBlendResponsiveBody', STAGES],
     ['transmitFragment', STAGES],
+    ['fsTransmitMovedBody', STAGES],
     ['fsTransmitResponsiveBody', STAGES],
     ['fsTransmitCoverageBody', STAGES],
     ['fsDistortion', STAGES],
@@ -64,7 +71,7 @@ function runBlendFragment(
   flags: number,
   facing = 0,
   dash = [0, 0],
-  { cutoff = 0.5, mode = 'normal' as Blending, tri = 0 } = {},
+  { cutoff = 0.5, mode = 'normal' as Blending, tri = 0, view = 0 } = {},
 ) {
   const counts = { color: 0, data: 0, lights: 0, discarded: 0 }
   const names = [
@@ -118,7 +125,14 @@ function runBlendFragment(
     // The diagnostic palettes' lookups, never reached by a beauty item.
     diagnosticLevel: () => [0, 0, 0],
     diagnosticHlod: () => [0, 0, 0],
-    uni: { camPos: [0, 0, 5, 1], viewport: [64, 64], eye: [0, 0, 5], preExposure: 1 },
+    // The view of the lit image the layers show a term of (`BlendView.lightView`): none, the lit image itself, unless asked.
+    uni: {
+      camPos: [0, 0, 5, 1],
+      viewport: [64, 64],
+      eye: [0, 0, 5],
+      preExposure: 1,
+      lightView: view,
+    },
     surfaceModel: 0,
     ...NO_SHADING_MODEL,
     thinSubsurface: [0, 0, 0],
@@ -159,6 +173,8 @@ test('a fragment the material rejects reads its base colour alone, and lights no
     runBlendFragment(0.25, LIT),
     runBlendFragment(1, LIT, 1),
     runBlendFragment(1, LIT, 0, [0.1, 0.5]),
+    // Under a view of the lit image (the lighting view's code) too: the coverage returns before the view's term is asked.
+    runBlendFragment(0.25, LIT, 0, [0, 0], { view: 3 }),
   ])
     assert.deepEqual(rejected.counts, { color: 1, data: 0, lights: 0, discarded: 1 })
   // A kept fragment reads its three maps and lights itself: four light terms, the bounce and the

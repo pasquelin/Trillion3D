@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHTING_FLAG, LIGHTING_PARAMS, tracedShadowWords } from './layout.ts'
-import { shapeKey, shapeOf, tracedRaysFit, writeLightingParams } from './params.ts'
+import { sameShape, shapeOf, tracedRaysFit, writeLightingParams } from './params.ts'
 import { lightingImage, lightingSettings as settings } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
@@ -75,8 +75,8 @@ test('the shape names nothing of the traced shadows: turning them on or off keep
     surfaceCacheDirectLightingHardwareRayTracing:
       !settings.surfaceCacheDirectLightingHardwareRayTracing,
   }
-  assert.equal(shapeKey(shapeOf(direct, 4096, false, WORD_LIGHT_FORMAT)), shapeKey(shape))
-  assert.equal(shapeKey(shapeOf(traced, 4096, false, WORD_LIGHT_FORMAT)), shapeKey(shape))
+  assert.ok(sameShape(shapeOf(direct, 4096, false, WORD_LIGHT_FORMAT), shape))
+  assert.ok(sameShape(shapeOf(traced, 4096, false, WORD_LIGHT_FORMAT), shape))
 })
 
 test('the coloured atlas doubles the masks, two bytes a texel: 32 words a light tile', () => {

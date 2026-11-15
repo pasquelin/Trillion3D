@@ -58,7 +58,9 @@ async function drawnEveryTick(grid: Grid, id: string, change: () => unknown, clo
   const ticks = imagesToRest(grid, 1) + PAST
   const seen = await observe(grid, change, ticks, ticks)
   green(judgeMoving(id, seen, [MAIN_KEY]))
-  if (clock) assert.ok(forClock(seen), `${id}: drawn for [${seen.views[MAIN_KEY]?.because}]`)
+  const main = seen.views[MAIN_KEY]
+  const told = `${id}: drawn for [${main?.because}], image by image ${main?.drawnBy.join(' ')}`
+  if (clock) assert.ok(forClock(seen), told)
 }
 
 /** `change` applied to `grid`, then every view resting within K images, still for good, none of

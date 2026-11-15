@@ -7,7 +7,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, type FakeDeviceOptions } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDeviceCore.ts'
+import { fakeDevice, ownTextureMakers } from '../../../../../tests/kit/fakeDevice/fakeDeviceCore.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { openMeasuredWorld } from '../explorer.ts'
@@ -20,13 +20,16 @@ import { Scene } from './scene.ts'
 
 /** A canvas whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or a pawn listens
- *  on it for the keys and the pointer lock —, nothing sending it any. */
+ *  on it for the keys and the pointer lock —, nothing sending it any. Its textures are made as a
+ *  page's are, by the device's own `createTexture` as the device was made (`ownTextureMakers`),
+ *  however late the canvas is: never through the one the session's ledger follows, which counted
+ *  each frame's as made and never destroyed. */
 export function canvasOf(device: GPUDevice) {
+  const make = ownTextureMakers.get(device) ?? device.createTexture.bind(device)
   const context = {
     configure() {},
     unconfigure() {},
-    getCurrentTexture: () =>
-      device.createTexture({ size: [64, 64], format: 'bgra8unorm', usage: 16 }),
+    getCurrentTexture: () => make({ size: [64, 64], format: 'bgra8unorm', usage: 16 }),
   }
   return {
     ...{ nodeName: 'CANVAS', width: 64, height: 64, clientWidth: 64, clientHeight: 64 },
@@ -45,11 +48,12 @@ export function canvasOf(device: GPUDevice) {
  * `heard`, where given, the engine's diagnostics (`onDiagnostic`); `clock`, the frames' clock of a
  * world on a fixed time step, its milliseconds in its slot `[0]` (`WorldRuntimeInputs.clock`), else
  * the wall clock; `given`, options the session opens with beside the page's own; `camera`, the
- * page's camera, a perspective one at the origin where none is given. `said` keeps every content
- * the session left out (`content-refused`) and every failure; the world's notices close at the
- * test's end, as a world's do when it stops: none it says past it is heard by a world opened
- * after. `seatOf` is the row a mesh is drawn from, and `draws` whether it draws now: its row live,
- * with every page of it resident (`sourceResident`).
+ * page's camera, a perspective one at the origin where none is given; `ended`, told as each frame
+ * ends whether it drew an image. `said` keeps every content the session left out
+ * (`content-refused`) and every failure; the world's notices close at the test's end, as a world's
+ * do when it stops: none it says past it is heard by a world opened after. `seatOf` is the row a
+ * mesh is drawn from, and `draws` whether it draws now: its row live, with every page of it
+ * resident (`sourceResident`).
  */
 export function engineWorld(
   t: TestContext,
@@ -60,11 +64,13 @@ export function engineWorld(
     clock,
     given = {},
     camera = new Camera('perspective'),
+    ended,
   }: {
     heard?: (diagnostic: EngineDiagnostic) => void
     clock?: Float64Array
     given?: Partial<MeasuredWorldOptions>
     camera?: Camera
+    ended?: (imaged: boolean) => void
   } = {},
 ) {
   t.mock.method(console, 'error', () => {})
@@ -89,12 +95,23 @@ export function engineWorld(
   }
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
   const notices = createWorldNotices()
+  // A frame drew an image when its camera's cut ran: the mock device recorded one since the frame
+  // before (`FakeImage`). One that ran none — its hold kept it, or the cut's tables were being made
+  // again (`../../frame/render/gpuCut.ts`, `cutFrame`) — drew none: the display shows the image
+  // before it, whatever rows the frame wrote.
+  let images = gpu.images.length
+  const frame = () => {
+    const imaged = gpu.images.length > images
+    images = gpu.images.length
+    ended?.(imaged)
+  }
   const runtime = createWorldRuntime({
     ...{ canvas, scene, open, ready: () => Promise.resolve() },
     camera: () => camera,
     clock,
     viewport: () => undefined,
     options: () => ({ manifestUrl: '', interactive: false, ...given }),
+    drawing: () => given.drawing !== false,
     ...{ opened() {}, frame() {}, drawn: () => false },
     display: () => ({ exposure: 1, toneMapping: 'filmic' }),
     modules: createWorldModules({ canvas, changed: () => {} }),

@@ -1,15 +1,16 @@
 import { resized } from '../../../../math/src/sequence/resized.ts'
+import type { GivenIds } from '../residency/givenIds.ts'
 
 /** The request key of a record: its streaming bundle when the cache has one, its own page otherwise. */
 export function pageRequestUrl<T extends { url: string; streamUrl?: string }>(rec: T) {
   return rec.streamUrl ?? rec.url
 }
-/** Number distinct request keys once and for all; returns the rank of each key. A key already
- *  ranked in `byKey` keeps its rank, a new one takes the next: records joining a catalogue later
- *  (`addPlacements`) are ranked behind those it holds, on the table the open made. */
+/** Number distinct request keys once and for all, the open's catalogue (`rankPageRequests` ranks
+ *  the records joining it later); returns the rank of each key, in the order ranked. */
 export function indexPageRequests<
   T extends { url: string; streamUrl?: string; requestIndex?: number },
->(pages: readonly T[], byKey = new Map<string, number>()) {
+>(pages: readonly T[]) {
+  const byKey = new Map<string, number>()
   for (let i = 0; i < pages.length; i++) {
     const key = pageRequestUrl(pages[i])
     let rank = byKey.get(key)
@@ -20,6 +21,27 @@ export function indexPageRequests<
     pages[i].requestIndex = rank
   }
   return byKey
+}
+
+/** The ranks of records joining a catalogue (`addPlacements`), on the tables the open made — a key's
+ *  rank `byKey`, a rank's key `urls` —: a key ranked keeps its rank, a new one takes the first a
+ *  compaction gave back (`given`, `../../placement/ranks/compactKeys.ts`), else the next. */
+export function rankPageRequests(
+  pages: readonly { url: string; streamUrl?: string; requestIndex?: number }[],
+  byKey: Map<string, number>,
+  urls: string[],
+  given: GivenIds,
+) {
+  for (let i = 0; i < pages.length; i++) {
+    const key = pageRequestUrl(pages[i])
+    let rank = byKey.get(key)
+    if (rank === undefined) {
+      rank = given.take(urls.length)
+      byKey.set(key, rank)
+      urls[rank] = key
+    }
+    pages[i].requestIndex = rank
+  }
 }
 /**
  * Deduplicate request keys without a hash table: one stamp per rank, reused from one

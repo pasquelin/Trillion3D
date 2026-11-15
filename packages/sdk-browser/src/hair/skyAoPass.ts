@@ -1,6 +1,7 @@
 import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 import { readHairStrandsSetting } from '../../../sdk-core/src/contracts/hairStrandsOptions.ts'
-import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
 import { wordViews } from '../gpu/core/wordViews.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
@@ -67,13 +68,33 @@ const pipelineOf = (() => {
 const hairSkyAoWanted = (rt: WebgpuPagesRuntime) =>
   readHairStrandsSetting(rt, 'hairSkyAO') && !!rt.gpu.hair?.visible && !!rt.gpu.hair.voxel.set
 
-/** The view's occlusion pass set for `size`, made where it is not held; none where the device has no room. */
-function ensureSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [number, number]) {
+/** @internal The view's occlusion pass set for `size`: the one it holds where it is for that size — compared in place, its making
+ *  not asked (`makeSkyAo`) —, else made; none where the device has no room, the view then holding none: the set it held was given
+ *  back. */
+export function ensureSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [number, number]) {
+  const held = view.skyAo
+  const asked = SKY_AO_KEY
+  asked[0] = size[0]
+  asked[1] = size[1]
+  return heldFor(held, asked) ? held : makeSkyAo(view, device, size, asked)
+}
+
+/** The key the occlusion pass's set is asked for: the image's width, then its height. */
+const SKY_AO_KEY = frameRecord(askedKey(2))
+
+/** The set `ensureSkyAo` makes. A function of its own: the closures that make it read the arguments, which would put them in a
+ *  context every call made, the call that finds its set held too. */
+function makeSkyAo(
+  view: HairViewGpu,
+  device: GPUDevice,
+  size: readonly [number, number],
+  asked: readonly unknown[],
+) {
   const made = ensureSet<ReturnType<typeof allocateSkyAo>, SkyAoExtra>(
     view.skyAo,
     device,
     {
-      key: [size[0], size[1]],
+      key: keyCopy(asked),
       what: 'the sky occlusion of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}sky occlusion`,
     },
@@ -87,10 +108,7 @@ function ensureSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [numbe
       },
     }),
   )
-  if (!made.resources) return undefined
-  const set = made.resources
-  view.skyAo = set
-  return made.resources && (view.skyAo = made.resources)
+  return (view.skyAo = made.resources)
 }
 
 /** The parameters of the pass: the settings of the strands' occlusion and the image's own. */

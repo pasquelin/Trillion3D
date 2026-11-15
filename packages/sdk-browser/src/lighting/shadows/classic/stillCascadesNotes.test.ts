@@ -91,7 +91,7 @@ for (const [name, context] of [
     assert.deepEqual(frames.slice(1), [frames[0], frames[0]], 'a still world notes no move')
     // A host's write: a tracked context's writer says it (`settingsWritten`).
     rt.context.shadowQuality = 0
-    settingsWritten()
+    settingsWritten(rt.context)
     const changed = noted(runtime, STILL)
     assert.notEqual(changed.settings, frames[0]!.settings, 'a setting changed')
     assert.deepEqual(noted(runtime, STILL), changed, 'then stands again')

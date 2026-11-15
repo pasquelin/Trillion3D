@@ -1,8 +1,9 @@
 import { VSM_LEVEL0_TEXELS } from '../../vsm/constants.ts'
 import { localMip } from '../denseLevels.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** A light's identity: the scene's id of it. */
-export type LightKey = string | number
+type LightKey = string | number
 
 /** A local light a frame draws in its classic shadow: its identity (stable from frame to frame, unlike its map ids), whether it is a spot light (else a point light) and the resolution it asks. */
 export interface BudgetedLight {
@@ -33,14 +34,41 @@ export function capResolutionChanges(
   limitSpot: number,
   waits: HeldWaits = new Map(),
 ) {
-  const changing = lights.filter((light) => {
+  capChanging(listChanging(lights, held, waits), held, waits, limitPoint, limitSpot)
+  forgetGone(lights, held, waits)
+}
+
+/** The lights of `lights` drawn before whose resolution moved to another mip, into `changing`, the longest waiting first, of two as
+ *  long the first in `lights`: how many. */
+function listChanging(lights: readonly BudgetedLight[], held: HeldMips, waits: HeldWaits) {
+  let count = 0
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i]!
     const before = held.get(light.key)
-    return before !== undefined && before !== localMip(light.resolution)
-  })
-  changing.sort((a, b) => (waits.get(b.key) ?? 0) - (waits.get(a.key) ?? 0))
+    if (before === undefined || before === localMip(light.resolution)) continue
+    const wait = waits.get(light.key) ?? 0
+    let j = count - 1
+    for (; j >= 0 && (waits.get(changing[j]!.key) ?? 0) < wait; j--) changing[j + 1] = changing[j]
+    changing[j + 1] = light
+    count++
+  }
+  return count
+}
+
+/** The first `count` lights of `changing`, emptied as read, each kept at its mip of last frame past its kind's limit or inside the
+ *  guard band of a shrink, a light held back past the limit waiting one frame more. */
+function capChanging(
+  count: number,
+  held: HeldMips,
+  waits: HeldWaits,
+  limitPoint: number,
+  limitSpot: number,
+) {
   let points = 0
   let spots = 0
-  for (const light of changing) {
+  for (let i = 0; i < count; i++) {
+    const light = changing[i]!
+    changing[i] = undefined
     const before = held.get(light.key)!
     const used = light.spot ? ++spots : ++points
     const limit = light.spot ? limitSpot : limitPoint
@@ -56,11 +84,34 @@ export function capResolutionChanges(
       if (over) waits.set(light.key, (waits.get(light.key) ?? 0) + 1)
     } else waits.delete(light.key)
   }
-  const seen = new Set<LightKey>()
-  for (const light of lights) {
-    seen.add(light.key)
+}
+
+/** The lights gone forgotten: every entry of `held` and `waits` marked unseen, those of `lights` seen again — `held` at the mip
+ *  each draws now —, the others dropped. */
+function forgetGone(lights: readonly BudgetedLight[], held: HeldMips, waits: HeldWaits) {
+  held.forEach(markUnseen)
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i]!
     held.set(light.key, localMip(light.resolution))
   }
-  for (const id of held.keys()) if (!seen.has(id)) held.delete(id)
-  for (const id of waits.keys()) if (!seen.has(id)) waits.delete(id)
+  held.forEach(dropUnseen)
+  waits.forEach(markUnseen)
+  for (let i = 0; i < lights.length; i++) {
+    const wait = waits.get(lights[i]!.key)
+    if (wait !== undefined && wait < 0) waits.set(lights[i]!.key, -1 - wait)
+  }
+  waits.forEach(dropUnseen)
+}
+
+/** The lights of a call that move to another mip (`capResolutionChanges`), the longest waiting first; emptied as they are read. */
+const changing: (BudgetedLight | undefined)[] = frameRecord([])
+
+/** Marks an entry of `table` unseen: its value as `-1 - value`, the values never negative between calls. */
+function markUnseen(value: number, key: LightKey, table: Map<LightKey, number>) {
+  table.set(key, -1 - value)
+}
+
+/** Drops an entry of `table` no light saw again (`markUnseen`). */
+function dropUnseen(value: number, key: LightKey, table: Map<LightKey, number>) {
+  if (value < 0) table.delete(key)
 }

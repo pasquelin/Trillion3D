@@ -1,26 +1,62 @@
 // The engine a bench run measures: a checkout of the repository, by default this one, and a clean
 // commit of it — a run reads the sources as they are on disk, and a file another session is
-// writing would make its numbers no commit's. Two checkouts of two commits, one scenario: an A/B.
-import { existsSync } from 'node:fs'
+// writing would make its numbers no commit's —, or a commit of this repository exported out of git
+// into a folder of its own (`commitEngine`), which no one writes while the run reads it. Two
+// engines, one scenario: an A/B. The Node bench and the site play read their engines here.
+import { execFileSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
+import { processAlive } from '../../../scripts/native/machine-lock.ts'
 
 /** What the engine and the pages it runs are read from. */
 export type EngineRoot = { root: string; commit: string; subject: string; dirty: string[] }
+
+/** An engine as a report names it: its commit, its subject, where it was read. */
+export const engineName = ({ root, commit, subject }: EngineRoot) =>
+  `${commit.slice(0, 10)} “${subject}” (${root})`
 
 /** Whether `dir`, from the working directory, holds an engine (`packages/sdk-browser/src/index.ts`). */
 export const holdsEngine = (dir: string) =>
   existsSync(join(resolve(dir), 'packages', 'sdk-browser', 'src', 'index.ts'))
 
+/** What `git` says in `root`, `null` where it cannot. */
+export function gitSays(root: string, ...args: string[]) {
+  try {
+    return git(root, ...args)
+  } catch {
+    return null
+  }
+}
+
+/** The file an exported engine names its commit and subject in (`commitEngine`): an export is no
+ *  checkout git can name, and a run's children read the engine their parent exported. */
+const EXPORTED = 'engine-commit.json'
+
 /**
  * The checkout at `dir` (the bench's own repository when unset): its commit, and the files of the
- * engine and the bench's scene kit that differ from it. A run on a dirty checkout is refused unless `dirtyOk`.
+ * engine and the bench's scene kit that differ from it. A run on a dirty checkout is refused unless
+ * `dirtyOk`. An export of a commit (`commitEngine`) is named by the commit it holds, never dirty.
  */
 export function engineRoot(dir: string | undefined, dirtyOk: boolean): EngineRoot {
   const root = resolve(dir ?? REPOSITORY_ROOT)
   if (!holdsEngine(root))
     throw new Error(`BENCH_ENGINE: ${root} holds no engine (packages/sdk-browser/src/index.ts)`)
+  const exported = join(root, EXPORTED)
+  if (existsSync(exported)) {
+    const { commit, subject } = JSON.parse(readFileSync(exported, 'utf8')) as EngineRoot
+    return { root, commit, subject, dirty: [] }
+  }
   const dirty = git(root, 'status', '--porcelain', '--', 'packages', join('bench', 'kit'))
     .split('\n')
     .filter(Boolean)
@@ -30,12 +66,130 @@ export function engineRoot(dir: string | undefined, dirtyOk: boolean): EngineRoo
     throw new Error(
       `BENCH_ENGINE_DIRTY: ${root} has ${dirty.length} changed engine or scene kit files (${dirty
         .slice(0, 3)
-        .join('; ')}…): measure a clean checkout (--engine .worktrees/831-serve), or --dirty`,
+        .join('; ')}…): measure a commit (--engine <commit>) or a clean checkout, or --dirty`,
     )
   return {
     root,
     commit: git(root, 'rev-parse', 'HEAD'),
     subject: git(root, 'log', '-1', '--format=%s'),
     dirty,
+  }
+}
+
+/** What an export of a commit always holds: the engine's packages and the bench's kit the pages
+ *  (and the site's kit) read. */
+const ENGINE_PARTS = ['packages', 'bench/kit']
+
+/**
+ * The paths `parts` of the commit `commit` of this repository, out of git (`git archive`, no
+ * checkout made) into `into`: the archive written beside `into`, in a folder made first, and
+ * removed, its extraction failed or not.
+ */
+export function exportCommit(commit: string, parts: readonly string[], into: string) {
+  const tar = `${into}.tar`
+  mkdirSync(into, { recursive: true })
+  try {
+    git(REPOSITORY_ROOT, 'archive', '--format=tar', `--output=${tar}`, commit, ...parts)
+    execFileSync('tar', ['-xf', tar, '-C', into])
+  } finally {
+    rmSync(tar, { force: true })
+  }
+}
+
+/**
+ * The engine sources of the commit `ref` of this repository, out of git into `into`
+ * (`exportCommit`): the packages, the bench's kit, and of `more` — the third parties' notices
+ * always — the paths the commit has; the export names its commit (`EXPORTED`).
+ */
+export function commitEngine(ref: string, into: string, more: readonly string[] = []): EngineRoot {
+  const commit = git(REPOSITORY_ROOT, 'rev-parse', '--verify', `${ref}^{commit}`)
+  const held = ['THIRD_PARTY_NOTICES.md', ...more].filter(
+    (path) => gitSays(REPOSITORY_ROOT, 'cat-file', '-e', `${commit}:${path}`) !== null,
+  )
+  exportCommit(commit, [...ENGINE_PARTS, ...held], into)
+  if (!holdsEngine(into)) throw new Error(`BENCH_ENGINE: the commit ${commit} holds no engine`)
+  const subject = git(REPOSITORY_ROOT, 'log', '-1', '--format=%s', commit)
+  writeFileSync(join(into, EXPORTED), JSON.stringify({ commit, subject }))
+  return { root: into, commit, subject, dirty: [] }
+}
+
+/** Where a run's exports of commits lie, each removed when its run ends. */
+const EXPORTS = join(REPOSITORY_ROOT, '.mesure', 'engine')
+
+/** What a Node bench export holds beside the engine: the scale laws' world, which their page reads
+ *  from the engine's tree (`page.ts` `pageModules`). */
+const BENCH_PARTS = ['bench/dawn/laws']
+
+/** The scenes' models, whose caches `compile:caches` builds in the checkout and git never holds:
+ *  an export's bench scenes read them there, through a link (`benchEngine`). */
+const SCENE_MODELS = join('tests', 'fixtures', 'scenes')
+
+/**
+ * Removes the exports under `dir` (`EXPORTS`), folders and archives, of runs whose process is gone
+ * (`alive`, `processAlive`): a run killed outright — SIGKILL, as a bound kills its group — runs no
+ * exit handler and leaves its export, which the next run sweeps. A live process keeps its folder
+ * whatever its command line says — a run started from a wrapper, or from `bench/dawn` itself —; a
+ * pid another process took since keeps a dead folder a while, which costs disk alone. A folder is
+ * named by its run's pid (`<pid>-<ref>`); a recursive removal takes the scenes' link away without
+ * following it. Returns the names removed.
+ */
+export function sweepExports(dir = EXPORTS, alive: (pid: number) => boolean = processAlive) {
+  if (!existsSync(dir)) return []
+  const swept: string[] = []
+  for (const name of readdirSync(dir)) {
+    const pid = Number(/^(\d+)-/.exec(name)?.[1])
+    if (!pid || pid === process.pid || alive(pid)) continue
+    rmSync(join(dir, name), { recursive: true, force: true })
+    swept.push(name)
+  }
+  return swept
+}
+
+/**
+ * The engine `--engine` names: an existing directory is a checkout, or an export a run made before
+ * (`engineRoot`, refused dirty unless `dirtyOk`); anything else a commit of this repository,
+ * exported under `EXPORTS` in a folder of this process and `ref`, removed when the process exits
+ * — a failure or a catchable signal included; one killed outright is swept by the next run
+ * (`sweepExports`). With a commit, `--dirty` (`dirty`) is refused: no file of a commit is changed.
+ * The export's bench scenes read their models' caches in this checkout.
+ */
+export function benchEngine(
+  choice: string | undefined,
+  { dirty, dirtyOk }: { dirty: boolean; dirtyOk: boolean },
+): EngineRoot {
+  if (choice === undefined || isDirectory(choice)) return engineRoot(choice, dirty || dirtyOk)
+  if (dirty) throw new Error(`BENCH_ENGINE: --dirty is a checkout's, not the commit ${choice}'s`)
+  if (!/^[\w./~^-]+$/.test(choice))
+    throw new Error(`BENCH_ENGINE: --engine ${choice}: no checkout nor commit`)
+  const swept = sweepExports()
+  if (swept.length)
+    console.error(
+      `[bench] swept ${swept.length} exports of runs that are gone: ${swept.join(', ')}`,
+    )
+  const into = join(EXPORTS, `${process.pid}-${choice.replace(/[^\w.-]/g, '-')}`)
+  const models = join(into, SCENE_MODELS)
+  // A recursive removal takes the scenes' link away, never what it points at.
+  const remove = () => rmSync(into, { recursive: true, force: true })
+  process.once('exit', remove)
+  try {
+    const engine = commitEngine(choice, into, BENCH_PARTS)
+    const own = join(REPOSITORY_ROOT, SCENE_MODELS)
+    if (existsSync(own)) {
+      mkdirSync(join(models, '..'), { recursive: true })
+      symlinkSync(own, models)
+    }
+    return engine
+  } catch (error) {
+    remove()
+    throw error
+  }
+}
+
+/** Whether `path` is a directory there. */
+function isDirectory(path: string) {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
   }
 }

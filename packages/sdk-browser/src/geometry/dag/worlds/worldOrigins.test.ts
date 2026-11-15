@@ -156,3 +156,43 @@ test('a cut made over the placements of the one it replaces takes their kept pos
   assert.deepEqual(grown.kept(), [0, 50, 2, 3, 104, 105], 'its first four are the kept poses')
   assert.equal(grown.previous.moving, true, 'every pose is copied again at the next keep')
 })
+
+// The placements a grown cut adds were packed frames before its first image on a slow device; a
+// parent composing them moved since (#1598).
+test('the placements a grown cut adds take the poses its first drawn frame posed, not those they were packed at', () => {
+  const fake = fakeDevice()
+  const older = framesOf(fake, 2, 0)
+  older.previous.keep()
+  older.previous.drawn()
+  const grown = framesOf(fake, 4, 100)
+  grown.previous.adopt(older.previous)
+  grown.previous.keep()
+  assert.deepEqual(grown.kept(), [0, 1, 102, 103], 'as packed, till a frame poses them')
+  // Drawn: the roots pass composes the new placements where they stand now.
+  grown.previous.drawn()
+  grown.worlds[2 * 16 + 12] = 200
+  grown.worlds[3 * 16 + 12] = 300
+  grown.frames.writeWorlds(grown.worlds)
+  grown.previous.posed()
+  assert.deepEqual(grown.kept(), [0, 1, 200, 300], 'their own, as the frame posed them')
+})
+
+// A row shown again after it was parked held a pose no drawn frame showed there (#1598): the engine
+// tells it a newcomer, weak, after the session's follows of the frame (`../poseFollows.ts`).
+test('a placement shown again arrives anew, unless the session named the instance it follows', () => {
+  const { frames, worlds, kept } = framesOf(fakeDevice(), 4, 0)
+  const { previous } = frames
+  previous.keep()
+  previous.drawn()
+  // Placement 0 took placement 1's instance; then the rows of both are shown again.
+  previous.follow(Int32Array.of(0, 1), 1)
+  previous.follow(Int32Array.of(0, -1, 1, -1), 2, true)
+  previous.keep()
+  assert.deepEqual(kept(), [1, 1, 2, 3], 'placement 0 follows the instance the session named')
+  previous.drawn()
+  worlds[1 * 16 + 12] = 50
+  frames.writeWorlds(worlds)
+  previous.moved(1)
+  previous.posed()
+  assert.deepEqual(kept(), [1, 50, 2, 3], 'placement 1 takes its own pose as the frame posed it')
+})

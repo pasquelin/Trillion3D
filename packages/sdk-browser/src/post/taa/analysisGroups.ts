@@ -1,10 +1,10 @@
-import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import type { TaaInputs } from './inputs.ts'
 import type { AnalysisLayouts } from './analysisLayouts.ts'
 import type { AnalysisTargetViews } from './analysisTargets.ts'
 import type { FrameSlices } from './historyFrames.ts'
+import type { HistoryFrame } from './historyTargets.ts'
 import { VELOCITY_BINDINGS } from './nearestVelocityWgsl.ts'
 import { REPROJECT_BINDINGS } from './reprojectWgsl.ts'
 import { THIN_GEOMETRY_BINDINGS, THIN_RELAXATION_BINDINGS } from './thinGeometryWgsl.ts'
@@ -15,7 +15,15 @@ import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { FusedFlatten } from '../effects/motionBlur/motionBlurLayout.ts'
 
 /** What the analysis reads of the frame (`TaaInputs`), in its groups' identity order. */
-const ANALYSIS_INPUTS = ['current', 'depth', 'vectors', 'translucency', 'responsive'] as const
+const ANALYSIS_INPUTS = [
+  'current',
+  'depth',
+  'vectors',
+  'translucency',
+  'responsive',
+  'layerMotion',
+  'distortion',
+] as const
 
 /** What a group is made of: the device, the layouts and the uniform and sampler its groups name. */
 type Context = {
@@ -68,8 +76,8 @@ const fusedVelocityGroup = (
     ],
   })
 
-/** The group of the reprojection: the velocity stage's vectors and depth, the image, and the
- *  targets. */
+/** The group of the reprojection: the velocity stage's vectors and depth, the image, the
+ *  translucency, the layers' motion and the distortion's offsets, and the targets. */
 const reprojectGroup = (
   { device, layouts, uniform }: Context,
   inputs: TaaInputs,
@@ -90,6 +98,9 @@ const reprojectGroup = (
       current: inputs.current,
       sceneColor: { buffer: t.sceneColor },
       luma: t.luma,
+      translucency: inputs.translucency!,
+      layerMotion: inputs.layerMotion!,
+      distortion: inputs.distortion!,
     }),
   })
 
@@ -131,14 +142,16 @@ const relaxationGroup = (
   })
 
 /** The group of the shading rejection reading the shading histories of the frames `previous` and
- *  `resurrection` of `slices` and writing the one of the frame `current`, and reading the flicker
- *  history of slot `flicker` while it writes the other. */
+ *  `resurrection` of `slices` and writing the one of the frame `current`, reading the flicker
+ *  history of slot `flicker` while it writes the other, and the colour history `color` of the frame
+ *  `previous`. */
 function rejectShadingGroup(
   { device, layouts, uniform, sampler }: Context,
   inputs: TaaInputs,
   t: AnalysisTargetViews,
   { previous, resurrection, current }: FrameSlices,
   flicker: number,
+  color: GPUTextureView,
 ) {
   return device.createBindGroup({
     layout: layouts.rejectShading,
@@ -162,16 +175,19 @@ function rejectShadingGroup(
       prevFlicker: t.flickers[flicker],
       measuredLuma: t.measureLuma,
       flickerOut: t.flickers[1 - flicker],
+      layerMotion: inputs.layerMotion!,
+      distortion: inputs.distortion!,
+      colorHistory: color,
     }),
   })
 }
 
 /** What one identity of the inputs holds: the groups that do not depend on the frames' slots, and
  *  the shading rejection's, which does — by the frames read and written and the flicker history
- *  read —, as they were made. */
+ *  read, beside the colour history it names —, as they were made. */
 interface HeldGroups {
   groups: GPUBindGroup[]
-  rejectShading: Map<number, GPUBindGroup>
+  rejectShading: Map<number, { color: GPUTextureView; group: GPUBindGroup }>
   /** The nearest velocity's that flattens the blur's motion, by the image it flattens into. */
   fused: Map<
     GPUTextureView,
@@ -246,8 +262,9 @@ function fusedGroupOf(
  * pipelines: one set for each identity of the inputs, two held — the lit image is one of two
  * targets taking turns —, made again where what they name moved (`of`) and forgotten with the
  * targets they name (`clear`). The shading rejection's, which names the shading histories of the
- * frames and the flicker histories, is made once for each slots the history walks (`FrameSlices`)
- * and flicker history it reads.
+ * frames, the flicker histories and the last image's colour history, is made once for each slots the
+ * history walks (`FrameSlices`) and flicker history it reads, and again where the colour history of
+ * those slots is another (the history's frames made again).
  */
 export function createAnalysisGroups(
   device: GPUDevice,
@@ -260,9 +277,15 @@ export function createAnalysisGroups(
   const held: (HeldGroups | undefined)[] = []
   const context: Context = { device, layouts, uniform, sampler }
   return {
-    /** The groups naming the frame's `inputs` and the targets `t`, for the frames of `slices` and
-     *  the flicker history of slot `flicker` read. */
-    of(inputs: TaaInputs, t: AnalysisTargetViews, slices: FrameSlices, flicker: number) {
+    /** The groups naming the frame's `inputs` and the targets `t`, for the frames of `slices`, the
+     *  flicker history of slot `flicker` read and the history's frames `history` (`HistoryFrame`). */
+    of(
+      inputs: TaaInputs,
+      t: AnalysisTargetViews,
+      slices: FrameSlices,
+      flicker: number,
+      history: readonly HistoryFrame[],
+    ) {
       const { next } = identity
       for (let i = 0; i < ANALYSIS_INPUTS.length; i++) next[i] = inputs[ANALYSIS_INPUTS[i]]
       const moved = identity.moved()
@@ -272,9 +295,13 @@ export function createAnalysisGroups(
       const frames = t.guides.length
       const key =
         ((slices.previous * frames + slices.resurrection) * frames + slices.current) * 2 + flicker
-      groups[REJECT_SHADING_AT] = entryOf(kept.rejectShading, key, () =>
-        rejectShadingGroup(context, inputs, t, slices, flicker),
-      )
+      const color = history[slices.previous].color
+      let made = kept.rejectShading.get(key)
+      if (!made || made.color !== color) {
+        made = { color, group: rejectShadingGroup(context, inputs, t, slices, flicker, color) }
+        kept.rejectShading.set(key, made)
+      }
+      groups[REJECT_SHADING_AT] = made.group
       return groups
     },
     /** The group of the nearest velocity that flattens the blur's motion into `flatten`, for the

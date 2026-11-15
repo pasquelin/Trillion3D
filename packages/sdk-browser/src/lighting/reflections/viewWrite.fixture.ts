@@ -2,7 +2,7 @@
 // `viewLanes.test.ts`).
 import { REFLECTION_VIEW_WORDS } from './viewLayout.ts'
 import { heldImage } from './heldImage.fixture.ts'
-import { createReflectionViewWriter } from './viewWrite.ts'
+import { createReflectionViewWriter, type ReflectionFrame } from './viewWrite.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -33,7 +33,7 @@ export function viewDevice() {
 }
 
 /** A writer over a still held image of 64 × 32, and a perspective frame of that size carrying
- *  `extra`. */
+ *  `extra`, typed as the writer's frame so a test sets any of its fields between writes. */
 export function stillView<Extra extends object>(extra: Extra) {
   const { device, buffer, held: sent } = viewDevice()
   const held = heldImage({
@@ -41,7 +41,7 @@ export function stillView<Extra extends object>(extra: Extra) {
     viewProjection: new Float64Array(16).fill(1),
     size: [64, 32],
   })
-  const frame = {
+  const frame: ReflectionFrame & Extra = {
     viewProjection: perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1),
     size: [64, 32] as const,
     depthDrawn: true,

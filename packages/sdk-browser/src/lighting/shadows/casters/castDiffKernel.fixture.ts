@@ -40,8 +40,8 @@ export function boxWords(box: number[] | null) {
 export function diffKernel(roots: number, records = 16, room = roots) {
   const rootBoxes: number[][] = Array.from({ length: roots * ROOT_BOX_DOUBLES }, () => double(0))
   const rootWorlds: number[][] = Array.from({ length: roots * 16 }, () => double(0))
-  // The words, the instances' state, the squares of the offsets' distances, the reach (`ROOT_SECTION`),
-  // then their count.
+  // The words, the instances' state, the squares of the offsets' distances, the reach, the posed box's
+  // six planes (`ROOT_SECTION`), then their count.
   const rootWords = new Array<number>(rootWordsLength(room)).fill(0)
   rootWords[rootWords.length - 1] = roots
   const castState = new Array<number>(roots * CAST_STATE_WORDS).fill(0)

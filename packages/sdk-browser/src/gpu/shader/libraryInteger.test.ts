@@ -16,16 +16,15 @@ import { ceilDiv, floorLog2 as floorLog2Ts } from '../../../../math/src/scalar/i
 
 type U = (x: number, n?: number) => number
 
-/** `u32` operators: a sum, a difference or a product wrapped, a quotient truncated. */
+/** `u32` operators: a sum, a difference or a product wrapped (a quotient is the runner's, its
+ *  operands' types telling it an integer one). */
 const U32_SCOPE = {
   $b: (op: string, a: number, b: number) =>
-    op === '/'
-      ? Math.trunc(a / b)
-      : op === '*'
-        ? Math.imul(a, b) >>> 0
-        : op === '+' || op === '-'
-          ? (builtins.$b(op, a, b) as number) >>> 0
-          : builtins.$b(op, a, b),
+    op === '*'
+      ? Math.imul(a, b) >>> 0
+      : op === '+' || op === '-'
+        ? (builtins.$b(op, a, b) as number) >>> 0
+        : builtins.$b(op, a, b),
 }
 
 const WORDS = [

@@ -35,9 +35,12 @@ function checkedSize(width: number, height: number) {
 
 /**
  * The image `read` takes of `world`'s session at `width × height`, top row first, once the session
- * draws what the world will draw (`readySessionOf`, `world.awaitPages`): what the frame waits for — a
- * family the view draws with, still on its way — arrives first (`familyUse.ts`), then the scene's
- * latest writes reach the session with a frame of the view, as the world draws it. Every capture's
+ * draws what the world will draw (`readySessionOf`, `world.awaitPages`) — the scene's latest writes
+ * reach the session there (`drawableOf`) — and what the frame waits for, a family the view draws
+ * with still on its way, has arrived (`familyUse.ts`). A capture is the instant it is asked at: it
+ * draws frames of the view alone — the reference's hold and samples, a view drawn aside —, never
+ * one of the world: no step of its clock, its clips or its physics, none of its frame hooks, so the
+ * world's next frame is the one it would have drawn without the capture (#1598). Every capture's
  * one way to its pixels (`capture.buffer`, `capture.model`), its size checked at once
  * (`checkedSize`).
  */
@@ -50,6 +53,5 @@ export async function capturedRows(
   checkedSize(width, height)
   const session = await readySessionOf(world)
   await session.frameWaits()
-  ;(world as { render?: () => void }).render?.()
   return { width, height, data: topRowFirst(await read(session), width, height) }
 }

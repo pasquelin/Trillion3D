@@ -59,6 +59,8 @@ test('a node hidden by a view’s pyramid in both layers is held, then gone; sho
       vsmDescentBox: () => ({ center: [0, 0, 0], axes: [], cull: {} }),
       vsmPrevViewHolds: () => true,
       vsmPrevBoxInView: () => (asked.projections++, {}),
+      // Every box here narrow enough for a test of its pages (`vsmBoxPastPageLevel`, below).
+      vsmBoxPastPageLevel: () => false,
       vsmHiddenBefore: (...a: unknown[]) => layer(a[4] as boolean),
       vsmDescentHiddenNow: (...a: unknown[]) => layer(a[4] as boolean),
     },
@@ -97,7 +99,7 @@ test('with the previous frame kept, the post pass of the descent follows the pyr
     encodeVsmRender(
       fake.device.createCommandEncoder(),
       res,
-      { device: fake.device, lights },
+      { device: fake.device, lights, lightCount: lights.length },
       raster.scene,
     ),
   )

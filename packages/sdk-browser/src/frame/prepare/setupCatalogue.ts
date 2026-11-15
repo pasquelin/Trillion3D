@@ -27,6 +27,9 @@ export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
       GLOBAL_DISTANCE_FIELD_RULES.runtimeMeshDistanceFields,
       context.runtimeMeshDistanceFields,
     ),
+    // A source with a page no visibility identifier addresses is left out by name, and the open
+    // goes on with the others: reported, never thrown (`unaddressedPage`).
+    refused: (error) => diag.diagnosticFailure('unaddressed-page-refused', error),
   })
   const collected = withWorldRoot(scene, context)
   const { roots, allPages, requests } = collected

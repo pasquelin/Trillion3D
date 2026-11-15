@@ -6,6 +6,7 @@ import { createList, resetList } from '../../gpu/dispatch/list.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { layerView } from '../../gpu/core/textureViews.ts'
 import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
 
 /**
@@ -34,6 +35,9 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *   resolve tiles (`resolve`, `REFLECTION_SIDE`² pixels where one traces) and the others (`clear`), a
  *   word each; and the rays the screen missed (`pending`, `trace/trace.ts`), a ray of
  *   `REFLECTION_PENDING_WORDS` words, the trace's `vec2u`, which the scene stage runs over.
+ * - THE MARKS OF THE EMPTY TILES (`emptyMarks`, `REFLECTION_EMPTY_FORMAT`), a word a resolve tile in each of three layers: whether the
+ *   tile's resolved pixels, and its history of each parity, hold only what a clear wrote there, which the classification reads and sets
+ *   (`tiles.ts`) so that the clear writes no empty texel twice.
  */
 export const REFLECTION_GRID_FORMAT: GPUTextureFormat = 'rg32uint'
 /** A texel's ray, in the layers of one array texture (`REFLECTION_RAY_LAYERS`): the traced pixel's depth, then the direction and the cone
@@ -50,6 +54,12 @@ export const REFLECTION_HISTORY_FORMAT: GPUTextureFormat = 'rgba32uint'
 /** The depth the view keeps of its last image (`depthBytes`): the opaque surface's device depth, a texel a pixel, which a screen hit's place in
  *  that image is told from another surface by (`past.ts`). */
 export const REFLECTION_DEPTH_FORMAT: GPUTextureFormat = 'r32float'
+
+/** A mark of a tile of pixels a clear left empty (`REFLECTION_EMPTY_TILES_WGSL`, `tiles.ts`): a word a tile, read and set where the
+ *  classification lists it. */
+export const REFLECTION_EMPTY_FORMAT: GPUTextureFormat = 'r32uint'
+/** The layers of the marks: the resolved pixels', then the history's of each parity of its turn about. */
+const REFLECTION_EMPTY_LAYERS = 3
 
 /** Bytes of the depth the view keeps at `width × height` (`REFLECTION_DEPTH_FORMAT`). */
 export const depthBytes = (width: number, height: number) =>
@@ -86,7 +96,7 @@ export const resolvedBytes = (width: number, height: number) =>
   width * height * REFLECTION_GRID_TEXEL_BYTES
 
 /** Bytes of a surface's textures over targets of `width × height` pixels: the grid's 8 + 3 · 4 = 20
- *  a texel, a pixel's, the history's 2 · 16 = 32 a pixel, the four tile lists, the list of the rays the screen
+ *  a texel, a pixel's, the history's 2 · 16 = 32 a pixel, the four tile lists, the marks of the tiles a clear left empty, three words a tile, the list of the rays the screen
  *  missed, 8 a texel at most, and with `meshes` the list of the rays the meshes' fields stage traces, 4 a texel at most, and of the mirror rays, 8. */
 export const gridBytes = (width: number, height: number, meshes = false) => {
   const [w, h] = gridExtent(width, height)
@@ -95,10 +105,31 @@ export const gridBytes = (width: number, height: number, meshes = false) => {
     2 * width * height * REFLECTION_HISTORY_TEXEL_BYTES +
     2 * listBytes(tilesOf(w, h), 1) +
     2 * listBytes(tilesOf(width, height), 1) +
+    tilesOf(width, height) * REFLECTION_EMPTY_LAYERS * texelBytesOf(REFLECTION_EMPTY_FORMAT) +
     listBytes(w * h, REFLECTION_PENDING_WORDS) +
     listBytes(meshes ? w * h : 1, REFLECTION_PENDING_WORDS) +
     (meshes ? listBytes(w * h, 1) : 0)
   )
+}
+
+/** The marks of the tiles of `pixels` a clear left empty (`REFLECTION_EMPTY_TILES_WGSL`), none set: one layer of `REFLECTION_EMPTY_FORMAT` for
+ *  the resolved pixels, one for each history of the turn about (`resolved`, `history[parity]`, the views the classification binds). */
+function createEmptyMarks(device: GPUDevice, label: string, pixels: readonly [number, number]) {
+  const texture = device.createTexture({
+    label: `${label} empty tiles`,
+    size: [
+      ceilDiv(pixels[0], REFLECTION_SIDE),
+      ceilDiv(pixels[1], REFLECTION_SIDE),
+      REFLECTION_EMPTY_LAYERS,
+    ],
+    format: REFLECTION_EMPTY_FORMAT,
+    usage: GPUTextureUsage.STORAGE_BINDING,
+  })
+  return {
+    texture,
+    resolved: layerView(texture, 0),
+    history: [layerView(texture, 1), layerView(texture, 2)] as const,
+  }
 }
 
 /** A texture of the reflections' kernels, `format` at `size`: written by one as storage, read by the
@@ -188,6 +219,133 @@ const destroyLitState = (state: ReturnType<typeof createLitState>) => {
   state.materials.destroy()
 }
 
+/** What an image asks of the hit lighting's state (`HitKeeping.keepLit`): the grid the image uses and its paths' vertices. */
+type LitAskOf = { grid: readonly [number, number]; vertices: number }
+
+/** What a surface's grids keep for the stages through the scene's triangles, each held while a window of images asks for it
+ *  (`keepLit`): the buffer the scene stage keeps its hits in (`hits`) and the hit lighting's state (`lit`). */
+class HitKeeping {
+  private readonly device: GPUDevice
+  private readonly label: string
+  // The triangles the scene stage's rays met, made by the stage that casts through the scene's triangles alone (`sceneTraceHardware.ts`).
+  private hitBuffer: { buffer: GPUBuffer; bytes: number } | undefined
+  private litState:
+    | {
+        state: ReturnType<typeof createLitState>
+        size: readonly [number, number]
+        vertices: number
+      }
+    | undefined
+  // The most the images of the window of keeping asked of the hit lighting's state (`keepLit`), and the image the window began at.
+  private readonly asked: KeepingWindow<LitAsk> = { most: NO_LIT_ASK, since: 0 }
+  // The same for the hits' buffer: the bytes asked since the last `keepLit` (the image's), and the most the window asked.
+  private hitsAsked = 0
+  private readonly hitsWindow: KeepingWindow<number> = { most: 0, since: 0 }
+
+  constructor(device: GPUDevice, label: string) {
+    this.device = device
+    this.label = label
+  }
+
+  /** The buffer the scene stage through the scene's triangles keeps its hits in, a record of `words` words (`reflectionHitWords`) a texel of the grid `grid` the image uses (`usedAxis`): made at the first call and grown, the one it replaces retired, when a later image needs more. */
+  hits(words: number, grid: readonly [number, number]) {
+    const bytes = grid[0] * grid[1] * words * 4
+    this.hitsAsked = Math.max(this.hitsAsked, bytes)
+    if (this.hitBuffer && this.hitBuffer.bytes >= bytes) return this.hitBuffer.buffer
+    if (this.hitBuffer) retire(this.device, this.hitBuffer.buffer)
+    this.hitBuffer = {
+      bytes,
+      buffer: this.device.createBuffer({
+        label: `Trillion3D reflection hits ${this.label}`,
+        size: bytes,
+        usage: GPUBufferUsage.STORAGE,
+      }),
+    }
+    return this.hitBuffer.buffer
+  }
+
+  /** Tells the grids what image `frame` asks of the hit lighting's state (`lit`): the grid `grid` the image uses and its paths' `vertices`, or nothing where it does not run. When a window of `IDLE_KEEP_IMAGES` images has asked less than the state kept holds, the state is retired (made again at the size asked, by the next `lit`); the hits' buffer (`hits`) is kept by the same window, over the bytes the images asked of it. */
+  keepLit(frame: number, ask?: LitAskOf) {
+    const hitsEnded = foldWindow(this.hitsWindow, frame, this.hitsAsked || undefined, Math.max, 0)
+    this.hitsAsked = 0
+    if (hitsEnded !== undefined && this.hitBuffer && this.hitBuffer.bytes > hitsEnded) {
+      retire(this.device, this.hitBuffer.buffer)
+      this.hitBuffer = undefined
+    }
+    const ended = foldWindow(
+      this.asked,
+      frame,
+      ask && { width: ask.grid[0], height: ask.grid[1], vertices: ask.vertices },
+      mostLitAsked,
+      NO_LIT_ASK,
+    )
+    const held = this.litState
+    if (
+      ended &&
+      held &&
+      (held.size[0] > ended.width || held.size[1] > ended.height || held.vertices > ended.vertices)
+    )
+      this.retireLit()
+  }
+
+  /** What the hit lighting (`hitLighting/`) keeps for this surface over the grid `grid` the image uses, made at the first call and made again, the one it replaces retired, when a later image needs more (it is let go when a window of images asks less, `keepLit`): the list of the traces to light and its sorted copy, the dispatch arguments, the first pass's radiance and the materials' texture the sort reads. */
+  lit(grid: readonly [number, number], vertices = 1) {
+    // What is kept serves the asked (grid, vertices) while it holds them; otherwise it is retired and made for the asked alone, which the image's fit check (`hitLightingFits`) has passed, so what is created is what was checked.
+    const held = this.litState
+    if (held && held.size[0] >= grid[0] && held.size[1] >= grid[1] && held.vertices >= vertices)
+      return held.state
+    this.retireLit()
+    this.litState = {
+      state: createLitState(this.device, this.label, grid, vertices),
+      // Copied: the caller may hand a scratch tuple it writes again.
+      size: [grid[0], grid[1]],
+      vertices,
+    }
+    return this.litState.state
+  }
+
+  private retireLit() {
+    if (!this.litState) return
+    const old = this.litState.state
+    retire(this.device, { destroy: () => destroyLitState(old) })
+    this.litState = undefined
+  }
+
+  destroy() {
+    this.hitBuffer?.buffer.destroy()
+    if (this.litState) destroyLitState(this.litState.state)
+  }
+}
+
+/** A surface's lists over a grid of `size` texels and targets of `pixels`, each list's head set to no workgroup, one deep, no entry; every image sets it again
+ *  (`resetListIn`, `encodeReflectionTrace`). `meshes` for a surface the meshes' fields stage traces (`createReflectionGrids`). */
+function createGridLists(
+  device: GPUDevice,
+  size: readonly [number, number],
+  pixels: readonly [number, number],
+  meshes: boolean,
+) {
+  const list = (name: string, entries: number, words = 1) => {
+    const made = createList(device, `Trillion3D reflection ${name}`, entries, words)
+    resetList(device, made)
+    return made
+  }
+  return {
+    /** The tiles of texels a pixel traces in, listed every image (`tiles.ts`), and the others. */
+    tracing: list('tracing tiles', tilesOf(size[0], size[1])),
+    clearTracing: list('unused tracing tiles', tilesOf(size[0], size[1])),
+    /** The tiles of pixels a pixel traces in, listed every image (`tiles.ts`), and the others. */
+    resolve: list('resolve tiles', tilesOf(pixels[0], pixels[1])),
+    clear: list('clear tiles', tilesOf(pixels[0], pixels[1])),
+    /** The rays the screen missed, listed every image (`trace/trace.ts`). */
+    pending: list('rays missed', size[0] * size[1], REFLECTION_PENDING_WORDS),
+    /** The rays of `pending` the field took near a surface, from where it did, that the scene's triangles answer again (`trace/trace.ts`). */
+    refined: list('rays refined', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
+    /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`trace/meshes.ts`); only where `meshes`. */
+    ...(meshes ? { meshRays: list('rays near the meshes', size[0] * size[1]) } : {}),
+  }
+}
+
 /** A surface's textures and lists over targets of `pixels`, each written by one kernel and read by the
  *  next. `meshes` for a surface the meshes' fields stage traces (the opaque one, a closure past the first): the lists of its rays and of its mirror rays are made for it alone, a list of one standing for the second on the front surface. */
 export function createReflectionGrids(
@@ -204,46 +362,11 @@ export function createReflectionGrids(
     createKernelTexture(device, label, pixels, REFLECTION_HISTORY_FORMAT),
   ]
   const views = textures.map((texture) => texture.createView())
-  // Each list's head set to no workgroup, one deep, no entry; every image sets it again (`resetListIn`, `encodeReflectionTrace`).
-  const list = (name: string, entries: number, words = 1) => {
-    const made = createList(device, `Trillion3D reflection ${name}`, entries, words)
-    resetList(device, made)
-    return made
-  }
-  const lists = {
-    /** The tiles of texels a pixel traces in, listed every image (`tiles.ts`), and the others. */
-    tracing: list('tracing tiles', tilesOf(size[0], size[1])),
-    clearTracing: list('unused tracing tiles', tilesOf(size[0], size[1])),
-    /** The tiles of pixels a pixel traces in, listed every image (`tiles.ts`), and the others. */
-    resolve: list('resolve tiles', tilesOf(pixels[0], pixels[1])),
-    clear: list('clear tiles', tilesOf(pixels[0], pixels[1])),
-    /** The rays the screen missed, listed every image (`trace/trace.ts`). */
-    pending: list('rays missed', size[0] * size[1], REFLECTION_PENDING_WORDS),
-    /** The rays of `pending` the field took near a surface, from where it did, that the scene's triangles answer again (`trace/trace.ts`). */
-    refined: list('rays refined', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
-    /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`trace/meshes.ts`); only where `meshes`. */
-    ...(meshes ? { meshRays: list('rays near the meshes', size[0] * size[1]) } : {}),
-  }
-  // The triangles the scene stage's rays met, made by the stage that casts through the scene's triangles alone (`sceneTraceHardware.ts`).
-  let hitBuffer: { buffer: GPUBuffer; bytes: number } | undefined
-  let litState:
-    | {
-        state: ReturnType<typeof createLitState>
-        size: readonly [number, number]
-        vertices: number
-      }
-    | undefined
-  // The most the images of the window of keeping asked of the hit lighting's state (`keepLit`), and the image the window began at.
-  const asked: KeepingWindow<LitAsk> = { most: NO_LIT_ASK, since: 0 }
-  // The same for the hits' buffer: the bytes asked since the last `keepLit` (the image's), and the most the window asked.
-  let hitsAsked = 0
-  const hitsWindow: KeepingWindow<number> = { most: 0, since: 0 }
-  const retireLit = () => {
-    if (!litState) return
-    const old = litState.state
-    retire(device, { destroy: () => destroyLitState(old) })
-    litState = undefined
-  }
+  const lists = createGridLists(device, size, pixels, meshes)
+  const keeping = new HitKeeping(device, label)
+  let empty = createEmptyMarks(device, label, pixels)
+  // The resolved pixels the marks tell of (`emptyMarks`): none until the first classification binds them.
+  let emptyOver: GPUTextureView | undefined
   return {
     textures,
     ...lists,
@@ -256,70 +379,27 @@ export function createReflectionGrids(
     rays: views[1],
     /** The history's turn about, `history[parity]`. */
     history: [views[2], views[3]] as const,
-    /** The buffer the scene stage through the scene's triangles keeps its hits in, a record of `words` words (`reflectionHitWords`) a texel of the grid `grid` the image uses (`usedAxis`): made at the first call and grown, the one it replaces retired, when a later image needs more. */
-    hits(words: number, grid: readonly [number, number]) {
-      const bytes = grid[0] * grid[1] * words * 4
-      hitsAsked = Math.max(hitsAsked, bytes)
-      if (hitBuffer && hitBuffer.bytes >= bytes) return hitBuffer.buffer
-      if (hitBuffer) retire(device, hitBuffer.buffer)
-      hitBuffer = {
-        bytes,
-        buffer: device.createBuffer({
-          label: `Trillion3D reflection hits ${label}`,
-          size: bytes,
-          usage: GPUBufferUsage.STORAGE,
-        }),
+    hits: (words: number, grid: readonly [number, number]) => keeping.hits(words, grid),
+    keepLit: (frame: number, ask?: LitAskOf) => keeping.keepLit(frame, ask),
+    lit: (grid: readonly [number, number], vertices = 1) => keeping.lit(grid, vertices),
+    /** The marks of the tiles a clear left empty (`REFLECTION_EMPTY_TILES_WGSL`) as they tell of the resolved pixels `resolved` and of this
+     *  surface's history: made again, no tile marked, the old retired, when the resolved pixels are others than those they told of — a
+     *  mark says what a texture holds, and another texture holds what no clear wrote. */
+    emptyMarks(resolved: GPUTextureView) {
+      if (emptyOver !== resolved) {
+        if (emptyOver) {
+          retire(device, empty.texture)
+          empty = createEmptyMarks(device, label, pixels)
+        }
+        emptyOver = resolved
       }
-      return hitBuffer.buffer
-    },
-    /** Tells the grids what image `frame` asks of the hit lighting's state (`lit`): the grid `grid` the image uses and its paths' `vertices`, or nothing where it does not run. When a window of `IDLE_KEEP_IMAGES` images has asked less than the state kept holds, the state is retired (made again at the size asked, by the next `lit`); the hits' buffer (`hits`) is kept by the same window, over the bytes the images asked of it. */
-    keepLit(frame: number, ask?: { grid: readonly [number, number]; vertices: number }) {
-      const hitsEnded = foldWindow(hitsWindow, frame, hitsAsked || undefined, Math.max, 0)
-      hitsAsked = 0
-      if (hitsEnded !== undefined && hitBuffer && hitBuffer.bytes > hitsEnded) {
-        retire(device, hitBuffer.buffer)
-        hitBuffer = undefined
-      }
-      const ended = foldWindow(
-        asked,
-        frame,
-        ask && { width: ask.grid[0], height: ask.grid[1], vertices: ask.vertices },
-        mostLitAsked,
-        NO_LIT_ASK,
-      )
-      if (
-        ended &&
-        litState &&
-        (litState.size[0] > ended.width ||
-          litState.size[1] > ended.height ||
-          litState.vertices > ended.vertices)
-      )
-        retireLit()
-    },
-    /** What the hit lighting (`hitLighting/`) keeps for this surface over the grid `grid` the image uses, made at the first call and made again, the one it replaces retired, when a later image needs more (it is let go when a window of images asks less, `keepLit`): the list of the traces to light and its sorted copy, the dispatch arguments, the first pass's radiance and the materials' texture the sort reads. */
-    lit(grid: readonly [number, number], vertices = 1) {
-      // What is kept serves the asked (grid, vertices) while it holds them; otherwise it is retired and made for the asked alone, which the image's fit check (`hitLightingFits`) has passed, so what is created is what was checked.
-      if (
-        litState &&
-        litState.size[0] >= grid[0] &&
-        litState.size[1] >= grid[1] &&
-        litState.vertices >= vertices
-      )
-        return litState.state
-      retireLit()
-      litState = {
-        state: createLitState(device, label, grid, vertices),
-        // Copied: the caller may hand a scratch tuple it writes again.
-        size: [grid[0], grid[1]],
-        vertices,
-      }
-      return litState.state
+      return empty
     },
     destroy() {
       for (const texture of textures) texture.destroy()
       for (const made of Object.values(lists)) made.destroy()
-      hitBuffer?.buffer.destroy()
-      if (litState) destroyLitState(litState.state)
+      empty.texture.destroy()
+      keeping.destroy()
     },
   }
 }

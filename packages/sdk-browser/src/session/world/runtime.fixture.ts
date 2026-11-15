@@ -62,6 +62,7 @@ export function runtimeOf(
     camera: () => new Camera('perspective'),
     viewport: () => undefined,
     options: () => ({ manifestUrl: '' }),
+    drawing: () => true,
     opened: () => {},
     frame: () => {},
     drawn: () => false,
@@ -107,6 +108,8 @@ export function sessionStandIn() {
     refreshMaterials: () => {},
     updatePlacements() {},
     updatePlacementRuns() {},
+    /** Measures no motion: an instance that took another slot is followed by no pose. */
+    followPlacements() {},
     /** Composes no row on the GPU: the world writes them itself. */
     composePlacements: () => false,
     setEnvironment: (environment: { irradiance?: number[] }) =>
@@ -123,6 +126,8 @@ export function sessionStandIn() {
     /** No sky to draw. */
     applySky() {},
     render: () => ({}),
+    /** Its frames draw their image (`MeasuredWorldOptions.drawing`). */
+    drawing: true,
     /** No optional family on its way, no wait for pages drawing: every frame draws
      *  (`../familyUse.ts`). */
     frameWaits: (): Promise<void> | undefined => undefined,

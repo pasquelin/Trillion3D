@@ -1,6 +1,7 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import {
   checkTexturePoolBudget,
+  geometryRoomBytes,
   type GeometryPool,
   type MemoryBudgets,
   type MemoryBudgetsReport,
@@ -214,8 +215,19 @@ async function growTexturePool(rt: WebgpuPagesRuntime, pressed: Pressed) {
   })
 }
 
+/** Whether the pool drawn as `drawn` lays the cache out anew: other slots, pages joining
+ *  (`grown`), or a buffer past `room`, what its budget gives it now (`geometryRoomBytes`). */
+const relaid = (rt: WebgpuPagesRuntime, drawn: GeometryPool, room: number, grown?: GrownPages) =>
+  drawn.slots !== rt.setup.slots || !!grown || (rt.gpu.cache?.buffer.size ?? 0) > room
+
+/** `drawn` as the session holds it: its bytes its cache's buffer's, room past its layout included —
+ *  what the admission and the metrics count (`targetFunding.ts`, `metrics.ts`). */
+const heldPool = ({ gpu, run }: WebgpuPagesRuntime, drawn: GeometryPool): GeometryPool =>
+  gpu.cache && !run.lost ? { ...drawn, allocatedBytes: gpu.cache.buffer.size } : drawn
+
 /** The geometry pool drawn again for `budget`. The pages that joined the catalogue (`grown`) lay out
- *  its cache anew, in place, whatever the slots. */
+ *  its cache anew, in place, whatever the slots: in the buffer it holds where they fit the room its
+ *  budget gives it, with no probe and no copy (`resizedBytes`, `geometryRoomBytes`). */
 async function setGeometryBudget(
   rt: WebgpuPagesRuntime,
   device: Device,
@@ -228,26 +240,35 @@ async function setGeometryBudget(
     applied = !grown
   // The streaming slots take the whole budget (`../../session/memory/pools.ts`).
   let pool: GeometryPool | undefined = setup.geometryPoolFor(budget)
-  if (pool && (pool.slots !== setup.slots || grown) && gpu.cache && device && !run.lost) {
-    // The probe stands for the pool that replaces the one in place (`ledgerReplacing`).
-    const held = setup.geometryPool.allocatedBytes,
-      bare = geometryProbe(device)
+  const cache = gpu.cache,
+    room = (drawn: GeometryPool) => geometryRoomBytes(drawn, device?.limits)
+  if (pool && relaid(rt, pool, room(pool), grown) && cache && device && !run.lost) {
+    // The buffer a drawn pool lays the cache out in: the probe stands for it beside the one in
+    // place (`ledgerReplacing`), and none is asked where the cache keeps its buffer.
+    const held = cache.buffer.size,
+      next = (drawn: GeometryPool) =>
+        cache.resizedBytes(drawn.slots, grown, drawn.roots, room(drawn))
+    const bare = geometryProbe(device, next)
     const probe = (drawn: GeometryPool) => ledgerReplacing(device, held, () => bare(drawn))
-    pool = await probed(
-      grantedGeometryPool(device, budget, setup.geometryPoolFor, diag.engineDiagnostic, probe),
-    )
+    if (next(pool) !== held)
+      pool = await probed(
+        grantedGeometryPool(device, budget, setup.geometryPoolFor, diag.engineDiagnostic, probe),
+      )
   }
-  if (pool && (pool.slots !== setup.slots || grown) && gpu.cache && !run.lost) {
-    transientBytes = setup.geometryPool.allocatedBytes + pool.allocatedBytes
+  if (pool && relaid(rt, pool, room(pool), grown) && gpu.cache && !run.lost) {
+    const before = gpu.cache.buffer
     // The root cover keeps its place before any other page, in the root region's grains: the pool
-    // never goes below it, and a cut can only be completed from it.
-    const evicted = await gpu.cache.resize(pool.slots, grown, pool.roots)
+    // never goes below it, and a cut can only be completed from it. The buffer grows into the
+    // room the pool's budget gives it.
+    const evicted = await gpu.cache.resize(pool.slots, grown, pool.roots, room(pool))
     applied = true
+    // The copy holds both buffers at once; a buffer kept holds none beside it.
+    if (gpu.cache.buffer !== before) transientBytes = before.size + gpu.cache.buffer.size
     // A pinned page that has just been evicted is told by the cache: the pin step puts it back in
     // the queue if the image still keeps it.
     evictedPages = evicted.length
   }
-  if (pool) setup.geometryPool = pool
+  if (pool) setup.geometryPool = heldPool(rt, pool)
   return { evictedPages, transientBytes, applied }
 }
 

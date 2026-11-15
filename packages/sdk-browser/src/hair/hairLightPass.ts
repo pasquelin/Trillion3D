@@ -1,5 +1,7 @@
 import { sequentialEntries } from '../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../gpu/core/deviceTenure.ts'
+import { standInBuffer } from '../gpu/core/standIns.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
@@ -192,12 +194,8 @@ interface HairLightResources {
 }
 
 /** The buffer the draws' binding holds where the pass is not the sampled form. */
-const noDraws = oncePerDevice((device) =>
-  device.createBuffer({
-    label: `${HAIR_STRANDS_PASS_PREFIX}no sampled draws`,
-    size: 16,
-    usage: GPUBufferUsage.STORAGE,
-  }),
+const noDraws = oncePerSharedDevice((device) =>
+  standInBuffer(device, `${HAIR_STRANDS_PASS_PREFIX}no sampled draws`, 16, GPUBufferUsage.STORAGE),
 )
 
 /** The group 1 of a frame's pass. */

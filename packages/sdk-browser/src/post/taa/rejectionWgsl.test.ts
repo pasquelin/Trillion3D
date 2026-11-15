@@ -27,7 +27,7 @@ import {
   texelAt,
   tileOf,
   TILE,
-  wrapped,
+  heldInTile,
 } from './rejectionNetwork.fixture.ts'
 import { spatialAntiAliasingShader } from './spatialAntiAliasingWgsl.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -58,7 +58,7 @@ test('a texel whose material asks a restart is restarted as a disoccluded one is
   )
 })
 
-test('the network gives each texel the operators of its 3×3, the neighbourhood wrapping around at the tile’s edge', () => {
+test('the network gives each texel the operators of its 3×3, the neighbourhood held at the tile’s edge', () => {
   const h = [1, 2, 3],
     w = [5, 7, 11]
   const box = overTile((operators, column) => {
@@ -69,14 +69,14 @@ test('the network gives each texel the operators of its 3×3, the neighbourhood 
   const variation = overTile((operators, column) => operators.totalVariation3x3(column))
   const median = overTile((operators, column) => operators.median3x3(column))
   const channels = [0, 1, 2, 3]
-  /** Texel (x, y) against the 3×3 computed directly, its neighbours past the edge wrapped or not. */
-  const check = (x: number, y: number, wrap: boolean) => {
+  /** Texel (x, y) against the 3×3 computed directly, its neighbours past the edge held at it or not. */
+  const check = (x: number, y: number, held: boolean) => {
     const at = `(${x}, ${y})`
     const around = [-1, 0, 1].flatMap((dy) =>
       [-1, 0, 1].map((dx) => ({
         dx,
         dy,
-        texel: wrap ? texelAt(wrapped(x + dx), wrapped(y + dy)) : texelAt(x + dx, y + dy),
+        texel: held ? texelAt(heldInTile(x + dx), heldInTile(y + dy)) : texelAt(x + dx, y + dy),
       })),
     )
     const values = (k: number) => around.map(({ texel }) => texel[k])
@@ -115,7 +115,8 @@ test('the network gives each texel the operators of its 3×3, the neighbourhood 
   // The inner square, the tile less the three texels each side the workgroup only reads, has all of
   // its 3×3 inside the tile...
   for (let y = 3; y < TILE - 3; y++) for (let x = 3; x < TILE - 3; x++) check(x, y, false)
-  // ...and one operator deep the whole tile is exact, the edge's neighbours those of the other side.
+  // ...and one operator deep the whole tile is exact, a neighbour past the edge the edge's own: never
+  // one of the tile's other side.
   for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) check(x, y, true)
 })
 
@@ -215,6 +216,8 @@ test('the rejection’s analysis stages are worked out only while a view shows t
     Array.from({ length: LANE_ROWS_GUARANTEED }, (_, r) =>
       texelAt(seed + r, 3 * seed + r).slice(0, 3),
     )
+  /** The calls of the text's `minOf` a run made: a stand-in of the same minimum counts them. */
+  let minima = 0
   const measure = (shown: boolean, x: number, row: number) => {
     const { measureRejection } = operatorsOf<{
       measureRejection: (
@@ -228,16 +231,9 @@ test('the rejection’s analysis stages are worked out only while a view shows t
       ) => { blend: number[]; clampBlend: number[]; plain: number[]; raw: number[] }
     }>(tileOf(), x, row, PROGRAM, ['measureRejection'], {
       view: { params: [0, 0, 0, shown ? FIRST_ANALYSIS_VIEW : 0] },
-      // The structures the measure declares, empty at the start (the fixture's own, and `Measured`).
-      $zero: (type: string) =>
-        type === 'Measured'
-          ? { blend: [], clampBlend: [], plain: [], raw: [] }
-          : type.startsWith('Box')
-            ? { lo: [], hi: [] }
-            : type.startsWith('Statistics')
-              ? { box: { lo: [], hi: [] }, blurred: [], variation: [] }
-              : [],
+      minOf: (v: number[]) => (minima++, Math.min(v[0], v[1], v[2])),
     })
+    minima = 0
     return measureRejection(
       column(x),
       column(x + 7),
@@ -250,11 +246,19 @@ test('the rejection’s analysis stages are worked out only while a view shows t
   }
   for (const { x, row } of LANES.slice(0, 40)) {
     const on = measure(true, x, row),
+      onMinima = minima,
       off = measure(false, x, row)
     // Bit for bit: the rejection and the clamp's lift are the same whatever the view.
     assert.deepEqual(off.blend, on.blend, `blend at ${x}, ${row}`)
     assert.deepEqual(off.clampBlend, on.clampBlend, `clamp blend at ${x}, ${row}`)
-    assert.deepEqual([off.plain.length, off.raw.length], [0, 0], 'not worked out')
+    // With no view the stages are not worked out: the plain stage's minimum, one a row, is the one
+    // call the view adds, and both stages keep the zeros WGSL declares them with, where the view's
+    // run of the same texels writes some.
+    assert.equal(onMinima - minima, LANE_ROWS_GUARANTEED, `the plain stage at ${x}, ${row}`)
+    assert.ok(
+      [...off.plain, ...off.raw].every((value) => value === 0),
+      'not worked out',
+    )
     assert.ok(
       on.raw.some((value) => value > 0) || on.plain.some((value) => value > 0),
       'worked out',

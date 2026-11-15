@@ -165,11 +165,16 @@ function templateValue(tree: Tree, expr: ts.TemplateExpression, depth: number): 
   return out
 }
 
-/** What a binary expression is worth: a concatenation, or either side of a default. */
+/** What a binary expression is worth: a concatenation, or either side of a default — of a default
+ *  written into a property or an element, its right side alone: that store holds what this write
+ *  made there once (`list[at] ??= make(at)`, a value kept instead of made at each frame), never a
+ *  label of its own; a name's is every write of it, this one's among them (`bindings.fixture.ts`). */
 function binaryValue(tree: Tree, expr: ts.BinaryExpression, depth: number): Value[] {
   const op = expr.operatorToken.kind
   if (op === ts.SyntaxKind.PlusToken)
     return joined(valueOf(tree, expr.left, depth), valueOf(tree, expr.right, depth))
+  if (op === ts.SyntaxKind.QuestionQuestionEqualsToken && !ts.isIdentifier(expr.left))
+    return valueOf(tree, expr.right, depth)
   const either = [
     ts.SyntaxKind.QuestionQuestionToken,
     ts.SyntaxKind.BarBarToken,

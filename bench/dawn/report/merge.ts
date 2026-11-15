@@ -42,6 +42,9 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
   return {
     name,
     measured: of[0].measured,
+    /** A still view, its captures held to one another, never to a reference: none for a run file
+     *  older than it. */
+    stand: of[0].stand ?? false,
     plays: of.length,
     gpuMs: gpu,
     spread: relative,
@@ -104,7 +107,14 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     refused: of.flatMap((segment) => segment.refused ?? []),
     /** The formats of the engine's temporal textures as the middle play's segment left them. */
     taaFormats: mid.taaFormats ?? {},
+    /** The quality, render scale and internal sizes the middle play's segment ran at as the page
+     *  resolved them (`resolvedRun`, `../runs/benchQuality.ts`). */
+    resolved: mid.resolved,
     sameImages,
+    /** What the middle play drew at the segment's end (`../ghost/census.ts`): a frame time is
+     *  never read without it. */
+    census: mid.census,
+    refusals: mid.refusals,
   }
 }
 

@@ -17,8 +17,8 @@ import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 /** The kit's device binding the ten storage buffers a fragment stage the collect asks, and WebGPU's sixteen sampled textures: the blends'
  *  group holds sixteen, the collect's depth would be a seventeenth (`grantsOit`). */
 const SIXTEEN = { ...BACKEND, limits: { ...BACKEND.limits, maxStorageBuffersPerShaderStage: 10 } }
-/** That device with what the engine asks of an adapter at the open (`WEBGPU_REQUIRED_LIMITS`, `session/engine/common.ts`): the sampled
- *  textures of the blends' widest fragment stage (`BLEND_SAMPLED_TEXTURES_ALL`), the collect's depth among them. */
+/** That device granting the sampled textures of the blends' widest fragment stage with every feature (`BLEND_SAMPLED_TEXTURES_ALL`),
+ *  the collect's depth among them: an adapter that offers them grants them all (`WEBGPU_REQUIRED_LIMITS`, `session/engine/common.ts`). */
 const GRANTS = {
   ...SIXTEEN,
   limits: { ...SIXTEEN.limits, maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL },

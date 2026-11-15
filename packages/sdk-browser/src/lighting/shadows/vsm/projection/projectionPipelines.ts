@@ -287,14 +287,10 @@ export const pipelinesFor = (device: GPUDevice, layout: VsmLayout) => projection
 export const tablesGroup = (res: VsmResources, p: Pipelines) =>
   vsmSpecGroup(p.device, p.vsmLayout, res, VSM_PROJECTION_VSM_SPECS, 'vsm.projection.vsm')
 
-/** The projection's pipelines for `layout`: the suns' and the local lights' of the mask's `format`,
- *  prepared by the prepare step (`prepareVsmPipelines`). */
-export const vsmProjectionPipeline = (device: GPUDevice, layout: VsmLayout, format: MaskFormat) => {
+/** The projection's pipelines for `layout` over the image's pixels: the suns' and the local lights'
+ *  of the mask's `format` — prepared by the prepare step (`prepareVsmPipelines`), asked with the
+ *  rest of a set's frame (`../frame/vsmPlan.ts`). */
+export const vsmProjectionStages = (device: GPUDevice, layout: VsmLayout, format: MaskFormat) => {
   const p = pipelinesFor(device, layout)
-  return {
-    prepare: () => {
-      const locals = localsPipeline(p, format)
-      return Promise.all([sunsPipeline(p).prepare(), locals.pipeline.prepare()])
-    },
-  }
+  return [sunsPipeline(p), localsPipeline(p, format).pipeline]
 }

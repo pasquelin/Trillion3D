@@ -3,8 +3,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { ndcToUv, uvToNdc } from '../../../../../math/src/wgsl/projection.ts'
 import { HALF_MAX } from '../../../../../math/src/constants.ts'
-import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
-import { DITHER_WGSL, quantizationError } from '../../taa/colorSpaceWgsl.ts'
+import { DITHER_INTO_FLOAT_WGSL, ditherIntoFloat } from '../../taa/colorSpaceWgsl.ts'
 import { CATMULL_ROM_TAPS_WGSL } from '../../taa/historyWgsl.ts'
 import { NEAREST_CORNER_WGSL } from '../../taa/nearestCornerWgsl.ts'
 import { VECTOR_CODEC_WGSL } from '../../taa/velocityWgsl.ts'
@@ -139,7 +138,8 @@ fn windowAt(at:vec2f,offset:vec2f,scale2:f32)->f32{
  *   toward 0.2 by the pixel's motion (40 pixels of it, the most), at least a share of its history's luma
  *   over its difference with the image's, and toward 1 where the circle differs from the history's
  *   (`temporal.w`) — each weighed by its luma, a bright sample weighing less —, the opacity snapped to 1
- *   within a half percent, the colour rounded stochastically into the history's half floats.
+ *   within a half percent, the colour rounded stochastically into the history's half floats and
+ *   handed to the store as one, so every device stores the same (`ditherIntoFloat`).
  * Written into the images the next image reads as its history and the gather reads as its setup.
  */
 export const dofTemporalShader = () =>
@@ -190,9 +190,9 @@ fn temporalSetup(@builtin(global_invocation_id) gid:vec3u){
  var rgb=original(blended.color);
  rgb=select(min(rgb,vec3f(${wgslF32(HALF_MAX)})),vec3f(0.0),!(rgb>vec3f(0.0)));
  let alpha=select(blended.color.a,1.0,blended.color.a>0.995);
- rgb=ditherFloat(rgb,frameRandom(h,view.counts.z).x,vec3f(${wgslF32(quantizationError(HDR_FORMAT))}));
+ rgb=${ditherIntoFloat('rgb', 'frameRandom(h,view.counts.z).x', COLOR_FORMAT)};
  textureStore(colorOut,h,vec4f(rgb,alpha));
  textureStore(cocOut,h,vec4f(select(0.0,blended.coc,blended.coc==blended.coc),0.0,0.0,0.0));
 }`,
-    [TEMPORAL_READS_WGSL, SAMPLE_WINDOW_WGSL, DITHER_WGSL, uvToNdc],
+    [TEMPORAL_READS_WGSL, SAMPLE_WINDOW_WGSL, DITHER_INTO_FLOAT_WGSL, uvToNdc],
   )

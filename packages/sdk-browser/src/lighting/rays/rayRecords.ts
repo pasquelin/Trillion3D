@@ -77,10 +77,19 @@ function writeRecord(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: nu
   t.dirty.mark(r)
 }
 
-/** Page `p` of `prim` in or out of the pool as the cache holds it, and the records whose
- *  readiness that moved. */
+/** Page `p` of `prim` read into its readiness: in or out of the pool as the cache holds it, and
+ *  given up for good or not as the clusters flag it (`refusedFlag`) — a root whose bytes never come
+ *  holds its sibling roots back no longer. */
+function readPage(rt: WebgpuPagesCore, prim: Primitive, p: number) {
+  const { clusters } = rt.layout,
+    page = prim.first + p
+  prim.readiness.refuse(p, clusters.refusedFlag(page) !== 0)
+  prim.readiness.set(p, clusters.offsetOf(page) >= 0)
+}
+
+/** Page `p` of `prim` read again, and the records whose readiness that moved. */
 function followPage(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: number) {
-  prim.readiness.set(p, rt.layout.clusters.offsetOf(prim.first + p) >= 0)
+  readPage(rt, prim, p)
   prim.readiness.settle((q) => writeRecord(rt, t, prim, q))
   writeRecord(rt, t, prim, p)
 }
@@ -106,8 +115,7 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
       sources: links.structure?.sources,
     }
     t.prims.set(base, prim)
-    for (let p = 0; p < prim.count; p++)
-      readiness.set(p, rt.layout.clusters.offsetOf(prim.first + p) >= 0)
+    for (let p = 0; p < prim.count; p++) readPage(rt, prim, p)
     readiness.settle()
     for (let p = 0; p < prim.count; p++) writeRecord(rt, t, prim, p)
   }
@@ -153,8 +161,9 @@ export function createRayRecords(rt: WebgpuPagesCore) {
       return true
     },
     /** Packed page `page` — its primitive page's least rank — took a slot, moved or left the pool,
-     *  as the residency log names it once per primitive (`../../geometry/residency/residencyFollow.ts`): its record,
-     *  shared by every placement, reads the slot again on the cache. */
+     *  as the residency log names it once per primitive (`../../geometry/residency/residencyFollow.ts`),
+     *  or was given up for good or taken back (`../../geometry/clusters/clusterResidency.ts`,
+     *  `onRefused`): its record, shared by every placement, reads the slot again on the cache. */
     moved(page: number) {
       const { tables } = t
       if (!tables) return

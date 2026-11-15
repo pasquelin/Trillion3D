@@ -22,15 +22,23 @@ export type ArrivalPlan = {
 const counters = { plans: 0, offThread: 0, planMs: 0 }
 /** Fallback: the same task, the same function, run on the main thread. */
 const inline = createPageIntegrationRunner()
-/** The addresses whose card the lane keeps, asked in the lane's order (`askedLast`): one it let go
- *  since is refused, and sent its card again. */
-let laneKnown = new Map<string, true>()
+/** The addresses whose card each lane keeps, asked in the lane's order (`askedLast`): one it let go
+ *  since is refused, and sent its card again. A lane made since — its idle hold let the last go
+ *  (`createWorkerLatch`), or a release — keeps none: its table is its own (`cardsOf`). */
+const laneKnown = new WeakMap<object, Map<string, true>>()
 /** The lane keeps cards of page ranks a compaction renumbered: its next request tells it to let
  *  go of them all (`forgetPageIntegrationCards`). */
 let laneForgets = false
 /** The integration lane, serving once its startup probe succeeded (`createWorkerLatch`): until
  *  it answered, and always if it does not, the plan is made on the main thread. */
 const lane = createWorkerLatch(createPageIntegrationLane, (made) => made.start())
+
+/** The addresses whose card `open` keeps (`laneKnown`): none at its first request. */
+function cardsOf(open: object) {
+  let cards = laneKnown.get(open)
+  if (!cards) laneKnown.set(open, (cards = new Map()))
+  return cards
+}
 
 const read = (answer: PageIntegrationAnswer, offThread: boolean): ArrivalPlan | undefined => {
   if (!answer.ok) return undefined
@@ -87,12 +95,14 @@ export function planArrival(
   specs: Int32Array | undefined,
 ): ArrivalPlan | undefined | Promise<ArrivalPlan | undefined> {
   const open = lane.open()
+  if (!open) return planArrivalHere(url, words, specs)
+  const cards = cardsOf(open)
   // Without a record, and without a record already known to the lane, there is nothing to
   // plan: the inline fallback says so at once rather than sending a message for a refusal.
-  if (!open || (!specs && !laneKnown.has(url))) return planArrivalHere(url, words, specs)
-  const send = !laneKnown.has(url)
+  if (!specs && !cards.has(url)) return planArrivalHere(url, words, specs)
+  const send = !cards.has(url)
   // Sent its card, or known: asked last, as the lane's runner marks it.
-  askedLast(laneKnown, url, true, PAGE_SPECS_KEPT)
+  askedLast(cards, url, true, PAGE_SPECS_KEPT)
   const forget = laneForgets
   laneForgets = false
   const sent = open.submit(
@@ -105,8 +115,8 @@ export function planArrival(
     // A vanished worker, or a worker without the record, loses nothing: the bytes stayed
     // with their owner, and the main thread can make the same plan.
     if (!answer.ok) {
-      if (!open.alive) laneKnown = new Map()
-      else laneKnown.delete(url)
+      if (!open.alive) laneKnown.delete(open)
+      else cards.delete(url)
       return planArrivalHere(url, words, specs)
     }
     return read(answer, true)
@@ -124,7 +134,7 @@ export function pageIntegrationStats() {
  *  the page ranks they name were renumbered (`../../placement/ranks/compactCatalogue.ts`), and each
  *  address is sent its card again at its next arrival. A compaction is rare: a card a request. */
 export function forgetPageIntegrationCards() {
-  laneKnown = new Map()
+  if (lane.held) laneKnown.delete(lane.held)
   laneForgets = true
   inline.forget()
 }
@@ -132,7 +142,6 @@ export function forgetPageIntegrationCards() {
 /** Closes the lane and resets the counters to their unmeasured state. */
 export function releasePageIntegration() {
   lane.release()
-  laneKnown = new Map()
   inline.forget()
   counters.plans = 0
   counters.offThread = 0

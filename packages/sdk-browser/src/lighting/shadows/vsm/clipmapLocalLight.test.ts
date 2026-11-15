@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_MAP_COARSE, VSM_MAP_COARSE_KEEPS_DYNAMIC, vsmLocalMipLevel } from './constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
+import { VsmMapIds } from './mapIds.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData, type VsmLocalLightInput } from './localLight.ts'
 import { PROJECTION, VIEW, mapsOf } from './clipmap.fixture.ts'
 
@@ -98,8 +99,9 @@ test('a movable light keeps its mobility when its cache entry is made again, and
       .projectionData.levelBias
   assert.equal(biasAt(0), 3, 'made: moving')
   assert.equal(biasAt(20), 0, 'at rest')
-  // Out of view long enough for its entry to go, then back: the light has not moved.
-  cache.entries.clear()
+  // Out of view long enough for its entry to go — a kept plan that claims none —, then back: the
+  // light has not moved.
+  cache.commitIds(new VsmMapIds())
   assert.equal(biasAt(21), 0, 'at rest still')
   // Gone from the scene, then added: a new light.
   cache.dropRemovedLights((id) => id === 'spot')

@@ -6,6 +6,15 @@ export const RESPONSIVE_FORMAT: GPUTextureFormat = 'r8unorm'
 /** Bytes per pixel of the target, as the frame's target cost counts them (`targets.ts`). */
 export const RESPONSIVE_BYTES = 1
 
+/** The motion the nearest layer over a pixel drew this image, two half floats in render pixels an
+ *  image, `y` down — a half float's step is a sixteenth of a pixel at 128 —, which the temporal pass
+ *  has the history of a pixel the layers' light holds follow (`followedVector`,
+ *  `../post/taa/reprojectHelpersWgsl.ts`). */
+export const LAYER_MOTION_FORMAT: GPUTextureFormat = 'rg16float'
+/** What a pixel over which no layer drew a motion holds: the largest half float, which no motion
+ *  of an image reaches. */
+export const NO_LAYER_MOTION = 65504
+
 /** The blend modes whose layers mark the responsiveness: translucent, additive and the one that
  *  multiplies the scene. */
 const MARKING_BLENDS: ReadonlySet<Blending | undefined> = new Set([

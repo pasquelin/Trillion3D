@@ -44,7 +44,7 @@
 //! kernel measures holds: a dropped one is doubtful and measured on the CPU, so the field is the
 //! CPU's whatever the device dropped, every run.
 use super::brick::{quantise, Brick, Frame, BRICK_VOXELS};
-use super::build::cell;
+use super::build::{cell, MipBricks, MipGrids};
 use super::grid::MipGrid;
 use super::scene::Scene;
 use crate::hlod::flatten::gpu::layout::FILLED;
@@ -121,13 +121,11 @@ fn touched(scene: &Scene, mips: &[MipGrid]) -> Vec<(usize, usize)> {
 
 /// Every brick of every mip, cell after cell: the `touched` ones from their measured `voxels`, the
 /// others clear.
-fn bricks(mips: &[MipGrid], touched: &[(usize, usize)], voxels: &[u8]) -> Vec<Vec<Brick>> {
-    let mut bricks: Vec<Vec<Brick>> = (mips.iter())
-        .map(|mip| {
-            let clear = Brick::clear(mip);
-            vec![clear; mip.cells()]
-        })
-        .collect();
+fn bricks(mips: &MipGrids, touched: &[(usize, usize)], voxels: &[u8]) -> MipBricks {
+    let mut bricks = mips.each_ref().map(|mip| {
+        let clear = Brick::clear(mip);
+        vec![clear; mip.cells()]
+    });
     for (&(mip, rank), measured) in touched.iter().zip(voxels.as_chunks::<BRICK_VOXELS>().0) {
         bricks[mip][rank] = Brick::of(measured.to_vec());
     }
@@ -185,10 +183,10 @@ fn remeasure(
 /// (see the module's text), or the compilation's refusal once `cancelled` is raised.
 pub(super) fn measure(
     scene: &Scene,
-    mips: &[MipGrid],
+    mips: &MipGrids,
     rays: &[[f64; 3]],
     cancelled: &AtomicBool,
-) -> crate::Result<(Vec<Vec<Brick>>, usize)> {
+) -> crate::Result<(MipBricks, usize)> {
     let touched = touched(scene, mips);
     if touched.is_empty() {
         return Ok((bricks(mips, &touched, &[]), 0));

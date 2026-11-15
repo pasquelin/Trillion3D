@@ -44,7 +44,9 @@ test('each history is a colour and its validity, stored together and counted', a
     'the updates store the colour and the validity, and the half-size image where the history is the display’s size',
   )
   temporal.resize(taaShape(8, 4), 8, 4, 2)
-  // First the 1×1 zero a frame without responsiveness reads and the 1×1 of no translucency, then the four frames of the history
+  // First the 1×1 zero a frame without responsiveness reads, the 1×1 of no translucency, and the
+  // 1×1 of no layer's motion and of no distortion a frame whose layers drew neither binds
+  // (`frameStandIns.ts`, `TaaView.layers` 0), then the four frames of the history
   // — at twice the display's size, a colour and its validity each: two for good, two rolling —
   // and the half-size image, the resolve's image at the display's size, then the analysis's targets —
   // the closest depth, the reprojection word, the velocity marks, the reprojected flicker history,
@@ -65,6 +67,8 @@ test('each history is a colour and its validity, stored together and counted', a
     [
       ['no responsiveness', 'r8unorm', 1, 1],
       ['Trillion3D no translucency', 'rgba16float', 1, 1],
+      ['no layer motion', 'rg16float', 1, 1],
+      ['no distortion', 'rgba16float', 1, 1],
       ...[0, 1, 2, 3].flatMap((frame) => [
         [`history ${frame}`, 'rgba16float', 16, 8],
         [`validity ${frame}`, 'rgba8unorm', 16, 8],
@@ -100,7 +104,8 @@ test('each history is a colour and its validity, stored together and counted', a
   // the core's formats), the half-size image, the resolved image (its colour), then the analysis at
   // 8 × 4: three
   // words of targets, the four measures, the scene colour (two words of half floats without the
-  // packed formats) and the LDR luma's byte, the anti-aliaser's four bytes, the field's two layers,
+  // packed formats, then the reprojection's word beside them) and the LDR luma's byte, the
+  // anti-aliaser's four bytes, the field's two layers,
   // the thin geometry history, the field's boundary and a perspective's occluder word; and on its
   // grid at 4 × 2, the rejection, the two flicker histories and a shading history of four half
   // floats for each of the four frames.
@@ -109,7 +114,7 @@ test('each history is a colour and its validity, stored together and counted', a
     4 * 16 * 8 * (8 + 4) +
       4 * 2 * 8 +
       8 * 4 * 8 +
-      8 * 4 * (3 * 4 + 4 * 4 + 8 + 1 + 4 + 2 * 4 + 4 + 4 + 4) +
+      8 * 4 * (3 * 4 + 4 * 4 + 12 + 1 + 4 + 2 * 4 + 4 + 4 + 4) +
       4 * 2 * (4 + 2 * 4 + 4 * 8),
   )
   temporal.dispose()

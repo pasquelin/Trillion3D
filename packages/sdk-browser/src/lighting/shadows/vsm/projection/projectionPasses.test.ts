@@ -29,9 +29,14 @@ const SUNS = vsmSunsProjectionWgsl(LAYOUT)
 const LOCALS = vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint')
 const LONE = wgslSource(vsmFragmentTraceWgsl(0, { view: 0, noise: 1 }, VSM_TRACE_KINDS_BOTH))
 
-test('the suns’ pass stores a layer a sun under the uniform sun count', () => {
+test('the suns’ pass stores a layer a sun under the uniform sun count, and its occluder’s distance past them', () => {
   const entry = functionsOf(SUNS, ['vsmProjectSuns'])
-  assert.equal(entry.match(/textureStore\(/g)?.length, 1)
+  // The share, and the occluder's distance in the layer the uniform's count of suns past it, where the mask holds one.
+  assert.equal(entry.match(/textureStore\(/g)?.length, 2)
+  assert.match(
+    entry,
+    /if\(vsmView\.sunCount\+k<textureNumLayers\(vsmSunMask\)\)\{\n {3}textureStore\(vsmSunMask,pixel\.pos,vsmView\.sunCount\+k,vec4f\(select\(-1\.0,r\.occluderDistance,r\.rayCount>0u&&r\.shadowFactor<1\.0\)\)\);/,
+  )
   assert.match(entry, /for\(var k=0u;k<vsmView\.sunCount;k\+\+\)\{/)
   // A lane out of the rect stores nothing (every store is under `pixel.inRect`), so it leaves once its pixel is read; a pixel in the rect that no sun shades still stores its 1.
   assert.match(entry, /let pixel=[^\n]*;\n if\(!pixel\.inRect\)\{return;\}/)

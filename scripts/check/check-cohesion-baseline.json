@@ -19,7 +19,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/reflectionOptions.ts::REFLECTION_RULES",
-    "lines": 376,
+    "lines": 382,
     "complexity": 1,
     "reason": "A table, one rule a reflection setting, in the order of the reference's settings: no logic to split, only entries."
   },
@@ -30,12 +30,6 @@
     "reason": "A table, one meaning a reflection setting, beside the rules it explains: no logic to split, only entries."
   },
   {
-    "function": "packages/sdk-core/src/scene/light/store.ts::layoutReaders",
-    "lines": 76,
-    "complexity": 1,
-    "reason": "A table, one reader a field of the light table (its arrays, its counters, its epochs, a slot's words through the table's own readers), each beside what it reads: no logic to split, only entries."
-  },
-  {
     "function": "packages/sdk-core/src/contracts/heterogeneousVolumeOptions.ts::HETEROGENEOUS_VOLUME_RULES",
     "lines": 479,
     "complexity": 1,
@@ -43,7 +37,7 @@
   },
   {
     "function": "packages/sdk-core/src/bounce/screenProbeOptions.ts::PLACEMENT_AND_OCCLUSION_RULES",
-    "lines": 435,
+    "lines": 444,
     "complexity": 1,
     "reason": "A table, one rule a screen probe placement and occlusion setting: no logic to split, only entries."
   },
@@ -73,7 +67,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::RAY_AND_RESOLUTION_RULES",
-    "lines": 252,
+    "lines": 254,
     "complexity": 1,
     "reason": "A table, one rule a shadow map ray and resolution setting: no logic to split, only entries."
   },
@@ -85,7 +79,7 @@
   },
   {
     "function": "packages/sdk-core/src/bounce/screenProbeOptions.ts::TRACE_AND_CACHE_RULES",
-    "lines": 187,
+    "lines": 181,
     "complexity": 1,
     "reason": "A table, one rule a screen probe trace and cache setting: no logic to split, only entries."
   },
@@ -214,6 +208,12 @@
     "lines": 100,
     "complexity": 1,
     "reason": "A table, one meaning a screen probe filter setting, beside the rules it explains: no logic to split, only entries."
+  },
+  {
+    "function": "packages/sdk-core/src/llm/screenProbeMeanings.ts::FILTER_MEANINGS_REST",
+    "lines": 61,
+    "complexity": 1,
+    "reason": "A table, one meaning a screen probe filter setting past those of `FILTER_MEANINGS`, beside the rules it explains: no logic to split, only entries."
   },
   {
     "function": "packages/sdk-core/src/modules/sky/skyLight.ts::SKY_LIGHT_RULES",
@@ -385,8 +385,8 @@
   },
   {
     "function": "packages/sdk-browser/src/lighting/shadows/vsm/render/renderCandidatesWgsl.ts::vsmRenderCastersWgsl",
-    "lines": 212,
+    "lines": 215,
     "complexity": 4,
-    "reason": "A shader assembled in one piece: the shadow maps' casters' candidates in one block text (the records it binds, a caster's object, instance and edge, and `vsmRenderCaster`, which judges a page), its functions sharing the bindings it declares; a session that draws copies changes one expression of it, the copy's centre a block of its own, and a piece apart would only cut one program's text in two."
+    "reason": "A shader assembled in one piece: the shadow maps' casters' candidates in one block text (the records it binds, a caster's object, instance and edge, and `vsmRenderCaster`, which judges a page and keeps a skin's cluster's tight box beside it), its functions sharing the bindings it declares; a session that draws copies changes one expression of it, the copy's centre a block of its own as a skin's tight box is (`vsmTightBox`, its test the one line `tightText` writes), and a piece apart would only cut one program's text in two."
   }
 ]

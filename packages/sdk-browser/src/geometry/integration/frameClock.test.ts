@@ -3,7 +3,7 @@
 // than those first pieces.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createFrameBudget } from './frameBudget.ts'
+import { createFrameBudget, createFrameGate, sessionFrameBudget } from './frameBudget.ts'
 
 /** A stage on `clock` that spends pieces of `cost` ms while admitted; returns the pieces it ran. */
 function runStage(
@@ -94,4 +94,52 @@ test("a stage's own ceiling stops it before the frame's share, and the next stag
   clock.stage()
   assert.equal(capped(), 6, 'no ceiling: the 3 ms the share has left')
   assert.equal(clock.stageMs(), 3)
+})
+
+test('a session on a fixed time step admits every piece that arrived, whatever the wall clock; on the wall clock, its share', (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  /** The pieces of 5 ms each one frame's stages run, the wall clock moving with them. */
+  const frame = (clock: ReturnType<typeof sessionFrameBudget>) => {
+    clock.open()
+    let pieces = 0
+    for (const ceiling of [Infinity, 1]) {
+      clock.stage(ceiling)
+      for (let k = 0; k < 10 && clock.admits(); k++, pieces++) {
+        now += 5
+        clock.spend()
+      }
+      clock.pause()
+    }
+    return pieces
+  }
+  assert.equal(frame(sessionFrameBudget(1000 / 120)), 20, 'all of them, at any speed')
+  assert.equal(frame(sessionFrameBudget(undefined)), 2, "each stage's first alone, past the share")
+})
+
+test("a standing session's frame gate counts a wait as a frame at once; a visible page's waits on its frames or the wall clock (#1598)", async (t) => {
+  // A visible page: its frames come, and a wait none ends lasts the wall clock's 100 ms.
+  const page = globalThis as { document?: unknown; requestAnimationFrame?: unknown }
+  const { document, requestAnimationFrame } = page
+  page.document = { visibilityState: 'visible' }
+  page.requestAnimationFrame = () => 0
+  t.after(() => Object.assign(page, { document, requestAnimationFrame }))
+  const turns = async (count: number) => {
+    for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
+  }
+  const standing = createFrameGate(true)
+  let ended = false
+  void standing.next().then(() => (ended = true))
+  await turns(1)
+  assert.equal(ended, true, 'what arrived is taken before the next frame')
+  assert.equal(standing.count, 1, 'the wait was a frame')
+  const paced = createFrameGate()
+  ended = false
+  void paced.next().then(() => (ended = true))
+  await turns(8)
+  assert.equal(ended, false, 'a page waits for its next frame')
+  paced.frame()
+  await turns(1)
+  assert.equal(ended, true)
+  assert.equal(paced.count, 1)
 })

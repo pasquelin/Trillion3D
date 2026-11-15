@@ -168,8 +168,9 @@ async function settleFlushed(
   // a coarse level will change when its tile arrives. `render` only admits a byte budget per
   // image; the barrier converges the rest here, outside the measured loop, then drains the shadow
   // maps, and starts again as long as a drain redrew something (`settlePose`): a drained pose is
-  // a pose served as well as the pool can give, whose shadow describes the image.
-  await settlePose(rt, gpuDevice, pictured)
+  // a pose served as well as the pool can give, whose shadow describes the image. Its images are
+  // the view as it stands (`redraw`).
+  await settlePose(rt, gpuDevice, pictured, redraw)
   await services.bootstrapState.ensure()
   await services.residency.pending
   if (run.coverageBudgetEvent) {
@@ -187,7 +188,9 @@ async function settleFlushed(
 export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?: boolean } = {}) {
   const { run, gpu, capture } = rt,
     gpuDevice = gpu.device
-  // A frame holding its submit for its last image's slot is sent: the wait is for its work too.
+  // A frame holding its submit for its last image's slot is sent: the wait is for its work too —
+  // not for that image, drawn aside for its own slot (`../loop/slot.ts` `releaseHeld`), never put
+  // on the canvas at once, a refresh early.
   releaseHeld(rt)
   // The held-image witness is NOT removed by default: a host that drains every image would then
   // never have a held image. Every drain that actually changes the image announces it itself — a

@@ -82,37 +82,33 @@ export const translucentLitKey = (
   contactless: !contact,
 })
 
-/** The blend module; its light loop without the shadow or the rectangle code `key` leaves out
- *  (`declaredLightingWgsl`), the program of a scene that holds none (`pipelines.ts`). Without
- *  `lobeless`, a scene whose blend carries an anisotropic or clear-coat lobe: its fragment sets
- *  them (`physicalWgsl.ts`), its lights, environment, bounce and reflection go through them, a
- *  fragment
- *  without them summing the very same terms (`../lighting/direct/lobesWgsl.ts`). With `volume`, the
- *  module of a scene that holds a surface lit from the translucency lighting volume
- *  (`translucencyLighting`): its fragments read the volume where their material says, the plain
- *  module holding none of that code. */
-const blendProgram = (
-  key: Partial<ContractKey>,
-  clipping?: Clipping,
-  programs: readonly SurfaceProgram[] = [],
-  reads: VertexReads = NO_VERTEX_READS,
-  localFog = true,
-  offsets: WpoSet = NO_WPO,
-  translucentShadow: TranslucentShadow = TRANSLUCENT_SHADOW_DEFAULT,
-  volume = false,
-  sampledFront = false,
-  rectPictures = false,
-  reflectScene?: LightAtlasFormat,
-  oit = false,
-  objectShadow?: ObjectShadowAtlasRead,
-  waterExcludes = false,
-) => {
+/** What varies a blend module beside its key (`blendProgram`), as `blendShader` reads it. */
+interface BlendVariant {
+  clipping?: Clipping
+  programs: readonly SurfaceProgram[]
+  reads: VertexReads
+  localFog: boolean
+  offsets: WpoSet
+  translucentShadow: TranslucentShadow
+  volume: boolean
+  sampledFront: boolean
+  rectPictures: boolean
+  reflectScene?: LightAtlasFormat
+  oit: boolean
+  objectShadow?: ObjectShadowAtlasRead
+  waterExcludes: boolean
+}
+
+/** The options of a blend module's stages (`stageOptions`), with what its variant adds to their
+ *  shade; and the text that reads its object's shadow (`self`), none unless it does. */
+function blendStageOptions(key: Partial<ContractKey>, variant: BlendVariant) {
+  const { programs, reads, translucentShadow, volume, objectShadow } = variant
   const plain = stageOptions(
     key,
     programs,
     reads,
     asksOfItsOwn(translucentShadow.materials ?? NO_TRANSLUCENT_MATERIAL_SHADOW),
-    sampledFront,
+    variant.sampledFront,
   )
   // A program that reads its object's shadow takes the record's lane in its vertex stage's extras and the shadowed volume read.
   const self =
@@ -121,14 +117,17 @@ const blendProgram = (
       : undefined
   const withSelf = self ? { ...plain, shade: self.shade } : plain
   // The variant for a world that holds a water exclusion volume: the vertex stage hands the fragment the item's rank in a lane of its extras.
-  const withWater = waterExcludes
+  const withWater = variant.waterExcludes
     ? { ...withSelf, shade: withWaterBody(withSelf.shade, reads, !!self) }
     : withSelf
   // The program that sorts its layers per pixel takes the order of each primitive in a word of its own (`withOitOrder`).
-  const options = oit ? { ...withWater, shade: withOitOrder(withWater.shade) } : withWater
-  const gi = translucentGiWgsl(BLEND_BINDINGS.translucencyGi, BLEND_BINDINGS.translucencyGiSampler)
-  const graphs = programs.length ? blendGraphs(programs, stageLobes(options)) : undefined
-  const bindings = {
+  const options = variant.oit ? { ...withWater, shade: withOitOrder(withWater.shade) } : withWater
+  return { options, self }
+}
+
+/** The bindings a blend module's light loop reads (`declaredLightingWgsl`). */
+function blendBindings({ reads, localFog, rectPictures, objectShadow }: BlendVariant) {
+  return {
     vsm: BLEND_VSM_BINDINGS,
     trace: BLEND_TRACE_BINDINGS,
     fog: { ...BLEND_FOG_BINDINGS, localFog },
@@ -141,27 +140,62 @@ const blendProgram = (
     // The clouds' shade, read per vertex (`blendVertexWgsl`), where the program reads the clouds.
     ...(reads.clouds && { cloudShadow: BLEND_CLOUD_SHADE_BINDINGS }),
   }
-  // The labels of the options that vary the program, from one list.
-  const variantLabels = (
+}
+
+/** The labels of the options that vary a blend module, from one list; `self`, it reads its
+ *  object's shadow. */
+function blendVariantLabels(variant: BlendVariant, self: boolean) {
+  const { volume, sampledFront, rectPictures, reflectScene, oit, objectShadow } = variant
+  return (
     [
       [volume, ', translucency volume'],
       [sampledFront, ', sampled front light'],
       [rectPictures, ', rectangle pictures'],
       [!!reflectScene, `, scene reflection ${reflectScene}`],
       [oit, ', sorted pixels'],
-      [!!self, `, object shadow ${objectShadow}`],
+      [self, `, object shadow ${objectShadow}`],
       [foldsProfiles(objectShadow) && !self, ', folded profiles'],
       [oit && foldsDepth(objectShadow), ', folded sorted depth'],
-      [waterExcludes, ', water exclusion lane'],
+      [variant.waterExcludes, ', water exclusion lane'],
     ] as const
   )
     .filter(([on]) => on)
     .map(([, text]) => text)
     .join('')
+}
+
+/** The translucency lighting volume's read, through the object's shadow where the module reads it
+ *  (`self`). */
+const blendVolumeReadWgsl = (self: ReturnType<typeof selfShadowText> | undefined) =>
+  self
+    ? translucencyVolumeSelfReadWgsl(
+        BLEND_BINDINGS.translucencyVolume,
+        'translucencyGiSampler',
+        self.fragment,
+      )
+    : translucencyVolumeReadWgsl(BLEND_BINDINGS.translucencyVolume, 'translucencyGiSampler')
+
+/** The blend module; its light loop without the shadow or the rectangle code `key` leaves out
+ *  (`declaredLightingWgsl`), the program of a scene that holds none (`pipelines.ts`). Without
+ *  `lobeless`, a scene whose blend carries an anisotropic or clear-coat lobe: its fragment sets
+ *  them (`physicalWgsl.ts`), its lights, environment, bounce and reflection go through them, a
+ *  fragment
+ *  without them summing the very same terms (`../lighting/direct/lobesWgsl.ts`). With `volume`, the
+ *  module of a scene that holds a surface lit from the translucency lighting volume
+ *  (`translucencyLighting`): its fragments read the volume where their material says, the plain
+ *  module holding none of that code. */
+const blendProgram = (key: Partial<ContractKey>, variant: BlendVariant) => {
+  const { clipping, programs, localFog, offsets, translucentShadow, volume, oit } = variant
+  const { options, self } = blendStageOptions(key, variant)
+  const gi = translucentGiWgsl(BLEND_BINDINGS.translucencyGi, BLEND_BINDINGS.translucencyGiSampler)
+  const graphs = programs.length ? blendGraphs(programs, stageLobes(options)) : undefined
+  const bindings = blendBindings(variant)
+  const variantLabels = blendVariantLabels(variant, !!self)
   return wgslBlock(
     `blendProgram(${variantLabel(key)}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${localFog ? '' : ', no local fog volumes'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
     [
-      blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets, !!graphs),
+      // The layers' motion pass's vertex stage too, in a program that does not sort its layers per pixel.
+      blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets, !!graphs, !oit),
       STANDARD_LIGHTING_WGSL,
       BLEND_LIGHT_STRENGTH_WGSL,
       declaredLightingWgsl(bindings, key, translucentShadow),
@@ -172,30 +206,17 @@ const blendProgram = (
         stageLobes(options),
         BLEND_BINDINGS.frontTraced,
         gi,
-        reflectScene,
+        variant.reflectScene,
       ),
       reflectionLightViewWgsl(REFLECTION_GROUP),
       ...(stageLobes(options) ? [BLEND_PHYSICAL_WGSL] : []),
-      ...(volume
-        ? [
-            self
-              ? translucencyVolumeSelfReadWgsl(
-                  BLEND_BINDINGS.translucencyVolume,
-                  'translucencyGiSampler',
-                  self.fragment,
-                )
-              : translucencyVolumeReadWgsl(
-                  BLEND_BINDINGS.translucencyVolume,
-                  'translucencyGiSampler',
-                ),
-          ]
-        : []),
+      ...(volume ? [blendVolumeReadWgsl(self)] : []),
       blendFragmentWgsl({
         ...options,
         volume,
         oit,
         selfShadow: !!self,
-        foldedDepth: foldsDepth(objectShadow),
+        foldedDepth: foldsDepth(variant.objectShadow),
       }),
       BLEND_MAPS_WGSL,
     ],
@@ -209,6 +230,38 @@ struct BlendOut{@location(0) color:vec4f,@location(1) request:u32,@location(2) t
 
 /** The dual blend enabled (`fsTransmitDual`, `./transmission/transmitWgsl.ts`). */
 const DUAL_SOURCE_WGSL = wgslBlock('DUAL_SOURCE_WGSL', [], 'enable dual_source_blending;')
+
+/** What a pass adds to the blend module and what varies it (`blendShader`). */
+interface BlendShaderOptions {
+  stage?: WgslDecl
+  diagnostic?: WgslDecl
+  dual?: boolean
+  clipping?: Clipping
+  graphs?: readonly SurfaceProgram[]
+  /** What its vertex stage reads: the clouds' shade and image, and the fog of the surfaces whose fog is per vertex (`VertexReads`). */
+  reads?: VertexReads
+  localFog?: boolean
+  /** The offsets the module's vertex stage moves vertices by (`blendWpo`). */
+  offsets?: WpoSet
+  /** How its fragments read a light's shadow (`TranslucentShadow`). */
+  translucentShadow?: TranslucentShadow
+  /** What its scene decides of its lights (`TranslucentScene`, `translucentLitKey`). */
+  scene?: TranslucentScene
+  /** Whether it reads the translucency lighting volume (`translucencyVolumeOf`). */
+  translucencyVolume?: boolean
+  /** Whether it reads the rectangle lights' pictures (`grantsRectPictures`); else a rectangle is plain. */
+  rectPictures?: boolean
+  /** The format the radiance cache's final maps are read in where the forward fragments reflect the scene (`grantsTranslucentReflection`); else they reflect the environment. */
+  reflectScene?: LightAtlasFormat
+  /** Whether it holds the stage that collects the layers a pixel sorts (`./oit/oitWgsl.ts`), the project switch `oitSortedPixels` on a device that grants it. */
+  oit?: boolean
+  /** How it reads its object's shadow in the volume read (`objectShadowAtlasRead`), none by default: the program holds none of that code (`selfShadowText`). */
+  objectShadow?: ObjectShadowAtlasRead
+  /** The single-layer water's stage (`./water/waterStageWgsl.ts`), of a scene that holds some. */
+  water?: WgslDecl
+  /** Whether the world holds a water exclusion volume (`waterExclusionVolumes`): the vertex stage carries the item's rank for the water's cut (`withWaterBody`); `water` is then the variant. */
+  waterExcludes?: boolean
+}
 
 /** The blend module's text (`blendProgram`), with what a pass adds to it: the transmissive stages
  *  (`stage`, `./transmission/transmitWgsl.ts`), the dual blend enabled for them where the device
@@ -250,54 +303,24 @@ export const blendShader = (
     objectShadow,
     water,
     waterExcludes = false,
-  }: {
-    stage?: WgslDecl
-    diagnostic?: WgslDecl
-    dual?: boolean
-    clipping?: Clipping
-    graphs?: readonly SurfaceProgram[]
-    /** What its vertex stage reads: the clouds' shade and image, and the fog of the surfaces whose fog is per vertex (`VertexReads`). */
-    reads?: VertexReads
-    localFog?: boolean
-    /** The offsets the module's vertex stage moves vertices by (`blendWpo`). */
-    offsets?: WpoSet
-    /** How its fragments read a light's shadow (`TranslucentShadow`). */
-    translucentShadow?: TranslucentShadow
-    /** What its scene decides of its lights (`TranslucentScene`, `translucentLitKey`). */
-    scene?: TranslucentScene
-    /** Whether it reads the translucency lighting volume (`translucencyVolumeOf`). */
-    translucencyVolume?: boolean
-    /** Whether it reads the rectangle lights' pictures (`grantsRectPictures`); else a rectangle is plain. */
-    rectPictures?: boolean
-    /** The format the radiance cache's final maps are read in where the forward fragments reflect the scene (`grantsTranslucentReflection`); else they reflect the environment. */
-    reflectScene?: LightAtlasFormat
-    /** Whether it holds the stage that collects the layers a pixel sorts (`./oit/oitWgsl.ts`), the project switch `oitSortedPixels` on a device that grants it. */
-    oit?: boolean
-    /** How it reads its object's shadow in the volume read (`objectShadowAtlasRead`), none by default: the program holds none of that code (`selfShadowText`). */
-    objectShadow?: ObjectShadowAtlasRead
-    /** The single-layer water's stage (`./water/waterStageWgsl.ts`), of a scene that holds some. */
-    water?: WgslDecl
-    /** Whether the world holds a water exclusion volume (`waterExclusionVolumes`): the vertex stage carries the item's rank for the water's cut (`withWaterBody`); `water` is then the variant. */
-    waterExcludes?: boolean
-  } = {},
+  }: BlendShaderOptions = {},
 ) => {
   const code = wgslModule(
-    blendProgram(
-      translucentLitKey(key, scene),
+    blendProgram(translucentLitKey(key, scene), {
       clipping,
-      graphs,
+      programs: graphs ?? [],
       reads,
       localFog,
       offsets,
       translucentShadow,
-      translucencyVolume,
-      !!scene.sampledFront,
+      volume: translucencyVolume,
+      sampledFront: !!scene.sampledFront,
       rectPictures,
       reflectScene,
       oit,
       objectShadow,
       waterExcludes,
-    ),
+    }),
     ...(dual ? [DUAL_SOURCE_WGSL] : []),
     ...clipDirective(clipping),
     ...(stage ? [stage] : []),

@@ -2,6 +2,7 @@ import type { PageRec } from '../../selection/types.ts'
 import { createDenseKeySet } from '../../cut/adoption/denseKeys.ts'
 import { pageAddress } from './pageSlots.ts'
 import { createPageUnits } from '../../residency/pageUnits.ts'
+import { createGivenIds } from '../../residency/givenIds.ts'
 
 /** Addresses a trace sample names, at most, whatever the size of the described set. */
 const TRACE_SAMPLE = 16
@@ -11,32 +12,91 @@ type PageList = ArrayLike<PageRec | undefined>
 /** The pages a session tracks (`createWebgpuPageTracking`). */
 export type WebgpuPageTracking = ReturnType<typeof createWebgpuPageTracking>
 
+/** What a compaction of the catalogue tells the tracking (`giveBack`): the addresses a record still
+ *  names — the one that stays of each, a record let go for good where none does —, and whether the
+ *  residency holds nothing of a key at its address, nor of its streaming page; `gone`, told each
+ *  streaming page given back. */
+export type GiveBack = {
+  named: ReadonlyMap<string, PageRec>
+  idle: (key: number, address: string) => boolean
+  gone: (unit: number) => void
+}
+
+/** The catalogue's keys: an address's (`pageCatalogIds`), its address (`pageCatalog`, `''` for a
+ *  key given back), its streaming page (`units`), the keys given back, and the addresses numbered in
+ *  all. */
+type Keys = {
+  pageCatalog: string[]
+  pageCatalogIds: Map<string, number>
+  units: ReturnType<typeof createPageUnits>
+  given: ReturnType<typeof createGivenIds>
+  filed: number
+}
+
+/** Numbers the addresses of `pages` `k` does not hold yet — a key given back first, else behind
+ *  those it holds —, each filed in its streaming page: the open's records, then the records of a
+ *  source added to the session (`addPlacements`). */
+function appendKeys(k: Keys, pages: readonly PageRec[]) {
+  const { pageCatalog, pageCatalogIds } = k
+  for (const page of pages) {
+    const address = pageAddress(page)
+    let key = pageCatalogIds.get(address)
+    if (key === undefined) {
+      key = k.given.take(pageCatalog.length)
+      pageCatalog[key] = address
+      pageCatalogIds.set(address, key)
+      k.units.file(key, page)
+      k.filed++
+    }
+    page.keyIndex = key
+  }
+}
+
+/**
+ * The catalogue at a compaction (`../../../placement/ranks/compactKeys.ts`), once it left the
+ * records let go for good: each key whose address no record names any more and the residency holds
+ * nothing of (`GiveBack.idle`, else it stays till a later compaction) leaves its streaming page and
+ * gives its number back, and a streaming page none of whose keys stays gives its own; a key that
+ * stays whose record was let go is filed under the one that stays (`PageUnits.keep`). The keys given
+ * back at the end of the catalogue are dropped. O(keys), once a compaction.
+ */
+function giveBackKeys(k: Keys, o: GiveBack) {
+  const { pageCatalog, pageCatalogIds, units } = k
+  const leaves = (key: number) => !o.named.has(pageCatalog[key]) && o.idle(key, pageCatalog[key])
+  const kept = (key: number, page: PageRec) =>
+    leaves(key) ? undefined : page.left ? (o.named.get(pageCatalog[key]) ?? page) : page
+  const gone: number[] = []
+  for (let unit = 0; unit < units.count; unit++) {
+    const keys = units.keys(unit)
+    if (!keys.length) continue
+    for (const key of keys) if (leaves(key)) gone.push(key)
+    if (!units.keep(unit, kept)) o.gone(unit)
+  }
+  for (const key of gone) {
+    pageCatalogIds.delete(pageCatalog[key])
+    pageCatalog[key] = ''
+  }
+  pageCatalog.length = k.given.give(gone, pageCatalog.length)
+  units.fit(pageCatalog.length)
+}
+
 /** Stable numeric page keys keep the hot residency path out of string hash tables. The catalogue
  *  is the list of pool ADDRESSES (`pageAddress`), which is what the cache holds and pins; each
  *  address belongs to one STREAMING PAGE, the unit the residency streams (`units`,
- *  `../../residency/pageUnits.ts`). */
+ *  `../../residency/pageUnits.ts`). An address keeps its key for as long as a record names it: a
+ *  compaction of the catalogue gives back the others (`giveBack`), taken again by the next
+ *  addresses. */
 export function createWebgpuPageTracking(allPages: PageRec[]) {
-  const pageCatalog: string[] = []
-  const pageCatalogIds = new Map<string, number>()
-  const units = createPageUnits()
-  const pageRefs = (urls: string[]) => urls.map((url) => pageCatalogIds.get(url) ?? url)
-  /** Numbers the addresses of `pages` the catalogue does not hold yet, behind those it holds — each
-   *  filed in its streaming page —: the open's records, then the records of a source added to the
-   *  session (`addPlacements`). */
-  const append = (pages: readonly PageRec[]) => {
-    for (const page of pages) {
-      const address = pageAddress(page)
-      let key = pageCatalogIds.get(address)
-      if (key === undefined) {
-        key = pageCatalog.length
-        pageCatalog.push(address)
-        pageCatalogIds.set(address, key)
-        units.file(key, page)
-      }
-      page.keyIndex = key
-    }
+  const k: Keys = {
+    pageCatalog: [],
+    pageCatalogIds: new Map(),
+    units: createPageUnits(),
+    given: createGivenIds(),
+    filed: 0,
   }
-  append(allPages)
+  const { pageCatalog, pageCatalogIds, units } = k
+  const pageRefs = (urls: string[]) => urls.map((url) => pageCatalogIds.get(url) ?? url)
+  appendKeys(k, allPages)
   const keyOf = (rec: PageRec) => {
     const key = rec.keyIndex ?? pageCatalogIds.get(pageAddress(rec))
     if (key === undefined) throw new Error(`RESIDENCY_KEY_UNKNOWN: ${pageAddress(rec)}`)
@@ -58,11 +118,16 @@ export function createWebgpuPageTracking(allPages: PageRec[]) {
     pageCatalog,
     pageCatalogIds,
     pageRefs,
-    append,
+    append: (pages: readonly PageRec[]) => appendKeys(k, pages),
+    giveBack: (o: GiveBack) => giveBackKeys(k, o),
     /** The streaming page of each key, and each streaming page's keys and records. */
     units,
     get keyCount() {
       return Math.max(1, pageCatalog.length)
+    },
+    /** The addresses numbered in all: moved by each key filed, a key given back taken again too. */
+    get filed() {
+      return k.filed
     },
     keyOf,
     wanted,

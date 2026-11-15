@@ -17,7 +17,7 @@ const GRANTS = {
   limits: {
     ...BACKEND.limits,
     maxStorageBuffersPerShaderStage: 10,
-    // The sampled textures the engine asks of an adapter, the collect's depth among them (`grantsOit`).
+    // The blends' sampled textures with every feature, the collect's depth among them (`grantsOit`).
     maxSampledTexturesPerShaderStage: BLEND_SAMPLED_TEXTURES_ALL,
   },
 }

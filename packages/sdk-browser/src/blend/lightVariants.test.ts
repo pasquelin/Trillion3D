@@ -244,6 +244,14 @@ test('a fragment of the clouds’ shade takes the shade its vertices gave it, fr
     entries.every(([, take]) => take),
     'each entry takes the shade first',
   )
+  // The layers' motion entries take their pass's interpolants (`VSMoved`), which hold no extra: no
+  // light is read for a coverage, no shade taken.
+  const moved = [...read.matchAll(/@fragment fn (\w+)\(in:VSMoved\b[^{]*\{([^\n]*)/g)]
+  assert.deepEqual(
+    moved.map(([, name]) => name),
+    ['fsBlendMoved', 'fsTransmitMoved'],
+  )
+  assert.ok(moved.every(([, , body]) => !body.includes('cloudShadeVertex')))
   // The barycentrics are read as they were: no function between them and the stage.
   assert.equal(plain.match(/\bin\.bary\b/g)!.length, read.match(/\bin\.bary\b/g)!.length)
   assert.ok(!read.includes('blendBary'))

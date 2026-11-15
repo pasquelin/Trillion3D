@@ -21,6 +21,7 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { AlphaChange, SurfaceAssignment } from '../engineSceneUpdates.ts'
 import { webgpuMaterialClassRefusal } from '../../frame/io/refreshMaterials.ts'
+import { VIS_TRIANGLE_MASK } from '../../visibility/visWords.ts'
 
 test('a move into a blend pass the session was refused is refused by name, nothing written', async () => {
   const surface = surfaceOf()
@@ -60,18 +61,28 @@ test('a move the catalogue refuses as its source joins again keeps the old class
   const surface = surfaceOf()
   const { rt, events } = await movingSession([rowSource(surface)])
   const before = census(rt)
-  // A page wider than the draw batches, from now on: what the join of its new records meets.
-  const { maxCorners } = rt.setup
-  rt.setup.maxCorners = 0
+  // A page wider than a visibility identifier addresses, from now on: what the join of its new
+  // records meets, the records collected from it again.
+  const [page] = rt.context.metadata.primitives.find((drawn) => drawn.mesh === 7)!.pages as {
+    count: number
+  }[]
+  const { count } = page,
+    most = 3 * (VIS_TRIANGLE_MASK + 1),
+    wide = most + 3
+  page.count = wide
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'taken before any join')
   for (let turn = 0; turn < 50 && pendingClassMoves(rt)?.size; turn++)
     await new Promise((resolve) => setTimeout(resolve, 0))
-  rt.setup.maxCorners = maxCorners
+  page.count = count
   await imagesUntil(rt, () => still(rt))
   assert.deepEqual(census(rt), before, 'the opaque generation drawn, nothing joined')
   const said = events.filter((event) => event.phase === 'material-class-move')
   assert.equal(said.length, 1, 'said once, by name')
-  assert.equal(said[0].context.reason, 'a page wider than the draw batches')
+  assert.equal(
+    said[0].context.reason,
+    `a page wider than a visibility identifier addresses (held: ${wide} corners, ${most} at most)`,
+    'the page named, its corners against what an identifier addresses',
+  )
 })
 
 test('a move whose items the transparent pass does not take keeps the old class, said once and asked no more', async () => {

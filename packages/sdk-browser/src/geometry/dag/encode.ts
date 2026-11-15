@@ -1,6 +1,7 @@
 import type { DagResources } from './resources.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { DAG_ARGS } from './shader/armWgsl.ts'
+import { LEVEL_LANES } from './shader/levelWgsl.ts'
 import { DAG_SELECTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OCCLUSION_GROUP } from './shader/occlusionWgsl.ts'
 import type { CutPyramid } from './occlusion.ts'
@@ -88,7 +89,8 @@ function encodeMain(
   // which would not always bound it: `dagPrepare` puts one entry per primitive, missing root
   // included — pass 0 reads it there and rejects it —, where stage zero only counts roots that
   // exist. A primitive whose caller supplies an empty hierarchy would make the two diverge.
-  flat(pass, levelPipelines[0], width, levelEntries(resources))
+  // `LEVEL_LANES` threads an entry (`shader/levelWgsl.ts`), as the deeper levels' groups are opened.
+  flat(pass, levelPipelines[0], width, levelEntries(resources) * LEVEL_LANES)
   // Each following level reads only the nodes the previous one kept, behind them in the descent
   // array, counted on the next of the three slots — the one a level earlier cleared. Every level
   // past pass 0 is dispatched on what the level before it deposited, its slot's groups armed in the

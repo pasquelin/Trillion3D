@@ -60,7 +60,7 @@ export const clipDirective = (clipping?: Clipping) =>
   clipping === 'distance' ? [CLIP_DISTANCES_WGSL] : []
 
 /** The name a member's text declares: the word before its colon. */
-const nameOf = (member: string) => /(\w+)\s*:/.exec(member)![1]
+export const memberName = (member: string) => /(\w+)\s*:/.exec(member)![1]
 
 /**
  * The output struct of a vertex stage on a device with the feature: the `members` of the struct
@@ -69,7 +69,7 @@ const nameOf = (member: string) => /(\w+)\s*:/.exec(member)![1]
  */
 export function clippedStructText(name: string, members: readonly string[]) {
   const clipped = `${name}Clipped`,
-    copies = members.map((member) => `c.${nameOf(member)}=o.${nameOf(member)};`).join('')
+    copies = members.map((member) => `c.${memberName(member)}=o.${memberName(member)};`).join('')
   return `struct ${clipped}{${members.join(',')},@builtin(clip_distances) clipDistances:array<f32,1>,}
 fn ${name}WithClip(o:${name},d:f32)->${clipped}{var c:${clipped};${copies}c.clipDistances[0]=d;return c;}`
 }

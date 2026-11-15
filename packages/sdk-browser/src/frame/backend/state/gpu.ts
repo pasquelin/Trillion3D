@@ -9,6 +9,7 @@ import type { ComposedImage } from '../../../lighting/deferred/program.ts'
 import type { OverlayFrame } from '../../../post/effects/webgpuKinds.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
 import type { Responsive } from '../../../blend/responsive.ts'
+import type { LayerMotionTarget } from '../../../blend/layerMotionHeld.ts'
 import type { DisplayFilter } from '../../../blend/display/displayFilter.ts'
 import type { TranslucencyTargets } from '../../../blend/translucency.ts'
 import type { TemporalAntialiasing } from '../../../post/taa/temporalAntialiasing.ts'
@@ -133,6 +134,9 @@ export interface WebgpuGpuState {
   /** The responsiveness the blends write for the temporal analysis
    *  (`../../prepare/responsiveTarget.ts`). */
   responsive: Responsive | undefined
+  /** The layers' motion target, where the plan of the frame's targets counts it
+   *  (`../../../blend/layerMotionHeld.ts`, `programsMoved`). */
+  layerMotion: LayerMotionTarget | undefined
   /** The display filter, made by the first image whose blends filter and kept while the plan
    *  holds such a blend (`../../../blend/display/displayFilter.ts`). */
   displayFilter: DisplayFilter | undefined
@@ -282,6 +286,7 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     reflection: undefined,
     surfaces: undefined,
     responsive: undefined,
+    layerMotion: undefined,
     displayFilter: undefined,
     targetSize: [viewport[0] ?? 1, viewport[1] ?? 1],
     allocatedSize: [viewport[0] ?? 1, viewport[1] ?? 1],

@@ -48,7 +48,7 @@ test("a scene read catalogues its partitions' pages and binds its world roots", 
   )
 })
 
-test('a page read that keeps failing reaches the host at its first failure and when it is given up, never once a try', async (t) => {
+test('a page read that keeps failing reaches the host once, when it is given up, never once a try', async (t) => {
   const clock = { now: 0 }
   t.mock.method(performance, 'now', () => clock.now)
   t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -75,17 +75,9 @@ test('a page read that keeps failing reaches the host at its first failure and w
     t.mock.timers.tick(250)
     await eventually(idle)
   }
-  assert.equal(told.length, 2, 'said at the first failure and when given up, not once a try')
-  for (const [detail] of told) assert.match(detail, /a\.bin: .*HTTP 503/)
-  assert.deepEqual(
-    told.map(([, failed]) => failed),
-    [0, 1],
-    'asked again at once at the first failure: no page stalled yet; one when it is given up',
-  )
-  assert.deepEqual(
-    told.map(([, , givenUp]) => givenUp),
-    [false, true],
-  )
+  assert.equal(told.length, 1, 'said once, when given up: not at its first failure, nor once a try')
+  assert.match(told[0][0], /a\.bin: .*HTTP 503/)
+  assert.deepEqual(told[0].slice(1), [1, true], 'one page stalled: given up')
 })
 
 // Load at best: a page given up leaves its geometry out — a root page dropped from what the opening

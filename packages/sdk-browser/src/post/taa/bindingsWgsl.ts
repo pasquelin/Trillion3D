@@ -18,42 +18,44 @@ export const TAA_BINDINGS = {
   vectors: 4,
   antiAliasing: 5,
   view: 6,
-  reprojected: 7,
   validityHistory: 8,
   ...layer.LAYER_BINDINGS,
   historyResurrected: 14,
   validityResurrected: 15,
   jacobian: 16,
   boundary: 17,
-  // The storage textures it writes: the history's colour and validity, and the half-size image.
+  // The storage textures it writes: the history's colour and validity, the half-size image, and,
+  // after the display layers' outputs (`layers.ts`), the image a diagnostic view shows.
   historyOut: 18,
   validityOut: 19,
   halfOut: 20,
+  viewOut: 23,
 } as const
 
 /** What a history update is made for: whether it resolves the display layers too (`filtered`),
- *  whether it writes the half-size image beside the colour (`half`), and the formats of the colour
- *  and the validity it stores to. */
+ *  whether it writes the half-size image beside the colour (`half`), whether it stores a diagnostic
+ *  view to the view's own target (`viewed`, none said none), and the formats of the colour and the
+ *  validity it stores to. */
 export interface UpdateShape {
   readonly filtered: boolean
   readonly half: boolean
+  readonly viewed?: boolean
   readonly color: GPUTextureFormat
   readonly validity: GPUTextureFormat
 }
 
 /** The history update's bind group layout, seen by the compute stage: one entry per binding above.
- *  A `filtered` one binds the layers'; one that writes the half-size image binds it. */
+ *  A `filtered` one binds the layers'; one that writes the half-size image binds it; a `viewed`
+ *  one, the view's target. */
 export function createTaaLayout(device: GPUDevice, shape: UpdateShape) {
   const entries: GPUBindGroupLayoutEntry[] = [
-    // The scene colour the reprojection wrote, in the history's colour format
-    // (`sceneColorWgsl`, `reprojectWgsl.ts`).
+    // The scene colour the reprojection wrote, in the history's colour format, and its word of each
+    // render texel beside it — whether the texel restarts (`sceneColorWgsl`, `reprojectWgsl.ts`).
     computeBufferEntry(TAA_BINDINGS.sceneColor, 'read-only-storage'),
     computeTextureEntry(TAA_BINDINGS.history, 'float'),
     computeSamplerEntry(TAA_BINDINGS.historySampler, 'filtering'),
     // The shading rejection of each render texel (`rejectionWgsl.ts`).
     computeTextureEntry(TAA_BINDINGS.rejection, 'float'),
-    // The reprojection's word of each render texel (`reprojectWgsl.ts`): whether it restarts.
-    computeTextureEntry(TAA_BINDINGS.reprojected, 'uint'),
     // The reprojection vector of each render texel, hole-filled (`reprojectWgsl.ts`).
     computeTextureEntry(TAA_BINDINGS.vectors, 'uint'),
     // The spatial anti-aliaser's offset and noise filtering (`spatialAntiAliasingWgsl.ts`).
@@ -78,6 +80,8 @@ export function createTaaLayout(device: GPUDevice, shape: UpdateShape) {
       ...layer.layerEntries(shape.filtered),
       // The half-size image in the history's colour format (`halfImageBytes`).
       ...(shape.half ? [computeStorageTextureEntry(TAA_BINDINGS.halfOut, shape.color)] : []),
+      // The view's image at the history's size, in its colour format (`historyTargets.ts`).
+      ...(shape.viewed ? [computeStorageTextureEntry(TAA_BINDINGS.viewOut, shape.color)] : []),
     ],
   })
 }
@@ -110,6 +114,8 @@ export const TAA_VIEW = fieldLayout('TaaView', [
   ['prevInvViewProj', 'mat4x4f'],
   ['shadingGrid', 'vec4f'],
   ['shadingStep', 'vec4f'],
+  ['draws', 'vec4u'],
+  ['layers', 'vec4f'],
 ] as const)
 export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
 
@@ -181,6 +187,19 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  *   analysis runs on (`analysisGridWgsl.ts`); `shadingStep`: its step in render texels (`x`, 1 or 2,
  *   `analysisStepOf`), the step's inverse (`y`) and this image's grid, its render grid over the
  *   step rounded up (`zw`).
+ * - `draws`: the index the histories' stochastic roundings draw by (`x`,
+ *   `TaaFrameState.guideDraw`) — the shading history's (`keptGuide`) and the colour history's
+ *   (`resolveWgsl.ts`): the noise clock's, or one more each image where the session freezes its
+ *   temporal sequences; none in `yzw`.
+ * - `layers`: what the history may follow beside the opaque surface (`followedVector`,
+ *   `reprojectHelpersWgsl.ts`): whether the layers drew their own motion this image (`x`, 1 or 0,
+ *   `TaaInputs.layerMotion`), whether the opaque scene seen at a pixel was moved by the distortion of
+ *   a refracting layer (`y`, 1 or 0, `TaaInputs.distortion`), whether surfaces may move apart this
+ *   image (`z`, 1 or 0: the history update's box then leaves out another surface's samples,
+ *   `otherSurface`, `resolveWgsl.ts`), and the whole histories beyond one a still pixel's history
+ *   may weigh (`w`, 0 to `STILL_HISTORIES − 1`, `stillReachOf`, `stillReach`). All 0 on an image
+ *   the velocity stage found still (`Velocity.still`): every pass then reads the dilated vector
+ *   alone, and every history weighs one whole history at most.
  */
 export const TAA_VIEW_WGSL = wgslBlock('TAA_VIEW_WGSL', [], TAA_VIEW.wgsl)
 
@@ -202,17 +221,16 @@ export const packedStorageWgsl = (...formats: GPUTextureFormat[]) =>
   formats.some((format) => NEEDS_TIER1.has(format)) ? [TEXTURE_FORMATS_TIER1_WGSL] : []
 
 /** The history update's bindings (`resolveWgsl.ts`): the storage textures it writes in the
- *  formats of `shape`, the half-size image's where it writes one. */
-export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'half'>) =>
+ *  formats of `shape`, the half-size image's where it writes one, the view's where `viewed`. */
+export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'half' | 'viewed'>) =>
   wgslBlock(
-    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half})`,
+    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${shape.viewed ? ', viewed' : ''})`,
     [TAA_VIEW_WGSL, ...packedStorageWgsl(shape.color, shape.validity)],
     `
 @group(0) @binding(${TAA_BINDINGS.sceneColor}) var<storage,read> sceneColor:array<u32>;
 @group(0) @binding(${TAA_BINDINGS.history}) var history:texture_2d<f32>;
 @group(0) @binding(${TAA_BINDINGS.historySampler}) var historySampler:sampler;
 @group(0) @binding(${TAA_BINDINGS.rejection}) var rejection:texture_2d<f32>;
-@group(0) @binding(${TAA_BINDINGS.reprojected}) var reprojected:texture_2d<u32>;
 @group(0) @binding(${TAA_BINDINGS.vectors}) var vectors:texture_2d<u32>;
 @group(0) @binding(${TAA_BINDINGS.antiAliasing}) var antiAliasing:texture_2d<u32>;
 @group(0) @binding(${TAA_BINDINGS.view}) var<uniform> view:TaaView;
@@ -226,6 +244,11 @@ export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'ha
       shape.half
         ? `
 @group(0) @binding(${TAA_BINDINGS.halfOut}) var halfOut:texture_storage_2d<${shape.color},write>;`
+        : ''
+    }${
+      shape.viewed
+        ? `
+@group(0) @binding(${TAA_BINDINGS.viewOut}) var viewOut:texture_storage_2d<${shape.color},write>;`
         : ''
     }`,
   )

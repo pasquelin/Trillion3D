@@ -113,7 +113,7 @@ test('the Overview draws each GPU stage as long as its time and says the frame i
   const [said] = panel.byClass('t3x-said')
   assert.match(
     said.textContent,
-    /^Limited by the display's pacing — the image takes 16\.70 ms, the GPU 10\.00 ms, the CPU 1\.50 ms/,
+    /^Limited by the display's refresh — an image every refresh: the image takes 16\.70 ms, the GPU 10\.00 ms, the CPU 1\.50 ms/,
     'the frame\'s own bound, the panel\'s "Limited by" too, in a sentence of its words',
   )
   const segments = panel.byClass('t3x-seg')

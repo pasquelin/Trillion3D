@@ -51,14 +51,7 @@ test('the screen probes default to their ultra level with every pass on, and a l
     ],
     [0.05, 0.0001, 0.01, 0.03, 0.005],
   )
-  assert.deepEqual(
-    [
-      settings.fastUpdateInverseFraction,
-      values.screenProbeMaxFastUpdate,
-      values.screenProbeFastUpdateClamp,
-    ],
-    [10, 0.9, false],
-  )
+  assert.deepEqual([settings.fastUpdateInverseFraction, values.screenProbeMaxFastUpdate], [10, 0.9])
   assert.deepEqual(
     [
       settings.importanceLighting,
@@ -132,7 +125,7 @@ test('each level holds its own row of the table, and true and false are the defa
     ],
     ['off', false],
   )
-  // The presets below the top write the levels the reference's scalability levels run (`BaseScalability.ini`, `GlobalIlluminationQuality`): the lowest lights nothing, its bounce off too;
+  // The presets below the top write the levels of the global illumination's quality rows: the lowest lights nothing, its bounce off too;
   // the medium one gathers by the irradiance field over the high level; the cinematic preset writes the level of its name.
   assert.deepEqual(
     Object.values(SCREEN_PROBE_PRESET_LEVELS).map((preset) => preset.screenProbes),

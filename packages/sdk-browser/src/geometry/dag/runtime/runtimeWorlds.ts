@@ -55,9 +55,8 @@ function posesMoved(run: DagRun, moved: number, origins: Int32Array) {
   return ranks
 }
 
-/** The placements that moved among those of `named`, and the one an unlink writes again. */
+/** The placements that moved among those of `named`. */
 let movedScratch = new Int32Array(8)
-const rewritten = new Int32Array(1)
 
 /**
  * The placements of `named`, increasing — the ones a call moved —, compared with the worlds last
@@ -95,19 +94,36 @@ function sendMoved(run: DagRun, next: Float32Array, moved: number) {
   return moved
 }
 
-/** `GpuSelection.composedPlacement`, unlinked: placement `w`'s parent no longer poses it, and the
- *  pose it composed on the GPU — words the host never wrote — is replaced by the host's own, its
- *  world and its exact translation written again whatever the caches held. Its stretch is the root
- *  boxes pass's, from the host's world the unlink sends (`../../../placement/compose/gpuComposeLinks.ts`
- *  `unlinkHeld`, `noteRootWorld`): no frame row goes up. */
-export function rewritePlacement({ resources, state, boxes }: DagRun, w: number) {
+/**
+ * `GpuSelection.composedPlacement`, unlinked: placement `w`'s parent no longer poses it, and the
+ * pose it composed on the GPU — words the host never wrote — is to be replaced by the host's own
+ * (`rewriteUnlinked`). Asked during the world's write, which comes before the frame's kept poses
+ * are copied: written now, the host's world — the one this cut last received, frames old where
+ * the parent moved alone — would stand as the pose the last drawn frame drew, for the placement
+ * and for every instance that follows it (`../previousPoses.ts`), and a held frame would carry it.
+ */
+export function rewritePlacement({ resources, unlinked }: DagRun, w: number) {
+  if (w < resources.packed.worldSources.length) unlinked.mark(w)
+}
+
+/**
+ * The placements unlinked since the last cut on these tables (`rewritePlacement`), their worlds
+ * and exact translations written again from the host's whatever the caches held, as the cut syncs
+ * its tables (`runtime.ts`, `syncTables`): after the frame's kept poses read the poses composed —
+ * those it was drawn at —, after the frame's send, which leaves the host's own in `packed.worlds`,
+ * before the roots pass and any cut reads them; never in a held frame, which sends nothing. Their
+ * stretch is the root boxes pass's, from the host's world the unlink sends
+ * (`../../../placement/compose/gpuComposeLinks.ts` `unlinkHeld`, `noteRootWorld`): no frame row
+ * goes up. The next frame keeps them as they are written.
+ */
+export function rewriteUnlinked({ resources, state, boxes, unlinked }: DagRun) {
+  if (!unlinked.count) return
   const { packed, frames } = resources
-  if (w >= packed.worldSources.length) return
-  frames.forgetOrigin(w)
-  rewritten[0] = w
-  frames.writeWorldOrigins(rewritten)
-  frames.writeNamedWorlds(packed.worlds, rewritten, 1)
-  boxes.markRows(rewritten, 1)
-  frames.previous.moved(w)
+  const named = unlinked.take()
+  for (const w of named) frames.forgetOrigin(w)
+  frames.writeWorldOrigins(named)
+  frames.writeNamedWorlds(packed.worlds, named, named.length)
+  boxes.markRows(named, named.length)
+  for (const w of named) frames.previous.moved(w)
   state.worldRevision++
 }

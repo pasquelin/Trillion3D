@@ -9,7 +9,7 @@ import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES, ALLOCATE_SHADER, LISTS_SHADER } from './allocateWgsl.ts'
-import { CLIP_BLOCK } from './clipmapBlock.ts'
+import { CLIP_BLOCKS_BYTES } from './clipmapBlock.ts'
 import { COMPOSE_ENTRY, composeShader } from './composeWgsl.ts'
 import { COVERAGE_ENTRY, coverageShader } from './coverageWgsl.ts'
 import {
@@ -19,15 +19,16 @@ import {
   CULL_GRID_SHADER,
   GRID_TILES_SHADER,
 } from './cullWgsl.ts'
-import { FILL_SHADER, MIP_BLOCK, MIP_ENTRIES, mipShader } from './mipWgsl.ts'
+import { FILL_SHADER, MIP_BLOCKS_BYTES, MIP_ENTRIES, mipShader } from './mipWgsl.ts'
 import { OBJECT_GRID_ENTRY, OBJECT_GRID_SHADER } from './objectGridWgsl.ts'
 import { sceneLayoutEntries } from './sceneBindings.ts'
 
 /**
  * THE LAYOUTS AND PIPELINES OF THE GLOBAL DISTANCE FIELD'S PASSES, made once, each pipeline compiled
  * off the frame and started at once; a frame updates the field only when every one is ready. A pass
- * that reads the meshes' fields has the scene's group first and its own after; a block is read at a
- * dynamic offset, one slot of its buffer for each clipmap of each cache. The page atlas is bound as a
+ * that reads the meshes' fields has the scene's group first and its own after; the blocks of a
+ * cache's clipmaps, and those of a mip step's, are read as one array at a dynamic offset, the
+ * culling's block alone at its own. The page atlas is bound as a
  * storage texture (composition, coverage), a sampled texture and its sampler (the mip), where the
  * device allows (`../../gpu/core/textureFormatsTier.ts`), else as a buffer of bytes.
  */
@@ -84,6 +85,7 @@ function pageLayouts(layout: MakeLayout, clip: number, textured: boolean) {
       computeBufferEntry(1, rw),
       computeBufferEntry(2, rw),
       computeBufferEntry(3, rw),
+      computeBufferEntry(4, rw),
     ]),
     compose: layout([
       dynamic(clip),
@@ -121,7 +123,7 @@ function pageLayouts(layout: MakeLayout, clip: number, textured: boolean) {
 function mipLayouts(layout: MakeLayout, textured: boolean) {
   return {
     mip: layout([
-      dynamic(MIP_BLOCK.words * 4),
+      dynamic(MIP_BLOCKS_BYTES),
       computeTextureEntry(1, 'uint', '3d'),
       textured ? computeTextureEntry(2, 'float', '3d') : computeBufferEntry(2, ro),
       computeTextureEntry(3, 'unfilterable-float', '3d'),
@@ -135,7 +137,7 @@ function mipLayouts(layout: MakeLayout, textured: boolean) {
 /** The layouts of the passes' own groups. */
 function passLayouts(device: GPUDevice, textured: boolean) {
   const layout: MakeLayout = (entries) => device.createBindGroupLayout({ entries })
-  const clip = CLIP_BLOCK.words * 4
+  const clip = CLIP_BLOCKS_BYTES
   return {
     ...cullLayouts(layout, clip),
     ...pageLayouts(layout, clip, textured),

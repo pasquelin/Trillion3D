@@ -179,7 +179,7 @@ export type ClusterRoot<T> = {
    *  (`rootWorldBox`, `rootWorld.ts`): read through it, never directly. */
   worldBox?: Float64Array
   /** The local box of which `worldBox` is the image. Shared by every placement of the primitive,
-   *  so it is read, never written. */
+   *  so it is read, never written; let go by a root let go for good (`left`, `letGoForGood`). */
   localBox?: Float64Array
   /** The version its world moved at (`worldMoved`), and what the memos of its box and stretch were
    *  taken at (`rootWorld.ts`). */
@@ -232,7 +232,7 @@ export type ClusterRoot<T> = {
   deformationOutputs?: (DeformationOutput | undefined)[]
   /** How far its primitive's deformation can move a vertex from rest (`Primitive.deformation`),
    *  absent on one that does not deform (#357). */
-  deformation?: { joints: number[]; targets: number[]; softVertices?: number }
+  deformation?: { joints: number[]; targets: number[]; still?: number[]; softVertices?: number }
   /** How far its deformation moves a vertex this frame, in its units (`../../deformation/frame.ts`),
    *  and how far its surfaces' offsets may (`../../frame/render/offsetReach.ts`): absent or zero at
    *  rest. Their sum is `reach`, which every cut grows its bounds by (`holdReach`). */

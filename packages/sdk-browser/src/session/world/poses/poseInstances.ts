@@ -18,8 +18,9 @@ import {
 } from './poseState.ts'
 import { writeInstances, writeMoves } from './poseSeat.ts'
 import { isModelInstances, type ModelInstances } from '../models/modelInstances.ts'
-import { modelRowsWritten, writeModel } from './poseLinks.ts'
+import { modelRowsWritten, sendCopyMoves, writeModel } from './poseLinks.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
+import { followEverySlot, followSlots, sendSlotMoves, type SlotMoves } from './poseSlots.ts'
 
 /**
  * AN INSTANCED MESH'S ROWS, COMPOSED UNDER ITS OWN WORLD.
@@ -30,8 +31,43 @@ import { appendAll } from '../../../../../math/src/sequence/lists.ts'
  * number of placements. Placements written are written again alone, their new matrices linked; a
  * flip of what every row carries — drawn or not, how it casts — writes them whole. The rows it moves
  * to while it is drawn from another are written and linked with them, hidden (`appendLinks`): a
- * move sends its world alone for them all. Without a composer, every write is the CPU's.
+ * move sends its world alone for them all. Without a composer, every write is the CPU's. Each write
+ * tells the session the rows whose placement took the instance another one held (`poseSlots.ts`,
+ * `sendMeshMoves`): the motion follows the instance, not its row.
  */
+
+/** The moves of `mesh`'s last write (`followSlots`) told to the frame's `follow`, in the rows of
+ *  `seat` and of each seat it moves to (`PoseState.movesOf`): the rows its slots lie at. */
+function sendMeshMoves(
+  state: PoseState,
+  frame: PoseFrame,
+  mesh: PageInstancedMesh,
+  seat: Seat,
+  moves: SlotMoves,
+) {
+  const { follow } = frame
+  if (!follow || !moves.count) return
+  if (seat.batch.rows && seat.row >= 0) sendSlotMoves(follow, seat.batch.rows, seat.row, moves)
+  const others = state.movesOf(mesh as Object3D as Mesh)
+  for (let k = 0; k < others.length; k++) {
+    const { batch, row } = others[k]
+    if (batch.rows && row >= 0) sendSlotMoves(follow, batch.rows, row, moves)
+  }
+}
+
+/** The moves of the writes no frame's write told since the last one (`PoseState.heldMoves`), told
+ *  now in the order they were made, before this frame's own, which follow them: an instanced
+ *  mesh's in the rows of the seat it holds now — a mesh handed over to another seat meanwhile, in
+ *  that seat's, which followed it hidden —, a model's instances' in the draws written then. */
+export function sendHeldMoves(state: PoseState, frame: PoseFrame) {
+  for (const { holder, pairs, draws } of state.heldMoves) {
+    const moves = { pairs, count: pairs.length / 2 }
+    const seat = draws ? undefined : frame.seats.get(holder as Mesh)
+    if (draws) sendCopyMoves(frame, holder as ModelInstances, draws, moves)
+    else if (seat) sendMeshMoves(state, frame, holder as PageInstancedMesh, seat, moves)
+  }
+  state.heldMoves.length = 0
+}
 
 /** The links of placements `from` to `to`: each row at its placement's matrix, a view read during
  *  the call. */
@@ -80,6 +116,7 @@ function writeWhole(
   const key = mesh as Object3D as Mesh
   dropInstanceMarks(state, key)
   mesh.instanceMatrix.clearUpdateRanges()
+  sendMeshMoves(state, frame, mesh, seat, followEverySlot(state.slots, mesh, shown))
   writeInstances(state, mesh, seat, shown, 0, last)
   writeMoves(state, key)
   const { composer } = frame,
@@ -144,7 +181,8 @@ export function markInstances(state: PoseState, node: Object3D, from: number, to
 /** Writes the copies marked in `model`, a model's instances, alone — all of them marked, its rows
  *  whole (`writeModel`) —, shown as it is, by one writer whatever their runs; linked again at
  *  their new locals in one call where the session composes it; none while its world has not
- *  placed it. */
+ *  placed it. The copies that took another's instance are told with their rows
+ *  (`sendCopyMoves`). */
 function writeCopies(state: PoseState, frame: PoseFrame, model: ModelInstances, shown: boolean) {
   const marks = state.instances.get(model)
   if (marks === undefined) return
@@ -153,6 +191,8 @@ function writeCopies(state: PoseState, frame: PoseFrame, model: ModelInstances, 
   const links: PlacementLink[] | undefined = composer && state.composed.has(model) ? [] : undefined
   const copies = frame.models.copies(model, shown, links)
   const { count, pairs } = marks.runs()
+  const moves = followSlots(state.slots, model, shown, pairs, count)
+  sendCopyMoves(frame, model, copies?.draws, moves)
   for (let k = 0; copies && k < count; k++) {
     const from = pairs[2 * k]!
     modelRowsWritten(state, model, copies.draws, from, copies.write(from, pairs[2 * k + 1]!))
@@ -163,7 +203,8 @@ function writeCopies(state: PoseState, frame: PoseFrame, model: ModelInstances, 
 
 /** Writes the placements marked in `mesh` alone — into the rows it moves to too, hidden
  *  (`writeMoves`) —, their matrices linked again in one call where the session composes it, those
- *  rows' with them (`appendLinks`); all of them marked, the mesh whole. */
+ *  rows' with them (`appendLinks`); all of them marked, the mesh whole. The placements that took
+ *  another's instance are told with their rows (`sendMeshMoves`). */
 function writeRuns(
   state: PoseState,
   frame: PoseFrame,
@@ -177,6 +218,7 @@ function writeRuns(
   if (marks === null) return writeWhole(state, frame, mesh, seat, shown)
   mesh.instanceMatrix.clearUpdateRanges()
   const { count, pairs } = marks.runs()
+  sendMeshMoves(state, frame, mesh, seat, followSlots(state.slots, mesh, shown, pairs, count))
   const links: PlacementLink[] = []
   for (let k = 0; k < count; k++) {
     const from = pairs[2 * k]!,

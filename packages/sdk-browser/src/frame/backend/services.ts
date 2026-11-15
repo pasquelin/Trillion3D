@@ -25,6 +25,30 @@ import {
 
 export type WebgpuPagesServices = ReturnType<typeof createWebgpuPagesServices>
 
+/** The residency sets of `rt`'s pages: an image that moves no page touches them not. */
+function residencySetsOf(rt: WebgpuPagesCore) {
+  const { tracking, bootstrapKey } = rt.setup
+  return createWebgpuResidencySets({
+    tracking,
+    bootstrapKey,
+    packedPages: rt.layout.packedPages,
+    packedOf: rt.layout.clusters.pageIndexOf,
+    lists: arenaInts,
+  })
+}
+
+/** Whether an arrival can change the image, over the requests of `residencySets`; the held frame
+ *  survives one that cannot. */
+function imageRelevanceOf(rt: WebgpuPagesCore, residencySets: WebgpuResidencySets) {
+  const { tracking, bootstrapKey } = rt.setup
+  return createImageRelevance({
+    tracking,
+    bootstrapKey,
+    requests: residencySets.requests,
+    pinned: (key) => !!rt.gpu.cache?.isPinned(tracking.pageCatalog[key]),
+  })
+}
+
 /** The readbacks the streaming reads its requests from: every view's last adopted, the shadow
  *  views' and the cards' requests behind them. */
 const streamedReadbacks = (
@@ -50,36 +74,25 @@ function holdServiceRanks(rt: WebgpuPagesCore, residencySets: WebgpuResidencySet
 export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
   const { gpu } = rt,
     { packedPages, placement } = rt.layout,
-    { tracking, bootstrapKey, sourceBytes } = rt.setup
+    { sourceBytes } = rt.setup
   /** The groups a cut's pages close over: what the cache must hold for the cut rule to draw them. */
   const closure = createGroupClosure(rt.layout.selectionRoots, placement, packedPages)
-  const clusterSync = createClusterSyncFor(rt)
   const pageSource = createPageSource(rt)
   // A cluster drawn from its quantized page needs no index page: its slot is filled from the page
   // reader above. Only a cluster that still draws from an index buffer waits for one.
   const hasBytes = (rec: PageRec) => !awaitsPageBytes(rec) || sourceBytes.has(pageAddress(rec))
   /** True while the pool holds the slot this cluster draws from, at its own address. */
   const poolHolds = (rec: PageRec) => !!gpu.cache?.get(pageAddress(rec))
-  /** The residency sets: an image that moves no page touches them not. */
-  const residencySets = createWebgpuResidencySets({
-    tracking,
-    bootstrapKey,
-    packedPages,
-    packedOf: rt.layout.clusters.pageIndexOf,
-    lists: arenaInts,
-  })
+  const residencySets = residencySetsOf(rt)
   /** The streaming slots the pool's pressure reads the requests against (`pressureSlots`). */
   const streamingSlots = () => pressureSlots(rt.setup.geometryPool, residencySets.coverSlots)
-  /** Whether an arrival can change the image; the held frame survives one that cannot. */
-  const affectsImage = createImageRelevance({
-    tracking,
-    bootstrapKey,
-    requests: residencySets.requests,
-    pinned: (key) => !!rt.gpu.cache?.isPinned(tracking.pageCatalog[key]),
-  })
-  // The roots the world's held cells add to the cover, followed for the backend's life.
-  coverHeldRoots(rt, residencySets)
+  const affectsImage = imageRelevanceOf(rt, residencySets)
   const residency = createResidencyFor(rt, { residencySets, hasBytes, streamingSlots })
+  // The clusters' pass reads each page given up for good where the streaming holds it.
+  const clusterSync = createClusterSyncFor(rt, residency)
+  // The roots the world's held cells add to the cover — those of a bundle refused for good given
+  // up —, followed for the backend's life.
+  coverHeldRoots(rt, residencySets, residency)
   const bootstrapState = createBootstrapFor(rt, hasBytes, residencySets, residency)
   const publication = createWebgpuCutPublication(rt, residencySets, closure)
   holdServiceRanks(rt, residencySets)

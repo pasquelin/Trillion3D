@@ -180,7 +180,7 @@ test('a set kept while no light shadows drops its cache, forgets its plan and co
     state: { cache },
     res: { prevFrameKept: true, occlusion: undefined },
     plan: {},
-    renderedPlan: {},
+    renderedStamp: 3,
     pendingBoxes: {},
     pendingDiff: {},
     pendingCastMaps: {},
@@ -193,7 +193,7 @@ test('a set kept while no light shadows drops its cache, forgets its plan and co
     entries: cache.entries.size,
     kept: vsm.res.prevFrameKept,
     held: hold.held(mask),
-    plan: [vsm.plan, vsm.renderedPlan],
+    plan: [vsm.plan, vsm.renderedStamp],
     pending: [vsm.pendingBoxes, vsm.pendingDiff, vsm.pendingCastMaps],
     stats: { ...vsm.stats },
   })
@@ -203,7 +203,7 @@ test('a set kept while no light shadows drops its cache, forgets its plan and co
       dropped(),
       {
         ...{ previous: false, invalidated: true, entries: 1, kept: false, held: false },
-        ...{ plan: [undefined, undefined], pending: [null, null, null] },
+        ...{ plan: [undefined, 0], pending: [null, null, null] },
         stats: createVsmEngineStats(),
       },
       `drop ${drop}: the cache dropped, the light drawn uncached, nothing planned, nothing counted`,

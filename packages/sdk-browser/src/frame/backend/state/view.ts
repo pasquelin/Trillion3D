@@ -78,6 +78,8 @@ export const TARGET_GPU_KEYS = [
   'translucency',
   'reflection',
   'surfaces',
+  // The layers' motion target, of the render size, and the image whose pass drew it: the view's own.
+  'layerMotion',
   'targetSize',
   'allocatedSize',
   'allocatedScale',

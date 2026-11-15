@@ -144,7 +144,12 @@ test('the raster at the most view passes is timed whole, as the passes are sized
     { kind: 'point' as const, firstId: 0, count: 1 << 16 },
     { kind: 'point' as const, firstId: 1 << 16, count: 1 },
   ]
-  const stats = encodeVsmRender(encoder, res, { device: f.device, lights }, scene)!
+  const stats = encodeVsmRender(
+    encoder,
+    res,
+    { device: f.device, lights, lightCount: lights.length },
+    scene,
+  )!
   encoder.finish()
   const encoded = f.computePasses.length + f.passes.length
   assert.deepEqual([stats.passes, encoded], [VSM_MAX_VIEW_PASSES, 2 * VSM_MAX_VIEW_PASSES])
@@ -179,7 +184,12 @@ test('the occlusion’s two culls a view pass: cull, raster, pyramid, second cul
     f.dispatches.length = 0
     res.occlusion!.prevKept = kept
     keepOcclusionTables(raster.encoder, res, { mapCount: 17, blocks: 17 })
-    encodeVsmRender(raster.encoder, res, { device: f.device, lights }, raster.scene)
+    encodeVsmRender(
+      raster.encoder,
+      res,
+      { device: f.device, lights, lightCount: lights.length },
+      raster.scene,
+    )
     return {
       commands: f.commands.filter((c) => c !== 'clear'),
       entries: f.dispatches.map((d) => d.entryPoint),

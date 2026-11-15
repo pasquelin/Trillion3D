@@ -121,6 +121,7 @@ export type DiagnosticMode =
   | 'screen-probe-tile-stats'
   | 'screen-probe-placement'
   | 'screen-probe-traces'
+  | 'screen-probe-history-frames'
   | 'reflection-traces'
   | 'radiance-cache-probes'
   | 'scene-visualization'
@@ -166,10 +167,10 @@ export interface DiagnosticCapability {
  *  on white. @property indirect-diffuse - The indirect light alone on a grey of 0.18.
  *  @property no-temporal-aa - The image with no accumulation.
  *  @property taa-input - The image the accumulation receives. @property taa-rejection - The history
- *  rejected. @property taa-validity - The history held. @property taa-flicker - The flicker
+ *  kept, by cause. @property taa-validity - The history held. @property taa-flicker - The flicker
  *  measure. @property taa-shading - The shading rejection, stage by stage.
  *  @property taa-reprojection - The reprojection's restarts. @property taa-motion - The motion the
- *  temporal analysis sees. @property taa-thin - The thin geometry detection.
+ *  temporal analysis follows. @property taa-thin - The thin geometry detection.
  *  @property taa-material-history - The responsiveness each pixel carries into the temporal analysis.
  *  @property surface-cache-albedo - The atlas of the cards' surfaces: their albedo.
  *  @property surface-cache-normal - The atlas: the normals the cards captured, in their frames.
@@ -223,6 +224,7 @@ export interface DiagnosticCapability {
  *  @property screen-probe-tile-stats - The tiles of each mode of the screen probes' integration over the image.
  *  @property screen-probe-placement - Where the screen probes stand, over the image.
  *  @property screen-probe-traces - The rays of the screen probe nearest to the cursor, over the image.
+ *  @property screen-probe-history-frames - The images each pixel's screen probe history holds, its light's in red and its occlusion's in green.
  *  @property reflection-traces - The reflection ray of the pixel under the cursor, over the image.
  *  @property radiance-cache-probes - A sphere at every probe of the world's probes, coloured by the light it holds, over the image.
  *  @property scene-visualization - The scene seen from the camera through the surface cache's light, over the image.
@@ -258,8 +260,9 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  *   this frame.
  * @property taa-input - The image the temporal accumulation receives, shifted by this frame's
  *   jitter, nothing accumulated: each displayed pixel shows the rendered pixel it falls in.
- * @property taa-rejection - How much of its history each pixel keeps from the shading's change,
- *   as grey: white the history kept, black rejected.
+ * @property taa-rejection - How much of its history each pixel keeps, by each cause: red from the
+ *   shading's change, green from the history's stretch by the motion, blue what it keeps of both,
+ *   the least; white the history kept, black off screen.
  * @property taa-validity - How much history each pixel holds once updated, as grey: white a full
  *   history, black one that starts again.
  * @property taa-flicker - The flicker measure of each pixel: red its error (eight times), green
@@ -269,9 +272,9 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  *   update applies.
  * @property taa-reprojection - Why each pixel's history restarts: red disoccluded, green
  *   disoccluded and filled with the occluder's motion, blue off the last screen.
- * @property taa-motion - The motion the temporal analysis sees at each pixel: red how far it moves
- *   to the flicker measure, green a pixel animation, blue the reprojection edge (white where the
- *   motion is flat).
+ * @property taa-motion - The motion the temporal analysis follows at each pixel: red how far the
+ *   vector its history follows moves it, in full from 16 render pixels an image, green a pixel
+ *   animation, blue the reprojection edge (white where the motion is flat).
  * @property taa-thin - The thin geometry detection at each pixel: red how far its history clamp
  *   relaxes, green a cluster hole region, blue the coverage history.
  * @property taa-material-history - The responsiveness each pixel carries into the temporal
@@ -342,6 +345,7 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * @property screen-probe-tile-stats - Over the image, the tiles of the screen probes’ integration of each mode (simple, importance sampled, complete) and their total, with the legend, as `screenProbeTileDebugMode` writes it.
  * @property screen-probe-placement - Over the image, a small quad at the pixel of every screen probe, yellow for the uniform ones and magenta for the adaptive ones, as `screenProbeGatherDebugProbePlacement` 1 draws it.
  * @property screen-probe-traces - Over the image, the rays of the screen probe nearest to the cursor (to the middle of the image where none is set) as lines as long as the distance each reached, in the colour of the radiance it brought back, as `screenProbeGatherVisualizeTraces` draws them.
+ * @property screen-probe-history-frames - In place of the image, raw, the images each pixel's screen probe history holds over the most it keeps (`screenProbeMaxFramesAccumulated`): its light's in red, its occlusion's in green, and blue where the young history's filter stands in for the history (either under eight images); the lighting reads the counts in place of the probes' light, the history itself left as it is; where the budget refuses the young history's words, it shows the bounced light.
  * @property reflection-traces - Over the image, the reflection ray of the pixel under the cursor (`debugCursorX`, `debugCursorY`; nothing where none is set) as a line as long as the distance it reached, in the radiance it brought back, with a yellow cross at its end and the grid texel, the distance and the radiance as text, as `reflectionVisualizeTraces` draws it.
  * @property radiance-cache-probes - Over the image, a sphere at every probe of the world’s probes, coloured by the irradiance it holds along its surface at an albedo of 0.3 (a probe inside a surface red, one moved off the surfaces tinted green, an adaptive one cyan), or by its radiance where the radiance cache is the indirect light, hidden by the surfaces in front of it, as `radianceCacheVisualize` draws it.
  * @property material-properties - Over the image, a table of the material of the pixel under the cursor (`debugCursorX`, `debugCursorY`; the middle of the image where none is set): the material mode and its closure count, the ambient occlusion and top roughness, then the closure's diffuse and specular colours, roughness, anisotropy, clear coat, cloth and emission, read back from the GPU a few images late.
@@ -451,7 +455,7 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     group: 'temporal',
     available: true,
     reason:
-      'The shading rejection the history update applies at each pixel, raw grey: white the history kept, black rejected, off screen black',
+      "The share of its history each pixel keeps, raw: red against the shading's change, green against the history's stretch by the motion (a magnified history holds fewer samples a pixel), blue the share the update applies, the least; white the history kept, off screen black",
   },
   'taa-validity': {
     group: 'temporal',
@@ -481,7 +485,7 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     group: 'temporal',
     available: true,
     reason:
-      'The motion the temporal analysis sees at each pixel, raw: red how far it moves to the flicker measure, green a pixel animation, blue the reprojection edge, white where the motion is flat',
+      'The motion the temporal analysis follows at each pixel, raw: red how far the vector its history follows moves it, in full from 16 render pixels an image, green a pixel animation, blue the reprojection edge, white where the motion is flat',
   },
   'taa-thin': {
     group: 'temporal',
@@ -799,6 +803,12 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     available: true,
     reason:
       'The rays of the screen probe nearest to the cursor, lines coloured by their radiance, over the image; needs screen probes',
+  },
+  'screen-probe-history-frames': {
+    group: 'probes',
+    available: true,
+    reason:
+      'The images each pixel’s screen probe history holds, its light’s in red and its occlusion’s in green, blue where the young history’s filter stands in, raw; needs screen probes',
   },
   'reflection-traces': {
     group: 'probes',

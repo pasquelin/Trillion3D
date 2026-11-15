@@ -4,7 +4,7 @@ import {
   gpuAllocator,
   type ResourceAllocator,
 } from '../../gpu/core/resourceAllocator.ts'
-import { shapeView } from '../../gpu/core/shapeView.ts'
+import { shapeView, type ShapeHolder, type ShapeMaker } from '../../gpu/core/shapeView.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
@@ -27,6 +27,14 @@ export interface AoViewSpec {
   readonly textures: readonly AoTexture[]
   readonly passes: number
   readonly paramBytes: number
+}
+
+/** The texture of `spec` named `name`, none where it has none: a loop, asked at each image with nothing made, where a search by a
+ *  closure made one. */
+export function aoTextureNamed(spec: AoViewSpec, name: string) {
+  const { textures } = spec
+  for (let i = 0; i < textures.length; i++) if (textures[i]!.name === name) return textures[i]
+  return undefined
 }
 
 /**
@@ -79,16 +87,19 @@ export function aoViewBytes(spec: AoViewSpec) {
 function sameSpec(a: AoViewSpec, b: AoViewSpec) {
   if (a.passes !== b.passes || a.paramBytes !== b.paramBytes) return false
   if (a.textures.length !== b.textures.length) return false
-  return a.textures.every(({ name, size, format, storage }, at) => {
+  for (let at = 0; at < a.textures.length; at++) {
+    const { name, size, format, storage } = a.textures[at]
     const other = b.textures[at]
-    return (
-      other.name === name &&
-      other.format === format &&
-      other.storage === storage &&
-      other.size[0] === size[0] &&
-      other.size[1] === size[1]
+    if (
+      other.name !== name ||
+      other.format !== format ||
+      other.storage !== storage ||
+      other.size[0] !== size[0] ||
+      other.size[1] !== size[1]
     )
-  })
+      return false
+  }
+  return true
 }
 
 /** The view of `spec`: its textures, drawn into and read, and a uniform a pass. */
@@ -112,17 +123,16 @@ function makeView(device: GPUDevice, spec: AoViewSpec, bytes: number): AoView {
  * (`why`, for the frame's metrics): the image is then lit without the occlusion. A setting that moves the plan without moving
  * what it draws into keeps the view.
  */
-export function ensureAoView(
-  held: AoView | undefined,
-  device: GPUDevice,
-  spec: AoViewSpec,
-): { view?: AoView; why?: string } {
+export function ensureAoView(holder: ShapeHolder<AoView>, device: GPUDevice, spec: AoViewSpec) {
+  const held = holder.view
   const same = held !== undefined && (held.spec === spec || sameSpec(held.spec, spec))
   if (same) held.spec = spec
-  return shapeView(held, device, {
-    same,
-    what: 'the ambient occlusion',
-    bytes: () => aoViewBytes(spec),
-    make: (asked) => makeView(device, spec, asked),
-  })
+  return shapeView(holder, device, same, spec, AO_VIEWS)
+}
+
+/** The ambient occlusion's views: a spec is its method's, never written again, which a view keeps. */
+const AO_VIEWS: ShapeMaker<AoViewSpec, AoView> = {
+  what: 'the ambient occlusion',
+  bytes: aoViewBytes,
+  make: makeView,
 }

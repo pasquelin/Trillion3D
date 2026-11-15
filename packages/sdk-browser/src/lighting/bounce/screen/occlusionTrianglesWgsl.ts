@@ -1,6 +1,8 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
+import { frameAround, outOfFrame } from '../../../../../math/src/wgsl/basis.ts'
+import { sampleCosineHemisphere } from '../../../../../math/src/wgsl/sampling.ts'
 import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
@@ -51,7 +53,7 @@ export const occlusionTrianglesSceneEntries = () =>
 /**
  * THE SHORT-RANGE OCCLUSION CAST THROUGH THE SCENE'S TRIANGLES (`occlusionTriangles`, `screenProbeShortRangeAOHardwareRayTracing`), a thread a texel of the
  * occlusion as the pass of the horizon search is (`spOcclusionPixel`): a pixel that is a lit surface casts `rays` rays — cosine distributed over its
- * hemisphere by the pixel's blue noise at the probes' gather state frame times the count plus the ray's rank — from its point moved off along its normal by
+ * hemisphere by the texel's blue noise (as the horizon search's, not the pixel's it stands for) at the probes' gather state frame times the count plus the ray's rank — from its point moved off along its normal by
  * the setting's metres, as far as two tiles of pixels of the image's width at its depth (`spFixedWide`), the translucent primitives passed and the first hit of any
  * primitive ending the search. The amount is the share of the rays left open, the direction of the open sky their mean, as long as the amount, as the stochastic
  * hemisphere's is: the word the pass of the horizon search writes, which the next passes read as theirs.
@@ -61,7 +63,8 @@ const occlusionTrianglesKernel = (
   rays: number,
   bias: number,
   overflow: boolean,
-) => `const SP_RAYS:u32=${rays}u;
+) => `@group(0) @binding(${B.occlusion}) var occlusion:texture_storage_2d<${shape.bentNormal ? F.bentOcclusion : F.occlusion},write>;
+const SP_RAYS:u32=${rays}u;
 const SP_NORMAL_BIAS:f32=${wgslF32(bias)};
 @compute @workgroup_size(8,8)
 ${
@@ -85,7 +88,7 @@ ${
   let reach=spFixedWide(s.P,2.0*f32(sp.size.z));
   let origin=s.P+s.N*SP_NORMAL_BIAS-view.display.yzw;
   for(var n=0u;n<SP_RAYS;n++){
-   let d=outOfFrame(sampleCosineHemisphere(blueNoiseVec2(pixel,sp.frames.x*SP_RAYS+n)),frame);
+   let d=outOfFrame(sampleCosineHemisphere(blueNoiseVec2(id.xy,sp.frames.x*SP_RAYS+n)),frame);
    let hit=stTrace(StRay(origin,d,0.0,reach,ST_SKIP_TRANSLUCENT|ST_ANY_HIT));
    if(!hit.hit){
     open+=1.0;
@@ -100,7 +103,7 @@ ${
 }`
 
 /** The program of the pass over the occlusion's `shape`, `samples` of a probe's tile, casting `rays` rays a pixel that cut the surfaces by the graph masks `programs`; with `overflow`, over the overflow tiles of a closure past
- *  the first (`LumenShortRangeAOHardwareRayTracing.cpp:175-290`, the dispatch over the closure tiles), the closure's region of the closure tiles' list bound at `OCCLUSION_TRIANGLES_OVERFLOW_BINDING`. */
+ *  the first (dispatched over the closure tiles, not the view), the closure's region of the closure tiles' list bound at `OCCLUSION_TRIANGLES_OVERFLOW_BINDING`. */
 export const occlusionTrianglesProgram = (
   shape: OcclusionShape,
   samples: readonly [number, number],
@@ -119,6 +122,9 @@ ${occlusionTrianglesKernel(shape, rays, bias, overflow)}`,
       spSurface(B.normals, B.flags),
       blueNoiseWgsl(0, B.blue),
       SP_FIXED_CAST,
+      frameAround,
+      outOfFrame,
+      sampleCosineHemisphere,
       SP_OCCLUSION_CELLS,
       ...(shape.bentNormal ? [SP_BENT_WGSL] : []),
       sceneTraceWgsl(OCCLUSION_TRIANGLES_SCENE.group, OCCLUSION_TRIANGLES_SCENE.first),

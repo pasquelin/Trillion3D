@@ -1,5 +1,6 @@
 import { floorPow2 } from '../../../../math/src/scalar/integers.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import type { AtlasGpu } from './atlasGpu.ts'
 import type { AtlasBudget } from './atlasState.ts'
 import type { createObjectBuffers } from './objectBuffers.ts'
@@ -26,14 +27,15 @@ export function createBudget() {
   }
 }
 
-/** The one bind group over the scene's resources, made again when one of them is. */
+/** The one bind group over the scene's resources, made again when one of them is: what it names is
+ *  written in place into its identity's `next` at each frame (`over`), where a list of them was made. */
 export function createSceneGroup(
   device: GPUDevice,
   sceneLayout: GPUBindGroupLayout,
   objects: ReturnType<typeof createObjectBuffers>,
 ) {
   let group: GPUBindGroup | undefined
-  let held: unknown[] = []
+  const identity = createWebgpuBindIdentity()
   let generation = 0
   return {
     /** How many times the resources the bindings name were made anew. */
@@ -46,21 +48,19 @@ export function createSceneGroup(
     },
     /** The group over `resources` as they are, made again when one changed: whether it is a new one. */
     over(resources: AtlasGpu) {
-      const now = [
-        resources.sceneBuffer,
-        resources.records.assets,
-        resources.records.table,
-        resources.brickTexture,
-        objects.bounds,
-        objects.data,
-      ]
-      const same = group && now.every((resource, k) => resource === held[k])
-      if (!same) {
+      const { next } = identity
+      next[0] = resources.sceneBuffer
+      next[1] = resources.records.assets
+      next[2] = resources.records.table
+      next[3] = resources.brickTexture
+      next[4] = objects.bounds
+      next[5] = objects.data
+      const moved = identity.moved()
+      if (moved) {
         generation++
-        held = now
         group = sceneBindGroup(device, sceneLayout, resources, objects)
       }
-      return !same
+      return moved
     },
   }
 }

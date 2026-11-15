@@ -87,6 +87,20 @@ test('one heavy image among sparse costs moves no schedule: 17.5 ms at 60 Hz, on
   assert.equal(control.presentsAfter, before, 'its delay')
 })
 
+test('a loop on time at every refresh whose work fits a refresh keeps every refresh after one heavy image: 16.2 ms behind 2 ms of script at 60 Hz, one of 40 ms', () => {
+  // The heavy frame begins its successor late, which times the costs: 16.2 ms fits a refresh, not
+  // with the margin — slowed on them, the loop would stay off every refresh once it left the window.
+  const control = createScaleControl(undefined),
+    page = { period: 1000 / 60, cpu: () => 2 }
+  const { at } = run(control, 6, () => 16.2, undefined, page)
+  const before = control.presentsAfter
+  let frames = 0
+  const spiked = run(control, 3, () => (frames++ === 60 ? 40 : 16.2), at, page)
+  const after = run(control, 3, () => 16.2, spiked.at, page)
+  assert.deepEqual(new Set(intervals(after.begun, page.period)), new Set([1]), 'every refresh')
+  assert.equal(control.presentsAfter, before, 'its delay')
+})
+
 test('one 100-ms image among 37-ms ones at 120 Hz keeps the schedule and its delay: the loop waits for the device to run out, two images late at most', () => {
   // 4.56 refreshes, each image five on. The frame begun after the heavy one, before its lateness
   // shows, is late behind it; the next begins on an idle device, at the schedule's delay.

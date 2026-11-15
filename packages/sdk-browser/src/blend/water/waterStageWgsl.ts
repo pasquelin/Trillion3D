@@ -13,7 +13,9 @@ import {
   stageSurface,
   type StageOptions,
 } from '../stageOptions.ts'
-import { fogFreeFlag, modelFlag } from '../../materials/surface/surfaceModelWord.ts'
+import { MODEL_FLAG, fogFreeFlag, modelFlag } from '../../materials/surface/surfaceModelWord.ts'
+import { LIT_VIEW } from '../../lighting/direct/litViewWgsl.ts'
+import { blendViewSurfaceWgsl } from '../litViewWgsl.ts'
 import { SURFACE_F0_WGSL } from '../../materials/surface/surfaceSpecular.ts'
 import { BLEND_TO_EYE_WGSL } from '../shaderSurface.ts'
 import { BLEND_FRAGMENT_KEPT_WGSL } from '../frontStageWgsl.ts'
@@ -30,8 +32,10 @@ import { WATER_EXCLUSION_WGSL } from './waterExclusionTable.ts'
 
 /** The sun and reflection helpers of the water's shading: the forward sun's light, the
  *  reflection by mode and the split sun. */
-const WATER_LIGHT_HELPERS_TEXT = `fn waterSunOf(P:vec3f,N:vec3f)->WaterSun{
- var sun=WaterSun(vec3f(0.0),vec3f(0.0,1.0,0.0),1.0,vec3f(0.0));
+const WATER_LIGHT_HELPERS_TEXT = `// No sun: what the volume is lit by where the scene has no forward directional light, or a view of the lit image shows no light of it.
+const WATER_NO_SUN=WaterSun(vec3f(0.0),vec3f(0.0,1.0,0.0),1.0,vec3f(0.0));
+fn waterSunOf(P:vec3f,N:vec3f)->WaterSun{
+ var sun=WATER_NO_SUN;
  let rank=directLights.forwardRank;
  if(rank==0u){return sun;}
  let index=rank-1u;
@@ -49,8 +53,11 @@ fn waterReflection(f0:vec3f,rough:f32,N:vec3f,V:vec3f,P:vec3f,position:vec4f)->v
  if(mode==${WATER_REFLECTION_CODE.captures}u){return reflectionShare(forwardTrace(P,N,V,rough,position,false),f0,rough,N,V);}
  return surfaceReflection(f0,rough,N,V,P,position);
 }
-struct WaterOut{@location(0) color:vec4f,@location(1) request:u32,@location(2) normal:vec4f,@location(3) specular:vec4f,@location(4) sun:vec4f,}
-const WATER_NONE=WaterOut(vec4f(0.0),0u,vec4f(0.0),vec4f(0.0),vec4f(0.0));
+struct WaterOut{@location(0) color:vec4f,@location(1) request:u32,@location(2) normal:vec4f,@location(3) specular:vec4u,@location(4) sun:vec4f,}
+const WATER_NONE=WaterOut(vec4f(0.0),0u,vec4f(0.0),vec4u(0u),vec4f(0.0));
+// The reflectance and the water flag as the surface's integer target holds them (\`WATER_SPECULAR_FORMAT\`): the bytes a
+// normalized target would store, read back over 255 (\`fsWaterComposite\`, the clouds' \`isWaterPixel\`).
+fn waterSpecularBytes(specular:vec4f)->vec4u{return vec4u(round(saturate(specular)*255.0));}
 // The forward directional light alone, lit as the walk of the lights lights it (\`sliceLightingSplit\`), for the
 // water that keeps its sun apart: the walk's sum less this, and this written beside.
 fn waterSunSplit(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f)->LightSplit{
@@ -86,16 +93,19 @@ const WATER_FRAGMENT_HEAD_TEXT = `fn waterFragment(in:VSOut,front:bool)->WaterOu
  let g=blendGrads(in);
  let base=blendBase(in,g);
  if(!waterKeeps(in,base,front)){discard;return WATER_NONE;}
- let s=blendLayerBegin(in,front,g,base);
- if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4f(0.0),vec4f(0.0));}
+ var s=blendLayerBegin(in,front,g,base);
+ if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4u(0u),vec4f(0.0));}
  let V=blendToEye(in);
  let unlit=(flags&${FLAG_UNLIT_VIEW}u)!=0u;
  let coverage=clamp(s.alpha,0.0,1.0);
+ // A view of the lit image (one word of the view, the same for every fragment): the surface the view lights the water as
+ // (\`blendViewSurface\`): the lighting view lights it as the lit image does, every other view writes its term before the lit section.
+ let lightView=uni.lightView;
+ if(lightView!=0u&&!unlit){s=blendViewSurface(lightView,s);}
  var rgb=s.emissive;
  var sunLuminance=vec3f(0.0);
  // A held-out object's water is black and no water to the composite: nothing of it is lit.
  let held=holdoutPrimitive(in);
- if(!unlit&&!held){
 `
 
 /** What the water graph adds to the volume: its scattering, absorption and refraction. */
@@ -103,9 +113,54 @@ const WATER_GRAPH_VOLUME_WGSL = ` if((g.graph.flags&${GRAPH_FLAG.water}u)!=0u){s
   if((g.graph.flags&${GRAPH_FLAG.refraction}u)!=0u){graphIor=g.graph.refraction;}
 `
 
+/** The water's volume (`waterVolume`) under its surface, lit by the sun `sun` and the ambient light, its sun kept apart where `separate` says,
+ *  its scattering the graph's where a graph wires it: the lit section's, and the view of the indirect light's with no sun. */
+const waterVolumeText = (
+  o: StageOptions,
+  sun: string,
+  separate: string,
+) => `  let ambient=indirect+environmentIrradiance(s.N);
+  let fresnel=environmentBrdf(f0,envBrdfF90(f0),s.rough,max(0.0,dot(s.N,V)));
+  var scatter=vec3f(0.0);var absorb=vec3f(0.0);var phaseG=0.0;var colorScale=vec3f(1.0);var graphIor=0.0;
+${o.graphs ? WATER_GRAPH_VOLUME_WGSL : ''}  let volume=waterVolume(in,surfaceDepth,slope,s.N,V,${o.graphs ? 's.specular' : '0.5'},graphIor,scatter,absorb,phaseG,colorScale,${sun},ambient,fresnel,1.0-coverage,${separate});
+`
+
+/** The statements every lit section of the water's fragment opens with: its surface model, the stage's prologue, its shadow marks. */
+const waterSurfaceText = (o: StageOptions) => `  surfaceModel=modelFlag(flags);
+  ${stagePrologue(o, '  ', 'water')}${o.marks ? `\n  ${translucentMarksFrom('flags')}` : ''}`
+
+/**
+ * THE WATER UNDER A VIEW OF THE LIT IMAGE (`uni.lightView`) but the lighting view's: its term of the view, as the opaque passes show the
+ * term, written in place of its colour, with no emission (`blendViewSurface`) and nothing laid over it: 1 its reflection alone, which the
+ * composite adds from the reflectance written beside it (`fsWaterComposite`), no light nor volume of its own; 2 the share of its lights'
+ * light its shadows let through (`litViewVisibility`), raw, the sun's shadow read in the walk; 5 the indirect diffuse light of its surface
+ * on the view's grey and its volume lit by the ambient light alone; 4, the probes' irradiance, which no water holds, nothing. Under 2 and 5
+ * the composite adds nothing (no reflectance) and no sun is kept apart.
+ */
+const waterViewText = (
+  o: StageOptions,
+) => ` if(lightView!=0u&&lightView!=${LIT_VIEW.lighting}u&&!unlit&&!held){
+${waterSurfaceText(o)}
+  ${o.graphs ? 'surfaceSpecular=s.specular;' : ''}
+  var shown=vec3f(0.0);
+  var reflects=0.0;
+  if(lightView==${LIT_VIEW.shadows}u){
+   shadowSkipSun=false;
+   surfaceModel=${MODEL_FLAG.shadow}u;
+   shown=litViewVisibility(declaredLightingSplit(s.rgb,s.metal,s.rough,s.N,V,in.view,in.position.xy,in.position.z).specular);
+  }else if(lightView==${LIT_VIEW.reflections}u){reflects=1.0;}
+  else if(lightView==${LIT_VIEW.indirectDiffuse}u){
+  let f0=surfaceF0(s.rgb,s.metal);
+  let indirect=translucentGiIrradiance(in.view,s.N,false);
+${waterVolumeText(o, 'WATER_NO_SUN', 'false')}  shown=preExposedClipped(coverage*(lambertDiffuse(s.rgb,s.metal,indirect,s.ao)+environmentLighting(s.rgb,s.metal,s.N,s.ao))+volume.luminance);
+  }else{discard;return WATER_NONE;}
+  return WaterOut(vec4f(shown,0.0),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(surfaceF0(s.rgb,s.metal),reflects)),vec4f(0.0,0.0,0.0,1.0));
+ }
+`
+
 /** The lit section of the water's fragment: the lights, the ambient light and the volume. */
-const waterLitWgsl = (o: StageOptions) => `  surfaceModel=modelFlag(flags);
-  ${stagePrologue(o, '  ', 'water')}${o.marks ? `\n  ${translucentMarksFrom('flags')}` : ''}
+const waterLitWgsl = (o: StageOptions) => ` if(!unlit&&!held){
+${waterSurfaceText(o)}
   // The projection of the shadow maps lays the sun's shadow on the separated sun afterwards, where the image projects it (water.filters.x).
   shadowSkipSun=water.filters.x!=0u;
   ${o.graphs ? 'surfaceSpecular=s.specular;' : ''}
@@ -120,24 +175,20 @@ const waterLitWgsl = (o: StageOptions) => `  surfaceModel=modelFlag(flags);
   // The base material's diffuse, over the water, and what it takes of the ambient light.
   let indirect=translucentGiIrradiance(in.view,s.N,false);
   rgb+=coverage*(lit.diffuse+lambertDiffuse(s.rgb,s.metal,indirect,s.ao)+environmentLighting(s.rgb,s.metal,s.N,s.ao))+lit.specular;
-  let ambient=indirect+environmentIrradiance(s.N);
-  let fresnel=environmentBrdf(f0,envBrdfF90(f0),s.rough,max(0.0,dot(s.N,V)));
-  var scatter=vec3f(0.0);var absorb=vec3f(0.0);var phaseG=0.0;var colorScale=vec3f(1.0);var graphIor=0.0;
-${o.graphs ? WATER_GRAPH_VOLUME_WGSL : ''}  let volume=waterVolume(in,surfaceDepth,slope,s.N,V,${o.graphs ? 's.specular' : '0.5'},graphIor,scatter,absorb,phaseG,colorScale,waterSunOf(in.view,s.N),ambient,fresnel,1.0-coverage,separate);
-  rgb+=volume.luminance;
+${waterVolumeText(o, 'waterSunOf(in.view,s.N)', 'separate')}  rgb+=volume.luminance;
   sunLuminance+=volume.sunLuminance;
  }
 `
 
 /** The cloud shade, the surface the composite reads, and the entry `fsWater`. The water is laid unfogged: the fog is laid over the image after the water, as the sequence of the sky and the fog has it (`encodeAfterWater`). */
 const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view keeps what it emits.
- if(!unlit&&!held&&!(${fogFreeFlag('flags')})){${shade.apply}}
+ if(!unlit&&!held&&lightView==0u&&!(${fogFreeFlag('flags')})){${shade.apply}}
  // What the composite reads of the water: its surface, and that there is water (specular alpha). Only the surface colour is held
  // to the greatest emission; the separated sun and the reflection are written whole, as they are added. The water
  // is an opaque surface of the image: its alpha, the share of the background it leaves visible, is 0 — 1 and
  // black where its object is held out (\`holdoutPrimitive\`), where it is no water for the composite either.
  let f0=surfaceF0(s.rgb,s.metal);
- return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(s.N,s.rough),vec4f(f0,select(1.0,0.0,unlit||held)),vec4f(preExposed(sunLuminance),1.0));
+ return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(f0,select(1.0,0.0,unlit||held))),vec4f(preExposed(sunLuminance),1.0));
 }
 @fragment fn fsWater(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}
  return waterFragment(in,front);
@@ -157,7 +208,7 @@ const waterCompositeWgsl =
  let z=textureLoad(waterDepthTexture,at,0);
  let surfaceDepth=waterLinearDepth(position.xy,size,z);
  let slope=max(abs(dpdxFine(surfaceDepth)),abs(dpdyFine(surfaceDepth)));
- let specular=textureLoad(waterSpecular,at,0);
+ let specular=vec4f(textureLoad(waterSpecular,at,0))/255.0;
  if(specular.a<0.5||(uni.viewFlags&${FLAG_UNLIT_VIEW | FLAG_DIAGNOSTIC_VIEW}u)!=0u){discard;}
  let surface=textureLoad(waterNormals,at,0);
  let P=waterWorldAt(position.xy,size,surfaceDepth);
@@ -194,7 +245,9 @@ const waterDepthWgsl = (
  * else the field's), weighed on the surface's reflectance as every reflection is; `singleLayerWaterReflection`
  * picks it (`water.modes.x`): none, the field alone (the captures and the sky), or the front layer. The sun of the volume is the
  * forward directional light (`directLights.forwardRank`), its colour times its light function and
- * the air's transmittance toward it, its shadow the shadow maps' (laid on the separated sun, `waterSunShadow.ts`).
+ * the air's transmittance toward it, its shadow the shadow maps' (laid on the separated sun, `waterSunShadow.ts`). Under a view of the
+ * lit image the water is lit as the view lights an opaque surface (`blendViewSurface`: the lighting view's grey, no specular, no
+ * emission), and every view but the lighting one writes its term in place of the lit water (`waterViewText`).
  */
 const waterStage = (o: StageOptions, exclusion: boolean) =>
   wgslBlock(
@@ -210,12 +263,14 @@ const waterStage = (o: StageOptions, exclusion: boolean) =>
       BLEND_PRE_EXPOSED_WGSL,
       modelFlag,
       BLEND_FRAGMENT_KEPT_WGSL,
+      blendViewSurfaceWgsl(stageLobes(o), o.graphs),
       ...(exclusion ? [WATER_EXCLUSION_WGSL] : []),
     ],
     (exclusion ? WATER_CUT_TEXT : '') +
       waterKeepsText(exclusion) +
       WATER_LIGHT_HELPERS_TEXT +
       WATER_FRAGMENT_HEAD_TEXT +
+      waterViewText(o) +
       waterLitWgsl(o) +
       waterFragmentTailWgsl(o.shade) +
       waterCompositeWgsl() +

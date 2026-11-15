@@ -4,13 +4,16 @@ import {
   DEFAULT_CASCADE_CACHE,
   cascadeCacheMode,
   overlapAreaRatio,
-  scrollOverlap,
+  writeScrollOverlap,
   type CascadeBounds,
   type CascadeCacheState,
 } from './csmScroll.ts'
 
 const ON = { ...DEFAULT_CASCADE_CACHE, enabled: true }
-const at = (x: number, y = 0, z = 0, radius = 100): CascadeBounds => ({ centre: [x, y, z], radius })
+const at = (x: number, y = 0): CascadeBounds => ({ centre: [x, y, 0], radius: 100 })
+/** The part of the current map a scroll keeps, into a rectangle of its own. */
+const kept = (current: CascadeBounds, cached: CascadeBounds) =>
+  writeScrollOverlap(current, cached, [0, 0, 0, 0])
 const STILL: CascadeCacheState = {
   valid: true,
   sameProjection: true,
@@ -50,21 +53,15 @@ test('the overlap ratio is the cached square less what the slide leaves out', ()
   assert.equal(overlapAreaRatio(at(0), at(300)), 0)
 })
 
-test('a cache that slid half a side right reads its left half and writes the current map past its middle', () => {
-  const o = scrollOverlap(at(0), at(100, 0, 7))
-  assert.deepEqual(o.onCached, [0, 0, 0.5, 1])
-  assert.deepEqual(o.onCurrent, [0.5, 0, 1, 1])
-  assert.equal(o.zOffset, 7)
+test('a cache half a side to the right keeps the current map past its middle', () => {
+  assert.deepEqual(kept(at(0), at(100)), [0.5, 0, 1, 1])
 })
 
-test('a slide up shifts the rectangles along v, which runs down', () => {
-  const o = scrollOverlap(at(0), at(0, 100))
-  assert.deepEqual(o.onCached, [0, 0.5, 1, 1])
-  assert.deepEqual(o.onCurrent, [0, 0, 1, 0.5])
+test('a cache half a side up keeps the current map’s top half, v running down', () => {
+  assert.deepEqual(kept(at(0), at(0, 100)), [0, 0, 1, 0.5])
 })
 
-test('the border grows both squares, the shared part keeps its ratios', () => {
-  const o = scrollOverlap(at(0), at(100), 1.5)
-  assert.ok(Math.abs(o.onCached[2] - 2 / 3) < 1e-12)
-  assert.ok(Math.abs(o.onCurrent[0] - 1 / 3) < 1e-12)
+test('a cache a quarter of a side down and to the left keeps the current map’s lower left', () => {
+  assert.deepEqual(kept(at(0), at(-50, -50)), [0, 0.25, 0.75, 1])
+  assert.deepEqual(kept(at(0), at(0)), [0, 0, 1, 1], 'a cache that did not move keeps it whole')
 })

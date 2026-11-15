@@ -4,10 +4,10 @@
 // grain, whose pattern changes from image to image — has its own rule, RA (`judgeAnimated`): while
 // on, every view is drawn at every tick, past K for the term the engine declares of it alone
 // (`EVERY_IMAGE_TERMS`). A setting whose meaning bounds what its image takes to settle once it is
-// written — the light shapes' fade, the path tracer's samples — raises K by that bound. Any other
-// write rests within K (R2), and a view drawn at every tick past it is noted undeclared. Each
-// declaration quotes the words of the meanings it stands on: a quote a meaning no longer holds is a
-// red row (`declaredRow`), the table to be read again.
+// written — the light shapes' fade, the path tracer's samples, the classic shadows' programs
+// compiling together — raises K by that bound. Any other write rests within K (R2), and a view
+// drawn at every tick past it is noted undeclared. Each declaration quotes the words of the meanings it stands on: a quote a
+// meaning no longer holds is a red row (`declaredRow`), the table to be read again.
 import { settingRuleProperties } from '../../../sdk-core/src/llm/settingProperties.ts'
 import type { EveryImageTerm } from '../diagnostic/why/names.ts'
 import { TICK_RATE } from './restGrid.fixture.ts'
@@ -33,6 +33,9 @@ interface Settling {
 }
 
 const num = (held: Held, field: string) => Number(held(field))
+/** The images a compile takes on the grid's device: its pipelines resolve as they are asked, landed
+ *  at the next tick (`gridDevice`). */
+const COMPILE_IMAGES = 1
 /** Seconds of the real clock in ticks (`TICK_RATE`), a negative one read as 0 as the meanings say. */
 const ticksOf = (seconds: number) => Math.ceil(Math.max(seconds, 0) * TICK_RATE)
 
@@ -71,6 +74,16 @@ const SETTLING: Readonly<Record<string, Settling>> = {
       ['visualizeLightShapeFadeDuration', 'Seconds the shapes take to fade in or out'],
       ['visualizeLightShapeMaxDelay', 'Seconds of the longest delay of a fade in'],
       ['visualizeLightShapeMaxDelay', 'the fade out is never delayed'],
+    ],
+  },
+  // Switched off, the classic maps' programs compile together, the atlas's raster asked beside the
+  // dense pass: the shadows settle one compile on, as another write's. Switched on, the virtual
+  // maps' programs are those the world opened with.
+  'shadows.shadowVirtualEnable': {
+    images: (held) => (held('shadowVirtualEnable') ? 0 : COMPILE_IMAGES),
+    says: [
+      ['shadowVirtualEnable', 'switched off, its programs compile off the image, together'],
+      ['shadowVirtualEnable', 'the shadows settle once they have compiled'],
     ],
   },
   // On, the samples of each image added to those before until the count, then the image that

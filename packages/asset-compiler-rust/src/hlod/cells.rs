@@ -32,8 +32,10 @@ use std::ops::Bound::{Excluded, Unbounded};
 /// switch draws it — every builder's but `instanced`'s, whose actor is the source meshes
 /// themselves —; the bounds it streams by, as its grid's kind says (`CellGrid::streamed`), shown
 /// within its grid's range, its actor hidden; the distance its actor is first drawn from — that
-/// range, past which the cell goes —; and the union of what it holds. The HLOD 0 cells come
-/// first, then each level's.
+/// range, past which the cell goes —; the union of what it holds; and the box of its cell on its
+/// grid, unbounded along an axis the grid does not cut (`CellGrid::cell_box`): the faces its actor
+/// meets its neighbours' along, which a merged actor's DAG holds (`dag::cut_border`). The HLOD 0
+/// cells come first, then each level's.
 ///
 /// An HLOD 0 cell holds a main cell's objects: of a layer not instanced, one cell per main cell
 /// and layer, on the main grid of that cell and streamed as that main cell is, its actor the
@@ -54,6 +56,7 @@ pub(crate) struct HlodNode {
     pub shown: Box6,
     pub seen_from: f64,
     pub content: Box6,
+    pub cell: Box6,
 }
 
 /// A cell of the chain as it is found: its level, its grid, its cell there, and the layer that
@@ -183,6 +186,7 @@ pub(crate) fn hlod_cells(
                     .unwrap_or_else(|| spec.grid.streamed(coord, content)),
                 seen_from: spec.range,
                 content: *content,
+                cell: spec.grid.cell_box(coord),
             }
         })
         .collect();

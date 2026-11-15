@@ -8,6 +8,7 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvents.ts'
 import { RequestStamps } from '../../geometry/selection/requests.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
+import { createGivenIds } from '../../geometry/residency/givenIds.ts'
 import { RASTER_BACKGROUND } from '../../geometry/pages/raster.ts'
 import { DEFAULT_TEXTURE_POOL_BUDGET } from '../../../../sdk-core/src/contracts/poolBudgets.ts'
 import type { TexturePools } from '../../geometry/residency/memoryBudgets.ts'
@@ -18,7 +19,6 @@ import {
 import { sessionGeometryPool } from '../../session/memory/sessionPool.ts'
 import { DEFAULT_PIXEL_RATIO } from '../../session/engine/common.ts'
 import { bootstrapFields, setupPages } from './setupCatalogue.ts'
-import { DAG_CLUSTER_TRIANGLES } from '../../../../sdk-core/src/page/format.ts'
 import { clippingFor } from '../../gpu/core/clipDistances.ts'
 import { grantsStageStorage } from '../../gpu/core/stageStorage.ts'
 import { REFLECTION_COUNTED_STORAGE } from '../../lighting/reflections/constants.ts'
@@ -27,8 +27,6 @@ import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.t
 import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { readAtOpen } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
-/** The corners of the widest cluster the format holds. */
-const CLUSTER_MAX_CORNERS = 3 * DAG_CLUSTER_TRIANGLES
 export type WebgpuDiagnostics = WebgpuDiagnosticChannel & {
   traceEnabled: boolean
 }
@@ -108,6 +106,9 @@ export function createWebgpuPagesSetup(context: EngineContext, diag: WebgpuDiagn
     requestUrls,
     /** Rank of each request key, which a source added later is ranked on (`growCatalogue`). */
     requests,
+    /** The ranks a compaction gave back, which the next request keys take
+     *  (`../../placement/ranks/compactKeys.ts`, `rankPageRequests`). */
+    requestsGiven: createGivenIds(),
     /** Moves each time the requests' lists are made again (`compactCatalogue`): what was made of
      *  them — an arrival's specs (`createArrivalSpecs`) — is made again. */
     requestsRevision: 0,
@@ -191,10 +192,7 @@ function setupSlots(
     },
     context.geometryPoolBytes,
   )
-  return {
-    ...{ census, geometryUrls, pageBytes, homes, sourceBytes, geometry, rootRegion },
-    maxCorners: Math.max(maxCorners, CLUSTER_MAX_CORNERS),
-  }
+  return { census, geometryUrls, pageBytes, homes, sourceBytes, geometry, rootRegion }
 }
 
 /** The setup's fields of the page slots and the transfer budgets. */
@@ -210,9 +208,6 @@ function slotFields(slots: ReturnType<typeof setupSlots>, context: EngineContext
      *  (`../io/memory.ts`, `growWebgpuRootRegion`). */
     rootRegion: slots.rootRegion,
     rootGrowth: undefined as Promise<void> | undefined,
-    // The ceiling of every page draw: the widest cluster the format holds, whatever the
-    // catalogue, so a page joining the session later fits.
-    maxCorners: slots.maxCorners,
     sourceBytes: slots.sourceBytes,
     // Geometry page url of every cluster drawn from one, by cluster address: what the pool reads
     // for that slot. A cluster absent from this table is uploaded from `sourceBytes`.

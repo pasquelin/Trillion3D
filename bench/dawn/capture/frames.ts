@@ -1,8 +1,8 @@
-// The bench's frames: each one played by the scenario, drawn by the page's own loop at a clock the
-// bench sets (120 Hz, whatever the GPU takes), and given a window of its own — from its start to the
-// next frame's, the GPU idle at both ends — in which everything it set off is counted: its passes,
-// timed on the GPU, a command buffer the engine submitted late, the main thread's busy time.
+// The bench's frames: each played by the scenario, drawn by the page's loop at a clock the bench
+// sets (120 Hz, whatever the GPU takes), in a window of its own (its start to the next's, GPU idle
+// at both ends) counting all it set off: GPU-timed passes, late command buffers, main-thread time.
 import { performance as loop, type EventLoopUtilization } from 'node:perf_hooks'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diagnostic/frameTime.ts'
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
@@ -10,9 +10,12 @@ import type { BenchGpu, Counts } from '../machine/device.ts'
 import type { BenchBrowser } from '../page/dom.ts'
 import type { FrameGpu } from '../passes/passSpans.ts'
 import { watchedOf } from '../page/watched.ts'
-import { settleWorkers } from '../../kit/worker.ts'
+import { answerActivity, settleAnswers } from '../../kit/answers.ts'
+import { settleDevice } from '../machine/deviceAnswers.ts'
+import { fixedStep, settleBefore, standWorld } from './stand.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
+import { PAUSE_MS } from '../../../packages/sdk-browser/src/frame/refreshClock.ts'
 
 /** The display interval the bench's clock advances by, ms: a 120 Hz display. */
 export const REFRESH_MS = 1000 / 120
@@ -76,8 +79,17 @@ const LOADING_REPORT_IMAGES = 120
 /** The images in a row with nothing arriving that end the loading. */
 const LOADING_QUIET_IMAGES = 60
 
-/** After so long the texture tiles still arriving no longer hold the loading: the geometry alone does. */
+/** After so long the texture tiles still arriving no longer hold the loading: the geometry alone
+ *  does. A deterministic play counts it in images — about those 30 s draw at the bench's display —,
+ *  so its loading ends at the same image whatever the machine's speed (#1598). */
 const LOADING_TEXTURES_MS = 30_000
+const LOADING_TEXTURES_IMAGES = 720
+
+/** The page's answers as a frame waits for them (`settleBefore`). */
+const PAGE = {
+  settle: (whole: boolean) => settleAnswers(undefined, whole),
+  activity: answerActivity,
+}
 
 /**
  * Draws frames at a frozen clock until the loading is over (`createLoadingTracker`; past `LOADING_TEXTURES_MS` the texture tiles no longer count, said with their
@@ -102,7 +114,10 @@ export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs:
         throw new Error(
           `BENCH_LOADING: pages still arriving after ${(timeoutMs / 1000).toFixed(0)} s (${tracker.last})`,
         )
-      if (!texturesIgnored && performance.now() - start > LOADING_TEXTURES_MS) {
+      const graced = fixedStep()
+        ? images >= LOADING_TEXTURES_IMAGES
+        : performance.now() - start > LOADING_TEXTURES_MS
+      if (!texturesIgnored && graced) {
         texturesIgnored = true
         tilesAtGrace = tracker.tiles
         imageAtGrace = images
@@ -130,6 +145,31 @@ export const FED = Boolean(process.env.BENCH_FED)
 const IN_FLIGHT_FRAMES = 2
 
 const turn = () => new Promise((done) => setImmediate(done))
+
+/** The display frames a deterministic play gives one image at most (`drawFrame`, `PAUSE_MS`). */
+export const LEFT_OUT_MOST = ceilDiv(PAUSE_MS, REFRESH_MS) + 1
+/** Gives the page the display frame at the clock's time and waits for its image — the loop may
+ *  draw once a promise it waits on settles —, on a deterministic play while the answers its draw
+ *  waits on move (`settleBefore`). A deterministic play's frame is one image, one step of its
+ *  world: a display frame its loop leaves out — the engine's pace, its cap (`skipsWebgpuFrame`) —
+ *  lives none, so the next is given, the clock on, until the image is drawn, `LEFT_OUT_MOST` at
+ *  most, none at a standing clock (#1598). A timed play keeps what its loop leaves out. */
+async function drawFrame(rig: FrameRig, clock: BenchClock, image: { drew: boolean }) {
+  const { answers } = rig.gpu
+  const moved = async () => {
+    const before = answerActivity() + (answers.asked?.() ?? 0)
+    await settleBefore(answers, true, PAGE, settleDevice)
+    return answerActivity() + (answers.asked?.() ?? 0) !== before
+  }
+  for (let given = 1; ; given++) {
+    rig.browser.frame(clock.time)
+    for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
+    while (!image.drew && fixedStep() && (await moved()))
+      for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
+    if (image.drew || !fixedStep() || FED || clock.frozen || given >= LEFT_OUT_MOST) return
+    tickClock(clock)
+  }
+}
 
 /** Draws `count` frames, `before(i)` playing the scenario's input ahead of the `i`-th. Yields to the
  *  event loop between frames, so the engine's readbacks and workers answer as in a page. The
@@ -200,9 +240,13 @@ export async function runFrames(
       // A fed run waits only when its frames in flight are all outstanding; the frame just encoded was closed at the end of its turn.
       if (FED) while (flying.length >= IN_FLIGHT_FRAMES) await flying.shift()
       else await close()
-      // The workers answer the last frame before the next begins: the same frame, the same
-      // answers, and their work counts in no frame's window.
-      await settleWorkers()
+      // The files the frames before asked and the workers' answers land before the next begins
+      // (`settleAnswers`); on a deterministic play, the device's too — programs compiled aside,
+      // maps —, in rounds until none asks more (`settleBefore`): the same frame, the same answers,
+      // and their work counts in no frame's window. A fed run lets its frames in flight overlap.
+      await settleBefore(rig.gpu.answers, fixedStep() && !FED, PAGE, settleDevice)
+      // A world on a fixed time step stands while the bench's clock does (`standWorld`).
+      if (fixedStep()) standWorld(rig.world, clock.frozen)
       const record: FrameRecord = {
         drawn: false,
         frame: null,
@@ -224,10 +268,7 @@ export async function runFrames(
       open = { record, start, elu: loop.eventLoopUtilization() }
       before(i)
       image.drew = false
-      rig.browser.frame(clock.time)
-      // The loop may draw once a promise it waits on settles: the image ends the wait, or the
-      // frame has none to draw.
-      for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
+      await drawFrame(rig, clock, image)
       record.drawn = image.drew
       record.frame = image.drew ? image.frame : null
       record.loopMs = (image.drew ? image.at : performance.now()) - start

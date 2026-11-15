@@ -1,5 +1,5 @@
 import type { TexturePool } from '../../geometry/residency/memoryBudgets.ts'
-import type { RootSlots } from '../../geometry/pages/pool/placement.ts'
+import { poolBytes, type RootSlots } from '../../geometry/pages/pool/placement.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 
 /**
@@ -159,7 +159,7 @@ export function geometryPoolFor(options: {
   const held = (n: number) =>
     homeBytes !== undefined && n >= uniquePages
       ? homeBytes
-      : (n - roots.slots) * pageBytes + rootBytes
+      : poolBytes(pageBytes, n, undefined, roots)
   const deviceBytes = storageBufferCap(limits)
   const deviceSlots =
     deviceBytes < rootBytes ? 0 : roots.slots + Math.floor((deviceBytes - rootBytes) / pageBytes)
@@ -174,6 +174,22 @@ export function geometryPoolFor(options: {
   }
   const budgetSlots = clampLowWins(floor + streaming, slots, deviceSlots)
   return { budgetBytes, slots, budgetSlots, pageBytes, roots, allocatedBytes: held(slots), clamp }
+}
+
+/**
+ * The bytes the budget gives `pool`'s buffer to grow into (`../../geometry/pages/pool/resize.ts`,
+ * `bufferBytes`): its budget's slots — the streaming slots it pays for and the root region beside
+ * them (`GeometryPool.budgetSlots`) — within one storage binding of the device, never under what the
+ * pool holds. A pool that holds the catalogue at its homes keeps a buffer past their span up to
+ * there: the pages a join brings in place of those a release let go move no byte.
+ */
+export function geometryRoomBytes(
+  pool: GeometryPool,
+  limits?: Parameters<typeof storageBufferCap>[0],
+) {
+  const { budgetSlots, roots, pageBytes } = pool
+  const slotted = poolBytes(pageBytes, budgetSlots, undefined, roots)
+  return Math.max(pool.allocatedBytes, Math.min(slotted, storageBufferCap(limits)))
 }
 
 /** What a host can change mid-session; a missing field keeps its value. */

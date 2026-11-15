@@ -25,16 +25,16 @@ export type RootSlots = {
 export const NO_ROOT_SLOTS: RootSlots = { slots: 0, bytes: 0 }
 
 /** The bytes a pool of `slots` slots takes — `roots.slots` of them root grains, the others
- *  streaming pages of `pageBytes` at most —: the catalogue's own bytes when they fit the slots'
- *  (`homes.ts`), the slots' otherwise. */
+ *  streaming pages of `pageBytes` at most —: the catalogue's own bytes, the span of its homes
+ *  (`homeBytes`, `homes.ts`), when they fit the slots', the slots' otherwise. */
 export const poolBytes = (
   pageBytes: number,
   slots: number,
-  homes?: PageHomes,
+  homeBytes?: number,
   roots = NO_ROOT_SLOTS,
 ) => {
   const slotted = (slots - roots.slots) * pageBytes + roots.slots * roots.bytes
-  return homes && homes.bytes <= slotted ? homes.bytes : slotted
+  return homeBytes !== undefined && homeBytes <= slotted ? homeBytes : slotted
 }
 
 /** A streaming page placed: its first byte, its pages placed there, and whether a root grain

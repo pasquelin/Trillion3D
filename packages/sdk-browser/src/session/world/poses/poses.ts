@@ -15,14 +15,16 @@ import {
   dropLink,
   NONE,
   touchRows,
+  type Handed,
   type PoseComposer,
   type PoseFrame,
   type PoseState,
+  type RowFollowSend,
   type RowRunsSend,
   type RowsOwner,
 } from './poseState.ts'
 import { writeHidden, writeSeat } from './poseSeat.ts'
-import { markInstances, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
+import { markInstances, sendHeldMoves, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import {
   composeEnded,
@@ -63,6 +65,8 @@ const newPoseState = (
   composedEpoch: -1,
   instances: new Map(),
   instanceMarks: new WeakMap(),
+  slots: new WeakMap(),
+  heldMoves: [],
   held,
   keeps,
   composedCasting: new WeakMap(),
@@ -105,21 +109,12 @@ export function createWorldPoses({
     touchRows(state, owner, from, to)
   return joined({
     touch: (batch: Batch, row: number) => touchRange(batch, row, row),
-    /** Every row of `model`'s meshes written from the model as it stands, outside a frame's walk
-     *  (`writeModel` with no composer): the CPU's, whole; a link the session holds for them is let
-     *  go at the next walk and made again. */
-    writeModel(models: WorldModels, model: LoadedModel, shown: boolean) {
-      writeModel(state, { seats: NO_SEATS, models, composer: undefined }, model, shown, false)
-      state.moved.add(model)
-    },
+    ...modelWrites(state),
     touchRange,
-    /** `model` destroyed: its rows hidden unread (`WorldModels.unplace`), sent before the next
-     *  frame; a link the session holds for them let go. */
-    forgetModel(models: WorldModels, model: LoadedModel) {
-      modelRowsWritten(state, model, models.unplace(model))
-      dropLink(state, model)
-    },
-    writeSeat: (mesh: Mesh, seat: Seat, shown: boolean) => writeSeat(state, mesh, seat, shown),
+    /** `mesh` written into the rows of `seat` it is drawn from — `handed` over from others, its
+     *  instances followed there (`poseSeat.ts`) —, and into those it moves to. */
+    writeSeat: (mesh: Mesh, seat: Seat, shown: boolean, handed?: Handed) =>
+      writeSeat(state, mesh, seat, shown, handed),
     /** `seat`, a row `mesh` moves to, written at its pose, hidden, the placements written since the
      *  last frame left to the row it is drawn from (`poseSeat.ts`). */
     writeHidden: (mesh: Mesh, seat: Seat) => writeHidden(state, mesh, seat),
@@ -136,22 +131,45 @@ export function createWorldPoses({
     get pending() {
       return state.moved.count > 0 || state.ranges.size > 0 || state.instances.size > 0
     },
-    /** Writes what moved, then hands each batch's runs of rows written to `send`. */
+    /** Writes what moved, then hands each batch's runs of rows written to `send`; the rows that
+     *  took the instance another row held, told to `follow` as they are written (`poseSlots.ts`). */
     apply(
       scene: Object3D,
       seats: ReadonlyMap<Mesh, Seat>,
       models: WorldModels,
       send: RowRunsSend,
       composer?: PoseComposer,
+      follow?: RowFollowSend,
     ) {
       relink(state, composer)
-      if (state.moved.count) writeMoved(state, scene, { seats, models, composer })
-      writeInstanceRuns(state, scene, { seats, models, composer })
+      const frame: PoseFrame = { seats, models, composer, follow }
+      sendHeldMoves(state, frame)
+      if (state.moved.count) writeMoved(state, scene, frame)
+      writeInstanceRuns(state, scene, frame)
       sendRanges(state, send, composer)
     },
     /** A session about to open reads every row as written (`settleRows`). */
     settle: () => settleRows(state),
   })
+}
+
+/** The writes of a world's models outside a frame's walk (`createWorldPoses`). */
+function modelWrites(state: PoseState) {
+  return {
+    /** Every row of `model`'s meshes written from the model as it stands, outside a frame's walk
+     *  (`writeModel` with no composer): the CPU's, whole; a link the session holds for them is let
+     *  go at the next walk and made again. */
+    writeModel(models: WorldModels, model: LoadedModel, shown: boolean) {
+      writeModel(state, { seats: NO_SEATS, models, composer: undefined }, model, shown, false)
+      state.moved.add(model)
+    },
+    /** `model` destroyed: its rows hidden unread (`WorldModels.unplace`), sent before the next
+     *  frame; a link the session holds for them let go. */
+    forgetModel(models: WorldModels, model: LoadedModel) {
+      modelRowsWritten(state, model, models.unplace(model))
+      dropLink(state, model)
+    },
+  }
 }
 
 /** `parent`'s children changed: a parent the session composes may no longer hold leaf meshes
@@ -163,10 +181,12 @@ function restructure(state: PoseState, parent: Object3D) {
   state.moved.add(parent)
 }
 
-/** A session about to open reads every row as written: no row is left to send it. */
+/** A session about to open reads every row as written: no row is left to send it, and no move
+ *  either — it draws every placement first at the pose it opens on. */
 function settleRows(state: PoseState) {
   state.ranges.clear()
   for (const mesh of [...state.instances.keys()]) dropInstanceMarks(state, mesh)
+  state.heldMoves.length = 0
 }
 
 /** Writes the rows of `node`'s subtree. A composed parent sends its world instead
@@ -202,11 +222,10 @@ function writeSubtree(
  *  of the scene's. */
 function relink(state: PoseState, composer: PoseComposer | undefined) {
   const { composed } = state
-  if (
-    composed.size &&
-    (composer?.key !== state.composedKey || composer?.epoch !== state.composedEpoch)
-  ) {
-    const sameSession = composer?.key === state.composedKey
+  // No composer is no session: the key of one collected reads `undefined` as no composer does,
+  // and names none.
+  const sameSession = !!composer && composer.key === state.composedKey?.deref()
+  if (composed.size && (!sameSession || composer?.epoch !== state.composedEpoch)) {
     for (const parent of composed.keys()) {
       if (sameSession && isModel(parent) && state.keeps(parent)) continue
       composed.delete(parent)
@@ -215,7 +234,7 @@ function relink(state: PoseState, composer: PoseComposer | undefined) {
       if (!composesOwn(parent)) composeEnded(parent)
     }
   }
-  state.composedKey = composer?.key
+  if (!sameSession) state.composedKey = composer && new WeakRef(composer.key)
   state.composedEpoch = composer?.epoch ?? -1
 }
 

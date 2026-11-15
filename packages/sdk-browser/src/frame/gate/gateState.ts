@@ -104,6 +104,14 @@ export function breakView(core: GateState, cause: number, hold: ViewHold = core.
   stampViewCause(core.why, hold.hold, cause)
 }
 
+/** A cut of the drawn view the engine asks itself (`restartImageSequences`), as a camera's own cut
+ *  does at frame entry (`trackViewCamera`): its temporal revision moves, so every history of the
+ *  view is dropped at its next image, and its hold breaks naming the camera cut. */
+export function cutView(core: GateState) {
+  core.own.temporalRevision++
+  breakView(core, CAUSE.cameraCut)
+}
+
 /** Rereads this frame's view: the engine camera, the viewport when known, the quality threshold;
  *  returns true if any of its numbers moved, breaking its hold with what moved (`viewMoved`,
  *  `viewQuality`). */

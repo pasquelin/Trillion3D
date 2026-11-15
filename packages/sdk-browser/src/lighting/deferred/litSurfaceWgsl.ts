@@ -35,15 +35,13 @@ import { specularOfFlags } from '../../materials/surface/surfaceSpecular.ts'
 import { SURFACE_CHANNELS_WGSL, channelsOfFlags } from '../../materials/surface/surfaceChannels.ts'
 import { preExposedWgsl } from '../../post/exposure/preWgsl.ts'
 import { lightStrengthWgsl } from '../direct/lightStrengthWgsl.ts'
+import { LIT_VIEW_WGSL } from '../direct/litViewWgsl.ts'
 import { readLobesStatement } from '../direct/lobesWgsl.ts'
 import { SHADING_MODEL_STATE_WGSL } from '../direct/shadingModelState.ts'
 import { SSS_LIT_WGSL } from '../subsurface/litHook.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import { PIXEL_TILE_CLASS_WGSL, TILE_CLASS, type TileClass } from './tileClass.ts'
 import { VIEW_WGSL, WORLD_AT_WGSL } from './worldAtWgsl.ts'
-
-/** The diffuse colour the lighting view shows every surface with, as WGSL text: the reference's default brightness of a lighting-only view, 0.3. */
-export const LIGHTING_ONLY_BRIGHTNESS = '0.3'
 
 /** The surface's colour layers (the base and metalness, the normal and roughness), by load. */
 export const COLOURS_BINDING_WGSL = wgslBlock(
@@ -144,11 +142,12 @@ export const litCutOf = (
 /**
  * The declarations the statements of a lit pixel (`litPixelStatements`) name: the point of a pixel
  * (`worldAt`), the emission it holds, the specular and the coat its flags carry, the class of a
- * pixel by its flags. The surface bindings and the thin transmission's are the pass's own.
+ * pixel by its flags, the rules of the views of the lit image (`LIT_VIEW_WGSL`). The surface bindings and the thin transmission's are the pass's own.
  */
 export const LIT_PIXEL_WGSL = wgslBlock(
   'LIT_PIXEL_WGSL',
   [
+    LIT_VIEW_WGSL,
     WORLD_AT_WGSL,
     COLOURS_BINDING_WGSL,
     EMISSIVE_BINDING_WGSL,
@@ -243,7 +242,7 @@ export const closureTail = (
  * transmission, the toon data) are the graph's one output for the pixel, the first closure's.
  */
 const closureModel = (lobes: boolean) => `   let closureFlags=closureFlagsAt(coord,closure);
-   surfaceSpecular=select(specularOfFlags(closureFlags),0.0,lightView==3u);${
+   surfaceSpecular=litViewSpecular(lightView,specularOfFlags(closureFlags));${
      lobes
        ? `
    roughDiffuse=(modelBits&${MODEL_SWITCH.roughDiffuse}u)!=0u;
@@ -288,8 +287,9 @@ ${scaled(body(add))}
    var base=textureLoad(colours,coord,slice,0);
    let normal=textureLoad(colours,coord,slice+1u,0);
    let N=normalize(normal.xyz);
-   if(lightView==3u){base.a=0.0;}
-   let albedo=select(base.rgb,vec3f(${LIGHTING_ONLY_BRIGHTNESS}),lightView==3u);
+   let viewedSurface=litViewSurface(lightView,base.rgb,base.a);
+   base.a=viewedSurface.w;
+   let albedo=viewedSurface.rgb;
 ${closureModel(lobes)}${scaled(body(add))}
   }
  }
@@ -310,9 +310,10 @@ export const LIT_CHANNELS_WGSL = wgslBlock(
  * `base` (the colour and the metalness), `normal` (the normal and the roughness), `emissive` (the
  * emission and the material's occlusion), its depth `z`, point `P`, the direction `V` to the eye
  * and the unit normal `N`; the surface state the light terms read; the thin transmission where the
- * class holds thin pixels, the lobes where it holds some; the view of the lit image asked for
- * (`lightView`, `LIT_VIEWS`) and the `albedo`, the surface's, or white for the view of the lighting
- * alone; where the class holds the shading models a graph picks per pixel (`models`), the pixel's model, set
+ * class holds thin pixels, the lobes where it holds some, on the surface the view lights; the view of the lit image asked for
+ * (`lightView`, `LIT_VIEWS`) and the `albedo`, the surface's, or the grey the view of the lighting
+ * alone lights every surface as, its metalness and specular none (`litViewSurface`, `litViewSpecular`: the rules the
+ * translucent layers' programs apply too); where the class holds the shading models a graph picks per pixel (`models`), the pixel's model, set
  * with the data it reads from the thin transmission's target (`setPixelModel`), which also gives the base
  * the pixel is lit with.
  */
@@ -357,14 +358,16 @@ ${
   }
  }`
     : ''
-}${
-  lobes
-    ? `
- clearCoatBottom=(modelBits&${MODEL_SWITCH.clearCoatNormal}u)!=0u;
- ${readLobesStatement(PHYSICAL_SURFACE_FLAG)}`
-    : ''
 }
  let lightView=u32(view.views.x);
- // The lighting view overrides the surface's colours (diffuse brightness, no specular: neither a dielectric's nor a metal's) and the metalness that would spend the diffuse.
- if(lightView==3u){base.a=0.0;surfaceSpecular=0.0;}
- let albedo=select(base.rgb,vec3f(${LIGHTING_ONLY_BRIGHTNESS}),lightView==3u);`
+ // The lighting view overrides the surface's colours (diffuse brightness, no specular: neither a dielectric's nor a metal's) and the metalness that would spend the diffuse,
+ // before the lobes take the surface for their base: a coat over a metal of none tints nothing.
+ let viewedSurface=litViewSurface(lightView,base.rgb,base.a);
+ base.a=viewedSurface.w;surfaceSpecular=litViewSpecular(lightView,surfaceSpecular);
+ let albedo=viewedSurface.rgb;${
+   lobes
+     ? `
+ clearCoatBottom=(modelBits&${MODEL_SWITCH.clearCoatNormal}u)!=0u;
+ ${readLobesStatement(PHYSICAL_SURFACE_FLAG)}`
+     : ''
+ }`

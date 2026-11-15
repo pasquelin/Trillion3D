@@ -48,6 +48,12 @@ export interface ScreenProbeImage {
   hitLight?: number
   /** The exposure the CPU knows for this view's image (`PreExposure.exposure`), which the hit lighting's lights are strengthened under (1 when absent). */
   exposure?: number
+  /** The view of the history's frames is drawn (`'screen-probe-history-frames'`): every lit pixel's words are set aside and the lighting
+   *  is given its counts in their place (`spHistoryFramesWord`), its history left as it is. */
+  historyView?: boolean
+  /** The young history's filtered words are held (`admitYoungWords`): the temporal pass sets young pixels aside for its filter; none while
+   *  the budget refuses them, and the probes are then drawn without the young history's filter (the occlusion keeps its own count). */
+  youngHistory?: boolean
 }
 
 /** The mode word's flags of an image at `settings`: each bit its meaning (`SCREEN_PROBE_FLAGS`). */
@@ -66,7 +72,6 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(settings.occlusion, F.occlusion) |
     flagIf(values.screenProbeSceneTraces, F.sceneTraces) |
     flagIf(image.history && image.velocity, F.velocity) |
-    flagIf(values.screenProbeFastUpdateClamp, F.fastUpdateClamp) |
     flagIf(values.screenProbeDisocclusionMaxFrames > 0, F.disocclusion) |
     flagIf(values.screenProbeOcclusionTemporal, F.occlusionTemporal) |
     flagIf(image.fullResDepth, F.fullResDepth) |
@@ -75,12 +80,14 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(values.screenProbeSkipUnlitHits, F.skipUnlitHits) |
     flagIf(image.cache && settings.cache.skyVisibility, F.cacheSky) |
     flagIf(settings.backfaceDiffuse, F.backfaceDiffuse) |
-    flagIf(values.screenProbeRejectBasedOnNormal, F.rejectNormal) |
     flagIf(values.screenProbeShortRangeAOApplyDuringIntegration, F.occlusionInIntegration) |
     flagIf(settings.temporalFilterProbes && image.history, F.probeTemporal) |
     flagIf(values.screenProbeMaterialAO, F.materialAo) |
     flagIf(image.posesMoving, F.posesMoving) |
     flagIf(image.exactLight, F.exactLight) |
-    flagIf(values.screenProbeDebugForceTracesMoving, F.forceMoving)
+    flagIf(values.screenProbeDebugForceTracesMoving, F.forceMoving) |
+    flagIf(!!image.historyView, F.historyView) |
+    flagIf(!!image.youngHistory, F.youngHistory) |
+    flagIf(image.history, F.movingHistory)
   )
 }

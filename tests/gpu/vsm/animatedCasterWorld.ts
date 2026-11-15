@@ -1,7 +1,7 @@
 // What the animated caster page reads out of a world once its view held (`animatedCasterPage.ts`): the lamp's pose and its
 // meshes' world matrices as the engine last composed them, the pixels the lamp itself covers, its local lights' shadow mask,
-// and how an image differs from the fresh lamp's — on the lamp, where a pose or the lamp's own drawing differs, and off it,
-// where its shadow or its light does.
+// its roots as its GPU holds them against its CPU (`animatedCasterRoots.ts`), and how an image differs from the fresh
+// lamp's — on the lamp, where a pose or the lamp's own drawing differs, and off it, where its shadow or its light does.
 import type { Camera } from '../../../packages/sdk-core/src/world/camera/camera.ts'
 import type { Box3 } from '../../../packages/sdk-core/src/world/math/box3.ts'
 import type { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
@@ -13,8 +13,9 @@ import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { masksOf } from '../shadows/shadowMasks.ts'
 import { poseOf, type Pose } from './animatedCasterLamp.ts'
 import { against, TOLERANCE } from './animatedCasterReading.ts'
+import { rootsOf, type RootsRead } from './animatedCasterRoots.ts'
 
-/** The runtime of the world opened last: its shadow masks are read as its view held. */
+/** The runtime of the world opened last: its shadow masks and its roots are read as its view held. */
 const runtime = keepWorldRuntime()
 
 /** The local lights' shadow mask a world's last frame left (`../shadows/shadowMasks.ts`): `channels` words a texel, `width`
@@ -25,23 +26,28 @@ export type MaskRead = {
   readonly channels: number
 }
 
+/** What the last frame of a world left on its GPU: its local lights' shadow mask and its roots (`RootsRead`). */
+export type WorldState = { masks: MaskRead; roots: RootsRead | null }
+
 /** A world read once its view held: its image (bottom row first, as `capture` gives it) of `width` pixels a row, the lamp's
  *  pose, its meshes' world matrices in the order its tree walks them, a byte a pixel set where a mesh's box meets the pixel's
- *  ray, the calls of `render` the hold took, and its local lights' shadow mask. */
-export type WorldRead = {
+ *  ray, the calls of `render` the hold took, and what its last frame left on its GPU (`WorldState`). */
+export type WorldRead = WorldState & {
   image: Uint8Array
   width: number
   pose: Pose
   matrices: number[][]
   cover: Uint8Array
   settleCalls: number
-  masks: MaskRead
 }
 
-/** The local lights' shadow mask the last frame of the world opened last left on `device` (`masksOf`); none, of no size,
- *  where no lamp draws a local shadow (`shadowed` false: a cut of the room spot's shadow, `SceneCut.roomShadow`). */
-export const maskOf = async (device: GPUDevice, shadowed: boolean): Promise<MaskRead> =>
-  shadowed ? await masksOf(device, runtime()) : { width: 0, locals: [], channels: 0 }
+/** What the last frame of the world opened last left on `device` (`WorldState`): its local lights' shadow mask
+ *  (`masksOf`), none, of no size, where no lamp draws a local shadow (`shadowed` false: a cut of the room spot's shadow,
+ *  `SceneCut.roomShadow`), and its roots. */
+export async function stateOf(device: GPUDevice, shadowed: boolean): Promise<WorldState> {
+  const masks = shadowed ? await masksOf(device, runtime()) : { width: 0, locals: [], channels: 0 }
+  return { masks, roots: await rootsOf(device, runtime()) }
+}
 
 const local = new Ray()
 
@@ -86,7 +92,7 @@ export function readWorld(
   hero: Object3D,
   camera: Camera,
   settleCalls: number,
-  masks: MaskRead,
+  state: WorldState,
 ): WorldRead {
   const meshes: { inverse: Matrix4; box: Box3 }[] = []
   const matrices: number[][] = []
@@ -99,7 +105,7 @@ export function readWorld(
     })
   })
   const cover = coverOf(meshes, camera, width, image.length / 4 / width)
-  return { image, width, pose: poseOf(hero), matrices, cover, settleCalls, masks }
+  return { image, width, pose: poseOf(hero), matrices, cover, settleCalls, ...state }
 }
 
 /** `box` (min column, min row, max column, max row), none at first, grown to hold the pixel at column `x`, row `row`. */
@@ -167,10 +173,11 @@ export function apartOnLamp(read: WorldRead, reference: WorldRead) {
   return found
 }
 
-/** What a world's read prints of itself against the fresh one's. */
+/** What a world's read prints of itself against the fresh one's, its roots as its GPU holds them included. */
 export const atReadOf = (read: WorldRead, fresh: WorldRead) => ({
   pose: read.pose,
   matricesApart: matricesApart(read, fresh),
   covered: read.cover.reduce((n, c) => n + c, 0),
   settleCalls: read.settleCalls,
+  roots: read.roots,
 })

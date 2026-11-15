@@ -1,5 +1,4 @@
 import { velocityWpo } from './velocityWpo.ts'
-import { sameMatrixBits } from '../../../../math/src/matrix/matrixElements.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
@@ -12,7 +11,7 @@ import {
   NO_CAMERA,
   previousCameraOf,
 } from '../../frame/backend/state/previousCamera.ts'
-import { dropTaaHistory } from './landing.ts'
+import { cameraStood, dropTaaHistory, followViewCut, standCamera } from './landing.ts'
 import type { TaaFrameState } from './frameState.ts'
 import type { VelocityInputs } from './inputs.ts'
 import { askVelocityProgram, createVelocity } from './velocity.ts'
@@ -21,6 +20,7 @@ import { reducedResurrects } from './reducedReach.ts'
 import { writeTaaView } from './view.ts'
 import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { offsetsMoving } from '../../materials/graph/offsetClocks.ts'
 
 /**
  * THE VELOCITY STAGE OF THE IMAGE, once before the lighting: the motion of every render texel,
@@ -101,24 +101,38 @@ function deformationMoving({ vis }: WebgpuPagesRuntime) {
   return deformation.frame.moving.includes(1)
 }
 
-/** Whether the image shows what the last one did: its history kept, the scene, the resources, the
- *  placements and the deformations as they were, and the camera where it stood. A still image adds
- *  to the count the temporal pass's convergence is told by, and has no motion to blur; any motion
- *  starts it again. */
-const imageStill = (
+/** @internal Whether something in the image moves by itself: a placement moved (`moved`), a
+ *  deformation or an offset that reads a clock (`offsetsMoving`). Where nothing does, every point of
+ *  the image moves by the camera alone. */
+export const imageMovers = (rt: WebgpuPagesRuntime, moved: boolean) =>
+  moved || deformationMoving(rt) || offsetsMoving(rt)
+
+/** @internal Whether a see-through surface moves by itself this image: a transparent item whose
+ *  world this image's walk of the poses found moved, or whose records were written whole
+ *  (`WebgpuBlendState.posesMovedAt`), or, where an item is deformed or offset (`unposed`), a
+ *  deformation or an offset that reads a clock moving. Where none does, the transparents' front
+ *  surface moves by the camera alone, whatever else in the image moves by itself (`imageMovers`): a
+ *  car driving below a glass tower leaves the tower's panes standing. */
+export const layerMovers = (rt: WebgpuPagesRuntime) =>
+  rt.blendState.posesMovedAt === rt.run.frame ||
+  (rt.blendState.unposed && (deformationMoving(rt) || offsetsMoving(rt)))
+
+/** @internal Whether the image shows what the last one did: its history kept, the scene, the
+ *  resources, the placements, the deformations and the offsets that read a clock as they were
+ *  (`imageMovers`), and the camera where it stood (`cameraStood`). A still image adds to the count
+ *  the temporal pass's convergence is told by, and has no motion to blur; any motion starts it
+ *  again. */
+export const imageStill = (
   rt: WebgpuPagesRuntime,
   state: TaaFrameState,
   cam: EngineCamera,
   scan: boolean,
   moved: boolean,
 ) =>
-  state.hasHistory &&
   !scan &&
   rt.run.gate.revisions.resources === state.resourcesSeen &&
-  !moved &&
-  !deformationMoving(rt) &&
-  state.before.image !== NEVER_SEEN &&
-  sameMatrixBits(state.before.viewProjection, cam.viewProjection)
+  cameraStood(state, cam) &&
+  !imageMovers(rt, moved)
 
 /** Keeps this image, drawn on the `render` grid, as the one the next is measured against: the
  *  scene and resources it saw, the camera's view and eye, the grid. The last pass that reads the
@@ -190,6 +204,8 @@ export function encodeVelocity(
     velocity = gpu.velocity
   if (!velocity?.active || !readVelocityInputs(rt, inputs)) return
   const state = velocity.frame
+  // A cut of the view the temporal pass's entry did not see — the pass off —: no vector measured from the view before.
+  followViewCut(state, rt.run.gate.temporalRevision)
   // The history's camera: the view's, kept once, where the history's image is the one before. A history that skipped an image
   // holds a camera no one kept, and starts again, as after a cut.
   state.before = cameraSeen(previousCameraOf(rt), state.seen) ?? NO_CAMERA
@@ -216,7 +232,12 @@ export function encodeVelocity(
   rt.run.gpuDrawCalls++
   velocity.scan = scan
   velocity.moved = moved
+  // A scene that changed may have placed anew what it holds: something may move by itself.
+  velocity.movers = scan || imageMovers(rt, moved)
+  velocity.layerMovers = velocity.movers && (scan || layerMovers(rt))
   velocity.still = imageStill(rt, state, cam, scan, moved)
+  // The images the camera stood, whatever else moves: what a still pixel's history reach grows by.
+  standCamera(state, cam)
   velocity.measured = true
   if (!gpu.temporal?.frame.active) keepImage(rt, state, cam, gpu.targetSize)
 }

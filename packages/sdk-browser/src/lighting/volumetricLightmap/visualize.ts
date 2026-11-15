@@ -17,7 +17,7 @@ import {
 import { chainReady } from '../deferred/fullscreen.ts'
 import { askSpheresPipeline, beginSpheresPass } from '../debugSpheres.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { LIGHTING_ONLY_BRIGHTNESS } from '../deferred/litSurfaceWgsl.ts'
+import { LIGHTING_ONLY_BRIGHTNESS } from '../direct/litViewWgsl.ts'
 import { lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { volumetricLightmapLayoutEntries } from './textures.ts'
 import {

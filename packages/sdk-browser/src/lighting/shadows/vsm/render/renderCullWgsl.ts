@@ -107,6 +107,9 @@ fn vsmRasterMarkBits(staticLayer:bool,staleAfter:bool,offsetAllowed:bool,lodBehi
  if(lodBehind){flags|=32u;}
  return flags;
 }
+/** The two drawn bits of \`vsmRasterMarkBits\`, a layer's each: a page no texel of the caster can
+ *  reach takes its other marks without them. */
+const VSM_DRAWN_MARK_BITS:u32=3u;
 /** Marks a physical page drawn. */
 fn vsmMarkDrawnPage(page:VsmTableEntry,markBits:u32){
  if(!page.thisLevelMapped){return;}
@@ -256,6 +259,14 @@ fn vsmRenderLodAt(cand:VsmRenderCandidate,ownScale:f32,parentScale:f32,focal:f32
  if(!drawsCompared(true,parentAbove,ownWithin,(cand.flags&VSM_RENDER_CAND_CHILD_RESIDENT)!=0u)){return VSM_RENDER_LOD_NOT_DRAWN;}
  return select(VSM_RENDER_LOD_BEHIND,VSM_RENDER_LOD_OWN,ownWithin);
 }
+/** The largest magnitude of a point's coordinates. */
+fn vsmMaxAbs(p:vec3f)->f32{return max(max(abs(p.x),abs(p.y)),abs(p.z));}
+/** Half axis \`a\` of a candidate's box held to the share \`fit\` of it its tight box takes
+ *  (\`tightFit\`), then grown along itself by \`grow\`. */
+fn vsmTightAxis(a:vec3f,fit:f32,grow:f32)->vec3f{
+ let full=length(a);
+ return select(a,a*(fit+grow/full),full>0.0);
+}
 /** A place of the list, for a record to draw or one held back: false past its capacity, the place
  *  counted all the same (the frame's peak, \`vsmRenderArgsBin\`). */
 fn vsmRenderTake()->bool{return atomicAdd(&counts[VSM_RENDER_COUNT_TAKEN],1u)<params.recordCapacity;}
@@ -282,12 +293,21 @@ const RECORD_MARK_BITS_TEXT = /* wgsl */ `
  let tagged=vec4u(row,word,0u,0u);
  let markBits=vsmRasterMarkBits(vsmRecordStatic(tagged)!=0u,vsmRecordDeforms(tagged),vsmRecordOffsetAllowed(tagged),vsmRecordLodBehind(tagged));`
 
-/** A page the window's flags matched: marked drawn where it is mapped, then left out of the record's rect where it is not a page
- *  to draw at its level. */
+/** A page the window's flags matched: marked where it is mapped — drawn only where the caster's
+ *  vertices may reach it, inside \`tightRect\`; its other marks, its layer's invalidation among them,
+ *  wherever its rect lies —, then left out of the record's rect where it is not a page to draw at its
+ *  level; a page to draw inside \`tightRect\` keeps the window's record. */
 const PAGE_MARK_TEXT = /* wgsl */ `
      let entry=vsmTableEntryAtOffset(cell);
-     vsmMarkDrawnPage(entry,markBits);
-     if(!entry.thisLevelDrawable){continue;}`
+     let inTight=all(page>=tightRect.xy)&&all(page<=tightRect.zw);
+     vsmMarkDrawnPage(entry,select(markBits&~VSM_DRAWN_MARK_BITS,markBits,inTight));
+     if(!entry.thisLevelDrawable){continue;}
+     reached=reached||inTight;`
+
+/** A window none of whose pages to draw the caster's vertices may reach: no record, its texels none
+ *  of the caster's; counted for the throttle as its record would be. */
+const unreachedText = (throttled: boolean) => /* wgsl */ `
+   if(!reached){${throttled ? cullCountedText : ''}continue;}`
 
 const cullSoftwareEmitText = (throttled: boolean, marks: boolean) => /* wgsl */ `
 /** Whether a caster is the software raster's in a map's mip view: its longest edge spans no more than \`params.hardwareEdge\` pixels at the nearest point of
@@ -303,15 +323,15 @@ fn vsmRenderSoftware(cand:VsmRenderCandidate,scale:f32,focal:f32,cull:VsmBoxInVi
 /** The records of a caster's page rect \`pagesRect\` in map \`h\`'s mip \`mipLevel\`, a window of
  *  \`side\` pages a side at a time — \`VSM_RENDER_WINDOW_PAGES\` for the hardware raster,
  *  \`VSM_RENDER_WINDOW_PAGES_SOFTWARE\` for the software raster —: the window clipped to the pages
- *  whose flags hold the caster's stale layer (\`markMask\`)${marks ? ', each marked drawn (`word` says how), then to those that are pages to draw' : ''}, and one record a window that holds one,
+ *  whose flags hold the caster's stale layer (\`markMask\`)${marks ? ', each marked (`word` says how: drawn only inside `tightRect`), then to those that are pages to draw' : ''}, and one record a window that holds one${marks ? " and one inside `tightRect`, the pages the caster's vertices may reach (the rect itself for a caster bounded by its box alone): a window past them takes none of its texels" : ''},
  *  in the bin \`bin\` and counted with it — none past the list's capacity, counted all the same. */
-fn vsmRenderEmit(row:u32,word:u32,bin:u32,h:VsmHandle,mipLevel:u32,pagesRect:vec4u,markMask:u32,side:u32){
+fn vsmRenderEmit(row:u32,word:u32,bin:u32,h:VsmHandle,mipLevel:u32,pagesRect:vec4u,markMask:u32,side:u32,tightRect:vec4u){
  let levelOffset=vsmTableLevelOrigin(h,mipLevel);${marks ? RECORD_MARK_BITS_TEXT : ''}${throttled ? '\n var counted=false;' : ''}
  for(var wy=pagesRect.y;wy<=pagesRect.w;wy+=side){
   for(var wx=pagesRect.x;wx<=pagesRect.z;wx+=side){
    let window=vec2u(wx,wy);
    let end=min(window+vec2u(side-1u),pagesRect.zw);
-   var found=false;
+   var found=false;${marks ? '\n   var reached=false;' : ''}
    var first=end;
    var last=window;
    for(var y=wy;y<=end.y;y++){
@@ -324,7 +344,7 @@ fn vsmRenderEmit(row:u32,word:u32,bin:u32,h:VsmHandle,mipLevel:u32,pagesRect:vec
      last=max(last,page);
     }
    }
-   if(!found){continue;}
+   if(!found){continue;}${marks ? unreachedText(throttled) : ''}
    // A place of the list first, as a record held back takes one: the two never share a place, and
    // every place asked is counted (the frame's peak, \`vsmRenderArgsBin\`).
    if(!vsmRenderTake()){continue;}
@@ -375,7 +395,8 @@ fn vsmRenderCullViews(cand:VsmRenderCandidate,k:u32,firstView:u32,viewCount:u32,
  let layerBit=select(1u,2u,staticLayer);
  // A map none of whose views has a page to draw in the caster's layer is left out, but for a caster that
  // changed its cache state: it redraws the stale pages of both layers.
- if((mapLayers&layerBit)==0u&&!transitioned){return;}`
+ if((mapLayers&layerBit)==0u&&!transitioned){return;}
+ // @cut layer keep: if(cand.c.x+cand.l.y+cand.a0.x+cand.a1.y+cand.a2.z+cand.inst.w+center.z+shiftedToClip[3].x+select(0.0,1.0,useCover)+f32(cand.flags^cand.viewBits^layerBit^mapId)<-1e30){records[0]=vec4u(k);}`
 
 /** The bit of the record's word that says the window's pages were matched by the primary request mark
  *  too (`vsmRecordMarkPrimary`): a caster in the inner band of a prefiltered level; none otherwise. */
@@ -388,6 +409,7 @@ const cullViewFrustumText = (prefiltered: boolean) => /* wgsl */ `
  let fit=select(vsmCandFit(cand),vec3f(1.0),placementAllowed);
  let cull=vsmCasterBoxInView(center,cand.a0*fit.x,cand.a1*fit.y,cand.a2*fit.z,shiftedToClip,viewToClip,isOrtho,nearClip);
  if(!cull.inMapView||!vsmCasterInDepthRange(layer,cull,pd)){return;}${markMaskOf(prefiltered).cull}
+ // @cut frustum keep: if(cull.clipLow.x+cull.clipHigh.y+fit.z+f32(markMask)<-1e30){records[0]=vec4u(k);}
  // The pages it draws are invalidated as it draws them where it deforms, or where its offset is evaluated
  // now — within the distance of the main view — and its object lets it invalidate.
  let eyeCentre=cand.c.xyz+cand.l+cand.inst.xyz;
@@ -424,7 +446,19 @@ const cullViewFrustumText = (prefiltered: boolean) => /* wgsl */ `
  // One radius for the object, the map's full resolution whatever the mip drawn (the instance cull's).
  // The nearest depth of the object's ball: the base triangles' fallback is judged by the object, as an instance is (1 in an orthographic view).
  let surfaceDepth=select(max((shiftedToClip*vec4f(objectCentre,1.0)).w-cand.inst.w,0.0),1.0,isOrtho);
- let fineObject=vsmIsFineCaster(staticLayer,vsmClipRadius(isOrtho,cand.inst.w,objectCentre,viewToClip)*f32(VSM_LEVEL0_TEXELS));`
+ let fineObject=vsmIsFineCaster(staticLayer,vsmClipRadius(isOrtho,cand.inst.w,objectCentre,viewToClip)*f32(VSM_LEVEL0_TEXELS));
+ // A skin's cluster its posed box bounds (\`VSM_RENDER_CAND_TIGHT\`), in a sun's level: the box its
+ // vertices lie in this frame, its centre the sum of the shift and grown past that sum's rounding,
+ // gives the pages its records are drawn into and marked drawn (\`vsmRenderEmit\`) — never whether it
+ // is drawn, which every test above and below judges by its box.
+ let tight=(cand.flags&VSM_RENDER_CAND_TIGHT)!=0u&&directional&&isOrtho;
+ var tightCull=cull;
+ if(tight){
+  let tightCentre=center+cand.tight.xyz;
+  let grow=(vsmMaxAbs(center)+vsmMaxAbs(tightCentre))*VSM_TIGHT_ROUNDING;
+  tightCull=vsmCasterBoxInView(tightCentre,vsmTightAxis(cand.a0,cand.tightFit.x,grow),vsmTightAxis(cand.a1,cand.tightFit.y,grow),vsmTightAxis(cand.a2,cand.tightFit.z,grow),shiftedToClip,viewToClip,isOrtho,nearClip);
+ }
+ // @cut object keep: if(objectCull.clipLow.x+objectCull.clipHigh.y+surfaceDepth+lens.focal+select(0.0,1.0,fineObject||tessellated)+f32(word^tier)<-1e30){records[0]=vec4u(k);}`
 
 /** The head of the view loop: the second cull's level of detail and the stale pixels of each mip. */
 const cullMipLoopHeadText = `
@@ -443,7 +477,10 @@ const cullMipLoopHeadText = `
   let mipLevel=view.y;
   let focal=bitcast<f32>(view.w);
   let levelTexels=i32(VSM_LEVEL0_TEXELS>>mipLevel);
-  let pixels=vsmStalePixels(cull,h,mipLevel,staticLayer,transitioned);`
+  let pixels=vsmStalePixels(cull,h,mipLevel,staticLayer,transitioned);
+  // The pages the caster's vertices may reach: its tight box's, else its box's own.
+  var tightPages=vec4u(pixels)>>vec4u(VSM_LOG2_PAGE);
+  if(tight){tightPages=vec4u(vsmStalePixels(tightCull,h,mipLevel,staticLayer,transitioned))>>vec4u(VSM_LOG2_PAGE);}`
 
 /** The tests of the caster's object and box against the pages and the pyramid of each mip. */
 const cullViewTestText = (
@@ -451,8 +488,10 @@ const cullViewTestText = (
 ) => `  // The object first, by the pages it overlaps (the fine ones alone for a fine object), then the cluster.
   // Before the level of detail: a mip with no page to draw asks none.
   let objectRect=vsmStalePixels(objectCull,h,mipLevel,staticLayer,transitioned);
+  // @cut rects keep: if(f32(pixels.x+pixels.w+objectRect.y+objectRect.z+levelTexels)+focal<-1e30){records[0]=vec4u(k);}
   if(!vsmTouchesMappedPixels(h,mipLevel,objectRect,markMask,fineObject,useCover)){continue;}
   if(!vsmTouchesMappedPixels(h,mipLevel,pixels,markMask,false,useCover)){continue;}
+  // @cut pages keep: if(f32(pixels.y+objectRect.x)<-1e30){records[0]=vec4u(k);}
   if(!scaled){
    ownScale=vsmRenderEdgeScale(center+cand.own.xyz,cand.own.w,shiftedToClip,viewToClip,lens);
    rasterScale=ownScale;
@@ -470,6 +509,7 @@ const cullViewTestText = (
    lod=vsmRenderLodAt(cand,ownScale,parentScale,focal);
   }
   if(!second&&lod==VSM_RENDER_LOD_NOT_DRAWN){continue;}
+  // @cut lod keep: if(ownScale+rasterScale+parentScale+f32(lod)<-1e30){records[0]=vec4u(k);}
   // A cluster drawn behind marks the pages it is drawn into, to be invalidated when the finer level is resident.
   let lodBehind=vsm.lodDeltaInvalidates!=0u&&lod==VSM_RENDER_LOD_BEHIND;
   if(kind==VSM_RENDER_CULL_FIRST&&vsmPrevViewHolds(pd,mipLevel)){
@@ -484,12 +524,14 @@ const cullViewTestText = (
    }
   }
   if(kind>=VSM_RENDER_CULL_SECOND&&vsmHiddenNow(h,mipLevel,cull,levelTexels,pixels,${markMaskOf(prefiltered).hidden},staticLayer)){continue;}
+  // @cut hidden keep: if(f32(lod)+select(0.0,1.0,lodBehind)<-1e30){records[0]=vec4u(k);}
   // The hardware raster's tier, or the software raster's bin of the caster's layer and its window.
   // A displaced surface whose displacement is gone from this view is drawn as its base triangles, whole: not as patches (the choice is the instance's, one or the other).
   let fallback=tessellated&&vsmRenderFallsBack(cand,focal,surfaceDepth);
   let software=vsmRenderSoftware(cand,rasterScale,focal,cull,tessellated&&!fallback);
   let bin=select(tier,VSM_RENDER_SOFTWARE_BIN+select(0u,1u,staticLayer),software);
-  vsmRenderEmit(cand.row,select(word,word&~(1u<<23u),fallback)|(mipLevel<<16u)|select(0u,1u<<30u,lodBehind),bin,h,mipLevel,vec4u(pixels)>>vec4u(VSM_LOG2_PAGE),markMask,select(VSM_RENDER_WINDOW_PAGES,VSM_RENDER_WINDOW_PAGES_SOFTWARE,software));
+  // @cut bin keep: if(f32(bin)+select(0.0,1.0,fallback)+rasterScale<-1e30){records[0]=vec4u(k);}
+  vsmRenderEmit(cand.row,select(word,word&~(1u<<23u),fallback)|(mipLevel<<16u)|select(0u,1u<<30u,lodBehind),bin,h,mipLevel,vec4u(pixels)>>vec4u(VSM_LOG2_PAGE),markMask,select(VSM_RENDER_WINDOW_PAGES,VSM_RENDER_WINDOW_PAGES_SOFTWARE,software),tightPages);
  }
 }`
 

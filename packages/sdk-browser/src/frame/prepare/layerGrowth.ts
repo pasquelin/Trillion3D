@@ -18,7 +18,7 @@ import { stopped } from '../io/lost.ts'
 import { dropRaster } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { queueTableGrowth } from './growthQueue.ts'
-import { depthLayerSlots } from './visibility.ts'
+import { depthLayerSlots } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** Whether the session draws every coplanar layer `pages` carry, granting the slots it lacks;

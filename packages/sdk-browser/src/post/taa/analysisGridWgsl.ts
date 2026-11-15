@@ -1,5 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
+import { REJECTION_BITS } from './rejectionBits.ts'
+import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
 
 /**
  * THE GRID THE SHADING ANALYSIS RUNS ON (`rejectionWgsl.ts`): a grid texel `q` is the quad of `STEP`
@@ -18,13 +20,16 @@ import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
  *   restart, pixel animation, disocclusion, off screen — and their reprojection edges' least;
  *   `quadMoving`, how far the texels move to the flicker measure (`marks`' third channel), the most;
  *   `quadClosest`, the texel of the closest surface (the greatest device depth, reversed), whose
- *   vector the quad's histories follow.
+ *   vector the quad's histories follow; `quadRestartsAlike`, whether its four texels restart
+ *   alike (`isRestarted`), all or none — the one texel at the step 1 —: a quad the analysis may
+ *   resurrect, since the history update then sends each of its texels to the frame it is
+ *   resurrected from.
  * The program binds the image `current`, the flicker luma `measuredLuma`, the reprojection word
  * `reprojected`, the `marks`, the `depth`, the bilinear `historySampler` and the `nearestSampler`.
  */
 export const ANALYSIS_GRID_WGSL = wgslBlock(
   'ANALYSIS_GRID_WGSL',
-  [uvToNdc],
+  [uvToNdc, REPROJECTED_FLAGS_WGSL],
   `
 override STEP:i32=2;
 fn gridSize()->vec2i{return (vec2i(view.render.xy)+vec2i(STEP-1))/STEP;}
@@ -73,6 +78,12 @@ fn quadClosest(q:vec2i)->vec2i{
  if(held.x>nearest){nearest=held.x;at=c+vec2i(0,1);}
  if(held.y>nearest){at=c+vec2i(1);}
  return min(at,vec2i(view.render.xy)-vec2i(1));
+}
+fn quadRestartsAlike(q:vec2i)->bool{
+ if(STEP==1){return true;}
+ let w=heldQuad(textureGather(0,reprojected,nearestSampler,quadGatherAt(q)),q);
+ let restarting=select(0u,1u,isRestarted(w.x))+select(0u,1u,isRestarted(w.y))+select(0u,1u,isRestarted(w.z))+select(0u,1u,isRestarted(w.w));
+ return restarting==0u||restarting==4u;
 }`,
 )
 
@@ -83,7 +94,11 @@ fn quadClosest(q:vec2i)->vec2i{
  * rejection's bits (`REJECTION_BITS`), never interpolated; `analysisAt` (the program binds the
  * bilinear `historySampler`), the rejection's three words at the texel's centre — at the step 1 the
  * texel's own, at 2 the grid read bilinearly there, held half a grid texel inside this image's
- * grid — beside the bits of the grid texel holding it.
+ * grid — beside the bits of the grid texel holding it. The bilinear read blends words of one frame
+ * only: where the grid texels it reads (one gather of their bits) are some resurrected and some
+ * not, their words measure two histories, and the texel takes those of the grid texel holding it,
+ * whose history it takes (`resolveWgsl.ts`) — a texel never applies the words of a history it did
+ * not take.
  */
 export const ANALYSIS_CELL_WGSL = wgslBlock(
   'ANALYSIS_CELL_WGSL',
@@ -98,7 +113,11 @@ export const ANALYSIS_READ_WGSL = wgslBlock(
   `
 fn analysisAt(c:vec2i)->vec4f{
  if(view.shadingStep.x==1.0){return textureLoad(rejection,c,0);}
+ let own=textureLoad(rejection,analysisCell(c),0);
  let at=clamp((vec2f(c)+0.5)*view.shadingStep.y,vec2f(0.5),view.shadingStep.zw-vec2f(0.5))*view.shadingGrid.zw;
- return vec4f(textureSampleLevel(rejection,historySampler,at,0.0).rgb,textureLoad(rejection,analysisCell(c),0).a);
+ let around=vec4u(round(textureGather(3,rejection,historySampler,at)*255.0))&vec4u(${REJECTION_BITS.resurrected}u);
+ let resurrected=around.x+around.y+around.z+around.w;
+ if(resurrected!=0u&&resurrected!=${4 * REJECTION_BITS.resurrected}u){return own;}
+ return vec4f(textureSampleLevel(rejection,historySampler,at,0.0).rgb,own.a);
 }`,
 )

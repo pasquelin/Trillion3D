@@ -49,6 +49,7 @@ function scene(surfaces = [G.basicSurface({ transparent: true })], count = 4, un
   const gpu = fakeDevice()
   const rt = {
     blendState,
+    run: { frame: 0 },
     vis: { mapLayer: new Map(), dataLayer: new Map(), materialTable: createMaterialTable() },
   } as unknown as WebgpuPagesRuntime
   refreshBlendScene(rt, gpu.device)

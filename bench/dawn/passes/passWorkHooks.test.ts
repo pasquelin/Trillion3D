@@ -9,18 +9,36 @@ import type { Proto } from '../page/hook.ts'
 import { emptyWork, installWorkHooks } from './passWorkHooks.ts'
 
 /** WebGPU's globals as the hooks see them, a render pass's prototype holding the calls `render`,
- *  each doing nothing. */
-const globals = (render: string[]) => {
+ *  a compute pass's the calls `compute`, each doing nothing. */
+const globals = (render: string[], compute: string[] = []) => {
   const of = (names: string[]) => ({
     prototype: Object.fromEntries(names.map((name) => [name, () => undefined])) as Proto,
   })
   return {
     GPUDevice: of([]),
     GPUTexture: of([]),
-    GPUComputePassEncoder: of([]),
+    GPUComputePassEncoder: of(compute),
     GPURenderPassEncoder: of(render),
   }
 }
+
+// The temporal pass's steps dispatch in one compute pass (`ComputeRun`): its programs are counted,
+// so the report tells a run of steps from one shader (`bottlenecks.ts`).
+test('a pass counts each program it sets once: a program set again is the same one', () => {
+  const g = globals([], ['setPipeline', 'dispatchWorkgroups'])
+  const work = emptyWork()
+  const pass = Object.create(g.GPUComputePassEncoder.prototype) as Record<
+    string,
+    (...args: unknown[]) => void
+  >
+  installWorkHooks(g, (self) => (self === pass ? work : undefined))
+  const [nearest, reproject] = [{}, {}]
+  for (const pipeline of [nearest, nearest, reproject, nearest]) {
+    pass.setPipeline(pipeline)
+    pass.dispatchWorkgroups(4, 4)
+  }
+  assert.deepEqual([work.calls, work.groups, work.programs], [4, 64, 2])
+})
 
 test('a render bundle executed is indirect work, never a direct call: its draws are sized by the GPU alone', () => {
   const g = globals(['draw', 'drawIndirect', 'executeBundles'])

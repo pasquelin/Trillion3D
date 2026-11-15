@@ -26,7 +26,7 @@ import { REFLECTION_CONSTANTS_WGSL } from '../../reflections/constantsWgsl.ts'
 import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../../reflections/viewLayout.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spHistoryDepth } from './historyWgsl.ts'
-import { spProbes } from './probesWgsl.ts'
+import { SP_CACHE_DITHER, spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
   PROBE_PIXEL_BINDINGS,
@@ -69,7 +69,7 @@ const SCENE_RAYS_LIST = listWgsl({
 export const spRays = (words: number, pixels: number, noise: number, stored = false) =>
   wgslBlock(
     `spRays(${words}, ${pixels}, ${noise}, ${stored})`,
-    [blueNoiseWgsl(0, noise)],
+    [blueNoiseWgsl(0, noise), SP_CACHE_DITHER],
     `${
       stored
         ? `@group(0) @binding(${words}) var rayWords:texture_storage_2d<${F.ray},read>;

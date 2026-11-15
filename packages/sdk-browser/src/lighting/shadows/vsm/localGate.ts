@@ -17,7 +17,7 @@ import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowO
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import {
   shadowResolutionScaleOf,
-  spotConesOf,
+  spotConesInto,
 } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { VSM_UNIT_PER_CM } from './constants.ts'
@@ -37,51 +37,23 @@ export interface VsmGateView {
 }
 
 /**
- * The fade of a shadow of resolution `resolution` texels: 0 at and below `least`, 1 above `whole`,
- * between them the exponent `exponent` of its place in the range, rescaled so that its first step
- * is 0. A `least` at or past `whole` leaves no range between: 0 or 1.
+ * Whether a shadow of the resolution `measured` holds, in texels, fades in past 1/256 (`MIN_FADE`):
+ * its fade 0 at and below `shadowMinResolution`, 1 above `shadowFadeResolution`, between them the exponent
+ * `shadowFadeExponent` of its place in the range, rescaled so that its first step is 0. A least at
+ * or past the whole leaves no range between: 0 or 1. Handed the resolution in its record, the fade
+ * worked and judged here: a double a call passes or returns is boxed where the optimiser leaves the
+ * call in place, and the gate asks it of each local light at each frame.
  */
-function vsmShadowFade(resolution: number, whole: number, least: number, exponent: number) {
-  if (resolution > whole) return 1
-  if (!(resolution > least)) return 0
+function fadesIn(measured: { readonly resolution: number }, shadows: ShadowValues) {
+  const resolution = measured.resolution
+  const whole = shadows.shadowFadeResolution
+  const least = shadows.shadowMinResolution
+  const exponent = shadows.shadowFadeExponent
+  if (resolution > whole) return true
+  if (!(resolution > least)) return false
   const inverse = 1 / (whole - least)
   const first = inverse ** exponent
-  return (((resolution - least) * inverse) ** exponent - first) / (1 - first)
-}
-
-/** The resolution a light's scale and the most texels leave of `resolution`: a scale above 1
- *  raises it before the most holds it, one at or below 1 lowers it after. */
-function scaledResolution(resolution: number, scale: number, most: number) {
-  const raised = scale > 1 ? resolution * scale : resolution
-  const held = Math.min(raised, most)
-  return scale <= 1 ? held * scale : held
-}
-
-/** The radius in pixels of the bounds of a light seen from `view`: its radius — a spot's, that of
- *  the sphere inscribed in the end of its cone — over its distance from the eye, at least 1 cm,
- *  times the greater half size of the image in pixels per unit of view depth. */
-function screenRadius(light: SceneLight, view: VsmGateView) {
-  const [x, y, z] = light.position!
-  const range = light.range!
-  let reach = range,
-    cx = x,
-    cy = y,
-    cz = z
-  if (light.kind === 'spot') {
-    const outer = spotConesOf(light)[1]
-    const [dx, dy, dz] = light.direction!
-    const along = range * Math.cos(outer)
-    cx += dx * along
-    cy += dy * along
-    cz += dz * along
-    reach = range * Math.sin(outer)
-  }
-  const distance = length3(cx - view.eye[0], cy - view.eye[1], cz - view.eye[2])
-  const scale = Math.max(
-    view.width * 0.5 * view.projection[0],
-    view.height * 0.5 * view.projection[5],
-  )
-  return (scale * reach) / Math.max(distance, VSM_UNIT_PER_CM)
+  return (((resolution - least) * inverse) ** exponent - first) / (1 - first) > MIN_FADE
 }
 
 /**
@@ -95,24 +67,33 @@ export function vsmLocalShadowGate(light: SceneLight, view: VsmGateView, shadows
   const scale = shadowResolutionScaleOf(light)
   if (shadows.shadowResolutionScaleZeroDisables && scale <= 0) return false
   if (cube && !shadows.shadowPointLightCubemaps) return false
-  const fade = vsmShadowFade(
-    vsmLocalShadowResolution(light, view, shadows),
-    shadows.shadowFadeResolution,
-    shadows.shadowMinResolution,
-    shadows.shadowFadeExponent,
-  )
-  return fade > MIN_FADE
+  writeLocalShadowResolution(light, view, shadows, measured)
+  return fadesIn(measured, shadows)
 }
 
+/** The resolution the gate measures (`writeLocalShadowResolution`), an instance of its own shape: an object written
+ *  `{ resolution: 0 }` shares the shape of every object whose first field is `resolution` — a volume entry's holds a list there —,
+ *  its `resolution` then held as any value, and each number written into it boxed. */
+class MeasuredResolution {
+  resolution = 0
+}
+
+/** A spot's cone half-angles (`spotConesInto`), and the resolution the gate measures, written at each call. */
+const cones = new Float64Array(2)
+const measured = new MeasuredResolution()
+
 /**
- * The resolution, in texels a side, a local light's shadow has when seen from `view`: its bounds' radius on the screen times its kind's
- * texels per pixel, raised or lowered by the light's scale and held to `shadowMaxResolution` (less a spot's borders), as the gate reads it
- * and as a classic shadow map is drawn at (`shadowVirtualEnable` off). The light has a position and a range.
+ * The resolution, in texels a side, a local light's shadow has when seen from `view`, written into `into.resolution`: the radius in pixels of its bounds — its radius, a
+ * spot's that of the sphere inscribed in the end of its cone, over its distance from the eye, at least 1 cm, times the greater half size of the image in pixels per unit of
+ * view depth — times its kind's texels per pixel, raised or lowered by the light's scale (a scale above 1 raises it before the most holds it, one at or below 1 lowers it
+ * after) and held to `shadowMaxResolution` (less a spot's borders), as a classic shadow map is drawn at (`shadowVirtualEnable` off). The light has a position and a range.
+ * Worked in this one function, a spot's cones read into a scratch: a double a call passes or returns is boxed where the optimiser leaves the call in place.
  */
-export function vsmLocalShadowResolution(
+export function writeLocalShadowResolution(
   light: SceneLight,
   view: VsmGateView,
   shadows: ShadowValues,
+  into: { resolution: number },
 ) {
   const cube = light.kind !== 'spot'
   const scale = shadowResolutionScaleOf(light)
@@ -122,10 +103,36 @@ export function vsmLocalShadowResolution(
       : light.kind === 'rect'
         ? shadows.shadowTexelsPerPixelRect
         : shadows.shadowTexelsPerPixelSpot
-  const unscaled = screenRadius(light, view) * texels
+  const position = light.position!
+  const range = light.range!
+  let reach = range,
+    cx = position[0],
+    cy = position[1],
+    cz = position[2]
+  if (light.kind === 'spot') {
+    spotConesInto(light, cones)
+    const outer = cones[1]!
+    const direction = light.direction!
+    const along = range * Math.cos(outer)
+    cx += direction[0] * along
+    cy += direction[1] * along
+    cz += direction[2] * along
+    reach = range * Math.sin(outer)
+  }
+  const dx = cx - view.eye[0],
+    dy = cy - view.eye[1],
+    dz = cz - view.eye[2]
+  const distance = length3(dx, dy, dz)
+  const half = Math.max(
+    view.width * 0.5 * view.projection[0],
+    view.height * 0.5 * view.projection[5],
+  )
+  const unscaled = ((half * reach) / Math.max(distance, VSM_UNIT_PER_CM)) * texels
   // The most texels, less the border of both sides of a spot's map: never under 0, so that a cap
   // smaller than the borders holds the shadow to nothing rather than wrapping to no cap at all.
   const most = Math.max(0, shadows.shadowMaxResolution - 2 * (cube ? 0 : SPOT_BORDER))
-  const scaled = scaledResolution(unscaled, scale, most)
-  return shadows.shadowFadeUsesResolutionScale ? scaled : unscaled
+  const raised = scale > 1 ? unscaled * scale : unscaled
+  const held = Math.min(raised, most)
+  const scaled = scale <= 1 ? held * scale : held
+  into.resolution = shadows.shadowFadeUsesResolutionScale ? scaled : unscaled
 }

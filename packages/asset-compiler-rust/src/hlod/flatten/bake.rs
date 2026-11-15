@@ -47,7 +47,10 @@ pub(crate) use maps::{Coverage, Maps, MASK_CUTOFF, METALLIC, ROUGHNESS};
 /// `[0, 1]`, an approximated or simplified shell's its tangent and its bitangent's sign too — four
 /// floats, none for a merged mesh, whose normal map is baked in the frame the engine rebuilds from
 /// a triangle —, a simplified shell's its colour where its layer carries the sources' colours
-/// onto it (`allowVertexColors`) — four floats, none otherwise —, and its triangles.
+/// onto it (`allowVertexColors`) — four floats, none otherwise —, its triangles, and, a merged
+/// mesh's, the end of each source's triangles among them, in order: the pieces whose own boxes
+/// the border a cut made is read on (`dag::DagSettings::pieces`); none for a shell made anew.
+#[derive(Default)]
 pub(crate) struct Flat {
     pub positions: Vec<f32>,
     pub normals: Vec<f32>,
@@ -55,6 +58,7 @@ pub(crate) struct Flat {
     pub tangents: Vec<f32>,
     pub colours: Vec<f32>,
     pub indices: Vec<u32>,
+    pub pieces: Vec<u32>,
 }
 
 /// The sides of a flattened material's images, texels: base colour, normal map, metal-roughness

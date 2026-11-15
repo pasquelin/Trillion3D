@@ -75,6 +75,12 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** Holds the main view's cut at the camera it has now, or follows the camera again
    *  (`world.diagnostic.freeze`, `../../frame/render/cutFreeze.ts`). */
   freezeCut(frozen: boolean): void
+  /** The indices the main view's next image draws from (`world.diagnostic.sequences`,
+   *  `../../frame/render/imageSequences.ts`). */
+  imageSequences(): import('../../frame/render/imageSequences.ts').ImageSequences
+  /** Restarts them as the view's first image finds them, on a fixed time step alone
+   *  (`world.diagnostic.restartSequences`, `restartImageSequences`). */
+  restartSequences(): void
   /** The contract light store has changed: the next frame will reread it. */
   refreshSceneLights(): void
   /** The simple lights of the store have changed (`SceneLightStore.setSimpleLights`): the next frame is drawn again with them, and nothing of the
@@ -168,6 +174,14 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  a reflection capture) —, a frame of the loop drawn once it gave the view back
    *  (`../../frame/loop/interactiveFrame.ts`, `holdsWebgpuFrame`). */
   holdsFrame(): boolean
+  /** A frame lived without its image (`MeasuredWorldOptions.drawing`): an image still waiting for
+   *  its slot goes on the canvas now, the frame held behind it sent, as no tick of the pace puts it
+   *  there meanwhile (`../../frame/loop/slot.ts`, `letWaitingGo`); then the programs the next image
+   *  binds are asked, as a frame's entry asks them — those of what joined the scene since, and
+   *  those no frame waits for —, compiled off the thread, nothing awaiting them, so the image drawn
+   *  once the session draws again finds them made or on their way; nothing drawn
+   *  (`../../frame/loop/framePipelines.ts`, `askFramePipelines`). */
+  foreseeImage(): void
   /** While a capture is under way — a sky light's captured scene, a reflection capture, a page's
    *  own —, what settles once it is over, an engine capture's once its owner applied what it drew,
    *  the frame asked meanwhile then drawn (the cause `captureDue`); none while none is under way
@@ -178,6 +192,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  frame cap (`../../frame/cadence.ts`) — nothing drawn, no frame counted; an explicit render never
    *  is. */
   skipsFrame(): boolean
+  /** Whether the frame the interactive loop draws at the display frame `skipsFrame` let through goes
+   *  in a task of its own, after that frame's callback: the tick put a paced image on the canvas,
+   *  which the browser shows only once the callback is over (`../../frame/loop/interactiveFrame.ts`
+   *  `drawsApartWebgpuFrame`). */
+  drawsApart(): boolean
   /** Whether the session still runs its initial load: its first image not shown yet
    *  (`../../frame/loop/firstImage.ts`). Meanwhile a partition holds no cell back from loading. */
   initialLoad(): boolean
@@ -354,9 +373,9 @@ export interface EngineContext extends SettingOptions {
   textureCompression?: import('../../materials/texture/blockFormats.ts').TextureCompression
   /** Temporal antialiasing's level (`TEMPORAL_AA_LEVELS`), the default one by default, `true` the
    *  same: `false` or `'off'` renders the image sampled at the pixel centre, no jitter, no
-   *  history. `renderScale`: the display resolution's default fraction, fixed, when absent;
-   *  `'auto'` from the controller's floor to that default; 1 draws at the display's own size
-   *  (`renderScaleOption.ts`). */
+   *  history. `renderScale`: the display resolution's default fraction when absent, held while it
+   *  shows 30 images a second (`scaleGuard.ts`); `'auto'` from the controller's floor to that
+   *  default; 1 draws at the display's own size (`renderScaleOption.ts`). */
   temporalAntialiasing?: boolean | TemporalAntialiasingLevel
   renderScale?: import('../../frame/scale/renderScaleOption.ts').RenderScale
   /** The interactive loop's frame cap, frames a second (`../../frame/cadence.ts`); none when

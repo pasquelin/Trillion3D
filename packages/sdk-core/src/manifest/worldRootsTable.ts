@@ -28,26 +28,37 @@ import {
   WORLD_ROOTS_VERSION,
 } from '../contracts/writtenFormats.ts'
 
-/** The versions this reader reads: the compiler's, and 36 to 38, laid out as one another (37 only
- *  adds the fallback meshes an instanced layer without cluster DAG names, 38 only measures a
- *  closing's distances to long thin triangles as the CPU does), whose cells name no object: a
- *  cache cooked before them reads with none (`tableLayout`). */
-const WORLD_ROOTS_READABLE_VERSIONS: readonly number[] = [36, 37, 38, WORLD_ROOTS_VERSION]
+/** The versions this reader reads: the compiler's; 39, whose rows hang under the scene root
+ *  (`rowLayout`); and 36 to 38, laid out as one another (37 only adds the fallback meshes an
+ *  instanced layer without cluster DAG names, 38 only measures a closing's distances to long thin
+ *  triangles as the CPU does), whose cells name no object: a cache cooked before them reads with
+ *  none (`tableLayout`). */
+const WORLD_ROOTS_READABLE_VERSIONS: readonly number[] = [36, 37, 38, 39, WORLD_ROOTS_VERSION]
 
 /** Bytes of each record (`records.rs`, `dag_records.rs`). */
 const [BUNDLE, PAGE, WORLD_ACTOR] = [56, 24, 8]
+/** Where a row's track lies, after its mesh: the item of the animation banks it plays (`NO_INDEX`
+ *  for none). */
+const ROW_TRACK = 4
+/** A row's flag: the node it hangs under is its animation source. */
+const ROW_SOURCE = 1
+/** A row's layout by its table's version: its bytes, then where its words lie after its mesh and
+ *  track — from 40 the core node it hangs under (`NO_INDEX`: the scene root) and its flags; none
+ *  before, every row under the scene root — and where its sixteen `f64` of matrix start. */
+const rowLayout = (version: number) =>
+  version >= 40
+    ? { bytes: WORLD_ROOTS_ROW_BYTES, parent: 8, flags: 12, matrix: 16 }
+    : { bytes: 136, parent: -1, flags: -1, matrix: 8 }
 /** The table's layout by its version: its header's bytes, each HLOD cell's, and whether its header
  *  counts the world actors and its cells name their objects — from 39; 36 to 38 name none, their
- *  header four bytes and their cells sixteen shorter. */
-const tableLayout = (version: number) =>
-  version >= 39
+ *  header four bytes and their cells sixteen shorter —, and its rows' bytes (`rowLayout`). */
+const tableLayout = (version: number) => ({
+  ...(version >= 39
     ? { header: 68, cell: 140, objects: true }
-    : { header: 64, cell: 124, objects: false }
+    : { header: 64, cell: 124, objects: false }),
+  row: rowLayout(version).bytes,
+})
 type TableLayout = ReturnType<typeof tableLayout>
-/** Where a row's track and matrix lie, after its mesh: a row is its mesh's rank, the item of the
- *  animation banks it plays (`NO_INDEX` for none), then sixteen `f64` of its world matrix. */
-const ROW_TRACK = 4,
-  ROW_MATRIX = 8
 const [DAG_HEADER, CLUSTER, GROUP, NODE] = [24, 188, 64, CULLING_STRIDE * 8]
 
 /** `bytes`' view, its `u32` words, and its pool from where `poolAt` reads it starts: `poolAt`
@@ -154,6 +165,7 @@ interface HlodRead {
   file: Opened
   hlodAt: number
   cellBytes: number
+  rowBytes: number
   bundleCount: number
   hlodCount: number
   bundles: ReturnType<typeof tableBundles>['bundles']
@@ -164,21 +176,18 @@ interface HlodRead {
 /** The HLOD cell `cell`: its bundles are returned, its chain entry and its rows are filled in. */
 function readHlodCell(
   cell: number,
-  { file, hlodAt, cellBytes, bundleCount, hlodCount, bundles, chain, rows }: HlodRead,
+  { file, hlodAt, cellBytes, rowBytes, bundleCount, hlodCount, bundles, chain, rows }: HlodRead,
 ) {
   const { word, list } = file
   const at = hlodAt + cell * cellBytes,
     held = list(at)
   if (!below(held, bundleCount)) refuseWorldRoots(`HLOD cell ${cell} bundles`)
-  // Its actor's rows: one of its bundles, `WORLD_ROOTS_ROW_BYTES` a row (`records.rs`), or none.
+  // Its actor's rows: one of its bundles, `rowBytes` a row (`records.rs`, `rowLayout`), or none.
   const own = word(at + 20)
   rows.bundle[cell] = indexOf(own)
   rows.count[cell] = word(at + 24)
   const sized = own === NO_INDEX ? rows.count[cell] === 0 : held.includes(own)
-  if (
-    !sized ||
-    (own !== NO_INDEX && bundles[own].bytes !== rows.count[cell] * WORLD_ROOTS_ROW_BYTES)
-  )
+  if (!sized || (own !== NO_INDEX && bundles[own].bytes !== rows.count[cell] * rowBytes))
     refuseWorldRoots(`HLOD cell ${cell} rows`)
   // The level in the low 8 bits, whether its actor asks a warm-up in the next bit, the level of
   // its cell on its grid in the next 7, the grid in the high 16, then its actor's HLOD level
@@ -266,8 +275,8 @@ export function readWorldRoots(bytes: Uint8Array): WorldRoots {
   const chain = newChain(n.cells)
   const rows = { bundle: new Int32Array(n.cells), count: new Uint32Array(n.cells) }
   const [bundleCount, hlodCount] = [n.bundles, n.cells],
-    cellBytes = layout.cell
-  const read = { file, hlodAt, cellBytes, bundleCount, hlodCount, bundles, chain, rows }
+    [cellBytes, rowBytes] = [layout.cell, layout.row]
+  const read = { file, hlodAt, cellBytes, rowBytes, bundleCount, hlodCount, bundles, chain, rows }
   const hlod = Array.from({ length: hlodCount }, (_, cell) => readHlodCell(cell, read))
   return {
     version: word(4),
@@ -289,27 +298,36 @@ export function readWorldRoots(bytes: Uint8Array): WorldRoots {
 }
 
 /**
- * The `count` rows of an actor its rows bundle's `bytes` hold (`WorldRoots.rows`), read as its
- * cell holds it, or `INVALID_CACHE` for bytes of another length: each its mesh's rank (`mesh`),
- * the item of the scene's animation banks it plays (`track`, -1 for none: an instanced skinned
- * object marked to stand as itself, its matrix then its skin frame's world), and its world matrix
- * in the scene's frame, sixteen numbers from `16 · row` (`matrix`).
+ * The `count` rows of an actor its rows bundle's `bytes` hold (`WorldRoots.rows`), laid out as the
+ * table of `version` lays them (`rowLayout`), read as its cell holds it, or `INVALID_CACHE` for
+ * bytes of another length: each its mesh's rank (`mesh`), the item of the scene's animation banks
+ * it plays (`track`, -1 for none: an instanced skinned object standing as itself, its matrix then
+ * its skin frame's world), the core node it hangs under (`parent`, -1 for the scene root: an object
+ * that moves hangs where its cell row does) and whether that node's host mesh is its animation
+ * source (`source`, 1), and its matrix there — its world under the scene root —, sixteen numbers
+ * from `16 · row` (`matrix`).
  */
-export function actorRows(bytes: Uint8Array, count: number) {
-  if (bytes.byteLength !== count * WORLD_ROOTS_ROW_BYTES)
-    refuseWorldRoots(`${count} rows in ${bytes.length}`)
+export function actorRows(bytes: Uint8Array, count: number, version = WORLD_ROOTS_VERSION) {
+  const at = rowLayout(version)
+  if (bytes.byteLength !== count * at.bytes) refuseWorldRoots(`${count} rows in ${bytes.length}`)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const mesh = new Uint32Array(count),
     track = new Int32Array(count),
+    parent = new Int32Array(count).fill(-1),
+    source = new Uint8Array(count),
     matrix = new Float64Array(16 * count)
   for (let row = 0; row < count; row++) {
-    const byte = row * WORLD_ROOTS_ROW_BYTES
+    const byte = row * at.bytes
     mesh[row] = view.getUint32(byte, true)
     track[row] = indexOf(view.getUint32(byte + ROW_TRACK, true))
+    if (at.parent >= 0) {
+      parent[row] = indexOf(view.getUint32(byte + at.parent, true))
+      source[row] = view.getUint32(byte + at.flags, true) & ROW_SOURCE
+    }
     for (let v = 0; v < 16; v++)
-      matrix[16 * row + v] = view.getFloat64(byte + ROW_MATRIX + 8 * v, true)
+      matrix[16 * row + v] = view.getFloat64(byte + at.matrix + 8 * v, true)
   }
-  return { mesh, track, matrix }
+  return { mesh, track, parent, source, matrix }
 }
 
 /** The page facts a cluster record holds at `at`. */

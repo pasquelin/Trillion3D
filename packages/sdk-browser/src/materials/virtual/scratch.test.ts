@@ -8,6 +8,7 @@ import { texture } from '../live/index.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { assertRefused } from '../../../../../tests/kit/gpuErrors.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 
 type Copy = {
@@ -204,6 +205,6 @@ test('a colour working texture is stored rgba8unorm with storage, viewed in the 
   assert.equal(scratch.chain().format, 'rgba8unorm-srgb', 'its levels read decoded')
   // Its sRGB reads name a usage without storage binding: one left to the texture's is refused.
   scratch.reduce()
-  assert.throws(() => scratch.texture.createView({ format: 'rgba8unorm-srgb' }), /StorageBinding/)
+  assertRefused(() => scratch.texture.createView({ format: 'rgba8unorm-srgb' }), /StorageBinding/)
   scratch.destroy()
 })

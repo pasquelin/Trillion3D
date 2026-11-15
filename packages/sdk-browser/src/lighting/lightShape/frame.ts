@@ -41,11 +41,11 @@ import {
  * (the farther ones first, by a delay growing as they near the eye) and out (all together).
  */
 
-/** What the frame keeps of the visualization: when the switch last toggled (positive while shown, negative while fading out, 0 never), and whether the shapes still move. */
+/** What the frame keeps of the visualization: when the switch last toggled (positive while shown, negative while fading out, 0 never or once faded out), and whether the shapes still move. */
 export interface LightShapeFrame {
-  /** The wall clock's time of the last toggle: positive when it turned the shapes on, its negative when it turned them off, 0 for none. */
+  /** The wall clock's time of the last toggle: positive when it turned the shapes on, its negative when it turned them off, 0 for none or a fade out done. */
   toggle: number
-  /** Whether the shapes are fading in or out: a quiet view is drawn again meanwhile. */
+  /** Whether the shapes are fading in or out, till the fade has run its length (`toggledShapes`): a quiet view is drawn again meanwhile. */
   animating: boolean
   instances?: GPUBuffer
   /** The fade figures' uniform buffer, written each image, and the group binding it with the view and depth it was made for. */
@@ -54,21 +54,42 @@ export interface LightShapeFrame {
   readonly scratch: { data: Float32Array<ArrayBuffer> }
 }
 
+/** The fade's figures `toggledShapes` reads: its duration, and the longest delay of a fade in. */
+type FadeLength = Pick<ReturnType<typeof lightShapeValues>, 'fadeDuration' | 'maxDelay'>
+
 /**
- * @internal The switch's state at the time `now`, with the fade's length `fade`: the toggle time updated (a switch on stores the time, off stores it
- * negated; a clock gone back resets it), and whether the shapes are drawn: while shown, and while a fade out has run less than `fade` seconds.
+ * @internal The switch's state at the time `now`: the toggle time updated (a switch on stores the time, off stores it negated; a clock gone
+ * back resets it), whether a fade runs (`animating`: from a switch until it has run its length, `fadeDuration` and, fading in, `maxDelay`),
+ * and whether the shapes are drawn: while shown, and while a fade out runs. A fade that has run its length is over, whatever duration or
+ * delay is written after it: a fade out over forgets its toggle, nothing drawn, and a fade in over is drawn whole (`fadeFigures`) — a
+ * longer one written then neither brings back shapes faded out nor dims shapes faded in.
  */
 export function toggledShapes(
-  held: { toggle: number },
+  held: { toggle: number; animating: boolean },
   enabled: boolean,
   now: number,
-  fade: number,
+  { fadeDuration, maxDelay }: FadeLength,
 ) {
-  if (now < held.toggle) held.toggle = 0
+  if (now < held.toggle) {
+    held.toggle = 0
+    held.animating = false
+  }
   const was = held.toggle > 0
-  if (enabled !== was) held.toggle = was ? -now : now
-  return held.toggle !== 0 && (held.toggle > 0 || now + held.toggle < fade)
+  if (enabled !== was) {
+    held.toggle = was ? -now : now
+    held.animating = true
+  }
+  if (held.animating && fadeOver(held.toggle, now, fadeDuration, maxDelay)) {
+    held.animating = false
+    if (held.toggle < 0) held.toggle = 0
+  }
+  return held.toggle !== 0
 }
+
+/** Whether the fade switched at `toggle` (`toggledShapes`) has run its length at `now`: a fade out `fade` seconds, a fade in its
+ *  longest delay more. */
+const fadeOver = (toggle: number, now: number, fade: number, delay: number) =>
+  toggle > 0 ? now - toggle >= fade + delay : now + toggle >= fade
 
 /** The mesh of each kind of light, its vertices and the edges of its triangles on the device, once. */
 const meshes = oncePerDevice((device: GPUDevice) => {
@@ -214,7 +235,7 @@ function writeRectShape(
 }
 
 /**
- * @internal The record of every local light the view `draw`s, in the order they are drawn (the farthest from the eye first), written into
+ * The record of every local light the view `draw`s, in the order they are drawn (the farthest from the eye first), written into
  * `data` (grown as needed): the instance of each (`LIGHT_SHAPE_INSTANCE_FLOATS` floats, `lightShapeWgsl.ts`), and the kind of each in order.
  */
 export function lightShapeInstances(
@@ -253,30 +274,41 @@ const frameOf = (rt: WebgpuPagesRuntime): LightShapeFrame =>
 export const lightShapesAnimating = (rt: WebgpuPagesRuntime) =>
   rt.lights.lightShape?.animating === true
 
-/** The shapes' fade figures written into `words`: the view-projection, the toggle and the time, the inverse duration, the inverse distance, the delay and the opacity. */
+/**
+ * @internal The fade's figures after the view-projection, as the fragment reads them: the toggle, the time and whether the shapes
+ * are drawn whole (a fade in over, `toggledShapes`: the whole opacity, whatever the time, duration and delay — an instant fade's
+ * from its switch's own image), then the inverse duration, the inverse distance, the delay and the opacity. A fade of no duration
+ * that a delay holds back is an instant one once the delay is out, never a 0 over 0.
+ */
+export function fadeFigures(
+  frame: Pick<LightShapeFrame, 'toggle' | 'animating'>,
+  now: number,
+  v: ReturnType<typeof lightShapeValues>,
+) {
+  const whole = frame.toggle > 0 && !frame.animating
+  return [
+    frame.toggle,
+    now,
+    whole ? 1 : 0,
+    0,
+    v.fadeDuration > 0 ? 1 / v.fadeDuration : 1e30,
+    1 / v.maxDelayDistance,
+    v.maxDelay,
+    v.maxOpacity,
+  ]
+}
+
+/** The shapes' fade written into `fade`: the view-projection, then its figures (`fadeFigures`). */
 function writeFade(
   fade: UniformBlock,
   viewProjection: ArrayLike<number>,
-  toggle: number,
+  frame: LightShapeFrame,
   now: number,
   v: ReturnType<typeof lightShapeValues>,
 ) {
   const words = fade.words.f
   copyMatrix4(words, viewProjection)
-  words.set(
-    [
-      toggle,
-      now,
-      0,
-      0,
-      // A fade of no duration is an instant one: the whole alpha at the first image, never a 0 over 0.
-      v.fadeDuration > 0 ? 1 / v.fadeDuration : 1e30,
-      1 / v.maxDelayDistance,
-      v.maxDelay,
-      v.maxOpacity,
-    ],
-    16,
-  )
+  words.set(fadeFigures(frame, now, v), 16)
   fade.send()
 }
 
@@ -304,14 +336,8 @@ export function encodeLightShapes(
   const frame = frameOf(rt)
   // The wall clock, not the world's: a paused world must still fade the shapes in and out (and stop redrawing once the fade is done).
   const now = rt.run.graphClocks.realTime
-  const shown = toggledShapes(
-    frame,
-    !!readLightShapeSetting(rt, 'visualizeLightShape'),
-    now,
-    values.fadeDuration,
-  )
-  frame.animating =
-    shown && (frame.toggle < 0 || now - frame.toggle < values.fadeDuration + values.maxDelay)
+  const enabled = !!readLightShapeSetting(rt, 'visualizeLightShape')
+  const shown = toggledShapes(frame, enabled, now, values)
   if (!shown || !gpu.hdrView || !gpu.depthView || !gpu.deferred) return
   const state = pipelines(device)
   if (!chainReady(state.point, state.spot, state.rect)) return
@@ -326,6 +352,28 @@ export function encodeLightShapes(
     frame.scratch,
   )
   if (!count) return
+  const instances = uploadInstances(device, frame, count)
+  const fade = (frame.fade ??= uniformBlock(
+    device,
+    'Trillion3D light shape fade',
+    LIGHT_SHAPE_FADE_FLOATS * 4,
+  ))
+  writeFade(fade, cam.viewProjection, frame, now, values)
+  const group = groupOf(device, frame, state.layout, gpu.deferred.uniform, gpu.depthView, fade)
+  const geometry = meshes(device)
+  const pass = encoder.beginRenderPass({
+    label: LIGHT_SHAPE_PASS,
+    colorAttachments: [{ view: gpu.hdrView, loadOp: 'load', storeOp: 'store' }],
+  })
+  pass.setBindGroup(0, group.bound)
+  pass.setVertexBuffer(1, instances)
+  drawShapeRuns(pass, state, geometry, order, count)
+  pass.end()
+}
+
+/** `frame`'s instances' buffer, made again (twice the bytes, 4 KiB at least) where `count`
+ *  instances outgrow it, the first `count` of its scratch written into it. */
+function uploadInstances(device: GPUDevice, frame: LightShapeFrame, count: number) {
   const bytes = count * LIGHT_SHAPE_INSTANCE_FLOATS * 4
   if (!frame.instances || frame.instances.size < bytes) {
     if (frame.instances) retire(device, frame.instances)
@@ -342,37 +390,44 @@ export function encodeLightShapes(
     0,
     count * LIGHT_SHAPE_INSTANCE_FLOATS,
   )
-  const fade = (frame.fade ??= uniformBlock(
-    device,
-    'Trillion3D light shape fade',
-    LIGHT_SHAPE_FADE_FLOATS * 4,
-  ))
-  writeFade(fade, cam.viewProjection, frame.toggle, now, values)
-  // The group is made again only when the view's uniform or the depth view is another (a resize).
-  const view = gpu.deferred.uniform
-  const group =
-    frame.group?.view === view && frame.group.depth === gpu.depthView
-      ? frame.group
-      : (frame.group = {
-          view,
-          depth: gpu.depthView,
-          bound: device.createBindGroup({
-            layout: state.layout,
-            entries: [
-              { binding: LIGHT_SHAPE_BINDINGS.view, resource: { buffer: view } },
-              { binding: LIGHT_SHAPE_BINDINGS.depth, resource: gpu.depthView },
-              { binding: LIGHT_SHAPE_BINDINGS.fade, resource: { buffer: fade.buffer } },
-            ],
-          }),
-        })
-  const geometry = meshes(device)
-  const pass = encoder.beginRenderPass({
-    label: LIGHT_SHAPE_PASS,
-    colorAttachments: [{ view: gpu.hdrView, loadOp: 'load', storeOp: 'store' }],
-  })
-  pass.setBindGroup(0, group.bound)
-  pass.setVertexBuffer(1, frame.instances)
-  // The runs of one kind, in the order of the instances, each one draw of the mesh's edges.
+  return frame.instances
+}
+
+/** `frame`'s group on `layout`: made again only when the view's uniform (`view`) or the depth view
+ *  (`depth`) is another (a resize). */
+function groupOf(
+  device: GPUDevice,
+  frame: LightShapeFrame,
+  layout: GPUBindGroupLayout,
+  view: GPUBuffer,
+  depth: GPUTextureView,
+  fade: UniformBlock,
+) {
+  return frame.group?.view === view && frame.group.depth === depth
+    ? frame.group
+    : (frame.group = {
+        view,
+        depth,
+        bound: device.createBindGroup({
+          layout,
+          entries: [
+            { binding: LIGHT_SHAPE_BINDINGS.view, resource: { buffer: view } },
+            { binding: LIGHT_SHAPE_BINDINGS.depth, resource: depth },
+            { binding: LIGHT_SHAPE_BINDINGS.fade, resource: { buffer: fade.buffer } },
+          ],
+        }),
+      })
+}
+
+/** The runs of one kind of `order`, in the order of the instances, each one draw of the edges of
+ *  its mesh of `geometry`. */
+function drawShapeRuns(
+  pass: GPURenderPassEncoder,
+  state: ReturnType<typeof pipelines>,
+  geometry: ReturnType<typeof meshes>,
+  order: ReturnType<typeof lightShapeInstances>['kinds'],
+  count: number,
+) {
   for (let first = 0; first < count;) {
     const kind = order[first]
     let end = first + 1
@@ -384,5 +439,4 @@ export function encodeLightShapes(
     pass.drawIndexed(mesh.count, end - first, 0, 0, first)
     first = end
   }
-  pass.end()
 }

@@ -10,7 +10,7 @@ test('the two radii: the sphere’s own for the grid of tiles, that rounded up t
   const { bounds } = placed([0, 0, 0])
   assert.ok(bounds.radius !== bounds.roundedRadius, 'the sphere’s radius is no whole centimetre')
   assert.equal(bounds.roundedRadius, Math.ceil(bounds.radius))
-  assert.equal(tilesOf(bounds, SETTINGS), shadowTileSide(bounds.radius, 200))
+  assert.equal(tilesOf(bounds, SETTINGS), shadowTileSide(bounds, 200))
 })
 
 test('the snap resolution is held between 32 and the device’s limit, less the border of each side', () => {

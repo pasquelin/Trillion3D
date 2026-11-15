@@ -31,9 +31,28 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // Re-pinned 10/11, none of it the surface cache's word format: a rect light's barn doors (`rectBarnDoorsWgsl.ts`, read by `rectLightWgsl.ts`, the sampled lights' `lightTraceWgsl.ts` and the ray-traced shadows' `rayTracedWgsl.ts`) and the classic filter's sharpen (`pcfWgsl.ts`), in every program that lights a hit or a texel by the scene's lights.
 // Re-pinned 12/11, none of it the surface cache's word format: a screen hit of a reflection is kept against the depth its march walked (`reflectionKeptDepth`, `lighting/reflections/past.ts`, 45b9f62e8f), so a ray that meets a pane folded into the depth shows that pane: the seven reflection traces alone.
 // Re-pinned 12/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache trace's light codec unmoved since 10/11): ec34fe7008 turned the cache's dither on the noise's clock (`cacheDither` reads `bounce.frame.x` in `CACHE_WORDS_WGSL`), which the cache traces list (`cacheTraceWgsl.ts`) and the translucency GI's traces through the screen probes' cache read (`spCacheRead`).
+// Re-pinned 13/11 at 816eb6a440, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved since the 12/11 pins), nine digests and no other: the seven REFLECTION_TRACE_* for the reflections' own text — red since the near mirrors' and the screen hits' lots of 13/11 (031c303d3b, e6ed046901, acaa9f563c, fd434671c3, 4f5e6469ef, ea1851206a, 1904a76491 among them), then the accumulation at rest (bd83bc3ac2 the edge read, 03395072c2 the still image's hits, 8a24e92144 the moment carried with the clamp, b92b0af33a the box at rest, all in `REFLECTION_TEMPORAL_WGSL`, which every reflection trace lists); TRANSLUCENCY_GI_TRACE(_PACKED) for the reflection view's structure their screen probes' bindings declare (`radianceInverse`, 031c303d3b) and the screen probes' blocks (e0f24dc5ac), none of the accumulation's.
+// Re-pinned 13/11 at 6e6381fd4a, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved), the seven REFLECTION_TRACE_* and no
+// other: the reflection of what moves by itself followed whatever the lobe (8c910d4346, `REFLECTION_TEMPORAL_WGSL`) and a ray grazing a mirror traced
+// through the meshes' fields past their reach (3f5fbb3a32, `trace/meshesWgsl.ts`), both in the text every reflection trace lists.
+// Re-pinned 14/11 at 7185b9f6e1, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved), the seven REFLECTION_TRACE_* and no
+// other: the transparents' front layer reads its hit at rest unless a see-through surface moves by itself (`reflectionFrontStill`, the third bit of
+// `ReflectionView.temporal.w`), in `REFLECTION_TEMPORAL_WGSL`, which every reflection trace lists.
+// Re-pinned 14/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache's layout unmoved since 12/11): a still screen hit is read in the last image at the pixel it was found at, the change of sub-pixel jitter taken out (`stillPast`, `screenPast`, `lighting/bounce/screen/vectorsWgsl.ts`, which `reflectionPast` in `lighting/reflections/past.ts` reads, 2b796b6e3f, 2bd65ce5af): the seven reflection traces alone.
+// Re-pinned 14/11 at the head that merged develop (503f27ac39), none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved on
+// either side): the seven REFLECTION_TRACE_* for develop's pin of the still screen hit and the branch's of the front layer at rest (7185b9f6e1) both
+// in their text, and the front surface standing pixel by pixel where the layer covering it drew no motion (`frontStillAt`, b3de96b3b7), in
+// `REFLECTION_TEMPORAL_WGSL`; TRANSLUCENCY_GI_TRACE(_PACKED) for the screen probes' blocks their cache read lists (e0f24dc5ac, 01d9e35bb6,
+// 4d04d24b2c, a54455223c); SURFACE_CACHE_CULL for its rounds of the reduction stopped at the first that picks none (`keepKey`, b194ec7df3), the
+// same lights kept in the same order.
+// Re-pinned 15/11 at be6fc28ced, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved): the seven REFLECTION_TRACE_* and
+// no other — the far screen trace reads the screen only on an image whose screen is traced (8ea0aad18f) and is a ray's own, cast unless the
+// ray reads the radiance cache or the screen walked it as far as the trace looks (be6fc28ced, `lighting/reflections/seen.ts`).
+// Re-pinned again at d4e25c7570, the same seven and no other: a hit no card lights takes the lit image or the sky's light (7d27e659bd,
+// `rayLightWgsl.ts`), and a mirror's screen hit is the screen's (2bfbbb0334, `reflectionSceneAnswers`).
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: '17b29edf4499014d',
-  REFLECTION_TRACE_STATISTICS_SHADER: '5ba38bce5a85e091',
+  REFLECTION_TRACE_SHADER: 'f4ab2fb2047da19d',
+  REFLECTION_TRACE_STATISTICS_SHADER: '034e00603b830a23',
   SURFACE_CACHE_RESOLVE_WGSL: '5eb7647790a0b781',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -67,18 +86,18 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_RADIOSITY_FILTER_WGSL: 'b4fb5e5496e2e7b5',
   SURFACE_CACHE_RADIOSITY_INTEGRATE_WGSL: '014b65b2cfb9cc5e',
   SURFACE_CACHE_TILE_DEPTH_RANGE: '4c5ec16d5eb973a9',
-  SURFACE_CACHE_CULL: 'd849f40775dd20f2',
+  SURFACE_CACHE_CULL: '8fc7bfe4185b4983',
   SURFACE_CACHE_LIGHT_TILE_COUNTS: '0637a1d86f091a1b',
   SURFACE_CACHE_LIGHT_TILE_COMPACT: '3f284a690974065a',
   SURFACE_CACHE_COMBINE: 'ea6e1e372eb3d0e2',
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
-  TRANSLUCENCY_GI_TRACE: '90ac31ae217e6acd',
-  TRANSLUCENCY_GI_TRACE_PACKED: '70bf46a25e8121bc',
-  REFLECTION_TRACE_HARDWARE_SHADER: '94210b7e6aa71436',
-  REFLECTION_TRACE_NATIVE_SHADER: '7f928de666b9a6ec',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '6ad7a669db6f0543',
-  REFLECTION_TRACE_POLYFILL_SHADER: '66fb005caf6919b9',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '7be2dae055eecb26',
+  TRANSLUCENCY_GI_TRACE: '86f225a7c3ba5565',
+  TRANSLUCENCY_GI_TRACE_PACKED: 'eda8662380fe8361',
+  REFLECTION_TRACE_HARDWARE_SHADER: '19795457ee5a7990',
+  REFLECTION_TRACE_NATIVE_SHADER: '2ab1585df10cab69',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '7793d0e194f43fd5',
+  REFLECTION_TRACE_POLYFILL_SHADER: '7ab5790dec1fa695',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '4b7932991da4c831',
   CACHE_TRACED_PROGRAM: '44f9fbac9c45daaf',
   CACHE_TRACE_PROGRAM: '6930cbdc7fe04ef4',
 }
