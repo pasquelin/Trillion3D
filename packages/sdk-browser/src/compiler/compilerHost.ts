@@ -24,7 +24,9 @@ import { ERRNO } from './wasi/wasiLayout.ts'
 import { wasiNow } from './wasi/wasiSystem.ts'
 import type { ThreadEnd, ThreadStart } from './compilerThread.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
-import { refusedMemory } from '../../../sdk-core/src/contracts/errorCodes.ts'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
+import { PAGE_BYTES } from './wasmLimits.ts'
 
 /** What a compilation is given. */
 export interface HostJob {
@@ -43,14 +45,14 @@ export interface HostJob {
 /** How a compilation ended: its exit code, the files under the output folder, the trap that
  *  stopped a thread, if one did, and the bytes its memory had reached; or why it never ran — its
  *  inputs could not be placed (`refused`), the browser refused it its memory (`memoryRefused`, the
- *  browser's words). */
+ *  bytes it asked). */
 export interface HostEnd {
   exit: number
   files: Map<string, Uint8Array>
   trap?: string
   memoryBytes?: number
   refused?: string
-  memoryRefused?: string
+  memoryRefused?: number
 }
 
 /** What the host needs of its page: a worker per thread, and where the output streams go. */
@@ -116,14 +118,17 @@ const neverRun = (why: Pick<HostEnd, 'refused' | 'memoryRefused'>) => ({
   input: (_line: string | null) => {},
 })
 
-/** The shared memory `job` runs in, or the browser's words where it refuses it (`refusedMemory`):
- *  a memory reserves address space, which a renderer runs out of. */
+/** The shared memory `job` runs in, made through the engine's door to its stores (`madeAt`): a
+ *  shared memory reserves its maximum at once, the bytes it asks, and a renderer runs out of
+ *  address space. Where the browser refuses them, the bytes refused; a maximum no store may ask
+ *  is the engine's defect, thrown. */
 function jobMemoryOf({ memory: { initial, maximum } }: HostJob) {
+  const made = () => new WebAssembly.Memory({ initial, maximum, shared: true })
   try {
-    return new WebAssembly.Memory({ initial, maximum, shared: true })
+    return madeAt("The compilation's memory", maximum, PAGE_BYTES, made)
   } catch (error) {
-    if (!refusedMemory(error)) throw error
-    return (error as Error).message
+    if (!(error instanceof EngineError && error.code === 'MEMORY_REFUSED')) throw error
+    return maximum * PAGE_BYTES
   }
 }
 
@@ -136,7 +141,7 @@ export function runCompilerHost(job: HostJob, port: HostPort) {
   const tree = inputTree(job.inputs)
   if (typeof tree === 'string') return neverRun({ refused: tree })
   const memory = jobMemoryOf(job)
-  if (typeof memory === 'string') return neverRun({ memoryRefused: memory })
+  if (typeof memory === 'number') return neverRun({ memoryRefused: memory })
   return runModule(job, tree, memory, port)
 }
 
