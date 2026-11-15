@@ -150,9 +150,11 @@ type BenchmarkRuns = BenchmarkLife & { signal(): AbortSignal }
  * switches it on), before anything is waited for or fetched; `stop`, the module's, ends every run
  * of the world under way with that refusal, at once — its measure stopped, its worker terminated
  * and nothing kept, unless another world of the page still waits on it. Its start starts nothing:
- * a run the module's stop ended is asked again by the page, never resumed.
+ * a run the module's stop ended is asked again by the page, never resumed. A world being disposed
+ * (`disposed`) stops its modules: that stop leaves its runs to the world's own end, which refuses
+ * them with its reason — no refusal of the module made in the disposal, kept by what it refused.
  */
-export function benchmarkLife(state: () => ModuleState): BenchmarkRuns {
+export function benchmarkLife(state: () => ModuleState, disposed: () => boolean): BenchmarkRuns {
   let runs = new AbortController()
   return {
     signal(): AbortSignal {
@@ -161,6 +163,7 @@ export function benchmarkLife(state: () => ModuleState): BenchmarkRuns {
       return runs.signal
     },
     stop() {
+      if (disposed()) return
       runs.abort(moduleOff(RUN_CALL, 'benchmark', state().by))
       runs = new AbortController()
     },
@@ -196,6 +199,8 @@ function pageBenchmark(
       }
     },
     async run(options) {
+      // A world disposed refuses with its own end, whatever its module then reads.
+      signal.throwIfAborted()
       // Refused while the module is off, before the device is waited for; this world's wait
       // stopped by its stop or the world's disposal, whatever the measure waits for.
       const stopped = AbortSignal.any([signal, life.signal()])
