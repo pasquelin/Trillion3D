@@ -113,33 +113,42 @@ test('a join refused lets the primitive it brought leave the manifest: asked aga
   }
 })
 
-// The source drawing a primitive leaves while another of the same ranks joins, and leaves the pages
-// to that join (`releaseWebgpuPlacements`, `primitiveShared`); the join, refused once the catalogue
-// took its records, lets them go (`letRefusedPagesGo`), nothing drawing the primitive any more — and
-// the primitive leaves the manifest with them, which the join found held at its start: kept, the
-// next source of it found it held, joined the manifest nor admitted its pages, and never streamed.
-// Mutant: the primitive left only by a join that found none held, red.
+/** The race of two sources of one primitive in `world`: `fresh` joined and drawn, its covered page
+ *  given a holder by its join; then another source of it joins while the drawing one leaves,
+ *  leaving the pages to that join (`releaseWebgpuPlacements`, `primitiveShared`), and the join is
+ *  refused for the pool once the catalogue took its records (`letRefusedPagesGo`). */
+async function raceRefused(world: Awaited<ReturnType<typeof session>>) {
+  const { rt } = world
+  const { setup } = rt
+  const fresh = primitive(8, 'fresh')
+  rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+  assert.equal((await world.join(1, fresh)).refused, undefined)
+  const [page] = rt.layout.selectionRoots.at(-1)!.pages
+  const holders = () => setup.bootstrapKey[setup.tracking.keyOf(page)]
+  assert.equal(holders(), 1, 'covered by its join')
+  const opened = rt.context.metadata.primitives.filter((held) => held !== fresh)
+  const poolFor = setup.geometryPoolFor
+  setup.geometryPoolFor = () => undefined as never
+  const joining = addWebgpuPlacements(
+    rt,
+    sourceOf(G.basicSurface({ color: 0xffff00, side: G.DOUBLE_SIDE })),
+    fresh,
+  )
+  releaseWebgpuPlacements(rt, page.drawSource!)
+  assert.equal(await joining, 'the device refused the size of the page pool')
+  setup.geometryPoolFor = poolFor
+  return { fresh, opened, holders }
+}
+
+// The join, refused once the catalogue took its records, lets the pages go, nothing drawing the
+// primitive any more — and the primitive leaves the manifest with them, which the join found held
+// at its start: kept, the next source of it found it held, joined the manifest nor admitted its
+// pages, and never streamed. Mutant: the primitive left only by a join that found none held, red.
 test('a join refused once the source drawing its primitive left meanwhile takes the primitive out of the manifest', async () => {
   const world = await session(1)
   try {
     const { rt } = world
-    const fresh = primitive(8, 'fresh')
-    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
-    assert.equal((await world.join(1, fresh)).refused, undefined)
-    const drawing = rt.layout.selectionRoots.at(-1)!.pages[0].drawSource!
-    const opened = rt.context.metadata.primitives.filter((held) => held !== fresh)
-    // The device refuses the pool the join lays out; the source drawing the primitive leaves as the
-    // join starts, the join among those of the same primitive.
-    const poolFor = rt.setup.geometryPoolFor
-    rt.setup.geometryPoolFor = () => undefined as never
-    const joining = addWebgpuPlacements(
-      rt,
-      sourceOf(G.basicSurface({ color: 0xffff00, side: G.DOUBLE_SIDE })),
-      fresh,
-    )
-    releaseWebgpuPlacements(rt, drawing)
-    assert.equal(await joining, 'the device refused the size of the page pool')
-    rt.setup.geometryPoolFor = poolFor
+    const { fresh, opened } = await raceRefused(world)
     assert.deepEqual(rt.context.metadata.primitives, opened, 'out of the manifest')
     assert.equal(rt.setup.collector.primitiveOf({ meshes: 8 }), undefined, 'found no more')
     // The next source of it brings it anew, its pages admitted again.
@@ -149,6 +158,21 @@ test('a join refused once the source drawing its primitive left meanwhile takes 
     }
     assert.equal((await world.join(1, fresh)).refused, undefined, 'it joins')
     assert.ok(admitted.includes('fresh'), 'its pages admitted again')
+  } finally {
+    world.dispose()
+  }
+})
+
+// The page the drawing source left to the join holds the holder that source's join gave it, which
+// its leave left with the page: the refusal lets it go with the page — kept, the page stayed
+// covered, pinned in the pool and its key never given back, for the session. Mutant: only the
+// cover the join grew let go, the holder kept, red.
+test('a join refused once the source drawing its primitive left meanwhile lets go of the holder that source left', async () => {
+  const world = await session(1)
+  try {
+    const { holders } = await raceRefused(world)
+    assert.equal(holders(), 0, 'no holder left')
+    assert.ok(!world.rt.setup.coverUrls.has('fresh'), 'out of the cover')
   } finally {
     world.dispose()
   }
