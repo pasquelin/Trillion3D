@@ -2,8 +2,8 @@
 // value import, a type import, a re-export or a dynamic `import()` — so the one home every other
 // package reads never leads back out. Tests and fixtures of the maths may also import `node:`
 // builtins, which run on Node alone, and read the reference values beside the sources. `check-cycles.ts` runs it.
-import ts from 'typescript'
 import { normalized } from './check-calls-normalize.ts'
+import { moduleReferences } from './import-facts.ts'
 import { isTestModule } from '../git/repository-files.ts'
 
 const MATH_PACKAGE = 'packages/math'
@@ -16,57 +16,16 @@ const MATH_GOLDEN = `${MATH_PACKAGE}/golden`
 const staysHome = (reached: string, test: boolean) =>
   reached.startsWith(MATH_UNIT + '/') || (test && reached.startsWith(MATH_GOLDEN + '/'))
 
-const literalText = (node: ts.Node | undefined): string | null =>
-  node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : null
-
 /** What a reference the gate cannot resolve is reported as: it counts as a break, never skipped. */
 const UNRESOLVED = 'unresolvable '
 
-/** The module specifiers of `text`: imports (type ones too), re-exports, `import()` calls, `import("…").T`
- *  types, `import x = require('…')`, `/// <reference path>` and `new URL('…', import.meta.url)` asset
- *  references. A reference whose target is not a plain string, `import.meta.resolve(…)` included,
- *  is reported as `unresolvable …`: it counts as a break. */
-function specifiersOf(file: string, text: string): string[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
-  const found: string[] = []
-  const visit = (node: ts.Node) => {
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    )
-      found.push(node.moduleSpecifier.text)
-    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const text = literalText(node.arguments[0])
-      found.push(text ?? UNRESOLVED + 'import()')
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.getText(source) === 'import.meta.resolve'
-    ) {
-      found.push(UNRESOLVED + 'import.meta.resolve()')
-    } else if (
-      ts.isImportEqualsDeclaration(node) &&
-      ts.isExternalModuleReference(node.moduleReference)
-    ) {
-      found.push(literalText(node.moduleReference.expression) ?? UNRESOLVED + 'require()')
-    } else if (ts.isImportTypeNode(node)) {
-      if (ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal))
-        found.push(node.argument.literal.text)
-    } else if (
-      ts.isNewExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === 'URL' &&
-      node.arguments?.[1]?.getText(source) === 'import.meta.url'
-    ) {
-      const text = literalText(node.arguments[0])
-      found.push(text ?? UNRESOLVED + 'new URL()')
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(source)
-  for (const { fileName } of source.referencedFiles) found.push(fileName)
-  return found
-}
+/** The module specifiers of `text` (`moduleReferences`): imports (type ones too), re-exports,
+ *  `import()` calls, `import("…").T` types, `import x = require('…')`, `/// <reference path>` and
+ *  `new URL('…', import.meta.url)` asset references. A reference whose target is not a plain
+ *  string, `import.meta.resolve(…)` included, is reported as `unresolvable …`: it counts as a
+ *  break. */
+const specifiersOf = (file: string, text: string): string[] =>
+  moduleReferences(file, text).map(({ specifier, form }) => specifier ?? UNRESOLVED + form)
 
 /** Whether a relative specifier climbs above the repository root, which `normalized` would swallow. */
 function climbsAboveRoot(file: string, specifier: string): boolean {

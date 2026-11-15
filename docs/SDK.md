@@ -33,6 +33,9 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Families
 [sdk/families.md](sdk/families.md)
 
+## Modules
+[sdk/modules.md](sdk/modules.md): `world.modules` (`set`, `clear`, `state`, `list`) · the sky, stats and physics modules
+
 ## Loop
 [sdk/loop.md](sdk/loop.md)
 

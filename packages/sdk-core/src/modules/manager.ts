@@ -17,7 +17,8 @@ export interface ModuleHooks<Context, Instance> {
   start(context: Context, parts: ModuleState['parts']): Instance
   /** Stops what `start` returned, when the module becomes disabled or the manager is disposed. */
   stop(instance: Instance): void
-  /** Called on a running module whose merged parts changed at an `apply`. */
+  /** Called on a running module whose merged parts changed at an `apply`; a module without it takes
+   *  its parts at its start alone, and is stopped and started again on them. */
   update?(instance: Instance, parts: ModuleState['parts']): void
 }
 
@@ -28,12 +29,14 @@ export interface ModuleManager<Name extends string, Context> {
   /** Takes back what `source` said of module `name`. */
   clear(source: RenderSettingSource, name: Name): void
   /** Whether module `name` is to run, why — the source or default that decided, or the module that
-   *  needs it —, and its merged parts. */
+   *  needs it —, and its merged parts; none is to run once the manager is disposed. */
   state(name: Name): ModuleState
   /** Stops the modules that turned off, in stop order, then starts the newly enabled ones in start
-   *  order and updates the running ones whose parts changed. */
-  apply(context: Context): void
-  /** Stops every running module, in stop order. */
+   *  order and updates the running ones whose parts changed — one that has no update hook stopped
+   *  and started again on them: a change is never dropped. Returns the modules it stopped, started
+   *  or updated, none where the words changed nothing. */
+  apply(context: Context): readonly Name[]
+  /** Stops every running module, in stop order, for good: a word written after it starts none. */
   dispose(): void
 }
 
@@ -149,6 +152,39 @@ function stopModules<Name extends string, Context, Instance>(
   }
 }
 
+/** Module `name` made to run on `parts`, keyed `key`; whether a hook ran. Not running, it is
+ *  started; running on other parts, it is told through its update hook, or, having none, stopped
+ *  and started again on them — out of `running` if that stop or start throws, so it is stopped once,
+ *  as `stopModules` stops, and started afresh at a later apply. Running on those parts already,
+ *  nothing is done. */
+function runOn<Name extends string, Context, Instance>(
+  running: Map<Name, { instance: Instance; parts: string }>,
+  hook: ModuleHooks<Context, Instance>,
+  name: Name,
+  context: Context,
+  parts: ModuleState['parts'],
+  key: string,
+): boolean {
+  const entry = running.get(name)
+  if (!entry) {
+    running.set(name, { instance: hook.start(context, parts), parts: key })
+    return true
+  }
+  if (entry.parts === key) return false
+  if (hook.update) hook.update(entry.instance, parts)
+  else {
+    try {
+      hook.stop(entry.instance)
+      entry.instance = hook.start(context, parts)
+    } catch (error) {
+      running.delete(name)
+      throw error
+    }
+  }
+  entry.parts = key
+  return true
+}
+
 /**
  * The manager of `descriptors`, started and stopped through `hooks` by module name. A module's value
  * is the one the strongest source holding it gives (`STRONGEST_FIRST`), its descriptor's default
@@ -170,6 +206,7 @@ export function createModuleManager<Name extends string, Context, Instance>(
   // The modules a source wrote since the last apply: a module's parts are its own layers' alone
   // (`partsOf`), so one running that none wrote holds the parts it had, never merged nor keyed again.
   const written = new Set<Name>()
+  let disposed = false
   const descriptorOf = (name: Name) => byName.get(name) ?? (missing([name]) as never)
   const partsOf = (name: Name) =>
     mergeModuleParts(
@@ -186,32 +223,29 @@ export function createModuleManager<Name extends string, Context, Instance>(
     clear: (source, name) => manager.set(source, name, null),
     state(name) {
       descriptorOf(name)
-      const by = enabledModules(descriptors, byName, layers).get(name)
+      const by = disposed ? undefined : enabledModules(descriptors, byName, layers).get(name)
       const decided = decidingSource(layers, name) ?? 'default'
       return { enabled: by !== undefined, by: by ?? decided, parts: partsOf(name) }
     },
     apply(context) {
+      if (disposed) return []
       const enabled = enabledModules(descriptors, byName, layers)
-      stopModules(
-        running,
-        hooks,
-        [...running.keys()].filter((name) => !enabled.has(name)),
-      )
+      const ran = [...running.keys()].filter((name) => !enabled.has(name))
+      stopModules(running, hooks, ran)
       for (const name of startOrder(descriptors, byName, enabled)) {
-        const entry = running.get(name)
-        if (entry && !written.has(name)) continue
+        if (running.has(name) && !written.has(name)) continue
         const parts = partsOf(name),
           key = partsKey(descriptorOf(name), parts)
-        if (!entry) running.set(name, { instance: hooks[name].start(context, parts), parts: key })
-        else if (entry.parts !== key) {
-          hooks[name].update?.(entry.instance, parts)
-          entry.parts = key
-        }
+        if (runOn(running, hooks[name], name, context, parts, key)) ran.push(name)
         // Told: a hook that threw leaves it written, told again at the next apply.
         written.delete(name)
       }
+      return ran
     },
-    dispose: () => stopModules(running, hooks, [...running.keys()]),
+    dispose() {
+      disposed = true
+      stopModules(running, hooks, [...running.keys()])
+    },
   }
   return manager
 }

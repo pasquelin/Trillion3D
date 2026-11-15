@@ -9,19 +9,23 @@
 // its own (`words.ts`), no words staying for a label the sources no longer begin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { passGroup } from '../../../../../sdk-core/src/modules/stats/report.ts'
+import { passGroup } from '../../../../sdk-core/src/modules/stats/report.ts'
 import {
   passWordKey,
   statsPassWord,
   statsWord,
   statsWordKeys,
-} from '../../../../../sdk-core/src/modules/stats/words.ts'
-import type { GpuPassTimings } from '../../../../../sdk-core/src/contracts/metrics.ts'
-import { directLightTimings } from './mapping.ts'
-import { VSM_PASS_PREFIX } from './passLabels.ts'
-import { passRowOf } from './passTable.ts'
-import { DECLARED_PASSES, FAMILIES, ofFamily } from './passFamilies.fixture.ts'
-import { passSitesOf, type PassSites } from './passSites.fixture.ts'
+} from '../../../../sdk-core/src/modules/stats/words.ts'
+import type { GpuPassTimings } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { directLightTimings } from '../../diagnostic/time/stage/mapping.ts'
+import { VSM_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
+import { passRowOf } from '../../diagnostic/time/stage/passTable.ts'
+import {
+  DECLARED_PASSES,
+  FAMILIES,
+  ofFamily,
+} from '../../diagnostic/time/stage/passFamilies.fixture.ts'
+import { passSitesOf, type PassSites } from '../../diagnostic/time/stage/passSites.fixture.ts'
 
 let sites: PassSites | undefined
 

@@ -5,17 +5,22 @@
 **A unit test (`*.test.ts`) sits next to the file it tests; every other kind lives under `tests/`**:
 
 - `tests/integration/`: architecture, package boundaries, public contracts;
-- `tests/gpu/`: GPU proofs per engine area, `kit/` shared;
+- `tests/gpu/`: GPU proofs per engine area;
 - `tests/fixtures/`: data builders; `formats/` holds the compiler's golden fixtures
   ([README](../tests/fixtures/formats/README.md)); its local corpus stays off git;
-- `tests/kit/`: fake GPU device `gpu/`, static server `server/`, comparisons `assert/`.
+- `tests/kit/`: what the tests share — the fake GPU device `fakeDevice/`, the proofs' real device
+  `device/`, static server `server/`, comparisons `assert/`, scene caches `scenes/`, the GPU error
+  guard `gpuErrors.ts` and its census at WebGPU's default limits `gpuSites.ts`.
 
 A test-only module is named `*.fixture.ts`. Git hooks (`.githooks/`, shims onto
-`scripts/git/hooks/*.ts`): proved by `tests/integration/workflow-gates.test.ts`. Compiler tests: `packages/asset-compiler-rust/src/tests/`.
+`scripts/git/hooks/*.ts`): proved by `tests/integration/workflow-gates.test.ts`. Compiler tests: `packages/asset-compiler-rust/src/tests/`,
+its command-line tests `packages/asset-compiler-rust/tests/`.
 
 Benchmarks live under `bench/`: `bench/core/` (measure, report, diff, baseline),
 `bench/perf/<package>/` (`*.perf.ts`), `bench/oracles/`, `bench/runner/` (harness,
-[README](../bench/runner/README.md)), `bench/witnesses/` (entry the harness pages import).
+[README](../bench/runner/README.md)), `bench/witnesses/` (entry the harness pages import), `bench/dawn/`
+(the GPU bench in Node and the GPU proofs' runner), `bench/kit/` (the page kit the bench serves),
+`bench/physics/` (the physics step bench).
 
 ## 2. The Commands
 

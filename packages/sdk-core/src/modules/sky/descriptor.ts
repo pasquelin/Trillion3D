@@ -31,6 +31,8 @@ type SkyPartName = (typeof SKY_PARTS)[number]
  */
 export const SKY_MODULE = defineModule({
   name: 'sky',
+  summary:
+    'The air, the sun, the sky light, the height fog, the clouds and a backdrop of a world, each a part switched alone.',
   enabledByDefault: false,
   requires: [],
   parts: SKY_PARTS,

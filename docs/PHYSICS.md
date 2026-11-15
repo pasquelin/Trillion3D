@@ -16,6 +16,11 @@ crate.physics.on('contact', ({ other, impulse }) => console.log(other?.name, imp
 ```
 
 Physics off: nothing fetched. First enable loads module and worker; earlier bodies are queued.
+The physics is the `physics` module ([Modules](sdk/modules.md)): `enabled` is the page's word on it,
+the same as `world.modules.set('physics', on)`, and `createWorld`'s `physics` writes it at creation.
+A stronger word wins (the editor's: under its "off", `enabled = true` reads false and starts
+nothing); `world.modules.clear('physics')` gives the word back to the weaker sources and the default,
+off. Off, nothing runs; what was declared stays declared and is simulated again once it is back on.
 
 ## World
 
@@ -24,7 +29,7 @@ each is also a live `world.physics` property, `step` as `fixedStep`.
 
 | `world.physics.`       | Type                                                                                                                                                               | Default                      | Refusal                                             |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
-| `enabled`              | boolean                                                                                                                                                            | `createWorld`'s `physics`    | —                                                   |
+| `enabled`              | boolean: the page's word on the `physics` module; reads false after a fatal `error` (the module still on), and written `true` starts it again                    | `createWorld`'s `physics`    | —                                                   |
 | `gravity`              | live vector, or `'earth'`, `'moon'`, `'mars'`, `'none'`                                                                                                            | `'earth'`                    | —                                                   |
 | `paused`               | boolean                                                                                                                                                            | `false`                      | —                                                   |
 | `step(steps)`          | stands it still, then the next frames take `steps` fixed steps (1 by default), a frame's catch-up at most each: Unreal's frame advance; a world at rest takes none | —                            | not a whole number from 1: `RangeError`             |

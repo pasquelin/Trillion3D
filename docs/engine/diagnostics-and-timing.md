@@ -248,7 +248,7 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   which the report groups away (`passGroup`). No list of a family's labels is kept: the engine's
   sources are read where each pass takes its label (`passSites.fixture.ts`: TypeScript's parser,
   helpers followed to their calls), and one test file reads them, once a test run
-  (`passFamilies.test.ts`). It fails on a pass site the scan cannot read, so a pass added tomorrow
+  (`modules/stats/passFamilies.test.ts`). It fails on a pass site the scan cannot read, so a pass added tomorrow
   cannot reach the panel unworded; on a label the scan cannot spell whole; on a label its family
   does not file on its stage (with and without a chunk's number); on a virtual shadow map label
   the direct light's shadows do not count; on a family's label with no words of its own in

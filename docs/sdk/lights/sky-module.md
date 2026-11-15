@@ -23,7 +23,7 @@ Per field the strongest word wins: editor, page, quality preset (none switches t
 default; a part a stronger word switched off stays off. A part or field the module lacks, or an
 out-of-range value, is refused (`INVALID_MODULE_OPTION`, `INVALID_SCENE_ENVIRONMENT`), nothing
 changes. The stats overlay is the second module (`world.modules.set('stats', true)`; tabs and panel
-are its parts).
+are its parts), the physics the third; `world.modules.list()` names them all ([Modules](../modules.md)).
 
 | Part | What it is | Defaults, the level's |
 | - | - | - |

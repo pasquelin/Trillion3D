@@ -4,7 +4,7 @@
 // as the Node bench's environment, which its own reader turns back into every group's level.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/drawnQuality.ts'
+import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { QUALITY_GROUPS } from '../../../packages/sdk-core/src/runtime/renderSettings.ts'
 import { qualityOptions } from '../../dawn/runs/benchQuality.ts'
 import {

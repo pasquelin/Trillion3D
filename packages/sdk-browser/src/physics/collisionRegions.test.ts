@@ -12,7 +12,7 @@ import { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { owners } from './tiles/tileShapes.fixture.ts'
 import { cooked, landed, place, settle, streamedModel, tile } from './tiles/tiles.fixture.ts'
-import { createWorldPhysics } from './worldPhysics.ts'
+import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** Tiles of the generated scene, 10 m apart along x, and the triangles of each: 15 M in all. */
@@ -138,11 +138,11 @@ test('a physics budget that does not exist, as the removed triangles, is refused
   const runtime = { invalidate() {}, explorer: null },
     camera = () => new Camera('perspective')
   const budget = { triangles: 5_000_000 } as never
-  assert.throws(() => createWorldPhysics(runtime, new Group(), camera, { budget }), {
+  assert.throws(() => worldPhysicsAlone(runtime, new Group(), camera, { budget }), {
     code: 'PHYSICS_BUDGET',
     message: /"triangles"/,
   })
-  const physics = createWorldPhysics(runtime, new Group(), camera, true)
+  const physics = worldPhysicsAlone(runtime, new Group(), camera, true)
   assert.throws(() => Object.assign(physics.budget, { triangles: 1 }), /triangles/)
   physics.dispose()
 })

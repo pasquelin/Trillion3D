@@ -5,7 +5,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { fakeWorkers, idleTick, loaded } from '../worker.fixture.ts'
 
 test("a tick's slowest step shows in world.physics.stats.stepMaxMs, beside the mean", async () => {
@@ -13,7 +13,7 @@ test("a tick's slowest step shows in world.physics.stats.stepMaxMs, beside the m
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     const crate = new Mesh(box(), new Material('meshStandard'))
     crate.physics = 'dynamic'
     scene.add(crate)

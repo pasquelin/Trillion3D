@@ -199,6 +199,10 @@ function end(s: PhysicsState, next?: () => PhysicsSession | null) {
   s.watcher?.()
 }
 
+/** The simulation wanted (`on`: its session started, a headless world's none) or not (its session
+ *  ended); nothing when it already stands so. A world's switch reaches it through the physics
+ *  module's hooks alone (`PhysicsLife`, `session/world/worldModules.ts`); a fatal failure ends it
+ *  here too (`failed`), its module's word left on. */
 export function enable(s: PhysicsState, on: boolean) {
   if (on === s.wanted) return
   s.wanted = on

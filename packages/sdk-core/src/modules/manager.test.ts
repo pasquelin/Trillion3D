@@ -11,6 +11,7 @@ import { counted } from '../../../../tests/kit/assert/counted.ts'
 
 const PICTURED = defineModule({
   name: 'pictured',
+  summary: 'A module of a test, its backdrop holding a picture.',
   enabledByDefault: true,
   requires: [],
   parts: ['backdrop'],
@@ -98,7 +99,13 @@ test('a running module whose update threw is told again at the next apply, thoug
 })
 
 test('a write of one module leaves the parts of another running unread, and one written since is read again', () => {
-  const OTHER = defineModule({ name: 'other', enabledByDefault: true, requires: [], parts: ['p'] })
+  const OTHER = defineModule({
+    name: 'other',
+    summary: 'Another module of a test.',
+    enabledByDefault: true,
+    requires: [],
+    parts: ['p'],
+  })
   const updates: string[] = []
   const hooks = (name: string) => ({
     start: () => ({}),
@@ -125,4 +132,73 @@ test('a write of one module leaves the parts of another running unread, and one 
   manager.set('page', 'other', { p: { value: 2 } })
   manager.apply(undefined)
   assert.deepEqual(updates, ['pictured', 'other'], 'written: read again, and told')
+})
+
+// A manager disposed runs nothing more: a word a page writes on a world it let go of starts no
+// module — a physics' worker, a stats' collector — on what is gone, and each module reads off.
+test('a disposed manager starts no module at a word written after it, and each module reads off', () => {
+  const ran: string[] = []
+  const manager = createModuleManager([PICTURED], {
+    pictured: { start: () => ran.push('start'), stop: () => void ran.push('stop') },
+  })
+  manager.apply(undefined)
+  manager.dispose()
+  manager.set('page', 'pictured', { backdrop: { intensity: 2 } })
+  manager.apply(undefined)
+  assert.deepEqual(ran, ['start', 'stop'], 'no start after the disposal')
+  assert.equal(manager.state('pictured').enabled, false, 'read off, whatever its sources say')
+})
+
+// A module that takes its parts at its start alone — the stats, whose collector is made for the
+// tabs switched on — is started again on the parts that changed: a change is never dropped.
+test('a running module that has no update hook is stopped and started again on the parts that changed', () => {
+  const ran: unknown[] = []
+  const manager = createModuleManager([PICTURED], {
+    pictured: {
+      start: (_, parts) => ran.push(['start', parts.backdrop]),
+      stop: (run) => void ran.push(['stop', run]),
+    },
+  })
+  manager.apply(undefined)
+  manager.set('page', 'pictured', { backdrop: { intensity: 2 } })
+  manager.apply(undefined)
+  assert.deepEqual(ran, [
+    ['start', {}],
+    ['stop', 1],
+    ['start', { intensity: 2 }],
+  ])
+  manager.set('page', 'pictured', { backdrop: { intensity: 2 } })
+  manager.apply(undefined)
+  assert.equal(ran.length, 3, 'the same parts written again: nothing run')
+  manager.dispose()
+  assert.deepEqual(ran.at(-1), ['stop', 3], 'the stop is handed what the last start returned')
+})
+
+// A stop that throws as its module starts again takes it out, as any stop does (`stopModules`):
+// what it stopped is never stopped twice, and the module starts afresh at the next apply.
+test('a module whose stop throws as it starts again is stopped once, and starts afresh at the next apply', () => {
+  const ran: unknown[] = []
+  let fails = true
+  const manager = createModuleManager([PICTURED], {
+    pictured: {
+      start: (_, parts) => ran.push(['start', parts.backdrop]),
+      stop(run) {
+        ran.push(['stop', run])
+        if (!fails) return
+        fails = false
+        throw new Error('stop')
+      },
+    },
+  })
+  manager.apply(undefined)
+  manager.set('page', 'pictured', { backdrop: { intensity: 2 } })
+  assert.throws(() => manager.apply(undefined), /stop/)
+  assert.deepEqual(manager.apply(undefined), ['pictured'], 'started afresh')
+  manager.dispose()
+  assert.deepEqual(ran, [
+    ['start', {}],
+    ['stop', 1],
+    ['start', { intensity: 2 }],
+    ['stop', 3],
+  ])
 })

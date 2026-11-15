@@ -58,7 +58,7 @@ export type {
 export type { ModelCell } from '../../sdk-browser/src/session/world/models/modelCellRead.ts'
 export { ModelInstances } from '../../sdk-browser/src/session/world/models/modelInstances.ts'
 export type { ModelMaterialSlot } from '../../sdk-browser/src/session/world/models/modelMaterials.ts'
-export type { ModuleName } from '../../sdk-browser/src/session/world/worldModules.ts'
+export type { ModuleInfo, ModuleName } from '../../sdk-browser/src/session/world/worldModules.ts'
 export type { PointOfInterest } from '../../sdk-browser/src/session/options.ts'
 export type { QualityHardware } from '../../sdk-browser/src/session/world/qualityHardware.ts'
 export type {
