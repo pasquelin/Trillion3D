@@ -4,8 +4,8 @@
 import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
- *  benchmark, the terrain, the audio, the effects —, each with its folders and the files of it
- *  the core holds all the same (`NotInCore`). */
+ *  benchmark, the terrain, the audio, the effects, the path tracer —, each with its folders and the
+ *  files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
     // The guides: their pass, its packer and their pick, fetched with the guides family by the
@@ -126,6 +126,20 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-browser/src/modules/effects/motionBlur/motionBlurLayout.js',
       'sdk-browser/src/modules/effects/outline/outlineTarget.js',
       'sdk-core/src/modules/effects/descriptor.js',
+    ],
+  },
+  {
+    // The path tracer: its code fetched with its family by the first image that wants it, its row
+    // read by the renderer alone; a world whose path tracing module is off fetches none of it.
+    name: 'the path tracer',
+    under: ['sdk-browser/src/modules/pathTracing/', 'sdk-core/src/modules/pathTracing/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/pathTracing/world/engine.ts`, `sdk-core/src/modules/pathTracing/engine.ts`): the
+    // world's gate on its views, the life its hooks start and stop and the setting followed as the
+    // page's word, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/pathTracing/world/worldPathTracing.js',
+      'sdk-core/src/modules/pathTracing/descriptor.js',
     ],
   },
 ]
