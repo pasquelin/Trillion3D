@@ -23,23 +23,18 @@
  * charts, and the chart of them all at once holds their meeting.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { keepFrom, keepOut, room, SUN_AT } from './room.ts'
+import { GHOST_CONTROLS } from './ghost.ts'
+import { MAT, matChart } from './mat.ts'
+import { keepOut, room, SUN_AT } from './room.ts'
 
-const FOV = 40
 /** Where everything stands once the motion stops: the block above the mat, the eye, its aim. */
 const REST: ChartPose = { mover: [0, 0.9, 0], eye: [0.5, 2.6, 5.5], target: [0.5, 0.3, 0] }
 const BLOCK_FROM: Vec3 = [2.2, 0.9, 0]
-const STRAFE: Vec3 = [-2.2, 0, 0]
-const SECONDS = 1.5
 const BLOCK: Vec3 = [0.2, 0.2, 0.2]
 /** Where the lamp overhead stands. */
 const LAMP: Vec3 = [0.5, 4, 0.5]
 /** How far round a shadow's middle its penumbra and its slant reach on the mat, metres. */
 const SHADOW_HALF = 0.6
-const MAT: Vec3 = [7, 0.02, 4]
-const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.2]
-const PILLAR: Vec3 = [0.2, 1.5, 0.2]
 
 /** Where the shadow of the point `at` falls on the mat from a light at `from` — a point light's,
  *  or, for the sun, whose light comes from its place toward the origin, `parallel`. */
@@ -61,25 +56,9 @@ export const shadowCache: Chart<GhostDressed> = {
   proof: 'tests/gpu/ghost/shadow-cache.gpu.ts',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
-    const { geometry, light, material, object } = engine
     room(world, engine, { wallZ: -2.5 })
     keepOut(world, { temporal: true, indirect: true, reflections: true, occlusion: true })
-    const mat = object.mesh(
-      geometry.box(...MAT),
-      material.meshStandard({ color: '#f2f2f2', roughness: 0.95 }),
-    )
-    mat.position.y = MAT[1] / 2
-    const block = object.mesh(
-      geometry.box(2 * BLOCK[0], 2 * BLOCK[1], 2 * BLOCK[2]),
-      material.meshStandard({ color: '#000000', emissive: '#e8e8e8', emissiveIntensity: 1 }),
-    )
-    const pillar = object.mesh(
-      geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
-      material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
-    )
-    keepFrom(pillar, { shadow: true })
-    pillar.position.set(...PILLAR_AT)
-    const lamp = light.spot({
+    const lamp = engine.light.spot({
       color: '#ffffff',
       intensity: 40,
       intensityUnits: 'candelas',
@@ -89,24 +68,19 @@ export const shadowCache: Chart<GhostDressed> = {
       position: [...LAMP],
       castShadow: true,
     })
-    world.scene.add(mat, block, pillar, lamp)
+    world.scene.add(lamp)
     const footprint = (centre: Vec3) => ({
       centre,
       half: [SHADOW_HALF, MAT[1], SHADOW_HALF] as Vec3,
     })
-    return ghostDressed(world, block, {
+    return matChart(world, engine, {
       rest: REST,
       from: BLOCK_FROM,
-      strafe: STRAFE,
-      seconds: SECONDS,
-      fov: FOV,
-      signature: [-1 / 3, -1 / 3, -1 / 3],
-      boxes: ({ mover }) => [
-        { centre: mover, half: BLOCK },
+      half: BLOCK,
+      marks: (mover) => [
         footprint(shadowOn(mover, SUN_AT, true)),
         footprint(shadowOn(mover, LAMP, false)),
-        { centre: PILLAR_AT, half: PILLAR },
       ],
-    })
+    }).dressed
   },
 }
