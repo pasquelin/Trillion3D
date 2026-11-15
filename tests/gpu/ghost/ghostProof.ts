@@ -34,7 +34,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { differenceImage } from './ghostReading.ts'
-import { bounded, failuresOf, MOST_LINES } from './ghostFailures.ts'
+import { bounded, failuresOf, MOST_LINES, skippedRegimes } from './ghostFailures.ts'
 import type { GhostReading, Plan, Regime } from './ghostPage.ts'
 import { SPEEDS, type Speed } from '../../../bench/kit/charts/ghost.ts'
 import { SIZE } from './ghostWorld.ts'
@@ -84,7 +84,8 @@ const regimesOf = (plans: Plans): readonly Regime[] => [
   { name: 'plain', size: SIZE, plan: plans.plain, scaleStep: null },
   { name: 'page', size: PAGE, plan: plans.page, scaleStep: 0.9 },
 ]
-/** The regime a run plays alone, by its name (`TRILLION3D_GHOST_REGIME`); left out, each. */
+/** The regime a run plays alone, by its name (`TRILLION3D_GHOST_REGIME`); left out, each; a name
+ *  of none, refused (`skippedRegimes`). */
 const ONLY = process.env.TRILLION3D_GHOST_REGIME
 /** The longest a regime's proof may take: its worlds (`PLANS`), the slowest walk 720 images. */
 const WITHIN_MS = 3_600_000
@@ -115,8 +116,11 @@ function writeWorst(read: GhostReading) {
 /** The ghost proof of the chart `id`, as `title`, in each regime (`regimesOf`) or the one asked, on
  *  the default plans or the chart's own. */
 export function proveChart(id: string, title: string, plans: Plans = PLANS) {
-  for (const regime of regimesOf(plans)) {
-    const skip = ONLY !== undefined && ONLY !== regime.name
+  const regimes = regimesOf(plans)
+  const names = regimes.map(({ name }) => name)
+  const skipped = skippedRegimes(names, ONLY)
+  for (const [k, regime] of regimes.entries()) {
+    const skip = skipped[k]
     test(`${title}, ${regime.name}`, { timeout: WITHIN_MS, skip }, () => proveIn(id, regime))
   }
 }
