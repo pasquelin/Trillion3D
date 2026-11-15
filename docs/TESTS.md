@@ -65,7 +65,8 @@ draws, writes; the programs; the live list…) a hash and a count, and beside it
 `census.detail.json`, the whole records under the same digest. Every later run is compared with
 the golden: a part that moved fails, named, and the detail of that golden, where it is there, names
 each fact that moved; a detail of another golden is never read, and the failure says how to record
-the right one. `censusProof.test.ts` proves both levels see each kind of fact.
+the right one. `censusFacts.test.ts`, `censusFiles.test.ts` and `censusHold.test.ts` prove both levels see each
+kind of fact, the two files hold what was recorded, and the clock and the families are held.
 
 ### A Headless World
 
