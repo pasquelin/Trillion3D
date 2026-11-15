@@ -46,7 +46,8 @@ import { NEVER } from './cadence.ts'
  * resolves their pairs at once and reads them back, then frees them. An admitted round that
  * submitted none is a 0 sample with no readback, and one of copies alone no sample at all, as a
  * round not sampled, never a measured 0; one in which a pass found no free pair is given up (a
- * failed sample: `droppedSamples`), the ring let go and another made for the next (`letGo`). A pair
+ * failed sample: `droppedSamples`), the rounds before it still read back given up too (`failPending`),
+ * the ring let go and another made for the next (`letGo`). A pair
  * whose buffer never submits, or is submitted in a round not sampled, stays held, and the ring skips it. An encoder made while its round is
  * not admitted is the device's own, untimed wherever it is submitted; a pass opened then is untimed
  * too, and gives up the admitted round its buffer is submitted in. The last
@@ -191,6 +192,7 @@ function timedPass<D extends GPURenderPassDescriptor | GPUComputePassDescriptor>
   if (pair < 0) {
     keys.push(NO_PAIR)
     timer.whole = false
+    failPending(state)
     letGo(timer)
     return descriptor
   }
@@ -220,6 +222,18 @@ function heardSubmit(timer: OutsideTimer, buffers: Iterable<GPUCommandBuffer>) {
         pairs.parts[pairs.count++] = part
       }
     }
+  }
+}
+
+/** The rounds admitted before, whose readbacks are still in flight as a pass finds no pair free mid-session: each given up by
+ *  a failed sample of its own (`GPU_TIMING_RING_LET_GO`) before the ring is let go (`letGo`), whose readbacks it destroys —
+ *  their reads land nowhere, a read its ring's `destroy` cut short being no sample of anyone's —, where they vanished with no
+ *  sample and their rounds went unreported. The last reader's close lets them go unread, as it drops the round under way. */
+function failPending(state: TimingState) {
+  const { pending } = state
+  for (let k = 0; k < pending.length; k++) {
+    state.emit(failedSample(pending[k]!, 'GPU_TIMING_RING_LET_GO'))
+    state.tally.completedSamples++
   }
 }
 
