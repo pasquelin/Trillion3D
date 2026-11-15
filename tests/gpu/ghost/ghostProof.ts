@@ -43,7 +43,9 @@ function failuresOf(read: GhostReading) {
     if (played.wakePixels === 0) failures.push(`${name}: the motion swept no wake`)
     const apart = Object.entries(rest.differing).filter(([, pixels]) => pixels > 0)
     if (apart.length)
-      failures.push(`${name}, at rest: apart from the fresh world ${JSON.stringify(rest.differing)}`)
+      failures.push(
+        `${name}, at rest: apart from the fresh world ${JSON.stringify(rest.differing)}`,
+      )
     if (rest.atForget !== 0)
       failures.push(
         `${name}: ${rest.atForget} wake pixels past the room's signature ${rest.forget} images after the stop (clear after ${rest.trail})`,

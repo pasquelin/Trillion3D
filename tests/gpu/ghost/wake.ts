@@ -76,12 +76,7 @@ const span = (values: number[], size: number): [number, number] => [
 
 /** Marks in `mask` the pixels whose centre the boxes cover at `pose`; a box reaching behind the eye
  *  is left out. */
-function cover(
-  screen: Screen,
-  pose: ChartPose,
-  boxes: readonly ChartBox[],
-  mask: Uint8Array,
-) {
+function cover(screen: Screen, pose: ChartPose, boxes: readonly ChartBox[], mask: Uint8Array) {
   const { width, height } = screen
   const project = projector(screen, pose)
   for (const { centre: c, half: h } of boxes) {
@@ -93,8 +88,14 @@ function cover(
     }
     if (corners.length < 8) continue
     const polygon = hull(corners)
-    const [x0, x1] = span(polygon.map(([x]) => x), width)
-    const [y0, y1] = span(polygon.map(([, y]) => y), height)
+    const [x0, x1] = span(
+      polygon.map(([x]) => x),
+      width,
+    )
+    const [y0, y1] = span(
+      polygon.map(([, y]) => y),
+      height,
+    )
     const inside = (x: number, y: number) =>
       polygon.every((a, i) => {
         const b = polygon[(i + 1) % polygon.length]!

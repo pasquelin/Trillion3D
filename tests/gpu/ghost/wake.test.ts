@@ -5,17 +5,7 @@
 // the wake from the mover's edges and the room.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  ages,
-  coverOf,
-  grown,
-  MOVER,
-  restRegions,
-  RIM,
-  ROOM,
-  WAKE,
-  type Screen,
-} from './wake.ts'
+import { ages, coverOf, grown, MOVER, restRegions, RIM, ROOM, WAKE, type Screen } from './wake.ts'
 import type { ChartPose } from '../../../bench/kit/charts/chart.ts'
 
 const SCREEN: Screen = { width: 320, height: 180, fov: 40 }
@@ -45,7 +35,10 @@ test('a box right of and above the aim lands right of and above the middle, rows
 
 test('a box behind the eye covers nothing', () => {
   const mask = coverOf(SCREEN, POSE, [{ centre: [0, 0, 6], half: [0.5, 0.5, 0.5] }])
-  assert.equal(mask.reduce((sum, v) => sum + v, 0), 0)
+  assert.equal(
+    mask.reduce((sum, v) => sum + v, 0),
+    0,
+  )
 })
 
 test('a pixel’s age is the images since it was last covered, none past the window', () => {
