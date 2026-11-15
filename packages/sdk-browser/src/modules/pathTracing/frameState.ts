@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
-import { viewGpu } from '../../frame/backend/state/view.ts'
+import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import type { PathTracingBlocks } from './blocks.ts'
 import type { CloudMapRefusal } from './cloudFrame.ts'
@@ -126,17 +126,9 @@ export function releasePathTracing(rt: WebgpuPagesRuntime) {
 export const releasePathTracingView = (gpu: { viewKey?: object }) => void states.release(gpu)
 
 /** The path tracing module stopped (`passSlot.release`, `./pathTracingCode.ts`): every view's tracer
- *  of the session `rt` let go — the main view's and each drawn beside it (`viewGpu`) —, and its own
- *  scene trace with its mask hold. Whether the session held any of them. */
+ *  of the session `rt` let go (`releaseEveryView`), and its own scene trace with its mask hold.
+ *  Whether the session held any of them. */
 export function releaseSessionPathTracing(rt: WebgpuPagesRuntime) {
-  let held = releaseView(viewGpu(rt, rt.views.main))
-  for (const view of rt.views.persistent) held = releaseView(viewGpu(rt, view)) || held
+  const held = releaseEveryView(rt, states.release)
   return releasePathTracingRays(rt) || held
-}
-
-/** The tracer's state of the view whose GPU group is `gpu` let go: whether it held one. */
-function releaseView(gpu: { viewKey?: object }) {
-  const held = states.get(gpu) !== undefined
-  states.release(gpu)
-  return held
 }
