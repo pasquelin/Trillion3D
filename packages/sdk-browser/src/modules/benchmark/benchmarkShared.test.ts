@@ -6,7 +6,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { KEPT } from './benchmark.fixture.ts'
-import { ADAPTER, OFF, settle, worldOf } from './benchmarkModule.fixture.ts'
+import { ADAPTER, INFO, OFF, settle, worldOf } from './benchmarkModule.fixture.ts'
 import { createPageStore } from './benchmarkSource.ts'
 
 test('a run its stop ended is asked again: a measure of its own, started once the stopped one ended', async (t) => {
@@ -76,4 +76,23 @@ test('a world on another device of the adapter joins no measure: its own runs th
   assert.ok((await runs[1]).cpuIndex, 'the second world measured')
   const { loads, workers } = second.asked
   assert.deepEqual([loads, workers], [1, 1], 'its own measure, with its own code, on its device')
+})
+
+test('a measure stopped while the one before it runs never empties its device’s queue', async (t) => {
+  const round = createDeferred<void>()
+  const load = async () => async () => (await round.promise, { result: KEPT, adapter: ADAPTER })
+  const first = worldOf(t, 'max', { load })
+  let flushed = 0
+  const queue = { onSubmittedWorkDone: async () => void flushed++ }
+  const second = worldOf(t, 'max', { device: { features: new Set(), adapterInfo: INFO, queue } })
+  const runs = [first.quality.benchmark()]
+  await settle()
+  runs.push(second.quality.benchmark())
+  await settle()
+  second.modules.page.set('benchmark', false)
+  await assert.rejects(runs[1], OFF)
+  round.resolve()
+  await runs[0]
+  await settle()
+  assert.equal(flushed, 0, 'its device given no wait once the measure before it ended')
 })

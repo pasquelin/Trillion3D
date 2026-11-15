@@ -9,7 +9,7 @@ import { fakeWorker } from './benchmark.fixture.ts'
 import { benchmarkLife, createPageStore, worldBenchmark } from './benchmarkSource.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
 
-const INFO = { vendor: 'v', architecture: 'a', device: 'module', description: 'x' }
+export const INFO = { vendor: 'v', architecture: 'a', device: 'module', description: 'x' }
 export const ADAPTER = adapterKey(INFO)
 
 /** The refusal of a run while the module is off, the page's word holding it so. */

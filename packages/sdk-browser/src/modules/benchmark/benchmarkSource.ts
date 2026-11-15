@@ -111,6 +111,8 @@ async function measureOn(
   // One measure at a time on an adapter, a stopped one included until it ends: its graphics round
   // under way cannot be recalled, and its submits after the flush would be timed with this one's.
   await before
+  // Stopped meanwhile, it leaves the device's queue as it stands.
+  stopped.throwIfAborted()
   await drawing?.queue.onSubmittedWorkDone()
   // A measure stopped meanwhile fetches no code, and starts no worker once its code has come.
   stopped.throwIfAborted()
