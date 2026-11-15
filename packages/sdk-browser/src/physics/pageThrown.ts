@@ -1,4 +1,4 @@
-import { reportUncaught } from '../diagnostic/events/thrown.ts'
+import { reportUncaught } from '../session/thrown.ts'
 
 /**
  * What a page's handler threw from inside the physics' own work — a tick's contacts, the leaves a
