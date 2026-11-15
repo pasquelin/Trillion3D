@@ -5,9 +5,9 @@ import {
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import { wantsPixelModels } from '../../materials/surface/subsurface.ts'
-import { followRegisteredProfiles } from './frame.ts'
+import { followRegisteredProfiles } from '../subsurface/frame.ts'
 import { registeredSubsurfaceProfiles } from './registry.ts'
-import { profileHalves } from './table.ts'
+import { profileHalves } from '../subsurface/table.ts'
 
 const written = new WeakMap<GPUBuffer, number>()
 
