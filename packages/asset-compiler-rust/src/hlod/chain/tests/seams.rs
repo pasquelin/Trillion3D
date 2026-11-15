@@ -31,6 +31,7 @@ fn tiles_meet_along_one_row(beside: Option<&SourceCover>) {
         node: hlod + 2 * mesh as usize,
         mesh,
         track: None,
+        follow: None,
         fallback: None,
     };
     let mut instances: Vec<Instance> = (covers.iter().enumerate())
@@ -139,6 +140,7 @@ fn a_cell_of_many_tiles_keeps_the_row_along_its_face_past_an_object_reaching_ove
             node: k,
             mesh: k as u64,
             track: None,
+            follow: None,
             fallback: None,
         })
         .collect();
