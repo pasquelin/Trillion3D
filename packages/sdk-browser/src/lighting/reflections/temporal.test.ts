@@ -181,7 +181,7 @@ test('a history carries its second moment with the light the clamp left it at, a
   // within a step of a half (temporalStored.test.ts).
   assert.match(
     text,
-    /historyPack\(temporalStored\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),coord\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count,moverHit\)/,
+    /historyPack\(temporalStored\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),coord\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count,moverHit,settledRun\)/,
   )
 })
 

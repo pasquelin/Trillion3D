@@ -16,6 +16,7 @@ import {
   type ReflectionSettings,
 } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { REFLECTION_COUNTS, REFLECTION_NOISE_TURNS } from './constants.ts'
+import { imagesToForget } from '../bounce/screen/historyReady.ts'
 
 /** The frames the noise of the view repeats over. */
 const NOISE_FRAMES = REFLECTION_NOISE_TURNS
@@ -161,6 +162,7 @@ function putTraceLanes(
     t.fogSkyDistance,
   )
   putLane(staged, 'denoise', t.historyFrames, t.clampScale, t.historyDistance, t.tonemapRange)
+  staged[REFLECTION_VIEW_AT.forgetImages] = imagesToForget(t.historyFrames)
   putLane(
     staged,
     'spread',
