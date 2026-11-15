@@ -8,7 +8,7 @@ import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_DEFAULT_SHADOWS } from '../../vsm/mapSettings.ts'
-import { atlasBudgetOf, classicCascadeResolution } from './atlasPlan.ts'
+import { atlasBudgetOf, classicCascadeResolution } from './atlasBudget.ts'
 
 test('the classic cascades’ resolution is read at each frame with nothing allocated, the atlas’s size as before', () => {
   const shadows = {
