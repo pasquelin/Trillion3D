@@ -214,8 +214,7 @@ export class WorldHearing {
     for (let k = voices.length - 1; k >= 0; k--) {
       const voice = voices[k],
         sound = voice.sound
-      const late =
-        voice.holds === HOLD.virtual && !voice.loop && voice.time() >= voice.buffer.duration
+      const late = voice.holds === HOLD.virtual && voice.ranOut()
       if (voice.fader.stopAt <= now || late) {
         voice.finish()
         changed = true
