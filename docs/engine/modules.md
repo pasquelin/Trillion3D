@@ -81,14 +81,17 @@ The particles keep it so (`modules/particles/emitterSet.ts`, `createParticleSet`
 (`attachParticles`), is declared in the world's particle set, in the order it came. Off, `add`
 checks its spec and returns its handle, the pool held declared: no pool among the world's held
 pools, no frame hook, no frame asked, the `particles` family never asked, no translucency target
-opened; the handle takes its updates, a `burst`, an `advance` or a `restart` is checked and
-dropped, and `alive` reads 0. The stop detaches every pool and gives back, through the open
-session (`Engine.releaseParticles`), what the GPU holds of them — the renderer's particles, their
-pools' states, arenas, pipelines, sort and counts —, once a pool was attached since; the start
-attaches the declared pools again in their order, each restarted as if made then (its warm-up
-asked, no count of before), so a draw that ties on the order they came draws as before. While
-the module runs, the last pool let go keeps the renderer's particles: a page that plays short
-effects one after another does not pay their pipelines again.
+opened; the handle takes its updates and `alive` reads 0. While the particles module is off, a
+`burst`, an `advance` or a `restart` is checked and dropped: its start begins the effect from 0.
+The stop detaches every pool and gives back, through the open session (`Engine.releaseParticles`),
+what the GPU holds of them — the renderer's particles, their pools' states, arenas, pipelines,
+sort and counts, every buffer retired with the image that may still name it —, and asks the next
+image only where the session held them; a world being disposed leaves them to its session's
+close, which drops its held image first. The start attaches the declared pools again in their
+order, each restarted as if made then (its warm-up asked, no count of before), so a draw that
+ties on the order they came draws as before. While the module runs, the last pool let go keeps
+the renderer's particles: a page that plays short effects one after another does not pay their
+pipelines again.
 
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
