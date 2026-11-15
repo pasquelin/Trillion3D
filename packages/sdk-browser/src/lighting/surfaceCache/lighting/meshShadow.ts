@@ -29,12 +29,12 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
 import { EYE_CENTRE, listSuns, type HeldSun, type ListedSun } from './meshShadowSuns.ts'
 import {
   ensureStore,
-  heldGroup,
   listRegions,
+  meshListsGroup,
   meshShadowGroup,
   releaseListsGroup,
-  type HeldGroup,
   type ListStore,
+  type MeshListsGroup,
   type SunStore,
 } from './meshShadowStore.ts'
 
@@ -70,7 +70,7 @@ export interface MeshShadowState {
   /** The shape of the view the image asks (`ensureDfshView`). */
   readonly shape: DfshShape
   /** The group the shadow pass reads the lists through (`meshShadowGroup`). */
-  readonly group: HeldGroup
+  readonly group: MeshListsGroup
 }
 
 export const createMeshShadowState = (): MeshShadowState => ({
@@ -83,7 +83,7 @@ export const createMeshShadowState = (): MeshShadowState => ({
   })),
   sides: new Array<number>(DFSH_MAX_LIGHTS).fill(0),
   shape: { objects: 0, tiles: 0, perTile: 0 },
-  group: heldGroup(),
+  group: meshListsGroup(),
 })
 
 /** Gives the memory of the lists back: the state holds none after, nor groups over it. */
