@@ -141,11 +141,14 @@ export type TransformLife = { start(): void; stop(): void }
  * set is a declaration no view draws nor picks, no frame is asked for one, their code is never
  * fetched —, and `transform` while its part `transform` runs, the body of each transform control
  * drawn on the set (`controls`) started and stopped with it. Both on in a set no world switches.
+ * The controls are held weakly, each pruned at a turn once collected: a control the page dropped
+ * with no body is let go, as before the module; one with a body is held by its frame hook and its
+ * listeners, as ever.
  */
 interface GuidesGate {
   readonly drawn: boolean
   readonly transform: boolean
-  readonly controls: Set<TransformLife>
+  readonly controls: Set<WeakRef<TransformLife>>
   /** The module's word, written by its life alone (`createGuidesLife`): the controls stopped
    *  before the guides are drawn no more, started once they are drawn again; a turn of `drawn`
    *  moves the set's revision and asks a frame, the guides drawn no more letting go of their
@@ -479,12 +482,15 @@ function createGuideGate(store: ReturnType<typeof createGuideStore>, onChange: (
   let drawn = true,
     transform = true,
     turnedAt = 0
-  const controls = new Set<TransformLife>()
+  const controls = new Set<WeakRef<TransformLife>>()
   const turnControls = (on: boolean) => {
     transform = on
-    for (const control of controls)
-      if (on) control.start()
+    for (const listed of controls) {
+      const control = listed.deref()
+      if (!control) controls.delete(listed)
+      else if (on) control.start()
       else control.stop()
+    }
   }
   const gate: GuidesGate = {
     get drawn() {
