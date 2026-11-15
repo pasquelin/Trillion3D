@@ -20,8 +20,8 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
 const LABEL = 'Trillion3D decals'
 /** The vertices of a box's faces: six faces of two triangles. */
 const BOX_VERTICES = 36
-/** No decal, no program: what a release keeps. */
-const NOTHING: ReadonlySet<string> = new Set()
+/** No decal, no program: what a release keeps, and a scene emptied of decals (`encodeDecals`). */
+export const NOTHING: ReadonlySet<string> = new Set()
 
 /** The stages of a decal (`decalWgsl.ts`): the fade and the lay over the surfaces, the emission. */
 export type DecalStage = 'fade' | 'lay' | 'emit'

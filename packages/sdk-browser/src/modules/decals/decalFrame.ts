@@ -14,6 +14,7 @@ import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { decalScreenExtent, decalToWorld } from './decalBox.ts'
 import {
   createDecalGpu,
+  NOTHING,
   type DecalDraw,
   type DecalGpu,
   type DecalScene,
@@ -65,7 +66,6 @@ const left = viewState<Left>(() => {})
 /** The views of the surfaces' base and normal layers, by their texture. */
 const layerViews = new WeakMap<GPUTexture, readonly [GPUTextureView, GPUTextureView]>()
 
-const NONE: ReadonlySet<string> = new Set()
 const toWorld = new Float64Array(16),
   toUnit = new Float64Array(16),
   inverseViewProj = new Float64Array(16)
@@ -254,7 +254,7 @@ export function encodeDecals(
   }
   const { surfaces, depthView } = rt.gpu
   // A scene that held decals and holds none lets their uniforms and programs go.
-  if (store && !store.count) states.get(device)?.get(store)?.keep(NONE, NONE)
+  if (store && !store.count) states.get(device)?.get(store)?.keep(NOTHING, NOTHING)
   if (!store?.count || !surfaces || !depthView || !drawsLit(rt.run.diagnostic)) return 0
   const gpu = gpuOf(device, store)
   writeView(rt, gpu, cam)
