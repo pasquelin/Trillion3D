@@ -173,6 +173,25 @@ test("the renderer's chunk and those it imports hold the ambient occlusion's row
   }
 })
 
+test('a build with no renderer chunk says nothing of what the renderer holds', () => {
+  const rest = Object.entries(files).filter(([name]) => name !== familyChunks[0])
+  const dist = bundle({
+    ...Object.fromEntries(rest),
+    [BUNDLE_SOURCES]: JSON.stringify({ 'trillion3d.module.js': {} }),
+  })
+  try {
+    const { fits, line, stale } = coreSize(dist)
+    assert.equal(fits, false)
+    assert.match(line, /holds webgpu \(webgpuCode\)/, 'the gate fails on the missing chunk by name')
+    assert.deepEqual(
+      stale.filter((entry) => entry.startsWith('CDN renderer')),
+      [],
+    )
+  } finally {
+    rmSync(dist, { recursive: true, force: true })
+  }
+})
+
 test("a group's held sources exempt nothing from another group's", () => {
   const [shadow, cadence] = [
     'sdk-browser/src/lighting/shadows/vsm/layout.js',
