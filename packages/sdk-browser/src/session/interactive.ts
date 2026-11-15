@@ -129,16 +129,18 @@ function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boole
   const { view, runtime, fail, whole } = loop
   // Before its first image, a frame the engine holds to measure the display draws nothing.
   const holds = () => runtime.engine.holdsFrame()
+  // A frame that would not draw anyway — a capture, a family on its way, one lived without its
+  // image — is not the engine's to pace: no tick of its pace runs (`skipsFrame`), so what it says
+  // of a tick (`drawsApart`) is of an earlier one.
+  const paced = () => !held(runtime, captures) && !lives(runtime)
   return createExplorerFrameScheduler({
     request: view.requestAnimationFrame.bind(view),
     cancel: view.cancelAnimationFrame.bind(view),
     render: () => loopFrame(loop, captures, holds, follow),
-    // A display frame the engine's frame cap leaves out draws and counts nothing. A frame that
-    // would not draw anyway — a capture, a family on its way, one lived without its image — is not
-    // the engine's to leave out.
-    skip: () => !held(runtime, captures) && !lives(runtime) && runtime.engine.skipsFrame(),
+    // A display frame the engine's frame cap leaves out draws and counts nothing.
+    skip: () => paced() && runtime.engine.skipsFrame(),
     // A tick that put a paced image on the canvas: the frame drawn after the browser shows it.
-    apart: () => !lives(runtime) && runtime.engine.drawsApart(),
+    apart: () => paced() && runtime.engine.drawsApart(),
     // A frame that drew nothing — a capture's, one lived without its image — waits for no device:
     // no feedback, answered in its turn, a frame lived at every display frame making nothing.
     pending: () => (captures.count || lives(runtime) ? undefined : runtime.pendingFrame()),
