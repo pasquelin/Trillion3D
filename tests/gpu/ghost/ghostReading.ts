@@ -1,5 +1,6 @@
 // What a ghost proof reads of its images (#1598). At rest, the pixels a moved world's image differs on
-// from a fresh world's — by more than two fresh worlds differ by, the floor —, by region (`wake.ts`),
+// from a fresh world's — by more than two worlds nothing moved differ by in that region, its floor
+// —, by region (`wake.ts`),
 // and the mover's signature (`GhostDressed.signature`) found in the wake past the brightest the room
 // holds. In motion, that signature against a reference of the same instant in each band of pixels
 // the mover left 1, 2, 4 and 8 images before, against the same measure in the room off the sweep.
@@ -100,19 +101,36 @@ export function wakeOver(values: Float32Array, regions: Uint8Array) {
   return over
 }
 
+/** A count or a level for each region at rest (`restRegions`). */
+export type ByRegion = { room: number; wake: number; mover: number; rim: number }
+const NAMES = { [ROOM]: 'room', [WAKE]: 'wake', [MOVER]: 'mover', [RIM]: 'rim' } as const
+const regionOf = (regions: Uint8Array, p: number) => NAMES[regions[p] as keyof typeof NAMES]
+
+/** The largest channel difference of `image` from `other` in each region of `regions`: what two
+ *  worlds nothing moved differ by there — a high-contrast edge, the mover's own, differs more
+ *  than a flat wall between two histories of one view. */
+export function floorsByRegion(image: Uint8Array, other: Uint8Array, regions: Uint8Array) {
+  const floors: ByRegion = { room: 0, wake: 0, mover: 0, rim: 0 }
+  for (let p = 0; p < regions.length; p++) {
+    const name = regionOf(regions, p)
+    floors[name] = Math.max(floors[name], channelDifference(image, other, 4 * p))
+  }
+  return floors
+}
+
 /** The pixels of each region of `regions` on which `image` differs from `reference` by more than
- *  `floor` levels in a channel. */
+ *  that region's `floors` in a channel. */
 export function differingByRegion(
   image: Uint8Array,
   reference: Uint8Array,
   regions: Uint8Array,
-  floor: number,
+  floors: ByRegion,
 ) {
-  const counts = { room: 0, wake: 0, mover: 0, rim: 0 }
-  const names = { [ROOM]: 'room', [WAKE]: 'wake', [MOVER]: 'mover', [RIM]: 'rim' } as const
-  for (let p = 0; p < regions.length; p++)
-    if (channelDifference(image, reference, 4 * p) > floor)
-      counts[names[regions[p] as keyof typeof names]]++
+  const counts: ByRegion = { room: 0, wake: 0, mover: 0, rim: 0 }
+  for (let p = 0; p < regions.length; p++) {
+    const name = regionOf(regions, p)
+    if (channelDifference(image, reference, 4 * p) > floors[name]) counts[name]++
+  }
   return counts
 }
 

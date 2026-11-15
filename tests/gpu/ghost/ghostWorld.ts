@@ -1,4 +1,5 @@
-// A chart's world on Dawn (#1598): `createWorld` on a canvas of the proofs' size, the chart dressed
+// A chart's world on Dawn (#1598): `createWorld` on a canvas of the regime's size (`ghostProof.ts`),
+// the engine left to choose the scale it draws that display at, as a page leaves it; the chart dressed
 // with the engine's families, on the engine's fixed time step — each frame lives the cadence's step,
 // whatever the wall clock (`WorldOptions.fixedTimeStep`), so two plays of one motion live one
 // sequence of times —, a pose placed before its first frame, its session open before any frame.
@@ -24,8 +25,12 @@ import { compiledFrame } from '../../kit/device/frame.ts'
 import { held } from '../frame/referenceWorld.ts'
 import type { Screen } from './wake.ts'
 
-/** The canvas: small, as the shadow cache's trail proof's, so a world opens and holds in seconds. */
-export const SIZE = { width: 320, height: 180 }
+/** The canvas a proof's worlds draw, in device pixels: its regime's (`ghostProof.ts`). */
+export type Size = { readonly width: number; readonly height: number }
+
+/** The plain regime's canvas: small, as the shadow cache's trail proof's, so a world opens and
+ *  holds in seconds — and 180 tall, which the engine draws at scale 1, no upscale. */
+export const SIZE: Size = { width: 320, height: 180 }
 
 const ENGINE: ChartEngine = { geometry, light, material, math, object }
 
@@ -50,14 +55,23 @@ export async function dressedOf(chart: Chart) {
 }
 
 /**
- * A world of `chart` living `stepMs` a frame, at `pose` from its first frame, its session open and
- * no frame drawn. With `reference`, in the engine's reference mode at a ghost run's settings
- * (`GHOST_SETTINGS`, `bench/dawn/truth/settings.ts`): its capture is the mean of 64 samples of
- * the view, no history of the image, every history of the light converged at the pose — the image
- * the bench's ghost measure holds a live play to.
+ * A world of `chart` on a canvas of `size`, living `stepMs` a frame, at `pose` from its first frame,
+ * its session open and no frame drawn — its render scale the engine's default for that display
+ * (`WorldOptions.renderScale` left out: 1 on a canvas 720 tall or less, about half on a page's
+ * 3132 × 2108, the temporal chain then rebuilding the display's size). With `reference`, in the
+ * engine's reference mode at a ghost run's settings (`GHOST_SETTINGS`,
+ * `bench/dawn/truth/settings.ts`): its capture is the mean of 64 samples of the view, no history
+ * of the image, every history of the light converged at the pose — the image the bench's ghost
+ * measure holds a live play to.
  */
-export async function openChart(chart: Chart, stepMs: number, pose: ChartPose, reference = false) {
-  const canvas = new FakeCanvas(document, SIZE, 1) as unknown as HTMLCanvasElement
+export async function openChart(
+  chart: Chart,
+  stepMs: number,
+  pose: ChartPose,
+  size: Size,
+  reference = false,
+) {
+  const canvas = new FakeCanvas(document, size, 1) as unknown as HTMLCanvasElement
   document.body.append(canvas)
   const { factor, holdFrames, holdSeconds, samplesSeconds } = GHOST_SETTINGS
   const world = createWorld(canvas, {
@@ -72,7 +86,7 @@ export async function openChart(chart: Chart, stepMs: number, pose: ChartPose, r
     const dressed = ghostDress(chart, world)
     dressed.place(pose)
     await world.awaitPages()
-    const screen: Screen = { ...SIZE, fov: dressed.fov }
+    const screen: Screen = { ...size, fov: dressed.fov }
     return { world, dressed, screen, close }
   } catch (error) {
     close()
@@ -99,9 +113,16 @@ export async function settle({ world }: OpenChart) {
   return holds
 }
 
-/** The held image of a fresh world of `chart` at `pose`, live or a reference; whether it held. */
-export async function freshImage(chart: Chart, stepMs: number, pose: ChartPose, reference = false) {
-  const fresh = await openChart(chart, stepMs, pose, reference)
+/** The held image of a fresh world of `chart` at `pose` on a canvas of `size`, live or a
+ *  reference; whether it held. */
+export async function freshImage(
+  chart: Chart,
+  stepMs: number,
+  pose: ChartPose,
+  size: Size,
+  reference = false,
+) {
+  const fresh = await openChart(chart, stepMs, pose, size, reference)
   try {
     const holds = await settle(fresh)
     return { holds, image: await capture(fresh) }
@@ -111,10 +132,16 @@ export async function freshImage(chart: Chart, stepMs: number, pose: ChartPose, 
 }
 
 /** A second fresh world at `pose`, drawn on past its hold for `images` images as a moving view
- *  draws (`drawStill`), and held again: a world of the moved one's image count, which nothing
+ *  draws (`drawStill`), and held again: a world of a moved one's image count, which nothing
  *  moved — what two fresh worlds differ by, the floor. */
-export async function drawnOnImage(chart: Chart, stepMs: number, pose: ChartPose, images: number) {
-  const fresh = await openChart(chart, stepMs, pose)
+export async function drawnOnImage(
+  chart: Chart,
+  stepMs: number,
+  pose: ChartPose,
+  size: Size,
+  images: number,
+) {
+  const fresh = await openChart(chart, stepMs, pose, size)
   try {
     const first = await settle(fresh)
     const reader = await fresh.world.diagnostic.time.open({ drawStill: true })

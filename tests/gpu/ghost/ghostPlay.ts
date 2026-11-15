@@ -1,7 +1,9 @@
 // One moved world of a chart (#1598): held at its motion's start, the motion walked once on the
 // world's fixed step — its pose placed ahead of each frame at the world's time since it began, as the
 // page's player places it (`ghostPlayer`) —, read at its instants against their references, then
-// drawn till its view holds, each image after the stop read against the fresh world's.
+// drawn till its view holds, each image after the stop read against the fresh world's. In a page's
+// regime its render scale steps down at the motion's middle and back at its stop, as a page's
+// automatic resolution moves while the mover does.
 import type { Chart, ChartMotion, GhostDressed } from '../../../bench/kit/charts/chart.ts'
 import type { Motion, Speed } from '../../../bench/kit/charts/ghost.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
@@ -11,12 +13,13 @@ import {
   bandsOf,
   differingByRegion,
   excess,
+  floorsByRegion,
   wakeOver,
   type Band,
   type BandAge,
   type Floor,
 } from './ghostReading.ts'
-import { capture, drawFrame, openChart, settle } from './ghostWorld.ts'
+import { capture, drawFrame, openChart, settle, type Size } from './ghostWorld.ts'
 import type { PassForgets } from './ghostPasses.ts'
 
 /** The most images a moved world is drawn after its stop for its view to hold: `held`'s bound. */
@@ -31,10 +34,14 @@ interface PlayAsk {
   speed: Speed
   motion: ChartMotion
   cadence: number
-  /** A fresh world's held image at the final pose, and the largest channel difference two fresh
-   *  worlds draw (`drawnOnImage`). */
+  /** The canvas, and the share the render scale steps by at the motion's middle and back at its
+   *  stop — a page's automatic resolution moving while the mover does —, none for a fixed one. */
+  size: Size
+  scaleStep: number | null
+  /** A fresh world's held image at the final pose, and a second one drawn on as many images as
+   *  this motion, nothing moved (`drawnOnImage`): what they differ by is each region's floor. */
   fresh: Uint8Array
-  floor: number
+  again: Uint8Array
   /** The references of the motion's instants, by the instant in seconds. */
   references: ReadonlyMap<number, Uint8Array>
   forgets: PassForgets
@@ -48,10 +55,10 @@ export type Worst = { score: number; where: string; live: Uint8Array; reference:
 type Instant = { at: number; frame: number; bands: Record<BandAge, Band>; floor: Floor }
 
 export async function play(ask: PlayAsk) {
-  const { chart, dressed, motion, cadence, fresh, floor, references, forgets } = ask
+  const { chart, dressed, motion, cadence, fresh, again, references, forgets, scaleStep } = ask
   const { boxes, signature } = dressed
   const name = `${ask.name} ${ask.speed} ${cadence}/s`
-  const live = await openChart(chart, 1000 / cadence, motion.at(0))
+  const live = await openChart(chart, 1000 / cadence, motion.at(0), ask.size)
   let worst: Worst | null = null
   const keep = (score: number, where: string, image: Uint8Array, reference: Uint8Array) => {
     if (score > (worst?.score ?? 0)) worst = { score, where, live: image, reference }
@@ -60,6 +67,8 @@ export async function play(ask: PlayAsk) {
     const { screen } = live
     const startHeld = await settle(live)
     const forget = forgets.atRest(ask.runtime()!, live.world)
+    // The scale the engine drew the held view at: below 1, the temporal chain upscales.
+    const scale = live.world.renderScale
     let start: number | null = null
     live.world.beforeFrame(({ time }) => {
       start ??= time
@@ -72,6 +81,9 @@ export async function play(ask: PlayAsk) {
     const sweep = new Uint8Array(screen.width * screen.height)
     const moving: Instant[] = []
     for (let j = 0; j <= frames; j++) {
+      if (scaleStep !== null && j === Math.floor(frames / 2))
+        live.world.renderScale = scale * scaleStep
+      if (scaleStep !== null && j === frames) live.world.renderScale = scale
       await drawFrame(live)
       const pose = motion.at(j / cadence)
       const covered = coverOf(screen, pose, boxes(pose))
@@ -102,7 +114,8 @@ export async function play(ask: PlayAsk) {
     }
     await live.world.awaitPages()
     const image = await capture(live)
-    const differing = differingByRegion(image, fresh, regions, floor)
+    const floors = floorsByRegion(fresh, again, regions)
+    const differing = differingByRegion(image, fresh, regions, floors)
     const apart = differing.room + differing.wake + differing.mover + differing.rim
     keep(apart, `${name} at rest`, image, fresh)
     const cleared = trail.findLastIndex((over) => over > 0) + 1
@@ -112,10 +125,12 @@ export async function play(ask: PlayAsk) {
         speed: ask.speed,
         cadence,
         frames,
+        scale,
         startHeld,
         holds,
         wakePixels: regions.filter((region) => region === WAKE).length,
         rest: {
+          floors,
           differing,
           // The images after the stop till the wake reads at the floor for good; null where it
           // never did while the view was drawn.
