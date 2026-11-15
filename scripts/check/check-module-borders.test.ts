@@ -133,3 +133,111 @@ test("a module's own file importing its index.ts is refused, its own test is acc
   const { importers, reached } = borderOf({ [`${BROWSER}a.ts`]: "import './index.ts'\n" })
   assert.deepEqual([importers, reached], [0, 0])
 })
+
+// Behaviour: a door is a file of a door's name at the root of a module's folder or of one of its
+// direct sub-folders — a part, with doors of its own —, never deeper.
+test('a door stands at a folder’s root or a part’s, and a door’s name deeper is no door', () => {
+  assert.deepEqual(
+    crossingsOf({
+      [`${BROWSER}engine.ts`]: 'export const engine = 1\n',
+      [`${CORE}soft/engine.ts`]: 'export const soft = 1\n',
+      [`${CORE}soft/cloth/engine.ts`]: 'export const cloth = 1\n',
+      'packages/sdk-browser/src/world/a.ts': "import { engine } from '../physics/engine.ts'\n",
+      'packages/sdk-core/src/world/b.ts': "import { soft } from '../physics/soft/engine.ts'\n",
+      'packages/sdk-core/src/world/c.ts': "import { cloth } from '../physics/soft/cloth/engine.ts'\n",
+    }),
+    [`packages/sdk-core/src/world/c.ts:1 ${CORE}soft/cloth/engine.ts`],
+  )
+})
+
+// Behaviour: the kit is test code, which only tests, fixtures and the tools read.
+test('the kit is imported by tests, fixtures, benches, scripts and tests’ tools alone', () => {
+  const fromRoot = "import { kit } from '../packages/sdk-core/src/physics/kit.fixture.ts'\n"
+  const fromWorld = "import { kit } from '../physics/kit.fixture.ts'\n"
+  assert.deepEqual(
+    crossingsOf({
+      [`${CORE}kit.fixture.ts`]: 'export const kit = 1\n',
+      'bench/a.ts': fromRoot,
+      'scripts/b.ts': fromRoot,
+      'tests/c.ts': fromRoot,
+      'packages/sdk-core/src/world/d.test.ts': fromWorld,
+      'packages/sdk-core/src/world/e.fixture.ts': fromWorld,
+      'packages/sdk-core/src/world/f.ts': fromWorld,
+    }),
+    [`packages/sdk-core/src/world/f.ts:1 ${CORE}kit.fixture.ts`],
+  )
+})
+
+// Behaviour: the LLM kit's door is for the LLM kit alone.
+test('the llm door is imported by the LLM kit alone', () => {
+  const llm = "import { schema } from '../physics/llm.ts'\n"
+  assert.deepEqual(
+    crossingsOf({
+      [`${CORE}llm.ts`]: 'export const schema = 1\n',
+      'packages/sdk-core/src/llm/a.ts': llm,
+      'packages/sdk-core/src/world/b.ts': llm,
+    }),
+    [`packages/sdk-core/src/world/b.ts:1 ${CORE}llm.ts`],
+  )
+})
+
+// Behaviour: the generated facade re-exports each public name from its declaring file, and is
+// exempt; it counts as no importer either.
+test('the generated facade is exempt', () => {
+  const border = borderOf({
+    'packages/sdk/browser/physics.ts': "export { SIZE } from '../../sdk-core/src/physics/options.ts'\n",
+  })
+  assert.deepEqual([border.crossings, border.importers], [[], 0])
+})
+
+// Behaviour: a `*Code.ts` file is code another family composes: a file the code families load
+// imports it statically, no other file.
+test('a module’s *Code.ts file is imported statically by a family’s own code alone', () => {
+  const byName = "import { get } from '../physics/byNameCode.ts'\n"
+  assert.deepEqual(
+    crossingsOf({
+      [FAMILIES]: "export const fields = () => import('../../api/fieldsCode.ts')\n",
+      [`${BROWSER}byNameCode.ts`]: 'export const get = 1\n',
+      'packages/sdk-browser/src/api/fieldsCode.ts': byName,
+      'packages/sdk-browser/src/api/fieldsFamily.ts': byName,
+    }),
+    [`packages/sdk-browser/src/api/fieldsFamily.ts:1 ${BROWSER}byNameCode.ts`],
+  )
+})
+
+// Behaviour: inside, no source goes through any door of its module, its kit's included.
+test('a module’s own source importing its engine.ts or its kit is refused, its test is not', () => {
+  assert.deepEqual(
+    crossingsOf({
+      [`${BROWSER}engine.ts`]: 'export const engine = 1\n',
+      [`${CORE}kit.fixture.ts`]: 'export const kit = 1\n',
+      [`${BROWSER}worldPhysics.ts`]: "import { engine } from './engine.ts'\n",
+      [`${CORE}shape.ts`]: "import { kit } from './kit.fixture.ts'\n",
+      [`${CORE}shape.test.ts`]: "import { kit } from './kit.fixture.ts'\n",
+    }),
+    [`${BROWSER}worldPhysics.ts:1 ${BROWSER}engine.ts`, `${CORE}shape.ts:1 ${CORE}kit.fixture.ts`],
+  )
+})
+
+// Behaviour: index.ts and engine.ts stay light — no static value path through the module to its
+// code: a file loaded on demand or a `*Code.ts` file. A type, a deferred load or the kit is no
+// such path.
+test('a light door reaching the module’s code by static values is refused', () => {
+  assert.deepEqual(
+    crossingsOf({
+      [FAMILIES]: "export const physics = () => import('../../physics/session/session.ts')\n",
+      [`${BROWSER}engine.ts`]: "export type { Kind } from './session/session.ts'\n" +
+        "export { run } from './run.ts'\n",
+      [`${BROWSER}run.ts`]: "import { session } from './session/session.ts'\nexport const run = 1\n",
+      [`${BROWSER}kit.fixture.ts`]: "export { session } from './session/session.ts'\n",
+      [`${CORE}index.ts`]: "export { size } from './sizeCode.ts'\n",
+      [`${CORE}sizeCode.ts`]: 'export const size = 1\n',
+      [`${CORE}engine.ts`]: "export type { Options } from './options.ts'\n" +
+        "export { later } from './later.ts'\n",
+      [`${CORE}later.ts`]: "export const later = () => import('./laterCode.ts')\n",
+      [`${CORE}laterCode.ts`]: 'export const code = 1\n',
+    }),
+    // The core's index.ts stands before the browser's engine.ts among the files read.
+    [`${CORE}index.ts:1 ${CORE}sizeCode.ts`, `${BROWSER}engine.ts:2 ${BROWSER}session/session.ts`],
+  )
+})
