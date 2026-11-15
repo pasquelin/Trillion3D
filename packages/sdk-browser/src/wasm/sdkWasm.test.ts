@@ -5,6 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 
 const MODULE = readFileSync(join(import.meta.dirname, 'kernels.wasm'))
 
@@ -60,4 +62,34 @@ test('a module the server refuses once is asked again, as every engine file is',
   const { requireSdkWasm } = await fresh()
   assert.ok(await requireSdkWasm(), 'the second answer instantiates')
   assert.equal(asked, 2)
+})
+
+test("the module's digest is taken of its bytes, never by instantiating it", async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
+  const instantiate = t.mock.method(WebAssembly, 'instantiate')
+  const { requireSdkWasm, sdkWasmIdentity } = await fresh()
+  const named = await sdkWasmIdentity()
+  assert.equal(named, await sha256Hex(MODULE))
+  assert.equal(instantiate.mock.callCount(), 0, 'a worker answering from the cut store holds none')
+  await requireSdkWasm()
+  assert.equal(instantiate.mock.callCount(), 1)
+  assert.equal(await sdkWasmIdentity(), named, 'the bytes it was instantiated from')
+})
+
+test('a memory the browser refuses is MEMORY_REFUSED, and the next ask instantiates again', async (t) => {
+  const original = WebAssembly.instantiate
+  let refusals = 1
+  t.mock.method(WebAssembly, 'instantiate', (...args: Parameters<typeof original>) => {
+    if (refusals-- > 0)
+      throw new RangeError(
+        'WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance',
+      )
+    return original(...args)
+  })
+  const { requireSdkWasm } = await fresh()
+  await assert.rejects(
+    requireSdkWasm(MODULE),
+    (error: EngineError) => error.code === 'MEMORY_REFUSED' && /reload/.test(error.message),
+  )
+  assert.equal(typeof (await requireSdkWasm(MODULE)).arena_alloc, 'function')
 })

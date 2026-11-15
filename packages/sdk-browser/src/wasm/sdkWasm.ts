@@ -1,10 +1,14 @@
 import { shippedBytes, type ByteSource } from '../geometry/cluster/shippedBytes.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { memoryRefusal, refusedMemory } from '../../../sdk-core/src/contracts/errorCodes.ts'
 
 /**
  * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,
- * hence one instantiation and one linear memory for the whole process: `requireSdkWasm` remembers
- * it, and the core batch kernels (`wasmArena.ts`, `../geometry/decode/batchRuntime.ts`) work in that same
+ * hence one instantiation and one linear memory for each thread that runs a kernel — the page's,
+ * made with its first engine (`../session/engine/factory.ts`, `loadEngineCode`), and each page
+ * worker's that cuts (`../geometry/runtime/runtimeCut.ts`): `requireSdkWasm` remembers it, and the
+ * core batch kernels (`wasmArena.ts`, `../geometry/decode/batchRuntime.ts`) work in that same
  * memory. The module imports nothing and exports only its linear memory and its functions.
  */
 
@@ -95,24 +99,35 @@ export type SdkWasm = {
   ): number
 }
 
-let pending: Promise<SdkWasm | null> | null = null
+/** The instantiation: the module, the browser's refusal of its memory, or none where the module
+ *  cannot run here. */
+let pending: Promise<SdkWasm | EngineError | null> | null = null
 let ready: SdkWasm | null = null
-/** The bytes the module was instantiated from, and their digest once asked (`sdkWasmIdentity`). */
-let instantiated: BufferSource | null = null,
+/** The module's bytes, read once from the source the first ask names — what it is instantiated
+ *  from —, and their digest once asked (`sdkWasmIdentity`). */
+let bytes: Promise<BufferSource> | null = null,
   identity: Promise<string> | null = null
 
 /** Resource shipped next to the module: the browser takes it by URL, not from disk. */
 const resource = () => shippedBytes(new URL('./kernels.wasm', import.meta.url).href)
 
-async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
+/** The module's bytes (`bytes`), read from `source` at the first ask. */
+const moduleBytes = (source: ByteSource) =>
+  (bytes ??= typeof source === 'function' ? source() : Promise.resolve(source))
+
+/** The module instantiated from `source`'s bytes. A browser that refuses it its memory — each
+ *  WebAssembly memory reserves its address space, which a renderer runs out of — is told by name
+ *  (`memoryRefusal`) and asked again by the next caller, as the memory a page holds changes; a
+ *  module that cannot run here never can. */
+async function instantiate(source: ByteSource): Promise<SdkWasm | EngineError | null> {
   try {
     if (typeof WebAssembly === 'undefined') return null
-    const bytes = typeof source === 'function' ? await source() : source
-    instantiated = bytes
-    const { instance } = await WebAssembly.instantiate(bytes, {})
+    const { instance } = await WebAssembly.instantiate(await moduleBytes(source), {})
     return (ready = instance.exports as unknown as SdkWasm)
-  } catch {
-    return null
+  } catch (error) {
+    if (!refusedMemory(error)) return null
+    pending = null
+    return memoryRefusal('The SDK module (kernels.wasm)', error)
   }
 }
 
@@ -120,19 +135,22 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
  * The module, instantiated once and for all, or an error naming that the page encoder has nowhere
  * to run: the run-time cut writes its pages with it and has no second encoder. The host may supply
  * the bytes — that is what Node does, which cannot follow a file URL with `fetch`.
+ * @throws EngineError `MEMORY_REFUSED` when the browser refused the module its memory, asked again
+ *   at the next call.
  */
 export async function requireSdkWasm(source: ByteSource = resource): Promise<SdkWasm> {
   const module = await (pending ??= instantiate(source))
+  if (module instanceof EngineError) throw module
   if (!module || typeof module.encode_page !== 'function') throw new Error('SDK_WASM_UNAVAILABLE')
   return module
 }
 
-/** The digest of the module's bytes (`requireSdkWasm`), taken at the first ask: what a result it
- *  made is kept under, so that another build of it never reads one
- *  (`../geometry/runtime/cutStore.ts`). */
-export async function sdkWasmIdentity() {
-  await requireSdkWasm()
-  return (identity ??= sha256Hex(instantiated!))
+/** The digest of the module's bytes (`moduleBytes`), taken at the first ask and never by
+ *  instantiating it: what a result it made is kept under, so that another build of it never reads
+ *  one (`../geometry/runtime/cutStore.ts`) — a page worker answering from that store holds no
+ *  memory of the module's, which only one that runs a kernel takes. */
+export function sdkWasmIdentity() {
+  return (identity ??= moduleBytes(resource).then(sha256Hex))
 }
 
 /** The module once `requireSdkWasm` has resolved, for the code that runs after its family has
