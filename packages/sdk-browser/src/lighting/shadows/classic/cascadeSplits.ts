@@ -1,3 +1,4 @@
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { LIGHT_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
 import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
 
@@ -64,8 +65,8 @@ export const createViewCascades = (): Written<ViewCascadeSettings> => ({
  * static one — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of
  * its distance-field cascade where the view draws one past them (`field.reach`, centimetres, its distance scaled by the view's; 0 for none).
  * The depth it starts at and the one it ends at, centimetres, into `into`; equal where it has none (a fraction of 0, or no reach). Handed the
- * reach in a record and the clamp worked here — a number handed to or back from a call the optimiser leaves in place is boxed —, the
- * cascades' distance read where there are cascades (`cascadesDistance`: there are, so the view allows some).
+ * reach in a record — a number handed to or back from a call the optimiser leaves in place is boxed; `clamp`, a call this small, is
+ * inlined —, the cascades' distance read where there are cascades (`cascadesDistance`: there are, so the view allows some).
  */
 export function shadowFadeoutOf(
   sun: SunCascadeSettings,
@@ -75,9 +76,10 @@ export function shadowFadeoutOf(
 ): [near: number, far: number] {
   const cascades = cascadeCount(sun, view) > 0 ? cascadesDistance(sun, view) : 0
   const far = Math.max(cascades, field.reach)
-  const fraction = Math.min(
+  const fraction = clamp(
+    sun.fadeoutFraction ?? LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default,
+    0,
     1,
-    Math.max(0, sun.fadeoutFraction ?? LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default),
   )
   into[0] = far * (1 - fraction)
   into[1] = far
@@ -89,14 +91,14 @@ export function shadowFadeoutOf(
  *  `shadowFadeoutOf`, `fieldCascade`, `writeClassicView`). Handed the two records, no number: a number handed to a call the optimiser
  *  leaves in place is boxed, and a call this small is inlined, its result then boxed nowhere. */
 export const cascadesDistance = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
-  sun.distance * Math.min(2, Math.max(0, view.distanceScale))
+  sun.distance * clamp(view.distanceScale, 0, 2)
 
 /** How many cascades the sun is drawn in: its own count held to the view's, none where the view allows no cascade or their distance
  *  is 0 (`cascadesDistance`). A 32-bit integer, handed back as one: a count worked as a double would be boxed where the call is left
  *  in place. */
 export const cascadeCount = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
   view.maxCascades > 0 && cascadesDistance(sun, view) > 0
-    ? Math.min(Math.trunc(view.maxCascades), Math.max(0, Math.trunc(sun.cascades) || 0)) | 0
+    ? clamp(Math.trunc(sun.cascades) || 0, 0, Math.trunc(view.maxCascades)) | 0
     : 0
 
 /** The splits a cascade's range reads (`cascadeRange`): those of `index - 1`, `index` and `index + 1`, written by `writeSplits`. */
@@ -162,7 +164,7 @@ export function cascadeRange(
   into: Written<CascadeRange> = createCascadeRange(),
 ): CascadeRange {
   const count = cascadeCount(sun, view)
-  const transition = sun.transitionFraction * Math.min(2, Math.max(0, view.transitionScale))
+  const transition = sun.transitionFraction * clamp(view.transitionScale, 0, 2)
   writeSplits(sun, view, index, count)
   const near = splits[1]!
   let far = splits[2]!
@@ -228,10 +230,7 @@ export function cascadeSphereIn(
   const length = far - near
   const farDiagonal = (tanX * far) ** 2 + (tanY * far) ** 2
   const nearDiagonal = (tanX * near) ** 2 + (tanY * near) ** 2
-  const depth = Math.min(
-    far,
-    Math.max(near, far - ((nearDiagonal - farDiagonal) / (2 * length) + length * 0.5)),
-  )
+  const depth = clamp(far - ((nearDiagonal - farDiagonal) / (2 * length) + length * 0.5), near, far)
   const reach = Math.max(farDiagonal + (far - depth) ** 2, nearDiagonal + (depth - near) ** 2)
   into.depth = depth
   into.radius = Math.max(Math.sqrt(reach), 1)
