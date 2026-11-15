@@ -72,6 +72,21 @@ export const MODULE_FILES = {
   // A world whose path tracing is off asks it not: its views are lit as without the tracer, its
   // row's wanted reading the module's word alone.
   pathTracing: { families: ['pathTracing'], workers: [], resources: [] },
+  // A world asks them only through a ragdoll's fit, refused while its compiler is off; the host
+  // worker is started by the family alone, the threads' by the host, the WebAssembly fetched by
+  // the family alone. `prepareInBrowser` and `listNodesInBrowser` name no world and ask them
+  // whatever a world says: they are the module's whole work, which a project that switches it off
+  // does not ask — where the animation's makers make what its worlds' module governs —, and they
+  // reject with `FAMILY_LOAD_FAILED` where a host left them out. The ragdolls' family, no module's,
+  // reaches the compiler's chunk through the code families alone: the physics owns none of it.
+  compiler: {
+    families: ['browserCompiler'],
+    workers: [
+      'sdk-browser/src/compiler/compilerHostWorker.js',
+      'sdk-browser/src/compiler/compilerThreadWorker.js',
+    ],
+    resources: ['sdk-browser/src/compiler/trillion3d-compiler.wasm'],
+  },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
