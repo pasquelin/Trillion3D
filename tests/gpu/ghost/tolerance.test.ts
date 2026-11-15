@@ -20,6 +20,7 @@ import {
 } from './tolerance.ts'
 import { coverAges, ROOM } from './wake.ts'
 import { mantissaBitsOf } from '../../../packages/sdk-browser/src/post/taa/colorSpaceWgsl.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The store's bits a channel (`rg11b10ufloat`), the surface's level, the histories' residue. */
 const BITS = [6, 6, 5]
@@ -74,10 +75,10 @@ test('a history holding nothing allows no level; one holding a share, that share
 // `moved > 0 ?`), red on the dark level and on half floats.
 test('one step of the store moves a level by the display bound’s levels, at most 3.2 in 5 bits, none under a display step', () => {
   assert.deepEqual(STEP, [2, 2, 4])
-  assert.equal(Math.max(...storeSteps(5)), 4, 'a 5-bit step at the display’s steepest')
-  assert.equal(Math.max(...storeSteps(6)), 2)
+  assert.equal(maxOf(storeSteps(5)), 4, 'a 5-bit step at the display’s steepest')
+  assert.equal(maxOf(storeSteps(6)), 2)
   assert.deepEqual([storeSteps(5)[17], storeSteps(5)[18]], [0, 2], 'past a display step from 18')
-  assert.equal(Math.max(...storeSteps(10)), 0, 'a half float’s step, a tenth of a level at most')
+  assert.equal(maxOf(storeSteps(10)), 0, 'a half float’s step, a tenth of a level at most')
 })
 
 // Mutant: every channel given the blue's step (`steps?.[c]!` made `steps?.[2]!` in `toleranceOf`),
@@ -94,10 +95,10 @@ test('the store’s term follows its format: the 11-11-10 floats’ blue wider t
 })
 
 test('a block is read to the residue on a side that holds what is own to its pixels to a quarter of it', () => {
-  assert.equal(blockSide([4, 0], 2), 13, 'a 5-bit store, beside a twin')
-  assert.equal(blockSide([4, 2], 2), 13, 'and the dither, against a reference')
-  assert.equal(blockSide([0, 2], 2), 7, 'the dither alone')
-  assert.equal(blockSide([0, 0], 2), 0, 'nothing own to the pixels: no block')
+  assert.equal(blockSide(4, 0, 2), 13, 'a 5-bit store, beside a twin')
+  assert.equal(blockSide(4, 2, 2), 13, 'and the dither, against a reference')
+  assert.equal(blockSide(0, 2, 2), 7, 'the dither alone')
+  assert.equal(blockSide(0, 0, 2), 0, 'nothing own to the pixels: no block')
   assert.deepEqual(TOLERANCE.block, { levels: 2, side: 13 })
   assert.deepEqual(toleranceOf(0, 2, null).block, { levels: 1, side: 13 }, 'no history: a step')
 })
