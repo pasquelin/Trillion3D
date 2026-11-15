@@ -223,15 +223,19 @@ const worldEffectsOf = (
     if (session?.engine.releaseEffects(off)) session.invalidate()
   })
 
-/** The life of the world's guides (`createGuidesLife`) over its guide set: drawn no more, they give
- *  back what its open session holds of them on the GPU, the turn of the set asking the image after.
- *  A world being disposed releases nothing here: its session's close gives them back. */
+/** The life of the world's guides (`createGuidesLife`) over its guide set: drawn no more — at the
+ *  turn, or as a session opens after it —, they give back what its open session holds of them on
+ *  the GPU, the image after drawn where it held some, so what was set aside goes with that image's
+ *  submission even where the set holds no guide to ask one. A world being disposed releases
+ *  nothing here: its session's close gives them back. */
 const worldGuidesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
 ) =>
   createGuidesLife(switches.held.guides, () => {
-    if (!state.disposed) runtime().explorer?.engine.releaseGuides()
+    if (state.disposed) return
+    const session = runtime().explorer
+    if (session?.engine.releaseGuides()) session.invalidate()
   })
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
