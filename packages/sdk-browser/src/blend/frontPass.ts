@@ -35,8 +35,8 @@ import { prepareTranslucencyVolume } from '../lighting/translucency/volumeProgra
 /** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none —: no
  *  reflection read, near to far — the depth it writes rejects early what lies behind —, on the
  *  items group (`blendItemsGroup`), which the front stages' layout holds; the water's with the
- *  others, or apart where its surface is cut; put back at a session's close (`frameRecord`), the
- *  group a pass that threw left in it let go. */
+ *  others, or apart where its surface is cut; each pass writes its group before it draws, and a
+ *  session's close puts it back (`frameRecord`), the group the last pass drew with let go. */
 const frontRuns: BlendRuns = frameRecord({ reflected: false, nearFirst: true })
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
@@ -264,7 +264,6 @@ function drawFrontRuns(
     frontRuns.water = 'only'
     rt.run.gpuDrawCalls += drawBlendRuns(rt, device, pass, cutSet, frontRuns)
   }
-  frontRuns.group = undefined
   pass.end()
 }
 
