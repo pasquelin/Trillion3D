@@ -6,7 +6,7 @@
  * automatic one would keep a history of its own. Its floor and wall cast nothing on what the charts
  * read. A chart keeps out of its world the passes that are not under test (`keepOut`, `keepFrom`).
  */
-import type { ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
+import type { ChartBox, ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
 
 /** Where the room's back wall stands, `wallZ` its front face's depth (metres, the room's back
  *  −z); its floor's `width` (x) and `depth` (z), and the wall's height; the length of the sun's
@@ -78,6 +78,27 @@ export function keepFrom(
   if (cards) node.affectIndirectLighting = false
   if (fields) node.affectDistanceFieldLighting = false
   if (reflections) node.visibleInReflections = node.visibleInRayTracing = false
+}
+
+/** A box of `geometry` by its half sizes, as a `ChartBox` names them. */
+export const boxOfHalf = (geometry: ChartEngine['geometry'], half: Vec3) =>
+  geometry.box(2 * half[0], 2 * half[1], 2 * half[2])
+
+/** The half sizes of a chart's pillar where it names none. */
+const PILLAR: Vec3 = [0.2, 1.5, 0.2]
+
+/** The grey pillar of a chart's foreground, which the strafing camera slides across what the chart
+ *  reads, standing at `at`, of half sizes `half`, casting no shadow: its node, which the chart adds
+ *  to its scene, and its box (`GhostDressed.boxes`). */
+export function pillar({ geometry, material, object }: ChartEngine, at: Vec3, half = PILLAR) {
+  const node = object.mesh(
+    boxOfHalf(geometry, half),
+    material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
+  )
+  keepFrom(node, { shadow: true })
+  node.position.set(...at)
+  const box: ChartBox = { centre: at, half }
+  return { node, box }
 }
 
 /** Builds the room in `world`; returns its floor and wall. */

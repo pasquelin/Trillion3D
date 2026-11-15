@@ -34,25 +34,21 @@
  */
 import type { Chart, ChartBox, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { keepFrom, keepOut, room } from './room.ts'
+import { MAT, matOf } from './mat.ts'
+import { boxOfHalf, keepFrom, keepOut, pillar, room } from './room.ts'
 
-const FOV = 40
 /** Where everything stands once the motion stops: the block above the floor, the eye, its aim. */
 const REST: ChartPose = { mover: [0, 0.6, 0], eye: [0.5, 1.6, 5.5], target: [0.5, 0.2, 0] }
 const BLOCK_FROM: Vec3 = [2.2, 0.6, 0]
-const STRAFE: Vec3 = [-2.2, 0, 0]
-const SECONDS = 1.5
 const BLOCK: Vec3 = [0.25, 0.25, 0.25]
 /** The block's light. */
 const BLUE = '#2050ff'
-/** The metal floor, its top at `FLOOR[1]`; the pillar's place and half sizes. */
-const FLOOR: Vec3 = [7, 0.02, 4]
+/** The pillar's place. The floor is the mat's, of metal (`matOf`), its top at `MAT[1]`. */
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.2]
-const PILLAR: Vec3 = [0.2, 1.5, 0.2]
 
 /** A slab of the metal floor's top, `x0` to `x1` across and `z0` to `z1` deep. */
 const slab = (x0: number, x1: number, z0: number, z1: number): ChartBox => ({
-  centre: [(x0 + x1) / 2, FLOOR[1], (z0 + z1) / 2],
+  centre: [(x0 + x1) / 2, MAT[1], (z0 + z1) / 2],
   half: [(x1 - x0) / 2, 0.001, (z1 - z0) / 2],
 })
 
@@ -62,17 +58,17 @@ const slab = (x0: number, x1: number, z0: number, z1: number): ChartBox => ({
  *  which shows its sides; the floor's near corners, which show what lies past the screen's edges. */
 export const MIRROR_PLACES: Readonly<Record<string, ChartBox>> = {
   underBlock: {
-    centre: [REST.mover[0], FLOOR[1], REST.mover[2]],
-    half: [BLOCK[0], REST.mover[1] - FLOOR[1], BLOCK[2]],
+    centre: [REST.mover[0], MAT[1], REST.mover[2]],
+    half: [BLOCK[0], REST.mover[1] - MAT[1], BLOCK[2]],
   },
-  pillarFoot: slab(PILLAR_AT[0] - 0.5, PILLAR_AT[0] + 0.5, 1.2, FLOOR[2] / 2),
-  nearLeft: slab(-FLOOR[0] / 2, -1, 1.2, FLOOR[2] / 2),
-  nearRight: slab(1.5, FLOOR[0] / 2, 1.2, FLOOR[2] / 2),
+  pillarFoot: slab(PILLAR_AT[0] - 0.5, PILLAR_AT[0] + 0.5, 1.2, MAT[2] / 2),
+  nearLeft: slab(-MAT[0] / 2, -1, 1.2, MAT[2] / 2),
+  nearRight: slab(1.5, MAT[0] / 2, 1.2, MAT[2] / 2),
 }
 
 /** `box` mirrored by the floor's top, grown by `blur` metres each way across the floor. */
 const mirrored = ({ centre, half }: ChartBox, blur: number): ChartBox => ({
-  centre: [centre[0], 2 * FLOOR[1] - centre[1], centre[2]],
+  centre: [centre[0], 2 * MAT[1] - centre[1], centre[2]],
   half: [half[0] + blur, half[1], half[2] + blur],
 })
 
@@ -97,38 +93,25 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
       const { geometry, material, object } = engine
       room(world, engine, { wallZ: -2.5 })
       keepOut(world, { temporal: true, indirect: true, occlusion: true, bloom: true })
-      const metal = object.mesh(
-        geometry.box(...FLOOR),
-        material.meshStandard({ color: '#d4d4d4', metalness: 1, roughness }),
-      )
-      metal.position.y = FLOOR[1] / 2
+      const metal = matOf(engine, { color: '#d4d4d4', metalness: 1, roughness })
       const glow = material.meshStandard({
         color: '#000000',
         emissive: BLUE,
         emissiveIntensity: 1.5,
       })
-      const block = object.mesh(geometry.box(2 * BLOCK[0], 2 * BLOCK[1], 2 * BLOCK[2]), glow)
+      const block = object.mesh(boxOfHalf(geometry, BLOCK), glow)
       keepFrom(block, { shadow: true })
-      const pillar = object.mesh(
-        geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
-        material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
-      )
-      keepFrom(pillar, { shadow: true })
-      pillar.position.set(...PILLAR_AT)
-      world.scene.add(metal, block, pillar)
-      const standing: ChartBox = { centre: PILLAR_AT, half: PILLAR }
-      return ghostDressed(world, block, {
+      const standing = pillar(engine, PILLAR_AT)
+      world.scene.add(metal, block, standing.node)
+      return ghostDressed(world, engine, block, {
         rest: REST,
         from: BLOCK_FROM,
-        strafe: STRAFE,
-        seconds: SECONDS,
-        fov: FOV,
         signature: [-0.5, -0.5, 1],
         boxes: ({ mover }) => {
           const moving: ChartBox = { centre: mover, half: BLOCK }
-          return [moving, mirrored(moving, blur), standing, mirrored(standing, blur)]
+          const { box } = standing
+          return [moving, mirrored(moving, blur), box, mirrored(box, blur)]
         },
-        capture: engine.capture,
         isolates: {
           history: 'reflections',
           carrier: 'colour',

@@ -20,10 +20,9 @@
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { keepFrom, room } from './room.ts'
+import { boxOfHalf, keepFrom, room } from './room.ts'
 import type { Value } from '../controls.ts'
 
-const FOV = 40
 /** Where the crossing ends, the eye and its aim; where the bar starts; the strafe's start. */
 const REST: ChartPose = { mover: [1.5, 1.3, 0], eye: [0, 1.5, 6.5], target: [0, 1.2, 0] }
 const BAR_FROM: Vec3 = [-2.75, 1.3, 0]
@@ -76,7 +75,7 @@ export const cadence: Chart<GhostDressed> = {
     const { geometry, material, object } = engine
     room(world, engine, { wallZ: WALL_Z })
     const bar = object.mesh(
-      geometry.box(2 * BAR[0], 2 * BAR[1], 2 * BAR[2]),
+      boxOfHalf(geometry, BAR),
       material.meshStandard({ color: '#000000', emissive: '#ff8a1e', emissiveIntensity: 2 }),
     )
     keepFrom(bar, { shadow: true })
@@ -114,18 +113,16 @@ export const cadence: Chart<GhostDressed> = {
     world.beforeFrame(() => {
       if (cpuMs > 0) spend(cpuMs)
     })
-    const crossing = ghostDressed(world, bar, {
+    const crossing = ghostDressed(world, engine, bar, {
       rest: REST,
       from: BAR_FROM,
       strafe: STRAFE,
       seconds: SECONDS,
-      fov: FOV,
       signature: [1, 0.35, -1.35],
       boxes: (pose) => [{ centre: pose.mover, half: BAR }],
       // Crossing after crossing, no stop held: a still view is held by the engine, and a held
       // image is no beat.
       hold: 0,
-      capture: engine.capture,
     })
     return {
       ...crossing,
