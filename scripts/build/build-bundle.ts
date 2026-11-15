@@ -79,23 +79,38 @@ export const stripShaderComments = (source: string) =>
     )
     .replace(SHADER_COMMENT_LINE, '\n')
 
+/** `path`, as a metafile names a file (from the working directory), under `folder`. */
+const under = (folder: string, path: string) => posixPath(relative(folder, resolve(path)))
+
+/** The chunk the build made for each module it took as an entry, the page's or one a dynamic
+ *  import asks (a family's), as `metafile` names them, both by their path under `dist`, where the
+ *  build bundles its own modules: a family's module (`FAMILY_MODULES`) names its chunk exactly,
+ *  where two chunks of modules of one base name share their name but its hash. */
+export function entryChunks(metafile: Pick<Metafile, 'outputs'>, dist: string) {
+  return new Map(
+    Object.entries(metafile.outputs).flatMap(([file, { entryPoint }]) =>
+      entryPoint ? [[under(dist, entryPoint), under(dist, file)] as const] : [],
+    ),
+  )
+}
+
 /**
  * The files of the bundle at `dist` only modules ask, each with the modules that ask it
  * (`filesOfModules`): the core's outputs as `metafile` lists them, named under `dist`, from the
- * page's entry; each module's families by the chunks the build wrote (`familyChunks`), its workers
- * and its resources by the names they take beside the bundle, where no import reaches them.
+ * page's entry; each module's families by the chunks the build made of them (`entryChunks`), its
+ * workers and its resources by the names they take beside the bundle, where no import reaches them.
  */
 export function bundleModules(metafile: Pick<Metafile, 'outputs'>, dist: string) {
-  const under = (path: string) => posixPath(relative(dist, resolve(path)))
   const outputs = Object.fromEntries(
     Object.entries(metafile.outputs).map(([file, { imports }]) => [
-      under(file),
-      { imports: imports.map((link) => ({ ...link, path: under(link.path) })) },
+      under(dist, file),
+      { imports: imports.map((link) => ({ ...link, path: under(dist, link.path) })) },
     ]),
   )
   const beside = (path: string) => [basename(path)]
+  const entries = entryChunks(metafile, dist)
   const chunks = (family: Family) =>
-    familyChunks(dist, family).flatMap(({ chunk }) => (chunk ? [chunk] : []))
+    familyChunks(dist, family, entries).flatMap(({ chunk }) => (chunk ? [chunk] : []))
   return filesOfModules(
     outputs,
     moduleRoots(BUNDLE_ENTRY, { family: chunks, worker: beside, resource: beside }),
