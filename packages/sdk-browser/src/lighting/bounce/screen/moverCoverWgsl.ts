@@ -14,8 +14,9 @@ const COVER_MARGIN = 2.5
 
 /**
  * WHAT THE MOVERS' BOXES COVER OF A PROBE'S DIRECTIONS (#1598), a closed form of the boxes and the texel, the same whatever the rays drew:
- * the boxes of the list at `movers` (`spMoverBoxes`) a texel `t` of the probe's octahedron may meet (`spCoverCandidates`: the box's bounding
- * sphere against the texel's cone, the widest angle to its corners times `COVER_MARGIN`; none the probe stands in), then `COVER_SIDE`²
+ * the boxes of the list at `movers` (`spMoverBoxes`) a texel `t` of the probe's octahedron may meet (`spCoverCandidates`: the cone that holds
+ * the box from the probe — its bounding sphere's where the probe stands outside it, else its corners', every direction where they span a
+ * half-space, `spBoxReach` — against the texel's cone, the widest angle to its corners times `COVER_MARGIN`; none the probe stands in), then `COVER_SIDE`²
  * fixed sub-directions of the texel (`spCoverDirection`), each crossing the nearest box of those (`spCoverNearest`: where it enters and
  * leaves, its cluster and the face it enters by). `spCoverSpan` is the span every sub-direction that crosses one covers, what tells a
  * direction's history that saw the mover itself from one that saw behind or before it. `spCoverLight` is what the boxes add to the texel
@@ -32,6 +33,18 @@ export const spMoverCover = (movers: number, light: number) =>
     `${wgslConsts({ SP_COVER_SIDE: COVER_SIDE })}
 const SP_COVER_MARGIN:f32=${wgslF32(COVER_MARGIN)};
 @group(0) @binding(${light}) var<storage,read> moverLightIn:array<u32>;
+fn spBoxReach(b:SpBox,P:vec3f)->f32{
+ let middle=(b.low+b.high)*0.5-P;
+ let radius=length(b.high-b.low)*0.5;
+ let away=length(middle);
+ if(away>radius){return asin(radius/away);}
+ var widest=1.0;
+ for(var k=0u;k<8u;k++){
+  let corner=vec3f(select(b.low.x,b.high.x,(k&1u)!=0u),select(b.low.y,b.high.y,(k&2u)!=0u),select(b.low.z,b.high.z,(k&4u)!=0u))-P;
+  widest=min(widest,dot(corner,middle)/max(length(corner)*away,1e-12));
+ }
+ return select(acos(widest),4.0,widest<=0.0);
+}
 fn spCoverCandidates(P:vec3f,t:vec2u,shift:vec3f)->u32{
  let centre=equalAreaDecode((vec2f(t)+vec2f(0.5))/f32(SP_GATHER));
  var widest=1.0;
@@ -45,9 +58,7 @@ fn spCoverCandidates(P:vec3f,t:vec2u,shift:vec3f)->u32{
   let box=spMoverBox(c,shift);
   if(spMoverInside(box,P)){continue;}
   let middle=(box.low+box.high)*0.5-P;
-  let radius=length(box.high-box.low)*0.5;
-  let away=length(middle);
-  if(away<=radius||acos(clamp(dot(middle,centre)/away,-1.0,1.0))<=asin(radius/away)+spread){mask|=1u<<c;}
+  if(acos(clamp(dot(middle,centre)/max(length(middle),1e-12),-1.0,1.0))<=spBoxReach(box,P)+spread){mask|=1u<<c;}
  }
  return mask;
 }
