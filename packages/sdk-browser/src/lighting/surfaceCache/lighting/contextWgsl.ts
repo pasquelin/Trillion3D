@@ -22,7 +22,7 @@ import { SPLICE_GROUPS_PER_PAGE } from './spliceWgsl.ts'
  *
  * - `contextClear` empties the header and the count that opens the shadow traces' buffer (`shadowTraceWgsl.ts`);
  * - `contextHistogram`, a thread a page, puts the page's tiles in the bucket its priority gives it, for each of the two
- *   updates, in one of the update's two queues (`CONTEXT_QUEUES`): the moved queue where the page's card moved since the page's
+ *   updates, in one of the update's two queues (`CONTEXT_LISTS`): the moved queue where the page's card moved since the page's
  *   last update of it (`listedAt`, the clock its card's record holds), the still queue otherwise — a world that never moved
  *   holds every page in its still queues, and lists what it listed before the queues were. The moved queue is served first, within
  *   half the update's budget or what the still pages leave of it where that is more, and the still queue takes the rest

@@ -32,14 +32,13 @@ import {
  * Words: the head — the clusters held, a bit each, then three spare —, then `MOVER_WORDS` a cluster: its cell's key, the low corner's
  * words, a spare, the high corner's words. The reader binds them as a uniform (`SpMovers`): two `vec4u` a cluster after the head.
  */
-export const MOVER_CLUSTERS = 32
+const MOVER_CLUSTERS = 32
 /** The side of the world's cells the movers are gathered by, in metres: the parts of one vehicle in one cluster, two vehicles a cell apart in two. */
-export const MOVER_CELL = 8
+const MOVER_CELL = 8
 const MOVERS_HEAD = 4,
   MOVER_WORDS = 8
-/** The words of the list, and its bytes. */
+/** The words of the list. */
 export const MOVERS_WORDS = MOVERS_HEAD + MOVER_CLUSTERS * MOVER_WORDS
-export const MOVERS_BYTES = MOVERS_WORDS * 4
 
 /** The listing's bindings, its one group: the list written, the scene trace's parameters and its table, which holds the culling's words. */
 export const MOVERS_BINDING = { movers: 0, params: 1, table: 2 } as const
