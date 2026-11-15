@@ -253,12 +253,9 @@ async function resurrected(device: GPUDevice, code: string, restarting: boolean)
 
 test('a disoccluded render texel restarts its own pixels and no other, on either grid', async () => {
   const shipped = taaResolveShader(false, 'rgba16float', { validity: 'rgba8unorm' })
-  const from = 'let word=textureLoad(reprojected,dilatedAt,0).r;'
+  const from = 'let word=sceneWordAt(dilatedAt);'
   assert.ok(shipped.includes(from), 'the update no longer reads the word at its texel')
-  const mutant = shipped.replace(
-    from,
-    'let word=textureLoad(reprojected,analysisCell(dilatedAt)*2,0).r;',
-  )
+  const mutant = shipped.replace(from, 'let word=sceneWordAt(analysisCell(dilatedAt)*2);')
   const quadWide = `let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;`
   assert.ok(shipped.includes(quadWide), 'the update no longer resurrects every texel of its quad')
   const perTexel = shipped.replace(
