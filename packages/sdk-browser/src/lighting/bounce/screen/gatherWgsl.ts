@@ -11,6 +11,7 @@ import {
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { BLUE_NOISE_HALF_PERIOD, blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { SP_TARGET_DITHER, spCoefficientTexel, spCommon, spParams } from './commonWgsl.ts'
+import { spLevelRecord } from './moverLevelWgsl.ts'
 import { spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
@@ -19,7 +20,7 @@ import {
 } from './screenProbeLayout.ts'
 
 /** The composite's bindings: the probes' records and pixels, the ray words, what the trace wrote, the
- *  gathered texels written and the share of each probe's rays that move. */
+ *  gathered texels written, the share of each probe's rays that move and this turn's records of the mover's level (`moverLevelWgsl.ts`). */
 export const COMPOSITE_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   ray: [5, 'uint'],
@@ -29,6 +30,7 @@ export const COMPOSITE_BINDINGS = bindingTable({
   moving: [9, 'buffer'],
   blue: [10, 'float'],
   ao: [11, { store: F.extraAo }],
+  levels: [12, 'buffer'],
 })
 
 /** The conversion's bindings: the probes' records, the gathered radiance, the irradiance written; with the extra ambient occlusion, the occlusion by
@@ -145,12 +147,14 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  * texel and the frame). A texel's share of moving light is its rays' moving weights, held to an unsigned normalised byte; a probe keeps beside it
  * (`probeMoving`) the mean of its texels' bytes, as a byte too. A probe on no lit surface holds zero light and the greatest distance. With the extra
  * ambient occlusion, a texel keeps beside them how near its nearest hit lies, as an eight-bit number (`spExtraAoStored`): the distance over the furthest that counts
- * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it and on a probe on no surface.
+ * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it and on a probe on no surface. A texel some ray of which met what
+ * moves keeps its code negative, which the temporal filter of the probes reads whole and measures the mover's level by; a probe that measures
+ * one (`spLevelMeasures`) writes its record, the nearest hit of its texels whose hit moves and the mean light of the others (`spLevelRecord`).
  */
 const spComposite = (extraAo: boolean) =>
   wgslBlock(
     `SP_COMPOSITE(${extraAo})`,
-    [SP_COMPOSITE_RAY, SP_QUANTIZE, SP_TARGET_DITHER],
+    [SP_COMPOSITE_RAY, SP_QUANTIZE, SP_TARGET_DITHER, spLevelRecord(C.levels)],
     `@group(0) @binding(${C.gather}) var gatherOut:texture_storage_2d<${F.gather},write>;
 ${extraAo ? `@group(0) @binding(${C.ao}) var aoOut:texture_storage_2d<${F.extraAo},write>;\n` : ''}@group(0) @binding(${C.moving}) var<storage,read_write> probeMoving:array<f32>;
 var<workgroup> movingBytes:atomic<u32>;
@@ -164,8 +168,11 @@ fn composite(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index)
   atomicStore(&accumulated[texelLane*${ACCUMULATED}u+${HIT_WORD}u],bitcast<u32>(SP_PROBE_MAX_HIT));
  }
  if(lane==0u){atomicStore(&movingBytes,0u);}
+ spLevelBegin(lane);
  workgroupBarrier();
- let valid=spProbeOrDead(atlas).depth>0.0;
+ let probe=spProbeOrDead(atlas);
+ let valid=probe.depth>0.0;
+ let measures=spLevelMeasures(probe,index);
  if(valid){spCompositeRay(atlas,index,t);}
  workgroupBarrier();
  for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){
@@ -177,14 +184,21 @@ ${extraAo ? '  var ao=1.0;\n' : ''}  if(valid){
    let light=vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*unscale;
    let e=spTargetDither(texel,0);
    let nearest=select(-1.0,bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u])),atomicLoad(&accumulated[base+3u])>0u);
-   out=vec4f(spQuantize(light,e),spHitCode(nearest));
 ${extraAo ? '   ao=select(1.0,pow(saturate(nearest/sp.screen.z),sp.screen.w),nearest>=0.0);\n' : ''}   let moving=round(saturate(f32(atomicLoad(&accumulated[base+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
+   out=vec4f(spQuantize(light,e),select(1.0,-1.0,moving>0.0)*spHitCode(nearest));
    atomicAdd(&movingBytes,u32(moving));
+   if(measures){
+    let sums=vec3u(atomicLoad(&accumulated[base]),atomicLoad(&accumulated[base+1u]),atomicLoad(&accumulated[base+2u]));
+    spLevelTexel(moving>0.0,nearest,sums,atomicLoad(&accumulated[base+3u])>0u);
+   }
   }
   textureStore(gatherOut,vec2i(texel),out);
 ${extraAo ? '  textureStore(aoOut,vec2i(texel),vec4f(spExtraAoStored(ao),0.0,0.0,0.0));\n' : ''} }
  workgroupBarrier();
- if(lane==0u){probeMoving[index]=select(0.0,select(round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0,1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);}
+ if(lane==0u){
+  probeMoving[index]=select(0.0,select(round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0,1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);
+  if(measures){spLevelWrite(index,probe);}
+ }
 }`,
   )
 
