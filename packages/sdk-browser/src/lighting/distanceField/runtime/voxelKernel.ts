@@ -10,7 +10,8 @@ import {
   DISTANCE_FIELD_KERNEL_WGSL,
   DISTANCE_FIELD_KERNEL_WORKGROUP,
 } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
-import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
+import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
+import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 
 /**
  * THE COMPILER'S DISTANCE-FIELD KERNEL ON THE PAGE'S DEVICE (`asset-compiler-rust/src/distance_field/gpu.rs`, whose batches this follows):
@@ -30,21 +31,28 @@ const VALUE_BYTES = 8
 /** The uniform a chunk's first invocation and count go through, padded to a `vec4`. */
 const PARAMS_BYTES = 16
 
-/** The pipelines made, one a device, compiled once. */
-const pipelines = new WeakMap<GPUDevice, Promise<GPUComputePipeline>>()
+const LABEL = 'distance field kernel'
 
+/** The kernel's pipeline on `device`, asked at once, its module's compilation checked beside it: an error carries the kernel's name
+ *  (`checkShaderModule`). */
 async function pipelineOf(device: GPUDevice) {
-  const module = await createCheckedShaderModule(
-    device,
-    DISTANCE_FIELD_KERNEL_WGSL,
-    'distance field kernel',
-  )
-  return device.createComputePipelineAsync({
-    label: 'distance field kernel',
+  const module = device.createShaderModule({ label: LABEL, code: DISTANCE_FIELD_KERNEL_WGSL })
+  const asked = device.createComputePipelineAsync({
+    label: LABEL,
     layout: 'auto',
     compute: { module, entryPoint: 'field' },
   })
+  const [pipeline] = await Promise.all([asked, checkShaderModule(module, LABEL)])
+  return pipeline
 }
+
+/** The kernel's pipeline, made once a device (`oncePerDevice`, a refused compile made again by the next asker): asked with what no
+ *  frame waits for where meshes made at run time get fields (`startVoxelKernel`), else by the first build. */
+const programOf = oncePerDevice(pipelineOf)
+
+/** The kernel's pipeline on `device` asked ahead, no frame waiting for it: the first build finds it made
+ *  (`../frame.ts` `startDistanceFieldPrograms`). */
+export const startVoxelKernel = (device: GPUDevice) => void programOf(device)
 
 /** When a chunk of a build goes and what it may take of the device: `turn` resolves once the page's next image is submitted — one
  *  waiter at a time, as builds go one at a time; it rejects with `signal`'s reason once that aborts —, and `shareMs` is the
@@ -108,9 +116,7 @@ export function createVoxelKernel(
       throw new VoxelKernelRefused(
         `a mesh's distance-field tree takes ${sceneBytes >> 20} MB, past one binding, ${device.limits.maxStorageBufferBindingSize >> 20} MB`,
       )
-    let pipeline = pipelines.get(device)
-    if (!pipeline) pipelines.set(device, (pipeline = pipelineOf(device)))
-    const program = await pipeline
+    const program = await programOf(device)
     const most = Math.min(
       job.count,
       DISTANCE_FIELD_KERNEL_BATCH,

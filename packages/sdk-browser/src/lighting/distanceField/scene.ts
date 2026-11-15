@@ -1,7 +1,7 @@
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { createGlobalField, type GlobalFieldFrame } from './globalField.ts'
-import { createGlobalPipelines } from './globalPipelines.ts'
+import { globalPipelinesOf } from './globalPipelines.ts'
 import { createMeshFieldScene, type MeshFieldFrame } from './meshFieldScene.ts'
 import type { RuntimeField } from './objectTracker.ts'
 import { createNoGlobalField, globalReadLayoutEntries } from './view.ts'
@@ -30,7 +30,8 @@ export function createDistanceFieldScene(
   fields: readonly MeshDistanceField[],
   runtime?: RuntimeField,
 ) {
-  const pipelines = createGlobalPipelines(device)
+  // The device's, made ahead where the session will need them (`startDistanceFieldPrograms`).
+  const pipelines = globalPipelinesOf(device)
   const meshes = createMeshFieldScene(device, fields, pipelines.layouts.scene, runtime)
   const field = createGlobalField(device, pipelines)
   const none = createNoGlobalField(device)
