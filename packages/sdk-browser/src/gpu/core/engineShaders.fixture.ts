@@ -7,7 +7,7 @@ import {
 } from '../../visibility/hardwareOcclusion/hardwareOcclusionWgsl.ts'
 import { PAGE_STATS_WGSL } from '../../lighting/distanceField/debug/pageStatsWgsl.ts'
 import { PRESENT_AT_SHADER } from './presentWgsl.ts'
-import { BENCHMARK_WGSL } from '../benchmark/benchmarkWgsl.ts'
+import { BENCHMARK_WGSL } from '../../modules/benchmark/gpu/kit.fixture.ts'
 import { transparentOcclusionShader } from './transparentOcclusionWgsl.ts'
 import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.fixture.ts'
@@ -133,7 +133,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   DEFORMATION_COMPUTE_WGSL,
   ANIMATION_BANK_WGSL,
   PRESENT_AT_SHADER,
-  // The hardware benchmark's programs (`../benchmark/gpuBenchmark.ts`).
+  // The hardware benchmark's programs (`../../modules/benchmark/gpu/gpuBenchmark.ts`).
   BENCHMARK_WGSL,
   TRANSPARENT_OCCLUSION: transparentOcclusionShader(),
   DAG_SELECTION_SHADER,
