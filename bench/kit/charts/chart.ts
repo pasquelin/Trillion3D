@@ -80,17 +80,22 @@ export interface Dressed {
 export type History = 'temporal' | 'bounce' | 'reflections' | 'shadowMaps'
 
 /** What carries the mover's signature, which its mark switches: its own colour — seen, bounced or
- *  reflected —, its shadow in the maps, its contact shadow. */
-export type Carrier = 'colour' | 'shadow' | 'contactShadow'
+ *  reflected —, its shadow in the maps, its contact shadow; or its presence in every pass that
+ *  lights the room — its shadows, its cards and fields, its reflections —, the carrier of a chart
+ *  of every pass at once. */
+export type Carrier = 'colour' | 'shadow' | 'contactShadow' | 'presence'
 
 /** What a chart a ghost proof holds isolates: the one history that can trail, what carries the
- *  mover's signature into it, and the switch of that signature. */
+ *  mover's signature into it, and the switch of that signature. A chart of every pass at once — a
+ *  street's case, where trails no chart of one pass shows can meet (`car.ts`) — isolates none:
+ *  every history its world keeps (`'every'`), its mover present in each. */
 export interface Isolation {
-  readonly history: History
+  readonly history: History | 'every'
   readonly carrier: Carrier
   /** Shows or hides the mover's signature and nothing else of it — its colour made a grey, which
-   *  carries no hue (`greyOf`), or its shadow not cast —, from the next frame. A proof's twin walks
-   *  the motion with it hidden and shows it at the stop (`tests/gpu/ghost/ghostPlay.ts`). */
+   *  carries no hue (`greyOf`), its shadow not cast, or the mover drawn but kept from every pass
+   *  that lights the room —, from the next frame. A proof's twin walks the motion with it hidden
+   *  and shows it at the stop (`tests/gpu/ghost/ghostPlay.ts`). */
   mark(shown: boolean): void
 }
 

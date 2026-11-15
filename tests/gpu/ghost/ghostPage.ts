@@ -14,7 +14,7 @@ import { coverOf } from './wake.ts'
 import { signatureShown } from './ghostReading.ts'
 import { dressedOf, freshImage, sequencesApart, type Size } from './ghostWorld.ts'
 import { play, type Worst } from './ghostPlay.ts'
-import { LAWS } from './ghostPasses.ts'
+import { lawOf } from './ghostPasses.ts'
 import { blackByPlace, blackPlaces } from './mirrorBlack.ts'
 import type { Sheets } from './ghostSheet.ts'
 
@@ -61,7 +61,7 @@ export async function run({
   const errors: string[] = []
   const dressed = await dressedOf(chart)
   const { history } = dressed.isolates
-  const law = LAWS[history]
+  const law = lawOf(history)
   const normal = dressed.motions[MOTIONS[0]]!
   const final = normal.at(normal.seconds)
   const screen = { ...size, fov: dressed.fov }
