@@ -26,6 +26,10 @@ class HeldContext {
   async close() {
     this.state = 'closed'
   }
+  /** Ends the decode under way. */ decoded: (() => void) | null = null
+  decodeAudioData() {
+    return new Promise<string>((resolve) => (this.decoded = () => resolve('samples')))
+  }
 }
 page.AudioContext = HeldContext
 
@@ -75,4 +79,18 @@ test('a close waits for the fades of what was stopped, and a hold taken meanwhil
   again.letGo(0.012)
   t.mock.timers.tick(13)
   assert.equal(context.state, 'closed')
+})
+
+test('a decode under way holds the context: a close that came due meanwhile waits for it', async (t) => {
+  const { decodeSound, heldPageContext } = await import('./pageAudioCode.ts')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const hold = heldPageContext()
+  const context = hold.context as unknown as HeldContext
+  const decoded = decodeSound(new ArrayBuffer(8))
+  hold.letGo(0.012)
+  t.mock.timers.tick(13)
+  assert.notEqual(context.state, 'closed', 'not under its decode')
+  context.decoded?.()
+  assert.equal(await decoded, 'samples')
+  assert.equal(context.state, 'closed', 'closed as the decode ended')
 })
