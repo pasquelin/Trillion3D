@@ -17,13 +17,15 @@
  * receiver's own light, first bounce only; the lead measures them in a browser. Light in the
  * engine's units at exposure 1; albedos linear: the reds and the blue 0.69 in their channel, the
  * green 0.53, the whites 0.85.
- * - room, a lamp of 24 cd 2.95 m up (2.8 under it): the red wall's lower half takes about 1.2. The
- *   tall block's face toward it, half a metre off, sees it fill ~70 % of its view and takes no
- *   direct light: red 0.69 × 1.2 × 0.7 ≈ 0.58 over ~0.25 of its own, red about three times its
- *   green — a plain red face; the short block's face toward the green wall about 2.8 times green.
- *   The floor 0.3 m off the red wall: ~35 % of its view, 0.29 over 1.7 direct, +17 % red. The back
- *   wall half a metre over the column's top, out of the lamp's cone: the top, lit ~4.7, fills
- *   ~10 % of its view, blue ≈ 0.32 over ~0.7 of its own, +45 % blue, following the column.
+ * - room, a lamp of 48 cd 2.95 m up, its light fading from its axis (5.6 under it) to none at its
+ *   cone's edge, a radian off, so no arc of it shows on a wall: the red wall's lower half takes
+ *   about 0.9. The tall block's face toward it, half a metre off, sees it fill ~70 % of its view
+ *   and takes no direct light: red 0.69 × 0.9 × 0.7 ≈ 0.43 over ~0.3 of its own, red about two and
+ *   a half times its green — a plain red face; the short block's face toward the green wall about
+ *   twice green. The floor 0.3 m off the red wall: ~35 % of its view, 0.22 over ~1 direct, +20 %
+ *   red. The back wall half a metre over the column's top, where the lamp gives little: the top,
+ *   lit ~5, fills ~10 % of its view, blue ≈ 0.35 over ~0.7 of its own, +50 % blue, following the
+ *   column.
  * - sunlit panel, the sun of 3 at 55° behind the wall: a panel's face toward the wall takes 1.6 and
  *   fills ~33 % of the wall's view across the 1.5 m gap. Opposite the red panel 0.69 × 1.6 × 0.33 ≈
  *   0.36 over ~0.7 of the wall's own sky and ground light, +50 % red; opposite the green one ≈
