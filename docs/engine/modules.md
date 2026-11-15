@@ -101,7 +101,9 @@ stop that follows with the world's modules is harmless. A headless world's physi
 session, its module on or off.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
-editor's export of a project that switched it off, a site that never turns it on.
+editor's export of a project that switched it off, a site whose every world leaves it off (a
+module on by default, the terrain or the particles, is off only where a word switches it off: a
+site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
