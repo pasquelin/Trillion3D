@@ -116,7 +116,8 @@ fn coverage_byte(s: u32, alpha: f32, composed: bool) -> u32 {
 // it, composed front to back — each layer's lobes added at the share of the light the layers
 // before it let through (`Layers`) — until an opaque surface or `LAYERS` layers, the last layer
 // met standing for what no layer covered where nothing opaque lies behind, then resolved into the
-// one opaque surface that sends back as much, at the front's specular (`resolved`, `../seen.rs`).
+// one opaque surface that sends back as much, its emission theirs, at the front's specular
+// (`resolved`, `../seen.rs`).
 fn seen_behind(front: Shade, origin: vec3f, ray: vec3f) -> Seen {
     var layers = laid_behind(no_layers(), front);
     var last = front;
@@ -152,6 +153,7 @@ fn tile(@builtin(global_invocation_id) id: vec3u) {
     // layer does not cover it all.
     var colour = own.colour;
     var rough_metal = own.rough_metal;
+    var emission = own.emission;
     var composed = false;
     if seen_through() && own.covers < 1.0 {
         across_a = tri.e0 * laid.steps.a.x + tri.e1 * laid.steps.a.y;
@@ -159,6 +161,7 @@ fn tile(@builtin(global_invocation_id) id: vec3u) {
         let seen = seen_behind(own, tri.a + tri.e0 * at.x + tri.e1 * at.y, -n);
         colour = seen.colour;
         rough_metal = seen.rough_metal;
+        emission = seen.emission;
         composed = true;
     }
     let alpha = coverage_byte(s, own.alpha, composed);
@@ -189,7 +192,7 @@ fn tile(@builtin(global_invocation_id) id: vec3u) {
         anisotropy_word = pack4xU8(vec4u(signed_byte(a.x), signed_byte(a.y), unit_byte(a.z),
             255u));
     }
-    let e = own.emission;
+    let e = emission;
     results[2u * i] = vec4u(base_word, normal_word, metal_rough_word, occlusion_word);
     results[2u * i + 1u] = vec4u(anisotropy_word, bitcast<u32>(e.x), bitcast<u32>(e.y),
         bitcast<u32>(e.z));
