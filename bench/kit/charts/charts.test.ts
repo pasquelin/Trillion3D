@@ -1,0 +1,132 @@
+// The charts' index (`index.ts`) as the site reads it: every id unique, kebab case and its module's
+// name, every proof on disk; no chart reaches past the engine's packages and the bench's kit — no
+// Node module, nothing of the bench's Dawn side —, so the site's page runs it as it is; every motion
+// a pure function of time, all of a chart's ending on one pose, which its proof's fresh worlds
+// take; and the page's controls play the chosen motion at the world's time, a headless world's
+// ticks standing for its frames.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { candidates, importFacts } from '../../../scripts/check/import-facts.ts'
+import { headless } from '../../../packages/sdk-browser/src/api/headlessFamily.ts'
+import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
+import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
+import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
+import { controls, pressControl } from '../controls.ts'
+import { CHARTS } from './index.ts'
+import type { Chart, ChartEngine } from './chart.ts'
+
+const FOLDER = 'bench/kit/charts'
+/** Where a chart's imports may lead: the engine's packages, the bench's kit. */
+const ALLOWED = ['packages/', 'bench/kit/']
+const ENGINE: ChartEngine = { geometry, light, material, math, object }
+/** The step a headless world ticks by, ms: 12 images a second. */
+const STEP_MS = 1000 / 12
+
+/** A headless world dressed by `chart` (`Dressed`), let go after the test. */
+async function dressed(t: TestContext, chart: Chart) {
+  const world = (await headless()).createWorld(null, {
+    fixedTimeStep: STEP_MS,
+    interactive: false,
+  })
+  t.after(() => world.dispose())
+  return { world, dressed: chart.dress(world, ENGINE) }
+}
+
+/** The imports of `entry` and of the kit's modules it reaches, each refused where it leads out of
+ *  `ALLOWED` or names no module of the repository (a Node module, a package by name): the
+ *  importer and the specifier. A module of the packages is the engine's, not walked. */
+function importsOutside(entry: string) {
+  const seen = new Set<string>(),
+    refused: string[] = []
+  const visit = (file: string) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    const facts = importFacts(file, readFileSync(join(REPOSITORY_ROOT, file), 'utf8'))
+    const specifiers = [
+      ...facts.imports.map(({ specifier }) => specifier),
+      ...facts.reExports.map(({ specifier }) => specifier),
+      ...facts.stars,
+    ]
+    for (const specifier of specifiers) {
+      const target = candidates(file, specifier).find((path) =>
+        existsSync(join(REPOSITORY_ROOT, path)),
+      )
+      if (!target || !ALLOWED.some((folder) => target.startsWith(folder)))
+        refused.push(`${file} → ${specifier}`)
+      else if (target.startsWith('bench/kit/')) visit(target)
+    }
+  }
+  visit(entry)
+  return refused
+}
+
+test('every chart has a unique kebab id, its module of that name, and its proof on disk', () => {
+  const ids = CHARTS.map(({ id }) => id)
+  assert.deepEqual([...new Set(ids)], ids, 'the ids are unique')
+  for (const { id, proof } of CHARTS) {
+    assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${id} is kebab case`)
+    assert.ok(existsSync(join(REPOSITORY_ROOT, FOLDER, `${id}.ts`)), `${id}.ts holds the chart`)
+    assert.ok(proof.endsWith('.gpu.ts'), `${id}: ${proof} is a GPU proof`)
+    assert.ok(existsSync(join(REPOSITORY_ROOT, proof)), `${id}: ${proof} is on disk`)
+  }
+})
+
+// Mutant: a chart importing `node:fs`, or a module of `bench/dawn/`, is refused by name.
+test('a chart imports nothing but the engine’s packages and the bench’s kit', () => {
+  assert.deepEqual(importsOutside(`${FOLDER}/index.ts`), [])
+  for (const { id } of CHARTS) assert.deepEqual(importsOutside(`${FOLDER}/${id}.ts`), [], id)
+})
+
+test('every motion is a pure function of time, and a chart’s motions all end on one pose', async (t) => {
+  for (const chart of CHARTS) {
+    const { motions } = (await dressed(t, chart)).dressed
+    const ends = Object.entries(motions).map(([name, motion]) => {
+      assert.ok(motion.seconds > 0, `${chart.id} ${name} lasts`)
+      for (const share of [0, 0.25, 0.5, 0.999, 1])
+        assert.deepEqual(
+          motion.at(share * motion.seconds),
+          motion.at(share * motion.seconds),
+          `${chart.id} ${name}: one pose at ${share}`,
+        )
+      assert.notDeepEqual(motion.at(0), motion.at(motion.seconds), `${chart.id} ${name} moves`)
+      assert.deepEqual(motion.at(motion.seconds + 1), motion.at(motion.seconds), 'still past it')
+      return motion.at(motion.seconds)
+    })
+    for (const end of ends) assert.deepEqual(end, ends[0], `${chart.id}: one final pose`)
+  }
+})
+
+// Mutant: the player placing the pose of the motion's start whatever the time, red on the place.
+test('the page’s controls play the chosen motion at the world’s time, and the pause stands it', async (t) => {
+  const page = globalThis as { benchControls?: unknown }
+  const kept = page.benchControls
+  delete page.benchControls
+  t.after(() => (page.benchControls = kept))
+  for (const chart of CHARTS) {
+    const { world, dressed: chartWorld } = await dressed(t, chart)
+    controls(chart.controls ?? {}, chartWorld.onChange)
+    pressControl('motion', 'both')
+    pressControl('cadence', '12')
+    assert.equal(world.maxFrameRate, 12, `${chart.id}: the cadence caps the frames`)
+    // The first tick lives no time: the motion starts at it, then lives a step a tick.
+    const ticks = 7
+    for (let tick = 0; tick < ticks; tick++) world.render()
+    const pose = chartWorld.motions.both!.at(((ticks - 1) * STEP_MS) / 1000)
+    const eye = world.camera.position
+    // The world's time is its steps', to the rounding of their sum.
+    const at = (what: string) =>
+      assert.ok(
+        Math.hypot(eye.x - pose.eye[0], eye.y - pose.eye[1], eye.z - pose.eye[2]) < 1e-9,
+        `${chart.id}: ${what}, ${[eye.x, eye.y, eye.z]} for ${pose.eye}`,
+      )
+    at('the eye of its time')
+    pressControl('pause', true)
+    world.render()
+    at('paused, it stands')
+  }
+})
