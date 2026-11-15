@@ -36,7 +36,7 @@ function overTarget(
   const at = materialsAt(rt, device, location)
   if (!at || !rt.gpu.hdrView || !rt.gpu.depthView) return 0
   const call = callOf(rt, encoder, location, at.materials, target, HDR_FORMAT, size, extent)
-  const output = at.effects.materials.apply(call, at.all)
+  const output = at.posts.apply(call, at.all)
   if (output === target) return 0
   if (!copyBack(device, encoder, output, into, HDR_FORMAT, size)) {
     rt.gpu.effectsRevision = COMPILING

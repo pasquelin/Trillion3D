@@ -2,7 +2,8 @@
 // draws its chain as it always did; switched off, or a part off, a pass of those kinds is a
 // declaration the frame passes by — no pass, no target, no program, its code never asked —, kept in
 // the chain in its place; its stop gives back what the GPU holds of those kinds, its start draws
-// the same passes again. The effects' code is asked only when a pass of the chain can draw.
+// the same passes again. The effects' code is asked only when a pass of the chain can draw, and
+// the post-process materials the chain holds draw without it.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { EFFECTS_MODULE } from '../../../../sdk-core/src/modules/effects/descriptor.ts'
@@ -11,11 +12,15 @@ import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import type { EffectChain, EffectKind } from '../../../../sdk-core/src/world/effect/chain.ts'
 import type { MotionBlur } from '../../../../sdk-core/src/world/effect/motionBlur.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createWorldSettings } from '../../session/world/settings.ts'
 import { frameFamilies } from '../../session/frameFamilies.ts'
+import { families } from '../../session/host/families.ts'
+import { materialsAt } from '../../frame/render/encodeBlendables.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createEffectsGate, type EffectsGate } from './world/gate.ts'
 import { createEffectsLife } from './world/effectsLife.ts'
 import { createKindSettings } from './kindSettings.ts'
@@ -184,4 +189,15 @@ test('a kind let go while its programs are on their way holds nothing once they 
   effects.release(['bloom'])
   await arriving
   assert.deepEqual([effects.drawsKind('bloom'), effects.bytes, effects.loading], [false, 0, false])
+})
+
+test('the post-process materials draw without the effects code', (t) => {
+  const asked = t.mock.method(families.effects, 'get', () => undefined)
+  const chain = createWorldEffects()
+  chain.blendables.add(material.postProcess({ blendableLocation: 'sceneColorBeforeBloom' }))
+  const rt = { context: { effects: chain }, gpu: {} } as unknown as WebgpuPagesRuntime
+  const at = materialsAt(rt, fakeDevice().device, 'sceneColorBeforeBloom')
+  assert.equal(at?.materials.length, 1)
+  assert.ok(at?.posts, "the view's materials, made at once")
+  assert.equal(asked.mock.callCount(), 0, 'the effects code never asked')
 })
