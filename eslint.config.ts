@@ -1,6 +1,7 @@
 import { localFileGlobs } from './scripts/git/repository-files.ts'
 import { MATHS_FORMS, MATHS_HOME, MATHS_ORACLES } from './scripts/lint/lint-maths.ts'
 import { UNBOUNDED_SPREADS } from './scripts/lint/lint-spread.ts'
+import { CAPPED_BUFFERS } from './scripts/lint/lint-buffers.ts'
 import { INDEX_READERS, RAW_INDEX } from './scripts/lint/lint-corners.ts'
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
@@ -21,11 +22,12 @@ export default tseslint.config(
   },
   js.configs.recommended,
   {
-    // A list spread into a call of any number of arguments (`scripts/lint/lint-spread.ts`), refused
-    // in every file. A later block that sets `no-restricted-syntax` for its own files replaces these
-    // entries there, so it lists them too.
+    // A list spread into a call of any number of arguments (`scripts/lint/lint-spread.ts`) and a
+    // buffer capped by `maxByteLength` (`scripts/lint/lint-buffers.ts`), refused in every file. A
+    // later block that sets `no-restricted-syntax` for its own files replaces these entries there,
+    // so it lists them too.
     files: ['**/*.{ts,mts}'],
-    rules: { 'no-restricted-syntax': ['error', ...UNBOUNDED_SPREADS] },
+    rules: { 'no-restricted-syntax': ['error', ...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS] },
   },
   {
     // The inline forms of a formula `packages/math` holds (`scripts/lint/lint-maths.ts`), refused outside
@@ -33,7 +35,9 @@ export default tseslint.config(
     // replaces these entries there, so it lists them too.
     files: ['**/*.{ts,mts}'],
     ignores: [MATHS_HOME, ...MATHS_ORACLES],
-    rules: { 'no-restricted-syntax': ['error', ...MATHS_FORMS, ...UNBOUNDED_SPREADS] },
+    rules: {
+      'no-restricted-syntax': ['error', ...MATHS_FORMS, ...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS],
+    },
   },
   {
     // A geometry's index read raw outside the gate (`scripts/lint/lint-corners.ts`), refused in the
@@ -42,7 +46,13 @@ export default tseslint.config(
     files: ['packages/*/src/**/*.{ts,mts}'],
     ignores: [MATHS_HOME, ...MATHS_ORACLES, ...INDEX_READERS],
     rules: {
-      'no-restricted-syntax': ['error', ...RAW_INDEX, ...MATHS_FORMS, ...UNBOUNDED_SPREADS],
+      'no-restricted-syntax': [
+        'error',
+        ...RAW_INDEX,
+        ...MATHS_FORMS,
+        ...UNBOUNDED_SPREADS,
+        ...CAPPED_BUFFERS,
+      ],
     },
   },
   ...tseslint.configs.recommended,
@@ -86,6 +96,7 @@ export default tseslint.config(
         ...RAW_INDEX,
         ...MATHS_FORMS,
         ...UNBOUNDED_SPREADS,
+        ...CAPPED_BUFFERS,
       ],
     },
   },
