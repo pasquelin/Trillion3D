@@ -199,7 +199,8 @@ export function readSitePlayOptions(argv: string[], context: OptionContext): Sit
       '--page <example> is required (long-district, ragdoll-wall-slide, …), or --chart <id>',
     )
   // A chart's page is built over the runtime the play builds: this checkout's engine by default,
-  // never the site's built tree, which holds no chart.
+  // never the site's built tree, whose debug page (`debug/chart.html`) draws the charts of the
+  // site's own bundle, where the play draws the chosen engine's (`chartPage.ts`).
   const asked = flags.get('engine')
   const engine =
     chart && asked === undefined
