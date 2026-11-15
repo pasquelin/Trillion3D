@@ -32,22 +32,20 @@ import { bounceViewOf, directLightResources, readsAsIs } from '../prepare/contra
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { SHADING } from '../../materials/surface/pixelModel.ts'
 import {
-  encodeSubsurfaceScattering,
-  subsurfaceSwitches,
+  followSubsurfaceSettings,
   subsurfaceTransmittanceDistance,
-} from '../../modules/subsurface/frame.ts'
+} from '../../lighting/subsurfaceProfile/viewProfiles.ts'
 import { encodeAfterWater, encodeSkyAndClouds } from './encodeClouds.ts'
 import { encodeSkyPass } from './encodeSkyPass.ts'
 import { encodeLightShaftBloom } from '../../modules/sky/lightShafts/frame.ts'
 import { encodePreLight } from './preLight.ts'
-import { encodePoint, slotsReplaceLighting } from '../slots/run.ts'
+import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts'
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { encodeTranslucencyVolume } from '../../lighting/translucency/frame.ts'
 import { encodeHairStrands } from '../../hair/frame.ts'
 import { encodeHairLighting } from '../../hair/lighting.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeHairDebug } from '../../hair/debugView.ts'
-import { encodeSubsurfaceDebug } from '../../modules/subsurface/visualize.ts'
 import { encodeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
 import { encodeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
 import { encodeShadowCasterBounds } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
@@ -247,7 +245,7 @@ function lightSurfaces(
   deferred.setLightView(
     bounceViewOf(rt, resources) ? BOUNCE_LIGHT_VIEW : lightViewCode(run.diagnostic),
   )
-  deferred.setModelSwitches(run.shading[SHADING.switches] | subsurfaceSwitches(rt))
+  deferred.setModelSwitches(run.shading[SHADING.switches] | slotSwitches(rt))
   deferred.setSubsurfaceDistance(subsurfaceTransmittanceDistance(rt))
   deferred.update(inverseViewProj, cameraWorldArray, width, height, clear, raw, direct)
   // The sampled lighting's samples and their screen traces, after the reflection view is staged (`encodePreLight`) and before the lit passes.
@@ -334,7 +332,8 @@ function encodeOverImage(
   encodeHairDebug(rt, device, encoder, cam)
   // The sampled lighting's debug views, over the image too.
   encodeSampledDebug(rt, device, encoder, cam)
-  encodeSubsurfaceDebug(rt, device, encoder, cam)
+  // The pass slots' views over the image: the subsurface scattering's debug views.
+  encodePoint(rt, 'overImage', device, encoder, cam)
   // The virtual shadow maps' shadow caster boxes, over the image when asked.
   encodeShadowCasterBounds(rt, device, encoder, cam)
   encodeClipmapVirtualSpace(rt, device, encoder)
@@ -452,8 +451,9 @@ function encodeToneAndHair(
 }
 
 /** The translucency lighting volume, built over the same shadow maps once the surfaces are lit (the
- *  blends lit from it read it), then the diffuse light of the subsurface-profile pixels scattered
- *  over the lit image, before the sky, the fog and the transparents. */
+ *  blends lit from it read it), then the passes of the pass slots' `beforeSky` point — the diffuse
+ *  light of the subsurface-profile pixels scattered over the lit image —, before the sky, the fog
+ *  and the transparents. */
 function encodeVolumeAndScattering(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -462,7 +462,10 @@ function encodeVolumeAndScattering(
 ) {
   encodeTranslucencyVolume(rt, device, volumeRun.begin(encoder), cam)
   volumeRun.end()
-  encodeSubsurfaceScattering(rt, encoder, cam)
+  // The view's subsurface settings read where the passes read them, their code arrived or not: the
+  // lighting reads them too.
+  followSubsurfaceSettings(rt)
+  encodePoint(rt, 'beforeSky', device, encoder, cam)
 }
 
 /** What the lights of the image are prepared with, before the surfaces are lit: the tone table and

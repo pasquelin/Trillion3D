@@ -71,7 +71,7 @@ test('the frame builds the translucency lighting volume once the surfaces are li
   const step = frame.slice(frame.indexOf('function encodeVolumeAndScattering'))
   const built = [
     'encodeTranslucencyVolume(rt, device, volumeRun.begin(encoder), cam)',
-    'encodeSubsurfaceScattering(rt, encoder, cam)',
+    "encodePoint(rt, 'beforeSky', device, encoder, cam)",
   ].map((call) => step.indexOf(call))
   assert.ok(
     built.every((at) => at >= 0) && built[0] < built[1],

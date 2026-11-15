@@ -1,9 +1,7 @@
-import {
-  PROFILE_TABLE_WIDTH,
-  buildProfileTable,
-} from '../../../../sdk-core/src/lighting/subsurfaceProfile/table.ts'
+import { PROFILE_TABLE_WIDTH } from '../../../../sdk-core/src/lighting/subsurfaceProfile/table.ts'
 import type { SubsurfaceProfile } from '../../../../sdk-core/src/lighting/subsurfaceProfile/profile.ts'
 import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { profileHalves } from '../../lighting/subsurfaceProfile/litRows.ts'
 import { SSS_COLOUR_FORMAT } from './layout.ts'
 
 /** The profile table on the GPU: a row a profile, the default skin's first, each value a half float of its sixteen-bit code over 65535
@@ -16,25 +14,6 @@ export interface ProfileTable {
   /** The channel that steers the sampled scattering it was made for (`buildProfileTable`). */
   readonly samplingChannel: number
   destroy(): void
-}
-
-const halvesMade = new WeakMap<
-  readonly SubsurfaceProfile[],
-  { revision: number; samplingChannel: number; halves: Uint16Array }
->()
-
-/** The table of `profiles` as its half floats (`buildProfileTable`), made once for a revision of them and a sampling channel: what the GPU table is made from
- *  and the lights' rows (`litRows.ts`). */
-export function profileHalves(
-  profiles: readonly SubsurfaceProfile[],
-  revision: number,
-  samplingChannel: number,
-) {
-  const made = halvesMade.get(profiles)
-  if (made?.revision === revision && made.samplingChannel === samplingChannel) return made.halves
-  const halves = buildProfileTable(profiles, samplingChannel)
-  halvesMade.set(profiles, { revision, samplingChannel, halves })
-  return halves
 }
 
 /** The table of `profiles` (at most 255), made on `device`. */
