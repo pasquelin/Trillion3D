@@ -2,7 +2,7 @@
 // uncaught error is, the browser refusing an allocation by the engine's name for it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { reportUncaught } from './thrown.ts'
 import { reportsIn } from './thrown.fixture.ts'
 
