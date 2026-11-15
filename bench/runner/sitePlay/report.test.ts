@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/drawnQuality.ts'
+import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { benchEnvironment } from './quality.ts'
 import { writeReport } from './report.ts'
 

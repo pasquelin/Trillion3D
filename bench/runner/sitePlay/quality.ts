@@ -5,7 +5,7 @@
 // median nor their spread as noise. The levels a play ran at are written as the Node bench's
 // environment (`BENCH_QUALITY`, `BENCH_QUALITY_GROUPS`: `bench/dawn/runs/benchQuality.ts`), a line
 // to paste.
-import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/drawnQuality.ts'
+import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { QUALITY_PRESETS } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import { countBy, entryOf } from '../../../packages/math/src/sequence/counts.ts'
 
