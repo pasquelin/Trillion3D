@@ -11,7 +11,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
-import type { UnsettledReason } from '../../diagnostic/why/names.ts'
+import type { EveryImageTerm, UnsettledReason } from '../../diagnostic/why/names.ts'
 import { frameRecord } from '../frameRecord.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { PASS_SLOTS } from './table.ts'
@@ -139,6 +139,28 @@ export function slotsSettling(rt: WebgpuPagesRuntime, bits: Record<UnsettledReas
   for (const slot of PASS_SLOTS)
     if (slot.settles && slotCode(slot)?.settling?.(rt)) mask |= bits[slot.settles]
   return mask
+}
+
+/** Whether a row whose code arrived stands in for the lit image of the image being encoded
+ *  (`PassSlotCode.replacesLighting`), read once its `litImage` point passed: the lighting is then
+ *  set up and not drawn. */
+export function slotsReplaceLighting(rt: WebgpuPagesRuntime) {
+  for (const slot of PASS_SLOTS) if (slotCode(slot)?.replacesLighting?.(rt)) return true
+  return false
+}
+
+/** Whether the row answering to the term `term` draws a quiet view again (`PassSlot.term`): its
+ *  code's answer (`PassSlotCode.drawsAgain`), none while its code is absent — it holds no run. */
+export function slotDrawsAgain(rt: WebgpuPagesRuntime, term: EveryImageTerm) {
+  for (const slot of PASS_SLOTS)
+    if (slot.term === term) return slotCode(slot)?.drawsAgain?.(rt) ?? false
+  return false
+}
+
+/** What each arrived code keeps on `device` for the classes a census let go, pruned
+ *  (`PassSlotCode.prune`), beside the classes' own prune (`../loop/framePipelines.ts`). */
+export function pruneSlots(device: GPUDevice) {
+  for (const slot of PASS_SLOTS) slotCode(slot)?.prune?.(device)
 }
 
 /** The metric `key` of the row that publishes it: its code's reading where the code holds one;

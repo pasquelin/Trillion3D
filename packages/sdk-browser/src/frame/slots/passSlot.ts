@@ -6,13 +6,16 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { PublishedMetrics } from '../io/metrics.ts'
-import type { UnsettledReason } from '../../diagnostic/why/names.ts'
+import type { EveryImageTerm, UnsettledReason } from '../../diagnostic/why/names.ts'
 import type { FamilyName, families } from '../../session/host/families.ts'
 
 /** The places of an image a module's passes are encoded at, each one `encodePoint` call named by
  *  where it stands in the frame, never by a module; a point is declared with the first row encoded
- *  there. `occlusion`: after the reflections, before the lighting (`../render/preLight.ts`). */
-export type PassPoint = 'occlusion'
+ *  there. `occlusion`: after the reflections, before the lighting (`../render/preLight.ts`);
+ *  `litImage`: the lighting set up, before the lit image is drawn — a row may stand in for it
+ *  (`PassSlotCode.replacesLighting`) —; `overLitImage`: over the lit surfaces and their decals'
+ *  emission, before the sky lit by rays (`../render/surfaceLighting.ts`). */
+export type PassPoint = 'occlusion' | 'litImage' | 'overLitImage'
 
 /** What a point hands the passes encoded at it: one record, refilled at each call. */
 export interface PassFrame {
@@ -36,6 +39,17 @@ export interface PassSlotCode {
   metrics?(rt: WebgpuPagesRuntime): PublishedMetrics[SlotMetricKey]
   /** Whether its history still converges (`PassSlot.settles`). */
   settling?(rt: WebgpuPagesRuntime): boolean
+  /** Whether the image it prepared at its `litImage` point stands in for the lit image
+   *  (`slotsReplaceLighting`): the lighting is set up all the same, and not drawn. */
+  replacesLighting?(rt: WebgpuPagesRuntime): boolean
+  /** Whether a quiet view is drawn again for it (`PassSlot.term`, `slotDrawsAgain`). */
+  drawsAgain?(rt: WebgpuPagesRuntime): boolean
+  /** Lets go of what it keeps on `device` for the classes a census let go (`pruneSlots`). */
+  prune?(device: GPUDevice): void
+  /** Its module stopped (`releasePassSlot`): all it holds of the session `rt`, every view's, given
+   *  back, a GPU resource an image still being encoded may name retired with that image. Whether
+   *  it held any. */
+  release?(rt: WebgpuPagesRuntime): boolean
 }
 
 /** The lit program's resources a row may fill: those the lighting binds a stand-in in place of
@@ -45,7 +59,7 @@ type SlotResource = {
 }[keyof DirectLightResources]
 
 /** The families whose module exports a `passSlot`. */
-type PassSlotFamily = {
+export type PassSlotFamily = {
   [K in FamilyName]: Awaited<ReturnType<(typeof families)[K]['load']>> extends {
     passSlot: PassSlotCode
   }
@@ -69,6 +83,9 @@ export interface PassSlot {
   readonly settles?: UnsettledReason
   /** The metric it publishes, as its code reads it once it arrived. */
   readonly metric?: SlotMetricKey
+  /** The term of a quiet view drawn again its code answers (`PassSlotCode.drawsAgain`): none
+   *  while its code is absent, which holds no run. */
+  readonly term?: EveryImageTerm
   /** What its metric reads while its code is absent: the code's own reading of a view that draws
    *  none, read from the settings and the frame's facts, allocation-free. */
   idleMetric?(rt: WebgpuPagesRuntime): PublishedMetrics[SlotMetricKey]

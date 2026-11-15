@@ -40,13 +40,12 @@ import { askDecalPrograms } from '../../decals/decalFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
-import { pruneHitShades } from '../../modules/pathTracing/shadeHitPipelines.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
 import { startOnePassVariants } from '../../lighting/shadows/vsm/frame/onePassAhead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { askPassSlots } from '../slots/run.ts'
+import { askPassSlots, pruneSlots } from '../slots/run.ts'
 
 /** The class set each census last asked its classes of. */
 const asked = new WeakMap<ShadeCensus, ShadeClasses>()
@@ -99,13 +98,14 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
 }
 
-/** The classes let go since `classes` was last pruned (`classLetGo`) leave its sets and those of the
- *  path tracer's shade on `device` (`pruneHitShades`), whichever session's census let them go: the
+/** The classes let go since `classes` was last pruned (`classLetGo`) leave its sets and those the
+ *  pass slots' arrived codes keep on `device` (`pruneSlots`: the path tracer's shade), whichever
+ *  session's census let them go: the
  *  last set that held one drops its pipelines, which the device keeps a while. Each is read once a
  *  census was taken since its last prune (`censusGate`), nothing walked meanwhile. */
 function pruneLetGo(device: GPUDevice, classes: ShadeClasses) {
   classes.prune()
-  pruneHitShades(device)
+  pruneSlots(device)
 }
 
 /** Whether every class of the census, and every displaced class of the scene, is compiled in the set
