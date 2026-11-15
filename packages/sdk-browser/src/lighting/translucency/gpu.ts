@@ -26,7 +26,7 @@ import {
 import { FILTER_BINDING } from './filterWgsl.ts'
 import { INJECT_BINDING } from './injectWgsl.ts'
 import { FOG_BINDING } from '../fog/bindings.ts'
-import type { SampledVolumeBinding } from '../../modules/sampledLights/volume.ts'
+import type { SampledVolumeBinding } from '../../modules/sampledLights/engine.ts'
 import { ARGS_BINDING, CLEAR_BINDING, DILATE_BINDING, GATHER_BINDING } from './markWgsl.ts'
 import {
   TRANSLUCENCY_CASCADES,

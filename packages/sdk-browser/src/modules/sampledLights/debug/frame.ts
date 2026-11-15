@@ -1,7 +1,7 @@
 /**
  * THE SAMPLED LIGHTING'S DEBUG VIEWS over the display image, drawn after the image is composed: the numbered views of the denoiser (`modes.ts`, `visualizeWgsl.ts`) in one screen pass
  * a tile with their label, the tiles of the classification (`tileOverlay.ts`), the count of rays each trace method got and the light complexity view (`complexity/view.ts`). Text goes through the lines the hair strands' views draw
- * (`../../../hair/debugLines.ts`). Nothing, and every pass given back, while none is asked.
+ * (`../../../diagnostic/see/debugLines.ts`). Nothing, and every pass given back, while none is asked.
  */
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -15,8 +15,8 @@ import {
   screenPassPipeline,
 } from '../../../diagnostic/see/screenPass.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
-import { DEBUG_COLORS } from '../../../hair/debugLines.ts'
-import { followSampledLights } from '../frame.ts'
+import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
+import { followSampledLights } from '../sampledRead.ts'
 import { SAMPLED_TILE_MODES } from '../../../lighting/lightSampling/parameters.ts'
 import {
   complexityTargetOf,
@@ -26,7 +26,8 @@ import {
   visualizeViewOf,
   isOverview,
 } from './modes.ts'
-import { castersTraced, encodeCasters, releaseCasters } from './casters/casters.ts'
+import { encodeCasters, releaseCasters } from './casters/casters.ts'
+import { castersTraced } from './casters/castersGate.ts'
 import { complexitySubmitted, disposeComplexity, drawComplexity } from './complexity/view.ts'
 import { debugPixelsOf, releaseDebugPixels, sampledOfFrame } from './state.ts'
 import { createTileOverlay, tileClassificationOf, writeTileTable } from './tileOverlay.ts'

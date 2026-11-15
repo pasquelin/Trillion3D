@@ -1,5 +1,5 @@
 /**
- * THE SHADOW CASTER VIEWS' RAYS OF A RUNTIME (`castersWgsl.ts`): whether the image casts them, and the pass that does, over the scene trace the lighting made for the image (`SceneRays`).
+ * THE SHADOW CASTER VIEWS' RAYS OF A RUNTIME (`castersWgsl.ts`): the pass that casts them where the image does (`castersGate.ts`, read while this code may be absent), over the scene trace the lighting made for the image (`SceneRays`).
  * The hits stay in a texture the size of the draw until the next image; the views paint them (`../visualizeWgsl.ts`). Nothing and no texture while the views are not asked or the scene cannot be traced.
  */
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
@@ -13,14 +13,14 @@ import { isPending, isReady } from '../../../../lighting/rays/sceneTrace/sceneMa
 import type { SceneMaskPrograms } from '../../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneTraceGroupBinder } from '../../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { sceneRaysOf } from '../../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import { followSampledLights, hairVoxelsOf } from '../../frame.ts'
+import { hairVoxelsOf } from '../../frame.ts'
+import { followSampledLights } from '../../sampledRead.ts'
 import { HAIR_SURFACE_OCCLUSION } from '../../hairSurfaceTraceWgsl.ts'
 import { noiseFrame } from '../../../../frame/render/noiseFrame.ts'
 import { HAIR_TRAVERSAL_MAX_DISTANCE } from '../../../../hair/voxelTraversalWgsl.ts'
 import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
 import { skyLightReadBindEntries } from '../../../sky/skyLight/read.ts'
 import { visualizeTonemapBindings } from '../../../../lighting/surfaceCache/sceneDebug/visualizeTonemap.ts'
-import { visualizeViewOf, VISUALIZE } from '../modes.ts'
 import {
   CASTER_HITS_FORMAT,
   CASTER_RAY,
@@ -46,25 +46,6 @@ import { appendAll } from '../../../../../../math/src/sequence/lists.ts'
 
 /** The longest a ray goes, in metres. */
 const REACH = 10485.76
-
-/** @internal Whether the numbered view `view` is one the rays paint: the shadow casters, their quality and the overview that holds both. */
-export const castersView = (view: number) =>
-  view === VISUALIZE.overview ||
-  view === VISUALIZE.shadowCasters ||
-  view === VISUALIZE.shadowCasterQuality
-
-/**
- * Whether this image wants the rays: the main view draws a caster view and the settings let the rays through the scene's triangles. The lighting then makes the scene trace for the image
- * (`LightingInputs.probes`), whatever else is traced.
- */
-export function castersTraced(rt: WebgpuPagesRuntime) {
-  if (rt.views.active !== rt.views.main) return false
-  const values = followSampledLights(rt)
-  return (
-    values.sampledLightsHardwareRayTracing &&
-    castersView(visualizeViewOf(values, rt.run.diagnostic))
-  )
-}
 
 /** What the rays are made of on a device: the layouts, the stage of each set of graph masks (started once, off the frame) and the scene trace's binder. */
 const kitOf = oncePerDevice((device: GPUDevice) => {

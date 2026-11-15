@@ -19,7 +19,8 @@ import { ambientCubemapReady } from '../deferred/ambientCubemapFrame.ts'
 import { lightFunctionResources } from '../lightFunction/frame.ts'
 import { vsmConsumerResources, vsmOrStandIns } from '../shadows/vsm/frame/vsmConsumers.ts'
 import type { CascadeView } from './bounds.ts'
-import { sampleTranslucencyCells, sampledVolumeFog } from '../../modules/sampledLights/volumeFrame.ts'
+import { sampleTranslucencyCells } from '../../modules/sampledLights/volumeFrame.ts'
+import { sampledVolumeFog } from '../../modules/sampledLights/engine.ts'
 import {
   createTranslucencyVolumeGpu,
   type TranslucencyInputs,

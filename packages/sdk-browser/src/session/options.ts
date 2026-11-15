@@ -17,6 +17,7 @@ import type { PathTracingGate } from '../modules/pathTracing/world/engine.ts'
 import type { VolumesGate } from '../modules/volumes/world/engine.ts'
 import type { DecalsGate } from '../modules/decals/world/engine.ts'
 import type { SubsurfaceGate } from '../modules/subsurface/world/engine.ts'
+import type { SampledLightsGate } from '../modules/sampledLights/world/engine.ts'
 import type { GuideSet } from '../modules/guides/engine.ts'
 
 /** A named view of a scene a page can jump to. */
@@ -181,6 +182,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** The subsurface module's word on the world's images (`SubsurfaceGate`), read live by the frame
    *  and by the code it asks: absent, they scatter (a measurement's session). */
   subsurfaceGate?: SubsurfaceGate
+  /** The sampled lights module's word on the world's images (`SampledLightsGate`), read live by the
+   *  frame and by the code it asks: absent, the session's own `sampledLights` setting says (a
+   *  measurement's session). */
+  sampledLightsGate?: SampledLightsGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */
