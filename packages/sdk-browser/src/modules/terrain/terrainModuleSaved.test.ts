@@ -230,8 +230,9 @@ test('a terrain declared, then built while a read again is under way, leaves wit
 })
 
 test('a volume of the read naming a declared terrain follows the terrain built in its place, and holds nothing else of the read', () => {
-  const named = { _stood: null } as { _stood: ((land: Group) => void) | null },
-    unnamed = { _stood: null } as { _stood: ((land: Group) => void) | null }
+  type Stood = { _stood: ((land: Group) => void) | null }
+  const named: Stood = { _stood: null },
+    unnamed: Stood = { _stood: null }
   const volume = new WaterExclusionVolume(),
     other = new Group()
   volume.bodies = [other, named as never]
