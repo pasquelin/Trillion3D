@@ -58,7 +58,7 @@ import { askedUnder } from '../../geometry/dag/asking.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { sameSelectionUniforms } from '../../gpu/core/selectionCopy.ts'
 import { forgetLandingAsk, joiningOf, sourcePrimitive } from './classMoves.ts'
-import { letRefusedPagesGo } from './webgpuRelease.ts'
+import { leavePrimitive, letRefusedPagesGo, primitiveShared } from './webgpuRelease.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -150,7 +150,10 @@ export async function joinCatalogued(
 }
 
 /** The session draws `source` too, from now on; `undefined` once its roots wait to join, else the
- *  refusal by name (a closing session, a device or a catalogue that cannot hold it). */
+ *  refusal by name (a closing session, a device or a catalogue that cannot hold it) — the primitive
+ *  it brought leaving the manifest with it, unless another source draws it or joins with it
+ *  (`leavePrimitive`): a join asked again brings it anew, where the manifest kept it, the pages a
+ *  refusal let go never admitted again and one of the same ranks refused for good. */
 export async function addWebgpuPlacements(
   rt: WebgpuPagesRuntime,
   source: DrawSource,
@@ -178,7 +181,10 @@ export async function addWebgpuPlacements(
     const refused = await joinWebgpuSource(rt, gpu.device, source)
     // Among what the session draws: its materials are in the scene's table from now on.
     if (!refused) context.draws.push(source)
-    else forgetLandingAsk(rt, source)
+    else {
+      forgetLandingAsk(rt, source)
+      if (!held && !primitiveShared(rt, source)) leavePrimitive(rt, source)
+    }
     return refused
   } finally {
     // Out of the joining ones in the step it enters what the session draws: no write meets neither.

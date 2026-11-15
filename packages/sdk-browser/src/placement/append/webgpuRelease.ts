@@ -71,7 +71,7 @@ function unpool(rt: WebgpuPagesRuntime, address: string) {
 
 /** Whether a source the session draws, or one whose join is on its way, other than `source`
  *  draws `source`'s primitive: the pages its roots read are theirs too. */
-function primitiveShared(rt: WebgpuPagesRuntime, source: DrawSource) {
+export function primitiveShared(rt: WebgpuPagesRuntime, source: DrawSource) {
   const primitive = sourcePrimitive(rt, source)
   if (!primitive) return false
   for (const drawn of [rt.context.draws, sourcesJoining(rt)])
