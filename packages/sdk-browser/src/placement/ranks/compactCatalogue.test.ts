@@ -10,6 +10,7 @@ import type { PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { compactCatalogue } from './compactCatalogue.ts'
+import { createCoverKeys } from '../../geometry/residency/coverKeys.ts'
 
 /** A record of request `url`, its bytes at hand; `geometry`, the address of its geometry page;
  *  `attributes`, the geometry it reads. */
@@ -53,7 +54,7 @@ function catalogue(pages: PageRec[], kept: PageRec) {
         wanted: new Set(),
         keep: new Set([1]),
       },
-      bootstrapKey: { holders: new Uint8Array(4) },
+      bootstrapKey: createCoverKeys(4),
       requestsRevision: 0,
       blendCopies: [],
     },
