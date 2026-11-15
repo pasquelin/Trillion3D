@@ -50,11 +50,12 @@ export interface RuntimeFieldTasks {
 }
 
 /** The fields of the trees of the page, measured by the kernel `kernelOf` makes for the signal that stops it (`createVoxelKernel`); `failed`
- *  hears a build that did not end. */
+ *  hears a build that did not end, `built` one that built a field: what the traces meet changed, a resource landed. */
 export function createRuntimeFields(
   kernelOf: (signal: AbortSignal) => VoxelKernel,
   tasks: RuntimeFieldTasks,
   failed: (error: unknown) => void,
+  built: () => void,
 ): RuntimeFields {
   const abort = new AbortController()
   const kernel = kernelOf(abort.signal)
@@ -85,7 +86,9 @@ export function createRuntimeFields(
         } catch (error) {
           if (!abort.signal.aborted) failed(error)
         }
-        if (!abort.signal.aborted) version++
+        if (abort.signal.aborted) return
+        version++
+        if (into.field) built()
       })
       .finally(() => void queued--)
   }

@@ -38,6 +38,7 @@ import { globalPipelinesOf } from './globalPipelines.ts'
 import { streamingStagesOf } from './streaming.ts'
 import { fieldTasks } from '../../geometry/work/host.ts'
 import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE DISTANCE FIELDS IN THE FRAME. A session whose cache carries the meshes' distance fields
@@ -142,6 +143,9 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
             (signal) => createVoxelKernel(device, state.pace, signal),
             fieldTasks,
             (error) => rt.diag.diagnosticFailure('runtime-distance-field', error),
+            // A field built is a resource landed: a held view is drawn again to place it, and
+            // the histories that trace it follow it from that image (`imagesSinceChange`).
+            () => rt.run.gate.resourcesChanged(CAUSE.distanceFieldBuilt),
           )).fieldOf(root)
         : undefined,
     ),
