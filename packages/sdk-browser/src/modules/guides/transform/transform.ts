@@ -168,10 +168,10 @@ function transformBody(held: TransformHeld) {
     const arrived = families.transformControls.get()
     if (arrived) return begin(arrived)
     asking = true
-    void families.transformControls
-      .load()
-      .then(begin, () => {})
-      .finally(() => (asking = false))
+    // Asking no more the moment the code lands or is refused, before the body is tried: a start
+    // that falls right after a landing the part's stop refused asks again.
+    const landed = () => void (asking = false)
+    void families.transformControls.load().then((code) => (landed(), begin(code)), landed)
   }
   const record: TransformWork['actions'] = {
     attach: (target) => void (state.object = target),
@@ -194,13 +194,14 @@ function transformBody(held: TransformHeld) {
     },
     /** The part `transform` stopped: the body let go — its drag ended and its handles taken off
      *  while it still holds them —, then its group emptied, what the page set kept. Whether it had
-     *  one, which the guides then hold until the start (`GuidesGate.kept`). */
+     *  one or had one on its way — its code asked, not arrived yet —, which the guides then hold
+     *  until the start (`GuidesGate.kept`). */
     stop() {
       const made = work
       work = undefined
       made?.dispose()
       root.clear()
-      return made !== undefined
+      return made !== undefined || asking
     },
   }
   // Listed weakly, held by the control alone: one the page drops with no body is let go
