@@ -183,7 +183,10 @@ export const run = (worlds = CYCLES * OPENERS.length) =>
         const world = await open(device, told, runtimes.factory)
         await world.dispose()
         await counter.settled()
-        appendAll(events, told.filter((event) => failedEvent(event as PageProofEvent)))
+        appendAll(
+          events,
+          told.filter((event) => failedEvent(event as PageProofEvent)),
+        )
         return { labels: counter.labels(), bytes: world.bytes() }
       })()
       await collectUntil(() => runtimes.held() === 0 && counter.reachable() === 0)
