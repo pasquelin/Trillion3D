@@ -97,8 +97,16 @@ fn spMoverFixed(at:vec2i,weight:f32)->vec4u{
  *   not stand in lies (`spMoverNearestWord`: exact, no ray drawn), the mean light of its rays that met no mover (`moverStill`: the background
  *   of a direction no history knows), none gained nor lost yet.
  *
- * It writes nothing else: the trace's words are left as they are, so the image is drawn as before. Cost, a probe: a word cleared a lane, a
- * ray a texel of the ray words, of the hit and of the radiance, and a slab test a cluster held; the faces' adds; a record of 14 words.
+ * - THE SHARE OF MOVING RAYS of a probe of a still surface (`spLevelHeld`: lit, its speed none): a ray of it that met a mover is no moving
+ *   hit (its hit word's bit cleared, which the composite counts the probe's share of moving rays by), the mover's light on that surface
+ *   being the level's, carried into the pixels' history (`moverLevelCarryWgsl.ts`): no fast update, no strong spatial filter, no moving
+ *   probes' history, no pre-blur near a mover — the rest's way, whose history the carry keeps right. Told by the box, not by the hit's speed
+ *   against a share of the probe's depth: at a turn of the mover the share no longer falls to none for an image and comes back the next,
+ *   the wall darkening at once. A ray that met what moves outside every box (a surface moving by its vectors alone) keeps its bit; so do
+ *   the rays of a probe on a mover, whose own light moves against the room.
+ *
+ * Cost, a probe: a word cleared a lane, a ray a texel of the ray words, of the hit and of the radiance, and a slab test a cluster held; the
+ * faces' adds; a record of 14 words; a word written a ray of a still probe that met a mover moving.
  */
 const SP_MOVER_RAYS = wgslBlock(
   'SP_MOVER_RAYS',
@@ -134,6 +142,8 @@ fn spMoverRay(atlas:vec2u,index:u32,t:vec2u,probe:SpProbe){
   return;
  }
  spMoverSum(met,fixed);
+ // A still surface's ray that met a mover is the level's to carry: its hit no longer moves for the probe's share of moving rays.
+ if(spLevelHeld(probe)&&spHitMoves(hitWord)){textureStore(hitIo,at,vec4u(hitWord&0xfffffffeu,0u,0u,0u));}
 }
 fn spMoverNearestWord(P:vec3f)->u32{
  let shift=spMoverShift();

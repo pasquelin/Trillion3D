@@ -1,7 +1,7 @@
 // The mover's level a probe measures (#1598, `moverLevelWgsl.ts`, `moverCoverWgsl.ts`): what the movers' boxes cover of each direction
 // texel is a closed form of the box and the texel's fixed sub-directions — no ray drawn —, the mover's light is what its face shows every
-// probe that met it, the background is what the history kept there; a still surface before the box hides it. The temporal filter's
-// entry writes no texel: the image is drawn as before.
+// probe that met it, the background is what the history kept there; a still surface before the box hides it. A direction a box shows
+// itself in keeps its background in the probes' radiance history, never the mover's light.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -32,10 +32,13 @@ function lightOf(faces: Record<number, number[]>) {
 }
 
 /** What probe 3 (`WALL`) measures over its 64 texels, the background `behind` (light and code) in every direction, cluster 0's faces showing
- *  `faces`: its level, in the units of the pixels' light, the texels a box shows itself in, and its record. */
+ *  `faces`: its level, in the units of the pixels' light, the texels a box shows itself in, its record, and the history's texels written
+ *  (by the texel of the probe). */
 function measured(behind: number[], faces: Record<number, number[]>, stamp = STAMP) {
   const probeLevels = new Array<number>(16 * PROBE_LEVEL_WORDS).fill(0)
   probeLevels[3 * PROBE_LEVEL_WORDS] = stamp
+  const historyOut = {}
+  const written = new Map<string, number[]>()
   const run = shaderRun<{
     spLevelTexel: (probe: object, pixel: number[], t: number[], index: number) => number[]
     levelTexel: (id: number[]) => void
@@ -55,7 +58,11 @@ function measured(behind: number[], faces: Record<number, number[]>, stamp = STA
     spMaxRay: () => 1,
     spProbeOrDead: () => WALL,
     spLevelBackground: () => behind,
-    textureStore: () => assert.fail('the level writes no texel'),
+    historyOut,
+    textureStore: (texture: object, at: number[], value: number[]) => {
+      assert.equal(texture, historyOut, 'the probes’ radiance history alone')
+      written.set(`${at[0]! - 24},${at[1]}`, value)
+    },
   })
   const shown: boolean[] = []
   // Probe 3 is the atlas's (3, 0): its texels are the threads (24 + x, y).
@@ -64,7 +71,7 @@ function measured(behind: number[], faces: Record<number, number[]>, stamp = STA
     for (let x = 0; x < 8; x++) shown.push(run.spLevelTexel(WALL, [0, 0], [x, y], 15)[3]! >= 0)
   const record = probeLevels.slice(3 * PROBE_LEVEL_WORDS, 4 * PROBE_LEVEL_WORDS)
   const level = [0, 1, 2].map((k) => ((record[8 + k]! - record[11 + k]!) * 4 * Math.PI) / 2 ** 24)
-  return { level, shown, record }
+  return { level, shown, record, written }
 }
 
 /** The form factor of a rectangle `a` by `b` (in units of its distance) parallel to a point's plane, the point facing one of its corners. */
@@ -76,12 +83,16 @@ const corner = (a: number, b: number) =>
 const FACE = Math.PI * 4 * corner(0.75, 1.5)
 
 test('what a box covers of a probe’s directions is its closed form: the wall half a metre behind the column receives its face’s light times π times its form factor', () => {
-  const { level, shown } = measured(DARK, { 4: [0.5, 0.25, 0.125] })
+  const { level, shown, written } = measured(DARK, { 4: [0.5, 0.25, 0.125] })
   // Sixteen fixed sub-directions a texel: 2.7 % under the exact share here, the same image after image.
   ;[0.5, 0.25, 0.125].forEach((R, k) =>
     assert.ok(Math.abs(level[k]! / (R * FACE) - 1) < 0.04, `${k}: ${level[k]} for ${R * FACE}`),
   )
   assert.ok(shown.filter(Boolean).length > 0 && !shown.every(Boolean), 'some texels, not all')
+  // Each texel the column shows itself in keeps its background in the history (the code 255, an image), none other is written.
+  const covered = shown.flatMap((on, t) => (on ? [`${t % 8},${t >> 3}`] : []))
+  assert.deepEqual([...written.keys()].sort(), covered.sort())
+  for (const value of written.values()) assert.deepEqual(value, [0, 0, 0, 255 * 8 + 1])
 })
 
 test('a box adds its face’s light less the background it hides, by channel; a still surface before it hides it', () => {
@@ -96,6 +107,7 @@ test('a box adds its face’s light less the background it hides, by channel; a 
   const before = measured([0.25, 0.25, 0.25, spHitCode(0.25)], { 4: [0.5, 0.25, 0.125] })
   assert.deepEqual(before.level, [0, 0, 0])
   assert.ok(before.shown.every((covered) => !covered))
+  assert.equal(before.written.size, 0, 'the history the filter wrote, kept')
 })
 
 test('the mover’s light is its face’s, else its cluster’s over every face; a cluster no ray met shows nothing', () => {

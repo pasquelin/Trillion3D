@@ -1,7 +1,7 @@
 // The movers' rays (#1598, `moverRaysWgsl.ts`, `moverBoxWgsl.ts`): at an image the mover's level is measured, each ray of a probe is told
 // to have met a mover by its box — the hit within the box's span along the ray, whatever either speed —, adds its light to the face of the
 // box it entered by, and the uniform probes of still surfaces write their record: the stamp, the point, the exact distance to the nearest box,
-// the mean light of their rays that met none. Nothing of the trace is written: the image is drawn as before.
+// the mean light of their rays that met none. A still surface's ray that met a mover is no moving hit: the level carries its light.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
@@ -19,19 +19,21 @@ const program = moverRaysShader(8, [4, 2])
 const FRAME = 40
 const STAMP = (FRAME + 2) * 2
 
-/** A ray of the probe: its direction, its weight, the distance its hit lies at, its light. */
+/** A ray of the probe: its direction, its weight, the distance its hit lies at, its light, and whether its hit moves against the probe. */
 interface Ray {
   d: number[]
   w: number
   distance: number
   light: number[]
+  moving?: boolean
 }
 /** A probe on the back wall, half a metre behind the column (`COLUMN`), facing it. */
 const WALL = { P: [0, 0.75, -2.25], depth: 4, N: [0, 0, 1], speed: 0, foliage: false, hair: false }
 const HIT = {},
   RADIANCE = {}
 
-/** The movers' rays of one probe of index `index` over `boxes`, its rays `rays` (a lane each), under `flags`: the faces' sums, its record. */
+/** The movers' rays of one probe of index `index` over `boxes`, its rays `rays` (a lane each), under `flags`: the faces' sums, its record,
+ *  and the hit words written, by lane. */
 function probeRays(
   rays: Ray[],
   { probe = WALL, index = 3, flags = F.moverLevel, boxes = [COLUMN] } = {},
@@ -39,6 +41,7 @@ function probeRays(
   const moverLight = new Array<number>(MOVER_LIGHT_WORDS).fill(0)
   const probeLevels = new Array<number>(16 * PROBE_LEVEL_WORDS).fill(7)
   const laneOf = (at: number[]) => (at[1]! % 8) * 8 + (at[0]! % 8)
+  const stored: number[][] = []
   const run = shaderRun<{
     spMoverRay: (atlas: number[], index: number, t: number[], probe: object) => void
     spMoverRaysEnd: (lane: number, index: number, probe: object) => void
@@ -58,10 +61,15 @@ function probeRays(
       const ray = rays[t[1]! * 8 + t[0]!]!
       return [...ray.d, ray.w]
     },
-    textureLoad: (texture: object, at: number[]) =>
-      texture === HIT ? [hitWord(rays[laneOf(at)]!.distance)] : [laneOf(at)],
+    textureLoad: (texture: object, at: number[]) => {
+      const ray = rays[laneOf(at)]!
+      return texture === HIT ? [(hitWord(ray.distance) | (ray.moving ? 1 : 0)) >>> 0] : [laneOf(at)]
+    },
     unpackLight: (word: number) => rays[word]!.light,
-    textureStore: () => assert.fail('the movers’ rays write no word of the trace'),
+    textureStore: (texture: object, at: number[], value: number[]) => {
+      assert.equal(texture, HIT, 'the hit words alone')
+      stored.push([laneOf(at), value[0]!])
+    },
   })
   rays.forEach((_, lane) => run.spMoverRay([1, 0], index, [lane % 8, lane >> 3], probe))
   for (let lane = 0; lane < 64; lane++) run.spMoverRaysEnd(lane, index, probe)
@@ -72,6 +80,7 @@ function probeRays(
   return {
     face,
     record: probeLevels.slice(index * PROBE_LEVEL_WORDS, (index + 1) * PROBE_LEVEL_WORDS),
+    stored,
   }
 }
 
@@ -86,9 +95,20 @@ const WALL_RAYS: Ray[] = [
   { d: [0, 1, 0], w: 1, distance: 2.25, light: [0.375, 0.375, 0.375] },
 ]
 
-test('the program assembles: the composite’s rays, read again, the trace’s words left as they are', () => {
+test('the program assembles: the composite’s rays, read again', () => {
   assertProgramAssembles(program, 'moverRays')
-  assert.doesNotMatch(program, /textureStore\(hitIo/, 'no hit word written')
+})
+
+test('a still surface’s ray that met a mover is no moving hit; one that met none, and a mover’s own rays, keep their words', () => {
+  const rays = [
+    { ...AT_COLUMN, moving: true },
+    { ...AT_COLUMN, moving: false },
+    { ...AT_COLUMN, distance: 3, moving: true },
+  ]
+  // Only the first: met the column, and moved — its bit cleared, its distance kept.
+  assert.deepEqual(probeRays(rays).stored, [[0, hitWord(0.5)]])
+  assert.deepEqual(probeRays(rays, { probe: { ...WALL, speed: 0.001 } }).stored, [], 'on a mover')
+  assert.deepEqual(probeRays(rays, { flags: F.posesMoving }).stored, [], 'the level not measured')
 })
 
 test('a ray whose hit lies within a box’s span along it met that mover: its light and weight go to the face it entered by, summed over the probe', () => {

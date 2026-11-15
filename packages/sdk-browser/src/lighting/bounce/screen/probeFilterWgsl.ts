@@ -185,8 +185,11 @@ fn probeFilter(@builtin(global_invocation_id) id:vec3u){
 /**
  * THE MOVER'S LEVEL, the program's two other entries (`moverLevelWgsl.ts`), at an image it is measured: `levelTexel`, a thread a texel of a
  * probe that measures (its record this image's, `spLevelMeasured`), adds what the movers' boxes cover of its direction against its background
- * to the probe's light gained or lost (`spLevelTexel`); `spreadLevel`, a thread a uniform probe, spreads it over the probes round it
- * (`spLevelSpread`). Neither writes a texel: the probes' radiance and its history are the filter's, as without them.
+ * to the probe's light gained or lost (`spLevelTexel`), and, where a box shows itself in the direction, writes that background into the
+ * probes' radiance history in place of what the filter wrote — what stood behind or before the mover, its hit's code, an image —, never the
+ * mover's light: a direction a mover covers keeps, image after image, what the history held before it came, and gives it back the image it
+ * leaves (its texel then the filter's again). `spreadLevel`, a thread a uniform probe, spreads the level over the probes round it
+ * (`spLevelSpread`). The filtered radiance every later pass reads is the filter's alone: the probes' light is drawn as without them.
  */
 const SP_LEVEL_ENTRIES = wgslBlock(
   'SP_LEVEL_ENTRIES',
@@ -198,7 +201,8 @@ fn ${LEVEL_TEXEL}(@builtin(global_invocation_id) id:vec3u){
  let index=spIndexOf(atlas);
  if(!spLevelMeasured(index)){return;}
  let own=probePixels[index];
- spLevelTexel(spProbeOrDead(atlas),vec2u(own&0xffffu,own>>16u),id.xy%SP_GATHER,index);
+ let behind=spLevelTexel(spProbeOrDead(atlas),vec2u(own&0xffffu,own>>16u),id.xy%SP_GATHER,index);
+ if(behind.w>=0.0){textureStore(historyOut,vec2i(id.xy),vec4f(behind.xyz,spMovingWord(behind.w,1.0)));}
 }
 @compute @workgroup_size(8,8)
 fn ${SPREAD_LEVEL}(@builtin(global_invocation_id) id:vec3u){
