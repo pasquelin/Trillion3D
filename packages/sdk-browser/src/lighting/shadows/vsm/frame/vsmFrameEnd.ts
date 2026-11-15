@@ -7,7 +7,6 @@ import { finishVirtualShadowFrame } from '../frameSetup.ts'
 import { keepFilterableHistory, keepVsmFrame } from '../pageManagementEncode.ts'
 import { noteVsmFrame, stampVsmStats } from '../../../../frame/backend/state/vsmSettle.ts'
 import type { EngineVsm } from './engineVsm.ts'
-import type { VsmFrameScratch } from './vsmEncode.ts'
 import { vsmDescentRequestsSubmitted } from '../traversal/requests.ts'
 import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
 
@@ -59,21 +58,37 @@ function holdFrameEnd(vsm: EngineVsm, encoder: GPUCommandEncoder) {
   onSettled(encoder, end.settled)
 }
 
-/** What a set's frames rebuild in place (`EngineVsm.frameScratch`) past its frame's end, or its
- *  image dropped: the projection context is no longer this frame's, and what the frame named — its
- *  encoder, its camera, its plan, a projection held and never encoded — is let go, written again by
- *  the next frame that draws; a stretch of frames with no shadow, or a view removed, keeps none of it
- *  alive. Nothing made. */
-function endFrameScratch(scratch: VsmFrameScratch | undefined) {
+/** What a set's frames rebuild in place (`EngineVsm.frameScratch`, `EngineVsm.rasterScene`) past its
+ *  frame's end, or its image dropped: the projection context is no longer this frame's, and what the
+ *  frame named — its encoder, its camera, its plan, a projection held and never encoded, the device,
+ *  the depth pyramid and the camera's view the context read, the lights its raster drew and what the
+ *  raster's frame named — is let go, written again by the next frame that draws (`vsmFrameOf`,
+ *  `projectionContext`, `rasterLights`, `encodeVsmRaster`), every reader between two frames reading
+ *  the context only while `projecting`; a stretch of frames with no shadow, or a view removed, keeps
+ *  none of it alive. Nothing made: the raster's list of lights keeps its length and its store, its
+ *  entries written over. */
+function endFrameScratch(vsm: Pick<EngineVsm, 'frameScratch' | 'rasterScene'> | undefined) {
+  const raster = vsm?.rasterScene?.frame
+  if (raster) {
+    raster.device = undefined as never
+    raster.lights = undefined as never
+    raster.throttle = undefined
+    raster.atlas = undefined
+  }
+  const scratch = vsm?.frameScratch
   if (!scratch) return
   scratch.projecting = false
   scratch.held = undefined
   scratch.holding.frame = undefined as never
   scratch.holding.views = undefined as never
-  const { frame } = scratch
+  const { frame, context, raster: drawn } = scratch
   frame.encoder = undefined as never
   frame.cam = undefined as never
   frame.plan = undefined as never
+  context.device = undefined as never
+  context.hizDepth = undefined as never
+  context.camera.view = undefined as never
+  for (let k = 0; k < drawn.length; k++) drawn[k] = undefined as never
 }
 
 /** Frame end: the feedback copy, the uncached mark of a skipped raster and the frame data extraction
@@ -83,7 +98,7 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
   const vsm = rt.lights.vsm,
     plan = vsm?.plan
   // The frame's projection context and what its frame named are this frame's alone.
-  endFrameScratch(vsm?.frameScratch)
+  endFrameScratch(vsm)
   if (!vsm || !plan) return
   vsm.plan = undefined
   holdFrameEnd(vsm, encoder)
@@ -142,7 +157,7 @@ export function vsmImageDropped(rt: { lights: { vsm?: EngineVsm } }) {
   forgetVsmPages(vsm)
   vsm.plan = undefined
   vsm.renderedStamp = 0
-  endFrameScratch(vsm.frameScratch)
+  endFrameScratch(vsm)
 }
 
 /** After the frame's submit: the feedback, counters and shadow views' requests
