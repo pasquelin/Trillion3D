@@ -117,10 +117,36 @@ export type Phase = {
 export type Soak = {
   phases: Phase[]
   p95: { first: number; last: number }
+  turns: Turn[]
   hidden: number[]
   widths: number[]
   sizes: typeof SIZES
   mutant: string | null
+}
+
+/** Each frame's time of the play, ms, from its draw to its work done on the GPU (`frame`), and its
+ *  draw's on the CPU alone (`render`). */
+type PlayTimes = { frame: Float64Array; render: Float64Array }
+/** A turn of the play: the median and 95th percentile of its frames' draws on the CPU (`render`),
+ *  of the wait for their work on the GPU after (`wait`) and of both (`frame`), ms — a turn slower
+ *  than the first told as the CPU's, or the device's. */
+export type Turn = Record<'render' | 'wait' | 'frame', [number, number]>
+
+/** The play's turns, each `LOOP_FRAMES` frames of `times`. */
+function turnsOf({ frame, render }: PlayTimes): Turn[] {
+  const wait = frame.map((total, at) => total - render[at])
+  const spread = (all: Float64Array, from: number): [number, number] => {
+    const turn = all.subarray(from, from + LOOP_FRAMES)
+    return [quantileOf(turn, 0.5) ?? NaN, quantileOf(turn, 0.95) ?? NaN]
+  }
+  const turns: Turn[] = []
+  for (let from = 0; from < PLAY_FRAMES; from += LOOP_FRAMES)
+    turns.push({
+      render: spread(render, from),
+      wait: spread(wait, from),
+      frame: spread(frame, from),
+    })
+  return turns
 }
 
 /** What the mutants keep: a leak is held for good. */
@@ -152,9 +178,12 @@ function mutate({ runtime }: Soaked, at: number) {
 const boxed = (canvas: HTMLCanvasElement, [width, height]: readonly [number, number]) =>
   Object.assign(canvas, { css: { width, height } })
 
+/** The time the last frame's `render` took on the CPU, ms: the play keeps it beside the frame's. */
+let rendered = 0
+
 /** One frame from the pose `at` of the camera's loop, at an animation frame no compile is in
  *  flight at (`compiledFrame`), the mutant run in it during the play: its time, ms, from the draw
- *  to its work done on the GPU. */
+ *  to its work done on the GPU; the draw's own in `rendered`. */
 async function frameAt(soaked: Soaked, at: number, play = false) {
   const { world, device } = soaked
   await compiledFrame(device)
@@ -164,6 +193,7 @@ async function frameAt(soaked: Soaked, at: number, play = false) {
   world.camera.updateMatrixWorld(true)
   const start = performance.now()
   world.render()
+  rendered = performance.now() - start
   if (play && MUTANT) mutate(soaked, at)
   await device.queue.onSubmittedWorkDone()
   return performance.now() - start
@@ -243,12 +273,15 @@ async function resizeAndBack(soaked: Soaked, widths: number[]) {
 
 /** A cycle of the play: its `PLAY_FRAMES / PLAY_CYCLES` frames on the loop from frame `from`, each
  *  timed into `times`, the mutant run in each. */
-async function play(soaked: Soaked, times: Float64Array, from: number) {
+async function play(soaked: Soaked, times: PlayTimes, from: number) {
   const { device } = soaked
   if (MUTANT === 'encoder' && from === 0)
     kept.push(openEncoder(device, () => device.createCommandEncoder()))
   const to = from + PLAY_FRAMES / PLAY_CYCLES
-  for (let at = from; at < to; at++) times[at] = await frameAt(soaked, at, true)
+  for (let at = from; at < to; at++) {
+    times.frame[at] = await frameAt(soaked, at, true)
+    times.render[at] = rendered
+  }
 }
 
 /** The world, its scene and its sun, and the boxes of a cell behind them: one geometry, one material
@@ -309,13 +342,15 @@ async function editCycle(soaked: Soaked, members: Mesh[]) {
 /** The four phases on `soaked`, read into `result`; `members`, the boxes of the cell it edits. */
 async function soak(soaked: Soaked, members: Mesh[], result: Partial<Soak>) {
   const phases: Phase[] = (result.phases = [])
-  const times = new Float64Array(PLAY_FRAMES)
+  const times = { frame: new Float64Array(PLAY_FRAMES), render: new Float64Array(PLAY_FRAMES) }
   for (let at = 0; at < WARM_FRAMES; at++) await frameAt(soaked, at)
   let played = 0
   const cycle = () => play(soaked, times, (played++ * PLAY_FRAMES) / PLAY_CYCLES)
   phases.push(await phase('play', soaked, { cycles: PLAY_CYCLES, cycle, snapshots: true }))
-  const p95 = (from: number) => quantileOf(times.subarray(from, from + LOOP_FRAMES), 0.95) ?? NaN
+  const p95 = (from: number) =>
+    quantileOf(times.frame.subarray(from, from + LOOP_FRAMES), 0.95) ?? NaN
   result.p95 = { first: p95(0), last: p95(PLAY_FRAMES - LOOP_FRAMES) }
+  result.turns = turnsOf(times)
   await editCycle(soaked, members)
   const edits = { cycles: EDITS, cycle: () => editCycle(soaked, members), snapshots: true }
   phases.push(await phase('edits', soaked, edits))
