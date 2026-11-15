@@ -8,7 +8,7 @@ import type { SurfaceSeen } from '../../../materials/table/materialState.ts'
 import type { RootWorn } from '../../../geometry/selection/types.ts'
 import { FLAG_HAS_COLOR, FLAG_HAS_MAP, FLAG_SAMPLED } from '../../../visibility/types.ts'
 import { mapUvSetOf } from '../../../visibility/mapUvSet.ts'
-import { attributed } from '../../pathTracing/hitPlacements.ts'
+import { attributed } from './attributedBlock.ts'
 import {
   TRACED_MASK_FLAGS,
   TRACED_MASK_SET_SHIFT,

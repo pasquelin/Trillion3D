@@ -5,9 +5,14 @@ import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
 import { PT_ACCUMULATE_ENTRIES, PT_ACCUMULATE_WGSL } from './accumulateProgram.ts'
 import { PT_AIR_DEPTH_ENTRY, PT_AIR_DEPTH_WGSL } from './airDepthWgsl.ts'
 import { PT_ARGS_ENTRY, PT_ARGS_WGSL } from './argsProgram.ts'
-import { PT_GRID_BUILD_WGSL, PT_SKY_BUILD_WGSL } from './buildPrograms.ts'
+import { PT_GRID_BUILD_WGSL } from './buildPrograms.ts'
+import { PT_SKY_BUILD_WGSL } from '../skyTable/skyBuildProgram.ts'
 import { PT_LIGHT_GRID_ENTRY } from './lightGridWgsl.ts'
-import { PT_SKY_COMPENSATE_ENTRY, PT_SKY_MIP_ENTRY, PT_SKY_PREPARE_ENTRY } from './skyWgsl.ts'
+import {
+  PT_SKY_COMPENSATE_ENTRY,
+  PT_SKY_MIP_ENTRY,
+  PT_SKY_PREPARE_ENTRY,
+} from '../skyTable/skyTableWgsl.ts'
 import { shadeHitProgram } from './shadeHitWgsl.ts'
 import {
   PT_FINISH_ENTRY,

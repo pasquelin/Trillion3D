@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { skyTableMips } from '../pathTracing/skyWgsl.ts'
+import { skyTableMips } from './skyTableWgsl.ts'
 import { SKY_TABLE_BLOCK, skyTableBytes } from './skyTable.ts'
 
 test('a table of 512 texels a side holds the radiance, the density and its mip chain', () => {

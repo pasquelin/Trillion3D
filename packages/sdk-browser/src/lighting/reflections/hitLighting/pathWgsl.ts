@@ -5,7 +5,7 @@ import { octEncode, octDecode } from '../../../../../math/src/wgsl/octahedral.ts
 import { visibleGgxHalf } from '../../../../../math/src/wgsl/sampling.ts'
 import { declaredLightWgsl } from '../../direct/lightLoopWgsl.ts'
 import { lightStrengthWgsl } from '../../direct/lightStrengthWgsl.ts'
-import { PT_RANDOM_WGSL } from '../../pathTracing/randomWgsl.ts'
+import { PT_RANDOM_WGSL } from '../../randomWgsl.ts'
 import { RAY_WGSL } from '../../shadows/rayTraced/rayTracedWgsl.ts'
 import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../../direct/environmentBrdfWgsl.ts'
