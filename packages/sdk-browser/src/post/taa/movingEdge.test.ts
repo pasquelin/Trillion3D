@@ -11,10 +11,10 @@
 // vector alone (`otherSurface` returning `differs`: the far texel's own pixels lose theirs).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { SIDE, gridTexture } from './gridTexture.fixture.ts'
-import { updateWorkgroup } from './updateWorkgroup.fixture.ts'
 
 type Texel = number[]
 
@@ -103,7 +103,7 @@ function image(motion: Motion, apart: number) {
   const past = { color: texture(PAST), validity: texture(() => [1, 0, 0, 0]) }
   const next = { color: texture(() => [0, 0, 0, 0]), validity: texture(() => [0, 0, 0, 0]) }
   const vectors: number[] = []
-  const update = updateWorkgroup<Update>(PROGRAM, ['resolve', 'encodeVector'], {
+  const { resolve, encodeVector } = shaderRun<Update>(PROGRAM, ['resolve', 'encodeVector'], {
     ...FIELD_OFF,
     view: viewOf(apart),
     history: past.color,
@@ -121,8 +121,8 @@ function image(motion: Motion, apart: number) {
     textureSampleLevel: (t: Texture, _sampler: unknown, uv: number[]) => t.sample(uv),
     textureStore: (t: Texture, p: number[], value: Texel) => t.store(p, value),
   })
-  for (let x = 0; x < SIDE; x++) vectors.push(update.encodeVector(motion.vector(x)))
-  update.workgroup([0, 0, 0])
+  for (let x = 0; x < SIDE; x++) vectors.push(encodeVector(motion.vector(x)))
+  for (let lane = 0; lane < SIDE * SIDE; lane++) resolve([0, 0, 0], lane)
   return next.color.texels
 }
 
