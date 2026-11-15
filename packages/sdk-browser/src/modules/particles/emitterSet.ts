@@ -110,10 +110,10 @@ export function createParticleSet(
   // Each attached pool's remover, and whether one was attached since the GPU's were given back.
   const attached = new Map<ParticlePool, () => void>()
   let running = false,
-    held = false
+    gpuHolds = false
   const attach = (pool: ParticlePool) => {
     attached.set(pool, attachPool(pools, world, pool, headless))
-    held = true
+    gpuHolds = true
   }
   /** Declares `pool`, attached at once while the module runs; returns the remover. A pool is
    *  declared once. */
@@ -148,8 +148,8 @@ export function createParticleSet(
       running = false
       for (const detach of attached.values()) detach()
       attached.clear()
-      if (held) world.release()
-      held = false
+      if (gpuHolds) world.release()
+      gpuHolds = false
     },
   }
   const handle = {
