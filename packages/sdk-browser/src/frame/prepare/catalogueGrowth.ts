@@ -3,8 +3,9 @@
  * open made once for the pages it held — the request ranks and their stamps, the host's rank delta,
  * the residency keys, the pages by request, the slot widths and the root cover —
  * take the new records behind the ones they hold, by the rule the open numbered them with: an
- * address or a request key the session knows keeps its rank, a new one takes the next. Nothing is
- * walked but the records added.
+ * address or a request key the session knows keeps its rank, a new one takes the first a compaction
+ * gave back (`../../placement/ranks/compactKeys.ts`), else the next. Nothing is walked but the
+ * records added.
  *
  * What the pool must hold for them is drawn again from the catalogue (`growWebgpuPagePool`): the
  * homes of the new streaming pages behind the others, a slot widened where a page asks it. The draw
@@ -20,11 +21,7 @@ import { surfaceOf } from '../../geometry/pages/surface.ts'
 const NO_SURFACE = surfaceOf([])
 /** And what it reads of its source's vertices: none (`PageRec.attributes`). */
 const NO_ATTRIBUTES: PageRec['attributes'] = Object.freeze({})
-import {
-  indexPageRequests,
-  indexPagesByUrl,
-  pageRequestUrl,
-} from '../../geometry/selection/requests.ts'
+import { indexPagesByUrl, rankPageRequests } from '../../geometry/selection/requests.ts'
 import {
   describePageSlots,
   forgetPageSlots,
@@ -34,7 +31,7 @@ import {
   unaddressedPage,
 } from '../../geometry/rows/page/pageSlots.ts'
 import { indexSourceBytes, takeHeldBytes } from '../io/catalogue.ts'
-import { growCoverKeys } from '../../geometry/residency/coverKeys.ts'
+import { fitCoverKeys } from '../../geometry/residency/coverKeys.ts'
 import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { addRootUrls, coverPagesOf, rootRegionOf } from './rootCover.ts'
@@ -72,14 +69,12 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
     { allPages, roots } = brought
   // The request ranks, and every table indexed by rank.
   const urls = setup.requestUrls
-  indexPageRequests(allPages, setup.requests)
-  for (const page of allPages)
-    if (page.requestIndex === urls.length) urls.push(pageRequestUrl(page))
+  rankPageRequests(allPages, setup.requests, urls, setup.requestsGiven)
   setup.requestStamps.grow(urls.length)
   // The residency keys, and the table of the cover over them.
   const { tracking } = setup
   tracking.append(allPages)
-  growCoverKeys(setup.bootstrapKey, tracking.keyCount)
+  fitCoverKeys(setup.bootstrapKey, tracking.keyCount)
   indexPagesByUrl(allPages, setup.byUrl)
   takeHeldBytes(allPages, setup.sourceBytes)
   indexSourceBytes(allPages, setup.sourceBytes)
@@ -165,8 +160,8 @@ export function forgetCatalogueUnits(rt: WebgpuPagesRuntime, records: Iterable<P
  *  attributes it read —, which the world dropped with the entry no batch wears and the resource no
  *  mesh draws. Their ranks stay until the next cut made beside packs the roots without theirs
  *  (`../../placement/ranks/compactSession.ts`), and the residency names a record of each address
- *  for the session (`../../geometry/residency/pageUnits.ts`): a record that kept its attributes
- *  kept its geometry, every triangle of a mesh added then removed, for as long. */
+ *  until a compaction finds none names it (`../../geometry/residency/pageUnits.ts`): a record that
+ *  kept its attributes kept its geometry, every triangle of a mesh added then removed, for as long. */
 export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>) {
   const left: PageRec[] = []
   for (const rec of pages) {

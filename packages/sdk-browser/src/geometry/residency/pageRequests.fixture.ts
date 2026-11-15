@@ -93,7 +93,7 @@ export function requestWorld() {
     parents: createUnitParents(parentsOf, tracking),
     covers: (key: number) => coverHolders[key] > 0,
     coverHolders,
-    keyCount: () => tracking.keyCount,
+    filed: () => tracking.filed,
     followCover: (follow: (key: number, on: boolean) => void) => void followers.push(follow),
     closure: createGroupClosure(roots, placement, packed),
     roots,

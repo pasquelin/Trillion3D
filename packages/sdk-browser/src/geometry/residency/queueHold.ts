@@ -11,7 +11,8 @@ const held = new Set<number>()
 /**
  * The streaming pages each streaming page depends on — those holding a parent of one of its pages
  * (`QueueOptions.parentsOf`), itself apart —: one read off the structure, the same each time, kept
- * for as long as the streaming page holds the pages it did (`PageUnits`). The graph the requests
+ * for as long as the streaming page holds the pages it did (`PageUnits`) — a number given back and
+ * taken again (`PageUnits.keep`) holds another list. The graph the requests
  * lift their priorities along (`./pageRequests.ts`) and the streaming holds the pages it started
  * by (`dependOn`).
  */
@@ -19,17 +20,19 @@ export function createUnitParents(
   parentsOf: (page: PageRec) => readonly PageRec[],
   { units, keyOf }: QueueOptions['tracking'],
 ) {
-  const kept: { pages: number; parents: readonly number[] }[] = []
+  const kept: { keys: readonly number[]; pages: number; parents: readonly number[] }[] = []
   return (unit: number): readonly number[] => {
-    const pages = units.keys(unit).length,
+    const keys = units.keys(unit),
+      pages = keys.length,
       known = kept[unit]
-    if (known?.pages === pages) return known.parents
+    // A number a compaction gave back names another streaming page, its keys another list.
+    if (known?.keys === keys && known.pages === pages) return known.parents
     held.clear()
     for (const page of units.records(unit))
       for (const parent of parentsOf(page)) held.add(units.of(keyOf(parent)))
     held.delete(unit)
     const parents = [...held]
-    kept[unit] = { pages, parents }
+    kept[unit] = { keys, pages, parents }
     return parents
   }
 }

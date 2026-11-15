@@ -260,6 +260,9 @@ export function createHostRankDelta(
       markPass(r, shown, cut)
       return delta
     },
+    /** Whether the published set holds `rank`: its page retained by the streamer until a pass
+     *  lets it go, what a compaction gives back no rank of (`../../placement/ranks/compactKeys.ts`). */
+    holds: (rank: number) => r.difference.has(rank),
     /** The already-published set, without walking anything: the image keeps what it kept. */
     hold(): HostRetentionDelta {
       r.difference.hold()
