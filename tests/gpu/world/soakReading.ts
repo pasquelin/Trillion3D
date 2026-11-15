@@ -51,8 +51,10 @@ export type Reading = {
  *  growth), the objects' noise there and the heap, collected, after each of its cycles. */
 type Cycle = Awaited<ReturnType<typeof collectedHeapBytes>>
 /** What a cycle's end reads: the heap, collected, then the session ledger's bytes and the device's
- *  live resources — a growth of either by the cycle is a leak as the heap's is. */
-export type CycleRead = Cycle & { bytes: number; live: number }
+ *  live resources — a growth of either by the cycle is a leak as the heap's is —, and the session's
+ *  roots: how many its cut walks, how many of them were let go for good, and the compactions that
+ *  gave such roots back so far (`ranksEpoch`), which what the program keeps falls at. */
+export type CycleRead = Cycle & { bytes: number; live: number; roots: [number, number, number] }
 export type Phase = {
   name: string
   base: Cycle
@@ -95,10 +97,17 @@ async function cycleReading(soaked: Soaked): Promise<CycleRead> {
   const { counter, runtime } = soaked
   await rest(soaked)
   const heap = await collectedHeapBytes()
-  const bytes = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot().bytes ?? 0
+  const rt = runtime()
+  const bytes = gpuDeviceLedgerOf(rt?.gpu.device)?.snapshot().bytes ?? 0
   let live = 0
   for (const count of Object.values(counter.kinds())) live += count
-  return { ...heap, bytes, live }
+  const layout = rt?.layout
+  const roots: CycleRead['roots'] = [
+    layout?.selectionRoots.length ?? 0,
+    layout?.rootsLeft ?? 0,
+    layout?.ranksEpoch ?? 0,
+  ]
+  return { ...heap, bytes, live, roots }
 }
 
 /** What a phase runs: `cycles` runs of `cycle`, a heap snapshot at its start and end when

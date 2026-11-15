@@ -65,8 +65,9 @@ function moved(start: Record<string, number>, end: Record<string, number>) {
 const total = (reading: Reading) => Object.values(reading.kinds).reduce((sum, n) => sum + n, 0)
 
 /** What a run prints: each phase's moves from its start to its end, the heap's noise and bound,
- *  its growth after each cycle — by the cycle, a leak; once, a growth to a steady size —, the
- *  play's frame times, the resources held while the page was hidden, the widths reached. */
+ *  its growth after each cycle — by the cycle, a leak; once, a growth to a steady size — beside
+ *  the session's roots then (`CycleRead.roots`), the play's frame times, the resources held while
+ *  the page was hidden, the widths reached. */
 function told({ phases, p95, turns, hidden, widths, mutant }: Soak) {
   return {
     mutant,
@@ -81,6 +82,7 @@ function told({ phases, p95, turns, hidden, widths, mutant }: Soak) {
         cyclesBytes: cycles.map(({ bytes }) => bytes - start.bytes),
         cyclesLive: cycles.map(({ live }) => live - total(start)),
         cyclesHeap: cycles.map(({ heap }) => heap - base.heap),
+        cyclesRoots: cycles.map(({ roots }) => roots),
         reached: end.reached,
         ...{ bytes: end.bytes - start.bytes, allocations: end.allocations - start.allocations },
         ...{ kinds: moved(start.kinds, end.kinds), labels: moved(start.labels, end.labels) },
