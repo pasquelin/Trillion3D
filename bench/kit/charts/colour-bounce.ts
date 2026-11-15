@@ -70,8 +70,7 @@ export const colourBounce: Chart<GhostDressed> = {
     'Coloured walls, panels, lamps and cars light the white surfaces near them, one thing still and one moving in each situation. Indirect light off takes the tints away.',
   right:
     'A white surface takes the hue of what faces it, steady by the still thing. By the mover the tint follows it as a rough shape of it, never coming and going, and nothing stays where it was.',
-  proof: 'tests/gpu/bounce/colour-bounce.gpu.ts',
-  owed: 'the lead of #1598: the tint of each situation’s receiver against the engine’s reference render',
+  proof: 'tests/gpu/ghost/colour-bounce.gpu.ts',
   controls: {
     situation: SITUATIONS,
     speed: [0, 10, SPEED, 0.1],
