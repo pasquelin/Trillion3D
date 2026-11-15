@@ -189,6 +189,9 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
  var best=0.0;
  var centreTexel=vec2i(0);
  var hit=REFLECTION_DISTANCE_MAX;
+ // Whether the light of any texel the pixel weighs is a mover's (\`freshMoves\`): the pixel's then is, in part — the hit it hands on is
+ // one texel's alone, which a neighbour's ray that met the mover may not be.
+ var moves=false;
  for(var k=select(0,3,single);k<4;k++){
   let g=first+select(vec2i(k&1,k>>1u),resolveCheckerStep(k,coord.x),checker);
   if(any(g<vec2i(0))||any(g>=size)){continue;}
@@ -201,6 +204,7 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
   let t=textureLoad(freshIn,g,0).xy;
   sum+=weight*reflectionDenoised(texelRadiance(t));
   total+=weight;
+  moves=moves||freshMoves(t);
   if(weight>best){best=weight;centreTexel=g;hit=freshHit(t);}
  }
  // No centre: its lighting zero, its hit the farthest.
@@ -264,7 +268,7 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
   }
   lighting=(weight*lighting+around)/(weight+aroundTotal);
  }
- return freshPack(reflectionLinear(lighting),hit);
+ return freshPack(reflectionLinear(lighting),hit,moves);
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn resolveSurface(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){

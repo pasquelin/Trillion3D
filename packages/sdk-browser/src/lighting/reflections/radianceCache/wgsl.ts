@@ -133,7 +133,7 @@ fn cacheReadsTexel(g:vec2u){
  let size=1.0/sqrt(max(1.0-cos(stored.cone),1e-6));
  let far=spFarOf(own.P,R,size);
  let lit=far.radiance+reflectionSkylightLeak(vec3f(0.0));
- textureStore(traceOut,texel,freshPack(reflectionClampRay(reflectionFogged(lit,own.P,R*reach)),reach));
+ textureStore(traceOut,texel,freshPack(reflectionClampRay(reflectionFogged(lit,own.P,R*reach)),reach,false));
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn cacheLimits(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){

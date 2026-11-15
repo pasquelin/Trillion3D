@@ -183,7 +183,7 @@ fn traceScreenEnd(begun:ReflectionScreenTexel,marched:ScreenHit,g:vec2u)->Reflec
  let b=reflectionScreenEnd(begun.own.P,begun.own.topN,begun.stored.ray,begun.stored.cone,begun.aimed,marched,g);
  ${statistics ? 'countScreen(b.hit);countScreenEnded(begun,marched,b.hit,g);' : ''}
  if(b.hit){
-  textureStore(traceOut,vec2i(g),freshPack(b.radiance,b.distance));
+  textureStore(traceOut,vec2i(g),freshPack(b.radiance,b.distance,reflectionAnswerMoves(b.hit)));
   return ReflectionMissed(vec2u(0u),false);
  }
  // The distance's lowest bit says the screen met a surface there (\`reflectionScreenMet\`): whoever reads the distance alone loses nothing of it.
@@ -279,7 +279,7 @@ fn traceSceneRay(missed:vec2u){
  // @cut fetch keep: if(f32(own.P.x)+f32(own.topN.x)+f32(stored.ray.R.x)+f32(stored.ray.axis.w)+f32(stored.cone)+f32(missed.y)+f32(g.x)+f32(coord.x)<-1e30){textureStore(traceOut,texel,vec4u(1u));}
  let b=reflectionSceneStage(own.P,own.topN,stored.ray,bitcast<f32>(missed.y),g,stored.cone,stored.firstPerson);
  // @cut scene keep: if(f32(b.radiance.x)+f32(b.radiance.y)+f32(b.radiance.z)+f32(b.distance)+select(0.0,1.0,b.hit)+f32(own.P.x)+f32(stored.cone)<-1e30){textureStore(traceOut,texel,vec4u(1u));}
- textureStore(traceOut,texel,freshPack(${hardware ? 'makeFinite3(b.radiance)' : 'b.radiance'},b.distance));
+ textureStore(traceOut,texel,freshPack(${hardware ? 'makeFinite3(b.radiance)' : 'b.radiance'},b.distance,reflectionAnswerMoves(b.hit)));
  // A ray that reads the radiance cache and met nothing within its distance is left to cacheReads: its distance kept as it was with its lowest bit set.
  if(reflectionCached&&!b.hit){textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(-reflectionFar())|1u,0u,0u,0u));}
  // The field may have left the ray to cacheReads: the triangles met something, and their answer stands.

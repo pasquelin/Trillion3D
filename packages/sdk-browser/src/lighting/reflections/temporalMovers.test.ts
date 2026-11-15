@@ -18,16 +18,17 @@ const ROAD = 10
 type Texel = [number, number, number, number, number, boolean]
 
 /** How the pixel runs: its hit's motion (`temporalHitMotion`: known, its image's shift, whether it was followed), the history every
- *  texel holds (`texel`), and the texels loaded (`loads`). */
+ *  texel holds (`texel`), the texels loaded (`loads`), and whether its resolved light is, in part, a mover's (`fresh`, `freshMoves`). */
 interface Run {
   motion: { known: boolean; shift: number[]; moves: boolean }
   texel: (x: number) => Texel
   loads?: number[][]
+  fresh?: boolean
 }
 
 /** What the pixel (20, 10) of a lobe of roughness 0.2 stores — its hit read (a narrow lobe), traced at full resolution, its resolved
  *  light 0.5 in red, its ray's hit 20 m on, the setting twelve images, the window 0.5 ± 0.1. */
-function stored({ motion, texel, loads = [] }: Run): Stored {
+function stored({ motion, texel, loads = [], fresh = false }: Run): Stored {
   const HISTORY = {}
   return temporalPixelOf(0.2, {
     ...runScope(HISTORY, orthoView(false, ROAD)),
@@ -35,6 +36,7 @@ function stored({ motion, texel, loads = [] }: Run): Stored {
       texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at[0]!)) : [0, 0, 0, 0],
     historyMover: (t: Texel) => t[5],
     freshHit: () => 20,
+    freshMoves: () => fresh,
     temporalHitMotion: () => motion,
     temporalWindow: () => ({
       centre: [0.5, 0, 0],
@@ -74,6 +76,18 @@ test('where a mover’s reflection left the pixel — its hit now still —, no 
   const still = stored({ motion: STILL, texel: () => held(0.45, false) })
   assert.equal(still.count, 12)
   near(still.light[0]!, 0.45 + (0.5 - 0.45) / 12, 'kept')
+})
+
+test('a pixel whose own ray met the still road but whose resolved light borrows the car’s from its neighbours’ rays tells its history it reflects a mover: the next image, the car gone, keeps none of it', () => {
+  // The car's reflection was in the pixel's history and is still in its light this image, by its neighbours' rays: kept, a mover's.
+  const borrowing = stored({ motion: STILL, texel: () => held(0.45, true), fresh: true })
+  assert.equal(borrowing.mover, true, 'it tells the next image it reflects a mover')
+  assert.ok(
+    borrowing.count > 0,
+    'the history it reflected the car in is kept while the car’s light is in the pixel',
+  )
+  // Its own ray alone, a still road: told no mover, the car's light it carries would be kept once the car had left (the trail).
+  assert.equal(stored({ motion: STILL, texel: () => held(0.45, false) }).mover, false)
 })
 
 test('a hit followed onto texels that reflected no mover keeps them; one whose motion is not known keeps the history it reads as before', () => {

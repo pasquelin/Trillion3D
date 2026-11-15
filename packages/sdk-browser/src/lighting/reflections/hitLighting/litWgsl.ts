@@ -170,6 +170,6 @@ fn litFinish(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups
  let radiance=litResolve(litSlot(g),trace.R,LitHit(at3,N0,reflectionHits[record+3u],found),LitLook(trace.cone,g));
  reflectionOrigin=trace.own.P;
  let seen=reflectionSeenAt(radiance,at3,N0,g);
- textureStore(traceOut,vec2i(g),freshPack(makeFinite3(seen),found));
+ textureStore(traceOut,vec2i(g),freshPack(makeFinite3(seen),found,reflectionAnswerMoves(true)));
 }`,
 )

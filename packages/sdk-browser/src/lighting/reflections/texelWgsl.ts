@@ -14,12 +14,17 @@ import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
 /**
  * THE TEXELS OF THE REFLECTIONS' TEXTURES (`grids.ts`), two words each. A texel holds the radiance of the lobe a pixel traces — its top layer's,
  * the clear coat's where it carries one, the base's elsewhere, one lobe a pixel, the sharpest it
- * shows — as three halves, `x` and the low half of `y`; the high
+ * shows — as three halves, `x` and the low half of `y`, held from zero to the halves' range (`texelWords`): a light, never negative, so
+ * the blue half's sign bit (15 of `y`) is no part of it — `texelRadiance` reads the blue without it; the high
  * half of `y` differs by kind:
  *
  * - a FRESH texel, the trace's (`freshPack`) and the resolve's: the hit's distance as a half (bits
  *   0–14, held at `REFLECTION_DISTANCE_MAX`; a ray that met nothing is told at the longest ray) under a valid bit (15, the half's sign, a
- *   distance never negative), zero where the pixel casts or resolves nothing; a traced texel's ray
+ *   distance never negative), zero where the pixel casts or resolves nothing; in the blue half's sign bit, whether its light is that of
+ *   a surface that moves by itself (`freshMoves`): the trace's where its ray took the lit image at a surface whose vector says so
+ *   (`reflectionMover`, `rayLightWgsl.ts`), the resolve's where any texel it weighs for the pixel is — the light a pixel borrows from its
+ *   neighbours' rays is theirs, not its own ray's, and the accumulation drops a history that reflected a mover where the mover's light
+ *   left it (`temporalPixel`); a traced texel's ray
  *   beside it, in the layers of `REFLECTION_RAY_FORMAT`: the depth of the block's pixel the ray generation picked and the ray's direction and its cone angle
  *   (`surfaceRays`, `surfacesWgsl.ts`);
  * - a HISTORY texel, four words (`REFLECTION_HISTORY_FORMAT`), the temporal accumulation's
@@ -55,17 +60,25 @@ export const REFLECTION_TEXEL_WGSL = wgslBlock(
     reflectionBindingsWgsl(REFLECTION_GROUP),
     reflectionLightViewWgsl(REFLECTION_GROUP),
   ],
-  `fn texelRadiance(t:vec2u)->vec3f{return vec3f(unpack2x16float(t.x),unpack2x16float(t.y).x);}
-/** A texel's words: the radiance \`r\`, held to the halves' range, and the high half \`high\`. */
+  `/** The bit of \`y\` that tells a fresh texel's light is a mover's (\`freshMoves\`): the blue half's sign, which no light sets. */
+const REFLECTION_FRESH_MOVER:u32=0x8000u;
+fn texelRadiance(t:vec2u)->vec3f{return vec3f(unpack2x16float(t.x),unpack2x16float(t.y&~REFLECTION_FRESH_MOVER).x);}
+/** A texel's words: the radiance \`r\`, held from zero to the halves' range, the blue's sign bit clear whatever zero the hold gives,
+ *  and the high half \`high\`. */
 fn texelWords(r:vec3f,high:u32)->vec4u{
- let c=min(r,vec3f(HALF_MAX));
- return vec4u(pack2x16float(c.xy),lowHalf(pack2x16float(vec2f(c.z,0.0)))|(high<<16u),0u,0u);
+ let c=clamp(r,vec3f(0.0),vec3f(HALF_MAX));
+ return vec4u(pack2x16float(c.xy),(lowHalf(pack2x16float(vec2f(c.z,0.0)))&~REFLECTION_FRESH_MOVER)|(high<<16u),0u,0u);
 }
 fn texelHalf(x:f32)->u32{return lowHalf(pack2x16float(vec2f(min(x,HALF_MAX),0.0)));}
 fn texelHalfOf(w:u32)->f32{return unpack2x16float(lowHalf(w)).x;}
 const REFLECTION_FRESH_VALID:u32=0x8000u;
-fn freshPack(r:vec3f,hit:f32)->vec4u{return texelWords(r,texelHalf(min(hit,REFLECTION_DISTANCE_MAX))|REFLECTION_FRESH_VALID);}
+/** A fresh texel: its light \`r\`, its hit \`hit\` metres on, whether that light is a mover's (\`moves\`). */
+fn freshPack(r:vec3f,hit:f32,moves:bool)->vec4u{
+ let w=texelWords(r,texelHalf(min(hit,REFLECTION_DISTANCE_MAX))|REFLECTION_FRESH_VALID);
+ return vec4u(w.x,w.y|select(0u,REFLECTION_FRESH_MOVER,moves),0u,0u);
+}
 fn freshValid(t:vec2u)->bool{return ((t.y>>16u)&REFLECTION_FRESH_VALID)!=0u;}
+fn freshMoves(t:vec2u)->bool{return (t.y&REFLECTION_FRESH_MOVER)!=0u;}
 fn freshHit(t:vec2u)->f32{return texelHalfOf((t.y>>16u)&0x7fffu);}
 fn historyPack(r:vec3f,depth:f32,moment:f32,count:f32,mover:bool)->vec4u{
  let w=texelWords(r,texelHalf(depth));
