@@ -6,7 +6,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CHARTS } from './index.ts'
 import { isGhost, type Carrier, type History } from './chart.ts'
-import { bloomOf } from './room.ts'
 import { dressed } from './charts.fixture.ts'
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
@@ -125,7 +124,7 @@ test('a chart a ghost proof holds isolates one history, its mover carrying its m
     assert.equal(mover.castShadow, carrier === 'shadow', `${chart.id}: its mover's shadow`)
     const contact = lightsOf(world).some((l) => l.contactShadowLength > 0)
     assert.equal(contact, carrier === 'contactShadow', `${chart.id}: contact shadows`)
-    if (carrier === 'colour') assert.ok(bloomOf(world)?.idle !== false, `${chart.id}: no bloom`)
+    if (carrier === 'colour') assert.equal(world.bloom.bloomQuality, 'off', `${chart.id}: no bloom`)
   }
 })
 
