@@ -31,7 +31,7 @@ export function followHistory(
   view.frame = view.begun ? view.frame + 1 : 0
 }
 
-/** The steps a display tells apart over its range: what a history forgets down to (`imagesToForget`). */
+/** @internal The steps a display tells apart over its range: what a history forgets down to (`imagesToForget`). */
 export const DISPLAY_STEPS = 256
 const LOG_DISPLAY_STEPS = Math.log(DISPLAY_STEPS)
 
