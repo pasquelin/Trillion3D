@@ -118,6 +118,7 @@ async function playTwins(ask: PlayAsk, rt: WebgpuPagesRuntime, twins: Twins) {
       motion: ask.name,
       speed: ask.speed,
       cadence: ask.cadence,
+      instants: ask.instants,
       frames: walk.frames,
       scale,
       forget,

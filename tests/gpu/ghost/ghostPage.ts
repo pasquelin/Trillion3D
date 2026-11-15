@@ -47,7 +47,8 @@ type Dressed = Awaited<ReturnType<typeof dressedOf>>
 type Played = Awaited<ReturnType<typeof play>> | Awaited<ReturnType<typeof playPresence>>
 
 /** The instants `motion` is read at at `cadence`, seconds: its shares (`SHARES`) on whole twelfths
- *  of a second, inside the motion, each an image at that cadence, each once. */
+ *  of a second, inside the motion, each an image at that cadence, each once — none where no share
+ *  falls so, a case its reading then fails by name (`failuresOf`). */
 const instantsOf = ({ seconds }: ChartMotion, cadence: number) =>
   [...new Set(SHARES.map((share) => Math.round(share * seconds * 12) / 12))].filter(
     (t) => t > 0 && t < seconds && Math.abs(t * cadence - Math.round(t * cadence)) < 1e-6,
