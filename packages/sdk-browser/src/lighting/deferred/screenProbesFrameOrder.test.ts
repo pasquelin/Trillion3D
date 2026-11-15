@@ -14,7 +14,7 @@ test('the frame stages the reflections, runs the screen probes, the radiance cac
     'flushRadianceCache(rt, encoder)',
     'encodeTranslucencyGi(rt, device, encoder, cam)',
     'traceReflections(rt, encoder, reflections)',
-    'encodeAmbientOcclusion(rt, encoder, cam)',
+    "encodePoint(rt, 'occlusion', device, encoder, cam)",
   ]
   const at = order.map((call) => preLight.indexOf(call))
   assert.ok(

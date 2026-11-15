@@ -1,0 +1,141 @@
+// The pass slots' runner (`./run.ts`) over the occlusion's row, its family served by the test: while
+// the code is absent a frame reads what an image that drew none leaves — no resource, no settling, a
+// null metric, no pass —; once it arrived every read is its code's; and an image that wants the code
+// asks it, its frames held on the compile ledger until it arrives, a refused round asked again.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { heldCompileLabel, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import type { DirectLightResources } from '../../lighting/deferred/program.ts'
+import type { UnsettledReason } from '../../diagnostic/why/names.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { askPassSlots, encodePoint, fillSlotResources, slotMetric, slotsSettling } from './run.ts'
+import { servedOcclusion } from './passSlot.fixture.ts'
+import { stillClock } from './censusHold.fixture.ts'
+import type { PassSlotCode } from './passSlot.ts'
+
+installGpuGlobals()
+
+/** The bit the occlusion's settling sets, as the frame's table gives it. */
+const BITS = { occlusion: 1 << 5 } as Record<UnsettledReason, number>
+const view = {} as GPUTextureView
+const encoder = {} as GPUCommandEncoder
+
+/** A runtime the occlusion's row reads (`lighting/ao/wanted.ts`): its settings' defaults, the bounce
+ *  off, a lit store, and its view lit or raw (`clusters`). */
+const runtime = (lit = true) =>
+  ({
+    context: {},
+    bounce: { wanted: false },
+    run: { diagnostic: lit ? 'beauty' : 'clusters' },
+    lights: { store: { unlit: false } },
+  }) as unknown as WebgpuPagesRuntime
+
+/** A code that records its calls, settling as `settles` says. */
+function recordingCode(calls: string[], settles = true): PassSlotCode {
+  return {
+    encode: (_rt, point, frame) => void calls.push(`${point} ${frame.encoder === encoder}`),
+    resources(_rt, into, lit) {
+      into.ambientOcclusion = lit ? view : undefined
+    },
+    metrics: () => ({ method: 'disc', drawn: true, bytes: 64, why: null }) as never,
+    settling: () => settles,
+  }
+}
+
+test('while the code is absent, a frame reads no resource, no settling, a null metric and encodes nothing', () => {
+  const served = servedOcclusion(() => new Promise(() => {}))
+  try {
+    const into = { ambientOcclusion: view } as DirectLightResources
+    fillSlotResources(runtime(), into, true)
+    assert.equal(into.ambientOcclusion, undefined, 'the last texture let go: the stand-in is bound')
+    assert.equal(slotsSettling(runtime(), BITS), 0)
+    assert.equal(slotMetric(runtime(), 'ambientOcclusion'), null)
+    encodePoint(runtime(), 'occlusion', {} as GPUDevice, encoder, {} as EngineCamera)
+    assert.equal(served.tries(), 0, 'a read starts no fetch')
+  } finally {
+    served.restore()
+  }
+})
+
+test('once the code arrived, each read is its code’s, and its passes are encoded at their point', async () => {
+  const calls: string[] = []
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode(calls) }))
+  served.open()
+  await served.demand.load()
+  try {
+    encodePoint(runtime(), 'occlusion', {} as GPUDevice, encoder, {} as EngineCamera)
+    assert.deepEqual(calls, ['occlusion true'])
+    const into = {} as DirectLightResources
+    fillSlotResources(runtime(), into, true)
+    assert.equal(into.ambientOcclusion, view)
+    fillSlotResources(runtime(), into, false)
+    assert.equal(into.ambientOcclusion, undefined, 'an unlit view reads none')
+    assert.equal(slotsSettling(runtime(), BITS), BITS.occlusion)
+    assert.equal((slotMetric(runtime(), 'ambientOcclusion') as { bytes: number }).bytes, 64)
+  } finally {
+    served.restore()
+  }
+  const quiet = servedOcclusion(async () => ({ passSlot: recordingCode([], false) }))
+  quiet.open()
+  await quiet.demand.load()
+  try {
+    assert.equal(slotsSettling(runtime(), BITS), 0, 'a history settled owes nothing')
+  } finally {
+    quiet.restore()
+  }
+})
+
+test('an image that wants the code asks it and is held until it arrives; one that wants none asks nothing', async () => {
+  const { device } = fakeDevice()
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }))
+  try {
+    askPassSlots(runtime(false), device)
+    assert.equal(pipelinesCompiling(device), false, 'a raw view wants none')
+    assert.equal(served.tries(), 0)
+    askPassSlots(runtime(), device)
+    assert.equal(pipelinesCompiling(device), true, 'the frames wait for the code')
+    assert.equal(heldCompileLabel(device), 'ambientOcclusion code')
+    served.open()
+    await served.demand.settled()
+    await new Promise((done) => setImmediate(done))
+    assert.equal(served.demand.arrived, true)
+    assert.equal(pipelinesCompiling(device), false, 'arrived: no frame waits')
+    askPassSlots(runtime(), device)
+    assert.equal(pipelinesCompiling(device), false, 'arrived: asked no more')
+  } finally {
+    served.restore()
+  }
+})
+
+test('a refused round lets the frames go, and the next entry asks a new one, held again', async () => {
+  const { device } = fakeDevice()
+  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held, then moved past the
+  // pause a refusal keeps before a new round (`RETRY_AFTER_CAP_MS`).
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
+  served.open()
+  const before = stillClock(1000)
+  try {
+    askPassSlots(runtime(), device)
+    await served.demand.settled()
+    await new Promise((done) => setImmediate(done))
+    assert.equal(served.demand.arrived, false)
+    assert.equal(pipelinesCompiling(device), false, 'the refused round settled')
+    const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
+    try {
+      askPassSlots(runtime(), device)
+      assert.equal(pipelinesCompiling(device), true, 'a new round, the frames held again')
+      await served.demand.settled()
+      assert.equal(served.demand.arrived, true)
+      assert.equal(served.tries(), 3)
+    } finally {
+      after()
+    }
+  } finally {
+    before()
+    served.restore()
+  }
+})

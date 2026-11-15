@@ -44,6 +44,7 @@ export const FAMILY_MODULES = {
   graphPreview: ['sdk-browser/src/materials/graph/preview/previewRun.js'],
   splineMesh: ['sdk-browser/src/api/splineMeshCode.js'],
   lightProfile: ['sdk-browser/src/lighting/lightProfile/ies/iesCode.js'],
+  ambientOcclusion: ['sdk-browser/src/lighting/ao/aoCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/modules/audio/audioCode.js'],
   modelCopies: ['sdk-browser/src/session/world/models/modelCopiesCode.js'],

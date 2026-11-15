@@ -42,7 +42,8 @@ import { releaseParticles } from '../../modules/particles/gpu/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
 import type { TextureFrameMetrics } from '../../../../sdk-core/src/texture/metricsContracts.ts'
-import { ambientOcclusionMetrics } from '../../lighting/ao/frame.ts'
+import { slotMetric } from '../slots/run.ts'
+import { SLOT_METRIC_KEYS } from '../slots/passSlot.ts'
 import { toneTableMetrics } from '../../lighting/toneLut.ts'
 import { vsmFrameMetrics } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
 import { releaseEngineVsm } from '../../lighting/shadows/vsm/frame/engineVsm.ts'
@@ -267,7 +268,8 @@ function writeLightMetrics(
   out.bounce = bounceState(rt.bounce)
   out.surfaceCache = surfaceCacheMetrics(rt)
   out.reflections = gpu.reflection?.census.metrics() ?? null
-  out.ambientOcclusion = ambientOcclusionMetrics(gpu.ambientOcclusion) ?? null
+  // The pass slots' metrics, in the contract's key order: `null` while a code is absent.
+  for (const key of SLOT_METRIC_KEYS) out[key] = slotMetric(rt, key)
   out.toneTable = toneTableMetrics(gpu.deferred?.toneLut) ?? null
   const direct = directLightTimings(timing.lastGpuPassMs)
   out.gpuLightListsMs = direct.gpuLightListsMs

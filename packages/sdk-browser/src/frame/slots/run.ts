@@ -1,0 +1,86 @@
+// THE RENDERER'S ONE READER OF THE PASS SLOTS (`./table.ts`): a row's code once its family arrived,
+// encoded at its points; the fetch of the code an image wants, its frames held on the compile ledger
+// until it arrives; and what the frame reads of a row — its lit program's resources, its history's
+// convergence, its metric — as today's code gives it, or as an image that drew none while it is absent.
+import { families } from '../../session/host/families.ts'
+import { track } from '../../lighting/deferred/compileLedger.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { DirectLightResources } from '../../lighting/deferred/program.ts'
+import type { UnsettledReason } from '../../diagnostic/why/names.ts'
+import { frameRecord } from '../frameRecord.ts'
+import { PASS_SLOTS } from './table.ts'
+import type { PassFrame, PassPoint, PassSlot, PassSlotCode, SlotMetricKey } from './passSlot.ts'
+
+/** The code of `slot` once its family arrived; none before. Starts no fetch. */
+function slotCode(slot: PassSlot): PassSlotCode | undefined {
+  const family = families[slot.family]
+  return family.arrived ? family.get()?.passSlot : undefined
+}
+
+/** What a point hands its passes, refilled at each call. */
+const passFrame = frameRecord({} as PassFrame)
+
+/** The passes of the rows standing at `point`, in the table's order, whose code arrived: each
+ *  encoded where the renderer called it before it moved. A row whose code is absent draws nothing:
+ *  an image that wants it was held until it arrived (`askPassSlots`). */
+export function encodePoint(
+  rt: WebgpuPagesRuntime,
+  point: PassPoint,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+) {
+  passFrame.device = device
+  passFrame.encoder = encoder
+  passFrame.cam = cam
+  for (const slot of PASS_SLOTS)
+    if (slot.points.includes(point)) slotCode(slot)?.encode(rt, point, passFrame)
+}
+
+/**
+ * The code of each row the image wants (`PassSlot.wanted`) and that has not arrived, asked: its
+ * family fetched, the round in flight tracked on the compile ledger as one the frames wait for
+ * (`track`, held), so the frame is held showing the image before, and prepare's end waits for it,
+ * as for a program compiling. A round that failed settles, and the next entry asks a new one: frames
+ * stay held, never drawn without the code. The last ask of a frame's entry (`askFramePipelines`).
+ */
+export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  for (const slot of PASS_SLOTS) {
+    const family = families[slot.family]
+    if (family.arrived || !slot.wanted(rt)) continue
+    family.get()
+    track(device, family.settled(), true, `${slot.family} code`)
+  }
+}
+
+/** The lit program's resources the rows fill (`PassSlot.fills`): each none, then filled by the
+ *  code that arrived; a resource whose code is absent stays none, and the lighting binds its
+ *  stand-in, as for an image that drew none. */
+export function fillSlotResources(
+  rt: WebgpuPagesRuntime,
+  into: DirectLightResources,
+  lit: boolean,
+) {
+  for (const slot of PASS_SLOTS) {
+    for (const field of slot.fills ?? []) into[field] = undefined
+    slotCode(slot)?.resources?.(rt, into, lit)
+  }
+}
+
+/** The unsettled bits of the rows whose history still converges (`PassSlot.settles`), each by
+ *  `bits`, the frame's own: none while a code is absent, which holds no history. */
+export function slotsSettling(rt: WebgpuPagesRuntime, bits: Record<UnsettledReason, number>) {
+  let mask = 0
+  for (const slot of PASS_SLOTS)
+    if (slot.settles && slotCode(slot)?.settling?.(rt)) mask |= bits[slot.settles]
+  return mask
+}
+
+/** The metric `key` of the row that publishes it, as its code says; `null` while the code is
+ *  absent, as for a view that holds none. */
+export function slotMetric(rt: WebgpuPagesRuntime, key: SlotMetricKey) {
+  for (const slot of PASS_SLOTS)
+    if (slot.metric === key) return slotCode(slot)?.metrics?.(rt) ?? null
+  return null
+}

@@ -30,3 +30,13 @@ one; else it restarts as after a cut.
 
 Not drawn: where the bounce is on, without drawn depth, in a diagnostic or unlit view. Textures are
 budget-refused as screen probes' (`ledgerAdmitted`, `ResourceAllocator`).
+
+**Its code is a family** (`ambientOcclusion`, `aoCode.ts`), drawn through its row of the renderer's
+pass slots ([The frame, in order](the-frame-in-order.md)): the renderer reads its door alone
+(`engine.ts`: the row, and the stand-in's format). The row wants an image (`wanted.ts`) where the
+contract's lighting draws light and the mode the settings and the bounce give is not `none` — read
+with the ray-traced method drawn and not, as its code draws it only where the scene trace is there —:
+a superset of what the code draws or writes. A page whose images want none fetches none of it; the
+first that wants it is held until it arrived. The view's state is kept under its key (`occlusions`),
+released with the view and counted in its bytes; while the code is absent the lighting binds the
+stand-in and the metric `ambientOcclusion` is `null`.

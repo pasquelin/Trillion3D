@@ -1,0 +1,53 @@
+// T4: the ambient occlusion's row of the pass slots wants every image its code would draw in
+// (`AMBIENT_OCCLUSION_SLOT.wanted`, `lighting/ao/wanted.ts`): over every combination of what decides
+// it, wherever today's encode records a pass or leaves the lighting a word (`occlusionOracle`), the
+// row wants the image — so a frame held for want of the code never shows an image it would draw
+// otherwise. The row reads the settings and the frame's facts alone, as it does while the code is absent.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { AMBIENT_OCCLUSION_SLOT } from '../../lighting/ao/engine.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { combinationInto, combinationNamed, occlusionOracle } from './censusOcclusion.fixture.ts'
+
+/** A runtime as the row reads it, holding the combination `has` (`combinationInto`): a lit store. */
+function runtimeOf(has: Parameters<typeof combinationInto>[1]) {
+  const rt = {
+    context: {},
+    bounce: { wanted: false },
+    run: { diagnostic: 'beauty' },
+    lights: { store: { unlit: false } },
+  } as unknown as WebgpuPagesRuntime
+  combinationInto(rt, has)
+  return rt
+}
+
+test("the occlusion's row wants every image today's encode draws in or leaves the lighting a word of", async () => {
+  const oracle = Object.entries(await occlusionOracle())
+  const drawing = oracle.filter(([, what]) => what !== 'none')
+  assert.equal(oracle.length, 256)
+  assert.ok(drawing.length > 0, 'the oracle sees the occlusion draw')
+  const missed = drawing.filter(
+    ([name]) => !AMBIENT_OCCLUSION_SLOT.wanted(runtimeOf(combinationNamed(name))),
+  )
+  assert.deepEqual(
+    missed.map(([name]) => name),
+    [],
+  )
+})
+
+test('the row wants an image a scene trace would draw the ray-traced occlusion in, its own switch off', () => {
+  // The oracle's runtime holds no scene trace: there the ray-traced occlusion never draws, and the
+  // row is read for it from its settings alone.
+  const traced = (...yes: string[]) => runtimeOf((dimension) => yes.includes(dimension))
+  assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(traced('rayTraced', 'lit')), true)
+  // With the bounce, the ray-traced occlusion draws none, and the search none with its switch off.
+  assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(traced('rayTraced', 'lit', 'bounce')), false)
+  // A raw view draws none.
+  assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(traced('rayTraced')), false)
+})
+
+test('the row wants nothing in an unlit store, whatever its settings', () => {
+  const rt = runtimeOf((dimension) => dimension !== 'bounce')
+  Object.assign(rt.lights.store, { unlit: true })
+  assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(rt), false)
+})
