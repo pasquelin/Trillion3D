@@ -12,12 +12,11 @@ import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { BASE_VARIANT } from '../../modules/effects/motionBlur/kit.fixture.ts'
 import {
-  askFusedVelocity,
   FLAT_FORMS,
   type FusedFlatten,
   TILE_FORMAT,
 } from '../../modules/effects/motionBlur/engine.ts'
-import { createKindSettings } from '../../modules/effects/engine.ts'
+import { askFusedVelocity, createKindSettings } from '../../modules/effects/engine.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
