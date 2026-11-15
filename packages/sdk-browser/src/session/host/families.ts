@@ -158,6 +158,10 @@ export const families = {
   /** The ambient occlusion's passes (`../../lighting/ao/aoCode.ts`), behind its row of the renderer's
    *  pass slots (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
   ambientOcclusion: family('ambient occlusion', () => import('../../lighting/ao/aoCode.ts')),
+  /** The path tracer (`../../modules/pathTracing/pathTracingCode.ts`): its traced image, its
+   *  denoiser, its tables and the views' accumulations, behind its row of the renderer's pass slots
+   *  (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
+  pathTracing: family('path tracing', () => import('../../modules/pathTracing/pathTracingCode.ts')),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),

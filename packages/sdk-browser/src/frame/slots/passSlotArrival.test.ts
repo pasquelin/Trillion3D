@@ -7,69 +7,15 @@
 // its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
-import { SHADOW_LIMITS, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
-import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
-import { webgpuPagesEngine } from '../backend/pages.ts'
-import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
-import { createPageCache } from '../../geometry/streaming/pageCache.ts'
-import type { EngineContext } from '../../session/engine/types.ts'
-import { servedOcclusion, turn } from './passSlot.fixture.ts'
+import { draw, litSession, servedOcclusion, turn } from './passSlot.fixture.ts'
 import { loadOcclusionCode } from '../../lighting/ao/kit.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
 
-/** A session of the lit quad under the sun, the bounce off, on a device roomy enough for its shadows;
- *  the commands its device recorded of the occlusion's passes, and the compiles its frames wait for
- *  on its own handle of the device (`rt.gpu.device`, made at its preparation). */
-function litSession() {
-  installGpuGlobals()
-  const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
-  const sceneLights = createSceneLightStore()
-  sceneLights.add(SUN)
-  const fixture = quadScene()
-  const context = {
-    textureCaches: createTextureCaches(createPageCache()),
-    maxResidentPages: 2,
-    viewport: [32, 32],
-    ...fixture,
-    gpuDevice: gpu.device,
-    sceneLights,
-    bounce: false,
-  } as EngineContext
-  const rt = createWebgpuPagesRuntime(context)
-  const backend = webgpuPagesEngine(context, rt)
-  const occlusionPasses = () =>
-    gpu.commands.filter((command) => command.includes('ambient occlusion')).length
-  const waitedFor = () => heldCompiles(rt.gpu.device)
-  // The images composed: one an image drawn (`Trillion3D HDR composition`).
-  const drawnImages = () => gpu.commands.filter((command) => command.includes('composition')).length
-  // The images rastered, a capture's included: one a visibility pass.
-  const rastered = () =>
-    gpu.commands.filter((command) => command.includes('visibility primary')).length
-  return {
-    backend,
-    occlusionPasses,
-    drawnImages,
-    rastered,
-    waitedFor,
-    close: () => disposeQuadRun(backend, fixture),
-  }
-}
-
-/** `count` images drawn and flushed, the camera sliding along X: none of them a still view's. */
-async function draw(backend: ReturnType<typeof litSession>['backend'], count: number) {
-  for (let image = 0; image < count; image++) {
-    backend.render(cameraAt(image * 0.02, 5))
-    await backend.flush()
-  }
-}
+/** The commands of the occlusion's passes `session` recorded. */
+const occlusionPasses = (session: ReturnType<typeof litSession>) =>
+  session.passes('ambient occlusion')
 
 test('a session that wants the occlusion ends its preparation once its code arrived, and draws it', async () => {
   const served = servedOcclusion(loadOcclusionCode)
@@ -86,7 +32,7 @@ test('a session that wants the occlusion ends its preparation once its code arri
     served.open()
     await preparing
     await draw(session.backend, 3)
-    assert.ok(session.occlusionPasses() > 0, 'the occlusion is drawn')
+    assert.ok(occlusionPasses(session) > 0, 'the occlusion is drawn')
   } finally {
     session.close()
     served.restore()
@@ -105,7 +51,7 @@ test('a view that comes to want the occlusion draws on without it, never held, a
     session.backend.setDiagnostic('beauty')
     for (let image = 0; image < 2; image++) session.backend.render(cameraAt(0.1 + image * 0.02, 5))
     assert.equal(session.waitedFor().includes('ambientOcclusion code'), false, 'no frame waits')
-    assert.equal(session.occlusionPasses(), 0, 'drawn without it while it is on its way')
+    assert.equal(occlusionPasses(session), 0, 'drawn without it while it is on its way')
     // A page's read (a flush, as before a capture of the canvas) waits for the code swapped in.
     let read = false
     const reading = session.backend.flush().then(() => void (read = true))
@@ -113,7 +59,7 @@ test('a view that comes to want the occlusion draws on without it, never held, a
     assert.equal(read, false, 'the read waits for the code')
     served.open()
     await reading
-    assert.ok(session.occlusionPasses() > 0, 'the image read is drawn with the occlusion')
+    assert.ok(occlusionPasses(session) > 0, 'the image read is drawn with the occlusion')
   } finally {
     session.close()
     served.restore()
@@ -141,7 +87,7 @@ test('a code refused keeps the view drawing without it, the refusal told once pe
     assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(session.waitedFor().includes('ambientOcclusion code'), false, 'no frame waits')
-    assert.equal(session.occlusionPasses(), 0)
+    assert.equal(occlusionPasses(session), 0)
     assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
   } finally {
     before()
@@ -160,7 +106,7 @@ test('a view that never wants the occlusion runs its frames and never loads its 
     await draw(session.backend, 3)
     assert.equal(served.tries(), 0, 'its family never loaded')
     assert.equal(served.demand.arrived, false)
-    assert.equal(session.occlusionPasses(), 0)
+    assert.equal(occlusionPasses(session), 0)
   } finally {
     session.close()
     served.restore()
@@ -188,7 +134,7 @@ test('a capture of a view that wants the occlusion waits for its code, and its i
     )
     served.open()
     await capturing
-    assert.ok(session.occlusionPasses() > 0, "the capture's images are drawn with the occlusion")
+    assert.ok(occlusionPasses(session) > 0, "the capture's images are drawn with the occlusion")
   } finally {
     session.close()
     served.restore()

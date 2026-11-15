@@ -40,7 +40,7 @@ import { encodeAfterWater, encodeSkyAndClouds } from './encodeClouds.ts'
 import { encodeSkyPass } from './encodeSkyPass.ts'
 import { encodeLightShaftBloom } from '../../modules/sky/lightShafts/frame.ts'
 import { encodePreLight } from './preLight.ts'
-import { preparePathTracing } from '../../modules/pathTracing/frame.ts'
+import { encodePoint, slotsReplaceLighting } from '../slots/run.ts'
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { encodeTranslucencyVolume } from '../../lighting/translucency/frame.ts'
 import { readHeterogeneousVolumeSetting } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
@@ -574,12 +574,14 @@ export function encodeSurfaceLighting(
   const { air, direct, blendKey } = prepareLighting(rt, device, encoder, cam, overrides)
   // The part the lighting goes on in: the last an image was cut into at its fills (`imageCut.ts`).
   encoder = imagePart(rt, encoder)
-  // A path-traced view draws its own lit image: the lighting is set up all the same, and drawn first only where the tracer draws beside it (the wiper).
-  const traced = preparePathTracing(rt, device, encoder, cam)
-  lightSurfaces(rt, encoder, clear, raw, direct, !traced || traced.wiper)
+  // A row may draw its own lit image (the path tracer's): the lighting is set up all the same, and
+  // drawn only where none stands in for it.
+  encodePoint(rt, 'litImage', device, encoder, cam)
+  lightSurfaces(rt, encoder, clear, raw, direct, !slotsReplaceLighting(rt))
   // The decals' emissions, added to the lit surfaces.
   run.gpuDrawCalls += encodeDecalEmission(rt, device, encoder)
-  if (traced && gpu.depthView) traced.draw(gpu.hdrView, gpu.depthView)
+  // The rows' images over the lit surfaces (the path tracer's, where it stands in for them).
+  encodePoint(rt, 'overLitImage', device, encoder, cam)
   // The sky lit by rays, added to the lit image once the lights are on it (the reference composites it after the subsurface pass); the indirect pass cut the sky's diffuse for it.
   encodeSkyLightTraced(rt, device, encoder, cam)
   // The hair strands are lit with the lights; they are laid on the image where `hairStrandsComposition` says (`encodeBlend`).

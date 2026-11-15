@@ -136,7 +136,7 @@ export const MODULES = [
       'packages/sdk-browser/src/modules/pathTracing/',
       'packages/sdk-core/src/modules/pathTracing/',
     ],
-    held: false,
+    held: true,
   },
 ] as const satisfies readonly BorderedModule[]
 

@@ -11,7 +11,7 @@ import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFra
 import { heterogeneousVolumesPlaying } from '../../lighting/heterogeneousVolumes/liveShadingState.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
-import { pathTracingAccumulating } from '../../modules/pathTracing/frameState.ts'
+import { slotDrawsAgain } from '../slots/run.ts'
 import { hairDebugShown } from '../../hair/debugView.ts'
 import { cloudsMoved } from '../render/encodeClouds.ts'
 import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
@@ -35,7 +35,7 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides
  * and effects that may still require drawing this quiet source; a surface cache that has captures
  * left (`surfaceCacheBusy`); a path-traced view with samples left to gather or a denoiser to run
- * (`pathTracingAccumulating`); a hair debug view (`hairDebugShown`); a surface — opaque or
+ * (its row of the pass slots, `slotDrawsAgain`); a hair debug view (`hairDebugShown`); a surface — opaque or
  * translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
  * or the world's while it is not paused); a heterogeneous volume that plays on while the world's time
  * moves (`heterogeneousVolumesPlaying`); a sky light whose cubemap is still
@@ -52,7 +52,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   taaConverging: (rt) => taaConverging(rt),
   frameDifference: (rt) => rt.run.diagnostic === 'frame-difference',
   surfaceCache: surfaceCacheBusy,
-  pathTracing: pathTracingAccumulating,
+  pathTracing: (rt) => slotDrawsAgain(rt, 'pathTracing'),
   guides: guidesMoved,
   hairDebug: hairDebugShown,
   effects: effectsMoved,

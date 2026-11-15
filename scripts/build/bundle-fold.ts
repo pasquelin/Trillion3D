@@ -45,6 +45,7 @@ export const FAMILY_MODULES = {
   splineMesh: ['sdk-browser/src/api/splineMeshCode.js'],
   lightProfile: ['sdk-browser/src/lighting/lightProfile/ies/iesCode.js'],
   ambientOcclusion: ['sdk-browser/src/lighting/ao/aoCode.js'],
+  pathTracing: ['sdk-browser/src/modules/pathTracing/pathTracingCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/modules/audio/audioCode.js'],
   pageAudio: ['sdk-browser/src/api/pageAudioCode.js'],

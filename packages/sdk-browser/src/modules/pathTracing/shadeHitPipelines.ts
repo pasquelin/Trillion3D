@@ -150,3 +150,7 @@ export function pruneHitShades(device: GPUDevice) {
   const made = madeOn.get(device)
   if (made?.due()) for (const set of made.sets.values()) set.prune()
 }
+
+/** The path tracing module stopped (`passSlot.release`): every set of the shade `device` made let
+ *  go, made again by the first image that traces once it starts. */
+export const forgetHitShades = (device: GPUDevice) => void madeOn.delete(device)
