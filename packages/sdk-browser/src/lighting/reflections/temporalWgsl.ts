@@ -82,10 +82,10 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   settings turn off.
  * - CLAMP: each history, in YCoCg, held within the box of the neighbourhood: the centre ± the window's extent for a rough lobe, the
  *   least and the most of the 3 × 3 for a mirror — its rays carry no lobe's noise, a highlight a jittered pixel sees one image in two stays
- *   within them, a ghost does not —, between by the roughness over `REFLECTION_MIRROR_ROUGHNESS`; the surface's taken whole, unless the
- *   hit's lies nearer the centre — then 0.8 of the
- *   surface's, a fifth of the hit's, so one error never loses the history at once —, the hit's alone
- *   where the surface has none. A history read at rest, a still view's one texel, is held no nearer the centre than the setting's
+ *   within them, a ghost does not —, between by the roughness over `REFLECTION_MIRROR_ROUGHNESS`; the hit's taken whole, unless the
+ *   surface's lies nearer the centre — then 0.8 of the
+ *   surface's, a fifth of the hit's, so one error never loses the history at once, less by the lobe's share of a mirror, none for a true
+ *   mirror, whose light is its hit's alone —, the surface's alone where the hit has none. A history read at rest, a still view's one texel, is held no nearer the centre than the setting's
  *   deviations (`ReflectionView.denoise.y`) of its own noise, the spread its moment gives, at the window's light — the history's own
  *   where the light holds or grows, less as it falls, none on a light gone out —: the centre of pixels that share their rays swings by
  *   that noise image after image, past the window's extent, and a converged history held within the extent alone was clamped, its count
@@ -629,9 +629,15 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let window=temporalWindow(local,mine.xyz);
    let hitY=toYcocg(fromHit.radiance);
    let surfaceY=toYcocg(fromSurface.radiance);
+   // The lobe's share of a mirror: one less its roughness over \`REFLECTION_MIRROR_ROUGHNESS\`.
+   let mirrorShare=1.0-saturate(top.w/REFLECTION_MIRROR_ROUGHNESS);
    // The surface's history whole where the hit has none, the hit's alone where the surface has none (never weighed against its black).
+   // Where both hold, the surface's 0.8 of it where the hit's lies farther from the window's centre, for a lobe whose light follows its
+   // surface about as much as its hit; less by the lobe's share of a mirror, none for a true mirror: a mirror's light is its hit's, which
+   // the surface's history, read where the surface stood, shows only where nothing the mirror reflects differs from its neighbour — under
+   // a moving eye it brought a reflection's edge from where the surface had seen it, which the 3 × 3 round an edge holds.
    var alpha=0.0;
-   if(fromSurface.valid&&length(window.centre-hitY)>length(window.centre-surfaceY)+0.01/max(view.preExposure.x,REFLECTION_EPSILON)){alpha=0.8;}
+   if(fromSurface.valid&&length(window.centre-hitY)>length(window.centre-surfaceY)+0.01/max(view.preExposure.x,REFLECTION_EPSILON)){alpha=0.8*(1.0-mirrorShare);}
    alpha=select(1.0,alpha,fromHit.valid);
    let history=mix(hitY,surfaceY,alpha);
    // The history's second moment, by the share of the history chosen, and its spread round the history's own luminance: what of the
@@ -652,7 +658,6 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let extent=max(spread,vec3f(scatter));
    // The box: the mean ± the extent for a rough lobe, the 3 × 3's least and most for a mirror, between by the roughness, at rest no
    // nearer the centre than the scatter.
-   let mirrorShare=1.0-saturate(top.w/REFLECTION_MIRROR_ROUGHNESS);
    let clamped=temporalHeldTo(hitY,surfaceY,alpha,temporalBox(window,spread,scatter,mirrorShare));
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;

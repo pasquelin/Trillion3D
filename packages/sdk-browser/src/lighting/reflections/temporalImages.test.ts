@@ -21,9 +21,10 @@ test('a near mirror’s hit’s history read at rest holds the setting’s image
   near(counted(0.02, 0.5, 0.9, { moved: true }), 6, 'in motion')
   near(counted(0.01, 0.5, 0.9, { moved: true }), 4, 'in motion, roughness 0.01')
   for (const moved of [false, true]) {
-    // The surface's history at the centre: 0.8 of it and a fifth of the hit's, 0.58, held to 0.52 by the extent, trusted at
-    // 0.75 · (1 − 0.06 / 0.1) + 0.25 = 0.55: 11 · 0.55 + 1 = 7.05 images, held to 6.
-    near(counted(0.02, 0.9, 0.5, { moved }), 6, 'read from its surface')
+    // Roughness 0.04, the surface's history at the centre, the hit's at 0.62, farther: 0.8 · (1 − 0.2) = 0.64 of the surface's, whose
+    // count it carries; 0.5432 held to 0.536 (the hit's to 0.6), trusted at 0.75 · (1 − 0.0072 / 0.1) + 0.25 = 0.946: 11 · 0.946 + 1 =
+    // 11.4 images, held to its short law, 2 + 10 · 0.04 / 0.05 = 10.
+    near(counted(0.04, 0.62, 0.5, { moved }), 10, 'read from its surface')
   }
   // A true mirror: two in motion, though its hit's history matches; at rest, the clamp leaving it in place, settled: its eleven and this
   // one, on toward 96 (temporalSettled.test.ts).
@@ -32,6 +33,16 @@ test('a near mirror’s hit’s history read at rest holds the setting’s image
   // Roughness 0.05, the mirror's: the short law is the setting's. The roughness as a device holds it, the f32 nearest 0.05, which the
   // shader's constant is (a double's 0.05 lies under it and reads a hair short of the mirror's roughness: 11.99999986).
   assert.equal(counted(Math.fround(0.05), 0.5, 0.9, { moved: true, known: false }), 12)
+})
+
+test('a true mirror’s light is its hit’s: its surface’s history, though nearer the window’s centre, never stands for its hit’s, at rest or with the eye moving; a glossy lobe’s takes 0.8 of it', () => {
+  for (const moved of [false, true]) {
+    // The hit's 0.58 lies 0.08 from the centre, the surface's 0.52 or 0.46 nearer by more than 0.01: the true mirror's light the same.
+    const mirror = (surface: number) => stored(0, 0.58, surface, { moved }).light[0]!
+    near(mirror(0.52), mirror(0.46), `a true mirror, moved ${moved}`)
+    const glossy = (surface: number) => stored(0.2, 0.58, surface, { moved }).light[0]!
+    assert.ok(Math.abs(glossy(0.52) - glossy(0.46)) > 1e-3, `a glossy lobe, moved ${moved}`)
+  }
 })
 
 test('a near mirror’s hit whose motion is not known — off the screen, behind something, on a moving mirror — keeps the short law in motion, settles at rest where the clamp leaves it in place, read where a still hit’s image would stand', () => {
