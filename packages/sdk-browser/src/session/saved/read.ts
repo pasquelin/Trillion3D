@@ -228,12 +228,14 @@ function readBody(o: Object3D, physics: SavedNode['physics']) {
 
 /** `o` taken out of the scene by a read: each terrain in it, built or declared, leaves its world as
  *  its `dispose` makes it — one taken out still bound would build for ever, one declared held for
- *  ever —, then `o` leaves its parent. */
+ *  ever —, then `o` leaves its parent. A terrain declared and built since the read began — its
+ *  module started meanwhile — is the terrain built in its place (`_builtAs`): that one leaves. */
 function leave(o: Object3D) {
+  const node = (o as Partial<Declared>)._builtAs ?? o
   const lands: { dispose(): void }[] = []
-  o.traverse((node) => void (isSavedTerrain(node) && lands.push(node)))
+  node.traverse((at) => void (isSavedTerrain(at) && lands.push(at)))
   for (const land of lands) land.dispose()
-  o.removeFromParent()
+  node.removeFromParent()
 }
 
 /** A model or a terrain that could not be read leaves the scene as it was: every load still running
