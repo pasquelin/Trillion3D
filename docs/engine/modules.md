@@ -1,8 +1,8 @@
 # Modules
 
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
-the sky, the stats overlay, the physics, the terrain, the particles. Each engine feature becomes one, the physics first. The
-page's side is [sdk/modules.md](../sdk/modules.md).
+the sky, the stats overlay, the physics, the terrain, the particles. Each engine feature becomes
+one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
 `ModuleDescriptor`), in its own folder under `sdk-core/modules/<name>/descriptor.ts`: its `name`,
@@ -12,10 +12,10 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles), and `EngineModuleName`. It is the one list: a world's manager is built from it,
-`world.modules.list()` reads it, and so do this page and an editor's module manager. It imports
-descriptors only, each held module's through its `engine.ts` door (the sky's, whose border is not
-read yet, from its descriptor): a descriptor draws in nothing past the core.
+stats, physics, terrain, particles), and `EngineModuleName`. It is the one list: a world's manager
+is built from it, `world.modules.list()` reads it, and so do this page and an editor's module
+manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
+whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
 
 **The manager and its hooks.** `sdk-core/modules/manager.ts` holds one decision per source and runs
 what is on. A module starts after the modules it requires, otherwise in the table's order; stops
@@ -31,8 +31,8 @@ world's parts through a context bound once those parts exist (`bind` for the sta
 `bindPhysics` for the physics' life), or made with the manager (the world's terrains,
 `WorldTerrains`), or given to it as it is made (the particles' life, `ParticlesLife`, made with the
 world's particle set ahead of the modules). The manager applies once as it is made, before any
-word: a module on by default (the terrain, the particles) runs from the world's creation, its start building and fetching nothing then, so a
-word that switches it off stops it.
+word: a module on by default (the terrain, the particles) runs from the world's creation, its
+start building and fetching nothing then, so a word that switches it off stops it.
 
 **Layered sources.** A module's value is the strongest source's that holds one, `editor > page >
 quality > scene`, else its default; per part and per field the strongest word wins

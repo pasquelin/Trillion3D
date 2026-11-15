@@ -55,8 +55,7 @@ export const WORLD_SETTINGS_SCHEMA: Readonly<Record<string, WorldSettingSchema>>
       SETTING_FAMILIES as FamilyTable,
     )) {
       const byGroup: Readonly<Record<string, object>> = groups ?? { [group!]: rules }
-      const owner: EngineModuleName | undefined =
-        MODULE_SETTING_FAMILIES[family as keyof typeof MODULE_SETTING_FAMILIES]
+      const owner = MODULE_SETTING_FAMILIES[family as FamilyName]
       // A family that spreads over several groups (the sky's quality) places each rule in its own.
       for (const [named, own] of Object.entries(byGroup))
         for (const field of Object.keys(own))

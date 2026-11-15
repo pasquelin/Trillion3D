@@ -11,6 +11,6 @@ import type { EngineModuleName } from './table.ts'
  * the scene, read it whatever the sky says. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`,
  * `module`), never by a page: the CDN bundle holds none of it.
  */
-export const MODULE_SETTING_FAMILIES = {
+export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, EngineModuleName>>> = {
   skyQuality: 'sky',
-} as const satisfies Partial<Record<FamilyName, EngineModuleName>>
+}
