@@ -21,7 +21,7 @@ import {
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
 } from '../lighting/reflections/viewLayout.ts'
-import { hairScatteringWgsl, HAIR_COMPONENT } from './hairBsdfWgsl.ts'
+import { hairScatteringWgsl, HAIR_COMPONENT } from '../lighting/direct/hairBsdfWgsl.ts'
 import { HAIR_SAMPLE_WGSL } from './sampleWgsl.ts'
 import { VOXEL_COMMON_WGSL } from './voxelWgsl.ts'
 import { HAIR_VOXEL_JITTER_WGSL, voxelTraversalWgsl } from './voxelTraversalWgsl.ts'

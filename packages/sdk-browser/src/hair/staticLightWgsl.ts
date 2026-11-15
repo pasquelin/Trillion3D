@@ -5,7 +5,7 @@ import { FLAT_INDEX_WGSL } from '../gpu/dispatch/grid.ts'
 import { VIEW_WGSL, WORLD_AT_WGSL } from '../lighting/deferred/worldAtWgsl.ts'
 import { VOLUMETRIC_IRRADIANCE_WGSL } from '../lighting/deferred/volumetricLightWgsl.ts'
 import { volumetricLightmapWgsl } from '../lighting/volumetricLightmap/sampleWgsl.ts'
-import { hairScatteringWgsl } from './hairBsdfWgsl.ts'
+import { hairScatteringWgsl } from '../lighting/direct/hairBsdfWgsl.ts'
 import { HAIR_SAMPLE_WGSL } from './sampleWgsl.ts'
 import { HAIR_NODE_COUNTER_STORED, HAIR_NODE_GROUP_SIZE } from './visibilityMath.ts'
 
