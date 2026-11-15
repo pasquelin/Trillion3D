@@ -3,7 +3,7 @@
 import { f32Bits } from '../../../../math/src/float/bits.ts'
 
 /** A world box. */
-export interface Box {
+interface Box {
   low: number[]
   high: number[]
 }
