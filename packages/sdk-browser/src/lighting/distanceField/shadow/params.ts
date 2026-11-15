@@ -2,6 +2,7 @@ import { writeSplitDouble } from '../../../../../math/src/float/splitDouble.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { largestAxisScale } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
+import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import type { VolumeBounds } from './bounds.ts'
 import {
   DFSH_CUBE_VERTICES,
@@ -114,9 +115,10 @@ const STRIDE_WORDS = DFSH_PARAMS_STRIDE / 4
  * Writes the uniform of sun number `index` of the frame (`DFSH_PARAMS`) into `floats` and `words`,
  * two views of the same buffer, at its stride: everything the passes of its lists read of the
  * settings, the eye, the scene and the sun's direction. `bounds` are the volume's (`boxBounds`).
- * Every word is written here, where it is worked out or read, the eye split into two floats by the
- * shared rule (`writeSplitDouble`) and the radius the cones are widened by `DFSH_MAX_CONE_RADIUS`
- * times the longest axis of the shadow space's matrix (`largestAxisScale`, a number back).
+ * Every word is written here, where it is worked out or read, four at a time by the shared writer of
+ * a `vec4` (`putVec4`), the eye split into two floats by the shared rule (`writeSplitDouble`) and the
+ * radius the cones are widened by `DFSH_MAX_CONE_RADIUS` times the longest axis of the shadow space's
+ * matrix (`largestAxisScale`, a number back).
  */
 export function writeDfshParams(
   floats: Float32Array,
@@ -138,30 +140,31 @@ export function writeDfshParams(
   // The eye in centimetres as two floats, round-to-nearest then what it left.
   for (let k = 0; k < 3; k++)
     writeSplitDouble(floats, base + at.eyeHigh + k, base + at.eyeLow + k, eye[k]! * CM)
-  const light = base + at.light
-  for (let k = 0; k < 3; k++) floats[light + k] = toLight[k]
-  floats[light + 3] = 0
-  const trace = base + at.trace
-  floats[trace] = floats[trace + 1] = floats[trace + 3] = 0
-  floats[trace + 2] = DFSH_STEPS[clamp(Math.trunc(settings.quality), 1, 3)]
-  const range = base + at.range
-  floats[range] = floats[range + 1] = floats[range + 3] = 0
-  floats[range + 2] = settings.twoSidedBias
+  putVec4(floats, base + at.light, toLight[0], toLight[1], toLight[2])
+  putVec4(floats, base + at.trace, 0, 0, DFSH_STEPS[clamp(Math.trunc(settings.quality), 1, 3)])
+  putVec4(floats, base + at.range, 0, 0, settings.twoSidedBias)
   const side = tilesOf(bounds, settings)
-  const expand = base + at.expand
-  floats[expand] = (1.414 * bounds.radius) / side
-  floats[expand + 1] = DFSH_MAX_CONE_RADIUS * largestAxisScale(floats, base + at.toShadow)
-  floats[expand + 2] = floats[expand + 3] = 0
-  const lists = base + at.lists
-  words[lists] = words[lists + 1] = words[lists + 2] = words[lists + 3] = 0
-  const tiles = base + at.tiles
-  words[tiles] = side
-  words[tiles + 1] = settings.perTile * side * side
-  words[tiles + 2] = scene.objects
-  words[tiles + 3] = settings.perTile
-  const counts = base + at.counts
-  words[counts] = bounds.planeCount
-  words[counts + 1] = DFSH_CUBE_VERTICES
-  words[counts + 2] = 0
-  words[counts + 3] = settings.compactTiles ? DFSH_FLAG.compactTiles : 0
+  putVec4(
+    floats,
+    base + at.expand,
+    (1.414 * bounds.radius) / side,
+    DFSH_MAX_CONE_RADIUS * largestAxisScale(floats, base + at.toShadow),
+  )
+  putVec4(words, base + at.lists, 0)
+  putVec4(
+    words,
+    base + at.tiles,
+    side,
+    settings.perTile * side * side,
+    scene.objects,
+    settings.perTile,
+  )
+  putVec4(
+    words,
+    base + at.counts,
+    bounds.planeCount,
+    DFSH_CUBE_VERTICES,
+    0,
+    settings.compactTiles ? DFSH_FLAG.compactTiles : 0,
+  )
 }
