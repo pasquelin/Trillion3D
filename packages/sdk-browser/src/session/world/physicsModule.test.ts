@@ -70,6 +70,14 @@ test('the physics module starts and stops the life bound to it, and stops it wit
   assert.equal(changes, 3, 'and once each time its parts change and it stops')
   modules.dispose()
   assert.equal(running, false, 'the modules disposed: stopped')
+  switchTo(true)
+  modules.page.set('stats', true)
+  assert.equal(running, false, 'a word written on a world let go of starts nothing')
+  assert.deepEqual(
+    modules.page.list().map(({ state }) => state.enabled),
+    [false, false, false],
+    'and every module reads off',
+  )
 })
 
 test('the modules list every module of the table, in its order, as they stand now', () => {
