@@ -42,7 +42,8 @@ import { ATLAS_VIEW_WGSL } from '../../lighting/surfaceCache/debugWgsl.ts'
 import { FEEDBACK_COMPACTION_SHADER } from '../../lighting/surfaceCache/feedbackWgsl.ts'
 import { SCENE_UPDATE_WGSL } from '../../lighting/surfaceCache/gpuDrivenWgsl.ts'
 import { combineWgsl } from '../../lighting/surfaceCache/lighting/combineWgsl.ts'
-import { CONTEXT_WGSL, SPLICE_WGSL } from '../../lighting/surfaceCache/lighting/contextWgsl.ts'
+import { CONTEXT_WGSL } from '../../lighting/surfaceCache/lighting/contextWgsl.ts'
+import { SPLICE_WGSL } from '../../lighting/surfaceCache/lighting/spliceWgsl.ts'
 import { cullWgsl } from '../../lighting/surfaceCache/lighting/cullWgsl.ts'
 import {
   LIGHT_TILE_COMPACT_WGSL,
