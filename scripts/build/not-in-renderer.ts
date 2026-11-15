@@ -1,0 +1,23 @@
+// The sources the renderer must never hold (`NOT_IN_RENDERER`): the code of a drawing module moved
+// behind the renderer's pass slots (`packages/sdk-browser/src/frame/slots/`), fetched with its own
+// family by the first image that wants it. `coreSources` checks the renderer's files — its family's
+// chunk and every chunk it imports statically, what any page that draws downloads — against it as it
+// checks the core's (`scripts/check/check-bundle-size.ts`).
+import type { NotInCore } from './not-in-core.ts'
+
+export const NOT_IN_RENDERER: readonly NotInCore[] = [
+  {
+    // The ambient occlusion, fetched with its family (`lighting/ao/aoCode.ts`); its sky occlusion of
+    // the strands, which its passes alone draw, with it.
+    name: 'the ambient occlusion',
+    under: ['sdk-browser/src/lighting/ao/', 'sdk-browser/src/hair/skyAoPass.js'],
+    // Its row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`lighting/ao/engine.ts`, `wanted.ts`), and the format of the stand-in the lighting
+    // binds in its place (`layout.ts`).
+    held: [
+      'sdk-browser/src/lighting/ao/engine.js',
+      'sdk-browser/src/lighting/ao/wanted.js',
+      'sdk-browser/src/lighting/ao/layout.js',
+    ],
+  },
+]
