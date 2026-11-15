@@ -7,7 +7,7 @@ import * as G from '../../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { prepareWebgpuGeometry } from './geometryPrepare.ts'
 import type { PageRec } from '../../selection/types.ts'
-import type { PooledTable } from '../../../deformation/pooledRows.ts'
+import type { PooledTable } from '../../../deformation/engine.ts'
 
 /** A table's rows, as written: none named. */
 const keys = new Float64Array(0)

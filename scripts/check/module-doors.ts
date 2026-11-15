@@ -147,6 +147,14 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/compiler/', 'packages/sdk-core/src/modules/compiler/'],
     held: true,
   },
+  // The GPU deformation — skinned, morphed, wave-carried and soft geometry —, its folder named in
+  // place until its descriptor comes: its code the `deformation` family; its doors the renderer's
+  // (`engine.ts`), the core's pass labels (`labels/`) and the soft bodies' source (`soft/`).
+  {
+    name: 'deformation',
+    folders: ['packages/sdk-browser/src/deformation/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's
