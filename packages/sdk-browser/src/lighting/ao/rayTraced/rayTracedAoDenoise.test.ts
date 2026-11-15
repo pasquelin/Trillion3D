@@ -3,16 +3,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { RayTracedAmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { ambientOcclusionSettling } from '../frame.ts'
+import { ambientOcclusionSettling, occlusions } from '../frame.ts'
 import { denoiseRayTracedAo, RAY_TRACED_AO_SETTLING_IMAGES } from './rayTracedAoDenoise.ts'
 
-const runtime = (frame: number, changedAt: number, denoised: boolean) =>
-  ({
-    gpu: {
-      ambientOcclusion: { output: {}, denoised, settings: { method: 'disc', horizon: {} } },
-    },
+function runtime(frame: number, changedAt: number, denoised: boolean) {
+  const rt = {
+    gpu: {},
     run: { frame, gate: { hold: { noise: { changedAt } } } },
-  }) as unknown as WebgpuPagesRuntime
+  } as unknown as WebgpuPagesRuntime
+  const state = { output: {}, denoised, settings: { method: 'disc', horizon: {} } }
+  occlusions.set(rt.gpu, state as never)
+  return rt
+}
 
 test('a view settles after nine tenths of the 256 samples its history is held to', () => {
   assert.equal(RAY_TRACED_AO_SETTLING_IMAGES, 231)

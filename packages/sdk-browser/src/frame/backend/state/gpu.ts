@@ -15,7 +15,6 @@ import type { TranslucencyTargets } from '../../../blend/translucency.ts'
 import type { TemporalAntialiasing } from '../../../post/taa/temporalAntialiasing.ts'
 import type { Velocity } from '../../../post/taa/velocity.ts'
 import type { ScreenProbeView } from '../../../lighting/bounce/screen/view.ts'
-import type { AmbientOcclusion } from '../../../lighting/ao/frame.ts'
 import type { SubsurfaceScattering } from '../../../lighting/subsurface/frame.ts'
 import { createKindSettings, type KindSettings } from '../../../modules/effects/kindSettings.ts'
 import type { ExposureMeter } from '../../../post/exposure/meter.ts'
@@ -36,6 +35,7 @@ import type { FogSeparateState } from '../../render/encodeFogSeparate.ts'
 import type { TranslucencyVolumeState } from '../../../lighting/translucency/frame.ts'
 import type { TranslucencyGiState } from '../../../lighting/translucencyGi/gpu.ts'
 import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
+import { viewStateBytes } from './viewState.ts'
 import type { LightShaftsGpu } from '../../../modules/sky/lightShafts/frame.ts'
 import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
 import type { HairViewGpu } from '../../../hair/viewGpu.ts'
@@ -170,10 +170,6 @@ export interface WebgpuGpuState {
   /** The view's screen probes — the pixels' indirect light, at the size its targets are made at —, made at the first image
    *  that casts them and given back with a level `'off'` (`../../../lighting/bounce/screen/view.ts`). */
   screenProbes: ScreenProbeView | undefined
-  /** The view's screen-space ambient occlusion — its textures at the size its targets are made at, and what the lighting
-   *  reads this image —, made at the first image that draws it and given back when none does
-   *  (`../../../lighting/ao/frame.ts`). */
-  ambientOcclusion: AmbientOcclusion | undefined
   /** The view's screen-space subsurface scattering — its textures at the size its targets are made at, the profile table and the
    *  quality history —, made at the first image whose surfaces may carry a subsurface-profile pixel and given back when none do
    *  (`../../../lighting/subsurface/frame.ts`). */
@@ -300,7 +296,6 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     temporal: undefined,
     velocity: undefined,
     screenProbes: undefined,
-    ambientOcclusion: undefined,
     subsurface: undefined,
     temporalLevel: DEFAULT_TEMPORAL_AA_LEVEL,
     exposure: undefined,
@@ -346,8 +341,8 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
     | 'finish'
     | 'velocity'
     | 'screenProbes'
-    | 'ambientOcclusion'
     | 'subsurface'
+    | 'viewKey'
     | 'fogVolume'
     | 'fogSeparate'
     | 'translucencyVolume'
@@ -359,7 +354,8 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
   >
 
 /** Bytes of the passes a view holds in targets: its effect chain's, its finishing's, its velocity
- *  stage's, its screen probes', its ambient occlusion's, its subsurface's, its fog's, its
+ *  stage's, its screen probes', the states its stages keep by view (`viewStateBytes`: its ambient
+ *  occlusion's), its subsurface's, its fog's, its
  *  translucency volumes', its local fog's, its light shafts', its clouds', its hair strands' and,
  *  where `deferred` is given, its tone table's. The table is the session's, not the view's
  *  (`VIEW_GPU_KEYS` holds no `deferred`): the state of the view drawn has it, the share a view
@@ -369,7 +365,7 @@ export const viewPassBytes = (gpu: ViewPassHolders) =>
   (gpu.finish?.bytes ?? 0) +
   (gpu.velocity?.bytes ?? 0) +
   (gpu.screenProbes?.bytes ?? 0) +
-  (gpu.ambientOcclusion?.bytes ?? 0) +
+  viewStateBytes(gpu) +
   (gpu.subsurface?.bytes ?? 0) +
   (gpu.fogVolume?.bytes ?? 0) +
   (gpu.fogSeparate?.bytes ?? 0) +

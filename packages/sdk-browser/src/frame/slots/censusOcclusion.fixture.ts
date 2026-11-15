@@ -8,8 +8,10 @@ import {
   ambientOcclusionMetrics,
   ambientOcclusionSettling,
   encodeAmbientOcclusion,
+  occlusions,
 } from '../../lighting/ao/frame.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { stableOf } from './censusData.fixture.ts'
 import {
   NO_MARKS,
@@ -58,7 +60,7 @@ export async function occlusionCensus(options: Record<string, unknown>) {
       images,
       ...deviceFacts(device),
       live: liveOf(device),
-      metrics: stableOf(ambientOcclusionMetrics(run.rt.gpu.ambientOcclusion)) ?? null,
+      metrics: stableOf(ambientOcclusionMetrics(occlusions.get(run.rt.gpu))) ?? null,
     }
   } finally {
     restoreClock()
@@ -77,6 +79,34 @@ const ORACLE_DIMENSIONS = [
   'lit',
 ] as const
 type OracleDimension = (typeof ORACLE_DIMENSIONS)[number]
+
+/** Whether a combination says yes to a dimension. */
+type Combination = (dimension: OracleDimension) => boolean
+
+/** A combination as its name in the oracle's table says it (`occlusionOracle`). */
+export const combinationNamed = (name: string): Combination => {
+  const said = name.split(', ')
+  return (dimension) => said.includes(`${dimension} yes`)
+}
+
+/** What a runtime reads of combination `has`: its settings — a new object each time, read again
+ *  (`settingsWatch`) —, whether the bounce is on, and its view, lit or raw (`clusters`). Written into
+ *  the oracle's runtime, and into one the occlusion's row reads (`occlusionWanted.test.ts`). */
+export function combinationInto(
+  rt: Pick<WebgpuPagesRuntime, 'context' | 'bounce' | 'run'>,
+  has: Combination,
+) {
+  rt.context = {
+    ambientOcclusion: has('on'),
+    ambientOcclusionIntensity: has('intensity') ? 1 : 0,
+    ambientOcclusionMethod: has('horizon') ? 'horizon' : 'disc',
+    rayTracedAmbientOcclusion: has('rayTraced') ? 'on' : 'off',
+    screenProbeShortRangeOcclusion: has('shortRange'),
+    ambientOcclusionWithScreenProbes: has('withProbes'),
+  } as unknown as EngineContext
+  rt.bounce.wanted = has('bounce')
+  rt.run.diagnostic = has('lit') ? 'beauty' : 'clusters'
+}
 
 /** The turns an image of the oracle is encoded again while its programs compile. */
 const ORACLE_TURNS = 100
@@ -109,17 +139,7 @@ export async function occlusionOracle() {
     for (let set = 0; set < 1 << ORACLE_DIMENSIONS.length; set++) {
       const has = (dimension: OracleDimension) =>
         (set & (1 << ORACLE_DIMENSIONS.indexOf(dimension))) !== 0
-      // A new object each combination: the settings are read again (`settingsWatch`).
-      rt.context = {
-        ambientOcclusion: has('on'),
-        ambientOcclusionIntensity: has('intensity') ? 1 : 0,
-        ambientOcclusionMethod: has('horizon') ? 'horizon' : 'disc',
-        rayTracedAmbientOcclusion: has('rayTraced') ? 'on' : 'off',
-        screenProbeShortRangeOcclusion: has('shortRange'),
-        ambientOcclusionWithScreenProbes: has('withProbes'),
-      } as unknown as EngineContext
-      rt.bounce.wanted = has('bounce')
-      rt.run.diagnostic = has('lit') ? 'beauty' : 'clusters'
+      combinationInto(rt, has)
       rt.run.frame++
       beginCamera(rt, camera)
       let pass = false

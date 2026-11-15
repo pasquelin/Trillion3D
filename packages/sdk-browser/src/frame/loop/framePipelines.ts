@@ -47,6 +47,7 @@ import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
 import { startOnePassVariants } from '../../lighting/shadows/vsm/frame/onePassAhead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { askPassSlots } from '../slots/run.ts'
 
 /** The class set each census last asked its classes of. */
 const asked = new WeakMap<ShadeCensus, ShadeClasses>()
@@ -304,6 +305,8 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   if (rt.gpu.depthView) ensureGpuRaster(rt, device)
   // The primed pyramid's targets and kernel, once a view asks one (`hizPrime`).
   askPrimeHiz(rt)
+  // The code of the pass slots' rows the image wants, fetched, the frames held until it arrived (`askPassSlots`).
+  askPassSlots(rt, device)
   if (!preparing) startProgramsAhead(rt)
 }
 

@@ -9,8 +9,12 @@ import { settlingImages } from '../../lighting/ao/horizon/frame.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { drawFinalImage, settledRt } from './hold.fixture.ts'
+import { occlusions } from '../../lighting/ao/frame.ts'
+import { families } from '../../session/host/families.ts'
 
 installGpuGlobals()
+// The occlusion's code, which the frame reads through its pass slot once it arrived (`../slots/run.ts`).
+await families.ambientOcclusion.load()
 
 /** A settled runtime without the temporal anti-aliasing (its `gpu.temporal` absent, the view's own history none), the hold armed
  *  by two identical frames, holding the occlusion of an image that drew the horizon method. */
@@ -21,8 +25,13 @@ function occludedRuntime(horizon = { temporal: true, blend: 0.1 }) {
     rt.run.frame++
     keepWebgpuFrame(rt)
   }
-  const state = { output: {}, settings: { method: 'horizon', horizon }, history: { images: 0 } }
-  Object.assign(rt.gpu, { ambientOcclusion: state })
+  const state = {
+    output: {},
+    settings: { method: 'horizon', horizon },
+    history: { images: 0 },
+    dispose() {},
+  }
+  occlusions.set(rt.gpu, state as never)
   return { rt, state }
 }
 
@@ -58,6 +67,6 @@ test('an occlusion with nothing to wait for owes no frame: not horizon, not temp
   state.settings.horizon.temporal = true
   state.output = undefined as unknown as object
   assert.equal(unsettledMask(rt), 0, 'the last image drew none')
-  Object.assign(rt.gpu, { ambientOcclusion: undefined })
+  occlusions.release(rt.gpu)
   assert.equal(unsettledMask(rt), 0, 'no occlusion state')
 })

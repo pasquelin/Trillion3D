@@ -13,7 +13,7 @@ import { VSM_PROJECTION_VIEW_BYTES } from '../shadows/vsm/projection/projectionV
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { REFLECTION_TARGET_LAYERS } from '../reflections/weight.ts'
 import { SCREEN_PROBE_FORMATS } from '../bounce/screen/screenProbeLayout.ts'
-import { AO_OCCLUSION_FORMAT } from '../ao/layout.ts'
+import { AO_OCCLUSION_FORMAT } from '../ao/engine.ts'
 import { VOLUMETRIC_LIGHT_FORMAT } from './volumetricLightWgsl.ts'
 import { createFogStandIns } from '../fog/read.ts'
 import { DFAO_READ_WORDS } from '../distanceField/ao/readWgsl.ts'
