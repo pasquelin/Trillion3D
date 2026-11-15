@@ -4,8 +4,9 @@
 // the pixels round which it is smooth (`smoothOf`). A run opens one a pose its plays read, serves it
 // to every play that reads that pose, and lets it go once its last reader took it; a play takes its
 // own before its world opens — no two worlds of the proof stand at once — and lets each go once
-// read. The rest's is the image of the soundness pair's world whose mark shows (`freshPair`), drawn
-// once a run.
+// read. The rest's, for the plays of the plan's first cadence — the step the soundness pair lived
+// —, is the image of that pair's world whose mark shows (`freshPair`), drawn already; for the plays
+// of another cadence, a fresh world of their step, drawn at its first take as any other.
 import type { ChartMotion, ChartPose } from '../../../bench/kit/charts/chart.ts'
 import { smoothOf } from './ghostReading.ts'
 import { framesOf, imageAt, shareAt } from './wake.ts'
