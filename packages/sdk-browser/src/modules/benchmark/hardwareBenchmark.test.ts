@@ -1,5 +1,6 @@
 import { idleRuntime } from '../../session/world/switches.fixture.ts'
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
@@ -76,6 +77,8 @@ test('a stopped run is refused, its worker given back, no device asked', async (
 test('a measure leaves its stop as it found it: no processor test run still waits on it', async () => {
   const stop = new AbortController()
   await runHardwareBenchmark({ workScale: 3 }, stop.signal, needs(fakeWorker(0.05)))
+  const listeners = getEventListeners(stop.signal, 'abort').length
+  assert.ok(listeners <= 1, `${listeners} listeners left on the stop after six runs`)
   // Each wait the stop still holds is told at the abort, and refuses with the stop's reason.
   let told = 0
   Object.defineProperty(stop.signal, 'reason', { get: () => (told++, undefined) })
