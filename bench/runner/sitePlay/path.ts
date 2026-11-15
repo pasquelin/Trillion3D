@@ -12,6 +12,7 @@ import { TURN_SECONDS, type PathStep, type PicturesAsked } from './options.ts'
 import { controlLabel, EDGE_PX, turnStrokes } from './pageFacts.ts'
 import * as inPage from './pageSide.ts'
 import { qualitySaid } from './quality.ts'
+import { giveSettings } from './settings.ts'
 
 /** How long the window holding a path's end may take to land, and how often it is looked for:
  *  the panel reads its windows once a second, an image waits for its GPU samples. */
@@ -144,7 +145,7 @@ export async function playPath(context: PathContext, step: PathStep, at: PathAt)
       label: controlLabel(context.words, context.id, key),
       value,
     }))
-    const unset = await page.evaluate(inPage.giveSettings, settings)
+    const unset = await page.evaluate(giveSettings, settings)
     if (unset) throw new Error(`SITE_PLAY_PATH: ${step.name}: ${unset}`)
     await wait(SETTLED_MS)
   }

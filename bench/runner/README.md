@@ -626,8 +626,11 @@ so the GPU is timed on every image, as when a viewer opens Details.
   stay on the canvas with the pointer lock refused meanwhile; another camera needs `--turn <canvas
 heights>`), read 2 s by default; `idle[:<seconds>]` does nothing;
   `set:<key>=<value>[+<key>=<value>…][:<seconds>]` gives the page's settings — a slider, a list, a
-  toggle (`true`/`false`), a colour — those values in its panel, by their labels, lets the regime
-  take hold 4 s, then reads it 10 s by default; it is named by its settings
+  toggle (`true` or `false` alone), a colour — those values in its panel, by their labels, each read
+  back (`sitePlay/settings.ts`): a value its field does not hold as asked — a slider's clamped or
+  rounded to its step, a colour the browser reads as black, a choice the list lacks — is refused by
+  name, nothing given. It lets the regime take hold 4 s, then reads it 10 s by default; it is named
+  by its settings
   (`gpuLoad=64+cpuLoad=8`). Each path begins with the panel's reset (↺): its windows hold that path
   alone.
 - **A chart.** `--chart <id>` plays the page of an engine chart (`bench/kit/charts/`, `chartPage.ts`)

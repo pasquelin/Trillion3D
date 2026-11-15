@@ -1,7 +1,8 @@
 // What the play runs inside the page (`page.evaluate`). Playwright sends each function's text, so
 // none reads a name of this module: each reads the page's `window.__workbench` — the stats panel's
 // instruments, which the site's kit publishes on `?workbench` (`site/examples/kit/stats.ts`) — the
-// panel's own controls in the document, and the play's state it keeps in `window.__sitePlay`.
+// panel's own controls in the document, and the play's state it keeps in `window.__sitePlay`. The
+// page's settings are given by `settings.ts`.
 
 /** A time window of the panel (`StatsKeptWindows.time`), as far as the page side reads it. */
 interface TimeWindowLike {
@@ -47,7 +48,8 @@ interface PlayState {
   everywhere<T extends Element>(selector: string): T[]
 }
 
-type Globals = { __workbench?: Workbench; __sitePlay?: PlayState }
+/** The page's globals the play reads: the panel's instruments, and the play's own state. */
+export type Globals = { __workbench?: Workbench; __sitePlay?: PlayState }
 
 /** Pictures asked of a path: the panel's series, saved to the play's server as `name`. */
 interface PageSeries {
@@ -120,37 +122,6 @@ export function closeDetails() {
   read(document)
   for (const close of closes) close.click()
   return closes.length > 0
-}
-
-/**
- * Gives each of the page's settings labelled `label` its `value`, as a person sets it in the kit's
- * panel: the row of that label (`[data-rows] > label`, its first span), its field — a list, a
- * slider, a toggle (`true`/`false`), a colour — given the value, then told `input` and `change`, so
- * the kit tells the page's `onChange`. Says what is missing instead — a label no row wears, a value
- * a list does not offer —, nothing given.
- */
-export function giveSettings(settings: { label: string; value: string }[]) {
-  const { everywhere } = (globalThis as Globals).__sitePlay!
-  const rows = everywhere<HTMLLabelElement>('[data-rows] > label')
-  const nameOf = (row: Element) => row.querySelector('span')?.textContent?.trim() ?? ''
-  const fields: { value: string; field: HTMLInputElement | HTMLSelectElement }[] = []
-  for (const { label, value } of settings) {
-    const row = rows.find((one) => nameOf(one) === label)
-    const field = row?.querySelector<HTMLInputElement | HTMLSelectElement>('select, input')
-    if (!field)
-      return `no setting "${label}" among ${rows.map((one) => `"${nameOf(one)}"`).join(', ')}`
-    if (field instanceof HTMLSelectElement && ![...field.options].some((o) => o.value === value))
-      return `"${label}" offers no ${value}`
-    fields.push({ value, field })
-  }
-  for (const { value, field } of fields) {
-    if (field instanceof HTMLInputElement && field.type === 'checkbox')
-      field.checked = value === 'true'
-    else field.value = value
-    field.dispatchEvent(new Event('input'))
-    field.dispatchEvent(new Event('change'))
-  }
-  return null
 }
 
 /**
