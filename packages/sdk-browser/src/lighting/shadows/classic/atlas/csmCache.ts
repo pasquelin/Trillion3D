@@ -23,10 +23,21 @@ export interface CascadeRecord {
   /** The static casters the last scrolled frame had to draw again (`CascadeCacheState.extraStaticSubjects`). */
   extra: number
   /** The static casters whose depths the cache holds: those `seen` holds at the record's `generation`, which a cache drawn anew moves on —
-   *  one map a record, never made again. */
-  readonly seen: WeakMap<object, number>
+   *  one map a record, made again only once every `SEEN_RENEWAL` generations. */
+  seen: WeakMap<object, number>
   generation: number
 }
+
+/**
+ * @internal How many generations a cascade's map of casters (`CascadeRecord.seen`) serves before a refresh makes it anew (read by
+ * csmCache.test.ts). A refresh moves the generation on and leaves the entries of the casters it no longer covers in the map, ignored,
+ * as long as each caster lives: a camera travelling a large world would keep one for every caster a cascade ever covered, several
+ * megabytes at 100,000 roots. Made anew, the map holds those of its last `SEEN_RENEWAL` refreshes at most. A cascade refreshes once a
+ * frame at the most, so a map is made once in 17 seconds of 60 frames at the fastest, its table grown again to the casters the
+ * cascade covers — about one refresh's own work, a thousandth of the refreshes' —, and a small scene's refreshes make under a byte a
+ * frame (`csmCacheAlloc.test.ts`); a renewal every few refreshes would make a map and grow its table that often.
+ */
+export const SEEN_RENEWAL = 1024
 
 /** A cascade this frame: its sphere in the world and whether the clipmap level it lies in is not the one of the frame before (`noteCascadeLevel`). */
 export interface CascadeNow {
@@ -177,7 +188,8 @@ function extraStatics(
 }
 
 /** A cascade's cache drawn anew at `now`: the record takes its sphere and the static casters its depths hold, a generation on — its map
- *  of them kept, where a set was made at each refresh. */
+ *  of them kept, where a set was made at each refresh, and made anew once every `SEEN_RENEWAL` generations, the entries of the
+ *  generations before let go with it. */
 function refreshRecord(
   record: CascadeRecord,
   now: CascadeNow,
@@ -190,6 +202,7 @@ function refreshRecord(
   for (let i = 0; i < 3; i++) record.direction[i] = light.direction[i]!
   record.extra = 0
   record.generation++
+  if (record.generation % SEEN_RENEWAL === 0) record.seen = new WeakMap()
   for (let rank = 0; rank < roots.count; rank++)
     if (meetsSquare(rank * 4, nowBounds, now))
       record.seen.set(roots.objectAt(rank), record.generation)
