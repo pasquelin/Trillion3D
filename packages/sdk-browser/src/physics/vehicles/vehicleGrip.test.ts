@@ -5,6 +5,7 @@
 // Needs the module built with the vehicle sources (layout 33).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import type {
   VehicleInput,
   VehicleOptions,
@@ -75,8 +76,8 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
   }
   const [rolling, spinning] = [await rearLeft({}), await rearLeft(ice)]
   // Every step read: a wheel gripping at one and sliding at the next is no rolling tyre.
-  const most = Math.max(...rolling.slips),
-    least = Math.min(...spinning.slips)
+  const most = maxOf(rolling.slips),
+    least = minOf(spinning.slips)
   assert.ok(most < 0.15, `the default tyre rolls: slips up to ${most}, ${rolling.slips}`)
   assert.ok(least > 0.5, `the icy tyre spins: slips from ${least}`)
   const rim = spinning.wheel.angularVelocity * 0.33
