@@ -12,27 +12,27 @@ import { gpuCapsOf } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts
 import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
 import { cameraForward } from '../../../packages/sdk-browser/src/camera/forward.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
-import type { HairFrameInputs } from '../../../packages/sdk-browser/src/hair/inputs.ts'
 import {
   createHairScene,
+  createHairViewGpu,
   encodeHairScene,
-  planHairView,
-} from '../../../packages/sdk-browser/src/hair/scene.ts'
-import { createHairViewGpu } from '../../../packages/sdk-browser/src/hair/viewGpu.ts'
-import { encodeHairVisibility } from '../../../packages/sdk-browser/src/hair/visibility.ts'
-import {
+  encodeHairVisibility,
   HAIR_DISPATCH_ARGS_WORDS,
   HAIR_DRAW_ARGS_WORDS,
-  HAIR_NODE_COUNTERS,
   HAIR_NODE_COUNTER_PLACED,
+  HAIR_NODE_COUNTERS,
+  HAIR_SAMPLE_BYTES,
+  hairFlagsOf,
+  type HairFrameInputs,
+  hairTileGrid,
+  planHairView,
+} from '../../../packages/sdk-browser/src/hair/kit.fixture.ts'
+import {
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
-  HAIR_SAMPLE_BYTES,
   HAIR_TILE_LISTS,
   HAIR_TILE_SIZE,
-  hairTileGrid,
-} from '../../../packages/sdk-browser/src/hair/visibilityMath.ts'
-import { hairFlagsOf } from '../../../packages/sdk-browser/src/hair/visibilityBlocks.ts'
+} from '../../../packages/sdk-browser/src/hair/visibility/engine.ts'
 import { createSurfaceBuffer } from '../../../packages/sdk-browser/src/materials/surface/surfaceAllocation.ts'
 import { SURFACE_COLOUR_LAYERS } from '../../../packages/sdk-browser/src/materials/surface/surfaceOutputs.ts'
 import { invertMatrix4 } from '../../../packages/math/src/matrix/matrix4Inverse.ts'

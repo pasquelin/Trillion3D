@@ -15,8 +15,7 @@ import {
 import { indirectPassWgsl } from './indirectPassWgsl.ts'
 import { localPassWgsl, sunPassWgsl } from './lightPassWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { hairLightLayout } from '../../hair/hairLightPass.ts'
-import { hairLightPassWgsl, hairSkyPassWgsl } from '../../hair/hairLightWgsl.ts'
+import { hairLightLayout, hairLightPassWgsl, hairSkyPassWgsl } from '../../hair/kit.fixture.ts'
 import { perLightPassWgsl } from './perLightPassWgsl.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 

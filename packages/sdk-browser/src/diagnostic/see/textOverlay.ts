@@ -4,7 +4,7 @@ import {
   createDebugLinesGpu,
   type DebugAppendedLines,
   type DebugLinesGpu,
-} from '../../hair/debugLinesPass.ts'
+} from '../../hair/debugLines/engine.ts'
 
 /** The pixels between two lines of text in a diagnostic view's table. */
 export const TEXT_LINE = 14
