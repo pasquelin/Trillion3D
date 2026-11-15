@@ -1,5 +1,6 @@
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { reportUncaught, type Reporter } from '../../diagnostic/events/thrown.ts'
+import { taskPoster } from '../scheduling.ts'
 
 /**
  * Frames whose feedback the loop awaits at once: the readback slots the cut alternates between
@@ -16,33 +17,6 @@ function say(error: (error: unknown) => void, failure: unknown, view?: Reporter)
     error(failure)
   } catch (thrown) {
     reportUncaught("A frame failure's watcher threw; the loop goes on", thrown, view)
-  }
-}
-
-/** Tasks run each in a task of its own, after the one that posts them and the browser's rendering
- *  update it ends in: a message to a port of its own, the channel made at the first and closed by
- *  `close`. One task at a time: the newest posted. */
-function taskPoster() {
-  let channel: MessageChannel | undefined, task: (() => void) | undefined
-  const run = () => {
-    const posted = task
-    task = undefined
-    posted?.()
-  }
-  return {
-    post(posted: () => void) {
-      task = posted
-      if (!channel) {
-        channel = new MessageChannel()
-        channel.port1.onmessage = run
-      }
-      channel.port2.postMessage(undefined)
-    },
-    close() {
-      channel?.port1.close()
-      channel?.port2.close()
-      channel = task = undefined
-    },
   }
 }
 
@@ -97,7 +71,7 @@ export function createExplorerFrameScheduler(inputs: SchedulerInputs) {
   }
   const told = (error: unknown) => void (disposed || say(inputs.error, error, inputs.view))
   const feedback = feedbackQueue(inputs, told),
-    apart = framesApart(inputs.post)
+    apart = framesApart(drawn, inputs.post)
   /** The frame drawn, its feedback asked where a slot is free. */
   function drawn() {
     if (disposed) return
@@ -115,7 +89,7 @@ export function createExplorerFrameScheduler(inputs: SchedulerInputs) {
     try {
       // A tick left out draws nothing; the next one is asked all the same.
       if (!inputs.skip?.()) {
-        if (inputs.apart?.()) apart.leave(drawn)
+        if (inputs.apart?.()) apart.leave()
         else drawn()
       }
     } catch (error) {
@@ -189,26 +163,26 @@ function feedbackQueue(inputs: SchedulerInputs, told: (error: unknown) => void) 
   }
 }
 
-/** The frames of the ticks that put an image on the canvas, each drawn in a task of its own (`post`,
- *  a port of its own by default, `taskPoster`): `leave` leaves one for it, `drawLeft` draws one left
- *  that has not run yet — the next tick draws it first —, `close` lets the port go. */
-function framesApart(post: ((task: () => void) => void) | undefined) {
-  const poster = post ? undefined : taskPoster(),
-    send = post ?? poster!.post
-  let left: (() => void) | undefined
+/** The frame of the ticks that put an image on the canvas, `draw`n in a task of its own (`post`, a
+ *  port of its own by default, `taskPoster`): `leave` leaves it for that task, `drawLeft` draws it
+ *  where it is left and has not run yet — the next tick draws it first —, `close` lets the port go. */
+function framesApart(draw: () => void, post: ((task: () => void) => void) | undefined) {
+  let left = false
   const drawLeft = () => {
-    const draw = left
-    left = undefined
-    draw?.()
+    if (!left) return
+    left = false
+    draw()
   }
+  const poster = post ? undefined : taskPoster(drawLeft),
+    send = post ? () => post(drawLeft) : poster!.post
   return {
-    leave(draw: () => void) {
-      left = draw
-      send(drawLeft)
+    leave() {
+      left = true
+      send()
     },
     drawLeft,
     close() {
-      left = undefined
+      left = false
       poster?.close()
     },
   }
