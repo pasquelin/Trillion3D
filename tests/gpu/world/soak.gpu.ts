@@ -5,7 +5,7 @@
 // allocations, the device's live buffers, textures and query sets, an empty retire list, what the
 // program keeps (its heap's objects and the bytes behind its array buffers) grown by no cycle past
 // its noise; and the play's last turn draws no slower than its first. Each phase is read after a
-// warm-up of its own (the play's two turns of the loop, one cycle of edits, one resize, one hide),
+// warm-up of its own (the play's two turns of the loop, six cycles of edits, one resize, one hide),
 // so what grows once to its steady size is in its start. The JIT is held still while it reads
 // (`holdJitStill`): what grows then is what the program keeps.
 //
@@ -42,8 +42,9 @@ holdJitStill()
 const HEAP_FLOOR = 32 << 10
 /** How much slower the play's last turn may draw than its first, at the 95th percentile. */
 const SLOWER = 1.1
-/** The run's bound: its phases take about six minutes, the eleven hides two of them. */
-const WITHIN_MS = 10 * 60_000
+/** The run's bound: its phases take about eight minutes, the eleven hides two of them, the
+ *  eighteen cycles of edits two more. */
+const WITHIN_MS = 15 * 60_000
 
 /** The heap `phase` may grow by (`heapBound`, `HEAP_FLOOR`). */
 const phaseBound = (phase: Phase) => heapBound(phase.noise, HEAP_FLOOR)
