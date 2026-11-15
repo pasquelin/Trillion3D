@@ -10,23 +10,19 @@
 //
 //   node bench/runner/charts/cadenceCheck.ts <report>.json
 //
-// What the site play lacks to play the chart (its core left as it is): the chart's page — it plays
-// `<site>/dist/site/examples/<page>.html`, the Debug section's address is the site's to give —, and
-// a path that sets a setting to a value: a path clicks a button by its label (`beginPath`), a
-// slider or a choice cannot be set. Until then each load is a play of its own, its values set by
-// hand or by the page's address where the site's kit reads them.
-import { readFileSync } from 'node:fs'
+// The loads are played in one site play of the chart (`--chart cadence`, a `set:` path a load), the
+// command in `bench/runner/README.md` ("A chart").
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { renderScaleBounds } from '../../../packages/sdk-browser/src/frame/scale/renderScaleOption.ts'
+import { readJson } from '../../../scripts/git/repository-files.ts'
 import type { PathNumbers } from '../sitePlay/numbers.ts'
+import type { SitePlayOptions } from '../sitePlay/options.ts'
 
-/** The loads the chart is played at, three of each dial, each read `seconds` while the bar moves:
- *  nothing, a middle and the top of the GPU's panes; nothing, half a 60 Hz refresh and past a 30
- *  Hz one of the script's milliseconds. */
+/** The loads the chart is played at, three of each dial: nothing, a middle and the top of the
+ *  GPU's panes; nothing, half a 60 Hz refresh and past a 30 Hz one of the script's milliseconds. */
 export const CADENCE_LOADS = {
   gpuLoad: [0, 64, 256],
   cpuLoad: [0, 8, 36],
-  seconds: 10,
 } as const
 
 /** The most milliseconds a GPU that bounds the frame may wait an image: a few, under any refresh. */
@@ -46,13 +42,13 @@ interface PassRead {
 /** The report of a site play, as the checker reads it. */
 interface PlayReport {
   schema: string
-  options: { display: { width: number; height: number; dpr: number } }
+  options: Pick<SitePlayOptions, 'display'>
   paths: readonly { name: string; passes: readonly PassRead[] }[]
 }
 
 /** The least render scale the automatic resolution may go down to on `display`, whose canvas fills
  *  the viewport at its ratio. */
-export const scaleFloor = ({ width, height, dpr }: PlayReport['options']['display']) =>
+export const scaleFloor = ({ width, height, dpr }: SitePlayOptions['display']) =>
   renderScaleBounds('auto', width * dpr * height * dpr).min
 
 /** Why the pass `read` fails, in words; none where it holds. */
@@ -91,7 +87,7 @@ export function checkCadence(report: PlayReport) {
 if (import.meta.main) {
   const file = process.argv[2]
   if (!file) throw new Error('usage: cadenceCheck.ts <site play report>.json')
-  const failed = checkCadence(JSON.parse(readFileSync(file, 'utf8')) as PlayReport)
+  const failed = checkCadence(readJson(file) as PlayReport)
   for (const { path, pass, failures } of failed)
     console.log(`${path}, pass ${pass}: ${failures.join('; ')}`)
   console.log(failed.length ? `${failed.length} passes fail` : 'every pass holds its beat')
