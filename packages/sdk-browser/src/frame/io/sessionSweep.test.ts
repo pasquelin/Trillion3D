@@ -43,9 +43,12 @@ test("a close frees what holders keep between uses, saying nothing, and says wha
   assert.equal(gpu.destroyed.length, 2, 'both destroyed')
 })
 
+// A buffer lent by a hold is its taker's until given back: given back, it sits in the hold, held by
+// design; one never given back is the taker's leak, which the sweep names (`heldBuffers.test.ts`).
 test('a close whose teardown let go of all it made says nothing', () => {
   const { base, device, heard, close } = session()
-  heldBuffers().take(device, 'lent', 16, USAGE)
+  const hold = heldBuffers()
+  hold.give(device, 'lent', hold.take(device, 'lent', 16, USAGE))
   device.createBuffer({ label: 'given back', size: 8, usage: USAGE }).destroy()
   close()
   assert.deepEqual(heard, [])
