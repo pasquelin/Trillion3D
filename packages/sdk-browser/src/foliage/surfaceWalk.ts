@@ -25,9 +25,12 @@ export type Models = { forEach(visit: (model: Model) => void): void }
 /** What of a query's options picks the models it tests. */
 type Picks = Pick<SurfaceQueryOptions, 'objects' | 'skip' | 'helpers'>
 
-/** Whether `node` or a node above it is one of `list` (`hangsUnder`). */
-const under = (node: Object3D, list: readonly Object3D[]) =>
-  list.some((root) => hangsUnder(node, root))
+/** Whether `node` or a node above it is one of `list` (`hangsUnder`): an indexed walk, which makes
+ *  nothing per query. */
+function under(node: Object3D, list: readonly Object3D[]) {
+  for (let k = 0; k < list.length; k++) if (hangsUnder(node, list[k]!)) return true
+  return false
+}
 
 /** Whether `node` and every node above it is shown. */
 function shown(node: Object3D) {
