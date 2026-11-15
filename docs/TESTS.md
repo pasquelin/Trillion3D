@@ -206,37 +206,71 @@ and the bloom where its mark is a colour; its header says which and why that hid
 it judges, and `isolation.test.ts` holds it (`Isolation`: one history runs, the mover carries its
 mark into it). Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays
 each motion at 12 and 120 images a second slow, normal and very fast, and at 30 normal, on the
-world's fixed time step, its temporal sequences running as a page's run them. Each moved world is
-drawn image for image beside its twin — the same chart, the same motion, its mark hidden till the
-stop's image —, both drawing each image from the same sequences (`world.diagnostic.sequences()`: the
-image's number, the noise clock, the jitter's rank, the history's images), else the proof fails
-where they part. What differs between the two is what the past holds of the mark:
+world's fixed time step, its temporal sequences running as a page's run them; and in a page's
+regime, on the Debug page's canvas at 60 images a second slow and very fast, its render scale
+stepped down a tenth mid-motion and back at the stop. Each play is read at instants of its motion
+(`instantsOf`), and after the stop each image till its view holds.
 
-- **Left pixels.** In motion, at its instants, and after the stop, each image till both hold: a
-  pixel the mover left (`wake.ts`, known from the motion) is the twin's to the bit past the images
-  its pass takes to follow a mover (`ghostPasses.ts`, `follows`: none till the engine states a
-  count — a lag is the trail) and, in motion, the motion blur's streak.
-- **At rest.** From the pass's forgetting images after the stop on, every pixel, every channel, is
-  the twin's to the residue two histories that followed a change keep, under one display step each
-  (`imagesToForget`) — to the bit for a pass that keeps no history; the count by region and the box.
+Which law reads a chart follows what its pass does with the mover, not what carries its mark
+(`PassLaw.spreads`, `ghostPasses.ts`):
+
+- **The twin law**, a pass that keeps the mover inside its boxes — the image's history, a shadow
+  map's cache, a contact shadow, the reflections (`ghostPlay.ts`). Each moved world is drawn image
+  for image beside its twin — the same chart, the same motion, its mark hidden till the stop's
+  image —, both drawing each image from the same sequences (`world.diagnostic.sequences()`: the
+  image's number, the noise clock, the jitter's rank, the history's images), else the proof fails
+  where they part, and says that alone where they part before the motion. What differs between the
+  two is what the past holds of the mark. A pixel the mover left (`wake.ts`, known from the motion)
+  is the twin's, past the images its pass takes to follow a mover (`follows`: none till the engine
+  states a count — a lag is the trail) and, in motion, the motion blur's streak, to two histories'
+  residue under one display step each (`residueLevels`): under a step is the engine's own
+  definition of forgotten, in both worlds; to the bit for a pass that keeps no history. In motion,
+  after the stop, and from the pass's forgetting images on for every pixel by region, the same
+  tolerance; the reading says beside it how many pixels left differ at all and by how many levels
+  at most, the tail under it.
+- **The presence law**, a pass that carries the mover past its boxes — the screen probes' bounce
+  (the indirect light's chart), every pass at once (the car's, `lawOf('every')`) —
+  (`presencePlay.ts`). A twin would carry none of what the mover lights or hides in the room, and
+  its mark shown at the stop builds its cards and fields then and restarts its noise clock: no twin
+  holds such a chart. One moved world, its mark shown, is read against worlds that always stood at
+  the poses it shows (`references.ts`): fresh worlds of the chart held at the pose of each instant read, at the share
+  of scale that image is drawn at, one a pose for every case that reads it, taken before the moved
+  world opens and let go once read; at the rest, for the plan's first cadence, the image of the
+  soundness pair's world whose mark shows, and a fresh world for another cadence. It reads only
+  where the reference is smooth round a pixel — no channel spreading past `SMOOTH_LEVELS` (6) over
+  its 3 × 3 neighbourhood (`smoothOf`) —, off the mover's edges, to two histories' residue, the
+  reference's and the moved world's (2 levels): in motion, the pixels the mover left by age and the
+  room it never covered — smoke, or light lagging far from the mover —; after the stop, the pixels
+  left, and from the forgetting images on every pixel by region, against the rest's.
 
 Every bound is the engine's, read where it is defined (`ghostPasses.ts`): the forgetting images, the
-images to follow a mover, the resolve's reach past an edge (`taaReachPixels`), the motion blur's
-streak. A chart of every pass at once (`car.ts`) is held to their meeting (`lawOf('every')`), its
-mark the mover's presence in every pass that lights the room. The mark's signature shows at rest
-where the chart says (`showsAt`): the chart's soundness. A chart's proof may name its own plan of
-cadences and speeds (`proveChart`).
-The proof prints one JSON line of its numbers, and writes the worst image, its twin's and their
-difference only when it fails (`.mesure/out/ghost/<id>/`). Each proof names one mutant of its pass
-that turns it red.
+images to follow a mover, the motion blur's streak, and the reach past the mover's edge
+(`taaReachPixels`, or a render pixel the display upscales), read of each image as it was drawn — a
+stepped scale reaches further than the whole. The chart is sound: the mark's signature shows at
+rest where the chart says (`showsAt`); a chart with a mirror declares the places its proof reads
+for black against the engine's reference (`mirrorPlaces`). A proof never passes having read
+nothing: a regime asked by a name that names none (`TRILLION3D_GHOST_REGIME`) is refused before any
+test is declared; a case read at no instant of its motion, an instant that read none of the pixels
+the mover left, a presence case none of whose wake is smooth after the stop, a motion that swept no
+wake, a view that never held or held before its pass forgot the motion: each fails by name, with
+its counts. A chart's proof may name its own plan of cadences and speeds (`proveChart`).
 
-To add a ghost chart: its module and its line in the index, its isolation and mark; its proof file
-calling `proveChart`; a history not yet in `ghostPasses.ts` gets its law there, read from the
-engine. A chart a browser must judge — a beat
-exists only on a display — names the checker of a play of its page in Chrome
-(`bench/runner/charts/<name>Check.ts`, `node bench/runner/sitePlay/sitePlay.ts --chart <id>`, its
-settings given by `set:<key>=<value>` paths); a proof another lot writes is named with that lot
-(`owed`), and the index test refuses it once on disk with the debt still named.
+The proof prints one JSON line of its numbers. Its report is bounded by construction
+(`ghostFailures.ts`): the errors its frames and its page threw first, then one line a failing case,
+the worst of each thing seen in it — pixels, of how many read, the span of ages, the image —, at
+most `MOST_LINES` lines, the count of those left out said. It writes the worst image, the one it
+was read against and their difference eight times over (`.mesure/out/ghost/<id>/<regime>/`), then
+asserts once; contact sheets only for the cases `TRILLION3D_GHOST_SHEETS` names. Each proof names
+one mutant of its pass that turns it red.
+
+To add a ghost chart: its module and its line in the index, its isolation and mark, and its mirror's
+places where it has one; its proof file calling `proveChart`; a history not yet in `ghostPasses.ts`
+gets its law there, read from the engine, and says whether its pass carries the mover past its
+boxes. A chart a browser must judge — a beat exists only on a display — names the checker of a play
+of its page in Chrome (`bench/runner/charts/<name>Check.ts`,
+`node bench/runner/sitePlay/sitePlay.ts --chart <id>`, its settings given by `set:<key>=<value>`
+paths); a proof another lot writes is named with that lot (`owed`), and the index test refuses it
+once on disk with the debt still named.
 
 ```bash
 node --experimental-strip-types --test bench/kit/charts/charts.test.ts   # the index
