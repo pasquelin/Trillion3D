@@ -27,7 +27,7 @@ import {
 } from './scene.ts'
 import { disposePageStats, pageStatsSubmitted } from './debug/pageStats.ts'
 import { createRuntimeFields, type RuntimeFields } from './runtime/runtimeFields.ts'
-import { createVoxelKernel } from './runtime/voxelKernel.ts'
+import { createImagePace, createVoxelKernel, imageShareMs } from './runtime/voxelKernel.ts'
 import { fieldTasks } from '../../geometry/work/host.ts'
 import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
 
@@ -60,6 +60,8 @@ export interface DistanceFieldFrameState {
   readonly moving: (rank: number) => boolean
   /** The fields built for the meshes cut at run time, made the first time the setting asks for one. */
   runtime?: RuntimeFields
+  /** Their builds' pace: a chunk an image, let go once the image is submitted (`distanceFieldsSubmitted`), of what the frame leaves free. */
+  readonly pace: ReturnType<typeof createImagePace>
 }
 
 const origin: [number, number, number] = [0, 0, 0]
@@ -96,7 +98,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     scene: createDistanceFieldScene(device, fields ?? [], (root) =>
       state.settings.runtimeMeshDistanceFields
         ? (state.runtime ??= createRuntimeFields(
-            (signal) => createVoxelKernel(device, signal),
+            (signal) => createVoxelKernel(device, state.pace, signal),
             fieldTasks,
             (error) => rt.diag.diagnosticFailure('runtime-distance-field', error),
           )).fieldOf(root)
@@ -108,6 +110,12 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     skyLight: undefined,
     occlusion: createSkyOcclusionState(),
     moving: (rank) => rt.lights.mobility.moves(rank),
+    pace: createImagePace(() =>
+      imageShareMs(
+        rt.views.main.scale.refreshMs,
+        rt.views.main.scale.rules.dynamicResolutionHeadroomPercent,
+      ),
+    ),
   }
   return (rt.distanceFields = state)
 }
@@ -169,9 +177,10 @@ export function encodeDistanceFields(
   )
 }
 
-/** After the image's encoder was submitted: the readbacks the update started map. */
+/** After the image's encoder was submitted: the readbacks the update started map, and a runtime field's build takes its chunk. */
 export function distanceFieldsSubmitted(rt: Pick<WebgpuPagesRuntime, 'distanceFields'>) {
   rt.distanceFields?.scene.submitted()
+  rt.distanceFields?.pace.submitted()
   pageStatsSubmitted(rt)
 }
 
