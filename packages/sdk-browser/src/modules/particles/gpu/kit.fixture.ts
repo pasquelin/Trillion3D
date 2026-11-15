@@ -4,7 +4,7 @@
  * the renderer made alone and a step run. The fake device's own files read it (`fakePoolSorts.ts`,
  * `fakeParticleStep.ts`, `fakeParticleSort.ts`): nothing it re-exports reaches the whole device
  * (`tests/kit/fakeDevice/fakeDevice.ts`), which loads the SDK's module — the batched world, which
- * runs on it, is the module's root kit's. Test code (`*.fixture.ts`): only a test, a fixture,
+ * runs on it, is `batched/`'s kit's. Test code (`*.fixture.ts`): only a test, a fixture,
  * `bench/`, `scripts/` or `tests/` may import it (`check:module-borders`).
  */
 export { createWebgpuParticles } from './webgpuParticles.ts'

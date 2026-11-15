@@ -17,7 +17,7 @@ import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
 import { PARTICLES_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { STEP } from './stepLayout.ts'
 import { CURVE_ROWS } from './curveTable.ts'
-import { lastEntries } from './batchedWorld.fixture.ts'
+import { lastEntries } from '../batched/batchedWorld.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]

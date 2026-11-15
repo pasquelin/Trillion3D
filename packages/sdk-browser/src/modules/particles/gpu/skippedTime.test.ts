@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import type { ParticleEmitterSpec } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { PARTICLE_FLOATS } from '../../../../../sdk-core/src/modules/particles/particles.ts'
-import { busy, placeOf, poolBytes, world, type World } from './batchedWorld.fixture.ts'
+import { busy, placeOf, poolBytes, world, type World } from '../batched/batchedWorld.fixture.ts'
 import { PARTICLE_BYTES } from './arena.ts'
 
 /** Slot `slot`'s particle among a pool's slots' bytes `slots`: its bytes, and whether it lives —

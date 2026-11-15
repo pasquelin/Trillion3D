@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { slotsOf } from './arenas.ts'
-import { BATCHED, instancesOf, placeOf, world } from './batchedWorld.fixture.ts'
+import { BATCHED, instancesOf, placeOf, world } from '../batched/batchedWorld.fixture.ts'
 
 test('pools stepped together in one dispatch a set end as each stepped alone, bit for bit', async () => {
   const together = world(BATCHED)

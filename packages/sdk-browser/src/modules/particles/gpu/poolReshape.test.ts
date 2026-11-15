@@ -16,7 +16,7 @@ import { PARTICLE_BYTES, slotAt } from './arena.ts'
 import { STEP } from './stepLayout.ts'
 import { PARTICLES_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
-import { lastEntries } from './batchedWorld.fixture.ts'
+import { lastEntries } from '../batched/batchedWorld.fixture.ts'
 
 type Gpu = ReturnType<typeof fakeDevice>
 

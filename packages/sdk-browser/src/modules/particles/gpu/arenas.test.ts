@@ -20,7 +20,7 @@ import {
   placeOf,
   world,
   type World,
-} from './batchedWorld.fixture.ts'
+} from '../batched/batchedWorld.fixture.ts'
 
 /** Where the last image's words step `pool`: its member and the first of its slots. */
 const placed = ({ gpu }: World, pool: ParticlePool) => placedOf(gpu, pool.seed)
