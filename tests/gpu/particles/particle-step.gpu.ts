@@ -21,41 +21,37 @@
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/modules/particles/particles.ts'
 import {
+  PARTICLE_FLOATS,
   ParticleEmitter,
-  type ParticleEmitterSpec,
-  type ParticleSpawn,
-} from '../../../packages/sdk-core/src/modules/particles/emitter.ts'
+} from '../../../packages/sdk-core/src/modules/particles/kit.fixture.ts'
+import type {
+  ParticleEmitterSpec,
+  ParticleSpawn,
+} from '../../../packages/sdk-core/src/modules/particles/index.ts'
 import {
   DISC_VERTICES,
   particleGroups,
-} from '../../../packages/sdk-browser/src/modules/particles/gpu/particlesWgsl.ts'
-import { stepWgsl } from '../../../packages/sdk-browser/src/modules/particles/gpu/stepWgsl.ts'
-import { boundWgsl } from '../../../packages/sdk-browser/src/modules/particles/gpu/boundWgsl.ts'
-import { planWgsl } from '../../../packages/sdk-browser/src/modules/particles/gpu/planWgsl.ts'
-import { stepModules } from '../../../packages/sdk-browser/src/modules/particles/gpu/moduleSet.ts'
-import { writeParams } from '../../../packages/sdk-browser/src/modules/particles/gpu/paramWords.ts'
-import {
+  stepWgsl,
+  boundWgsl,
+  planWgsl,
+  stepModules,
+  writeParams,
   PARAMS,
   SET_HEAD,
   STEP,
-} from '../../../packages/sdk-browser/src/modules/particles/gpu/stepLayout.ts'
-import { stepLayouts } from '../../../packages/sdk-browser/src/modules/particles/gpu/particleStep.ts'
-import { stepRun } from '../../../packages/sdk-browser/src/modules/particles/gpu/stepRun.fixture.ts'
-import {
+  stepLayouts,
+  stepRun,
   ARENA_HEAD_BYTES,
   ARENA_MEMBERS,
   NO_TALLY,
-} from '../../../packages/sdk-browser/src/modules/particles/gpu/stateWgsl.ts'
-import {
   PARTICLE_BYTES,
   partialsAt,
   SET_ARGS_FIRST,
   setArgsAt,
-} from '../../../packages/sdk-browser/src/modules/particles/gpu/arena.ts'
-import { slotsOf } from '../../../packages/sdk-browser/src/modules/particles/gpu/arenas.ts'
-import { WORDS_PAST } from '../../../packages/sdk-browser/src/modules/particles/gpu/stepGroups.ts'
+  slotsOf,
+  WORDS_PAST,
+} from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 

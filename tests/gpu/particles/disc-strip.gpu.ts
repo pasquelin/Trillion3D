@@ -8,21 +8,23 @@
 //   node bench/dawn/proofs.ts tests/gpu/particles/disc-strip.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/modules/particles/particles.ts'
-import { ParticleEmitter } from '../../../packages/sdk-core/src/modules/particles/emitter.ts'
+import {
+  PARTICLE_FLOATS,
+  ParticleEmitter,
+} from '../../../packages/sdk-core/src/modules/particles/kit.fixture.ts'
 import {
   DISC_TOPOLOGY,
   DISC_VERTICES,
   particleDrawShader,
-} from '../../../packages/sdk-browser/src/modules/particles/gpu/particlesWgsl.ts'
-import { ARENA_HEAD_BYTES } from '../../../packages/sdk-browser/src/modules/particles/gpu/stateWgsl.ts'
+  ARENA_HEAD_BYTES,
+} from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
 import {
   DRAW,
   DRAW_FLOATS,
   writeDrawWords,
   writeViewAxes,
-} from '../../../packages/sdk-browser/src/modules/particles/drawWords.ts'
-import { particleTargets } from '../../../packages/sdk-browser/src/modules/particles/particleTargets.ts'
+  particleTargets,
+} from '../../../packages/sdk-browser/src/modules/particles/kit.fixture.ts'
 import { PLAIN_LOOK } from '../../../packages/sdk-browser/src/gpu/core/engineShaders.particles.fixture.ts'
 import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 import { bufferHolding, readTexture } from '../../kit/device/computeReadback.ts'

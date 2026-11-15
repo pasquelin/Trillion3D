@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ParticleEmitter } from '../../../sdk-core/src/modules/particles/emitter.ts'
+import { ParticleEmitter } from '../../../sdk-core/src/modules/particles/kit.fixture.ts'
 import { EffectChain } from '../../../sdk-core/src/world/effect/chain.ts'
 import { effect } from '../../../sdk-core/src/world/effect/index.ts'
 import { createGuideSet } from '../guides/guideSet.ts'

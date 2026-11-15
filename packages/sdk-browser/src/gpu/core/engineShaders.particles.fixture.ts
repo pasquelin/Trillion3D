@@ -1,14 +1,17 @@
 // Every particle program the engine can compile, by name: the step of each shape and of each force
 // alone — the collision with the scene's depth among them —, of every module at once, with and without subgroups; `bound`; an arena's `plan`; `reframe`; the draw of each
 // look — a flipbook's of each mode among them —, cut at a view's plane or not. The shader checks read them all (`engineShaders.fixture.ts`).
-import { stepWgsl } from '../../modules/particles/gpu/stepWgsl.ts'
-import { boundWgsl } from '../../modules/particles/gpu/boundWgsl.ts'
-import { planWgsl } from '../../modules/particles/gpu/planWgsl.ts'
-import { particleDrawShader } from '../../modules/particles/gpu/particlesWgsl.ts'
-import { reframeWgsl } from '../../modules/particles/gpu/reframeWgsl.ts'
-import { depthSortWgsl } from '../../modules/particles/gpu/depthSortWgsl.ts'
-import type { DrawModules, StepModules } from '../../modules/particles/gpu/moduleSet.ts'
-import type { ShapeKind } from '../../modules/particles/gpu/spawnWgsl.ts'
+import {
+  stepWgsl,
+  boundWgsl,
+  planWgsl,
+  particleDrawShader,
+  reframeWgsl,
+  depthSortWgsl,
+  type DrawModules,
+  type StepModules,
+  type ShapeKind,
+} from '../../modules/particles/gpu/kit.fixture.ts'
 
 const SHAPES: ShapeKind[] = ['point', 'box', 'sphere', 'cylinder', 'disc', 'mesh']
 const NONE: StepModules = {

@@ -162,7 +162,7 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: import('../guides/guideSet.ts').GuideSet
   /** Particle pools, held by the world (`world.particles`). */
-  particles?: readonly import('../../../sdk-core/src/modules/particles/particles.ts').ParticlePool[]
+  particles?: readonly import('../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
   /** The world's controls (`world.controls`), read live: while they wait for the pawn family — the
    *  character or a pawn asked before it came —, a session opening loads it with its scene; once
    *  open, no frame waits for it (`familyUse.ts`). */

@@ -1,7 +1,7 @@
 import type { BoundBuffer } from './fakeBuffers.ts'
 import { fakeTileSort } from './fakeTileEvict.ts'
 import { TILE_SORT_WGSL } from '../../../packages/sdk-browser/src/materials/virtual/evictSortWgsl.ts'
-import { depthSortWgsl } from '../../../packages/sdk-browser/src/modules/particles/gpu/depthSortWgsl.ts'
+import { depthSortWgsl } from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
 import { fakeParticleSort } from './fakeParticleSort.ts'
 
 type PoolSortReplay = (entries: readonly BoundBuffer[], offsets?: readonly number[]) => void

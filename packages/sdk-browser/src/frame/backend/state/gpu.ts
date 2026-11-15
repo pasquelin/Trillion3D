@@ -27,7 +27,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'
 import type { WebgpuEffects } from '../../../post/effects/webgpuEffects.ts'
 import type { WebgpuGuidePass } from '../../../guides/guidePass.ts'
-import type { WebgpuParticles } from '../../../modules/particles/gpu/webgpuParticles.ts'
+import type { WebgpuParticles } from '../../../modules/particles/gpu/engine.ts'
 import type { TargetGrant } from '../../prepare/targetsSet.ts'
 import type { FrameDifference } from '../../../diagnostic/see/frameDifference.ts'
 import type { AtmosphereGpu } from '../../../lighting/atmosphere/gpu.ts'

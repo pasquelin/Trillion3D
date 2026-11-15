@@ -71,6 +71,14 @@ export const MODULES = [
     ],
     held: true,
   },
+  {
+    name: 'particles',
+    folders: [
+      'packages/sdk-browser/src/modules/particles/',
+      'packages/sdk-core/src/modules/particles/',
+    ],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's
