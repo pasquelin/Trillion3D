@@ -1,28 +1,16 @@
 // The layers' motion pass run on the stand-in device (`drawBlendPass`, `drawLayerMotion`,
 // `layerMotionPass`): a scene of blend items whose plan is built as prepare builds it, the program's
-// pipelines stood in for — the colour's by cull, the motion's given —, a temporal pass with a history,
-// and the velocity stage's verdict on each image.
+// pipelines stood in for — the colour's by cull, the motion's given (`blendPass.fixture.ts`) —, a
+// temporal pass with a history, and the velocity stage's verdict on each image.
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { surfaceOf } from '../geometry/pages/surface.ts'
 import { drawBlendPass } from './draw.ts'
-import { cullOf } from './plan/planCull.ts'
-import { blendLightResources } from './lighting.ts'
-import { refreshBlendPlan } from './plan/plan.ts'
-import { buildBlendStatics } from './statics.ts'
-import { uniformStride } from '../session/memory/pools.ts'
-import { orderBlendPasses } from './order/order.ts'
-import { createWebgpuBlendState } from './state.ts'
-import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { blendPassRuntime, plannedBlend } from './blendPass.fixture.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { writtenBytes } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
-import { reflectionFront } from '../lighting/reflections/frontDepth.fixture.ts'
-import { NO_OVERRIDES } from '../frame/backend/state/viewOverrides.ts'
-import { createGraphFrame } from '../frame/render/graphFrame.ts'
-import { createRootOffsets } from '../frame/render/rootOffsets.ts'
-import { appendAll } from '../../../math/src/sequence/lists.ts'
 import { createTaaFrameState } from '../post/taa/frameState.ts'
 import {
   createLayerMotionTarget,
@@ -33,9 +21,6 @@ import { BLEND_LAYER_MOTION_PASS, TRANSPARENTS_PASS } from '../diagnostic/time/s
 import type { DrawViews } from './expand/expansionViews.ts'
 import type { RankedPipelines } from './stagePipelines.ts'
 
-const TEXTURED = 'textured' as unknown as GPURenderPipeline,
-  FRONT = 'front' as unknown as GPURenderPipeline,
-  BACK = 'back' as unknown as GPURenderPipeline
 /** The pipeline the stood-in motion stage draws every rank with. */
 const MOVED = 'moved' as unknown as GPURenderPipeline
 /** The motion's pipelines, ready: every rank's `MOVED`. */
@@ -62,18 +47,7 @@ export function layerMotionScene(
   installGpuGlobals()
   const kit = fakeDevice()
   const moved = movedOn(kit.device)
-  const blendState = Object.assign(createWebgpuBlendState(), {
-    argsBuffer: kit.device.createBuffer({
-      size: 4096,
-      usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    }),
-    itemBuffer: {} as GPUBuffer,
-    viewBuffer: {} as GPUBuffer,
-  })
-  appendAll(blendState.blendGpu, items as unknown as (typeof blendState.blendGpu)[number][])
-  buildBlendStatics(blendState, uniformStride())
-  refreshBlendPlan(blendState)
-  orderBlendPasses(blendState, [0, 0, 0])
+  const blendState = plannedBlend(kit.device, items)
   // The cut's poses now and as the last drawn frame drew them, which the pass's vertex stage reads.
   const poses = kit.device
     .createTexture({
@@ -86,38 +60,11 @@ export function layerMotionScene(
   const temporal = Object.assign(createTaaFrameState(), { hasHistory: true, seen: 0 })
   temporal.before = { viewProjection: identity(), eye: new Float64Array(3), image: 0 }
   const velocity = { measured: true, still: false }
-  const rt = {
+  const rt = blendPassRuntime(kit.device, blendState, {
     setup: { viewport: [8, 8] },
     capture: { capturing: true },
-    vis: {
-      blendPipelines: {
-        at: (rank: number) => [TEXTURED, FRONT, BACK][cullOf(rank)],
-        lit() {
-          return this
-        },
-        litSwapped: () => ({ ready: true }),
-        reach: () => undefined,
-        moved,
-      },
-      blendBindGroupLayout: {},
-      textures: {
-        color: { views: [{}, {}, {}], pages: { buffer: {} } },
-        data: { views: [{}, {}, {}], pages: { buffer: {} } },
-        feedback: { buffer: {} },
-      },
-      mapsSampler: {},
-      materialTable: { view: {}, viewFor: () => ({}) },
-      graphFrame: createGraphFrame(),
-      rootOffsets: createRootOffsets(),
-    },
+    pipelines: { moved },
     gpu: {
-      device: kit.device,
-      reflection: reflectionFront(),
-      hdrView: {},
-      colorView: {},
-      depthView: {},
-      responsive: { view: {} },
-      targetSize: [8, 8],
       // The targets allocated larger than this image draws at, the layers' motion target among them
       // (`buildTargets`).
       allocatedSize: [16, 16],
@@ -126,33 +73,14 @@ export function layerMotionScene(
       temporalLevel: 'high',
       temporal: { frame: temporal },
       velocity,
-      backdrop: { colorView: {}, depthView: {}, active: false },
-      translucency: { colorView: {}, modulationView: {}, group: {}, active: true, phase: 'idle' },
-      cache: { buffer: {} },
-      zeroUv: {},
-      deferred: { placeholders: { slices: {}, atlasView: {}, sampler: {}, fog: {} } },
     },
-    lights: {
-      buffer: {},
-      shadows: undefined,
-      store: { count: 0, epoch: 0, unlit: false, simple: { capacity: 0 } },
-    },
-    bounce: { probes: undefined },
-    layout: { selectionRoots: [] },
-    views: { active: { overrides: NO_OVERRIDES, scale: { bounds: { min: 1, max: 1 } } } },
-    context: {},
-    blendState,
+    view: { scale: { bounds: { min: 1, max: 1 } } },
     run: {
       frame: 0,
       gate: { cam: { viewProjection: identity(), eye: [0, 0, 0] } },
       gpuSelection: { worlds: poses, previous: poses },
-      gpuDrawCalls: 0,
-      blendDrawCalls: 0,
-      blendPagedTriangles: 0,
-      blendSubmittedTriangles: 0,
     },
-  } as unknown as WebgpuPagesRuntime
-  blendState.lighting = blendLightResources(rt)
+  })
 
   /** The writes of the view's layers' motion uniform since the write `from`, their bytes. */
   const viewWrites = (from: number) =>
