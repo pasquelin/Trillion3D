@@ -4,33 +4,13 @@ import { test } from 'node:test'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
 import { benchmarkLife, createPageStore, worldBenchmark } from './benchmarkSource.ts'
+import { fakeWorker } from './benchmark.fixture.ts'
 import { worldSwitches } from '../../session/world/switches.ts'
 
 const INFO = { vendor: 'v', architecture: 'a', device: 'd', description: 'x' }
 
 /** The life of a world whose benchmark module runs. */
 const RUNNING = benchmarkLife(() => ({ enabled: true, by: 'default', parts: {} }))
-
-/** A worker that answers each run `seconds`, or fails at its first message. */
-function fakeWorker(seconds: number | 'fails') {
-  const worker = {
-    terminated: false,
-    posted: 0,
-    onmessage: null as ((event: { data: unknown }) => void) | null,
-    onerror: null as ((event: { preventDefault(): void }) => void) | null,
-    onmessageerror: null as unknown,
-    postMessage() {
-      worker.posted++
-      queueMicrotask(() =>
-        seconds === 'fails'
-          ? worker.onerror?.({ preventDefault() {} })
-          : worker.onmessage?.({ data: { total: seconds } }),
-      )
-    },
-    terminate: () => void (worker.terminated = true),
-  }
-  return worker
-}
 
 /** A device with no GPU timestamps, which counts its own destruction. */
 function fakeDevice() {

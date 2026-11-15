@@ -7,30 +7,17 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { BENCHMARK_MODULE } from '../../../../sdk-core/src/modules/benchmark/descriptor.ts'
-import {
-  adapterKey,
-  type HardwareBenchmarkResult,
-} from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
+import { adapterKey } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { quality } from '../../session/world/quality.fixture.ts'
+import { fakeWorker, KEPT } from './benchmark.fixture.ts'
 import { benchmarkLife, createPageStore, worldBenchmark } from './benchmarkSource.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
 
 const INFO = { vendor: 'v', architecture: 'a', device: 'module', description: 'x' }
 const ADAPTER = adapterKey(INFO)
-
-/** What an earlier visit found on this machine: indices that give every group `balanced`. */
-const KEPT: HardwareBenchmarkResult = {
-  cpuIndex: 40,
-  gpuIndex: 30,
-  cpuSteps: [],
-  gpuSteps: [],
-  workScale: 10,
-  gpuWorkScale: 10,
-  gpuMultiplier: 1,
-}
 
 /** The refusal of a run while the module is off, the page's word holding it so. */
 const OFF = {
@@ -42,34 +29,13 @@ const OFF = {
 /** Every microtask the run's steps queue, run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-/** The processor tests' worker: each test run answered at once, but the first held until `answer`
- *  where `holds` — a measure under way while it holds. */
-function heldWorker(holds: boolean) {
-  let held = () => {}
-  const worker = {
-    posted: 0,
-    terminated: false,
-    onmessage: null as ((event: { data: unknown }) => void) | null,
-    onerror: null,
-    onmessageerror: null,
-    postMessage() {
-      const reply = () => worker.onmessage?.({ data: { total: 0.05 } })
-      if (worker.posted++ === 0 && holds) held = reply
-      else queueMicrotask(reply)
-    },
-    answer: () => held(),
-    terminate: () => void (worker.terminated = true),
-  }
-  return worker
-}
-
 /** What a world's benchmark asked: its code fetched, its workers started. */
 type Asked = { loads: number; workers: number }
 
 /** The benchmark family as a page fetches it, counted, its arrival held by `arrival`: the run
  *  itself, its worker `worker`, on the world's device. */
 const familyOf =
-  (asked: Asked, worker: ReturnType<typeof heldWorker>, arrival?: Promise<void>) => async () => {
+  (asked: Asked, worker: ReturnType<typeof fakeWorker>, arrival?: Promise<void>) => async () => {
     asked.loads++
     await arrival
     return ((options, signal, _needs, shared) => {
@@ -96,7 +62,7 @@ type Made = {
 function worldOf(t: TestContext, preset: 'auto' | 'max', made: Made = {}) {
   const { store = createPageStore(), granted = Promise.resolve(), holds = false } = made
   const asked: Asked = { loads: 0, workers: 0 }
-  const worker = heldWorker(holds)
+  const worker = fakeWorker(0.05, holds)
   const life = benchmarkLife(() => modules.page.state('benchmark'))
   const modules = createWorldModules({ canvas: {} as never, changed: () => {}, benchmark: life })
   t.after(() => modules.dispose())
