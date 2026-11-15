@@ -23,7 +23,7 @@ test('a world told not to draw says nothing past its watch, and builds no sessio
   const runtime = runtimeOf(
     scene,
     new Promise(() => {}),
-    assert.fail,
+    (error) => assert.fail(String(error)),
     undefined,
     undefined,
     undefined,
