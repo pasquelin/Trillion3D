@@ -49,11 +49,12 @@ const familyOf =
     }) as typeof runHardwareBenchmark
   }
 
-/** How a world of a test is made: its preset, the page's store, its device's grant and the end
- *  of its work, the family's code (the counted run by default) and its arrival, whether its worker
- *  holds its first test. */
+/** How a world of a test is made: its preset, the page's store, the device it draws on (one of
+ *  its own on the same adapter by default), its grant and the end of its work, the family's code
+ *  (the counted run by default) and its arrival, whether its worker holds its first test. */
 type Made = {
   store?: ReturnType<typeof createPageStore>
+  device?: object
   granted?: Promise<void>
   flushed?: Promise<void>
   load?: () => Promise<typeof runHardwareBenchmark>
@@ -74,7 +75,7 @@ function worldOf(t: TestContext, preset: 'auto' | 'max', made: Made = {}) {
   )
   const modules = createWorldModules({ canvas: {} as never, changed: () => {}, benchmark: life })
   t.after(() => modules.dispose())
-  const drawing = {
+  const drawing = made.device ?? {
     features: new Set(),
     adapterInfo: INFO,
     queue: { onSubmittedWorkDone: () => made.flushed ?? Promise.resolve() },
@@ -87,7 +88,8 @@ function worldOf(t: TestContext, preset: 'auto' | 'max', made: Made = {}) {
     load,
   )(disposal.signal)
   const dispose = () => disposal.abort(new Error('WORLD_DISPOSED'))
-  return { ...quality({ preset }, undefined, source), modules, asked, worker, source, dispose }
+  const parts = { modules, asked, worker, source, dispose, device: drawing }
+  return { ...quality({ preset }, undefined, source), ...parts }
 }
 
 test('the benchmark module is on by default and has no parts', () => {
@@ -232,12 +234,12 @@ test('a run its stop ended is asked again: a measure of its own, started once th
   assert.equal(loads, 2, 'its code asked again: the stopped measure joined by none')
 })
 
-/** Two worlds of a page waiting on one measure, under way while the first's worker holds its
- *  first test. */
+/** Two worlds of a page drawing on one device, waiting on one measure, under way while the
+ *  first's worker holds its first test. */
 async function sharedRun(t: TestContext) {
   const store = createPageStore()
   const first = worldOf(t, 'max', { store, holds: true })
-  const second = worldOf(t, 'max', { store })
+  const second = worldOf(t, 'max', { store, device: first.device })
   const runs = [first.quality.benchmark()]
   await settle()
   runs.push(second.quality.benchmark())
@@ -262,4 +264,22 @@ test('a measure two worlds share ends at once for the one whose module stops', a
   await assert.rejects(runs[1], OFF)
   assert.equal(second.quality.hardware, null, 'nothing drawn by the world switched off')
   assert.ok((await runs[0]).cpuIndex, 'the first world measured')
+})
+
+test('a world on another device of the adapter joins no measure: its own runs there, after', async (t) => {
+  const store = createPageStore()
+  const first = worldOf(t, 'max', { store, holds: true })
+  const second = worldOf(t, 'max', { store })
+  const runs = [first.quality.benchmark()]
+  await settle()
+  runs.push(second.quality.benchmark())
+  await settle()
+  assert.equal(second.asked.loads, 0, 'its measure waits for the first one to end')
+  // The first world leaves: the page may give its device back.
+  first.modules.page.set('benchmark', false)
+  first.worker.answer()
+  await assert.rejects(runs[0], OFF)
+  assert.ok((await runs[1]).cpuIndex, 'the second world measured')
+  const { loads, workers } = second.asked
+  assert.deepEqual([loads, workers], [1, 1], 'its own measure, with its own code, on its device')
 })
