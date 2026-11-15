@@ -161,7 +161,8 @@ draws the result kept for the adapter, else every group at `max`, and `world.qua
 is refused (`MODULE_OFF`). Switched off during a run, the run ends, refused, keeping nothing.
 
 Processor tests run in a worker (page refuses it: `cpuIndex` `null`, which no level reads);
-graphics tests on a device of their own. Disposing the world stops a run. Two processor and seven
+graphics tests on the device the world draws with, once its work is done (on a device of their
+own only where the world was granted none). Disposing the world stops a run. Two processor and seven
 graphics tests (GPU timestamps), each against the machine whose index is 100, give a processor and
 a graphics index. Rounded browser timestamps (100 µs) are detected by their step; graphics work is
 multiplied by that step in microseconds (at most 1000). A group reads the graphics index against
