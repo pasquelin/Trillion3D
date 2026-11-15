@@ -18,7 +18,12 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
-import { composeGroup, heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
+import {
+  composeGroup,
+  forgetGroup,
+  heldGroup,
+  type HeldGroup,
+} from '../../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
@@ -124,6 +129,19 @@ export function releaseCastDiff(casts: CastChanges | undefined) {
   if (!casts || !gpu) return
   destroyCastDiffGpu(gpu)
   gpus.delete(casts)
+}
+
+/** The roots' tables the diff of `casts` named, replaced (`../../../placement/roots/rootWorlds.ts`,
+ *  `letReadersGo`): its groups let go, and its entries named back at its own parameters, each named
+ *  again at its next run (`stageCastDiff`), which makes its groups again over the new tables. The
+ *  diff runs only once something moved: kept, they reached the old tables, destroyed after the
+ *  frame's submit, for as long as nothing did (a compaction moves no root). */
+export function letCastDiffTablesGo(casts: CastChanges) {
+  const gpu = gpus.get(casts)
+  if (!gpu) return
+  forgetGroup(gpu.held)
+  forgetGroup(gpu.heldState)
+  for (const binding of gpu.named) binding.buffer = gpu.params
 }
 
 /** The buffers the diff made on its device. */
