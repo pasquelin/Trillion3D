@@ -108,6 +108,14 @@ export const MODULES = [
     ],
     held: true,
   },
+  {
+    name: 'benchmark',
+    folders: [
+      'packages/sdk-browser/src/modules/benchmark/',
+      'packages/sdk-core/src/modules/benchmark/',
+    ],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's
