@@ -3,8 +3,6 @@ import { createScaleControl, type ScaleControl } from './scaleControl.ts'
 
 export const HZ120 = 1000 / 120
 export const HZ60 = 1000 / 60
-export const HZ144 = 1000 / 144
-export const HZ216 = 1000 / 216
 
 /** A controller of `bounds` fitted to the display's refresh: its frame time budget 0, the page's
  *  frame cap interval, the default, said here whatever the default becomes. */

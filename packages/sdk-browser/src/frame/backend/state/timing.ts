@@ -19,7 +19,6 @@ import {
   type TimeRecord,
 } from '../../../diagnostic/time/record.ts'
 import { imageAtMs, type ImageClock } from '../../../diagnostic/time/imageClock.ts'
-import { createAnswers } from '../../loop/cadenceTally.ts'
 
 /** GPU pass timing, the CPU step profile of the image, and the one command buffer an image owns. */
 /** The timestamps of one GPU-cut image, written in place as each step ends. */
@@ -89,9 +88,6 @@ export interface WebgpuTimingState {
   logFrame: ((cpuMs: number, rafMs: number | null) => void) | undefined
   /** Duration of the image's only `queue.submit`: encode does not carry it. */
   lastQueueSubmitMs: number
-  /** When the main images whose work-done answer a reader times were submitted
-   *  (`../../loop/cadenceTally.ts` `askAnswer`). */
-  answers: ReturnType<typeof createAnswers>
   /** The image's CPU bounds, and the per-stage profile published by `stageProfile()` when the host
    *  has asked for it (`profiler.stages`). */
   profiler: StageProfiler
@@ -175,15 +171,6 @@ const noMarks = (): GpuCutMarks => ({
   cpuEnd: 0,
 })
 
-/** An image's encoding counts, nothing encoded yet. */
-const noEncodeCounts = (): WebgpuTimingState['encodeCounts'] => ({
-  rowsUploaded: 0,
-  itemsUploaded: 0,
-  drawCalls: 0,
-  blendDrawCalls: 0,
-  computeDispatches: 0,
-})
-
 /** The rows the profile's windows read in `time`: the session numbered `session`'s, filed for a
  *  profile, never a reader's alone (`FRAME_WORD.profiled`). */
 const profileRows = (time: TimeRecord, session: () => number) => ({
@@ -223,7 +210,6 @@ export function createWebgpuTimingState(
     lastSubmitMs: null,
     logFrame: undefined,
     lastQueueSubmitMs: 0,
-    answers: createAnswers(),
     profiler,
     publishedSteps: profiler.openWindow(bounds, true),
     hostSteps: profiler.openWindow(bounds, true),
@@ -234,7 +220,13 @@ export function createWebgpuTimingState(
       },
       rootsUploaded: 0,
     },
-    encodeCounts: noEncodeCounts(),
+    encodeCounts: {
+      rowsUploaded: 0,
+      itemsUploaded: 0,
+      drawCalls: 0,
+      blendDrawCalls: 0,
+      computeDispatches: 0,
+    },
     rowFilled: false,
     fileRows: 0,
     marks: noMarks(),

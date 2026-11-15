@@ -14,6 +14,10 @@ export interface SizedTextureSpec {
   usage: GPUTextureUsageFlags
 }
 
+/** Whether `held` is kept for a size of `width` × `height` texels. */
+export const sizedFor = (held: SizedTexture, width: number, height: number) =>
+  held.size[0] === width && held.size[1] === height
+
 /**
  * The texture kept for `size`: `held` where it is for that size, else made again with `extent` texels (the size by default) and the old one retired (the image being encoded may still
  * name it), its size a copy of `size` — a caller may hand the live size it writes in place, and nothing is allocated while it holds. None where `extent` passes the device's texture edge: the
@@ -26,7 +30,7 @@ export function sizedTexture(
   spec: SizedTextureSpec,
   extent: readonly [number, number] = size,
 ): SizedTexture | undefined {
-  if (held?.size[0] === size[0] && held.size[1] === size[1]) return held
+  if (held && sizedFor(held, size[0], size[1])) return held
   if (held) retire(device, held.texture)
   const limit = device.limits.maxTextureDimension2D
   if (extent[0] > limit || extent[1] > limit) return undefined

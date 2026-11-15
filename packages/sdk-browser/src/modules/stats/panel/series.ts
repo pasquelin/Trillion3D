@@ -1,5 +1,5 @@
 import type { StatsSource } from '../collect.ts'
-import { cadence, capture, NOT_SHOWN, type CaptureOptions, type CaptureRun } from './capture.ts'
+import { cadence, capture, type CaptureOptions, type CaptureRun } from './capture.ts'
 import { captureZip, noPicture, pictured, pictureOf } from './captureZip.ts'
 import { record } from './record.ts'
 
@@ -47,12 +47,10 @@ export async function series(
     },
     run,
   )
-  const pngs = await Promise.all(captured.taken.map(({ made }) => made?.png ?? null))
-  const pictures = captured.taken.map(
-    ({ metrics, made }, k) =>
-      made && pictured([metrics, k], options.definition, made.size, pngs[k]),
+  const pngs = await Promise.all(captured.taken.map(({ made }) => made.png))
+  const pictures = captured.taken.map(({ metrics, made }, k) =>
+    pictured([metrics, k], options.definition, made.size, pngs[k]),
   )
-  if (!pictures.some(Boolean))
-    throw noPicture('the series', captured.taken[0].made?.error ?? NOT_SHOWN)
+  if (!pictures.some(Boolean)) throw noPicture('the series', captured.taken[0].made.error)
   return captureZip('series', captured, { options, report, extra: {} }, pictures)
 }

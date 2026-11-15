@@ -1,11 +1,13 @@
 // The loop keeps the CPU and the GPU at work together: frame n+1 is drawn while the GPU still runs
-// frame n, never more than `FRAMES_IN_FLIGHT` feedbacks awaited, each consumed once and in order.
+// frame n, never more than `FRAMES_IN_FLIGHT` feedbacks awaited, each consumed once and in order; a
+// frame that waits on no device (`pending` none) is answered in its turn and makes nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerFrameScheduler } from './frameScheduler.ts'
 import { decided, frameQueue } from './frameQueue.fixture.ts'
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** The scheduler's `FRAMES_IN_FLIGHT`: the cut's readback slots. */
 const FRAMES_IN_FLIGHT = DAG_READBACK_SLOTS
@@ -120,5 +122,48 @@ test('an older feedback settling after a newer one is still consumed first', asy
   await decided()
   t.frames.run()
   assert.equal(asked, 3, 'consumed in order, both slots freed')
+  t.run.dispose()
+})
+
+/** A loop over `pending`, its answers counted (`whole`) and its failures kept, whose frame the test
+ *  runs itself (`tick`): the one callback asked again each frame, held — nothing of the queue's. */
+function heldLoop(pending: () => Promise<unknown> | undefined) {
+  const seen = { whole: 0, failures: [] as unknown[] }
+  let asked: FrameRequestCallback | undefined
+  const run = createExplorerFrameScheduler({
+    request: (callback) => ((asked = callback), 1),
+    cancel: () => {},
+    render: () => {},
+    pending,
+    error: (error) => void seen.failures.push(error),
+    whole: () => void seen.whole++,
+  })
+  run.invalidate()
+  return { run, seen, tick: () => asked!(0) }
+}
+
+test('frames that wait on no device are each answered as they are drawn, and make nothing', () => {
+  const t = heldLoop(() => undefined)
+  for (let k = 0; k < 3 * FRAMES_IN_FLIGHT; k++) t.tick()
+  assert.deepEqual(t.seen, { whole: 3 * FRAMES_IN_FLIGHT, failures: [] }, 'no slot held by one')
+  const least = leastHeapGrowth(t.tick)
+  assert.ok(least < 50_000, `${least} bytes over ten thousand frames`)
+  t.run.dispose()
+})
+
+test('a frame that waits on no device is answered in its turn, behind the feedback asked before it', async () => {
+  const answers: ((value: boolean) => void)[] = []
+  // The first frame waits on the device, the others on none.
+  const t = heldLoop(() =>
+    answers.length ? undefined : new Promise<boolean>((resolve) => answers.push(resolve)),
+  )
+  for (let k = 0; k < 3; k++) t.tick()
+  await decided()
+  assert.equal(t.seen.whole, 0, 'the second waits behind the first; the third asked none')
+  answers[0](true)
+  await decided()
+  assert.equal(t.seen.whole, 2, 'both answered once the first settled, in order')
+  t.tick()
+  assert.deepEqual(t.seen, { whole: 3, failures: [] }, 'the next answered at once')
   t.run.dispose()
 })

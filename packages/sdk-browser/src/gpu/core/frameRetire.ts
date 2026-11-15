@@ -37,6 +37,8 @@ const made = new WeakMap<
 
 /** The encoders already settled: a release asked of one runs at once. */
 const settledEncoders = new WeakSet<GPUCommandEncoder>()
+/** The encoders the queue took (`commitSubmitted`), among the settled. */
+const submittedEncoders = new WeakSet<GPUCommandEncoder>()
 
 /**
  * Makes an encoder with `make` and registers it as open on `device`, with its sequence number: it is open until its maker
@@ -62,6 +64,10 @@ export const isMadeEncoder = (encoder: GPUCommandEncoder) => made.has(encoder)
 
 /** Whether `encoder` was submitted or dropped. */
 export const isSettledEncoder = (encoder: GPUCommandEncoder) => settledEncoders.has(encoder)
+
+/** Whether the queue took `encoder`'s commands: what an image's work held past it asks, where a dropped image's was never written — read when
+ *  asked, where a commit (`commitOnSubmit`) would be a closure an image. */
+export const isSubmittedEncoder = (encoder: GPUCommandEncoder) => submittedEncoders.has(encoder)
 
 /**
  * THE RETIRE LIST: a resource replaced while the image is encoded — a table grown, a
@@ -239,6 +245,7 @@ function settle(encoder: GPUCommandEncoder) {
 
 /** After the `queue.submit` of `encoder`: its commits run, in the order they were asked, each though another threw; the encoder settles whatever they did; the first error of the commits, else of the settle, is thrown once both ran. */
 export function commitSubmitted(encoder: GPUCommandEncoder) {
+  submittedEncoders.add(encoder)
   const commits = afterSubmit.get(encoder)
   afterSubmit.delete(encoder)
   const failed = commits && firstError(commits)

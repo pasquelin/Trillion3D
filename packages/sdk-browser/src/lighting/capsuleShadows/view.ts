@@ -1,5 +1,5 @@
 import { alignUp, nextPow2 } from '../../../../math/src/scalar/integers.ts'
-import { shapeView } from '../../gpu/core/shapeView.ts'
+import { shapeView, type ShapeHolder, type ShapeMaker } from '../../gpu/core/shapeView.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { viewResources, type ViewTexture } from '../distanceField/viewResources.ts'
 import {
@@ -38,8 +38,16 @@ export interface CapsuleShape {
 /** The room a count asks, a power of two of at least 64. */
 export const capsuleRoom = (count: number) => nextPow2(Math.max(count, 64))
 
-const shapeKey = (s: CapsuleShape) =>
-  `${s.extent}|${s.downsample}|${s.shapes}|${s.records}|${s.casters}|${s.bent ?? ''}`
+/** Whether two shapes agree. */
+const sameShape = (a: CapsuleShape, b: CapsuleShape) =>
+  a.extent[0] === b.extent[0] &&
+  a.extent[1] === b.extent[1] &&
+  a.downsample === b.downsample &&
+  a.shapes === b.shapes &&
+  a.records === b.records &&
+  a.casters === b.casters &&
+  (a.bent === b.bent ||
+    (!!a.bent && !!b.bent && a.bent[0] === b.bent[0] && a.bent[1] === b.bent[1]))
 
 /**
  * A VIEW'S CAPSULE SHADOW RESOURCES: the shadow factors (a texture at a fraction of the image) and the tiles' counts, the windows of the
@@ -159,19 +167,35 @@ export const BLOCK_BYTES = {
   upsampleParams: UPSAMPLE_PARAM_BYTES,
 } as const
 
+/** The capsule shadows' views: a view keeps a copy of the shape it is made of. */
+const CAPSULE_VIEWS: ShapeMaker<CapsuleShape, CapsuleView> = {
+  what: 'the capsule shadows',
+  bytes: capsuleViewBytes,
+  make: (device, shape, asked) =>
+    makeView(
+      device,
+      {
+        ...shape,
+        extent: [shape.extent[0], shape.extent[1]],
+        bent: shape.bent && [shape.bent[0], shape.bent[1]],
+      },
+      asked,
+    ),
+}
+
 /**
- * The view of `shape`: the one `held` while it is that, else made, the old one given back — made where the device's budget leaves room; none where
- * it does not, and the reason: the image is then lit without the capsule shadows.
+ * The view of `shape`, held by `holder` (`shapeView`): the one it holds while it is that — asked at each pass, it makes nothing —, else
+ * made where the device's budget leaves room; none where it does not, and the reason: the image is then lit without the capsule shadows.
  */
-export function ensureCapsuleView(
-  held: CapsuleView | undefined,
+export const ensureCapsuleView = (
+  holder: ShapeHolder<CapsuleView>,
   device: GPUDevice,
   shape: CapsuleShape,
-): { view?: CapsuleView; why?: string } {
-  return shapeView(held, device, {
-    same: held !== undefined && shapeKey(held.shape) === shapeKey(shape),
-    what: 'the capsule shadows',
-    bytes: () => capsuleViewBytes(shape),
-    make: (asked) => makeView(device, shape, asked),
-  })
-}
+) =>
+  shapeView(
+    holder,
+    device,
+    !!holder.view && sameShape(holder.view.shape, shape),
+    shape,
+    CAPSULE_VIEWS,
+  )

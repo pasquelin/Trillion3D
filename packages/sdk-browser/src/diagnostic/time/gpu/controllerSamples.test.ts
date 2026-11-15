@@ -62,19 +62,6 @@ for (const [name, [script, sampled]] of Object.entries(DEVELOP))
     assert.deepEqual((await play(script)).fed, sampled)
   })
 
-test('the controller hears the device’s own time before each image queued behind the one before', async () => {
-  const session = timedSession({ auto: true })
-  const { rt } = session
-  const heard: number[] = []
-  Object.assign(rt.views.main.scale, { steered: true, untimed: (ms: number) => heard.push(ms) })
-  // Taken one after the other far sooner than each ran, 19.5 ms on the device, 0.5 ms apart there.
-  for (let k = 1; k <= 3; k++) {
-    frameOf(rt, () => sampledImage(session, 20 * k, 20 * k + 19.5, true))
-    await rt.timing.gpuTiming!.flush()
-  }
-  assert.deepEqual(heard, [0.5, 0.5])
-})
-
 for (const [name, [script, sampled]] of Object.entries(DEVELOP))
   test(`a reader at every image takes no sample the controller needs: ${name}`, async () => {
     const closed = await play(script),

@@ -86,14 +86,18 @@ import type { EngineVsm } from './engineVsm.ts'
 import type { VsmProjectionSource, VsmProjectionTarget } from '../projection/projectionPass.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmThrottleState } from '../throttle.ts'
-import { projectionLight } from './vsmPlan.ts'
-import { sunCascadesOf } from './vsmDense.ts'
+import { createProjectionLight, writeProjectionLight } from './vsmPlan.ts'
+import { createSunCascades, sunCascadesOf } from './classicSunCascades.ts'
 import {
   classicCascadeResolution,
   type CascadeAtlasSettings,
-} from '../../classic/atlas/atlasPlan.ts'
-import type { ClassicSettings, ClassicSun } from '../../classic/classicView.ts'
-import { nearInCentimetres } from '../../classic/denseEntries.ts'
+} from '../../classic/atlas/atlasBudget.ts'
+import {
+  nearInCentimetres,
+  type ClassicSettings,
+  type ClassicSun,
+} from '../../classic/classicView.ts'
+import type { SunCascadeSettings, Written } from '../../classic/cascadeSplits.ts'
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
 import { vsmRasterHeld, vsmRasterScene } from './vsmRasterScene.ts'
@@ -109,6 +113,7 @@ import { cutListCaps, limitedCaps } from '../../../../geometry/dag/lists/cutList
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
 import { VSM_RENDER_RECORD_BYTES, vsmRecordCapacity } from '../constants.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { projectionDenoise, projectionImage, type ProjectionImage } from './projectionImage.ts'
 
 /** What a frame's VSM steps read: the engine, the device, the encoder, the camera, the projection
  *  the raster drew this image with (the TAA jitter in it, `taaRenderProjection`: the depth the
@@ -126,7 +131,8 @@ export interface VsmFrame {
    *  render-scale controller gave it (`askVsmThrottleStrength`). */
   throttle?: VsmThrottleState
   strength: number
-  /** The classic shadow maps' atlas of the frame (`shadowVirtualEnable` off), set once the marking has placed the tiles. */
+  /** The classic shadow maps' atlas of the frame (`shadowVirtualEnable` off), set once the plan placed the tiles, its buffer once the
+   *  dense marking wrote it. */
   atlas?: AtlasFrame
 }
 
@@ -185,7 +191,7 @@ function heldCasters({ rt, device, vsm, plan }: VsmFrame) {
     candidates = shadowCasterCount(layout.clusters)
   // Nothing resident that may cast: the pages are drawn empty.
   if (rows <= 0 || candidates <= 0) {
-    vsm.renderedPlan = plan
+    vsm.renderedStamp = plan.frameStamp
     return undefined
   }
   // The clusters that may cast, within the cut's cap of candidate clusters.
@@ -194,7 +200,7 @@ function heldCasters({ rt, device, vsm, plan }: VsmFrame) {
   const pageGroup = shadowPageGroup(rt, device)
   // The decode of the casters compiling, or a table missing: the pages wait, none is kept as cached.
   if (!pageGroup || !casterDecode(device).ready || !bindCasterInputs(rt, feed)) return undefined
-  vsm.renderedPlan = plan
+  vsm.renderedStamp = plan.frameStamp
   const { casters } = vsmRasterHeld(vsm, rt)
   casters.cut = cut
   casters.tables = tables
@@ -209,11 +215,11 @@ function heldCasters({ rt, device, vsm, plan }: VsmFrame) {
   return casters
 }
 
-/** The shadow raster of `lights`, the plan's but the fully cached ones: every resident cluster that may
- *  cast, listed and decoded as the casters of this frame, each map view selecting its own level of
+/** The shadow raster of the first `count` lights of `lights`, the plan's but the fully cached ones: every resident
+ *  cluster that may cast, listed and decoded as the casters of this frame, each map view selecting its own level of
  *  detail of them. Its casters, scene and frame are the ones the set holds, written again
  *  (`vsmRasterHeld`). */
-export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
+export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[], count: number) {
   const { rt, device, encoder, cam, vsm, plan, atlas } = f
   const casters = heldCasters(f)
   if (!casters) return
@@ -228,10 +234,11 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
   }
   casters.pageCompute = computeGroup ? held.compute : undefined
   const scene = vsmRasterScene(rt, held, cam, plan, tessellation)
-  if (atlas?.plan.left.length) sayAtlasTooSmall(rt, vsm, atlas.plan.left.length)
+  if (atlas?.plan.leftCount) sayAtlasTooSmall(rt, vsm, atlas.plan.leftCount)
   const { frame } = held
   frame.device = device
   frame.lights = lights
+  frame.lightCount = count
   frame.throttle = f.throttle
   frame.atlas = atlas
   // The streaming reads the shadow views' requests of this set (`vsmShadowRequestCuts`).
@@ -243,9 +250,18 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
   const { peak } = held
   followVsmDescentPeak(vsm.res, casters.tables.descent.caps, peak.redraw, peak.say)
   // No list within the budget's room: no page drawn, none kept as cached.
-  if (stats?.passes === 0 && !stats.empty) vsm.renderedPlan = undefined
+  if (stats?.passes === 0 && !stats.empty) vsm.renderedStamp = 0
 }
 
+/** A sun of the classic block, kept from frame to frame and written in place: its first map's id and the cascades its light names, read
+ *  into its own record (`sunCascadesOf`). */
+type ClassicSlot = {
+  mapId: number
+  cascades: SunCascadeSettings | undefined
+  readonly own: Written<SunCascadeSettings>
+}
+/** The slots made so far, each kept once made: a frame of fewer suns leaves the rest for the next of more. */
+const classicSlots: ClassicSlot[] = frameRecord([])
 const classicSuns: ClassicSun[] = []
 const classicScratch = {
   suns: classicSuns,
@@ -254,23 +270,31 @@ const classicScratch = {
   settings: undefined as unknown as ClassicSettings,
 }
 
-/** The classic shadows' words of the frame's view (`shadowVirtualEnable` off): its suns, with the cascades their lights name, and the settings. */
-function classicOf(
+/** @internal The classic shadows' words of the frame's view (`shadowVirtualEnable` off): its suns, with the cascades their lights name,
+ *  and the settings. Its suns are slots kept from frame to frame, walked by index: a frame makes nothing. */
+export function classicOf(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,
   plan: NonNullable<EngineVsm['plan']>,
   shadows: ClassicSettings & CascadeAtlasSettings,
   maxTextureSide: number,
 ) {
-  classicSuns.length = 0
-  for (const lane of plan.projected) {
+  const lanes = plan.projected
+  let n = 0
+  for (let k = 0; k < lanes.length; k++) {
+    const lane = lanes[k]!
     if (!lane.clipmap || lane.firstPerson) continue
     const light = rt.lights.store.light(lane.id)
-    classicSuns.push({
-      mapId: lane.firstId,
-      cascades: light && sunCascadesOf(light),
+    const slot = (classicSlots[n] ??= {
+      mapId: 0,
+      cascades: undefined,
+      own: createSunCascades(),
     })
+    slot.mapId = lane.firstId
+    slot.cascades = light && sunCascadesOf(light, slot.own)
+    classicSuns[n++] = slot
   }
+  if (classicSuns.length !== n) classicSuns.length = n
   classicScratch.nearCentimetres = nearInCentimetres(cam.near)
   classicScratch.cascadeResolution = classicCascadeResolution(shadows, maxTextureSide)
   classicScratch.settings = shadows
@@ -296,11 +320,17 @@ function projectionContext(
   const store = lights.store
   const context = scratch.context
   const projected = context.lights
+  const records = scratch.lightRecords
   const reads = Math.min(plan.projected.length, VSM_PROJECTION_MAX_PASS_LIGHTS)
   projected.length = reads
   for (let k = 0; k < reads; k++) {
     const l = plan.projected[k]
-    projected[k] = projectionLight(store.light(l.id)!, l.firstId, plan.firstPersonOf.get(l.id))
+    projected[k] = writeProjectionLight(
+      store.light(l.id)!,
+      l.firstId,
+      plan.firstPersonOf.get(l.id),
+      (records[k] ??= createProjectionLight()),
+    )
   }
   // The depth the screen ray marches, its pyramid complete (`encodeDepthPyramid`).
   const hizDepth = rt.vis.gpuHiz?.depth()
@@ -530,41 +560,6 @@ function writeProjectionHold(
   field.farTransitionScale = readShadowSetting(rt, 'distanceFieldFarTransitionScale')
 }
 
-/** What the image's opaque projection is made of (`encodeVsmProjection`), refilled at each image (`projectionImage`). */
-interface ProjectionImage {
-  context: NonNullable<ReturnType<typeof projectionContext>>
-  /** The context's suns, its first lights. */
-  suns: number
-  /** The lights a pixel keeps in the one pass's mask (`shadowOnePassProjectionMaxLightsPerPixel`). */
-  maxLights: number
-  /** The strands' shadow of the classic shadows' lights (`classicHairShadow`). */
-  hairShadow: GPUTextureView | undefined
-  /** The lights that give the first-person pixels a self shadow; the surfaces' views where a local light gives one. */
-  selfShadow: ReturnType<typeof selfShadowLights>
-  selfLocals: GPUTextureView[] | undefined
-  /** The lights that cast their shadow by rays. */
-  traced: RayTracedPlan | undefined
-  /** Whether an object casts a direct capsule shadow this image (`capsuleCastsDirect`), read once. */
-  capsuleDirect: boolean
-  /** Whether the image projects in one pass (`projectsOnePass`), and whether that pass is forced on the per-light path. */
-  onePass: boolean
-  forced: boolean
-  /** The denoise's filter passes, the suns' and the local lights' (`denoiseIterationsOf`). */
-  iterations: MaskDenoise['iterations']
-  /** The penumbra the suns' disk spreads where they trace no ray (`sunPenumbraOf`); none otherwise. */
-  penumbra: MaskDenoise['penumbra']
-  mask: ReturnType<typeof ensureMask>
-  source: VsmProjectionSource
-  /** The words of the light grid's view part, and the shadowed lights' grid the marking pruned, where it has one. */
-  gridWords: number
-  grid: ReturnType<typeof vsmProjectionReserve>['lightGrid'] | undefined
-  /** The shadow mask denoise of the image, where a kind of light has passes. */
-  denoise: MaskDenoise | undefined
-}
-
-/** What the image's opaque projection is made of, the one record every image writes in place. */
-const projectionImage = frameRecord({} as ProjectionImage)
-
 /** Whether a contributor lays its shadow into a local light's capsule layer in the one pass. */
 const laysOnePass = (c: MaskContributor) => !!c.onePassLayer
 
@@ -624,19 +619,24 @@ const denoisePasses = (
   iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
 ) => (on && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
 
-/** The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the reference), and
- *  the penumbra the suns' disk spreads where they trace no ray (`sunPenumbraOf`), its frame begun, its resources let go where
- *  nothing runs. */
-function denoiseIterationsOf({ rt, device }: VsmFrame, image: ProjectionImage) {
+/** @internal The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the
+ *  reference), written in place into its record of them — where each image made it —, its frame begun, its resources let go where
+ *  neither kind has passes and the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
+export function denoiseIterationsOf(
+  { rt, device }: Pick<VsmFrame, 'rt' | 'device'>,
+  image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
+) {
   const on = readShadowSetting(rt, 'shadowDenoise')
-  image.iterations = {
-    suns: denoisePasses(rt, on, 'shadowRayCountDirectional', 'shadowDenoiseIterationsDirectional'),
-    locals: denoisePasses(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations'),
-  }
-  const { context, suns } = image
-  image.penumbra = sunPenumbraOf(context.lights, suns, vsmSunOccluders(rt), !!context.classic)
+  const { iterations } = image
+  iterations.suns = denoisePasses(
+    rt,
+    on,
+    'shadowRayCountDirectional',
+    'shadowDenoiseIterationsDirectional',
+  )
+  iterations.locals = denoisePasses(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
   beginDenoiseFrame(device)
-  if (!image.iterations.suns && !image.iterations.locals && !image.penumbra) releaseDenoise(device)
+  if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device)
 }
 
 /** The image's masks, its opaque source, the shadowed lights' grid and the denoise over them. */
@@ -647,7 +647,7 @@ function fillProjectionInputs(
   views: GPUTextureView[],
 ) {
   const { rt, device, vsm } = frame
-  const { context, suns, iterations } = image
+  const { context, suns } = image
   // At the targets' size, as the scene textures are at theirs: the view rect is its
   // top-left, and a dynamic-resolution step does not remake it.
   const [width, height] = rt.gpu.allocatedSize
@@ -659,26 +659,12 @@ function fillProjectionInputs(
     perLightLayers: Math.min(context.lights.length - suns, PER_LIGHT_MASK_LAYERS),
     keepsPerLight: image.forced,
   })
-  const source = (image.source = fillOpaqueSource(rt, scratch, views))
+  image.source = fillOpaqueSource(rt, scratch, views)
   // The shadowed lights' grid the marking pruned, over the light grid's view part, read before the hold
   // is asked: a grid made again runs the pass.
   image.gridWords = rt.lights.tiles?.worldStart ?? 0
   image.grid = image.gridWords ? vsmProjectionReserve(device, vsm.res).lightGrid : undefined
-  image.denoise =
-    iterations.suns || iterations.locals || image.penumbra
-      ? {
-          view: {
-            view: context.camera.view,
-            projection: context.camera.projection,
-            width: context.width,
-            height: context.height,
-            depth: source.depth,
-            normals: source.normalRough,
-          },
-          iterations,
-          penumbra: image.penumbra,
-        }
-      : undefined
+  image.denoise = projectionDenoise(image)
 }
 
 /** Each shadowed local light lit alone (`takePerLightPath`): from a layer of its own mask, or, with the one-pass projection and the
@@ -827,6 +813,8 @@ function encodeVsmProjection(
   image.context = context
   readLaidShadows(frame, steps, image, views)
   chooseProjectionPass(frame, scratch.variant, image)
+  // The penumbra the suns' disk spreads where they trace no ray (`sunPenumbraOf`), before the denoise's resources are judged.
+  image.penumbra = sunPenumbraOf(context.lights, image.suns, vsmSunOccluders(rt), !!context.classic)
   denoiseIterationsOf(frame, image)
   fillProjectionInputs(frame, scratch, image, views)
   const perLight = perLightPathOf(frame, image, views)

@@ -17,29 +17,15 @@ use super::word::word;
 use crate::dag::DagCluster;
 use crate::Result;
 use std::collections::BTreeMap;
-use std::fmt::{Display, Formatter};
 use trillion3d_page_codec::encode::Attribute;
 
 /// What a cluster of the world DAG says to the ray tracer: the rank of its actor, the HLOD cell
-/// whose switch shows that actor, the actor's HLOD level — that cell's `actor_level` — and the flags
-/// of the actor's material (`material_flags`).
+/// whose switch shows that actor and the flags of the actor's material (`material_flags`).
 #[derive(Clone, Copy)]
 pub(crate) struct WorldGate {
     pub actor: usize,
     pub cell: usize,
-    pub level: usize,
     pub flags: u32,
-}
-
-/// The actor, as a refusal of its tree names it: its rank, its cell and its level, as the HLOD
-/// phase's progress names a cell's job.
-impl Display for WorldGate {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let Self {
-            actor, cell, level, ..
-        } = self;
-        write!(f, "HLOD actor {actor} of cell {cell} at HLOD level {level}")
-    }
 }
 
 /// The world's trees: an HLOD actor's each, then the directory over them, whose entry `k` is the
@@ -108,11 +94,13 @@ fn directory_of(actors: &[PrimitiveTree]) -> Result<Option<PrimitiveTree>> {
 /// The trees of the world DAG `clusters`, whose indices lie in `positions`, `gates` naming each
 /// cluster's actor, cell and flags, none for a cluster that holds no triangle of its own (a voxel
 /// page); the attributes `carried` lie beside `positions`; none when no actor's cut holds a
-/// triangle, an error naming the actor (`WorldGate`'s `Display`) when its tree is too large.
+/// triangle, an error naming the actor when its tree is too large: its rank, its cell and the HLOD
+/// level `level_of` gives that cell, as the HLOD phase's progress names a cell's job.
 pub(crate) fn world_trees(
     (positions, carried): (&[f32], &[&Attribute]),
     clusters: &[DagCluster],
     gates: &[Option<WorldGate>],
+    level_of: impl Fn(usize) -> usize,
 ) -> Result<Option<WorldTrees>> {
     debug_assert_eq!(clusters.len(), gates.len());
     let mut of_actor: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -125,7 +113,13 @@ pub(crate) fn world_trees(
     for ranks in of_actor.values() {
         let gate = gates[ranks[0]].expect("a gated cluster");
         let tree = actor_tree((positions, carried), clusters, (ranks, gate));
-        actors.extend(tree.map_err(|refused| refused.prefixed(gate))?);
+        actors.extend(tree.map_err(|refused| {
+            let WorldGate { actor, cell, .. } = gate;
+            let level = level_of(cell);
+            refused.prefixed(format_args!(
+                "HLOD actor {actor} of cell {cell} at HLOD level {level}"
+            ))
+        })?);
     }
     let Some(directory) = directory_of(&actors)? else {
         return Ok(None);

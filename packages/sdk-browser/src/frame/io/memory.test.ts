@@ -82,7 +82,9 @@ test('a setting above the scene is brought back to its pages, and the cache resi
   const rt = {
     setup,
     gpu: {
+      // The buffer a pool of 4 slots of 8 bytes, one the root's, lays the cache out in.
       cache: {
+        buffer: { size: 32 },
         resize: async (n: number) => (resized.push(n), ['p']),
         stats: () => ({ residentPages: 3 }),
       },
@@ -153,7 +155,13 @@ test('a geometry pool the device refuses mid-session shrinks, and the session go
     setup,
     gpu: {
       device: gpu.device,
-      cache: { resize: async (n: number) => (resized.push(n), []), stats: () => ({}) },
+      // The cache holds the root's slot; a pool of `n` slots lays it out in `8 n` bytes.
+      cache: {
+        buffer: { size: 8 },
+        resizedBytes: (n: number) => 8 * n,
+        resize: async (n: number) => (resized.push(n), []),
+        stats: () => ({}),
+      },
     },
     vis: {},
     run,

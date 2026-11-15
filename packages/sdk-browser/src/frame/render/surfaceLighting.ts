@@ -208,13 +208,12 @@ const target = frameRecord({
  *  (`./encoder.ts` `waitsForSlot`) — at its slot (`../loop/slot.ts` `presentAtSlot`): composed onto
  *  the canvas then, from what it keeps, where it would be composed onto it now (`keeps`); else
  *  composed into the display colour, which is put on the canvas then. A debug view drawn onto the
- *  canvas in its place — the frame difference, the surface cache's atlas — waits for none, and the
- *  image still waiting for its slot is dropped: put on at that slot, it would cover the picture. */
+ *  canvas in its place — the frame difference, the surface cache's atlas — waits for none. */
 function targetOf(rt: WebgpuPagesRuntime, device: GPUDevice, guided: boolean) {
   const onCanvas = composesOnCanvas(rt, guided),
     difference = onCanvas ? differenceOf(rt, device) : undefined,
     atlas = onCanvas && atlasViewReady(rt)
-  target.slot = waitsForSlot(rt, !!difference || atlas)
+  target.slot = !difference && !atlas && waitsForSlot(rt)
   target.keeps = onCanvas && target.slot
   target.presentation = target.slot ? undefined : presentationOf(rt, guided)
   target.difference = target.presentation && difference

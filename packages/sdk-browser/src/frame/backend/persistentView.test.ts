@@ -248,12 +248,9 @@ test('a view placed on the main canvas has the main view’s image composed onto
   const { rt } = await drawnQuad()
   const { gpu } = rt
   gpu.composedDisplay = gpu.displayTexture
-  // The record of an image composed onto the canvas alone: its own copy of the image it read,
-  // which it names (`composingOnCanvas`), composed again from it alone.
-  const kept = gpu.images.canvas[0]
-  kept.image.color = gpu.hdrView!
-  kept.composed = kept.image
-  gpu.canvasOnly = kept
+  // Its last image composed onto the canvas alone, from the lit image itself: what it kept is the
+  // record the display's state names (`composingOnCanvas`), composed again from it alone.
+  gpu.canvasOnly = gpu.images.canvas[0]
   const recompose = t.mock.method(gpu.deferred!, 'recompose', () => {})
   const { view: side } = await addWebgpuView(rt, { rect: RECT })
   assert.equal(recompose.mock.callCount(), 1, 'composed into the display as the view is added')

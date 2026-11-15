@@ -1,7 +1,7 @@
 // A frame of `createExplorerRender`: the engine's error is the caller's, the followed guides move
 // once before it draws within the frame's budget, and the frame report files only in debug mode.
-// The triangles a frame submitted are the engine's own count, `totalSubmittedTriangles`. The loop's
-// frame files its lead from its tick, a frame outside the loop its script.
+// The triangles a frame submitted are the engine's own count, `totalSubmittedTriangles`. A frame
+// lived without its image streams within the same budget and draws nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerRender } from './render.ts'
@@ -10,8 +10,6 @@ import { createDiagnosticChannel } from '../../diagnostic/events/channel.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { setDebugMode } from '../../session/host/debugMode.ts'
-import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
-import { drawnFor, drawsLoopFrame } from '../scheduling.ts'
 
 /** A minimal set of inputs for `createExplorerRender`: mute draw, diagnostic off, audit
  *  off (debug mode off). Only the engine count varies. */
@@ -21,13 +19,13 @@ function harness(options: {
   fails?: boolean
   drawFails?: boolean
   recorded?: unknown[]
-  filed?: number[][]
 }) {
   const note = (step: string) => void options.order?.push(step)
   const engine = {
     id: 'test-backend',
     cpuStep() {},
-    frameCpuMs: (...ms: number[]) => void options.filed?.push(ms),
+    frameCpuMs() {},
+    foreseeImage: () => note('foresee'),
   } as unknown as Engine
   const metricsScratch = { drawCalls: 0, totalSubmittedTriangles: null } as unknown as FrameMetrics
   const session = {
@@ -35,11 +33,12 @@ function harness(options: {
     diagnosticChannel: createDiagnosticChannel(undefined, { enabled: false }),
     diagnose: () => {},
   }
-  const render = createExplorerRender(session, {
+  const state = { diagnostic: 'beauty', frame: 0 }
+  const { render, live } = createExplorerRender(session, {
     check: () => {},
     followCells: null,
     guides: { follow: () => options.order?.push('follow') },
-    state: { diagnostic: 'beauty', frame: 0 } as never,
+    state: state as never,
     engine,
     lookAtTarget: { x: 0, y: 0, z: 0 },
     setPose: () => {},
@@ -55,6 +54,7 @@ function harness(options: {
       if (options.drawFails) throw new Error('draw failed')
       options.order?.push('draw')
     },
+    askPages: () => note('ask'),
     fillMetrics: () => {
       metricsScratch.totalSubmittedTriangles = options.counted ?? null
       return { resident: 0, evictions: 0 } as never
@@ -64,7 +64,7 @@ function harness(options: {
     pageIdByUrl: new Map(),
     streamer: { stats: () => ({ resident: 0, evictions: 0 }) } as never,
   })
-  return { render, metricsScratch }
+  return { render, live, metricsScratch, state }
 }
 
 // The engine is the session's one path: an error it throws is the caller's, never swapped for
@@ -100,16 +100,17 @@ test('a frame is filed into the frame report only in debug mode', (t) => {
   assert.equal(recorded.length, 1, 'in debug mode, the frame is filed')
 })
 
-// The pace's CPU reading and the device account's start are the frame's lead from its tick: the
-// loop's frame — drawn in its tick's callback after those before it, or in a task after the tick's
-// rendering update — begins its work past them. A frame outside the loop leads by its script, the
-// clock's frame time long past as a browser holds it between two updates.
-test('the loop’s frame files its lead from its tick, a frame outside the loop its script', () => {
-  const filed: number[][] = []
-  const { render } = harness({ filed })
-  drawsLoopFrame(() => drawnFor(cpuNow() - 40, render))
-  drawnFor(cpuNow() - 40, render)
-  const [[script, lead], [aside, asideLead]] = filed
-  assert.ok(lead >= 40 + script, `the loop's frame began 40 ms past its tick: ${lead} ms`)
-  assert.equal(asideLead, aside, 'a frame outside the loop leads by its script')
+// A session that does not draw lives its frame (`SessionState.drawing`): the frame's streaming
+// within its one budget, then the pages the engine lacks and the programs its next image binds
+// asked; no image, no metric, no frame counted.
+test('a frame lived without its image streams within its budget, asks its pages and its next image’s programs, and draws nothing', () => {
+  const order: string[] = []
+  const { live, metricsScratch, state } = harness({ order })
+  live()
+  assert.deepEqual(order, ['open', 'drain', 'pause', 'ask', 'foresee'])
+  assert.equal(metricsScratch.cpuFrameMs, undefined, 'no metric of a frame not drawn')
+  assert.equal(state.frame, 0, 'no frame counted')
+  order.length = 0
+  assert.throws(harness({ order, fails: true }).live)
+  assert.deepEqual(order, ['open', 'drain', 'pause'], 'a drain that throws still pauses')
 })

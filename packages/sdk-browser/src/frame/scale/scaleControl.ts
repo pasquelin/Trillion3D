@@ -1,18 +1,15 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import { createFrameCap, frameTimeBudget, skipsDisplayFrame } from '../cadence.ts'
+import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
 import {
   createFlight,
-  paceBetween,
   paceTick,
-  paceUntimed,
   paced,
   presentsAfter,
   slotPace,
   timesEvery,
   wantsCosts,
 } from '../framePace.ts'
-import { createRefreshClock, PAUSE_MS } from '../refreshClock.ts'
-import { CADENCE, createCadenceTally } from '../loop/cadenceTally.ts'
+import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
 import { createScaleMemory } from './scaleMemory.ts'
@@ -78,54 +75,13 @@ const refreshOf = ({ w, refresh }: ScaleParts) => ({
   },
 })
 
-/** The frame pace as the control reads it and tells it each display frame (`../framePace.ts`),
- *  and the loop's cadence counted on it (`tally`). */
-const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
+/** The frame pace as the control reads it and tells it each display frame (`../framePace.ts`). */
+const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   /** A display frame the browser began at `now`, drawn or not (`../framePace.ts` `paceTick`), the
-   *  cadence the browser gives the page (`../refreshClock.ts` `given`); a new one counted, with the
-   *  refreshes before it the browser gave no tick for — a gap of `n` refreshes counts `n − 1`, a
-   *  pause (`PAUSE_MS`) none. */
+   *  cadence the browser gives the page (`../refreshClock.ts` `given`). */
   ticked(now: number) {
-    const { pace } = cap,
-      fresh = !(now <= pace.ticked)
-    paceTick(pace, now)
+    paceTick(cap.pace, now)
     refresh.given(now, w.cpuMs)
-    if (!fresh) return
-    tally[CADENCE.ticks]++
-    const gap = pace.tickGap,
-      period = refresh.display
-    if (refresh.settled && gap >= 1.5 * period && gap < PAUSE_MS)
-      tally[CADENCE.missedTicks] += Math.round(gap / period) - 1
-  },
-  /** The device's own time between two chained images, ms, as the GPU timer read it (`untimedMs`):
-   *  what the pace weighs a whole spacing's give on (`../framePace.ts` `paceUntimed`). */
-  untimed: (ms: number) => paceUntimed(cap.pace, ms),
-  /** The work the session submitted outside its images over a frame, ms, as its timer read it at
-   *  the engine's own cadence (`../../diagnostic/time/gpu/outside.ts`): what the device runs each
-   *  frame beside the image, the pace's and the render scale's both (`../framePace.ts`
-   *  `paceBetween`). */
-  between: (ms: number) => paceBetween(cap.pace, ms),
-  /** The pace itself, which a frame's row files as it stands (`../loop/cadenceTally.ts`). */
-  get pace() {
-    return cap.pace
-  },
-  /** Whether a display frame `skips` leaves out is left out by the pace's interval or the render
-   *  scale's aim, not the page's frame cap: either spans more refreshes than the cap
-   *  (`../cadence.ts` `spans`). */
-  get spacedByPace() {
-    return Math.max(cap.pace.interval, cap.aim) > cap.floor
-  },
-  /** The frame time the loop aims each image at, ms: the page's frame cap interval or the render
-   *  scale's aim, the slower (`../cadence.ts` `frameTimeBudget`) — the slowest aim's while the
-   *  default fraction's guard holds the scale under it (`scaleTick.ts` `guardAim`) —, the display's
-   *  refresh where none spans more; null before the refresh is measured. */
-  get budgetMs() {
-    return refresh.settled ? frameTimeBudget(cap, refresh.display) : null
-  },
-  /** Whether the default fraction's guard holds the scale under it (`scaleGuard.ts`): every image
-   *  is timed, a rise stepped down on within a few images, a fall back up (`../prepare/timing.ts`). */
-  get guarding() {
-    return w.guard.rung > 0
   },
   get pacing() {
     return wantsCosts(cap.pace)
@@ -142,6 +98,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
   get holdsSubmits() {
     return cap.pace.late
   },
+  get rising() {
+    return cap.pace.trend.slope > 0
+  },
 })
 
 /**
@@ -157,16 +116,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  *   the canvas at their slot where `slotted`), whose frame interval is the frame time budget, and
  *   the frame pace by the frames' cost beside it (`../framePace.ts`).
  * - Each drawn image's GPU busy time, as the timer gives it, with the scale it was drawn at: one
- *   frame of the history, then the aim judged — the display's refresh while a scale within the
- *   bounds holds it, else the best whole divisor of it the floor holds, 30 images a second at least
- *   (`scaleAim.ts`), which spaces the frames and is the budget where slower than the cap's —, and
- *   the fraction refreshed (`observe`).
+ *   frame of the history, then the fraction refreshed (`observe`).
  *   Without GPU times the dynamic resolution records nothing and the image is drawn at the bounds'
  *   maximum (`scaleTick.ts`).
- * - The default fraction's guard, where the page leaves the scale unset (`scaleGuard.ts`): the
- *   display's default fraction while it shows 30 images a second, whole sixteenths of it lower,
- *   seconds apart, where it no longer does — where the controller `governs`, never where the
- *   world's clock is its own (a fixed time step, a reference: `../backend/runtime.ts`).
  * - The cut's edge scale, one more budget of the same heuristic: a fraction of its screen error
  *   (`edge`), fitted to the GPU time of the passes that build the visibility buffer
  *   (`observe`) while the host gives it a budget. It is forgotten, and back at 1, where the render
@@ -185,7 +137,7 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * from the previous display frame `tick` read to the last (null before two); `set`, another scale:
  * the history forgotten, `asked` the one asked last; `fit(width, height)`, the view's drawing-buffer size, which the bounds
  * follow (`renderScaleBounds`); `maxFrameRate`, the page's frame cap (`../cadence.ts`); `wanted`, the scale an
- * image is drawn at, the fraction under the targets' upper bound, the guard's rung, or the fixed one; `allocated`,
+ * image is drawn at, the fraction under the targets' upper bound, or the fixed one; `allocated`,
  * `capMemory`, `uncapMemory`, `memoryCapped`, `memoryRefused` and `liftMemoryCap`, the render
  * targets' scale, their memory cap and the clock its refusals are asked again by
  * (`scaleMemory.ts`); `drew(scale, steered)`, an image was drawn; `tick(now, timed, withheld)`, a
@@ -196,40 +148,32 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * its visibility passes and the time of its shadow raster's (`NO_TIMING` where there is none to
  * fit), and whether it was drawn as one of the pace's paced frames, `paced` as it was drawn;
  * `edge`, the cut's edge scale (`edgeOf`); `vsm`, the shadow raster's (`vsmOf`);
- * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU lead
- * of the engine's image just drawn, from the loop's tick (`../schedule/render.ts`); `pacing`,
- * whether the frame pace wants the GPU times of the images (`../framePace.ts`), which a fixed scale
- * then samples; `paced`, whether the image drawn now is one of its paced frames, its cost the
- * pace's (`../framePace.ts` `paced`); `timesEvery`, whether it wants every image's rather than one
- * in twelve (`../framePace.ts` `timesEvery`); `presentsAfter`, the refreshes
+ * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU time
+ * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
+ * images (`../framePace.ts`), which a fixed scale then samples; `paced`, whether the image drawn
+ * now is one of its paced frames, its cost the pace's (`../framePace.ts` `paced`); `timesEvery`,
+ * whether it wants every image's rather than one in twelve (`../framePace.ts` `timesEvery`);
+ * `presentsAfter`, the refreshes
  * after its start the loop's image waits to be put on the canvas, the last before the next frame
  * can begin where the pace spaces the frames, or the one after where a frame begun before it holds
  * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `holdsSubmits`, whether its
  * images go a refresh later (`late`), each frame drawn before the last image's slot holding its
- * submit till it (`../loop/slot.ts` `sendImage`); `flight`, when each main image
+ * submit till it (`../loop/slot.ts` `sendImage`); `rising`, whether the pace reads its frames'
+ * costs rising (`../framePace.ts` `Trend.slope`), the frames begun before it first does shown as
+ * the costs before the rise read; `flight`, when each main image
  * the device still runs is due on the display, which the loop's admission reads
- * (`../framePace.ts` `createFlight`); `tally`, the loop's cadence counted at each display frame,
- * `pace` and `spacedByPace`, the pace as it stands and whether its interval or the aim leaves out
- * the ticks `skips` does (`../loop/cadenceTally.ts`); `budgetMs`, the frame time the loop aims
- * each image at — the cap's interval or the render scale's aim (`scaleAim.ts`), the slowest aim's
- * while the guard holds the scale under the default —, which a frame's row files for the panel's
- * budget; `guarding`, whether the guard does.
+ * (`../framePace.ts` `createFlight`).
  */
-export function createScaleControl(
-  option: RenderScale | undefined,
-  maxFrameRate?: number,
-  governs = true,
-) {
+export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
     refresh = createRefreshClock(FALLBACK_REFRESH_MS),
-    w = createScaleWindow(renderScaleBounds(option, 0), governs),
+    w = createScaleWindow(renderScaleBounds(option, 0)),
     targets = createTargetCap(w.bounds.max),
     memory = createScaleMemory(w, targets),
     cap = createFrameCap(maxFrameRate),
     follow = createScaleFollow(w, targets, cap, refresh, option),
-    parts = { w, refresh, display, memory, cap },
-    tally = createCadenceTally()
-  const control = joined(askedOf(follow), refreshOf(parts), paceOf(parts, tally), {
+    parts = { w, refresh, display, memory, cap }
+  const control = joined(askedOf(follow), refreshOf(parts), paceOf(parts), {
     get bounds() {
       return w.bounds
     },
@@ -243,10 +187,7 @@ export function createScaleControl(
     set maxFrameRate(rate: number) {
       follow.capFrames(rate)
     },
-    wanted() {
-      if (w.bounds.auto) return Math.min(w.s, w.max)
-      return w.guard.on ? w.guard.scale : w.bounds.max
-    },
+    wanted: () => (w.bounds.auto ? Math.min(w.s, w.max) : w.bounds.max),
     edge: edgeOf(w),
     vsm: vsmOf(w),
     rules: w.rules,
@@ -263,7 +204,6 @@ export function createScaleControl(
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
     skips: (now: number, slotted = true, alone = true) => skipsAt(parts, now, slotted, alone),
     flight: createFlight(),
-    tally,
     observe: observerOf(parts),
   })
   return control

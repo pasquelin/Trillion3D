@@ -3,15 +3,12 @@ import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { sum } from '../../../../../math/src/scalar/quantile.ts'
 import { createGpuTiming } from './timing.ts'
 import type { GpuTimingSample } from './types.ts'
-import type { Timeline } from './timeline.ts'
 import { createTimeRecord, type TimeRecord } from '../record.ts'
 import { sessionHandle } from '../../../gpu/core/sessionHandle.ts'
 import { createWebgpuTimingState } from '../../../frame/backend/state/timing.ts'
 import { beginTimingFrame, prepareGpuTiming } from '../../../frame/prepare/timing.ts'
 import { endCpuFrame, fileFrameTimeOf } from '../../../frame/render/cpuSteps.ts'
 import { HZ120 } from '../../../frame/scale/scaleFit.fixture.ts'
-import { createCadenceTally } from '../../../frame/loop/cadenceTally.ts'
-import { createFramePace } from '../../../frame/framePace.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /** A millisecond, in the nanoseconds the device's timestamps count. */
@@ -23,27 +20,23 @@ export const ns = (...ms: number[]) =>
 export const PART_ALIGN = 32
 
 /** The kit's device with timestamp queries, as a timer is measured on (`supported`); without them
- *  when not. */
-export const timedDevice = (supported = true) =>
-  fakeDevice({ features: supported ? ['timestamp-query'] : [] })
+ *  when not. Its mappings settle with `mapping`, at once when not given. */
+export const timedDevice = (supported = true, mapping?: Promise<void>) =>
+  fakeDevice({ features: supported ? ['timestamp-query'] : [], mapping })
 
-/** A timer on the timed device, on `timeline` where one is given (its own otherwise);
- *  `image(frame, passes)` encodes one image whose passes the device timed at `passes` (ms pairs)
- *  and submits it, its readback not yet landed — the queue told it took the image now where
- *  `taken` (`markSubmitted`). */
-export function timer(sampleEveryFrames = 1, timeline?: Timeline) {
+/** A timer on the timed device; `image(frame, passes)` encodes one image whose passes the
+ *  device timed at `passes` (ms pairs) and submits it, its readback not yet landed. */
+export function timer(sampleEveryFrames = 1) {
   const f = timedDevice(),
     samples: GpuTimingSample[] = []
   const timing = createGpuTiming(f.device, {
     sampleEveryFrames,
-    timeline,
     onSample: (sample) => void samples.push(sample),
   })
-  const image = (frame: number, passes: [number, number][], taken = false) => {
+  const image = (frame: number, passes: [number, number][]) => {
     const encoder = timing.createEncoder(frame)
     for (const _ of passes) encoder.beginComputePass({ label: 'pass' }).end()
     encoder.finish()
-    if (taken) timing.markSubmitted(encoder)
     const sampled = timing.isSampled(encoder)
     // Its readback: where its part's timestamps were copied, into the buffer the ring gave it.
     const copy = sampled ? f.copies.at(-1) : undefined
@@ -62,15 +55,23 @@ export function timer(sampleEveryFrames = 1, timeline?: Timeline) {
 /** A session on a timed device (without timestamp queries when `supported` is false), its world's
  *  record of the frame's time in its context (`time`, a record of its own by default), its timer
  *  prepared through the session's handle (`prepareGpuTiming`; the device itself, no handle, with
- *  `bare`): no trace, no stage profile, no listened channel; a fixed render scale unless `auto`.
- *  `rt.run.frame` is the image the next frame enters with. */
+ *  `bare`): no trace, no stage profile, no listened channel; a fixed render scale unless `auto`;
+ *  its readbacks land once `mapping` settles (`timedDevice`). `rt.run.frame` is the image the next
+ *  frame enters with. */
 export function timedSession({
   auto = false,
   time = createTimeRecord(),
   bare = false,
   supported = true,
-}: { auto?: boolean; time?: TimeRecord; bare?: boolean; supported?: boolean } = {}) {
-  const f = timedDevice(supported),
+  mapping,
+}: {
+  auto?: boolean
+  time?: TimeRecord
+  bare?: boolean
+  supported?: boolean
+  mapping?: Promise<void>
+} = {}) {
+  const f = timedDevice(supported, mapping),
     session = bare ? { device: f.device } : sessionHandle(f.device, '@t3d:1')
   const main = {
     scale: {
@@ -78,14 +79,9 @@ export function timedSession({
       rules: {},
       steered: false,
       observe() {},
-      untimed() {},
-      between() {},
       noteCpu() {},
       frameIntervalMs: 2 * HZ120,
       refreshMs: HZ120,
-      // The loop's cadence totals and its pace, which each frame's row files (`fileCadence`).
-      tally: createCadenceTally(),
-      pace: createFramePace(),
     },
   }
   const rt = {
@@ -152,13 +148,11 @@ export function outside(session: Session, begin: number, end: number) {
   return work.timed
 }
 
-/** The main image under way, its one pass at `[begin, end]` ms when sampled, submitted — the queue
- *  told it took the image now where `taken` (`markSubmitted`). */
-export function sampledImage({ f, rt }: Session, begin: number, end: number, taken = false) {
+/** The main image under way, its one pass at `[begin, end]` ms when sampled, submitted. */
+export function sampledImage({ f, rt }: Session, begin: number, end: number) {
   const timer = rt.timing.gpuTiming!
   const encoder = timer.createEncoder(rt.run.frame)
   finishTimed(f, encoder, ns(begin, end))
-  if (taken) timer.markSubmitted(encoder)
   timer.submitted(encoder, {})
 }
 

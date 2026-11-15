@@ -38,6 +38,11 @@ const recordTableMaker =
     return { texture, size, held, view: arrayView(texture), capacity: heldRecords(layout, size) }
   }
 
+/** What a held write's or copy's descriptor names before its first and between two of them: no
+ *  texture — one named past its write, or from the table's making, would be kept by the descriptor
+ *  once a growth destroyed it (a table the GPU alone writes is never written by the host). */
+const RELEASED = undefined as unknown as GPUTexture
+
 /** The host's writes of a record table's texels: one write's descriptors are held and filled again
  *  at each piece, the queue reads them when called, so a write allocates nothing. */
 function recordWriter(
@@ -48,7 +53,7 @@ function recordWriter(
 ) {
   const origin = [0, 0, 0],
     extent = [0, 0, 1],
-    destination: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin },
+    destination: GPUTexelCopyTextureInfo = { texture: RELEASED, origin },
     source: GPUTexelCopyBufferLayout = { offset: 0, bytesPerRow: 0 },
     none = new ArrayBuffer(0),
     sending = { data: none, dataOffset: 0, first: 0 }
@@ -76,8 +81,9 @@ function recordWriter(
     sending.dataOffset = dataOffset
     sending.first = first
     texelPieces(layout, field, first, count, send)
-    // The caller's bytes are not held past its write.
+    // The caller's bytes are not held past its write, nor the table's texture: a growth destroys it.
     sending.data = none
+    destination.texture = RELEASED
   }
   /** Field `field` of the `count` records from `first`, `data` holding them from `dataOffset`
    *  bytes, each record's field after the other. */
@@ -100,13 +106,13 @@ function recordWriter(
 function recordCopier(layout: RecordLayout, holder: { table: RecordTable }) {
   const origin = [0, 0, 0],
     extent = [0, 0, 1],
-    copyFrom: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin },
-    copyTo: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin }
+    copyFrom: GPUTexelCopyTextureInfo = { texture: RELEASED, origin },
+    copyTo: GPUTexelCopyTextureInfo = { texture: RELEASED, origin }
   const sourceOrigin = [0, 0, 0],
     targetOrigin = [0, 0, 0],
     span = [0, 1, 1],
-    copySource: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin: sourceOrigin },
-    copyTarget: GPUTexelCopyTextureInfo = { texture: holder.table.texture, origin: targetOrigin }
+    copySource: GPUTexelCopyTextureInfo = { texture: RELEASED, origin: sourceOrigin },
+    copyTarget: GPUTexelCopyTextureInfo = { texture: RELEASED, origin: targetOrigin }
   let copying: GPUCommandEncoder | undefined
   const copyPiece: PieceVisit = (x, y, layer, width, rows) => {
     origin[0] = x
@@ -134,6 +140,8 @@ function recordCopier(layout: RecordLayout, holder: { table: RecordTable }) {
       copying = encoder
       texelPieces(layout, field, from, count, copyPiece)
       copying = undefined
+      // Neither texture is held past its copy: a growth destroys a table's.
+      copyFrom.texture = copyTo.texture = RELEASED
       return
     }
     copySource.texture = table.texture
@@ -148,6 +156,7 @@ function recordCopier(layout: RecordLayout, holder: { table: RecordTable }) {
       encoder.copyTextureToTexture(copySource, copyTarget, span)
       t += width
     }
+    copySource.texture = copyTarget.texture = RELEASED
   }
 }
 

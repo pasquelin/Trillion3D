@@ -65,7 +65,9 @@ export class VsmMapIds {
   /** The frame's claims: the first `claimCount`, in the order they were made. */
   readonly claims: VsmIdClaim[] = []
   claimCount = 0
-  private readonly held = new Map<VsmLightCache, VsmIdClaim>()
+  /** Each entry's last claim, the frame's while the claim still names it (`holds`): a claim slot the frame's reset emptied, or one another
+   *  entry took, is none of its. Weak, and never emptied: a frame that emptied a map made its table anew. */
+  private readonly held = new WeakMap<VsmLightCache, VsmIdClaim>()
   private readonly runSizes = new Int32Array(RUNS)
   private readonly runStarts = new Int32Array(RUNS)
 
@@ -78,7 +80,6 @@ export class VsmMapIds {
     this.exhausted = false
     this.nextMapCount = 0
     this.nextMapIdCount = 0
-    this.held.clear()
     this.runSizes.fill(0)
     return this
   }
@@ -126,7 +127,7 @@ export class VsmMapIds {
 
   /** Whether `entry` claimed ids this frame. */
   holds(entry: VsmLightCache) {
-    return this.held.has(entry)
+    return this.held.get(entry)?.entry === entry
   }
 
   /** The id of the first map of `entry`, which claimed (sealed). */

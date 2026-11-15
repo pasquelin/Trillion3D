@@ -100,8 +100,31 @@ function pipelineOf(device: GPUDevice) {
   return pipeline
 }
 
-/** The view's set of layers for `count` lights at `width` by `height`: the one it holds where it fits, else made; none where the device has no room. */
-function ensureSurfaceShadowSet(
+/** Whether `held` holds `count` lights at `width` by `height`, compared in place: what a set made for that key holds too. */
+const surfaceShadowFits = (held: HairSurfaceShadow, width: number, height: number, count: number) =>
+  held.layers.width === width && held.layers.height === height && held.capacity >= count
+
+/** @internal The view's set of layers for `count` lights at `width` by `height`: the one it holds where it fits — compared in place, its
+ *  making not asked (`makeSurfaceShadowSet`) —, else made; none where the device has no room, the view then holding none: the set
+ *  it held was given back. */
+export function ensureSurfaceShadowSet(
+  view: HairViewGpu,
+  device: GPUDevice,
+  width: number,
+  height: number,
+  count: number,
+) {
+  const held = view.surfaceShadow
+  return held && surfaceShadowFits(held, width, height, count)
+    ? held
+    : makeSurfaceShadowSet(view, device, width, height, count)
+}
+
+/** The set `ensureSurfaceShadowSet` makes. A function of its own: the closures that make it read the arguments, which would put
+ *  them in a context every call made, the call that finds its set held too. Its key is the size and the room it is made for: a held
+ *  set of the same key fits the lights (`surfaceShadowFits`, its room counted from them), so one the fit refused has another key,
+ *  and the making asks no fit again. */
+function makeSurfaceShadowSet(
   view: HairViewGpu,
   device: GPUDevice,
   width: number,
@@ -116,8 +139,6 @@ function ensureSurfaceShadowSet(
       key: [width, height, capacity],
       what: 'the shadow of the hair strands on the surfaces',
       label: PASS,
-      fits: (held) =>
-        held.layers.width === width && held.layers.height === height && held.capacity >= count,
     },
     (allocator) => allocateSurfaceShadow(allocator, width, height, capacity),
     (resources) => ({
@@ -128,7 +149,7 @@ function ensureSurfaceShadowSet(
       identity: createWebgpuBindIdentity(),
     }),
   )
-  return made.resources && (view.surfaceShadow = made.resources)
+  return (view.surfaceShadow = made.resources)
 }
 
 /** The record of each light: how the strands shade the surfaces for it, and where it stands. */

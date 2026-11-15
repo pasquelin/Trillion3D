@@ -33,8 +33,7 @@ import { nanosecondsToMs } from './gpu/types.ts'
 import { FRAME_VERDICTS, HELD_VERDICTS, VIEW_ROLES } from '../why/names.ts'
 import { viewName } from '../why/naming.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
-import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { refusalOf } from '../../frame/framePaceLaw.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Rows = RowRing<Float64Array>
 
@@ -76,8 +75,7 @@ function framesOf(ring: Rows, span: RowSpan) {
       gpuMs = finiteOrNull(rows[at + FRAME_WORD.gpuMs])
     const refreshMs = finiteOrNull(rows[at + FRAME_WORD.refreshMs])
     if (!held && intervalMs !== null) intervals.push(intervalMs)
-    const besideMs = finiteOrNull(rows[at + FRAME_WORD.outsideMs]),
-      explained = explainFrame({ intervalMs, refreshMs, cpuMs, gpuMs, besideMs, held })
+    const explained = explainFrame({ intervalMs, refreshMs, cpuMs, gpuMs, held })
     images.push({
       frame: rows[at + FRAME_WORD.frame],
       image: rows[at + FRAME_WORD.image],
@@ -86,7 +84,7 @@ function framesOf(ring: Rows, span: RowSpan) {
       intervalMs,
       cpuMs,
       gpuMs,
-      outsideMs: besideMs,
+      outsideMs: finiteOrNull(rows[at + FRAME_WORD.outsideMs]),
       refreshes: explained.refreshes,
       bound: explained.bound,
       waitMs: explained.waitMs,
@@ -284,127 +282,30 @@ function gpuOf(time: TimeRecord, frames: RowSpan): GpuTimeWindow {
   }
 }
 
-type Cadence = NonNullable<TimeWindow['cadence']>
-
-/** The pace as the last frame of `span` filed it (`FRAME_WORD.pace*`), its spacing's range over
- *  the span, and why it shows no schedule of one refresh fewer on a refresh of `refreshMs`, read by
- *  its own law (`refusalOf`); `null` where no pace was filed. */
-function paceOf(ring: Rows, span: RowSpan, refreshMs: number | null): Cadence['pace'] {
-  const rows = ring.rows!,
-    last = rowAt(ring, span.first + span.count - 1),
-    word = (at: number) => rows[last + at]
-  const spacing = word(FRAME_WORD.paceSpacing),
-    spacings = wordOf(ring, span, FRAME_WORD.paceSpacing, false)
-  if (!Number.isFinite(spacing)) return null
-  const untimed = word(FRAME_WORD.paceUntimed),
-    between = word(FRAME_WORD.paceBetween),
-    reading = {
-      gpuMean: word(FRAME_WORD.paceGpuMean),
-      gpu: word(FRAME_WORD.paceGpu),
-      cpuMean: word(FRAME_WORD.paceCpuMean),
-      cpu: word(FRAME_WORD.paceCpu),
-      work: word(FRAME_WORD.paceWork),
-      untimed: finiteOrNull(untimed),
-      between: finiteOrNull(between),
-    },
-    slots = word(FRAME_WORD.paceSlots),
-    slotted = (slots & 1) === 1,
-    lateShare = finiteOrNull(word(FRAME_WORD.paceLateShare))
-  const read = { ...reading, untimed, between, gpuAt: 0, gpuHighAt: 0 }
-  return {
-    spacing,
-    spacingLow: minOf(spacings),
-    spacingHigh: maxOf(spacings),
-    delay: word(FRAME_WORD.paceDelay),
-    lateShare,
-    slotted,
-    alone: (slots & 2) === 2,
-    reading,
-    refusal: refreshMs === null ? null : refusalOf(read, refreshMs, slotted, spacing, lateShare),
-  }
-}
-
-/** Each device answer of the frames of `span` less its image's GPU time, where its image was
- *  sampled and began on an idle device (`TimeWindow.cadence.answerLateMs`). */
-function lateAnswers(ring: Rows, span: RowSpan) {
-  const rows = ring.rows!,
-    late: number[] = []
-  for (let k = span.first; k < span.first + span.count; k++) {
-    const at = rowAt(ring, k),
-      answer = rows[at + FRAME_WORD.answerMs],
-      gpu = rows[at + FRAME_WORD.gpuMs]
-    if (Number.isFinite(answer) && Number.isFinite(gpu) && rows[at + FRAME_WORD.idleMs] > 0)
-      late.push(answer - gpu)
-  }
-  return late
-}
-
-/** What spaced the images of the frames of `span` (`TimeWindow.cadence`): the loop's running
- *  totals gained over them (`tallyOf`), the drawn frames, the device's answers — one clock step
- *  each, the late ones the GPU time's bound `gpuBoundMs` more —, the device's own time before each
- *  image queued behind the one before (`untimedMs`, the GPU time's bound each), and the pace
- *  (`paceOf`); `null` across two sessions or with no total filed. */
-function cadenceOf(
-  ring: Rows,
-  span: RowSpan,
-  refreshMs: number | null,
-  [clockMs, gpuBoundMs]: readonly [number, number],
-): Cadence | null {
-  const gained = (word: number) => tallyOf(ring, span, word) ?? Number.NaN
-  const ticks = gained(FRAME_WORD.ticks),
-    timed = gained(FRAME_WORD.heldSubmitsTimed)
-  if (!Number.isFinite(ticks)) return null
-  return {
-    ticks,
-    missed: gained(FRAME_WORD.missedTicks),
-    drawn: wordOf(ring, span, FRAME_WORD.verdict, true).length,
-    leftOut: {
-      drain: gained(FRAME_WORD.drainTicks),
-      saturated: gained(FRAME_WORD.saturatedTicks),
-      pace: gained(FRAME_WORD.paceTicks),
-      cap: gained(FRAME_WORD.capTicks),
-      measuring: gained(FRAME_WORD.measuringTicks),
-    },
-    heldSubmits: gained(FRAME_WORD.heldSubmits),
-    heldSubmitMs: timed > 0 ? gained(FRAME_WORD.heldSubmitMs) / timed : null,
-    answerMs: timeStat(wordOf(ring, span, FRAME_WORD.answerMs, true), clockMs),
-    answerLateMs: timeStat(lateAnswers(ring, span), clockMs + gpuBoundMs),
-    untimedMs: timeStat(wordOf(ring, span, FRAME_WORD.untimedMs, true), gpuBoundMs),
-    pace: paceOf(ring, span, refreshMs),
-  }
-}
-
 /** The window of the frames of `frames` and their samples (`TimeWindow`). */
 function windowOf(time: TimeRecord, frames: RowSpan): TimeWindow {
   const ring = time.frames,
     clockMs = cpuClockResolutionMs()
   const last = rowStillAt(ring, ring.filed - 1)
-  const refreshMs = last < 0 ? null : finiteOrNull(ring.rows![last + FRAME_WORD.refreshMs]),
-    budgetMs = last < 0 ? null : finiteOrNull(ring.rows![last + FRAME_WORD.budgetMs])
+  const refreshMs = last < 0 ? null : finiteOrNull(ring.rows![last + FRAME_WORD.refreshMs])
   const { images, intervals } = framesOf(ring, frames)
-  const gpu = gpuOf(time, frames),
-    gpuBoundMs = gpu.frame?.boundMs ?? nanosecondsToMs(time.quantumNs)
-  const cadence = cadenceOf(ring, frames, refreshMs, [clockMs, gpuBoundMs])
+  const gpu = gpuOf(time, frames)
   return {
     frames: spanFrames(frames),
     quantumNs: time.quantumNs || null,
     cpuClockMs: clockMs,
     refreshMs,
-    budgetMs,
     frame: explainWindow({
       images,
       intervals,
       refreshMs,
       cpuMs: timeStat(wordOf(ring, frames, FRAME_WORD.cpuMs, true), clockMs),
       gpuMs: gpu.frame,
-      besideMs: gpu.outside?.mean ?? null,
       intervalBoundMs: clockMs,
-      cadence,
     }),
     images,
     cpu: cpuOf(ring, frames, clockMs),
     gpu,
-    cadence,
   }
 }
 

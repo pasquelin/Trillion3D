@@ -111,5 +111,8 @@ export function createPrimitiveTemplates(indices: Map<string, Uint32Array>, allo
       template.shape = shape
       return shape
     },
+    /** `primitive` left the manifest (`../../scene/primitiveLookup.ts`, `leaveManifest`): its
+     *  template is let go, made again for a source that draws it later. */
+    forget: (primitive: Primitive) => void held.delete(primitive),
   }
 }

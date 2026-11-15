@@ -122,7 +122,7 @@ function uploaded(valid: boolean, holds = true, blend = 0.87, bases = { previous
     device: fake.device,
     resources: res,
     cache: {
-      entries: new Map([[0, { mapId: 0, mapCaches: [{ projectionData: { flags } }] }]]),
+      entryList: [{ mapId: 0, mapCaches: [{ projectionData: { flags } }] }],
       prevFrame: { mapCount: 50, sunBase: bases.previous },
     },
     maps: {

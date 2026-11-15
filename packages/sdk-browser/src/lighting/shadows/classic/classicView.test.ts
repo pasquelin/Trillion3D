@@ -6,7 +6,12 @@ import { CLASSIC_VEC4S, writeClassicView } from './classicView.ts'
 
 test('the block holds a sun a slot, the biases and the view’s words, in the shader’s units', () => {
   const out = new Float32Array(4 * CLASSIC_VEC4S + 4)
-  writeClassicView(out, 2, [{ mapId: 8192 }], VSM_DEFAULT_SHADOWS, 10)
+  writeClassicView(out, 2, {
+    suns: [{ mapId: 8192 }],
+    settings: VSM_DEFAULT_SHADOWS,
+    nearCentimetres: 10,
+    cascadeResolution: VSM_DEFAULT_SHADOWS.shadowMaxCsmResolution,
+  })
   const at = 2
   // The sun: 400 m, three times as long a cascade each, a tenth fade, four cascades.
   assert.ok(Math.abs(out[at]! - 40000 * VSM_UNIT_PER_CM) < 1e-4)

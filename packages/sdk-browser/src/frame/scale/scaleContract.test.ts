@@ -16,8 +16,7 @@ function at120(control: ScaleControl) {
 test('the targets are made at the bounds maximum, whatever the controller draws', () => {
   const control = refreshControl({ min: 0.5, max: 1 })
   assert.equal(control.allocated(), 1)
-  // 40 ms at the floor: past 30 a second's target, the floor holds no slower aim.
-  simulate(control, 300, { gpu: (s) => 160 * s * s })
+  simulate(control, 300, { gpu: (s) => 40 * s * s })
   assert.equal(control.wanted(), 0.5)
   assert.equal(control.allocated(), 1, 'the controller at its minimum remakes nothing')
   assert.equal(refreshControl(0.6).allocated(), 0.6, 'a fixed scale is its own')

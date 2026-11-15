@@ -1,7 +1,7 @@
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { grantDepthLayers } from '../../frame/prepare/layerGrowth.ts'
-import { depthLayerSlots } from '../../frame/prepare/visibility.ts'
+import { depthLayerSlots } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { rootBlended } from '../../geometry/selection/collectBlend.ts'
 import { rootSource } from '../hidden.ts'

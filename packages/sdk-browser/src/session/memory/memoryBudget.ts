@@ -43,9 +43,11 @@ const NOTHING_HELD: ActiveGpuMemory = Object.freeze({
  * is at least what it holds or reserves — the shadows still to be made (`shadowReserve`), a chain
  * on a canvas past the declared one —, the frame's share at the render scale's maximum on the real
  * canvas is added (`ActiveGpuMemory.frameShare`), so are the camera cut's tables
- * (`ActiveGpuMemory.cutTables`), and each pool is at its floor where a scene's
- * passes its default — a pool is raised to its floor by its own rule (`geometryPoolFor`,
- * `admittedPools`). The frame at full resolution is thus never what the pools leave: it is funded
+ * (`ActiveGpuMemory.cutTables`), the texture pool is at its floor where a scene's passes its
+ * default — a pool is raised to its floor by its own rule (`admittedPools`) —, and the geometry
+ * pool holds its default's streaming slots beside what it holds at its least
+ * (`ActiveGpuMemory.geometryMinimum`, `geometryPoolFor`), each counted once. The frame at full
+ * resolution is thus never what the pools leave: it is funded
  * before them, on any canvas, and follows it; so is what else is live beside them past that share
  * (`ActiveGpuMemory.frameTargets`): the total by default never falls under what the session holds,
  * so the pools stay at their defaults. It divides the pools and is never a ceiling on what the
@@ -61,7 +63,8 @@ export function defaultGpuBudget(
     (active.cutTables ?? 0) +
     Math.max(effectTargetReserve(canvas), active.effectTargets) +
     Math.max(active.frameShare, active.frameTargets) +
-    Math.max(DEFAULT_GEOMETRY_POOL_BUDGET, active.geometryMinimum) +
+    DEFAULT_GEOMETRY_POOL_BUDGET +
+    active.geometryMinimum +
     Math.max(DEFAULT_TEXTURE_POOL_BUDGET, active.textureMinimum)
   )
 }

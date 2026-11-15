@@ -5,8 +5,10 @@ import { createGpuDecode } from '../../visibility/decode/decode.ts'
 import { createClusterMeasure } from '../../geometry/dag/info/measure.ts'
 import { constructGpuResources } from '../../gpu/core/deviceLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { DAG_CLUSTER_TRIANGLES } from '../../../../sdk-core/src/page/format.ts'
 import { pageTableBuffer } from './pageTable.ts'
 import { uploadPlacementTables } from './placementTables.ts'
+import { flushCoplanarLayers } from '../../placement/coplanar/sessionCoplanar.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { families } from '../../session/host/families.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -29,17 +31,25 @@ export function askVisibleStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
   vis.clusterMeasure.ask()
 }
 
-/** The widest page each set of bins was made for, or found since to batch as it does. */
-const madeFor = new WeakMap<GpuBins, number>()
+/** The corners of a DAG cache's widest cluster: the least the draw batches are opened for. */
+const CLUSTER_MAX_CORNERS = 3 * DAG_CLUSTER_TRIANGLES
+
+/** The ceiling of every page draw: the widest page the catalogue `census` holds — at the open its
+ *  own, a DAG cache's widest cluster at least —, raised by a wider page joining the session
+ *  (`growCatalogue`, `describePageSlots`), the bins made again for it.
+ *  @internal */
+export const drawCorners = (census: { maxCorners: number }) =>
+  Math.max(census.maxCorners, CLUSTER_MAX_CORNERS)
 
 /** Whether `bins` batch a catalogue whose widest page has `maxCorners` corners as they stand: made
- *  for it, or for a page of the same batches (`drawBatches`). One lookup a frame; the batches are
- *  worked out again only once the widest page moved — a wider one joined (`growCatalogue`). */
+ *  for it, or for a page of the same batches (`drawBatches`), which they hold from then on
+ *  (`GpuBins.maxCorners`). The batches are worked out again only once the widest page moved — a
+ *  wider one joined (`growCatalogue`). */
 function batchesHold(bins: GpuBins, maxCorners: number) {
-  if (madeFor.get(bins) === maxCorners) return true
+  if (bins.maxCorners === maxCorners) return true
   const { corners, perRow } = drawBatches(maxCorners)
   if (corners !== bins.corners || perRow !== bins.perRow) return false
-  madeFor.set(bins, maxCorners)
+  bins.maxCorners = maxCorners
   return true
 }
 
@@ -51,7 +61,7 @@ function batchesHold(bins: GpuBins, maxCorners: number) {
  * holds room for —, and the stages of the bins for the layers the session draws. A table of another
  * size is made anew beside the one it replaces, which is retired: the commands of the frame about
  * to be encoded name the new one alone, since this runs first. So are the bins once the widest page
- * the catalogue holds asks other batches (`setup.maxCorners`, `batchesHold`). The decode's
+ * the catalogue holds asks other batches (`drawCorners`, `batchesHold`). The decode's
  * pipelines, the placements' records the decode reads and the measure of the clusters' edges follow
  * here too. False while the frame has no cut, or its records are not in place.
  */
@@ -72,16 +82,19 @@ export function followVisibleTables(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   const stages = vis.binStages!,
     old = vis.gpuBins,
-    { maxCorners } = setup
+    maxCorners = drawCorners(setup.census)
   if (!old || old.cap !== cap || old.slots !== stages.slots || !batchesHold(old, maxCorners)) {
     if (old) retire(device, { destroy: () => old.dispose() })
-    const made = constructGpuResources(device, () => createGpuBins(device, stages, cap, maxCorners))
-    madeFor.set(made, maxCorners)
-    vis.gpuBins = made
+    vis.gpuBins = constructGpuResources(device, () =>
+      createGpuBins(device, stages, cap, maxCorners),
+    )
   }
   const raster = vis.gpuRaster
   if (raster && raster.capacity !== cap)
     constructGpuResources(device, () => raster.growLists(device, cap)).commit()
+  // The layers the placed, moved or ordered objects changed are records to write too, before the
+  // placements' (`uploadPlacementTables`).
+  if (rt.run.gpuSelection) flushCoplanarLayers(rt, device)
   return uploadPlacementTables(rt, device)
 }
 

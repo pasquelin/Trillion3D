@@ -20,6 +20,7 @@ pub(super) const NO_BRICK: u32 = u32::MAX;
 pub(super) const KEPT_VOXEL_BYTES: usize = 3;
 
 /// One mip of a field.
+#[derive(Default)]
 pub(super) struct Mip {
     /// The bricks along each axis.
     pub bricks: [usize; 3],
@@ -45,7 +46,7 @@ pub(super) struct Field {
     pub low: [f64; 3],
     pub high: [f64; 3],
     pub two_sided: bool,
-    pub mips: Vec<Mip>,
+    pub mips: [Mip; DISTANCE_FIELD_MIPS],
     /// Why its voxels were measured on the CPU rather than the GPU, none when on the GPU: told in
     /// the stage's report, so a slower build is never silent.
     pub on_cpu: Option<String>,
@@ -64,20 +65,24 @@ pub(super) fn cell(rank: usize, bricks: [usize; 3]) -> [usize; 3] {
 
 /// The grid of `scene`'s box at `settings` and its mips' placements.
 #[cfg(test)]
-pub(super) fn grids(scene: &Scene, settings: &DistanceFieldSettings) -> (Grid, Vec<MipGrid>) {
+pub(super) fn grids(scene: &Scene, settings: &DistanceFieldSettings) -> (Grid, MipGrids) {
     grids_over(scene, (scene.low, scene.high), settings)
 }
+
+/// The placements of a field's mips, finest first.
+pub(super) type MipGrids = [MipGrid; DISTANCE_FIELD_MIPS];
+
+/// Every brick of every mip of a field, finest first, cell after cell.
+pub(super) type MipBricks = [Vec<Brick>; DISTANCE_FIELD_MIPS];
 
 /// The grid of the box `low, high` of `scene` at `settings` and its mips' placements.
 fn grids_over(
     scene: &Scene,
     (low, high): ([f64; 3], [f64; 3]),
     settings: &DistanceFieldSettings,
-) -> (Grid, Vec<MipGrid>) {
+) -> (Grid, MipGrids) {
     let grid = Grid::of(low, high, settings, scene.mostly_two_sided);
-    let mips = (0..DISTANCE_FIELD_MIPS)
-        .map(|index| grid.mip(index))
-        .collect();
+    let mips = std::array::from_fn(|index| grid.mip(index));
     (grid, mips)
 }
 
@@ -85,51 +90,50 @@ fn grids_over(
 /// parallel; the compilation's refusal once `cancelled` is raised.
 pub(super) fn on_cpu(
     scene: &Scene,
-    mips: &[MipGrid],
+    mips: &MipGrids,
     rays: &[[f64; 3]],
     cancelled: &AtomicBool,
-) -> crate::Result<Vec<Vec<Brick>>> {
-    (mips.iter())
-        .map(|mip| {
-            (0..mip.cells())
-                .into_par_iter()
-                .map(|rank| {
-                    cancel::check(cancelled)?;
-                    Ok(brick(scene, mip, rays, cell(rank, mip.bricks)))
-                })
-                .collect()
-        })
-        .collect()
+) -> crate::Result<MipBricks> {
+    let mut bricks: MipBricks = Default::default();
+    for (out, mip) in bricks.iter_mut().zip(mips) {
+        *out = (0..mip.cells())
+            .into_par_iter()
+            .map(|rank| {
+                cancel::check(cancelled)?;
+                Ok(brick(scene, mip, rays, cell(rank, mip.bricks)))
+            })
+            .collect::<crate::Result<_>>()?;
+    }
+    Ok(bricks)
 }
 
-/// The field of the mips `mips` of `grid`, their bricks `measured`: those holding a surface's
-/// band stored in the order of their cells.
+/// The field of the mips `mips` of `grid`, their bricks `measured` (`on_cpu`, `gpu::measure`):
+/// those holding a surface's band stored in the order of their cells.
 pub(super) fn assemble(
-    (grid, mips): (&Grid, &[MipGrid]),
-    measured: Vec<Vec<Brick>>,
+    (grid, mips): (&Grid, &MipGrids),
+    mut measured: MipBricks,
     two_sided: bool,
 ) -> Field {
-    let mips = (mips.iter().zip(measured))
-        .map(|(mip, measured)| {
-            let (mut indirection, mut voxels) = (vec![NO_BRICK; measured.len()], Vec::new());
-            let mut stored = 0u32;
-            for (slot, measured) in indirection.iter_mut().zip(measured) {
-                if measured.stored() {
-                    *slot = stored;
-                    stored += 1;
-                    voxels.extend(measured.voxels);
-                }
+    let mips = std::array::from_fn(|index| {
+        let (mip, measured) = (&mips[index], std::mem::take(&mut measured[index]));
+        let (mut indirection, mut voxels) = (vec![NO_BRICK; measured.len()], Vec::new());
+        let mut stored = 0u32;
+        for (slot, measured) in indirection.iter_mut().zip(measured) {
+            if measured.stored() {
+                *slot = stored;
+                stored += 1;
+                voxels.extend(measured.voxels);
             }
-            Mip {
-                bricks: mip.bricks,
-                scale_bias: mip.scale_bias(),
-                uv_scale: mip.uv_scale,
-                uv_add: mip.uv_add,
-                indirection,
-                voxels,
-            }
-        })
-        .collect();
+        }
+        Mip {
+            bricks: mip.bricks,
+            scale_bias: mip.scale_bias(),
+            uv_scale: mip.uv_scale,
+            uv_add: mip.uv_add,
+            indirection,
+            voxels,
+        }
+    });
     Field {
         low: grid.low,
         high: grid.high,

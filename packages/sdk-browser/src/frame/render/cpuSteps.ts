@@ -9,7 +9,6 @@ import type { HostCpuStep } from '../../session/host/cpuProfile.ts'
 import { debugMode } from '../../session/host/debugMode.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { fileCadence } from '../loop/cadenceTally.ts'
 
 /** Attaches the image's counters to the public per-stage profile, when it is mounted. */
 function recordStages(rt: WebgpuPagesRuntime) {
@@ -101,9 +100,8 @@ function publishCpuProfile(rt: WebgpuPagesRuntime) {
  * beside it gave theirs back), the round it ran (`frameRound`: NaN for a frame with no main view's
  * entry, a capture's, so no sample joins it), the interval and refresh
  * of the main view's clock, its main-thread time `cpuMs`, the instrument's own time since the
- * frame before and the clock differences it sums, the image timer's tallies, the loop's cadence
- * totals and its pace as they stand (`fileCadence`), and its bound row when it filed one, said
- * profiled or not. A few stores, nothing made; what the GPU samples and the device's answer bring
+ * frame before and the clock differences it sums, the image timer's tallies, and its bound row
+ * when it filed one, said profiled or not. A few stores, nothing made; what the GPU samples bring
  * is joined as they land. Closed, one test.
  */
 export function fileFrameTimeOf(rt: WebgpuPagesRuntime, cpuMs: number) {
@@ -131,11 +129,9 @@ export function fileFrameTimeOf(rt: WebgpuPagesRuntime, cpuMs: number) {
   rows[at + FRAME_WORD.profiled] = files === FILE_ROWS.profiled ? 1 : 0
   rows[at + FRAME_WORD.intervalMs] = scale.frameIntervalMs ?? Number.NaN
   rows[at + FRAME_WORD.refreshMs] = scale.refreshMs ?? Number.NaN
-  rows[at + FRAME_WORD.budgetMs] = scale.budgetMs ?? Number.NaN
   rows[at + FRAME_WORD.cpuMs] = cpuMs
   rows[at + FRAME_WORD.sampledFrames] = tally?.sampledFrames ?? Number.NaN
   rows[at + FRAME_WORD.droppedSamples] = tally?.droppedSamples ?? Number.NaN
-  fileCadence(rows, at, scale)
   if (files >= FILE_ROWS.bounds) rows.set(timing.profiler.row, at + BOUNDS_AT)
   rows[at + FRAME_WORD.instrumentMs] = time.selfMs + msSince(started)
   rows[at + FRAME_WORD.instrumentSteps] = time.selfSteps + 1

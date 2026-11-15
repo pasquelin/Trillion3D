@@ -1,7 +1,8 @@
 /**
  * A MERGED CELL (`assemblies.ts`): the mesh that draws it at the cell's origin, its resource, its
  * placements in the order of their parents, whether it draws with all its pages resident — its
- * placements then give way to it — and how long it waited for that, in steps' time.
+ * placements then give way to it — and how long it waited for that, in steps' time; and its
+ * placements as a set (`holds`): one it does not hold leaves nothing of its own in it.
  */
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { seatRootParent } from '../../../placement/rows/rows.ts'
@@ -17,6 +18,7 @@ export type Merged = {
   parents: Float64Array
   live: boolean
   waited: number
+  holds: ReadonlySet<Mesh>
 }
 
 /** Each placement of `merged` that holds a row names its group (`on`), or none: the row written

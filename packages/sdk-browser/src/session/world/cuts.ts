@@ -186,8 +186,10 @@ export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {
     through: (asked: number): Promise<unknown> | undefined => state.turns.get(asked),
     /** A session reads `cut`'s pages, or no longer does. */
     hold: (cut: Cut, held: boolean) => hold(state, cut, held),
-    /** `cut` is let go once no mesh draws it and no session reads it. */
-    release: (cut: Cut) => release(state, cut),
+    /** `cut`, a resource the table does not name — a merged cell's (`assemblies/`) —, which no mesh
+     *  draws any more, let go once no session reads it either: now, at its last hold (`hold`), or
+     *  with the world (`dispose`), held among those `superseded` meanwhile. */
+    release: (cut: Cut) => releaseUnnamed(state, cut),
     dispose: () => dispose(state),
   })
 }
@@ -219,7 +221,9 @@ type CutsState = {
   notices?: WorldNotices
   readings: WeakMap<Geometry, Map<string, Reading>>
   drawnBy: Map<Mesh, Cut>
-  /** The resources their refinements replaced that a mesh or a session still reads. */
+  /** The resources the table names no more that a mesh or a session still reads, each let go at
+   *  its release (`release`) or with the world: those their refinements replaced, and merged cells'
+   *  their cells undid (`releaseUnnamed`). */
   superseded: Set<Cut>
   /** Each superseded resource's refinement: let go with it when no mesh came to wear it — its
    *  content cut anew before the reread landed (`release`). */
@@ -250,6 +254,14 @@ function release(state: CutsState, cut: Cut) {
   // Its refinement, which no mesh wears nor session reads, goes with it.
   const refined = state.refinedOf.get(cut)
   if (refined) release(state, refined)
+}
+
+/** `cut`, which the table does not name and no mesh draws any more, let go — or, a session still
+ *  reading it, kept among the resources the table names no more (`superseded`), which its last hold
+ *  lets go (`release`), and the world's end otherwise. */
+function releaseUnnamed(state: CutsState, cut: Cut) {
+  release(state, cut)
+  if (!cut.released) state.superseded.add(cut)
 }
 
 function leave(state: CutsState, mesh: Mesh) {

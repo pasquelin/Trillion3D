@@ -225,9 +225,9 @@ export async function flushRuntime(
 ) {
   await state.pending
   // Caps asked since the lists were laid out lay them out again (`../queueGrowth.ts`): the drain
-  // makes them, then cuts again on them, rather than hand back the cut before. A turn whose cut no
-  // readback copied — cut on the tables in place while they were made (`tablesRemade`) — cuts again
-  // on the new ones.
+  // makes them, then cuts again on them, rather than hand back the cut before. A turn whose cut
+  // the tables held while they were made (`tablesHeld`) cut nothing: the next turn cuts on the new
+  // ones.
   const { owner } = resources,
     { cuts } = owner
   let held = false
@@ -236,11 +236,10 @@ export async function flushRuntime(
     !state.disposed &&
     (!!state.reshape || (held && !sameCut(owner, MAIN_VIEW, asked, state)))
   for (const asked = cuts[MAIN_VIEW - 1]?.uniforms; asked && again(asked);) {
-    // A copy stamps a readback of its own (`../dispatch.ts`, `claimCopy`).
-    const read = state.readback
+    const serial = owner.serial
     cut(asked)
-    held = state.readback === read
     await state.pending
+    held = owner.serial === serial
   }
   // The cut submitted on the residency in place, whatever the poses: never `sameCut`.
   const submitted = cuts[MAIN_VIEW - 1]

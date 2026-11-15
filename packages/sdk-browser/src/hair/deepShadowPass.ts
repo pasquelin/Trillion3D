@@ -4,7 +4,8 @@ import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../gpu/core/computeStages.ts'
 import { sequentialEntries } from '../gpu/core/computeBindings.ts'
-import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
 import { uniformStride } from '../session/memory/pools.ts'
@@ -192,19 +193,43 @@ export interface HairDeepShadows {
 const slotWords = new Uint32Array(HAIR_DEEP_SHADOW_LIGHT_WORDS * HAIR_DEEP_SHADOW_MAX_SLOTS)
 const slotFloats = new Float32Array(slotWords.buffer)
 
-/** The deep shadows' resources for `resolution`, made when they are not held. */
-function ensureDeepShadow(
+/** @internal The deep shadows' resources for `resolution`: those held where they are for it and the device's stride — compared in
+ *  place, their making not asked (`makeDeepShadow`) —, else made; none where the device's budget refuses them (told to `fail`), the
+ *  state then holding none: those it held were given back. */
+export function ensureDeepShadow(
   device: GPUDevice,
   state: HairDeepShadowState,
   resolution: number,
   fail: (error: unknown) => void,
 ) {
-  const stride = strideOf(device.limits)
+  const stride = strideOf(device.limits),
+    held = state.set
+  const asked = DEEP_KEY
+  asked[0] = resolution
+  asked[1] = stride
+  return heldFor(held, asked)
+    ? held
+    : makeDeepShadow(device, state, resolution, stride, fail, asked)
+}
+
+/** The key the deep shadows' resources are asked for: the resolution, then the device's stride. */
+const DEEP_KEY = frameRecord(askedKey(2))
+
+/** The resources `ensureDeepShadow` makes. A function of its own: the closures that make them read the arguments, which would
+ *  put them in a context every call made, the call that finds them held too. */
+function makeDeepShadow(
+  device: GPUDevice,
+  state: HairDeepShadowState,
+  resolution: number,
+  stride: number,
+  fail: (error: unknown) => void,
+  asked: readonly unknown[],
+) {
   const made = ensureSet<DeepResources, DeepExtra>(
     state.set,
     device,
     {
-      key: [resolution, stride],
+      key: keyCopy(asked),
       what: 'the deep shadows of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}deep shadows`,
     },
@@ -244,11 +269,8 @@ function ensureDeepShadow(
       }
     },
   )
-  if (!made.resources) {
-    fail(new Error(`the hair deep shadows cannot be made: ${made.why ?? 'no room'}`))
-    return undefined
-  }
   state.set = made.resources
+  if (!state.set) fail(new Error(`the hair deep shadows cannot be made: ${made.why ?? 'no room'}`))
   return state.set
 }
 

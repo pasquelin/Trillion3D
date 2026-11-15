@@ -28,10 +28,6 @@ export type TimingState = {
    *  (`Timeline.between`), never read as an image's idle, and no image after a sampled one is
    *  sampled for it (no neighbour). */
   between: boolean
-  /** Whether that work is the work outside the images (`./outside.ts`), not a view's image: the
-   *  device's own time beside the main image, which a gap before a chained image keeps
-   *  (`Timeline.own`). */
-  outside: boolean
   /** The round image `frame` opens in: the session's frame counter (`WebgpuTimingState.round`),
    *  its sample's frame row found by and it is pending under; `frame` itself by default. */
   round: (frame: number) => number
@@ -95,8 +91,6 @@ export type TimingOptions = {
   /** Work between the main images (`TimingState.between`): no neighbour, its spans told to the
    *  timeline. */
   between?: boolean
-  /** That work is the work outside the images (`TimingState.outside`). */
-  outside?: boolean
   grid?: () => boolean
   /** The round an image opens in (`TimingState.round`). */
   round?: (frame: number) => number
@@ -118,7 +112,6 @@ export function createTimingState(device: GPUDevice, options: TimingOptions): Ti
     every: () => Math.min(own(), asked()),
     apart: options.apart ?? never,
     between: !!options.between,
-    outside: !!options.outside,
     round: options.round ?? itself,
     grid: options.grid ?? never,
     emit: createSampleEmitter(options.onSample),

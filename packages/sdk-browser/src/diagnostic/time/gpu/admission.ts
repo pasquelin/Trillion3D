@@ -102,15 +102,7 @@ function openImage(state: TimingState, frame: number) {
  *  read back; for the readers' alone, that image is not sampled. */
 function startImage(state: TimingState, frame: number, readerOnly: boolean, second: boolean) {
   const round = state.round(frame)
-  const tag: TimedRead = {
-    frame,
-    round,
-    readerOnly,
-    entries: [],
-    used: 0,
-    metadata: {},
-    submittedAt: Number.NaN,
-  }
+  const tag: TimedRead = { frame, round, readerOnly, entries: [], used: 0, metadata: {} }
   let read: GPUBuffer | undefined
   try {
     const resources = (state.resources ??= {

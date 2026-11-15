@@ -2,6 +2,8 @@ import type { PageRec } from '../../selection/types.ts'
 import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 import type { PageUnit } from '../../pages/pool/homes.ts'
 import type { RootSlots } from '../../pages/pool/placement.ts'
+import { visibilityPageTooWide } from '../../../visibility/types.ts'
+import { VIS_MAX_PAGE_TRIANGLES } from '../../../visibility/visWords.ts'
 
 /**
  * The address one pool slot is held, pinned and read under, for one cluster record.
@@ -43,8 +45,17 @@ export const paddedPageBytes = (page: Pick<PageRec, 'geometryPage' | 'array' | '
   alignUp(storedPageBytes(page), 4)
 
 /** The corners a page draws: its geometry page's indices, else three a triangle. */
-export const pageCorners = (page: Pick<PageRec, 'geometryPage' | 'triangles'>) =>
+const pageCorners = (page: Pick<PageRec, 'geometryPage' | 'triangles'>) =>
   page.geometryPage ? page.geometryPage.indexCount : page.triangles * 3
+
+/** Why `page` cannot be drawn: wider than a visibility identifier addresses
+ *  (`visibilityPageTooWide`), said with its address and its corners; none where it can. The open
+ *  leaves its source out for it (`collectClusterPages`), a join is refused by it. */
+export function unaddressedPage(page: Pick<PageRec, 'url' | 'geometryPage' | 'triangles'>) {
+  const corners = pageCorners(page)
+  if (!visibilityPageTooWide(corners / 3)) return undefined
+  return `a page wider than a visibility identifier addresses (${pageAddress(page)}: ${corners} corners, ${3 * VIS_MAX_PAGE_TRIANGLES} at most)`
+}
 
 /**
  * Starts the read of a cluster's geometry page as the streaming starts the page, ahead of its
@@ -133,6 +144,32 @@ export function describePageSlots(allPages: readonly PageRec[], held = pageSlotC
     if (corners > held.maxCorners) held.maxCorners = corners
   }
   return held
+}
+
+/** `describePageSlots` undone for `records`, which the session let go for good: each address leaves
+ *  the census, and each streaming page none of whose addresses stays, its count and its width.
+ *  Returns those streaming pages. What the census holds at most — the widest streaming page, the
+ *  most clusters one holds, the most corners — stays, as the slots and batches sized by it do, and
+ *  so do its counts of the kinds described. */
+export function forgetPageSlots(census: PageSlotCensus, records: Iterable<PageRec>) {
+  const { geometryUrls, homes, units, unitWidths, unitCounts } = census
+  const gone: string[] = []
+  for (const rec of records) {
+    const address = pageAddress(rec),
+      placed = units.get(address)
+    if (!placed) continue
+    units.delete(address)
+    homes.delete(address)
+    geometryUrls.delete(address)
+    const left = (unitCounts.get(placed.unit) ?? 1) - 1
+    if (left > 0) unitCounts.set(placed.unit, left)
+    else {
+      unitCounts.delete(placed.unit)
+      unitWidths.delete(placed.unit)
+      gone.push(placed.unit)
+    }
+  }
+  return gone
 }
 
 /** The root region the streaming pages `addresses` lie in ask, as `census` describes them — the

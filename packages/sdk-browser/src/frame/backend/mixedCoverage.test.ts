@@ -3,11 +3,7 @@ import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
-import {
-  installGpuGlobals,
-  layerMotionDraws,
-  transparentDraws,
-} from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { installGpuGlobals, transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, quadScene, camera } from './testScenes.fixture.ts'
@@ -121,20 +117,12 @@ test('cached clustered cuts keep visibility current and leave unchanged mesh ind
     maxResidentPages: 6,
   })
   // Triangles the image drew: the instance count the cut writes falls to zero, the encode plan
-  // never moves. A double-sided item draws its triangles twice, once per face pass. The layers'
-  // motion pass, on an image the velocity stage finds moving, draws the transparent passes' runs once
-  // more through its own vertex stage, whole or not at all: told apart, and held to them.
-  const triangles = (list: typeof draws) =>
-    list.reduce((sum, draw) => sum + (draw.vertexCount * (draw.instanceCount ?? 0)) / 3, 0)
-  const drawnBoth = () => {
-    const image = draws.splice(0, draws.length)
-    return [triangles(transparentDraws(image)), triangles(layerMotionDraws(image))]
-  }
-  const dessines = () => {
-    const [colour, motion] = drawnBoth()
-    assert.ok(motion === 0 || motion === colour, `the motion pass draws ${motion} of ${colour}`)
-    return colour
-  }
+  // never moves. A double-sided item draws its triangles twice, once per face pass.
+  const dessines = () =>
+    transparentDraws(draws.splice(0, draws.length)).reduce(
+      (sum, draw) => sum + (draw.vertexCount * (draw.instanceCount ?? 0)) / 3,
+      0,
+    )
   const cam = camera()
   /** One pose under the GPU cut (#1483): drawn and flushed — its readback, cut under the poses in
    *  place, adopted —, then drawn again, the draws of that image alone counted. */
@@ -158,8 +146,7 @@ test('cached clustered cuts keep visibility current and leave unchanged mesh ind
       4,
       'another paged mesh can disappear without changing this mesh cut',
     )
-    // A placement moved: the layers' motion pass draws the colour view's triangles once more.
-    assert.deepEqual(drawnBoth(), [8, 8])
+    assert.equal(dessines(), 8)
     legacyMesh.position.x = 100
     await image()
     assert.equal(backend.metrics().transparentSubmittedTriangles, 2)

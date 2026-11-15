@@ -28,7 +28,7 @@ import { DEFAULT_LIGHT_UNITS, lampCandelas, lightUnitsFactor } from './lightUnit
 import { contactShadowOfLight } from './lightContactShadow.ts'
 import { writeContactShadow, type ContactShadowView } from './contactShadowView.ts'
 import { shadowedBitsOf, type LightShadowView } from './shadowedBits.ts'
-import { spotAnglesOf } from './spotAngles.ts'
+import { spotAnglesOf, writeSpotAngles } from './spotAngles.ts'
 import { profiledIntensityOf } from './lightProfile.ts'
 import { barnDoorCosineOf, barnDoorLengthOf } from './lightBarnDoor.ts'
 import {
@@ -166,17 +166,25 @@ export const NO_CONE = -2
 /** The least side of a rectangle light, 1 cm: a smaller one lights and casts as one of 1 cm. */
 const RECT_MIN_SIDE = 0.01
 
-/** A rectangle's two sides, width then height, as its lighting and its shadow read them: each at
- *  least `RECT_MIN_SIDE`, the record keeping what the host declared. */
-const rectSidesOf = (light: Pick<SceneLight, 'size'>): [number, number] => {
-  const [width, height] = light.size!
-  return [Math.max(RECT_MIN_SIDE, width), Math.max(RECT_MIN_SIDE, height)]
-}
+/** A rectangle's side `axis` — 0 its width, 1 its height — as its lighting and its shadow read it:
+ *  at least `RECT_MIN_SIDE`, the record keeping what the host declared. A number, nothing made. */
+const rectSideOf = (light: Pick<SceneLight, 'size'>, axis: 0 | 1) =>
+  Math.max(RECT_MIN_SIDE, light.size![axis])
 
-/** The radius of the source its shadow's rays spread over, in metres: a point or a spot's emitter
- *  radius (0 for none), half a rectangle's width. */
-export const sourceRadiusOf = (light: SceneLight) =>
-  light.kind === 'rect' ? rectSidesOf(light)[0] / 2 : (light.emitterRadius ?? 0)
+/** A rectangle's two sides, width then height (`rectSideOf`). */
+const rectSidesOf = (light: Pick<SceneLight, 'size'>): [number, number] => [
+  rectSideOf(light, 0),
+  rectSideOf(light, 1),
+]
+
+/** The radius of the source its shadow's rays spread over, in metres, written into `into`: a point
+ *  or a spot's emitter radius (0 for none), half a rectangle's width (`rectSideOf`: a frame that
+ *  reads it makes no pair of sides). Written in each branch, at each frame: the half width worked
+ *  out and the number a lamp holds, met in one value, would box the half width. */
+export function writeSourceRadius(light: SceneLight, into: { sourceRadius: number }) {
+  if (light.kind === 'rect') into.sourceRadius = rectSideOf(light, 0) / 2
+  else into.sourceRadius = light.emitterRadius ?? 0
+}
 
 /** The kelvin of a light that names none: the white of the working space. */
 export const DEFAULT_TEMPERATURE_KELVIN = 6500
@@ -228,9 +236,15 @@ export const innerConeAngleOf = (light: Pick<SceneLight, 'innerConeAngle'>) =>
   light.innerConeAngle ?? DEFAULT_INNER_CONE_ANGLE
 
 /** A spot's cone half-angles as it is lit: its inner and outer cones held apart by a gap
- *  (`spotAnglesOf`). */
+ *  (`spotAnglesOf`).
+ *  @internal */
 export const spotConesOf = (light: SceneLight) =>
   spotAnglesOf(innerConeAngleOf(light), light.outerConeAngle!)
+
+/** A spot's cone half-angles as it is lit (`spotConesOf`) written into `out`, the inner then the outer: the light handed, no angle,
+ *  so that a frame that reads them boxes none at the call. */
+export const spotConesInto = (light: SceneLight, out: Float64Array) =>
+  writeSpotAngles(innerConeAngleOf(light), light.outerConeAngle!, out)
 
 /** A directional light's intensity when it names none: 10 lux. */
 const DEFAULT_SUN_INTENSITY = 10

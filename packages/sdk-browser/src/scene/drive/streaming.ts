@@ -79,7 +79,7 @@ export function createExplorerStreaming(session: ExplorerSession, inputs: Inputs
   const { signal } = session
   const { streamer, engine, state, budget } = inputs
   let streamingError: string | null = null,
-    reads: Promise<void>[] = []
+    reads: readonly Promise<void>[] = []
   // Arrivals are stacked and drained, bounded, at the head of `render()`, before the next
   // frame's selection. The ceiling is TIME, the frame's one integration budget (`frameBudget`);
   // the page ceiling doubles it, never replaces it: a packet's cluster count is unknown in

@@ -27,7 +27,8 @@ const LEFT_ROOTS_MIN = 64
  *  lets them go (`makeCut`) — the tables a rank names hold at most twice the roots that stay and
  *  `LEFT_ROOTS_MIN` more, however many joined and left. Once the device refused such a cut, not
  *  before `LEFT_ROOTS_MIN` more are let go than it was asked at (`GrowthInFlight.refusedLeft`): a
- *  root let go one at a time asks no whole cut each. */
+ *  root let go one at a time asks no whole cut each.
+ *  @internal */
 export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layout' | 'growth'>) {
   const left = layout.rootsLeft,
     refused = growth?.refusedLeft
@@ -88,14 +89,18 @@ export function startGrownCut(rt: WebgpuPagesRuntime) {
  * rather than at the next frame's entry, which adopts it with them (`takenBeside`) — a join that
  * outgrows the room draws in the image that follows it, as any other. One cut is made at a time:
  * a join that lands while one is made waits for it, and that frame's entry takes its roots into
- * its room. Returns the cut in the making, if any.
+ * its room. One whose roots the running cut's room holds while its lists grow waits for their
+ * growth (`GpuSelection.growing`), which takes no root (`startGrownCut`): the entry after it takes
+ * them. Returns what it waits for — the cut in the making, the lists' growth, which never rejects:
+ * its failure is not the join's —, if any.
  */
 export function cutAhead(rt: WebgpuPagesRuntime) {
   const growth = rt.growth,
     cut = rt.run.gpuSelection
   if (!growth || growth.making || !cut || stopped(rt)) return growth?.making
   const added = growth.roots.slice(growth.appended)
-  if (!added.length || cut.fitsRoots(added)) return undefined
+  if (!added.length) return undefined
+  if (cut.fitsRoots(added)) return cut.growing
   growth.making = makeCut(rt, growth).finally(() => (growth.making = undefined))
   return growth.making
 }

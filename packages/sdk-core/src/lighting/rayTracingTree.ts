@@ -8,7 +8,6 @@ import {
   RAY_TRACING_TRIANGLE_BYTES,
   RAY_TRACING_WIDTH,
 } from '../contracts/rayTracingAbi.ts'
-import { spliceAll } from '../../../math/src/sequence/lists.ts'
 
 /**
  * THE TREE OF A MESH THE COMPILER DID NOT BUILD, built where the mesh is made: the structure a ray walks (`rayTracingFile.ts`),
@@ -320,39 +319,48 @@ const EMPTY_SLOT: Slot = { kind: 'empty' }
  */
 type Opening = 'widest' | 'shallowest'
 
-/** Whether child `k` of `children` is opened ahead of child `than` as `opening` says: of larger surface, or fewer levels under
- *  their node (`depths`). */
-const ahead = (
-  nodes: BinaryNode[],
-  children: number[],
-  depths: number[],
-  k: number,
-  than: number,
-  opening: Opening,
-) =>
-  opening === 'widest'
-    ? halfArea(nodes[children[k]].box) > halfArea(nodes[children[than]].box)
-    : depths[k] < depths[than]
+/** The binary nodes `opened` last gave a wide node, read before it is called again: one array for every node, as the compiler's
+ *  on its stack. */
+const OPENED = new Uint32Array(RAY_TRACING_WIDTH)
+/** How many levels under its node each of `OPENED` lies. */
+const DEPTHS = new Uint8Array(RAY_TRACING_WIDTH)
 
-/** The children of the binary node `at` a wide node holds: its two, then the child `opening` takes replaced by its two while there are fewer than eight. */
+/** Whether child `k` of `OPENED` is opened ahead of child `than` as `opening` says: of larger surface, or fewer levels under their
+ *  node (`DEPTHS`). */
+const ahead = (nodes: BinaryNode[], k: number, than: number, opening: Opening) =>
+  opening === 'widest'
+    ? halfArea(nodes[OPENED[k]].box) > halfArea(nodes[OPENED[than]].box)
+    : DEPTHS[k] < DEPTHS[than]
+
+/** How many children of the binary node `at` a wide node holds, written in `OPENED`: its two, then the child `opening` takes replaced
+ *  by its two while there are fewer than eight and one has children; the node itself when it is a leaf. */
 function opened(nodes: BinaryNode[], at: number, opening: Opening) {
   const first = nodes[at].children
-  if (!first) return [at]
-  const children = [...first]
-  // How many levels under the node each child lies.
-  const depths = [1, 1]
-  while (children.length < RAY_TRACING_WIDTH) {
+  if (!first) {
+    OPENED[0] = at
+    return 1
+  }
+  OPENED[0] = first[0]
+  OPENED[1] = first[1]
+  DEPTHS[0] = DEPTHS[1] = 1
+  let count = 2
+  while (count < RAY_TRACING_WIDTH) {
     let next = -1
-    for (let k = 0; k < children.length; k++) {
-      if (!nodes[children[k]].children) continue
+    for (let k = 0; k < count; k++) {
+      if (!nodes[OPENED[k]].children) continue
       // Among equals, the earlier child.
-      if (next < 0 || ahead(nodes, children, depths, k, next, opening)) next = k
+      if (next < 0 || ahead(nodes, k, next, opening)) next = k
     }
     if (next < 0) break
-    spliceAll(children, next, 1, nodes[children[next]].children!)
-    depths.splice(next, 1, depths[next] + 1, depths[next] + 1)
+    const pair = nodes[OPENED[next]].children!
+    OPENED.copyWithin(next + 2, next + 1, count)
+    DEPTHS.copyWithin(next + 2, next + 1, count)
+    OPENED[next] = pair[0]
+    OPENED[next + 1] = pair[1]
+    DEPTHS[next + 1] = ++DEPTHS[next]
+    count++
   }
-  return children
+  return count
 }
 
 /** The wide tree of `binary`, its nodes opening their children as `opening` says: its nodes breadth first and the order of the triangles its leaves take. */
@@ -365,12 +373,14 @@ function collapse({ nodes, order }: ReturnType<typeof build>, opening: Opening) 
     const childBase = queue.length,
       triangleBase = triangles.length
     const slots: Slot[] = Array.from({ length: RAY_TRACING_WIDTH }, () => EMPTY_SLOT)
-    opened(nodes, at, opening).forEach((child, slot) => {
+    const count = opened(nodes, at, opening)
+    for (let slot = 0; slot < count; slot++) {
+      const child = OPENED[slot]
       const { box, leaf } = nodes[child]
       if (!leaf) {
         queue.push(child)
         slots[slot] = { kind: 'inner', box }
-        return
+        continue
       }
       slots[slot] = {
         kind: 'leaf',
@@ -379,7 +389,7 @@ function collapse({ nodes, order }: ReturnType<typeof build>, opening: Opening) 
         offset: triangles.length - triangleBase,
       }
       for (let k = 0; k < leaf.count; k++) triangles.push(order[leaf.first + k])
-    })
+    }
     wide.push({ box: nodes[at].box, childBase, triangleBase, slots })
   }
   return { wide, triangles }
@@ -389,7 +399,8 @@ function collapse({ nodes, order }: ReturnType<typeof build>, opening: Opening) 
 function stackNeed(wide: WideNode[]) {
   const need = new Array<number>(wide.length).fill(0)
   for (let rank = wide.length - 1; rank >= 0; rank--) {
-    const inner = wide[rank].slots.filter((slot) => slot.kind === 'inner').length
+    let inner = 0
+    for (const slot of wide[rank].slots) if (slot.kind === 'inner') inner++
     if (inner === 0) continue
     let deepest = 0
     for (let c = wide[rank].childBase; c < wide[rank].childBase + inner; c++)
@@ -503,8 +514,10 @@ export function rayTracingTreeOf(
   if (stackNeed(wide) > stack) {
     binary = build(items, true)
     ;({ wide, triangles } = collapse(binary, 'widest'))
-    if (stackNeed(wide) > stack) ({ wide, triangles } = collapse(binary, 'shallowest'))
-    if (stackNeed(wide) > stack) return undefined
+    if (stackNeed(wide) > stack) {
+      ;({ wide, triangles } = collapse(binary, 'shallowest'))
+      if (stackNeed(wide) > stack) return undefined
+    }
   }
   const box = binary.nodes[0].box
   return {

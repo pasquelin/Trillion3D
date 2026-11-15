@@ -7,29 +7,27 @@ import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { abandonFrameEncoder, submitColorCopy } from '../render/encoder.ts'
 import { readsAfterHeld } from '../io/displayRead.ts'
 import type { CanvasOnly } from '../backend/state/gpu.ts'
+import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { flightSent } from '../framePace.ts'
-import { presentHeld } from './present.ts'
-import { imageShown } from './imageShown.ts'
-import { CADENCE } from './cadenceTally.ts'
-import { timeRead } from '../../diagnostic/time/filing.ts'
-import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
-import { followAside, keepAside, leaveAside, letAsideGo, presentAside } from './owedAside.ts'
+import { presentHeld, presentTexture } from './present.ts'
+import { followAside, keepAside, letAsideGo } from './owedAside.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
  *  held for it (`WebgpuRunState.owed`): one record a run, its fields written in place. */
 export type OwedImage = {
   /** When the image goes on the canvas, ms on the frames' clock (`presentDue`); NaN, none owed. */
   due: number
-  /** Its number in the world (`ImageClock`), told to what reads the canvas as it goes there
-   *  (`imageShown`): a frame drawn since numbers its own. */
-  image: number
   /** What it was composed into: the canvas alone (`canvasOnly`) or the display colour; or, where
    *  the frame held behind it was sent before its slot, the texture kept while frames hold their
    *  submits, drawn into aside (`drawnAside`, `owedAside.ts`). */
   kept: CanvasOnly | undefined
   display: GPUTexture | undefined
-  aside: GPUTexture | undefined
+  aside: SizedTexture | undefined
   drawnAside: boolean
+  /** The loop's frames begun since the image drawn aside last went on the canvas, no door drawing
+   *  into it (`owedAside.ts` `followAside`). */
+  idle: number
   /** The held image: its last part, the selection riding in it, the size it was drawn at, and what
    *  follows its submit (`afterImage`). None while no frame holds its submit; its image waits for
    *  its own slot (`presented`). */
@@ -38,9 +36,6 @@ export type OwedImage = {
   width: number
   height: number
   then: ((rt: WebgpuPagesRuntime) => void) | undefined
-  /** When the frame held its submit, ms on the CPU clock, while a reader of the frame's time is
-   *  open (`heldFor`); NaN otherwise. */
-  heldAt: number
 }
 
 /** Whether an image is owed at its slot while a frame drawn before it went on. */
@@ -59,17 +54,16 @@ export const holdsImage = ({ run }: WebgpuPagesRuntime) => run.owed?.part !== un
 const owedOf = (run: WebgpuPagesRuntime['run']) =>
   (run.owed ??= {
     due: NaN,
-    image: -1,
     kept: undefined,
     display: undefined,
     aside: undefined,
     drawnAside: false,
+    idle: 0,
     part: undefined,
     selection: undefined,
     width: 0,
     height: 0,
     then: undefined,
-    heldAt: Number.NaN,
   })
 
 /**
@@ -85,9 +79,7 @@ const owedOf = (run: WebgpuPagesRuntime['run']) =>
  * refresh later (`../framePace.ts` `late`). A tick the loop leaves out (`skips`) puts the image
  * owed on the canvas once due (`presentDue`), the frame held behind it then sent; a tick it draws
  * dates its own (`presentFrom`) where the images go at their `slot`, not under a view placed over
- * the canvas. Each image put on the canvas at its slot is told with its own number, kept with its due
- * (`presentImage`) — never the last frame begun, a page's render held between two ticks numbering
- * one —, right after its submit, in this task (`imageShown`).
+ * the canvas. Whether it put an image on the canvas.
  */
 export function presentAtSlot(
   rt: WebgpuPagesRuntime,
@@ -98,79 +90,104 @@ export function presentAtSlot(
 ) {
   const { run, gpu } = rt,
     { owed } = run
-  if (owed && Number.isFinite(owed.due) && (!skips || owed.due <= at)) release(rt, owed)
+  let put = false
+  if (owed && Number.isFinite(owed.due) && (!skips || owed.due <= at)) put = release(rt, owed)
   if (Number.isFinite(run.presentDue) && (!skips || run.presentDue <= at)) {
     if (!skips && run.presentDue > at && slot && alone) {
       const owing = owedOf(run)
       owing.due = run.presentDue
-      owing.image = run.presentImage
       owing.kept = gpu.canvasOnly
       owing.display = gpu.composedDisplay
-    } else if (gpu.device && !run.lost && presentHeld(rt, gpu.device, frameTargetsAwaited(rt)))
-      imageShown(gpu.presenter?.canvas, run.presentImage)
+    } else if (gpu.device && !run.lost)
+      put = presentHeld(rt, gpu.device, frameTargetsAwaited(rt)) || put
     run.presentDue = NaN
-    run.presentImage = -1
   }
   if (!skips) run.presentFrom = slot ? at : NaN
   rt.views.main.scale.flight.begun = skips ? NaN : at
-  if (owed) followAside(rt, owed)
+  if (owed) followAside(rt, owed, !skips)
+  return put
 }
 
-/** The first main image waiting for its slot put on the canvas as a capture takes the slot, which
- *  holds the loop's frames for its length (`../io/captureAside.ts`): the one owed, the frame held
- *  behind it sent — nothing the capture draws reaches the device ahead of the held work —, that
- *  frame's image left for its own slot (`presentDue`), which a tick the capture holds reaches
- *  (`presentWhileHeld`); else the one due. One image: a second put on in the same task would leave
- *  the first never seen. */
+/** The first main image waiting for its slot put on the canvas as a capture takes the slot, no tick
+ *  reaching it while the capture holds the frames (`../io/captureAside.ts`): the one owed, the frame
+ *  held behind it sent, that frame's image left for its own slot (`presentDue`); else the one due.
+ *  One image: a second put on in the same task would leave the first never seen. */
 export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
-  if (!owed || !Number.isFinite(owed.due)) return presentAtSlot(rt, Infinity, true, false, false)
+  if (!owed || !Number.isFinite(owed.due)) {
+    presentAtSlot(rt, Infinity, true, false, false)
+    return
+  }
   release(rt, owed)
   rt.views.main.scale.flight.begun = NaN
 }
 
+/**
+ * A frame the loop lives without its image (`../../session/engine/types.ts` `foreseeImage`): every
+ * main image waiting for its slot goes on the canvas now — the one owed, the frame held behind it
+ * sent, then that frame's own (`presentAtSlot`, every slot due) —, the texture the owed image was
+ * drawn aside into is let go (`letAsideGo`), and what was retired is freed at once: no tick puts an
+ * image on at its slot while the session does not draw, and no frame's submit frees what it
+ * retired. Left waiting, the held frame's encoder, open, kept back every resource retired on the
+ * device after it, other sessions' too (`destroyRetired`), and its image, encoded before, went on
+ * the canvas once the session drew again. The canvas it does not draw on shows the newest image.
+ */
+export function letWaitingGo(rt: WebgpuPagesRuntime) {
+  if (awaitsSlot(rt) || rt.run.owed?.aside) mainView(rt, presentAllWaiting)
+}
+
+/** Every image waiting for its slot put on the canvas, the aside let go, the retired freed
+ *  (`letWaitingGo`). Under the main view's state. */
+function presentAllWaiting(rt: WebgpuPagesRuntime) {
+  presentAtSlot(rt, Infinity, true, false, false)
+  const { owed } = rt.run,
+    { device } = rt.gpu
+  if (owed) letAsideGo(rt, owed)
+  if (device) destroyRetired(device)
+}
+
 /** The owed image put on the canvas, then the frame held for it sent behind it, each whatever the
  *  other threw; both taken off the record first, so that a read the present makes finds nothing
- *  held. On a lost device the held frame is dropped (`dropOwed`). Under the main view's state. */
+ *  held. On a lost device the held frame is dropped (`dropOwed`). Under the main view's state.
+ *  Whether the image went on the canvas. */
 function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { gpu, run } = rt
-  if (run.lost || !gpu.device) return dropOwed(rt)
-  const { kept, display, drawnAside, part, selection, then, image } = owed
-  owed.due = NaN
-  owed.drawnAside = false
-  owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
+  if (run.lost || !gpu.device) return (dropOwed(rt), false)
+  const { kept, display, drawnAside, part, selection, then } = owed
+  clearOwed(owed)
   try {
-    if (!drawnAside) presentOwed(rt, kept, display, image, part !== undefined)
-    else if (presentAside(rt, owed.aside!, frameTargetsAwaited(rt)))
-      imageShown(gpu.presenter?.canvas, image)
+    // The owed image drawn aside goes on the canvas from there, as the display colour would.
+    return drawnAside
+      ? presentTexture(rt, gpu.device, owed.aside!.texture, frameTargetsAwaited(rt))
+      : presentOwed(rt, kept, display, part !== undefined)
   } finally {
-    if (part) {
-      heldFor(rt, owed)
-      sendPart(rt, part, selection, owed, then)
-    }
+    if (part) sendPart(rt, part, selection, owed, then)
   }
 }
 
-/** The time a held frame waited for its send, counted where it was timed (`OwedImage.heldAt`):
- *  from where its frame would have sent it to now (`ScaleControl.tally`). */
-function heldFor({ views }: WebgpuPagesRuntime, owed: OwedImage) {
-  const { tally } = views.main.scale
-  if (owed.heldAt === owed.heldAt) {
-    tally[CADENCE.heldSubmitMs] += cpuNow() - owed.heldAt
-    tally[CADENCE.heldSubmitsTimed]++
-  }
-  owed.heldAt = Number.NaN
+/** No image owed, none drawn aside, no frame held (`OwedImage`): the record as the first image owed
+ *  finds it, its aside texture kept for the next door (`owedAside.ts`). */
+function clearOwed(owed: OwedImage) {
+  owed.due = NaN
+  owed.drawnAside = false
+  owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
+}
+
+/** The frame held behind the owed image taken off the record and sent, its image left for its own
+ *  slot (`sendPart`); the owed image stays owed. */
+function sendHeld(rt: WebgpuPagesRuntime, owed: OwedImage) {
+  const { part, selection, then } = owed
+  owed.part = owed.selection = owed.then = undefined
+  if (part) sendPart(rt, part, selection, owed, then)
 }
 
 /** The owed image put on the canvas from what it was composed into (`kept`, `display`), the frame
  *  drawn since composing its own: the canvas holds the owed image, not that one, which a frame
- *  held since composed — into the same display colour where the owed one was copied from it. Put
- *  there, it is told with its own number (`image`, `imageShown`). */
+ *  held since composed — into the same display colour where the owed one was copied from it. */
 function presentOwed(
   rt: WebgpuPagesRuntime,
   kept: CanvasOnly | undefined,
   display: GPUTexture | undefined,
-  image: number,
   heldSince: boolean,
 ) {
   const { gpu } = rt,
@@ -179,8 +196,7 @@ function presentOwed(
   gpu.canvasOnly = kept
   gpu.composedDisplay = display
   try {
-    if (presentHeld(rt, gpu.device!, frameTargetsAwaited(rt)))
-      imageShown(gpu.presenter?.canvas, image)
+    return presentHeld(rt, gpu.device!, frameTargetsAwaited(rt))
   } finally {
     gpu.canvasOnly = canvasOnly
     gpu.composedDisplay = composedDisplay
@@ -203,13 +219,7 @@ function sendPart(
     { flight } = rt.views.main.scale
   timing.frameEncoder = part
   timing.frameSelection = selection
-  // Sent now, at the tick that releases it: its script ran when its frame was drawn.
-  rt.run.sendingHeld = true
-  try {
-    submitMain(rt, gpu.device!, part, height, width, true, flight.held)
-  } finally {
-    rt.run.sendingHeld = false
-  }
+  submitMain(rt, gpu.device!, part, height, width, true, flight.held)
   then?.(rt)
 }
 
@@ -233,8 +243,8 @@ function submitMain(
 /** When the main image sent now is due on the display: the tick its frame began at and its delay,
  *  the pace's `presentsAfter` and a refresh (`createFlight`); NaN for another view's image, an
  *  image no tick began, a refresh not measured, or an image the pace does not space — shown as its
- *  work ends, the device's queue bounded by the admission alone (`deviceAccount.ts` `saturated`),
- *  a loop with no GPU timer among them. The tick is read once, by its frame's
+ *  work ends, the device's queue bounded by the admission alone (`interactiveFrame.ts`
+ *  `deviceSaturated`), a loop with no GPU timer among them. The tick is read once, by its frame's
  *  image. */
 function dueOf(rt: WebgpuPagesRuntime) {
   const { views } = rt
@@ -274,7 +284,7 @@ export function sendImage(
     // composed onto it with its frame (`presented`, no slot) is the canvas's whatever is put on
     // before it: the owed image drawn aside is left unshown, never put on to be drawn over.
     if (owed && Number.isFinite(owed.due) && owed.part === undefined) {
-      if (presented && owed.drawnAside && !Number.isFinite(run.presentDue)) leaveAside(owed)
+      if (presented && owed.drawnAside && !Number.isFinite(run.presentDue)) clearOwed(owed)
       else release(rt, owed)
     }
     return submitMain(rt, device, part, height, width, presented, due)
@@ -283,10 +293,7 @@ export function sendImage(
   owed.selection = timing.frameSelection
   owed.width = width
   owed.height = height
-  const { scale } = rt.views.main
-  scale.flight.held = due
-  scale.tally[CADENCE.heldSubmits]++
-  owed.heldAt = timeRead(rt.context.time) ? cpuNow() : Number.NaN
+  rt.views.main.scale.flight.held = due
   timing.frameEncoder = timing.frameSelection = undefined
 }
 
@@ -306,12 +313,9 @@ const mainView = (rt: WebgpuPagesRuntime, work: (rt: WebgpuPagesRuntime) => void
  *  holding its submit is sent now, the image owed ahead of it drawn aside to go on the canvas at its
  *  own slot, never before (`keepAside`) — put on now where the display holds no image of it. */
 function releaseOwed(rt: WebgpuPagesRuntime) {
-  const owed = rt.run.owed!,
-    { part, selection, then } = owed
-  if (!part || rt.run.lost || !keepAside(rt, owed)) return release(rt, owed)
-  owed.part = owed.selection = owed.then = undefined
-  heldFor(rt, owed)
-  sendPart(rt, part, selection, owed, then)
+  const owed = rt.run.owed!
+  if (!owed.part || rt.run.lost || !keepAside(rt, owed)) return release(rt, owed)
+  sendHeld(rt, owed)
 }
 
 /**
@@ -331,27 +335,13 @@ export function releaseHeld(rt: WebgpuPagesRuntime) {
 
 readsAfterHeld(releaseHeld)
 
-/** `presentAtSlot` at a tick left out at `at`, made once (`presentWhileHeld`). */
-const presentLeftOut = (rt: WebgpuPagesRuntime, at: number) =>
-  presentAtSlot(rt, at, true, true, true)
-
-/** A tick the loop reads at `at` while a capture holds its frames (`interactiveFrame.ts`): the main
- *  view's image owed or due at its slot is put on the canvas once due, as at a tick left out
- *  (`presentAtSlot`), judged in the main view's state while the capture draws its own — no image
- *  drawn waits out the capture (`presentFirstWaiting`). */
-export function presentWhileHeld(rt: WebgpuPagesRuntime, at: number) {
-  if (rt.views.active === rt.views.main) presentLeftOut(rt, at)
-  else onView(rt, rt.views.main, presentLeftOut, at)
-}
-
 /** The session goes: a held frame is dropped unsent (`abandonFrameEncoder`), nothing owed. */
 export function dropOwed(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
   if (!owed) return
   const { part, selection } = owed
-  owed.due = owed.heldAt = NaN
-  letAsideGo(owed)
-  owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
+  clearOwed(owed)
+  letAsideGo(rt, owed)
   if (part === undefined) return
   rt.timing.frameEncoder = part
   rt.timing.frameSelection = selection

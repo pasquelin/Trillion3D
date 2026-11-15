@@ -18,7 +18,6 @@ test("the boss's window: a 45 i/s mean beside a 25 ms median is a mix of 2- and 
     cpuMs: timeStat([2.45, 2.45, 2.45], 0.1),
     gpuMs: timeStat([16.0, 17.4, 17.39], 0.1),
     intervalBoundMs: 0.1,
-    cadence: null,
   })
   assert.equal(Math.round(window.rate!), 45, 'the rate is the mean interval inverted')
   assert.equal(window.intervalMs!.p50, 24.56, 'the median, said as such')

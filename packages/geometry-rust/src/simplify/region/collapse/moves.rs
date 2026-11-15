@@ -2,17 +2,18 @@
 //! pairs brought up to date, the pairs around sent back to be weighed again, and the gathered
 //! triangles fixed up, the area each material gained or lost counted when the solve keeps it.
 use super::merge::Scratch;
-use super::{Simplifier, ADJ_TRI, LOCKED, MERGE_MASK, P};
+use super::{Simplifier, ADJ_TRI, MERGE_MASK, P};
 use crate::simplify::region::prepare::MATERIAL_MASK;
 use crate::simplify::region::quadric;
 
 impl Simplifier {
     /// Makes the merge: every vertex of the gathered triangles at `ends` moves to `p` with its
-    /// wedge's attributes, its corners locked if either end was; the lists and pairs follow, the
-    /// pairs around leave the queue to be weighed again, and the gathered triangles are fixed up —
-    /// the area each lost or kept counted to its material (`area_change`) when the solve keeps
-    /// the area — their edges' quadrics computed afresh.
-    pub fn move_to(&mut self, s: &Scratch, (ends, p): ([P; 2], P), lock: bool) {
+    /// wedge's attributes, its corners taking the lock and the hold either end had (`lock`, the
+    /// `LOCKED` and `HELD` flags); the lists and pairs follow, the pairs around leave the queue to
+    /// be weighed again, and the gathered triangles are fixed up — the area each lost or kept
+    /// counted to its material (`area_change`) when the solve keeps the area — their edges'
+    /// quadrics computed afresh.
+    pub fn move_to(&mut self, s: &Scratch, (ends, p): ([P; 2], P), lock: u8) {
         let (m, size) = (self.m, quadric::size(self.m));
         self.begin_move(ends[0]);
         self.begin_move(ends[1]);
@@ -30,9 +31,7 @@ impl Simplifier {
                         let values = &s.wedge_values[w * m..(w + 1) * m];
                         self.verts[at + 3..at + 3 + m].copy_from_slice(values);
                     }
-                    if lock {
-                        self.corner_flags[corner] |= LOCKED;
-                    }
+                    self.corner_flags[corner] |= lock;
                 }
             }
         }
@@ -45,30 +44,7 @@ impl Simplifier {
             }
         }
         self.end_moves();
-        let (mut verts, mut found) = (
-            std::mem::take(&mut self.near_verts),
-            std::mem::take(&mut self.near_pairs),
-        );
-        verts.clear();
-        for &tri in &s.adj_tris {
-            for k in 0..3 {
-                let vert = self.indexes[tri * 3 + k];
-                if !verts.contains(&vert) {
-                    verts.push(vert);
-                }
-            }
-        }
-        for &vert in &verts {
-            found.clear();
-            self.for_pairs_at(self.position(vert), |pair| found.push(pair));
-            for &pair in &found {
-                if self.heap.contains(pair) {
-                    self.heap.remove(pair);
-                    self.reevaluate.push(pair);
-                }
-            }
-        }
-        (self.near_verts, self.near_pairs) = (verts, found);
+        self.send_back_around(&s.adj_tris);
         for &tri in &s.adj_tris {
             if !self.keep_area {
                 self.fix_up_tri(tri);
@@ -87,6 +63,44 @@ impl Simplifier {
         for &tri in &s.adj_tris {
             for k in 0..3 {
                 self.calc_edge_quadric(tri * 3 + k);
+            }
+        }
+    }
+
+    /// Takes off the queue, to be weighed again, every pair at a vertex of the gathered triangles
+    /// `adj_tris` once moved, then the pairs across a held position one of them that goes leaves
+    /// (`across_held`): where two fans meet at it, such a pair has no end among those vertices.
+    fn send_back_around(&mut self, adj_tris: &[usize]) {
+        let (mut verts, mut found) = (
+            std::mem::take(&mut self.near_verts),
+            std::mem::take(&mut self.near_pairs),
+        );
+        verts.clear();
+        for &tri in adj_tris {
+            for k in 0..3 {
+                let vert = self.indexes[tri * 3 + k];
+                if !verts.contains(&vert) {
+                    verts.push(vert);
+                }
+            }
+        }
+        for &vert in &verts {
+            found.clear();
+            self.for_pairs_at(self.position(vert), |pair| found.push(pair));
+            self.send_back(&found);
+        }
+        found.clear();
+        self.across_held(adj_tris, &mut found);
+        self.send_back(&found);
+        (self.near_verts, self.near_pairs) = (verts, found);
+    }
+
+    /// Takes each of `pairs` still queued off the queue, to be weighed again.
+    fn send_back(&mut self, pairs: &[u32]) {
+        for &pair in pairs {
+            if self.heap.contains(pair) {
+                self.heap.remove(pair);
+                self.reevaluate.push(pair);
             }
         }
     }

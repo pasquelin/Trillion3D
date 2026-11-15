@@ -78,6 +78,32 @@ export const sessionReleased = (device: GPUDevice) => releasedHandles.has(device
  *  canvas takes it; `device` itself when it is no handle. */
 export const sharedGpuDevice = (device: GPUDevice) => devices.get(device) ?? device
 
+/** What a plain face of a device carries of it besides its `create*`. */
+const SCOPES = ['pushErrorScope', 'popErrorScope'] as const
+
+/** `device` as a plain object, as a session's handle is one: each `create*` and error scope the
+ *  device's, bound once — but those `own` replaces —, its `limits`, `features`, `lost` and `queue`;
+ *  `sharedGpuDevice` answers `device` for it. What a device's tenure makes its stand-ins through
+ *  (`deviceTenure.ts`). No call allocates. */
+export function deviceFace(
+  device: GPUDevice,
+  own: Partial<Record<(typeof CREATES)[number], (descriptor: never) => unknown>>,
+) {
+  const target = device as unknown as Record<string, (...args: never[]) => unknown>
+  const face: Record<string, unknown> = {
+    limits: device.limits,
+    features: device.features,
+    lost: device.lost,
+    queue: device.queue,
+  }
+  for (const name of CREATES)
+    if (typeof target[name] === 'function') face[name] = own[name] ?? target[name].bind(device)
+  for (const name of SCOPES)
+    if (typeof target[name] === 'function') face[name] = target[name].bind(device)
+  devices.set(face, device)
+  return face as unknown as GPUDevice
+}
+
 /** What a session's hook is told (`hookSession`): it makes the encoders the session asks for, and
  *  hears the buffers the session's queue takes. */
 export type SessionHook = {

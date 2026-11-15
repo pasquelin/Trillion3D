@@ -13,6 +13,7 @@
  * pass however many there are.
  */
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
+import { sortStable } from '../../../../../../math/src/sequence/stableSort.ts'
 import { groupWidth } from '../../../../gpu/dispatch/grid.ts'
 import { VSM_RECORD_MAP_COUNT } from '../constants.ts'
 import { vsmLightMaps, vsmLightMips, type VsmViewLight } from '../mapViews.ts'
@@ -37,31 +38,53 @@ export interface VsmViewPass {
   mips: number
 }
 
-/** The view passes of a frame (`vsmViewPasses`): the passes in order, the maps of all of them, and
- *  the most maps and mip views any one pass holds — what the lists of a pass are sized for, the
- *  lists being reused from one pass to the next. */
+/** The view passes of a frame (`vsmViewPasses`): the passes in order, the first `count` of `list` —
+ *  a list never shortened, its records kept for the frames that take more passes again, so read to
+ *  `count` —, the maps of all of them, and the most maps and mip views any one pass holds — what the
+ *  lists of a pass are sized for, the lists being reused from one pass to the next. */
 export interface VsmViewPasses {
   list: VsmViewPass[]
+  count: number
   maps: number
   mostMaps: number
   mostMips: number
 }
 
-/** The passes' records and the result handed out, rewritten in place by each frame, and the lights
- *  in the order of their ids. */
-const result: VsmViewPasses = { list: [], maps: 0, mostMaps: 0, mostMips: 0 }
+/** The passes' records and the result handed out, rewritten in place by each frame — the records
+ *  counted, never cut, so a frame of fewer passes leaves those past them to the next that takes them
+ *  again —, and the lights in the order of their ids from the first entry, written by index and never
+ *  shortened — a list emptied by `length = 0` gives its store back —, sorted through `sorting`
+ *  (`sortStable`: the built-in sort makes its work arrays at each call); both lists let go of their
+ *  lights at the frame's end (`letGoViewPassLights`). */
+const result: VsmViewPasses = { list: [], count: 0, maps: 0, mostMaps: 0, mostMips: 0 }
 const byId: VsmViewLight[] = frameRecord([])
+const sorting: VsmViewLight[] = frameRecord([])
 const firstIdOrder = (a: VsmViewLight, b: VsmViewLight) => a.firstId! - b.firstId!
 
+/** The lights the frame's passes were taken in, and those the sort left in its scratch, let go at
+ *  the frame's end (`endFrameScratch`): written again by the next frame before any reads them, where
+ *  they kept the lights of the most a frame drew — their cache entries, clipmaps and local setups —,
+ *  lights since removed among them, until a frame drew as many again. Both lists keep their length
+ *  and their store. */
+export function letGoViewPassLights() {
+  for (let k = 0; k < byId.length; k++) byId[k] = undefined as never
+  for (let k = 0; k < sorting.length; k++) sorting[k] = undefined as never
+}
+
 /**
- * The view passes of `lights`, taken in the order of their ids (`allocateLightIds` gives them by class
- * of map, not in the order of the lights): a light joins the open pass, unless the pass holds maps
- * already and the light would take its ids past `limit` (`vsmViewsPerPass`) — then it opens the next.
+ * The view passes of the first `count` of `lights` (every one by default), taken in the order of
+ * their ids (`allocateLightIds` gives them by class of map, not in the order of the lights): a light
+ * joins the open pass, unless the pass holds maps already and the light would take its ids past
+ * `limit` (`vsmViewsPerPass`) — then it opens the next.
  * Every light lies in exactly one pass, a pass is a run of consecutive ids (from the first light's
  * `firstId`, else from where the one before ended), and the maps of a pass are that run. The result
- * is rewritten in place by the next call.
+ * is rewritten in place by the next call, its passes the first `count` of its list.
  */
-export function vsmViewPasses(lights: readonly VsmViewLight[], limit: number): VsmViewPasses {
+export function vsmViewPasses(
+  lights: readonly VsmViewLight[],
+  limit: number,
+  count = lights.length,
+): VsmViewPasses {
   const { list } = result
   let used = 0,
     end = 0,
@@ -69,14 +92,15 @@ export function vsmViewPasses(lights: readonly VsmViewLight[], limit: number): V
   result.maps = result.mostMaps = result.mostMips = 0
   // Lights set up have their ids; the lights of the bound, before any map is set up, have none and
   // follow one another.
-  byId.length = 0
   let ordered = true
-  for (const light of lights) {
-    byId.push(light)
+  for (let k = 0; k < count; k++) {
+    const light = lights[k]!
+    byId[k] = light
     ordered &&= light.firstId !== undefined
   }
-  if (ordered) byId.sort(firstIdOrder)
-  for (const light of byId) {
+  if (ordered) sortStable(byId, count, firstIdOrder, sorting)
+  for (let k = 0; k < count; k++) {
+    const light = byId[k]!
     const maps = vsmLightMaps(light),
       first = light.firstId ?? end
     if (!pass || (pass.maps > 0 && first + maps - pass.first > limit)) {
@@ -91,6 +115,6 @@ export function vsmViewPasses(lights: readonly VsmViewLight[], limit: number): V
     result.mostMaps = Math.max(result.mostMaps, pass.maps)
     result.mostMips = Math.max(result.mostMips, pass.mips)
   }
-  list.length = used
+  result.count = used
   return result
 }

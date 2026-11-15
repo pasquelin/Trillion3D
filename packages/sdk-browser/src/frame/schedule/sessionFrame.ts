@@ -1,5 +1,5 @@
 import type { Engine } from '../../session/engine/types.ts'
-import { createDrawFrame } from './draw.ts'
+import { createDrawFrame, createPageAsks } from './draw.ts'
 import type { createSessionState, SessionState } from './sessionState.ts'
 import { createExplorerMetrics } from '../../diagnostic/world/metrics.ts'
 import type { PreparedExplorer } from '../../session/prepare.ts'
@@ -75,7 +75,8 @@ function cellFrame(
   })
 }
 
-/** The session's frame: its metrics, its page streaming, the cells it places and its draw. */
+/** The session's frame: its metrics, its page streaming, the cells it places and its draw, or the
+ *  frame it lives without its image (`live`). */
 export function createSessionFrame(session: ExplorerSession, inputs: Inputs) {
   const { options, metadata } = session
   const { prepared, host, engine } = inputs
@@ -101,8 +102,10 @@ export function createSessionFrame(session: ExplorerSession, inputs: Inputs) {
     state,
     budget: frameBudget,
   })
+  // The pages the engine lacks, asked by a frame drawn after its image and by one lived without it.
+  const askPages = createPageAsks({ streamer, streaming, engine })
   const drawFrame = createDrawFrame({
-    ...{ camera, streamer, streaming, engine, hostBytes },
+    ...{ camera, streamer, engine, askPages, hostBytes },
     drawViews: options.drawViews,
   })
   const followCells = cellFrame(prepared, options, engine, state)
@@ -110,7 +113,7 @@ export function createSessionFrame(session: ExplorerSession, inputs: Inputs) {
   // holds them, and lets go of each once it leaves (#1286).
   followCells.follow(inputs.partitions)
   const partitionsJoin = partitionJoins(session, prepared, followCells)
-  const render = createExplorerRender(session, {
+  const { render, live } = createExplorerRender(session, {
     check,
     followCells,
     guides: options.guides,
@@ -121,11 +124,12 @@ export function createSessionFrame(session: ExplorerSession, inputs: Inputs) {
     streaming,
     frameBudget,
     drawFrame,
+    askPages,
     fillMetrics,
     metricsScratch,
     profiler,
     pageIdByUrl,
     streamer,
   })
-  return { render, profiler, streaming, followCells, partitionsJoin }
+  return { render, live, profiler, streaming, followCells, partitionsJoin }
 }

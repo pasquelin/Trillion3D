@@ -2,30 +2,19 @@
 import type { TestContext } from 'node:test'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { StatsSource } from '../collect.ts'
-import { imageShown, imageWaits } from '../../../frame/loop/imageShown.ts'
-
-/** A stand-in canvas: the image its texture of the task under way holds (`texture`), `null` where
- *  the task took none — a read then gives a blank picture, as the browser's does. */
-type Held = { texture?: number | null }
 
 /** The page's picture makers, stood in for (Node has neither): each bitmap asked handed to
- *  `asked` with its options (it may refuse it); each PNG, in words, what the canvas's texture held
- *  as its bitmap was asked (`canvas <image>`, `canvas blank`). */
+ *  `asked` with its options (it may refuse it), each PNG four bytes. */
 export function pictureStandIns(t: TestContext, asked: (options: unknown) => unknown = () => {}) {
   const page = globalThis as { createImageBitmap?: unknown; OffscreenCanvas?: unknown }
   const saved = { createImageBitmap: page.createImageBitmap, OffscreenCanvas: page.OffscreenCanvas }
-  page.createImageBitmap = async (canvas: Held, options: unknown) => {
-    // Read at the call, as the browser copies the canvas: what the task's texture holds now.
-    const held = canvas.texture ?? 'blank'
+  page.createImageBitmap = async (_: unknown, options: unknown) => {
     await asked(options)
-    return { held, close() {} }
+    return { close() {} }
   }
   page.OffscreenCanvas = class {
-    held: unknown = 'blank'
-    getContext = () => ({
-      transferFromImageBitmap: (bitmap: { held: unknown }) => void (this.held = bitmap.held),
-    })
-    convertToBlob = async () => new Blob([`canvas ${this.held}`])
+    getContext = () => ({ transferFromImageBitmap() {} })
+    convertToBlob = async () => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])])
   }
   t.after(() => Object.assign(page, saved))
 }
@@ -35,11 +24,7 @@ export type WithViews = { views: { gpuFrameMs: number }[] }
 
 /** A world of a `width` × `height` canvas whose frames the test draws (`draw`), each image `image`
  *  at `atMs`, drawn, its one view timed `image` ms — its metrics and its views' written in place, as
- *  the world writes them; with `timed`, its time reader reads every image drawn so far. Its canvas
- *  holds, in the task under way, what the loop put there in it (`Held`): each display tick a new
- *  task (`nextTask`), none taken yet; an image drawn goes there with its frame, or, held for its
- *  `slot`, at the tick the test puts it there (`present`), told as the loop tells it
- *  (`imageShown.ts`). */
+ *  the world writes them; with `timed`, its time reader reads every image drawn so far. */
 export function drawnWorld({ width = 1920, height = 1080, timed = true } = {}) {
   const hooks = new Set<(frame: { metrics: FrameMetrics }) => void>()
   const rows: { image: number; frame: number; verdict: string; atMs: number }[] = []
@@ -51,7 +36,7 @@ export function drawnWorld({ width = 1920, height = 1080, timed = true } = {}) {
     close() {},
   }
   const world = {
-    canvas: { width, height, texture: null } as { width: number; height: number } & Held,
+    canvas: { width, height },
     onFrame(hook: (frame: { metrics: FrameMetrics }) => void) {
       hooks.add(hook)
       return () => void hooks.delete(hook)
@@ -59,55 +44,33 @@ export function drawnWorld({ width = 1920, height = 1080, timed = true } = {}) {
     invalidate() {},
     ...(timed && { diagnostic: { time: { open: async () => reader } } as Record<string, unknown> }),
   }
-  const { canvas } = world
-  const draw = (image: number, atMs: number, slot = false) => {
+  const draw = (image: number, atMs: number) => {
     views[0].gpuFrameMs = image
     Object.assign(metrics, { image, imageAtMs: atMs, frame: image, frameVerdict: 'drawn', views })
     rows.push({ image, frame: image, verdict: 'drawn', atMs })
-    if (slot) imageWaits(canvas, image)
-    else canvas.texture = image
     for (const hook of [...hooks]) hook({ metrics })
   }
-  const present = (image: number) => {
-    canvas.texture = image
-    imageShown(canvas, image)
-  }
-  const nextTask = () => void (canvas.texture = null)
-  return { world: world as unknown as StatsSource, draw, present, nextTask, canvas, reader, hooks }
+  return { world: world as unknown as StatsSource, draw, canvas: world.canvas, reader, hooks }
 }
 
 /** The page's canvas, its stream and the encoder of a record's video, stood in for with its picture
  *  makers (`pictureStandIns`): what the video was given (`frames` asked, each image `drawn` and its
- *  `stamps`, what the view's canvas held as each was copied, `shown`: `Held`, the `type` asked).
- *  The encoder encodes `encodes` (VP8 WebM by default), and fails at its start with `fails`; `copy`
- *  stands in for drawing the view into a frame. */
+ *  `stamps`, the `type` asked). The encoder encodes `encodes` (VP8 WebM by default), and fails at
+ *  its start with `fails`; `copy` stands in for drawing the view into a frame. */
 export function videoStandIns(
   t: TestContext,
   { encodes = 'video/webm;codecs=vp8', fails = false, copy = (..._: unknown[]) => {} } = {},
 ) {
   pictureStandIns(t)
-  const video = {
-    frames: 0,
-    drawn: [] as unknown[],
-    shown: [] as (number | 'blank')[],
-    stamps: [] as string[],
-    type: '',
-  }
+  const video = { frames: 0, drawn: [] as unknown[], stamps: [] as string[], type: '' }
   const page = globalThis as Record<string, unknown>
   const saved = (['document', 'MediaRecorder'] as const).map((name) => [name, page[name]] as const)
-  const copied = (view: Held, at: unknown[]) => {
-    video.shown.push(view.texture ?? 'blank')
-    video.drawn.push(at)
-  }
   page.document = {
     createElement: () => {
       const element = {
         getContext: () => ({
           canvas: element,
-          drawImage: (...args: unknown[]) => (
-            copy(...args),
-            copied(args[0] as Held, args.slice(1))
-          ),
+          drawImage: (...args: unknown[]) => (copy(...args), video.drawn.push(args.slice(1))),
           fillRect() {},
           fillText: (text: string) => void video.stamps.push(text),
           measureText: (text: string) => ({ width: text.length * 8 }),

@@ -6,7 +6,7 @@
 // view the page stops asking leaves the pool's band at a plan past its rhythm (`followParked`, read by `planMaps`): a feedback of
 // it moves the bias no more; drawn again and held at rest, it is asked still and keeps its band. With the one pass, a translucent
 // object casting its shadow under a shadowed lamp: the frame names the capsules' layers' variant (`VsmFrameScratch.variant`) and the
-// projection binds those layers (`fillTarget`).
+// projection binds those layers (`fillTarget`), let go at the frame's end (`endFrameScratch`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { addSide, openGrid, tick, type Grid } from '../../../../frame/restGrid.fixture.ts'
@@ -109,10 +109,22 @@ test('the one pass under a shadowed lamp, a translucent object casting its shado
   // one pass projects the sun alone.
   const grid = await openGrid(scene, { lights: [SUN, FRONT_LAMP], settings: LAMP_SHADOWS })
   try {
+    // What the projection's target named at each image, read as the lighting is bound, after the projection: the frame's end
+    // lets the target go. An image whose projection stood names none: its masks are the last projection's.
+    const deferred = grid.rt.gpu.deferred!
+    const bind = deferred.bind
+    const targets: { suns: unknown; capsule: unknown }[] = []
+    t.mock.method(deferred, 'bind', (...args: Parameters<typeof bind>) => {
+      const target = grid.rt.lights.vsm?.frameScratch?.target
+      targets.push({ suns: target?.suns, capsule: target?.capsule })
+      return bind(...args)
+    })
     await observe(grid, () => {})
     const scratch = grid.rt.lights.vsm?.frameScratch
     assert.equal(scratch?.variant.capsule, true, 'the variant over the capsules’ layers')
-    assert.ok(scratch?.target.capsule, 'the projection binds the layers its shadow is laid into')
+    const projected = targets.filter((target) => target.suns)
+    assert.ok(projected.at(-1)?.capsule, 'the projection binds the layers its shadow is laid into')
+    assert.equal(scratch?.target.capsule, undefined, 'let go at the frame’s end')
   } finally {
     await grid.engine.dispose()
   }

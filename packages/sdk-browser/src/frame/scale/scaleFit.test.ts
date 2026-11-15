@@ -2,10 +2,7 @@
 // faster display, an unseen reserve, a silent-timer path, rest that only lowers, a still image at
 // the budget's scale) and still ran 85-93 fps at 120 Hz: a GPU time within its refresh is not a
 // frame within it. One controller now learns the GPU cost that meets the refresh from the
-// presented intervals and fits the scale to it by the area ratio (`createScaleControl`). Its budget
-// is slower than the refresh only where the floor cannot hold the refresh: the best whole divisor of
-// it the floor holds, 30 a second at least (`scaleAim.ts`), never a cadence the presented intervals
-// read.
+// presented intervals and fits the scale to it by the area ratio (`createScaleControl`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fitting, HZ120, refreshControl, simulate } from './scaleFit.fixture.ts'
@@ -37,19 +34,18 @@ for (const g of [6, 8, 10, 14]) {
   })
 }
 
-// At the floor, 15 and 18 ms in turn showed two refreshes, then three, the scale held at the floor:
-// the refresh out of the floor's reach, the controller aims at three and the image takes their room.
-test('a 2/3 refresh mix at the floor: the clock reads the refresh, the aim takes three refreshes and the scale rises to hold them', () => {
+test('a 2/3 refresh mix at the floor: the clock reads the refresh, the scale stays at the floor', () => {
   const control = refreshControl('auto'),
-    // At the floor, 15 and 18 ms in turn.
+    // At the floor, 15 and 18 ms in turn: two refreshes, then three.
     { shown, scales } = simulate(control, RUN, { gpu: (s, f) => (f % 2 ? 60 : 72) * s * s })
   assert.ok(Math.abs(control.refreshMs! - HZ120) < 1e-6, `${control.refreshMs}`)
-  assert.ok(Math.abs(control.budgetMs! - 3 * HZ120) < 1e-9, `${control.budgetMs}`)
-  assert.deepEqual(new Set(tail(shown, 120)), new Set([3]), 'every image within three refreshes')
-  const last = tail(scales, 240),
-    s = last[0]
-  assert.equal(new Set(last).size, 1, 'held')
-  assert.ok(s > 0.5 && 72 * s * s <= 3 * HZ120, `${s}: over the floor, the costlier within three`)
+  assert.deepEqual(new Set(tail(shown, 120)), new Set([2, 3]))
+  const floor = scales.indexOf(0.5)
+  assert.ok(floor >= 0, 'the floor is reached')
+  assert.ok(
+    scales.slice(floor).every((s) => s === 0.5),
+    'and never left: no slower budget raises it',
+  )
 })
 
 /** A controller converged on a 10 ms page at 120 Hz, and the clock it ran on. */

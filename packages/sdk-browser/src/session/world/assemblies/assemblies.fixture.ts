@@ -46,9 +46,16 @@ export const fakeBatch = (
     rows: {},
   }) as unknown as Batch
 
-/** A placement that casts, standing at `x` along the first axis, with `fields` over it. */
+/** A geometry of one point at its origin: a placement's box is where it stands. */
+const POINT = { boundingBox: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } }
+
+/** A placement that casts, standing at `x` along the first axis, its geometry a point, with
+ *  `fields` over it: its world composed — affine, its turn and scale none —, never moved by a
+ *  pose. */
 export const fakeMesh = (x = 0, fields: Record<string, unknown> = {}) => {
   const elements = new Array(16).fill(0)
   elements[12] = x
-  return { castShadow: true, _alive: true, matrixWorld: { elements }, ...fields } as unknown as Mesh
+  elements[15] = 1
+  const world = { matrixWorld: { elements }, updateWorldMatrix() {} }
+  return { castShadow: true, _alive: true, geometry: POINT, ...world, ...fields } as unknown as Mesh
 }

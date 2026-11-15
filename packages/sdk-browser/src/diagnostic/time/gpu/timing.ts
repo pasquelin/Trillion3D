@@ -11,7 +11,6 @@ import {
   type TimingState,
 } from './timingState.ts'
 import { NEVER } from './cadence.ts'
-import { cpuNow } from '../stopwatch.ts'
 
 /** What the timer counted since the device opened (`GpuTimerStats`). */
 function timingStats(state: TimingState) {
@@ -50,13 +49,9 @@ export function createGpuTiming(device: GPUDevice, options: TimingOptions) {
     submitted(encoder: GPUCommandEncoder, metadata: Record<string, unknown>) {
       closeTimedImage(state, encoder, metadata)
     },
-    /** The queue took `encoder`, a part of the active image: the image has reached the queue —
-     *  at its first, now on the CPU clock (`TimedRead.submittedAt`). */
+    /** The queue took `encoder`, a part of the active image: the image has reached the queue. */
     markSubmitted(encoder: GPUCommandEncoder) {
-      const image = state.active
-      if (!image?.parts.has(encoder)) return
-      if (!image.taken) image.tag.submittedAt = cpuNow()
-      image.taken = true
+      if (state.active?.parts.has(encoder)) state.active.taken = true
     },
     /** Whether a part of the active image reached the queue. */
     hasSubmittedPart: () => !!state.active?.taken,

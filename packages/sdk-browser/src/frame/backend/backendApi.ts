@@ -58,9 +58,9 @@ import { setViewOriginCast } from '../../lighting/shadows/vsm/frame/vsmViewOrigi
 import type { GpuDeviceClaim } from '../../gpu/core/deviceOwners.ts'
 import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
 import {
-  beginsAfterUpdate,
-  drawsAfterUpdate,
+  drawsApartWebgpuFrame,
   holdsWebgpuFrame,
+  liveWebgpuFrame,
   pendingWebgpuFrame,
   skipsWebgpuFrame,
 } from '../loop/interactiveFrame.ts'
@@ -189,13 +189,15 @@ export async function prepareSession(
 }
 
 /** Inert and read as lost at once; torn down once, after the preparation stopped, then swept
- *  (`sweepSession`). A preparation that failed tears nothing down, but the session's forced draws
- *  stop following its world (`WebgpuTimingState.forced`), which outlives it. */
+ *  (`sweepSession`) and its device's tenure let go (`GpuDeviceClaim.release`): a stand-in the
+ *  preparation still asks after the close is made in the tenure the session holds, which its end
+ *  destroys. A preparation that failed tears nothing down, but the session's forced draws stop
+ *  following its world (`WebgpuTimingState.forced`), which outlives it. */
 export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
   const { setup } = rt
   rt.closer.abort(ABANDONED)
   gpuDeviceLedgerOf(session.claim?.device)?.releaseAdmission()
-  session.claim?.release()
+  session.claim?.close()
   markWebgpuLost(rt)
   // A frame holding its submit for its slot is dropped unsent: its encoder holds nothing past it.
   dropOwed(rt)
@@ -209,7 +211,13 @@ export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
           },
         )
       : disposeWebgpuPages(rt)
-  ).finally(() => sweepSession(session)))
+  ).finally(() => {
+    try {
+      sweepSession(session)
+    } finally {
+      session.claim?.release()
+    }
+  }))
 }
 
 /** A view of the engine for the host: its render, resize, scale and temporal settings, and release. */
@@ -243,9 +251,9 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     restartSequences: () => restartImageSequences(rt),
     pendingFrame: () => pendingWebgpuFrame(rt),
     holdsFrame: () => holdsWebgpuFrame(rt),
+    foreseeImage: () => liveWebgpuFrame(rt),
     skipsFrame: () => skipsWebgpuFrame(rt),
-    drawsAfterUpdate: () => drawsAfterUpdate(rt),
-    beginsAfterUpdate: () => beginsAfterUpdate(rt),
+    drawsApart: () => drawsApartWebgpuFrame(rt),
     initialLoad: () => run.initialLoad,
     streamingBlocks: (blocked) => void (run.streamingBlocks = blocked),
     flush: (options?: { image?: boolean }) => flushWebgpuPages(rt, options),
@@ -314,8 +322,8 @@ export function backendTiming(rt: WebgpuPagesRuntime) {
     cpuStep(step, ms) {
       hostCpuStep(rt, step, ms)
     },
-    frameCpuMs(ms, leadMs) {
-      rt.views.main.scale.noteCpu(leadMs)
+    frameCpuMs(ms) {
+      rt.views.main.scale.noteCpu(ms)
       rt.timing.logFrame?.(ms, rt.views.main.scale.frameIntervalMs)
       fileFrameTimeOf(rt, ms)
     },

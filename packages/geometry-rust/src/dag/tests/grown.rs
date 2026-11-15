@@ -7,7 +7,8 @@ use super::*;
 fn a_solve_that_placed_nothing_copies_no_array() {
     let (positions, indices) = grid(2);
     let attributes = DagAttributes { carried: &[] };
-    let mut welds = crate::dag::welds::Welds::of(&positions, attributes, &indices);
+    let mut welds =
+        crate::dag::welds::Welds::of(&positions, attributes, &indices, Default::default());
     let placed = crate::dag::grown::Placed {
         positions: Vec::new(),
         carried: Vec::new(),

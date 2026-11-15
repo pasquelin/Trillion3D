@@ -3,11 +3,14 @@
 // return exactly what `find` returns, including on duplicate keys (the first wins),
 // a missing association, and a NaN key (`===` never finds NaN, neither does `find`). The oracle is
 // that `find`, applied here because `../geometry/selection/collect.ts` and
-// `drive/scene.ts` do not export it separately.
+// `drive/scene.ts` do not export it separately. A primitive that leaves the array
+// (`leaveManifest`) leaves the finder and the object index made over it (`manifestPageIndex.ts`,
+// `indexManifestObjects`): `find` over what stays, and an object a number no other holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { primitiveFinder } from './primitiveLookup.ts'
-import type { Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
+import { leaveManifest, primitiveFinder } from './primitiveLookup.ts'
+import { indexManifestObjects } from './manifestPageIndex.ts'
+import type { ClusterManifest, Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
 
 const prim = (mesh: number, primitive: number, tag: string) =>
   ({ mesh, primitive, tag }) as unknown as Primitive
@@ -90,4 +93,40 @@ test('one finder per primitives array: every caller shares it, a primitive pushe
   const later = prim(7, 0, 'later')
   primitives.push(later)
   assert.equal(finder({ meshes: 7 }), later)
+})
+
+test('a primitive that leaves the array is found no more: the next of its key in its stead, and those pushed after', () => {
+  const premiere = prim(3, 1, 'premiere'),
+    other = prim(4, 0, 'other')
+  const primitives = [premiere, other, prim(3, 1, 'seconde')]
+  const finder = primitiveFinder(primitives)
+  assert.equal(finder({ meshes: 3, primitives: 1 }), premiere)
+  assert.ok(leaveManifest(primitives, premiere))
+  assert.equal(primitives.length, 2)
+  sameResult(primitives, { meshes: 3, primitives: 1 })
+  assert.ok(leaveManifest(primitives, other))
+  sameResult(primitives, { meshes: 4 })
+  const later = prim(5, 0, 'later')
+  primitives.push(later)
+  assert.equal(finder({ meshes: 5 }), later, 'one pushed after a leave, found')
+  assert.equal(
+    leaveManifest(primitives, other),
+    false,
+    'one the array does not hold leaves nothing',
+  )
+})
+
+test('a primitive that leaves the manifest belongs to no object any more; one joined after takes a number of its own', () => {
+  const paged = (mesh: number, url: string) =>
+    ({ mesh, primitive: 0, pages: [{ url }] }) as unknown as Primitive
+  const first = paged(0, 'a'),
+    second = paged(1, 'b')
+  const metadata = { primitives: [first, second] } as unknown as ClusterManifest
+  const objectOf = indexManifestObjects(metadata)
+  assert.deepEqual([objectOf('a'), objectOf('b')], [0, 1], 'each its place in the manifest')
+  leaveManifest(metadata.primitives, first)
+  assert.equal(objectOf('a'), undefined, 'its pages belong to none')
+  assert.equal(objectOf('b'), 1, 'the other keeps its number')
+  metadata.primitives.push(paged(2, 'c'))
+  assert.equal(objectOf('c'), 2, 'one joined after, a number no other holds')
 })

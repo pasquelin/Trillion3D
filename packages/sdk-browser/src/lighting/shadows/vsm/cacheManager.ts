@@ -43,11 +43,30 @@ type AskedView = {
  *  rhythm, one image at least a gap. */
 const askedSlack = (view: AskedView) => 2 * Math.max(1, view.every ?? 1)
 
+/** No light removed: what the cache's walk of its maps reads between two removals (`dropRemovedLights`), naming no caller's test. */
+const NONE_REMOVED = (_lightId: string) => false
+
+/** A key of a light's entries (`vsmCacheKey`), by its view and shadow type. */
+type VsmKeyRow = {
+  readonly view: string | undefined
+  readonly typeTag: VsmShadowType
+  readonly key: string
+}
+
 /** The array-level cache manager (CPU part). */
 export class VsmCacheManager {
   readonly cacheEnabled: boolean
   poolPages: number
-  readonly entries = new Map<string, VsmLightCache>()
+  /** The entries by their key (`vsmCacheKey`), written here alone. */
+  private readonly byKey = new Map<string, VsmLightCache>()
+  readonly entries: ReadonlyMap<string, VsmLightCache> = this.byKey
+  /** The entries in the map's order — the order their keys were first set, an entry made again for its key in its place —, walked by
+   *  index at each frame: a walk of the map makes its iterator. */
+  private readonly list: VsmLightCache[] = []
+  readonly entryList: readonly VsmLightCache[] = this.list
+  /** Each light's keys by view and shadow type, worked once (`keyOf`): a key made at each frame's ask is a new string. Gone with the
+   *  light (`dropRemovedLights`), a view's with the view (`dropView`). */
+  private readonly keys = new Map<string, VsmKeyRow[]>()
   /** The view's shadow settings the cache reads (the ages, the dynamic resolution's limits), set each frame. */
   shadows: ShadowValues = VSM_DEFAULT_SHADOWS
   /** The scene frame each light last moved at and the pose it was last asked at, by its id
@@ -74,8 +93,15 @@ export class VsmCacheManager {
   /** The views drawn, in the order they were first set up, each with whether the cache holds what
    *  the frame it last kept drew (`restart` holds the rule). Views drawn in turn (`world.addView`)
    *  each keep their suns' clipmaps, centred on their own eyes, and share the local lights' maps and
-   *  the pool: another view's frame holds none of a view's own clipmaps. */
+   *  the pool: another view's frame holds none of a view's own clipmaps. Their names in that order,
+   *  walked by index (`viewOrder`). */
   private readonly views = new Map<string, boolean>()
+  private readonly viewOrder: string[] = []
+  /** The previous frame's record (`prevFrame`), written again by each frame that keeps one. */
+  private readonly kept = { mapCount: 0, sunBase: 0 }
+  /** What a walk of a map reads (`dropRemovedLights`, `fallAim`): the walk is a method handed the cache, no closure. */
+  private removing: (lightId: string) => boolean = NONE_REMOVED
+  private aim = 0
   /** The view of the frame being set up (`beginFrame`), which its end keeps (`keepFrameForNext`);
    *  none before the first, nor once a restart dropped what that frame drew (`restart`). */
   private frameView: string | undefined
@@ -105,9 +131,17 @@ export class VsmCacheManager {
   beginFrame(frameStamp: number, view = '') {
     this.frameStamp = frameStamp
     this.frameView = view
-    if (!this.views.has(view)) this.views.set(view, false)
+    this.noteView(view, false)
     if (!this.asked.has(view)) this.asked.set(view, vsmViewAsks())
-    for (const entry of this.entries.values()) entry.seenThisFrame = false
+    const list = this.list
+    for (let i = 0; i < list.length; i++) list[i].seenThisFrame = false
+  }
+
+  /** `view` noted kept or not, in the views' order where it is new. */
+  private noteView(view: string, kept: boolean) {
+    if (!this.views.has(view)) this.viewOrder.push(view)
+    else if (!kept) return
+    this.views.set(view, kept)
   }
 
   /** The place of `view` among the views drawn, in the order they were first set up (`beginFrame`),
@@ -115,12 +149,8 @@ export class VsmCacheManager {
    *  reads is `VSM_VIEW_SLOTS`. */
   viewSlotOf(view: string | undefined) {
     if (view === undefined) return 0
-    let slot = 0
-    for (const seen of this.views.keys()) {
-      if (seen === view) return Math.min(slot, VSM_VIEW_SLOTS - 1)
-      slot++
-    }
-    return 0
+    const slot = this.viewOrder.indexOf(view)
+    return slot < 0 ? 0 : Math.min(slot, VSM_VIEW_SLOTS - 1)
   }
 
   /** The views drawn, at most `VSM_VIEW_SLOTS`. */
@@ -135,17 +165,36 @@ export class VsmCacheManager {
    *  frame fills, the view kept again by its end (`restart`'s rule). A first-person clipmap made anew
    *  fills nothing: it keeps no page, drawn whole on every frame (`vsmFirstPersonClipmapConfig`). */
   lightEntryFor(lightId: string, mapCount: number, view?: string, typeTag: VsmShadowType = 0) {
-    const key = vsmCacheKey(lightId, view, typeTag)
-    let entry = this.entries.get(key)
-    // Level count changed: dropped and recreated.
-    if (entry && entry.mapCaches.length !== mapCount) entry = undefined
+    const key = this.keyOf(lightId, view, typeTag)
+    const held = this.byKey.get(key)
+    // Level count changed: dropped and recreated, in its place.
+    let entry = held && held.mapCaches.length === mapCount ? held : undefined
     if (!entry) {
-      this.entries.set(key, (entry = new VsmLightCache(lightId, mapCount, view, typeTag)))
+      this.byKey.set(key, (entry = new VsmLightCache(lightId, mapCount, view, typeTag)))
+      if (held) this.list[this.list.indexOf(held)] = entry
+      else this.list.push(entry)
       if (view !== undefined && typeTag === 0 && this.views.has(view)) this.views.set(view, false)
     }
     entry.seenThisFrame = true
     entry.lastSeenFrame = this.frameStamp
     return entry
+  }
+
+  /** The key of `lightId`'s entry of `view` and `typeTag` (`vsmCacheKey`), worked at its first ask. */
+  private keyOf(lightId: string, view: string | undefined, typeTag: VsmShadowType) {
+    let rows = this.keys.get(lightId)
+    if (!rows) this.keys.set(lightId, (rows = []))
+    for (let i = 0; i < rows.length; i++)
+      if (rows[i].view === view && rows[i].typeTag === typeTag) return rows[i].key
+    const key = vsmCacheKey(lightId, view, typeTag)
+    rows.push({ view, typeTag, key })
+    return key
+  }
+
+  /** `entry` gone from the map, by the key it holds (`VsmLightCache.key`, the one it was set under); its walk drops it from the list,
+   *  the others kept in their order. */
+  private dropEntry(entry: VsmLightCache) {
+    this.byKey.delete(entry.key)
   }
 
   /** The views of `views` that ask the pool nothing for now: parked (`WebgpuView.parked`: a planar
@@ -158,16 +207,25 @@ export class VsmCacheManager {
    *  made anew at their next plan (`beginFrame`), and a feedback of theirs landing meanwhile moves
    *  nothing. Read at each plan; their entries stay, kept as any view's. */
   followParked(views: readonly AskedView[], mainImages: number) {
-    for (const view of views)
+    for (let i = 0; i < views.length; i++) {
+      const view = views[i]
       if (view.parked || mainImages - (view.drawnBeside ?? mainImages) > askedSlack(view))
         this.asked.delete(view.id)
+    }
   }
 
   /** `view` is no longer drawn: its entries go, their pages freed as any unreferenced map's, and
    *  what the pool's feedback said of its asks, a feedback of it landing later moving nothing. */
   dropView(view: string) {
-    for (const [key, entry] of this.entries) if (entry.view === view) this.entries.delete(key)
-    this.views.delete(view)
+    const list = this.list
+    let kept = 0
+    for (let i = 0; i < list.length; i++)
+      if (list[i].view === view) this.dropEntry(list[i])
+      else list[kept++] = list[i]
+    list.length = kept
+    for (const rows of this.keys.values())
+      for (let i = rows.length - 1; i >= 0; i--) if (rows[i].view === view) rows.splice(i, 1)
+    if (this.views.delete(view)) this.viewOrder.splice(this.viewOrder.indexOf(view), 1)
     this.asked.delete(view)
     this.turnsGiven.delete(view)
     this.world.dropView(view)
@@ -185,26 +243,35 @@ export class VsmCacheManager {
   /** Claims ids for the entries no light referenced this frame, which keep their pages until they age
    *  out (`shadowCacheMaxLightAgeSinceLastRequest` frames since a light last asked them). */
   claimUnseenLights(ids: VsmMapIds) {
-    for (const entry of this.entries.values())
+    const list = this.list
+    for (let i = 0; i < list.length; i++) {
+      const entry = list[i]
       if (
         !entry.seenThisFrame &&
         ((this.frameStamp - entry.lastSeenFrame) | 0) <=
           this.shadows.shadowCacheMaxLightAgeSinceLastRequest
       )
         ids.claim(entry, 'unreferenced')
+    }
   }
 
   /** The frame's plan is kept: the entries that claimed no id aged out and go, every other moves to the
    *  id it claimed (`VsmMapIds.claim`), an entry no light referenced as the inactive map it is, and each
    *  map that had an id leaves its next-map data under it. */
   commitIds(ids: VsmMapIds) {
-    for (const [key, entry] of this.entries) if (!ids.holds(entry)) this.entries.delete(key)
+    const list = this.list
+    let kept = 0
+    for (let i = 0; i < list.length; i++)
+      if (ids.holds(list[i])) list[kept++] = list[i]
+      else this.dropEntry(list[i])
+    if (list.length !== kept) list.length = kept
     for (let i = 0; i < ids.claimCount; i++) {
       const { id, unreferenced } = ids.claims[i],
         entry = ids.claims[i].entry!
       entry.moveToMapId(id)
       if (unreferenced)
-        for (const map of entry.mapCaches) {
+        for (let index = 0; index < entry.mapCaches.length; index++) {
+          const map = entry.mapCaches[index]
           map.update(entry)
           map.projectionData.flags = (map.projectionData.flags | VSM_MAP_UNSEEN) >>> 0
         }
@@ -224,8 +291,9 @@ export class VsmCacheManager {
    *  (`restart`). A local light's setup keeps nothing of the kind, its changes (`updateLocal`)
    *  invalidate for good. */
   dropFrame() {
-    for (const entry of this.entries.values())
-      if (entry.seenThisFrame && entry.clipmap) entry.invalidate()
+    const list = this.list
+    for (let i = 0; i < list.length; i++)
+      if (list[i].seenThisFrame && list[i].clipmap) list[i].invalidate()
     if (this.frameView !== undefined) this.restart(this.frameView)
   }
 
@@ -237,10 +305,13 @@ export class VsmCacheManager {
    */
   keepFrameForNext(frame: { mapCount: number; sunBase: number } | null, drew = true) {
     if (!frame) return
-    this.prevFrame = this.cacheEnabled ? { ...frame } : null
+    const kept = this.kept
+    kept.mapCount = frame.mapCount
+    kept.sunBase = frame.sunBase
+    this.prevFrame = this.cacheEnabled ? kept : null
     const view = this.frameView
     if (view === undefined) return
-    if (drew) this.views.set(view, true)
+    if (drew) this.noteView(view, true)
     else this.restart(view)
   }
 
@@ -249,7 +320,8 @@ export class VsmCacheManager {
    *  ids stand. */
   invalidate() {
     this.prevFrame = null
-    for (const entry of this.entries.values()) entry.invalidate()
+    const list = this.list
+    for (let i = 0; i < list.length; i++) list[i].invalidate()
     this.restart()
   }
 
@@ -267,17 +339,33 @@ export class VsmCacheManager {
    * turn in the schedule — are no view's fill, as a sun that turns is not.
    */
   private restart(view?: string) {
-    for (const seen of this.views.keys())
-      if (view === undefined || seen === view) this.views.set(seen, false)
+    const order = this.viewOrder
+    for (let i = 0; i < order.length; i++)
+      if (view === undefined || order[i] === view) this.views.set(order[i], false)
     if (view === undefined || view === this.frameView) this.frameView = undefined
   }
 
   /** Processes the removed lights: entries of removed lights go (their ids may be reused), and
    *  the frame they moved at and the pose they were at. */
   dropRemovedLights(isRemoved: (lightId: string) => boolean) {
-    for (const [key, entry] of this.entries) if (isRemoved(entry.lightId)) this.entries.delete(key)
-    for (const lightId of this.lightMoves.keys())
-      if (isRemoved(lightId)) this.lightMoves.delete(lightId)
+    const list = this.list
+    let kept = 0
+    for (let i = 0; i < list.length; i++)
+      if (isRemoved(list[i].lightId)) this.dropEntry(list[i])
+      else list[kept++] = list[i]
+    if (list.length !== kept) list.length = kept
+    this.removing = isRemoved
+    this.lightMoves.forEach(this.dropMoveIfRemoved, this)
+    this.keys.forEach(this.dropKeysIfRemoved, this)
+    this.removing = NONE_REMOVED
+  }
+
+  /** A removed light's move and keys gone (`dropRemovedLights`, `removing`): walks of maps handed the cache. */
+  private dropMoveIfRemoved(_move: VsmLightMove, lightId: string) {
+    if (this.removing(lightId)) this.lightMoves.delete(lightId)
+  }
+  private dropKeysIfRemoved(_rows: VsmKeyRow[], lightId: string) {
+    if (this.removing(lightId)) this.keys.delete(lightId)
   }
 
   /** Free AVAILABLE pages of the last status message read back (diagnostics). */
@@ -359,9 +447,12 @@ export class VsmCacheManager {
 
   /** The bias a fall aims at: the coarsest of the views' needs, 0 with none. */
   private fallAim() {
-    let aim = 0
-    for (const asks of this.asked.values()) aim = Math.max(aim, asks.need)
-    return aim
+    this.aim = 0
+    this.asked.forEach(this.raiseAim, this)
+    return this.aim
+  }
+  private raiseAim(asks: VsmViewAsks) {
+    this.aim = Math.max(this.aim, asks.need)
   }
 }
 

@@ -5,7 +5,6 @@ import assert from 'node:assert/strict'
 import { sliceBounds } from '../../../distanceField/shadow/bounds.ts'
 import {
   DEFAULT_SUN_CASCADES,
-  cascadeDistance,
   cascadeRange,
   cascadeSphere,
   type ViewCascadeSettings,
@@ -19,6 +18,8 @@ const VIEW: ViewCascadeSettings = {
   near: 10,
 }
 const TAN: [number, number] = [1.2, 0.7]
+/** Where the sun's cascades end under `VIEW`: its distance at the view's scale of 1. */
+const CASCADES_END = DEFAULT_SUN_CASCADES.distance
 const input = (reach: number, farTransitionScale = 1) => ({
   sun: DEFAULT_SUN_CASCADES,
   view: VIEW,
@@ -29,12 +30,12 @@ const input = (reach: number, farTransitionScale = 1) => ({
 
 test('the cascade begins where the last shadow-mapped cascade ends and ends at the reach', () => {
   const cascade = fieldCascade(input(51200))!
-  assert.equal(cascade.near, cascadeDistance(DEFAULT_SUN_CASCADES, VIEW))
+  assert.equal(cascade.near, CASCADES_END)
   assert.equal(cascade.far, 51200)
 })
 
 test('a reach short of the last cascade, or none, gives no cascade', () => {
-  assert.equal(fieldCascade(input(cascadeDistance(DEFAULT_SUN_CASCADES, VIEW))), undefined)
+  assert.equal(fieldCascade(input(CASCADES_END)), undefined)
   assert.equal(fieldCascade(input(0)), undefined)
 })
 

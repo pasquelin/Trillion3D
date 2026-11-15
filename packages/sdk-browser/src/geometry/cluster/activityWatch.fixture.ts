@@ -1,30 +1,59 @@
 // The waits a request is watched by (`activityWatch.ts`), in the test's hands.
-import assert from 'node:assert/strict'
-import type { TestContext } from 'node:test'
+import { mock, type TestContext } from 'node:test'
 
-/** The platform's waits (`AbortSignal.timeout`) in the test's hands: `elapse` runs out every wait
- *  armed so far, as their 30 s going by does, then lets what it failed settle; `ends`, the signal
- *  each wait's listener is taken off by, in the order armed. */
+/** The watch's wait, 30 s: Unreal's HTTP waits. */
+const WAIT_MS = 30_000
+
+/** A platform wait armed, and when it runs out. */
+type Armed = { wait: AbortController; at: number }
+
+/** Every platform wait armed since this fixture loaded, whichever test armed it: the clock keeps
+ *  one running for all its watches (`waiting`), and a test that takes the waits in hand runs out
+ *  the one a test before it left running — the clock counts on it, and arms no other till it ran
+ *  out. Each also runs out at its time, as the platform's: a test that does not move the clock
+ *  sees the waits it always did. */
+let armed: Armed[] = []
+const made: number[] = []
+const platform = AbortSignal.timeout.bind(AbortSignal)
+mock.method(AbortSignal, 'timeout', (ms: number) => {
+  const entry = { wait: new AbortController(), at: performance.now() + ms }
+  armed.push(entry)
+  made.push(ms)
+  platform(ms).addEventListener('abort', () => runOut(entry.at, [entry]), { once: true })
+  return entry.wait.signal
+})
+
+/** The waits of `among` due by `end` run out, out of those armed. How many. */
+function runOut(end: number, among = armed) {
+  const due = among.filter(({ at }) => at <= end)
+  armed = armed.filter((entry) => !due.includes(entry))
+  for (const { wait } of due) wait.abort(new DOMException('', 'TimeoutError'))
+  return due.length
+}
+
+/** The clock and its platform waits (`AbortSignal.timeout`) in the test's hands, none running as
+ *  it begins — one a test before left is run out —: `elapse` moves the clock 30 s on and runs out
+ *  every wait due by then — one the clock armed meanwhile for a watch that began before included,
+ *  within the ms its arming rounds up —, then lets what they failed settle; a watch waiting anew
+ *  waits for the next. `made`, the ms of every wait armed since. Those left run out as it ends. */
 export function activityWaits(t: TestContext) {
-  const armed: AbortController[] = [],
-    ends: AbortSignal[] = []
-  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
-    assert.equal(ms, 30_000, "Unreal's HTTP waits")
-    const wait = new AbortController(),
-      { signal } = wait,
-      listen = signal.addEventListener.bind(signal)
-    signal.addEventListener = (...[type, listener, options]: Parameters<typeof listen>) => {
-      if (typeof options === 'object' && options.signal) ends.push(options.signal)
-      listen(type, listener, options)
-    }
-    armed.push(wait)
-    return signal
-  })
+  runOut(Infinity)
+  let ahead = 0
+  const real = performance.now.bind(performance)
+  t.mock.method(performance, 'now', () => real() + ahead)
+  const first = made.length
+  t.after(() => runOut(Infinity))
   return {
-    ends,
+    get made() {
+      return made.slice(first)
+    },
     elapse: async () => {
-      for (const wait of armed.splice(0)) wait.abort(new DOMException('', 'TimeoutError'))
-      await new Promise((wake) => setImmediate(wake))
+      ahead += WAIT_MS
+      let ran: number
+      do {
+        ran = runOut(performance.now() + 1)
+        await new Promise((wake) => setImmediate(wake))
+      } while (ran)
     },
   }
 }

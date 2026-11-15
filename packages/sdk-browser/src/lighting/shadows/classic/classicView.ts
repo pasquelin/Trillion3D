@@ -1,20 +1,22 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
+import { VSM_CM_PER_UNIT, VSM_UNIT_PER_CM } from '../vsm/constants.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import {
   DEFAULT_SUN_CASCADES,
   cascadeCount,
-  cascadeDistance,
-  shadowFadeout,
+  cascadesDistance,
+  createViewCascades,
+  shadowFadeoutOf,
   type SunCascadeSettings,
   type ViewCascadeSettings,
+  type Written,
 } from './cascadeSplits.ts'
 
 /**
  * THE CLASSIC SHADOWS' WORDS IN THE PROJECTION'S VIEW (`VsmProjectionView.classic`, read by `classicTraceWgsl.ts`): twenty vec4s a frame, written while the shadows are classic
  * (`shadowVirtualEnable` off) and left zero otherwise. Slot `i` of the eight suns takes two: its cascades' distance (in the shader's units), exponent, fade (a share of a cascade, the view's
- * transition scale in it) and count, then its first map id, a spare, and the depth its shadow starts to fade out at and that fade's inverse length (`shadowFadeout`, 0 for none);
+ * transition scale in it) and count, then its first map id, a spare, and the depth its shadow starts to fade out at and that fade's inverse length (`shadowFadeoutOf`, 0 for none);
  * then the receiver-side biases — a sun's, a point light's, a spot's transition — and the view's near plane. The casters' own depth biases (a cascade's, a spot's) are taken where they are drawn (`atlas/drawBias.ts`).
  */
 export const CLASSIC_SUN_SLOTS = 8
@@ -70,62 +72,96 @@ export type ClassicSettings = Pick<
 type FieldReachSettings =
   'distanceFieldShadowing' | 'distanceFieldShadowQuality' | 'distanceFieldDistanceScale'
 
-/** Where a sun's distance-field cascade ends under the view's settings, centimetres: its distance (`fieldDistance`) times the view's
- *  scale, 0 where the view draws no distance-field shadow (`distanceFieldShadowing`, `distanceFieldShadowQuality`). */
-export const fieldReachOf = (
+/** Where a sun's distance-field cascade ends under the view's settings, centimetres, into `into.reach`: its distance (`fieldDistance`) times
+ *  the view's scale, 0 where the view draws no distance-field shadow (`distanceFieldShadowing`, `distanceFieldShadowQuality`). Written into
+ *  the caller's record: a reach handed back from a call the optimiser leaves in place would be boxed. */
+export function writeFieldReach(
   sun: SunCascadeSettings,
   shadows: Pick<ShadowValues, FieldReachSettings>,
-) =>
-  shadows.distanceFieldShadowing && shadows.distanceFieldShadowQuality > 0
-    ? (sun.fieldDistance ?? 0) * shadows.distanceFieldDistanceScale
-    : 0
-
-/** The cascade settings the view reads: its distance scale, the most cascades, the transition scale, and its near plane in centimetres. */
-export const viewCascadesOf = (
-  shadows: ClassicSettings,
-  nearCentimetres: number,
-): ViewCascadeSettings => ({
-  distanceScale: shadows.shadowDistanceScale,
-  maxCascades: shadows.shadowCsmMaxCascades,
-  transitionScale: shadows.shadowCsmTransitionScale,
-  near: nearCentimetres,
-})
-
-/** Writes the block into `out` from word `at`: the first `CLASSIC_SUN_SLOTS` of `suns`, the settings, the near plane `nearCentimetres` and the resolution the cascades are drawn at (`cascadeResolutionIn`). */
-export function writeClassicView(
-  out: Float32Array,
-  at: number,
-  suns: readonly ClassicSun[],
-  shadows: ClassicSettings,
-  nearCentimetres: number,
-  cascadeResolution = shadows.shadowMaxCsmResolution,
+  into: { reach: number },
 ) {
+  into.reach =
+    shadows.distanceFieldShadowing && shadows.distanceFieldShadowQuality > 0
+      ? (sun.fieldDistance ?? 0) * shadows.distanceFieldDistanceScale
+      : 0
+}
+
+/** The cascade settings the view reads, into `into`: its distance scale, the most cascades and the transition scale; its near plane in
+ *  centimetres is left as `into` holds it, which a caller that reads it writes (`viewCascadesAt`). */
+export function viewCascadesOf(
+  shadows: ClassicSettings,
+  into: Written<ViewCascadeSettings>,
+): ViewCascadeSettings {
+  into.distanceScale = shadows.shadowDistanceScale
+  into.maxCascades = shadows.shadowCsmMaxCascades
+  into.transitionScale = shadows.shadowCsmTransitionScale
+  return into
+}
+
+/** The view's near plane in the shadow settings' centimetres, from the engine's in the world's units. */
+export const nearInCentimetres = (near: number) => near * VSM_CM_PER_UNIT
+
+/** `viewCascadesOf` of a camera, its near plane read here and brought to centimetres (`nearInCentimetres`): a frame hands the camera,
+ *  no near plane, which a call boxes where the optimiser leaves it in place. */
+export function viewCascadesAt(
+  shadows: ClassicSettings,
+  cam: { readonly near: number },
+  into: Written<ViewCascadeSettings>,
+): ViewCascadeSettings {
+  viewCascadesOf(shadows, into)
+  into.near = nearInCentimetres(cam.near)
+  return into
+}
+
+/** What the block is written from (`VsmProjectionFrame.classic`): the suns — the first `CLASSIC_SUN_SLOTS` are written —, the settings, the
+ *  view's near plane in centimetres and the resolution the cascades are drawn at (`atlas/atlasBudget.ts` `cascadeResolutionIn`). */
+export interface ClassicViewInputs {
+  readonly suns: readonly ClassicSun[]
+  readonly settings: ClassicSettings
+  readonly nearCentimetres: number
+  readonly cascadeResolution: number
+}
+
+/** What `writeClassicView` works with, written at each call: the view's cascade settings, a sun's distance-field reach and its fade-out. */
+const classicCascades = createViewCascades()
+const sunReach = { reach: 0 }
+const fade: [near: number, far: number] = [0, 0]
+
+/** Writes the block of `classic` into `out` from word `at`. Handed the record, no near plane, and worked over records written in place, the
+ *  transition's clamp worked here (`clamp`'s terms): a number handed to or back from a call the optimiser leaves in place is boxed, and a
+ *  fade handed back as a new pair and read apart made a pair and its iterator. */
+export function writeClassicView(out: Float32Array, at: number, classic: ClassicViewInputs) {
+  const { suns, settings: shadows } = classic
   out.fill(0, at, at + 4 * CLASSIC_VEC4S)
-  const view = viewCascadesOf(shadows, nearCentimetres)
-  const transitionScale = clamp(view.transitionScale, 0, 2)
+  const view = viewCascadesOf(shadows, classicCascades)
+  classicCascades.near = classic.nearCentimetres
+  const transitionScale = Math.min(2, Math.max(0, view.transitionScale))
   for (let slot = 0; slot < CLASSIC_SUN_SLOTS; slot++) {
     const sun = suns[slot]
     const o = at + 8 * slot
     out[o + 4] = -1
     if (!sun) continue
     const settings = sun.cascades ?? DEFAULT_SUN_CASCADES
-    out[o] = cascadeDistance(settings, view) * VSM_UNIT_PER_CM
+    out[o] = !(view.maxCascades > 0) ? 0 : cascadesDistance(settings, view) * VSM_UNIT_PER_CM
     out[o + 1] = settings.exponent
     out[o + 2] = settings.transitionFraction * transitionScale
     out[o + 3] = cascadeCount(settings, view)
     out[o + 4] = sun.mapId
     // Where its shadow fades out to the light unshadowed: the depth the fade starts at and its inverse length, 0 for none.
-    const [near, far] = shadowFadeout(settings, view, fieldReachOf(settings, shadows))
+    writeFieldReach(settings, shadows, sunReach)
+    shadowFadeoutOf(settings, view, sunReach, fade)
+    const near = fade[0],
+      far = fade[1]
     out[o + 6] = near * VSM_UNIT_PER_CM
     out[o + 7] = far > near ? 1 / ((far - near) * VSM_UNIT_PER_CM) : 0
   }
   const bias = at + 4 * 16
   out[bias] = shadows.shadowCsmDepthBias
   out[bias + 2] = shadows.shadowCsmReceiverBias
-  out[bias + 3] = cascadeResolution
+  out[bias + 3] = classic.cascadeResolution
   out[bias + 4] = shadows.shadowPointLightDepthBias
   out[bias + 5] = shadows.shadowPointLightSlopeScaleDepthBias
   out[bias + 10] = shadows.shadowSpotLightTransitionScale
   out[bias + 11] = shadows.shadowSpotLightReceiverBias
-  out[bias + 12] = nearCentimetres * VSM_UNIT_PER_CM
+  out[bias + 12] = classic.nearCentimetres * VSM_UNIT_PER_CM
 }

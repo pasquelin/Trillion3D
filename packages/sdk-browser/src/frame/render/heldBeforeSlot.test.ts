@@ -54,19 +54,15 @@ test('a frame held still between a paced image and the loop’s next tick puts n
   assert.equal(taken(), 1, 'put on the canvas at refresh 2')
 })
 
-// The frame difference and the surface cache's atlas are drawn onto the canvas with their frame,
-// whatever the pace (`surfaceLighting.ts` `targetOf`): the image waiting for its slot, put on there,
-// would cover their picture.
-test('a frame drawn onto the canvas with its frame whatever the pace drops the image waiting for its slot: nothing goes on the canvas after it', async () => {
+// Behaviour: a tick that reaches the owed image's slot on a lost device drops the image: nothing
+// goes on the canvas, and the tick says so — its frame is not drawn apart for an image never put
+// there (`drawsApartWebgpuFrame`). Mutant: `put = true` after the release whatever it put.
+test('an owed image its slot finds on a lost device is dropped, and the tick puts nothing on the canvas', async () => {
   const { rt, taken, draw } = await paced(2)
-  assert.equal(draw(0), 0, 'drawn at refresh 0, waiting for refresh 2')
-  rt.run.presentFrom = HZ120
-  assert.equal(
-    waitsForSlot(rt, true),
-    false,
-    'drawn at refresh 1 onto the canvas, waiting for none',
-  )
-  assert.ok(Number.isNaN(rt.run.presentDue) && rt.run.presentImage === -1, 'none waits')
-  presentAtSlot(rt, 3 * HZ120, true, true, true)
-  assert.equal(taken(), 0, 'nothing put on after it')
+  assert.equal(draw(0), 0, 'drawn at refresh 0, due at refresh 2')
+  presentAtSlot(rt, HZ120, false, true, true)
+  assert.ok(Number.isFinite(rt.run.owed?.due), 'the tick of refresh 1 owes it at its slot')
+  rt.run.lost = true
+  assert.equal(presentAtSlot(rt, 2 * HZ120, true, true, true), false, 'nothing put')
+  assert.equal(taken(), 0)
 })

@@ -1,18 +1,20 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { VSM_LEVEL0_TEXELS, VSM_MIPS } from '../vsm/constants.ts'
 
-/** The clipmap level (its index from the first) whose texels are the nearest at or above those a cascade bounded by a sphere of `radius` centimetres gets at `resolution` texels. */
-export function sunLevelIndex(
-  radius: number,
+/** The clipmap level (its index from the first) whose texels are the nearest at or above those a cascade bounded by `sphere`, of a radius
+ *  in centimetres, gets at `resolution` texels. Its radius read here, a 32-bit integer handed back: no radius handed to the call, no level
+ *  handed back from it as a double, either boxed where the optimiser leaves the call in place. */
+export function sunLevelIndexOf(
+  sphere: { readonly radius: number },
   resolution: number,
   firstLevel: number,
   levelCount: number,
 ) {
   // A level of absolute number `a` spans 2^(a+2) centimetres over the map's texels.
   const absolute = Math.ceil(
-    Math.log2((radius * (VSM_LEVEL0_TEXELS / 2)) / Math.max(resolution, 1)),
+    Math.log2((sphere.radius * (VSM_LEVEL0_TEXELS / 2)) / Math.max(resolution, 1)),
   )
-  return clamp(absolute - firstLevel, 0, Math.max(levelCount - 1, 0))
+  return clamp(absolute - firstLevel, 0, Math.max(levelCount - 1, 0)) | 0
 }
 
 /** The mip of a map whose texels a side are the nearest at or under `resolution`, 0 to the last. */

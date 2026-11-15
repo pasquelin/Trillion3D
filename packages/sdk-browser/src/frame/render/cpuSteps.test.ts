@@ -13,20 +13,17 @@ import { setDebugMode } from '../../session/host/debugMode.ts'
 import { backendTiming } from '../backend/backendApi.ts'
 import { frameOf, timedSession } from '../../diagnostic/time/gpu/imageTimer.fixture.ts'
 import { openTime } from '../../diagnostic/time/window.ts'
-import { createCadenceTally } from '../loop/cadenceTally.ts'
-import { createFramePace } from '../framePace.ts'
 
 /** What image close and the frame's row read, and nothing else: a profile, a flag, an image
- *  number, the main view's clock, its cadence totals and pace, the world's record of the frame's
- *  time (`time`, its own by default). */
+ *  number, the main view's clock, the world's record of the frame's time (`time`, its own by
+ *  default). */
 function banc(time = createTimeRecord()) {
   const timing = createWebgpuTimingState(undefined, undefined, time)
-  const scale = { tally: createCadenceTally(), pace: createFramePace() }
   const rt = {
     timing,
     run: { frame: 7, frameVerdict: 'drawn' },
     diag: { traceEnabled: false },
-    views: { main: { scale } },
+    views: { main: { scale: {} } },
     context: { time },
   } as unknown as WebgpuPagesRuntime
   return { rt, timing, time }

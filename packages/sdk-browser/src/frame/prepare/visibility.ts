@@ -8,7 +8,7 @@ import { cameraMasks } from '../../visibility/shader/maskSets.ts'
 import { maskMovesDepth } from '../../materials/graph/maskProgram.ts'
 import { visibilityWpo } from '../../visibility/shader/wpoSets.ts'
 import { visUniformSlots } from '../../visibility/passes/uniforms.ts'
-import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { depthLayerSlots } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { createGpuHiz } from '../../visibility/hiz/gpu/factory.ts'
 import { validated } from '../../gpu/core/errorScope.ts'
 import { prepareTransparentOcclusion } from '../../blend/transparent/occlusionHost.ts'
@@ -22,13 +22,6 @@ import {
   prepareRasterPipelines,
   prepareShadeClasses,
 } from './visibilitySteps.ts'
-
-/** The coplanar layer slots `pages` ask: one more than the deepest layer they carry, 1 for none. */
-export function depthLayerSlots(pages: readonly { depthLayer: number }[]) {
-  let deepest = 0
-  for (const rec of pages) if (rec.depthLayer > deepest) deepest = rec.depthLayer
-  return 1 + Math.min(deepest, MAX_DEPTH_LAYER)
-}
 
 /**
  * Holds the graph outputs the session's modules are made with: the cutouts and the offsets of the

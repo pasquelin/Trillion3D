@@ -5,10 +5,11 @@ import { updateFrameFrozen } from '../../../../../sdk-core/src/lighting/surfaceC
 import {
   createMeshShadowState,
   encodeMeshShadow,
-  meshShadowWanted,
   releaseMeshShadow,
+  type MeshShadow,
   type MeshShadowState,
 } from './meshShadow.ts'
+import { meshShadowWanted } from './meshShadowSuns.ts'
 import { MESH_SUN_STORAGE_BUFFERS } from './meshShadowWgsl.ts'
 import { directLayerStale } from './directLayer.ts'
 import type { SurfaceCache } from '../../../../../sdk-core/src/lighting/surfaceCache/state.ts'
@@ -25,7 +26,7 @@ import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
-import { createMaskHold, isPending, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
+import { createMaskHold, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import {
   sceneMaskProgramsOf,
   type SceneMaskPrograms,
@@ -67,6 +68,7 @@ import {
 import {
   contextPasses,
   directPasses,
+  endLightingPasses,
   radiosityPasses,
   type Encoding,
   type FieldShadows,
@@ -74,12 +76,14 @@ import {
   type TracedShadows,
 } from './passes.ts'
 import {
+  blankShape,
   feedbackWritten,
   shapeOf,
   stochasticSamplesOf,
   tracedRaysFit,
   writeLightingParams,
   type BufferLimits,
+  type HeldShape,
   type LightingImage,
   type LightingShape,
 } from './params.ts'
@@ -185,10 +189,37 @@ export interface SceneRays {
   readonly mirrorsAlone: boolean
 }
 
+/** The program that traces the suns' shadow through their meshes' fields. */
+type MeshKernel = ReturnType<typeof fieldShadowMeshKernel>
+
+/** The suns' mesh shadow an image hands its passes (`FieldShadows.mesh`), as the state holds it, written in place. */
+interface HeldMeshShadows {
+  lists: MeshShadow
+  kernel: MeshKernel
+}
+
+/** The shadows through the distance fields an image hands its passes (`FieldShadows`), as the state holds them, written in place. */
+interface HeldFieldShadows {
+  kernels: FieldShadows['kernels']
+  readonly buffers: { masks: GPUBuffer; traces: GPUBuffer }
+  mesh: FieldShadows['mesh']
+}
+
+/** The stochastic direct light an image hands its passes (`Encoding.stochastic`), as the state holds it, written in place. */
+interface HeldStochastic {
+  kernels: ReturnType<typeof stochasticKernels>
+  buffers: StochasticBuffers
+  read: 0 | 1
+  temporal: boolean
+}
+
 /** What the surface cache keeps of its lighting. */
 export interface SurfaceLightingState {
   shaped?: ShapedKernels
   resources?: LightingResources
+  /** The shape of the image's lighting (`shapeOf`), written in place at each image: what its resources are found held for, field by
+   *  field (`ensureLighting`), and its passes sized by. */
+  readonly shape: HeldShape
   readonly words: Uint32Array<ArrayBuffer>
   readonly pass: LazyComputePass
   /** Why the lighting is not made, or why its shadows traced through the scene's triangles are not, the distance fields then tracing them (a budget
@@ -224,10 +255,21 @@ export interface SurfaceLightingState {
   standalone?: StandaloneState
   /** The meshes' fields listed for the suns (`meshShadow.ts`): the resources of their lists. */
   readonly meshShadow: MeshShadowState
+  /** The volume the suns' meshes are listed for (`meshShadowOf`): the image's eye and the cards' reach, written in place. */
+  readonly meshVolume: { eye: ArrayLike<number>; reach: number }
+  /** What the image traces the suns' shadow through their meshes with (`meshShadowOf`): written in place at each image that has
+   *  it, made at the first. */
+  meshShadows?: HeldMeshShadows
+  /** The shadows through the distance fields the image hands its passes (`fieldShadowsOf`): written in place at each image that has
+   *  them, made at the first, let go with the masks they name (`releaseField`, a refusal of the masks). */
+  fieldShadows?: HeldFieldShadows
   /** The stochastic direct light's memory (`stochasticWgsl.ts`), the half of its history the next image reads, and whether that history holds an image. */
   stochasticBuffers?: StochasticBuffers
   stochasticRead: 0 | 1
   stochasticHistory: boolean
+  /** The stochastic direct light the image hands its passes (`stochasticOf`): written in place at each image that has it, made at the
+   *  first, let go with the memory it names (`releaseStochastic`, a refusal of the memory). */
+  stochastic?: HeldStochastic
 }
 
 /** The scene trace the lighting made for the world probes' rays in the image `frame`, none where it made none in that image. */
@@ -243,6 +285,7 @@ export const mirrorRaysOf = (state: SurfaceLightingState | undefined, frame: num
 export function createSurfaceLighting(): SurfaceLightingState {
   return {
     words: new Uint32Array(new ArrayBuffer(LIGHTING_PARAMS.words * 4)),
+    shape: blankShape(),
     pass: new LazyComputePass(SURFACE_CACHE_LIGHTING_PASS),
     why: null,
     settle: 0,
@@ -252,6 +295,7 @@ export function createSurfaceLighting(): SurfaceLightingState {
     directHeld: true,
     maskHold: createMaskHold(),
     meshShadow: createMeshShadowState(),
+    meshVolume: { eye: [0, 0, 0], reach: 0 },
     stochasticRead: 0,
     stochasticHistory: false,
   }
@@ -306,34 +350,47 @@ export function askLightingKernels(
   const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light),
     format = lightFunctionFormatOf(rt)
   kernelsFor(state, device, shape, format)
-  askLaterKernels(rt, device, settings, format)
+  askLaterKernels(rt, device, settings, shape, format)
 }
 
-/** Whether the suns' shadow is traced through the meshes' fields: asked by the settings, on a device
- *  that binds their lists, the meshes' fields made and a sun to cast them (`meshShadowWanted`). */
-const meshShadowsWanted = (
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  settings: SurfaceCacheSettings,
-) =>
-  settings.surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs &&
-  device.limits.maxStorageBuffersPerShaderStage >= MESH_SUN_STORAGE_BUFFERS &&
-  meshShadowWanted(rt)
-
-/** The kernels of the stages the image lights through after the fixed ones, asked with them while
- *  those compile (`askLightingKernels`, `encodeLighting`): the shadows through the distance fields
- *  where the settings do not trace them through the scene's triangles, and the suns' meshes' where
- *  they are wanted — one image asks them all, where each stage asked its own once the one before it
- *  had compiled, a compile apart. */
-function askLaterKernels(
+/** The program that traces the suns' shadow through the meshes' fields, made — compiling from then
+ *  on — where it is wanted: asked by the settings, on a device that binds their lists, the meshes'
+ *  fields made and a sun to cast them (`meshShadowWanted`); none otherwise. */
+const meshKernel = (
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   settings: SurfaceCacheSettings,
   format: AtlasFormat,
+) =>
+  settings.surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs &&
+  device.limits.maxStorageBuffersPerShaderStage >= MESH_SUN_STORAGE_BUFFERS &&
+  meshShadowWanted(rt)
+    ? fieldShadowMeshKernel(device, format)
+    : undefined
+
+/** The kernels of the stages the image lights through after the fixed ones, asked with them while
+ *  those compile (`askLightingKernels`, `encodeLighting`) — one image asks them all, where each
+ *  stage asked its own once the one before it had compiled, a compile apart: wherever the direct
+ *  light is on, the shadows through the distance fields and the suns' meshes' where they are wanted
+ *  (`meshKernel`), which every image whose shadows are not traced through the scene's triangles
+ *  lights through (`fieldShadowsOf`) — the traced programs still compiling, a scene with no
+ *  acceleration structures or its file being read, buffers the device refuses —; and the stochastic
+ *  light's where the settings ask it of shadows traced in a scene that has those structures. The
+ *  suns' meshes' program asked, none where it is not wanted: the image lights through it as it was
+ *  asked (`LightingStep.mesh`), where the image's suns were walked a second time to ask it again. */
+function askLaterKernels(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: SurfaceCacheSettings,
+  shape: LightingShape,
+  format: AtlasFormat,
 ) {
-  if (!settings.surfaceCacheDirectLighting || shadowsTraced(settings)) return
+  if (!settings.surfaceCacheDirectLighting) return undefined
   fieldShadowKernels(device, format)
-  if (meshShadowsWanted(rt, device, settings)) fieldShadowMeshKernel(device, format)
+  const mesh = meshKernel(rt, device, settings, format)
+  if (settings.surfaceCacheDirectLightingStochastic && shadowsTraced(settings) && hasRayTracing(rt))
+    stochasticKernels(device, format, shape.light)
+  return mesh
 }
 
 /** What the lighting is made of for this image, or why it is not: the resources and the kernels, compiled. */
@@ -350,7 +407,7 @@ function prepared(
   if (!state.resources) return undefined
   const fixed = kernelsFor(state, device, shape, format)
   const ready = state.shaped!.cull.ready && state.shaped!.combine.ready
-  return ready && Object.values(fixed).every((kernel) => kernel.ready)
+  return ready && allReady(fixed)
     ? {
         resources: state.resources,
         shaped: state.shaped!,
@@ -369,14 +426,16 @@ function releaseShadowBuffers(state: SurfaceLightingState) {
 function releaseStochastic(state: SurfaceLightingState) {
   state.stochasticBuffers?.dispose()
   state.stochasticBuffers = undefined
+  state.stochastic = undefined
   state.stochasticHistory = false
 }
 
 /**
- * What the stochastic direct light is made of for this image: its programs, compiled, and its memory, made again (and its history lost) where the shape changed; none where it is
+ * @internal What the stochastic direct light is made of for this image: its programs, compiled, and its memory, made again (and its history lost) where the shape changed; none where it is
  * not asked for, the shadows are not traced, the programs are still compiling or the budget refuses the memory (`state.why`). The memory is given back where it is not asked for.
+ * What it hands the passes is the state's record (`stochastic`), written in place: once the memory is made, an image allocates nothing.
  */
-function stochasticOf(
+export function stochasticOf(
   state: SurfaceLightingState,
   device: GPUDevice,
   shape: LightingShape,
@@ -393,30 +452,38 @@ function stochasticOf(
     return undefined
   }
   const kernels = stochasticKernels(device, format, shape.light)
-  if (!Object.values(kernels).every((kernel) => kernel.ready)) return undefined
-  const made = ensureStochastic(state.stochasticBuffers, device, {
-    tiles: shape.directTiles,
-    samples: stochasticSamplesOf(settings),
-    side: shape.side,
-    temporal: settings.surfaceCacheDirectLightingStochasticTemporal,
-  })
-  if (made.resources !== state.stochasticBuffers) state.stochasticHistory = false
-  state.stochasticBuffers = made.resources
-  state.why = made.why ?? state.why
-  return (
-    made.resources && {
-      kernels,
-      buffers: made.resources,
-      read: state.stochasticRead,
-      temporal: settings.surfaceCacheDirectLightingStochasticTemporal,
-    }
+  if (!allReady(kernels)) return undefined
+  const made = ensureStochastic(
+    state.stochasticBuffers,
+    device,
+    shape.directTiles,
+    stochasticSamplesOf(settings),
+    shape.side,
+    settings.surfaceCacheDirectLightingStochasticTemporal,
   )
+  if (made.resources !== state.stochasticBuffers) state.stochasticHistory = false
+  const buffers = (state.stochasticBuffers = made.resources)
+  state.why = made.why ?? state.why
+  if (!buffers) {
+    // The memory held was given back: the record that named it goes with it.
+    state.stochastic = undefined
+    return undefined
+  }
+  const read = state.stochasticRead,
+    temporal = settings.surfaceCacheDirectLightingStochasticTemporal
+  const held = (state.stochastic ??= { kernels, buffers, read, temporal })
+  held.kernels = kernels
+  held.buffers = buffers
+  held.read = read
+  held.temporal = temporal
+  return held
 }
 
 /** Gives back the masks and traces of the shadows traced through the distance fields: the state holds none after. */
 function releaseField(state: SurfaceLightingState) {
   state.fieldBuffers?.dispose()
   state.fieldBuffers = undefined
+  state.fieldShadows = undefined
 }
 
 /** Gives back the traced shadows' memory and the scene trace: the state holds none after. */
@@ -449,9 +516,15 @@ type TracedNeeds =
 /** Why the device's limits keep rays out of the scene's triangles. */
 const TRACED_REFUSED = "the device's limits leave no room for the traced rays' buffers"
 
+/** Whether every one of `kernels` has compiled: read at each image, it makes nothing. */
+function allReady(kernels: Record<string, { readonly ready: boolean }>) {
+  for (const name in kernels) if (!kernels[name]!.ready) return false
+  return true
+}
+
 /** `kernels` where every one of them has compiled, else none. */
 const compiled = <K extends Record<string, { readonly ready: boolean }>>(kernels: K | undefined) =>
-  kernels && Object.values(kernels).every((kernel) => kernel.ready) ? kernels : undefined
+  kernels && allReady(kernels) ? kernels : undefined
 
 /** The maker of the traced shadows' kernels over a set of graph programs, for the format of the masks: one function a device and a format, so that the hold keeps the same from image to image. */
 const shadowKernelsMaker = oncePerDeviceKey(
@@ -465,10 +538,11 @@ const radiosityKernelsMaker = oncePerDeviceKey(
     tracedRadiosityKernels(device, light, programs),
 )
 
-const kernelsCompiled = (kernels: Record<string, { readonly ready: boolean }>) =>
-  !!compiled(kernels)
-const kernelsPending = (kernels: Record<string, { readonly pending: boolean }>) =>
-  Object.values(kernels).some(isPending)
+/** Whether one of `kernels` is compiling: read at each image, it makes nothing. */
+function kernelsPending(kernels: Record<string, { readonly pending: boolean }>) {
+  for (const name in kernels) if (kernels[name]!.pending) return true
+  return false
+}
 
 /** The kernels `make` makes over the programs `hold` holds for the pass `id` under `key`, where every one has compiled. */
 const heldKernels = <
@@ -478,7 +552,7 @@ const heldKernels = <
   id: string,
   key: string,
   make: (programs: SceneMaskPrograms) => K,
-) => compiled(hold.use(id, key, make, kernelsCompiled, kernelsPending)?.kernel)
+) => compiled(hold.use(id, key, make, allReady, kernelsPending)?.kernel)
 
 /** Whether the settings trace the direct light's shadows through the scene's triangles. */
 const shadowsTraced = (settings: SurfaceCacheSettings) =>
@@ -670,59 +744,54 @@ function uploadParams(
 }
 
 /**
- * The suns' shadow through the meshes' fields where the shadows are not traced through the scene's triangles: their lists made before the lighting's pass,
- * and the program that traces through them compiled; else, and the memory of the lists given back, the global field's.
+ * @internal The suns' shadow through the meshes' fields where the shadows are not traced through the scene's triangles: their lists made before the
+ * lighting's pass, and `kernel`, the program that traces through them, as the image asked it (`askLaterKernels`), compiled; else, and the memory
+ * of the lists given back where the program is not wanted, the global field's. The volume the lists are made for and what the image hands
+ * its passes are the state's, written in place: once the lists' resources are made, an image allocates nothing.
  */
-function meshShadowOf(
+export function meshShadowOf(
   state: SurfaceLightingState,
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   settings: SurfaceCacheSettings,
-  format: AtlasFormat,
+  kernel: MeshKernel | undefined,
   inputs: LightingInputs,
 ): FieldShadows['mesh'] {
-  const kernel = meshShadowsWanted(rt, device, settings)
-    ? fieldShadowMeshKernel(device, format)
-    : undefined
-  const lists = kernel?.ready
-    ? encodeMeshShadow(state.meshShadow, rt, device, encoder, settings, {
-        eye: inputs.image.eye,
-        reach: inputs.meshReach,
-      })
-    : undefined
+  let lists: MeshShadow | undefined
+  if (kernel?.ready) {
+    const volume = state.meshVolume
+    volume.eye = inputs.image.eye
+    volume.reach = inputs.meshReach
+    lists = encodeMeshShadow(state.meshShadow, rt, device, encoder, settings, volume)
+  }
   // The lists' memory is given back when the suns' fields are not wanted, not for the gap of an image (programs still compiling).
   if (!kernel) releaseMeshShadow(state.meshShadow)
-  return lists && kernel && { lists, kernel }
+  if (!lists || !kernel) return undefined
+  const held = (state.meshShadows ??= { lists, kernel })
+  held.lists = lists
+  held.kernel = kernel
+  return held
 }
 
 /**
  * The shadows traced through the distance fields where the scene's triangles do not trace them: their programs, compiled, and the masks, made
  * for the light tiles, with the suns' meshes where they are listed; none where the direct light is off or
  * the scene's triangles trace the shadows, `waiting` for the programs to compile, `none` where the budget refuses the memory (`state.why` says why).
+ * What it hands the passes is the state's record (`fieldShadows`), written in place.
  */
 function fieldShadowsOf(
-  state: SurfaceLightingState,
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  settings: SurfaceCacheSettings,
-  shape: LightingShape,
-  format: AtlasFormat,
+  step: LightingStep,
   traced: boolean,
-  inputs: LightingInputs,
 ): FieldShadows | undefined | 'waiting' | 'none' {
+  const { state, rt, device, encoder, settings, shape, format, inputs } = step
   if (traced || !settings.surfaceCacheDirectLighting) {
     releaseField(state)
     releaseMeshShadow(state.meshShadow)
     return undefined
   }
   const kernels = fieldShadowKernels(device, format)
-  if (!Object.values(kernels).every((kernel) => kernel.ready)) {
-    // The suns' meshes' program asked beside them, never a compile after theirs.
-    if (meshShadowsWanted(rt, device, settings)) fieldShadowMeshKernel(device, format)
-    return 'waiting'
-  }
+  if (!allReady(kernels)) return 'waiting'
   // The masks alone are sized by the light tiles the shape holds (`directTiles` of at most `maxLights`): 16 words a tile (32 coloured), under
   // the 128 MiB a binding is granted at the largest atlas, so that no device the lighting runs on lacks room for a binding.
   const held = ensureFieldShadowMasks(
@@ -733,14 +802,20 @@ function fieldShadowsOf(
   )
   state.fieldBuffers = held.resources
   if (!held.resources) {
+    // The masks held were given back: the record that named them goes with them.
+    state.fieldShadows = undefined
     state.why = held.why ?? state.why
     return 'none'
   }
-  return {
-    kernels,
-    buffers: { masks: held.resources.masks, traces: state.resources!.standIn },
-    mesh: meshShadowOf(state, rt, device, encoder, settings, format, inputs),
-  }
+  const mesh = meshShadowOf(state, rt, device, encoder, settings, step.mesh, inputs)
+  const masks = held.resources.masks,
+    traces = state.resources!.standIn
+  const field = (state.fieldShadows ??= { kernels, buffers: { masks, traces }, mesh })
+  field.kernels = kernels
+  field.buffers.masks = masks
+  field.buffers.traces = traces
+  field.mesh = mesh
+  return field
 }
 
 /** The updates the image runs: one, or `STILL_LIGHTING_RUNS` in an image drawn only for what settles (`run.stillImage`) while its light
@@ -764,8 +839,8 @@ function stillRuns(
     : 1
 }
 
-/** The lighting's passes of the image over `encoding`, `runs` updates of them in turn, then the history the next image blends with, and the
- *  image's end. Each update lists the pages that waited longest: the pages the one before lit, stamped with this image, waited none. */
+/** The lighting's passes of the image over `encoding`, `runs` updates of them in turn, the encoding then let go by the passes' module
+ *  (`endLightingPasses`), then the history the next image blends with, and the image's end. Each update lists the pages that waited longest: the pages the one before lit, stamped with this image, waited none. */
 function runLightingPasses(
   state: SurfaceLightingState,
   settings: SurfaceCacheSettings,
@@ -778,6 +853,7 @@ function runLightingPasses(
     directPasses(encoding)
     if (shape.radiosity) radiosityPasses(encoding)
   }
+  endLightingPasses()
   // The history the next image blends with is the one this image wrote, in the other half; a image that blends none leaves none.
   if (encoding.stochastic && settings.surfaceCacheDirectLightingStochasticTemporal) {
     state.stochasticRead = state.stochasticRead === 0 ? 1 : 0
@@ -800,6 +876,8 @@ interface LightingStep {
   readonly inputs: LightingInputs
   readonly shape: LightingShape
   readonly format: AtlasFormat
+  /** The program that traces the suns' shadow through their meshes, as the image asked it (`askLaterKernels`); none where it is not wanted. */
+  readonly mesh: MeshKernel | undefined
   readonly ready: NonNullable<ReturnType<typeof prepared>>
   readonly tables: GPUBuffer
   readonly lightSlots: NonNullable<ReturnType<typeof ensureLightSlots>['resources']>
@@ -855,17 +933,7 @@ function lightStep(step: LightingStep) {
   // The placements the rays of this image can meet, and their boxes, are chosen once, before any ray is cast, even in an image that waits below.
   const placed = traced || scene || rays
   if (placed) placed.sceneTrace.cullPlacements(encoder, placed.views, rt.vis.fadesCopies)
-  const field = fieldShadowsOf(
-    state,
-    rt,
-    device,
-    encoder,
-    settings,
-    shape,
-    format,
-    !!traced,
-    inputs,
-  )
+  const field = fieldShadowsOf(step, !!traced)
   if (field === 'waiting' || field === 'none') return field
   const stochastic = stochasticOf(state, device, shape, settings, format, !!traced)
   // The image's own history flag, which the upload clears.
@@ -906,13 +974,13 @@ export function encodeLighting(
   tables: SurfaceTables,
   inputs: LightingInputs,
 ) {
-  const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light)
+  const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light, state.shape)
   const format = lightFunctionFormatOf(rt)
   const ready = prepared(state, device, shape, format)
-  if (!ready) {
-    askLaterKernels(rt, device, settings, format)
-    return state.resources ? 'waiting' : 'none'
-  }
+  // The lighting whose memory the budget refused lights nothing, and asks no program it would not run.
+  if (!state.resources) return 'none'
+  const mesh = askLaterKernels(rt, device, settings, shape, format)
+  if (!ready) return 'waiting'
   if (!tables.buffer || !cache.pages.length) return 'none'
   const slots = lightSlotsOf(rt.lights.store.capacity)
   const slotted = ensureLightSlots(state.lightSlots, device, slots)
@@ -933,6 +1001,7 @@ export function encodeLighting(
     inputs,
     shape,
     format,
+    mesh,
     ready,
     tables: tables.buffer,
     lightSlots,

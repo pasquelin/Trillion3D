@@ -152,7 +152,7 @@ export function planFrames() {
     encodeVsmRender(
       encoder,
       res,
-      { device, lights: plan.lights },
+      { device, lights: plan.lights, lightCount: plan.lights.length },
       {
         rowCount: 5000,
         recordCapacity: 65536,

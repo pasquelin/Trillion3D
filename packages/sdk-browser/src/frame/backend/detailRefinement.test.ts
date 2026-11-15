@@ -17,7 +17,6 @@ import { coarseQuadScene } from './coarseQuads.fixture.ts'
 import { settledImage } from './settledImage.fixture.ts'
 import { deepQuadScene } from './deepQuad.fixture.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
-import { dagLevel } from '../../session/engine/pagesEngine.fixture.ts'
 
 test('detail replaces the complete GPU fallback only after every replacement is uploaded', async () => {
   installGpuGlobals()
@@ -132,55 +131,6 @@ test('a failed initial page reader leaves its geometry out: preparation goes on 
     }
     assert.deepEqual(backend.pendingUrls!(), [], 'no image waits for the pages left out')
     assert.equal(reads, asked, 'nor asks them again')
-  } finally {
-    disposeQuadRun(backend, fixture)
-  }
-})
-
-/** The quad's two clusters under one group whose two roots — pages 2 and 3, the quad's halves again
- *  — stand in together, each its own root page, their error too small to show: the roots draw. */
-function siblingRootsScene() {
-  const fixture = quadScene()
-  const leaves = fixture.metadata.primitives[0].pages
-  const roots = [
-    { ...leaves[0], id: 2, url: '2' },
-    { ...leaves[1], id: 3, url: '3' },
-  ]
-  const level = dagLevel(leaves, roots, 1e-6)
-  return {
-    ...fixture,
-    metadata: {
-      ...fixture.metadata,
-      primitives: [{ ...fixture.metadata.primitives[0], ...level }],
-    },
-    indices: new Map<string, Uint32Array>([
-      ...fixture.indices,
-      ['2', fixture.indices.get('0')!],
-      ['3', fixture.indices.get('1')!],
-    ]),
-  }
-}
-
-// Load at best, end to end: a root the opening cannot read is given up (`residency.refuse`), the
-// clusters' pass flags it, the cut reads it (`PageResidency.refused`), and its sibling root — which
-// the two stood in together for — draws without it.
-test('a root page the opening cannot read is given up: its sibling root, readable, is drawn', async () => {
-  installGpuGlobals()
-  const fixture = siblingRootsScene(),
-    { device } = fakeDevice(BACKEND)
-  const backend = backendOf({
-    ...fixture,
-    indices: new Map(),
-    readPage: async (url) => {
-      if (url === '3') throw new Error('PAGE_STREAM_FAILED')
-      return fixture.indices.get(url)!
-    },
-    gpuDevice: device,
-  }) as ReturnType<typeof webgpuPagesEngine> & { selectedPageIds(): string[] }
-  try {
-    await backend.prepare()
-    for (let image = 0; image < 4; image++) await flushedImage(backend)
-    assert.deepEqual(backend.selectedPageIds(), ['2'], 'the readable root draws, alone')
   } finally {
     disposeQuadRun(backend, fixture)
   }

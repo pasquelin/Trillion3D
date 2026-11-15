@@ -194,7 +194,7 @@ function runFlight(): Pick<
   WebgpuRunState,
   | 'presentFrom'
   | 'presentDue'
-  | 'presentImage'
+  | 'slotPut'
   | 'gpuFramesInFlight'
   | 'submittedDone'
   | 'submittedAt'
@@ -208,7 +208,7 @@ function runFlight(): Pick<
     // No image waits for its slot: the pace is at every refresh (`../../loop/slot.ts` `presentAtSlot`).
     presentFrom: NaN,
     presentDue: NaN,
-    presentImage: -1,
+    slotPut: false,
     gpuFramesInFlight: 0,
     submittedDone: undefined,
     submittedAt: undefined,

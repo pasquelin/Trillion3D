@@ -1,12 +1,14 @@
 /**
- * `make`, run once a device and kept for every later caller: what prepare compiles is what a later
- * frame finds made. A promise that rejects or makes nothing is dropped, and made again at the next
+ * `make`, run once a device — the one it is given: a session's handle keeps its own, which goes
+ * with the session; a stand-in every session binds alike is made once in the device's tenure
+ * (`oncePerSharedDevice`, `deviceTenure.ts`) — and kept for every later caller: what prepare
+ * compiles is what a later frame finds made. A promise that rejects or makes nothing is dropped, and made again at the next
  * call: one failed build is never kept as the device's answer. A call that finds its value made
  * allocates nothing.
  */
 export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
   const made = new WeakMap<GPUDevice, T>()
-  return (device: GPUDevice) => {
+  const once = (device: GPUDevice) => {
     let value = made.get(device)
     if (value !== undefined) return value
     value = make(device)
@@ -14,6 +16,8 @@ export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
     dropFailed(made, device, value)
     return value
   }
+  /** What was made for `device`, asking nothing. */
+  return Object.assign(once, { known: (device: GPUDevice) => made.get(device) })
 }
 
 /**

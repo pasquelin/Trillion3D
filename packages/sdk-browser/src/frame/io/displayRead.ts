@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { CanvasOnly, WebgpuGpuState } from '../backend/state/gpu.ts'
-import { viewGpu } from '../backend/state/view.ts'
+import { viewGpu, type WebgpuView } from '../backend/state/view.ts'
 import type { KeptComposition } from '../../lighting/deferred/deferred.ts'
 import type { CanvasImage } from '../../gpu/core/canvasRecord.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
@@ -60,14 +60,29 @@ export function freshDisplay(
   if (!holdsImage(gpu)) return false
   if (!kept || !device || !deferred || !displayView || run.lost) return true
   const encoder = device.createCommandEncoder({ label: 'Trillion3D display colour' })
-  const grade = viewOfShare(rt, gpu)?.toneDrawn
-  // Baked only where the table holds another grade or a bake was dropped since (`ToneLut.encode`).
-  if (grade) deferred.toneLut.encode(encoder, grade.values, grade.rank)
-  else deferred.toneLut.restore()
-  deferred.recompose(encoder, displayView, kept)
+  recomposeGraded(deferred, encoder, displayView, kept, viewOfShare(rt, gpu)?.toneDrawn)
   device.queue.submit([encoder.finish()])
   gpu.canvasOnly = undefined
   return true
+}
+
+/** `kept` composed again into `view` — onto the canvas's texture `canvas` where it goes there — in
+ *  the grade its view drew it in (`WebgpuView.toneDrawn`): the tone table baked again first where it
+ *  holds another grade or a bake was dropped since (`ToneLut.encode`); for a view that drew no grade
+ *  yet, the last bake submitted put back where one was dropped since (`ToneLut.restore`). Every
+ *  image composed again: the display colour made fresh, the image put on the canvas again
+ *  (`../loop/present.ts`), the owed image drawn aside (`../loop/owedAside.ts`). */
+export function recomposeGraded(
+  deferred: NonNullable<WebgpuGpuState['deferred']>,
+  encoder: GPUCommandEncoder,
+  view: GPUTextureView,
+  kept: KeptComposition,
+  grade: WebgpuView['toneDrawn'],
+  canvas?: GPUTextureView,
+) {
+  if (grade) deferred.toneLut.encode(encoder, grade.values, grade.rank)
+  else deferred.toneLut.restore()
+  deferred.recompose(encoder, view, kept, canvas)
 }
 
 /** Whether the display holds the image last submitted into it, or what composes it again

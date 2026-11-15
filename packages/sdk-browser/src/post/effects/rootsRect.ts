@@ -14,8 +14,11 @@ const union = new Float64Array(6),
 
 /** Unites into `union` the world box `root` may draw in: its world box as the engine keeps it
  *  (`rootWorldBox`), or, for a root whose pages moved or whose deformation reaches past them, its
- *  local bound (`rootLocalBound`) carried by its world. False for a root with no box. */
+ *  local bound (`rootLocalBound`) carried by its world; nothing for a root let go for good
+ *  (`ClusterRoot.left`), which draws nowhere again, though its rank and its node's name stand till
+ *  the next compaction. False for a root with no box. */
 function uniteRoot(root: ClusterRoot<PageRec>) {
+  if (root.left) return true
   if (!rootLocalBound(local, root)) return false
   let from: ArrayLike<number> | undefined =
     !movedPagesBox(root.pages) && !root.reach ? rootWorldBox(root) : undefined

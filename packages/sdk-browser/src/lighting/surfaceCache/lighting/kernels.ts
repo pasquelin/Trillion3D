@@ -337,16 +337,6 @@ const staticKernels = oncePerDeviceKey((device: GPUDevice, light: LightAtlasForm
   ...radiosityShadeKernels(device, light),
 }))
 
-/** The direct light's program over masks in `format`, made once for the device and the format of the light. */
-const directKernelOf = {
-  grey: oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
-    directKernel(device, 'grey', light),
-  ),
-  colour: oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
-    directKernel(device, 'colour', light),
-  ),
-}
-
 function directKernel(device: GPUDevice, format: AtlasFormat, light: LightAtlasFormat) {
   const D = DIRECT_BINDINGS
   return createKernel(
@@ -368,12 +358,22 @@ function directKernel(device: GPUDevice, format: AtlasFormat, light: LightAtlasF
   )
 }
 
+/** The fixed programs over masks in `format`, made once for the device and the format of the light: one record, which an image asks for. */
+const fixedKernelsOf = {
+  grey: oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) => ({
+    ...staticKernels(device, light),
+    direct: directKernel(device, 'grey', light),
+  })),
+  colour: oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) => ({
+    ...staticKernels(device, light),
+    direct: directKernel(device, 'colour', light),
+  })),
+}
+
 /** The programs of an image whose light functions' atlas has the format `format` and whose light is stored in `light`: those that do not depend on the shape
- *  (`staticKernels`) and the direct light's, which reads the masks in that format. */
-export const fixedKernels = (device: GPUDevice, format: AtlasFormat, light: LightAtlasFormat) => ({
-  ...staticKernels(device, light),
-  direct: directKernelOf[format](device, light),
-})
+ *  (`staticKernels`) and the direct light's, which reads the masks in that format — the record made once, an image finding it allocating nothing. */
+export const fixedKernels = (device: GPUDevice, format: AtlasFormat, light: LightAtlasFormat) =>
+  fixedKernelsOf[format](device, light)
 
 const shadowArgsKernel = oncePerDevice((device: GPUDevice) => {
   const A = SHADOW_ARGS_BINDINGS
@@ -698,6 +698,7 @@ function stochasticKernelsFor(device: GPUDevice, format: AtlasFormat, light: Lig
     compact: stochasticCompactKernel(device, format),
     shade: stochasticShadeKernel(device, format, light),
     temporal: stochasticTemporalKernel(device, light),
+    generate: stochasticGenerateKernel(device),
   }
 }
 
@@ -710,12 +711,10 @@ const stochasticKernelsOf = {
   ),
 }
 
-/** The stochastic direct light's programs (`stochasticWgsl.ts`), made once for the device, the format of the masks and the format of the light, when the direct light's shadows are traced and it is asked for. */
+/** The stochastic direct light's programs (`stochasticWgsl.ts`), made once for the device, the format of the masks and the format of the light, when the direct light's shadows are traced and it is asked for:
+ *  one record, an image finding it allocating nothing. */
 export const stochasticKernels = (
   device: GPUDevice,
   format: AtlasFormat,
   light: LightAtlasFormat,
-) => ({
-  ...stochasticKernelsOf[format](device, light),
-  generate: stochasticGenerateKernel(device),
-})
+) => stochasticKernelsOf[format](device, light)

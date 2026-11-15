@@ -83,14 +83,14 @@ async function running(world: World) {
 /**
  * What the display shows of `meshes`, from `running`'s last frame on: whether the last image drawn
  * holds each — judged as the frame that drew it ended, against the rows that image drew
- * (`World.inImage`) —, and whether one was drawn since the last `took`. A frame its hold kept and a
- * wait for the image, which applies the change list (`runtime.drawable`), draw none: the display
- * shows the image before them (`../../../frame/loop/hold.ts`), which drew a mesh handed over to its
- * new row meanwhile from the row it left. Read against the new row, that image lacks it: under load
- * the joins of a stroke's resources landed frames apart, and a hand-over met a frame whose cut
- * waited on its tables, made again for a list the join before it outgrew — none waits on them any
- * more (`../../../geometry/dag/queueGrowth.ts`, `tablesRemade`) —: a frame read as lost that showed
- * the mesh (#1598).
+ * (`World.inImage`) —, and whether one was drawn since the last `took`. A frame whose cut did not
+ * run — its tables made again for a list its content outgrew
+ * (`../../../geometry/dag/queueGrowth.ts`, `tablesHeld`) —, a frame its hold kept, and a wait for
+ * the image, which applies the change list (`runtime.drawable`), draw none: the display shows the
+ * image before them (`../../../frame/render/gpuCut.ts`, `cutFrame`), which drew a mesh handed over
+ * to its new row meanwhile from the row it left. Read against the new row, that image lacks it:
+ * under load the joins of a stroke's resources land frames apart, and a hand-over can meet the cut
+ * held for a list the join before it outgrew — a frame read as lost that showed the mesh (#1598).
  */
 function display(world: World, meshes: Mesh[]) {
   // As `running` left the world: every mesh of its scene in the image shown, the others in none.
@@ -252,8 +252,8 @@ test('a geometry its stroke turns dynamic, handed over to its new row while no i
   shows.took()
   // The wait lands that cut and that join, then applies the change list — the hand-over among it —
   // and draws nothing (`../readiness.ts`, `drawableOf`): the hand-over lands where no image is
-  // drawn, as one in the proofs above can land on a frame the hold keeps, wherever the load puts
-  // it.
+  // drawn, as one in the proofs above can land on a frame whose cut is held, wherever the load
+  // puts it.
   assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
   assert.equal(world.seatOf(mesh)?.batch.dynamic, true, 'handed over to its dynamic row')
   assert.equal(shows.took(), false, 'by a wait that drew no image')

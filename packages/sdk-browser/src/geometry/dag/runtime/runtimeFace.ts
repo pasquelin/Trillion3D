@@ -1,6 +1,6 @@
 import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
-import { holdListCaps } from '../queueGrowth.ts'
+import { growthAsked, holdListCaps } from '../queueGrowth.ts'
 import { recutMain } from './runtimeState.ts'
 import { createAsideCut } from '../aside.ts'
 import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
@@ -210,6 +210,7 @@ type PlacementsFace = JoinedObject &
   Pick<
     GpuSelection,
     | 'growing'
+    | 'cutHeld'
     | 'holdLists'
     | 'appendRoots'
     | 'fitsRoots'
@@ -234,6 +235,10 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
   return joined({
     get growing() {
       return state.growing
+    },
+    // What `tablesHeld` says, asked without growing anything.
+    get cutHeld() {
+      return state.disposed || state.dead || !!state.growing || growthAsked(resources, state)
     },
     holdLists: (caps) => live() && holdListCaps(resources, state, caps),
     appendRoots: (roots) => appendRoots(run, roots),

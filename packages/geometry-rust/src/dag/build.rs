@@ -60,11 +60,11 @@ pub struct DagBuild {
 /// Returns the clusters, the groups kept, one tally per level and every stalled group with its
 /// level, in level order, and the source's triangles as read (`DagBuild`), the arrays held within
 /// range (`input::held`).
-pub fn build_dag(
+pub fn build_dag<'a>(
     positions: &[f32],
     attributes: DagAttributes,
     indices: &[u32],
-    settings: impl Into<DagSettings>,
+    settings: impl Into<DagSettings<'a>>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
     let mut build = build_levels(positions, attributes, indices, settings.into(), checkpoint)?;
@@ -80,7 +80,7 @@ pub(super) fn build_levels(
     positions: &[f32],
     attributes: DagAttributes,
     indices: &[u32],
-    settings: DagSettings,
+    settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
     checkpoint()?;
@@ -88,6 +88,51 @@ pub(super) fn build_levels(
     if attributes.uv_sets().len() > trillion3d_page_codec::MAX_UV_SETS {
         return Err(invalid("a page carries at most four texture sets"));
     }
+    let (built, indices, triangle_source) = read_source(positions, attributes, indices, &settings)?;
+    // The corner each vertex first appears at, whose triangle's rank keeps the draw order stable.
+    let first_use = first_uses(built.positions.len() / 3, &indices);
+    let Cut {
+        clusters: level0,
+        outer,
+    } = {
+        let _t = Timer::new(Phase::ClusterLevel0);
+        cluster_source(&built.positions, &indices, DAG_CLUSTER_TRIANGLES)?
+    };
+    // Held within range and corrected once cut, as each level-0 cluster's vertices are.
+    let grown = input::finished(built, &indices, (positions, attributes));
+    let (drawn, carried) = Grown::level(&grown, positions, attributes);
+    let (dag, identities) = leaves(level0, drawn, &first_use);
+    let build = if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
+        DagBuild {
+            clusters: dag,
+            groups: Vec::new(),
+            tallies: Vec::new(),
+            stalls: Vec::new(),
+            grown,
+            indices,
+            triangle_source,
+        }
+    } else {
+        let read = (&indices[..], &triangle_source[..]);
+        let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
+        let source = (positions, attributes, indices, triangle_source);
+        let level0 = (dag, identities, outer);
+        super::levels::coarsen(source, (welds, grown), level0, settings, checkpoint)?
+    };
+    Ok(build)
+}
+
+/// The source `indices` over `positions` and `attributes` as a mesh build reads it under
+/// `settings` (`input.rs`): its vertices built, then its corners welded and its triangles kept — a
+/// mesh with bones within the rules' skinned weld (`input::welded_skinned`), any other as
+/// `kept_and_welded` keeps them —, with each kept triangle's rank among the source's. `Err` where
+/// no triangle is left.
+fn read_source(
+    positions: &[f32],
+    attributes: DagAttributes,
+    indices: &[u32],
+    settings: &DagSettings<'_>,
+) -> Result<(input::Built, Vec<u32>, Vec<u32>)> {
     let mut built = input::built(positions, attributes, indices, &settings.input);
     let skin = trillion3d_page_codec::FLAG_SKIN;
     let skinned = attributes.carried.iter().any(|a| a.flag == skin);
@@ -104,22 +149,14 @@ pub(super) fn build_levels(
             "Every triangle has two corners at one point",
         ));
     }
-    // The corner each vertex first appears at, whose triangle's rank keeps the draw order stable.
-    let first_use = first_uses(built.positions.len() / 3, &indices);
-    let Cut {
-        clusters: level0,
-        outer,
-    } = {
-        let _t = Timer::new(Phase::ClusterLevel0);
-        cluster_source(&built.positions, &indices, DAG_CLUSTER_TRIANGLES)?
-    };
-    // Held within range and corrected once cut, as each level-0 cluster's vertices are.
-    let grown = input::finished(built, &indices, (positions, attributes));
-    let (drawn, carried) = Grown::level(&grown, positions, attributes);
-    let welds = {
-        let _t = Timer::new(Phase::Weld);
-        welds::Welds::of(drawn, DagAttributes { carried: &carried }, &indices)
-    };
+    Ok((built, indices, triangle_source))
+}
+
+/// The level-0 clusters `level0` over `drawn` as leaves, and each one's identity, its range among
+/// the triangles of level 0 (`identity::of_range`): each leaf bounded by the ball of its points,
+/// its rank the triangle of the first corner one of its vertices appears at (`first_use`, which
+/// keeps the draw order stable), `NO_SOURCE_RANK` where none does.
+fn leaves(level0: Vec<Vec<u32>>, drawn: &[f32], first_use: &[u32]) -> (Vec<DagCluster>, Vec<u64>) {
     let mut dag: Vec<DagCluster> = Vec::with_capacity(level0.len());
     let mut identities = Vec::with_capacity(level0.len());
     let mut begin = 0;
@@ -138,22 +175,28 @@ pub(super) fn build_levels(
             });
         dag.push(DagCluster::leaf(cluster, 0.0, sphere, source_rank));
     }
-    let build = if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
-        DagBuild {
-            clusters: dag,
-            groups: Vec::new(),
-            tallies: Vec::new(),
-            stalls: Vec::new(),
-            grown,
-            indices,
-            triangle_source,
-        }
-    } else {
-        let source = (positions, attributes, indices, triangle_source);
-        let level0 = (dag, identities, outer);
-        super::levels::coarsen(source, (welds, grown), level0, settings, checkpoint)?
+    (dag, identities)
+}
+
+/// What every reduction of a build that climbs reads beside its group's border (`welds::Welds`),
+/// made once, for it alone — a build of level 0 alone reads none: the welds of the triangles
+/// `indices` over `drawn` and `carried`, as the build read them, and the border a cut made of them
+/// (`cut_border`), each triangle in its piece by its rank among the source's (`triangle_source`,
+/// `DagSettings::pieces`), on the faces of the `cell` the mesh stands for too
+/// (`DagSettings::cell`).
+fn climbing_welds(
+    (drawn, carried): (&[f32], &[&trillion3d_page_codec::encode::Attribute]),
+    (indices, triangle_source): (&[u32], &[u32]),
+    (pieces, cell): (&[u32], Option<CellBox>),
+) -> welds::Welds {
+    let _t = Timer::new(Phase::Weld);
+    let piece = |&t: &u32| pieces.partition_point(|&end| end <= t) as u32;
+    let pieces: Vec<u32> = match pieces.is_empty() {
+        true => Vec::new(),
+        false => triangle_source.iter().map(piece).collect(),
     };
-    Ok(build)
+    let cut = cut_border(drawn, indices, (&pieces, cell));
+    welds::Welds::of(drawn, DagAttributes { carried }, indices, cut)
 }
 
 /// The encoder's steps, once every level is built: the triangles with two equal corners go, then

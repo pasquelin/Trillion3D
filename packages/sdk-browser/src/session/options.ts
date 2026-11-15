@@ -147,6 +147,11 @@ export interface MeasuredWorldOptions extends SettingOptions {
   renderScale?: import('../frame/scale/renderScaleOption.ts').RenderScale
   /** The loop's frame cap, frames a second (`../frame/cadence.ts`); none by default. */
   maxFrameRate?: number
+  /** Whether the session's frames draw their image; on by default. Off, each frame its loop or
+   *  its page leads is lived without one (`MeasuredWorld.live`): its host's prologue, the cells
+   *  and the pages it streams, the programs its next image binds; no view drawn, no image's work
+   *  submitted. Written in place by `setDrawing`, from the next frame. */
+  drawing?: boolean
   /** Reference mode (`../frame/reference/referenceMode.ts`): every approximation it names off and
    *  `capture` the mean of `factor²` whole frames of the view, each shifted to a cell of a grid over
    *  the pixel; what a rendering technique is held to. `true` takes the defaults, an object asks

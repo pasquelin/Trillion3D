@@ -58,7 +58,7 @@ import { askedUnder } from '../../geometry/dag/asking.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { sameSelectionUniforms } from '../../gpu/core/selectionCopy.ts'
 import { forgetLandingAsk, joiningOf, sourcePrimitive } from './classMoves.ts'
-import { letRefusedPagesGo } from './webgpuRelease.ts'
+import { joinEnded, letRefusedPagesGo } from './webgpuRelease.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -143,14 +143,20 @@ export async function joinCatalogued(
   if (closed(rt)) return CLOSED
   appendAll(rt.setup.blendCopies, copies)
   joinGrownRoots(rt, into.roots, copies)
-  // A join the cut's room no longer holds waits for the cut made over it, the image after it its
-  // first (`cutAhead`).
+  // A join the cut's room no longer holds waits for the cut made over it, one it holds for the
+  // growth of its lists: the image after it its first (`cutAhead`).
   await cutAhead(rt)
   return closed(rt) ? CLOSED : undefined
 }
 
 /** The session draws `source` too, from now on; `undefined` once its roots wait to join, else the
- *  refusal by name (a closing session, a device or a catalogue that cannot hold it). */
+ *  refusal by name (a closing session, a device or a catalogue that cannot hold it) — the primitive
+ *  it drew leaving the manifest with it, unless another source draws it or joins with it
+ *  (`joinEnded`), the one it found held included once the source drawing it left meanwhile, the
+ *  pages that source handed the join let go with it: a join asked again brings it anew, where the
+ *  manifest kept it, the pages a refusal let go never admitted again and one of the same ranks
+ *  refused for good. A join that throws — the collection's 'Missing primitive association', a
+ *  device's throw — ends as a refused one, and its promise rejects with that error. */
 export async function addWebgpuPlacements(
   rt: WebgpuPagesRuntime,
   source: DrawSource,
@@ -174,13 +180,20 @@ export async function addWebgpuPlacements(
   // A material write met while it joins reaches it as it reaches what the session draws: moved
   // once its roots joined, its records collected maybe before the write (`classMove.ts`).
   const joining = joiningOf(rt).add(source)
+  // Landed once it answers no refusal: one that throws ends as a refused one, the error reaching
+  // its caller as thrown — where the pages handed to it stayed held and its primitive catalogued.
+  let landed = false
   try {
     const refused = await joinWebgpuSource(rt, gpu.device, source)
+    landed = !refused
     // Among what the session draws: its materials are in the scene's table from now on.
-    if (!refused) context.draws.push(source)
-    else forgetLandingAsk(rt, source)
+    if (landed) context.draws.push(source)
     return refused
   } finally {
+    if (!landed) forgetLandingAsk(rt, source)
+    // Asked as it ends, not of what it found at its start: the source that drew the primitive then
+    // may have left while it joined, handing it the pages.
+    joinEnded(rt, source, landed)
     // Out of the joining ones in the step it enters what the session draws: no write meets neither.
     joining.delete(source)
   }

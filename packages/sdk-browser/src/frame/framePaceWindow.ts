@@ -25,25 +25,19 @@ export const createRing = () => ({
 })
 export type Ring = ReturnType<typeof createRing>
 
-/** An entry a ring takes (`push`), filled in place by its filer: when it was taken, ms, a frame's
- *  work (or its lateness), its GPU and CPU times — fields, read by the ring where they lie: a frame
- *  passes no number, which a call it is not inlined into boxes. */
-type Entry = { at: number; work: number; gpu: number; cpu: number }
-export const createEntry = (): Entry => ({
-  at: Number.NaN,
-  work: Number.NaN,
-  gpu: Number.NaN,
-  cpu: Number.NaN,
-})
-
-/** The entry `e`, taken at `e.at`: a frame's work (or its lateness), its GPU and CPU times. */
-export function push(ring: Ring, e: Entry) {
+/** An entry taken at `at`: a frame's `work` (or its lateness), its `gpu` and `cpu` times. One taken
+ *  the sample time or more after the newest starts the window again: the entries before, older than
+ *  any it spans, would judge the first ones back alone — a hidden page's last frame before it, its
+ *  pace slowed at its return and turned back once its window filled; the costs of an opening read
+ *  with the first of a pace begun seconds on. */
+export function push(ring: Ring, at: number, work: number, gpu = 0, cpu = 0) {
+  if (ring.count && at - ring.at[slot(ring, ring.count - 1)] >= SAMPLE_MS) clearRing(ring)
   if (ring.count === CAPACITY) drop(ring)
   const i = slot(ring, ring.count++)
-  ring.at[i] = e.at
-  ring.values[i * COLUMNS + WORK] = e.work
-  ring.values[i * COLUMNS + GPU] = e.gpu
-  ring.values[i * COLUMNS + CPU] = e.cpu
+  ring.at[i] = at
+  ring.values[i * COLUMNS + WORK] = work
+  ring.values[i * COLUMNS + GPU] = gpu
+  ring.values[i * COLUMNS + CPU] = cpu
   add(ring, i, 1)
 }
 
@@ -58,11 +52,9 @@ function add(ring: Ring, i: number, sign: number) {
   for (let c = 0; c < COLUMNS; c++) ring.sums[c] += sign * ring.values[i * COLUMNS + c]
 }
 
-/** The entries taken more than `SAMPLE_MS` before the newest go, but the newest of them: the
- *  window spans the sample time once it has lived it, as the reference's pacer's
- *  (`FrameDurations::add`). */
-export function slide(ring: Ring) {
-  const now = ring.at[slot(ring, ring.count - 1)]
+/** The entries before `now − SAMPLE_MS` go, but the newest of them: the window spans the sample
+ *  time once it has lived it, as the reference's pacer's (`FrameDurations::add`). */
+export function slide(ring: Ring, now: number) {
   while (ring.count >= 2 && now - ring.at[slot(ring, 1)] > SAMPLE_MS) drop(ring)
 }
 
@@ -82,32 +74,31 @@ export function clearRing(ring: Ring) {
   ring.sums.fill(0)
 }
 
-/** The costs filed before the oldest whose GPU time is the `reading`'s high or more left out, two
- *  kept at least: where the cost rose, those before the rise would read it low. Whether any went. */
-export function sinceRise(costs: Ring, reading: Reading) {
-  const high = reading.gpu
+/** When the first late frame of `frames` was drawn, ms: read where one is. */
+export function firstLate(frames: Ring) {
+  let k = 0
+  while (!frames.values[slot(frames, k) * COLUMNS + WORK]) k++
+  return frames.at[slot(frames, k)]
+}
+
+/** The costs filed before the oldest whose GPU time is `high` or more left out, two kept at least:
+ *  where the cost rose, those before the rise would read it low. Whether any went. */
+export function sinceRise(costs: Ring, high: number) {
   let k = 0
   while (k < costs.count - 2 && costs.values[slot(costs, k) * COLUMNS + GPU] < high) k++
   for (let j = 0; j < k; j++) drop(costs)
   return k > 0
 }
 
-/** The first of the costs filed from the first late frame of `frames` on — read where one is —, the
- *  newest at least. Its time read in place: a frame passes no number. */
-export function firstSinceLate(costs: Ring, frames: Ring) {
-  let late = 0
-  while (!frames.values[slot(frames, late) * COLUMNS + WORK]) late++
-  const from = frames.at[slot(frames, late)]
+/** The first of the costs filed from `from` ms on, the newest at least. */
+export function firstSince(costs: Ring, from: number) {
   let k = costs.count - 1
   while (k > 0 && costs.at[slot(costs, k - 1)] >= from) k--
   return k
 }
 
 /** What the pace reads of its costs (`measure`), ms: the mean work, the GPU and CPU times' means,
- *  and both read high; when the GPU times of the mean and of the high were filed; the device's own
- *  time an image takes beyond its timed work, as the gaps between chained images read it
- *  (`keepUntimed`); and the work the session submits outside its images each frame, as its timer
- *  reads it at every frame the engine times (`between`, `framePace.ts` `paceBetween`), NaN unread. */
+ *  and both read high; when the GPU times of the mean and of the high were filed. */
 export type Reading = {
   work: number
   gpuMean: number
@@ -116,47 +107,27 @@ export type Reading = {
   cpu: number
   gpuAt: number
   gpuHighAt: number
-  untimed: number
-  /** The pace's own reading always holds it; a reading made beside the pace may say none. */
-  between?: number
 }
 
 /** What `robust` reads of a column: its mean and its high, and when they were filed. */
 type Robust = { mean: number; high: number; at: number; highAt: number }
 
-/** The costs read from which the cheapest is left out too, the costliest with it (`robust`,
- *  `errorOf`): three kept between them at the least. Of equal cheapest, the oldest, as
- *  `framePaceTrend.ts` `trendOf` leaves it out: the newest of 43-ms costs just before a step to
- *  55.9, left out, freed the line through the window to read the step as a rise, the costs to come
- *  carried past every schedule (60 Hz 43 ms lead 6 step: whole 5 for two seconds, then 3.41). */
-const LOW_TRIM = 5
-
-/** `column` of the costs from the `k`-th oldest on, as one cost cannot move it either way: its mean
- *  and its highest but one, the costliest left out where three or more are read and the cheapest
- *  too where `LOW_TRIM` are — a spike, a page landing, a collection pause, a frame that drew less
- *  moves no schedule; a cost two frames show does —, and when they were filed, the mean's on
- *  average. The cheapest and the costliest are each the oldest of equals (`cheapestOf`), the
- *  newest where all are equal: never the same cost. Written into `read`. */
+/** `column` of the costs from the `k`-th oldest on, as one cost cannot move it: its mean and its
+ *  highest but one, the costliest left out where three or more are read — a spike, a page landing,
+ *  a collection pause moves no schedule; a cost two frames show does —, and when they were filed,
+ *  the mean's on average. Written into `read`. */
 function robust(costs: Ring, k: number, column: number, read: Robust) {
   let sum = 0,
     at = 0,
     first = -Infinity,
     second = -Infinity,
     firstAt = 0,
-    secondAt = 0,
-    low = Infinity,
-    lowAt = 0,
-    lastAt = 0
+    secondAt = 0
   for (let j = k; j < costs.count; j++) {
     const i = slot(costs, j),
       value = costs.values[i * COLUMNS + column]
     sum += value
     at += costs.at[i]
-    lastAt = costs.at[i]
-    if (value < low) {
-      low = value
-      lowAt = costs.at[i]
-    }
     if (value > first) {
       second = first
       secondAt = firstAt
@@ -168,14 +139,10 @@ function robust(costs: Ring, k: number, column: number, read: Robust) {
     }
   }
   const n = costs.count - k,
-    trim = n >= 3 ? 1 : 0,
-    floor = n >= LOW_TRIM ? 1 : 0,
-    kept = n - trim - floor
-  // All equal: the costliest is the oldest, the cheapest the newest.
-  if (low === first) lowAt = lastAt
-  read.mean = (sum - trim * first - floor * low) / kept
+    trim = n >= 3
+  read.mean = trim ? (sum - first) / (n - 1) : sum / n
   read.high = trim ? second : first
-  read.at = (at - trim * firstAt - floor * lowAt) / kept
+  read.at = trim ? (at - firstAt) / (n - 1) : at / n
   read.highAt = trim ? secondAt : firstAt
 }
 
@@ -202,43 +169,30 @@ export function measure(costs: Ring, k: number, reading: Reading) {
  *  over none; and how far the costs' reading must pass a delay's bound to turn it (`errorOf`). */
 export const SURE = 3
 
-/** The standard error of the GPU times' mean the pace reads (`measure`), ms, into `into.error`:
- *  their spread over the root of their count, the costliest and the cheapest left out as `robust`
- *  leaves them; 0 under four costs. The noise of the reading: two readings this far apart may be the
- *  same cost. One cheaper frame among costs that hold adds none: 40 ms once among 43 at 60 Hz read
- *  0.2 ms, which raised the costs to come past the held schedule they held. Written in a field: a
- *  frame returns no number. */
-export function errorOf(costs: Ring, into: { error: number }) {
+/** The standard error of the GPU times' mean the pace reads (`measure`), ms: their spread over the
+ *  root of their count, the costliest left out as `robust` leaves it; 0 under four costs. The noise
+ *  of the reading: two readings this far apart may be the same cost. */
+export function errorOf(costs: Ring) {
   const n = costs.count
-  into.error = 0
-  if (n < 4) return
+  if (n < 4) return 0
   let sum = 0,
     squares = 0,
-    top = 0,
-    low = Infinity
+    top = 0
   for (let j = 0; j < n; j++) {
     const gpu = costs.values[slot(costs, j) * COLUMNS + GPU]
     sum += gpu
     squares += gpu * gpu
     top = Math.max(top, gpu)
-    low = Math.min(low, gpu)
   }
-  let m = n - 1
+  const m = n - 1
   sum -= top
   squares -= top * top
-  if (n >= LOW_TRIM) {
-    m--
-    sum -= low
-    squares -= low * low
-  }
-  into.error = Math.sqrt(Math.max(0, squares - (sum * sum) / m) / (m - 1) / m)
+  return Math.sqrt(Math.max(0, squares - (sum * sum) / m) / (m - 1) / m)
 }
 
-/** `reading` with its GPU time and its work moved `move.by` ms, into `out`: the same costs read that
- *  much costlier, or cheaper where it is negative, none under 0. The move read in place: a frame
- *  passes no number. */
-export function shift(reading: Reading, move: { by: number }, out: Reading) {
-  const { by } = move
+/** `reading` with its GPU time and its work moved `by` ms, into `out`: the same costs read `by`
+ *  costlier, or cheaper where `by` is negative, none under 0. */
+export function shift(reading: Reading, by: number, out: Reading) {
   out.gpuMean = Math.max(0, reading.gpuMean + by)
   out.gpu = Math.max(out.gpuMean, reading.gpu + by)
   out.work = Math.max(0, reading.work + by)
@@ -246,68 +200,18 @@ export function shift(reading: Reading, move: { by: number }, out: Reading) {
   out.cpu = reading.cpu
   out.gpuAt = reading.gpuAt
   out.gpuHighAt = reading.gpuHighAt
-  out.untimed = reading.untimed
-  out.between = reading.between
   return out
 }
 
-/** The gaps the pace keeps (`keepUntimed`): the last read, the median of the last `UNTIMED_KEPT`
- *  once `UNTIMED_LEAST` are — a typical image's, which a gap misread moves not (a submit slower to
- *  reach the device than the one before, a frame begun on a device idle a moment, a burst of
- *  uploads): the give a whole spacing is weighed on is a frame's on average, its spread the room's
- *  (`framePaceLaw.ts` `wholeHolds`); and kept whatever their age while the work they were read
- *  beside stands (`framePace.ts` `renewUntimed`), never gone because the schedule they refused
- *  chains no image any more. */
-const UNTIMED_KEPT = 31,
-  UNTIMED_LEAST = 5
-
-/** The device's own time between two chained images, ms, the last `UNTIMED_KEPT` in turn, where
- *  their median is read, and that median (`keepUntimed`): typed arrays and fields, nothing made a
- *  gap; and the work the last was read beside, its GPU mean and spread (its high less its mean), ms
- *  (`framePace.ts` `renewUntimed`). */
-export const createUntimed = () => ({
-  values: new Float64Array(UNTIMED_KEPT),
-  sorted: new Float64Array(UNTIMED_KEPT),
-  count: 0,
-  next: 0,
-  median: Number.NaN,
-  gpuMean: Number.NaN,
-  spread: 0,
-})
-export type Untimed = ReturnType<typeof createUntimed>
-
-/** Gap `ms` kept (`Untimed`), read beside the work `beside` reads: the median of those kept into
- *  `kept.median`, NaN under `UNTIMED_LEAST` — a field: a gap returns no number. */
-export function keepUntimed(kept: Untimed, ms: number, beside: Reading) {
-  kept.gpuMean = beside.gpuMean
-  kept.spread = beside.gpu - beside.gpuMean
-  kept.values[kept.next] = ms
-  kept.next = (kept.next + 1) % UNTIMED_KEPT
-  kept.count = Math.min(kept.count + 1, UNTIMED_KEPT)
-  const n = kept.count,
-    { values, sorted } = kept
-  kept.median = Number.NaN
-  if (n < UNTIMED_LEAST) return
-  for (let i = 0; i < n; i++) {
-    let j = i
-    for (; j > 0 && sorted[j - 1] > values[i]; j--) sorted[j] = sorted[j - 1]
-    sorted[j] = values[i]
-  }
-  kept.median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2
-}
-
-/** No gap kept. */
-export const clearUntimed = (kept: Untimed) => void (kept.count = kept.next = 0)
-
-/** The costs to come, `reading` raised by its noise, `move.by` ms, into `out` (`shift`): the mean and
- *  the work a run of frames sums, always; the high a single frame reaches, only where the costs rise
+/** The costs to come, `reading` raised by its noise, `by` ms, into `out` (`shift`): the mean and the
+ *  work a run of frames sums, always; the high a single frame reaches, only where the costs rise
  *  (`rises`), carried by a slope known to that noise. Read with no rise, the high is the spread of
  *  the costs as filed, which bounds the next of them: the noise of their mean — that spread over the
  *  root of their count — would count it twice, a cost swaying from frame to frame spaced past its
  *  spread. */
-export function raise(reading: Reading, move: { by: number }, rises: boolean, out: Reading) {
+export function raise(reading: Reading, by: number, rises: boolean, out: Reading) {
   const high = reading.gpu
-  shift(reading, move, out)
+  shift(reading, by, out)
   if (!rises) out.gpu = Math.max(out.gpuMean, high)
   return out
 }

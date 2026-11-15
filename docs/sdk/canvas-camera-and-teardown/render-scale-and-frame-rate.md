@@ -148,3 +148,27 @@ pace of 81d82375cd showed 60, 30, 30, 30, 30, 20, 20, 20, 15 at 60 Hz and 60, 40
 | 37    | 26.3 (3)      | 26.3 (4)      | 26.3 (5)       | 26.3 (6)       |
 | 43    | 22.7 (4)      | 22.7 (4)      | 22.7 (6)       | 22.7 (7)       |
 | 50    | 19.6 (4)      | 19.6 (4)      | 19.6 (7)       | 19.6 (7)       |
+
+`world.drawing` (`true`): whether the world draws its frames. `false` stops its images while the
+page covers the canvas, a loading screen: no view is drawn, no image work reaches the GPU. The world
+still ticks, as the reference engine's does while its world rendering is switched off behind a
+loading screen: at every frame — each display frame, each `render()` of a world its page leads —
+its clock runs; its physics, clips, controls and `beforeFrame` hooks step; its models load and join;
+the pages and cells around the camera stream; the programs its next image binds compile. Only the
+images stop, and with them the `onFrame` hooks, which follow a drawn frame: the first one after is
+handed the seconds lived since the last. The session stays open, its memory held; a page left
+hidden still gives its GPU memory back after ten seconds, as ever, and the session opened again once
+it is shown does not draw either. An image the page asks itself — `awaitPages()`, a capture — is
+still drawn. `true` draws again from the next frame; the view has settled at the first main image
+`world.diagnostic.why` records `still` after it.
+
+```js
+world.drawing = false // the cover is up: the world loads and ticks, and draws nothing
+await world.scene.load('/cache/city/manifest.json', { onProgress })
+const why = await world.diagnostic.why.open()
+world.drawing = true // drawn from the next frame
+const settled = () =>
+  why.read()?.images.some(({ role, verdict }) => role === 'main' && verdict === 'still')
+const lift = () => (settled() ? (cover.remove(), why.close()) : setTimeout(lift, 100))
+lift()
+```

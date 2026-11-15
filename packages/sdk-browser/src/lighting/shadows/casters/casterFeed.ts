@@ -83,6 +83,16 @@ export function releaseCasterFeed(feed: CasterFeed | undefined) {
   for (const buffer of [feed.list, feed.pages, feed.work, feed.args]) buffer.destroy()
 }
 
+/** The roots' worlds the casters' decode named, replaced (`../../../placement/roots/rootWorlds.ts`,
+ *  `letReadersGo`): let go by the inputs and by the decode's groups, named again by the next frame
+ *  that casts (`bindCasterInputs`). A frame that casts none binds nothing: kept, they reached the
+ *  old table, destroyed after the frame's submit, for as long as no light cast. */
+export function letCasterWorldsGo(feed: CasterFeed) {
+  if (!feed.inputs.rootWorlds) return
+  ;(feed.inputs as Partial<DecodeInputs>).rootWorlds = undefined
+  casterDecode(feed.device).forget()
+}
+
 /**
  * The casters held for `need` candidates at least: made at the first frame that casts, and again,
  * larger by the engine's one growth, when the clusters that may cast outgrow them — what they held is

@@ -11,12 +11,18 @@
  *
  * Each cell is visible or not, as a streamed cell is: it turns visible once wished and loaded — an
  * HLOD 0 cell every cell file of it placed and its placements resident; a cell above it each actor
- * of its children resident, an actor not built or whose hold failed waiting for nothing —, once the
- * actors in it that ask for a warm-up have had theirs; it turns invisible once wished no more, once
- * its own actor, loaded, has had its warm-up. A cell's actor draws while the cell it lies in — its
+ * of its children resident, an actor not built waiting for nothing; one whose hold failed is never
+ * resident: the cell shows only along with that child, wished and loaded, which draws its area
+ * itself, or stays on the coarser actor that stands for it, no image waiting for it to show —, once
+ * the actors in it that ask for a warm-up have had theirs; it turns invisible once wished no more,
+ * once its own actor, loaded, has had its warm-up. A cell's actor draws while the cell it lies in — its
  * parent; none for an actor always loaded — is visible and the cell is not: the cell shown hides
- * its actor at once, the cell hidden shows it if it is loaded. Nothing else orders the switches:
- * a cell and the cells below it switch each on its own, as their loads end.
+ * its actor at once, the cell hidden shows it if it is loaded. A swap is one image for both sides:
+ * a cell shows only once its parent, wished, has shown, and hides only once its children wished no
+ * more have hidden — one whose actor failed hiding with it —, each in the same sync as the switch it
+ * waited on — so the actor of a parent still hidden is never drawn over what its child shows, nor a
+ * coplanar pair drawn for an image; a parent wished no more stays as it is, its actor drawn over a
+ * child still wished.
  *
  * A warm-up (`warmWith`, `worldWarm.ts`, `../../../frame/prepare/hlodWarm.ts`) asks an actor's
  * geometry, and its textures at the size it covers on screen, for so many frames in a row, its

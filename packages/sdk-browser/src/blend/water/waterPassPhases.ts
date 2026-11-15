@@ -15,6 +15,7 @@ import {
   WATER_VELOCITY_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeWaterSun } from '../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
+import type { VsmWaterSunSource } from '../../lighting/shadows/vsm/projection/waterSunProjection.ts'
 import { encodeFieldWaterSun } from '../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
 import { drawBlendRuns } from '../draw.ts'
 import { waterBlendGroup } from './waterBlendGroups.ts'
@@ -24,6 +25,7 @@ import { WATER_GROUP, WATER_TILE_PIXELS } from './waterLayout.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from './waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterTargets.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 const WATER_VELOCITY_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
 const WATER_TILES_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_TILES_PASS }
@@ -287,6 +289,16 @@ function drawSunShadow(f: WaterFrame, pipeline: GPURenderPipeline, mask: GPUText
   pass.end()
 }
 
+/** What the sun's shadow on the water reads of the image's targets (`encodeSunShadow`), written again at each image: the passes read it as
+ *  they are encoded; a frame record, a closed session's targets let go (`frameRecord`). */
+const sunSource: VsmWaterSunSource = frameRecord({
+  depth: undefined as never,
+  normals: undefined as never,
+  tiles: undefined as never,
+  count: undefined as never,
+  dispatch: undefined as never,
+})
+
 /** The sun's shadow on the water, over the listed tiles: the suns projected onto its surface from the shadow maps (the projection of
  *  the shadow maps, input `water`) and, with the classic shadows, the sun's distance-field cascade traced on the water's depth and
  *  upsampled over the tiles (`singleLayerWaterDistanceFieldShadow`); each multiplies the forward sun's share into the separated sun.
@@ -298,16 +310,15 @@ export function encodeSunShadow(f: WaterFrame) {
   if (!pipeline || !targets.views.sun) return 0
   // The count of the list, read by the projection as a uniform.
   encoder.copyBufferToBuffer(targets.tileArgs, 4, targets.tileCount, 0, 4)
+  sunSource.depth = targets.views.waterDepth
+  sunSource.normals = targets.views.normals
+  sunSource.tiles = targets.tileList
+  sunSource.count = targets.tileCount
+  sunSource.dispatch = targets.tileDispatch
   let drawn = 0
   if (f.sunLayer >= 0) {
     const steps = sunShadowRun.begin(encoder)
-    const mask = encodeWaterSun(rt, steps, {
-      depth: targets.views.waterDepth,
-      normals: targets.views.normals,
-      tiles: targets.tileList,
-      count: targets.tileCount,
-      dispatch: targets.tileDispatch,
-    })
+    const mask = encodeWaterSun(rt, steps, sunSource)
     steps.end()
     if (mask) {
       drawSunShadow(f, pipeline, mask)
@@ -315,12 +326,7 @@ export function encodeSunShadow(f: WaterFrame) {
     }
   }
   if (f.fieldSun) {
-    const mask = encodeFieldWaterSun(device, encoder, f.fieldSun, f.fieldSunLayer, {
-      depth: targets.views.waterDepth,
-      tiles: targets.tileList,
-      count: targets.tileCount,
-      dispatch: targets.tileDispatch,
-    })
+    const mask = encodeFieldWaterSun(device, encoder, f.fieldSun, f.fieldSunLayer, sunSource)
     if (mask) {
       drawSunShadow(f, pipeline, mask)
       drawn += 3

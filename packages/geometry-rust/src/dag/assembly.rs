@@ -88,7 +88,7 @@ fn without(build: &mut DagBuild, gone: Range<usize>) {
 /// a mesh with no triangle, or none that is not two corners at one point.
 fn own_level0(
     (positions, attributes, indices): (&[f32], DagAttributes, &[u32]),
-    settings: DagSettings,
+    settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<Option<DagBuild>> {
     let exact = DagSettings {
@@ -125,7 +125,7 @@ fn climb(
     own: DagBuild,
     (drawn, carried): (&mut Vec<f32>, &mut Vec<Attribute>),
     instances: &[Instance],
-    settings: DagSettings,
+    settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<Climbed> {
     let DagBuild {
@@ -139,7 +139,8 @@ fn climb(
     let refs: Vec<&Attribute> = carried.iter().collect();
     let all = DagAttributes { carried: &refs };
     let used: Vec<u32> = dag.iter().flat_map(|c| c.indices.iter().copied()).collect();
-    let welds = welds::Welds::of(drawn, all, &used);
+    // An assembly is one piece: its own mesh and its instances placed in it.
+    let welds = welds::Welds::of(drawn, all, &used, cut_border(drawn, &used, (&[], None)));
     let identities: Vec<u64> = (0..dag.len())
         .map(|id| identity::of_range(id, id + 1))
         .collect();
@@ -173,7 +174,7 @@ fn climb(
 pub fn build_with_instances(
     arrays: (&[f32], DagAttributes, &[u32]),
     instances: &[Instance],
-    settings: DagSettings,
+    settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<Climbed> {
     let (positions, attributes, _) = arrays;

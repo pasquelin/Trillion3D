@@ -52,6 +52,7 @@ import {
 } from '../occlusion/occlusionPass.ts'
 import { waterDepthMarked } from '../../../../blend/water/waterTargets.ts'
 import type { OnePassVariant } from './vsmAskProjection.ts'
+import type { ProjectionLightRecord } from './vsmPlan.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   markingFrontLayer,
@@ -59,6 +60,7 @@ import {
   newMarkingFront,
   type VsmFrontSeen,
 } from './vsmFrontLayer.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The page marking's one compute pass (`markingPass.ts`). */
 const MARKING_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}marking` }
@@ -70,45 +72,91 @@ const forwardZViewToClip = new Float32Array(16)
 /** This image's render projection, the TAA jitter in it (`taaRenderProjection`). */
 const renderProjection = new Float64Array(16)
 
+/** An image's projection held for after the depth pyramid: its frame and the views of its G-buffer. */
+interface VsmHeldProjection {
+  frame: VsmFrame
+  views: GPUTextureView[]
+}
+
 /** What a set's frames rebuild in place (`frameScratch`, kept on `EngineVsm.frameScratch`): the
  *  per-page entries and their bins, the suns' ids and the projection's context and sources. */
 export interface VsmFrameScratch {
   perPage: VsmPerPageFrame
   suns: Uint32Array<ArrayBuffer>
-  /** The image's projection, held until the depth pyramid holds its transparents (`encodeHeldVsmProjection`). */
-  held?: { frame: VsmFrame; views: GPUTextureView[] }
+  /** The image's projection, held until the depth pyramid holds its transparents (`encodeHeldVsmProjection`): `holding`, written
+   *  again at each image that holds one, or none; let go at the frame's end (`finishVsmFrame`). */
+  held?: VsmHeldProjection
+  readonly holding: VsmHeldProjection
+  /** The frame's context, written again at each image that draws (`vsmFrameOf`), its encoder, camera and plan let go at the
+   *  frame's end. */
+  readonly frame: VsmFrame
   /** The frame's projection context (`projectionContext`, `vsmProject.ts`), which the opaque
    *  projection reads; this frame's while `projecting`. */
   context: VsmProjectionFrame & { lights: VsmProjectionLight[] }
+  /** The records the context's lights are written into, one a rank, kept once made (`writeProjectionLight`). */
+  readonly lightRecords: ProjectionLightRecord[]
   projecting: boolean
-  /** The opaque source and where its projection stores, their fields set each frame. */
+  /** The opaque source and where its projection stores, their fields set each frame and let go at its end
+   *  (`endFrameScratch`). */
   opaque: VsmProjectionSource
   target: VsmProjectionTarget
   /** The one pass the last projection would bind (`projectsOnePass`), which the frame entries start ahead (`startOnePassVariants`). */
   variant: OnePassVariant
-  /** The marking's frame and its view of the engine's frame, their fields set each frame. */
+  /** The marking's frame and its view of the engine's frame, their fields set each frame, the view's let go at its end. */
   marking: VsmMarkingFrame
   markingView: VsmMarkingView
   /** The translucent front layer the marking reads (`markingFrontLayer`) and the image it last ran for. */
   markingFront: VsmMarkingFront
   frontSeen: VsmFrontSeen
-  /** The plan's lights the raster draws, the fully cached ones left out (`rasterLights`). */
+  /** The plan's lights the raster draws from its first entry, the fully cached ones left out (`rasterLights`, which
+   *  counts them): never shortened. */
   raster: VsmLightAllocation[]
+  /** A classic frame's atlas (`atlasFrameOf`), its fields set each frame. */
+  atlas: NonNullable<VsmFrame['atlas']>
 }
+/** The projection's context before its first frame writes it (`projectionContext`). */
+const restingContext = (): VsmFrameScratch['context'] => ({
+  device: undefined as never,
+  hizDepth: undefined as never,
+  width: 0,
+  height: 0,
+  camera: { view: undefined as never, projection: undefined as never, perspective: true },
+  frameIndex: 0,
+  integrates: false,
+  lights: [],
+})
+
+/** The marking's view of the engine's frame before its first frame writes it. */
+const restingMarkingView = (): VsmFrameScratch['markingView'] => ({
+  depth: undefined as never,
+  normalRough: undefined as never,
+  flags: undefined as never,
+  view: undefined as never,
+  directLights: undefined as never,
+  tileLights: undefined as never,
+  lightGrid: undefined as never,
+  gridCells: 0,
+  lightVsmIds: undefined as never,
+  sunMapIds: undefined as never,
+  sunMapCount: 0,
+  viewRectMin: [0, 0],
+  viewSize: [0, 0],
+  viewToClip: forwardZViewToClip,
+  viewToShifted: new Float32Array(16),
+  originShift: [0, 0, 0],
+  front: undefined,
+  water: undefined,
+  hair: undefined,
+  samples: undefined,
+  frontSamples: undefined,
+})
+
 const frameScratch = (vsm: EngineVsm) =>
   (vsm.frameScratch ??= {
     perPage: vsmPerPageFrame(),
     suns: new Uint32Array(vsm.directionalIds.size / 4),
-    context: {
-      device: undefined as never,
-      hizDepth: undefined as never,
-      width: 0,
-      height: 0,
-      camera: { view: undefined as never, projection: undefined as never, perspective: true },
-      frameIndex: 0,
-      integrates: false,
-      lights: [],
-    },
+    context: restingContext(),
+    lightRecords: [],
     projecting: false,
     opaque: {
       depth: undefined as never,
@@ -116,8 +164,20 @@ const frameScratch = (vsm: EngineVsm) =>
       flags: undefined as never,
       subsurface: undefined as never,
       lobes: undefined as never,
+      deferredView: undefined,
+      directLights: undefined,
+      tileLights: undefined,
+      gridCells: undefined,
     },
-    target: { suns: undefined as never, locals: undefined as never, localFormat: 'r32uint' },
+    target: {
+      suns: undefined as never,
+      locals: undefined,
+      localFormat: 'r32uint',
+      lightGrid: undefined,
+      onePass: undefined,
+      hairShadow: undefined,
+      capsule: undefined,
+    },
     variant: { format: 'r32uint', capsule: false, hair: false, suns: false },
     marking: {
       mapCount: 0,
@@ -127,30 +187,17 @@ const frameScratch = (vsm: EngineVsm) =>
       perspective: true,
       view: undefined,
     },
-    markingView: {
-      depth: undefined as never,
-      normalRough: undefined as never,
-      flags: undefined as never,
-      view: undefined as never,
-      directLights: undefined as never,
-      tileLights: undefined as never,
-      lightGrid: undefined as never,
-      gridCells: 0,
-      lightVsmIds: undefined as never,
-      sunMapIds: undefined as never,
-      sunMapCount: 0,
-      viewRectMin: [0, 0],
-      viewSize: [0, 0],
-      viewToClip: forwardZViewToClip,
-      viewToShifted: new Float32Array(16),
-      originShift: [0, 0, 0],
-      front: undefined,
-      water: undefined,
-      hair: undefined,
-    },
+    markingView: restingMarkingView(),
     markingFront: newMarkingFront(),
     frontSeen: newFrontSeen(),
     raster: [],
+    atlas: { plan: undefined as never, buffer: undefined, mapCount: 0, cached: false },
+    holding: { frame: undefined as never, views: undefined as never },
+    frame: {
+      ...{ rt: undefined as never, device: undefined as never, encoder: undefined as never },
+      ...{ cam: undefined as never, projection: renderProjection, vsm, plan: undefined as never },
+      ...{ throttle: undefined, strength: 0, atlas: undefined },
+    },
   })
 
 /** The frame's statistics set from its plan, then the invalidation on the previous frame's maps,
@@ -193,51 +240,50 @@ function encodeVsmChanges(
   vsm.pendingCastMaps = null
 }
 
-/** The frame's context for a plan that draws: the stats cleared, the throttle where the settings ask it, the projection of the render. */
-function vsmFrameOf(
+/** @internal The frame's context for a plan that draws, written into `frame` (the scratch's own, `VsmFrameScratch.frame`): the stats cleared, the
+ *  throttle where the settings ask it, the projection of the render, no atlas until the marking places one. */
+export function vsmFrameOf(
+  frame: VsmFrame,
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  vsm: EngineVsm,
   plan: NonNullable<EngineVsm['plan']>,
   strength: number,
 ): VsmFrame {
-  const { res } = vsm
+  const { res } = frame.vsm
   // What the passes of the run read cleared before it: the overflow flags, cleared whatever the counters
   // say (they are read back every frame).
   encoder.clearBuffer(res.stats)
   // The overdraw view's slice, cleared whole each image: it counts the draws of this image alone.
   if (res.layout.overdraw) encoder.clearBuffer(res.pagePool[VSM_POOL_SLICES]!)
+  frame.rt = rt
+  frame.device = device
+  frame.encoder = encoder
+  frame.cam = cam
+  frame.projection = taaRenderProjection(rt, cam, renderProjection)
+  frame.plan = plan
   // The compute throttle where the settings ask it: its buffers are cleared, and its kernels run, inside the marking.
-  const throttle = plan.throttleReady ? vsmThrottleState(device, res) : undefined
-  return {
-    rt,
-    device,
-    encoder,
-    cam,
-    projection: taaRenderProjection(rt, cam, renderProjection),
-    vsm,
-    plan,
-    throttle,
-    strength,
-  }
+  frame.throttle = plan.throttleReady ? vsmThrottleState(device, res) : undefined
+  frame.strength = strength
+  frame.atlas = undefined
+  return frame
 }
 
-/** The raster of the lights `drawn`, with the tables kept for the occlusion and the pyramid built over what the view passes drew; the pyramid, none where every light was fully cached. */
-function encodeRasterWork(frame: VsmFrame, drawn: readonly VsmLightAllocation[]) {
+/** The raster of the first `count` lights of `drawn`, with the tables kept for the occlusion and the pyramid built over what the view passes drew; the pyramid, none where every light was fully cached. */
+function encodeRasterWork(frame: VsmFrame, drawn: readonly VsmLightAllocation[], count: number) {
   const { rt, device, encoder, vsm, plan } = frame
   const { res } = vsm
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
   // with no previous tables kept, culls once a view pass.
-  if (drawn.length === 0) {
-    vsm.renderedPlan = plan
+  if (count === 0) {
+    vsm.renderedStamp = plan.frameStamp
     return undefined
   }
   // The frame's tables kept for the occlusion's second cull and the next frame's first.
   keepOcclusionTables(encoder, res, { mapCount: plan.projectionCount, blocks: plan.tableBlocks })
-  markVirtualShadowRendered(plan, drawn)
-  encodeVsmRaster(frame, drawn)
+  markVirtualShadowRendered(plan, drawn, count)
+  encodeVsmRaster(frame, drawn, count)
   // The pyramid's last build of the frame, over what the view passes drew since their own build
   // between the two culls.
   const pyramid = vsmOcclusionContext(res, device)
@@ -272,7 +318,9 @@ export function encodeVsmFrame(
     rt,
     state.maps.shadows.shadowDynamicResolutionTimeBudgetMs,
   )
-  const frame = drawing ? vsmFrameOf(rt, device, encoder, cam, vsm, plan, strength) : undefined
+  const frame = drawing
+    ? vsmFrameOf(scratch.frame, rt, device, encoder, cam, plan, strength)
+    : undefined
   const steps = frontRun.begin(encoder)
   encodeVsmChanges(rt, device, steps, vsm, plan, encoder)
   const views = frame && encodeVsmMarking(steps, frame, scratch, perPage, pmFrame)
@@ -280,14 +328,14 @@ export function encodeVsmFrame(
   // The list the stale read, emptied once the run's passes are done.
   if (lights.casts) endCastInvalidation(encoder, lights.casts)
   if (!frame || !views) {
-    vsm.renderedPlan = plan
+    vsm.renderedStamp = plan.frameStamp
     return
   }
   frame.atlas = atlasFrameOf(vsm, scratch, plan)
   const drawn = rasterLights(plan, scratch.raster)
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
   // with no previous tables kept, culls once a view pass.
-  const pyramid = encodeRasterWork(frame, drawn)
+  const pyramid = encodeRasterWork(frame, scratch.raster, drawn)
   // The build and the post-render follow one another: one compute pass, but on a frame timed per pass.
   resetVsmClearArgs(encoder, res, pmFrame)
   resetVsmFilterable(encoder, res, pmFrame)
@@ -295,32 +343,41 @@ export function encodeVsmFrame(
   if (pyramid) encodeVsmPyramid(tail, res, pyramid)
   encodeVsmAfterRaster(tail, res, pmFrame)
   tail.end()
-  scratch.held = { frame, views }
+  const { holding } = scratch
+  holding.frame = frame
+  holding.views = views
+  scratch.held = holding
 }
 
-/** The classic shadow maps' atlas of the frame: the tiles the dense marking placed in the buffer it wrote; none while the maps are virtual or no tile was placed. */
-function atlasFrameOf(
-  vsm: EngineVsm,
-  scratch: VsmFrameScratch,
-  plan: NonNullable<EngineVsm['plan']>,
+/** @internal The classic shadow maps' atlas of the frame: the tiles the plan placed, in the buffer the dense marking wrote — none while its pipeline
+ *  compiles, the atlas's asked beside it (`beginAtlas`) —; none while the maps are virtual or no tile was placed. The scratch's own record,
+ *  written again at each frame. */
+export function atlasFrameOf(
+  vsm: Pick<EngineVsm, 'marking' | 'res'>,
+  scratch: Pick<VsmFrameScratch, 'marking' | 'atlas'>,
+  plan: Pick<NonNullable<EngineVsm['plan']>, 'projectionCount'>,
 ): VsmFrame['atlas'] {
   const dense = scratch.marking.dense
-  const buffer = vsm.marking.atlasBuffer()
-  if (!dense || !buffer || dense.atlas.placed === 0) return undefined
-  return {
-    plan: dense.atlas,
-    buffer,
-    mapCount: plan.projectionCount,
-    cached: vsm.res.layout.cacheEnabled,
-  }
+  if (!dense || dense.atlas.placed === 0) return undefined
+  const { atlas } = scratch
+  atlas.plan = dense.atlas
+  atlas.buffer = vsm.marking.atlasBuffer()
+  atlas.mapCount = plan.projectionCount
+  atlas.cached = vsm.res.layout.cacheEnabled
+  return atlas
 }
 
-/** The lights of `plan` the raster draws, in `out`: those not fully cached (`VsmLightCache.isFullyCached`), a
- *  distant light drawn once, whose pages stay. */
-function rasterLights(plan: NonNullable<EngineVsm['plan']>, out: VsmLightAllocation[]) {
-  out.length = 0
-  for (const light of plan.lights) if (!light.entry.isFullyCached()) out.push(light)
-  return out
+/** @internal The lights of `plan` the raster draws, written from the first entry of `out`: those not fully cached
+ *  (`VsmLightCache.isFullyCached`), a distant light drawn once, whose pages stay; their count. Written in place by index,
+ *  the list never shortened, every reader reading it to the count: a list cut by `length` — to none on a frame whose
+ *  lights are all cached, by half on a large drop — gives its store back, which the next frame that draws made again.
+ *  Its entries are let go at the frame's end (`endFrameScratch`). */
+export function rasterLights(plan: NonNullable<EngineVsm['plan']>, out: VsmLightAllocation[]) {
+  const { lights } = plan
+  let drawn = 0
+  for (let k = 0; k < lights.length; k++)
+    if (!lights[k].entry.isFullyCached()) out[drawn++] = lights[k]
+  return drawn
 }
 
 /** The page management's frame: the maps of `plan` over the frame's per-page bins `perPage`, and the
@@ -374,7 +431,9 @@ function fillMarkingView(
 ) {
   const { rt, device, cam, projection, vsm } = frame
   const { gpu } = rt
-  const [width, height] = gpu.targetSize
+  // Read by index: a destructured pair walks an iterator, which the frame would make.
+  const width = gpu.targetSize[0],
+    height = gpu.targetSize[1]
   const view = scratch.markingView
   view.depth = gpu.depthView!
   view.normalRough = views[1]
@@ -409,6 +468,20 @@ function fillMarkingView(
   return view
 }
 
+/** The frame the marking's throttle runs for (`throttleAfterRects`), written before the marking is encoded and let go after. */
+const throttleRun: { frame: VsmFrame | undefined } = frameRecord({ frame: undefined })
+/** The compute throttle of `throttleRun`'s frame, encoded into the marking's pass. */
+const runThrottle = (pass: GPUComputePassEncoder) => encodeVsmThrottle(pass, throttleRun.frame!)
+
+/** @internal What the marking runs between its page rects and its tables (`VsmMarkingFrame.afterRects`): the compute throttle where the
+ *  frame runs it, one hook made once (`runThrottle`), the frame written into `throttleRun`; none otherwise. Where each frame made a
+ *  closure of its frame, and its context. */
+export function throttleAfterRects(frame: VsmFrame) {
+  if (!frame.throttle) return undefined
+  throttleRun.frame = frame
+  return runThrottle
+}
+
 /** The page marking, a compute pass of the run `steps`: the physical page addresses remapped to this frame's ids,
  *  then the marking's clears, coarse pages and every pixel of the visibility buffer. The suns' ids
  *  and the light ids go up only where they changed. */
@@ -422,7 +495,9 @@ function encodeVsmMarking(
   const { rt, device, cam, vsm, plan, throttle } = frame
   const { lights, gpu } = rt,
     { res } = vsm
-  const [width, height] = gpu.targetSize
+  // Read by index: a destructured pair walks an iterator, which the frame would make.
+  const width = gpu.targetSize[0],
+    height = gpu.targetSize[1]
   const directional = uploadLightIds(frame, scratch.suns)
   const views = gpu.surfaces!.views()
   const tiles = lights.tiles?.buffer
@@ -458,9 +533,10 @@ function encodeVsmMarking(
   const marking = steps.pass(MARKING_PASS)
   // The compute throttle runs inside the marking, between the page rects' initialisation and the page tables' clear, so that the
   // marking's pixels read the bias it adds to the maps' records.
-  markingFrame.afterRects = throttle ? (pass) => encodeVsmThrottle(pass, frame) : undefined
+  markingFrame.afterRects = throttleAfterRects(frame)
   encodeVsmPageCarry(marking, res, pmFrame)
   vsm.marking.encode(marking, markingFrame)
+  throttleRun.frame = undefined
   encodeVsmPageMapping(steps, res, pmFrame)
   return views
 }

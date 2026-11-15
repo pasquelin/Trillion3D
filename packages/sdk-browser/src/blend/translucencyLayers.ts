@@ -2,6 +2,7 @@ import { toHalf } from '../../../math/src/float/half.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { standInTexture } from '../gpu/core/standIns.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../gpu/core/deviceTenure.ts'
 import { computeSamplerEntry, computeTextureEntry } from '../gpu/core/computeBindings.ts'
 import { postSamplers } from '../gpu/core/postSamplers.ts'
 
@@ -62,12 +63,12 @@ const createNoModulation = (device: GPUDevice) =>
 
 /** The view of a white modulation, once a device: what the composition reads where no layer of the
  *  image multiplied the scene. */
-export const noModulationView = oncePerDevice((device: GPUDevice) =>
+export const noModulationView = oncePerSharedDevice((device: GPUDevice) =>
   createNoModulation(device).createView(),
 )
 
 /** The group of an image with no layer, once a device. */
-export const noLayers = oncePerDevice((device: GPUDevice) =>
+export const noLayers = oncePerSharedDevice((device: GPUDevice) =>
   layersGroup(
     device,
     'Trillion3D no translucency',

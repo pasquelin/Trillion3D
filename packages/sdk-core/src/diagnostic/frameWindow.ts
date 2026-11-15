@@ -1,14 +1,7 @@
 import { HELD_FRAME_VERDICTS } from '../contracts/metrics.ts'
 import { countBy } from '../../../math/src/sequence/counts.ts'
 import { rateOf, stuttersOf, summarize } from './frameStatistics.ts'
-import {
-  explainFrame,
-  type FrameBound,
-  type FrameWindow,
-  type TimeImage,
-  type TimeStat,
-  type TimeWindow,
-} from './frameTime.ts'
+import { explainFrame, type FrameWindow, type TimeImage, type TimeStat } from './frameTime.ts'
 
 // The statistics of the readers of the frame's time over a window (`TimeStat`, `explainWindow`):
 // the readers' code, apart from an image's own explanation (`explainFrame`, `frameTime.ts`), which
@@ -55,41 +48,9 @@ interface WindowTimes {
   readonly refreshMs: number | null
   readonly cpuMs: TimeStat | null
   readonly gpuMs: TimeStat | null
-  /** What the device ran beside the image over a frame, mean ms (`GpuTimeWindow.outside`): counted
-   *  with the GPU's time where it holds the frame (`explainFrame`); `null` unread. */
-  readonly besideMs?: number | null
   /** The bound of each interval: the CPU clock's resolution (a difference of two reads on its
    *  grid errs by less than one step). */
   readonly intervalBoundMs: number
-  /** What the loop counted leaving refreshes out over the window (`TimeWindow.cadence`). */
-  readonly cadence: Counted | null
-}
-
-/** What the loop counted leaving refreshes out (`TimeWindow.cadence`). */
-type Counted = Pick<NonNullable<TimeWindow['cadence']>, 'leftOut' | 'missed'>
-
-/** What the loop counted leaving the most refreshes out (`TimeWindow.cadence`), in the order it
- *  asks — the pace, the device's drain, its saturation, the page's cap —, then the refreshes the
- *  browser gave no tick for; `null` where nothing was left out. The window's bound where neither
- *  processor holds it (`explainWindow`), and the panel's count of the refreshes left out. */
-export function countedCause(cadence: Counted | null): FrameBound | null {
-  if (!cadence) return null
-  const { leftOut } = cadence
-  const counted = [
-    ['pace', leftOut.pace],
-    ['drain', leftOut.drain],
-    ['saturated', leftOut.saturated],
-    ['cap', leftOut.cap],
-    ['browser', cadence.missed],
-  ] as const
-  let cause: FrameBound | null = null,
-    most = 0
-  for (const [name, count] of counted)
-    if (count > most) {
-      cause = name
-      most = count
-    }
-  return cause
 }
 
 /**
@@ -97,10 +58,7 @@ export function countedCause(cadence: Counted | null): FrameBound | null {
  * CPU and GPU times, so the three add up; the refreshes of the median interval (a count: the mean
  * of a mix of 2 and 3 is neither), and the bound and saving of `explainFrame` there; the shares
  * from each image's own refreshes. A mean of 45 i/s beside a 25 ms median is a mix of images at 2
- * and 3 refreshes (`shares`): neither number is the other's inverse. Where neither processor alone
- * passes the refreshes before the last, the bound is what the loop counted leaving the most
- * refreshes out (`countedCause`), never the display's cadence as what is left: the pace whose law
- * refused one refresh fewer, the device's drain or saturation, the page's cap, the browser.
+ * and 3 refreshes (`shares`): neither number is the other's inverse.
  */
 export function explainWindow(times: WindowTimes): FrameWindow {
   const intervalMs = timeStat(times.intervals, times.intervalBoundMs)
@@ -111,14 +69,12 @@ export function explainWindow(times: WindowTimes): FrameWindow {
       refreshMs: times.refreshMs,
       cpuMs: times.cpuMs?.mean ?? null,
       gpuMs: times.gpuMs?.mean ?? null,
-      besideMs: times.besideMs ?? null,
       held: false,
     })
   const { refreshes, bound, toNextRefreshMs } = drawnAt(intervalMs?.p50)
-  const counted = refreshes !== null && refreshes > 1 && bound === null
   return {
     refreshes,
-    bound: counted ? countedCause(times.cadence) : bound,
+    bound,
     toNextRefreshMs,
     waitMs: drawnAt(intervalMs?.mean).waitMs,
     intervalMs,

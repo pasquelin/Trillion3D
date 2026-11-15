@@ -137,6 +137,26 @@ test('a model refused whole once its cells were primed hands them back to the se
   assert.deepEqual(thrown.calls, [], 'nothing handed back')
 })
 
+test('a refused model whose hand-back of its primed cells is refused is asked again at the next reconcile, the refusal said once', async () => {
+  const { joins, session, said, calls, members, add } = joinWorld('no room')
+  let busy = true
+  session.leavePartitions = () => {
+    if (busy) throw new Error('a capture under way')
+    calls.push('leave')
+  }
+  joins.opened([])
+  add(model(1, [{ pose() {}, show() {} }]))
+  joins.reconcile(members, session)
+  await joins.flying
+  assert.equal(said.length, 1, 'refused whole, the hand-back never said as a refusal')
+  assert.deepEqual(calls, ['prepare', 'add 0/0'])
+  busy = false
+  joins.reconcile(members, session)
+  assert.deepEqual(calls, ['prepare', 'add 0/0', 'leave'], 'owed, and given back')
+  joins.reconcile(members, session)
+  assert.equal(calls.length, 3, 'once')
+})
+
 test('a model the session refused, destroyed, has the cells its join primed hidden', async () => {
   const { joins, session, members, add } = joinWorld('no room')
   joins.opened([])

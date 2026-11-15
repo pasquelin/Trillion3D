@@ -33,12 +33,10 @@ function cache(accepts: boolean) {
   spot.mapId = 7
   sun.renderedFrame = point.renderedFrame = 3
   point.useCover = true
-  const entries = new Map([
-    ['sun', sun],
-    ['point', point],
-    ['spot', spot],
-  ])
-  return { acceptsInvalidations: () => accepts, entries } as unknown as VsmCacheManager
+  return {
+    acceptsInvalidations: () => accepts,
+    entryList: [sun, point, spot],
+  } as unknown as VsmCacheManager
 }
 
 /** A list of the rows' shadow changes a pass appended to, or not. */

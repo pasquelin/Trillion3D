@@ -1,20 +1,17 @@
-import { normalizeVector3OrZero } from '../../../../../math/src/vector/vector.ts'
-import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
-import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
+import type { HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { vsmMapSettings } from '../../shadows/vsm/frame/vsmFarShadow.ts'
-import { ledgerAdmitted, type HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
-import { boxBounds, type VolumeBounds } from '../../distanceField/shadow/bounds.ts'
+import { createVolumeBounds } from '../../distanceField/shadow/bounds.ts'
 import {
   createDfshState,
   encodeShadowTiles,
   type DfshState,
+  type SunList,
 } from '../../distanceField/shadow/frame.ts'
-import { dfshLightGroups } from '../../distanceField/shadow/groups.ts'
+import { dfshLightGroups, releaseDfshGroups } from '../../distanceField/shadow/groups.ts'
 import {
-  DFSH_BINDING as B,
   DFSH_MAX_LIGHTS,
   DFSH_PARAMS,
   DFSH_PARAMS_BYTES,
@@ -27,10 +24,20 @@ import {
   type DfshSettings,
 } from '../../distanceField/shadow/params.ts'
 import { dfshPrograms, dfshProgramsReady } from '../../distanceField/shadow/pipelines.ts'
-import { ensureDfshView } from '../../distanceField/shadow/view.ts'
-import { viewResources } from '../../distanceField/viewResources.ts'
+import { ensureDfshView, type DfshShape } from '../../distanceField/shadow/view.ts'
 import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
-import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
+import { EYE_CENTRE, listSuns, type HeldSun, type ListedSun } from './meshShadowSuns.ts'
+import {
+  ensureStore,
+  listRegions,
+  meshListsGroup,
+  meshShadowGroup,
+  releaseListsGroup,
+  type ListStore,
+  type MeshListsGroup,
+  type SunStore,
+} from './meshShadowStore.ts'
 
 /**
  * THE MESHES' FIELDS THE SUNS' SHADOW ON THE CARDS IS TRACED THROUGH (`fieldShadowMesh`, `fieldShadowWgsl.ts`), listed before the lighting.
@@ -51,82 +58,67 @@ export interface MeshShadow {
   /** The group of the pass that traces the suns through the lists and the meshes' fields (`fieldShadowMeshKernel`). */
   readonly identity: readonly unknown[]
   entries(): GPUBindGroupEntry[]
+  /** That group and what it was made of, held with the lists and let go with them (`listsBindGroup`). */
+  readonly held: HeldGroup
 }
 
-/** Where the three arrays of the suns' lists begin in the one buffer that holds them, in words: the tiles' start offsets, their counts, then the entries (`tiles` words of each of the first two and `entries` of the third, a sun). */
-const listRegions = (tiles: number, entries: number) => ({
-  offsets: 0,
-  counts: tiles * DFSH_MAX_LIGHTS,
-  data: 2 * tiles * DFSH_MAX_LIGHTS,
-  words: (2 * tiles + entries) * DFSH_MAX_LIGHTS,
-})
-
-/** The buffers the shadow pass reads: a uniform block a sun, and the suns' tile lists one after the other in one buffer (`listRegions`), which keeps the pass within the storage buffers a stage is granted. */
-interface ListStore extends HeldAllocation {
-  readonly params: GPUBuffer
-  readonly lists: GPUBuffer
-  readonly tiles: number
-  readonly entries: number
-}
-
-/** What the host holds of the suns' lists between images. */
+/** What the host holds of the suns' lists between images: what an image writes in place, so that it makes nothing. */
 export interface MeshShadowState {
   /** The lists' passes' resources, one sun's lists at a time. */
   readonly dfsh: DfshState
   store: ListStore | undefined
+  /** The suns of the cards' volume (`listSuns`), `DFSH_MAX_LIGHTS` records, and the tiles along each listed sun's grid. */
+  readonly suns: readonly HeldSun[]
+  readonly sides: number[]
+  /** The shape of the view the image asks (`ensureDfshView`). */
+  readonly shape: DfshShape
+  /** The group the shadow pass reads the lists through (`meshShadowGroup`). */
+  readonly group: MeshListsGroup
 }
 
 export const createMeshShadowState = (): MeshShadowState => ({
   dfsh: createDfshState(),
   store: undefined,
+  suns: Array.from({ length: DFSH_MAX_LIGHTS }, () => ({
+    toLight: [0, 0, 0],
+    bounds: createVolumeBounds(),
+    reach: -1,
+  })),
+  sides: new Array<number>(DFSH_MAX_LIGHTS).fill(0),
+  shape: { objects: 0, tiles: 0, perTile: 0 },
+  group: meshListsGroup(),
 })
 
-/** Gives the memory of the lists back: the state holds none after. */
+/** Gives the memory of the lists back: the state holds none after, nor groups over it. */
 export function releaseMeshShadow(state: MeshShadowState) {
   state.dfsh.view?.dispose()
   state.dfsh.view = undefined
+  releaseDfshGroups(state.dfsh.groups)
   state.store?.dispose()
   state.store = undefined
-}
-
-/** The unit directions toward the light of the frame's suns that cast a shadow, the first `DFSH_MAX_LIGHTS`. */
-function sunDirections(rt: WebgpuPagesRuntime) {
-  const toLights: (readonly [number, number, number])[] = []
-  const direction: [number, number, number] = [0, 0, 0]
-  for (const projected of rt.lights.vsm?.plan?.projected ?? []) {
-    const sun = projected.clipmap?.light
-    if (!sun || !sun.shadow) continue
-    normalizeVector3OrZero(direction, sun.direction, 1e-12)
-    if (direction[0] === 0 && direction[1] === 0 && direction[2] === 0) continue
-    toLights.push([-direction[0], -direction[1], -direction[2]])
-    if (toLights.length === DFSH_MAX_LIGHTS) break
-  }
-  return toLights
-}
-
-/** A sun the lists are made for: the unit direction toward it and the bounds of the volume its meshes are culled and listed to. */
-export interface ListedSun {
-  readonly toLight: readonly [number, number, number]
-  readonly bounds: VolumeBounds
-}
-
-/** Whether the scene has what the lists are made of: a mesh with a field and a sun that casts a shadow. */
-export function meshShadowWanted(rt: WebgpuPagesRuntime) {
-  const objects = rt.distanceFields?.scene?.meshes
-  return !!objects && objects.generation > 0 && objects.count > 0 && sunDirections(rt).length > 0
+  releaseListsGroup(state.group)
 }
 
 const settings = {} as DfshSettings
 
-/** The settings of the lists, `quality` to `snapTexels` (`SUN_SHADOW_RULES`), into `into`, on a device whose textures go to `limit` texels across. */
-function dfshSettingsOf(rt: WebgpuPagesRuntime, limit: number, into: DfshSettings) {
+/** What `settings.snapTexels` was worked from (`dfshSettingsOf`): it is worked again only once either moves. */
+const snapFrom = { resolution: -1, limit: -1 }
+
+/** The settings of the lists, `quality` to `snapTexels` (`SUN_SHADOW_RULES`), into `settings`, on a device whose textures go to `limit`
+ *  texels across. The snap texels are a whole number of 32 bits (their rule bounds them) held as one, worked only once the resolution or
+ *  the device moves: a clamp's value handed back each image was boxed. */
+function dfshSettingsOf(rt: WebgpuPagesRuntime, limit: number) {
   const { shadows } = vsmMapSettings(rt)
-  into.quality = shadows.distanceFieldShadowQuality
-  into.tileSize = shadows.distanceFieldShadowTileSize
-  into.twoSidedBias = shadows.distanceFieldShadowTwoSidedBias
-  into.perTile = shadows.distanceFieldShadowObjectsPerTile
-  into.compactTiles = shadows.distanceFieldShadowCompactTiles
-  into.snapTexels = snapTexelsOf(shadows.distanceFieldShadowSnapResolution, limit)
+  settings.quality = shadows.distanceFieldShadowQuality
+  settings.tileSize = shadows.distanceFieldShadowTileSize
+  settings.twoSidedBias = shadows.distanceFieldShadowTwoSidedBias
+  settings.perTile = shadows.distanceFieldShadowObjectsPerTile
+  settings.compactTiles = shadows.distanceFieldShadowCompactTiles
+  const resolution = shadows.distanceFieldShadowSnapResolution
+  if (resolution === snapFrom.resolution && limit === snapFrom.limit) return
+  snapFrom.resolution = resolution
+  snapFrom.limit = limit
+  settings.snapTexels = snapTexelsOf(resolution, limit) | 0
 }
 
 const floats = new Float32Array((DFSH_MAX_LIGHTS * DFSH_PARAMS_STRIDE) / 4)
@@ -134,132 +126,126 @@ const words = new Uint32Array(floats.buffer)
 /** The suns' blocks, side by side, as the shadow pass reads them. */
 const blocks = new Float32Array((DFSH_MAX_LIGHTS * DFSH_PARAMS_BYTES) / 4)
 const blockWords = new Uint32Array(blocks.buffer)
-/** The store of `tiles` × `tiles` tiles and `entries` list entries a sun, the `held` one if it is that, else made (the old one given back), or none where the budget refuses it. */
-function ensureStore(
-  state: MeshShadowState,
-  device: GPUDevice,
-  shape: { tiles: number; entries: number },
-) {
-  const held = state.store
-  if (held && held.tiles === shape.tiles * shape.tiles && held.entries === shape.entries)
-    return held
-  const tiles = shape.tiles * shape.tiles
-  const sizes = {
-    params: DFSH_PARAMS_BYTES * DFSH_MAX_LIGHTS,
-    lists: listRegions(tiles, shape.entries).words * 4,
-  }
-  // The lists are one binding: where it passes what the device grants a buffer, the suns are lit through the global field.
-  const { maxStorageBufferBindingSize, maxBufferSize } = device.limits
-  if (sizes.lists > Math.min(maxStorageBufferBindingSize, maxBufferSize)) {
-    held?.dispose()
-    state.store = undefined
-    state.dfsh.why = 'the suns’ meshes lists pass the largest buffer binding of the device'
-    return undefined
-  }
-  const { value, why } = ledgerAdmitted(device, {
-    held,
-    asked: Object.values(sizes).reduce((sum, bytes) => sum + bytes, 0),
-    what: 'the suns’ meshes lists on the cards',
-    make: () => {
-      const { buffer, dispose } = viewResources(device, 'Trillion3D cards sun meshes')
-      const STORAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-      return {
-        params: buffer('params', sizes.params, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
-        lists: buffer('lists', sizes.lists, STORAGE),
-        tiles,
-        entries: shape.entries,
-        bytes: Object.values(sizes).reduce((sum, bytes) => sum + bytes, 0),
-        dispose,
-      }
-    },
-  })
-  state.store = value
-  state.dfsh.why = why
-  return value
-}
+type SunView = NonNullable<ReturnType<typeof ensureDfshView>>
 
-type SunStore = NonNullable<ReturnType<typeof ensureStore>>
-type SunView = NonNullable<ReturnType<typeof ensureDfshView>['view']>
+/** The lists' sizes of an image, a sun's entries and tiles, written again at each image. */
+const sizes = { entries: 0, tilesPerSun: 0 }
 
-/** The suns' parameter blocks written into `blocks`: each sun's parameters, its ray bias, and where its lists lie in the store. */
+/** What a sun's parameters are written from (`writeDfshParams`), and the scene they name, written again for each sun. */
+const sunInput: Parameters<typeof writeDfshParams>[3] = frameRecord({
+  eye: EYE_CENTRE,
+  toLight: [0, 0, 0],
+  bounds: createVolumeBounds(),
+})
+const scene = { objects: 0 }
+
+/** The first `count` suns' parameter blocks written into `blocks`: each sun's parameters, its ray bias, and where its lists lie in the store. */
 function writeSunBlocks(
   suns: readonly ListedSun[],
+  count: number,
   eye: ArrayLike<number>,
   objectCount: number,
   options: Pick<SurfaceCacheSettings, 'surfaceCacheDirectLightingMeshSdfShadowRayBias'>,
-  entries: number,
-  tilesPerSun: number,
 ) {
   const at = DFSH_PARAMS.at
+  const { entries, tilesPerSun } = sizes
+  const { offsets, counts, data } = listRegions(tilesPerSun, entries)
   blocks.fill(0)
-  suns.forEach(({ toLight, bounds }, sun) => {
-    writeDfshParams(floats, words, sun, { eye, toLight, bounds }, settings, {
-      objects: objectCount,
-    })
+  sunInput.eye = eye
+  scene.objects = objectCount
+  for (let sun = 0; sun < count; sun++) {
+    sunInput.toLight = suns[sun].toLight
+    sunInput.bounds = suns[sun].bounds
+    writeDfshParams(floats, words, sun, sunInput, settings, scene)
     const base = (sun * DFSH_PARAMS_STRIDE) / 4
     // The mesh bias of the rays, centimetres, in the fourth word of the range.
     floats[base + at.range + 3] = options.surfaceCacheDirectLightingMeshSdfShadowRayBias
     const own = (sun * DFSH_PARAMS_BYTES) / 4
-    blocks.set(floats.subarray(base, base + DFSH_PARAMS_BYTES / 4), own)
+    for (let k = 0; k < DFSH_PARAMS_BYTES / 4; k++) blocks[own + k] = floats[base + k]
     // Where the sun's lists lie in the store (the lists' passes read none of these words): its first tile in `counts.z`, its first entry in `lists.x`, and
     // where the arrays begin in the buffer: the offsets in `lists.y`, the counts in `lists.z`, the entries in `lists.w`.
-    const regions = listRegions(tilesPerSun, entries)
     blockWords[own + at.counts + 2] = sun * tilesPerSun
     blockWords[own + at.lists] = sun * entries
-    blockWords[own + at.lists + 1] = regions.offsets
-    blockWords[own + at.lists + 2] = regions.counts
-    blockWords[own + at.lists + 3] = regions.data
-  })
+    blockWords[own + at.lists + 1] = offsets
+    blockWords[own + at.lists + 2] = counts
+    blockWords[own + at.lists + 3] = data
+  }
 }
 
-/** The suns' lists made for the volume's tiles, `sides[sun]` tiles a side, copied into the store at the place of each sun. */
+/** A sun's lists as its passes read them (`encodeShadowTiles`), written again for each sun. */
+const sunList: SunList = { side: 0, index: 0, objects: 0, settings }
+
+/** The suns' lists made for the volume's tiles, `state.sides[sun]` tiles a side for each of the first `count`, copied into the store at the place of each sun. */
 function encodeSunLists(
   encoder: GPUCommandEncoder,
+  state: MeshShadowState,
   device: GPUDevice,
   programs: ReturnType<typeof dfshPrograms>,
   view: SunView,
   store: SunStore,
   objects: MeshFieldScene,
-  sides: readonly number[],
-  entries: number,
-  tilesPerSun: number,
+  count: number,
 ) {
-  const groups = dfshLightGroups(device, programs, view, objects)
-  sides.forEach((side, sun) => {
-    encodeShadowTiles(encoder, programs, view, groups, {
-      side,
-      index: sun,
-      objects: objects.count,
-      settings,
-    })
-    const regions = listRegions(tilesPerSun, entries)
-    const copy = (from: GPUBuffer, region: number, stride: number, count: number) =>
-      encoder.copyBufferToBuffer(from, 0, store.lists, (region + sun * stride) * 4, count * 4)
-    copy(view.tileOffsets, regions.offsets, tilesPerSun, side * side)
-    copy(view.tileCounts, regions.counts, tilesPerSun, side * side)
-    copy(view.tileData, regions.data, entries, settings.perTile * side * side)
-  })
+  const { entries, tilesPerSun } = sizes
+  const groups = dfshLightGroups(state.dfsh, device, programs, view, objects)
+  const { offsets, counts, data } = listRegions(tilesPerSun, entries)
+  sunList.objects = objects.count
+  for (let sun = 0; sun < count; sun++) {
+    const side = state.sides[sun]
+    sunList.side = side
+    sunList.index = sun
+    encodeShadowTiles(encoder, programs, view, groups, sunList)
+    const lists = store.lists
+    const tiles = side * side
+    encoder.copyBufferToBuffer(
+      view.tileOffsets,
+      0,
+      lists,
+      (offsets + sun * tilesPerSun) * 4,
+      tiles * 4,
+    )
+    encoder.copyBufferToBuffer(
+      view.tileCounts,
+      0,
+      lists,
+      (counts + sun * tilesPerSun) * 4,
+      tiles * 4,
+    )
+    encoder.copyBufferToBuffer(
+      view.tileData,
+      0,
+      lists,
+      (data + sun * entries) * 4,
+      settings.perTile * tiles * 4,
+    )
+  }
 }
 
-/** The group the shadow pass reads the suns' lists through: the store's buffers and the objects'. */
-function meshShadowGroup(store: SunStore, objects: MeshFieldScene): MeshShadow {
-  const named = (resources: Partial<Record<keyof typeof B, GPUBindingResource>>) =>
-    namedEntries(B, resources)
-  return {
-    identity: [store.params, store.lists, objects.generation],
-    entries: () => [
-      ...named({
-        params: wholeBuffer(store.params),
-        tileOffsets: wholeBuffer(store.lists),
-      }),
-      ...objects.bindEntries(B.objects),
-    ],
+/** The view's shape the first `count` of `suns` ask, into `state.shape` — the meshes and the grid only grow —, the tiles along each one's
+ *  grid into `state.sides`; the entries of the widest. */
+function askShape(
+  state: MeshShadowState,
+  objects: MeshFieldScene,
+  suns: readonly ListedSun[],
+  count: number,
+) {
+  let most = 0
+  for (let sun = 0; sun < count; sun++) {
+    const side = tilesOf(suns[sun].bounds, settings)
+    state.sides[sun] = side
+    if (side > most) most = side
   }
+  const held = state.dfsh.view?.shape
+  state.shape.objects = Math.max(held?.objects ?? 0, objectCapacity(objects.count))
+  state.shape.tiles = Math.max(held?.tiles ?? 0, most)
+  state.shape.perTile = settings.perTile
+  return settings.perTile * most * most
 }
 
 /**
  * Lists the meshes of `rt`'s scene for the suns on `encoder`, before the lighting's pass, for the cards' volume `reach` centimetres round
  * the eye `eye` (metres), or for the volumes `suns` name (the first `DFSH_MAX_LIGHTS`; the sun's cascade of the view, `classic/fieldShadow/`): the lists and the suns' uniform, as a group for the shadow pass, or none (and why in `state.dfsh`).
+ * What an image works with is held by `state` and written in place — once its resources are made, an image allocates nothing.
  */
 export function encodeMeshShadow(
   state: MeshShadowState,
@@ -267,38 +253,34 @@ export function encodeMeshShadow(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   options: Pick<SurfaceCacheSettings, 'surfaceCacheDirectLightingMeshSdfShadowRayBias'>,
-  volume: { eye: ArrayLike<number>; reach: number; suns?: readonly ListedSun[] },
+  volume: {
+    eye: ArrayLike<number>
+    reach: number
+    suns?: readonly ListedSun[]
+    /** How many of `suns` are listed; all of them where it is absent. */
+    count?: number
+  },
 ): MeshShadow | undefined {
   const objects: MeshFieldScene | undefined = rt.distanceFields?.scene?.meshes
-  const suns =
-    volume.suns?.slice(0, DFSH_MAX_LIGHTS) ??
-    sunDirections(rt).map((toLight) => ({
-      toLight,
-      bounds: boxBounds([0, 0, 0], volume.reach / CM, toLight),
-    }))
-  if (!objects || suns.length === 0 || objects.generation === 0 || objects.count === 0)
-    return undefined
-  dfshSettingsOf(rt, device.limits.maxTextureDimension2D, settings)
+  if (!objects || objects.generation === 0 || objects.count === 0) return undefined
+  const suns = volume.suns ?? state.suns
+  const count = volume.suns
+    ? Math.min(volume.count ?? volume.suns.length, DFSH_MAX_LIGHTS)
+    : listSuns(rt, volume.reach, state.suns)
+  if (count === 0) return undefined
+  dfshSettingsOf(rt, device.limits.maxTextureDimension2D)
   const programs = dfshPrograms(device)
   if (!dfshProgramsReady(programs, settings)) return undefined
-  const sides = suns.map(({ bounds }) => tilesOf(bounds, settings))
-  const held = state.dfsh.view?.shape
-  const made = ensureDfshView(state.dfsh.view, device, {
-    objects: Math.max(held?.objects ?? 0, objectCapacity(objects.count)),
-    tiles: Math.max(held?.tiles ?? 0, maxOf(sides)),
-    perTile: settings.perTile,
-  })
-  state.dfsh.view = made.view
-  state.dfsh.why = made.why
-  const view = made.view
+  const entries = askShape(state, objects, suns, count)
+  const view = ensureDfshView(state.dfsh, device, state.shape)
   if (!view) return undefined
-  const entries = maxOf(sides.map((side) => settings.perTile * side * side))
-  const store = ensureStore(state, device, { tiles: view.shape.tiles, entries })
+  const store = ensureStore(state, device, view.shape.tiles, entries)
   if (!store) return undefined
-  const tilesPerSun = view.shape.tiles * view.shape.tiles
-  writeSunBlocks(suns, volume.eye, objects.count, options, entries, tilesPerSun)
+  sizes.entries = entries
+  sizes.tilesPerSun = view.shape.tiles * view.shape.tiles
+  writeSunBlocks(suns, count, volume.eye, objects.count, options)
   device.queue.writeBuffer(view.params, 0, floats)
   device.queue.writeBuffer(store.params, 0, blocks)
-  encodeSunLists(encoder, device, programs, view, store, objects, sides, entries, tilesPerSun)
-  return meshShadowGroup(store, objects)
+  encodeSunLists(encoder, state, device, programs, view, store, objects, count)
+  return meshShadowGroup(state.group, store, objects)
 }

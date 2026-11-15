@@ -63,10 +63,6 @@ export type GpuTimingSample = GpuPassTimings & {
   /** The spans of the work outside the images `idleBetweenMs` had taken off (`Timeline`): each
    *  widens its bound by one quantum. */
   idleSpans?: number
-  /** `idleBetweenMs` where this image was queued behind the one before (`Timeline.chained`): the
-   *  device's own time between the two beyond their timed spans — presents, the queue's writes and
-   *  copies, work nobody timed —, never an idle of its own; `null` elsewhere. */
-  untimedMs?: number | null
   /** Each submission's passes and span, ms, in the order submitted. */
   submissions?: { part: number; passes: number; spanMs: number }[]
   /** The grid this image's timestamps lie on, ns (`placePasses`): found only while a reader of

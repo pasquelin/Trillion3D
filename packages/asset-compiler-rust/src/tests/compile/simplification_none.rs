@@ -44,16 +44,20 @@ fn simplification_none_builds_no_coarse_level() {
     );
 }
 
-// Behaviour: `qem-endpoints` climbs to one root cluster: the simplifier always reaches its
-// target, so no group stalls and the DAG ends on a single cluster, at most 128 triangles. Each
-// level halves the 64 level-zero clusters at best, so it takes at least six levels.
+// Behaviour: `qem-endpoints` climbs as far as the grid's border lets it: the simplifier always
+// reaches its target, so no group stalls, and the DAG ends on the fewest clusters that hold the
+// border its box cuts — the grid's 256 border positions, about a triangle each (`dag::cut_border`):
+// three clusters of at most 128 triangles, where one would merge border positions and open a
+// crack against a neighbour. Each level halves the 64 level-zero clusters at best, so it takes at
+// least five levels to come down to three.
 #[test]
 fn simplification_qem_endpoints_keeps_its_dag() {
     let (depth, roots, level_zero) = dag_of("qem-endpoints");
-    assert!(depth >= 6, "depth {depth}: a level halves at best");
+    let holding = 256usize.div_ceil(crate::dag::DAG_CLUSTER_TRIANGLES - 2);
+    assert!(depth >= 5, "depth {depth}: a level halves at best");
     assert_eq!(level_zero, 8192, "level zero covers the whole source");
     assert!(
-        roots <= 128,
-        "{roots} root triangles: more than one cluster"
+        roots <= holding * crate::dag::DAG_CLUSTER_TRIANGLES,
+        "{roots} root triangles: more than the {holding} clusters its border needs"
     );
 }

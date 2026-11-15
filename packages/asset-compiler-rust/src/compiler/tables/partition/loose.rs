@@ -10,13 +10,9 @@
 //! its content, its cell's box — of unbounded height on a flat grid —, or the first clipped to the
 //! second; a coarser one by its content (`streamed`). The main grid's say what the job sets, an
 //! HLOD grid's the clipped content, as the reference bounds the cells of its HLOD partitions.
-use super::grid::{level_side, Coord, PLANE, SPACE};
+use super::grid::{level_side, Coord, PLANE, SPACE, UNBOUNDED};
 use super::Box6;
 use crate::compiler::args::StreamBounds;
-
-/// Half the height of a flat grid's cell box, metres: the reference's half world, so a cell's box
-/// holds whatever lies above or below it.
-const UNBOUNDED_HALF_HEIGHT: f64 = 43_980_465_111.04;
 
 /// A loose grid: its finest cell's side, metres, its origin — a cell's low corner, glTF's `x`, `y`
 /// and `z` —, whether it lies flat on the ground, and the bounds a cell of its finest level
@@ -104,17 +100,7 @@ impl LooseGrid {
         if coord.0 != 0 || self.bounds == StreamBounds::Content {
             return *content;
         }
-        let (min, side) = (self.corner(coord), self.side(0));
-        let mut cell = [0.0; 6];
-        for a in 0..3 {
-            let cut = self.axes().contains(&a);
-            cell[a] = if cut { min[a] } else { -UNBOUNDED_HALF_HEIGHT };
-            cell[a + 3] = if cut {
-                min[a] + side
-            } else {
-                UNBOUNDED_HALF_HEIGHT
-            };
-        }
+        let cell = self.cell_box(coord);
         if self.bounds == StreamBounds::Cell {
             return cell;
         }
@@ -124,5 +110,17 @@ impl LooseGrid {
             clipped[a + 3] = clipped[a + 3].min(cell[a + 3]);
         }
         clipped
+    }
+
+    /// The box of cell `coord`: its cube on the axes it cuts, unbounded along the others — of
+    /// unbounded height on a flat grid.
+    pub(crate) fn cell_box(&self, coord: Coord) -> Box6 {
+        let (min, side) = (self.corner(coord), self.side(coord.0));
+        let mut cell = UNBOUNDED;
+        for &a in self.axes() {
+            cell[a] = min[a];
+            cell[a + 3] = min[a] + side;
+        }
+        cell
     }
 }
