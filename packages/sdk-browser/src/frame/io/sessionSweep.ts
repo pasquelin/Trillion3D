@@ -4,7 +4,8 @@ import { sendEngineDiagnostic } from '../../diagnostic/events/engineDiagnostic.t
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { PagesSession } from '../backend/backendApi.ts'
 
-/** The phase a session's close says what its teardown forgot under (`sweepSession`). */
+/** @internal The phase a session's close says what its teardown forgot under (`sweepSession`): a
+ *  listener reads it by this word, its test by this name. */
 export const TEARDOWN_FORGOT = 'teardown-forgot'
 
 /**
