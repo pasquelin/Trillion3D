@@ -61,9 +61,9 @@ pub(crate) struct Taken {
 /// A source's LODs the merge may take: when a merged layer takes `Calculate`, the clusters of its
 /// DAG from the finest cut it takes at any such layer's screen size up to its roots — the
 /// clusters whose parent's error passes it —, on the vertices they use, with every attribute its
-/// pages carry on them; its fallback (`fallback`), when a merged layer takes it, after them; and
-/// its level 0's bounds. Empty, and not built (`built`), for a source no merged layer takes
-/// (`compile_primitive`).
+/// pages carry on them; its fallback (`fallback`), when a merged layer takes it, after them, and
+/// how far it stands off the level 0; and its level 0's bounds. Empty, and not built (`built`),
+/// for a source no merged layer takes (`compile_primitive`).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Lods {
     /// Whether they were made for a merged layer (`of`).
@@ -77,6 +77,9 @@ pub(crate) struct Lods {
     /// The fallback's corners' range in `indices`, on the vertices after the clusters'; empty
     /// when no merged layer takes it.
     fallback: std::ops::Range<usize>,
+    /// How far the fallback stands off the level 0, in object space, as measured where it is made
+    /// (`fallback::of`); zero without one.
+    deviation: f64,
     /// Its level 0's bounds, which its LODs' screen sizes and an automatic atlas side read.
     pub bounds: MeshBounds,
 }
@@ -105,10 +108,11 @@ impl Lods {
         let calculated = 0..joined.len();
         let (mut positions, mut attributes, mut indices) =
             compacted(pos, carried.iter().copied(), &joined);
-        let mut lowest = 0..0;
+        let (mut lowest, mut deviation) = (0..0, 0.0);
         if taken.lowest {
-            let (more_positions, more_attributes, more_indices) =
+            let ((more_positions, more_attributes, more_indices), measured) =
                 fallback::of((dag, groups), (pos, carried), rules)?;
+            deviation = measured;
             let first = (positions.len() / 3) as u32;
             lowest = indices.len()..indices.len() + more_indices.len();
             positions.extend(more_positions);
@@ -124,6 +128,7 @@ impl Lods {
             indices,
             calculated,
             fallback: lowest,
+            deviation,
             bounds,
         })
     }
@@ -138,6 +143,7 @@ impl Lods {
         for range in [&self.calculated, &self.fallback] {
             print.size(range.start).size(range.end);
         }
+        print.f64(self.deviation);
         let MeshBounds { low, high, radius } = self.bounds;
         low.iter().chain(&high).chain([&radius]).for_each(|&v| {
             print.f64(v);
@@ -158,6 +164,15 @@ impl Lods {
         let lowest =
             (selection == LodSelection::Lowest).then(|| &self.indices[self.fallback.clone()]);
         calculated.into_iter().chain(lowest)
+    }
+
+    /// How far the LOD `cut` takes stands off the level 0, in object space: the fallback's measured
+    /// deviation that `Lowest` takes; none for `Calculate`'s LOD, the level 0 itself.
+    pub(super) fn deviation(&self, (selection, _): Cut) -> f64 {
+        match selection {
+            LodSelection::Calculate => 0.0,
+            LodSelection::Lowest => self.deviation,
+        }
     }
 
     /// The LOD `cut` takes as a cover on the vertices it uses, with every attribute the source

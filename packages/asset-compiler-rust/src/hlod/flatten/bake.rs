@@ -50,6 +50,8 @@ pub(crate) use maps::{Coverage, Maps, MASK_CUTOFF, METALLIC, ROUGHNESS};
 /// onto it (`allowVertexColors`) — four floats, none otherwise —, its triangles, and, a merged
 /// mesh's, the end of each source's triangles among them, in order: the pieces whose own boxes
 /// the border a cut made is read on (`dag::DagSettings::pieces`); none for a shell made anew.
+/// `deviation` is how far a merged mesh stands off its sources, measured (`merge::merged`); zero
+/// for a shell, which nothing measures.
 #[derive(Default)]
 pub(crate) struct Flat {
     pub positions: Vec<f32>,
@@ -59,6 +61,7 @@ pub(crate) struct Flat {
     pub colours: Vec<f32>,
     pub indices: Vec<u32>,
     pub pieces: Vec<u32>,
+    pub deviation: f64,
 }
 
 /// The sides of a flattened material's images, texels: base colour, normal map, metal-roughness
