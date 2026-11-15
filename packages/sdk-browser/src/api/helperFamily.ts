@@ -21,8 +21,8 @@ import type {
   Ragdoll,
   RagdollGuides,
   RagdollHelperColours,
-} from '../physics/ragdoll/ragdollTypes.ts'
-import type { RagdollLit } from '../physics/ragdoll/ragdollHelper.ts'
+  RagdollLit,
+} from '../physics/ragdoll/engine.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** The four sides of the square of half-width `h` in the `xy` plane. */

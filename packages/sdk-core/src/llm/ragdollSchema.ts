@@ -11,18 +11,17 @@ import type { JsonSchemaProperty } from './types.ts'
 import { ragdollFormOption } from './ragdollOptionSchema.ts'
 import { RAGDOLL_STAGING_DOCS, RAGDOLL_TUNING_DOCS } from './ragdollTuningDocs.ts'
 import { withUnits } from './schemaParts.ts'
-import { COLLISION_CHANNELS } from '../physics/collisionChannels.ts'
-import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
 import {
+  COLLISION_CHANNELS,
+  DEFAULT_PHYSICS_BUDGET,
   RAGDOLL_ACT_NAMES,
   RAGDOLL_ACT_OPTIONS,
   RAGDOLL_ACT_READS,
   RAGDOLL_ACTS,
   type RagdollActSpec,
-} from '../physics/ragdoll/ragdollActs.ts'
-import { RAGDOLL_BEHAVIOURS, RAGDOLL_STATES } from '../physics/ragdoll/ragdollBehaviours.ts'
-import { RAGDOLL_STAGING } from '../physics/ragdoll/ragdollStaging.ts'
-import {
+  RAGDOLL_BEHAVIOURS,
+  RAGDOLL_STATES,
+  RAGDOLL_STAGING,
   RAGDOLL_ACT_WEIGHT,
   RAGDOLL_CENTRE_BOUNDS,
   RAGDOLL_CONTROLS,
@@ -40,12 +39,10 @@ import {
   RAGDOLL_SHOT_ARMS_DEFAULT,
   RAGDOLL_SOFT_BOUNDS,
   type RagdollReflexName,
-} from '../physics/ragdoll/ragdollSpec.ts'
-import {
   RAGDOLL_TUNING,
   type RagdollTuningSpec,
   type RagdollTuningUnit,
-} from '../physics/ragdoll/ragdollTuning.ts'
+} from '../physics/llm.ts'
 
 /** Three numbers meaning `description`. */
 const vector = (description: string): JsonSchemaProperty => ({

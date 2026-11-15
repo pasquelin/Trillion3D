@@ -1,6 +1,6 @@
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { PhysicsSession } from '../../physics/session/session.ts'
+import type { PhysicsSession } from '../../physics/session/engine.ts'
 import { poseNamed } from '../../scene/host/world/moveByName.ts'
 import { createWorldRaycast } from './raycast.ts'
 import type { Engine } from '../engine/types.ts'

@@ -1,7 +1,7 @@
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
-import type { Model } from '../physics/tiles/tilePlace.ts'
+import type { Model } from '../physics/tiles/engine.ts'
 import type { ModelCollides } from '../session/world/models/loadedModel.ts'
 import { ModelInstances } from '../session/world/models/modelInstances.ts'
 import { isHelper } from '../session/world/helperMark.ts'

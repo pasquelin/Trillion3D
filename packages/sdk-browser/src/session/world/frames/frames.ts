@@ -9,7 +9,7 @@ import { WorldClock } from './worldClock.ts'
 import { UNMEASURED } from '../../../diagnostic/world/unmeasured.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { stampCause, type WhyRecord } from '../../../diagnostic/why/record.ts'
-import type { ViewTargetEyes } from '../../../physics/session/sessionFrame.ts'
+import type { ViewTargetEyes } from '../../../physics/session/engine.ts'
 
 /** What the loop steps ahead of a frame: `world.controls` (`controls/controlsLoop.ts`), by the real
  *  seconds where its controller steps on them (`realTime`: a viewer's, moving while the world is

@@ -6,7 +6,7 @@ import type {
   FieldTarget,
   FieldValue,
 } from '../../../sdk-core/src/world/fields/fieldTypes.ts'
-import type { PhysicsByName } from '../physics/physicsByName.ts'
+import type { PhysicsByName } from '../physics/engine.ts'
 import type { PartitionGridByName } from './gridByName.ts'
 import type { PartitionSourceByName } from './sourceByName.ts'
 import { families } from '../session/host/families.ts'
@@ -17,11 +17,7 @@ import type { LISTENER_RULES, WorldListener } from '../audio/listener.ts'
 // What a write by name is asked of, its classes the browser entry's alone, and the running physics'
 // and a grid's fields by name.
 export type { FieldOwnerOf, FieldTarget }
-export type {
-  PhysicsByName,
-  PhysicsFieldInput,
-  PhysicsFieldValue,
-} from '../physics/physicsByName.ts'
+export type { PhysicsByName, PhysicsFieldInput, PhysicsFieldValue } from '../physics/engine.ts'
 export type {
   PartitionGridByName,
   PartitionGridField,

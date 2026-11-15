@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sessionPools, worldBudget, worldPools, type Pools } from './budget.ts'
-import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/options.ts'
+import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/index.ts'
 import type { ActiveGpuMemory } from '../memory/activeMemory.ts'
 import { DEFAULT_BUDGET_CANVAS, defaultGpuBudget } from '../memory/memoryBudget.ts'
 import { effectTargetReserve } from '../memory/effectReserve.ts'

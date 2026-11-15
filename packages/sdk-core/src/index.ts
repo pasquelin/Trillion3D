@@ -140,7 +140,7 @@ export { type SceneNodeOptions, SCENE_MODEL_VERSION } from './scene/core/nodeCon
 export type { SceneState } from './scene/core/nodeContracts.ts'
 export { SceneRoot, createSceneRoot } from './scene/core/root.ts'
 export type { AlphaMode, LinearRgb, Material, Side } from './contracts/material.ts'
-export type { SoftBodyType } from './physics/soft/soft.ts'
+export type { SoftBodyType } from './physics/index.ts'
 export type { Texture, TextureFilter, WrapMode } from './texture/contract.ts'
 /** How a texture record's numbers are read, the word its `colorSpace` holds. */
 export type { ColorSpace, Filter, Wrap } from './world/constants/index.ts'
@@ -238,7 +238,7 @@ export type { WorldRoots, WorldRootsBundle } from './manifest/worldRoots.ts'
 /** Named by signatures of the public API (views, materials' graphs, lights, collision): exported so
  *  a caller can name what it is handed. */
 export type { ClipPlane, ClipPlaneValues } from './contracts/viewOptions.ts'
-export type { CollisionEnabled, CollisionOptions } from './physics/collisionChannels.ts'
+export type { CollisionEnabled, CollisionOptions } from './physics/index.ts'
 export type {
   ExposureCurveExtrapolation,
   ExposureCurveInterpolation,

@@ -6,11 +6,11 @@
 // same poses at every frame after the capture, and the capture moves none of them.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/kit.fixture.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { referenceCapture, type ReferenceMetrics } from '../../frame/reference/referenceCapture.ts'
 import { referenceOptions } from '../../frame/reference/referenceMode.ts'
-import { createStepClock } from '../../physics/step/stepClock.ts'
+import { createStepClock } from '../../physics/step/kit.fixture.ts'
 import type { MeasuredWorld } from '../../session/explorer.ts'
 import { createWorldFrames } from '../../session/world/frames/frames.ts'
 import { runtimeOf, sessionStandIn, type Open } from '../../session/world/runtime.fixture.ts'

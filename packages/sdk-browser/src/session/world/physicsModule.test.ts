@@ -152,3 +152,56 @@ test('a simulation a fatal failure ended starts again when switched on, its modu
   world.physics.enabled = true
   assert.deepEqual([world.physics.enabled, asked], [true, 2], 'asked again')
 })
+
+// Behaviour: the editor's word holds over the page's — a game's `world.physics.enabled = true` and
+// `world.modules.set` kept beneath it, reading off and fetching nothing —, and cleared, gives the
+// word back to the page's, which starts the simulation.
+test('the editor’s off holds over the page’s on, and cleared lets the page’s word start it', (t) => {
+  const { world, loads } = worldOf(t)
+  world.modules.editor.set('physics', false)
+  world.physics.enabled = true
+  world.modules.set('physics', true)
+  assert.deepEqual(
+    [world.physics.enabled, said(world), loads.mock.callCount()],
+    [false, { enabled: false, by: 'editor' }, 0],
+    'off under the editor’s word: nothing started, nothing fetched',
+  )
+  assert.equal(world.modules.list().at(-1)!.state.by, 'editor')
+  world.modules.editor.clear('physics')
+  assert.deepEqual(
+    [world.physics.enabled, said(world), loads.mock.callCount()],
+    [true, { enabled: true, by: 'page' }, 1],
+    'the page’s word holds again, and the simulation is on its way',
+  )
+})
+
+test('the editor’s off on the sky holds over the scene’s word, and gives it back cleared', () => {
+  let changes = 0
+  const modules = createWorldModules({ canvas: {} as never, changed: () => void changes++ })
+  modules.page.editor.set('sky', false)
+  modules.scene(true)
+  assert.deepEqual(
+    [modules.sky.lights.length, modules.page.state('sky').by, changes],
+    [0, 'editor', 0],
+    'no sky lights, nothing drawn asked',
+  )
+  modules.page.editor.clear('sky')
+  assert.equal(modules.page.state('sky').by, 'scene')
+  assert.ok(modules.sky.lights.length > 0, 'the scene’s sky, its lights made')
+  assert.equal(changes, 1, 'the lights asked once, as the sky started')
+  modules.dispose()
+})
+
+test('a sky option the editor gives that no source could hold is refused and changes nothing', () => {
+  let changes = 0
+  const modules = createWorldModules({ canvas: {} as never, changed: () => void changes++ })
+  modules.page.editor.set('sky', { clouds: false })
+  const before = modules.page.state('sky')
+  assert.throws(() => modules.page.editor.set('sky', { rain: true } as never), {
+    code: 'INVALID_MODULE_OPTION',
+  })
+  // A field the sun does not have: refused by the sky's own check, before the manager holds it.
+  assert.throws(() => modules.page.editor.set('sky', { sun: { nope: 1 } } as never), /sun/)
+  assert.deepEqual([modules.page.state('sky'), changes], [before, 1])
+  modules.dispose()
+})

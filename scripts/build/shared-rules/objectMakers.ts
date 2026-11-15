@@ -17,10 +17,15 @@ import { AudioVolume } from '../../../packages/sdk-core/src/world/object/audioVo
 import { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { SplineMesh } from '../../../packages/sdk-core/src/world/spline/splineMesh.ts'
-import { ObjectPhysics } from '../../../packages/sdk-core/src/physics/objectPhysics.ts'
-import { physicsState } from '../../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
-import { worldPhysicsAlone } from '../../../packages/sdk-browser/src/physics/worldPhysics.fixture.ts'
-import { WORLD_PHYSICS_RULES } from '../../../packages/sdk-browser/src/physics/worldPhysicsOptions.ts'
+import {
+  ObjectPhysics,
+  PHYSICS_BUDGET_RULES,
+} from '../../../packages/sdk-core/src/physics/index.ts'
+import {
+  physicsState,
+  WORLD_PHYSICS_RULES,
+} from '../../../packages/sdk-browser/src/physics/generators.ts'
+import { worldPhysicsAlone } from '../../../packages/sdk-browser/src/physics/kit.fixture.ts'
 import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
 import {
@@ -32,7 +37,6 @@ import {
   WORLD_CLOCK_RULES,
   WorldClock,
 } from '../../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
-import { PHYSICS_BUDGET_RULES } from '../../../packages/sdk-core/src/physics/options.ts'
 import { reverbDistances } from '../../../packages/sdk-browser/src/audio/attenuation.ts'
 import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
 import { nodeCasting } from '../../../packages/sdk-browser/src/visibility/shader/castingMark.ts'

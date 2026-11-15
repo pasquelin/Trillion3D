@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ragdollWorld } from '../physics/ragdoll/ragdoll.fixture.ts'
+import { ragdollWorld } from '../physics/ragdoll/kit.fixture.ts'
 import { ragdoll } from './ragdollFamily.ts'
 
 test('ragdoll.check names every problem of an asset, its bones against the model given', async () => {

@@ -10,7 +10,7 @@
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
-import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/engine.ts'
 import { isDrawnNode } from '../../../scene/host/graph/kinds.ts'
 import { localPose, POSE_VALUES, sourceIndexOf } from './modelNodes.ts'
 import type { ModelRecord } from './loadedModel.ts'

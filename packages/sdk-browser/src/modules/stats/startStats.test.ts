@@ -3,7 +3,7 @@
 // `NOT_IN_CORE`). Without a panel nothing could read them, and nothing is filed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { startStats } from './index.ts'
+import { startStats } from './startStats.ts'
 import { collectStats, type StatsSource } from './collect.ts'
 import { families } from '../../session/host/families.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/descriptor.ts'

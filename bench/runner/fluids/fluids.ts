@@ -8,14 +8,10 @@ import { tableLines } from '../../core/table.ts'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import { SHAPE } from '../../../packages/sdk-core/src/physics/layout.ts'
-import type { BodyRecord } from '../../../packages/sdk-core/src/physics/bodyRecord.ts'
-import type {
-  PhysicsPart,
-  PhysicsPrimitive,
-} from '../../../packages/sdk-core/src/physics/options.ts'
+import { SHAPE, type BodyRecord } from '../../../packages/sdk-core/src/physics/kit.fixture.ts'
+import type { PhysicsPart, PhysicsPrimitive } from '../../../packages/sdk-core/src/physics/index.ts'
 import { OCEAN } from '../../../packages/sdk-core/src/fluids/waves.fixture.ts'
-import { floatingBodies } from '../../../packages/sdk-browser/src/physics/water/water.fixture.ts'
+import { floatingBodies } from '../../../packages/sdk-browser/src/physics/water/kit.fixture.ts'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import type { Capture } from '../../../tests/kit/server/staticServer.ts'
 import type { Side } from '../harness/sideOptions.ts'

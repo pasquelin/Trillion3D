@@ -1,4 +1,4 @@
-import type { PhysicsMaterialPreset } from '../../physics/options.ts'
+import type { PhysicsMaterialPreset } from '../../physics/body/engine.ts'
 import type { MaterialParameters } from './materialParameters.ts'
 import { alphaModeOf, type Material as EngineMaterial } from '../../contracts/material.ts'
 import {

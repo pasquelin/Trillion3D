@@ -14,7 +14,7 @@ import type { JsonSchemaProperty } from '../../packages/sdk-core/src/llm/types.t
 import {
   resolveCollision,
   type CollisionEnabled,
-} from '../../packages/sdk-core/src/physics/collisionChannels.ts'
+} from '../../packages/sdk-core/src/physics/index.ts'
 import { validateSceneAtmosphere } from '../../packages/sdk-core/src/scene/core/atmosphere.ts'
 import { MATERIAL_BOOKKEEPING } from '../../packages/sdk-core/src/world/material/material.ts'
 import { FIELD_KINDS, UNSET_FIELDS } from '../../packages/sdk-core/src/world/fields/fieldTables.ts'

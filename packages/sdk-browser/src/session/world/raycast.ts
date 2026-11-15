@@ -4,7 +4,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type {
   CollisionChannel,
   CollisionOptions,
-} from '../../../../sdk-core/src/physics/collisionChannels.ts'
+} from '../../../../sdk-core/src/physics/body/engine.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
 import type {
@@ -26,9 +26,9 @@ import {
   physicsRaycast,
   type OverlapShape,
   type PhysicsRaycastOptions,
-} from '../../physics/raycast.ts'
-import type { RagdollPartControl } from '../../physics/ragdoll/ragdollTypes.ts'
-import type { PhysicsSession } from '../../physics/session/session.ts'
+} from '../../physics/engine.ts'
+import type { RagdollPartControl } from '../../physics/ragdoll/engine.ts'
+import type { PhysicsSession } from '../../physics/session/engine.ts'
 
 /** A point of the canvas, in CSS pixels from its top-left corner: `event.offsetX`, `offsetY`. */
 export type CanvasPoint = {

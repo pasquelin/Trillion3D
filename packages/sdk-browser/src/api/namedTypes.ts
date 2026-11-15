@@ -6,5 +6,5 @@
 export type { ChangedRuns } from '../geometry/residency/ranges.ts'
 export type { DrawDistance, RootParent } from '../geometry/selection/types.ts'
 export type { RowCell } from '../geometry/partition/rowCells.ts'
-export type { PhysicsField } from '../physics/physicsByName.ts'
+export type { PhysicsField } from '../physics/engine.ts'
 export type { TexelKind } from '../materials/texture/floatTexels.ts'

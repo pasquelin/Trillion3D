@@ -1,7 +1,7 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
-import type { PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
+import type { PhysicsBudget } from '../../../../sdk-core/src/physics/engine.ts'
 import type { ActiveGpuMemory } from '../memory/activeMemory.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { MeasuredWorld } from '../explorer.ts'

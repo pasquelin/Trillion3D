@@ -16,7 +16,7 @@ import {
   type DrawnTriangles,
 } from '../../../packages/sdk-core/src/world/geometry/drawn.ts'
 import type { Primitive } from '../../../packages/sdk-core/src/world/object/mesh.ts'
-import { physicsMatterOf } from '../../../packages/sdk-core/src/physics/matter.ts'
+import { physicsMatterOf } from '../../../packages/sdk-core/src/physics/generators.ts'
 import { blendableOf } from '../../../packages/sdk-core/src/world/material/postProcessMaterial.ts'
 import { createWorldMaterials } from '../../../packages/sdk-browser/src/session/world/materials/materials.ts'
 import { drawnOptionsOf } from '../../../packages/sdk-browser/src/session/world/cuts.ts'
