@@ -25,7 +25,8 @@ export type OwedImage = {
   display: GPUTexture | undefined
   aside: SizedTexture | undefined
   drawnAside: boolean
-  /** The ticks since the image drawn aside last went on the canvas, no door drawing into it. */
+  /** The loop's frames begun since the image drawn aside last went on the canvas, no door drawing
+   *  into it (`owedAside.ts` `followAside`). */
   idle: number
   /** The held image: its last part, the selection riding in it, the size it was drawn at, and what
    *  follows its submit (`afterImage`). None while no frame holds its submit; its image waits for
@@ -103,7 +104,7 @@ export function presentAtSlot(
   }
   if (!skips) run.presentFrom = slot ? at : NaN
   rt.views.main.scale.flight.begun = skips ? NaN : at
-  if (owed) followAside(rt, owed)
+  if (owed) followAside(rt, owed, !skips)
   return put
 }
 
