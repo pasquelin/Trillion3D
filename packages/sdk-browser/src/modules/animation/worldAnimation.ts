@@ -75,9 +75,9 @@ export function advanceAnimation(
 /**
  * A world's animation, which its animation module runs (`run`, at its start and as its part
  * changes) and stops (`stop`), a frame asked through `ask` where a start finds what it stopped
- * still playing; `dispose` when the world goes. Its start fetches nothing and allocates nothing
- * but where a mixer playing under its scene needs the rich update. Held by the world's `scene`, for
- * the mixers' asks and the physics to read.
+ * still playing; `dispose` when the world goes. Its start fetches nothing but where a mixer playing
+ * under its scene needs the rich update. Held by the world's `scene`, for the mixers' asks and the
+ * physics to read.
  */
 export function createWorldAnimation(ask: () => void, scene: Object3D) {
   const runs = { clips: false, sequences: false }
