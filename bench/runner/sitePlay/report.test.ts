@@ -1,6 +1,6 @@
 // A site play's report (`report.ts`) of a path's passes: at one level, their median and spread
 // under their rows and the Node bench's line to paste; at different levels, no median nor spread,
-// the refusal by name, each pass's levels in the JSON.
+// the refusal by name, each pass's levels in the JSON; the settings each pass played with.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -47,8 +47,15 @@ const numbers = (p50: number) => ({
   beyond: { images: { numbers: {}, words: {} }, windows: { numbers: {}, words: {} } },
 })
 
-/** Pass `k` of the path `turn`, its interval's median `p50`, drawn at `quality` all through. */
-const read = (k: number, p50: number, quality: DrawnQuality) => ({
+/** The page's settings as it loaded, which a `turn` plays with. */
+const START = [
+  { label: 'Gpu load', value: '0' },
+  { label: 'Pause', value: 'false' },
+]
+
+/** Pass `k` of the path `turn`, its interval's median `p50`, drawn at `quality` all through, played
+ *  with `played`. */
+const read = (k: number, p50: number, quality: DrawnQuality, played = START) => ({
   pass: k,
   view: null,
   pictures: null,
@@ -61,6 +68,7 @@ const read = (k: number, p50: number, quality: DrawnQuality) => ({
     begin: { schema: 'trillion3d-stats/3', quality },
     end: { schema: 'trillion3d-stats/3', quality },
   },
+  played,
 })
 
 const SETUP = {
@@ -110,4 +118,22 @@ test('passes at different levels are refused by name: no median, no spread, no r
   assert.equal(json.paths[0].across, null)
   assert.match(json.paths[0].levels.refused, /^SITE_PLAY_LEVELS/)
   assert.equal(json.levels.length, 2, 'each level its own line for the Node bench')
+})
+
+// Mutant: the settings left out of the passes, red on the JSON and the Markdown.
+test('what each pass played with is in its JSON, each set of settings said once a path', (t) => {
+  const same = drawn(LEVELS)
+  const loaded = [{ label: 'Gpu load', value: '64' }, START[1]!]
+  const { text, json } = reportOf(t, [
+    read(1, 25, same),
+    read(2, 25, same, loaded),
+    read(3, 25, same),
+  ])
+  assert.deepEqual(json.paths[0].passes[1].played, loaded)
+  assert.deepEqual(json.paths[0].passes[0].played, START)
+  const said = text.split('\n').filter((line) => line.startsWith('- settings played: '))
+  assert.deepEqual(said, [
+    '- settings played: Gpu load 0, Pause false',
+    '- settings played: Gpu load 64, Pause false',
+  ])
 })
