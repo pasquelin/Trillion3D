@@ -8,9 +8,11 @@
 //   object, the module's own value not made by `frameRecord`, which puts it back at every close;
 // - a module `Map` or `Set` a function fills with an object (`set`, `add`), never a `WeakMap` or a
 //   `WeakSet`, whose objects go with their keys.
-// A value that holds numbers alone — a typed array, the bytes behind one — names nothing of a
-// session, and its write is none of these. Each such state is let go at a session's close, or is
-// device-wide by design: the reviewed ones are named with why in `check-held-baseline.json`. A
+// A value that holds numbers alone — a typed array, the bytes behind one — written as a binding's
+// or a record part's own value, a scratch the next write replaces, names nothing of a session; put
+// into a table or a list (`set`, `add`, `push`, `list[i] =`), whose count grows with the sessions
+// that put one there, it is read as any object. Each such state is let go at a session's close, or
+// is device-wide by design: the reviewed ones are named with why in `check-held-baseline.json`. A
 // write the baseline does not name fails, and so does a name of the baseline nothing writes any
 // more. What an expression reaches of module state, and what a value can name, is read in
 // `held-states.ts`.
@@ -101,6 +103,19 @@ function keeps(checker: ts.TypeChecker, target: ts.Expression, method: string) {
   return name !== 'WeakMap' && name !== 'WeakSet' && LIST_ADDS.has(method)
 }
 
+/** Whether `target`, written, is an element of a list or a table: a part named by a key no literal
+ *  type fixes (`list[i]`, `byName[name]`), never one part of a few (`pair[0]`, `record[kind]`). */
+function isElement(checker: ts.TypeChecker, target: ts.Expression) {
+  if (!ts.isElementAccessExpression(target)) return false
+  const key = checker.getTypeAtLocation(target.argumentExpression)
+  return !(key.isUnion() ? key.types : [key]).every((member) => member.isLiteral())
+}
+
+/** Whether `value` can keep what a session made, written as the value itself (`depth` 0) or put
+ *  into a table or a list (1), where a typed array does too (`namesObjects`). */
+const keepsObjects = (checker: ts.TypeChecker, value: ts.Expression, depth: number) =>
+  namesObjects(checker, checker.getTypeAtLocation(value), depth)
+
 /** Whether `declaration` is itself a module table: a `Map` or a `Set`. */
 const isTable = (checker: ts.TypeChecker, declaration: ts.VariableDeclaration) =>
   ['Map', 'Set'].includes(valueType(checker, declaration.name).name ?? '')
@@ -116,6 +131,27 @@ function site(node: ts.Node) {
 const keyOf = (declaration: ts.VariableDeclaration) =>
   `${relative(REPOSITORY_ROOT, declaration.getSourceFile().fileName)}:${declaration.name.getText()}`
 
+/** The module states `identifier` names at `at`: a module variable, or a factory's local a closure
+ *  it returned writes — never the factory as it makes its state. */
+const ownersAt =
+  (
+    checker: ts.TypeChecker,
+    kept: ReadonlySet<ts.VariableDeclaration>,
+    made: Made,
+    at: ts.Node,
+  ): Owners =>
+  (identifier) => {
+    const modules = moduleOwners(checker, identifier)
+    if (modules.length) return modules
+    const local = checker.getSymbolAtLocation(identifier)?.valueDeclaration
+    // One `frameRecord` puts back at every session's close keeps nothing past it.
+    if (!local || !ts.isVariableDeclaration(local) || kept.has(local)) return []
+    const entry = made.get(local)
+    return entry && ts.findAncestor(at.parent, ts.isFunctionLike) !== entry.factory
+      ? entry.owners
+      : []
+  }
+
 /** Every write of an object to module state that a function of `file` makes. */
 function fileWrites(
   checker: ts.TypeChecker,
@@ -125,22 +161,6 @@ function fileWrites(
 ): HeldWrite[] {
   const writes: HeldWrite[] = []
   const inFunction = (node: ts.Node) => !!ts.findAncestor(node.parent, ts.isFunctionLike)
-  const objects = (value: ts.Expression) => namesObjects(checker, checker.getTypeAtLocation(value))
-  /** The module states `identifier` names at `at`: a module variable, or a factory's local a
-   *  closure it returned writes — never the factory as it makes its state. */
-  const ownersAt =
-    (at: ts.Node): Owners =>
-    (identifier) => {
-      const modules = moduleOwners(checker, identifier)
-      if (modules.length) return modules
-      const local = checker.getSymbolAtLocation(identifier)?.valueDeclaration
-      // One `frameRecord` puts back at every session's close keeps nothing past it.
-      if (!local || !ts.isVariableDeclaration(local) || kept.has(local)) return []
-      const entry = made.get(local)
-      return entry && ts.findAncestor(at.parent, ts.isFunctionLike) !== entry.factory
-        ? entry.owners
-        : []
-    }
   const visit = (node: ts.Node): void => {
     ts.forEachChild(node, visit)
     if (!inFunction(node)) return
@@ -150,8 +170,8 @@ function fileWrites(
       node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
     ) {
       const root = rootOf(node.left)
-      if (!objects(node.right)) return
-      const owners = ownersAt(node)
+      if (!keepsObjects(checker, node.right, isElement(checker, node.left) ? 1 : 0)) return
+      const owners = ownersAt(checker, kept, made, node)
       // A binding set: a module `let`, or a factory's own; a local set is no module state.
       if (root === node.left) {
         if (ts.isIdentifier(root))
@@ -166,11 +186,13 @@ function fileWrites(
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return
     const method = node.expression.name.text,
       target = node.expression.expression
-    if (!keeps(checker, target, method) || !node.arguments.some(objects)) return
+    // What a table or a list is handed, each its content.
+    if (!keeps(checker, target, method)) return
+    if (!node.arguments.some((argument) => keepsObjects(checker, argument, 1))) return
     // A module table itself, named or through a local, or a part of a module state: a table or a
     // list it holds. One `frameRecord` puts back at every session's close keeps nothing past it.
     const whole = ts.isIdentifier(skipCasts(target))
-    for (const declaration of moduleRoots(checker, target, 0, ownersAt(node)))
+    for (const declaration of moduleRoots(checker, target, 0, ownersAt(checker, kept, made, node)))
       if (!kept.has(declaration)) {
         const kind = whole && isTable(checker, declaration) ? 'table' : 'record'
         writes.push({ key: keyOf(declaration), kind, at: site(node) })
