@@ -5,7 +5,7 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
- *  deformation —, each with its folders and the files of it the core holds all the same
+ *  deformation, the heterogeneous volumes —, each with its folders and the files of it the core holds all the same
  *  (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -166,5 +166,20 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     // The labels the core's pass table files the stage's time by, which the core reads through
     // the deformation's light door to it (`deformation/labels/engine.ts`).
     held: ['sdk-browser/src/deformation/labels/pass.js'],
+  },
+  {
+    // The heterogeneous volumes: their passes, programs, tables and per-view state, fetched with
+    // their family by the first image whose session holds a volume its module draws, the renderer's
+    // read side and the reader a session makes of their file.
+    name: 'the heterogeneous volumes',
+    under: ['sdk-browser/src/modules/volumes/', 'sdk-core/src/modules/volumes/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/volumes/world/engine.ts`, `sdk-core/src/modules/volumes/engine.ts`): the world's gate
+    // on its volumes and the life its hooks start and stop, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/volumes/world/gate.js',
+      'sdk-browser/src/modules/volumes/world/volumesLife.js',
+      'sdk-core/src/modules/volumes/descriptor.js',
+    ],
   },
 ]
