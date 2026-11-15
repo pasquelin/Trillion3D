@@ -267,14 +267,14 @@ function settle(s: Follow, at: number) {
   if (up >= 0) s.marks.mark(base + up)
 }
 
-/** The cells and files waiting switched, the links and words that moved ready to go up: whether
- *  any moved. */
-export function settleAll(s: Follow, heldBack: (key: number) => boolean) {
+/** The cells and files waiting switched — the cells first, a file `held` names held back as they
+ *  stand —, the links and words that moved ready to go up: whether any moved. */
+export function settleAll(s: Follow, held: (g: number) => boolean) {
   s.warmth.again(s.marks.mark)
   s.marks.drain(s.visit)
   const redo = s.refile
   s.refile = false
-  if (s.files.settle(s.warmth.blocking ? heldBack : undefined, redo)) {
+  if (s.files.settle(held, redo)) {
     s.switchedPages.fileMoved()
     s.revision++
   }

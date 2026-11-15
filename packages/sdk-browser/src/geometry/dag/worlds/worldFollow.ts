@@ -22,7 +22,12 @@
  * more have hidden — one whose actor failed hiding with it —, each in the same sync as the switch it
  * waited on — so the actor of a parent still hidden is never drawn over what its child shows, nor a
  * coplanar pair drawn for an image; a parent wished no more stays as it is, its actor drawn over a
- * child still wished.
+ * child still wished. A cell file waits so on its HLOD 0 cell: loaded while that cell, wished and
+ * waited for, is not visible and an actor stands over it — the cell's own, or one above it, which
+ * stands for every file of the cell —, it shows in the sync the cell turns visible, its sources
+ * never drawn under that actor; under no actor, it shows once loaded, nothing there to swap with
+ * (`held`, `worldFiles.ts`). A cell whose content is lost, or held back by a child's failed actor,
+ * waits for nothing, and holds no file back.
  *
  * A warm-up (`warmWith`, `worldWarm.ts`, `../../../frame/prepare/hlodWarm.ts`) asks an actor's
  * geometry, and its textures at the size it covers on screen, for so many frames in a row, its
@@ -31,12 +36,12 @@
  * stands for hidden, or the cell it lies in wished no more while hidden — its actors' hold let go.
  * No switch waits on one during the initial load — till the first image is shown
  * (`firstImageShown`) —, nor while a load blocks on slow streaming (`blockingLoad`), when no cell
- * turns visible, nor any cell file but those the load waits for. The HLOD actors off
- * (`hlodEnabled`), no cell draws its actor nor its HLOD 0 actor; the cells only loaded
- * (`activated`), none is shown — each cell and file stays loaded, wished and counted as it is, its
- * word zero —, so an actor draws wherever its cell is not shown, and the actors always loaded,
- * which no cell holds, over every cell, wished or not; those held in a cell draw as that cell,
- * which is not shown, says. One cell only loaded while others are activated — told so
+ * turns visible, nor any cell file but those the load waits for, whatever stands over their cell.
+ * The HLOD actors off (`hlodEnabled`), no cell draws its actor nor its HLOD 0 actor; the cells
+ * only loaded (`activated`), none is shown — each cell and file stays loaded, wished and counted as
+ * it is, its word zero —, so an actor draws wherever its cell is not shown, and the actors always
+ * loaded, which no cell holds, over every cell, wished or not; those held in a cell draw as that
+ * cell, which is not shown, says. One cell only loaded while others are activated — told so
  * (`CELL_TOLD.dormant`) — is the same alone: it switches as ever, is not shown, and the actors in it
  * do not draw; its own actor draws where its parent is shown.
  *
@@ -192,8 +197,18 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
   const s = createFollowState(packed, packed.world)
   const words = followWords(packed.world)
   const { instances, files, placed, marks, unshown } = s
-  /** Whether the file `key` names stays hidden while a load blocks: one it does not wait for. */
-  const heldBack = (key: number) => !s.blockOn[key % instances]?.has(Math.floor(key / instances))
+  const { cells } = s.world
+  /** Whether the file in slot `g`, wished and loaded, stays hidden: while a load blocks, one it
+   *  does not wait for; else one whose HLOD 0 cell, wished and waited for, is not visible and has
+   *  an actor standing over it (`worldReady.ts`), which stands for every file of the cell. */
+  const held = (g: number) => {
+    if (s.warmth.blocking) {
+      const key = files.keyOf(g)
+      return !s.blockOn[key % instances]?.has(Math.floor(key / instances))
+    }
+    const at = files.cellOf(g)
+    return at >= 0 && unshown.has(at) && s.ready.actorOver(at - (at % cells), at % cells)
+  }
   return {
     ...followerInputs(s),
     ...followerSwitches(s),
@@ -223,7 +238,7 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
     /** Before every cut: the cells and files waiting switched — those whose switch waits on an
      *  actor warming asked again —, the links and words that moved go up; whether any did. */
     sync() {
-      const moved = settleAll(s, heldBack)
+      const moved = settleAll(s, held)
       send(cold, placed.movedLinks, words.link)
       send(cold, s.movedStates, words.state)
       send(cold, files.moved, words.file)
