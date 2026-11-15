@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { VOLUMES_MODULE } from '../../../../sdk-core/src/modules/volumes/descriptor.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { draw } from '../../frame/slots/passSlot.fixture.ts'
+import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { VOLUMES_SLOT } from './engine.ts'
 import { createVolumesGate } from './world/gate.ts'
 import { createVolumesLife } from './world/volumesLife.ts'
@@ -112,6 +113,24 @@ test('off, a session gives back all it holds of its volumes and makes none; on a
     session.gate.drawn = true
     await draw(session.backend, 2)
     assert.deepEqual([session.viewHeld(), session.file.reads()], [true, 2], 'drawn again, read again')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a view parked or let go gives back what the volumes hold for it, the volume still declared', async () => {
+  const served = servedVolumes([])
+  served.open()
+  const session = volumesSession()
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    assert.equal(session.viewHeld(), true)
+    releaseSlotViews(session.rt.gpu)
+    assert.deepEqual([session.viewHeld(), session.store.count], [false, 1])
+    await draw(session.backend, 1)
+    assert.equal(session.viewHeld(), true, 'its next image makes it again')
   } finally {
     session.close()
     served.restore()
