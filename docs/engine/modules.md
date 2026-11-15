@@ -180,7 +180,11 @@ the public API has no asynchronous call that needs the passes' code. A kind turn
 back at once through the open session (`Engine.releaseEffects`): in each view, what its kind
 made — its images, programs and histories, a load still on its way freed as it lands —, the
 chain's pass targets once no kind before tone mapping is left, and the view's chain itself once
-the module lets no kind draw; a world being disposed leaves them to its session's close. Its
+the module lets no kind draw; a world being disposed leaves them to its session's close. A kind
+turned off while a session opens finds no session, its preparation having asked the kinds then on
+(`askEffectChain`): the session gives back what it holds of every kind off as it opens
+(`EffectsLife.opened`, told by `openedIn` in `worldRuntime.ts` through `WorldModules.opened`), and
+does nothing where every kind is on. Its
 start fetches and makes nothing: the next image that draws a pass of a kind makes it again, as at
 its first. The quality levels' `off` (`bloomQuality`, `depthOfFieldQuality`, `motionBlurQuality`)
 are no switch of the module: they are how a kind draws on a machine, as the sky's `cloudsOn`

@@ -76,6 +76,9 @@ export interface EffectsLife {
   /** Lets the kinds `parts` leave on draw — none where `parts` is absent, the module off —, gives
    *  back what the open session holds of those turned off, and draws the next image as it says. */
   switch(parts: ModuleState['parts'] | undefined): void
+  /** A session the world opened: gives back what it holds of the kinds off now — its preparation
+   *  asked them while they were on, no session yet to hear a switch —; nothing where none is off. */
+  opened(): void
 }
 
 /** What the guides module switches: the life of the world's guides (`createGuidesLife`), drawn and
@@ -471,6 +474,8 @@ export function createWorldModules(host: ModulesHost) {
     /** What the world's animation lets its frames do (`AnimationRuns`): its step and its frames'
      *  waits read it. None for modules made without the world's animation: all advances. */
     animation: host.animation?.runs,
+    /** A session the world opened, told its effects' life (`EffectsLife.opened`). */
+    opened: () => host.effects?.opened(),
     /** Stops every running module; the world's animation counted no more. */
     dispose() {
       manager.dispose()
