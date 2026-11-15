@@ -116,5 +116,16 @@ fn reflectionMaxFrames(frames:f32,rough:f32)->f32{return mix(min(2.0,frames),fra
 fn reflectionHistoryLaw(rough:f32,full:bool)->f32{
  let most=reflectionView.denoise.x;
  return select(most,reflectionMaxFrames(most,rough),full);
+}
+/** The tangent of the half angle of a lobe of roughness \`r\`: the reference's angle that holds three quarters of the lobe's energy,
+ *  r² · 0.75 / 0.25. */
+fn reflectionLobeTangent(r:f32)->f32{return 3.0*r*r;}
+/** The radius, in pixels, of the disc of neighbours whose rays the resolve reads for a pixel of a lobe of roughness \`rough\`
+ *  (\`resolvePixel\`): past a mirror, the blocks' mean side times the setting's radius, widening with the roughness up to an eighth of one,
+ *  where the reconstruction runs and the disc is wider than a block's longer side; none elsewhere. */
+fn reflectionReuseRadius(rough:f32)->f32{
+ let block=vec2f(reflectionBlock());
+ let radius=0.5*(block.x+block.y)*reflectionView.spread.x*saturate(rough*8.0);
+ return select(0.0,radius,rough>REFLECTION_MIRROR_ROUGHNESS&&reflectionDone(REFLECTION_RECONSTRUCTION)&&radius>max(block.x,block.y));
 }`,
 )
