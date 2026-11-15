@@ -36,7 +36,7 @@ import {
  * found there this image, by the face of its box they entered by — `MOVER_FACES` a cluster, `MOVER_FACE_WORDS` a face (the three channels and
  * the rays' weight, each a sum of 64 bits: its low word, then its high one).
  */
-export const MOVER_CLUSTERS = 32
+const MOVER_CLUSTERS = 32
 /** The side of the world's cells the movers are gathered by, in metres: the parts of one vehicle in one cluster, two vehicles a cell apart in two. */
 const MOVER_CELL = 8
 const MOVERS_HEAD = 4,
