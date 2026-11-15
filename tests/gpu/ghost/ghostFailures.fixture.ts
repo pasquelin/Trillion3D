@@ -28,7 +28,7 @@ const HELD = {
   apart: null,
 } as const
 /** No block read past its levels, of those read. */
-const BLOCKS = { read: 60, over: 0, most: 0.4 }
+export const BLOCKS = { read: 60, over: 0, most: 0.4 }
 /** An instant at which no pixel left stood over, its edges a pixel wide. */
 export const NONE_OVER = {
   reach: 1,
