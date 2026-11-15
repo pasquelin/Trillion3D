@@ -114,7 +114,6 @@
   "packages/sdk-core/src/physics/collisionChannels.ts:DEBRIS_COLLISIONS": "The resolved collision of each default profile for decorative bodies, made from the module's constants: one per profile name.",
   "packages/sdk-core/src/physics/collisionChannels.ts:PLAIN_COLLISIONS": "The resolved collision of each default profile, made from the module's constants: one per profile name.",
   "packages/sdk-core/src/physics/collisionChannels.ts:profileMasks": "Each collision profile's response masks (bigints), keyed by the names of the module's own profiles and made at the first ask: bounded, naming nothing of a session.",
-  "packages/sdk-core/src/world/animation/bankClock.ts:clocks": "A registry of bank clocks whose owners (loaded models) are held through WeakRefs: a disposed world's models are not kept by it, and an entry leaves at the first advance after its owners are collected or destroyed.",
   "packages/sdk-core/src/world/animation/mixer.ts:richUpdate": "The rich update's hooks: module functions of mixerRich.ts (installRich) and the page's family loader, installed once for the page, naming no world.",
   "packages/sdk-core/src/world/camera/postProcess.ts:rules": "The camera post-process rule table, merged once from module constants: no session object.",
   "packages/sdk-core/src/world/fields/fieldCheck.ts:rules": "Each field owner's rules, merged once from the module's range tables: no session object.",

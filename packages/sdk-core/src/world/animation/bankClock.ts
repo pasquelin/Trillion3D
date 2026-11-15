@@ -39,9 +39,11 @@ type Held = {
   /** Whether it is in `clocks`. */ listed: boolean
 }
 
-/** Every clock with an owner, in the order they were first owned: a list walked by its index, as a
+/** Every clock with an owner, in the order they were first owned, by weak reference: a clock is
+ *  held by what holds its scene's banks (a loaded model's record), never by the registry, and its
+ *  reference leaves at the first advance after it is collected. A list walked by its index, as a
  *  frame walks nothing that makes an iterator. */
-const clocks: Held[] = []
+const clocks: WeakRef<Held>[] = []
 
 /** `times[i]` brought into its track, `lengths[i]` long, in place (`handOver.ts`): wrapped when it
  *  loops — into `[0, length)`, 0 for a track of no length —, held at its ends otherwise (`clamp`'s
@@ -75,7 +77,7 @@ export function createBankClock(banks: DecodedBanks): BankClock {
       held.owners.push(new WeakRef(owner))
       if (held.listed) return
       held.listed = true
-      clocks.push(held)
+      clocks.push(listed)
     },
   }
   const held: Held = {
@@ -95,6 +97,7 @@ export function createBankClock(banks: DecodedBanks): BankClock {
       return moving
     },
   }
+  const listed = new WeakRef(held)
   return clock
 }
 
@@ -107,25 +110,28 @@ export function advanceBankClocks(scene: Object3D, seconds: number) {
   if (clocks.length === 0) return false
   let moving = false
   for (let c = 0; c < clocks.length; c++) {
-    const held = clocks[c],
-      owners = held.owners
-    let shown = false,
-      live = 0
-    for (let k = 0; k < owners.length; k++) {
-      const ref = owners[k],
-        owner = ref.deref()
-      // An owner destroyed is gone as one collected is.
-      if (!owner || owner._alive === false) continue
-      owners[live++] = ref
-      shown ||= hangsUnder(owner, scene)
+    const held = clocks[c].deref()
+    if (held) {
+      const owners = held.owners
+      let shown = false,
+        live = 0
+      for (let k = 0; k < owners.length; k++) {
+        const ref = owners[k],
+          owner = ref.deref()
+        // An owner destroyed is gone as one collected is.
+        if (!owner || owner._alive === false) continue
+        owners[live++] = ref
+        shown ||= hangsUnder(owner, scene)
+      }
+      if (live !== owners.length) owners.length = live
+      if (live) {
+        if (shown) moving = held.step(seconds) || moving
+        continue
+      }
+      held.listed = false
     }
-    if (live !== owners.length) owners.length = live
-    if (live) {
-      if (shown) moving = held.step(seconds) || moving
-      continue
-    }
-    // Out of the registry, the clocks after it moved down, walked from where it stood.
-    held.listed = false
+    // Out of the registry — its clock collected, or its owners all gone —, the clocks after it
+    // moved down, walked from where it stood.
     clocks.copyWithin(c, c + 1)
     clocks.pop()
     c--
