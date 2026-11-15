@@ -238,6 +238,12 @@ const BENCHMARK_HOOKS: ModuleHooks<Context, Run> = {
   stop: (run) => (run as BenchmarkLife | undefined)?.stop(),
 }
 
+/** The compiler module's start and stop: nothing made, nothing released — a world holds none of the
+ *  compiler, its compiled module the page's and each run's workers its call's. Its word is read by
+ *  the one call that names a world's object, a ragdoll's fit (`refuseFitOff`,
+ *  `../../compiler/engine.ts`). */
+const COMPILER_HOOKS: ModuleHooks<Context, Run> = { start: () => undefined, stop() {} }
+
 /** The terrain module's start, update and stop: the world's terrains (`WorldTerrains`), built and
  *  released, its grass part grown and released alone as it is switched. */
 const TERRAIN_HOOKS: ModuleHooks<Context, Run> = {
@@ -339,6 +345,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   guides: false,
   // A turn of its word asks its own image (`PathTracingLife`, through the world's `turned`).
   pathTracing: false,
+  // A world holds none of it: nothing drawn.
+  compiler: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -479,22 +487,23 @@ const moduleHooks = (
   benchmark: BENCHMARK_HOOKS,
   guides: switchHooks('guides'),
   pathTracing: lifeHooks('pathTracing'),
+  compiler: COMPILER_HOOKS,
 })
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
  * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark, the
- * guides and the path tracing —, their layered
+ * guides, the path tracing and the compiler —, their layered
  * options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
- * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler nothing, a world holding none of it. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
  * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
- * the guides) start as
+ * the guides, the compiler) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */
