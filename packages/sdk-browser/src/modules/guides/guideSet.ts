@@ -135,7 +135,7 @@ function assertRoom(held: number, count: number) {
 /** A transform control as the guides module's part `transform` switches it
  *  (`./transform/transform.ts`): its body made, or let go of — whether it had one —, what the page
  *  set kept. */
-export type TransformLife = { start(): void; stop(): boolean }
+type TransformLife = { start(): void; stop(): boolean }
 
 /**
  * THE GUIDES MODULE'S WORD ON ONE WORLD'S GUIDES, held by its set (`guidesGate`) and read live by
