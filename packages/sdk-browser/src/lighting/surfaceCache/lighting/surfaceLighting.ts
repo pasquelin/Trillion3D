@@ -68,6 +68,7 @@ import {
 import {
   contextPasses,
   directPasses,
+  endLightingPasses,
   radiosityPasses,
   type Encoding,
   type FieldShadows,
@@ -838,8 +839,8 @@ function stillRuns(
     : 1
 }
 
-/** The lighting's passes of the image over `encoding`, `runs` updates of them in turn, then the history the next image blends with, and the
- *  image's end. Each update lists the pages that waited longest: the pages the one before lit, stamped with this image, waited none. */
+/** The lighting's passes of the image over `encoding`, `runs` updates of them in turn, the encoding then let go by the passes' module
+ *  (`endLightingPasses`), then the history the next image blends with, and the image's end. Each update lists the pages that waited longest: the pages the one before lit, stamped with this image, waited none. */
 function runLightingPasses(
   state: SurfaceLightingState,
   settings: SurfaceCacheSettings,
@@ -852,6 +853,7 @@ function runLightingPasses(
     directPasses(encoding)
     if (shape.radiosity) radiosityPasses(encoding)
   }
+  endLightingPasses()
   // The history the next image blends with is the one this image wrote, in the other half; a image that blends none leaves none.
   if (encoding.stochastic && settings.surfaceCacheDirectLightingStochasticTemporal) {
     state.stochasticRead = state.stochasticRead === 0 ? 1 : 0
