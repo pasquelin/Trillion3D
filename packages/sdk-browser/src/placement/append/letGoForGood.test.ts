@@ -2,8 +2,9 @@
 // held till the next compaction (`../ranks/compactSession.ts`), which runs only once as many roots
 // left as stay, and 64: its local box, and with it the cards the surface cache made of that box for
 // a primitive cut at run time (`fromBounds`, `../../lighting/surfaceCache/placements.ts`) — where a
-// cell merged again and again held every merge's cards till then, some 2 KB a root. The root that
-// stays keeps its own and draws on.
+// cell merged again and again held every merge's cards till then, some 2 KB a root. A blended
+// root's item lets it go too, as its copy does: a cell of glass placements merged again held them
+// through both. The root that stays keeps its own and draws on.
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
@@ -67,5 +68,32 @@ test('a root let go for good lets go of its box and the cards made of it before 
   const collected = await collectUntil(() => !held.box.deref() && !held.cards.deref())
   assert.ok(collected, 'nothing reaches its box nor its cards')
   assert.ok(box && stays.localBox === box && !stays.left, 'the root that stays keeps its box')
+  assert.ok(rt.context.draws.includes(kept), 'and is drawn')
+})
+
+// Mutants: the item let go keeping its page box, red; its copy keeping its local box, red.
+test('a blended root let go for good lets go of its box through its item and its copy too, before any compaction', async () => {
+  const { rt } = await emptySession({}, undefined, { fresh: new Uint32Array([0, 1, 2]) })
+  const kept = rowSource(surfaceOf(0.5)),
+    gone = rowSource(surfaceOf(0.5), 1, 8)
+  assert.equal(await addWebgpuPlacements(rt, kept, primitive(7, 'held')), undefined, 'kept')
+  assert.equal(await addWebgpuPlacements(rt, gone, primitive(8, 'fresh')), undefined, 'gone')
+  await imagesUntil(rt, () => rt.layout.selectionRoots.length === 2 && still(rt))
+  const items = rt.blendState.blendGpu
+  assert.equal(items.length, 2, 'an item a blended root')
+  const [{ root: stays }] = rootsOfRows(rt.layout.selectionRoots, kept.rows!),
+    box = stays.localBox
+  const held = toldThenLetGo(rt, gone)
+  await oneImage(rt)
+  assert.deepEqual([rt.layout.selectionRoots.length, items.length], [2, 2], 'no compaction')
+  const collected = await collectUntil(() => !held.box.deref() && !held.cards.deref())
+  assert.ok(collected, 'nothing reaches its box nor its cards, its item and its copy included')
+  const [left, drawn] = [items.find((item) => item.left), items.find((item) => !item.left)]
+  assert.ok(left && !left.pageBox && !left.worldBox && !left.bounds, 'its item has no box')
+  assert.ok(left.copy && !left.copy.localBox, 'nor its copy')
+  assert.ok(
+    box && drawn?.pageBox === box && drawn.copy?.localBox === box,
+    'the one that stays keeps it',
+  )
   assert.ok(rt.context.draws.includes(kept), 'and is drawn')
 })
