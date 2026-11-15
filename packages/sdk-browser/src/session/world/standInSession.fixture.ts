@@ -12,7 +12,7 @@ import { worldPartsOf } from './session.ts'
 /** A world whose open session is a stand-in: its engine's releases of the effects, the particles,
  *  the guides and a pass slot's row answer whether it held some (`held`), each counted
  *  (`released`) and named (`said`, the effects' with the number of kinds given back, a row's by its
- *  family), and every image asked of it
+ *  family), every start of a pass slot's module (`started`) and every image asked of it
  *  counted (`frames`); what else the world asks of it does nothing, and it is no promise. `open`
  *  false: no session is open — an opening under way — until `opened` puts the stand-in in and
  *  tells the world's modules, as a session the world opened does (`WorldModules.opened`). */
@@ -23,7 +23,7 @@ export function standInWorld(t: TestContext, { open = true } = {}) {
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
   const gpu = fakeDevice(BACKEND)
   const world = createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device })
-  const told = { held: true, released: 0, frames: 0, said: [] as string[] }
+  const told = { held: true, released: 0, frames: 0, started: 0, said: [] as string[] }
   const release = (name: string) => (off?: readonly unknown[]) => {
     told.released++
     told.said.push(off ? `${name} ${off.length}` : name)
@@ -34,6 +34,7 @@ export function standInWorld(t: TestContext, { open = true } = {}) {
     releaseParticles: release('particles'),
     releaseGuides: release('guides'),
     releasePassSlot: (family: string) => release(family)(),
+    passSlotStarted: () => void told.started++,
   }
   const answers: Record<string | symbol, unknown> = {
     engine,

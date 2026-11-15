@@ -1,9 +1,10 @@
 // The subsurface scattering in a session of the lit quad (`litSession`,
 // `../../frame/slots/passSlot.fixture.ts`): the quad wearing a thin sheet that transmits — a surface
 // whose view carries the subsurface target the passes draw over —, the scattering's passes its
-// device recorded. For the scattering's arrival and module tests.
+// device recorded, and a still view's images. For the scattering's tests.
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { litSession } from '../../frame/slots/passSlot.fixture.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import type { SubsurfaceGate } from './world/engine.ts'
 
 type Session = ReturnType<typeof litSession>
@@ -19,3 +20,23 @@ export const sheetSession = (gate?: SubsurfaceGate) =>
 /** The scattering's passes `session`'s device recorded, by their label (`SUBSURFACE_PASS`). */
 export const scatterings = (session: Pick<Session, 'passes'>) =>
   session.passes('Trillion3D subsurface scattering')
+
+/** The one pose of a still view. */
+const STILL = cameraAt(0, 5)
+
+/** An image of `session` from the still pose, drawn and flushed. */
+export async function drawStill(session: Pick<Session, 'backend'>) {
+  session.backend.render(STILL)
+  await session.backend.flush()
+}
+
+/** Images of `session` drawn from the still pose until one is held — the view at rest, nothing to
+ *  draw again — or two hundred of them; whether one was. */
+export async function heldStill(session: Pick<Session, 'backend' | 'drawnImages'>) {
+  for (let image = 0; image < 200; image++) {
+    const drawn = session.drawnImages()
+    await drawStill(session)
+    if (session.drawnImages() === drawn) return true
+  }
+  return false
+}

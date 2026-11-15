@@ -128,6 +128,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  name it, every view drawn again once where it held any; none where its code never arrived.
    *  Whether it held any: the module's life asks an image then. */
   releasePassSlot(family: PassSlotFamily): boolean
+  /** A module behind a pass slot row started: every view drawn again once, so a view at rest shows
+   *  the row's image again — the gate's word moves nothing the frame's hold reads. */
+  passSlotStarted(): void
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
