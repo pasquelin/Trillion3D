@@ -95,6 +95,92 @@ export interface ParticleHandle {
   dispose(): void
 }
 
+/** A world's particles as their declarations, their life and their handles share them: the held
+ *  pools, the world's hooks, whether it is headless, the pools declared — in the order they came,
+ *  each with the hooks it steps by —, each attached pool's remover, and whether the particles
+ *  module runs. */
+interface ParticleSet {
+  readonly pools: ParticlePool[]
+  readonly world: ParticleSetHooks
+  readonly headless: boolean
+  readonly declared: Map<ParticlePool, PoolHooks>
+  readonly attached: Map<ParticlePool, () => void>
+  running: boolean
+}
+
+/** Attaches `pool` of `set` to the world's frames by `hooks`, its remover kept. */
+const attach = (set: ParticleSet, pool: ParticlePool, hooks: PoolHooks) =>
+  void set.attached.set(pool, attachPool(set.pools, hooks, pool, set.headless))
+
+/** Declares `pool` in `set`, attached at once while the module runs; returns the remover. A pool
+ *  is declared once. Its frames are asked through `invalidate`, the set's own by default; the
+ *  measurement's pools ask through the world's, which notes why (`attachParticles`). */
+function declareIn(set: ParticleSet, pool: ParticlePool, invalidate: () => void) {
+  const { declared, attached, world } = set
+  if (declared.has(pool)) throw new Error('PARTICLES_ATTACH: attached already')
+  const hooks = invalidate === world.invalidate ? world : { ...world, invalidate }
+  declared.set(pool, hooks)
+  if (set.running) attach(set, pool, hooks)
+  return () => {
+    if (!declared.delete(pool)) return
+    const detach = attached.get(pool)
+    if (!detach) return
+    attached.delete(pool)
+    detach()
+    hooks.invalidate() // the next image gives the pool's buffers back
+  }
+}
+
+/** The life of `set`, which the particles module starts and stops: its start attaches the declared
+ *  pools in their order, each as if made then; its stop detaches them all and gives back what the
+ *  GPU holds of them. */
+function lifeOf(set: ParticleSet): ParticlesLife {
+  const { declared, attached, world } = set
+  return {
+    start() {
+      if (set.running) return
+      set.running = true
+      for (const [pool, hooks] of declared) {
+        // As if made now: emptied, its clock at 0, its warm-up asked, no count of before.
+        pool.restart()
+        pool.alive = 0
+        attach(set, pool, hooks)
+      }
+    },
+    stop() {
+      if (!set.running) return
+      set.running = false
+      for (const detach of attached.values()) detach()
+      attached.clear()
+      world.release()
+    },
+  }
+}
+
+/** The page's handle of `emitter`, declared in `set`, `forget` its remover. */
+function emitterHandle(
+  set: ParticleSet,
+  emitter: ParticleEmitter,
+  forget: () => void,
+): ParticleHandle {
+  const { world } = set
+  // Off, nothing is drawn: no frame is asked, and none opens a session.
+  const changed = () => set.running && world.invalidate()
+  return {
+    update: (patch) => (emitter.update(patch), changed()),
+    burst: (count) => (emitter.burst(count), changed()),
+    advance: (seconds) => (emitter.advance(seconds), changed()),
+    restart: () => (emitter.pool.restart(), changed()),
+    get alive() {
+      const { pool } = emitter
+      pool.counted = true
+      return set.running ? pool.alive : 0
+    },
+    // Once: the remover forgets the pool.
+    dispose: forget,
+  }
+}
+
 /**
  * The world's particles: `handle.add` makes an emitter and declares its pool, `declare` a pool of
  * its own (the measurement's); the declared pools step with the world's frames while the particles
@@ -110,72 +196,23 @@ export function createParticleSet(
   world: ParticleSetHooks,
   headless = false,
 ) {
-  // The pools declared, in the order they came, each with the hooks it steps by.
-  const declared = new Map<ParticlePool, PoolHooks>()
-  // Each attached pool's remover.
-  const attached = new Map<ParticlePool, () => void>()
-  let running = false
-  const attach = (pool: ParticlePool, hooks: PoolHooks) =>
-    void attached.set(pool, attachPool(pools, hooks, pool, headless))
-  /** Declares `pool`, attached at once while the module runs; returns the remover. A pool is
-   *  declared once. Its frames are asked through `invalidate`, the set's own by default; the
-   *  measurement's pools ask through the world's, which notes why (`attachParticles`). */
-  function declare(pool: ParticlePool, invalidate = world.invalidate) {
-    if (declared.has(pool)) throw new Error('PARTICLES_ATTACH: attached already')
-    const hooks = invalidate === world.invalidate ? world : { ...world, invalidate }
-    declared.set(pool, hooks)
-    if (running) attach(pool, hooks)
-    return () => {
-      if (!declared.delete(pool)) return
-      const detach = attached.get(pool)
-      if (!detach) return
-      attached.delete(pool)
-      detach()
-      hooks.invalidate() // the next image gives the pool's buffers back
-    }
+  const set: ParticleSet = {
+    ...{ pools, world, headless },
+    declared: new Map(),
+    attached: new Map(),
+    running: false,
   }
-  const life: ParticlesLife = {
-    start() {
-      if (running) return
-      running = true
-      for (const [pool, hooks] of declared) {
-        // As if made now: emptied, its clock at 0, its warm-up asked, no count of before.
-        pool.restart()
-        pool.alive = 0
-        attach(pool, hooks)
-      }
-    },
-    stop() {
-      if (!running) return
-      running = false
-      for (const detach of attached.values()) detach()
-      attached.clear()
-      world.release()
-    },
-  }
+  /** Declares `pool`; returns the remover (`declareIn`). */
+  const declare = (pool: ParticlePool, invalidate = world.invalidate) =>
+    declareIn(set, pool, invalidate)
   const handle = {
     /** Makes an emitter over a pool of `spec.capacity` particles, spawning at `spec.rate` a second
      *  and by `burst`; every field, the pool's capacity, emission and space among them, changes
      *  while it lives (`update`). Checked at once, the particles module on or off. */
     add(spec: ParticleEmitterSpec): ParticleHandle {
       const emitter = new ParticleEmitter(spec)
-      const forget = declare(emitter.pool)
-      // Off, nothing is drawn: no frame is asked, and none opens a session.
-      const changed = () => running && world.invalidate()
-      return {
-        update: (patch) => (emitter.update(patch), changed()),
-        burst: (count) => (emitter.burst(count), changed()),
-        advance: (seconds) => (emitter.advance(seconds), changed()),
-        restart: () => (emitter.pool.restart(), changed()),
-        get alive() {
-          const { pool } = emitter
-          pool.counted = true
-          return running ? pool.alive : 0
-        },
-        // Once: the remover forgets the pool.
-        dispose: forget,
-      }
+      return emitterHandle(set, emitter, declare(emitter.pool))
     },
   }
-  return { handle, declare, life }
+  return { handle, declare, life: lifeOf(set) }
 }
