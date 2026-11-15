@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { MORTON } from '../../hair/voxelMipWgsl.ts'
+import { MORTON } from '../../gpu/shader/mortonWgsl.ts'
 import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 import { VG_RASTER_TILE_OF } from './voxelGrid/rasterTilesWgsl.ts'
 import { VG_SAMPLE_VECTORS, VG_TILE_VOXELS } from './voxelGrid/rasterSamplesWgsl.ts'
