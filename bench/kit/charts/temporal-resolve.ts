@@ -42,7 +42,7 @@ export const temporalResolve: Chart = {
   id: 'temporal-resolve',
   title: 'Temporal resolve: a bar that moves and stops',
   shows:
-    'A green bar slides and stops before a grey wall, or the camera slides past a pillar. The smoothing of edges keeps a memory of past images.',
+    'A green bar slides and stops before a grey wall, or the camera slides past a pillar. Images per second at most only lowers the rate, which makes a trail easier to see.',
   right:
     'Once all stops, the wall where the bar passed is plain grey. While it moves, no green streak trails behind the bar.',
   proof: 'tests/gpu/ghost/temporal-resolve.gpu.ts',
