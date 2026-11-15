@@ -1,8 +1,9 @@
 // The ring of the work outside the images (`outside.ts`): let go as the last reader closes or when
 // no pair is left free — its query set and resolve buffer retired, its readbacks destroyed, a read
 // in flight landing nowhere —, another made for the next round that may be sampled; the round
-// under way as the last reader closes is dropped unread; a session closed after its last reader
-// leaves nothing of its timers to the sweep of its handle.
+// under way as the last reader closes is dropped unread; let go for want of a pair, the rounds
+// still read back are each given up by a failed sample, never left unreported (`failPending`); a
+// session closed after its last reader leaves nothing of its timers to the sweep of its handle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { frameOf, openOutside, outside, sampledImage, timedSession } from './imageTimer.fixture.ts'
@@ -12,6 +13,7 @@ import { disposeTiming } from '../../../frame/prepare/timing.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
+import type { GpuTimingSample } from './types.ts'
 
 installGpuGlobals()
 
@@ -146,4 +148,43 @@ test('the last reader closed while a round is read back: the read cut short land
     images.map(({ outsideMs }) => outsideMs),
     [2, 0],
   )
+})
+
+test('no pair left while the round before is read back: that round is given up by a failed sample, its read cut short landing nowhere, and the round under way by its own', async () => {
+  let land!: () => void
+  const session = timedSession({ mapping: new Promise<void>((done) => (land = done)) })
+  const { rt, time } = session
+  const reader = openTime(time)
+  frameOf(rt, () => outside(session, 1, 2))
+  const timer = rt.timing.outside!
+  const emitted: GpuTimingSample[] = []
+  const emit = timer.state.emit
+  timer.state.emit = (sample) => {
+    emitted.push(sample)
+    emit(sample)
+  }
+  let first = Number.NaN,
+    second = Number.NaN
+  frameOf(rt, () => {
+    // The first round closed as this one opened: resolved, its readback mapping.
+    assert.equal(timer.state.pending.length, 1, 'the first round read back')
+    first = timer.state.pending[0]!
+    second = timer.round
+    for (let k = 0; k < PAIRS; k++) openOutside(session, 1, 2)
+    assert.equal(openOutside(session, 1, 2).timed, false, 'no pair left: the ring let go')
+  })
+  frameOf(rt)
+  land()
+  await timer.state.reading
+  reader.close()
+  assert.deepEqual(
+    emitted.map(({ round, error }) => [round, error]),
+    [
+      [first, 'GPU_TIMING_RING_LET_GO'],
+      [second, 'GPU_TIMING_PAIR_LOST'],
+    ],
+    'each round given up once, the read cut short emitting nothing',
+  )
+  assert.deepEqual(timer.state.pending, [], 'no round left pending')
+  assert.equal(timer.state.enabled, true, 'a read its ring took along is no refusal of the device')
 })
