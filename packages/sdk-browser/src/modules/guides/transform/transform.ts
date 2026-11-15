@@ -181,7 +181,8 @@ function transformBody(held: TransformHeld) {
     setSize: (share) => void (state.size = share),
   }
   const body = {
-    ask,
+    /** A body asked, at the control's making and the part `transform`'s start (`TransformLife`). */
+    start: ask,
     /** The actions of the body, or the record of them until it is made. */
     actions: () => (ask(), work?.actions ?? record),
     dragging: () => work?.dragging() ?? false,
@@ -190,8 +191,6 @@ function transformBody(held: TransformHeld) {
       disposed = true
       gate?.controls.delete(listed)
     },
-    /** The part `transform` started: a body asked (`TransformLife`). */
-    start: ask,
     /** The part `transform` stopped: the body let go — its drag ended and its handles taken off
      *  while it still holds them —, then its group emptied, what the page set kept. */
     stop() {
@@ -273,6 +272,6 @@ export function createTransformControls(
   }
   const { emit, tell } = events
   const body = transformBody({ host, options, look, root, state, emit, tell, controls })
-  body.ask()
+  body.start()
   return controls
 }
