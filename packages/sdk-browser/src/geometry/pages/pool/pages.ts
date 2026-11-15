@@ -146,7 +146,7 @@ function pageContext(device: GPUDevice, source: PageSource, options: GpuPageCach
   const roots = options.roots ?? NO_ROOT_SLOTS,
     cover = options.cover ?? new Set<string>(),
     rootUrls = options.rootUrls ?? new Set<string>()
-  const allocatedBytes = pageBufferBytes(device, pageBytes, slots, homes, roots)
+  const allocatedBytes = pageBufferBytes(device, pageBytes, slots, homes?.bytes, roots)
   const buffer = createPageBuffer(device, allocatedBytes)
   const state = {
     pending: Promise.resolve() as Promise<unknown>,

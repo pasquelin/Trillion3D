@@ -3,23 +3,30 @@ import { ledgerReplacing } from '../../../gpu/core/deviceLedger.ts'
 import { grownByCopy } from '../../../gpu/core/tableGrowth.ts'
 import { evictResident } from './commit.ts'
 import { checkBudget, storageBufferCap } from '../../../session/memory/pools.ts'
-import { copyHomes, extendHomes, freeHomes, pageHomes, type PageHomes } from './homes.ts'
+import {
+  copyHomes,
+  extendHomes,
+  freeHomes,
+  joinedSpan,
+  pageHomes,
+  type PageHomes,
+} from './homes.ts'
 import { createPlacement, poolBytes, type Placement, type RootSlots } from './placement.ts'
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 
-/** Bytes of a pool of `slots` streaming pages of `pageBytes` at most, `roots` its root region
- *  (`poolBytes`), refused past one storage binding. */
+/** Bytes of a pool of `slots` streaming pages of `pageBytes` at most, its homes spanning
+ *  `homeBytes`, `roots` its root region (`poolBytes`), refused past one storage binding. */
 export const pageBufferBytes = (
   device: GPUDevice,
   pageBytes: number,
   slots: number,
-  homes?: PageHomes,
+  homeBytes?: number,
   roots?: RootSlots,
 ) => {
   checkBudget(slots, 'INVALID_PAGE_BUDGET')
   if (roots && !rootsFit(roots, slots)) throw new Error('INVALID_PAGE_BUDGET')
-  const size = poolBytes(pageBytes, slots, homes, roots)
+  const size = poolBytes(pageBytes, slots, homeBytes, roots)
   if (size > storageBufferCap(device.limits)) throw new Error('INVALID_PAGE_BUDGET')
   return size
 }
@@ -99,32 +106,32 @@ function bufferBytes(held: number, exact: number, most = exact) {
   return Math.max(exact, Math.floor(Math.min(grown, most) / 4) * 4)
 }
 
-/** What a resize to `slots` lays the pool out with: the width the widest streaming page asks, the
- *  homes — those the catalogue let go holes, those `grown` joins in them or behind, as a copy: a
- *  buffer the device refuses leaves the pool's homes as they were (`joinedHomes`) —, and the bytes
- *  of its buffer (`bufferBytes`). */
+/** What a resize to `slots` lays the pool out with, its homes spanning `homeBytes`
+ *  (`joinedHomeBytes`): the width the widest streaming page asks and the bytes of its buffer
+ *  (`bufferBytes`). */
 function layoutOf(
   context: GpuPageContext,
   slots: number,
   grown: GrownPages | undefined,
   roots: RootSlots,
-  most?: number,
+  most: number | undefined,
+  homeBytes: number | undefined,
 ) {
   const pageBytes = Math.max(context.pageBytes, grown?.pageBytes ?? context.pageBytes)
-  const homes = joinedHomes(context.homes, grown?.widths, context.released)
-  const exact = pageBufferBytes(context.device, pageBytes, slots, homes, roots)
-  return { pageBytes, homes, bytes: bufferBytes(context.buffer.size, exact, most) }
+  const exact = pageBufferBytes(context.device, pageBytes, slots, homeBytes, roots)
+  return { pageBytes, bytes: bufferBytes(context.buffer.size, exact, most) }
 }
 
 /** The bytes of the buffer `resizeGpuPages` would lay the pool out in for the same arguments: the
- *  one it holds where the layout fits it, a new one's otherwise — what a probe of the device asks. */
+ *  one it holds where the layout fits it, a new one's otherwise — what a probe of the device asks,
+ *  the homes' span asked alone, never their copy (`joinedHomeBytes`). */
 export const resizedBytes = (
   context: GpuPageContext,
   slots: number,
   grown?: GrownPages,
   roots = context.roots,
   most?: number,
-) => layoutOf(context, slots, grown, roots, most).bytes
+) => layoutOf(context, slots, grown, roots, most, joinedHomeBytes(context, grown?.widths)).bytes
 
 /** The layout first, nothing moved yet: where each streaming page held keeps its place in
  *  `placement`, and whether any moved. */
@@ -201,7 +208,9 @@ export function resizeGpuPages(
   const { device, resident } = context
   // The pages staged are installed into the pool as it is, before it is copied.
   context.install.flush()
-  const { pageBytes, homes, bytes } = layoutOf(context, slots, grown, roots, most)
+  // The homes as a copy: a buffer the device refuses leaves the pool's homes as they were.
+  const homes = joinedHomes(context.homes, grown?.widths, context.released)
+  const { pageBytes, bytes } = layoutOf(context, slots, grown, roots, most, homes?.bytes)
   const old = context.placement
   const { units, rootUrls } = context
   const placement = createPlacement({
@@ -257,8 +266,13 @@ function joinedHomes(
 }
 
 /** The bytes the homes of the pool `context` holds would span with those `widths` names joined, the
- *  streaming pages the catalogue let go freed first: what the pool's rule holds a pool holding the
- *  catalogue to (`GeometryPool.allocatedBytes`, `homeBytes`); none where they would hold none, the
- *  rule then holding it in slots as the layout does (`joinedHomes`). */
-export const joinedHomeBytes = (context: GpuPageContext, widths: ReadonlyMap<string, number>) =>
-  joinedHomes(context.homes, widths, context.released)?.bytes
+ *  streaming pages the catalogue let go freed first, the homes copied by none (`joinedSpan`): what
+ *  the pool's rule holds a pool holding the catalogue to (`GeometryPool.allocatedBytes`,
+ *  `homeBytes`); none where they would hold none, the rule then holding it in slots as the layout
+ *  does (`joinedHomes`). */
+export function joinedHomeBytes(context: GpuPageContext, widths?: ReadonlyMap<string, number>) {
+  const { homes, released } = context
+  if (!widths?.size && !released.size) return homes?.bytes
+  const bytes = joinedSpan(homes, released, widths)
+  return bytes > 0 ? bytes : undefined
+}
