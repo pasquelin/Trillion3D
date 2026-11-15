@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { DEFORMATION_COMPUTE_WGSL } from './computeWgsl.ts'
 import { deformOutputWord } from './outputs.ts'
-import { DEFORM_VERTEX_WORDS, DEFORMED_FIELD } from './vertexWords.ts'
+import { DEFORM_VERTEX_WORDS, DEFORMED_FIELD } from '../visibility/shader/deformedVertexWords.ts'
 import { FLAG_DYNAMIC, FLAG_HAS_TANGENT } from '../visibility/types.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 

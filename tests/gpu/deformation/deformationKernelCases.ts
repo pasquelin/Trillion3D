@@ -14,7 +14,7 @@ import {
   RECORD_HEAD,
   recordLayout,
 } from '../../../packages/sdk-browser/src/deformation/layout.ts'
-import { DEFORM_VERTEX_WORDS } from '../../../packages/sdk-browser/src/deformation/vertexWords.ts'
+import { DEFORM_VERTEX_WORDS } from '../../../packages/sdk-browser/src/visibility/shader/deformedVertexWords.ts'
 import {
   FLAG_CLUSTER_PAGE,
   FLAG_DYNAMIC,
