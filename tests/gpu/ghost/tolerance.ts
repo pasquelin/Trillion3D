@@ -73,16 +73,24 @@ const MOST_LEVELS = (() => {
  *  level its dither (`DITHER_LEVELS`). */
 const HIDDEN_LEVELS = 1.5
 
-/** The most levels one step of a store of `bits` mantissa bits moves a channel shown at each level,
- *  0 to 255, a table: a stochastic rounding into a float store moves a value to one of the two it
- *  holds round it, a step of at most `2⁻ᵇⁱᵗˢ` of it apart (`ditherFloat`, `colorSpaceWgsl.ts`); the
- *  display moves a level `L` by that share times the lesser of `STEEPEST · (L + HIDDEN_LEVELS)` and
- *  `MOST_LEVELS`, and its rounding moves a difference to its ceiling at most. */
+/** The levels of the display step a history's residue already allows it (`residueLevels`): a
+ *  history under one display step of what it converges to is forgotten (`DISPLAY_STEPS`). */
+const RESIDUE_STEP = LEVELS / DISPLAY_STEPS
+
+/** The levels one step of a store of `bits` mantissa bits moves a channel shown at each level past
+ *  what the residue holds, 0 to 255, a table: a stochastic rounding into a float store moves a value
+ *  to one of the two it holds round it, a step of at most `2⁻ᵇⁱᵗˢ` of it apart (`ditherFloat`,
+ *  `colorSpaceWgsl.ts`); the display moves a level `L` by that share times the lesser of
+ *  `STEEPEST · (L + HIDDEN_LEVELS)` and `MOST_LEVELS`, and its rounding moves a difference to its
+ *  ceiling at most. A step under the display step a history's residue allows it (`RESIDUE_STEP`)
+ *  keeps the history within it: none past the residue — half floats' everywhere (a tenth of a level
+ *  at most), the 11-11-10 floats' blue under 18 levels. */
 export function storeSteps(bits: number) {
   const share = 0.5 ** bits
-  return Uint8Array.from({ length: LEVELS + 1 }, (_, level) =>
-    Math.ceil(share * Math.min(STEEPEST * (level + HIDDEN_LEVELS), MOST_LEVELS)),
-  )
+  return Uint8Array.from({ length: LEVELS + 1 }, (_, level) => {
+    const moved = share * Math.min(STEEPEST * (level + HIDDEN_LEVELS), MOST_LEVELS)
+    return moved > RESIDUE_STEP ? Math.ceil(moved) : 0
+  })
 }
 
 /** The standard deviations of a block's mean its levels keep from what is own to its pixels: four —

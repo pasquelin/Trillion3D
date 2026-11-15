@@ -4,7 +4,8 @@
 // pixel, signs alternating — passes; what its neighbours share fails, by its blocks where each pixel
 // stays under its bound (a veil), by its pixels where it is too thin or too sparse for a block mean
 // (a line, an outline, the contact shadow's stamps); a step's levels are the engine's display
-// bound's; a block is read where half its pixels are; a world no store rounds is held to the bit.
+// bound's, by the channels of the store's format, none where under the display step the residue
+// allows; a block is read where half its pixels are; a world no store rounds is held to the bit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { apartByRegion, leftOver } from './ghostReading.ts'
@@ -18,6 +19,7 @@ import {
   type Tolerance,
 } from './tolerance.ts'
 import { coverAges, ROOM } from './wake.ts'
+import { mantissaBitsOf } from '../../../packages/sdk-browser/src/post/taa/colorSpaceWgsl.ts'
 
 /** The store's bits a channel (`rg11b10ufloat`), the surface's level, the histories' residue. */
 const BITS = [6, 6, 5]
@@ -67,14 +69,28 @@ test('a history holding nothing allows no level; one holding a share, that share
   assert.equal(levelsHeld(0.5), 128)
 })
 
-// Mutant: the store's step doubled (`Math.ceil(share * …)` made `2 * Math.ceil(share * …)`), red
-// on the levels and on the two steps.
-test('one step of the store moves a level by the display bound’s levels, and at most 3.2 levels in 5 bits', () => {
+// Mutants: the store's step doubled (`Math.ceil(moved)` made `2 * Math.ceil(moved)`), red on the
+// levels; a step under the residue's display step counted (`moved > RESIDUE_STEP ?` made
+// `moved > 0 ?`), red on the dark level and on half floats.
+test('one step of the store moves a level by the display bound’s levels, at most 3.2 in 5 bits, none under a display step', () => {
   assert.deepEqual(STEP, [2, 2, 4])
   assert.equal(Math.max(...storeSteps(5)), 4, 'a 5-bit step at the display’s steepest')
   assert.equal(Math.max(...storeSteps(6)), 2)
-  assert.equal(storeSteps(5)[0], 1, 'a black pixel hides a level and a half')
-  assert.equal(storeSteps(23)[255], 1, 'a single float’s step, under a level, rounds up to one')
+  assert.deepEqual([storeSteps(5)[17], storeSteps(5)[18]], [0, 2], 'past a display step from 18')
+  assert.equal(Math.max(...storeSteps(10)), 0, 'a half float’s step, a tenth of a level at most')
+})
+
+// Mutant: every channel given the blue's step (`steps?.[c]!` made `steps?.[2]!` in `toleranceOf`),
+// red on the 11-11-10 floats' red and green.
+test('the store’s term follows its format: the 11-11-10 floats’ blue wider than red and green, half floats none past the residue', () => {
+  const packed = toleranceOf(RESIDUE, 0, mantissaBitsOf('rg11b10ufloat')).pixel
+  assert.deepEqual([packed[0]![LEVEL], packed[1]![LEVEL], packed[2]![LEVEL]], [4, 4, 6])
+  const half = toleranceOf(RESIDUE, 0, mantissaBitsOf('rgba16float'))
+  for (const channel of half.pixel) assert.ok(channel.every((levels) => levels === RESIDUE))
+  assert.equal(half.block.side, 0, 'each pixel held to the residue: no block')
+  const five = surface(32, 32)
+  five.add(16, 16, [5, 5, 5])
+  assert.equal(read(five, half).left.over, 1, 'a pixel five levels off refused')
 })
 
 test('a block is read to the residue on a side that holds what is own to its pixels to a quarter of it', () => {
