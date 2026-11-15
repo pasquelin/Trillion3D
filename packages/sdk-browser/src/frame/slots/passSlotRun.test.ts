@@ -194,7 +194,7 @@ test('a refused round lets the preparation go, and the next ask starts a new one
     await served.demand.settled()
     await turn()
     assert.equal(served.demand.arrived, false)
-    assert.equal(served.refusals(), 1, 'the refusal told once')
+    assert.equal(served.refusals(), 1, 'the refusal told once for its round')
     assert.deepEqual(causes, [], 'a refusal changes no image')
     assert.equal(pipelinesCompiling(device), false)
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)

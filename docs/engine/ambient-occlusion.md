@@ -40,8 +40,9 @@ with the ray-traced method drawn and not, as its code draws it only where the sc
 a superset of what the code draws or writes. A page whose images want none fetches none of it. One
 whose options want it at its opening waits for it before its first image; one that comes to want it
 later — a raw view left for the lit one, the switch turned on — draws on without it and takes it the
-frame after it arrived; a code refused (a file the host left out, a network down) is told once and
-the view draws on without it. A capture waits for it before its first image. The view's state is
+frame after it arrived, and a page's read meanwhile waits for it; a code refused (a file the host
+left out, a network down) is told once per round, a round asked at most once per pause of the
+family, and the view draws on without it. A capture waits for it before its first image. The view's state is
 kept under its key (`occlusions`), released with the view and counted in its bytes; while the code
 is absent the lighting binds the stand-in and the metric `ambientOcclusion` is `null` until an image
 of the view passed the occlusion's point, then reads as the code's for a view that draws none —
