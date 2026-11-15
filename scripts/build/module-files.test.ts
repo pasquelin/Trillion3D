@@ -12,7 +12,9 @@ import {
   filesOfModules,
   MODULE_FILES,
   moduleRoots,
+  type BuildNames,
   type BuiltFile,
+  type FileRoots,
   type ModuleFiles,
 } from './module-files.ts'
 import { WORKERS } from './workers.ts'
@@ -34,12 +36,13 @@ test('every module of the engine has its row, each name one the build lists, non
 
 test('a build names each module its own families, workers and resources, and every other one always', () => {
   const file = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-  const roots = moduleRoots('entry.js', {
+  const names: BuildNames = {
     // The renderer's family folded into the core: no chunk of its own.
     family: (family) => (family === 'webgpu' ? [] : [`${family}.js`]),
     worker: (worker) => [file(worker)],
     resource: (resource) => [`beside/${file(resource)}`],
-  })
+  }
+  const roots = moduleRoots('entry.js', names)
   assert.deepEqual(roots.modules.physics, [
     'physics.js',
     'physicsWorker.js',
@@ -83,7 +86,7 @@ test('a file is listed with every module whose roots alone reach it, sorted, and
     'physics.js.map': output([]),
     'pageWorker.js': output([]),
   }
-  const listed = filesOfModules(outputs, {
+  const roots: FileRoots = {
     always: ['entry.js', 'pageWorker.js'],
     // The physics' worker and WebAssembly lie beside the bundle, out of the graph; the sky asks
     // nothing.
@@ -92,7 +95,8 @@ test('a file is listed with every module whose roots alone reach it, sorted, and
       physics: ['physics.js', 'physicsWorker.js', 'joltPhysics.wasm'],
       sky: [],
     },
-  })
+  }
+  const listed = filesOfModules(outputs, roots)
   assert.deepEqual(Object.entries(listed), [
     ['joltPhysics.wasm', ['physics']],
     ['panel.js', ['stats']],
