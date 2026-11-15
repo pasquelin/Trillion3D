@@ -13,9 +13,17 @@ function bundle(files: Record<string, string>) {
   return dist
 }
 
-/** Each family module's chunk, as esbuild names it: `trillion3d-<module>-<hash>.js`. */
-const familyChunks = Object.values(FAMILY_MODULES).map(
-  ([path], at) => `trillion3d-${basename(path, '.js')}-F${at}.js`,
+/** Each family module's chunk, as esbuild names it: `trillion3d-<module>-<hash>.js`, and its source
+ *  map, which lists the module: what tells apart the chunks of two modules of one base name. */
+const familyModules = Object.values(FAMILY_MODULES).map(([path]) => path)
+const familyChunks = familyModules.map(
+  (path, at) => `trillion3d-${basename(path, '.js')}-F${at}.js`,
+)
+const familyMaps = Object.fromEntries(
+  familyChunks.map((chunk, at) => [
+    `${chunk}.map`,
+    JSON.stringify({ sources: [familyModules[at]] }),
+  ]),
 )
 const files = {
   'trillion3d.module.js':
@@ -26,6 +34,7 @@ const files = {
   'deep.js': 'export const c=1;',
   'side.js': '',
   ...Object.fromEntries(familyChunks.map((chunk) => [chunk, 'import"./trillion3d-chunk-A.js";'])),
+  ...familyMaps,
 }
 
 test('the core is the entry and its static imports, never a chunk loaded on first use', () => {

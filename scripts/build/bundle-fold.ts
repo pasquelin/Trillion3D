@@ -1,6 +1,6 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, dirname, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import type { Plugin } from 'esbuild'
 
 /** The module a page imports, under `dist/`: the core, from which every family is fetched. */
@@ -58,17 +58,33 @@ export const FAMILY_MODULES = {
 }
 export type Family = keyof typeof FAMILY_MODULES
 
-/** The chunk of each module of `family` in the bundle at `dist`, `undefined` where the build made
- *  none: a module the core imports statically is folded into it. */
-export function familyChunks(dist: string, family: Family) {
-  const files = readdirSync(dist)
+/**
+ * The chunk of each module of `family` in the bundle at `dist`, `undefined` where the build made
+ * none: a module the core imports statically is folded into it. `entries`, the build's chunks by
+ * the module each was made for (`entryChunks`, `build-bundle.ts`, from its metafile), names each
+ * exactly. Without it, a chunk is known by its name alone, its module's base name, which two
+ * modules may share (`animation/graphCode.js`, `materials/graph/graphCode.js`): of the chunks so
+ * named, the one whose source map lists the module (`mapLists`).
+ */
+export function familyChunks(dist: string, family: Family, entries?: ReadonlyMap<string, string>) {
+  const files = entries ? [] : readdirSync(dist)
   return FAMILY_MODULES[family].map((path) => {
-    const name = `${CHUNK_PREFIX}${basename(path, '.js')}-`
-    const chunk = files.find(
+    const module = basename(path, '.js')
+    if (entries) return { module, chunk: entries.get(path) }
+    const name = `${CHUNK_PREFIX}${module}-`
+    const named = files.filter(
       (file) => file.startsWith(name) && /^[A-Z0-9]+\.js$/.test(file.slice(name.length)),
     )
-    return { module: basename(path, '.js'), chunk }
+    const chunk = named.length > 1 ? named.find((file) => mapLists(dist, file, path)) : named[0]
+    return { module, chunk }
   })
+}
+
+/** Whether the source map of the chunk `file` at `dist` lists `source`, a path under `dist` as the
+ *  map names its sources. The build writes a map beside every chunk. */
+function mapLists(dist: string, file: string, source: string) {
+  const map = readFileSync(join(dist, `${file}.map`), 'utf8')
+  return (JSON.parse(map) as { sources: readonly string[] }).sources.includes(source)
 }
 
 const DYNAMIC_IMPORT = /\bimport\((["'])(\.{1,2}\/[^"']+)\1\)/g
