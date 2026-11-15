@@ -112,16 +112,21 @@ export const hasDistanceFields = (
  * will be one of fields: its cache carries the meshes' fields (`EngineContext.distanceFields`), or a mesh made at run time gets one
  * built (`buildsRuntimeFields`) — the options say it, whatever the cut holds now: a world given its first mesh after its first image
  * makes its scene then. The global field's passes and the meshes' streaming over the scene's group (`globalPipelinesOf`,
- * `streamingStagesOf`), and the kernel that builds a run-time mesh's field (`startVoxelKernel`), each once a device: the image that
- * makes the scene finds them made, none asked after the first image. A call that finds them made allocates nothing.
+ * `streamingStagesOf`), the object grid's stage where the session's surface cache, the grid's reader, holds cards (`holdsCards`,
+ * `GlobalPipelines.wantObjectGrid`: a field that lands after the first image has its grid read at once), and the kernel that builds
+ * a run-time mesh's field (`startVoxelKernel`), each once a device: the image that makes the scene, or composites its first
+ * placement, finds them made, none asked after the first image. A call that finds them made allocates nothing.
  */
 export function startDistanceFieldPrograms(
-  rt: Pick<WebgpuPagesRuntime, 'context'>,
+  rt: WebgpuPagesRuntime,
   device: GPUDevice,
+  holdsCards: (rt: WebgpuPagesRuntime) => boolean,
 ) {
   const runtime = buildsRuntimeFields(rt)
   if (!runtime && !rt.context.distanceFields?.length) return
-  streamingStagesOf(device, globalPipelinesOf(device).layouts.scene)
+  const pipelines = globalPipelinesOf(device)
+  streamingStagesOf(device, pipelines.layouts.scene)
+  if (holdsCards(rt)) pipelines.wantObjectGrid()
   if (runtime) startVoxelKernel(device)
 }
 
