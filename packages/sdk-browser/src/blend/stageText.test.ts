@@ -1,9 +1,9 @@
 // The translucent programs of a session that draws no copy of a model's instances pay nothing for
 // them, where their graphs read no copy word: the blend module with graphs, the front stage, the
 // object shadow, the radiance mark, the transmissive and the water stages, and a graph's own block
-// name no word of a copy (`assertNoCopyWords`), each word proven named by a program of a session
-// that draws copies (`copyShaders`). The module without graphs is proven beside, in
-// `programText.test.ts`.
+// read no copy (`assertNoCopyWords`, over `BLEND_COPY_DECLARATIONS`), each record and door proven
+// named by a program of a session that draws copies (`copyShaders`). The module without graphs is
+// proven beside, in `programText.test.ts`.
 import test from 'node:test'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
@@ -16,7 +16,7 @@ import { transmitWgsl } from './transmission/transmitWgsl.ts'
 import { waterWgsl } from './water/waterStageWgsl.ts'
 import { copyShaders } from '../gpu/core/engineShaders.copies.fixture.ts'
 import { assertNoCopyWords } from '../gpu/core/copyWords.fixture.ts'
-import { BLEND_COPY_WORDS } from './copyLane.fixture.ts'
+import { BLEND_COPY_DECLARATIONS } from './copyLane.fixture.ts'
 
 /** The program of a translucent graph that reads no copy: a colour, an opacity by the time and a
  *  normal. */
@@ -77,5 +77,5 @@ test('the translucent stages of a session that draws no copy name no word of a c
     ],
     graphBlocks: [wgslModule(own.compiled.wgsl), wgslModule(body.compiled.wgsl)],
   }
-  assertNoCopyWords(texts, Object.values(copyShaders()), BLEND_COPY_WORDS)
+  assertNoCopyWords(texts, Object.values(copyShaders()), BLEND_COPY_DECLARATIONS)
 })
