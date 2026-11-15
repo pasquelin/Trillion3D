@@ -54,18 +54,26 @@ test('while the code is absent, a frame reads no resource, no settling, the idle
     fillSlotResources(runtime(), into, true)
     assert.equal(into.ambientOcclusion, undefined, 'the last texture let go: the stand-in is bound')
     assert.equal(slotsSettling(runtime(), BITS), 0)
-    // The metric keeps its shape: what the code reads for a view that draws none, by the method set.
-    assert.deepEqual(slotMetric(runtime(), 'ambientOcclusion'), {
+    // The metric keeps its shape: `null` until an image of the view passed the occlusion's point, then
+    // what the code reads for a view that draws none, by the method set.
+    const passing = (rt: WebgpuPagesRuntime) =>
+      encodePoint(rt, 'occlusion', {} as GPUDevice, encoder, {} as EngineCamera)
+    const lit = runtime()
+    assert.equal(slotMetric(lit, 'ambientOcclusion'), null, 'no image passed its point')
+    passing(lit)
+    assert.deepEqual(slotMetric(lit, 'ambientOcclusion'), {
       method: 'disc',
       drawn: false,
       bytes: 0,
       why: null,
     })
+    assert.equal(slotMetric(runtime(), 'ambientOcclusion'), null, "another view's passage")
     const horizon = runtime(true, { ambientOcclusionMethod: 'horizon' })
+    passing(horizon)
     assert.equal(slotMetric(horizon, 'ambientOcclusion')?.method, 'horizon')
     const unmade = Object.assign(runtime(), { gpu: {} })
+    passing(unmade)
     assert.equal(slotMetric(unmade, 'ambientOcclusion'), null, 'no lighting yet: no image read it')
-    encodePoint(runtime(), 'occlusion', {} as GPUDevice, encoder, {} as EngineCamera)
     assert.equal(served.tries(), 0, 'a read starts no fetch')
   } finally {
     served.restore()
@@ -97,6 +105,21 @@ test('once the code arrived, each read is its code’s, and its passes are encod
     assert.equal(slotsSettling(runtime(), BITS), 0, 'a history settled owes nothing')
   } finally {
     quiet.restore()
+  }
+})
+
+test('a code arrived that holds no reading for the view answers as the row: null before its point, idle after', async () => {
+  const code = { ...recordingCode([]), metrics: () => undefined }
+  const served = servedOcclusion(async () => ({ passSlot: code }))
+  served.open()
+  await served.demand.load()
+  try {
+    const rt = runtime()
+    assert.equal(slotMetric(rt, 'ambientOcclusion'), null)
+    encodePoint(rt, 'occlusion', {} as GPUDevice, encoder, {} as EngineCamera)
+    assert.equal(slotMetric(rt, 'ambientOcclusion')?.drawn, false)
+  } finally {
+    served.restore()
   }
 })
 
