@@ -24,9 +24,11 @@ fn cell_box(cell: &Box6) -> CellBox {
 /// dropped or not, the finest detail cut away (`dag::cut_finest`), the border a cut made of each
 /// source it merges, `pieces`, kept on its own box where it spans enough of the mesh, and on the
 /// faces of the box of the cell a merged mesh stands for, `cell` (`dag::cut_border`), its frames
-/// as made (`InputRules::as_made`): an HLOD builder's mesh, or an object's level 0, built.
+/// as made (`InputRules::as_made`): an HLOD builder's mesh, or an object's level 0, built. Every
+/// error a group records is at least `deviation`, how far the mesh stands off the sources it
+/// stands for (`floored`).
 pub(super) fn build(
-    (geometry, (pieces, cell)): (Geometry, (&[u32], Option<&Box6>)),
+    (geometry, (pieces, cell, deviation)): (Geometry, (&[u32], Option<&Box6>, f64)),
     (builder, dag, shaping): (&Builder, bool, &MeshShaping),
 ) -> Result<Built> {
     let (positions, carried, indices) = geometry;
@@ -64,5 +66,24 @@ pub(super) fn build(
         &positions,
         &level0,
     );
+    floored((&mut clusters, &mut groups), deviation);
     Ok(((clusters, groups), positions, carried, extents))
+}
+
+/// Every error the groups of `dag` record — each group's own, the error of each cluster it made,
+/// the parent error of each cluster it replaces — raised to `deviation`: a coarser level of a
+/// mesh standing `deviation` off its sources is never nearer them than the mesh itself, and the
+/// engine draws it only where that error does not show. A leaf's own error stays zero: nothing
+/// finer stands in for it, and a leaf is drawn wherever its parent's error shows
+/// (`cut/readiness.ts`, `isChildReady`).
+fn floored((dag, groups): (&mut [DagCluster], &mut [DagGroup]), deviation: f64) {
+    for group in groups.iter_mut() {
+        group.error = group.error.max(deviation);
+    }
+    for cluster in dag.iter_mut() {
+        if cluster.source.is_some() {
+            cluster.lod_error = cluster.lod_error.max(deviation);
+        }
+        cluster.parent_error = cluster.parent_error.max(deviation);
+    }
 }
