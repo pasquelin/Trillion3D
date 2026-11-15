@@ -40,6 +40,7 @@ import {
 } from './liveShadingState.ts'
 import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
+import { volumesModuleDraws } from './wanted.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
@@ -96,7 +97,7 @@ export interface FrameContext {
   ping: number
 }
 
-/** The state of the runtime for this image, none (and everything let go) where the scene has no volume or the settings turn them off, or while the sparse
+/** The state of the runtime for this image, none (and everything let go) where the scene has no volume, its module is off or the settings turn them off, or while the sparse
  *  volumes' file is read. */
 function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   const { gpu } = rt
@@ -108,6 +109,7 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   dropIdleScene(rt)
   if (
     !store?.count ||
+    !volumesModuleDraws(rt.context) ||
     !readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumes') ||
     !readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesAllowed')
   ) {
