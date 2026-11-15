@@ -21,7 +21,7 @@ import { renderSkyMeshes, type PersistentViews } from '../render/encodeSkyMeshes
 import { renderCustomDepth } from '../render/encodeCustomDepth.ts'
 import { setWebgpuMeshEdges } from '../../visibility/passes/binning.ts'
 import { removeWebgpuView, renderWebgpuView, resizeWebgpuView } from './state/persistentView.ts'
-import { mainViewGpu } from './state/view.ts'
+import { mainViewGpu, viewGpu } from './state/view.ts'
 import { showDiagnostic } from './state/viewOverrides.ts'
 import {
   backendHostApi,
@@ -107,7 +107,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     // The engine draws the scene aside for a captured sky light (`captureHdrViews`).
     applySky: (sky) => applySkyToRuntime(rt, sky, backend),
     releaseParticles: () => releaseParticles(rt.gpu),
-    releaseEffects: (off) => releaseEffects(rt, off),
+    releaseEffects: (off) => releaseEffects(rt, off, viewGpu),
     captureDrawing: () => captureDrawing(rt.capture),
     /** The only engine that carries the contract's shadow atlas: everything else is read in its methods. */
     lighting: { shadows: true },
