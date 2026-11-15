@@ -112,6 +112,9 @@ pub(super) fn coarsen_from(
     })
 }
 
+/// A level reduced (`reduce_level`): its groups, the reduction of each, and its vertex count.
+type ReducedLevel = (Vec<Vec<usize>>, Vec<GroupReduction>, u32);
+
 /// A level's groups and their reductions, and its vertex count: over the clusters `current` names
 /// among `dag`, their `identities` and external edges `outer` — which a level of several groups
 /// rewrites as it joins them (`cluster_adjacency`) —, the level's `welds` and the vertices `grown`
@@ -125,7 +128,7 @@ fn reduce_level(
     (grown, source): (&Option<Grown>, (&[f32], DagAttributes)),
     (reached, rules): (&mut ([f32; 3], [f32; 3]), SolveRules),
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
-) -> Result<Option<(Vec<Vec<usize>>, Vec<GroupReduction>, u32)>> {
+) -> Result<Option<ReducedLevel>> {
     let lists: Vec<&[u32]> = current
         .iter()
         .map(|&id| dag[id].indices.as_slice())
