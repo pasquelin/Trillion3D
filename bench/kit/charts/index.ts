@@ -5,6 +5,7 @@
 import type { Chart } from './chart.ts'
 import { cadence } from './cadence.ts'
 import { cube } from './cube.ts'
+import { indirectLight } from './indirect-light.ts'
 import { temporalResolve } from './temporal-resolve.ts'
 
-export const CHARTS: readonly Chart[] = [temporalResolve, cadence, cube]
+export const CHARTS: readonly Chart[] = [temporalResolve, cadence, cube, indirectLight]
