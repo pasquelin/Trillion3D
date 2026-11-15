@@ -19,7 +19,10 @@ export function assertNoCopyWords(
 ) {
   for (const word of words) {
     const said = String(word).slice(0, 48)
-    assert.ok(copies.some((text) => names(text, word)), `${said}, named by a copies’ program`)
+    assert.ok(
+      copies.some((text) => names(text, word)),
+      `${said}, named by a copies’ program`,
+    )
     for (const [family, texts] of Object.entries(plain))
       for (const text of texts)
         assert.ok(!names(text, word), `${said} in the ${family} of a session that draws no copy`)
