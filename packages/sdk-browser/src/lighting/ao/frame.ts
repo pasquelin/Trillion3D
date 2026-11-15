@@ -273,8 +273,15 @@ export function encodeAmbientOcclusion(
   const drawn = aoTextureNamed(view.spec, 'ao')
   if (drawn && state.output)
     state.output =
-      encodeHairSkyAo(rt, inputs.device, encoder, state.output, drawn.size, inputs.normals, settings) ??
-      state.output
+      encodeHairSkyAo(
+        rt,
+        inputs.device,
+        encoder,
+        state.output,
+        drawn.size,
+        inputs.normals,
+        settings,
+      ) ?? state.output
   applyOf(rt, state, mode)
   deferred.setAmbientOcclusion(state.code, state.amount)
 }

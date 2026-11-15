@@ -70,10 +70,7 @@ test('the screen probes, the occlusion, the shadows and the subsurface read the 
 })
 
 test('the occlusion’s horizon noise turns on the lighting phase, its history age on the image number', () => {
-  assert.match(
-    readFileSync(HORIZON_PARAMS_SOURCE, 'utf8'),
-    /pauseJitter \? 0 : image\.noiseIndex/,
-  )
+  assert.match(readFileSync(HORIZON_PARAMS_SOURCE, 'utf8'), /pauseJitter \? 0 : image\.noiseIndex/)
   assert.match(
     readFileSync(new URL('../../subsurface/frame.ts', import.meta.url), 'utf8'),
     /image\.frame = lightingPhase\(rt\)/,

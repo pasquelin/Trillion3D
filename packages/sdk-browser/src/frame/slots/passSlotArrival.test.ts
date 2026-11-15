@@ -181,7 +181,11 @@ test('a capture of a view that wants the occlusion waits for its code, and its i
     for (let waited = 0; waited < 2000 && !served.asked(); waited++) await turn()
     assert.ok(served.asked() > 0, 'the capture asks the code')
     for (let waited = 0; waited < 50; waited++) await turn()
-    assert.equal(session.rastered(), rastered, 'no image of the capture drawn while it is on its way')
+    assert.equal(
+      session.rastered(),
+      rastered,
+      'no image of the capture drawn while it is on its way',
+    )
     served.open()
     await capturing
     assert.ok(session.occlusionPasses() > 0, "the capture's images are drawn with the occlusion")

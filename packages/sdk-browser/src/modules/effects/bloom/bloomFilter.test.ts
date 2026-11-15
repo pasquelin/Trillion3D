@@ -17,7 +17,12 @@ import {
   gaussianTapCap,
   gaussianTapsOf,
 } from '../../../post/filters/gaussianKernel.ts'
-import { BLUR_BYTES, BLUR_EDGES, BLUR_PARAMS, GAUSSIAN_WGSL } from '../../../post/filters/gaussianWgsl.ts'
+import {
+  BLUR_BYTES,
+  BLUR_EDGES,
+  BLUR_PARAMS,
+  GAUSSIAN_WGSL,
+} from '../../../post/filters/gaussianWgsl.ts'
 import { bellOf, bilinear, texelsOf, type Image } from './bloom.fixture.ts'
 import type { Fragment } from './bloomFilter.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'

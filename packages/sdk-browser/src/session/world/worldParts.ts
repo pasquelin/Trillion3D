@@ -104,7 +104,10 @@ function worldDrawing(
 ) {
   if (headless) return { device: headless.device, benchmark: undefined }
   const device = worldDevice(options.device, (lostAt) => runtime().renew('device-lost', lostAt))
-  const life = benchmarkLife(() => modules().page.state('benchmark'), () => state.disposed)
+  const life = benchmarkLife(
+    () => modules().page.state('benchmark'),
+    () => state.disposed,
+  )
   return { device, benchmark: { life, quality: benchmarkOf(device, life) } }
 }
 
@@ -328,7 +331,13 @@ function builtParts(
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const { device, benchmark } = worldDrawing(options, headless, state, () => runtime, () => modules)
+  const { device, benchmark } = worldDrawing(
+    options,
+    headless,
+    state,
+    () => runtime,
+    () => modules,
+  )
   taken.push(device)
   const loader = worldLoaderOf(
     { device, options, pools },

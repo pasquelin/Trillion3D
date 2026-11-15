@@ -1,7 +1,11 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
-import { imageOf as sizedImageOf, type Image, type MippedImage } from '../../../post/filters/sizedImage.ts'
+import {
+  imageOf as sizedImageOf,
+  type Image,
+  type MippedImage,
+} from '../../../post/filters/sizedImage.ts'
 import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { GATHER_QUALITY, scattersOver, type Layer } from './dofConvolutions.ts'
 import type { DofPlan } from './dofPlan.ts'

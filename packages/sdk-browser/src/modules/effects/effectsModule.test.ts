@@ -147,7 +147,8 @@ async function bloomOf() {
   const made = await loaded()
   const { encoder, passes } = recorder(made.gpu)
   const bloom = effect.bloom()
-  const draw = () => made.effects.encode(encoder, [bloom], input, 64, 32, made.frame(encoder, 64, 32))
+  const draw = () =>
+    made.effects.encode(encoder, [bloom], input, 64, 32, made.frame(encoder, 64, 32))
   return { ...made, passes, draw }
 }
 
