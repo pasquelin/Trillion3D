@@ -87,7 +87,8 @@ function makeStore(state: MeshShadowState, device: GPUDevice, tiles: number, ent
 export type SunStore = NonNullable<ReturnType<typeof makeStore>>
 
 /** The group the shadow pass reads the suns' lists through, held by the state: the store's buffers and the meshes', written in
- *  place at each image (`meshShadowGroup`) — the pass's kernel copies what `identity` names to know a moved one (`Kernel.group`). */
+ *  place at each image (`meshShadowGroup`) — the pass's kernel copies what `identity` names to know a moved one (`Kernel.group`):
+ *  the store's two buffers, the mesh scene and its generation (a count the scene keeps, which a new scene starts again). */
 export interface HeldGroup extends MeshShadow {
   readonly identity: unknown[]
   store: SunStore | undefined
@@ -99,7 +100,7 @@ export function heldGroup(): HeldGroup {
   const named = (resources: Partial<Record<keyof typeof B, GPUBindingResource>>) =>
     namedEntries(B, resources)
   const group: HeldGroup = {
-    identity: [undefined, undefined, 0],
+    identity: [undefined, undefined, undefined, 0],
     store: undefined,
     objects: undefined,
     entries: () => [
@@ -123,6 +124,7 @@ export function meshShadowGroup(
   group.objects = objects
   group.identity[0] = store.params
   group.identity[1] = store.lists
-  group.identity[2] = objects.generation
+  group.identity[2] = objects
+  group.identity[3] = objects.generation
   return group
 }
