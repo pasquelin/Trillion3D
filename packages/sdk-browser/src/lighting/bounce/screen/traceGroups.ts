@@ -204,7 +204,12 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         filtered: r.gather[0],
         historyOut: r.probeHistory[turn],
         vectors: inputs.vectors,
-        ...buffers({ moving: r.moving }),
+        ...buffers({
+          moving: r.moving,
+          levels: r.levels[turn],
+          movers: r.movers,
+          light: r.moverLight,
+        }),
       }),
     ),
   }
