@@ -27,6 +27,7 @@ import { watchRuntimes } from '../../kit/device/pagesRuntime.ts'
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { heapBytes, heapNoise, writeSnapshot } from '../../kit/device/objectHeap.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A world opened and drawn: what the engine's ledger counts, and its dispose. */
 type Open = { bytes(): number; dispose(): Promise<void> | void }
@@ -178,7 +179,7 @@ export const run = (worlds = CYCLES * OPENERS.length) =>
         const world = await open(device, told, runtimes.factory)
         await world.dispose()
         await counter.settled()
-        events.push(...told.filter((event) => failedEvent(event as PageProofEvent)))
+        appendAll(events, told.filter((event) => failedEvent(event as PageProofEvent)))
         return { labels: counter.labels(), bytes: world.bytes() }
       })()
       await collectUntil(() => runtimes.held() === 0 && counter.reachable() === 0)
