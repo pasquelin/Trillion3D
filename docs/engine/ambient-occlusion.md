@@ -33,7 +33,8 @@ budget-refused as screen probes' (`ledgerAdmitted`, `ResourceAllocator`).
 
 **Its code is a family** (`ambientOcclusion`, `aoCode.ts`), drawn through its row of the renderer's
 pass slots ([The frame, in order](the-frame-in-order.md)): the renderer reads its door alone
-(`engine.ts`: the row, and the stand-in's format). The row wants an image (`wanted.ts`) where the
+(`engine.ts`: the row, the stand-in's format, and whether an image casts the ray-traced rays, for
+which the surface cache's lighting keeps the scene trace). The row wants an image (`wanted.ts`) where the
 contract's lighting draws light and the mode the settings and the bounce give is not `none` — read
 with the ray-traced method drawn and not, as its code draws it only where the scene trace is there —:
 a superset of what the code draws or writes. A page whose images want none fetches none of it; the
