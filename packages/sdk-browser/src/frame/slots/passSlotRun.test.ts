@@ -33,8 +33,12 @@ const BITS = { occlusion: 1 << 5 } as Record<UnsettledReason, number>
 const view = {} as GPUTextureView
 const encoder = {} as GPUCommandEncoder
 
+/** The surfaces of resident clusters, none: no row wants a target a surface asks for. */
+const NO_SURFACES: never[] = []
+
 /** A runtime the occlusion's row reads (`lighting/ao/wanted.ts`): its settings — the defaults, or
- *  `context` —, the bounce off, a lit store, its view lit or raw (`clusters`), and its lighting made. */
+ *  `context` —, the bounce off, a lit store, its view lit or raw (`clusters`), and its lighting made;
+ *  no surface of a resident cluster, which the other rows' questions read (`wantsSubsurface`). */
 const runtime = (lit = true, context: Record<string, unknown> = {}) =>
   ({
     context,
@@ -43,6 +47,7 @@ const runtime = (lit = true, context: Record<string, unknown> = {}) =>
     lights: { store: { unlit: false } },
     views: { active: { overrides: { lighting: true } } },
     gpu: { deferred: {} },
+    layout: { clusters: { infoEpoch: 0, surfaces: { list: () => NO_SURFACES } } },
   }) as unknown as WebgpuPagesRuntime
 
 /** A code that records its calls, settling as `settles` says. */
