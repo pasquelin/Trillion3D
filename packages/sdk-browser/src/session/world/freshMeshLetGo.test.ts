@@ -18,6 +18,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { pause } from '../../geometry/cluster/checked.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 
 /** A display frame's span, and the most frames a wait gives what it waits for. */
@@ -25,8 +26,6 @@ const FRAME_MS = 16
 const MOST_FRAMES = 300
 /** The meshes added and removed, one after the other. */
 const CYCLES = 4
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 test('meshes of geometries of their own added and removed leave the manifest and their geometries', async (t) => {
   const camera = new Camera('perspective')

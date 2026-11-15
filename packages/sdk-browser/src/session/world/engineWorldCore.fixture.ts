@@ -17,6 +17,7 @@ import type { Seat } from './batches.ts'
 import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
 import { Scene } from './scene.ts'
+import { pause } from '../../geometry/cluster/checked.ts'
 
 /** A canvas whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or a pawn listens
@@ -153,9 +154,6 @@ export function engineWorld(
   const inImage = (mesh: Mesh) => seatInImage(seatOf(mesh))
   return { gpu, scene, runtime, said, seatOf, draws, inImage, seatInImage }
 }
-
-/** Settled once `ms` milliseconds passed. */
-export const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** The device of `world` (`engineWorld`) answering its validation scopes `ms` after it is asked,
  *  as a loaded browser's GPU process does: what waits on one — a cut's making, a merge's join —
