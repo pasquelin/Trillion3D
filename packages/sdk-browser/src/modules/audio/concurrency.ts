@@ -47,18 +47,30 @@ function evicted<T extends Rival>(
   return prevent ? 'newcomer' : first(tied, () => 0)
 }
 
-/** The audio time each group last started a sound at: what its `retriggerTime` reads. */
-const startedAt = new WeakMap<SoundConcurrency, number>()
+/** The audio time each group last started a sound at, per context, on that context's clock: what
+ *  its `retriggerTime` reads. A context made again — the audio module stopped then started — runs
+ *  a clock of its own from 0, so a start dated on a closed one never counts on it. */
+const startedAt = new WeakMap<BaseAudioContext, WeakMap<SoundConcurrency, number>>()
+
+/** The groups' last starts dated on `context`'s clock. */
+function startsOn(context: BaseAudioContext) {
+  let starts = startedAt.get(context)
+  if (!starts) startedAt.set(context, (starts = new WeakMap()))
+  return starts
+}
 
 /**
- * Whether `newcomer` starts in its concurrency group among `voices` (every voice still playing), at
- * audio time `now`: the rival its rule names stopped to make room, or the newcomer refused — too
- * soon after the group's last start, or the rule keeping it out. A sound in no group starts.
+ * Whether `newcomer` starts in its concurrency group among `voices` (every voice still playing) on
+ * `context`, at its audio time now: the rival its rule names stopped to make room, or the newcomer
+ * refused — too soon after the group's last start on that context, or the rule keeping it out. A
+ * sound in no group starts.
  */
-export function admitted(voices: readonly Voice[], newcomer: Voice, now: number) {
+export function admitted(voices: readonly Voice[], newcomer: Voice, context: BaseAudioContext) {
   const group = newcomer.sound.concurrency
   if (!group) return true
-  const last = startedAt.get(group)
+  const now = context.currentTime,
+    starts = startsOn(context)
+  const last = starts.get(group)
   if (last !== undefined && now - last < read(group, CONCURRENCY, 'retriggerTime')) return false
   const owner = read(group, CONCURRENCY, 'limitToOwner') ? newcomer.sound.parent : undefined
   const rivals = voices.filter(
@@ -73,7 +85,7 @@ export function admitted(voices: readonly Voice[], newcomer: Voice, now: number)
     if (gone === 'newcomer') return false
     gone.finish()
   }
-  startedAt.set(group, now)
+  starts.set(group, now)
   return true
 }
 

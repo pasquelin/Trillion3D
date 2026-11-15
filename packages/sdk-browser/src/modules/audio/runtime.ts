@@ -36,7 +36,7 @@ export class WorldAudio extends WorldHearing {
     this.bySound.get(sound)?.finish()
     if (!start || !buffer) return
     const voice = this.voiceFor(sound, buffer, this.order++)
-    if (!admitted(this.voices, voice, this.context.currentTime)) return voice.finish()
+    if (!admitted(this.voices, voice, this.context)) return voice.finish()
     voice.fader.begin(this.context.currentTime, start.fade, start.level)
     this.launch(voice, start.offset)
   }
