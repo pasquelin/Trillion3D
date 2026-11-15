@@ -173,7 +173,9 @@ export class Scene extends Object3D {
     return gltf.exportGltf(root, options)
   }
   /** Replaces what the scene holds with a scene `toJSON` saved, its `helper` marks kept;
-   *  resolves once its models are loaded. Another format or version is refused
+   *  resolves once its models are loaded. A terrain of what it held is disposed, where a model, a
+   *  body or a sound is only taken out: one kept and added again is a disposed terrain — make a
+   *  new one (`terrain.create`). Another format or version is refused
    *  (`UNSUPPORTED_SCENE_FORMAT`). Calls made while one is reading run one after the other, in
    *  order, each on what the one before left: two saved scenes never merge. The reader is a family
    *  fetched by the first call (`../saved/read.ts`).

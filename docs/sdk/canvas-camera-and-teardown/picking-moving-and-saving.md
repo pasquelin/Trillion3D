@@ -202,7 +202,10 @@ JSON cannot hold are refused (`SCENE_NOT_SAVABLE`).
 
 `await scene.fromJSON(json, camera)` replaces content (`helper` marks kept), reloads models and
 makes each terrain again in the scene's world (a scene of no world holding one is refused,
-`UNSUPPORTED_SCENE_UPDATE`); its reader is a family fetched by the first read (`sceneRead`).
+`UNSUPPORTED_SCENE_UPDATE`); its reader is a family fetched by the first read (`sceneRead`). A
+terrain of the content replaced leaves its world as `terrain.dispose()` makes it, where models,
+bodies and sounds are only taken out: a page that kept it and adds it again holds a disposed
+terrain, so it makes a new one (`terrain.create`).
 Versions 2 to 7 are read; another format or version is refused (`UNSUPPORTED_SCENE_FORMAT`)
 before anything is removed. A node's body its `physics` refuses — a shape of a type the engine
 makes none of, a group's body of no shape — is said on the console naming the node and left out:
