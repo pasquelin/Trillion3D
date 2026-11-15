@@ -23,7 +23,8 @@ import { noteTraceRefusal } from './ownRays.ts'
 import { stateOn } from './frameState.ts'
 import { floorWorld } from './floorWorld.fixture.ts'
 import { loadPathTracingCode } from './kit.fixture.ts'
-import { createPathTracingGate, createPathTracingLife } from './world/worldPathTracing.ts'
+import { createPathTracingGate } from './world/worldPathTracing.ts'
+import { createSlotLife } from '../../session/world/slotLife.ts'
 
 /** The floor world (`floorWorld`), its session handed the gate of a world's path tracing module,
  *  the module's word written through `page`, whose life gives back through the open session what
@@ -34,7 +35,7 @@ async function tracedWorld(t: TestContext) {
   const gate = createPathTracingGate()
   const floor = floorWorld(t, { pathTracingGate: gate })
   const { world } = floor
-  const life = createPathTracingLife(gate, (on) => {
+  const life = createSlotLife(gate, (on) => {
     if (!on) world.runtime.explorer?.engine.releasePassSlot('pathTracing')
   })
   const modules = createWorldModules({ canvas: {} as never, changed() {}, pathTracing: life })
