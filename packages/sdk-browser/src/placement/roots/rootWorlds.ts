@@ -22,6 +22,8 @@ import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { grownByCopy, remadeByCopy } from '../../gpu/core/tableGrowth.ts'
 import { forgetGroup } from '../../gpu/bind/bindIdentity.ts'
 import { forgetRootList } from './rootListPass.ts'
+import { letCastDiffTablesGo } from '../../lighting/shadows/casters/castDiff.ts'
+import { letCasterWorldsGo } from '../../lighting/shadows/casters/casterFeed.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { joinedRanges, joinedSpans } from '../../geometry/dag/runWrites.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -94,17 +96,21 @@ export function noteRootWorld(rt: Pick<WebgpuPagesRuntime, 'rootWorlds'>, rank: 
 }
 
 /** The passes whose groups name the tables while they do not run (`letReadersGo`). */
-type Readers = Pick<WebgpuPagesRuntime, 'blendState' | 'rootBoxes' | 'treeLeaves' | 'compose'>
+type Readers = Pick<WebgpuPagesRuntime, 'blendState' | 'rootBoxes' | 'treeLeaves' | 'compose'> & {
+  lights?: Pick<WebgpuPagesRuntime['lights'], 'casts' | 'casters'>
+}
 
 /** The tables just replaced (`ensureTables`, `renumberTables`): every group a pass made over the
  *  old ones is let go, made again at its next run — the transparent entries'
  *  (`../../blend/transparent/entryCorners.ts`), the root boxes' and the tree leaves', of copies too
- *  (`rootListPass.ts`: the roots listed, then the composed ones), and the composition's two
- *  (`../compose/gpuComposeEncode.ts`). Each runs only once what it follows moved — an entry, a
- *  root's world, a leaf, a composed world —, and a still scene runs none: kept, its group named the
- *  old tables, retired and destroyed after the frame's submit, for as long as nothing moved (a
- *  compaction moves no root). The decode and the depth pyramid's test bind them at every image
- *  they draw. */
+ *  (`rootListPass.ts`: the roots listed, then the composed ones), the composition's two
+ *  (`../compose/gpuComposeEncode.ts`), the shadows' diff of the boxes, its entries too
+ *  (`letCastDiffTablesGo`), and the casters' decode, with the worlds its inputs name
+ *  (`letCasterWorldsGo`). Each runs only once what it follows moved — an entry, a root's world, a
+ *  leaf, a composed world, a placement's box —, the casters' decode in a frame that casts, and a
+ *  still scene runs none: kept, its group named the old tables, retired and destroyed after the
+ *  frame's submit, for as long as nothing moved (a compaction moves no root). The camera's decode
+ *  and the depth pyramid's test bind them at every image they draw. */
 function letReadersGo(rt: Readers) {
   const entries = rt.blendState?.occlusionEntries
   if (entries) forgetGroup(entries.group)
@@ -116,6 +122,10 @@ function letReadersGo(rt: Readers) {
     forgetGroup(compose.rootGroup)
     forgetGroup(compose.worldsGroup)
   }
+  const casts = rt.lights?.casts,
+    casters = rt.lights?.casters
+  if (casts) letCastDiffTablesGo(casts)
+  if (casters) letCasterWorldsGo(casters)
 }
 
 /** Words a root holds in each table, in the order `tablesOf` lists them: its world, its world box,
