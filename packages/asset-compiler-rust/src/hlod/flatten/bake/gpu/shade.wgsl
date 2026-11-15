@@ -179,11 +179,15 @@ fn covers(transmission: f32, lobe: f32, rough_metal: vec2f) -> f32 {
     return lobe * clamp(lit, 0.0, 1.0);
 }
 
+// The specular reflectance of a dielectric of specular one, as the engine reads it (sdk-browser
+// `surfaceF0`).
+const DIELECTRIC_SPECULAR: f32 = 0.08;
+
 // The specular reflectance of a surface of colour `colour`, metallic `metal` and specular
-// `specular`: the dielectric's 0.08 × its specular, its colour where it is metal, as the engine
-// reads it (sdk-browser `surfaceF0`).
+// `specular`: the dielectric's `DIELECTRIC_SPECULAR` × its specular, its colour where it is metal,
+// as the engine reads it (sdk-browser `surfaceF0`).
 fn reflectance(colour: vec3f, metal: f32, specular: f32) -> vec3f {
-    return mix(vec3f(0.08 * specular), colour, metal);
+    return mix(vec3f(DIELECTRIC_SPECULAR * specular), colour, metal);
 }
 
 // The tint a texel of colour `colour`, metallic `metal` and specular `specular`, its surface
@@ -290,15 +294,15 @@ struct Seen {
 // The one opaque surface of specular `specular` that sends back what the layers `l` do
 // (`../seen.rs`): base colour `b` and metallic `m` such that its diffuse albedo `(1 − m)·b` is
 // theirs and, at its luminance, its specular reflectance `k·(1 − m) + m·b` too, `k` the
-// dielectric's `0.08 × specular` — `u = 1 − m` the smaller root of `k·u² − (r + d)·u + d = 0`,
-// written `2d / (r + d + √((r + d)² − 4kd))`, which holds as `k` nears 0 —; where nothing is
-// diffuse, a metal whose colour is their reflectance. Its roughness is theirs weighed by
-// reflectance: the outermost glossy layer's reflection keeps its own, never blurred by what lies
-// behind it.
+// dielectric's `DIELECTRIC_SPECULAR × specular` — `u = 1 − m` the smaller root of
+// `k·u² − (r + d)·u + d = 0`, written `2d / (r + d + √((r + d)² − 4kd))`, which holds as `k` nears
+// 0 —; where nothing is diffuse, a metal whose colour is their reflectance. Its roughness is theirs
+// weighed by reflectance: the outermost glossy layer's reflection keeps its own, never blurred by
+// what lies behind it.
 fn resolved(l: Layers, specular: f32) -> Seen {
     let d = dot(l.diffuse, LUMINANCE);
     let r = dot(l.reflect, LUMINANCE);
-    let k = 0.08 * specular;
+    let k = DIELECTRIC_SPECULAR * specular;
     let sum = r + d;
     let root = sqrt(max(sum * sum - 4.0 * k * d, 0.0));
     let u = clamp(2.0 * d / max(sum + root, 1e-12), 0.0, 1.0);
