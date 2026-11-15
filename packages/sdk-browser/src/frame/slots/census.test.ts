@@ -1,12 +1,13 @@
 // THE FRAME CENSUS, pinned on the code before any pass moves into a module (`census.fixture.ts`): whole
 // sessions of the lit quad in each shape a pass slot must keep (T1), the ambient occlusion's own passes
 // (T1b), the lit and blend programs of the contract keys (T2) and whether the occlusion draws under each
-// combination of what decides it (T4's oracle), each against the golden beside this file. A run with
-// CENSUS_RECORD=1 writes it instead. Each session is run twice and the second recorded: what the
+// combination of what decides it (T4's oracle), each as its digest against the golden beside this file.
+// A run with CENSUS_RECORD=1 writes the golden instead, and the untracked detail beside it that names
+// the facts behind a digest that moved. Each session is run twice and the second recorded: what the
 // process loads once (a code family, the kit's tables) has arrived by then, whichever ran before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertCensus } from './census.fixture.ts'
+import { CENSUS_RECORDING, assertCensus, recordedRuns } from './census.fixture.ts'
 import {
   OCCLUSION_METHODS,
   PROGRAM_KEYS,
@@ -28,12 +29,11 @@ for (const [name, shape] of Object.entries(SCENE_SHAPES))
     const census = await censusScene(shape)
     assertCensus('scenes', name, census)
     // The census sees what it pins: the occlusion's passes where it draws, none where it does not.
-    const commands = commandsOf(census).join('\n')
+    const done = [...commandsOf(census), ...census.frames.flatMap((frame) => frame.draws)].join('\n')
     for (const reached of shape.reaches ?? [])
-      assert.match(commands, reached, `${name}: no command of the frames matches ${reached}`)
-    const draws = census.frames.flatMap((frame) => frame.draws).join('\n')
+      assert.match(done, reached, `${name}: no command nor draw of the frames matches ${reached}`)
     for (const lacked of shape.lacks ?? [])
-      assert.doesNotMatch(`${commands}\n${draws}`, lacked, `${name}: a frame draws ${lacked}`)
+      assert.doesNotMatch(done, lacked, `${name}: a frame draws ${lacked}`)
   })
 
 for (const [method, options] of Object.entries(OCCLUSION_METHODS))
@@ -49,5 +49,21 @@ for (const [key, contract] of Object.entries(PROGRAM_KEYS))
   })
 
 test('whether the ambient occlusion draws under each combination of what decides it holds', async () => {
-  assertCensus('occlusionOracle', 'combinations', await occlusionOracle())
+  assertCensus('occlusionOracle', 'combinations', { combinations: await occlusionOracle() })
+})
+
+/** Every run the tests above check, as the golden names them (`recordedRuns`). */
+const RUNS = [
+  ...Object.keys(SCENE_SHAPES).map((name) => `scenes: ${name}`),
+  ...Object.keys(OCCLUSION_METHODS).map((method) => `occlusion: ${method}`),
+  ...Object.keys(PROGRAM_KEYS).flatMap((key) =>
+    [`${key} opaque`, `${key} opaque with the bounce`, `${key} blend`].map(
+      (name) => `programs: ${name}`,
+    ),
+  ),
+  'occlusionOracle: combinations',
+].sort()
+
+test('the golden holds every run the census makes, and no other', { skip: CENSUS_RECORDING }, () => {
+  assert.deepEqual(recordedRuns(), RUNS)
 })
