@@ -37,9 +37,9 @@ listener ahead of them; the world's animation, `WorldAnimation`, made with the w
 life of the world's effect chain, `EffectsLife`, made with the world's parts over its chain; the
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
-world's path tracer, `PathTracingLife`, made with the world's parts over its gate; the life of the
-world's heterogeneous volumes, the life of its decals and the life of its subsurface scattering,
-each a `SlotLife` (`createSlotLife`, the one life of a module behind a row of the pass slots), made
+world's path tracer, the life of its heterogeneous volumes, the life of its decals and the life of
+its subsurface scattering, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
+row of the pass slots), made
 with the world's parts over its gate; the compiler's
 hold nothing, a world holding none of it). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
@@ -274,8 +274,9 @@ the part is off no body is asked nor its family fetched; its start asks one agai
 object, mode, space and size the control holds then. The other guides draw on while the part
 alone is off.
 
-The path tracing keeps it so (`modules/pathTracing/world/`, the world's `PathTracingGate`;
-`createPathTracingLife`): a render mode of the world's views, off by default. Its one switch is the
+The path tracing keeps it so (`modules/pathTracing/world/`, the world's `PathTracingGate`; its
+life a slot module's, `createSlotLife`): a render mode of the world's views, off by default. Its
+one switch is the
 module's word: the `pathTracing` setting the page writes (`createWorld`'s `pathTracing`,
 `world.pathTracing`, the settings by name) is the page's word on it (`followPathTracingWord`, at
 each change of the setting's value), as `world.modules.set('pathTracing', on)` is, and the editor's

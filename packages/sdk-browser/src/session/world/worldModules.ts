@@ -114,22 +114,10 @@ export interface BenchmarkLife extends ModuleLife {
   stop(): void
 }
 
-/** What the path tracing module starts and stops: the life of the world's path tracer
- *  (`createPathTracingLife`), its gate on the world's views written as the module runs, each call
- *  harmless where the gate already stands so. A session's preparation asks the tracer's code and
- *  makes nothing of it — the first image that traces makes a view's state —, so it hears no
- *  opening. Declared here, beside the hooks that call it, as the physics' is. */
-export interface PathTracingLife extends ModuleLife {
-  /** The world's views drawn by the path tracer from their next image, its code asked. */
-  start(): void
-  /** No view drawn by it: the open session gives back all the tracer holds. */
-  stop(): void
-}
-
-/** What a module behind a row of the renderer's pass slots starts and stops — the volumes', the
- *  decals', the subsurface scattering's —: its life (`createSlotLife`), its gate on the world's
- *  sessions written as the module runs, each call harmless where the gate already stands so.
- *  Declared here, beside the hooks that call it, as the physics' is. */
+/** What a module behind a row of the renderer's pass slots starts and stops — the path tracer's,
+ *  the volumes', the decals', the subsurface scattering's —: its life (`createSlotLife`), its gate
+ *  on the world's sessions written as the module runs, each call harmless where the gate already
+ *  stands so. Declared here, beside the hooks that call it, as the physics' is. */
 export interface SlotLife extends ModuleLife {
   /** The world's sessions draw what the row draws again, the open one asked an image. */
   start(): void
@@ -163,7 +151,6 @@ type Run =
   | EffectsLife
   | BenchmarkLife
   | GuidesLife
-  | PathTracingLife
   | SlotLife
   | undefined
 
@@ -181,8 +168,8 @@ type Lives = {
   benchmark: BenchmarkLife | undefined
   /** The life of the world's guides (`GuidesLife`), given with the world's modules. */
   guides: GuidesLife | undefined
-  /** The life of the world's path tracer (`PathTracingLife`), given with the world's modules. */
-  pathTracing: PathTracingLife | undefined
+  /** The life of the world's path tracer (`SlotLife`), given with the world's modules. */
+  pathTracing: SlotLife | undefined
   /** The life of the world's heterogeneous volumes (`SlotLife`), given with the world's modules. */
   volumes: SlotLife | undefined
   /** The life of the world's decals (`SlotLife`), given with the world's modules. */
@@ -223,13 +210,13 @@ const STATS_HOOKS: ModuleHooks<Context, Run> = {
 }
 
 /** A life a module starts and stops, held in the context (`Lives`). */
-type StartedLife = PhysicsLife | ParticlesLife | AudioLife | PathTracingLife | SlotLife
+type StartedLife = PhysicsLife | ParticlesLife | AudioLife | SlotLife
 
 /** The start and stop of a module that is a life the world holds in the context, read at the start:
  *  the only switch of the world's physics' life (`PhysicsLife`), bound before any word on the
  *  module is written, and of its particles', its listener's, its path tracer's, its volumes', its
- *  decals' and its subsurface scattering's lives (`ParticlesLife`, `AudioLife`, `PathTracingLife`,
- *  `SlotLife`), given with the world's modules, before their first start. */
+ *  decals' and its subsurface scattering's lives (`ParticlesLife`, `AudioLife`, `SlotLife`),
+ *  given with the world's modules, before their first start. */
 const lifeHooks = (
   life: 'physics' | 'particles' | 'audio' | 'pathTracing' | 'volumes' | 'decals' | 'subsurface',
 ): ModuleHooks<Context, Run> => ({
@@ -365,7 +352,7 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   benchmark: false,
   // A turn of its word asks its own frame (`GuidesGate.switch`).
   guides: false,
-  // A turn of its word asks its own image (`PathTracingLife`, through the world's `turned`).
+  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   pathTracing: false,
   // A world holds none of it: nothing drawn.
   compiler: false,
@@ -475,9 +462,9 @@ interface ModulesHost {
   /** The life of the world's guides (`createGuidesLife`), which the guides module switches, given
    *  here for the same reason. */
   guides?: GuidesLife
-  /** The life of the world's path tracer (`createPathTracingLife`), which the path tracing module
-   *  starts and stops, given here for the same reason. */
-  pathTracing?: PathTracingLife
+  /** The life of the world's path tracer (`createSlotLife`), which the path tracing module starts
+   *  and stops, given here for the same reason. */
+  pathTracing?: SlotLife
   /** The life of the world's heterogeneous volumes (`createSlotLife`), which the volumes module
    *  starts and stops, given here for the same reason. */
   volumes?: SlotLife
