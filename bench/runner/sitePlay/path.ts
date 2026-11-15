@@ -1,8 +1,8 @@
-// One path played in the loaded page (`driver.ts`): the panel's windows cleared, the page's control
-// pressed or the view turned, the path read for its length, the window holding its end awaited;
-// then its numbers (`numbers.ts`), the panel's JSON as its button saves it, the quality the world
-// drew at as the path began and ended (`quality.ts`), and its pictures when asked (the panel's own
-// series, sent to the play's server and unpacked beside the report).
+// One path played in the loaded page (`driver.ts`): the page's settings given, the panel's windows
+// cleared, the page's control pressed or the view turned, the path read for its length, the window
+// holding its end awaited; then its numbers (`numbers.ts`), the panel's JSON as its button saves it,
+// the quality the world drew at as the path began and ended (`quality.ts`), and its pictures when
+// asked (the panel's own series, sent to the play's server and unpacked beside the report).
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -121,12 +121,11 @@ async function unpack(context: PathContext, stem: string) {
 /**
  * Plays `step` at `at` in the loaded page: a `set`'s settings given and let take hold, the panel's
  * windows cleared (its reset), the control of a `press` pressed by its label in the page's words, a
- * `turn`'s drag in its first second, the
- * pictures' series started with it when asked; read for the step's seconds, or while the view
- * moves; then its numbers over the images drawn from its start to its end, the seconds read, the
- * panel's report written as `<stem>.json`, the quality the report said as the path began and as it
- * ended (`PassQuality`: passes are compared only at one level), and whether the window of its end
- * landed (if not, its last images are missing).
+ * `turn`'s drag in its first second, the pictures' series started with it when asked; read for the
+ * step's seconds, or while the view moves; then its numbers over the images drawn from its start to
+ * its end, the seconds read, the panel's report written as `<stem>.json`, the quality the report
+ * said as the path began and as it ended (`PassQuality`: passes are compared only at one level),
+ * and whether the window of its end landed (if not, its last images are missing).
  */
 export async function playPath(context: PathContext, step: PathStep, at: PathAt) {
   const { page, wait } = context
@@ -140,7 +139,7 @@ export async function playPath(context: PathContext, step: PathStep, at: PathAt)
   }
   // A `set`'s settings given before the path's clock starts, by their labels in the page's words,
   // and the regime let take hold — its programs compiled, its resolution settled — before it is read.
-  if (step.settings) {
+  if (step.kind === 'set') {
     const settings = step.settings.map(([key, value]) => ({
       label: controlLabel(context.words, context.id, key),
       value,

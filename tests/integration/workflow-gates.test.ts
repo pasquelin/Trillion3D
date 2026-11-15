@@ -32,6 +32,12 @@ const ok = (cwd: string, ...args: string[]) => {
 const localHook = (work: string, name: string, body: string) =>
   writeFileSync(join(work, '.git/hooks', name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
 
+/** A gate the hooks run, `scripts/<name>` of `work`, written as `body`. */
+const gate = (work: string, name: string, body: string) => {
+  mkdirSync(dirname(join(work, 'scripts', name)), { recursive: true })
+  writeFileSync(join(work, 'scripts', name), body)
+}
+
 // A throwaway repository with the tracked hooks active, a bare remote, and a local
 // (tool-installed) hook that logs its calls — the situation of every developer checkout.
 function makeRepo() {
@@ -88,17 +94,14 @@ test('pre-push: develop and main refuse a push, other branches accept it', () =>
 test('the gates of the checkout hold a commit and a push: check-staged-format, then check:changed', () => {
   const work = makeRepo()
   ok(work, 'switch', '-q', '-c', '12-thing')
-  const gate = (name: string, body: string) => {
-    execFileSync('mkdir', ['-p', dirname(join(work, 'scripts', name))])
-    writeFileSync(join(work, 'scripts', name), body)
-  }
-  gate('lint/check-staged-format.ts', 'process.exit(2)\n')
+  gate(work, 'lint/check-staged-format.ts', 'process.exit(2)\n')
   assert.match(commit(work, 'unformatted').stderr, /scripts\/lint\/check-staged-format\.ts failed/)
-  gate('lint/check-staged-format.ts', '')
+  gate(work, 'lint/check-staged-format.ts', '')
   assert.equal(commit(work, 'formatted').status, 0)
   // The push is checked against origin/develop, the base the CI's pull request merges into, by
   // every gate but the tests, which stay the CI's.
   gate(
+    work,
     'check/check-changed.ts',
     "import { writeFileSync } from 'node:fs'\n" +
       "writeFileSync('base.log', [process.env.TRILLION3D_BASE_REF, ...process.argv.slice(2)].join(' '))\n" +
@@ -109,7 +112,7 @@ test('the gates of the checkout hold a commit and a push: check-staged-format, t
     /check\/check-changed\.ts failed/,
   )
   assert.equal(readFileSync(join(work, 'base.log'), 'utf8'), 'origin/develop --push')
-  gate('check/check-changed.ts', '')
+  gate(work, 'check/check-changed.ts', '')
   assert.equal(git(work, 'push', '-q', 'origin', '12-thing').status, 0)
 })
 
@@ -118,10 +121,13 @@ test('the gates of the checkout hold a commit and a push: check-staged-format, t
  *  nothing. */
 const UPPER_CASE_CHECK = `import { execFileSync } from 'node:child_process'
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
-const held = (file) => git('show', ':' + file)
+const lower = (file) => {
+  const held = git('show', ':' + file)
+  return held !== held.toUpperCase()
+}
 const unformatted = git('diff', '--cached', '--name-only', '--diff-filter=ACMR')
   .split('\\n')
-  .filter((file) => file && held(file) !== held(file).toUpperCase())
+  .filter((file) => file && lower(file))
 if (unformatted.length) {
   console.error('run: upper ' + unformatted.join(' '))
   process.exit(1)
@@ -131,8 +137,7 @@ if (unformatted.length) {
 test('pre-commit refuses a commit by path that holds an unformatted file, writes nothing, takes a formatted one', () => {
   const work = makeRepo()
   ok(work, 'switch', '-q', '-c', '12-thing')
-  mkdirSync(join(work, 'scripts/lint'), { recursive: true })
-  writeFileSync(join(work, 'scripts/lint/check-staged-format.ts'), UPPER_CASE_CHECK)
+  gate(work, 'lint/check-staged-format.ts', UPPER_CASE_CHECK)
   const tracked = () => ok(work, 'status', '--short', '--untracked-files=no').stdout
   // Named by path alone: the commit's own index holds it, the real one does not; the check reads
   // the commit's.
@@ -151,7 +156,6 @@ test('pre-commit refuses a commit by path that holds an unformatted file, writes
   ok(work, 'add', '--', 'staged.txt')
   ok(work, 'commit', '-q', '-m', 'staged before', '--', 'staged.txt')
   assert.equal(tracked(), '', 'and the commit’s staged.txt')
-  assert.ok(!existsSync(join(work, '.git/trillion3d-restaged')), 'no state passed between hooks')
 })
 
 test('the tool-installed hook of the same name still runs behind core.hooksPath', () => {

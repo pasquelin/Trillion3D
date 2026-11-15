@@ -133,23 +133,22 @@ export function giveSettings(settings: { label: string; value: string }[]) {
   const { everywhere } = (globalThis as Globals).__sitePlay!
   const rows = everywhere<HTMLLabelElement>('[data-rows] > label')
   const nameOf = (row: Element) => row.querySelector('span')?.textContent?.trim() ?? ''
-  const fields = settings.map(({ label, value }) => {
+  const fields: { value: string; field: HTMLInputElement | HTMLSelectElement }[] = []
+  for (const { label, value } of settings) {
     const row = rows.find((one) => nameOf(one) === label)
-    const field = row?.querySelector<HTMLInputElement | HTMLSelectElement>('select, input') ?? null
-    return { label, value, field }
-  })
-  for (const { label, value, field } of fields) {
+    const field = row?.querySelector<HTMLInputElement | HTMLSelectElement>('select, input')
     if (!field)
-      return `no setting "${label}" among ${rows.map((row) => `"${nameOf(row)}"`).join(', ')}`
+      return `no setting "${label}" among ${rows.map((one) => `"${nameOf(one)}"`).join(', ')}`
     if (field instanceof HTMLSelectElement && ![...field.options].some((o) => o.value === value))
       return `"${label}" offers no ${value}`
+    fields.push({ value, field })
   }
   for (const { value, field } of fields) {
     if (field instanceof HTMLInputElement && field.type === 'checkbox')
       field.checked = value === 'true'
-    else field!.value = value
-    field!.dispatchEvent(new Event('input'))
-    field!.dispatchEvent(new Event('change'))
+    else field.value = value
+    field.dispatchEvent(new Event('input'))
+    field.dispatchEvent(new Event('change'))
   }
   return null
 }
