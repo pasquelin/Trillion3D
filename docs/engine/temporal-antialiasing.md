@@ -287,6 +287,20 @@ In order:
    reprojection of the resurrected pixels: each render texel of a resurrected quad, at its own
    depth.
 
+The rejection measures the history held onto the image and the image onto it, each within the 3 × 3
+box of the other held within its own, so detail one holds and the other does not is not taken for a
+change. The clamp's lift — how far the history update keeps the history past its box — is measured
+alike, but on the history as it stands (`measureRejection`, #1598). Held first, a dark band two texels
+wide or less over a floor the image shows lit is the image's value in the held history: measured on
+it, the lift would be whole and the update would keep the band past its box until it faded, a contact
+shadow printed where a block stood. As it stands, the history keeps its lift where the image spans
+it: its value in the image's filtered 3 × 3 box (an edge or a line shifted by a texel), within the
+flicker error's spread, or where the thin geometry relaxes the box toward it. The flicker measure
+holds its own luma pair the same way, so it counts no swing two texels wide or less: a line under a
+render texel that an image's jitter misses in every texel around it loses its lift on that image
+(`staleLift.test.ts`). It costs, a texel, the second offset's blur — the same exchange in 16 bits, one
+more in 32 — and its box test.
+
 It binds four storage textures and fifteen sampled ones, of the sixteen WebGPU guarantees a stage.
 The spatial anti-aliaser browses a render texel whose history is
 rejected below a quarter or restarts, where aliasing is visible in the texel's own 3×3 LDR lumas

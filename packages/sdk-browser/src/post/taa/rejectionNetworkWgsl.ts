@@ -48,7 +48,7 @@ export type Channels = 1 | 2 | 3 | 4
  * @internal THE WIDTHS THE NETWORK'S OPERATORS ARE MADE FOR, by operator: a value is worked on at the number
  * of channels it really carries, and a channel nobody reads is not worked on at all. Four channels
  * where the four are used: the translucency's blur (the colour and its coverage), the energy past
- * the clamp and the raw rejection (`measureRejection`). The names of the operators of width 4 are
+ * the clamp and the clamp's lift (`measureRejection`). The names of the operators of width 4 are
  * those of the text (`minMax3x3`); of another width, the name ends in `W` and the width
  * (`minMax3x3W3`).
  */
@@ -447,11 +447,13 @@ fn ${name}${w}(a:Px${w},b:Px${w})->${name}Result${w}{${
 }
 
 /** The pairs of operators the rejection runs over values that are ready together: the boxes of two
- *  values, the statistics of one with the total variation of another, a blur with a box. */
+ *  values, the blurs of two, the statistics of one with the total variation of another, a blur with
+ *  a box. */
 const networkPairsText = (p: Precision, n: Channels) => {
   const { MIN_MAX, BLUR, STATISTICS, VARIATION } = operatorsOfWidth(n)
   return [
     pairText(p, n, 'minMaxPair', MIN_MAX, MIN_MAX),
+    pairText(p, n, 'blurPair', BLUR, BLUR),
     pairText(p, n, 'statisticsAndVariation', STATISTICS, VARIATION),
     pairText(p, n, 'blurAndMinMax', BLUR, MIN_MAX),
   ].join('\n')
@@ -521,7 +523,7 @@ const waveDirectives = ({ pinned }: Wave) =>
  *   share;
  * - `median3x3`, each column's lowest, median and highest, then across: the median of the
  *   greatest lowest, the median median and the least highest;
- * - the pairs of independent values, one exchange for both (`share2`): `minMaxPair`,
+ * - the pairs of independent values, one exchange for both (`share2`): `minMaxPair`, `blurPair`,
  *   `statisticsAndVariation`, `blurAndMinMax`, `.first` and `.second` as the operators over each
  *   alone give them — in 32 bits, which the memory cannot hold twice, as two exchanges;
  * - `anyThread`, whether any invocation of the workgroup holds `x`, the same answer for all.
