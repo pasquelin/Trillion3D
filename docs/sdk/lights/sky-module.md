@@ -158,7 +158,8 @@ preset runs nothing. A result kept for another adapter or older engine is not re
 is a module, on by default ([Modules](../modules.md)): `world.modules.set('benchmark', false)`
 never measures the machine — no code fetched, no worker, no work given the device —; `auto` then
 draws the result kept for the adapter, else every group at `max`, and `world.quality.benchmark()`
-is refused (`MODULE_OFF`). Switched off during a run, the run ends, refused, keeping nothing.
+is refused (`MODULE_OFF`). Switched off during a run, the run is refused at once, keeping nothing;
+another world of the page waiting on the same measure keeps it going.
 
 Processor tests run in a worker (page refuses it: `cpuIndex` `null`, which no level reads);
 graphics tests on the device the world draws with, once its work is done (on a device of their
