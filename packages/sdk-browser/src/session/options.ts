@@ -164,7 +164,7 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  code. */
   effectsGate?: import('../modules/effects/world/engine.ts').EffectsGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
-  guides?: import('../guides/guideSet.ts').GuideSet
+  guides?: import('../modules/guides/guideSet.ts').GuideSet
   /** Particle pools, held by the world (`world.particles`). */
   particles?: readonly import('../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
   /** What the world's animation module lets its frames do, read live (`world.modules`): off, no

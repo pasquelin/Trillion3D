@@ -3,7 +3,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
-import type { GuideViewer } from '../../guides/guidePass.ts'
+import type { GuideViewer } from '../../modules/guides/guidePass.ts'
 import { frameRecord } from '../frameRecord.ts'
 
 /** The page's camera the drawn view looks through (`ViewCamera.drawnFrom`): whose own guides it

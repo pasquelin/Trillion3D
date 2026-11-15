@@ -9,7 +9,7 @@ const browser = new URL('../../packages/sdk-browser/src/', import.meta.url)
  * below does not read them.
  */
 const PUBLIC_FAMILIES =
-  /^(?:placement\/|session\/(?:world|saved)\/|api\/capability\/|guides\/transform\/|geometry\/runtime\/|materials\/live\/|api\/\w+Family\.ts$|api\/capture\/index\.ts$|diagnostic\/world\/(?:index|worldNotices)\.ts$)/
+  /^(?:placement\/|session\/(?:world|saved)\/|api\/capability\/|modules\/guides\/transform\/|geometry\/runtime\/|materials\/live\/|api\/\w+Family\.ts$|api\/capture\/index\.ts$|diagnostic\/world\/(?:index|worldNotices)\.ts$)/
 /** The code of `text` a browser global could be reached from: no string, no comment, and no
  *  member or key of the core's own data under such a name — the scene tables' `document`
  *  (`scene/core/tableContracts.ts`) is the layout of the published file, never the DOM's. A member

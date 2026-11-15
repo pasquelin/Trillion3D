@@ -1,4 +1,4 @@
-import { engineGuide, type Guides, type GuideShapeHandle } from '../../guides/guideSet.ts'
+import { engineGuide, type Guides, type GuideShapeHandle } from '../../modules/guides/guideSet.ts'
 
 /** Unreal's lag markers' colours, linear: the origin green, the lagged origin yellow, the line
  *  between green or, held by the lag's max distance, red (`bDrawDebugLagMarkers`). */

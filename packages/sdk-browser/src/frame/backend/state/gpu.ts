@@ -29,7 +29,7 @@ import {
   DEFAULT_TEMPORAL_AA_LEVEL,
   type TemporalAntialiasingLevel,
 } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'
-import type { WebgpuGuidePass } from '../../../guides/guidePass.ts'
+import type { WebgpuGuidePass } from '../../../modules/guides/guidePass.ts'
 import type { WebgpuParticles } from '../../../modules/particles/gpu/engine.ts'
 import type { TargetGrant } from '../../prepare/targetsSet.ts'
 import type { FrameDifference } from '../../../diagnostic/see/frameDifference.ts'

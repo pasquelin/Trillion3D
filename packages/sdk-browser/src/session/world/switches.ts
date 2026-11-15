@@ -1,7 +1,7 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { WorldOptions } from './options.ts'
-import type { Guides } from '../../guides/guideSet.ts'
+import type { Guides } from '../../modules/guides/guideSet.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { joined, type UnionToIntersection } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createWorldSettings, type WorldSettings } from './settings.ts'
