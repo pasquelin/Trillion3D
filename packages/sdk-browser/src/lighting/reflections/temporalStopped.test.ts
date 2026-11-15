@@ -8,15 +8,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagesToForget } from '../bounce/screen/historyReady.ts'
-import { temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
+import { stillMirrorImage } from './temporalRun.fixture.ts'
 
 const DEPTH = 10
 /** The wall's light the pixel's own ray meets, the block's a neighbour's meets, and the setting's images (`runScope`'s `denoise.x`). */
 const WALL = 0.5
 const BLOCK = 1
 const SETTING = 12
-const STILL = { known: true, shift: [0, 0, 0], moves: false }
 
 /** The leftover and the counts a still true mirror stores over `images` images from the history the eye's motion left it: the wall's
  *  light and `left` of the block's over it, the setting's images, none of them settled yet. */
@@ -24,22 +22,8 @@ function stopped(left: number, images: number) {
   let [light, moment, count, settled] = [WALL + left, (WALL + left) ** 2, SETTING, 0]
   const counts: number[] = []
   for (let k = 0; k < images; k++) {
-    const HISTORY = {}
     const texel = [light, 1, moment, count, DEPTH, false, settled]
-    const stored = temporalPixelOf(0, {
-      ...runScope(HISTORY, orthoView(false, DEPTH)),
-      temporalShare: () => [WALL, 0, 0, 1],
-      textureLoad: (texture: object) => (texture === HISTORY ? texel : [0, 0, 0, 0]),
-      historyMover: (t: unknown[]) => t[5],
-      freshHit: () => 20,
-      temporalHitMotion: () => STILL,
-      temporalWindow: () => ({
-        centre: [WALL, 0, 0],
-        extent: [0, 0, 0],
-        low: [WALL, 0, 0],
-        high: [BLOCK, 0, 0],
-      }),
-    })
+    const stored = stillMirrorImage(texel, DEPTH, WALL, BLOCK)
     ;[light, moment, count, settled] = [
       stored.light[0]!,
       stored.moment,

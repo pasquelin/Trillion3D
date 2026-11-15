@@ -8,14 +8,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagesToForget } from '../bounce/screen/historyReady.ts'
-import { temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
+import { stillMirrorImage } from './temporalRun.fixture.ts'
 
 const DEPTH = 10
 /** The wall's light every ray round the pixel meets now, and the setting's images (`runScope`'s `denoise.x`). */
 const WALL = 0.5
 const SETTING = 12
-const STILL = { known: true, shift: [0, 0, 0], moves: false }
 
 /** The light and the count a still true mirror stores over `images` images from a settled history (96 images) of `WALL + left`, its
  *  spread three times the leftover. */
@@ -23,22 +21,8 @@ function forgetting(left: number, images: number) {
   let [light, moment, count] = [WALL + left, (WALL + left) ** 2 + (3 * left) ** 2, 96]
   const counts: number[] = []
   for (let k = 0; k < images; k++) {
-    const HISTORY = {}
     const texel = [light, 1, moment, count, DEPTH, false]
-    const stored = temporalPixelOf(0, {
-      ...runScope(HISTORY, orthoView(false, DEPTH)),
-      temporalShare: () => [WALL, 0, 0, 1],
-      textureLoad: (texture: object) => (texture === HISTORY ? texel : [0, 0, 0, 0]),
-      historyMover: (t: unknown[]) => t[5],
-      freshHit: () => 20,
-      temporalHitMotion: () => STILL,
-      temporalWindow: () => ({
-        centre: [WALL, 0, 0],
-        extent: [0, 0, 0],
-        low: [WALL, 0, 0],
-        high: [WALL, 0, 0],
-      }),
-    })
+    const stored = stillMirrorImage(texel, DEPTH, WALL, WALL)
     ;[light, moment, count] = [stored.light[0]!, stored.moment, stored.count]
     counts.push(count)
   }
