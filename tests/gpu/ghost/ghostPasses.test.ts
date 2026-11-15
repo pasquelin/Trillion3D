@@ -3,10 +3,12 @@
 // tail, the reflections' cards — is read against worlds that always stood at its poses, and so is
 // a chart of every pass at once, where any spreads; the image's history keeps its mover inside its
 // boxes, beside a twin. The store the image's history rounds its pixels into is read where the
-// smoothing runs and the pass under test keeps a history, none elsewhere.
+// smoothing runs and the pass under test keeps a history, none elsewhere. Each pass is proved at the
+// presets its rows of the engine's quality table run it by a path of its own, none where it is off,
+// the irradiance field's gather owed a law.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lawOf, storeBits } from './ghostPasses.ts'
+import { lawOf, presetsBy, storeBits } from './ghostPasses.ts'
 
 // Mutants: the bounce, the shadow maps or the reflections kept inside their boxes (`spreads: true`
 // made `spreads: false` in `BOUNCE`, `SHADOW_MAPS` or `REFLECTIONS`), each red; every pass
@@ -29,4 +31,26 @@ test('the store the history rounds into is read where the smoothing runs and the
   assert.equal(storeBits(10, packed, { temporalAntialiasing: 'off' }), null, 'no smoothing')
   assert.equal(storeBits(0, packed, on), null, 'a pass that keeps no history')
   assert.equal(storeBits(10, { gpu: { temporal: undefined } }, on), null, 'no history made')
+})
+
+// Mutants: of alike rows the coarsest kept (`if (!off(row)) finest.set(…)` made
+// `if (!off(row) && ![...finest.keys()].includes(JSON.stringify(row))) finest.set(…)`), red on the
+// reflections; the field's gather proved by the probes' law (`off(row) || field(row)` made
+// `off(row)`), red on the bounce; a pass's off row proved (`if (!off(row))` made `if (true)`), red on
+// the bounce and the reflections.
+test('each pass is proved at the presets its rows run it at by a path of its own, the field’s gather owed', () => {
+  const all = ['smooth', 'balanced', 'fine', 'max', 'cinematic']
+  assert.deepEqual(lawOf('temporal').presets, all, 'the smoothing: a level a preset')
+  assert.deepEqual(lawOf('shadowMaps').presets, all, 'the shadows: a row a preset')
+  assert.deepEqual(lawOf('reflections').presets, ['fine', 'max', 'cinematic'], 'none at smooth')
+  assert.deepEqual(lawOf('bounce').presets, ['fine', 'max', 'cinematic'])
+  assert.deepEqual(Object.keys(lawOf('bounce').owed), ['balanced'], 'the irradiance field')
+  assert.deepEqual(lawOf('every').presets, ['smooth', 'fine', 'max', 'cinematic'])
+  assert.deepEqual(Object.keys(lawOf('every').owed), ['balanced'])
+  const rows = { smooth: { a: 0 }, balanced: { a: 1 }, fine: { a: 1 } }
+  assert.deepEqual(
+    presetsBy(rows, (row) => row.a === 0),
+    ['fine', 'max'],
+    'the finest of alike',
+  )
 })
