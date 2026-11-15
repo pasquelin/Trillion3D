@@ -45,7 +45,7 @@ interface SurfaceLightingFrame {
   readonly lightFunction: GPUTextureView
 }
 
-/** Whether a stage casts through the scene's triangles this image, the reflections' mirror rays apart and the path tracer's, whose trace is its own (`../../pathTracing/ownRays.ts`): the reservoirs do, whatever the device's hardware, once the setting chose them over the probes, the ray traced shadows of the lights that ask for them, the ray traced ambient occlusion, the ray traced sky light, the traced translucency (its own setting is the whole gate), the scene view traced through the triangles (`visualizeHardwareRayTracing`), and the sampled lighting's shadow caster views (`sampledLightsHardwareRayTracing`). */
+/** Whether a stage casts through the scene's triangles this image, the reflections' mirror rays apart and the path tracer's, whose trace is its own (`../../../modules/pathTracing/ownRays.ts`): the reservoirs do, whatever the device's hardware, once the setting chose them over the probes, the ray traced shadows of the lights that ask for them, the ray traced ambient occlusion, the ray traced sky light, the traced translucency (its own setting is the whole gate), the scene view traced through the triangles (`visualizeHardwareRayTracing`), and the sampled lighting's shadow caster views (`sampledLightsHardwareRayTracing`). */
 const tracesTriangles = (rt: WebgpuPagesRuntime, device: GPUDevice, frame: SurfaceLightingFrame) =>
   reservoirsTraced(rt) ||
   tracedTranslucencyTraced(rt) ||

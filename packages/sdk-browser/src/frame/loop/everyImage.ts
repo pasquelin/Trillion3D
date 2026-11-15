@@ -11,7 +11,7 @@ import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFra
 import { heterogeneousVolumesPlaying } from '../../lighting/heterogeneousVolumes/liveShadingState.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
-import { pathTracingAccumulating } from '../../lighting/pathTracing/frameState.ts'
+import { pathTracingAccumulating } from '../../modules/pathTracing/frameState.ts'
 import { hairDebugShown } from '../../hair/debugView.ts'
 import { cloudsMoved } from '../render/encodeClouds.ts'
 import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'

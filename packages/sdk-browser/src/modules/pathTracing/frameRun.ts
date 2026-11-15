@@ -1,0 +1,124 @@
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
+import { entriesReady } from '../../gpu/bind/bindIdentity.ts'
+import { shadeBindEntries } from '../../gpu/bind/bindEntries.ts'
+import { shadeResources } from '../../gpu/bind/shadeBindings.ts'
+import { preExposureOf } from '../../post/exposure/pre.ts'
+import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import type { SceneMaskPrograms } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import { cloudShadowLightsOf, cloudsKey, type PathTracingClouds } from './cloudFrame.ts'
+import { createPathTracingGroups, hitShadeResolveEntries } from './encodeGroups.ts'
+import { forgetDenoiseHistory } from './encodeDenoise.ts'
+import type { PathTracingRoom } from './frameAdmit.ts'
+import type { PathTracingState } from './frameState.ts'
+import type { PathTracingSettings } from './framePlan.ts'
+import type { PathTracingGpu } from './gpuState.ts'
+import { hitPlacementsOf } from './hitPlacements.ts'
+import { buildPathTracingLights } from './lightRecords.ts'
+import type { PathTracingPipelines } from './pipelines.ts'
+import { restartReason, restarted, runOf, type PathTracingInputs } from './restart.ts'
+import type { hitShadePipelinesOf } from './shadeHitPipelines.ts'
+import { writeLights } from './tables.ts'
+
+/** What an image of the path tracer is traced with once its resources and its kernels are settled. */
+export interface SettledImage {
+  readonly state: PathTracingState
+  readonly gpu: PathTracingGpu
+  readonly settings: PathTracingSettings
+  readonly size: [number, number]
+  readonly room: PathTracingRoom
+  /** Whether the air is traced, and whether the sky light's cube lights the paths (never while the air stands for the sky). */
+  readonly air: boolean
+  readonly sky: boolean
+  /** The clouds the paths march, none where they march none. */
+  readonly clouds: PathTracingClouds | undefined
+  readonly pipelines: PathTracingPipelines
+  readonly shade: ReturnType<typeof hitShadePipelinesOf>
+  /** The scene the rays are cast through. */
+  readonly rays: SceneRays
+}
+
+/**
+ * The run of `image` followed: started over at a restart — the first image, a change of the settings, the size, the scene, the lights,
+ * the sky, the camera or the exposure (`restartReason`) —, the lights' records and the hits' placements then owed; the clouds' time the
+ * paths see held for the run.
+ */
+export function followRun(
+  rt: WebgpuPagesRuntime,
+  cam: EngineCamera,
+  { state, settings, size, air, sky, clouds, rays }: SettledImage,
+  cutBy: SceneMaskPrograms,
+) {
+  const { store } = rt.lights
+  const inputs: PathTracingInputs = {
+    settings,
+    size,
+    scene: rt.run.gate.revisions.scene,
+    lights: store.epoch,
+    camera: [...cam.world, ...cam.projection],
+    sky: `${sky ? skyLightStateOf(rt).uniform.join(',') : 'none'}|${air ? store.atmosphereVersion : 0}|${cloudsKey(clouds)}`,
+    cutBy,
+    cutoutRevision: rays.sceneTrace.cutoutRevision(),
+    exposure: preExposureOf(rt).now,
+  }
+  const reason = restartReason(state.run, inputs)
+  if (reason) {
+    state.run = runOf(inputs)
+    // The denoised history outlives a restart only where the temporal denoiser is set to run at every image, and not a change of the view's size.
+    const keepHistory = settings.pathTracingTemporalDenoiserMode === 2 && reason !== 'size'
+    if (!keepHistory) forgetDenoiseHistory(state.denoise)
+    state.counters = restarted(state.counters)
+    state.latest = undefined
+    // Raised as soon as the restart is accepted: an early return after it must not lose what this restart owes.
+    state.lightsPending = true
+    state.placementsPending = true
+  }
+  if (!clouds) state.cloudTime = undefined
+  else if (reason || state.cloudTime === undefined) state.cloudTime = clouds.time
+}
+
+/**
+ * The records the image reads, written: its bind groups' cache made for the device, the lights' records where a restart owes them and
+ * the hits' placements. Returns the lights written (none where none was owed) and the entries of the resolve's group; false while the
+ * surfaces' entries or the shades of the hits are not ready.
+ */
+export function writeRecords(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  { state, gpu, sky, air, shade }: SettledImage,
+  eye: [number, number, number],
+) {
+  const { store } = rt.lights
+  if (state.groupsDevice !== device) {
+    state.groups = createPathTracingGroups()
+    state.groupsDevice = device
+  }
+  // The records of the surfaces go up before the group names their texture.
+  rt.vis.materialTable.viewFor(device)
+  state.resolve ??= hitShadeResolveEntries(shadeBindEntries(shadeResources(rt)))
+  if (!entriesReady(state.resolve)) return false
+  const lights = state.lightsPending
+    ? buildPathTracingLights(
+        store,
+        eye,
+        sky,
+        air ? store.atmospherePacked : undefined,
+        cloudShadowLightsOf(store),
+      )
+    : undefined
+  if (lights) {
+    writeLights(device, gpu, lights)
+    state.lightCount = lights.count
+  }
+  if (state.placementsPending) {
+    state.placementsPending = false
+    const placed = hitPlacementsOf(rt)
+    gpu.writePlacements(placed.words)
+    state.classes = placed.classes
+    state.passRounds = placed.passRounds
+  }
+  if (!chainReady(...[...state.classes].map((key) => shade.of(key)))) return false
+  return { lights, resolve: state.resolve }
+}
