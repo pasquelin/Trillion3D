@@ -1,6 +1,7 @@
 // A module whose compute contract is not the loader's is refused by name, wherever its kernels run:
 // one of contract 1 — the module before the retained ranks' kernel (#1580) — runs no batch and
-// marks no retained rank. Its own process: the module is instantiated once a process.
+// marks no retained rank. A memory the browser refused the module is asked again at the next ask,
+// whoever asks. Its own process: the module is instantiated once a process.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
@@ -28,6 +29,22 @@ function moduleOfContract(contract: number) {
     ...section(10, [2, 4, 0, CONST, contract, END, 4, 0, CONST, 0, END]),
   ])
 }
+
+// Run first: it instantiates the module of contract 1 the next test reads, from the page's file.
+test('a memory refused once is asked again: the second call instantiates the module', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(moduleOfContract(1)))
+  const original = WebAssembly.instantiate
+  let refusals = 1
+  const instantiate = t.mock.method(
+    WebAssembly,
+    'instantiate',
+    (...args: Parameters<typeof original>) =>
+      refusals-- > 0 ? Promise.reject(new RangeError('any words')) : original(...args),
+  )
+  await assert.rejects(mathBatchModule(), { code: 'MEMORY_REFUSED' })
+  await assert.rejects(mathBatchModule(), /SDK_WASM_CONTRACT: computation contract 1/)
+  assert.equal(instantiate.mock.callCount(), 2, 'instantiated, its contract read')
+})
 
 test('a module of contract 1 is refused by name: no batch, no retained rank', async () => {
   assert.equal(WASM_ARENA_CONTRACT, 2)
