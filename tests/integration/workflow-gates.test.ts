@@ -85,16 +85,16 @@ test('pre-push: develop and main refuse a push, other branches accept it', () =>
   assert.match(git(work, 'push', '-q', 'origin', '12-thing:main').stderr, /no push to 'main'/)
 })
 
-test('the gates of the checkout hold a commit and a push: format-staged, then check:changed', () => {
+test('the gates of the checkout hold a commit and a push: check-staged-format, then check:changed', () => {
   const work = makeRepo()
   ok(work, 'switch', '-q', '-c', '12-thing')
   const gate = (name: string, body: string) => {
     execFileSync('mkdir', ['-p', dirname(join(work, 'scripts', name))])
     writeFileSync(join(work, 'scripts', name), body)
   }
-  gate('lint/format-staged.ts', 'process.exit(2)\n')
-  assert.match(commit(work, 'unformatted').stderr, /scripts\/lint\/format-staged\.ts failed/)
-  gate('lint/format-staged.ts', '')
+  gate('lint/check-staged-format.ts', 'process.exit(2)\n')
+  assert.match(commit(work, 'unformatted').stderr, /scripts\/lint\/check-staged-format\.ts failed/)
+  gate('lint/check-staged-format.ts', '')
   assert.equal(commit(work, 'formatted').status, 0)
   // The push is checked against origin/develop, the base the CI's pull request merges into, by
   // every gate but the tests, which stay the CI's.
@@ -113,45 +113,45 @@ test('the gates of the checkout hold a commit and a push: format-staged, then ch
   assert.equal(git(work, 'push', '-q', 'origin', '12-thing').status, 0)
 })
 
-/** A format gate that writes each staged file upper-cased and stages it again, as the hook's runs
- *  `format-staged.ts`, by the index its git commands are handed. */
-const UPPER_CASING = `import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+/** A format check as the hook's runs `check-staged-format.ts`, by the index its git commands are
+ *  handed: a staged file not upper-cased is refused with the command that formats it; it writes
+ *  nothing. */
+const UPPER_CASE_CHECK = `import { execFileSync } from 'node:child_process'
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
-for (const file of git('diff', '--cached', '--name-only', '--diff-filter=ACMR').split('\\n')) {
-  if (!file) continue
-  writeFileSync(file, readFileSync(file, 'utf8').toUpperCase())
-  git('add', '--', file)
+const held = (file) => git('show', ':' + file)
+const unformatted = git('diff', '--cached', '--name-only', '--diff-filter=ACMR')
+  .split('\\n')
+  .filter((file) => file && held(file) !== held(file).toUpperCase())
+if (unformatted.length) {
+  console.error('run: upper ' + unformatted.join(' '))
+  process.exit(1)
 }
 `
 
-test('pre-commit formats a commit by path in the index git hands it, its files staged before or not', () => {
+test('pre-commit refuses a commit by path that holds an unformatted file, writes nothing, takes a formatted one', () => {
   const work = makeRepo()
   ok(work, 'switch', '-q', '-c', '12-thing')
-  commit(work, 'one')
   mkdirSync(join(work, 'scripts/lint'), { recursive: true })
-  writeFileSync(join(work, 'scripts/lint/format-staged.ts'), UPPER_CASING)
-  // The tracked files: the formatted ones neither staged older than their commit nor changed.
+  writeFileSync(join(work, 'scripts/lint/check-staged-format.ts'), UPPER_CASE_CHECK)
   const tracked = () => ok(work, 'status', '--short', '--untracked-files=no').stdout
-  // Named by path alone: the commit's own index holds it, the real one does not.
+  // Named by path alone: the commit's own index holds it, the real one does not; the check reads
+  // the commit's.
   writeFileSync(join(work, 'path.txt'), 'by path\n')
   ok(work, 'add', '-N', '--', 'path.txt')
+  const refused = git(work, 'commit', '-q', '-m', 'by path', '--', 'path.txt')
+  assert.notEqual(refused.status, 0)
+  assert.match(refused.stderr, /run: upper path\.txt/, 'the command to run')
+  assert.equal(readFileSync(join(work, 'path.txt'), 'utf8'), 'by path\n', 'nothing written')
+  writeFileSync(join(work, 'path.txt'), 'BY PATH\n')
   ok(work, 'commit', '-q', '-m', 'by path', '--', 'path.txt')
   assert.equal(ok(work, 'show', 'HEAD:path.txt').stdout, 'BY PATH\n')
-  assert.equal(tracked(), '', 'the real index holds the commit’s path.txt')
+  assert.equal(tracked(), '', 'nothing left staged older than the commit, nothing changed')
   // Staged before, then named by path: the real index is locked while the commit runs.
-  writeFileSync(join(work, 'staged.txt'), 'staged before\n')
+  writeFileSync(join(work, 'staged.txt'), 'STAGED BEFORE\n')
   ok(work, 'add', '--', 'staged.txt')
   ok(work, 'commit', '-q', '-m', 'staged before', '--', 'staged.txt')
-  assert.equal(ok(work, 'show', 'HEAD:staged.txt').stdout, 'STAGED BEFORE\n')
   assert.equal(tracked(), '', 'and the commit’s staged.txt')
-  // A file staged again by hand since a commit whose record its hook left (one that failed past
-  // it, or a commit with no pre-commit) keeps its staging: its blob is not the one recorded.
-  writeFileSync(join(work, 'path.txt'), 'kept\n')
-  ok(work, 'add', '--', 'path.txt')
-  writeFileSync(join(work, '.git/trillion3d-restaged'), `${'0'.repeat(40)}\tpath.txt\n`)
-  ok(work, 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'none', '--', 'staged.txt')
-  assert.equal(ok(work, 'diff', '--cached', '--name-only').stdout, 'path.txt\n')
+  assert.ok(!existsSync(join(work, '.git/trillion3d-restaged')), 'no state passed between hooks')
 })
 
 test('the tool-installed hook of the same name still runs behind core.hooksPath', () => {
