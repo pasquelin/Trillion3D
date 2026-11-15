@@ -1,5 +1,5 @@
 /** A terrain of a world as its module builds and releases it: one made (`createTerrain`), or one a
- *  saved scene declared while the module was off (`declared.ts`). */
+ *  saved scene declared while the module was off (`saved/declared.ts`). */
 export interface TerrainLife {
   /** Builds again what it draws and simulates: its frames followed, its components loaded. */
   build(): void
