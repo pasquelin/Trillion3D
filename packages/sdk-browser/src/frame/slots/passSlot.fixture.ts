@@ -14,7 +14,8 @@ export function servedOcclusion(
 ) {
   let open = () => {}
   const opened = new Promise<void>((resolve) => (open = resolve))
-  let tries = 0
+  let tries = 0,
+    told = 0
   const kept = families.ambientOcclusion
   const demand = onDemand(
     'ambient occlusion',
@@ -23,7 +24,7 @@ export function servedOcclusion(
       if (tries++ < refusals) throw new Error('the code was not served')
       return code()
     },
-    () => {},
+    () => void told++,
   )
   families.ambientOcclusion = demand as unknown as typeof kept
   return {
@@ -31,6 +32,8 @@ export function servedOcclusion(
     open,
     /** The loads asked so far, refused ones included. */
     tries: () => tries,
+    /** The rounds refused so far, each told once (`onDemand`'s `refused`). */
+    refusals: () => told,
     restore: () => void (families.ambientOcclusion = kept),
   }
 }

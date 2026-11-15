@@ -143,10 +143,13 @@ switch, deprecated distance, depth-bounds test, framebuffer compression.
 
 Frame metrics publish `ambientOcclusion: { method, drawn, bytes, why }`: method run, whether
 drawn, texture bytes, and the reason when the memory budget kept the view from being made. The
-occlusion's code is fetched by the first image that wants it, held until it arrived; a world whose
-images never want it (its switch off, or the bounce on with the probes' own occlusion) fetches
-none, and its metric reads the same all along: not drawn, no byte. Agents use
-`trillion3d_set_ambient_occlusion`.
+occlusion's code is fetched by the first image that wants it: a world whose options want it at its
+creation shows its first image with it; one that comes to want it later (a raw view left, the
+switch turned on) keeps drawing without it for the moment its code takes to arrive, then draws it;
+a code that cannot load (`FAMILY_LOAD_FAILED` on `world.diagnostic.error`) leaves the image without
+it. A capture waits for it. A world whose images never want it (its switch off, or the bounce on
+with the probes' own occlusion) fetches none. The metric reads the same whether the code was
+fetched or not. Agents use `trillion3d_set_ambient_occlusion`.
 
 ```js
 const world = createWorld({

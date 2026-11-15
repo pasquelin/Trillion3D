@@ -304,8 +304,9 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   if (rt.gpu.depthView) ensureGpuRaster(rt, device)
   // The primed pyramid's targets and kernel, once a view asks one (`hizPrime`).
   askPrimeHiz(rt)
-  // The code of the pass slots' rows the image wants, fetched, the frames held until it arrived (`askPassSlots`).
-  askPassSlots(rt, device)
+  // The code of the pass slots' rows the image wants, fetched: waited for at the preparation, swapped
+  // in after it (`askPassSlots`).
+  askPassSlots(rt, device, preparing)
   if (!preparing) startProgramsAhead(rt)
 }
 

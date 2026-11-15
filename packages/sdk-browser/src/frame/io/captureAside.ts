@@ -23,6 +23,7 @@ import { readCutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { growthInFlight } from '../../placement/growth/growthOf.ts'
 import { captureSlotFreed, captureSlotTaken, drawingAside } from './captureSlot.ts'
+import { passSlotsArrived } from '../slots/run.ts'
 
 /** Targets asked of the device, or pools funded again beside them, while a capture draws:
  *  it waits for them and draws again, never reading pages a funding moved. */
@@ -54,7 +55,8 @@ export const captureImages = (rt: WebgpuPagesRuntime) =>
 
 /**
  * Runs `work` in a view of its own at `width × height`, once the device has answered for what the
- * scene asked and the residency and the queue are settled. The capture renders there, into
+ * scene asked and the residency and the queue are settled, and the code of the pass slots' rows its
+ * view wants has arrived or been refused (`passSlotsArrived`). The capture renders there, into
  * targets of its own: the main view keeps its targets, its cut and its temporal and occlusion
  * history, and the canvas keeps showing it. The view is released after, whatever `work` did.
  * `overrides` are what its passes turn off or force (`../backend/state/viewOverrides.ts`). The
@@ -98,6 +100,10 @@ export async function captureAside<T>(
     rt.context.signal?.throwIfAborted()
     useWebgpuView(rt, view)
     drawn = true
+    // The code of the pass slots' rows its view wants, known at its call, arrived — or refused for
+    // good, told —, before its first image: its images are drawn with them from the first.
+    await passSlotsArrived(rt)
+    rt.context.signal?.throwIfAborted()
     return await work()
   } finally {
     // Drawn, the view is released, even after a dispose switched back; never drawn, it made nothing.
