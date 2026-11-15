@@ -36,12 +36,18 @@ function ray(hit: Hit, complete = true, steps = 9, reach = 20) {
 
 const HIT: Hit = { ...MISS, hit: true, distance: 2.5, placement: 3, object: 7, normal: [-1, 0, 0] }
 
-test('the ray goes in the eye’s frame, from the least trace to the reach less the pullback, passing the translucent and culling no face', () => {
+test('the ray goes in the eye’s frame, from the least trace to the reach less the pullback, passing the translucent and the placements that moved since the last drawn frame, culling no face', () => {
   const { ray: traced } = ray(HIT).asked as { ray: Record<string, unknown> }
+  // `ST_SKIP_TRANSLUCENT` (16) and `ST_SKIP_MOVING` (131072): the maps hold the still world, a mover found this image by the screen probes' rays.
   assert.deepEqual(
     [traced.origin, traced.direction, traced.tMin, traced.tMax, traced.flags],
-    [[1, 2, 3], [1, 0, 0], 0.3, 20 - 0.08, 16],
+    [[1, 2, 3], [1, 0, 0], 0.3, 20 - 0.08, 16 | 131072],
   )
+  for (const [name, value] of [
+    ['ST_SKIP_TRANSLUCENT', 16],
+    ['ST_SKIP_MOVING', 131072],
+  ] as const)
+    assert.match(CACHE_TRACED_PROGRAM, new RegExp(`const ${name}:u32=${value}u;`))
 })
 
 test('a hit answers the light of the cards of its placement at its point, over the cone of a ray of its side, with the sampling depth bias', () => {
