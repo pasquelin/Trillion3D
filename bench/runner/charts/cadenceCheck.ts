@@ -127,7 +127,7 @@ function rateUnread({ numbers: { rate }, quality }: PassRead, display: Display) 
  * that gives those two loads alone, no pass under `LEAST_RATE` at a resolution the engine may not
  * lower (`rateUnread`).
  */
-export function reportRefusals({ options, stopped, paths }: PlayReport) {
+function reportRefusals({ options, stopped, paths }: PlayReport) {
   const refusals: string[] = []
   if (!options.chart || options.page !== CHART)
     refusals.push(
