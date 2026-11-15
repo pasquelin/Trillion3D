@@ -1,6 +1,6 @@
 // The path tracer is a module, off by default: a world that says nothing draws as it always did and
 // never asks the tracer's code. The `pathTracing` setting the page writes is the page's word on it,
-// one switch: a session a world opens reads the module's word alone (`PathTracingGate`). On, the
+// one switch: a session a world opens reads the module's word alone (`SlotGate`). On, the
 // code is asked and the views are path traced; off again, every view's accumulation, targets and
 // tables and the tracer's own trace are given back after the image that may name them, and the
 // pipelines its session's device made of it are let go.
