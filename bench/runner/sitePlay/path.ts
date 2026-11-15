@@ -22,6 +22,9 @@ const LANDING_POLL_MS = 100
 const MOVING_POLL_MS = 250
 const MOVING_START_MS = 5000
 const MOVING_MOST_MS = 300_000
+/** How long a `set` path's settings are let take hold before it is read: a new regime compiles its
+ *  programs and moves the automatic resolution for a few seconds. */
+const SETTLED_MS = 4000
 
 /** What a path needs of the play: the page and its words, the drag of a full turn in canvas
  *  heights, where its files go, and its wait, which throws once the play is stopped. */
@@ -116,8 +119,9 @@ async function unpack(context: PathContext, stem: string) {
 }
 
 /**
- * Plays `step` at `at` in the loaded page: the panel's windows cleared (its reset), the control of
- * a `press` pressed by its label in the page's words, a `turn`'s drag in its first second, the
+ * Plays `step` at `at` in the loaded page: a `set`'s settings given and let take hold, the panel's
+ * windows cleared (its reset), the control of a `press` pressed by its label in the page's words, a
+ * `turn`'s drag in its first second, the
  * pictures' series started with it when asked; read for the step's seconds, or while the view
  * moves; then its numbers over the images drawn from its start to its end, the seconds read, the
  * panel's report written as `<stem>.json`, the quality the report said as the path began and as it
@@ -133,6 +137,17 @@ export async function playPath(context: PathContext, step: PathStep, at: PathAt)
     forMs: at.pictures.forMs,
     definition: at.pictures.definition,
     name: `${stem}.zip`,
+  }
+  // A `set`'s settings given before the path's clock starts, by their labels in the page's words,
+  // and the regime let take hold — its programs compiled, its resolution settled — before it is read.
+  if (step.settings) {
+    const settings = step.settings.map(([key, value]) => ({
+      label: controlLabel(context.words, context.id, key),
+      value,
+    }))
+    const unset = await page.evaluate(inPage.giveSettings, settings)
+    if (unset) throw new Error(`SITE_PLAY_PATH: ${step.name}: ${unset}`)
+    await wait(SETTLED_MS)
   }
   // Read before the path's clock starts: a pass whose levels change while it plays is refused.
   const begin = qualitySaid(await page.evaluate(inPage.qualityNow))
