@@ -1,6 +1,6 @@
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { standInTexture } from '../../gpu/core/standIns.ts'
+import { zeroImage } from '../../gpu/core/standIns.ts'
 import { computeSamplerEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import type { RectAtlasBindings } from './readWgsl.ts'
 
@@ -34,6 +34,6 @@ export const rectAtlasBindEntries = (
  * pictures is given it where the scene names none; a slot of width 0 never samples it.
  */
 export const rectAtlasStandIn = oncePerSharedDevice((device: GPUDevice): RectAtlasResources => ({
-  view: standInTexture(device, 'Trillion3D no rect light picture', 'rgba16float').createView(),
+  view: zeroImage(device, 'rgba16float').createView(),
   sampler: postSamplers(device).mipped,
 }))

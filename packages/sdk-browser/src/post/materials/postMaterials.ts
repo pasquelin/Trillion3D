@@ -13,7 +13,7 @@ import {
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { standInTexture } from '../../gpu/core/standIns.ts'
+import { zeroImage } from '../../gpu/core/standIns.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { POST_MATERIAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -68,14 +68,10 @@ struct PpCopyOut{@location(0) display:vec4f,@location(1) canvas:vec4f,}
  return PpCopyOut(c,c);
 }`
 
-/** The stand-ins of the images a frame may not have, once in the device's tenure (`deviceTenure.ts`): a far depth, a zero stencil. */
+/** The stand-ins of the images a frame may not have, once in the device's tenure (`deviceTenure.ts`): a far depth, a zero stencil (`zeroImage`). */
 const imageStandIns = oncePerSharedDevice((device: GPUDevice) => ({
-  noDepth: standInTexture(device, `${POST_MATERIAL_PASS} no depth`, DEPTH_FORMAT).createView(),
-  noStencil: standInTexture(
-    device,
-    `${POST_MATERIAL_PASS} no stencil`,
-    CUSTOM_STENCIL_FORMAT,
-  ).createView(),
+  noDepth: zeroImage(device, DEPTH_FORMAT).createView(),
+  noStencil: zeroImage(device, CUSTOM_STENCIL_FORMAT).createView(),
 }))
 
 /** The device's layout of the pass, its sampler and the stand-ins of the images a frame may not have (`imageStandIns`). */
