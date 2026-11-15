@@ -91,7 +91,8 @@ close, which drops its held image first. The start attaches the declared pools a
 order, each restarted as if made then (its warm-up asked, no count of before), so a draw that
 ties on the order they came draws as before. While the module runs, the last pool let go keeps
 the renderer's particles: a page that plays short effects one after another does not pay their
-pipelines again.
+pipelines again. After the module starts again, an effect a sequence drives by its desired age
+(`ageUpdate: 'desiredAge'`) plays from its beginning until the playhead moves back.
 
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
