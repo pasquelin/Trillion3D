@@ -8,8 +8,11 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { ANIMATION_MODULE } from '../../../../sdk-core/src/modules/animation/descriptor.ts'
 import { createBankClock } from '../../../../sdk-core/src/world/animation/bankClock.ts'
-import { advanceMixers, richUpdate } from '../../../../sdk-core/src/world/animation/mixer.ts'
-import type { Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
+import {
+  advanceMixers,
+  richUpdate,
+  type Mixer,
+} from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createSequence } from '../../../../sdk-core/src/world/sequence/sequenceTracks.ts'
 import type {
