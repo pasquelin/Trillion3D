@@ -161,7 +161,7 @@ test('a barrier waits for the step a build takes — its plan, its chunk, its as
   const seen: string[] = []
   void distanceFieldsSettled(rt)!.then(() => seen.push('planned'))
   await settle()
-  assert.deepEqual(seen, [], 'its plan in flight')
+  assert.deepEqual([...seen], [], 'its plan in flight')
   plan()
   await settle()
   assert.deepEqual(seen, ['planned'], 'planned, it waits for an image')
