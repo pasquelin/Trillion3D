@@ -35,6 +35,17 @@ export interface ForwardOrthographic {
   depthOffset: number
 }
 
+/** An orthographic projection's terms as a record its caller keeps and writes again, an instance
+ *  of its own shape as `ForwardPerspectiveTerms` is: an object written `{ halfWidth, … }` shares
+ *  the shape of every object whose first field is `halfWidth`, each number written into it boxed
+ *  once one of them holds another kind of value there. */
+export class ForwardOrthographicTerms implements ForwardOrthographic {
+  halfWidth = 0
+  halfHeight = 0
+  depthScale = 0
+  depthOffset = 0
+}
+
 /**
  * A square perspective down +z of the terms' projection scale `scale`, between their depths `near`
  * and `far`: clip `w = z`, depth `z_clip / w` falling from 1 at `near` to 0
