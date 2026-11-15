@@ -11,12 +11,12 @@ import {
   totalSeconds,
   weightedPerfIndex,
   type BenchmarkMeasure,
-} from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
-import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
+} from '../../../../sdk-core/src/modules/benchmark/hardwareBenchmark.ts'
+import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
-import { createGpuBenchmark } from '../../gpu/benchmark/gpuBenchmark.ts'
-import { besideModule, startModuleWorker } from '../host/besideModule.ts'
+import { createGpuBenchmark } from './gpu/gpuBenchmark.ts'
+import { besideModule, startModuleWorker } from '../../session/host/besideModule.ts'
 import type { HardwareBenchmarkOptions } from './benchmarkSource.ts'
 
 /** What a run starts: the processor tests' worker and the graphics tests' own device. */

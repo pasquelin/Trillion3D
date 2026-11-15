@@ -1,4 +1,4 @@
-import { createCheckedShaderModule } from '../core/shaderModule.ts'
+import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { BENCHMARK_WGSL } from './benchmarkWgsl.ts'
 
 /** The targets' format: eight bits a channel, blue first. */

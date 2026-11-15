@@ -11,7 +11,7 @@ import { familyOfSetting } from '../../../../../sdk-core/src/runtime/settingFami
 import { placedCopies } from './modelCopies.fixture.ts'
 import { INSTANCE_DATA_STRIDE } from '../../../placement/rows/rows.ts'
 import { families } from '../../host/families.ts'
-import { resultLevels } from '../../../../../sdk-core/src/runtime/benchmarkResult.ts'
+import { resultLevels } from '../../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { createWorldSettings } from '../settings.ts'
 import { registerWorld } from '../session.ts'
 import { densityOf } from './copyDensity.ts'

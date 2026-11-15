@@ -1,10 +1,10 @@
-import { idleRuntime } from './switches.fixture.ts'
+import { idleRuntime } from '../../session/world/switches.fixture.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
+import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
 import { createPageStore, worldBenchmark } from './benchmarkSource.ts'
-import { worldSwitches } from './switches.ts'
+import { worldSwitches } from '../../session/world/switches.ts'
 
 const INFO = { vendor: 'v', architecture: 'a', device: 'd', description: 'x' }
 

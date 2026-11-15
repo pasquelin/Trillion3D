@@ -7,9 +7,9 @@ import {
   iterationWorkScale,
   measuresOf,
   type BenchmarkMeasure,
-} from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
-import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { captureRead } from '../core/heldReadback.ts'
+} from '../../../../../sdk-core/src/modules/benchmark/hardwareBenchmark.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { captureRead } from '../../../gpu/core/heldReadback.ts'
 import { createBenchmarkPipelines } from './benchmarkPipelines.ts'
 import {
   createBenchmarkTargets,
