@@ -43,22 +43,18 @@ export function byPlace(a: Mesh, b: Mesh) {
  *  still arriving leaves the quiet ones placed after it, as they ever were. */
 export const WAIT_ALL_MS = 2_000
 
-/** How many placements of `cell` its merge takes — all but those volatile in it (`volatile`),
- *  which draw themselves —, or -1 while one of them waits on a row (a full batch): the cell is
- *  merged once it holds one. */
-function steadyCount(state: AssemblyState, cell: Cell) {
-  let count = 0
+/** The placements of `cell` its merge takes — all but those volatile in it (`volatile`), which
+ *  draw themselves —, in the order they are merged in, or none while one of them waits on a row (a
+ *  full batch): the cell is merged once it holds one. */
+function steadyOf(state: AssemblyState, cell: Cell) {
+  const steady: Mesh[] = []
   for (const mesh of cell.members) {
     if (state.volatile.get(mesh) === cell) continue
-    if ((state.parts.batches.seats.get(mesh)?.row ?? -1) < 0) return -1
-    count++
+    if ((state.parts.batches.seats.get(mesh)?.row ?? -1) < 0) return undefined
+    steady.push(mesh)
   }
-  return count
+  return steady.sort(byPlace)
 }
-
-/** The placements of `cell` its merge takes (`steadyCount`), in the order they are merged in. */
-const steadyOf = (state: AssemblyState, cell: Cell) =>
-  [...cell.members].filter((mesh) => state.volatile.get(mesh) !== cell).sort(byPlace)
 
 /** A build of a cell: the version it merges, its resource's key, its placements in order and the
  *  origin its merged mesh stands at. */
@@ -250,11 +246,11 @@ export function mergeReady(state: AssemblyState) {
   }
   for (let k = 0; k < ready.length && state.building < BUILDS; k++) {
     const cell = ready[k],
-      steady = steadyCount(state, cell)
-    if (steady > 1) merge(state, cell, steadyOf(state, cell))
+      steady = steadyOf(state, cell)
+    if (steady && steady.length > 1) merge(state, cell, steady)
     // Its volatile placements aside, one left or none: nothing to merge. Placements waiting on a
     // row: the frame that seats them steps it again.
-    else if (steady >= 0) state.pending.delete(cell)
+    else if (steady) state.pending.delete(cell)
   }
   ready.length = 0
 }
