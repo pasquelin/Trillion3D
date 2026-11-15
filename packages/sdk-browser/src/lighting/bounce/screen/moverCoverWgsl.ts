@@ -36,7 +36,7 @@ fn spCoverCandidates(P:vec3f,t:vec2u,shift:vec3f)->u32{
  for(var k=0u;k<4u;k++){widest=min(widest,dot(equalAreaDecode((vec2f(t)+vec2f(f32(k&1u),f32(k>>1u)))/f32(SP_GATHER)),centre));}
  let spread=acos(clamp(widest,-1.0,1.0))*SP_COVER_MARGIN;
  var mask=0u;
- var held=spMovers.held.x;
+ var held=moverList.held.x;
  for(var k=0u;k<MOVER_CLUSTERS&&held!=0u;k++){
   let c=firstTrailingBit(held);
   held^=1u<<c;

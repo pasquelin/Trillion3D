@@ -41,6 +41,9 @@ export interface ScreenProbeInputs {
   /** The poses of the cut's placements and those the last drawn frame drew (`GpuSelection.worlds`, `previous`), which the scene stage tells the speed of a hit by (`stHitVelocity`): the stand-in of none where the image holds no cut. */
   worlds: GPUTextureView
   previous: GPUTextureView
+  /** The movers' list of the image every reader shares (`../../movers/moverList.ts`), read as a uniform: listed only where a pose moved,
+   *  which the flag `SP_FLAG_MOVERS` tells. */
+  movers: GPUBuffer
 }
 
 /** What the groups of one frame are made from: the device, the kernels, the resources and the image's inputs,

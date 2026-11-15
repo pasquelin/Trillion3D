@@ -24,7 +24,7 @@ import {
 import { rayFogReadOf } from '../../reflections/rayFog.ts'
 import { screenTraceable } from '../../reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../surfaceCache/frame.ts'
-import { sceneRaysOf, type SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
+import { sceneRaysOf } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { MarkProbes } from '../pool/pool.ts'
 import { lightingPhase } from '../../surfaceCache/lighting/phase.ts'
 import { bounceHitLightingOf } from '../../../frame/render/bounceHitLighting.ts'
@@ -55,6 +55,7 @@ import {
 } from './encode.ts'
 import { createScreenProbeGroups, type ScreenProbeGroups } from './groups.ts'
 import { moverLevelMeasured } from './modeFlags.ts'
+import { moverListBuffer, moverListRun } from '../../movers/moverList.ts'
 import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
 import type { ScreenProbeStore } from './store.ts'
 import { screenProbeStoreOf } from './settingsOf.ts'
@@ -77,6 +78,7 @@ function metricsOf(
     screen?: boolean
     velocity?: boolean
     traced?: boolean
+    moverLevel?: boolean
     bytes?: number
     cacheBytes?: number
   },
@@ -96,6 +98,7 @@ function metricsOf(
     sceneTraces: !!g && settings.enabled && settings.values.screenProbeSceneTraces,
     meshTraces: !!read.traced,
     velocity: !!read.velocity,
+    moverLevel: !!read.moverLevel,
     bytes: read.bytes ?? 0,
     radianceCache: !!read.cacheBytes && settings.radianceCache,
     radianceCacheResolution: read.cacheBytes ? settings.cache.resolution : 0,
@@ -189,6 +192,7 @@ function inputsOf(
   const selection = rt.run.gpuSelection
   inputs.worlds = selection?.worlds ?? store.noPoses(device)
   inputs.previous = selection?.previous ?? store.noPoses(device)
+  inputs.movers = moverListBuffer(rt, device)
   return inputs
 }
 
@@ -282,8 +286,16 @@ interface PlacedProbes {
   /** The run of the probes placed (`encodeProbePlacement`). */
   cast: CastRun
   geometry: ScreenProbeGeometry
-  /** What the image read of the last one, and whether its rays went through the scene's triangles, for its metrics. */
-  read: { history: boolean; screen: boolean; velocity: boolean; traced: boolean }
+  /** What the image read of the last one, whether its rays went through the scene's triangles, whether the movers' list was listed this image
+   *  (`moverListRun`) and whether the mover's level was measured (`moverLevelMeasured`), for its metrics. */
+  read: {
+    history: boolean
+    screen: boolean
+    velocity: boolean
+    traced: boolean
+    movers: boolean
+    moverLevel: boolean
+  }
 }
 
 /** Writes the parameters of an image: the stochastic phase, what the image reads of the last one (`read`),
@@ -295,7 +307,7 @@ function writeImageParameters(
   geometry: ScreenProbeGeometry,
   settings: ScreenProbeSettings,
   reflection: Needed['reflection'],
-  { history, screen, velocity }: PlacedProbes['read'],
+  { history, screen, velocity, movers }: PlacedProbes['read'],
   lobes: ReflectionSettings,
   traced: ReturnType<typeof tracedSceneOf>,
 ) {
@@ -324,7 +336,7 @@ function writeImageParameters(
     skylightLeak: lobes.skylightLeakColor,
     roughSpecularFoliage: lobes.maxRoughnessEvaluateFoliage,
     posesMoving: !!rt.run.gpuSelection?.posesMoving,
-    movers: !!traced?.traced.movers,
+    movers,
     eye: rt.run.gate.cam.eye,
     exactLight: settings.cache.light !== 'r11g11b10',
     rays: traced?.rays,
@@ -334,23 +346,6 @@ function writeImageParameters(
     youngHistory: !!state.young,
   })
 }
-
-/** The movers' clusters the traced stage reads past its rays' reach over the scene trace `rays`, listed where a pose moved since the last drawn
- *  frame (`movers.ts`). */
-const moversOf = (
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  groups: ScreenProbeGroups,
-  state: Pick<ScreenProbeView, 'resources'>,
-  rays: SceneRays,
-) =>
-  groups.cast.movers(
-    device,
-    state.resources.movers,
-    state.resources.moverLight,
-    rays.sceneTrace,
-    !!rt.run.gpuSelection?.posesMoving,
-  )
 
 /**
  * The scene stage that casts the rays the screen left through the scene's triangles, or none where this image marches them through the
@@ -386,7 +381,6 @@ function tracedSceneOf(
     light,
     groups.cast.hitLit,
   )
-  const movers = moversOf(rt, device, groups, state, rays)
   if (lit)
     return {
       rays,
@@ -394,7 +388,6 @@ function tracedSceneOf(
       traced: {
         pipeline: lit.kernels.traced.pipeline(),
         groups: groups.cast.tracedScene(lit.kernels.traced.layouts, rays, previous),
-        movers,
       },
     }
   const kernel = rays.sceneTrace.maskHold.use(
@@ -410,7 +403,6 @@ function tracedSceneOf(
     traced: {
       pipeline: kernel.pipeline(),
       groups: groups.cast.tracedScene(kernel.layouts, rays, previous),
-      movers,
     },
   }
 }
@@ -469,7 +461,6 @@ function runOf(
   bound: ScreenProbeRun['groups'],
   traced: ReturnType<typeof tracedSceneOf>,
   meshes: ScreenProbeRun['meshes'],
-  moverLevel: boolean,
 ): ScreenProbeRun {
   const { device, reflection, depth, lightView } = needed
   const occlusionTriangles = occlusionTrianglesStageOf(
@@ -494,7 +485,8 @@ function runOf(
     meshes,
     closureTiles: store.inputs?.closureTiles,
     stage: stageOf(rt, store, device, settings, kernels),
-    moverLevel,
+    // The mover's level and the movers' listing of the image, set by the caller (`placeProbes`), which reads the history.
+    moverLevel: false,
   }
 }
 
@@ -558,14 +550,15 @@ function placeProbes(
     reflection.frame.viewProjection,
     state.resources.meshRays,
   )
-  const read = { history, screen, velocity, traced: !!traced }
+  // The movers' list of the image, one for every reader and every path — the rays marched or cast through the triangles (`moverList.ts`).
+  const movers = moverListRun(rt, device)
+  const posesMoving = !!rt.run.gpuSelection?.posesMoving
+  const moverLevel = moverLevelMeasured(settings, { posesMoving, movers: !!movers, history })
+  const read = { history, screen, velocity, traced: !!traced, movers: !!movers, moverLevel }
   writeImageParameters(rt, state, geometry, settings, reflection, read, lobes, traced)
-  const moverLevel = moverLevelMeasured(settings, {
-    posesMoving: !!rt.run.gpuSelection?.posesMoving,
-    movers: !!traced?.traced.movers,
-    history,
-  })
-  const run = runOf(rt, store, state, kernels, settings, needed, bound, traced, meshes, moverLevel)
+  const run = runOf(rt, store, state, kernels, settings, needed, bound, traced, meshes)
+  run.moverLevel = moverLevel
+  run.movers = movers
   // The turn the records are marked from is this image's: the hand-over, after the trace, moves it on.
   const cast = encodeProbePlacement(encoder, run)
   return {
@@ -651,6 +644,8 @@ function encodeTileOcclusion(
       screen: screenTraceable(reflection.frame, held),
       velocity: false,
       traced: false,
+      movers: false,
+      moverLevel: false,
     },
     reflection.settings(rt.context, waterFrontOf(rt)),
     undefined,
