@@ -1,6 +1,7 @@
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { imagesToForget } from '../bounce/screen/historyReady.ts'
+import { temporalPixelOf } from './temporalPixel.fixture.ts'
 
 const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 /** The last image's drawn size. */
@@ -52,4 +53,32 @@ export function runScope(history: object, last: object, word = 0, bias = 0) {
     reflectionBlock: () => [1, 1],
     reflectionJitter: () => [0, 0],
   }
+}
+
+/** A hit that stands still: known, no shift, nothing of it moving by itself. */
+const STILL = { known: true, shift: [0, 0, 0], moves: false }
+
+/** What a still true mirror at `depth` stores one image on (`temporalPixelOf`) from the history texel `texel` (`runScope`'s order):
+ *  its own ray meeting the light `fresh` 20 m off, its hit still, the box its 3 × 3 draws from `fresh` up to `high`. */
+export function stillMirrorImage(
+  texel: readonly unknown[],
+  depth: number,
+  fresh: number,
+  high: number,
+) {
+  const history = {}
+  return temporalPixelOf(0, {
+    ...runScope(history, orthoView(false, depth)),
+    temporalShare: () => [fresh, 0, 0, 1],
+    textureLoad: (texture: object) => (texture === history ? texel : [0, 0, 0, 0]),
+    historyMover: (t: unknown[]) => t[5],
+    freshHit: () => 20,
+    temporalHitMotion: () => STILL,
+    temporalWindow: () => ({
+      centre: [fresh, 0, 0],
+      extent: [0, 0, 0],
+      low: [fresh, 0, 0],
+      high: [high, 0, 0],
+    }),
+  })
 }
