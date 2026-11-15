@@ -1,7 +1,8 @@
 # Modules
 
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
-the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation. Each
+the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
+post effects. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -12,7 +13,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -31,9 +32,10 @@ world's parts through a context bound once those parts exist (`bind` for the sta
 `bindPhysics` for the physics' life), or made with the manager (the world's terrains,
 `WorldTerrains`), or given to it as it is made (the particles' life, `ParticlesLife`, made with the
 world's particle set ahead of the modules; the listener's, `AudioLife`, made with the world's
-listener ahead of them; the world's animation, `WorldAnimation`, made with the world's parts). The
+listener ahead of them; the world's animation, `WorldAnimation`, made with the world's parts; the
+life of the world's effect chain, `EffectsLife`, made with the world's parts over its chain). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
-particles, the audio, the animation) runs from the world's creation, its start building
+particles, the audio, the animation, the effects) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
 
 **Layered sources.** A module's value is the strongest source's that holds one, `editor > page >
@@ -48,7 +50,8 @@ The restart after a fatal failure is the page's word alone.
 **A module that is off holds nothing.** Its start is the only place its resources are made: the sky
 has no lights and no parts off, the stats no collector, the physics no session, no worker, no
 WebAssembly and no code fetched, the terrain no component built, the audio no voice, no audio
-context and no code fetched, the animation nothing advanced and nothing waited for. What a page declared for it stays declared (the physics' bodies,
+context and no code fetched, the animation nothing advanced and nothing waited for, the effects no
+pass drawn, nothing of theirs on the GPU and no code fetched. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
 asked of them) and is read again when it starts. The rule, the same for every module:
 
@@ -142,6 +145,33 @@ off plays no clip and rises as one with none does, and a clip the module stops u
 of once its blend is done (`RagdollSessionLink.animates`): the physics does not require the
 animation.
 
+The effects keep it so (`modules/effects/world/`, the world's `EffectsGate` and `EffectsLife`): the
+passes of the chain (`world.effects`) are the page's declarations, the module's word decides which
+kinds draw, one part a kind — `bloom`, `depthOfField`, `motionBlur`, `outline`. The gate is one
+record for the world's life, held with its chain and handed by reference to every session it
+opens (`EngineContext.effectsGate`): its hooks write in place each kind its part lets draw, every
+kind off while the module is off, and the frame passes a pass of a kind off by as an idle one
+(`KindSettings.drawn`: no pass, no target, no program); the chain keeps it in its place, and a
+kind on again draws its passes in the chain's order. No call is refused: `effect.*`,
+`world.effects.add`, `remove`, `clear` and a pass's fields are synchronous declarations, and the
+cine camera's hand-over of its lens to a depth of field writes that pass's fields as a page does;
+the public API has no asynchronous call that needs the passes' code. A kind turned off is given
+back at once through the open session (`Engine.releaseEffects`): in each view, what its kind
+made — its images, programs and histories, a load still on its way freed as it lands —, the
+chain's pass targets once no kind before tone mapping is left, and the view's chain itself once
+the module lets no kind draw; a world being disposed leaves them to its session's close. Its
+start fetches and makes nothing: the next image that draws a pass of a kind makes it again, as at
+its first. The quality levels' `off` (`bloomQuality`, `depthOfFieldQuality`, `motionBlurQuality`)
+are no switch of the module: they are how a kind draws on a machine, as the sky's `cloudsOn`
+beside its part `clouds`, and both decide by one rule (`passDraws`, `KIND_SWITCHES`). The
+post-process materials the chain holds (`blendables`) are no part of it: each view holds them
+apart (`WebgpuGpuState.postMaterials`) and draws them without the passes' code. The world names
+the outline's objects one by one whatever the module says, as it does for an idle outline. Its
+doors: `world/engine.ts` is the core's (the gate, the life, whether a chain can draw, the bytes the
+memory budget reserves for the chain's targets), `engine.ts` the renderer's, `motionBlur/engine.ts`
+the temporal pass's (the blur's flattened motion), `depthOfField/engine.ts` the shadows' (its
+circle of confusion).
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -154,7 +184,8 @@ session, its module on or off.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
-module on by default, the terrain, the particles, the audio or the animation, is off only where a
+module on by default, the terrain, the particles, the audio, the animation or the effects, is off
+only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -167,11 +198,14 @@ names no world, fetches too; the animation: the `animationGraph` and `cinematics
 the page's own `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine`, naming
 no world, fetch too — a host leaves them out only where the module is off in every world and the
 page calls none of those four; the rich update the ragdolls' family composes too stays in a chunk
-any world may ask. A file is declared only when a world whose module is off never asks
+any world may ask; the effects: the `effects` family, which a frame asks only when its chain holds
+a pass that can draw (`chainMayDraw`: its kind on, not idle, its quality not `off`, read live), and
+the post-process materials draw without. A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
 terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
-`audioModule.test.ts`, the animation's `animationModule.test.ts`); the ragdolls' families
+`audioModule.test.ts`, the animation's `animationModule.test.ts`, the effects'
+`effectsModule.test.ts`); the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
 does not list, fails the type check; a worker or a resource it does not list, or a name two modules
@@ -191,7 +225,14 @@ holds: while the module is off nothing the family holds changes an image or a fr
 editor may hide it. The sky's quality settings (`skyQuality`) are the sky's. The volumetric fog's
 are no module's, though the sky's descriptor calls the volumetric fog a setting of its height fog:
 a session reads `localFogVolumeSupport` at its opening and the local fog volumes, objects of the
-scene, read the family whatever the sky says. The LLM kit publishes it as each setting's `module`
+scene, read the family whatever the sky says. The motion blur's, the depth of field's and the
+bloom's (`motionBlur`, `depthOfField`, `bloom`) are the effects': only the passes of their kind read
+them, and what reads them beside the image — the temporal pass's flattened motion, the shadows'
+bias and the translucency's split by the depth of field — reads them through the passes that draw.
+The Gaussian blur's are no module's: the local exposure blurs by them too. The physical camera's
+exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
+one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
+LLM kit publishes it as each setting's `module`
 (`WORLD_SETTINGS_SCHEMA`).
 
 **Doors.** A module is a work border too: code outside reaches it through its doors alone, each
@@ -233,7 +274,8 @@ other directly, never through a door of their own module, which would close a ri
 test inside may test a door. The generated public facade (`packages/sdk/`, written by
 `scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
-these doors (the stats, the physics, the terrain, the particles, the audio and the animation, whose
+these doors (the stats, the physics, the terrain, the particles, the audio, the effects and the
+animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 

@@ -6,6 +6,15 @@ A pass added while the world plays shows once its programs compiled: the images 
 meanwhile, never frozen (`metrics.heldOn` stays `null`, `metrics.programsAskedLate` counts its
 compiles), and the first image after they landed draws it.
 
+The passes are the `effects` module ([Modules](../modules.md)), on by default, a part a kind:
+`world.modules.set('effects', false)` draws none and fetches none of their code, the chain kept as
+declared; `world.modules.set('effects', { motionBlur: false })` skips the motion blurs alone, the
+others drawn in their order. A pass added or changed while its kind is off is kept in its place and
+drawn once it is back on. Their code is fetched only when a pass can draw: a chain whose passes are
+all idle, of a kind off, or of a quality `'off'` (`bloomQuality`, `depthOfFieldQuality`,
+`motionBlurQuality`) fetches nothing. The post-process materials of `world.effects.blendables` are
+no part of it.
+
 ## Bloom, vignette and local exposure
 
 A world starts with `effect.bloom()`: six Gaussian blurs added before exposure and curve; default
