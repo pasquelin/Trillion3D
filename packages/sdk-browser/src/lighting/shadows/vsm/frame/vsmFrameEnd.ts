@@ -60,13 +60,17 @@ function holdFrameEnd(vsm: EngineVsm, encoder: GPUCommandEncoder) {
 
 /** What a set's frames rebuild in place (`EngineVsm.frameScratch`, `EngineVsm.rasterScene`) past its
  *  frame's end, or its image dropped: the projection context is no longer this frame's, and what the
- *  frame named — its encoder, its camera, its plan, a projection held and never encoded, the device,
- *  the depth pyramid and the camera's view the context read, the lights its raster drew and what the
- *  raster's frame named — is let go, written again by the next frame that draws (`vsmFrameOf`,
- *  `projectionContext`, `rasterLights`, `encodeVsmRaster`), every reader between two frames reading
- *  the context only while `projecting`; a stretch of frames with no shadow, or a view removed, keeps
- *  none of it alive. Nothing made: the raster's list of lights keeps its length and its store, its
- *  entries written over. */
+ *  frame named of the image and the session — its encoder, its camera, its plan, a projection held
+ *  and never encoded, the device, the depth pyramid and the camera's view the context read, the
+ *  lights its raster drew and what the raster's frame named, the image's targets, light lists and
+ *  masks the projection's source and target and the marking's view read (`letGoImageInputs`) — is
+ *  let go, written again by the next frame that draws before any reads it (`vsmFrameOf`,
+ *  `projectionContext`, `rasterLights`, `encodeVsmRaster`, `fillOpaqueSource`, `fillTarget`,
+ *  `fillMarkingView`), every reader between two frames reading the context only while `projecting`;
+ *  a stretch of frames with no shadow, or a view removed, keeps none of it alive. What names only
+ *  the set's own stays: the projection's records a rank, kept once made, the atlas's plan and buffer,
+ *  the throttle, the marking's tables and settings, the frame's runtime and device. Nothing made: the
+ *  raster's list of lights keeps its length and its store, its entries written over. */
 function endFrameScratch(vsm: Pick<EngineVsm, 'frameScratch' | 'rasterScene'> | undefined) {
   const raster = vsm?.rasterScene?.frame
   if (raster) {
@@ -90,6 +94,24 @@ function endFrameScratch(vsm: Pick<EngineVsm, 'frameScratch' | 'rasterScene'> | 
   context.hizDepth = undefined as never
   context.camera.view = undefined as never
   for (let k = 0; k < drawn.length; k++) drawn[k] = undefined as never
+  letGoImageInputs(scratch)
+}
+
+/** The image's targets, light lists, light grid and masks the projection's source and target and the marking's view of
+ *  the engine's frame name, let go: the image's depth, normals and flags, the strands' shadow, the water's depth, the front
+ *  layer and the sampled lighting's samples among them, which a stretch of frames with no shadow kept alive. */
+function letGoImageInputs(scratch: NonNullable<EngineVsm['frameScratch']>) {
+  const { opaque, target, markingView: view, marking } = scratch
+  opaque.depth = opaque.normalRough = opaque.flags = undefined as never
+  opaque.subsurface = opaque.lobes = undefined as never
+  opaque.deferredView = opaque.directLights = opaque.tileLights = undefined
+  target.suns = undefined as never
+  target.locals = target.lightGrid = target.capsule = target.hairShadow = undefined
+  view.depth = view.normalRough = view.flags = undefined as never
+  view.view = view.directLights = view.tileLights = view.lightGrid = undefined as never
+  view.lightVsmIds = view.sunMapIds = undefined as never
+  view.front = view.water = view.hair = view.samples = view.frontSamples = undefined
+  marking.view = undefined
 }
 
 /** Frame end: the feedback copy, the uncached mark of a skipped raster and the frame data extraction
