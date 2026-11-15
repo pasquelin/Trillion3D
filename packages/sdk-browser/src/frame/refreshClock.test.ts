@@ -126,3 +126,29 @@ test('a browser that gives every other refresh keeps the display’s own refresh
   clock.reset()
   assert.ok(Number.isNaN(clock.vsync), 'another display: none known')
 })
+
+test('a browser that gives a longer cadence, then a shorter one still longer than the display’s own refresh, keeps that refresh beside both', () => {
+  const clock = createRefreshClock(1000 / 60),
+    period = 1000 / 120
+  let now = 0
+  // `count` display frames `gap` apart, each given, every `drawn`th one drawn (`tick`).
+  const frames = (count: number, gap: number, drawn = 1) => {
+    for (let k = 0; k < count; k++) {
+      now += gap
+      if (k % drawn === 0) clock.tick(now)
+      clock.given(now, 0)
+    }
+  }
+  frames(120, period)
+  frames(60, 2 * period)
+  assert.ok(nearly(clock.vsync, period, 0.01), `every other refresh given: ${clock.vsync}`)
+  // A low-power mode gives every fourth refresh, then every other again while the pace draws every
+  // other display frame (a heavy scene): the display refreshes at 120 Hz throughout.
+  frames(60, 4 * period)
+  assert.ok(nearly(clock.display, 4 * period, 0.01), `low power: ${clock.display}`)
+  frames(60, 2 * period, 2)
+  assert.ok(nearly(clock.display, 2 * period, 0.01), `out of it: ${clock.display}`)
+  assert.ok(nearly(clock.vsync, period, 0.01), `the display’s own kept beside it: ${clock.vsync}`)
+  frames(60, 4 * period)
+  assert.ok(nearly(clock.vsync, period, 0.01), `a later throttle keeps it: ${clock.vsync}`)
+})
