@@ -41,6 +41,7 @@ const runtime = (lit = true, context: Record<string, unknown> = {}) =>
     bounce: { wanted: false },
     run: { diagnostic: lit ? 'beauty' : 'clusters' },
     lights: { store: { unlit: false } },
+    views: { active: { overrides: { lighting: true } } },
     gpu: { deferred: {} },
   }) as unknown as WebgpuPagesRuntime
 
