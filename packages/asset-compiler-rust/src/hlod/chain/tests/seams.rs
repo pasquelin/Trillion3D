@@ -6,6 +6,7 @@ use super::super::builds::world_dag;
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use trillion3d_geometry::testing::{on_line, sphere, tile};
+use trillion3d_page_codec::edges::position_key;
 
 /// Under the simple form, the actors of two HLOD 0 cells side by side, one tile each, the west
 /// cell holding `beside` too, merged with its tile: each actor's DAG uses at every level, the roots
@@ -100,23 +101,24 @@ const TILES: usize = 10;
 const QUADS: usize = 8;
 const SIZE: f32 = 4.0;
 
-/// The positions, as bits, of the corners of `indices` over `positions` on the cell's north face,
-/// `z` at `SIZE`.
+/// The positions of the corners of `indices` over `positions` on the cell's north face, `z` at
+/// `SIZE`, as bits the way the engine keys a position (`position_key`: `-0` written as `+0`) — the
+/// first tile's corner on that face stands at a height of `-0`, which a placement writes `+0`.
 fn on_north(positions: &[f32], indices: &[u32]) -> BTreeSet<[u32; 3]> {
     (indices.iter())
-        .map(|&v| [0, 1, 2].map(|k| positions[v as usize * 3 + k].to_bits()))
-        .filter(|bits| f32::from_bits(bits[2]) == SIZE)
+        .map(|&v| position_key(positions, v))
+        .filter(|key| f32::from_bits(key[2]) == SIZE)
         .collect()
 }
 
 // Behaviour: one HLOD 0 cell of `TILES` tiles along x, a stone reaching past its north face, every
 // actor of its chain merging them: each level of each actor's DAG, the roots too, draws every
-// position of the row the tiles lie along that face, at its position bit for bit — the row its
-// neighbour's actor meets it along. A tile a tenth of the mesh holds no cut on its own box, and the
-// stone carries the mesh's box past the row: only the cell's box, whose face it lies on, holds it
-// (`HlodNode::cell`, `dag::cut_border`). Mutant: the merged actor's DAG given no cell (`build`'s
-// `cell: None`, as it was) frees the row, its levels thin it, each actor its own way, the crack
-// back at a distance, and this fails.
+// position of the row the tiles lie along that face, at its position bit for bit as the engine keys
+// it (`on_north`) — the row its neighbour's actor meets it along. A tile a tenth of the mesh holds
+// no cut on its own box, and the stone carries the mesh's box past the row: only the cell's box,
+// whose face it lies on, holds it (`HlodNode::cell`, `dag::cut_border`). Mutant: the merged
+// actor's DAG given no cell (`build`'s `cell: None`, as it was) frees the row, its levels thin it,
+// each actor its own way, the crack back at a distance, and this fails.
 #[test]
 fn a_cell_of_many_tiles_keeps_the_row_along_its_face_past_an_object_reaching_over_it() {
     let tiles: Vec<(Vec<f32>, Vec<u32>)> = (0..TILES)
