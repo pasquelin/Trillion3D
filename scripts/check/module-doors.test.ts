@@ -63,8 +63,32 @@ test('a module’s index.ts is read by the public indexes, the tests and the too
   )
 })
 
+// Behaviour: the build's door holds what the generators print: they alone read it, their tests too.
+test('a module’s build.ts is imported by the build’s generators alone', () => {
+  const fromRoot = (depth: string) =>
+    `import { printed } from '${depth}packages/sdk-core/src/physics/build.ts'\n`
+  const fromWorld = "import { printed } from '../physics/build.ts'\n"
+  assert.deepEqual(
+    crossingsOf({
+      [`${CORE}build.ts`]: 'export const printed = 1\n',
+      'scripts/build/a.ts': fromRoot('../../'),
+      'scripts/build/b.test.ts': fromRoot('../../'),
+      'scripts/check/c.ts': fromRoot('../../'),
+      'bench/d.ts': fromRoot('../'),
+      'packages/sdk-core/src/world/e.ts': fromWorld,
+      'packages/sdk-core/src/world/f.test.ts': fromWorld,
+    }),
+    [
+      'scripts/check/c.ts',
+      'bench/d.ts',
+      'packages/sdk-core/src/world/e.ts',
+      'packages/sdk-core/src/world/f.test.ts',
+    ].map((importer) => `${importer}:1 ${CORE}build.ts`),
+  )
+})
+
 // Behaviour: a build generator writes product files: it reads a kit for its fixtures alone, and a
-// product value through an engine.ts door, which the production gates read.
+// product value through the module's build.ts, which the production gates read.
 test('a build generator reads a kit for its fixtures alone', () => {
   const kitPath = '../../packages/sdk-core/src/physics/kit.fixture.ts'
   const kit = (names: string) => `import { ${names} } from '${kitPath}'\n`

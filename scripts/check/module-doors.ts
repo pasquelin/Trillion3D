@@ -11,9 +11,13 @@
 //   `kit.fixture.ts`  what tests and tools read beyond those: a test or a fixture, and a file
 //                     under `bench/`, `scripts/` or `tests/` — a build generator
 //                     (`scripts/build/`), which writes product files, for the kit's fixtures
-//                     alone, as it reads a product value through an `engine.ts` door. Named as a
-//                     fixture, the tree's mark of test code, so no bundle or production gate
-//                     reads it (`tsconfig*.json`, `knip.production.config.ts`, `check:cycles`);
+//                     alone, as it reads a product value through `build.ts`. Named as a fixture,
+//                     the tree's mark of test code, so no bundle or production gate reads it
+//                     (`tsconfig*.json`, `knip.production.config.ts`, `check:cycles`);
+//   `build.ts`        what the build's generators print of it: product values no engine source
+//                     reads through a door; a file under `scripts/build/` alone. No bundle
+//                     reaches it, so the core holds nothing a generator alone reads, and the
+//                     production gates see its reads;
 //   `llm.ts`          its face to the LLM kit: a file under `packages/sdk-core/src/llm/`.
 // `index.ts` and `engine.ts` are light (`LIGHT`): neither reaches by a static value import, through
 // the module's files, its code. The module's code goes through its code doors: a file a dynamic
@@ -74,17 +78,19 @@ const PUBLISHERS: ReadonlySet<string> = new Set([
 const isTool = (importer: string) =>
   isTestModule(importer) || /^(?:bench|scripts|tests)\//.test(importer)
 
+/** A build generator writes the product files the production gates read
+ *  (`knip.production.config.ts`, which reads no kit): it reads the module's product values
+ *  through its `build.ts`, and a kit for its fixtures alone. */
+const GENERATOR = /^scripts\/build\//
+
 /** A module's doors by their name, each with the files outside that may import it statically. */
 const DOORS: Readonly<Record<string, (importer: string) => boolean>> = {
   'index.ts': (importer) => PUBLISHERS.has(importer) || isTool(importer),
   'engine.ts': () => true,
   'kit.fixture.ts': isTool,
+  'build.ts': (importer) => GENERATOR.test(importer),
   'llm.ts': (importer) => importer.startsWith('packages/sdk-core/src/llm/'),
 }
-
-/** A build generator writes the product files the production gates read
- *  (`knip.production.config.ts`, which reads no kit): it reads a kit for its fixtures alone. */
-const GENERATOR = /^scripts\/build\//
 
 /** The doors that stay light: no module code loaded on demand behind them. */
 export const LIGHT = new Set(['index.ts', 'engine.ts'])
@@ -115,7 +121,7 @@ export const named = (files: ReadonlyMap<string, string>, importer: string, spec
   candidates(importer, specifier).find((candidate) => files.has(candidate))
 
 /** Whether `importer` reads through `kit` a name the kit re-exports from no fixture: a product
- *  value, which a build generator reads through an `engine.ts` door. */
+ *  value, which a build generator reads through `build.ts`. */
 function readsProduct(files: ReadonlyMap<string, string>, importer: string, kit: string) {
   const fixtures = new Set(
     importFacts(kit, files.get(kit)!)

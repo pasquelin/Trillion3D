@@ -7,12 +7,13 @@ import {
   SOFT_FOOTPRINT,
   SOFT_LINEAR_DENSITY,
 } from '../../../packages/sdk-core/src/physics/index.ts'
-import { PHYSICS_STEP, SHAPE_DENSITY } from '../../../packages/sdk-core/src/physics/engine.ts'
 import {
+  PHYSICS_STEP,
+  SHAPE_DENSITY,
   SOFT_MAX_SWELL,
   SOFT_SUBSTEPS,
   SOFT_VERTEX_WORDS,
-} from '../../../packages/sdk-core/src/physics/soft/engine.ts'
+} from '../../../packages/sdk-core/src/physics/build.ts'
 import { float, header } from './statements.ts'
 
 /** The cook's shared constants, `physics_cook/rules.rs`. */

@@ -11,17 +11,15 @@ import {
 import {
   PHYSICS_LAYOUT_DIGEST,
   physicsLayout as layout,
+  ragdollLayout as ragdoll,
   SHAPE_DENSITY,
-} from '../../../packages/sdk-core/src/physics/engine.ts'
-import {
   SOFT_MAX_SWELL,
   SOFT_STATE_WORDS,
   SOFT_SUBSTEPS,
   SOFT_VERTEX_WORDS,
   SOFT_WORDS,
-} from '../../../packages/sdk-core/src/physics/soft/engine.ts'
-import { vehicleLayout as vehicle } from '../../../packages/sdk-core/src/physics/vehicle/engine.ts'
-import { ragdollLayout as ragdoll } from '../../../packages/sdk-core/src/physics/ragdoll/engine.ts'
+  vehicleLayout as vehicle,
+} from '../../../packages/sdk-core/src/physics/build.ts'
 import { upper } from './printer.ts'
 import { float, header } from './statements.ts'
 
