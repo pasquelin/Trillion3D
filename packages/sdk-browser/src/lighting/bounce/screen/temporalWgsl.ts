@@ -11,6 +11,7 @@ import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_BENT_WGSL, spHistory } from './historyWgsl.ts'
 import { spOcclusionCells } from './occlusionCellsWgsl.ts'
+import { spLevelCarry } from './moverLevelCarryWgsl.ts'
 import { spFresh } from './preBlurWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
 import { PIXEL_TILE_SIDE, SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
@@ -18,7 +19,8 @@ import { spYoungTiles } from './youngWgsl.ts'
 
 /** What the temporal pass binds of the pixels: the image's normals and flags, this image's occlusion, the last image's history, shading,
  *  depth and short memory of the light (their normals and frames, their depths, `spLightChanged`), the ones written, the surfaces' vectors
- *  and the blue noise, and the list and marks of the tiles holding a pixel whose words are set aside (`spMarkYoung`). */
+ *  and the blue noise, the list and marks of the tiles holding a pixel whose words are set aside (`spMarkYoung`), and the uniform probes'
+ *  records of the mover's level, this image's and the last's (`spLevelCarry`). */
 const PIXEL_BINDINGS = {
   params: [0, 'uniform'],
   normals: [1, 'float'],
@@ -29,6 +31,8 @@ const PIXEL_BINDINGS = {
   vectors: [6, 'uint'],
   shading: [7, 'uint'],
   shadingOut: [8, { store: F.shading }],
+  levels: [10, 'buffer-read'],
+  levelsLast: [11, 'buffer-read'],
   keptDepth: [12, 'float'],
   keptDepthOut: [13, { store: F.keptDepth }],
   blue: [15, 'float'],
@@ -259,7 +263,15 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
 /** The temporal kernel's history: reprojected, the occlusion's where its occluders cast it, the
  *  counts it keeps and how far and how fast the pixel's light changed. */
 const SP_TEMPORAL_KEPT = ` let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
- let kept=spKeptOf(h);
+ var kept=spKeptOf(h);
+ // THE MOVER'S LEVEL CARRIED (\`spLevelCarry\`, \`moverLevelCarryWgsl.ts\`), at an image where a pose moved, before anything reads the history:
+ // this image's level of the light a mover gives or hides round the pixel in, the last image's at the point's place out — what the last
+ // image added here —, so the mover's light follows it and no draw of its few rays stays. The rough specular by the level over pi.
+ if(kept.held>0.0&&spFlag(SP_FLAG_POSES_MOVING)&&spFlag(SP_FLAG_MOVING_HISTORY)){
+  let carried=spLevelCarry(id.xy,s);
+  kept.light=max(kept.light+carried,vec3f(0.0));
+  kept.rough=max(kept.rough+carried/PI,vec3f(0.0));
+ }
  // @cut reproject keep: if(kept.light.x+kept.rough.y+kept.back.z+kept.occlusion.w+kept.held+h.weights.y<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  var frames=0.0;
  var amount=0.0;
@@ -514,7 +526,10 @@ const spTemporalBlend = (bentNormal: boolean, gi: boolean) =>
  * probe's reading nor a history keeps nothing (its occlusion is zero: the lighting takes the sky light's irradiance). A light the
  * probes only estimated (no probe on the pixel's plane, its noise below zero: `estimated`, `SpPicked.estimated`) is taken whole by a
  * pixel with no history — never black for being new on screen — and leaned on as no reading by one with a history, which it neither
- * cuts by a change nor holds to a box or a range: an estimate is no measure of the light. THE FAST UPDATE: the share of the pixel's light that moves (the
+ * cuts by a change nor holds to a box or a range: an estimate is no measure of the light. THE MOVER'S LEVEL, first, at an image where a pose
+ * moved: the history is carried by this image's level of the light a mover gives or hides round the pixel less the last image's where its
+ * point stood (`spLevelCarry`, `moverLevelCarryWgsl.ts`), its count untouched; where no probe round it holds a level, as it was, bit for bit.
+ * THE FAST UPDATE: the share of the pixel's light that moves (the
  * alpha the integration left, `sp.motion.y` its inverse fraction) raises the amount the history gives way by — a fifth of it for
  * nothing, up to `sp.motion.z` —, held at the most of the history's own, and cuts the frames it holds to what is left of it. After it,
  * for the images a history it cut to one image takes to settle (`spYoungSettled` less one, counted down in the frames word from the last
@@ -574,6 +589,7 @@ const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
       makeFinite3,
       SP_SHARE,
       SP_MARK_YOUNG,
+      spLevelCarry(B.levels, B.levelsLast),
     ],
     [spTemporalFresh(gi), spTemporalBlend(bentNormal, gi)].join('\n'),
   )
