@@ -83,7 +83,6 @@
   "packages/sdk-browser/src/modules/sky/lightShafts/describe.ts:entriesOf": "Bind group layout entries, plain descriptors of constants, one per pass.",
   "packages/sdk-browser/src/modules/sky/lightShafts/temporalDescribe.ts:weightsFor": "The jitter and divisor the last weights were made for: numbers.",
   "packages/sdk-browser/src/modules/stats/panel/dom.ts:FORMATS": "One number format per language a page names: it names no session.",
-  "packages/sdk-browser/src/modules/stats/profile.ts:clocks": "A running profile's clock, taken out at its stop (the stats module's `stop`): a clock holds only its own series of durations.",
   "packages/sdk-browser/src/physics/physicsWorker.ts:character": "The physics worker's character driver: worker-lifetime, its drive carried to the next session on purpose (`carry`).",
   "packages/sdk-browser/src/physics/physicsWorker.ts:inbox": "The physics worker's own message queue: each session's worker is terminated at its close (sessionControls.ts dispose, sessionCarry.ts awaitCarry), so it dies with the worker.",
   "packages/sdk-browser/src/physics/physicsWorker.ts:jolt": "The physics module inside the session's own worker, which the session terminates at its close: it dies with the worker.",
