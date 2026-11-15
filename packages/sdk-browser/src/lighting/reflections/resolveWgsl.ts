@@ -212,11 +212,9 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
  let centred=best>0.01;
  var lighting=vec3f(0.0);
  if(centred){lighting=sum/total;}
- // The reconstruction's radius: past a mirror, the block's mean side times the setting's radius, widening with the
- // roughness of the lobe it traces up to an eighth of one.
- var radius=0.0;
- if(top.w>REFLECTION_MIRROR_ROUGHNESS){radius=0.5*(block.x+block.y)*reflectionView.spread.x*saturate(top.w*8.0);}
- if(reflectionDone(REFLECTION_RECONSTRUCTION)&&radius>f32(max(reflectionBlock().x,reflectionBlock().y))){
+ // The reconstruction's radius (\`reflectionReuseRadius\`), none where it reads no neighbour.
+ let radius=reflectionReuseRadius(top.w);
+ if(radius>0.0){
   let own=reflectingPixelAt(layer,coord,flags);
   let P=own.P;
   let V=own.V;
