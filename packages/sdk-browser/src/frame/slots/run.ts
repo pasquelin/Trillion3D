@@ -19,6 +19,10 @@ const slotCode = (slot: PassSlot): PassSlotCode | undefined => families[slot.fam
 /** The resources of a row that fills none: one list, so an image reads it without making one. */
 const NO_FILLS: NonNullable<PassSlot['fills']> = []
 
+/** The name each row's code is tracked under on the compile ledger, by its rank in the table: made
+ *  once, never at a frame. */
+const CODE_LABELS = PASS_SLOTS.map((slot) => `${slot.family} code`)
+
 /** What a point hands its passes, refilled at each call. */
 const passFrame = frameRecord({} as PassFrame)
 
@@ -47,11 +51,12 @@ export function encodePoint(
  * stay held, never drawn without the code. The last ask of a frame's entry (`askFramePipelines`).
  */
 export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  for (const slot of PASS_SLOTS) {
+  for (let at = 0; at < PASS_SLOTS.length; at++) {
+    const slot = PASS_SLOTS[at]
     const family = families[slot.family]
     if (family.arrived || !slot.wanted(rt)) continue
     family.get()
-    track(device, family.settled(), true, `${slot.family} code`)
+    track(device, family.settled(), true, CODE_LABELS[at])
   }
 }
 
