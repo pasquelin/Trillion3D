@@ -259,6 +259,20 @@ test('a stop under a drag ends it, a listener’s throw said and the next told; 
   )
 })
 
+test('a stop under a drag ends it with the handles where they stood, their group not yet emptied', (t) => {
+  const { surface, camera, gizmo, guides } = rig({ x: 3, y: 0, z: 0 })
+  const { page } = modulesOver(t, guides)
+  const box = object.mesh(geometry.box(1, 1, 1))
+  box.position.x = 3
+  gizmo.attach(box)
+  const anchors: number[] = []
+  gizmo.addEventListener('dragEnd', () => void anchors.push(guides.pack(true, camera).anchor[0]!))
+  surface.fire('pointerdown', onArrow)
+  assert.equal(gizmo.dragging, true)
+  page.set('guides', false)
+  assert.deepEqual(anchors, [3], 'drawn on the object as the drag ends')
+})
+
 test('a world that holds no guide: its stop and its start ask no frame and give nothing back', (t) => {
   const { asked, page, released } = worldOf(t)
   page.set('guides', false)
