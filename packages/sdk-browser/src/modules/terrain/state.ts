@@ -80,6 +80,8 @@ export type TerrainState = {
   /** The budget its world's terrains build in, and what grows on them (`grass/grassCode.ts`):
    *  none while unbound. */
   clock: FrameClock | null
+  /** What grows on it (`grass/grassCode.ts`): its end is theirs, whatever runs. */
+  readonly grasses: Set<{ dispose(): void }>
 }
 
 /** The state of a terrain of `data`, under `root`, drawn in `material`, solid if `collision`. */
@@ -110,5 +112,6 @@ export function terrainState(
     detach: null,
     forget: null,
     clock: null,
+    grasses: new Set(),
   }
 }

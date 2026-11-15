@@ -66,14 +66,29 @@ export class TerrainGrass {
   }
   /** Lets every copy go — those standing and the outgrown ones waiting, each destroyed once — and
    *  stops growing; its node is destroyed with it. A second call does nothing. Its terrain
-   *  disposed or destroyed, or its node destroyed, disposes it at its next frame. */
+   *  disposed or destroyed disposes it, its node destroyed ends it (`_end`), at once, whether its
+   *  module runs or not. */
   dispose() {
+    this._end()
+    if (this.node._alive) this.node.destroy()
+  }
+  /** @internal Every copy let go and its growing stopped, its node left to what ends it: what its
+   *  node's destruction runs (`GrassNode`). A second call does nothing. */
+  _end() {
     if (this.#disposed) return
     this.#disposed = true
     this.#stop()
     dropField(this.#field)
-    // Destroyed with its terrain, or by the page, its node went with its copies.
-    if (this.node._alive) this.node.destroy()
+  }
+}
+
+/** The node a grass's copies hang under: destroyed — by the page, or with a node above it —, it
+ *  ends its grass (`TerrainGrass._end`), told before its copies are walked. */
+class GrassNode extends Group {
+  /** Its grass, once it is made (`createGrass`). */
+  grass: TerrainGrass | null = null
+  protected override _destroying() {
+    this.grass?._end()
   }
 }
 
@@ -95,7 +110,7 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const settings = grass.enableDensityScaling ? parts?.switches.settings : undefined
   // Made by its terrain for itself, never saved; passed by a pick and a query, as the reference's
   // grass is neither selectable nor collides.
-  const node = markHelper(markInternal(new Group()))
+  const node = markHelper(markInternal(new GrassNode()))
   node.name = `terrain grass ${grass.name}`
   let density = settings?.get('grassDensityScale') ?? 1
   const field = createField(state, grass, density, node, {
@@ -117,9 +132,7 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
     if (now !== density) fieldDensity(field, (density = now))
     stops = [
       world.beforeFrame(() => {
-        // Its terrain disposed or destroyed, or its node destroyed, lets it go.
-        if (!state.detach || !node._alive) handle.dispose()
-        else if (fieldFrame(field, state.clock!)) world.invalidate()
+        if (fieldFrame(field, state.clock!)) world.invalidate()
       }),
       settings?.watch('grassDensityScale', (written) => {
         fieldDensity(field, (density = written))
@@ -149,7 +162,11 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const handle = new TerrainGrass(field, () => {
     stop()
     forget?.()
+    state.grasses.delete(handle)
   })
+  // Its terrain's end is its end (`Terrain.dispose`), its node's too (`GrassNode`).
+  state.grasses.add(handle)
+  node.grass = handle
   land.add(node)
   world.invalidate()
   return handle

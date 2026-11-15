@@ -240,8 +240,8 @@ A variety whose model can be copied no more — destroyed, or found to stream by
 cell was read — is told once on the world's notices (`grass-variety-left-out`: `grass`, `variety`,
 `reason`) and left out, its copies let go; the rest of the grass grows on. `meadow.dispose()` lets
 every copy go, those standing and the outgrown ones waiting, and destroys `meadow.node`; a second
-call does nothing. Its terrain disposed or destroyed, or its node destroyed, the grass disposes
-itself at the next frame.
+call does nothing. Its terrain disposed or destroyed, or its node destroyed, the grass ends with
+it at once, whether the terrain module runs or not.
 
 ## Costs
 
