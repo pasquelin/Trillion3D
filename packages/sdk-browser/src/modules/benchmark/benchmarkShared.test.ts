@@ -1,0 +1,79 @@
+// The worlds of a page share the benchmark's measure: one at a time on an adapter, a stopped one
+// included until it ends; worlds on one device wait on one measure, each under its own stop, the
+// measure going on while one of them still waits on it; a world on another device of the adapter
+// measures on its own, after it. A run asked again once its stop ended measures anew.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { KEPT } from './benchmark.fixture.ts'
+import { ADAPTER, OFF, settle, worldOf } from './benchmarkModule.fixture.ts'
+import { createPageStore } from './benchmarkSource.ts'
+
+test('a run its stop ended is asked again: a measure of its own, started once the stopped one ended', async (t) => {
+  const round = createDeferred<void>()
+  let loads = 0
+  const found = { result: KEPT, adapter: ADAPTER }
+  const load = async () => (loads++, async () => (await round.promise, found))
+  const world = worldOf(t, 'max', { load })
+  const ended = world.quality.benchmark()
+  await settle() // its measure in its last graphics round, which no stop recalls
+  world.modules.page.set('benchmark', false)
+  world.modules.page.set('benchmark', true)
+  const again = world.quality.benchmark()
+  await assert.rejects(ended, OFF)
+  await settle()
+  assert.equal(loads, 1, 'the new measure waits while the stopped one’s round runs on the device')
+  round.resolve()
+  assert.equal((await again).gpuIndex, 30, 'measured anew')
+  assert.equal(loads, 2, 'its code asked again: the stopped measure joined by none')
+})
+
+/** Two worlds of a page drawing on one device, waiting on one measure, under way while the
+ *  first's worker holds its first test. */
+async function sharedRun(t: TestContext) {
+  const store = createPageStore()
+  const first = worldOf(t, 'max', { store, holds: true })
+  const second = worldOf(t, 'max', { store, device: first.device })
+  const runs = [first.quality.benchmark()]
+  await settle()
+  runs.push(second.quality.benchmark())
+  await settle()
+  assert.deepEqual([first.asked.loads, second.asked.loads], [1, 0], 'one measure for the two')
+  return { first, second, runs }
+}
+
+test('a measure two worlds share goes on for the one whose module runs', async (t) => {
+  const { first, runs } = await sharedRun(t)
+  first.modules.page.set('benchmark', false)
+  await assert.rejects(runs[0], OFF)
+  first.worker.answer()
+  assert.ok((await runs[1]).cpuIndex, 'the second world measured')
+  assert.equal(first.worker.terminated, true)
+})
+
+test('a measure two worlds share ends at once for the one whose module stops', async (t) => {
+  const { first, second, runs } = await sharedRun(t)
+  second.modules.page.set('benchmark', false)
+  first.worker.answer()
+  await assert.rejects(runs[1], OFF)
+  assert.equal(second.quality.hardware, null, 'nothing drawn by the world switched off')
+  assert.ok((await runs[0]).cpuIndex, 'the first world measured')
+})
+
+test('a world on another device of the adapter joins no measure: its own runs there, after', async (t) => {
+  const store = createPageStore()
+  const first = worldOf(t, 'max', { store, holds: true })
+  const second = worldOf(t, 'max', { store })
+  const runs = [first.quality.benchmark()]
+  await settle()
+  runs.push(second.quality.benchmark())
+  await settle()
+  assert.equal(second.asked.loads, 0, 'its measure waits for the first one to end')
+  // The first world leaves: the page may give its device back.
+  first.modules.page.set('benchmark', false)
+  first.worker.answer()
+  await assert.rejects(runs[0], OFF)
+  assert.ok((await runs[1]).cpuIndex, 'the second world measured')
+  const { loads, workers } = second.asked
+  assert.deepEqual([loads, workers], [1, 1], 'its own measure, with its own code, on its device')
+})
