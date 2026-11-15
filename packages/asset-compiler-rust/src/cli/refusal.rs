@@ -38,15 +38,16 @@ unsafe impl GlobalAlloc for Reporting {
 /// `made` as it is, its refusal told first where it is null: the bytes asked, at `align`.
 fn told(made: *mut u8, asked: usize, align: usize) -> *mut u8 {
     if made.is_null() {
-        let reached = core::arch::wasm32::memory_size::<0>() * 65536;
-        refused(asked, align, reached)
+        // In 64 bits: a memory grown to its whole 4 GiB holds 2^32 bytes, past a 32-bit word.
+        let reached = core::arch::wasm32::memory_size::<0>() as u64 * 65536;
+        refused(asked as u64, align as u64, reached)
     }
     made
 }
 
 /// Writes the refusal's line (`asked`, `align`, `reached`) to the error stream, from a buffer on
 /// the stack: 94 bytes at most, each number of ten digits at most.
-fn refused(asked: usize, align: usize, reached: usize) {
+fn refused(asked: u64, align: u64, reached: u64) {
     let mut line = [0u8; 96];
     let mut at = 0;
     let parts = [
@@ -72,7 +73,7 @@ fn refused(asked: usize, align: usize, reached: usize) {
 }
 
 /// Writes `number` in decimal into `line` from `at`; where its digits end.
-fn digits(line: &mut [u8], at: usize, number: usize) -> usize {
+fn digits(line: &mut [u8], at: usize, number: u64) -> usize {
     let mut reversed = [0u8; 20];
     let (mut count, mut left) = (0, number);
     loop {
