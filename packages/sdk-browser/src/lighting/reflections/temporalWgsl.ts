@@ -25,7 +25,7 @@ import {
 import { REFLECTION_VECTORS_WGSL } from './past.ts'
 import { surfaceReflects } from '../../materials/surface/surfaceModel.ts'
 import { LAYER_APART } from '../../post/taa/reprojectHelpersWgsl.ts'
-import { moverListRead } from '../movers/moverListWgsl.ts'
+import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
 
 /** The border of the resolved pixels a tile of the accumulation stages around its own, the
  *  neighbourhood's reach (a 5 × 5 window's half), and the side of what it stages. */
@@ -147,7 +147,7 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     weightedUntonemap,
     surfaceReflects,
     DITHER_INTO_FLOAT_WGSL,
-    moverListRead(B.movers),
+    REFLECTION_MOVERS_WGSL,
   ],
   `@group(0) @binding(${B.temporalIn}) var temporalIn:texture_2d<u32>;
 @group(0) @binding(${B.layerMotion}) var frontMotion:texture_2d<f32>;
@@ -471,9 +471,6 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
  let own=H-before.xyz/before.w;
  return TemporalHitMotion(true,own-2.0*dot(own,N)*N,true);
 }
-/** Whether the movers' list holds this image's movers (\`ReflectionView.temporal.w\`'s fifth bit, \`moverListRun\`): a pose moved since the last
- *  drawn image and the list was made of it before this pass. Where it does not, its words are another image's and none is read. */
-fn reflectionMoversListed()->bool{return (reflectionView.temporal.w&16u)!=0u;}
 /** What the light of the pixel at \`P\`, of a lobe of roughness \`rough\`, spans about its lobe's axis: in metres at the pixel (\`x\`), the pixels its
  *  resolve weighs — its block's longer side, or the disc of neighbours where it reads one (\`reflectionReuseRadius\`) — at the angle a pixel
  *  spans at the eye (\`ReflectionView.eyeSpread\`), over the pixel's distance from it; per metre along the axis (\`y\`), that angle's tangent and

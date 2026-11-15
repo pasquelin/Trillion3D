@@ -127,7 +127,8 @@ export const REFLECTION_TRACE_BINDINGS = {
   emptyResolved: 75,
   emptyHistory: 76,
   // The movers' list of the image (`../../movers/moverList.ts`), a uniform: the boxes the placements that moved stand in now and stood in the
-  // image before, which the accumulation tells the light a mover left by (`temporalMoverLeft`).
+  // image before, which the accumulation tells the light a mover left by (`temporalMoverLeft`) and the meshes' fields stage a mover's light
+  // by (`reflectionMoverHolds`).
   movers: 77,
 } as const
 
@@ -306,7 +307,7 @@ function rayLayouts(
       rays(),
       false,
     ),
-    // The meshes' fields stage (`meshes.ts`) over the rays the screen missed: the first compaction reads their list (it is the dispatch's indirect arguments: read alone) and the rays; the trace reads what a hit reads, the fog and the lights, writes the fresh grid and the list.
+    // The meshes' fields stage (`meshes.ts`) over the rays the screen missed: the first compaction reads their list (it is the dispatch's indirect arguments: read alone) and the rays; the trace reads what a hit reads, the fog, the lights and the movers' list, writes the fresh grid and the list.
     meshCompact: layout([computeBufferEntry(B.pendingMesh, 'read-only-storage')], rays(), false),
     meshTrace: layout(
       [
@@ -315,6 +316,7 @@ function rayLayouts(
         ...surfaceHitCardsLayoutEntries(REFLECTION_HIT_BINDINGS, light),
         storageEntry(B.traceOut),
         computeBufferEntry(B.pendingMesh, 'storage'),
+        computeUniformEntry(B.movers),
       ],
       rays(),
       false,

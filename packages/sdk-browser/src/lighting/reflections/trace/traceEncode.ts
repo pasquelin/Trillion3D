@@ -522,8 +522,9 @@ function encodeTracePass(
   const pass = encoder.beginComputePass({ label })
   // The depth pyramid's group, every kernel's: set once, kept across their pipelines.
   pass.setBindGroup(REFLECTION_GROUP, run.depthGroup)
-  // The movers' list the accumulation reads, listed before it where no reader listed it this image: one listing an image.
-  if (label === REFLECTION_TEMPORAL_PASS && run.inputs.moverRun)
+  // The movers' list the meshes' fields stage and the accumulation read, listed before the first where no reader listed it this image: one
+  // listing an image.
+  if (label === REFLECTION_SCENE_PASS && run.inputs.moverRun)
     encodeMoverList(pass, run.inputs.moverRun)
   for (const side of run.sides) encodeSurface(pass, run, label, kernels, side)
   for (const at of run.past) encodeClosure(pass, run, label, kernels, at)

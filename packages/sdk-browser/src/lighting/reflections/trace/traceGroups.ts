@@ -230,7 +230,13 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
     meshTrace: shared(
       group(
         layouts.meshTrace,
-        { lights: scene.lights, rays, traceOut: grids.fresh, pendingMesh: list(grids.pending) },
+        {
+          lights: scene.lights,
+          rays,
+          traceOut: grids.fresh,
+          pendingMesh: list(grids.pending),
+          movers: scene.movers,
+        },
         sceneEntries.meshes,
       ),
     ),
@@ -242,10 +248,10 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
  *  accumulation reads them and the last history into the other, and the last pass reads both. */
 function resolvingGroups(
   kit: SurfaceKit,
-  { vectors, layerMotion, movers }: Pick<SurfacesShare, 'vectors' | 'layerMotion' | 'movers'>,
+  { vectors, layerMotion }: Pick<SurfacesShare, 'vectors' | 'layerMotion'>,
   last: { bilateral: GPUBindGroupLayout; clear: GPUBindGroupLayout; out: Named },
 ) {
-  const { layouts, grids, resolved, field, group } = kit
+  const { layouts, scene, grids, resolved, field, group } = kit
   const { history } = grids
   const resolve = list(grids.resolve)
   return {
@@ -272,7 +278,7 @@ function resolvingGroups(
         temporalIn: resolved,
         vectors,
         layerMotion,
-        movers: { buffer: movers },
+        movers: scene.movers,
         historyIn: history[1 - p],
         historyOut: history[p],
       }),
@@ -297,7 +303,6 @@ type SurfacesShare = {
   sceneEntries: SceneEntries
   vectors: GPUTextureView
   layerMotion: GPUTextureView
-  movers: GPUBuffer
   depth: GPUTextureView
 }
 
@@ -380,9 +385,10 @@ export function traceGroups(
   const { device, targetView, resolvedView, depthView, grids, trace, front, census } = reflection
   recordGroupInputs(reflection, stages, inputs)
   if (!trace.identity.moved() && trace.groups) return trace.groups
-  // What a ray reads of the scene, the scene stage's.
+  // What a ray reads of the scene, the scene stage's; the movers' list, the meshes' fields stage's and the accumulation's.
   const scene: Named = {
     lights: { buffer: inputs.lights },
+    movers: { buffer: inputs.movers },
     blue: inputs.blue,
     ...(census.buffer && { census: { buffer: census.buffer } }),
   }
@@ -397,7 +403,6 @@ export function traceGroups(
     },
     vectors: inputs.vectors,
     layerMotion: inputs.layerMotion,
-    movers: inputs.movers,
     depth: depthView,
   }
   return (trace.groups = {

@@ -22,7 +22,8 @@ import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
  *   0–14, held at `REFLECTION_DISTANCE_MAX`; a ray that met nothing is told at the longest ray) under a valid bit (15, the half's sign, a
  *   distance never negative), zero where the pixel casts or resolves nothing; in the blue half's sign bit, whether its light is that of
  *   a surface that moves by itself (`freshMoves`): the trace's where its ray took the lit image at a surface whose vector says so
- *   (`reflectionMover`, `rayLightWgsl.ts`), the resolve's where any texel it weighs for the pixel is — the light a pixel borrows from its
+ *   (`reflectionMover`, `rayLightWgsl.ts`), the meshes' fields stage's where its hit lies in the box of a placement that moved
+ *   (`reflectionMoverHolds`, `moversWgsl.ts`), the resolve's where any texel it weighs for the pixel is — the light a pixel borrows from its
  *   neighbours' rays is theirs, not its own ray's, and the accumulation drops a history that reflected a mover where the mover's light
  *   left it (`temporalPixel`); a traced texel's ray
  *   beside it, in the layers of `REFLECTION_RAY_FORMAT`: the depth of the block's pixel the ray generation picked and the ray's direction and its cone angle

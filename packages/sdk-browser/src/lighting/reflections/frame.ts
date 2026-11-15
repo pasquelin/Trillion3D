@@ -133,8 +133,8 @@ function writeFrame(
   // layers' motion the last image drew tells each pixel's (`layersOwnMotion`).
   frame.layerMovers = !velocity?.measured || velocity.layerMovers
   frame.layersOwn = layersOwnMotion(rt)
-  // The movers' list of the image where it traces and accumulates (`moverListRun`: a pose moved, the list is made before the accumulation
-  // reads it), which the view tells the accumulation of; none elsewhere, and nothing of it is read.
+  // The movers' list of the image where it traces and accumulates (`moverListRun`: a pose moved, the list is made before the meshes' fields
+  // stage and the accumulation read it), which the view tells them of; none elsewhere, and nothing of it is read.
   reflection.inputs.moverRun =
     traced && settings.temporal ? moverListRun(rt, reflection.device) : undefined
   frame.moversListed = !!reflection.inputs.moverRun
