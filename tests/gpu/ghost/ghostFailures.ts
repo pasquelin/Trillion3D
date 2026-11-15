@@ -42,9 +42,9 @@ function mostOver<T>(read: readonly T[], over: (each: T) => number) {
   return worst && over(worst) > 0 ? worst : null
 }
 
-/** What every play fails on, whatever it is read against: a view that never held, or held before
- *  its pass forgot the motion — it shows what it held then for good —, a motion that swept no
- *  wake. */
+/** What every play drawn to its end fails on, whatever it is read against: a view that never held,
+ *  or held before its pass forgot the motion — it shows what it held then for good —, a motion
+ *  that swept no wake. */
 function heldParts({ startHeld, holds, heldAfter, forget, wakePixels }: Played) {
   const parts: string[] = []
   if (!startHeld || !holds) parts.push('the view never held')
@@ -66,11 +66,14 @@ function afterPart({ after }: Played, what: string) {
   ]
 }
 
-/** A twin's play: where the two parted, the worst instant of the motion, the images after the stop,
- *  and the image farthest from the twin once its pass forgot the motion. */
+/** A twin's play: where the two parted — the play draws no further, so nothing of what that kept
+ *  from it is said: a view that never held, a wake never swept; before the motion, the parting
+ *  alone —, or what a play drawn to its end fails on (`heldParts`); the worst instant of the
+ *  motion, the images after the stop, and the image farthest from the twin once its pass forgot
+ *  the motion. */
 function twinParts(played: Twin) {
   const { parted, apart, restLevels, forget } = played
-  const parts = parted ? [`the moved world and its twin parted at ${parted}`] : []
+  const parts = parted ? [`the moved world and its twin parted ${parted}`] : heldParts(played)
   const left = mostOver(played.moving, (read) => read.over)
   if (left?.ages)
     parts.push(
@@ -84,15 +87,15 @@ function twinParts(played: Twin) {
   return parts
 }
 
-/** A play of presence: the references that never held, the worst instant of the motion for the
- *  pixels left and for the room, the images after the stop, and the image farthest from a world
- *  that always stood at the rest once its passes forgot the motion. */
+/** A play of presence: what a play drawn to its end fails on (`heldParts`), the references that
+ *  never held, the worst instant of the motion for the pixels left and for the room, the images
+ *  after the stop, and the image farthest from a world that always stood at the rest once its
+ *  passes forgot the motion. */
 function presenceParts(played: Presence) {
   const { unheld, apart, restLevels: levels, forget } = played
   const always = `past ${levels} levels from a world that always stood there`
-  const parts = unheld.length
-    ? [`the world that always stood there never held ${unheld.join(', ')}`]
-    : []
+  const parts = heldParts(played)
+  if (unheld.length) parts.push(`the world that always stood there never held ${unheld.join(', ')}`)
   const left = mostOver(played.moving, (read) => read.over)
   if (left?.ages)
     parts.push(
@@ -128,8 +131,7 @@ export function failuresOf(
       )
   if (read.signature.carried === 0) lines.push("the mover's mark shows nowhere where it rests")
   for (const played of read.cases) {
-    const own = played.law === 'twin' ? twinParts(played) : presenceParts(played)
-    const parts = [...heldParts(played), ...own]
+    const parts = played.law === 'twin' ? twinParts(played) : presenceParts(played)
     if (parts.length)
       lines.push(`${played.motion} ${played.speed} at ${played.cadence}/s: ${parts.join('; ')}`)
   }

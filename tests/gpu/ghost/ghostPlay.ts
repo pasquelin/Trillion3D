@@ -148,7 +148,7 @@ async function twinsInMotion(
   const allowed = allowedIn(Math.max(bounds.streak, bounds.follows), 0)
   const moving: Left[] = []
   let covered: Uint8Array = new Uint8Array(0)
-  for (let j = 0; j <= frames && twins.inStep(`image ${j} of the motion`); j++) {
+  for (let j = 0; j <= frames && twins.inStep(`at image ${j} of the motion`); j++) {
     stepScale(twins.pair, j, frames, bounds.scale, ask.scaleStep)
     // The stop's image shows the twin's mark: from it on, both worlds draw it.
     if (j === frames) twins.twin.dressed.isolates.mark(true)
@@ -191,12 +191,12 @@ async function twinsAfter(
   let held = { live: false, twin: false }
   let images = 0
   while (!(held.live && held.twin) && images < HOLD_WITHIN) {
-    if (!twins.inStep(`image ${images + 1} after the stop`)) break
+    if (!twins.inStep(`at image ${images + 1} after the stop`)) break
     held = await twins.draw()
     images++
     if (held.live !== held.twin) {
       const first = held.live ? 'moved world' : 'twin'
-      twins.part(`image ${images} after the stop: the ${first} held, the other drew on`)
+      twins.part(`at image ${images} after the stop: the ${first} held, the other drew on`)
       break
     }
     const j = walk.frames + images
