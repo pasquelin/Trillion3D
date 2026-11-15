@@ -8,6 +8,7 @@ import { rand3dPcg16 } from '../../materials/graph/noiseHash.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
+import { updateWorkgroup } from './updateWorkgroup.fixture.ts'
 
 export type Texel = number[]
 
@@ -120,6 +121,14 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
     const [x, y] = helpers.lanePixel(t)
     laneAt[y * 8 + x] = t
   }
+  // The pixels by the workgroup that updates them: its tile of 8 × 8, its lanes.
+  const groups = new Map<string, { wg: number[]; lanes: number[] }>()
+  for (const [x, y] of run.pixels) {
+    const wg = [x >> 3, y >> 3, 0]
+    const key = wg.join()
+    if (!groups.has(key)) groups.set(key, { wg, lanes: [] })
+    groups.get(key)!.lanes.push(laneAt[(y & 7) * 8 + (x & 7)])
+  }
   const laws = historySampleLaws(1)
   const phases = upscalePhases(across, width)
   const jitter = new Float64Array(2)
@@ -147,7 +156,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       },
       { get: (fields, name: string) => fields[name] ?? [0, 0, 0, 0] },
     )
-    const { resolve } = shaderRun<Update>(program, ['resolve'], {
+    const update = updateWorkgroup<Update>(program, ['resolve'], {
       ...FIELD_OFF,
       // The draws of the stochastic rounding in wrapping 32-bit words, as the device hashes them.
       rand3dPcg16,
@@ -169,7 +178,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       textureSampleLevel: (t: Texture, _sampler: unknown, uv: number[]) => t.sample(uv),
       textureStore: (t: Texture, p: number[], value: Texel) => t.store(p, value),
     })
-    for (const [x, y] of run.pixels) resolve([x >> 3, y >> 3, 0], laneAt[(y & 7) * 8 + (x & 7)])
+    for (const { wg, lanes } of groups.values()) update.workgroup(wg, lanes)
     colours.push(run.pixels.map(([x, y]) => [...next.color.load([x, y])]))
     validities.push(run.pixels.map(([x, y]) => next.validity.load([x, y])[0]))
     ;[past, next] = [next, past]
