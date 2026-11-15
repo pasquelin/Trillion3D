@@ -9,11 +9,12 @@
 //                  (`scripts/build/workers.ts`, `WORKERS`): only those load its code, by an
 //                  `import()` or a file beside them (`new URL(…, import.meta.url)`).
 // Inside, files import each other freely, and never through their own `index.ts`, which would
-// close a ring through the door; a test, a fixture or a proof, which no source imports, closes
-// none, so it may test the door's own declarations there. A test or a fixture outside the folders is held like any other
-// file: it reaches the module through its doors, or it lives inside. Every way a file names a
-// module is read (`moduleReferences`): a side-effect import, a re-export, a reference path and
-// `import x = require(…)` cross as an import does; a reference by no plain string names no file,
+// close a ring through the door; a test, a fixture or a proof, which no source of the module
+// imports, closes none, so it may test the door's own declarations there. A test or a fixture
+// outside the folders is held like any other file: it reaches the module through its doors, or it
+// lives inside. Every way a file names a module is read (`moduleReferences`): a side-effect
+// import, a re-export, a reference path and `import x = require(…)` cross as an import does; a
+// reference by no plain string — a worker started by its name (`besideModule`) — names no file,
 // and crosses no border this check can see.
 //
 //   --module <name>   that module alone, its crossings listed even while it is not held.
