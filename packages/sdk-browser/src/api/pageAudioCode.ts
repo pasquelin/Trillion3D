@@ -58,6 +58,10 @@ export interface PageContextHold {
 
 /** The holds taken so far: a close timed before the latest one is dropped. */
 let taken = 0
+/** The decodes under way on the page's context (`decodeSound`), which a close waits for. */
+let decoding = 0
+/** Whether a close came due while a decode held the context: done as the last one ends. */
+let closeDue = false
 
 /** The page's context closed and let go, its gestures no longer listened for, and what the audio's
  *  code made for it let go with it (`onPageAudioClose`). */
@@ -72,26 +76,42 @@ function close(context: AudioContext) {
  * The page's one context, held by a world's sound (`WorldAudio`) until it lets it go. The last
  * hold let go by a world's audio module stopping closes it once what it stopped faded out — a
  * browser allows a page few contexts, and one open keeps the audio device; closed at once, the
- * fades would never be heard, a click — unless a world's sound held it again meanwhile: the next
- * sound or file decoded after the close makes a new one. A hold let go by a world disposed leaves
+ * fades would never be heard, a click — unless a world's sound held it again meanwhile, and after
+ * the decodes under way (`decodeSound`): the next sound or file decoded after the close makes a
+ * new one. A hold let go by a world disposed leaves
  * it open, as it always was.
  */
 export function heldPageContext(): PageContextHold {
   const context = pageAudioContext()
   holders++
   taken++
+  closeDue = false
   return {
     context,
     letGo(closeAfter) {
       if (--holders > 0 || closeAfter === null) return
       const asked = taken
       setTimeout(() => {
-        if (asked === taken) close(context)
+        if (asked !== taken) return
+        if (decoding > 0) closeDue = true
+        else close(context)
       }, closeAfter * 1000)
     },
   }
 }
 
 /** The samples of an audio file's bytes (WAV, Ogg, MP3, every format the browser reads), decoded
- *  on the page's one context. */
-export const decodeSound = (bytes: ArrayBuffer) => pageAudioContext().decodeAudioData(bytes)
+ *  on the page's one context, which the decode holds while it runs: a close that came due
+ *  meanwhile is done as the last decode ends, never under it. */
+export async function decodeSound(bytes: ArrayBuffer) {
+  const context = pageAudioContext()
+  decoding++
+  try {
+    return await context.decodeAudioData(bytes)
+  } finally {
+    if (--decoding === 0 && closeDue) {
+      closeDue = false
+      close(context)
+    }
+  }
+}
