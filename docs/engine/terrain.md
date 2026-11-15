@@ -1,7 +1,7 @@
 # Terrain
 
 The public side is [SDK.md](../sdk/terrain.md#terrain). The family's files are under
-`packages/sdk-browser/src/terrain/`; `terrainCode.ts` is its chunk's entry (`terrain` in
+`packages/sdk-browser/src/modules/terrain/`; `terrainCode.ts` is its chunk's entry (`terrain` in
 `session/host/families.ts`, `scripts/build/bundle-fold.ts`).
 
 **What a component draws.** Each held component keeps a list of its levels (`component.ts`,

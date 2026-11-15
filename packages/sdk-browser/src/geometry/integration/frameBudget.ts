@@ -16,7 +16,7 @@ import { MAIN_THREAD_FRAME_MS } from '../../session/engine/common.ts'
  * of its own: their sum is the frame's main-thread share. The geometry pool's pages spend none of
  * it: a frame installs a count of them (`../residency/queue.ts`), whatever they cost. A world's
  * terrains build before the session's frame opens this clock — in the world's frame hooks — and
- * spend a clock of the same rule and share, one a world (`../../terrain/terrainCode.ts`).
+ * spend a clock of the same rule and share, one a world (`../../modules/terrain/terrainCode.ts`).
  *
  * Until the session's first image is shown, the share is the whole main-thread frame (`widen`,
  * `../../frame/loop/firstImage.ts`): nothing is on screen to keep smooth, every stage loads the

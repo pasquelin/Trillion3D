@@ -382,7 +382,7 @@ export function createWorldViews(world: WorldOfViews) {
      *  reads, never copied. */
     mainRect: () => state.main,
     /** What each view draws from, in the order they were added, as held: what each frame reads,
-     *  never copied (a terrain's levels, `../../terrain/terrainCode.ts`). */
+     *  never copied (a terrain's levels, `../../modules/terrain/terrainCode.ts`). */
     sights: (): readonly ViewSight[] => records,
     /** The main view's rectangle (`world.viewport`), a copy; set, the open session draws the main
      *  view there from its next frame, and every session opened after. */

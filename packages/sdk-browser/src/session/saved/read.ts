@@ -241,8 +241,8 @@ async function dropLoads(loads: Promise<Object3D>[]) {
 }
 
 /** The terrain `saved` describes, made again in the world `scene` is the scene of, wearing
- *  `material`: its family fetched by the first (`../../terrain/terrainCode.ts`, `readTerrain`). A
- *  scene of no world holds none: refused by name. */
+ *  `material`: its family fetched by the first (`../../modules/terrain/terrainCode.ts`,
+ *  `readTerrain`). A scene of no world holds none: refused by name. */
 async function readTerrainOf(scene: Target, saved: SavedTerrain, material: Material) {
   const world = worldOfScene(scene)
   if (!world)
