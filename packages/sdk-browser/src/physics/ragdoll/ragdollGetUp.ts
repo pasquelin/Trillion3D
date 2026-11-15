@@ -2,7 +2,8 @@
  * THE GET-UP (`Ragdoll.reflexes.getUp`), the page's reflex beside the module's
  * (`packages/physics-jolt-wasm/src/ragdollReflexes.h`, law 5): an `'active'` ragdoll the module
  * told at rest after a fall of its own waits `1 - getUp` of its tuning's `getUp.wait`, then rises —
- * by the get-up clip of the side it lies on (`getUpClips`), else by its own muscles.
+ * by the get-up clip of the side it lies on (`getUpClips`), else by its own muscles; its world's
+ * animation module off, its world plays no clip, and it rises as with none.
  * With a clip, its model is turned about up and moved across it so that its animation's pelvis —
  * the clip posed at its first frame — lies where its body's lies, turned by the yaw between them,
  * and set on the ground it lies on — its body's lowest point: fallen off a ledge, it rises where it
@@ -169,7 +170,12 @@ function armed(ragdoll: Made['ragdoll']) {
   })
 }
 
-/** `made`'s ragdoll rises: with no clip for the side it lies on and two arms, asked to by its own
+/** Whether `made`'s world advances its mixers (its animation module runs): true for a ragdoll no
+ *  session links yet, as before modules. */
+const animates = (made: Made) => made.link?.animates() ?? true
+
+/** `made`'s ragdoll rises: with no clip for the side it lies on — or one its world does not play,
+ *  its animation module off (`animates`) — and two arms, asked to by its own
  *  muscles (`act('rise')`); else its model placed onto its body, its targets and its pose taken
  *  there, the pose drawn, then recovered (`recover`, begun by this frame) into the clip, or into its
  *  animation with none — the frame's own read then sees no move: the targets it sends are these. */
@@ -179,7 +185,9 @@ function rise(made: Made) {
   getUp.rested = 0
   getUp.rising = true
   const faceDown = (ragdoll._status & RAGDOLL_STATUS.faceDown) !== 0
-  const clip = faceDown ? ragdoll.getUpClips?.faceDown : ragdoll.getUpClips?.faceUp
+  // A clip its world does not advance (its animation module off) would hold it for ever: none.
+  const clips = animates(made) ? ragdoll.getUpClips : null
+  const clip = faceDown ? clips?.faceDown : clips?.faceUp
   getUp.unaided = !clip && armed(ragdoll)
   if (getUp.unaided) {
     // Its own rise starts where it lies at rest: down already.
@@ -230,16 +238,19 @@ function risenUnaided(made: Made, asked: boolean, seconds: number) {
 }
 
 /** `made`'s ragdoll rising: by its own muscles (`risenUnaided`); else up once its blend is done and
- *  its clip played, `'active'` again; let go of when the page set a mode or asked a recovery
- *  meanwhile (`_recover`). */
+ *  its clip played — or, its world's animation switched off meanwhile, its clip let go of where
+ *  it stands, the model's own animation holding again —, `'active'` again; let go of when the page
+ *  set a mode or asked a recovery meanwhile (`_recover`). */
 function risen(made: Made, seconds: number) {
   const { ragdoll } = made,
     getUp = ragdoll._getUp
   const asked = ragdoll._recover !== null
   if (getUp.unaided) return risenUnaided(made, asked, seconds)
-  if (!asked && (made.recovery.left > 0 || getUp.action?.playingNow)) return
+  const plays = getUp.action?.playingNow === true
+  if (!asked && (made.recovery.left > 0 || (plays && animates(made)))) return
   getUp.rising = false
-  if (asked) return void getUp.action?.stop()
+  if (asked || plays) getUp.action?.stop()
+  if (asked) return
   getUp.action = null
   ragdoll.mode = 'active'
   ragdoll._emit('gotUp')
