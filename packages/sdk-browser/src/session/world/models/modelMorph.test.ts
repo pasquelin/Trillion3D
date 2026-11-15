@@ -10,9 +10,11 @@ import { LoadedModel, placeModel, type ModelRecord } from './loadedModel.ts'
 import { placedRowOf } from './placedRows.ts'
 import { clipsOf } from '../../../scene/host/prepared/motion.ts'
 import type { PreparedSceneTables } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
-import { createDeformationFrame } from '../../../deformation/frame.ts'
-import { deformedOf } from '../../../deformation/source.ts'
-import { recordLayout } from '../../../deformation/layout.ts'
+import {
+  createDeformationFrame,
+  deformedOf,
+  recordLayout,
+} from '../../../deformation/kit.fixture.ts'
 
 test('a compiled morph clip writes the exact weights its placement uploads, the others left', () => {
   const geometry = new Geometry()

@@ -1,10 +1,12 @@
 import { createCopyMoves, type CopyMoves } from '../../../placement/copyMoves.ts'
 import type { SessionCoplanar } from '../../../placement/coplanar/sessionCoplanar.ts'
 import { createMaterialTable, type MaterialTable } from '../../../materials/table/materialTable.ts'
-import type { DeformationCompute } from '../../../deformation/compute.ts'
-import type * as DeformationCode from '../../../deformation/deformationCode.ts'
-import type { DeformedEntries } from '../../../deformation/blendedRows.ts'
-import type { SessionDeformation } from '../../../deformation/session.ts'
+import type {
+  DeformationCode,
+  DeformationCompute,
+  DeformedEntries,
+  SessionDeformation,
+} from '../../../deformation/engine.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { SHADE_UNIFORM_WORDS } from '../../../visibility/shader/request.ts'
 import type { GpuHiz } from '../../../visibility/hiz/gpu/types.ts'

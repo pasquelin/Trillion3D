@@ -42,7 +42,7 @@ import {
 } from '../webgpuPlacements.ts'
 import { growRowItems, growRowRoots, rekeyRebound, type Rebound } from './growth.ts'
 import { pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
-import { rebindDeformedWorlds } from '../../deformation/growth.ts'
+import { rebindDeformedWorlds } from '../../deformation/engine.ts'
 import { type PlacementRows } from '../rows/rows.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 

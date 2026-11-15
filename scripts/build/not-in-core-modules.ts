@@ -4,8 +4,8 @@
 import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
- *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler —, each
- *  with its folders and the files of it the core holds all the same (`NotInCore`). */
+ *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
+ *  deformation —, each with its folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
     // The guides: their pass, its packer and their pick, fetched with the guides family by the
@@ -156,5 +156,14 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-browser/src/compiler/fitGate.js',
       'sdk-core/src/modules/compiler/descriptor.js',
     ],
+  },
+  {
+    // The GPU deformation: its stage fetched with the deformation family by the first session that
+    // deforms, the rest of it in the renderer's chunk.
+    name: 'the deformation',
+    under: ['sdk-browser/src/deformation/'],
+    // The labels the core's pass table files the stage's time by, which the core reads through
+    // the deformation's light door to it (`deformation/labels/engine.ts`).
+    held: ['sdk-browser/src/deformation/labels/pass.js'],
   },
 ]
