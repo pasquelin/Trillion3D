@@ -14,7 +14,7 @@
 // (`presencePlay.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
-import { grown, restRegions, WAKE } from './wake.ts'
+import { grown, restRegions, wakeOf } from './wake.ts'
 import { apartByRegion, foldAfter, leftOver, levelsHeld, type AfterFold } from './ghostReading.ts'
 import {
   capture,
@@ -213,7 +213,6 @@ async function twinsAfter(
     apart = mostApart(apart, images, found)
     worst.keep(count(found.counts), where, image, other)
   }
-  const wakePixels = regions.filter((region) => region === WAKE).length
   const holds = held.live && held.twin
-  return { restLevels, holds, heldAfter: images, wakePixels, after, apart }
+  return { restLevels, holds, heldAfter: images, wakePixels: wakeOf(regions).pixels, after, apart }
 }

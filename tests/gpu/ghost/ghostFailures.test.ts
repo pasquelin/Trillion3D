@@ -29,7 +29,7 @@ const HELD = {
   apart: null,
 } as const
 /** An instant at which no pixel left stood over. */
-const NONE_OVER = { left: 100, over: 0, ages: null }
+const NONE_OVER = { left: 100, skipped: 20, over: 0, ages: null }
 
 const twin = (more: Partial<Extract<Played, { law: 'twin' }>> = {}): Played => ({
   law: 'twin',
@@ -45,6 +45,7 @@ const presence = (more: Partial<Extract<Played, { law: 'presence' }>> = {}): Pla
   smoothLevels: 6,
   restSmooth: 5000,
   unheld: [],
+  wakeRead: 40,
   moving: [{ at: '0.417 s', ...NONE_OVER, smooth: 5000, room: { read: 3000, over: 0, box: null } }],
   ...more,
 })
@@ -68,10 +69,11 @@ test('a failing case is one line: its worst instants, the images after the stop 
     heldAfter: 5,
     unheld: ['at 0.417 s'],
     moving: [
-      { at: '0.417 s', left: 100, over: 3, ages: [4, 9], smooth: 5000, room },
+      { at: '0.417 s', left: 100, skipped: 20, over: 3, ages: [4, 9], smooth: 5000, room },
       {
         at: '0.750 s',
         left: 120,
+        skipped: 20,
         over: 7,
         ages: [2, 30],
         smooth: 5000,
@@ -137,5 +139,25 @@ test('a twin play that parted before the motion says so alone, nothing the parti
 test('a case its plan reads at no instant of its motion fails by name', () => {
   assert.deepEqual(failuresOf(reading(twin({ instants: [], moving: [] })), []), [
     'object slow at 12/s: read at no instant of its motion',
+  ])
+})
+
+// Mutants: an instant that read none let through (`left === 0)` made `left < 0)`), red on the twin;
+// a wake read nowhere let through (`wakePixels > 0 && wakeRead === 0` made `false`), red on the
+// presence.
+test('a case that read none of what the mover left fails by name, with the counts', () => {
+  const unread = { at: '0.667 s', left: 0, skipped: 345, over: 0, ages: null }
+  const blindTwin = twin({ moving: [{ at: '0.333 s', ...NONE_OVER }, unread] })
+  assert.deepEqual(failuresOf(reading(blindTwin), []), [
+    'object slow at 12/s: at 0.667 s, none of the 345 pixels it left read, every one on its edges',
+  ])
+  const room = { read: 3000, over: 0, box: null }
+  const rough = 'where the world that always stood there is not smooth'
+  const blind = presence({ wakeRead: 0, moving: [{ ...unread, smooth: 0, room }] })
+  assert.deepEqual(failuresOf(reading(blind), []), [
+    [
+      `object slow at 12/s: at 0.667 s, none of the 345 pixels it left read, every one on its edges or ${rough}`,
+      `after the stop, none of the 40 pixels of its wake read, every one ${rough}`,
+    ].join('; '),
   ])
 })

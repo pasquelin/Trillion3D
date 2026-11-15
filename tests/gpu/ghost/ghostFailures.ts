@@ -56,6 +56,18 @@ function heldParts({ startHeld, holds, heldAfter, forget, wakePixels }: Played) 
   return parts
 }
 
+/** The instant of the motion that read none of the pixels the mover left, of those with the most
+ *  left: every one `masked`, its reading proved nothing. */
+function unreadPart(moving: readonly Played['moving'][number][], masked: string) {
+  const none = mostOver(
+    moving.filter(({ left }) => left === 0),
+    (read) => read.skipped,
+  )
+  return none
+    ? [`at ${none.at}, none of the ${none.skipped} pixels it left read, every one ${masked}`]
+    : []
+}
+
 /** The pixels left after the stop, folded (`foldAfter`): the images they stood over on, the worst. */
 function afterPart({ after }: Played, what: string) {
   if (!after) return []
@@ -68,12 +80,13 @@ function afterPart({ after }: Played, what: string) {
 
 /** A twin's play: where the two parted — the play draws no further, so nothing of what that kept
  *  from it is said: a view that never held, a wake never swept; before the motion, the parting
- *  alone —, or what a play drawn to its end fails on (`heldParts`); the worst instant of the
- *  motion, the images after the stop, and the image farthest from the twin once its pass forgot
- *  the motion. */
+ *  alone —, or what a play drawn to its end fails on (`heldParts`); an instant that read none of
+ *  the pixels left, the worst instant of the motion, the images after the stop, and the image
+ *  farthest from the twin once its pass forgot the motion. */
 function twinParts(played: Twin) {
   const { parted, apart, restLevels, forget } = played
   const parts = parted ? [`the moved world and its twin parted ${parted}`] : heldParts(played)
+  appendAll(parts, unreadPart(played.moving, 'on its edges'))
   const left = mostOver(played.moving, (read) => read.over)
   if (left?.ages)
     parts.push(
@@ -88,14 +101,21 @@ function twinParts(played: Twin) {
 }
 
 /** A play of presence: what a play drawn to its end fails on (`heldParts`), the references that
- *  never held, the worst instant of the motion for the pixels left and for the room, the images
- *  after the stop, and the image farthest from a world that always stood at the rest once its
- *  passes forgot the motion. */
+ *  never held, what it read none of — the pixels left at an instant, the wake after the stop —,
+ *  the worst instant of the motion for the pixels left and for the room, the images after the
+ *  stop, and the image farthest from a world that always stood at the rest once its passes forgot
+ *  the motion. */
 function presenceParts(played: Presence) {
-  const { unheld, apart, restLevels: levels, forget } = played
+  const { unheld, apart, restLevels: levels, forget, wakePixels, wakeRead } = played
   const always = `past ${levels} levels from a world that always stood there`
   const parts = heldParts(played)
   if (unheld.length) parts.push(`the world that always stood there never held ${unheld.join(', ')}`)
+  const rough = 'where the world that always stood there is not smooth'
+  appendAll(parts, unreadPart(played.moving, `on its edges or ${rough}`))
+  if (wakePixels > 0 && wakeRead === 0)
+    parts.push(
+      `after the stop, none of the ${wakePixels} pixels of its wake read, every one ${rough}`,
+    )
   const left = mostOver(played.moving, (read) => read.over)
   if (left?.ages)
     parts.push(
