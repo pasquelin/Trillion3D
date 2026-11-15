@@ -37,6 +37,7 @@ import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { VoxelGrids } from './voxelGridShadows.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { viewGpu } from '../../frame/backend/state/view.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -263,7 +264,7 @@ export function dropIdleScene(rt: WebgpuPagesRuntime) {
 }
 
 /** A view's volumes released with the view, retired with the frame that may still name them: the state it held and the maps its lights published (the scene's part stays for the other views; with the last, its GPU part goes, retired, and the rest stays `IDLE_KEEP_IMAGES` images).
- *  `replaced`: the view's device was replaced, so nothing can still be in flight on it and everything goes at once. */
+ *  `replaced`: the view's device was replaced, so nothing can still be in flight on it and everything goes at once. Whether it held any. */
 export function releaseViewVolumes(gpu: { viewKey?: object }, replaced = false) {
   const key = viewKey(gpu)
   const found = states.get(key)
@@ -281,6 +282,26 @@ export function releaseViewVolumes(gpu: { viewKey?: object }, replaced = false) 
   }
   publishHeterogeneousCamera(gpu, undefined)
   publishHeterogeneousShadowBuffer(gpu, undefined)
+  return !!found
+}
+
+/** The volumes module stopped (`passSlot.release`, `./volumesCode.ts`): every view's volumes of the
+ *  session `rt` released as a view's release does — the main view's and each drawn beside it
+ *  (`viewGpu`) —, retired with the image that may still name them; then the scene's part dropped at
+ *  once, its programs with it, and the session's read of the sparse volumes file let go
+ *  (`SparseVolumesReader.forget`): a start reads and compiles all again, as if made then. Whether it
+ *  held any. */
+export function releaseSessionVolumes(rt: WebgpuPagesRuntime) {
+  let held = releaseViewVolumes(viewGpu(rt, rt.views.main))
+  for (const view of rt.views.persistent) held = releaseViewVolumes(viewGpu(rt, view)) || held
+  const scene = scenes.get(rt)
+  if (scene) {
+    scene.closed = true
+    scenes.delete(rt)
+    held = true
+  }
+  rt.context.sparseVolumesFile?.forget()
+  return held
 }
 
 /** Lets go of the held resources whose role (their key) `drops` names: the buffers, the images and the cache textures a switched-off option left. */

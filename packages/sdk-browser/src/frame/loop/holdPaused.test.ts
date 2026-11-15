@@ -21,6 +21,11 @@ import { compileGraph } from '../../materials/graph/compile.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { families } from '../../session/host/families.ts'
+
+// The heterogeneous volumes' code, arrived as its family brings it: the hold asks it whether a
+// volume a view placed plays on (`slotDrawsAgain`), and none while it is absent.
+await families.volumes.load()
 
 /** What a graph that reads the real time reads (`timeReadOf`). */
 const REAL_TIME = timeReadOf({ time: false, realTime: true })

@@ -138,6 +138,14 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The heterogeneous volumes, behind the renderer's pass slots too: their code the `volumes`
+  // family; their doors the slots' row with the read side the renderer binds, the world's word on
+  // them (`world/`) and a session's reader of their file (`file/`).
+  {
+    name: 'volumes',
+    folders: ['packages/sdk-browser/src/modules/volumes/', 'packages/sdk-core/src/modules/volumes/'],
+    held: true,
+  },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there
   // (`build-compiler-wasm.ts`) and other repositories' scripts read it there. Its code is the
   // `browserCompiler` family and its two workers' entries; its doors hold the page's names, the

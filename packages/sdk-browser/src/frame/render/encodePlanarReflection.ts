@@ -21,7 +21,7 @@ import { releaseFirstPersonSelfShadow } from '../../lighting/shadows/firstPerson
 import { releaseRayTracedLocal } from '../../lighting/shadows/rayTraced/rayTracedLocal.ts'
 import { releaseObjectShadows } from '../../lighting/shadows/perObject/objectShadowFrame.ts'
 import { releaseFieldShadow } from '../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
-import { releaseViewVolumes } from '../../modules/volumes/liveShadingState.ts'
+import { releaseSlotViews } from '../slots/run.ts'
 import {
   createPlanarGpu,
   destroyPlanarGpu,
@@ -225,8 +225,8 @@ function heldFor(
  *  still pending beside it, are of the residency before the park: it draws from a readback asked
  *  after the park, never from those. A view that stops drawing runs no image to trim its shadow
  *  state: it lets go of the traced lights', the denoiser's, the self shadow's, the field cascade's
- *  and the heterogeneous volumes' memory (and its place among the scene's holders) when it
- *  parks. */
+ *  and what the pass slots' code holds for it — the heterogeneous volumes' memory and its place
+ *  among the scene's holders (`releaseSlotViews`) — when it parks. */
 function park(view: WebgpuView, parked: boolean) {
   if (view.parked && !parked) {
     if (view.cut) view.cut.adopted = undefined
@@ -237,7 +237,7 @@ function park(view: WebgpuView, parked: boolean) {
     releaseRayTracedLocal(view.gpu)
     releaseFieldShadow(view.gpu)
     releaseObjectShadows(view.gpu)
-    releaseViewVolumes(view.gpu)
+    releaseSlotViews(view.gpu)
     releaseFirstPersonSelfShadow(view.gpu)
     releaseShadowDenoise(view.gpu)
   }

@@ -188,6 +188,13 @@ export function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) 
   return false
 }
 
+/** A view parked or let go: what each arrived code holds for the view of `gpu` given back
+ *  (`PassSlotCode.releaseView`); a row whose code is absent, or that keeps nothing by view, does
+ *  nothing. */
+export function releaseSlotViews(gpu: { viewKey?: object }) {
+  for (const slot of PASS_SLOTS) slotCode(slot)?.releaseView?.(gpu)
+}
+
 /** The metric `key` of the row that publishes it: its code's reading where the code holds one;
  *  else, once an image of the view passed the row's point, the row's reading for a view that draws
  *  none (`PassSlot.idleMetric`), and `null` before — one rule whether the code arrived, in this

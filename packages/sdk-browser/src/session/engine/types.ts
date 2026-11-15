@@ -426,7 +426,8 @@ export interface EngineContext extends SettingOptions {
    *  carries none; called only while the strands are on (`hairStrands`). */
   hairStrandsFile?: HairStrandsReader
   /** The reader of the cache's sparse volumes (`sparseVolumes.bin`), none for a cache whose scene cites
-   *  none; called only while a heterogeneous volume is declared. */
+   *  none; called only while a heterogeneous volume its module draws is declared, its read let go
+   *  when the module stops (`forget`). */
   sparseVolumesFile?: SparseVolumesReader
   /** The reader of the cache's light profiles (`light-profile-*.bin`), called for each profile a light names that is not yet held
    *  (`../../lighting/lightProfile/frame.ts`); none where the session has no cache to read them from. */

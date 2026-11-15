@@ -35,7 +35,12 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   `occlusion` point stands after the reflections, before the lighting (`render/preLight.ts`);
   `litImage` once the lighting is set up, before the lit image is drawn — a row may stand in for
   it (`slotsReplaceLighting`: the lighting is then not drawn) —, and `overLitImage` over the lit
-  surfaces and their decals' emission, before the sky lit by rays (`render/surfaceLighting.ts`).
+  surfaces and their decals' emission, before the sky lit by rays (`render/surfaceLighting.ts`);
+  `preLight` at the head of the pre-light step, after the direct lights and the transparents' front
+  pass (`prepareLighting`); `underTransparents` over the lit image, the sky and the fog on it, before
+  the transparents (`drawOverLit`), and `overTransparents` once they are on it. A row's code chooses
+  at each of its points whether it draws there (the volumes' composition, under the transparents or
+  over them).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
   row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes). What is
   known ahead is made ahead, what is not is swapped in, never waited for with a frozen image:
@@ -62,7 +67,8 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
 - Shader text another owner's program reads, bind entries and stand-ins stay with that owner, never
   with the row, so no program changes, or waits, for a code being absent. A row's per-view state is
   kept by its code under the view's key (`viewState`, counted by `viewStateBytes`) and released with
-  the view.
+  the view; a view parked or let go gives back what each arrived code holds for it
+  (`releaseSlotViews`, `PassSlotCode.releaseView`), a row that keeps nothing by view doing nothing.
 - A row's term of a quiet view drawn again (`PassSlot.term`) is its code's answer
   (`slotDrawsAgain`, read by `drawsEveryImage`), none while its code is absent; the classes a census
   let go are pruned from what each arrived code keeps on the device (`pruneSlots`).
@@ -75,7 +81,8 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
 The renderer's chunk never holds a row's code: `check:bundle-size` refuses one of its sources there
 (`scripts/build/not-in-renderer.ts`) but the row's door. The rows: the ambient occlusion
 ([Ambient occlusion](ambient-occlusion.md)), the path tracer
-([Path tracer](../sdk/path-tracer-and-its-denoiser.md)).
+([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the heterogeneous volumes
+([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)).
 
 ## An image that fills, cut at its fills
 

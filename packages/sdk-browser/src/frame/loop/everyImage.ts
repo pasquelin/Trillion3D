@@ -8,7 +8,6 @@ import { lightFunctionsWaiting } from '../../lighting/lightFunction/frame.ts'
 import { sunFogWaiting } from '../../lighting/fog/sunFunction/frame.ts'
 import { lightProfilesWaiting } from '../../lighting/lightProfile/frame.ts'
 import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFrame.ts'
-import { heterogeneousVolumesPlaying } from '../../modules/volumes/liveShadingState.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
 import { slotDrawsAgain } from '../slots/run.ts'
@@ -38,7 +37,7 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * (its row of the pass slots, `slotDrawsAgain`); a hair debug view (`hairDebugShown`); a surface — opaque or
  * translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
  * or the world's while it is not paused); a heterogeneous volume that plays on while the world's time
- * moves (`heterogeneousVolumesPlaying`); a sky light whose cubemap is still
+ * moves (`heterogeneousVolumesPlaying`, its row of the pass slots); a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
  * (`skyCaptureOwed`); an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that
  * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
@@ -66,7 +65,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   graphsAnimated: graphsMoving,
   blendGraphsAnimated: (rt) => clockMoves(rt, rt.vis.blendPipelines?.graphClocks ?? 0),
   fogVolumeAnimated: (rt) => clockMoves(rt, rt.gpu.fogVolume?.gpu?.animated ?? 0),
-  heterogeneousVolumesPlaying,
+  heterogeneousVolumesPlaying: (rt) => slotDrawsAgain(rt, 'heterogeneousVolumesPlaying'),
   decals: decalsWaiting,
   clouds: cloudsMoved,
   skyCubemaps: skyCubemapsPending,

@@ -43,8 +43,6 @@ import { encodePreLight } from './preLight.ts'
 import { encodePoint, slotsReplaceLighting } from '../slots/run.ts'
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { encodeTranslucencyVolume } from '../../lighting/translucency/frame.ts'
-import { readHeterogeneousVolumeSetting } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
-import { encodeHeterogeneousVolumes } from '../../modules/volumes/liveShadingFrame.ts'
 import { encodeHairStrands } from '../../hair/frame.ts'
 import { encodeHairLighting } from '../../hair/lighting.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
@@ -279,7 +277,6 @@ function drawOverLit(
   clear: ReturnType<typeof clearValueOf>,
   air: boolean,
   blendKey: ReturnType<typeof bindBlend> | undefined,
-  volumes?: () => void,
 ) {
   // The backdrop and the sky surfaces over it, over the lit surfaces and ahead of everything that is laid over the image, on the groups over the lights the lit pass
   // resolved (`lightSurfaces` made its resources after the first binding): they read nothing the sky, the fog and the volumes make.
@@ -292,7 +289,9 @@ function drawOverLit(
   encodeSeeThroughBackground(rt, encoder, clear)
   const responsive = clearResponsive(rt, device, encoder)
   const filter = beginDisplayFilter(rt, device)
-  volumes?.()
+  // The passes of the `underTransparents` point (`../slots/table.ts`): the heterogeneous volumes
+  // composited with the translucency before the transparents, which are then drawn over them.
+  encodePoint(rt, 'underTransparents', device, encoder, cam)
   // Bound again with the lit pass's resources (`lightSurfaces`, resolved after the shadows' projection and every
   // pass that makes one); nothing between makes another, so they are held, not resolved again.
   encodeBlend(
@@ -469,8 +468,8 @@ function encodeVolumeAndScattering(
 
 /** What the lights of the image are prepared with, before the surfaces are lit: the tone table and
  *  the hair, the transparents selected and ordered, the lights' power and their direct lights, the
- *  local fog volumes, the transparents bound and their front pass drawn, the heterogeneous volumes'
- *  shadows and the passes before the lighting. Returns the air the direct lights leave, their tiles
+ *  local fog volumes, the transparents bound and their front pass drawn, the passes of the
+ *  `preLight` point — the heterogeneous volumes' shadows — and the passes before the lighting. Returns the air the direct lights leave, their tiles
  *  and the transparents' key. */
 function prepareLighting(
   rt: WebgpuPagesRuntime,
@@ -501,15 +500,17 @@ function prepareLighting(
   // surface the trace reads.
   const blendKey = blendRuns ? bindBlend(rt, device) : undefined
   if (blendKey) encodeFrontPass(rt, device, encoder)
-  // The shadows the heterogeneous volumes cast, built before any light is applied.
-  encodeHeterogeneousVolumes(rt, device, encoder, cam, 'shadows')
+  // The passes of the `preLight` point (`../slots/table.ts`), before any light is applied: the
+  // shadows the heterogeneous volumes cast.
+  encodePoint(rt, 'preLight', device, encoder, cam)
   encodePreLight(rt, device, encoder, cam, direct, overrides)
   return { air, direct, blendKey }
 }
 
-/** The transparents drawn over the lit image (`drawOverLit`, `over` what it reads besides) and the
- *  heterogeneous volumes in the order their composition says: what `drawOverLit` returns. */
-function drawVolumesAndOverLit(
+/** The transparents drawn over the lit image (`drawOverLit`, `over` what it reads besides), then
+ *  the passes of the `overTransparents` point (`../slots/table.ts`) over them — the heterogeneous
+ *  volumes in their default composition, after the translucency: what `drawOverLit` returns. */
+function drawOverLitAndAbove(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -521,25 +522,9 @@ function drawVolumesAndOverLit(
     blendKey: ReturnType<typeof bindBlend> | undefined
   },
 ) {
-  // Composited with the translucency (`Translucency` on), the volumes go before the transparents, which are then drawn over them, or after
-  // them as `Composition` says; else after (`GetHeterogeneousVolumesComposition`, `HeterogeneousVolumes.cpp:403`).
-  const volumesFirst =
-    !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesTranslucency') &&
-    readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesComposition') === 0
   const { overrides, clear, air, blendKey } = over
-  const drawn = drawOverLit(
-    rt,
-    device,
-    encoder,
-    cam,
-    overrides,
-    clear,
-    air,
-    blendKey,
-    volumesFirst ? () => encodeHeterogeneousVolumes(rt, device, encoder, cam) : undefined,
-  )
-  // The heterogeneous volumes, over the lit image once the sky, the fog and the transparents are on it (the default composition: after the translucency).
-  if (!volumesFirst) encodeHeterogeneousVolumes(rt, device, encoder, cam)
+  const drawn = drawOverLit(rt, device, encoder, cam, overrides, clear, air, blendKey)
+  encodePoint(rt, 'overTransparents', device, encoder, cam)
   return drawn
 }
 
@@ -588,7 +573,7 @@ export function encodeSurfaceLighting(
   encodeHairLighting(rt, device, encoder, cam)
   encodeVolumeAndScattering(rt, device, encoder, cam)
   const over = { overrides, clear, air, blendKey }
-  const { responsive, filter } = drawVolumesAndOverLit(rt, device, encoder, cam, over)
+  const { responsive, filter } = drawOverLitAndAbove(rt, device, encoder, cam, over)
   // The translucency volume's spheres, over the lit image once the transparents, the volumes and the clouds are on it, just before the resolve (`translucencyVolumeVisualize`).
   encodeTranslucencyVolumeSpheres(rt, device, encoder, cam)
   // The light shapes are laid over the lit image once the scene is on it, and the shading furnace test replaces it after them.
