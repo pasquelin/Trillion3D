@@ -2,7 +2,7 @@
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
 page used before it was one, on by default (the terrain, the particles, the audio, the
-animation, the effects) —, and free while off.
+animation, the effects, the benchmark) —, and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -42,7 +42,7 @@ serving the engine leaves a file out when every module listed for it is off in E
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
 with it. A module off by default (the sky, the stats, the physics) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
-terrain, the particles, the audio, the animation, the effects) is off only where a word switches it off, world by world: an
+terrain, the particles, the audio, the animation, the effects, the benchmark) is off only where a word switches it off, world by world: an
 editor's export of a project that switched it off, a page that writes
 `world.modules.set('terrain', false)` for each world it makes — a site that says nothing of it
 keeps its files. The audio's family is fetched by `loader.sound` too, which names no world: a page
@@ -56,10 +56,11 @@ share alone lists both, and stays while either may run.
 
 ```js
 // trillion3d.module.js.modules.json (chunk hashes shortened)
-{ "cloudNoise.bin": ["sky"], "cloudPattern.bin": ["sky"], "joltPhysics.wasm": ["physics"],
-  "joltPhysicsThreads.wasm": ["physics"], "physicsWorker.js": ["physics"],
-  "trillion3d-audioCode-X.js": ["audio"], "trillion3d-effectCode-X.js": ["effects"],
-  "trillion3d-grassCode-X.js": ["terrain"], "trillion3d-panel-X.js": ["stats"],
+{ "benchmarkWorker.js": ["benchmark"], "cloudNoise.bin": ["sky"], "cloudPattern.bin": ["sky"],
+  "joltPhysics.wasm": ["physics"], "joltPhysicsThreads.wasm": ["physics"],
+  "physicsWorker.js": ["physics"], "trillion3d-audioCode-X.js": ["audio"],
+  "trillion3d-effectCode-X.js": ["effects"], "trillion3d-grassCode-X.js": ["terrain"],
+  "trillion3d-hardwareBenchmark-X.js": ["benchmark"], "trillion3d-panel-X.js": ["stats"],
   "trillion3d-particleCode-X.js": ["particles"], "trillion3d-session-X.js": ["physics"],
   "trillion3d-terrainCode-X.js": ["terrain"] }
 ```
@@ -67,11 +68,13 @@ share alone lists both, and stays while either may run.
 A page that turns on a module whose files were left out gets what an absent file gives: its code
 family is asked twice, then refused with `FAMILY_LOAD_FAILED` (`T3D-E090`, naming the family) on
 `world.diagnostic.error`, and the next ask tries again. What asked for it gets what a family that
-does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`, `loader.sound`)
-rejects with that refusal; a sound plays nothing; the frames that wait for it (an emitter added to a world, a pass of the effect chain that can draw) stay held; a module that cannot
+does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`, `loader.sound`,
+`world.quality.benchmark()`) rejects with that refusal; `'auto'` with nothing kept for the
+adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an emitter added to a world, a pass of the effect chain that can draw) stay held; a module that cannot
 start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
 reads false, the stats' `ready` rejects. A worker or a resource left out fails as a file that does
-not answer does: the physics' worker or its WebAssembly fails the session's start; a cloud table
+not answer does: the physics' worker or its WebAssembly fails the session's start; the
+benchmark's worker leaves the processor index out of what a run finds (`cpuIndex` `null`); a cloud table
 left out leaves the clouds undrawn, told by the `cloud-material-failed` diagnostic. An editor
 reads the same split for its own build from `scripts/build/module-files.ts`
 ([engine/modules.md](../engine/modules.md), "Files"), and hides a setting whose family acts
@@ -87,3 +90,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `audio` | The sounds `object.sound` places, the audio volumes, the world's listener and their mix on the page's one audio context ([Sound](sound.md)). Off, the world plays nothing, as a headless world: nothing is fetched, no context is made and nothing runs at its frames; its sounds, volumes and `world.listener`'s fields stay as written, and a sound asked to play holds its start (`playing` reads true). No call is refused. Switched off, each sound playing is kept as a start where it stands (`playing` stays true), every voice stops and the world lets go of its sound, the page's context closed once no world's sound holds it; back on, the scene's sounds are heard as if each entered the world then: what played goes on from where it stood, one asked to play meanwhile starts where it was asked, what had ended stays ended. | none | on |
 | `animation` | What a world's step advances of the animation: the mixers' clips, with the graphs and montages they play, and, a part of its own, the playing sequences ([Animation graph](animation-graph.md), [Sequencer](sequencer.md)). Off, the step advances no mixer and moves no sequence, each holding its pose, and no frame waits for the graph's code; switched back on, each goes on from where it stood — no time it did not live is caught up. No call is refused: the clips, mixers and their calls are made at once, and `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine` name no world, so they fetch their family whatever a world says; a mixer's call that asks the graph's code while every world has it off fetches it when one switches it back on. A ragdoll's get-up in a world whose animation is off rises as one with no get-up clip. The deformation's animation banks advance whatever it says. The part `cinematics` off holds the sequences alone. | `cinematics` | on |
 | `effects` | The passes of the world's effect chain, `world.effects`: the bloom, the depth of field, the motion blur and the outline, each kind a part ([Effect chain](canvas-camera-and-teardown/effect-chain-bloom-and-film-effects.md)). Off, or a part off, a pass of those kinds is a declaration: `effect.*`, `world.effects.add` and a pass's fields are taken and kept in the chain in their place, nothing is drawn, made or fetched, and what the GPU held of them is given back; back on, the chain draws as declared. Its code is fetched only when a pass can draw — its kind on, not idle, its quality not `off`. An editor that keeps its selection outline under a project's "off" writes `world.modules.editor.set('effects', { bloom: false, depthOfField: false, motionBlur: false })`. The post-process materials the chain holds are no part of it. The motion blur's, the depth of field's and the bloom's settings families are its own (`WORLD_SETTINGS_SCHEMA[name].module`). | `bloom`, `depthOfField`, `motionBlur`, `outline` | on |
+| `benchmark` | The engine's own measure of the machine — processor tests in a worker, graphics tests on the world's device —, whose result gives each quality group its level under the preset `'auto'` and is kept for the adapter in the page's storage ([Quality](lights/sky-module.md)). On, a world under `'auto'` with nothing kept runs it once, before its first image. Off, the machine is never measured: nothing is fetched, no worker starts, the device is given no work; `'auto'` reads the result kept for the adapter, else draws every group at `max`, and `world.quality.benchmark()` is refused (`MODULE_OFF`). Switched off, a run under way ends, refused, its worker terminated, keeping nothing; back on, nothing runs until a run is asked. | none | on |
