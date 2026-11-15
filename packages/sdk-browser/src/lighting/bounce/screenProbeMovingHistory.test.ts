@@ -45,8 +45,6 @@ function filtered(
       },
       // The setting's history of every probe, read the same.
       spHistoryRadiance: () => kept,
-      // The light that moved is the record's (`screenProbeMovedLight.test.ts`).
-      spMovedAdd: () => {},
       spTargetDither: () => 0.5,
       textureLoad: () => [1, 1, 1, code],
       textureStore: (texture: object, _at: number[], value: number[]) =>
