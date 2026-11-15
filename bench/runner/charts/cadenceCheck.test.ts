@@ -77,13 +77,17 @@ test('a report is read path by path, its failing passes named, another schema re
     ],
   }
   const failed = checkCadence(report)
-  assert.deepEqual(failed.map(({ path, pass: at }) => [path, at]), [['loaded', 2]])
+  assert.deepEqual(
+    failed.map(({ path, pass: at }) => [path, at]),
+    [['loaded', 2]],
+  )
   assert.throws(() => checkCadence({ ...report, schema: 'trillion3d-site-play/1' }), /schema 2/)
 })
 
 test('the loads it is played at are loads the chart’s dials take', () => {
   for (const dial of ['gpuLoad', 'cpuLoad'] as const) {
     const [least = NaN, most = NaN] = cadence.controls![dial] as readonly number[]
-    for (const load of CADENCE_LOADS[dial]) assert.ok(load >= least && load <= most, `${dial} ${load}`)
+    for (const load of CADENCE_LOADS[dial])
+      assert.ok(load >= least && load <= most, `${dial} ${load}`)
   }
 })

@@ -26,9 +26,10 @@ type Plan = readonly { cadence: number; speeds: readonly Speed[] }[]
 
 /** The instants `motion` is read at, seconds: its shares (`SHARES`) on whole twelfths of a second,
  *  inside the motion, each once. */
-const instantsOf = ({ seconds }: ChartMotion) => [
-  ...new Set(SHARES.map((share) => Math.round(share * seconds * 12) / 12)),
-].filter((t) => t > 0 && t < seconds)
+const instantsOf = ({ seconds }: ChartMotion) =>
+  [...new Set(SHARES.map((share) => Math.round(share * seconds * 12) / 12))].filter(
+    (t) => t > 0 && t < seconds,
+  )
 
 /** Whether the instant `t` is an image at `cadence` with the images of every band behind it. */
 const readAt = (t: number, cadence: number) =>
