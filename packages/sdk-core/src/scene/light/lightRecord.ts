@@ -109,8 +109,9 @@ const SHAPE: { [K in keyof Required<SceneLight>]: undefined } = {
   iesBrightness: undefined,
 }
 
-/** The fields of the shape, in its order. */
-const FIELDS = Object.keys(SHAPE) as (keyof SceneLight)[]
+/** The fields of the shape, in its order: read by a call marked pure, which a bundle that never
+ *  keeps a light drops with the shape. */
+const FIELDS = /* @__PURE__ */ Object.keys(SHAPE) as (keyof SceneLight)[]
 
 /** `light` as the store keeps it (see above): a record of its own in the one shape, each field the
  *  light's. Made where a light is added or changed, never on the frame path. */
