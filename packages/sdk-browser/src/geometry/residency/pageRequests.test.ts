@@ -9,6 +9,7 @@ import { createWebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createPageRequests } from './pageRequests.ts'
 import { createUnitParents } from './queueHold.ts'
+import { createCoverKeys } from './coverKeys.ts'
 import {
   referenceRequests,
   requestFrames,
@@ -235,7 +236,7 @@ test('a streaming page a source numbers after the table holds its arrays is requ
   const placement = { baseOfRoot: new Int32Array(0), packedCount: 0 }
   const requests = createPageRequests({
     ...{ packedPages: packed, keyOf: tracking.keyOf, units: tracking.units },
-    ...{ parents: () => [], covers: () => false, coverHolders: { holders: new Uint8Array(8) } },
+    ...{ parents: () => [], covers: () => false, coverHolders: createCoverKeys(8) },
     filed: () => tracking.filed,
     ...{ followCover() {}, roots: [], placement, rankOf: () => -1 },
     closure: createGroupClosure([], placement, packed),
@@ -274,8 +275,7 @@ test('a page a source files into a requested streaming page brings what it depen
   const requests = createPageRequests({
     ...{ packedPages: packed, keyOf: tracking.keyOf, units: tracking.units },
     parents: createUnitParents((page) => (page === b ? [c] : []), tracking),
-    ...{ covers: () => false, coverHolders: { holders: new Uint8Array(8) } },
-    filed: () => tracking.filed,
+    ...{ covers: () => false, coverHolders: createCoverKeys(8), filed: () => tracking.filed },
     ...{ followCover() {}, roots: [], placement, rankOf: () => -1 },
     closure: createGroupClosure([], placement, packed),
   })

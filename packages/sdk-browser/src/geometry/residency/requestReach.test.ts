@@ -23,6 +23,7 @@ import { drawSourceOf } from '../selection/drawSource.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 import { createUnitParents } from './queueHold.ts'
+import { createCoverKeys } from './coverKeys.ts'
 import { createPageRequests } from './pageRequests.ts'
 import { referenceRequests } from './pageRequests.fixture.ts'
 
@@ -53,15 +54,15 @@ function placed(root: ClusterRoot<PageRec>, covered: (rec: PageRec) => boolean) 
   const tracking = createWebgpuPageTracking(records)
   const firstRank = new Map(records.map((rec, at) => [rec, at]))
   const rankOf = (rec: PageRec) => firstRank.get(rec) ?? -1
-  const cover = new Uint8Array(tracking.keyCount)
-  for (const rec of records) if (covered(rec)) cover[tracking.keyOf(rec)] = 1
+  const cover = createCoverKeys(tracking.keyCount)
+  for (const rec of records) if (covered(rec)) cover.holders[tracking.keyOf(rec)] = 1
   const read = { keys: 0, all: 0 }
   const counted =
     <A extends unknown[], R>(f: (...args: A) => R) =>
     (...args: A) => (read.all++, f(...args))
   const { units } = tracking
   const options = () => ({
-    ...{ packedPages: records, coverHolders: { holders: cover }, rankOf: counted(rankOf), roots },
+    ...{ packedPages: records, coverHolders: cover, rankOf: counted(rankOf), roots },
     units: Object.assign(Object.create(units) as typeof units, {
       of: counted(units.of.bind(units)),
       keys: counted(units.keys.bind(units)),
@@ -69,7 +70,7 @@ function placed(root: ClusterRoot<PageRec>, covered: (rec: PageRec) => boolean) 
     }),
     keyOf: counted((rec: PageRec) => (read.keys++, tracking.keyOf(rec))),
     parents: counted(createUnitParents(createPageParents(roots, placement, rankOf), tracking)),
-    ...{ covers: counted((key: number) => cover[key] > 0), filed: () => tracking.filed },
+    ...{ covers: counted((key: number) => cover.holders[key] > 0), filed: () => tracking.filed },
     ...{ followCover() {}, placement, closure: createGroupClosure(roots, placement, records) },
   })
   return { root, records, tracking, options, read }
