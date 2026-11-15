@@ -12,6 +12,8 @@ import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce
 import { FILM } from '../../../packages/sdk-browser/src/lighting/filmCurveConstants.ts'
 import { linearToSrgb } from '../../../packages/math/src/color/color.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { length2 } from '../../../packages/math/src/vector/vector.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** The display's levels over its range: a capture's channel is a byte. */
 const LEVELS = 255
@@ -105,17 +107,17 @@ const STEP_LEVELS = levelsHeld(1 / DISPLAY_STEPS)
 
 /**
  * The side of the block a reading reads round each pixel (b), odd: the mean of n pixels each moved
- * by terms of its own — zero-mean, drawn pixel by pixel: the store's rounding by its pixel's draw
- * (`frameRandom`), the dither by its pixel's hash —, each at most `own[k]` levels, has a standard
- * deviation of at most √(Σ own²)/√n; a block is read where half its pixels are, n ≥ side²/2; so a
- * side of √2 · SIGMAS · √(Σ own²) / `levels` holds that deviation to 1/SIGMAS of the levels its mean
- * is read to. None where nothing is own to the pixels: each pixel is then held to the residue
- * itself, which no mean of them passes.
+ * by two terms of its own — zero-mean, drawn pixel by pixel: the store's rounding by its pixel's
+ * draw (`frameRandom`), at most `store` levels, the dither by its pixel's hash, at most `dither` —
+ * has a standard deviation of at most √(store² + dither²)/√n; a block is read where half its pixels
+ * are, n ≥ side²/2; so a side of √2 · SIGMAS · √(store² + dither²) / `levels` holds that deviation
+ * to 1/SIGMAS of the levels its mean is read to. None where nothing is own to the pixels: each
+ * pixel is then held to the residue itself, which no mean of them passes.
  */
-export function blockSide(own: readonly number[], levels: number) {
-  const spread = Math.hypot(...own)
+export function blockSide(store: number, dither: number, levels: number) {
+  const spread = length2(store, dither)
   if (spread === 0) return 0
-  return 2 * Math.ceil(((Math.SQRT2 * SIGMAS * spread) / levels - 1) / 2) + 1
+  return 2 * ceilDiv((Math.SQRT2 * SIGMAS * spread) / levels - 1, 2) + 1
 }
 
 /** How a reading holds a moved world's image against what it reads it against (`toleranceOf`). */
@@ -159,7 +161,7 @@ export function toleranceOf(
     dither,
     bits,
     pixel,
-    block: { levels, side: blockSide([coarsest, dither], levels) },
+    block: { levels, side: blockSide(coarsest, dither, levels) },
   }
 }
 
