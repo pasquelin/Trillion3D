@@ -109,9 +109,10 @@ function failuresOf(read: GhostReading) {
   return failures
 }
 
-/** Where a proof of chart `id` in `regime` writes its pictures, when it writes any. */
-const picturesOf = (id: string, regime: Regime) =>
-  join(REPOSITORY_ROOT, '.mesure', 'out', 'ghost', id, regime.name)
+/** Where a proof of chart `id` in a regime, by its `name`, writes its pictures, when it writes
+ *  any. */
+const picturesOf = (id: string, { name }: Pick<Regime, 'name'>) =>
+  join(REPOSITORY_ROOT, '.mesure', 'out', 'ghost', id, name)
 
 /** The worst image, its twin's and their difference as PNGs (`picturesOf`). */
 function writeWorst(read: GhostReading) {
