@@ -1,29 +1,14 @@
+import { VSM_UNIT_PER_CM, VSM_CM_PER_UNIT } from '../vsm/constants.ts'
 import {
-  VSM_UNIT_PER_CM,
-  VSM_CM_PER_UNIT,
-  VSM_LEVEL0_TEXELS,
-  VSM_PAGE_TEXELS,
-} from '../vsm/constants.ts'
-import {
-  CascadeSphere,
   DEFAULT_SUN_CASCADES,
-  cascadeCount,
-  cascadeSphereAt,
-  createCascadeRange,
   type SunCascadeSettings,
   type ViewCascadeSettings,
   type Written,
 } from './cascadeSplits.ts'
-import { localMip, sunLevelIndexOf } from './denseLevels.ts'
-import { localTileSide, tileSide, type AtlasMap, type DrawBias } from './atlas/atlasPlan.ts'
-import { DEFAULT_SHADOW_BIAS } from '../../../../../sdk-core/src/scene/light/fields.ts'
-import {
-  NO_USER_BIAS,
-  cascadeDrawBias,
-  spotDrawBias,
-  type DrawBiasSettings,
-  type UserBias,
-} from './atlas/drawBias.ts'
+import { localMip } from './denseLevels.ts'
+import { localTileSide, type AtlasMap, type DrawBias } from './atlas/atlasPlan.ts'
+import { spotDrawBias, type DrawBiasSettings, type UserBias } from './atlas/drawBias.ts'
+import { heldSunCascades } from './denseCascades.ts'
 
 /**
  * THE PAGES A CLASSIC SHADOW MAP DRAWS (`shadowVirtualEnable` off), as the entries the dense marking asks for (`vsmMarkDense`, `markingPass.ts`): a map of fixed resolution
@@ -122,132 +107,8 @@ function entryWords(words: Uint32Array, count: number, kind: number, mapId: numb
   return at
 }
 
-/** The sphere, the range and the bias a cascade is worked out with (`cascadeSphereAt`, `cascadeDrawBias`). */
-const sphere = new CascadeSphere()
-const range = createCascadeRange()
-const drawn = { constant: 0, slope: 0, maxSlope: 0 }
-
-/**
- * A sun's cascades as last worked out (`workSunCascades`), `count` of them, each its sphere's depth and radius (centimetres), its tile's side and its tile's bias, with
- * what they were worked from (`asked`, `SUN_ASKED` words, `sunAsked`): the same settings, view, field, levels, resolution and biases give the same cascades, read here again
- * — the camera's place and axis enter none of them.
- */
-interface SunCascades {
-  readonly asked: Float64Array
-  count: number
-  depth: Float64Array
-  radius: Float64Array
-  side: Int32Array
-  constant: Float64Array
-  slope: Float64Array
-  maxSlope: Float64Array
-}
-const heldCascades = new WeakMap<DenseSun, SunCascades>()
-const SUN_ASKED = 19
-/** What a sun's cascades are asked, worked before it is compared with what they were worked from. */
-const sunAsking = new Float64Array(SUN_ASKED)
-
-/** The held cascades of `sun`, made at its first frame. */
-function heldCascadesOf(sun: DenseSun) {
-  let held = heldCascades.get(sun)
-  if (held) return held
-  held = {
-    asked: new Float64Array(SUN_ASKED).fill(NaN),
-    count: 0,
-    depth: new Float64Array(0),
-    radius: new Float64Array(0),
-    side: new Int32Array(0),
-    constant: new Float64Array(0),
-    slope: new Float64Array(0),
-    maxSlope: new Float64Array(0),
-  }
-  heldCascades.set(sun, held)
-  return held
-}
-
-/** Whether `held` was worked from what `sun`'s cascades are asked now, which it then holds. Every word is written into a scratch of doubles here, then compared in one loop:
- *  none is handed to a call, where a double the optimiser does not inline the call for is boxed. A light's own bias factor it names none of is the default it is drawn with. */
-function sunAsked(
-  held: SunCascades,
-  sun: DenseSun,
-  settings: SunCascadeSettings,
-  camera: DenseCamera,
-  view: ViewCascadeSettings,
-  biases: DrawBiasSettings,
-  maxCascadeResolution: number,
-) {
-  const now = sunAsking
-  now[0] = settings.cascades
-  now[1] = settings.exponent
-  now[2] = settings.transitionFraction
-  now[3] = settings.distance
-  now[4] = view.distanceScale
-  now[5] = view.maxCascades
-  now[6] = view.transitionScale
-  now[7] = view.near
-  now[8] = camera.tanX
-  now[9] = camera.tanY
-  now[10] = sun.firstLevel
-  now[11] = sun.levelCount
-  now[12] = maxCascadeResolution
-  now[13] = biases.shadowCsmDepthBias
-  now[14] = biases.shadowCsmSlopeScaleDepthBias
-  now[15] = biases.shadowCsmCaching ? 1 : 0
-  now[16] = biases.shadowMaxSlopeScaleDepthBias
-  // The light's own factors read off a record, never through `sun.user?.`, which would join a factor and nothing and box the factor.
-  const user = sun.user ?? NO_USER_BIAS
-  now[17] = user.bias ?? DEFAULT_SHADOW_BIAS
-  now[18] = user.slope ?? DEFAULT_SHADOW_BIAS
-  let same = true
-  const asked = held.asked
-  for (let i = 0; i < SUN_ASKED; i++)
-    if (asked[i] !== now[i]) {
-      asked[i] = now[i]!
-      same = false
-    }
-  return same
-}
-
-/** `held` worked out again for `sun`: each cascade's sphere, the tile that holds its square and a page more in the clipmap level its texels fit, and its draw bias. */
-function workSunCascades(
-  held: SunCascades,
-  sun: DenseSun,
-  settings: SunCascadeSettings,
-  camera: DenseCamera,
-  view: ViewCascadeSettings,
-  biases: DrawBiasSettings,
-  maxCascadeResolution: number,
-) {
-  const n = cascadeCount(settings, view)
-  if (held.depth.length < n) {
-    held.depth = new Float64Array(n)
-    held.radius = new Float64Array(n)
-    held.side = new Int32Array(n)
-    held.constant = new Float64Array(n)
-    held.slope = new Float64Array(n)
-    held.maxSlope = new Float64Array(n)
-  }
-  held.count = n
-  for (let k = 0; k < n; k++) {
-    cascadeSphereAt(settings, view, k, camera, sphere, range)
-    const level = sunLevelIndexOf(sphere, maxCascadeResolution, sun.firstLevel, sun.levelCount)
-    // A texel of the level spans 2^(absolute level + 2) centimetres over the map's texels; the tile holds the sphere's square and a page more for the page grid, at most the map.
-    const texelCm = 2 ** (sun.firstLevel + level + 2) / VSM_LEVEL0_TEXELS
-    held.depth[k] = sphere.depth
-    held.radius[k] = sphere.radius
-    held.side[k] = Math.min(
-      tileSide((2 * sphere.radius) / texelCm + VSM_PAGE_TEXELS),
-      VSM_LEVEL0_TEXELS,
-    )
-    cascadeDrawBias(sphere.radius * VSM_UNIT_PER_CM, biases, sun.user, maxCascadeResolution, drawn)
-    held.constant[k] = drawn.constant
-    held.slope[k] = drawn.slope
-    held.maxSlope[k] = drawn.maxSlope
-  }
-}
-
 /** The entries of a sun's cascades from rank `count`, and the count past them: each a sphere at its depth along the view's axis, in the cascade's own map, which has the
- *  geometry of the clipmap level its texels fit. The cascades are worked out again only once what they are worked from moves (`sunAsked`). */
+ *  geometry of the clipmap level its texels fit. The cascades are worked out again only once what they are worked from moves (`heldSunCascades`). */
 function putSunCascades(
   words: Uint32Array,
   floats: Float32Array,
@@ -260,9 +121,7 @@ function putSunCascades(
   maxCascadeResolution: number,
 ) {
   const settings = sun.settings ?? DEFAULT_SUN_CASCADES
-  const held = heldCascadesOf(sun)
-  if (!sunAsked(held, sun, settings, camera, view, biases, maxCascadeResolution))
-    workSunCascades(held, sun, settings, camera, view, biases, maxCascadeResolution)
+  const held = heldSunCascades(sun, settings, camera, view, biases, maxCascadeResolution)
   const forward = camera.forward
   for (let k = 0; k < held.count; k++) {
     const mapId = sun.firstId + sun.levelCount + k
