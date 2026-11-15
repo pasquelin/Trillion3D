@@ -51,8 +51,10 @@ import {
 } from './fieldShadowWgsl.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
-const TRACE_PASS: GPUComputePassDescriptor = { label: `${LABEL} trace` }
-const UPSAMPLE_PASS: GPUComputePassDescriptor = { label: `${LABEL} upsample` }
+const TRACE_LABEL = `${LABEL} trace`
+const UPSAMPLE_LABEL = `${LABEL} upsample`
+const TRACE_PASS: GPUComputePassDescriptor = { label: TRACE_LABEL }
+const UPSAMPLE_PASS: GPUComputePassDescriptor = { label: UPSAMPLE_LABEL }
 const LISTS_LABEL = `${LABEL} lists`
 
 /** What an image's run works with before the view holds it, written in place at each image (`cascadeRun`): the frame's suns that have the
@@ -132,24 +134,26 @@ export function stagesOf(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntim
   return kit.trace!.get() && kit.upsample!.get()
 }
 
-/** The trace's and the upsample's stages asked of the device (`stagesOf`). A function of its own: the closures that tell a refusal
- *  read `rt`, which would put it in a context `stagesOf` made at every image. */
+/** The trace's and the upsample's stages asked of the device (`stagesOf`). A function of its own: the closure that tells a refusal
+ *  reads `rt`, which would put it in a context `stagesOf` made at every image. */
 function askStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
+  const refused = (error: unknown) =>
+    rt.diag.engineDiagnostic('field-shadow-cascade', String(error), {})
   kit.trace ??= askedComputeStage(
     device,
     [kit.traceGroup, reflectionLayout(device), kit.lists],
     fieldShadowTraceProgram(),
     FIELD_SHADOW_TRACE_ENTRY,
-    `${LABEL} trace`,
-    (error) => rt.diag.engineDiagnostic('field-shadow-cascade', String(error), {}),
+    TRACE_LABEL,
+    refused,
   )
   kit.upsample ??= askedComputeStage(
     device,
     [kit.upsampleGroup, reflectionLayout(device)],
     fieldShadowUpsampleProgram(),
     FIELD_SHADOW_UPSAMPLE_ENTRY,
-    `${LABEL} upsample`,
-    (error) => rt.diag.engineDiagnostic('field-shadow-cascade', String(error), {}),
+    UPSAMPLE_LABEL,
+    refused,
   )
 }
 

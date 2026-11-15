@@ -62,15 +62,17 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The water's trace and upsample stages of the device, asked once, off the frame (`forwardFieldSun`). A function of its own: the
- *  closures that tell a refusal read `rt`, which would put it in a context `forwardFieldSun` made at every image. */
+ *  closure that tells a refusal reads `rt`, which would put it in a context `forwardFieldSun` made at every image. */
 function askWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
+  const refused = (error: unknown) =>
+    rt.diag.engineDiagnostic('field-shadow-water', String(error), {})
   kit.traceWater ??= askedComputeStage(
     device,
     [kit.traceWaterGroup, reflectionLayout(device), kit.lists],
     fieldShadowTraceProgram('water'),
     FIELD_SHADOW_TRACE_ENTRY,
     `${LABEL} trace water`,
-    (error) => rt.diag.engineDiagnostic('field-shadow-water', String(error), {}),
+    refused,
   )
   kit.upsampleWater ??= askedComputeStage(
     device,
@@ -78,7 +80,7 @@ function askWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime
     fieldShadowUpsampleProgram('water'),
     FIELD_SHADOW_UPSAMPLE_ENTRY,
     `${LABEL} upsample water`,
-    (error) => rt.diag.engineDiagnostic('field-shadow-water', String(error), {}),
+    refused,
   )
 }
 
