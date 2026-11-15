@@ -26,6 +26,31 @@ One WebGPU image is one command buffer, encoded in this order — but for an ima
 
 `src/frame/render/surfaceLighting.ts` encodes the stages from the light buffer on.
 
+**Pass slots** (`src/frame/slots/`). A drawing module whose code is a family of its own, fetched by
+the first image that wants it, has a row in one fixed table (`PASS_SLOTS`, `table.ts`), always
+loaded and light: its family, the points of the frame its passes stand at (`PassPoint`), and what
+the frame reads of it while its code is absent. The renderer reads the rows through `run.ts` alone:
+- `encodePoint(rt, point, …)`, one call at each point, where the module's passes were called before
+  they moved, runs the arrived code of the rows at that point in the table's order; the
+  `occlusion` point stands after the reflections, before the lighting (`render/preLight.ts`).
+- `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
+  row the image wants (`PassSlot.wanted`) and tracks the round on the compile ledger as one the
+  frames wait for: the frame is held showing the image before, prepare's end waits for it, a
+  refused round lets the frames go and the next entry asks a new one. A frame never draws an image
+  without the code it wants; `wanted` is a superset of what the code draws or writes, so an image
+  the code would leave unchanged is never held.
+- While a code is absent, the lit program's resource a row fills (`fillSlotResources`) is none and
+  its stand-in is bound, its history owes no settling (`slotsSettling`) and its metric is `null`
+  (`slotMetric`): what an image that drew none of it leaves.
+- Shader text another owner's program reads, bind entries and stand-ins stay with that owner, never
+  with the row, so no program changes, or waits, for a code being absent. A row's per-view state is
+  kept by its code under the view's key (`viewState`, counted by `viewStateBytes`) and released with
+  the view.
+
+The renderer's chunk never holds a row's code: `check:bundle-size` refuses one of its sources there
+(`scripts/build/not-in-renderer.ts`) but the row's door. The rows: the ambient occlusion
+([Ambient occlusion](ambient-occlusion.md)).
+
 ## An image that fills, cut at its fills
 
 An image mostly redoes a bounded share of the world's work. A fill does at once what images

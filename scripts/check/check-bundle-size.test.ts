@@ -141,6 +141,38 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
   }
 })
 
+test("the renderer's chunk and those it imports hold the ambient occlusion's row, never its code", () => {
+  const renderer = familyChunks[0],
+    occlusion = familyChunks[familyModules.indexOf('sdk-browser/src/lighting/ao/aoCode.js')]
+  const door = { 'sdk-browser/src/lighting/ao/engine.js': 300 },
+    code = { 'sdk-browser/src/lighting/ao/frame.js': 9000 }
+  const built = (sources: Record<string, Record<string, number>>) =>
+    bundle({ ...files, [BUNDLE_SOURCES]: JSON.stringify(sources) })
+  const own = built({ [renderer]: door, [occlusion]: code })
+  try {
+    const { fits, forbidden } = coreSize(own)
+    assert.ok(fits, "the code in its family's chunk, fetched by the first image that wants it")
+    assert.deepEqual(forbidden, [])
+  } finally {
+    rmSync(own, { recursive: true, force: true })
+  }
+  for (const sources of [
+    { [renderer]: { ...door, ...code } },
+    { [renderer]: door, 'trillion3d-chunk-A.js': code },
+  ]) {
+    const dist = built(sources)
+    try {
+      const { fits, forbidden } = coreSize(dist)
+      assert.equal(fits, false)
+      assert.deepEqual(forbidden, [
+        'CDN renderer holds the ambient occlusion (sdk-browser/src/lighting/ao/frame.js), which it must never hold',
+      ])
+    } finally {
+      rmSync(dist, { recursive: true, force: true })
+    }
+  }
+})
+
 test("a group's held sources exempt nothing from another group's", () => {
   const [shadow, cadence] = [
     'sdk-browser/src/lighting/shadows/vsm/layout.js',
