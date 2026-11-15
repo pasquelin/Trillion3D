@@ -153,3 +153,18 @@ export function engineWorld(
   const inImage = (mesh: Mesh) => seatInImage(seatOf(mesh))
   return { gpu, scene, runtime, said, seatOf, draws, inImage, seatInImage }
 }
+
+/** Settled once `ms` milliseconds passed. */
+export const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
+
+/** The device of `world` (`engineWorld`) answering its validation scopes `ms` after it is asked,
+ *  as a loaded browser's GPU process does: what waits on one — a cut's making, a merge's join —
+ *  outlasts the gap between two frames. */
+export function answeringLate({ gpu }: Pick<ReturnType<typeof engineWorld>, 'gpu'>, ms: number) {
+  const device = gpu.device as { popErrorScope: () => Promise<GPUError | null> }
+  const pop = device.popErrorScope.bind(device)
+  device.popErrorScope = () => {
+    const answer = pop()
+    return pause(ms).then(() => answer)
+  }
+}
