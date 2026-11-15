@@ -2,8 +2,8 @@
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
 page used before it was one, on by default (the terrain, the particles, the audio, the
-animation, the effects, the benchmark, the guides, the compiler, the volumes, the decals) —, and free
-while off.
+animation, the effects, the benchmark, the guides, the compiler, the volumes, the decals, the
+subsurface scattering) —, and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -44,7 +44,7 @@ serves and no module that is on requires it (`requires`), and the file's source 
 with it. A module off by default (the sky, the stats, the physics, the path tracing) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
 terrain, the particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes, the decals) is off
+volumes, the decals, the subsurface scattering) is off
 only where a
 word switches it off, world by world: an editor's export of a project that switched it off, a page
 that writes
@@ -66,7 +66,10 @@ fit only where the world holding its root lets the compiler run, and by `prepare
 compiles nothing in the page. The volumes' family is asked only by an image whose session's store
 holds a volume its module draws: a page whose worlds hold none, or switch the volumes off, never asks
 it. The decals' family is asked only by an image whose session's scene holds a decal while its decals
-module runs: a page whose worlds hold none, or switch the decals off, never asks it. A chunk two
+module runs: a page whose worlds hold none, or switch the decals off, never asks it. The subsurface
+scattering's family is asked only by an image whose surfaces may carry a subsurface model while its
+module runs and its settings leave the pass on: a page whose worlds hold none, or switch it off,
+never asks it. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -82,7 +85,8 @@ share alone lists both, and stays while either may run.
   "trillion3d-pageCompile-X.js": ["compiler"],
   "trillion3d-panel-X.js": ["stats"], "trillion3d-particleCode-X.js": ["particles"],
   "trillion3d-pathTracingCode-X.js": ["pathTracing"],
-  "trillion3d-session-X.js": ["physics"], "trillion3d-terrainCode-X.js": ["terrain"],
+  "trillion3d-session-X.js": ["physics"], "trillion3d-subsurfaceCode-X.js": ["subsurface"],
+  "trillion3d-terrainCode-X.js": ["terrain"],
   "trillion3d-transformCode-X.js": ["guides"], "trillion3d-volumesCode-X.js": ["volumes"] }
 ```
 
@@ -94,7 +98,8 @@ does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `ragdoll.fitPart`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an
 emitter added to a world, a pass of the effect chain that can draw, a guide every view shows) stay
-held; a world's volumes, and its decals, are drawn without it, the preparation that waited for it
+held; a world's volumes, its decals and its subsurface scattering are drawn without it — a surface
+of a subsurface model lit as a plain one —, the preparation that waited for it
 ended by the refusal; a
 transform control builds no handles; a module that
 cannot start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
@@ -123,3 +128,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `compiler` | The model compiler run in the page — the native compiler in WebAssembly, its threads in workers, its GPU steps on a device of its own — behind `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`, `ragdoll.fitPart`) ([In a browser](../compiler/in-a-browser.md)), its code, about 17.6 MB, fetched by the first of them. A world holds none of it: switched on or off, nothing is made, fetched or let go. Off, a ragdoll's fit on a root under that world's scene is refused (`MODULE_OFF`) before anything is fetched, and again as its code arrives, the module switched off meanwhile; a fit under no world's scene is not. `prepareInBrowser` and `listNodesInBrowser` name no world, so no world's switch refuses them: where a host left the module's files out, they reject with `FAMILY_LOAD_FAILED`. | none | on |
 | `volumes` | The heterogeneous volumes a world's session declares — smoke, fire, a medium a sparse volume texture holds —, the shadows they cast and their composition over the image ([Heterogeneous volumes](lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)). Their code is fetched only by an image whose session holds a volume. The word governs a world's own sessions; a measured world opened alone has none and draws them. Off, the volumes stay declared and none is drawn — no pass, no program, no per-view state, no file read, no code fetched —, the lit passes read none of their shadows, and what the GPU held of them is given back; back on, they are drawn as they stand, their file read again. No call is refused: a volume's add, set and remove are synchronous declarations. Their settings family (`heterogeneousVolumeRendering`) is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | on |
 | `decals` | The decals projected on the opaque surfaces: the meshes that wear `material.deferredDecal` and the decals a world's session declares ([Decals](material-graph/decals.md)). Their code is fetched only by an image whose session's scene holds a decal. Off, every decal stays declared — the meshes, their materials and the session's store as written — and none is laid nor adds its emission: nothing is fetched, no program is made, and what the GPU held of them is given back; back on, they are drawn as they stand then. No call is refused. A decal added after the world's first image is drawn without waiting: the images go on without it while its code is on its way, and draw it from the image after the code arrived. | none | on |
+| `subsurface` | The screen-space scattering of the light under skin and the other subsurface-profile surfaces ([Subsurface profile](lights/the-scattering-of-the-light-under-a-surface-subsurface-profi.md)). Its code is fetched only by an image whose surfaces may carry the model while its settings leave the pass on. Off, a material of a subsurface model and its profile are taken as declared and lit as a plain surface — the image `subsurfaceScattering: false` draws —: no pass, no texture, no code fetched, and what the GPU held of it is given back; back on, the next image scatters again, a view at rest included. No call is refused: a material is a synchronous declaration. Its settings (`world.subsurfaceScattering`) are no switch of it: they say how the passes draw, and `subsurfaceColorTransmittanceDistance` sets the thin subsurface model's hue shift whatever it says. | none | on |

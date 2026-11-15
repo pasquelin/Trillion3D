@@ -40,7 +40,11 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   by the table's order (`render/surfaceLighting.ts`);
   `preLight` at the head of the pre-light step, after the direct lights and the transparents' front
   pass (`prepareLighting`); `underTransparents` over the lit image, the sky and the fog on it, before
-  the transparents (`drawOverLit`), and `overTransparents` once they are on it. A row's code chooses
+  the transparents (`drawOverLit`), and `overTransparents` once they are on it; `beforeSky` over
+  the lit image once the hair and the translucency volume are lit, before the sky, the fog and the
+  transparents (`encodeVolumeAndScattering`), the view's subsurface settings read ahead of it
+  whether a code arrived or not; `overImage` over the composed image, among the debug views
+  (`encodeOverImage`). A row's code chooses
   at each of its points whether it draws there (the volumes' composition, under the transparents or
   over them).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
@@ -75,21 +79,28 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   kept by its code under the view's key (`viewState`, counted by `viewStateBytes`) and released with
   the view; a view parked or let go gives back what each arrived code holds for it
   (`releaseSlotViews`, `PassSlotCode.releaseView`), a row that keeps nothing by view doing nothing.
+- The lit program's switches of the view uniform (`MODEL_SWITCH`) a row's code turns on
+  (`PassSlotCode.switches`, `slotSwitches`) are none while it is absent: the lit program's stand-in
+  path, its key unchanged. What a row's code copied for the CPU is mapped once the image is
+  submitted (`PassSlotCode.submitted`, `slotsSubmitted`).
 - A row's term of a quiet view drawn again (`PassSlot.term`) is its code's answer
   (`slotDrawsAgain`, read by `drawsEveryImage`), none while its code is absent; the classes a census
   let go are pruned from what each arrived code keeps on the device (`pruneSlots`).
 - A row's module stopped (`Engine.releasePassSlot`, `releasePassSlot`): all its code holds of the
   session — every view's — is given back (`PassSlotCode.release`), retired with the image that may
   name it, and every view is drawn again once where it held any; nothing where its code never
-  arrived. Its start is its life's: its word written, an image asked, the frame's entry asking the
-  code where the image wants it.
+  arrived. Its start is its life's: its word written, every view drawn again once
+  (`Engine.passSlotStarted`, `passSlotStarted`: the word is no revision a view's hold reads, so a
+  view at rest draws the row again without the camera moving) and an image asked, the frame's entry
+  asking the code where the image wants it.
 
 The renderer's chunk never holds a row's code: `check:bundle-size` refuses one of its sources there
 (`scripts/build/not-in-renderer.ts`) but the row's door. The rows: the ambient occlusion
 ([Ambient occlusion](ambient-occlusion.md)), the path tracer
 ([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the heterogeneous volumes
 ([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)),
-the decals ([Decals](../sdk/material-graph/decals.md)).
+the decals ([Decals](../sdk/material-graph/decals.md)), the subsurface scattering
+([Subsurface scattering](subsurface-scattering.md)).
 
 ## An image that fills, cut at its fills
 

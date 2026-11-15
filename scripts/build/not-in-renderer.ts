@@ -65,4 +65,19 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // absent (`engine.ts`, `wanted.ts`): the scene's store and the module's word read, no pass.
     held: ['sdk-browser/src/modules/decals/engine.js', 'sdk-browser/src/modules/decals/wanted.js'],
   },
+  {
+    // The subsurface scattering, fetched with its family (`modules/subsurface/subsurfaceCode.ts`) by
+    // the first image whose surfaces may carry the model while its module runs: its passes, their
+    // programs, the view's state and the debug views. What the lighting reads of it whatever the
+    // module says is no part of it (`lighting/subsurfaceProfile/`).
+    name: 'the subsurface scattering',
+    under: ['sdk-browser/src/modules/subsurface/'],
+    // Its row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`, `wanted.ts`): the module's word, the settings and the surfaces read, no
+    // pass.
+    held: [
+      'sdk-browser/src/modules/subsurface/engine.js',
+      'sdk-browser/src/modules/subsurface/wanted.js',
+    ],
+  },
 ]
