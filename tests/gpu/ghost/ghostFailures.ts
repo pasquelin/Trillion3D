@@ -81,21 +81,23 @@ function afterPart({ after }: Played, what: string) {
 /** A twin's play: where the two parted — the play draws no further, so nothing of what that kept
  *  from it is said: a view that never held, a wake never swept; before the motion, the parting
  *  alone —, or what a play drawn to its end fails on (`heldParts`); an instant that read none of
- *  the pixels left, the worst instant of the motion, the images after the stop, and the image
- *  farthest from the twin once its pass forgot the motion. */
+ *  the pixels left, the worst instant of the motion — its pixels past two histories' residue, and
+ *  beside them its tail: how many differ at all, by how many levels at most —, the images after
+ *  the stop, and the image farthest from the twin once its pass forgot the motion. */
 function twinParts(played: Twin) {
-  const { parted, apart, restLevels, forget } = played
+  const { parted, apart, levels, forget } = played
+  const past = `past ${levels} levels`
   const parts = parted ? [`the moved world and its twin parted ${parted}`] : heldParts(played)
   appendAll(parts, unreadPart(played.moving, 'on its edges'))
   const left = mostOver(played.moving, (read) => read.over)
   if (left?.ages)
     parts.push(
-      `at ${left.at}, ${left.over} of the ${left.left} pixels left carry the mover, ${agesOf(left.ages)}`,
+      `at ${left.at}, ${left.over} of the ${left.left} pixels left carry the mover ${past}, ${agesOf(left.ages)} (${left.differ} differ at all, by ${left.most} levels at most)`,
     )
-  appendAll(parts, afterPart(played, 'pixels left carry the mover'))
+  appendAll(parts, afterPart(played, `pixels left carry the mover ${past}`))
   if (apart)
     parts.push(
-      `${apart.image} images after the stop (forgotten in ${forget}), apart from the twin past ${restLevels} levels ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
+      `${apart.image} images after the stop (forgotten in ${forget}), apart from the twin ${past} ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
     )
   return parts
 }
@@ -106,7 +108,7 @@ function twinParts(played: Twin) {
  *  stop, and the image farthest from a world that always stood at the rest once its passes forgot
  *  the motion. */
 function presenceParts(played: Presence) {
-  const { unheld, apart, restLevels: levels, forget, wakePixels, wakeRead } = played
+  const { unheld, apart, levels, forget, wakePixels, wakeRead } = played
   const always = `past ${levels} levels from a world that always stood there`
   const parts = heldParts(played)
   if (unheld.length) parts.push(`the world that always stood there never held ${unheld.join(', ')}`)

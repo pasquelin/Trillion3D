@@ -1,17 +1,22 @@
 // What a ghost proof reads of its images (#1598), a moved world's against what its law reads it
-// against. The twin law (`ghostPlay.ts`), a chart whose mark is one carrier — a colour, a shadow, a
-// contact shadow —: against its twin's, the same chart walking the same motion on the same
-// sequences, its mover's mark hidden till the stop; everything but what the past keeps of the mark
-// is drawn alike in both, so the difference is the trail: a pixel the mover left, in motion and
-// after the stop, is the twin's to the bit past the images its pass takes to follow a mover
-// (`ghostPasses.ts`); once the pass's forgetting images after the stop have passed, every pixel is,
-// to what two histories keep, by region (`wake.ts`). The presence law (`presencePlay.ts`), a chart
-// whose mark is the mover's presence in every pass that lights the room: against a world that
-// always stood at the pose the moved one shows, on the pixels round which that world is smooth
+// against. The twin law (`ghostPlay.ts`), a chart whose pass keeps its mover inside its boxes — the
+// image's history, a shadow map, a contact shadow, a reflection —: against its twin's, the same
+// chart walking the same motion on the same sequences, its mover's mark hidden till the stop;
+// everything but what the past keeps of the mark is drawn alike in both, so the difference is the
+// trail: a pixel the mover left, in motion and after the stop, is the twin's past the images its
+// pass takes to follow a mover (`ghostPasses.ts`) to the residue two histories keep under one
+// display step each (`residueLevels`) — under a step is the engine's own definition of forgotten,
+// in both worlds —; once the pass's forgetting images after the stop have passed, every pixel is,
+// to that residue, by region (`wake.ts`). The presence law (`presencePlay.ts`), a chart whose pass
+// carries its mover past its boxes — the bounce, every pass at once —: against a world that always
+// stood at the pose the moved one shows, on the pixels round which that world is smooth
 // (`smoothOf`) — the left pixels by age, the room it never covered, every pixel by region from the
-// forgetting images on —, to a history's residue each. The mover's signature
-// (`GhostDressed.signature`) tells where its mark shows at rest: the chart's soundness.
+// forgetting images on —, to a history's residue each. A reading of the pixels left says beside
+// its verdict how many differ at all and by how many levels at most: the size of the tail under
+// the residue. The mover's signature (`GhostDressed.signature`) tells where its mark shows at rest:
+// the chart's soundness.
 import type { Vec3 } from '../../../bench/kit/charts/chart.ts'
+import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
 import { channelDifference } from '../../kit/device/differingPixels.ts'
 import { MOVER, NEVER, RIM, ROOM, WAKE, type CoverAges } from './wake.ts'
 
@@ -22,6 +27,19 @@ const LEVELS = 255
  *  of a change of the whole range that the other does not: the share of the range, rounded up — 0
  *  where it holds none, the two images then alike to the bit. */
 export const levelsHeld = (share: number) => Math.ceil(share * LEVELS)
+
+/** The histories that differ between a moved world and its twin once a change is followed: the
+ *  moved world's, which forgets its motion, and the twin's, which forgets the mark it had hidden. */
+const HISTORIES = 2
+
+/** The levels a channel of a pixel the mover left may differ by between a moved world and its twin,
+ *  in motion as at rest, past the images its pass takes to follow a mover: the residue of the two
+ *  histories (`HISTORIES`) under one display step each — a history under a step of what it
+ *  converges to is forgotten, by the engine's own definition (`DISPLAY_STEPS`, `imagesToForget`),
+ *  so a tail under it is no trail, in either world —; none, to the bit, for a pass that keeps no
+ *  history, which forgets in no image (`forget` 0). */
+export const residueLevels = (forget: number) =>
+  forget > 0 ? levelsHeld(HISTORIES / DISPLAY_STEPS) : 0
 
 /** The signature of each pixel of `live` over `twin`, display levels: how much more of the mover's
  *  measure (`dot(rgb, signature)`) the live image holds there. */
@@ -86,7 +104,9 @@ type Ages = readonly [number, number] | null
 
 /** The pixels the mover left — covered once, not now — at image `j`: those `skip` holds (its edges,
  *  and for the presence law the reference's rough pixels), not read (`skipped`); the others, read
- *  (`left`), how many differ from `against`'s — the twin's, or the reference's — in a channel by
+ *  (`left`); of them, those past the images their age lets off (`allowed(age)` finite), how many
+ *  differ from `against`'s — the twin's, or the reference's — at all (`differ`) and by the most
+ *  levels in a channel (`most`): the tail under the bound, said beside the verdict; how many by
  *  more than `allowed(age)` levels (`over`), and the span of their ages: counts and a range,
  *  whatever the images hold. A reading that skipped every pixel left proved nothing. */
 export function leftOver(
@@ -99,6 +119,8 @@ export function leftOver(
 ) {
   let left = 0,
     skipped = 0,
+    differ = 0,
+    most = 0,
     over = 0,
     youngest = Infinity,
     oldest = 0
@@ -110,13 +132,18 @@ export function leftOver(
       continue
     }
     left++
-    if (channelDifference(live, against, 4 * p) <= allowed(age)) continue
+    const bound = allowed(age)
+    if (bound === Infinity) continue
+    const levels = channelDifference(live, against, 4 * p)
+    if (levels > 0) differ++
+    most = Math.max(most, levels)
+    if (levels <= bound) continue
     over++
     youngest = Math.min(youngest, age)
     oldest = Math.max(oldest, age)
   }
   const span: Ages = over ? [youngest, oldest] : null
-  return { left, skipped, over, ages: span }
+  return { left, skipped, differ, most, over, ages: span }
 }
 
 /** The left pixels read after the stop, image by image, folded (`foldAfter`): how many images held
@@ -134,7 +161,7 @@ export type AfterFold = {
 export function foldAfter(
   fold: AfterFold,
   image: number,
-  read: ReturnType<typeof leftOver>,
+  read: Pick<ReturnType<typeof leftOver>, 'left' | 'over' | 'ages'>,
 ): AfterFold {
   const { left, over, ages } = read
   if (!ages) return fold
