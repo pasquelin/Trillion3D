@@ -1,5 +1,7 @@
 # Heterogeneous volumes: voxel grids and the volumetric shadow map
 
+The volumes are the `volumes` module ([Modules](../modules.md)), on by default: a world's
+`world.modules.set('volumes', false)` draws none of its sessions' volumes, their code never fetched.
 `world.heterogeneousVolumeRendering` holds the settings. Volumes can be shadowed through voxel grids:
 a frustum grid and an axis-aligned one over the volumes' bounds, each a top level of cells holding
 bottom-level voxels (`heterogeneousVolumesBottomLevelGridResolution`, 1 to 4, 4; indirection grid

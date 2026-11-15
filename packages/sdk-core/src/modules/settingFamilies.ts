@@ -13,8 +13,10 @@ import type { EngineModuleName } from './table.ts'
  * the temporal pass's flattened motion, the shadows' bias and the translucency's split by the depth
  * of field — reads them through the passes that draw. The path tracer's (`pathTracing`) is the path
  * tracing module's: a world's views read none of it while the module is off, and its field
- * `pathTracing` is the page's word on the module. The Gaussian blur's is no module's: the
- * local exposure blurs by it too. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by
+ * `pathTracing` is the page's word on the module. The heterogeneous volumes'
+ * (`heterogeneousVolumeRendering`) are the volumes': only their passes, and the lit passes' read of
+ * the shadows they cast, read them. The Gaussian blur's is no module's: the local exposure blurs by
+ * it too. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by
  * a page: the CDN bundle holds none of it.
  */
 export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, EngineModuleName>>> = {
@@ -23,4 +25,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   depthOfField: 'effects',
   bloom: 'effects',
   pathTracing: 'pathTracing',
+  heterogeneousVolumeRendering: 'volumes',
 }

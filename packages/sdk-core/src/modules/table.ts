@@ -10,6 +10,7 @@ import { PHYSICS_MODULE } from './physics/engine.ts'
 import { SKY_MODULE } from './sky/descriptor.ts'
 import { STATS_MODULE } from './stats/engine.ts'
 import { TERRAIN_MODULE } from './terrain/engine.ts'
+import { VOLUMES_MODULE } from './volumes/engine.ts'
 
 /**
  * Every module of the engine, by its descriptor, in the order a world's manager registers them —
@@ -31,6 +32,7 @@ export const ENGINE_MODULES = Object.freeze([
   GUIDES_MODULE,
   PATH_TRACING_MODULE,
   COMPILER_MODULE,
+  VOLUMES_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */
