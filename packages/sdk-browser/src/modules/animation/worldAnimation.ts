@@ -54,11 +54,14 @@ function holdsRich(mixer: Mixer) {
   return true
 }
 
-/** Asks again what `held` held, emptied first: each mixer's ask is judged where it stands now. */
+/** Asks again what `held` held, each mixer let go before its ask, judged where it stands now — never
+ *  held again here: its world runs, or is forgotten by its scene. Nothing is made, an empty `held`
+ *  at a start among them. */
 function askAgain(held: Set<Mixer>) {
-  const asks = Array.from(held)
-  held.clear()
-  for (const mixer of asks) askRich(mixer)
+  for (const mixer of held) {
+    held.delete(mixer)
+    askRich(mixer)
+  }
 }
 
 /** Whether a frame of the world `runs` lets waits for the mixers' rich update (`frameFamilies.ts`):
