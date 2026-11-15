@@ -214,8 +214,8 @@ stepped down a tenth mid-motion and back at the stop. Each play is read at insta
 Which law reads a chart follows what its pass does with the mover, not what carries its mark
 (`PassLaw.spreads`, `ghostPasses.ts`):
 
-- **The twin law**, a pass that keeps the mover inside its boxes — the image's history, a shadow
-  map's cache, a contact shadow, the reflections (`ghostPlay.ts`). Each moved world is drawn image
+- **The twin law**, a pass that keeps the mover inside its boxes — the image's history, its own
+  chart's and the contact shadow's it resolves (`ghostPlay.ts`). Each moved world is drawn image
   for image beside its twin — the same chart, the same motion, its mark hidden till the stop's
   image —, both drawing each image from the same sequences (`world.diagnostic.sequences()`: the
   image's number, the noise clock, the jitter's rank, the history's images), else the proof fails
@@ -234,11 +234,14 @@ Which law reads a chart follows what its pass does with the mover, not what carr
   and from the pass's forgetting images on for every pixel by region, the same tolerance; the
   reading says beside it how many pixels left differ at all and by how many levels at most, the
   tail under it.
-- **The presence law**, a pass that carries the mover past its boxes — the screen probes' bounce
-  (the indirect light's chart), every pass at once (the car's, `lawOf('every')`) —
-  (`presencePlay.ts`). A twin would carry none of what the mover lights or hides in the room, and
-  its mark shown at the stop builds its cards and fields then and restarts its noise clock: no twin
-  holds such a chart. One moved world, its mark shown, is read against worlds that always stood at
+- **The presence law**, a pass that carries the mover's mark past its boxes — the screen probes'
+  bounce (the indirect light's chart, the colour bounce's), the tail the shadow maps' filters spread
+  a shadow by (the shadow cache's), the cards the reflections' rays go on into (the mirror's, the
+  rough metal's), every pass at once (the car's, `lawOf('every')`) — (`presencePlay.ts`). A twin
+  would carry none of what the mover lights or hides past its boxes, and its mark shown at the stop
+  builds its cards and fields then and restarts its noise clock: no twin holds such a chart; the
+  pixels a reflection left are the pixels its chart's boxes left, the mirrored box beside the
+  mover's. One moved world, its mark shown, is read against worlds that always stood at
   the poses it shows (`references.ts`): fresh worlds of the chart held at the pose of each instant read, at the share
   of scale that image is drawn at, one a pose for every case that reads it, taken before the moved
   world opens and let go once read; at the rest, for the plan's first cadence, the image of the
