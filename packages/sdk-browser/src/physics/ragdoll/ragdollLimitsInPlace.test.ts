@@ -24,7 +24,7 @@ import { heard, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
 
-/** The humanoid's half cones and twist range (`ragdoll.fixture.ts`), rad. */
+/** The humanoid's half cones and twist range (`ragdollHumanoid.fixture.ts`), rad. */
 const CONE = Math.PI / 4,
   TWIST = 0.4
 
