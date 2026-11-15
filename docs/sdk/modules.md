@@ -2,7 +2,8 @@
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
 page used before it was one, on by default (the terrain, the particles, the audio, the
-animation, the effects, the benchmark, the guides, the compiler, the volumes) —, and free while off.
+animation, the effects, the benchmark, the guides, the compiler, the volumes, the decals) —, and free
+while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -43,7 +44,7 @@ serves and no module that is on requires it (`requires`), and the file's source 
 with it. A module off by default (the sky, the stats, the physics, the path tracing) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
 terrain, the particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes) is off
+volumes, the decals) is off
 only where a
 word switches it off, world by world: an editor's export of a project that switched it off, a page
 that writes
@@ -64,7 +65,8 @@ fit only where the world holding its root lets the compiler run, and by `prepare
 `listNodesInBrowser` whatever any world says: a host leaves them out only for a project that
 compiles nothing in the page. The volumes' family is asked only by an image whose session's store
 holds a volume its module draws: a page whose worlds hold none, or switch the volumes off, never asks
-it. A chunk two
+it. The decals' family is asked only by an image whose session's scene holds a decal while its decals
+module runs: a page whose worlds hold none, or switch the decals off, never asks it. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -74,7 +76,7 @@ share alone lists both, and stays while either may run.
   "compilerHostWorker.js": ["compiler"], "compilerThreadWorker.js": ["compiler"],
   "joltPhysics.wasm": ["physics"], "joltPhysicsThreads.wasm": ["physics"],
   "physicsWorker.js": ["physics"], "trillion3d-audioCode-X.js": ["audio"],
-  "trillion3d-compiler.wasm": ["compiler"],
+  "trillion3d-compiler.wasm": ["compiler"], "trillion3d-decalCode-X.js": ["decals"],
   "trillion3d-effectCode-X.js": ["effects"], "trillion3d-grassCode-X.js": ["terrain"],
   "trillion3d-guideCode-X.js": ["guides"], "trillion3d-hardwareBenchmark-X.js": ["benchmark"],
   "trillion3d-pageCompile-X.js": ["compiler"],
@@ -92,8 +94,8 @@ does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `ragdoll.fitPart`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an
 emitter added to a world, a pass of the effect chain that can draw, a guide every view shows) stay
-held; a world's volumes are drawn without it, the preparation that waited for it ended by the
-refusal; a
+held; a world's volumes, and its decals, are drawn without it, the preparation that waited for it
+ended by the refusal; a
 transform control builds no handles; a module that
 cannot start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
 reads false, the stats' `ready` rejects. A worker or a resource left out fails as a file that does
@@ -120,3 +122,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `pathTracing` | The path tracer: a world's views drawn by tracing the scene's triangles bounce after bounce, the samples added while the view stands still, and its denoiser ([Path tracer](path-tracer-and-its-denoiser.md)). The `pathTracing` setting the page writes (`createWorld`'s `pathTracing`, `world.pathTracing`) is the page's word on it, as `world.modules.set('pathTracing', on)` is. Off, no view is traced and nothing is fetched or made; the other `pathTracing…` settings stay as written. Switched off, every view lets go of its accumulation, targets and tables; back on, it traces from nothing. `world.pathTracing.pathTracing` reads the setting as written, `world.modules.state('pathTracing').enabled` whether the views are traced. Its settings family is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | off |
 | `compiler` | The model compiler run in the page — the native compiler in WebAssembly, its threads in workers, its GPU steps on a device of its own — behind `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`, `ragdoll.fitPart`) ([In a browser](../compiler/in-a-browser.md)), its code, about 17.6 MB, fetched by the first of them. A world holds none of it: switched on or off, nothing is made, fetched or let go. Off, a ragdoll's fit on a root under that world's scene is refused (`MODULE_OFF`) before anything is fetched, and again as its code arrives, the module switched off meanwhile; a fit under no world's scene is not. `prepareInBrowser` and `listNodesInBrowser` name no world, so no world's switch refuses them: where a host left the module's files out, they reject with `FAMILY_LOAD_FAILED`. | none | on |
 | `volumes` | The heterogeneous volumes a world's session declares — smoke, fire, a medium a sparse volume texture holds —, the shadows they cast and their composition over the image ([Heterogeneous volumes](lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)). Their code is fetched only by an image whose session holds a volume. The word governs a world's own sessions; a measured world opened alone has none and draws them. Off, the volumes stay declared and none is drawn — no pass, no program, no per-view state, no file read, no code fetched —, the lit passes read none of their shadows, and what the GPU held of them is given back; back on, they are drawn as they stand, their file read again. No call is refused: a volume's add, set and remove are synchronous declarations. Their settings family (`heterogeneousVolumeRendering`) is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | on |
+| `decals` | The decals projected on the opaque surfaces: the meshes that wear `material.deferredDecal` and the decals a world's session declares ([Decals](material-graph/decals.md)). Their code is fetched only by an image whose session's scene holds a decal. Off, every decal stays declared — the meshes, their materials and the session's store as written — and none is laid nor adds its emission: nothing is fetched, no program is made, and what the GPU held of them is given back; back on, they are drawn as they stand then. No call is refused. A decal added after the world's first image is drawn without waiting: the images go on without it while its code is on its way, and draw it from the image after the code arrived. | none | on |

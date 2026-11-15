@@ -5,8 +5,8 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
- *  deformation, the heterogeneous volumes —, each with its folders and the files of it the core holds all the same
- *  (`NotInCore`). */
+ *  deformation, the heterogeneous volumes, the decals —, each with its folders and the files of it
+ *  the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
     // The guides: their pass, its packer and their pick, fetched with the guides family by the
@@ -175,11 +175,25 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/volumes/', 'sdk-core/src/modules/volumes/'],
     // The module's price, which the core reads through its light doors
     // (`modules/volumes/world/engine.ts`, `sdk-core/src/modules/volumes/engine.ts`): the world's gate
-    // on its volumes and the life its hooks start and stop, and the descriptor the table lists.
+    // on its volumes, which its life (`session/world/slotLife.ts`) turns, and the descriptor the
+    // table lists.
     held: [
       'sdk-browser/src/modules/volumes/world/gate.js',
-      'sdk-browser/src/modules/volumes/world/volumesLife.js',
       'sdk-core/src/modules/volumes/descriptor.js',
+    ],
+  },
+  {
+    // The decals: their row, their passes, programs and uniforms, fetched with the renderer and
+    // their family by the first image of a session whose scene holds one while their module runs.
+    name: 'the decals',
+    under: ['sdk-browser/src/modules/decals/', 'sdk-core/src/modules/decals/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/decals/world/engine.ts`, `sdk-core/src/modules/decals/engine.ts`): the world's gate
+    // on its decals, which its life (`session/world/slotLife.ts`) turns, and the descriptor the
+    // table lists.
+    held: [
+      'sdk-browser/src/modules/decals/world/gate.js',
+      'sdk-core/src/modules/decals/descriptor.js',
     ],
   },
 ]

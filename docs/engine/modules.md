@@ -3,7 +3,7 @@
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
-heterogeneous volumes. Each
+heterogeneous volumes, the decals. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -14,7 +14,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -38,17 +38,18 @@ life of the world's effect chain, `EffectsLife`, made with the world's parts ove
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
 world's path tracer, `PathTracingLife`, made with the world's parts over its gate; the life of the
-world's heterogeneous volumes, `VolumesLife`, made with the world's parts over its gate; the compiler's
+world's heterogeneous volumes and the life of its decals, each a `SlotLife` (`createSlotLife`, the
+one life of a module behind a row of the pass slots), made with the world's parts over its gate; the compiler's
 hold nothing, a world holding none of it). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes) runs from the world's creation, its start building
+volumes, the decals) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
 A stop written while a session opens is honoured as it opens: no session was open to give back
 through, and the session's preparation made what the module held then. The lives the hooks
 switch are held together in the context (`Lives`), and a session the world opened tells each that
 hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through `WorldModules.opened`,
-which walks them): the particles', the effects', the guides' and the volumes' give back what that session holds
+which walks them): the particles', the effects', the guides', the volumes' and the decals' give back what that session holds
 of their module while it is off — every effect kind off —, through their own release, and do
 nothing while it runs.
 
@@ -68,9 +69,10 @@ context and no code fetched, the animation nothing advanced and nothing waited f
 pass drawn, nothing of theirs on the GPU and no code fetched, the benchmark no run, no worker and
 no code fetched, the guides nothing drawn nor picked, no guide pass and no code fetched, the path
 tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched, the compiler nothing, a world holding none of it, the volumes no pass, program
-nor per-view state, no file read and no code fetched. What a page declared for it stays declared (the physics' bodies,
+nor per-view state, no file read and no code fetched, the decals none laid nor added, no program,
+no uniform and no code fetched. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
-asked of them, the heterogeneous volumes a session's store holds) and is read again when it starts. The rule, the same for every module:
+asked of them, the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
   synchronous add that returns a handle —: checked as when it runs, held declared, and built at its
@@ -292,7 +294,7 @@ that wants it and makes nothing of the tracer — the first image that traces ma
 so its life hears no opening. Its doors: `world/engine.ts` is the core's (the gate, the life, the
 setting followed), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
 
-The volumes keep it so (`modules/volumes/`, the world's `VolumesGate` and `createVolumesLife`): the
+The volumes keep it so (`modules/volumes/`, the world's `VolumesGate` and its `createSlotLife`): the
 heterogeneous volumes are declarations of a session's store (`addHeterogeneousVolume`, the measured
 world's API: no world method makes one), drawn behind a row of the renderer's pass slots
 (`VOLUMES_SLOT`, at the `preLight`, `underTransparents` and `overTransparents` points, the hold's
@@ -309,13 +311,38 @@ open session (`Engine.releasePassSlot`, the row's `PassSlotCode.release`), all t
 each view's state, the scene's part with its uploads, stand-ins and programs, retired with the
 image that may still name them — and lets the session's read of their sparse volumes file go
 (`SparseVolumesReader.forget`), asking an image where it held some; a session opened after the
-stop is told so as it opens (`VolumesLife.opened`), its preparation having drawn before the word
+stop is told so as it opens (`SlotLife.opened`), its preparation having drawn before the word
 reached it; a world being disposed leaves them to its session's close. The start turns the gate on
 and asks an image, which draws the volumes as they stand, their file read and their programs
 compiled again. A view parked or let go gives back its share (`releaseSlotViews`). Its doors:
-`world/engine.ts` is the core's (the gate, the life), `engine.ts` the renderer's (its row and the
+`world/engine.ts` is the core's (the gate), `engine.ts` the renderer's (its row and the
 read side the renderer's programs bind: the camera's beer map, the shadows' buffer, their shader
 text), `file/engine.ts` a session's (the reader of their file).
+
+The decals keep it so (`modules/decals/`, the world's `DecalsGate` and its `createSlotLife`): a
+decal is a declaration — a mesh that wears `material.deferredDecal`, which the world writes into its
+session's store of decals (`session/world/decals.ts`), or one a session declares (`addDecal`) —,
+held in the store whatever the module says, and drawn behind a row of the renderer's pass slots
+(`DECALS_SLOT`: laid at the `writtenSurfaces` point, their emissions added at `overLitImage` ahead
+of a traced image, the hold's `decals` term their code's answer). The gate is one record for the
+world's life, held with its switches and handed by reference to every session it opens
+(`EngineContext.decalsGate`); a session no world opened has none and draws them. Off (`drawn`
+false), no decal is laid nor adds its emission and no program is asked (`drawnDecals`), and the row
+wants no image (`decalsWanted`), so their code is never fetched — fetched only by a session whose
+scene holds a decal in a lit view while the module runs; once it arrived, the frame's entry asks
+the programs of every decal of the scene (`PassSlotCode.ask`). No call is refused: the store's
+writes and the decal materials are synchronous declarations, checked as while it runs, and no maker
+of the decals awaits code. The stop gives back at once, through the open session
+(`Engine.releasePassSlot`, the code's `releaseDecals`), all their code holds — each decal's uniform
+and group, the programs and their pipelines, the view's uniform, retired with the image that may
+still name them, and each view's record of its last image —, asking an image where it held some; a
+session opened after the stop is told so as it opens (`SlotLife.opened`), its preparation having
+asked their programs before the word reached it; a world being disposed leaves them to its
+session's close. The start turns the gate on and asks an image, which draws the decals as they
+stand, their programs compiled again. A saved scene's decals are its meshes and their materials:
+read, kept and written back as nodes whatever the module says. Its doors: `world/engine.ts` is the
+core's (the gate), `engine.ts` the renderer's (its row), `kit.fixture.ts` the tests' and the shader
+texts' (a decal's program).
 
 The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff` and `compilerForFit`): the model
 compiler run in the page — the `browserCompiler` family, its host and thread workers,
@@ -348,7 +375,7 @@ module the same way (`followPathTracingWord`), and the frame reads the module's 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
-benchmark, the guides, the compiler or the volumes, is off only where a
+benchmark, the guides, the compiler, the volumes or the decals, is off only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -372,14 +399,16 @@ pass, its packer and their pick), asked only for a guide held while the module r
 through a ragdoll's fit, refused while its module is off — `prepareInBrowser` and
 `listNodesInBrowser`, which name no world, ask them whatever a world says, the module's whole work,
 which a project that switches it off does not ask; the volumes: the `volumes` family, asked only by
-an image whose session's store holds a volume its module draws (`volumesWanted`). A file is declared only when a world whose module is off never asks
+an image whose session's store holds a volume its module draws (`volumesWanted`); the decals: the
+`decals` family, asked only by an image whose session's scene holds a decal in a lit view while the
+module runs (`decalsWanted`), which no frame after the session's preparation waits for. A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
 terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
 `audioModule.test.ts`, the animation's `animationModule.test.ts`, the effects'
 `effectsModule.test.ts`, the benchmark's `benchmarkModule.test.ts` and `benchmarkWorld.test.ts`,
 the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`, the compiler's `compilerModule.test.ts`, the volumes' `volumesModule.test.ts` and
-`volumesArrival.test.ts`);
+`volumesArrival.test.ts`, the decals' `decalsModule.test.ts` and `decalsArrival.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -455,7 +484,7 @@ that declares it, and no hand writes it. `check:module-borders` holds every modu
 these doors (the stats, the physics, the terrain, the particles, the audio, the effects, the
 benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots —,
 the path tracing — `modules/pathTracing/`, behind them too —, the volumes — `modules/volumes/`,
-behind them too —, the compiler — `compiler/` in the
+behind them too —, the decals — `modules/decals/`, behind them too —, the compiler — `compiler/` in the
 browser, named in place, where the native build writes its WebAssembly —, the deformation —
 `deformation/` in the browser, named in place ahead of its descriptor, its doors the renderer's
 `engine.ts`, the core's pass labels `labels/engine.ts` and the soft bodies' source
