@@ -101,7 +101,9 @@ const VELOCITY_INPUTS_WGSL = wgslBlock(
  * relative to this eye — to the last view: its device position less the last one and its depth
  * step; a point behind the last view left no trace in the last image and is put off its screen.
  * `cameraMotion` is the same for a point that did not move by itself: the motion the camera's
- * alone gives, `cameraOnlyMotion` its device vector.
+ * alone gives, `cameraOnlyMotion` its device vector — none, exactly, under a camera that stood
+ * since the last image (`draws.y`, `cameraStood`), where the reprojection through the two matrices
+ * would leave the residue of their rounding, noise every pass that reads the motion then carries.
  */
 export const CAMERA_MOTION_WGSL = wgslBlock(
   'CAMERA_MOTION_WGSL',
@@ -114,6 +116,7 @@ fn lastScreenMotion(screen:vec2f,z:f32,before:vec4f)->vec3f{
  return vec3f(screen-p.xy,z-p.z);
 }
 fn cameraMotion(screen:vec2f,z:f32)->vec3f{
+ if(view.draws.y!=0u){return vec3f(0.0);}
  let here=transformHomogeneousPoint(view.invViewProj,vec3f(screen,z));
  return lastScreenMotion(screen,z,here);
 }
@@ -126,7 +129,8 @@ fn cameraOnlyMotion(screen:vec2f,z:f32)->vec2f{return cameraMotion(screen,z).xy;
  *   moved since the last drawn frame (`placementMoved`), a deformed geometry, a surface whose offset
  *   is a motion —, whatever its size on the screen, as the visibility buffer's surfaces are measured;
  * - `surfaceMotion`: the motion of the surface point a texel shows, `moves` saying whether its own
- *   motion carries it back (`pointBefore`) before the camera's does.
+ *   motion carries it back (`pointBefore`) before the camera's does; where it does not, the
+ *   camera's alone (`cameraMotion`).
  */
 export const SURFACE_MOTION_WGSL = wgslBlock(
   'SURFACE_MOTION_WGSL',
@@ -150,8 +154,8 @@ export const SURFACE_MOTION_WGSL = wgslBlock(
  return moves;
 }
 fn surfaceMotion(screen:vec2f,z:f32,id:u32,moves:bool)->vec3f{
- var before=transformHomogeneousPoint(view.invViewProj,vec3f(screen,z));
- if(moves){before=pointBefore(before,id);}
+ if(!moves){return cameraMotion(screen,z);}
+ let before=pointBefore(transformHomogeneousPoint(view.invViewProj,vec3f(screen,z)),id);
  return lastScreenMotion(screen,z,before);
 }`,
 )

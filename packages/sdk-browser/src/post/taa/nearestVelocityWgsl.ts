@@ -196,6 +196,8 @@ fn isMoving(p:vec2i,zc:f32,closestZ:f32,nearest:vec4f,animated:bool)->f32{
    moving=saturate(length(perspectiveDivide(nowHere)-perspectiveDivide(was))/max(radius,1e-30)-1.0);
   }
  }
+ // A camera that stood (\`draws.y\`) has no parallax (\`writeParallax\` writes none): its share is none.
+ if(view.draws.y!=0u){return moving;}
  let here=transformHomogeneousPoint(view.invViewProj,vec3f(screen,zc));
  let seen=view.prevViewProj*here;
  let turned=seen+view.parallax*here.w;
