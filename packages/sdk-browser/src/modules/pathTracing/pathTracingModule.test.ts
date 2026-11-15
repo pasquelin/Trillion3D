@@ -10,15 +10,14 @@ import { PATH_TRACING_MODULE } from '../../../../sdk-core/src/modules/pathTracin
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { createWorld } from '../../session/world/world.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
-import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { running } from '../../session/world/restyle.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { denoisePipelinesOf } from './denoisePipelines.ts'
 import { shadePipelinesFor } from './shadeHitPipelines.ts'
+import { pathTracingMaker } from './pipelines.ts'
 import { passSlot } from './pathTracingCode.ts'
 import { noteTraceRefusal } from './ownRays.ts'
 import { stateOn } from './frameState.ts'
@@ -60,16 +59,7 @@ test('the path tracing module is off by default, with no part', () => {
 })
 
 test("the pathTracing setting a page writes is the page's word on the module, taken back with it", (t) => {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(console, 'error', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
-  const world = createWorld(canvasOf(gpu.device), {
-    interactive: false,
-    device: gpu.device,
-    pathTracing: true,
-  })
+  const { world } = standInWorld(t, { options: { pathTracing: true } })
   t.after(() => world.dispose())
   const state = () => world.modules.state('pathTracing')
   assert.deepEqual([state().enabled, state().by], [true, 'page'], 'the world opened on it')
@@ -200,8 +190,10 @@ test("the module's stop lets go of the pipelines the session's device made of th
   const { device, rt } = bareRuntime()
   const denoiser = denoisePipelinesOf(device)
   const shade = shadePipelinesFor(device, false, false)
+  const maker = pathTracingMaker(device, 'plain')
   assert.equal(passSlot.release!(rt), false, 'no view held a run')
   assert.equal(denoisePipelinesOf.known(device), undefined)
   assert.notEqual(denoisePipelinesOf(device), denoiser, "the denoiser's made again")
   assert.notEqual(shadePipelinesFor(device, false, false), shade, "the shade's made again")
+  assert.notEqual(pathTracingMaker(device, 'plain'), maker, "the trace's maker made again")
 })
