@@ -119,28 +119,42 @@ export const megabytesOf = (pages: number) => pages / MB_PAGES
 
 /** The event the compiler's own allocator writes in the page as an allocation is refused, before
  *  its runtime aborts (`packages/asset-compiler-rust/src/cli/refusal.rs`), one fixed JSON line: the
- *  bytes asked (`asked`) and those its memory had reached then (`reached`). */
+ *  bytes asked (`asked`), the alignment they were asked at (`align`) and the bytes its memory had
+ *  reached then (`reached`). */
 export const MEMORY_REFUSED_EVENT = 'memoryRefused'
 
-/** What the system allocator of the compiler in the page (wasi-libc's dlmalloc, 32-bit, 16-byte
- *  alignment) adds at most to an allocation that grows the memory: the alignment's offset (15), its
- *  segment record padded (32) and a least chunk (16) — its `TOP_FOOT_SIZE` — and the chunk's own
- *  size word (4, `CHUNK_OVERHEAD`). */
-const ALLOCATOR_OVERHEAD = 15 + 32 + 16 + 4
+/** The alignment the system allocator of the compiler's C library gives every chunk, and its
+ *  least chunk: 16 bytes each, in 32 bits. */
+const CHUNK_ALIGN = 16,
+  LEAST_CHUNK = 16
+
+/** What that allocator adds at most, by its source (its `malloc`, `sys_alloc`), to an allocation
+ *  that grows the memory: the request rounded to a whole chunk — the chunk's size word and the
+ *  rounding to `CHUNK_ALIGN`, 4 + 15 — and the room each growth asks past the chunk, 72: the
+ *  segment's foot (the offset that aligns its first chunk, 8, its segment record rounded, 32, a
+ *  least chunk, 16) and one alignment, 16. */
+const ALLOCATOR_OVERHEAD = 4 + 15 + 72
+
+/** What an allocation at `align` adds at most past its bytes: `ALLOCATOR_OVERHEAD`, and past
+ *  `CHUNK_ALIGN`, which the allocator's aligned path serves, the alignment and a least chunk more
+ *  (its request grows by both less a size word, which its own rounding gives back). */
+const overheadAt = (align: number) =>
+  ALLOCATOR_OVERHEAD + (align > CHUNK_ALIGN ? align + LEAST_CHUNK : 0)
 
 /**
  * Why a run that trapped stopped, when it was for want of memory (`refusal`, the compiler's
- * `MEMORY_REFUSED_EVENT`): an allocation whose growth — its bytes and the allocator's overhead,
- * in whole pages, as the allocator grows the memory — did not fit under the job's end from the
- * bytes the memory had reached is its budget spent, `budget`; one that fit is the browser refusing
- * to grow a memory within its end, `browser`; no refusal told, none. The bytes asked go with it.
+ * `MEMORY_REFUSED_EVENT`): an allocation whose growth — its bytes and the allocator's overhead at
+ * its alignment (`overheadAt`), in whole pages, as the allocator grows the memory — did not fit
+ * under the job's end from the bytes the memory had reached is its budget spent, `budget`; one
+ * that fit is the browser refusing to grow a memory within its end, `browser`; no refusal told,
+ * none. The bytes asked go with it.
  */
 export function wantOfMemory(
-  refusal: { asked?: number; reached?: number } | undefined,
+  refusal: { asked?: number; align?: number; reached?: number } | undefined,
   maximum: number,
 ) {
-  const { asked, reached } = refusal ?? {}
-  if (asked === undefined || reached === undefined) return null
-  const grown = alignUp(asked + ALLOCATOR_OVERHEAD, PAGE_BYTES)
+  const { asked, align, reached } = refusal ?? {}
+  if (asked === undefined || align === undefined || reached === undefined) return null
+  const grown = alignUp(asked + overheadAt(align), PAGE_BYTES)
   return { asked, by: reached + grown > maximum * PAGE_BYTES ? 'budget' : 'browser' } as const
 }

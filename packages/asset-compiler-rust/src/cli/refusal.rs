@@ -3,11 +3,13 @@
 //! its error stream the host reads (`packages/sdk-browser/src/compiler/wasmLimits.ts`,
 //! `MEMORY_REFUSED_EVENT`):
 //!
-//! `{"event":"memoryRefused","job":"","asked":<bytes>,"reached":<bytes>}`
+//! `{"event":"memoryRefused","job":"","asked":<bytes>,"align":<bytes>,"reached":<bytes>}`
 //!
-//! the bytes the allocation asked and those the memory had reached when it was refused, read here
-//! where they are known, so the host tells a budget spent from a browser that refused to grow the
-//! memory within its end. The line is made on the stack: an allocation refused allocates nothing.
+//! the bytes the allocation asked, the alignment it asked them at — past 16 the system's
+//! allocator takes another path, which asks more — and the bytes the memory had reached when it
+//! was refused, read here where they are known, so the host tells a budget spent from a browser
+//! that refused to grow the memory within its end. The line is made on the stack: an allocation
+//! refused allocates nothing.
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::io::Write;
 
@@ -16,29 +18,35 @@ pub(crate) struct Reporting;
 
 unsafe impl GlobalAlloc for Reporting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        told(System.alloc(layout), layout.size())
+        told(System.alloc(layout), layout.size(), layout.align())
     }
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        told(System.alloc_zeroed(layout), layout.size())
+        told(System.alloc_zeroed(layout), layout.size(), layout.align())
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         System.dealloc(ptr, layout)
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        told(System.realloc(ptr, layout, new_size), new_size)
+        told(
+            System.realloc(ptr, layout, new_size),
+            new_size,
+            layout.align(),
+        )
     }
 }
 
-/// `made` as it is, its refusal told first where it is null.
-fn told(made: *mut u8, asked: usize) -> *mut u8 {
+/// `made` as it is, its refusal told first where it is null: the bytes asked, at `align`.
+fn told(made: *mut u8, asked: usize, align: usize) -> *mut u8 {
     if made.is_null() {
-        refused(asked, core::arch::wasm32::memory_size::<0>() * 65536)
+        let reached = core::arch::wasm32::memory_size::<0>() * 65536;
+        refused(asked, align, reached)
     }
     made
 }
 
-/// Writes the refusal's line (`asked`, `reached`) to the error stream, from a buffer on the stack.
-fn refused(asked: usize, reached: usize) {
+/// Writes the refusal's line (`asked`, `align`, `reached`) to the error stream, from a buffer on
+/// the stack: 94 bytes at most, each number of ten digits at most.
+fn refused(asked: usize, align: usize, reached: usize) {
     let mut line = [0u8; 96];
     let mut at = 0;
     let parts = [
@@ -46,6 +54,7 @@ fn refused(asked: usize, reached: usize) {
             "{\"event\":\"memoryRefused\",\"job\":\"\",\"asked\":",
             asked,
         ),
+        (",\"align\":", align),
         (",\"reached\":", reached),
     ];
     for (word, number) in parts {

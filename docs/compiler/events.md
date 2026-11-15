@@ -10,7 +10,7 @@ being `"job"` for a single invocation and `"*"` on batch lines. `accepted`, `pro
 | --- | --- | --- |
 | `batch` | First line of `--jobs` | `jobs`, `workers` |
 | `queued` | Each batch job, before any work | `source` |
-| `memoryRefused` | In a page, an allocation the module's memory cannot give, before it stops (`job` empty) | `asked`, `reached` (bytes) |
+| `memoryRefused` | In a page, an allocation the module's memory cannot give, before it stops (`job` empty) | `asked`, `align`, `reached` (bytes) |
 | `accepted` | A worker starts the job | `source`, `cache`, `scope`, `triangleBudget`, `threads`, `ramBudgetMb`, `simplification` |
 | `progress` `import-source` | A converting driver writes its scene | `step` (`parse`, `meshes`, `write`, `complete`, `reused`), `completed`, `total` |
 | `progress` `archive` | A container is extracted, then routed | `step` (`extract`, `routed`), `entries`, `bytes`, `chain` |
