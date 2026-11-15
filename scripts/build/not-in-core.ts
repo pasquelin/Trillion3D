@@ -1,6 +1,7 @@
 // The sources the core must never hold (`NOT_IN_CORE`), group by group, which `coreSources`
 // (`core-sources.ts`) checks the core against: a table apart, so each group a module adds is read
 // where the others are.
+import { NOT_IN_CORE_MODULES } from './not-in-core-modules.ts'
 
 /** A group of sources the core must never hold: the folders and files it covers (`under`, each a
  *  prefix of a source's path under `dist`), and those of them the core holds all the same (`held`,
@@ -164,60 +165,8 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     ],
     held: [],
   },
-  {
-    // The guides: their pass, its packer and their pick, fetched with the guides family by the
-    // first guide shown, and the transform control's body — its handles built, drawn, picked and
-    // dragged —, fetched with the transformControls family by the first `controls.transform`; a
-    // world whose guides module is off fetches neither.
-    name: 'the guides',
-    under: [
-      'sdk-browser/src/modules/guides/',
-      'sdk-core/src/modules/guides/',
-      'math/src/geometry/planarDistance.js',
-    ],
-    // The module's price, which the core reads through its light doors
-    // (`modules/guides/engine.ts`, `transform/index.ts`, `sdk-core/src/modules/guides/engine.ts`):
-    // the world's guide set — the declarations a page makes, the module's word on them — and the
-    // life its hooks switch; the control a page makes at once — its options checked, its state and
-    // events (`transform.ts`, `transformStyle.ts`) — and the `controls` family that names it; and
-    // the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/guides/guideObject.js',
-      'sdk-browser/src/modules/guides/guideSet.js',
-      'sdk-browser/src/modules/guides/guideShape.js',
-      'sdk-browser/src/modules/guides/guidesLife.js',
-      'sdk-browser/src/modules/guides/transform/index.js',
-      'sdk-browser/src/modules/guides/transform/transform.js',
-      'sdk-browser/src/modules/guides/transform/transformStyle.js',
-      'sdk-core/src/modules/guides/descriptor.js',
-    ],
-  },
-  {
-    // The sequencer and the cine camera, fetched with the cinematics family by a page that plays a
-    // sequence or looks through a lens; the core holds only the hook the frame moves a playing
-    // sequence by (`sdk-core/src/world/animation/sequenceSteps.js`).
-    name: 'the cinematics',
-    under: [
-      'sdk-browser/src/cinematics/',
-      'sdk-core/src/world/sequence/',
-      'sdk-core/src/world/camera/cine/',
-    ],
-    held: [],
-  },
-  {
-    // The animation graph and the mixers' rich update — layers, masks, fades, montages, events and
-    // root motion —, fetched with the animation graph's family by the first `animation.graph` or
-    // the first frame a mixer asks that update in, and composed by the ragdolls' family: the core
-    // holds the mixers' plain update alone (`sdk-core/src/world/animation/mixer.js`).
-    name: 'the animation graph',
-    under: [
-      'sdk-browser/src/animation/',
-      'sdk-core/src/world/animation/graph/',
-      'sdk-core/src/world/animation/mixerRich.js',
-      'sdk-core/src/world/animation/richCode.js',
-    ],
-    held: [],
-  },
+  // The groups of the modules, each one module's (`./not-in-core-modules.ts`).
+  ...NOT_IN_CORE_MODULES,
   {
     // The page install's passes and the batches that run them, fetched with the pageInstall family
     // by the first pool's installer and awaited before its first page is staged.
@@ -244,76 +193,10 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
-    // The hardware benchmark: a run, its worker, its tests, their times and their arithmetic,
-    // fetched with the benchmark family by the first run a world asks.
-    name: 'the hardware benchmark',
-    under: ['sdk-browser/src/modules/benchmark/', 'sdk-core/src/modules/benchmark/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/benchmark/engine.ts` in both packages): the world's benchmark — the result kept for
-    // its adapter, read without a run, and the life its module stops —, the levels that result
-    // gives, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/benchmark/benchmarkSource.js',
-      'sdk-core/src/modules/benchmark/benchmarkResult.js',
-      'sdk-core/src/modules/benchmark/descriptor.js',
-    ],
-  },
-  {
     // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose
     // tasks cut it, by the first one turned (`session/world/dynamic/dynamic.ts`, `wants`).
     name: 'the rest of dynamic geometry',
     under: ['sdk-browser/src/session/world/dynamic/dynamicSettle.js'],
     held: [],
-  },
-  {
-    // The terrain, fetched with its families by the first terrain, and with the saved scene's
-    // reader for one read while its module is off (`modules/terrain/saved/engine.ts`).
-    name: 'the terrain',
-    under: ['sdk-browser/src/modules/terrain/', 'sdk-core/src/modules/terrain/'],
-    // The module's price, which the core reads through its light door (`modules/terrain/engine.ts`,
-    // `sdk-core/src/modules/terrain/engine.ts`): the world's terrains its hooks start and stop, the
-    // level a component is drawn at, which the shadows read, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/terrain/worldTerrains.js',
-      'sdk-browser/src/modules/terrain/lod.js',
-      'sdk-core/src/modules/terrain/descriptor.js',
-    ],
-  },
-  {
-    // The audio, fetched with its family by the first sound a world plays; a world whose audio
-    // module is off fetches none of it.
-    name: 'the audio',
-    under: ['sdk-browser/src/modules/audio/', 'sdk-core/src/modules/audio/'],
-    // The module's price, which the core reads through its light doors (`modules/audio/engine.ts`
-    // in both packages): the world's listener and its line-of-sight queries, the sound's two
-    // nodes the page's `object` makes, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/audio/listener.js',
-      'sdk-browser/src/modules/audio/trace.js',
-      'sdk-core/src/modules/audio/sound.js',
-      'sdk-core/src/modules/audio/audioVolume.js',
-      'sdk-core/src/modules/audio/descriptor.js',
-    ],
-  },
-  {
-    // The effects' passes, fetched with their family by the first image whose chain holds a pass
-    // that can draw; a world whose effects module is off fetches none of it.
-    name: 'the effects',
-    under: ['sdk-browser/src/modules/effects/', 'sdk-core/src/modules/effects/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/effects/world/engine.ts`, `sdk-core/src/modules/effects/engine.ts`): the world's
-    // gate on its chain and the life its hooks switch, the rule by which a pass of each kind draws,
-    // the bytes the memory budget reserves for the chain's targets, and the descriptor the table
-    // lists.
-    held: [
-      'sdk-browser/src/modules/effects/world/effectsLife.js',
-      'sdk-browser/src/modules/effects/world/gate.js',
-      'sdk-browser/src/modules/effects/world/kindSwitches.js',
-      'sdk-browser/src/modules/effects/effectChainBytes.js',
-      'sdk-browser/src/modules/effects/bloom/bloomFilter.js',
-      'sdk-browser/src/modules/effects/motionBlur/motionBlurLayout.js',
-      'sdk-browser/src/modules/effects/outline/outlineTarget.js',
-      'sdk-core/src/modules/effects/descriptor.js',
-    ],
   },
 ]
