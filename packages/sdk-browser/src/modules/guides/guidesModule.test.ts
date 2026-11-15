@@ -130,6 +130,19 @@ test('off, a guide that follows a node stands still; back on, it follows again',
   assert.equal(guides.revision, started + 1, 'followed where the node stands now')
 })
 
+test('a pick under way when the module stops meets no guide once the code comes', async (t) => {
+  const { guides, page } = worldOf(t)
+  guides.lines({ positions: segment })
+  let land = () => {}
+  t.mock.method(families.guides, 'get', () => undefined)
+  t.mock.method(families.guides, 'load', () => new Promise((done) => (land = () => done(guideCode))))
+  const { raycast } = recordedRaycast({ guides })
+  const met = raycast({ x: 220, y: 200 }, { guides: true, linePixels: 5 })
+  page.set('guides', false)
+  land()
+  assert.equal(await met, null, 'stopped while it came: none met')
+})
+
 test('the stop gives the guide pass back after the image that may name it; the start draws the same', async (t) => {
   const gpu = fakeDevice()
   const encoder = gpu.device.createCommandEncoder()
