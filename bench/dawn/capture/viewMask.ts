@@ -4,6 +4,7 @@
 // eight corners) filled on a grid of samples, one every `stride` pixels at its centre, the box
 // whose nearest corner is nearest winning a sample. A box enclosing another at its centre — a mesh drawn
 // over another, a touch larger — wins it. A sample no box covers is the rest: the ground, the sky.
+import { convexHull } from '../../../packages/math/src/geometry/convexHull.ts'
 import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
@@ -31,25 +32,6 @@ export type OwnerGrid = {
 }
 
 type Point = [number, number]
-
-/** The convex hull of `points`, its corners in order around it, a point inside or on an edge
- *  left out. */
-export function convexHull(points: readonly Point[]): Point[] {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  const cross = (o: Point, a: Point, b: Point) =>
-    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-  const half = (list: readonly Point[]) => {
-    const hull: Point[] = []
-    for (const p of list) {
-      while (hull.length >= 2 && cross(hull[hull.length - 2], hull[hull.length - 1], p) <= 0)
-        hull.pop()
-      hull.push(p)
-    }
-    hull.pop()
-    return hull
-  }
-  return [...half(sorted), ...half([...sorted].reverse())]
-}
 
 /** The silhouette of the box `min`–`max` placed by `toClip` (its frame to clip space) on a
  *  `width × height` image, pixels from the top left, and its nearest corner's distance ahead
