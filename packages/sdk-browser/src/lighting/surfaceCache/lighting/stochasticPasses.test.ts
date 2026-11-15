@@ -2,52 +2,33 @@
 // compacted, the masks (and the masks of the lights apart from the atlas) follow, then the traces of the samples are compacted.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { directPasses, type Encoding } from './passes.ts'
+import { directPasses } from './passes.ts'
+import { encodingOf } from './encoding.fixture.ts'
 
-const anything = (label: string): unknown =>
-  new Proxy(function () {}, {
-    get: (_, key) => (key === 'then' ? undefined : anything(`${label}.${String(key)}`)),
-    apply: () => anything(label),
-  })
-
+/** The entries of the pipelines the direct passes set, in their order, with the stochastic light or
+ *  without it. */
 function run(stochastic: boolean) {
   const calls: string[] = []
-  const kernel = { group: () => ({}), pipeline: (entry: string) => ({ entry }) }
-  const kernels = new Proxy({}, { get: () => kernel })
-  const e = {
-    pass: {
-      setPipeline: (p: { entry: string }) => calls.push(p.entry),
-      setBindGroup: () => undefined,
-      dispatchWorkgroups: () => undefined,
-      dispatchWorkgroupsIndirect: () => undefined,
-    },
-    resources: anything('resources'),
-    lightSlots: anything('slots'),
-    atlases: anything('atlases'),
-    inputs: anything('inputs'),
-    fixed: kernels,
-    shaped: kernels,
-    tables: {},
-    noise: {},
-    width: 1,
-    pages: 1,
-    cullToTileDepthRange: true,
-    standalone: { passes: [], flags: {}, given: undefined },
-    traced: {
-      kernels: kernels,
-      buffers: { masks: {}, traces: {} },
-      sceneTrace: { maskReads: { color: { views: [], pages: { buffer: {} } }, sampler: {} } },
-      views: {},
-    },
-    stochastic: stochastic
-      ? {
-          kernels,
-          buffers: { samples: {}, resolved: {}, history: [{}, {}] },
-          read: 0,
-          temporal: false,
-        }
-      : undefined,
-  } as unknown as Encoding
+  const e = encodingOf(
+    (kernels) => ({
+      standalone: { passes: [], flags: {}, given: undefined },
+      traced: {
+        kernels,
+        buffers: { masks: {}, traces: {} },
+        sceneTrace: { maskReads: { color: { views: [], pages: { buffer: {} } }, sampler: {} } },
+        views: {},
+      },
+      stochastic: stochastic
+        ? {
+            kernels,
+            buffers: { samples: {}, resolved: {}, history: [{}, {}] },
+            read: 0,
+            temporal: false,
+          }
+        : undefined,
+    }),
+    calls,
+  )
   directPasses(e)
   return calls
 }
