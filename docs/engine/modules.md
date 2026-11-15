@@ -57,12 +57,15 @@ session, its module on or off.
 a file of a fixed name at the root of one of the module's folders or of one of their direct
 sub-folders. A sub-folder is a part of the module (the physics' `soft/`, `ragdoll/`, `cooked/`,
 `session/`…): a part has its own doors, so reading one part moves no other. A door's name deeper
-than that is no door.
+than that is no door. The engine's source reads a module through its `engine.ts` doors alone,
+types as values, each name through the narrowest door that holds it (a part's before the root's):
+the public face holds every public file of the module, and a program that starts at a scene node
+would hold them all through it.
 
 | Door | What it holds | Who may import it |
 | - | - | - |
-| `index.ts` | The public face: what a page gets (the public indexes re-export it). | Any file. |
-| `engine.ts` | What the rest of the engine, and the build's generators, read of the module or the part. | Any file. |
+| `index.ts` | The public face: what a page gets (the public indexes re-export it). | The packages' public indexes (`sdk-core/src/index.ts`, `sdk-core/src/namedTypes.ts`, `sdk-browser/src/index.ts`), a test or a fixture, and files under `bench/`, `scripts/`, `tests/`; no engine source. |
+| `engine.ts` | What the rest of the engine, and the build's generators, read of the module or the part, types included. | Any file. |
 | `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), the layouts' words a test writes. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`; a build generator (`scripts/build/`) for the fixtures it re-exports alone. |
 | `llm.ts` | The module's face to the LLM kit. | Files under `sdk-core/src/llm/`. |
 

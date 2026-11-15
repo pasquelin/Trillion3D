@@ -1,7 +1,7 @@
 import type { CharacterEvents, CharacterInput } from './characterDrive.ts'
 import { MOVEMENT_DEFAULTS, type CharacterMovementSettings } from './characterMovement.ts'
 import type { CharacterMode } from './characterModes.ts'
-import type { CollisionChannel } from '../physics/index.ts'
+import type { CollisionChannel } from '../physics/body/engine.ts'
 
 /**
  * THE BODY A CHARACTER STARTS WITH: the engine's own character, every number its default unless

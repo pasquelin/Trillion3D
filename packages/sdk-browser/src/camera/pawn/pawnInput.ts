@@ -7,7 +7,7 @@ import {
 } from '../controls/input.ts'
 import type { ControlBase } from '../controls/base.ts'
 import { finite, type CharacterControlInput } from '../controls/characterGiven.ts'
-import type { VehicleInput } from '../../../../sdk-core/src/physics/index.ts'
+import type { VehicleInput } from '../../../../sdk-core/src/physics/vehicle/engine.ts'
 import type { Report } from './pageCalls.ts'
 import type { Pawn, PawnInput } from './pawn.ts'
 

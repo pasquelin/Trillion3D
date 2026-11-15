@@ -7,8 +7,12 @@
  * model with no skin `null`: both read `null`.
  */
 import { EngineError } from '../../contracts/cache.ts'
-import type { RagdollAsset, RagdollJoint, RagdollPart } from '../../physics/index.ts'
-import { assertRagdollAsset } from '../../physics/ragdoll/engine.ts'
+import {
+  assertRagdollAsset,
+  type RagdollAsset,
+  type RagdollJoint,
+  type RagdollPart,
+} from '../../physics/ragdoll/engine.ts'
 
 /** The refusal of a ragdoll that is not the contract's, `what` naming why. */
 function refuse(what: string): never {

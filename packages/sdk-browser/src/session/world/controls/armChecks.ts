@@ -1,8 +1,10 @@
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { refusal, type Refuse } from '../../../../../sdk-core/src/contracts/nameMatch.ts'
 import type { Pawn, PawnTarget } from '../../../camera/pawn/pawn.ts'
-import { channelIndex } from '../../../../../sdk-core/src/physics/body/engine.ts'
-import type { CollisionChannel } from '../../../../../sdk-core/src/physics/index.ts'
+import {
+  channelIndex,
+  type CollisionChannel,
+} from '../../../../../sdk-core/src/physics/body/engine.ts'
 import type { SpringArmSettings } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import { SPRING_ARM_RULES } from '../../../../../sdk-core/src/collision/springArmDefaults.ts'
 import {
