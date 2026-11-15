@@ -15,13 +15,13 @@ import {
 } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/index.ts'
+import type { PhysicsLife } from '../../../../sdk-core/src/modules/physics/descriptor.ts'
 import { ENGINE_MODULES, type EngineModuleName } from '../../../../sdk-core/src/modules/table.ts'
 import type { RenderSettingSource } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { textureJournals } from '../../../../sdk-core/src/texture/writes.ts'
 import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/index.ts'
-import type { PhysicsLife } from '../../physics/worldPhysics.ts'
 import { skyLights } from './skyLights.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
@@ -214,9 +214,10 @@ export function createWorldModules(host: {
   const hearing = pictureHearing(host.pictured)
   // Whether the apply under way ran a hook of a module the frame draws.
   let drawn = false
+  const drew = () => void (drawn = true)
   const manager = createModuleManager<ModuleName, Context, Run>(ENGINE_MODULES, {
-    sky: drawing(skyHooks(hearing, (run) => void (sky = run)), () => void (drawn = true)),
-    stats: drawing(STATS_HOOKS, () => void (drawn = true)),
+    sky: drawing(skyHooks(hearing, (run) => void (sky = run)), drew),
+    stats: drawing(STATS_HOOKS, drew),
     physics: PHYSICS_HOOKS,
   })
   const write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => {
