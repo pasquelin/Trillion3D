@@ -1,8 +1,11 @@
-import { classifyShader } from '../../modules/effects/motionBlur/classifyWgsl.ts'
-import { gatherShader, scatterShader } from '../../modules/effects/motionBlur/dilateWgsl.ts'
-import { filterShader } from '../../modules/effects/motionBlur/filterWgsl.ts'
-import { flattenShader } from '../../modules/effects/motionBlur/flattenWgsl.ts'
-import { filterTwoShader } from '../../modules/effects/motionBlur/weighTwoWgsl.ts'
+import {
+  classifyShader,
+  filterShader,
+  filterTwoShader,
+  flattenShader,
+  gatherShader,
+  scatterShader,
+} from '../../modules/effects/motionBlur/kit.fixture.ts'
 
 const FLATS = ['packed', 'float'] as const
 

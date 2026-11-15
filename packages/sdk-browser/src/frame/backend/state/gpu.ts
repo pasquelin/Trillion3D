@@ -6,7 +6,12 @@ import type {
   KeptComposition,
 } from '../../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../../lighting/deferred/program.ts'
-import type { OverlayFrame } from '../../../modules/effects/webgpuKinds.ts'
+import {
+  createKindSettings,
+  type KindSettings,
+  type OverlayFrame,
+  type WebgpuEffects,
+} from '../../../modules/effects/engine.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
 import type { Responsive } from '../../../blend/responsive.ts'
 import type { LayerMotionTarget } from '../../../blend/layerMotionHeld.ts'
@@ -16,7 +21,6 @@ import type { TemporalAntialiasing } from '../../../post/taa/temporalAntialiasin
 import type { Velocity } from '../../../post/taa/velocity.ts'
 import type { ScreenProbeView } from '../../../lighting/bounce/screen/view.ts'
 import type { SubsurfaceScattering } from '../../../lighting/subsurface/frame.ts'
-import { createKindSettings, type KindSettings } from '../../../modules/effects/kindSettings.ts'
 import type { ExposureMeter } from '../../../post/exposure/meter.ts'
 import type { Finish } from '../../../post/finish/finish.ts'
 import { isTaaLevelOn } from '../../../post/taa/levels.ts'
@@ -24,7 +28,6 @@ import {
   DEFAULT_TEMPORAL_AA_LEVEL,
   type TemporalAntialiasingLevel,
 } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'
-import type { WebgpuEffects } from '../../../modules/effects/webgpuEffects.ts'
 import type { WebgpuGuidePass } from '../../../guides/guidePass.ts'
 import type { WebgpuParticles } from '../../../modules/particles/gpu/engine.ts'
 import type { TargetGrant } from '../../prepare/targetsSet.ts'

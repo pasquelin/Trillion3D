@@ -3,8 +3,26 @@ import { createKinds } from './effectKinds.ts'
 import { createKindSettings, type KindSettings } from './kindSettings.ts'
 import { createHdrStage, createOverlayStage, createResolveStage } from './effectStages.ts'
 import type { PlanStage } from './stagePlan.ts'
-import type { EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
+import type { EffectKind, EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
+import { kindsAt } from './kindRules.ts'
 import { createPostMaterials } from '../../post/materials/postMaterials.ts'
+
+/** The kinds whose passes write the chain's pass targets: those before tone mapping. */
+const HDR_KINDS = kindsAt('before-tone-mapping')
+
+/** Lets go of what the kinds `off` hold (`MadeKinds.release`), and of the pass targets once no
+ *  kind that writes them is left (`HDR_KINDS`); whether it held any. */
+function releaseKinds(
+  kinds: ReturnType<typeof createKinds>,
+  targets: ReturnType<typeof createHdrStage>['targets'],
+  off: readonly EffectKind[],
+) {
+  let held = kinds.release(off)
+  if (HDR_KINDS.some((kind) => !off.includes(kind))) return held
+  held ||= targets.bytes > 0
+  targets.release()
+  return held
+}
 
 /**
  * The WebGPU side of `world.effects`: the passes that run on the resolved image (the motion blur),
@@ -81,6 +99,10 @@ export function createWebgpuEffects(
     overlay: overlays.overlay,
     /** Frees what the overlays hold: the chain draws none. */
     releaseOverlays: overlays.release,
+    /** Lets go of what the kinds `off` hold — their passes' resources, programs and histories, and
+     *  the pass targets once no kind before tone mapping is left —, each made again by its next
+     *  pass (the effects module's stop, or a part's); whether it held any. */
+    release: (off: readonly EffectKind[]) => releaseKinds(kinds, hdr.targets, off),
     dispose() {
       hdr.targets.release()
       overlays.release()

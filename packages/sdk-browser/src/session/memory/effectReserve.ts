@@ -1,4 +1,4 @@
-import { effectChainBytesAt } from '../../modules/effects/effectChainBytes.ts'
+import { effectChainBytesAt } from '../../modules/effects/world/engine.ts'
 import type { BudgetCanvas } from './memoryBudget.ts'
 
 /**

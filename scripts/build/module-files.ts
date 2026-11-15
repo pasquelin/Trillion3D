@@ -54,6 +54,8 @@ export const MODULE_FILES = {
   // A world whose animation is off asks neither; the page's own `animation.graph`,
   // `animation.sequence`, `animation.curve` and `camera.cine` name no world and fetch them still.
   animation: { families: ['animationGraph', 'cinematics'], workers: [], resources: [] },
+  // A world whose effects are off, or whose chain holds no pass that can draw, asks it not.
+  effects: { families: ['effects'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

@@ -26,7 +26,10 @@ export type Stage = ReturnType<typeof createStage>
  * made, and the image stays without the chain.
  */
 export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
-  const { made, pending, flags, load, arrivalOf, anyArriving } = createKindLoads(device, fail)
+  const { made, pending, flags, load, arrivalOf, anyArriving, release } = createKindLoads(
+    device,
+    fail,
+  )
   return joined({
     made,
     /** True while programs compile, a kind's own after it was made included. */
@@ -72,6 +75,8 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
       for (const kind of EFFECT_KINDS) bytes += made[kind]?.bytes ?? 0
       return bytes
     },
+    /** Lets go of the kinds `off`, each loaded again by its next pass (`createKindLoads`). */
+    release,
     dispose() {
       flags.disposed = true
       for (const kind of EFFECT_KINDS) made[kind]?.dispose()
@@ -79,25 +84,30 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
   })
 }
 
-/** The kinds `createKinds` made and those it loads, and how a kind is loaded: `flags.failed` once
- *  one could not be made, `flags.disposed` once the chain was disposed. */
+/** The kinds `createKinds` made and those it loads, and how a kind is loaded and let go:
+ *  `flags.failed` once one could not be made, `flags.disposed` once the chain was disposed. */
 function createKindLoads(device: GPUDevice, fail: (error: unknown) => void) {
   const made: Partial<Kinds> = {},
     pending = new Map<EffectKind, Promise<void>>(),
     // Each kind's arrival, made and its own programs landed, one promise a load: what a held ask tracks.
     arrivals: Partial<Record<EffectKind, Promise<unknown>>> = {},
+    // How many times each kind was let go (`release`): a load started before the last one is stale.
+    releases: Partial<Record<EffectKind, number>> = {},
     flags = { failed: false, disposed: false }
   const load = <K extends EffectKind>(kind: K) => {
     if (flags.failed || pending.has(kind)) return
+    const at = releases[kind]
+    const stale = () => flags.disposed || releases[kind] !== at
     const loaded = WEBGPU_KINDS[kind].create(device, fail).then(
       (implementation) => {
-        // Arrived after the chain was disposed (a closed session, a lost device): freed, unsaid.
-        if (flags.disposed) return implementation.dispose()
+        // Arrived after the chain was disposed (a closed session, a lost device) or its kind let go
+        // (`release`): freed, unsaid.
+        if (stale()) return implementation.dispose()
         made[kind] = implementation
         pending.delete(kind)
       },
       (error) => {
-        if (flags.disposed) return
+        if (stale()) return
         flags.failed = true
         pending.delete(kind)
         fail(error)
@@ -116,7 +126,21 @@ function createKindLoads(device: GPUDevice, fail: (error: unknown) => void) {
     for (const kind of EFFECT_KINDS) if (made[kind]?.arriving) return true
     return false
   }
-  return { made, pending, flags, load, arrivalOf, anyArriving }
+  /** Lets go of each kind of `off`: what it made disposed — its resources, programs and history —,
+   *  its load forgotten, what that load brings freed on arrival; whether one held or loaded any. */
+  const release = (off: readonly EffectKind[]) => {
+    let held = false
+    for (const kind of off) {
+      held ||= !!made[kind] || pending.has(kind)
+      made[kind]?.dispose()
+      delete made[kind]
+      pending.delete(kind)
+      delete arrivals[kind]
+      releases[kind] = (releases[kind] ?? 0) + 1
+    }
+    return held
+  }
+  return { made, pending, flags, load, arrivalOf, anyArriving, release }
 }
 
 /** The kinds' implementations (`createKinds`). */

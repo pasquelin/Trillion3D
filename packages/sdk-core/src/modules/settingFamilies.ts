@@ -8,9 +8,16 @@ import type { EngineModuleName } from './table.ts'
  * light, fog and clouds —, and their switches read at a session's opening choose only how the
  * clouds' shadows reach the see-through surfaces. The volumetric fog's family is no module's: a
  * session reads it at its opening (`localFogVolumeSupport`) and the local fog volumes, objects of
- * the scene, read it whatever the sky says. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`,
- * `module`), never by a page: the CDN bundle holds none of it.
+ * the scene, read it whatever the sky says. The motion blur's, the depth of field's and the bloom's
+ * are the effects': only the passes of their kind read them, and what reads them beside the image —
+ * the temporal pass's flattened motion, the shadows' bias and the translucency's split by the depth
+ * of field — reads them through the passes that draw. The Gaussian blur's is no module's: the
+ * local exposure blurs by it too. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by
+ * a page: the CDN bundle holds none of it.
  */
 export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, EngineModuleName>>> = {
   skyQuality: 'sky',
+  motionBlur: 'effects',
+  depthOfField: 'effects',
+  bloom: 'effects',
 }
