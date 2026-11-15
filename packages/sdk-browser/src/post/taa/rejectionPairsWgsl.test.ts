@@ -27,6 +27,7 @@ const names = (n: Channels) => {
   const w = widthSuffix(n)
   return {
     minMaxPair: `minMaxPair${w}`,
+    blurPair: `blurPair${w}`,
     statisticsAndVariation: `statisticsAndVariation${w}`,
     blurAndMinMax: `blurAndMinMax${w}`,
     boxAndPlus3x3: `boxAndPlus3x3${w}`,
@@ -77,6 +78,11 @@ test('a paired operator gives each value what the operator over it alone gives, 
       both.minMaxPair(a, b),
       { first: alone(first).minMax3x3(a), second: alone(second).minMax3x3(b) },
       `${where} boxes`,
+    )
+    assert.deepEqual(
+      both.blurPair(a, b),
+      { first: alone(first).blur3x3(a), second: alone(second).blur3x3(b) },
+      `${where} blurs`,
     )
     assert.deepEqual(
       both.statisticsAndVariation(a, b),
