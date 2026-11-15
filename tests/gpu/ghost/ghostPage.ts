@@ -68,6 +68,9 @@ const casesOf = (plan: Plan, { motions }: Dressed) =>
   )
 type Case = ReturnType<typeof casesOf>[number]
 
+/** Where every motion of a run stops: the canvas, the pose, the step the soundness pair lives. */
+type Rest = { size: Size; final: ChartPose; step: number }
+
 /** The chart's soundness at `final`, its errors told `errors`: two fresh worlds at rest on one
  *  sequence living `step`, the mark shown and hidden (`freshPair`), over what its boxes cover there;
  *  a mirror's black at rest (`mirrorBlack.ts`), the live image against the reference of the rest.
@@ -75,7 +78,7 @@ type Case = ReturnType<typeof casesOf>[number]
 async function soundness(
   chart: Chart,
   dressed: Dressed,
-  { size, final, step }: { size: Size; final: ChartPose; step: number },
+  { size, final, step }: Rest,
   errors: string[],
 ) {
   const screen = { ...size, fov: dressed.fov }
@@ -98,12 +101,13 @@ async function soundness(
 /** The references the plays of a presence chart read (`references.ts`), each case's reads by its
  *  rank in `cases`: a fresh world of `chart` at each pose read on `regime`'s canvas, drawn at the
  *  share of the engine's scale its image is, of the `shown` world's scale; the rest's that world's
- *  image, drawn at `final` living `step`. */
+ *  image, drawn at `final` living `step`, kept by the store till its last reader took it — what
+ *  opens the others holds the scale alone. */
 function presenceOf(
   chart: Chart,
   { size, scaleStep }: Regime,
   cases: readonly Case[],
-  { final, step }: { final: ChartPose; step: number },
+  { final, step }: Rest,
   shown: { holds: boolean; image: Uint8Array; scale: number },
 ) {
   const reads = cases.map((each) =>
@@ -111,6 +115,7 @@ function presenceOf(
   )
   const all = reads.flatMap(({ at, rest }) => [...at.values(), rest])
   const drawn = { at: { pose: final, share: 1, stepMs: step }, ...shown }
+  const { scale } = shown
   const store = referenceStore(
     (at) =>
       freshImage(
@@ -118,13 +123,31 @@ function presenceOf(
         at.stepMs,
         at.pose,
         size,
-        at.share === 1 ? {} : { renderScale: shown.scale * at.share },
+        at.share === 1 ? {} : { renderScale: scale * at.share },
       ),
     all,
     size.width,
     drawn,
   )
   return { reads, store }
+}
+
+/** The chart's soundness (`soundness`) and, for a presence chart, the references its plays read
+ *  (`presenceOf`): the image of the soundness pair's world whose mark shows handed to them alone,
+ *  none kept by the run — a twin chart's plays read none, and a presence chart's store lets it go
+ *  after its last reader. */
+async function beforePlays(
+  chart: Chart,
+  dressed: Dressed,
+  regime: Regime,
+  cases: readonly Case[],
+  rest: Rest,
+  errors: string[],
+) {
+  const { signature, black, shown } = await soundness(chart, dressed, rest, errors)
+  const presence =
+    dressed.isolates.carrier === 'presence' ? presenceOf(chart, regime, cases, rest, shown) : null
+  return { signature, black, presence }
 }
 
 /** What a run asks: its chart by its id, its regime, and the contact sheets written as each case
@@ -152,14 +175,19 @@ async function readChart(
   if (!chart) throw new Error(`no chart ${id}`)
   const errors: string[] = []
   const dressed = await dressedOf(chart)
-  const { history, carrier } = dressed.isolates
+  const { history } = dressed.isolates
   const law = lawOf(history)
   const normal = dressed.motions[MOTIONS[0]]!
   const rest = { size, final: normal.at(normal.seconds), step: 1000 / plan[0]!.cadence }
-  const sound = await soundness(chart, dressed, rest, errors)
   const cases = casesOf(plan, dressed)
-  const presence =
-    carrier === 'presence' ? presenceOf(chart, regime, cases, rest, sound.shown) : null
+  const { signature, black, presence } = await beforePlays(
+    chart,
+    dressed,
+    regime,
+    cases,
+    rest,
+    errors,
+  )
   const readings: Played['reading'][] = []
   let worst: Worst | null = null
   for (const [k, each] of cases.entries()) {
@@ -170,7 +198,6 @@ async function readChart(
     readings.push(played.reading)
     if (played.worst && played.worst.score > (worst?.score ?? 0)) worst = played.worst
   }
-  const { signature, black } = sound
   const regimeRead = { name: regime.name, size, scaleStep }
   const opened = presence ? { referencesOpened: presence.store.opened() } : {}
   const read = presence ? 'presence' : 'twin'
