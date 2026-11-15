@@ -124,8 +124,9 @@ fn reflectionLobeTangent(r:f32)->f32{return 3.0*r*r;}
  *  (\`resolvePixel\`): past a mirror, the blocks' mean side times the setting's radius, widening with the roughness up to an eighth of one,
  *  where the reconstruction runs and the disc is wider than a block's longer side; none elsewhere. */
 fn reflectionReuseRadius(rough:f32)->f32{
+ if(!(rough>REFLECTION_MIRROR_ROUGHNESS)||!reflectionDone(REFLECTION_RECONSTRUCTION)){return 0.0;}
  let block=vec2f(reflectionBlock());
  let radius=0.5*(block.x+block.y)*reflectionView.spread.x*saturate(rough*8.0);
- return select(0.0,radius,rough>REFLECTION_MIRROR_ROUGHNESS&&reflectionDone(REFLECTION_RECONSTRUCTION)&&radius>max(block.x,block.y));
+ return select(0.0,radius,radius>max(block.x,block.y));
 }`,
 )
