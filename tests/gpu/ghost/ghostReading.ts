@@ -68,7 +68,7 @@ export function leftOver(
 }
 
 /** A count for each region at rest (`restRegions`). */
-export type ByRegion = { room: number; wake: number; mover: number; rim: number }
+type ByRegion = { room: number; wake: number; mover: number; rim: number }
 const NAMES = { [ROOM]: 'room', [WAKE]: 'wake', [MOVER]: 'mover', [RIM]: 'rim' } as const
 
 /** The pixels of each region of `regions` on which `live` differs from `twin` by more than `levels`

@@ -14,7 +14,7 @@ import type { Motion } from '../../../bench/kit/charts/ghost.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
 import { coverAges, coverOf, grown, restRegions, WAKE } from './wake.ts'
-import { apartByRegion, leftOver, levelsHeld, type Box, type ByRegion } from './ghostReading.ts'
+import { apartByRegion, leftOver, levelsHeld } from './ghostReading.ts'
 import {
   capture,
   drawFrame,
@@ -123,7 +123,7 @@ export async function play(ask: PlayAsk) {
     const allowedIn = (images: number) => (age: number) => (age <= images ? Infinity : 0)
     const moving: Left[] = []
     const rest = motion.at(motion.seconds)
-    let covered = new Uint8Array(0)
+    let covered: Uint8Array = new Uint8Array(0)
     for (let j = 0; j <= frames && inStep(`image ${j} of the motion`); j++) {
       for (const { world } of pair) {
         if (scaleStep !== null && j === Math.floor(frames / 2))
@@ -155,7 +155,7 @@ export async function play(ask: PlayAsk) {
     const near = grown(screen, covered, reach)
     const restLevels = forget > 0 ? levelsHeld(HISTORIES / DISPLAY_STEPS) : 0
     const after: Left[] = []
-    let apart: { image: number; counts: ByRegion; box: Box | null } | null = null
+    let apart: ({ image: number } & ReturnType<typeof apartByRegion>) | null = null
     let held = { live: false, twin: false }
     let images = 0
     while (parted === null && !(held.live && held.twin) && images < HOLD_WITHIN) {
