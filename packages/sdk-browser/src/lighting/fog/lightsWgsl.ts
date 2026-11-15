@@ -10,7 +10,7 @@ import { FOG_VOLUME_FLAG } from './frame.ts'
 import { FOG_TRACED_WORD_BITS } from './layout.ts'
 import { FOG_SKY_LIGHT_WGSL } from './skyLightWgsl.ts'
 import { FOG_GI_WGSL } from './translucencyGiWgsl.ts'
-import { ML_SHADE_WGSL } from '../manyLightsSampled/volumeWgsl.ts'
+import { ML_SHADE_WGSL } from '../lightSampling/volumeWgsl.ts'
 
 /**
  * THE LIGHT A CELL OF THE VOLUME SCATTERS TOWARD THE EYE: what each light gives it at a point, by
@@ -52,7 +52,7 @@ import { ML_SHADE_WGSL } from '../manyLightsSampled/volumeWgsl.ts'
  * view's own, its distance the one along the forward.
  *
  * With `sampled` (`sampledLightsVolume`), the local lights and, where the setting says, the sun are lit by the samples the sampled lighting drew in its own froxel grid
- * (`manyLightsSampled/volumeWgsl.ts`): their light is read there (`mlVolumeLight`, shaded for the cell's sample) in place of the walk of the cell's list.
+ * (`lightSampling/volumeWgsl.ts`): their light is read there (`mlVolumeLight`, shaded for the cell's sample) in place of the walk of the cell's list.
  */
 /** The sun's and a local light's light at a point (`fogSun`, `fogLocal`): with `sampled`, each with a switch for its shadow. */
 const fogLightTermsWgsl = (sampled: boolean) =>

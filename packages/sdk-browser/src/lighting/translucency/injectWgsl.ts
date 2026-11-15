@@ -8,8 +8,8 @@ import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts'
 import { VOLUME_LAMP_WGSL } from '../direct/lampSeenWgsl.ts'
 import { lightStrengthWgsl } from '../direct/lightStrengthWgsl.ts'
 import { directShadowWgsl } from '../direct/shadowWgsl.ts'
-import { NO_LIGHT_INDEX, smoothFalloffMask } from '../manyLightsSampled/lightSamplerWgsl.ts'
-import { ML_SETS_WGSL } from '../manyLightsSampled/volumeWgsl.ts'
+import { NO_LIGHT_INDEX, smoothFalloffMask } from '../lightSampling/lightSamplerWgsl.ts'
+import { ML_SETS_WGSL } from '../lightSampling/volumeWgsl.ts'
 import { lightFunctionReadWgsl } from '../lightFunction/readWgsl.ts'
 import { VSM_TRACE_KINDS_BOTH } from '../shadows/vsm/trace/traceWgsl.ts'
 import { TV_FRAME_WGSL, TV_SH_WGSL, TV_TEXEL_WGSL } from './frameWgsl.ts'
@@ -220,7 +220,7 @@ fn injectMain(@builtin(global_invocation_id) id:vec3u){
 ${INJECT_PART_2}`,
   )
 
-/** The injection's program; with `sampled`, the one that lights its cells' local lights from the samples the fog's volume drew (`manyLightsSampled/volumeWgsl.ts`). */
+/** The injection's program; with `sampled`, the one that lights its cells' local lights from the samples the fog's volume drew (`lightSampling/volumeWgsl.ts`). */
 export const injectProgram = (sampled: boolean) =>
   wgslProgram(
     `@group(0) @binding(${b.lights}) var<storage,read> directLights:DirectLights;

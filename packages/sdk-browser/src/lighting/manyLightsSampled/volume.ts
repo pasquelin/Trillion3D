@@ -10,14 +10,14 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { writeClipDepth } from '../../gpu/core/selectionProjection.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { sliceParams } from '../fog/layout.ts'
-import { VOLUME_HASH_TILE, VOLUME_HASH_WORDS, VOLUME_PARAMS_WORDS } from './volumeWgsl.ts'
+import { VOLUME_HASH_TILE, VOLUME_HASH_WORDS, VOLUME_PARAMS_WORDS } from '../lightSampling/volumeWgsl.ts'
 import {
   sampledMinSampleWeightEstimate,
   sampledSamplesPerVoxel3d,
   sampledVolumeDownsampleFactor,
   type SampledLightsSettings,
-} from './parameters.ts'
-import { directionalRatio } from './paramsWgsl.ts'
+} from '../lightSampling/parameters.ts'
+import { directionalRatio } from '../lightSampling/paramsWgsl.ts'
 
 /** What the passes bind and the readers read of a volume. */
 export interface SampledVolumeBinding {

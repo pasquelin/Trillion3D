@@ -23,10 +23,10 @@ import {
 import { DIRECT_LIGHT_WGSL } from '../../../direct/lightWgsl.ts'
 import { lightChannelsOf, lightTraits } from '../../../direct/lightReachWgsl.ts'
 import { TILE_SLICE_WGSL, pixelCellWgsl } from '../../../direct/lightingWgsl.ts'
-import { SAMPLED_BINDINGS } from '../../bindings.ts'
-import { SAMPLED_PARAMS_WGSL } from '../../paramsWgsl.ts'
+import { SAMPLED_BINDINGS } from '../../../lightSampling/bindings.ts'
+import { SAMPLED_PARAMS_WGSL } from '../../../lightSampling/paramsWgsl.ts'
 import { SUN_RANKS_BINDING_WGSL, TILES_BINDING_WGSL, TOWARD_WGSL } from '../../samplingWgsl.ts'
-import { SAMPLED_GROUP } from '../../layout.ts'
+import { SAMPLED_GROUP } from '../../../lightSampling/layout.ts'
 
 const B = SAMPLED_BINDINGS
 export const COST_ENTRY = 'complexityCostMain'

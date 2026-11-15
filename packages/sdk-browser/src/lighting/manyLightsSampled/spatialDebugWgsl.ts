@@ -8,7 +8,7 @@
  * - (1, 1): the same for the specular light, and what the pixel is (1 a lit surface, 2 the sky, 0 anything else).
  * A pixel that is no lit surface writes zeros, the sky marked.
  */
-import { SAMPLED_BINDINGS } from './bindings.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
 
 /** The texels along x and y one pixel owns in the debug texture. */
 export const DEBUG_PIXEL_BLOCK = 2

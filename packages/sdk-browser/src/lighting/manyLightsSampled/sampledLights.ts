@@ -32,7 +32,7 @@ import {
 } from '../lightProfile/profileBindings.ts'
 import { reflectionLayout } from '../reflections/reflectionPipelines.ts'
 import { FRONT_TRACED_FORMAT } from '../reflections/frontLayer.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
 import {
   createLightComplexity,
   type ComplexityImage,
@@ -74,14 +74,14 @@ import {
   tileArgsBytes,
   tileListWords,
   type SampledGeometry,
-} from './layout.ts'
+} from '../lightSampling/layout.ts'
 import {
   FRONT_LIGHT_BINDINGS,
   FRONT_LIGHT_ENTRY,
   FRONT_MARK,
   frontLightWgsl,
 } from './frontLightWgsl.ts'
-import { SAMPLED_PARAMS_WORDS, writeSampledParams } from './paramsWgsl.ts'
+import { SAMPLED_PARAMS_WORDS, writeSampledParams } from '../lightSampling/paramsWgsl.ts'
 import {
   HAIR_SURFACE_OCCLUSION,
   HAIR_SURFACE_TRACE_ENTRY,
@@ -99,7 +99,7 @@ import {
   sampledSoftShadows,
   type SampledInput,
   type SampledLightsSettings,
-} from './parameters.ts'
+} from '../lightSampling/parameters.ts'
 import { CLEAR_ENTRY, SAMPLE_ENTRY, clearSamplesWgsl, samplingWgsl } from './samplingWgsl.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import {

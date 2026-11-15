@@ -7,7 +7,7 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
 import { FRONT_TRACED_FORMAT } from '../reflections/frontLayer.ts'
-import { SAMPLED_GROUP } from './layout.ts'
+import { SAMPLED_GROUP } from '../lightSampling/layout.ts'
 
 export const FRONT_LIGHT_ENTRY = 'frontLightMain'
 /** The bindings of the kernel: the composite, the layer's words and the traced radiance written. */

@@ -41,8 +41,8 @@ import type { TileClass } from '../deferred/tileClass.ts'
 import { LOBES_TARGET_WGSL } from '../direct/lobesWgsl.ts'
 import { lightingBase, pixelCellWgsl, type LightingBindings } from '../direct/lightingWgsl.ts'
 import { lightTraits } from '../direct/lightReachWgsl.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
-import { SAMPLED_GROUP } from './layout.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
+import { SAMPLED_GROUP } from '../lightSampling/layout.ts'
 import {
   NO_LIGHT_INDEX,
   RAY_TYPE,
@@ -60,10 +60,10 @@ import {
   packLightSample,
   packLightSampleRay,
   unpackTile,
-} from './lightSamplerWgsl.ts'
-import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
+} from '../lightSampling/lightSamplerWgsl.ts'
+import { SAMPLED_PARAMS_WGSL } from '../lightSampling/paramsWgsl.ts'
 import { SAMPLED_CLOSURE_WGSL, closureStateWgsl, closureStatements } from './closurePickWgsl.ts'
-import { SAMPLED_TILE_SIZE } from './parameters.ts'
+import { SAMPLED_TILE_SIZE } from '../lightSampling/parameters.ts'
 
 const B = SAMPLED_BINDINGS
 

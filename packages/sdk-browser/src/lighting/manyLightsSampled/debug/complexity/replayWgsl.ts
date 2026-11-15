@@ -9,8 +9,8 @@ import { type WgslDecl, wgslBlock } from '../../../../../../math/src/wgsl/decl.t
 import { TILE_CLASS } from '../../../deferred/tileClass.ts'
 import { litPixelStatements } from '../../../deferred/litSurfaceWgsl.ts'
 import type { ContractKey } from '../../../deferred/contractCuts.ts'
-import { SAMPLED_BINDINGS } from '../../bindings.ts'
-import { SAMPLED_PARAMS_WGSL } from '../../paramsWgsl.ts'
+import { SAMPLED_BINDINGS } from '../../../lightSampling/bindings.ts'
+import { SAMPLED_PARAMS_WGSL } from '../../../lightSampling/paramsWgsl.ts'
 import {
   SAMPLING_PART_2,
   sampledClassOf,

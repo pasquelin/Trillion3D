@@ -27,7 +27,7 @@ import {
 } from '../atmosphere/cloudShadowRead.ts'
 import { lightFunctionLayoutEntry } from '../lightFunction/bindings.ts'
 import type { SampledVolumeBinding } from './volume.ts'
-import { ML_BINDING as B, ML_CLOUD_SHADOW } from './volumeBindings.ts'
+import { ML_BINDING as B, ML_CLOUD_SHADOW } from '../lightSampling/volumeBindings.ts'
 import {
   volumeCompactArgsText,
   volumeCompactResetText,
@@ -38,7 +38,7 @@ import {
   VOLUME_TRACE_ENTRY,
 } from './volumeTraceWgsl.ts'
 import { volumeHashText, volumeSampleText, volumeTraceText } from './volumeText.ts'
-import { VOLUME_HASH_ENTRY, VOLUME_SAMPLE_ENTRY } from './volumeWgsl.ts'
+import { VOLUME_HASH_ENTRY, VOLUME_SAMPLE_ENTRY } from '../lightSampling/volumeWgsl.ts'
 
 const sampleEntries = (pyramid: boolean): GPUBindGroupLayoutEntry[] => [
   computeBufferEntry(B.lights, 'read-only-storage'),

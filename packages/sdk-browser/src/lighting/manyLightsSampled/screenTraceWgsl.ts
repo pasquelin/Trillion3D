@@ -27,17 +27,17 @@ import {
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
 } from '../reflections/viewLayout.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
-import { LIGHT_TRACE_WGSL } from './lightTraceWgsl.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
+import { LIGHT_TRACE_WGSL } from '../lightSampling/lightTraceWgsl.ts'
 import {
   RAY_TYPE,
   lightSampleIndex,
   lightSampleRayType,
   lightSampleRayUv,
-} from './lightSamplerWgsl.ts'
+} from '../lightSampling/lightSamplerWgsl.ts'
 import { COMPACT_THREADS, TRACE_TEXEL_WGSL } from './compactWgsl.ts'
 import { CLOSURE_PICK_WGSL } from './closurePickWgsl.ts'
-import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
+import { SAMPLED_PARAMS_WGSL } from '../lightSampling/paramsWgsl.ts'
 import { JITTER_WGSL } from './samplingWgsl.ts'
 
 const B = SAMPLED_BINDINGS

@@ -16,11 +16,11 @@ import {
   reflectionLightViewWgsl,
   REFLECTION_GROUP,
 } from '../reflections/viewLayout.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
 import { COMPACT_THREADS, TRACE_TEXEL_WGSL } from './compactWgsl.ts'
-import { LIGHT_TRACE_WGSL } from './lightTraceWgsl.ts'
-import { lightSampleIndex, lightSampleRayDistance, lightSampleRayUv } from './lightSamplerWgsl.ts'
-import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
+import { LIGHT_TRACE_WGSL } from '../lightSampling/lightTraceWgsl.ts'
+import { lightSampleIndex, lightSampleRayDistance, lightSampleRayUv } from '../lightSampling/lightSamplerWgsl.ts'
+import { SAMPLED_PARAMS_WGSL } from '../lightSampling/paramsWgsl.ts'
 import { JITTER_WGSL } from './samplingWgsl.ts'
 import { SAMPLE_IO_WGSL } from './screenTraceWgsl.ts'
 

@@ -13,7 +13,7 @@ import {
   volumeCompactResetText,
   volumeCompactText,
 } from './volumeTraceWgsl.ts'
-import { VOLUME_HASH_ENTRY, VOLUME_PARAMS_WORDS, VOLUME_SAMPLE_ENTRY } from './volumeWgsl.ts'
+import { VOLUME_HASH_ENTRY, VOLUME_PARAMS_WORDS, VOLUME_SAMPLE_ENTRY } from '../lightSampling/volumeWgsl.ts'
 
 test('the sampled lighting’s volume is sampled and hashed apart from the fog, and read by the fog’s scatter and the translucency volume', () => {
   const sample = volumeSampleText(false)

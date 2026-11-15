@@ -905,7 +905,7 @@ ${
  * dispatch, the tile it reads left unused: here the pixels are the tile's own.
  *
  * `locals` false leaves the local lights' marks out: the pages of their maps are then marked from the sampled lighting's samples alone
- * (`manyLightsSampled/vsmSampleMarkingWgsl.ts`).
+ * (`lightSampling/vsmSampleMarkingWgsl.ts`).
  */
 export const vsmPixelPageMarkingWgsl = (
   layout: VsmLayout,

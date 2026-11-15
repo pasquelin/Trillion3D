@@ -26,8 +26,8 @@ import {
 } from '../deferred/litSurfaceWgsl.ts'
 import type { ContractKey } from '../deferred/contractCuts.ts'
 import type { TileClass } from '../deferred/tileClass.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
-import { SAMPLED_GROUP } from './layout.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
+import { SAMPLED_GROUP } from '../lightSampling/layout.ts'
 import {
   NO_LIGHT_INDEX,
   lightSampleGuided,
@@ -36,9 +36,9 @@ import {
   lightSampleWeight,
   smoothFalloffMask,
   unpackTile,
-} from './lightSamplerWgsl.ts'
+} from '../lightSampling/lightSamplerWgsl.ts'
 import { RESOLVED_INVALID } from './clearResolvedWgsl.ts'
-import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
+import { SAMPLED_PARAMS_WGSL } from '../lightSampling/paramsWgsl.ts'
 import {
   CLOSURE_TONE_WGSL,
   SAMPLED_CLOSURE_WGSL,

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SAMPLED_TILE_SIZE } from './parameters.ts'
+import { SAMPLED_TILE_SIZE } from '../lightSampling/parameters.ts'
 import { FRONT_TILE_SIZE } from '../reflections/frontTiles.ts'
 import {
   FRONT_TILE_ARGS_ENTRY,

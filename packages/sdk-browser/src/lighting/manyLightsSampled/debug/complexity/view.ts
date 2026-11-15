@@ -18,8 +18,8 @@ import { releaseSized, sizedTexture, type SizedTexture } from '../../../../gpu/c
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import { DEBUG_COLORS, debugColor, type DebugLines } from '../../../../hair/debugLines.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
-import type { SampledLightsSettings } from '../../parameters.ts'
-import { debugCursor } from '../cursor.ts'
+import type { SampledLightsSettings } from '../../../lightSampling/parameters.ts'
+import { debugCursor } from '../../../lightSampling/cursor.ts'
 import { COMPLEXITY, complexityDrawn, complexityTargetOf } from '../modes.ts'
 import {
   COMPLEXITY_KIND,
