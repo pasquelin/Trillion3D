@@ -24,6 +24,13 @@ test('valid bytes instantiate the module and its kernels', async () => {
   assert.equal(typeof wasm.arena_alloc, 'function')
 })
 
+test('bytes handed as a view into a larger buffer are read where they lie', async () => {
+  const { requireSdkWasm } = await fresh()
+  const padded = new Uint8Array(MODULE.length + 8)
+  padded.set(MODULE, 8)
+  assert.equal(typeof (await requireSdkWasm(padded.subarray(8))).arena_alloc, 'function')
+})
+
 test('bytes that are not a valid WebAssembly module are refused by name', async () => {
   const { requireSdkWasm } = await fresh()
   await assert.rejects(requireSdkWasm(new Uint8Array([1, 2, 3, 4])), /SDK_WASM_UNAVAILABLE/)

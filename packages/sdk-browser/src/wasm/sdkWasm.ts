@@ -1,4 +1,4 @@
-import { shippedBytes, type ByteSource } from '../geometry/cluster/shippedBytes.ts'
+import { shippedBytes, sourceBytes, type ByteSource } from '../geometry/cluster/shippedBytes.ts'
 import { retriableError } from '../geometry/cluster/checked.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
@@ -107,7 +107,7 @@ let pending: Promise<SdkWasm | null> | null = null
 let ready: SdkWasm | null = null
 /** The module's bytes, read from the source the first ask names — what it is instantiated
  *  from —, and their digest once asked (`sdkWasmIdentity`). Each kept as `held` keeps. */
-let bytes: Promise<BufferSource> | null = null,
+let bytes: Promise<Uint8Array<ArrayBuffer>> | null = null,
   identity: Promise<string> | null = null
 
 /**
@@ -128,17 +128,12 @@ function held<T>(made: Promise<T>, forget: () => void) {
 /** Resource shipped next to the module: the browser takes it by URL, not from disk. */
 const resource = () => shippedBytes(new URL('./kernels.wasm', import.meta.url).href)
 
-/** The module's bytes (`bytes`), read from `source` at the first ask. */
+/** The module's bytes (`bytes`), read from `source` at the first ask, as a byte view
+ *  (`sourceBytes`). */
 const moduleBytes = (source: ByteSource) =>
-  (bytes ??= held(typeof source === 'function' ? source() : Promise.resolve(source), () => {
+  (bytes ??= held(sourceBytes(source), () => {
     bytes = null
   }))
-
-/** `source` as the bytes it holds. */
-const bytesOf = (source: BufferSource) =>
-  ArrayBuffer.isView(source)
-    ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
-    : new Uint8Array(source)
 
 /** The module instantiated from `source`'s bytes, through the engine's door to its stores
  *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
@@ -152,7 +147,7 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
   const bytes = await moduleBytes(source)
   try {
     const door = 'The memory of the SDK module (kernels.wasm)'
-    const { instance } = await madeAt(door, ownMemoryPages(bytesOf(bytes)), PAGE_BYTES, () =>
+    const { instance } = await madeAt(door, ownMemoryPages(bytes), PAGE_BYTES, () =>
       WebAssembly.instantiate(bytes, {}),
     )
     return (ready = instance.exports as unknown as SdkWasm)
