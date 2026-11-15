@@ -13,8 +13,16 @@ import type { ControlSpec, Value } from '../controls.ts'
 /** A point, an offset or a size of the world, in metres. */
 export type Vec3 = readonly [number, number, number]
 
-/** The engine families a chart builds its world with, as the page imports them. */
-export type ChartEngine = Pick<typeof Engine, 'geometry' | 'light' | 'material' | 'math' | 'object'>
+/** What a chart builds its world with, the makers it calls of each family a page imports, and no
+ *  more: a page hands its families, a proof the core's, which make the same nodes. A chart that
+ *  needs another maker names it here. */
+export interface ChartEngine {
+  readonly geometry: Pick<typeof Engine.geometry, 'box' | 'plane' | 'sphere'>
+  readonly light: Pick<typeof Engine.light, 'directional' | 'hemisphere' | 'spot'>
+  readonly material: Pick<typeof Engine.material, 'meshStandard'>
+  readonly math: Pick<typeof Engine.math, 'color'>
+  readonly object: Pick<typeof Engine.object, 'mesh'>
+}
 
 /** The world a chart dresses. */
 export type ChartWorld = Engine.World
