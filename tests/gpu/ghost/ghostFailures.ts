@@ -1,10 +1,12 @@
 // What a ghost proof's reading fails on, in words a person reads (#1598, `ghostProof.ts`): the run's
 // own failures, then one line a case that says the worst of each thing seen wrong in it — how many
-// pixels, of how many read, over which ages, at which image —, and never more than `MOST_LINES`
-// lines, the count of those left out said. Bounded by construction, whatever the images hold: a red
-// run prints its report whole and asserts it, as it prints its reading. A run that would read
-// nothing is refused before it declares a test: a regime asked by a name that names none.
+// pixels, of how many read, past what bound, how many blocks past the residue by their mean, the
+// most of each, over which ages, at which image —, and never more than `MOST_LINES` lines, the
+// count of those left out said. Bounded by construction, whatever the images hold: a red run prints
+// its report whole and asserts it, as it prints its reading. A run that would read nothing is
+// refused before it declares a test: a regime asked by a name that names none.
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import type { Blocks } from './blocks.ts'
 import type { GhostReading } from './ghostPage.ts'
 
 /** The most lines a report holds: a plan's cases — 21 at most —, the run's own and a mirror's
@@ -68,36 +70,92 @@ function unreadPart(moving: readonly Played['moving'][number][], masked: string)
     : []
 }
 
-/** The pixels left after the stop, folded (`foldAfter`): the images they stood over on, the worst. */
-function afterPart({ after }: Played, what: string) {
+/** A reading's tolerance, as a play says it (`toleranceWords`). */
+type Tolerated = Played['tolerance']
+/** What a reading found past its tolerance: its pixels over (a), of those `read`, by the most
+ *  levels where it says; its blocks (b). */
+type Found = { over: number; read: number; by?: number; blocks: Blocks }
+
+/** What a pixel is held to, in words: the residue, and what is its own — the display's dither, a
+ *  step of the history's store. */
+function boundWords({ residue, dither, bits }: Tolerated) {
+  const own = [dither ? `the dither's ${dither}` : '', bits ? "a step of the history's store" : '']
+  return [`past ${residue} levels`, ...own.filter(Boolean)].join(' and ')
+}
+
+/** A block's size, in words. */
+const sizeOf = ({ block }: Tolerated) => `${block.side} × ${block.side}`
+
+/** The blocks of a reading, in words: how many of those read pass their levels by their mean, by the
+ *  most; that none was half read, where blocks are read; nothing where none passed. */
+function blockWords(blocks: Blocks, tolerance: Tolerated) {
+  const { side, levels } = tolerance.block
+  if (side === 0) return []
+  if (blocks.read === 0) return [`no block of ${sizeOf(tolerance)} round them half read`]
+  if (blocks.over === 0) return []
+  return [
+    `${blocks.over} of the ${blocks.read} blocks of ${sizeOf(tolerance)} round them past ${levels} levels by their mean (${blocks.most.toFixed(2)} at most)`,
+  ]
+}
+
+/** What a reading found past `tolerance`, in words: which of its two readings failed — its pixels
+ *  past their bound (a), its blocks past the residue (b) —, how many, the most of each. */
+function pastWords({ over, read, by, blocks }: Found, tolerance: Tolerated) {
+  const most = by === undefined ? '' : ` (by ${by} at most)`
+  const pixels = over ? [`${over} of the ${read} ${boundWords(tolerance)}${most}`] : []
+  return [...pixels, ...blockWords(blocks, tolerance)].join(', ')
+}
+
+/** The pixels left after the stop, folded (`foldAfter`), `what` they are: the images they or their
+ *  blocks stood over on, the worst. */
+function afterPart({ after, tolerance }: Played, what: string) {
   if (!after) return []
   const { images, first, last, ages, worst } = after
   const span = first === last ? `image ${first}` : `images ${first} to ${last}`
+  const found = [
+    worst.over ? `${worst.over} of the ${worst.left} read ${boundWords(tolerance)}` : '',
+    worst.blocks
+      ? `${worst.blocks} blocks round them past ${tolerance.block.levels} levels by their mean`
+      : '',
+  ]
   return [
-    `after the stop, on ${images} images (${span} after it) ${what}, ${agesOf(ages)}; the worst, image ${worst.image}: ${worst.over} of the ${worst.left} read`,
+    `after the stop, on ${images} images (${span} after it) ${what}, ${agesOf(ages)}; the worst, image ${worst.image}: ${found.filter(Boolean).join(', ')}`,
   ]
 }
+
+/** The image after the stop farthest from what it is read against, in words: its pixels past their
+ *  bound and its blocks past the residue, by region, in their box. */
+function apartWords({ counts, blocks, box }: NonNullable<Played['apart']>, tolerance: Tolerated) {
+  const blocked = Object.values(blocks.over).some((n) => n > 0)
+    ? `, by the mean of blocks of ${sizeOf(tolerance)} past ${tolerance.block.levels} levels ${JSON.stringify(blocks.over)} (${blocks.most.toFixed(2)} at most)`
+    : ''
+  return `${boundWords(tolerance)} ${JSON.stringify(counts)}${blocked} in ${JSON.stringify(box)}`
+}
+
+/** What a reading of the pixels left counts over: its pixels and its blocks. */
+const overOf = (read: { over: number; blocks: Blocks }) => read.over + read.blocks.over
 
 /** A twin's play: where the two parted — the play draws no further, so nothing of what that kept
  *  from it is said: a view that never held, a wake never swept; before the motion, the parting
  *  alone —, or what a play drawn to its end fails on (`heldParts`); an instant that read none of
- *  the pixels left, the worst instant of the motion — its pixels past two histories' residue, and
- *  beside them its tail: how many differ at all, by how many levels at most —, the images after
+ *  the pixels left, the worst instant of the motion — its pixels and its blocks past its tolerance,
+ *  and beside them its tail: how many differ at all, by how many levels at most —, the images after
  *  the stop, and the image farthest from the twin once its pass forgot the motion. */
 function twinParts(played: Twin) {
-  const { parted, apart, levels, forget } = played
-  const past = `past ${levels} levels`
+  const { parted, apart, forget, tolerance } = played
   const parts = parted ? [`the moved world and its twin parted ${parted}`] : heldParts(played)
   appendAll(parts, unreadPart(played.moving, 'on its edges'))
-  const left = mostOver(played.moving, (read) => read.over)
-  if (left?.ages)
+  const left = mostOver(played.moving, overOf)
+  if (left?.ages) {
+    const past = pastWords({ ...left, read: left.left, by: left.overBy }, tolerance)
     parts.push(
-      `at ${left.at}, ${left.over} of the ${left.left} pixels left carry the mover ${past}, ${agesOf(left.ages)} (${left.differ} differ at all, by ${left.most} levels at most)`,
+      `at ${left.at}, the pixels left carry the mover: ${past}, ${agesOf(left.ages)} (${left.differ} differ at all, by ${left.most} levels at most)`,
     )
-  appendAll(parts, afterPart(played, `pixels left carry the mover ${past}`))
+  }
+  appendAll(parts, afterPart(played, 'the pixels left carry the mover'))
   if (apart)
     parts.push(
-      `${apart.image} images after the stop (forgotten in ${forget}), apart from the twin ${past} ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
+      `${apart.image} images after the stop (forgotten in ${forget}), apart from the twin ${apartWords(apart, tolerance)}`,
     )
   return parts
 }
@@ -108,30 +166,33 @@ function twinParts(played: Twin) {
  *  stop, and the image farthest from a world that always stood at the rest once its passes forgot
  *  the motion. */
 function presenceParts(played: Presence) {
-  const { unheld, apart, levels, forget, wakePixels, wakeRead } = played
-  const always = `past ${levels} levels from a world that always stood there`
+  const { unheld, apart, forget, wakePixels, wakeRead, tolerance } = played
+  const always = 'a world that always stood there'
   const parts = heldParts(played)
-  if (unheld.length) parts.push(`the world that always stood there never held ${unheld.join(', ')}`)
-  const rough = 'where the world that always stood there is not smooth'
+  const stood = 'the world that always stood there'
+  if (unheld.length) parts.push(`${stood} never held ${unheld.join(', ')}`)
+  const rough = `where ${stood} is not smooth`
   appendAll(parts, unreadPart(played.moving, `on its edges or ${rough}`))
   if (wakePixels > 0 && wakeRead === 0)
     parts.push(
       `after the stop, none of the ${wakePixels} pixels of its wake read, every one ${rough}`,
     )
-  const left = mostOver(played.moving, (read) => read.over)
-  if (left?.ages)
+  const left = mostOver(played.moving, overOf)
+  if (left?.ages) {
+    const past = pastWords({ ...left, read: left.left, by: left.overBy }, tolerance)
     parts.push(
-      `at ${left.at}, ${left.over} of the ${left.left} smooth pixels left differ ${always}, ${agesOf(left.ages)}: its light or shade stayed`,
+      `at ${left.at}, the smooth pixels left differ from ${always}: ${past}, ${agesOf(left.ages)}: its light or shade stayed`,
     )
-  const room = mostOver(played.moving, (read) => read.room.over)
+  }
+  const room = mostOver(played.moving, (read) => overOf(read.room))
   if (room)
     parts.push(
-      `at ${room.at}, ${room.room.over} of the ${room.room.read} smooth pixels of the room it never covered differ ${always}, in ${JSON.stringify(room.room.box)}: smoke, or light lagging far from the mover`,
+      `at ${room.at}, the smooth pixels of the room it never covered differ from ${always}: ${pastWords(room.room, tolerance)}, in ${JSON.stringify(room.room.box)}: smoke, or light lagging far from the mover`,
     )
-  appendAll(parts, afterPart(played, `smooth pixels left differ ${always}`))
+  appendAll(parts, afterPart(played, `the smooth pixels left differ from ${always}`))
   if (apart)
     parts.push(
-      `${apart.image} images after the stop (its passes forget in ${forget}), smooth pixels differ ${always} ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
+      `${apart.image} images after the stop (its passes forget in ${forget}), smooth pixels differ from ${always} ${apartWords(apart, tolerance)}`,
     )
   return parts
 }
