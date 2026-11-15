@@ -8,6 +8,7 @@ import {
   tileSide,
   ATLAS_MAP_WORDS,
   ATLAS_TILE_NO_DYNAMIC,
+  type AtlasMap,
 } from './atlasPlan.ts'
 import { planAtlas } from './atlasPlan.fixture.ts'
 import { VSM_PAGE_TEXELS } from '../../vsm/constants.ts'
@@ -143,4 +144,20 @@ test('a plan asked again of the same tiles under the same limits is left as it s
   assert.equal(ask(1).words[atlasTileAt(1) + 3], 0, 'a tile no more asked has none')
   assert.equal(ask().pages, 1)
   assert.equal(ask(2, 256).pages, 2, 'another side: planned again')
+})
+
+test('hundreds of tiles are placed the tallest first, of two as tall the lower id, two placed alike in the order asked; a smaller plan after them too', () => {
+  const sides = [128, 256, 512, 1024]
+  // 1,200 records in a scrambled order (7919 is prime to 1,200), each id twice, its two records told apart by their mip: past the
+  // runs a sort orders by insertion, through the merges.
+  const maps = Array.from({ length: 1200 }, (_, k) => {
+    const mapId = ((k * 7919) % 1200) % 600
+    return { mapId, mip: k, side: sides[(mapId * 31) % 4]! }
+  })
+  const placing = (a: AtlasMap, b: AtlasMap) => b.side - a.side || a.mapId - b.mapId
+  const held = createAtlasPlan()
+  planAtlas(maps, 600, 8192, Infinity, maps.length, held)
+  assert.deepEqual(held.order, [...maps].sort(placing), 'the order of a stable sort')
+  planAtlas(maps, 600, 8192, Infinity, 40, held)
+  assert.deepEqual(held.order, maps.slice(0, 40).sort(placing), 'a smaller plan after a larger one')
 })
