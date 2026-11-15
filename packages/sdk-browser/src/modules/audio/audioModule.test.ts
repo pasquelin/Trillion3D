@@ -26,16 +26,17 @@ const made: FakeContext[] = []
 }
 
 /** A world's sound under its own modules, the audio module's life given to them as a world's
- *  parts give it (`worldParts.ts`). */
+ *  parts give it (`worldParts.ts`); `drawn` counts the times its lights were asked again. */
 function worldOf(t: TestContext) {
   const world = audioWorld()
+  let drawn = 0
   const modules = createWorldModules({
     canvas: {} as never,
-    changed() {},
+    changed: () => void drawn++,
     audio: world.listener._life,
   })
   t.after(() => modules.dispose())
-  return { ...world, modules }
+  return { ...world, modules, drawn: () => drawn }
 }
 
 /** Where each source `context` made for `sound` started in its buffer, in seconds. */
@@ -90,6 +91,7 @@ test('stop: every voice stops, the world’s sound is let go, the page’s conte
   world.modules.page.set('audio', false)
   assert.deepEqual([context.playing().length, context.state, world.hooks()], [0, 'closed', 0])
   assert.deepEqual([hum.playing, bell.playing, world.listener.time], [false, false, 0])
+  assert.equal(world.drawn(), 0, 'the audio draws nothing: no light written again')
   assert.ok(hum.parent === world.scene && bell.parent === world.scene, 'left in the scene')
   assert.notEqual(tailOf(asContext(new FakeContext()), null), tail, 'the reverb tails let go')
   assert.notEqual(await pageContext(), context, 'the next sound or file makes a new context')
