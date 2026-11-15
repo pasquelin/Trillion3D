@@ -16,7 +16,7 @@ import { denoiseIterationsOf } from './vsmProject.ts'
 test('a projected image’s denoise passes and its denoise are written into the records it holds, allocating nothing', () => {
   // Rays for both kinds of light: the suns' and the local lights' default passes.
   const context = trackSettings({ shadowRayCountDirectional: 2, shadowRayCountLocal: 2 })
-  const frame = { rt: { context }, device: {} } as unknown as Parameters<
+  const frame = { rt: { context }, device: {}, vsm: {} } as unknown as Parameters<
     typeof denoiseIterationsOf
   >[0]
   const image = projectionImage

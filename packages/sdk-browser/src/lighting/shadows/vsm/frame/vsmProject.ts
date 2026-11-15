@@ -438,7 +438,7 @@ function takePerLightPath(
     hairShadow,
     // The shadow mask denoise (`shadowDenoise`): the layer filtered once its light's shadow is complete; the contributors' shadows, which need
     // none, laid after it.
-    afterLayer: perLightAfterLayer(device, mask, denoise, contributors),
+    afterLayer: perLightAfterLayer(device, vsm, mask, denoise, contributors),
   })
 }
 
@@ -623,7 +623,7 @@ const denoisePasses = (
  *  reference), written in place into its record of them — where each image made it —, its frame begun, its resources let go where
  *  neither kind has passes and the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
 export function denoiseIterationsOf(
-  { rt, device }: Pick<VsmFrame, 'rt' | 'device'>,
+  { rt, device, vsm }: Pick<VsmFrame, 'rt' | 'device' | 'vsm'>,
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
 ) {
   const on = readShadowSetting(rt, 'shadowDenoise')
@@ -635,8 +635,8 @@ export function denoiseIterationsOf(
     'shadowDenoiseIterationsDirectional',
   )
   iterations.locals = denoisePasses(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
-  beginDenoiseFrame(device)
-  if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device)
+  beginDenoiseFrame(vsm)
+  if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device, vsm)
 }
 
 /** The image's masks, its opaque source, the shadowed lights' grid and the denoise over them. */
@@ -765,7 +765,7 @@ function encodeLaidShadows(
 
 /** Every shadow in the masks, they are denoised once, before the lighting reads them (a held projection keeps the result). */
 function denoiseMasks(
-  { device }: VsmFrame,
+  { device, vsm }: VsmFrame,
   steps: ComputeRun,
   image: ProjectionImage,
   target: VsmProjectionTarget,
@@ -774,6 +774,7 @@ function denoiseMasks(
   if (!denoise) return
   denoiseProjected(
     device,
+    vsm,
     steps,
     denoise.view,
     denoise.iterations,

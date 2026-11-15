@@ -52,6 +52,7 @@ test('with the denoise off nothing is opened or encoded', () => {
   }
   denoiseProjected(
     {} as GPUDevice,
+    {},
     steps,
     SHADOW_MAP_DEFAULTS_FOR_TEST.view,
     { suns: 0, locals: 0 },

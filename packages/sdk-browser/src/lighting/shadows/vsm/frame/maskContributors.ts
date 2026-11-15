@@ -1,4 +1,9 @@
-import { denoiseLayer, type DenoisePenumbra, type DenoiseView } from '../denoise/denoisePass.ts'
+import {
+  denoiseLayer,
+  type DenoiseHolder,
+  type DenoisePenumbra,
+  type DenoiseView,
+} from '../denoise/denoisePass.ts'
 import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import type { VsmPerLightMask } from './vsmMask.ts'
@@ -60,10 +65,11 @@ export type MaskDenoise = {
 }
 
 /** The callback the per-light path takes once a light's layer of `mask` is complete (`PerLightInputs.afterLayer`): the shadow mask
- *  denoise filters the layer over the pixels the light reaches with the local lights' passes, then the contributors lay their
- *  shadows, which need none; none without a mask, or with neither. */
+ *  denoise filters the layer over the pixels the light reaches with the local lights' passes and what `held` keeps for them, then
+ *  the contributors lay their shadows, which need none; none without a mask, or with neither. */
 export function perLightAfterLayer(
   device: GPUDevice,
+  held: DenoiseHolder,
   mask: VsmPerLightMask | undefined,
   denoise: MaskDenoise | undefined,
   contributors: readonly MaskContributor[],
@@ -75,6 +81,7 @@ export function perLightAfterLayer(
         ? (encoder, _light, layer, rect) =>
             denoiseLayer(
               device,
+              held,
               encoder,
               denoise.view,
               denoise.iterations.locals,
