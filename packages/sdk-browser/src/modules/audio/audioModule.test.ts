@@ -156,6 +156,21 @@ test('a sequence’s audio section across a stop and a start is heard again at t
   assert.equal(startsOf(await pageContext(), voice).at(-1), 3, 'where the head stands')
 })
 
+test('the world’s sound clock goes on across a stop and a start, never back to 0', async (t) => {
+  const world = worldOf(t)
+  const hum = looped()
+  world.add(hum)
+  await world.settled()
+  world.frame(1.5)
+  assert.equal(world.listener.time, 1.5)
+  world.modules.page.set('audio', false)
+  assert.deepEqual([world.listener.time, hum.clock], [1.5, 1.5], 'its last value while off')
+  world.modules.page.set('audio', true)
+  await world.settled()
+  world.frame(0.5)
+  assert.equal(world.listener.time, 2, 'on from where it stood')
+})
+
 test('a start asked while off plays where it was asked once the module is back on', async (t) => {
   const world = worldOf(t)
   world.modules.page.set('audio', false)
