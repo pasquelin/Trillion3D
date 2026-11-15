@@ -6,7 +6,7 @@
  * automatic one would keep a history of its own. Its floor and wall cast nothing on what the charts
  * read. A chart keeps out of its world the passes that are not under test (`keepOut`, `keepFrom`).
  */
-import type { ChartEngine, ChartNode, ChartWorld } from './chart.ts'
+import type { ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
 
 /** Where the room's back wall stands, `wallZ` its front face's depth (metres, the room's back
  *  −z); its floor's `width` (x) and `depth` (z), and the wall's height; the length of the sun's
@@ -18,6 +18,9 @@ interface RoomSize {
   height?: number
   sunContact?: number
 }
+
+/** Where the room's sun stands, its light falling toward the origin: upper left, before the wall. */
+export const SUN_AT: Vec3 = [-4, 9, 7]
 
 /** The room's greys, sRGB: the floor's, the wall's, the background's. */
 const FLOOR = '#8c8c8c',
@@ -98,7 +101,7 @@ export function room(
       color: '#ffffff',
       intensity: 3,
       castShadow: true,
-      position: [-4, 9, 7],
+      position: [...SUN_AT],
       contactShadowLength: sunContact,
     }),
     light.hemisphere({ color: '#ffffff', groundColor: '#7a7a7a', intensity: 1 }),
