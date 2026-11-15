@@ -1,4 +1,5 @@
 import { DEG2RAD } from '../../../../../../math/src/constants.ts'
+import { sameValues } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { normalizeVector3OrZero } from '../../../../../../math/src/vector/vector.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
@@ -44,12 +45,6 @@ export function copySuns(into: readonly CascadeSun[], suns: readonly CascadeSun[
   }
 }
 
-function sameNumbers(a: ArrayLike<number>, b: ArrayLike<number>) {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
-  return true
-}
-
 const sameCascade = (a: FieldCascade, b: FieldCascade) =>
   a.near === b.near &&
   a.far === b.far &&
@@ -65,7 +60,7 @@ const sameSun = (held: CascadeSun, sun: CascadeSun) =>
   held.traceDistance === sun.traceDistance &&
   held.startOffset === sun.startOffset &&
   held.fadeNear === sun.fadeNear &&
-  sameNumbers(held.toLight, sun.toLight) &&
+  sameValues(held.toLight, sun.toLight) &&
   sameCascade(held.cascade, sun.cascade)
 
 /** Whether the lists `prepared` holds were made of this `stamp` and these suns, the first `count`: compared numerically, only where a held image asks. */
@@ -75,7 +70,7 @@ export function sameRun(
   suns: readonly CascadeSun[],
   count = suns.length,
 ) {
-  if (!sameNumbers(prepared.stamp, stamp) || prepared.count !== count) return false
+  if (!sameValues(prepared.stamp, stamp) || prepared.count !== count) return false
   for (let i = 0; i < count; i++) if (!sameSun(prepared.suns[i]!, suns[i]!)) return false
   return true
 }
