@@ -18,6 +18,7 @@ import { ModelInstances } from '../models/modelInstances.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { eachRun } from './rowRuns.fixture.ts'
+import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** A model of two meshes in a scene, its world keeping drawn as they leave the models `keeps` names. */
 function rig(keeps?: (model: object) => boolean) {
@@ -235,6 +236,32 @@ test('a model its world keeps drawn out of the scene keeps no link into another 
     ],
     'unlinked',
   )
+})
+
+test('a model its world keeps drawn, linked by a session collected since, is written whole by a frame no session draws', async () => {
+  // A page-led frame while the session is released: the one that linked the model closed and was
+  // let go first, and no session holds its link.
+  const { loaded, poses, sent, frame, composer, models } = rig(() => true)
+  const closed = new WeakRef(
+    (() => {
+      const session = {}
+      composer.key = session
+      loaded.position.set(1, 0, 0)
+      poses.moved(loaded)
+      frame()
+      composer.key = loaded
+      return session
+    })(),
+  )
+  assert.ok(await collectUntil(() => !closed.deref()), 'the closed session is let go')
+  const before = sent.length
+  poses.apply(
+    loaded.parent!,
+    new Map(),
+    models,
+    eachRun((rows, from, to) => void sent.push([rows, from, to])),
+  )
+  assert.ok(sent.length > before, 'its rows written whole: no session composes them')
 })
 
 test('a model placed under another moves alone: the one above is not written again', () => {
