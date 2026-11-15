@@ -7,14 +7,16 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { EffectChain, type EffectKind } from '../../../../sdk-core/src/world/effect/chain.ts'
-import { EFFECT_PARTS } from '../../../../sdk-core/src/modules/effects/descriptor.ts'
-import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/particles.ts'
+import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import { createEffectsGate, createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createParticleSet } from '../../modules/particles/engine.ts'
 import { createGuideSet, createGuidesLife } from '../../modules/guides/engine.ts'
 import { families } from '../host/families.ts'
 import { WorldClock } from './frames/worldClock.ts'
 import { heldOpening, openedWith } from './worldOpening.fixture.ts'
+
+/** The effect kinds, in the order the module lists its parts. */
+const KINDS: readonly EffectKind[] = ['bloom', 'depthOfField', 'motionBlur', 'outline']
 
 /** A world whose effects module switches its gate: its preparation asks the kinds the gate lets
  *  draw then, held until they arrive (`askEffectChain`); each release is said `open` or `none`. */
@@ -28,7 +30,7 @@ function effectsOpening(t: TestContext) {
     if (open) for (const kind of off) held.delete(kind)
   })
   const world = heldOpening(t, { effects: life }, () => {
-    for (const kind of EFFECT_PARTS) if (gate.kinds[kind]) held.add(kind)
+    for (const kind of KINDS) if (gate.kinds[kind]) held.add(kind)
   })
   return { world, held, releases }
 }
@@ -95,7 +97,7 @@ test('a part switched off while a session opens: once open, it holds none of tha
 test('a world that says nothing of its effects: its session opens holding what it asked, nothing given back', async (t) => {
   const { world, held, releases } = effectsOpening(t)
   await openedWith(world, () => {})
-  assert.deepEqual([...held], [...EFFECT_PARTS])
+  assert.deepEqual([...held], [...KINDS])
   assert.equal(releases.length, 0)
 })
 
