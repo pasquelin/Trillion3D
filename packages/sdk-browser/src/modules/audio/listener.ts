@@ -312,8 +312,10 @@ export class WorldListener {
     left: (node) => {
       const at = this.volumes.indexOf(node as AudioVolume)
       if (at >= 0) this.volumes.splice(at, 1)
-      // Out of the world a sound holds no start, its world's audio running or off.
-      if ((node as Sound).isSound) (node as Sound)._start = null
+      // Out of a world whose audio runs or is off, a sound holds no start: its voice is stopped, or
+      // would have been. A play asked while the code is on its way follows the sound into the world
+      // it enters next.
+      if ((node as Sound).isSound && (this.audio || this.silent)) (node as Sound)._start = null
       this.audio?.left(node)
     },
     asked: (sound) => this.sounding((world) => world.play(sound)),
