@@ -158,8 +158,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
 }
 
 /** The composite into the octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes,
- *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history; both
- *  write this turn's records of the mover's level, which the filter's second entry spreads (`spreadLevel`). */
+ *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history. */
 function compositeGroups(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, last, turn, common, records } = g
   return {
@@ -175,7 +174,7 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         gather: r.gather[1],
         blue: inputs.blue,
         ...(features.extraAo && { ao: r.extraAo[0] }),
-        ...buffers({ moving: r.moving, levels: r.levels[turn] }),
+        ...buffers({ moving: r.moving }),
       }),
     ),
     probeFilter: groupOf(
@@ -190,7 +189,7 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         filtered: r.gather[0],
         historyOut: r.probeHistory[turn],
         vectors: inputs.vectors,
-        ...buffers({ moving: r.moving, levels: r.levels[turn] }),
+        ...buffers({ moving: r.moving }),
       }),
     ),
   }
@@ -367,8 +366,7 @@ function integrateGroup(
   )
 }
 
-/** The temporal pass's group, which blends what the integration left and carries its history by the mover's level, this turn's records
- *  less the last's. */
+/** The temporal pass's group, which blends what the integration left. */
 function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   const { device, r, inputs, features, last, turn, common, surface } = g
   const integrated = { integrated: r.integrated }
@@ -391,12 +389,7 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       shortOut: r.short[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
-      ...buffers({
-        youngTiles: r.young,
-        youngMarks: r.youngMarks,
-        levels: r.levels[turn],
-        levelsLast: r.levels[last],
-      }),
+      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
       ...(features.shortRangeGi && {
         giNew: r.shortRangeGi,
         giHistory: r.shortRangeGiHistory[last],

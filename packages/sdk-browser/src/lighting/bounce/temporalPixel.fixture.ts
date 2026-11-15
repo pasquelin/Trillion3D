@@ -33,8 +33,6 @@ export type TemporalPixel = {
   kept?: { light: number[]; occlusion: number[]; counts: number[]; hold?: number; short?: number[] }
   around?: (texel: number[]) => number[]
   clamp?: number
-  /** What the mover's level carries its history by this image (`spLevelCarry`: this image's level less the last's), none unless named. */
-  carried?: number[]
 }
 
 /** A pre-blur the pass reads: its light, its deviation, its occlusion and the occlusion's deviation, the weight it holds and the
@@ -102,7 +100,6 @@ export function temporalPixel(
   const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
   const kept = pixel.kept
   let preBlurred = false
-  let carryAsked = false
   const asked: { own: number[]; stop: number[]; radius: number; taps: number }[] = []
   const { temporal } = shaderRun<{ temporal: (id: number[], lane: number) => void }>(
     temporalShader(1, [4, 2], true, 1),
@@ -149,10 +146,6 @@ export function temporalPixel(
         held: kept ? 1 : 0,
       }),
       spHistoryKept: () => [...(kept?.counts ?? [0, 0, 0]), kept?.hold ?? 0],
-      spLevelCarry: () => {
-        carryAsked = true
-        return pixel.carried ?? [0, 0, 0]
-      },
       blueNoiseScalar: () => 0.5,
       // The integration's texel: the pixel's own, or one round it.
       spFreshOf: (at: number[]) => ({
@@ -217,8 +210,6 @@ export function temporalPixel(
     hold: shading[1]! >>> SP_HOLD_SHIFT,
     /** Whether the pass pre-blurred the pixel's fresh light (near what moves, or where it holds no history). */
     preBlurred,
-    /** Whether the pass asked what the mover's level carries its history by (`spLevelCarry`). */
-    carryAsked,
     /** What it asked of each pre-blur: the stop of its neighbours' occlusion, the radius, the taps. */
     asked,
     /** The light's short memory it leaves the next image: the luminance it read and the noise. */
