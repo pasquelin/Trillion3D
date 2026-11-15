@@ -1,0 +1,24 @@
+// What the charts' tests share (`charts.test.ts`, `isolation.test.ts`): a chart dressed in a
+// headless world with the families a page imports, its ticks standing for its frames.
+import type { TestContext } from 'node:test'
+import { headless } from '../../../packages/sdk-browser/src/api/headlessFamily.ts'
+import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
+import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
+import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
+import type { Chart, ChartEngine } from './chart.ts'
+
+const ENGINE: ChartEngine = { geometry, light, material, math, object }
+/** The step a headless world ticks by, ms: 12 images a second. */
+export const STEP_MS = 1000 / 12
+
+/** A headless world dressed by `chart` (`Dressed`), let go after the test. */
+export async function dressed(t: TestContext, chart: Chart) {
+  const world = (await headless()).createWorld(null, {
+    fixedTimeStep: STEP_MS,
+    interactive: false,
+  })
+  t.after(() => world.dispose())
+  return { world, dressed: chart.dress(world, ENGINE) }
+}
