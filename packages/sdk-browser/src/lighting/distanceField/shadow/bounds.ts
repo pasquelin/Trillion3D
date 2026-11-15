@@ -1,7 +1,7 @@
 import {
   crossVector3,
+  length3,
   lengthVector3,
-  normalizeVector3,
   subVector3,
 } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
@@ -58,9 +58,23 @@ const AXIS_X = new Float64Array([1, 0, 0])
 const PLANES = new Float64Array(4 * 18)
 
 // The vector arithmetic of the hull, on this file's own vectors, handed back in place or as a boolean: the differences, the cross
-// products, the lengths and the unit normals by the shared helpers (`subVector3`, `crossVector3`, `lengthVector3`,
-// `normalizeVector3`), which write into the caller's vector or hand back a number and make nothing; the dot products worked here,
-// in the shared terms and order (`dotVector3`).
+// products and the lengths by the shared helpers (`subVector3`, `crossVector3`, `length3`), which write into the caller's vector or
+// hand back a number and make nothing; the dot products worked here, in the shared terms and order (`dotVector3`).
+
+/** @internal `v` scaled to unit length in place: `1 / (length3 || 1)` times each component, `normalizeVector3`'s bits for every
+ *  vector at least 2^-1024 long (`boundsNormalise.test.ts`); unchanged in direction where it has no length. Kept beside the shared
+ *  rule: called through it, the classic cascade run allocated 672 bytes an image (`fieldShadowAlloc.test.ts`), its numbers boxed
+ *  where it is not inlined; and the rule first scales up a vector shorter than that, where a hull's normals are crosses of edges
+ *  a centimetre long at least. */
+export function normalise(v: Float64Array) {
+  const x = v[0],
+    y = v[1],
+    z = v[2]
+  const s = 1 / (length3(x, y, z) || 1)
+  v[0] = x * s
+  v[1] = y * s
+  v[2] = z * s
+}
 
 /** Whether the face of normal `n` turns its back to the light (`dot(n, LIGHT) < 0`). */
 const backTo = (n: Float64Array) => n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2] < 0
@@ -76,7 +90,7 @@ function silhouette(a: Float64Array, b: Float64Array) {
  *  the cube's middle as seen from the point `through`. */
 function facingAway(out: Float64Array, u: Float64Array, v: Float64Array, through: Float64Array) {
   crossVector3(N, u, v)
-  normalizeVector3(N)
+  normalise(N)
   subVector3(W, MIDDLE, through)
   const s = N[0] * W[0] + N[1] * W[1] + N[2] * W[2] > 0 ? -1 : 1
   out[0] = N[0] * s
@@ -227,7 +241,7 @@ function writeHull(out: Written, planes: number) {
   out.roundedRadius = Math.ceil(out.radius)
   // The light's right and up: any pair across it, stable while the light is.
   crossVector3(RIGHT, Math.abs(LIGHT[1]) < 0.999 ? AXIS_Y : AXIS_X, LIGHT)
-  normalizeVector3(RIGHT)
+  normalise(RIGHT)
   crossVector3(UP, LIGHT, RIGHT)
   for (let k = 0; k < 3; k++) {
     out.right[k] = RIGHT[k]
