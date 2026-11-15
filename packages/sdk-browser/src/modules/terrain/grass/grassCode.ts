@@ -5,7 +5,8 @@ import { worldPartsOf } from '../../../session/world/session.ts'
 import { families } from '../../../session/host/families.ts'
 import { markHelper, markInternal } from '../../../session/world/helperMark.ts'
 import type { Terrain } from '../terrain.ts'
-import { checkedGrass, type TerrainGrassOptions } from './grassOptions.ts'
+import type { TerrainState } from '../state.ts'
+import { checkedGrass, type CheckedGrass, type TerrainGrassOptions } from './grassOptions.ts'
 import { createField, dropField, fieldDensity, fieldFrame } from './grassField.ts'
 import type { GrassField } from './grassPieces.ts'
 
@@ -92,6 +93,89 @@ class GrassNode extends Group {
   }
 }
 
+/** What the world's parts are, a stand-in's none, and the settings a grass hears its density in. */
+type Parts = ReturnType<typeof worldPartsOf>
+type Settings = NonNullable<Parts>['switches']['settings']
+
+/** The field of `grass` on the terrain `state` holds at `density`, its copies hung under `node`,
+ *  `parts` telling whether the world draws a piece's copies and hearing a variety left out. */
+function grassField(
+  state: TerrainState,
+  grass: CheckedGrass,
+  density: number,
+  node: GrassNode,
+  parts: Parts,
+) {
+  return createField(state, grass, density, node, {
+    drawn: (copies) => !!parts?.runtime.modelDrawn(copies),
+    // Told once a variety, on the world's notices: what cannot grow is left out, the rest grows.
+    leftOut: (variety, reason) =>
+      parts?.diagnostic.notices.say(
+        'grass-variety-left-out',
+        `Terrain grass "${grass.name}": variety ${variety} is left out, its model copied no more ` +
+          `(${reason}); the rest grows on`,
+        { kind: 'warning', grass: grass.name, variety, reason },
+      ),
+  })
+}
+
+/** What grows the grass of `field` at `first`'s density and stops it: `grow` follows its frames in
+ *  its terrain's budget, which its terrain's module may have made anew, and hears the density — a
+ *  density written while it did not grow laid out first —; `stop` follows neither. */
+function grassLife(
+  world: World,
+  state: TerrainState,
+  field: GrassField,
+  settings: Settings | undefined,
+  first: number,
+) {
+  let density = first
+  let stops: ((() => void) | undefined)[] = []
+  const grow = () => {
+    const now = settings?.get('grassDensityScale') ?? 1
+    if (now !== density) fieldDensity(field, (density = now))
+    stops = [
+      world.beforeFrame(() => {
+        if (fieldFrame(field, state.clock!)) world.invalidate()
+      }),
+      settings?.watch('grassDensityScale', (written) => {
+        fieldDensity(field, (density = written))
+        world.invalidate()
+      }),
+    ]
+  }
+  const stop = () => {
+    stops.forEach((end) => end?.())
+    stops = []
+  }
+  return { grow, stop }
+}
+
+/** `life` held among the world's terrains (`parts`'), which the module's grass part grows and
+ *  releases — its `field` let go as it is released —, grown at once where the part runs or the
+ *  world has no modules (a stand-in), which grows it for good; returns what forgets it. */
+function heldGrass(
+  world: World,
+  parts: Parts,
+  life: ReturnType<typeof grassLife>,
+  field: GrassField,
+) {
+  const { grow, stop } = life
+  const terrains = parts?.modules?.terrains
+  const forget = terrains?.holdGrass({
+    grow() {
+      grow()
+      world.invalidate()
+    },
+    release() {
+      stop()
+      dropField(field)
+    },
+  })
+  if (!terrains || terrains.grass) grow()
+  return forget
+}
+
 /**
  * Grass of `options` grown on `land` in `world` (`TerrainGrass`), its density the world's
  * (`world.foliage.grassDensityScale`) unless it scales with none: a new density grows it anew.
@@ -112,55 +196,12 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   // grass is neither selectable nor collides.
   const node = markHelper(markInternal(new GrassNode()))
   node.name = `terrain grass ${grass.name}`
-  let density = settings?.get('grassDensityScale') ?? 1
-  const field = createField(state, grass, density, node, {
-    drawn: (copies) => !!parts?.runtime.modelDrawn(copies),
-    // Told once a variety, on the world's notices: what cannot grow is left out, the rest grows.
-    leftOut: (variety, reason) =>
-      parts?.diagnostic.notices.say(
-        'grass-variety-left-out',
-        `Terrain grass "${grass.name}": variety ${variety} is left out, its model copied no more ` +
-          `(${reason}); the rest grows on`,
-        { kind: 'warning', grass: grass.name, variety, reason },
-      ),
-  })
-  let stops: ((() => void) | undefined)[] = []
-  /** Grows it: its frames followed in its terrain's budget, which its terrain's module may have
-   *  made anew, and the density heard — a density written while it did not grow laid out first. */
-  const grow = () => {
-    const now = settings?.get('grassDensityScale') ?? 1
-    if (now !== density) fieldDensity(field, (density = now))
-    stops = [
-      world.beforeFrame(() => {
-        if (fieldFrame(field, state.clock!)) world.invalidate()
-      }),
-      settings?.watch('grassDensityScale', (written) => {
-        fieldDensity(field, (density = written))
-        world.invalidate()
-      }),
-    ]
-  }
-  /** Stops growing: its frames and its density no longer followed. */
-  const stop = () => {
-    stops.forEach((end) => end?.())
-    stops = []
-  }
-  // Held among the world's terrains, the module's grass part grows and releases it; a world with no
-  // modules (a stand-in) grows it for good.
-  const terrains = parts?.modules?.terrains
-  const forget = terrains?.holdGrass({
-    grow() {
-      grow()
-      world.invalidate()
-    },
-    release() {
-      stop()
-      dropField(field)
-    },
-  })
-  if (!terrains || terrains.grass) grow()
+  const density = settings?.get('grassDensityScale') ?? 1
+  const field = grassField(state, grass, density, node, parts)
+  const life = grassLife(world, state, field, settings, density)
+  const forget = heldGrass(world, parts, life, field)
   const handle = new TerrainGrass(field, () => {
-    stop()
+    life.stop()
     forget?.()
     state.grasses.delete(handle)
   })
