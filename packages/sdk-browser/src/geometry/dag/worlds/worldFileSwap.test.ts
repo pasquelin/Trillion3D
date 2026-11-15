@@ -234,6 +234,43 @@ test('a cell file whose cell can never show draws its sources: no hold that cann
   assert.equal(failed.follower.fileShown(0, 0), true, 'a cell above it held back for good')
 })
 
+// A sibling's actor whose rows wait for room the session refused is told failed while it lasts
+// (`roomless`, `../../hlod/hlodRows.ts`): the cell above stops waiting for it, the file held under
+// that cell's actor shows and everything wished shows its own content; the room come and the rows
+// placed, the cell above swaps in and the file waits again, under its own cell's actor.
+test('a file held while a sibling actor waits for refused room shows, and is held again once room comes', () => {
+  // Cell 0 and cell 2 lie in cell 1, of HLOD 1; cell 2's actor places rows.
+  const { follower, drawn } = followed((world) => {
+    world.parent[0] = world.parent[2] = 1
+    world.layer[1] = 1
+    world.rowsOf[2] = 1
+  })
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 1, CELL_TOLD.wished)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(
+    drawn([0], 1),
+    [[false, true]],
+    "cell 2's rows on their way: held under cell 1's actor",
+  )
+  follower.show(0, 2, CELL_TOLD.failed)
+  follower.sync()
+  assert.deepEqual(
+    drawn([0], 1),
+    [[true, true]],
+    'room refused: the file shows, cell 1 waiting for nothing',
+  )
+  assert.equal(follower.shown, true, 'everything wished shows its own content')
+  follower.show(0, 2, CELL_TOLD.rows)
+  follower.sync()
+  assert.deepEqual(
+    [follower.visible(0, 1), ...drawn([0])],
+    [true, [false, true]],
+    "room come: cell 1 shown, the file held under its own cell's actor",
+  )
+})
+
 test('a cell file under an actor whose hold failed for good shows once loaded: that actor never draws', () => {
   // Cell 0, a top, its actor's hold failed and its root page never resident.
   const { follower, world, away, reach } = followed()

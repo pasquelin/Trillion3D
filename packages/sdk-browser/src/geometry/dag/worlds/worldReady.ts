@@ -64,8 +64,9 @@ const stands = (r: Ready, cell: number) =>
  *  readiness's. */
 export const toldAt = (told: Uint8Array, at: number, bit: number) => (told[at] & bit) !== 0
 
-/** Whether the actor of cell `cell` at `base` stands for it and never comes: its hold failed for
- *  good, it is not resident. */
+/** Whether the actor of cell `cell` at `base` stands for it and does not come: told so — its hold
+ *  failed for good, or its rows wait for room the session refused (`CELL_TOLD.failed`) —, it is
+ *  not resident. */
 const failedOut = (r: Ready, base: number, cell: number) =>
   stands(r, cell) && toldAt(r.told, base + cell, r.bits.failed) && r.missing[base + cell] !== 0
 
