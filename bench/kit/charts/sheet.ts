@@ -188,6 +188,16 @@ export function composeSheet(
       inside(mask, tx, ty - 1) &&
       inside(mask, tx, ty + 1)
     )
+  // The line of a mask over a tile, a byte a pixel, worked out once a mask: the swept one once a
+  // sheet, the mover's once a tile, for all its layers.
+  const lineOf = (mask: Uint8Array) => {
+    const line = new Uint8Array(size.width * size.height)
+    for (let ty = 0; ty < size.height; ty++)
+      for (let tx = 0; tx < size.width; tx++)
+        line[ty * size.width + tx] = edge(mask, tx, ty) ? 1 : 0
+    return line
+  }
+  const swept = lineOf(was)
   tiles.forEach((tile, i) => {
     const [lx, ly] = layout.label(i)
     const ink = tile.marked ? YELLOW : WHITE
@@ -199,13 +209,15 @@ export function composeSheet(
             put(gx + (d % GLYPH), gy + Math.floor(d / GLYPH), ink)
       }),
     )
-    const { live, reference, now } = tile
+    const { live, reference } = tile
+    const mover = lineOf(tile.now)
     for (let layer = 0; layer < (reference ? layers : 1); layer++) {
       const [x0, y0] = layout.at(i, layer)
       const source = layer === 1 ? reference! : live
       for (let ty = 0; ty < size.height; ty++)
         for (let tx = 0; tx < size.width; tx++) {
-          const line = edge(now, tx, ty) ? YELLOW : edge(was, tx, ty) ? CYAN : null
+          const p = ty * size.width + tx
+          const line = mover[p] ? YELLOW : swept[p] ? CYAN : null
           if (line) {
             put(x0 + tx, y0 + ty, line)
             continue
