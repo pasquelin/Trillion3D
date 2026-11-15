@@ -7,10 +7,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDefaultsSchema.ts'
-import {
-  physicsState,
-  worldPhysicsAlone,
-} from '../../packages/sdk-browser/src/physics/kit.fixture.ts'
+import { physicsState } from '../../packages/sdk-browser/src/physics/engine.ts'
+import { worldPhysicsAlone } from '../../packages/sdk-browser/src/physics/kit.fixture.ts'
 import { Camera } from '../../packages/sdk-core/src/world/camera/camera.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../../packages/sdk-core/src/physics/index.ts'
 import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'

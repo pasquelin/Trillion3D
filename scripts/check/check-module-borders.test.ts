@@ -169,6 +169,25 @@ test('the kit is imported by tests, fixtures, benches, scripts and tests’ tool
   )
 })
 
+// Behaviour: a build generator writes product files: it reads a kit for its fixtures alone, and a
+// product value through an engine.ts door, which the production gates read.
+test('a build generator reads a kit for its fixtures alone', () => {
+  const kit = (names: string) =>
+    `import { ${names} } from '../../packages/sdk-core/src/physics/kit.fixture.ts'\n`
+  assert.deepEqual(
+    crossingsOf({
+      [`${CORE}kit.fixture.ts`]:
+        "export { rig } from './rig.fixture.ts'\nexport { SIZE } from './options.ts'\n",
+      [`${CORE}rig.fixture.ts`]: 'export const rig = 1\n',
+      'scripts/build/a.ts': kit('rig'),
+      'scripts/build/b.ts': kit('rig, SIZE'),
+      'scripts/build/c.test.ts': kit('SIZE'),
+      'scripts/check/d.ts': kit('SIZE'),
+    }),
+    [`scripts/build/b.ts:1 ${CORE}kit.fixture.ts`],
+  )
+})
+
 // Behaviour: the LLM kit's door is for the LLM kit alone.
 test('the llm door is imported by the LLM kit alone', () => {
   const llm = "import { schema } from '../physics/llm.ts'\n"

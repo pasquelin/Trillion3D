@@ -4,7 +4,7 @@
 // Needs the module built with `terrainLift.cpp`'s lift by the ground under the body (layout 25).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PHYSICS_STEP } from '../../../sdk-core/src/physics/kit.fixture.ts'
+import { PHYSICS_STEP } from '../../../sdk-core/src/physics/engine.ts'
 import { fieldModule, fieldOf, shape, standCharacter } from '../physics/kit.fixture.ts'
 
 /** Samples 12 to 21 along x and z: the ground about the bodies these tests rest. */
