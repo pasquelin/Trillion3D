@@ -6,6 +6,7 @@ import type {
 } from '../../../sdk-core/src/world/animation/graph/graphTypes.ts'
 import type { SequenceCalls } from './cinematicsFamily.ts'
 import { families } from '../session/host/families.ts'
+import { throughWorlds } from '../modules/animation/engine.ts'
 
 /** What the page's `animation` family adds to the clips and mixers: an animation graph, whose code
  *  is fetched on first use (`animationGraph`). */
@@ -28,7 +29,9 @@ export interface AnimationGraphCalls {
 
 // A call or an update that will need the mixers' update of layers, masks, fades, listeners or
 // root motion fetches it at once, with the graph's family: the core holds neither (`mixerRich.ts`).
-richUpdate.fetch = () => void families.animationGraph.get()
+// While worlds exist and none runs its animation, the fetch waits for the first that starts it
+// (`throughWorlds`).
+richUpdate.fetch = throughWorlds(() => void families.animationGraph.get())
 
 /** The `animation` family of the page: the clips and mixers (`world/animation`), and what is
  *  fetched on first use — the graph (`AnimationGraphCalls`, its own family) and the sequences and
