@@ -2,9 +2,10 @@
 // set for a chart: by the history a chart isolates (`Isolation.history`, `bench/kit/charts/`), the
 // images it takes to forget a change, and the images it takes to follow a mover — what a pixel the
 // mover left may still hold of it before: none, for every pass, until the engine states a count
-// (the owner's order, zero ghosting: a lag is the trail); for every chart, how far past its
-// silhouette the image draws the mover this image (the temporal resolve's reach, or a render pixel
-// the display upscales), and how many images back the motion blur streaks it.
+// (the owner's order, zero ghosting: a lag is the trail) —, and whether its pass carries the mover
+// past its boxes, which decides the law that reads the chart (`spreads`); for every chart, how far
+// past its silhouette the image draws the mover this image (the temporal resolve's reach, or a
+// render pixel the display upscales), and how many images back the motion blur streaks it.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { History } from '../../../bench/kit/charts/chart.ts'
@@ -29,13 +30,20 @@ export interface PassLaw {
   /** The images the pass takes to follow a mover: a pixel the mover left that many images before
    *  or fewer may still hold some of it, none after. 0 till the engine states its count. */
   follows(rt: WebgpuPagesRuntime, world: World): number
+  /** Whether the pass carries the mover past its boxes, into the room: then no twin holds the
+   *  chart — its hidden mark carries nothing there, and shown at the stop it builds then what the
+   *  moved world built in motion and restarts its noise clock, the two parting —, and the chart is
+   *  read against worlds that always stood at its poses (`presencePlay.ts`), whatever its
+   *  carrier; else beside its twin (`ghostPlay.ts`). */
+  readonly spreads: boolean
 }
 
 /** The temporal resolve's (`post/taa/`). At rest: `taaForgettingImages` (`landing.ts`), what the
  *  hold draws on for (`taaConverging`, `frame/loop/everyImage.ts`), read as it reads it. In motion:
  *  a pixel the mover left was hidden by it, and disoccluded, its history restarts that image
  *  (`restarts`, `resolveWgsl.ts`); where it was not hidden — a shadow the mover cast moved off it —
- *  the shading rejection drops what changed (`rejectionWgsl.ts`): it follows at once. */
+ *  the shading rejection drops what changed (`rejectionWgsl.ts`): it follows at once. It keeps the
+ *  image's own pixels, the mover's within its boxes: it does not spread. */
 const TEMPORAL: PassLaw = {
   forgets(rt) {
     const frame = rt.gpu.temporal?.frame
@@ -44,36 +52,45 @@ const TEMPORAL: PassLaw = {
     return taaForgettingImages(frame, rt.gpu.targetSize[0], rt.gpu.displaySize[0], most)
   },
   follows: () => 0,
+  spreads: false,
 }
 
 /** The screen probes' (`lighting/bounce/screen/`). At rest: `screenProbesSettling` (`frame.ts`),
  *  `imagesToForget` of the frames the history holds at most, read as it reads them. In motion: near
  *  what moves the history is held to the fresh light's box, its count cut by how far it lay outside
  *  (`SP_TEMPORAL_HELD`, `temporalWgsl.ts`), by no stated count — the lag the owner sees as smoke
- *  round a car: none is allowed till the probes state how many images a mover's light takes. */
+ *  round a car: none is allowed till the probes state how many images a mover's light takes. Its
+ *  light reaches the room past the mover's boxes — what the mover bounces —: it spreads. Read
+ *  beside a twin, the indirect light's chart parted from it in every case (at d5feb997b7, 30 to
+ *  55 % of the pixels its box left differed from the grey twin's at every age, and the twin's mark
+ *  shown at the stop restarted its noise clock). */
 const BOUNCE: PassLaw = {
   forgets(rt) {
     const store = rt.bounce.screen
     return store ? imagesToForget(store.read(rt.context).maxFramesAccumulated) : 0
   },
   follows: () => 0,
+  spreads: true,
 }
 
 /** The reflections', a mirror's and a rough lobe's (`lighting/reflections/temporalWgsl.ts`). At
  *  rest: any clamp, any motion cuts a history's count back to the setting's
  *  (`reflectionMaxFramesAccumulated`), which forgets a change within `imagesToForget` of it. In
  *  motion: where the mover's reflection left the pixel neither history is kept (`historyMover`,
- *  "no trail of it"): none of the mover. */
+ *  "no trail of it"): none of the mover. The mover reflected lies within its mirrored boxes, a
+ *  rough lobe's grown by its blur (`bench/kit/charts/reflection.ts`, `mirrored`): it does not
+ *  spread. */
 const REFLECTIONS: PassLaw = {
   forgets: (_rt, world) => imagesToForget(world.reflections.reflectionMaxFramesAccumulated),
   follows: () => 0,
+  spreads: false,
 }
 
 /** The shadow maps' cache (`lighting/shadows/`) holds pages, no image: a placement that moved has the
  *  pages of its old box and of its new one staled the image it moves, and drawn again in that image
  *  (`casters/castDiffWgsl.ts`, `docs/shadows/one-frame.md`). Nothing to forget: it follows at
- *  once. */
-const SHADOW_MAPS: PassLaw = { forgets: () => 0, follows: () => 0 }
+ *  once. Its shadow lies within the footprints its chart boxes: it does not spread. */
+const SHADOW_MAPS: PassLaw = { forgets: () => 0, follows: () => 0, spreads: false }
 
 /** Each history's law, by the name a chart isolates it by. */
 const LAWS: Readonly<Record<History, PassLaw>> = {
@@ -84,13 +101,15 @@ const LAWS: Readonly<Record<History, PassLaw>> = {
 }
 
 /** The law a chart is held to: its history's; for a chart of every pass at once (`'every'`), their
- *  meeting — the most images any takes to forget, and to follow a mover. */
+ *  meeting — the most images any takes to forget, and to follow a mover, and spread where any
+ *  spreads. */
 export function lawOf(history: History | 'every'): PassLaw {
   if (history !== 'every') return LAWS[history]
   const all = Object.values(LAWS)
   return {
     forgets: (rt, world) => maxOf(all.map((law) => law.forgets(rt, world))),
     follows: (rt, world) => maxOf(all.map((law) => law.follows(rt, world))),
+    spreads: all.some((law) => law.spreads),
   }
 }
 
