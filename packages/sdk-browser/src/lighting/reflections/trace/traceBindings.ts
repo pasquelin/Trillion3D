@@ -126,6 +126,9 @@ export const REFLECTION_TRACE_BINDINGS = {
   // group's parity, which the classification reads and sets.
   emptyResolved: 75,
   emptyHistory: 76,
+  // The movers' list of the image (`../../movers/moverList.ts`), a uniform: the boxes the placements that moved stand in now and stood in the
+  // image before, which the accumulation tells the light a mover left by (`temporalMoverLeft`).
+  movers: 77,
 } as const
 
 const B = REFLECTION_TRACE_BINDINGS
@@ -338,6 +341,7 @@ function answerLayouts(layout: LayoutOf) {
       sampledEntry(B.historyIn),
       sampledEntry(B.vectors),
       computeTextureEntry(B.layerMotion, 'unfilterable-float'),
+      computeUniformEntry(B.movers),
       history,
     ]),
     bilateral: layout([...field(), ...opaque, ...last]),

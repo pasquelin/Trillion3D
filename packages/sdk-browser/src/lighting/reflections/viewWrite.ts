@@ -59,6 +59,9 @@ export type ReflectionFrame = {
    *  (`layersOwnMotion`; `ReflectionView.temporal.w`'s fourth bit, which the accumulation tells the front surface's stillness by,
    *  pixel by pixel, `frontStillAt`): none when absent. */
   layersOwn?: boolean
+  /** Whether the movers' list holds this image's movers, made before the accumulation reads it (`moverListRun`; `ReflectionView.temporal.w`'s
+   *  fifth bit, by which the accumulation tells the light a mover left, `temporalMoverLeft`): none when absent, and nothing of it is read. */
+  moversListed?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
   /** The centimetres a texel of a card may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface cache's
@@ -264,12 +267,14 @@ function createTraceWriter(staged: Float32Array) {
 
 /** The velocity stage's words of the image, a bit each (`ReflectionView.temporal.w`): it is still (1);
  *  nothing in it moves by itself (2, a still image's too); no see-through surface does (4); the layers'
- *  motion the last image drew is their own at this image's pixels (8). A word unsaid sets none. */
-const stillnessOf = ({ still, movers, layerMovers, layersOwn }: ReflectionFrame) =>
+ *  motion the last image drew is their own at this image's pixels (8); and the movers' list holds this image's movers (16). A word
+ *  unsaid sets none. */
+const stillnessOf = ({ still, movers, layerMovers, layersOwn, moversListed }: ReflectionFrame) =>
   (still ? 1 : 0) |
   (still || movers === false ? 2 : 0) |
   (layerMovers === false ? 4 : 0) |
-  (layersOwn ? 8 : 0)
+  (layersOwn ? 8 : 0) |
+  (moversListed ? 16 : 0)
 
 /**
  * The writer of a view uniform `buffer`: it stages this image's view — the view-projection, the

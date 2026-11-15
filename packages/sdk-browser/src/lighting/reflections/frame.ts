@@ -53,6 +53,7 @@ import { lightProfileStandIn } from '../lightProfile/profileStandIn.ts'
 import { usedAxis } from './grids.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { moverListBuffer, moverListRun } from '../movers/moverList.ts'
 
 /** The device offset this image's view-projection is shifted by (`jitterViewProjection`): the
  *  render jitter (`taaRenderJitter`) over the target's size, none when the image is drawn steady; the
@@ -132,6 +133,11 @@ function writeFrame(
   // layers' motion the last image drew tells each pixel's (`layersOwnMotion`).
   frame.layerMovers = !velocity?.measured || velocity.layerMovers
   frame.layersOwn = layersOwnMotion(rt)
+  // The movers' list of the image where it traces and accumulates (`moverListRun`: a pose moved, the list is made before the accumulation
+  // reads it), which the view tells the accumulation of; none elsewhere, and nothing of it is read.
+  reflection.inputs.moverRun =
+    traced && settings.temporal ? moverListRun(rt, reflection.device) : undefined
+  frame.moversListed = !!reflection.inputs.moverRun
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
@@ -221,6 +227,8 @@ function bindTraceInputs(
   const reach = vectorsReach(reflection.lit.held, reflection.frame.image ?? NEVER_SEEN)
   inputs.vectors = (reach && screenProbeVectors(rt)) || reflection.noVectors
   inputs.layerMotion = layerMotionTarget(rt) ?? noLayerMotion(reflection.device)
+  // The movers' list the accumulation binds, the runtime's one whoever reads it; read only where the view says this image listed it.
+  inputs.movers = moverListBuffer(rt, reflection.device)
   // The blue noise a ray's direction is drawn from (`blueNoiseNow`): the device's texture, holding
   // the stand-in until its file lands.
   blueNoiseNow(reflection.device)

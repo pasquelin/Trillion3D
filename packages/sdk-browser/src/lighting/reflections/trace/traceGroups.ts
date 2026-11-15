@@ -21,6 +21,7 @@ import {
   traceLayouts,
 } from './traceBindings.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
+import type { MoverListRun } from '../../movers/moverList.ts'
 
 /** What the trace reads of the frame: its surface targets, the lights, the global
  *  distance field its scene stage marches and the surface cache its hits are read in. */
@@ -44,6 +45,12 @@ export type TraceInputs = {
   /** The layers' motion target of the view's set (`layerMotionTarget`), which the accumulation reads where the view says the last image
    *  drew it as the layers' own motion (`frontStillAt`); the reflection's stand-in where the set holds none. */
   layerMotion: GPUTextureView
+  /** The movers' list every reader binds (`moverListBuffer`), which the accumulation reads where the view says it holds this image's movers
+   *  (`reflectionMoversListed`). */
+  movers: GPUBuffer
+  /** This image's listing of the movers (`moverListRun`), encoded before the accumulation where no reader encoded it yet: none where no pose
+   *  moved or the trace does not run. */
+  moverRun?: MoverListRun
   /** The blue noise the ray generation draws a ray's direction from (`noiseViewOn`: the engine's
    *  once asked, a neutral texel before). */
   blue: GPUTextureView
@@ -235,7 +242,7 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
  *  accumulation reads them and the last history into the other, and the last pass reads both. */
 function resolvingGroups(
   kit: SurfaceKit,
-  { vectors, layerMotion }: Pick<SurfacesShare, 'vectors' | 'layerMotion'>,
+  { vectors, layerMotion, movers }: Pick<SurfacesShare, 'vectors' | 'layerMotion' | 'movers'>,
   last: { bilateral: GPUBindGroupLayout; clear: GPUBindGroupLayout; out: Named },
 ) {
   const { layouts, grids, resolved, field, group } = kit
@@ -265,6 +272,7 @@ function resolvingGroups(
         temporalIn: resolved,
         vectors,
         layerMotion,
+        movers: { buffer: movers },
         historyIn: history[1 - p],
         historyOut: history[p],
       }),
@@ -289,6 +297,7 @@ type SurfacesShare = {
   sceneEntries: SceneEntries
   vectors: GPUTextureView
   layerMotion: GPUTextureView
+  movers: GPUBuffer
   depth: GPUTextureView
 }
 
@@ -352,7 +361,7 @@ function recordGroupInputs(reflection: TraceResources, stages: object, inputs: T
   next.push(inputs.normals, inputs.lobes, inputs.lights)
   next.push(inputs.fog.cubemap, inputs.fog.sampler)
   next.push(inputs.field, inputs.field.readGeneration, inputs.vectors, inputs.blue)
-  next.push(inputs.layerMotion)
+  next.push(inputs.layerMotion, inputs.movers)
   const { hit } = inputs
   next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.grid, hit.instances)
   for (const side of reflection.closureSides?.sides ?? [])
@@ -388,6 +397,7 @@ export function traceGroups(
     },
     vectors: inputs.vectors,
     layerMotion: inputs.layerMotion,
+    movers: inputs.movers,
     depth: depthView,
   }
   return (trace.groups = {
