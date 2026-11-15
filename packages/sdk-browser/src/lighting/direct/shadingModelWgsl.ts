@@ -33,7 +33,7 @@ import { TOON_INDIRECT_WGSL } from './toonModelWgsl.ts'
  *   preintegrated table (`skinTableWgsl`), times the subsurface colour: the light that goes through the
  *   skin's thickness. Its indirect diffuse colour is its base colour and its subsurface colour added.
  * - The subsurface profile: the physical model's Burley diffuse and a specular of two lobes, the profile's (`profileModelWgsl.ts`);
- *   its diffuse light is the one the screen-space scattering spreads (`../subsurface/litHook.ts`).
+ *   its diffuse light is the one the screen-space scattering spreads (`../subsurfaceProfile/litHook.ts`).
  * - The hair: no diffuse or specular lobe; the light is `hairLight`, the three components of the fibre
  *   (the reflection R, the transmission TT, the internal reflection TRT) of a Gaussian lobe each along the
  *   fibre — the normal is the fibre's direction, pointing to its root —, and a multiple scattering

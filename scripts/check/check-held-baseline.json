@@ -108,7 +108,7 @@
   "packages/sdk-browser/src/lighting/shadows/vsm/render/renderParams.ts:paramsImage": "The module's own word arrays of the raster's parameters, grown in place: numbers only.",
   "packages/sdk-browser/src/lighting/shadows/vsm/render/renderPass.ts:layout": "Numbers and the pass list of `renderViewPasses.ts`, a module list of number records: no session object.",
   "packages/sdk-browser/src/lighting/shadows/vsm/resources.ts:pools": "The pool's WGSL declarations keyed by the binding's name, group, binding, access, slices and the pools' one row shift: bounded text.",
-  "packages/sdk-browser/src/lighting/subsurface/registry.ts:table": "The subsurface profile table (`profileTable`): resolved profiles (numbers and colours), each row freed by its last record's hold, at its dispose or its collection (`ownedHolds`).",
+  "packages/sdk-browser/src/lighting/subsurfaceProfile/registry.ts:table": "The subsurface profile table (`profileTable`): resolved profiles (numbers and colours), each row freed by its last record's hold, at its dispose or its collection (`ownedHolds`).",
   "packages/sdk-browser/src/lighting/surfaceCache/frame.ts:streamingOrigins": "Holds the module's own eye triples (`streamingSlots`): numbers only.",
   "packages/sdk-browser/src/lighting/surfaceCache/frame.ts:streamingSlots": "One number triple a persistent view slot, made by the module and rewritten in place.",
   "packages/sdk-browser/src/lighting/toon/buffer.ts:needsCache": "A record of three numbers (revision, rows, slots): no session object.",
