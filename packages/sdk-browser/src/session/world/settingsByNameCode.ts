@@ -9,7 +9,7 @@ import {
   type FamilyName,
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { refuseName } from '../../../../sdk-core/src/world/fields/fieldWrite.ts'
-import { PLACED_IN } from '../../../../sdk-core/src/world/fields/placedOption.ts'
+import { PLACED_IN } from '../../../../sdk-core/src/runtime/placedOptions.ts'
 import {
   WORLD_OPTION_MEMBERS,
   WORLD_READ_ONCE,

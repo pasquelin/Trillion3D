@@ -14,7 +14,7 @@ import {
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import type { WorldSettings } from './settings.ts'
 import { RENAMED_SETTINGS } from '../../../../sdk-core/src/contracts/renamedSettings.ts'
-import { PLACED_IN } from '../../../../sdk-core/src/world/fields/placedOption.ts'
+import { PLACED_IN } from '../../../../sdk-core/src/runtime/placedOptions.ts'
 
 /** What is said of `name`, a field of a family's object at `place` that none of its `rules` hold: the name it took where it was renamed
  *  to one of them (`RENAMED_SETTINGS`), the world member that writes it where it is a world option placed in the family (`placed`). */
