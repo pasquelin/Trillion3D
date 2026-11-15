@@ -40,4 +40,5 @@ with the ray-traced method drawn and not, as its code draws it only where the sc
 a superset of what the code draws or writes. A page whose images want none fetches none of it; the
 first that wants it is held until it arrived. The view's state is kept under its key (`occlusions`),
 released with the view and counted in its bytes; while the code is absent the lighting binds the
-stand-in and the metric `ambientOcclusion` is `null`.
+stand-in and the metric `ambientOcclusion` reads as the code's for a view that draws none — nothing
+drawn, no byte, no reason, the method the settings name (`occlusionIdleMetric`, `wanted.ts`).

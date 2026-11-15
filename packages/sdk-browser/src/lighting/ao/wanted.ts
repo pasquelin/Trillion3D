@@ -9,6 +9,8 @@ import {
   type IndirectLightState,
 } from '../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import type { AmbientOcclusionMethod } from '../../../../sdk-core/src/contracts/ambientOcclusionHorizon.ts'
+import type { AmbientOcclusionFrameMetrics } from '../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import { readShortRangeOcclusion } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
@@ -75,3 +77,20 @@ export function occlusionWanted(rt: WebgpuPagesRuntime) {
   if (occlusionMode(rt, settings, false, rowIndirect) !== 'none') return true
   return settings.rayTraced.wanted && occlusionMode(rt, settings, true, rowIndirect) !== 'none'
 }
+
+/** The occlusion's metric for a view that draws none, by the method the settings name: as its code
+ *  publishes it (`ambientOcclusionMetrics`, `./frame.ts`) for a view whose occlusion holds no texture
+ *  and was not refused — one frozen record a method, so a frame reads it without making one. */
+const idleOf = (method: AmbientOcclusionMethod): AmbientOcclusionFrameMetrics =>
+  Object.freeze({ method, drawn: false, bytes: 0, why: null })
+const IDLE: Record<AmbientOcclusionMethod, AmbientOcclusionFrameMetrics> = {
+  disc: idleOf('disc'),
+  horizon: idleOf('horizon'),
+}
+
+/** What the occlusion's metric reads while its code is absent (`AMBIENT_OCCLUSION_SLOT.idleMetric`):
+ *  the code's reading of a view that draws none — nothing drawn, no byte, no refusal, the method the
+ *  settings name — once the view has its lighting, whose first image makes the code's state; none
+ *  before. */
+export const occlusionIdleMetric = (rt: WebgpuPagesRuntime) =>
+  rt.gpu.deferred ? IDLE[settingsOf(rt).method] : undefined
