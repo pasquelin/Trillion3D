@@ -4,10 +4,9 @@
 // the rest; taken back, it is waited for again. On the world the gate's proofs cut (`worldScene`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { worldScene } from './worldScene.fixture.ts'
+import { followedScene, worldScene } from './worldScene.fixture.ts'
 import { createWorldPlacements } from './worldPlacements.ts'
 import { createWorldFiles } from './worldFiles.ts'
-import { CELL_TOLD, createLinkFollower } from './worldFollow.ts'
 
 test('a root given up for good is no root its cell waits for: its actor and its placement count as loaded; taken back, waited for again', () => {
   const s = worldScene()
@@ -39,19 +38,7 @@ test('a root given up for good is no root its cell waits for: its actor and its 
 })
 
 test('an HLOD 0 cell whose placement root was given up for good turns visible: it loads what it can', () => {
-  const s = worldScene()
-  const world = s.packed.world!
-  world.links.fill(0xffffffff)
-  world.parent[2] = 0
-  const follower = createLinkFollower({ packed: s.packed, cold: () => {} })!
   // Placement 0's one page never comes; every other page is resident.
-  follower.residency({
-    length: s.packed.pageCount,
-    flag: (page) => +(page !== 0),
-    refused: (page) => +(page === 0),
-  })
-  for (let u = 0; u < s.world.leaves; u++) follower.placeInCell(u, u, 0, u, true)
-  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
-  follower.sync()
+  const { follower } = followedScene((page) => +(page !== 0), (page) => +(page === 0))
   assert.equal(follower.visible(0, 0), true, 'its given-up root holds the cell back no longer')
 })
