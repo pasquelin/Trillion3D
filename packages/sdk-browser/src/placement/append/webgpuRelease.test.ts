@@ -77,7 +77,7 @@ test('a source let go leaves its records reading none of its vertices: its geome
   try {
     const { rt } = world
     rt.context.readPage = async () => new Uint32Array([0, 1, 2])
-    assert.equal((await world.join(1, primitive(8, 'fresh'))).refused, undefined)
+    assert.equal((await world.join(1, primitive(8, 'fresh'), true)).refused, undefined)
     const [page] = rt.layout.selectionRoots.at(-1)!.pages
     const source = page.drawSource!,
       { attributes } = source
@@ -111,8 +111,9 @@ test('sources of primitives of their own joined and let go leave the manifest as
     const { primitives } = rt.context.metadata,
       opened = [...primitives]
     const gone: WeakRef<object>[] = []
-    for (let k = 0; k < 6; k++) {
-      assert.equal((await world.join(1, primitive(8 + k, `fresh-${k}`))).refused, undefined)
+    // Each joined and let go in a call of its own: once it returns, the test names nothing of it.
+    const joinAndLetGo = async (k: number) => {
+      assert.equal((await world.join(1, primitive(8 + k, `fresh-${k}`), true)).refused, undefined)
       const source = rt.layout.selectionRoots.at(-1)!.pages[0].drawSource!
       const joined = sourcePrimitive(rt, source)!
       assert.ok(primitives.includes(joined), 'its primitive joins the manifest')
@@ -121,6 +122,7 @@ test('sources of primitives of their own joined and let go leave the manifest as
       assert.deepEqual(primitives, opened, 'and leaves it with its source, the others as they were')
       assert.equal(sourcePrimitive(rt, source), undefined, 'found no more')
     }
+    for (let k = 0; k < 6; k++) await joinAndLetGo(k)
     const [held] = opened
     assert.equal(rt.setup.collector.primitiveOf({ meshes: 7 }), held, 'the one opened, found')
     // A primitive of the ranks of one let go joins as any other: none of the same ranks drawn from
