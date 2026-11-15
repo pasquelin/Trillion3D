@@ -63,7 +63,7 @@ function worldOf(t: TestContext) {
     changed: () => {},
     animation: createWorldAnimation(() => void told.frames++),
   })
-  const frames = createWorldFrames(undefined, 0.1)
+  const frames = createWorldFrames(undefined, 100) // its fixed step in milliseconds: 0.1 s
   const scene = new Object3D(),
     arm = new Object3D()
   arm.name = 'arm'
