@@ -5,6 +5,7 @@ import { DEFAULT_SHADOW_BIAS } from '../../../../../sdk-core/src/scene/light/fie
 import {
   DEFAULT_SUN_CASCADES,
   cascadeCount,
+  cascadesDistance,
   createViewCascades,
   shadowFadeoutOf,
   type SunCascadeSettings,
@@ -124,8 +125,8 @@ const sunReach = { reach: 0 }
 const fade: [near: number, far: number] = [0, 0]
 
 /** Writes the block of `classic` into `out` from word `at`. Handed the record, no near plane, and worked over records written in place, the
- *  cascades' distance and the transition's clamp worked here (`cascadeCount`'s rule and `clamp`'s terms): a number handed to or back from a
- *  call the optimiser leaves in place is boxed, and a fade handed back as a new pair and read apart made a pair and its iterator. */
+ *  transition's clamp worked here (`clamp`'s terms): a number handed to or back from a call the optimiser leaves in place is boxed, and a
+ *  fade handed back as a new pair and read apart made a pair and its iterator. */
 export function writeClassicView(out: Float32Array, at: number, classic: ClassicViewInputs) {
   const { suns, settings: shadows } = classic
   out.fill(0, at, at + 4 * CLASSIC_VEC4S)
@@ -138,9 +139,7 @@ export function writeClassicView(out: Float32Array, at: number, classic: Classic
     out[o + 4] = -1
     if (!sun) continue
     const settings = sun.cascades ?? DEFAULT_SUN_CASCADES
-    out[o] = !(view.maxCascades > 0)
-      ? 0
-      : settings.distance * Math.min(2, Math.max(0, view.distanceScale)) * VSM_UNIT_PER_CM
+    out[o] = !(view.maxCascades > 0) ? 0 : cascadesDistance(settings, view) * VSM_UNIT_PER_CM
     out[o + 1] = settings.exponent
     out[o + 2] = settings.transitionFraction * transitionScale
     out[o + 3] = cascadeCount(settings, view)
