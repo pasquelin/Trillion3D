@@ -14,6 +14,7 @@
  * takes a page of every cluster the format holds, its bins made again for it
  * (`../render/visibleTables.ts`).
  */
+import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 
@@ -129,7 +130,7 @@ function followShape(rt: WebgpuPagesRuntime, widths: ReadonlyMap<string, number>
     pageBytes: setup.pageBytes,
     uniquePages: setup.census.unitWidths.size,
     homeBytes: cache ? cache.joinedHomeBytes(widths) : (shape.homeBytes ?? 0) + added,
-    rootPages: Math.max(region.least, Math.min(shape.rootPages, region.most)),
+    rootPages: clampLowWins(shape.rootPages, region.least, region.most),
     rootBytes: region.bytes,
   })
 }
