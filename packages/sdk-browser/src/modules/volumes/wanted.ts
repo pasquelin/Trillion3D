@@ -5,14 +5,13 @@
 // store and the settings alone, so a frame that draws none fetches no byte of them.
 import { readHeterogeneousVolumeSetting } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { VolumesGate } from './world/gate.ts'
 
 /** What a session's context says of its volumes: the store its page declares them in, and its
  *  world's word on the module (`EngineContext.volumesGate`), none for a session no world opened. */
-interface VolumesContext {
-  readonly sceneHeterogeneousVolumes?: { readonly count: number }
-  readonly volumesGate?: VolumesGate
-}
+type VolumesContext = Pick<
+  WebgpuPagesRuntime['context'],
+  'sceneHeterogeneousVolumes' | 'volumesGate'
+>
 
 /** Whether the volumes module lets the session draw its volumes: its world's word, read live
  *  (`VolumesGate.drawn`); a session no world opened draws them. */
