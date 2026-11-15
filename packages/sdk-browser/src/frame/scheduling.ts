@@ -70,16 +70,36 @@ export function holdIdle(ms = HOLD_IDLE_MS) {
 }
 
 /**
- * Yields to the event loop — not only to the microtask queue: a `MessageChannel` is a real task,
- * without the four-millisecond ceiling a nested `setTimeout` eventually suffers, and it runs in a
- * hidden tab, where no animation frame ever comes.
+ * `run` posted in a task of its own: a message to a port of its own, the channel made at the first
+ * post and closed by `close`. A real task, run after the one that posts it and the browser's
+ * rendering update it ends in — without the four-millisecond ceiling a nested `setTimeout`
+ * eventually suffers, and in a hidden tab, where no animation frame ever comes. Each post runs
+ * `run` once; nothing is made past the first.
  */
+export function taskPoster(run: () => void) {
+  let channel: MessageChannel | undefined
+  return {
+    post() {
+      if (!channel) {
+        channel = new MessageChannel()
+        channel.port1.onmessage = run
+      }
+      channel.port2.postMessage(undefined)
+    },
+    close() {
+      channel?.port1.close()
+      channel?.port2.close()
+      channel = undefined
+    },
+  }
+}
+
+/** Yields to the event loop — not only to the microtask queue: a task of its own (`taskPoster`). */
 export const yieldToEventLoop = () =>
   new Promise<void>((done) => {
-    const channel = new MessageChannel()
-    channel.port1.onmessage = () => {
-      channel.port1.close()
+    const poster = taskPoster(() => {
+      poster.close()
       done()
-    }
-    channel.port2.postMessage(0)
+    })
+    poster.post()
   })
