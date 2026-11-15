@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { lightingPhase } from './phase.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { HORIZON_PARAMS_SOURCE } from '../../ao/kit.fixture.ts'
+import { AO_FRAME_SOURCE, HORIZON_PARAMS_SOURCE } from '../../ao/kit.fixture.ts'
 
 /** A world with a temporal state of its own (rank `sample`) at image `frame`, its light begun at `begunAt` or not yet. */
 const world = (frame: number, sample: number, begunAt?: number) =>
@@ -53,17 +53,19 @@ test('a view with no temporal state takes the noise’s clock: its phase moves w
 })
 
 test('the screen probes, the occlusion, the shadows and the subsurface read the phase of the lighting, never the absolute rank', () => {
-  for (const path of [
-    '../../bounce/screen/frame.ts',
-    '../../ao/frame.ts',
-    '../../shadows/vsm/frame/vsmProject.ts',
-    '../../subsurface/frame.ts',
-    '../../../frame/render/render.ts',
-    '../../../frame/render/surfaceLighting.ts',
+  const at = (path: string) => new URL(path, import.meta.url)
+  for (const file of [
+    at('../../bounce/screen/frame.ts'),
+    // The occlusion's, through its kit.
+    AO_FRAME_SOURCE,
+    at('../../shadows/vsm/frame/vsmProject.ts'),
+    at('../../subsurface/frame.ts'),
+    at('../../../frame/render/render.ts'),
+    at('../../../frame/render/surfaceLighting.ts'),
   ]) {
-    const source = readFileSync(new URL(path, import.meta.url), 'utf8')
-    assert.match(source, /lightingPhase\(rt\)/, path)
-    assert.doesNotMatch(source, /stochasticPhase\(/, path)
+    const source = readFileSync(file, 'utf8')
+    assert.match(source, /lightingPhase\(rt\)/, file.pathname)
+    assert.doesNotMatch(source, /stochasticPhase\(/, file.pathname)
   }
 })
 
