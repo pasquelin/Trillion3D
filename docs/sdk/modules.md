@@ -37,9 +37,13 @@ world.modules.editor.clear('physics') // the game's word holds again: the simula
 **Files a host may leave out.** A module that is off fetches none of its files. Beside the CDN
 module, `dist/trillion3d.module.js.modules.json` lists every file of `dist/` that only modules ask,
 each with the modules that ask it; a file it does not list is one any world may ask. A host
-serving the engine leaves a file out when every module listed for it stays off for every world it
-serves — no word of the editor, the page, the quality or the scene turns it on, and no module on
-requires it (`requires`) —, and the file's source map (`<file>.map`) with it. A chunk two modules
+serving the engine leaves a file out when every module listed for it is off in EVERY world it
+serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
+with it. A module off by default (the sky, the stats, the physics) is off while no word — the
+editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
+terrain, the particles) is off only where a word switches it off, world by world: an editor's
+export of a project that switched it off, a page that writes `world.modules.set('terrain', false)`
+for each world it makes — a site that says nothing of it keeps its files. A chunk two modules
 share alone lists both, and stays while either may run.
 
 ```js
@@ -53,8 +57,13 @@ share alone lists both, and stays while either may run.
 
 A page that turns on a module whose files were left out gets what an absent file gives: its code
 family is asked twice, then refused with `FAMILY_LOAD_FAILED` (`T3D-E090`, naming the family) on
-`world.diagnostic.error`, what waits for it keeps waiting, and the next ask tries again; a worker
-or a resource left out fails the module's start as a file that does not answer does. An editor
+`world.diagnostic.error`, and the next ask tries again. What asked for it gets what a family that
+does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`) rejects with that
+refusal; the frames that wait for it (an emitter added to a world) stay held; a module that cannot
+start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
+reads false, the stats' `ready` rejects. A worker or a resource left out fails as a file that does
+not answer does: the physics' worker or its WebAssembly fails the session's start; a cloud table
+left out leaves the clouds undrawn, told by the `cloud-material-failed` diagnostic. An editor
 reads the same split for its own build from `scripts/build/module-files.ts`
 ([engine/modules.md](../engine/modules.md), "Files"), and hides a setting whose family acts
 through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/llm`).
