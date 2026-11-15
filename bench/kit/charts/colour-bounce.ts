@@ -76,8 +76,8 @@ export const colourBounce: Chart = {
       const next = situations[name]
       if (next === shown) return
       shown = next
-      world.scene.remove(...[...every].filter((node) => !next.nodes.includes(node)))
-      world.scene.add(...next.nodes.filter((node) => node.parent !== world.scene))
+      for (const node of every) if (!next.nodes.includes(node)) world.scene.remove(node)
+      for (const node of next.nodes) if (node.parent !== world.scene) world.scene.add(node)
       world.scene.background = next.background
       const { camera } = world
       camera.fov = next.fov
