@@ -22,7 +22,8 @@ test('the incremental sets answer what the whole-set version answered, image aft
 
 test('the CPU cut goes through the same delta, and the GPU resumes against it', () => {
   const world = scene()
-  const { tracking, delta, packed, bootstrapKey } = world
+  const { tracking, delta, packed } = world
+  const { holders } = world.bootstrapKey
   frame(world, [0, 1, 2, 3, 16])
   // It names its records and not ranks; the delta draws the same ranks from them, and the sets move
   // by what moved — neither emptied nor rebuilt.
@@ -31,9 +32,7 @@ test('the CPU cut goes through the same delta, and the GPU resumes against it', 
   world.stream()
   assert.deepEqual(
     keysOf(tracking.wanted),
-    new Set(
-      [packed[10], packed[11], packed[19]].map(tracking.keyOf).filter((k) => !bootstrapKey[k]),
-    ),
+    new Set([packed[10], packed[11], packed[19]].map(tracking.keyOf).filter((k) => !holders[k])),
   )
   assert.equal(delta.exitedCount, 5, 'the five pages of the previous cut have left')
   // The GPU takes the image back: its delta starts from what the CPU left, not from zero.
@@ -64,11 +63,12 @@ test('an image that moves no page touches no set at all', () => {
 
 test('the pin step hears of the root cover alone: its pages at open, then each holder that moves it', () => {
   const world = scene()
-  const { sets, tracking, bootstrapKey, packed } = world
+  const { sets, tracking, packed } = world
+  const { holders } = world.bootstrapKey
   const covered = [...keysOf(sets.coverEntering)]
   assert.deepEqual(
     new Set(covered),
-    new Set(Array.from({ length: tracking.keyCount }, (_, k) => k).filter((k) => bootstrapKey[k])),
+    new Set(Array.from({ length: tracking.keyCount }, (_, k) => k).filter((k) => holders[k])),
     'the cover at open',
   )
   sets.coverEntering.clear()
@@ -102,7 +102,7 @@ test('past the budget, the wanted packed pages follow the wanted records through
       frame(world, cut, 1 + draw(8))
     } else if (op < 0.85) {
       const page = packed[draw(packed.length)]
-      if (!bootstrapKey[tracking.keyOf(page)]) sets.take(tracking.keyOf(page), page)
+      if (!bootstrapKey.holders[tracking.keyOf(page)]) sets.take(tracking.keyOf(page), page)
     } else if (wanted.count) sets.drop(wanted.list[draw(wanted.count)])
     const mirror = sets.wantedPacked
     assert.equal(mirror.count, wanted.count, `step ${step}: count`)
