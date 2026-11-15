@@ -2,7 +2,8 @@
 
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
-post effects, the hardware benchmark, the guides, the path tracing, the browser compiler. Each
+post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
+heterogeneous volumes. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -13,7 +14,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -36,16 +37,18 @@ listener ahead of them; the world's animation, `WorldAnimation`, made with the w
 life of the world's effect chain, `EffectsLife`, made with the world's parts over its chain; the
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
-world's path tracer, `PathTracingLife`, made with the world's parts over its gate; the compiler's
+world's path tracer, `PathTracingLife`, made with the world's parts over its gate; the life of the
+world's heterogeneous volumes, `VolumesLife`, made with the world's parts over its gate; the compiler's
 hold nothing, a world holding none of it). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
-particles, the audio, the animation, the effects, the benchmark, the guides, the compiler) runs from the world's creation, its start building
+particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
+volumes) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
 A stop written while a session opens is honoured as it opens: no session was open to give back
 through, and the session's preparation made what the module held then. The lives the hooks
 switch are held together in the context (`Lives`), and a session the world opened tells each that
 hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through `WorldModules.opened`,
-which walks them): the particles', the effects' and the guides' give back what that session holds
+which walks them): the particles', the effects', the guides' and the volumes' give back what that session holds
 of their module while it is off — every effect kind off —, through their own release, and do
 nothing while it runs.
 
@@ -64,9 +67,10 @@ WebAssembly and no code fetched, the terrain no component built, the audio no vo
 context and no code fetched, the animation nothing advanced and nothing waited for, the effects no
 pass drawn, nothing of theirs on the GPU and no code fetched, the benchmark no run, no worker and
 no code fetched, the guides nothing drawn nor picked, no guide pass and no code fetched, the path
-tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched, the compiler nothing, a world holding none of it. What a page declared for it stays declared (the physics' bodies,
+tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched, the compiler nothing, a world holding none of it, the volumes no pass, program
+nor per-view state, no file read and no code fetched. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
-asked of them) and is read again when it starts. The rule, the same for every module:
+asked of them, the heterogeneous volumes a session's store holds) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
   synchronous add that returns a handle —: checked as when it runs, held declared, and built at its
@@ -288,6 +292,31 @@ that wants it and makes nothing of the tracer — the first image that traces ma
 so its life hears no opening. Its doors: `world/engine.ts` is the core's (the gate, the life, the
 setting followed), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
 
+The volumes keep it so (`modules/volumes/`, the world's `VolumesGate` and `createVolumesLife`): the
+heterogeneous volumes are declarations of a session's store (`addHeterogeneousVolume`, the measured
+world's API: no world method makes one), drawn behind a row of the renderer's pass slots
+(`VOLUMES_SLOT`, at the `preLight`, `underTransparents` and `overTransparents` points, the hold's
+`heterogeneousVolumesPlaying` term its code's answer). The module's word governs a world's own
+sessions: the gate is one record for the world's life, held with its switches and handed by
+reference to every session it opens (`EngineContext.volumesGate`); a session no world opened, a
+measured world opened alone, has none and draws them. Off (`drawn` false), a session draws none:
+the row wants no image (`volumesWanted`), so their code is never asked, and arrived it makes no
+state and reads no file (`heldStateOf`); the lit passes hold no read of their shadows
+(`volumeShadowsOn`) and the translucency volume is not made for them (`drawsVolumes`). No call is
+refused: a volume's add, set and remove are synchronous declarations, taken as while it runs, and
+nothing of the volumes is made by code a call fetches. The stop gives back at once, through the
+open session (`Engine.releasePassSlot`, the row's `PassSlotCode.release`), all their code holds —
+each view's state, the scene's part with its uploads, stand-ins and programs, retired with the
+image that may still name them — and lets the session's read of their sparse volumes file go
+(`SparseVolumesReader.forget`), asking an image where it held some; a session opened after the
+stop is told so as it opens (`VolumesLife.opened`), its preparation having drawn before the word
+reached it; a world being disposed leaves them to its session's close. The start turns the gate on
+and asks an image, which draws the volumes as they stand, their file read and their programs
+compiled again. A view parked or let go gives back its share (`releaseSlotViews`). Its doors:
+`world/engine.ts` is the core's (the gate, the life), `engine.ts` the renderer's (its row and the
+read side the renderer's programs bind: the camera's beer map, the shadows' buffer, their shader
+text), `file/engine.ts` a session's (the reader of their file).
+
 The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff` and `compilerForFit`): the model
 compiler run in the page — the `browserCompiler` family, its host and thread workers,
 `trillion3d-compiler.wasm` —, fetched by the first `prepareInBrowser`, `listNodesInBrowser` or
@@ -319,7 +348,7 @@ module the same way (`followPathTracingWord`), and the frame reads the module's 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
-benchmark, the guides or the compiler, is off only where a
+benchmark, the guides, the compiler or the volumes, is off only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -342,13 +371,15 @@ pass, its packer and their pick), asked only for a guide held while the module r
 `compilerThreadWorker.js` and `trillion3d-compiler.wasm` (about 17.6 MB), which a world asks only
 through a ragdoll's fit, refused while its module is off — `prepareInBrowser` and
 `listNodesInBrowser`, which name no world, ask them whatever a world says, the module's whole work,
-which a project that switches it off does not ask. A file is declared only when a world whose module is off never asks
+which a project that switches it off does not ask; the volumes: the `volumes` family, asked only by
+an image whose session's store holds a volume its module draws (`volumesWanted`). A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
 terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
 `audioModule.test.ts`, the animation's `animationModule.test.ts`, the effects'
 `effectsModule.test.ts`, the benchmark's `benchmarkModule.test.ts` and `benchmarkWorld.test.ts`,
-the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`, the compiler's `compilerModule.test.ts`);
+the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`, the compiler's `compilerModule.test.ts`, the volumes' `volumesModule.test.ts` and
+`volumesArrival.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -374,7 +405,8 @@ bloom's (`motionBlur`, `depthOfField`, `bloom`) are the effects': only the passe
 them, and what reads them beside the image — the temporal pass's flattened motion, the shadows'
 bias and the translucency's split by the depth of field — reads them through the passes that draw.
 The path tracer's (`pathTracing`) are the path tracing module's: a world's views read none of them
-while it is off.
+while it is off. The heterogeneous volumes' (`heterogeneousVolumeRendering`) are the volumes': only
+their passes, and the lit passes' read of the shadows they cast, read them.
 The Gaussian blur's are no module's: the local exposure blurs by them too. The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
@@ -422,7 +454,8 @@ test inside may test a door. The generated public facade (`packages/sdk/`, writt
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
 these doors (the stats, the physics, the terrain, the particles, the audio, the effects, the
 benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots —,
-the path tracing — `modules/pathTracing/`, behind them too —, the compiler — `compiler/` in the
+the path tracing — `modules/pathTracing/`, behind them too —, the volumes — `modules/volumes/`,
+behind them too —, the compiler — `compiler/` in the
 browser, named in place, where the native build writes its WebAssembly —, the deformation —
 `deformation/` in the browser, named in place ahead of its descriptor, its doors the renderer's
 `engine.ts`, the core's pass labels `labels/engine.ts` and the soft bodies' source
