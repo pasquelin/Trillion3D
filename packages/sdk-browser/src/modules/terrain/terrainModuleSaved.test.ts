@@ -243,3 +243,19 @@ test('a volume of the read naming a declared terrain follows the terrain built i
   assert.equal(volume.bodies.length, 2)
   assert.ok(volume.bodies[0] === other && volume.bodies[1] === land, 'the terrain in its place')
 })
+
+test('a saved terrain whose loading range JSON wrote as null reads as one with no range, its module on and off', async () => {
+  const saved = savedLand()
+  saved.children[0].terrain.loadingRange = null
+  for (const on of [true, false]) {
+    const reader = moduleWorld()
+    reader.modules.page.set('terrain', on)
+    await reader.scene.fromJSON(saved)
+    reader.modules.page.set('terrain', true)
+    await new Promise((wake) => setImmediate(wake))
+    const land = reader.scene.children[0] as Terrain
+    assert.equal(land.isTerrain, true, on ? 'read' : 'declared, then built')
+    assert.equal(land.loadingRange, Infinity)
+    land.dispose()
+  }
+})

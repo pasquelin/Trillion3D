@@ -67,7 +67,9 @@ function checkSized(list: readonly number[] | undefined, length: number, what: s
  */
 export function checkSavedTerrain(saved: SavedTerrain) {
   const { grid, layers } = checkedShape(saved)
-  if (saved.loadingRange !== undefined) checkedRange(saved.loadingRange)
+  // A range of `Infinity` JSON wrote as `null` before saves left it out: no range, as the terrain
+  // takes it (`?? Infinity`).
+  if (saved.loadingRange != null) checkedRange(saved.loadingRange)
   const { samplesX, samplesZ, componentsX, componentsZ } = grid
   checkSized(saved.offsets, 2 * samplesX * samplesZ, 'offsets')
   checkSized(saved.holes, (samplesX - 1) * (samplesZ - 1), 'holes')
