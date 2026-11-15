@@ -18,8 +18,8 @@ import { dictionaries } from '../../../../../math/src/fastProperties.fixture.ts'
 const FILTERING = { ceiling: MAX_ANISOTROPY, taps: true }
 import { tileRecord } from '../../texture/tileRecords.ts'
 
-/** Milliseconds each fake copy costs on the test's own clock — the budget is read on it — and
- *  what the follow of the landed colour tiles costs after the last copy. */
+/** Milliseconds each fake copy costs on the test's own clock — the budget and the pass's time are
+ *  read on it — and what the follow of the landed colour tiles costs after the last copy. */
 const COPY_MS = 2,
   FOLLOW_MS = 1
 
@@ -93,6 +93,7 @@ function streamer(budgetMs: number) {
     budgetBytes: Number.MAX_SAFE_INTEGER,
     budgetMs,
     clock: createFrameBudget(Infinity, { now }),
+    now,
     onFailure: (phase, error) => assert.fail(`${phase}: ${String(error)}`),
     filtering: () => FILTERING,
     onColorChanged: follow,
