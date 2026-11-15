@@ -10,6 +10,7 @@ import { ringOf } from './poolStep.ts'
 import { giveRows, type PoolState } from './poolModules.ts'
 import { slotsOf, type Arenas } from './arenas.ts'
 import { headAt, memberArgsAt } from './arena.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 
 /** Whether one arena binds `pool`, `most` slots at the most; a pool past it is told once, by name. */
 export function bindsState(
@@ -66,11 +67,12 @@ export function emptyWindow(device: GPUDevice, pool: ParticlePool, kept: PoolSta
   writeEmptyWindow(device, kept)
 }
 
-/** Gives `kept`'s place, its rows and its buffers back. */
-export function freeState(arenas: Arenas, kept: PoolState) {
+/** Gives `kept`'s place, its rows and its buffers back, retired on `device`: an image still open
+ *  — one held for its display window — may name them. */
+export function freeState(device: GPUDevice, arenas: Arenas, kept: PoolState) {
   giveRows(kept.arena, kept)
   arenas.leave(kept)
-  for (const gone of [kept.draw, kept.sortWords, kept.sortList]) gone?.destroy()
+  for (const gone of [kept.draw, kept.sortWords, kept.sortList]) if (gone) retire(device, gone)
 }
 
 /** The one word bound where a pool has no sorted list: a storage binding is never empty. */
