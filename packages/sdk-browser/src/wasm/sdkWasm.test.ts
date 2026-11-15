@@ -92,6 +92,15 @@ test('a read the network failed is kept by no holder: the digest, then the cut, 
   assert.equal(asked, 3)
 })
 
+test('a body cut on its way is a read that failed, read again at the next call: no module that cannot run here', async (t) => {
+  let asked = 0
+  const cut = new ReadableStream({ start: (body) => body.error(new TypeError('cut on its way')) })
+  t.mock.method(globalThis, 'fetch', async () => new Response(++asked === 1 ? cut : MODULE))
+  const { requireSdkWasm } = await fresh()
+  await assert.rejects(requireSdkWasm(), /cut on its way/)
+  assert.ok(await requireSdkWasm(), 'the next call reads it again, and instantiates')
+})
+
 test('a file the server refuses (a 4xx) stays refused: another request would meet it again', async (t) => {
   let asked = 0
   t.mock.method(globalThis, 'fetch', async () => (asked++, new Response(null, { status: 404 })))

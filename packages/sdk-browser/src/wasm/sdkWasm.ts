@@ -144,11 +144,13 @@ const bytesOf = (source: BufferSource) =>
  *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
  *  WebAssembly memory reserves its address space, which a renderer runs out of — is
  *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`, `held`); a start no store may
- *  ask is the engine's defect, said at every ask; a module that cannot run here never can. */
+ *  ask is the engine's defect, said at every ask; a module that cannot run here never can. A read
+ *  that failed — a body cut on its way among them — rejects as it failed: no module that cannot
+ *  run here. */
 async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
+  if (typeof WebAssembly === 'undefined') return null
+  const bytes = await moduleBytes(source)
   try {
-    if (typeof WebAssembly === 'undefined') return null
-    const bytes = await moduleBytes(source)
     const door = 'The memory of the SDK module (kernels.wasm)'
     const { instance } = await madeAt(door, ownMemoryPages(bytesOf(bytes)), PAGE_BYTES, () =>
       WebAssembly.instantiate(bytes, {}),
@@ -166,9 +168,10 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
  * the bytes — that is what Node does, which cannot follow a file URL with `fetch`. A failure a
  * later call may pass is asked again at the next call, any other said at each (`held`).
  * @throws EngineError `RESOURCE_HTTP_ERROR` when the module's file could not be read, asked again
- *   at the next call unless the server refused it (a 4xx); `MEMORY_REFUSED` when the browser
- *   refused the module its memory, its bytes said, asked again at the next call; `INTERNAL` when
- *   the module asks a start no store may.
+ *   at the next call unless the server refused it (a 4xx) — a body cut on its way rejects with its
+ *   own error, asked again too; `MEMORY_REFUSED` when the browser refused the module its memory,
+ *   its bytes said, asked again at the next call; `INTERNAL` when the module asks a start no store
+ *   may.
  */
 export async function requireSdkWasm(source: ByteSource = resource): Promise<SdkWasm> {
   const module = await (pending ??= held(instantiate(source), () => {
