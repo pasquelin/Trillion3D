@@ -1,9 +1,11 @@
 //! The border of a group's simplification: its children's external edges (`clusters.rs`) less
 //! those another of its children runs, the positions their ends lock, and the count each takes
 //! back when a solve leaves it end to end as it was. Beside it, the border a cut made of the whole
-//! mesh (`cut_border`), which every group of every level locks as its own, and the clusters a
-//! solve needs to hold it (`cut_clusters`).
-use trillion3d_math::geometry::aabb::extend_aabb_f32;
+//! mesh (`cut_border`, `border/cut.rs`), which every group of every level locks as its own, and the
+//! clusters a solve needs to hold it (`cut_clusters`).
+mod cut;
+
+pub use cut::cut_border;
 use trillion3d_math::geometry::triangle::next_corner;
 use trillion3d_page_codec::clusters::{Linking, Links};
 use trillion3d_page_codec::edges::position_key;
@@ -113,164 +115,6 @@ impl Border {
             })
             .collect()
     }
-}
-
-/// How near a face of its box a position lies on it, in parts of the box's largest side: a
-/// millimetre over a kilometre, past the rounding a transform leaves on a straight cut.
-const ON_FACE: f32 = 1e-6;
-
-/// How deep across a face the box must be for the face to be a cut, in parts of its largest side:
-/// a tile, a block, a wall's end are cut along their faces; a ribbon's long sides are only where it
-/// ends, thin.
-const DEEP: f32 = 1.0 / 8.0;
-
-/// The faces of a box a position may lie on: its corners, how near one counts (`ON_FACE` of its
-/// largest side) and, per axis, whether it is `DEEP` across it.
-struct Faces {
-    low: [f32; 3],
-    high: [f32; 3],
-    near: f32,
-    deep: [bool; 3],
-}
-
-impl Faces {
-    /// The faces of the box from `low` to `high`.
-    fn of_box((low, high): ([f32; 3], [f32; 3])) -> Self {
-        let side = (0..3)
-            .map(|axis| high[axis] - low[axis])
-            .fold(0.0, f32::max);
-        let deep = std::array::from_fn(|axis| high[axis] - low[axis] >= side * DEEP);
-        let near = side * ON_FACE;
-        Self {
-            low,
-            high,
-            near,
-            deep,
-        }
-    }
-
-    /// The faces `p` lies on, a bit each: the low face of an axis, then its high one.
-    fn on(&self, p: [f32; 3]) -> u8 {
-        (0..3)
-            .filter(|&axis| self.deep[axis])
-            .fold(0u8, |bits, axis| {
-                let on = |face: f32| u8::from((p[axis] - face).abs() <= self.near);
-                bits | on(self.low[axis]) << (2 * axis) | on(self.high[axis]) << (2 * axis + 1)
-            })
-    }
-}
-
-/// The positions of the border a cut made of the surface of the triangles `indices` over
-/// `positions`: the ends of each edge one triangle alone runs — its positions one whatever copies
-/// draw them — that lies on a face of the box around the triangles of its piece (`pieces`, one per
-/// triangle: an object a merged mesh places; none, the whole mesh one piece; within `ON_FACE`)
-/// while its triangle leaves that face, the surface meeting the face across, the box at least
-/// `DEEP` across it. So a tile or a chunk cut out of a larger surface along its box ends where its
-/// neighbour begins, and both keep that line whatever each is simplified to — the objects merged
-/// beside it, a tree reaching past it, leave its box as it is: a border each simplified apart
-/// opened a crack between them, the sky seen through it. An edge whose triangle lies in the face
-/// counts where that triangle meets one of its piece leaving the face along an edge — a fold a
-/// simplification laid on the cut, as a fallback's region or a merged actor's mesh holds —; a sheet
-/// lying in the face apart from it — a pane on the facade a box closes — is none, nor a ribbon's
-/// long sides, nor an edge whose ends lie within `ON_FACE` of each other — a sphere's pole drawn by
-/// copies a rounding apart —, nor any edge inside the box — a card, a leaf —, nor one two pieces
-/// run: every other open border stays free, as the reference leaves it.
-pub fn cut_border(positions: &[f32], indices: &[u32], pieces: &[u32]) -> WordSet<[u32; 3]> {
-    let keys: Vec<[[u32; 3]; 3]> = (indices.as_chunks::<3>().0.iter())
-        .map(|t| t.map(|v| position_key(positions, v)))
-        .collect();
-    let piece = |t: usize| piece_of(pieces, t);
-    let boxes = piece_faces(&keys, pieces);
-    let faces = |t: usize, key: [u32; 3]| boxes[piece(t)].on(point(key));
-    // Per triangle, the faces of its piece's box its three corners lie on, and those it leaves: a
-    // corner on, another off.
-    let (flat, leaves): (Vec<u8>, Vec<u8>) = (keys.iter().enumerate())
-        .map(|(t, corners)| {
-            let [a, b, c] = corners.map(|key| faces(t, key));
-            (a & b & c, (a | b | c) & !(a & b & c))
-        })
-        .unzip();
-    let runs = edge_runs(&keys, indices.len());
-    let attached = attached(&runs, (&flat, &leaves), pieces);
-    let mut cut = WordSet::default();
-    for (&(from, to), &(count, [t, _])) in &runs {
-        if count != 1 || from == to {
-            continue;
-        }
-        let (t, a, b) = (t as usize, point(from), point(to));
-        // Ends within a rounding of each other — a pole's copies — make no edge.
-        let near = boxes[piece(t)].near;
-        if (0..3).all(|axis| (a[axis] - b[axis]).abs() <= near) {
-            continue;
-        }
-        // An open edge on a face, its triangle leaving it or lying in it against one that does.
-        if faces(t, from) & faces(t, to) & (leaves[t] | attached[t]) != 0 {
-            cut.insert(from);
-            cut.insert(to);
-        }
-    }
-    cut
-}
-
-/// The point whose bits are `key`.
-fn point(key: [u32; 3]) -> [f32; 3] {
-    key.map(f32::from_bits)
-}
-
-/// The piece of the triangle `t` (`pieces`, one per triangle; none, the whole mesh one piece).
-fn piece_of(pieces: &[u32], t: usize) -> usize {
-    pieces.get(t).map_or(0, |&p| p as usize)
-}
-
-/// The faces of the box around the triangles of each piece (`piece_of`), whose corners lie at the
-/// positions `keys`.
-fn piece_faces(keys: &[[[u32; 3]; 3]], pieces: &[u32]) -> Vec<Faces> {
-    let count = pieces.iter().max().map_or(1, |&p| p as usize + 1);
-    let mut extents = vec![([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]); count];
-    for (t, triangle) in keys.iter().enumerate() {
-        let (low, high) = &mut extents[piece_of(pieces, t)];
-        for &key in triangle {
-            extend_aabb_f32(low, high, point(key));
-        }
-    }
-    extents.into_iter().map(Faces::of_box).collect()
-}
-
-/// Per edge, both ways one, the triangles that run it: how many, and the first two.
-type Runs = WordMap<([u32; 3], [u32; 3]), (u32, [u32; 2])>;
-
-/// The edges of the triangles whose corners lie at the positions `keys` (`Runs`), the map made for
-/// `capacity` of them.
-fn edge_runs(keys: &[[[u32; 3]; 3]], capacity: usize) -> Runs {
-    let mut runs: Runs = word_map(capacity);
-    for (t, corners) in keys.iter().enumerate() {
-        for k in 0..3 {
-            let (from, to) = (corners[k], corners[(k + 1) % 3]);
-            let run = runs
-                .entry((from.min(to), from.max(to)))
-                .or_insert((0, [t as u32; 2]));
-            if run.0 < 2 {
-                run.1[run.0 as usize] = t as u32;
-            }
-            run.0 += 1;
-        }
-    }
-    runs
-}
-
-/// Per triangle lying in a face (`flat`, per triangle the faces it lies in), those faces it meets a
-/// triangle of its piece leaving (`leaves`) along an edge (`runs`): a fold a simplification laid on
-/// the cut, still the surface that meets it, never a pane apart.
-fn attached(runs: &Runs, (flat, leaves): (&[u8], &[u8]), pieces: &[u32]) -> Vec<u8> {
-    let mut attached = vec![0u8; flat.len()];
-    for &(count, [t, u]) in runs.values() {
-        let (t, u) = (t as usize, u as usize);
-        if count == 2 && piece_of(pieces, t) == piece_of(pieces, u) {
-            attached[t] |= flat[t] & leaves[u];
-            attached[u] |= flat[u] & leaves[t];
-        }
-    }
-    attached
 }
 
 /// The clusters a solve of the vertices `corners` name over `positions` needs to keep every
