@@ -109,7 +109,8 @@ export interface GuidesLife extends ModuleLife {
  *  whose runs read the module's state as they are asked, so its start starts nothing. Declared here,
  *  beside the hooks that call it, as the physics' is. */
 export interface BenchmarkLife extends ModuleLife {
-  /** Ends every run under way, refused: its worker terminated, nothing kept. */
+  /** Ends every run of the world under way, refused at once, nothing kept — its measure stopped
+   *  where no other world waits on it —; a world being disposed ends them with its own end. */
   stop(): void
 }
 

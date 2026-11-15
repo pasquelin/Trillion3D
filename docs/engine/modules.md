@@ -211,11 +211,19 @@ reads the result kept for the adapter, else draws every group at `max`, the leve
 until one is known; the run it would make and `world.quality.benchmark()` — a call of a world —
 are refused (`MODULE_OFF`) as they are asked, before the device is waited for and before the
 `benchmark` family is fetched: no code, no worker, no work given the device. The life reads the
-module's state at each run asked, so its start starts nothing; its stop ends every run under way
-with that refusal, wherever it stands — before the family is fetched, before the worker starts,
-the processor tests' worker terminated at once, a graphics round the device already runs, which
-it cannot recall, refused once it ends —, and keeps nothing. A run a stop ended is never resumed: the page asks it again. Two worlds of
-a page that share a run in flight share its stop as they share a disposal's.
+module's state at each run asked, so its start starts nothing; its stop refuses every run of its
+world under way with that refusal at once, wherever the measure stands — the device being
+granted, the family on its way, the processor tests running, a graphics round the device already
+runs —, and keeps nothing. A run a stop ended is never resumed: the page asks it again, and
+measures anew. The measure of an adapter is one read the worlds of a page share (`SharedRead`,
+`waitShared`, `runtime/sharedRead.ts`): each world waits on it under its own stop — its module's,
+its disposal's —, and the measure runs on a stop of its own, which the last world to leave aborts:
+then it fetches no family, starts no worker, its worker is terminated at once, and a graphics
+round, which the device cannot recall, is kept for none once it ends; it leaves the table at that
+abort, so a run asked after it never joins it. One world switched off leaves the measure going on
+for another that waits on it. A world disposed ends its runs with its own end, as before the
+module: its modules' stop, which its disposal runs, leaves them to the world's signal, and a run
+asked of a world already disposed is refused with it before the module's state is read.
 
 The guides keep it so (`modules/guides/guideSet.ts`, the world's guide set and its `GuidesGate`;
 `guidesLife.ts`, `createGuidesLife`): what a host draws over the image — `world.guides`' lines,
