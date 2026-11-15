@@ -53,8 +53,10 @@ export interface WorldQualityOptions {
   /** Every group at the level of this name, or `'auto'`: each group at the level the hardware
    *  benchmark kept for this machine's adapter gives it (`max` until one is
    *  known); the resolution stays the page's, or the display's default. Where none is kept for the
-   *  adapter, `'auto'` runs the benchmark once, before the first image, and keeps it; a run the page
-   *  asks is `world.quality.benchmark()`. @defaultValue "auto" */
+   *  adapter, `'auto'` runs the benchmark once, before the first image, and keeps it — unless the
+   *  benchmark module is off (`world.modules.set('benchmark', false)`): it then runs none, and
+   *  every group stays at `max`; a run the page asks is `world.quality.benchmark()`.
+   *  @defaultValue "auto" */
   preset?: QualityPreset | 'auto'
   /** Groups the page sets to a level of their own, over the preset. */
   groups?: Partial<Record<QualityGroup, QualityLevel>>

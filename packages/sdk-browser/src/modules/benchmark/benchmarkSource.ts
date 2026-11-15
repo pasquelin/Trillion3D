@@ -3,6 +3,8 @@ import {
   keptResult,
   type HardwareBenchmarkResult,
 } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
+import { moduleOff } from '../../../../sdk-core/src/contracts/errorCodes.ts'
+import type { ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { families } from '../../session/host/families.ts'
 
@@ -71,23 +73,58 @@ const measuring = new Map<string, Promise<HardwareBenchmarkResult>>()
 /** The run, from its own family (`families.benchmark`): a page that never asks downloads none. */
 const loadRun = () => families.benchmark.load().then((module) => module.runHardwareBenchmark)
 
+/** The call a run answers, which the quality's `'auto'` makes too: what a refusal names. */
+const RUN_CALL = 'world.quality.benchmark()'
+
+/**
+ * The benchmark module's life in a world (`BenchmarkLife`), its state read by `state`
+ * (`world.modules.state('benchmark')`): `signal` gives the signal a run asked now stops by, and
+ * refuses the run while the module is off (`MODULE_OFF`, naming how the source that holds it off
+ * switches it on), before anything is waited for or fetched; `stop`, the module's, ends every run
+ * under way with that refusal — its worker terminated, nothing kept. Its start starts nothing: a run
+ * the module's stop ended is asked again by the page, never resumed.
+ */
+export function benchmarkLife(state: () => ModuleState) {
+  let runs = new AbortController()
+  return {
+    signal(): AbortSignal {
+      const { enabled, by } = state()
+      if (!enabled) throw moduleOff(RUN_CALL, 'benchmark', by)
+      return runs.signal
+    },
+    stop() {
+      runs.abort(moduleOff(RUN_CALL, 'benchmark', state().by))
+      runs = new AbortController()
+    },
+  }
+}
+type BenchmarkRuns = ReturnType<typeof benchmarkLife>
+
 /**
  * The page's benchmark for a world drawing on `device` (`undefined` while none is granted), stopped
- * by `signal` when the world is disposed. `saved` reads the result kept for the device's adapter;
- * `run` waits for the device's work to finish — the reference flushes its renderer first —, runs the
- * benchmark (one run at a time) and keeps its result for that adapter (`createPageStore`). A store the caller hands in and refuses keeps nothing.
+ * by `signal` when the world is disposed and by its module's stop (`life`). `saved` reads the result
+ * kept for the device's adapter, the module on or off; `run`, refused while the module is off, waits
+ * for the device's work to finish — the reference flushes its renderer first —, runs the benchmark
+ * (one run at a time) and keeps its result for that adapter (`createPageStore`). A store the caller hands in and refuses keeps nothing.
  */
 function pageBenchmark(
   device: () => Promise<GPUDevice | undefined>,
   signal: AbortSignal,
+  life: BenchmarkRuns,
   store: () => ResultStore | null = pageStore,
   load = loadRun,
 ): QualityBenchmark {
-  const run = async (options?: HardwareBenchmarkOptions) => {
+  const run = async (options: HardwareBenchmarkOptions | undefined, stopped: AbortSignal) => {
     const drawing = await device()
     await drawing?.queue.onSubmittedWorkDone()
+    // A run stopped meanwhile fetches no code, and starts no worker once its code has come.
+    stopped.throwIfAborted()
+    const measure = await load()
+    stopped.throwIfAborted()
     // On the device the world draws with, as the reference's benchmark runs on its renderer's: no device of its own to make and give back.
-    const { result, adapter } = await (await load())(options, signal, undefined, drawing)
+    const { result, adapter } = await measure(options, stopped, undefined, drawing)
+    // Stopped while its last graphics round ran, which the device cannot recall: kept for none.
+    stopped.throwIfAborted()
     // An adapter the device does not state is kept for none: it could be any other one (`GpuCaps.adapter`).
     if (adapter === undefined) return result
     try {
@@ -111,12 +148,15 @@ function pageBenchmark(
       }
     },
     async run(options) {
+      // Refused while the module is off, before the device is waited for; stopped by its stop or
+      // the world's disposal.
+      const stopped = AbortSignal.any([signal, life.signal()])
       // One run at a time for an adapter, whichever world asks: a second world meets the first one's.
       const drawing = await device()
       const key = (drawing && gpuCapsOf(drawing).adapter) || ''
       let running = measuring.get(key)
       if (!running) {
-        running = run(options).finally(() => measuring.delete(key))
+        running = run(options, stopped).finally(() => measuring.delete(key))
         measuring.set(key, running)
       }
       return running
@@ -124,11 +164,13 @@ function pageBenchmark(
   }
 }
 
-/** The benchmark of a world drawing on the device `device` holds (`device.ts`): it reads that
- *  device's adapter once the grant asked last settles; `store` and `load` stand for the page's. */
+/** The benchmark of a world drawing on the device `device` holds (`device.ts`), its runs held by
+ *  its module's life `life` (`benchmarkLife`): it reads that device's adapter once the grant asked
+ *  last settles; `store` and `load` stand for the page's. */
 export const worldBenchmark =
   (
     device: { readonly pending: Promise<unknown>; readonly gpuDevice: GPUDevice | undefined },
+    life: BenchmarkRuns,
     store = pageStore,
     load = loadRun,
   ) =>
@@ -140,6 +182,7 @@ export const worldBenchmark =
           () => undefined,
         ),
       signal,
+      life,
       store,
       load,
     )

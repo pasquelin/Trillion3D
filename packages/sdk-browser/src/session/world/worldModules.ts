@@ -78,6 +78,14 @@ export interface EffectsLife {
   switch(parts: ModuleState['parts'] | undefined): void
 }
 
+/** What the benchmark module stops: the life of the world's hardware benchmark (`benchmarkLife`),
+ *  whose runs read the module's state as they are asked, so its start starts nothing. Declared here,
+ *  beside the hooks that call it, as the physics' is. */
+export interface BenchmarkLife {
+  /** Ends every run under way, refused: its worker terminated, nothing kept. */
+  stop(): void
+}
+
 /** What the sky module gives the world while it runs: its parts resolved, and its own lights. */
 export interface WorldSky {
   readonly resolved: ResolvedSky | undefined
@@ -98,6 +106,7 @@ type Run =
   | AudioLife
   | WorldAnimation
   | EffectsLife
+  | BenchmarkLife
   | undefined
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
@@ -115,6 +124,9 @@ type Context = {
   animation: WorldAnimation | undefined
   /** The life of the world's effect chain (`EffectsLife`), given with the world's modules. */
   effects: EffectsLife | undefined
+  /** The life of the world's hardware benchmark (`BenchmarkLife`), given with the world's modules;
+   *  none for a world that runs no benchmark (a headless one). */
+  benchmark: BenchmarkLife | undefined
 }
 
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
@@ -152,6 +164,13 @@ const EFFECTS_HOOKS: ModuleHooks<Context, Run> = {
   },
   stop: (run) => (run as EffectsLife | undefined)?.switch(undefined),
   update: (run, parts) => (run as EffectsLife | undefined)?.switch(parts),
+}
+
+/** The benchmark module's start and stop: the world's benchmark's life (`BenchmarkLife`), which a
+ *  start leaves as it stands — a run is asked, never resumed — and a stop ends the runs of. */
+const BENCHMARK_HOOKS: ModuleHooks<Context, Run> = {
+  start: ({ benchmark }) => benchmark,
+  stop: (run) => (run as BenchmarkLife | undefined)?.stop(),
 }
 
 /** The terrain module's start, update and stop: the world's terrains (`WorldTerrains`), built and
@@ -249,6 +268,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   animation: false,
   // A kind switched touches the chain, which asks its own frame (`EffectsLife`).
   effects: false,
+  // It measures the machine before a world's first image, never in a frame.
+  benchmark: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -343,6 +364,9 @@ interface ModulesHost {
   /** The life of the world's effect chain (`createEffectsLife`), which the effects module switches,
    *  given here for the same reason. */
   effects?: EffectsLife
+  /** The life of the world's hardware benchmark (`benchmarkLife`), which the benchmark module
+   *  stops, given here for the same reason; none for a world that runs no benchmark. */
+  benchmark?: BenchmarkLife
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
@@ -356,19 +380,20 @@ const contextOf = (host: ModulesHost): Context => ({
   audio: host.audio,
   animation: host.animation,
   effects: host.effects,
+  benchmark: host.benchmark,
 })
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
- * physics, the terrain, the particles, the audio, the animation and the effects —, their layered
+ * physics, the terrain, the particles, the audio, the animation, the effects and the benchmark —, their layered
  * options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
- * theirs on the GPU. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * theirs on the GPU, the benchmark no run, no worker nor code fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
- * on by default (the terrain, the particles, the audio, the animation, the effects) start as
+ * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */
@@ -385,6 +410,7 @@ export function createWorldModules(host: ModulesHost) {
     audio: lifeHooks('audio'),
     animation: ANIMATION_HOOKS,
     effects: EFFECTS_HOOKS,
+    benchmark: BENCHMARK_HOOKS,
   })
   manager.apply(context)
   const write: Write = (source, name, value) => {
