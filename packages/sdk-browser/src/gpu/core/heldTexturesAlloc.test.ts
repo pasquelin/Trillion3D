@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { askedKey, ensureSet, heldAnswer, heldFor, type HeldSet } from './heldTextures.ts'
-import type { ResourceAllocator } from './resourceAllocator.ts'
+import { allocate, device } from './heldWords.fixture.ts'
 
 // A set of resources asked at every image and found held — by its key, or as fitting what is asked — is answered by the
 // record held for it, its key compared part by part in place, nothing made: where each call compared the key through a
@@ -13,13 +13,6 @@ import type { ResourceAllocator } from './resourceAllocator.ts'
 
 installGpuGlobals()
 
-const device = {
-  createBuffer: (descriptor: GPUBufferDescriptor) => ({ ...descriptor, destroy() {} }),
-} as unknown as GPUDevice
-
-const allocate = (allocator: ResourceAllocator) => ({
-  words: allocator.buffer('words', 64, 'storage'),
-})
 type Words = ReturnType<typeof allocate> & HeldSet
 
 /** The set's ask, and one for another key that the held set fits all the same. */
