@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
+import { sortStable } from '../../../../../../math/src/sequence/stableSort.ts'
 import { VSM_LEVEL0_TEXELS, VSM_MIPS, VSM_PAGE_TEXELS } from '../../vsm/constants.ts'
 
 /**
@@ -74,6 +75,9 @@ export interface HeldAtlasPlan {
   askedLength: number
   /** The tiles in the order they are placed in, the tallest first. */
   readonly order: AtlasMap[]
+  /** What that order is merged through (`sortStable`): grown to the most tiles a plan was asked, never shrunk, so a plan makes
+   *  nothing to sort; it holds the tiles of past plans, records their asker holds as well (`DenseTiles.maps`). */
+  readonly sorting: AtlasMap[]
 }
 
 /** A plan to write `planAtlasIn`'s into. */
@@ -88,6 +92,7 @@ export const createAtlasPlan = (): HeldAtlasPlan => ({
   asked: new Float64Array(0),
   askedLength: -1,
   order: [],
+  sorting: [],
 })
 
 /** The size the atlases are held to (`atlasBudgetOf`): the most texels a side and the most atlases. */
@@ -152,15 +157,23 @@ function askedAgain(
 const placedAfter = (a: AtlasMap, b: AtlasMap) =>
   a.side < b.side || (a.side === b.side && a.mapId > b.mapId)
 
-/** The first `count` of `maps` into `order`, sorted as they are placed (`placedAfter`), in place. */
-function placingOrder(order: AtlasMap[], maps: readonly AtlasMap[], count: number) {
-  for (let i = 0; i < count; i++) {
-    const map = maps[i]!
-    let j = i - 1
-    for (; j >= 0 && placedAfter(order[j]!, map); j--) order[j + 1] = order[j]!
-    order[j + 1] = map
-  }
+/** `placedAfter` as the sort reads it: below zero where `a` is placed before `b`, zero for two placed alike. */
+const placingCompare = (a: AtlasMap, b: AtlasMap) =>
+  placedAfter(b, a) ? -1 : placedAfter(a, b) ? 1 : 0
+
+/** The first `count` of `maps` into `order`, sorted as they are placed (`placedAfter`), two placed alike in their order in `maps`:
+ *  merged through `sorting` (`sortStable`), n log n comparisons and nothing made once `sorting` has grown — where an insertion sort
+ *  made nothing but compared n² / 4 pairs, some 360,000 for the 1,200 tiles of 200 shadowed point lights, at every frame the plan
+ *  changes, which is every frame the camera moves. */
+function placingOrder(
+  order: AtlasMap[],
+  sorting: AtlasMap[],
+  maps: readonly AtlasMap[],
+  count: number,
+) {
+  for (let i = 0; i < count; i++) order[i] = maps[i]!
   if (order.length !== count) order.length = count
+  sortStable(order, count, placingCompare, sorting)
 }
 
 /**
@@ -179,8 +192,8 @@ export function planAtlasIn(
 ): AtlasPlan {
   if (askedAgain(into, maps, count, mapCount, limits)) return into
   clearWords(into, mapCount)
-  const { words, floats, order, left } = into
-  placingOrder(order, maps, count)
+  const { words, floats, order, sorting, left } = into
+  placingOrder(order, sorting, maps, count)
   if (left.length) left.length = 0
   cursor.page = cursor.x = cursor.y = cursor.rowHeight = cursor.width = cursor.height = 0
   let placed = 0
