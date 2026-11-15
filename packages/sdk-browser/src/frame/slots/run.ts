@@ -9,7 +9,7 @@ import { families, familiesArriving } from '../../session/host/families.ts'
 import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { EveryImageTerm, UnsettledReason } from '../../diagnostic/why/names.ts'
@@ -140,6 +140,21 @@ export function fillSlotResources(
     for (const field of slot.fills ?? NO_FILLS) into[field] = undefined
     slotCode(slot)?.resources?.(rt, into, lit)
   }
+}
+
+/** The switches of the lit program's view uniform the rows' arrived code turns on this image
+ *  (`PassSlotCode.switches`): none of a row whose code is absent — the lit program's stand-in path,
+ *  its key unchanged: the switches are a word of its uniform. */
+export function slotSwitches(rt: WebgpuPagesRuntime) {
+  let bits = 0
+  for (const slot of PASS_SLOTS) bits |= slotCode(slot)?.switches?.(rt) ?? 0
+  return bits
+}
+
+/** The image submitted: each row's arrived code told (`PassSlotCode.submitted`), what it copied
+ *  for the CPU mapped. */
+export function slotsSubmitted(rt: WebgpuPagesCore) {
+  for (const slot of PASS_SLOTS) slotCode(slot)?.submitted?.(rt)
 }
 
 /** The unsettled bits of the rows whose history still converges (`PassSlot.settles`), each by
