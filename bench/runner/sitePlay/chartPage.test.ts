@@ -20,12 +20,10 @@ test('a chart’s page dresses the chart of its id with the runtime’s engine a
 
 // Mutant: the id checked against nothing, red on the refusal.
 test('the engine’s charts are its index’s, and one it does not list is refused before any build', async () => {
-  assert.deepEqual(
-    await chartIds(REPOSITORY_ROOT),
-    CHARTS.map(({ id }) => id),
-  )
-  await assert.rejects(
-    buildChartPage(REPOSITORY_ROOT, 'no-such-chart', '/nowhere'),
-    /SITE_PLAY_CHART: no chart no-such-chart; the engine's charts are temporal-resolve, cadence/,
-  )
+  const ids = CHARTS.map(({ id }) => id)
+  assert.deepEqual(await chartIds(REPOSITORY_ROOT), ids)
+  // The refusal names the index's charts, in its order: none is typed here.
+  await assert.rejects(buildChartPage(REPOSITORY_ROOT, 'no-such-chart', '/nowhere'), {
+    message: `SITE_PLAY_CHART: no chart no-such-chart; the engine's charts are ${ids.join(', ')}`,
+  })
 })
