@@ -1,4 +1,4 @@
-import { oncePerSharedDevice } from './deviceTenure.ts'
+import { oncePerSharedDevice, oncePerSharedDeviceKey } from './deviceTenure.ts'
 import { texelBytesOf } from './textureBytes.ts'
 
 /**
@@ -56,6 +56,14 @@ export function standInTexture(
   }
   return texture
 }
+
+/** The engine's one zero image of each `format`: a texel of zero (`standInTexture`), made once in
+ *  the device's tenure for a format (`deviceTenure.ts`), which a program binds where the image it
+ *  reads is not made — a filter's unused slot, a scene with no rect light picture or no clouds, a
+ *  frame with no depth or stencil. Sampled only: no program writes it. */
+export const zeroImage = oncePerSharedDeviceKey((device: GPUDevice, format: GPUTextureFormat) =>
+  standInTexture(device, `Trillion3D zero ${format}`, format),
+)
 
 /** The one-cell half-float 3D volume (zero) a program binds where the volume it samples is not made: the translucency lighting volume's and the
  *  translucency global illumination volume's, which their views say none is made. One for the device. */
