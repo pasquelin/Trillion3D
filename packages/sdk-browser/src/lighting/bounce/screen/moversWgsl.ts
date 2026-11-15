@@ -31,19 +31,29 @@ import {
  *
  * Words: the head — the clusters held, a bit each, then three spare —, then `MOVER_WORDS` a cluster: its cell's key, the low corner's
  * words, a spare, the high corner's words. The reader binds them as a uniform (`SpMovers`): two `vec4u` a cluster after the head.
+ *
+ * THE MOVERS' LIGHT (`MOVER_LIGHT_WORDS`, `moverRaysWgsl.ts`), cleared with the list: what the screen probes' rays that met each cluster
+ * found there this image, by the face of its box they entered by — `MOVER_FACES` a cluster, `MOVER_FACE_WORDS` a face (the three channels and
+ * the rays' weight, each a sum of 64 bits: its low word, then its high one).
  */
-const MOVER_CLUSTERS = 32
+export const MOVER_CLUSTERS = 32
 /** The side of the world's cells the movers are gathered by, in metres: the parts of one vehicle in one cluster, two vehicles a cell apart in two. */
 const MOVER_CELL = 8
 const MOVERS_HEAD = 4,
   MOVER_WORDS = 8
 /** The words of the list. */
 export const MOVERS_WORDS = MOVERS_HEAD + MOVER_CLUSTERS * MOVER_WORDS
+/** The faces of a cluster's box (two an axis: the low one, entered going up the axis, then the high one), and the words of a face's light. */
+export const MOVER_FACES = 6,
+  MOVER_FACE_WORDS = 8
+/** The words of the movers' light. */
+export const MOVER_LIGHT_WORDS = MOVER_CLUSTERS * MOVER_FACES * MOVER_FACE_WORDS
 
-/** The listing's bindings, its one group: the list written, the scene trace's parameters and its table, which holds the culling's words. */
-export const MOVERS_BINDING = { movers: 0, params: 1, table: 2 } as const
+/** The listing's bindings, its one group: the list written, the scene trace's parameters and its table, which holds the culling's words, and
+ *  the movers' light, which the listing clears. */
+export const MOVERS_BINDING = { movers: 0, params: 1, table: 2, light: 3 } as const
 
-/** The listing's entries: the clearing of the list, then the listing a thread a placement. */
+/** The listing's entries: the clearing of the list and of the movers' light, then the listing a thread a placement. */
 export const CLEAR_MOVERS = 'clearMovers',
   LIST_MOVERS = 'listMovers'
 
@@ -65,6 +75,7 @@ export const MOVERS_WGSL = wgslProgram(
   })}
 @group(0) @binding(${MOVERS_BINDING.movers}) var<storage,read_write> movers:array<atomic<u32>>;
 @group(0) @binding(${MOVERS_BINDING.table}) var<storage,read> stTable:array<u32>;
+@group(0) @binding(${MOVERS_BINDING.light}) var<storage,read_write> moverLight:array<atomic<u32>>;
 /** The word a coordinate is kept as: its float's order as a word's — a positive float's bits with the top one set, a negative one's complemented. */
 fn moverOrder(x:f32)->u32{
  let bits=bitcast<u32>(x);
@@ -86,6 +97,7 @@ fn moverCluster(key:u32)->u32{
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${CLEAR_MOVERS}(@builtin(global_invocation_id) id:vec3u){
  if(id.x<arrayLength(&movers)){atomicStore(&movers[id.x],0u);}
+ if(id.x<arrayLength(&moverLight)){atomicStore(&moverLight[id.x],0u);}
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${LIST_MOVERS}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let w=flatIndex(id,n,WORKGROUP_THREADS);
@@ -115,6 +127,28 @@ fn moverCluster(key:u32)->u32{
 )
 
 /**
+ * THE LIST AS ITS READERS BIND IT, the uniform at `binding` of group 0 (`SpMovers`): the clusters held (`spMovers.held.x`, a bit each) and the
+ * world box of cluster `c`, in single precision (`spMoverLow`, `spMoverHigh`: the coordinates its words keep, `moverOrder`'s inverse).
+ */
+export const spMoversList = (binding: number) =>
+  wgslBlock(
+    `spMoversList(${binding})`,
+    [MOVERS_CONSTS],
+    `struct SpMovers{held:vec4u,clusters:array<vec4u,${2 * MOVER_CLUSTERS}>,}
+@group(0) @binding(${binding}) var<uniform> spMovers:SpMovers;
+/** The coordinate a cluster's word keeps (\`moverOrder\`'s inverse). */
+fn spMoverCoordinate(word:u32)->f32{return bitcast<f32>(select(0xffffffffu^word,word&0x7fffffffu,(word&0x80000000u)!=0u));}
+fn spMoverLow(c:u32)->vec3f{
+ let lows=spMovers.clusters[2u*c];
+ return vec3f(spMoverCoordinate(0xffffffffu^lows.y),spMoverCoordinate(0xffffffffu^lows.z),spMoverCoordinate(0xffffffffu^lows.w));
+}
+fn spMoverHigh(c:u32)->vec3f{
+ let highs=spMovers.clusters[2u*c+1u];
+ return vec3f(spMoverCoordinate(highs.y),spMoverCoordinate(highs.z),spMoverCoordinate(highs.w));
+}`,
+  )
+
+/**
  * `spMoversReach(origin,d,end)`: where a ray of the screen probes from \`origin\` (from the eye, as the scene trace takes it) along \`d\`, which the
  * scene stage traces to \`end\` and the radiance cache answers past it, is to be traced to instead: past \`end\` to where it leaves the farthest
  * mover's cluster it crosses there (no further than the furthest a ray looks, \`spMaxTrace\`), the cache holding no mover; \`end\` where it crosses
@@ -126,12 +160,8 @@ fn moverCluster(key:u32)->u32{
 export const spMoversWgsl = (binding: number) =>
   wgslBlock(
     `spMovers(${binding})`,
-    [MOVERS_CONSTS, doubleAsSingle, rayInverseDirection, rayBoxSpan],
-    `struct SpMovers{held:vec4u,clusters:array<vec4u,${2 * MOVER_CLUSTERS}>,}
-@group(0) @binding(${binding}) var<uniform> spMovers:SpMovers;
-/** The coordinate a cluster's word keeps (\`moverOrder\`'s inverse). */
-fn spMoverCoordinate(word:u32)->f32{return bitcast<f32>(select(0xffffffffu^word,word&0x7fffffffu,(word&0x80000000u)!=0u));}
-fn spMoversReach(origin:vec3f,d:vec3f,end:f32)->f32{
+    [spMoversList(binding), doubleAsSingle, rayInverseDirection, rayBoxSpan],
+    `fn spMoversReach(origin:vec3f,d:vec3f,end:f32)->f32{
  if(!spFlag(SP_FLAG_POSES_MOVING)){return end;}
  let start=${eyeAsSingle('stParams.eyeXY', 'stParams.eyeZ')}+origin;
  let inverse=rayInverseDirection(d);
@@ -141,11 +171,7 @@ fn spMoversReach(origin:vec3f,d:vec3f,end:f32)->f32{
  for(var k=0u;k<MOVER_CLUSTERS&&held!=0u;k++){
   let c=firstTrailingBit(held);
   held^=1u<<c;
-  let lows=spMovers.clusters[2u*c];
-  let highs=spMovers.clusters[2u*c+1u];
-  let low=vec3f(spMoverCoordinate(0xffffffffu^lows.y),spMoverCoordinate(0xffffffffu^lows.z),spMoverCoordinate(0xffffffffu^lows.w));
-  let high=vec3f(spMoverCoordinate(highs.y),spMoverCoordinate(highs.z),spMoverCoordinate(highs.w));
-  let span=rayBoxSpan(low,high,start,inverse);
+  let span=rayBoxSpan(spMoverLow(c),spMoverHigh(c),start,inverse);
   if(span.x<=span.y&&span.y>end&&span.x<most){reached=max(reached,min(span.y,most));}
  }
  return reached;
