@@ -184,6 +184,20 @@ test('the part transform off: the controls neither drawn, taken nor fetched; the
   surface.fire('pointerup', onArrow)
 })
 
+test('the stop lets every packing go, a camera’s own included', (t) => {
+  const { gizmo, guides, camera } = rig({ x: 0, y: 0, z: 0 })
+  const { page } = modulesOver(t, guides)
+  gizmo.attach(object.mesh(geometry.box(1, 1, 1)))
+  /** What the handles' packing holds, read now: made anew where it was let go. */
+  const held = () => {
+    const packing = guides.pack(true, camera)
+    return packing.data.length + packing.faces.length
+  }
+  assert.ok(held() > 0, 'the handles packed for their camera')
+  page.set('guides', false)
+  assert.equal(held(), 0, 'nothing of before held')
+})
+
 test('a stop under a drag ends it, a listener’s throw said and the next told; the start brings the control back as it stood', (t) => {
   const { surface, gizmo, guides } = rig({ x: 0, y: 0, z: 0 })
   const { page } = modulesOver(t, guides)

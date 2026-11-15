@@ -301,21 +301,35 @@ function newEntry(
 }
 
 /** The groups of the set: every view's, and each camera's, made at its first guide and kept while
- *  the camera lives — what its views compare their last image's change against. */
+ *  the camera lives — what its views compare their last image's change against —, each camera's
+ *  pair also held weakly in a list a stop walks (`drop`), which keeps no camera alive. */
 function createGuideGroups() {
   const shared = groupPair()
   const byCamera = new WeakMap<object, GroupPair>()
+  const cameras = new Set<WeakRef<GroupPair>>()
   /** The pair of `camera`, made if `make`; every view's without one. */
   const of = (camera: object | undefined, make = false) => {
     if (!camera) return shared
     let pair = byCamera.get(camera)
-    if (!pair && make) byCamera.set(camera, (pair = groupPair(camera)))
+    if (!pair && make) {
+      byCamera.set(camera, (pair = groupPair(camera)))
+      cameras.add(new WeakRef(pair))
+    }
     return pair
   }
   return {
     of,
-    /** Every view's pair: the scene's group and the foreground's. */
-    shared,
+    /** Lets go of every group's packing — every view's and each living camera's, a camera's pair
+     *  gone from the list once its camera is —, each made again whole by its next read
+     *  (`packGroup`). */
+    drop() {
+      for (const group of shared) group.packing = undefined
+      for (const ref of cameras) {
+        const pair = ref.deref()
+        if (!pair) cameras.delete(ref)
+        else for (const group of pair) group.packing = undefined
+      }
+    },
     /** The change the views through `camera` last saw moved: their groups' and every view's. */
     revisionFor(camera?: object) {
       const own = of(camera)
@@ -424,11 +438,7 @@ function createGuideStore(onChange: () => void) {
     shown,
     revision,
     turn,
-    /** Lets go of every group's packing, each made again whole by its next read (`packGroup`). */
-    drop() {
-      for (const group of groups.shared) group.packing = undefined
-      for (const entry of entries) entry.group.packing = undefined
-    },
+    drop: groups.drop,
     revisionFor: groups.revisionFor,
     open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
       return guideHandle(admit(pieces, layer, node), entries, on)
