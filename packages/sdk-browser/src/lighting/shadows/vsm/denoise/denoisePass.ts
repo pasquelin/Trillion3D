@@ -21,6 +21,7 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { madeTextureBytes, textureBytesOf } from '../../../../gpu/core/textureBytes.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
@@ -267,9 +268,10 @@ interface TileBuffers {
   counter: GPUBuffer
 }
 
-/** What the denoise keeps for the shadow set it filters the masks of (`DenoiseHolder`): the uniform ring and the next slot, the
- *  scratch of each kind, the tile buffers. */
+/** What the denoise keeps for the shadow set it filters the masks of (`DenoiseHolder`), on the device it made them on: the
+ *  uniform ring and the next slot, the scratch of each kind, the tile buffers. */
 export interface DenoiseState {
+  device: GPUDevice
   ring: GPUBuffer
   stride: number
   slot: number
@@ -318,6 +320,7 @@ function stateOf(device: GPUDevice, held: DenoiseHolder) {
     const align = device.limits.minUniformBufferOffsetAlignment
     const stride = ceilDiv(DENOISE_PARAM_WORDS * 4, align) * align
     state = {
+      device,
       ring: device.createBuffer({
         label: `${VSM_DENOISE_PASS}.params`,
         size: stride * RING_SLOTS,
@@ -346,6 +349,92 @@ const retireTiles = (device: GPUDevice, held: TileBuffers) => {
   for (const buffer of listsOf(held)) retire(device, buffer)
 }
 
+/** The bytes of each list a capacity of `capacity` tiles takes (`tilesOf`): two words of stats a
+ *  tile, a flag a tile, the list's count then its tiles. */
+const TILE_LIST_BYTES = {
+  stats: (capacity: number) => capacity * TILE_STAT_WORDS * 4,
+  flags: (capacity: number) => capacity * 4,
+  list: (capacity: number) => (capacity + 1) * 4,
+}
+/** The bytes of the three lists for `capacity` tiles. */
+const tileListBytes = (capacity: number) =>
+  TILE_LIST_BYTES.stats(capacity) + TILE_LIST_BYTES.flags(capacity) + TILE_LIST_BYTES.list(capacity)
+/** The capacity lists for `tiles` tiles are made at, past one of `held` tiles: never under 1024. */
+const tileCapacity = (tiles: number, held: number) => Math.max(tiles, held, 1024)
+/** The 8 × 8 tiles of a span of `pixels`. */
+const tilesAcross = (pixels: number) => ceilDiv(pixels, DENOISE_GROUP)
+
+/** The descriptor of one of the two images (`name`) a `kind`'s passes alternate between over a mask
+ *  of `width` × `height`, `layers` of a suns' array. */
+const scratchDescriptor = (
+  kind: DenoiseKind,
+  width: number,
+  height: number,
+  layers: number,
+  name: 'a' | 'b',
+) => ({
+  label: `${VSM_DENOISE_PASS}.scratch.${kind}.${name}`,
+  size: [width, height, sunsArray(kind) ? layers : 1],
+  format: DENOISE_FORMAT[kind],
+  usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+})
+/** The bytes of a kind's two images over a mask of `width` × `height`, `layers` of a suns' array. */
+const scratchBytes = (kind: DenoiseKind, width: number, height: number, layers: number) =>
+  2 * textureBytesOf(scratchDescriptor(kind, width, height, layers, 'a'))!
+
+/** Every kind a denoise keeps images of: what its counts walk, no map's iterator made. */
+const KINDS = Object.keys(DENOISE_FORMAT) as DenoiseKind[]
+
+/** Bytes the denoise `held` keeps holds, each as the device ledger counted it: its ring, its tile
+ *  buffers — the lists while it holds any —, and every kind's two images. */
+export function denoiseHeldBytes(held: DenoiseHolder) {
+  const state = held.denoise
+  if (!state) return 0
+  let bytes = state.ring.size
+  const { tiles } = state
+  if (tiles) {
+    bytes += tiles.args.size + tiles.counter.size
+    if (tiles.capacity) bytes += tiles.stats.size + tiles.flags.size + tiles.list.size
+  }
+  for (const kind of KINDS) {
+    const scratch = state.scratch.get(kind)
+    if (scratch)
+      bytes += madeTextureBytes(scratch.textures[0]) + madeTextureBytes(scratch.textures[1])
+  }
+  return bytes
+}
+
+/**
+ * Bytes the denoise `held` keeps asks beyond what it holds to filter masks of `width` × `height` over
+ * a render of `renderWidth` × `renderHeight` (its rect): each kind's two images it holds made again
+ * at that size (`scratchOf`), its tile lists grown to its tiles (`tilesOf`), each as they are made.
+ * None where it holds nothing, nor for a kind it holds no images of: its first filter makes them.
+ */
+export function denoiseGrowth(
+  held: DenoiseHolder,
+  width: number,
+  height: number,
+  renderWidth: number,
+  renderHeight: number,
+) {
+  const state = held.denoise
+  if (!state) return 0
+  let bytes = 0
+  const capacity = state.tiles?.capacity ?? 0,
+    tiles = tilesAcross(renderWidth) * tilesAcross(renderHeight)
+  if (capacity && capacity < tiles)
+    bytes += tileListBytes(tileCapacity(tiles, capacity)) - tileListBytes(capacity)
+  for (const kind of KINDS) {
+    const scratch = state.scratch.get(kind)
+    if (!scratch || (scratch.width === width && scratch.height === height)) continue
+    const { layers } = scratch
+    bytes +=
+      scratchBytes(kind, width, height, layers) -
+      scratchBytes(kind, scratch.width, scratch.height, layers)
+  }
+  return bytes
+}
+
 /** Lets the scratch textures and the tile buffers of the denoise `held` keeps go, where the denoise is off: it holds nothing then
  *  but its ring, the tiles' arguments and counter. */
 export function releaseDenoise(device: GPUDevice, held: DenoiseHolder) {
@@ -362,22 +451,24 @@ export function releaseDenoise(device: GPUDevice, held: DenoiseHolder) {
   state.scratch.clear()
 }
 
-/** Frees everything the denoise `held` keeps, with the shadow set (`destroyEngineVsm`), as the set's other passes free theirs: its
- *  ring, its tile buffers — those a release let go already retired — with their arguments and counter, and its scratch images. The
- *  set's next filter makes them anew. */
+/** Frees everything the denoise `held` keeps, with the shadow set (`destroyEngineVsm`) — a session's close, a set made again
+ *  larger (`regrowEngineVsm`) or refused by the device's late verdict (`madeSet`) —: its ring, its tile buffers with their
+ *  arguments and counter, and its scratch images, retired as a resize retires the images it replaces — a frame that holds its
+ *  submit for its slot (`OwedImage.part`) may still name them —, those a release let go retired already. The set's next filter
+ *  makes them anew. */
 export function releaseVsmDenoise(held: DenoiseHolder) {
   const state = held.denoise
   if (!state) return
   held.denoise = undefined
-  state.ring.destroy()
-  const { tiles } = state
+  const { device, tiles } = state
+  retire(device, state.ring)
   if (tiles) {
-    if (tiles.capacity) for (const buffer of listsOf(tiles)) buffer.destroy()
-    tiles.args.destroy()
-    tiles.counter.destroy()
+    if (tiles.capacity) retireTiles(device, tiles)
+    retire(device, tiles.args)
+    retire(device, tiles.counter)
   }
   for (const scratch of state.scratch.values())
-    for (const texture of scratch.textures) texture.destroy()
+    for (const texture of scratch.textures) retire(device, texture)
 }
 
 /** The tile buffers for at least `tiles` tiles. One set serves every filter of a frame: their dispatches run in order, each list used before the next is written. */
@@ -385,17 +476,32 @@ function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
   const held = state.tiles
   if (held && held.capacity >= tiles) return held
   if (held?.capacity) retireTiles(device, held)
-  const make = (label: string, size: number, usage: number) =>
-    device.createBuffer({ label: `${VSM_DENOISE_TILES_PASS}.${label}`, size, usage })
-  const storage = GPUBufferUsage.STORAGE
-  const capacity = Math.max(tiles, held?.capacity ?? 0, 1024)
+  const make = (label: keyof typeof TILE_LIST_BYTES, capacity: number) =>
+    device.createBuffer({
+      label: `${VSM_DENOISE_TILES_PASS}.${label}`,
+      size: TILE_LIST_BYTES[label](capacity),
+      usage: GPUBufferUsage.STORAGE,
+    })
+  const capacity = tileCapacity(tiles, held?.capacity ?? 0)
   const made: TileBuffers = {
     capacity,
-    stats: make('stats', capacity * TILE_STAT_WORDS * 4, storage),
-    flags: make('flags', capacity * 4, storage),
-    list: make('list', (capacity + 1) * 4, storage),
-    args: held?.args ?? make('args', 16, storage | GPUBufferUsage.INDIRECT),
-    counter: held?.counter ?? make('counter', 4, storage),
+    stats: make('stats', capacity),
+    flags: make('flags', capacity),
+    list: make('list', capacity),
+    args:
+      held?.args ??
+      device.createBuffer({
+        label: `${VSM_DENOISE_TILES_PASS}.args`,
+        size: 16,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
+      }),
+    counter:
+      held?.counter ??
+      device.createBuffer({
+        label: `${VSM_DENOISE_TILES_PASS}.counter`,
+        size: 4,
+        usage: GPUBufferUsage.STORAGE,
+      }),
   }
   state.tiles = made
   return made
@@ -412,13 +518,8 @@ function scratchOf(
   const held = state.scratch.get(kind)
   if (held && held.width === width && held.height === height && held.layers === layers) return held
   if (held) for (const texture of held.textures) retire(device, texture)
-  const one = (name: string) =>
-    device.createTexture({
-      label: `${VSM_DENOISE_PASS}.scratch.${kind}.${name}`,
-      size: [width, height, sunsArray(kind) ? layers : 1],
-      format: DENOISE_FORMAT[kind],
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+  const one = (name: 'a' | 'b') =>
+    device.createTexture(scratchDescriptor(kind, width, height, layers, name))
   const textures: [GPUTexture, GPUTexture] = [one('a'), one('b')]
   const view = (texture: GPUTexture) =>
     sunsArray(kind) ? arrayView(texture) : texture.createView()
@@ -549,8 +650,8 @@ function dispatchPasses(
   if (!count || state.slot + count > RING_SLOTS) return false
   if (!denoiseReady(device, target.kind)) return false
   const { layout, pipeline } = pipesOf(device, target.kind)
-  const tilesX = ceilDiv(rect[2] - rect[0], DENOISE_GROUP),
-    tilesY = ceilDiv(rect[3] - rect[1], DENOISE_GROUP)
+  const tilesX = tilesAcross(rect[2] - rect[0]),
+    tilesY = tilesAcross(rect[3] - rect[1])
   const tiles = tilesOf(device, state, tilesX * tilesY)
   const scratch = scratchOf(device, state, target.kind, target.width, target.height, target.layers)
   const layers = sunsArray(target.kind) ? target.layers : 1
