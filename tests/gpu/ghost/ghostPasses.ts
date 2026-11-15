@@ -36,6 +36,17 @@ const TEMPORAL: PassForgets = {
   moving: 2,
 }
 
+/** The reflections', a mirror's and a rough lobe's. At rest: any clamp, any motion cuts a history's
+ *  count back to the setting's (`reflectionMaxFramesAccumulated`, a settled mirror's longer count
+ *  included: `lighting/reflections/temporalWgsl.ts`), which forgets a change under one display step
+ *  within `imagesToForget` of it — read of the world's settings. In motion: where the mover's
+ *  reflection left the pixel neither history is kept (`historyMover`, "no trail of it"), the image
+ *  after; so past the band of one image, none. */
+const REFLECTIONS: PassForgets = {
+  atRest: (_rt, world) => imagesToForget(world.reflections.reflectionMaxFramesAccumulated),
+  moving: 2,
+}
+
 export const PASSES: Readonly<Record<string, PassForgets>> = {
   'temporal-resolve': TEMPORAL,
   'indirect-light': {
@@ -59,4 +70,6 @@ export const PASSES: Readonly<Record<string, PassForgets>> = {
   // again in that image: none waits (`tests/gpu/vsm/camera-stop.gpu.ts`). So the image after the
   // stop holds no page of a place the caster left, and in motion no pixel it left one image before.
   'shadow-cache': { atRest: () => 1, moving: 1 },
+  'mirror-reflection': REFLECTIONS,
+  'rough-reflection': REFLECTIONS,
 }
