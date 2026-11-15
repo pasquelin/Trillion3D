@@ -1,5 +1,5 @@
 /**
- * What the build's generators print of the physics, in the core: product values no engine source
+ * What the build's generators read of the physics, in the core: product values no engine source
  * reads through a door — the step, a shape's density, the layouts' words (whole: `physicsLayout`,
  * `vehicleLayout`, `ragdollLayout`; the soft bodies' by name) and their digest, which the module's
  * header carries (`scripts/build/shared-rules/layout.ts`); the soft bodies' step constants, which

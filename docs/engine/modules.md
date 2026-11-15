@@ -68,7 +68,7 @@ would hold them all through it.
 | `index.ts` | The public face: what a page gets (the public indexes re-export it). | The packages' public indexes (`sdk-core/src/index.ts`, `sdk-core/src/namedTypes.ts`, `sdk-browser/src/index.ts`), a test or a fixture, and files under `bench/`, `scripts/`, `tests/`; no engine source. |
 | `engine.ts` | What the rest of the engine reads of the module or the part, types included, and nothing more. | Any file. |
 | `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), the layouts' words a test writes. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`; a build generator (`scripts/build/`) for the fixtures it re-exports alone. |
-| `build.ts` | What the build's generators print of the module: product values no engine source reads through a door. | Files under `scripts/build/`, their tests included. |
+| `generators.ts` | What the build's generators read of the module: product values no engine source reads through a door. | Files under `scripts/build/`, their tests included. |
 | `llm.ts` | The module's face to the LLM kit. | Files under `sdk-core/src/llm/`. |
 
 `index.ts` and `engine.ts` are light: neither reaches by a static value import, through the
@@ -82,10 +82,10 @@ body's declarations, which stand at the core root until the tree move, have thei
 build's `tsconfig*.json`, `knip.production.config.ts`, `check:cycles` and `isTestModule` already
 leave `*.fixture.ts` out, so no bundle and no production gate reads it. A build generator writes
 product files, which the production gates read: it takes a product value through the module's
-`build.ts` (one at each package's root of the module, re-exporting from its parts), and of a kit
-the fixtures alone (`check:module-borders`). `build.ts` is never bundled, so it need not be light;
-an `engine.ts` stands in the core's graph, where a value a generator alone reads would move a file
-into the core chunk, so no generator reads one there. The module's code goes
+`generators.ts` (one at each package's root of the module, re-exporting from its parts), and of a
+kit the fixtures alone (`check:module-borders`). `generators.ts` is never bundled, so it need not
+be light; an `engine.ts` stands in the core's graph, where a value a generator alone reads would
+move a file into the core chunk, so no generator reads one there. The module's code goes
 through its code doors: a file `session/host/families.ts` or a worker's entry loads with an
 `import()` (or a file beside it), and a `*Code.ts` file — code another family composes, which only a
 file the code families load (`api/fieldsCode.ts`) may import statically. Inside, files import each

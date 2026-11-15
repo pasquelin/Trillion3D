@@ -184,8 +184,8 @@ if (import.meta.main) {
   if (failed) {
     console.error(
       `${failed} crossing(s) of a held module's border: import the door your file may use ` +
-        '(index.ts, engine.ts, kit.fixture.ts, build.ts, llm.ts), keep index.ts and engine.ts ' +
-        'light, or load its code from the code families.',
+        '(index.ts, engine.ts, kit.fixture.ts, generators.ts, llm.ts), keep index.ts and ' +
+        'engine.ts light, or load its code from the code families.',
     )
     process.exitCode = 1
   }

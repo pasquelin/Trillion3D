@@ -13,7 +13,7 @@ import {
   SOFT_MAX_SWELL,
   SOFT_SUBSTEPS,
   SOFT_VERTEX_WORDS,
-} from '../../../packages/sdk-core/src/physics/build.ts'
+} from '../../../packages/sdk-core/src/physics/generators.ts'
 import { float, header } from './statements.ts'
 
 /** The cook's shared constants, `physics_cook/rules.rs`. */
