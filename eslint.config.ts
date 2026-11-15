@@ -1,4 +1,4 @@
-import { localFileGlobs } from './scripts/git/repository-files.ts'
+import { localFileGlobs, TEST_TS_GLOBS } from './scripts/git/repository-files.ts'
 import { MATHS_FORMS, MATHS_HOME, MATHS_ORACLES } from './scripts/lint/lint-maths.ts'
 import { UNBOUNDED_SPREADS } from './scripts/lint/lint-spread.ts'
 import { CAPPED_BUFFERS, MEMORY_DOORS, MEMORY_MADE } from './scripts/lint/lint-buffers.ts'
@@ -49,9 +49,9 @@ export default tseslint.config(
   },
   {
     // A WebAssembly memory made outside its doors (`scripts/lint/lint-buffers.ts`), in the engine's
-    // runtime sources; a test or a fixture makes its own.
+    // runtime sources; a test module — a test, a fixture, a measure, a GPU proof — makes its own.
     files: ['packages/*/src/**/*.{ts,mts}'],
-    ignores: [...MEMORY_DOORS, '**/*.test.ts', '**/*.fixture.ts'],
+    ignores: [...MEMORY_DOORS, ...TEST_TS_GLOBS],
     rules: { 'no-restricted-properties': ['error', ...MEMORY_MADE] },
   },
   ...tseslint.configs.recommended,

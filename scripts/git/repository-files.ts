@@ -19,8 +19,14 @@ export const SOURCE_UNITS = [
 export const unitOf = (file: string) =>
   SOURCE_UNITS.find((unit) => file.startsWith(unit + '/')) ?? null
 
-const TEST_TS = /\.(?:test|fixture|perf|gpu)\.m?ts$/
+/** The kinds of a TypeScript test module, the last part of its name before its extension: a test,
+ *  a fixture, a bench's measure and a GPU proof. */
+const TEST_KINDS = ['test', 'fixture', 'perf', 'gpu']
+const TEST_TS = new RegExp(`\\.(?:${TEST_KINDS.join('|')})\\.m?ts$`)
 const TEST_RS = /(?:^|\/)(?:tests?|\w+_tests?)(?:\.rs$|\/)/
+
+/** The TypeScript test modules as globs, for a tool that reads globs alone (`eslint.config.ts`). */
+export const TEST_TS_GLOBS = TEST_KINDS.map((kind) => `**/*.${kind}.{ts,mts}`)
 
 /** Whether `file` is a test module, a fixture or a GPU proof, which may keep its own small copies. */
 export const isTestModule = (file: string) =>
