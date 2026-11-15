@@ -20,7 +20,8 @@
  * content's height range meeting the eye's within the radius.
  *
  * The tests of the sector and of the height cull are `sourceShape.ts`'s. What ranks the cells
- * wished and not loaded by distance (`ranked`) is the scheme's too: the
+ * wished and not loaded by distance (`ranked`, `sourceRank.ts`: a loose cell measured as it is
+ * wished, on the ground while its grid lies flat) is the scheme's too: the
  * order they load in, and how many load at once, are `loadOrder.ts`'s and `loadSlots.ts`'s.
  *
  * Cost: O(1) per cell tested or ranked.
@@ -118,50 +119,18 @@ function createMeets(
  * flat around the axis itself; a square grid's around its unit heading on the ground, glTF's `+Y`
  * up dropped, which a view looking straight down takes from its up vector (`aimOf`).
  */
-export function createStreamingSource(
-  streaming: WorldStreaming,
-  {
-    scheme,
-    hlod,
-  }: Pick<TablePartition, 'scheme'> & {
-    hlod: { grids: readonly (Reached & Pick<PartitionGrid, 'flat'>)[] }
-  },
-) {
+export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod }: Streamed) {
   const loose = scheme === 'hashSet'
   /** Whether the cells of a loose grid that lies `flat` or not are wished in 3D, by a sphere: it
    *  does not lie flat and the settings do not force the ground. */
   const solid = (flat: boolean) => loose && !flat && !streaming.force2D
-  const pose: ViewPose = {
-    eye: [0, 0],
-    heading: [0, 0],
-    eye3: [0, 0, 0],
-    axis3: [0, 0, 0],
-    headed: false,
-  }
+  /** Whether the cells of `grid` — of every grid, none named — are wished and ranked on the ground. */
+  const ground = (grid?: Pick<PartitionGrid, 'flat'>) =>
+    grid ? !solid(grid.flat) : !hlod.grids.some(({ flat }) => solid(flat))
+  const pose = restingPose()
   const shape = createSourceShape(streaming, loose, pose)
-  const { sectored } = shape
-  /** The circle's radius for a grid of loading range `range`, its extra radius added. */
-  const radiusOf = (range: number) =>
-    (streaming.useGridRange ? range * streaming.rangeScale : streaming.radius) +
-    streaming.extraRadius
-  /** How far the view reaches on `grid`: its circle's radius, but for an HLOD level forced
-   *  (`hlodForcedLevel`): a grid finer than that level reaches nowhere, its cells never wished, so
-   *  the forced level stands where they would; the objects forced (0), every grid above HLOD 0
-   *  reaches nowhere and a main grid as far as the farthest grid of HLOD 0, its objects standing
-   *  where their HLOD 0 actors would. A main grid's cell no HLOD 0 cell `covered` — its objects in
-   *  no HLOD layer — keeps its own radius whatever is forced: nothing stands in its place. */
-  const reachOf = (grid: Reached, covered = true) => {
-    const forced = streaming.forcedLevel
-    if (forced < 0 || (grid.main && !covered)) return radiusOf(grid.range)
-    if (forced > 0) return grid.level < forced ? 0 : radiusOf(grid.range)
-    // The objects forced: no stand-in above HLOD 0; an HLOD 0 grid still loads its cells' objects.
-    if (grid.level > 0) return 0
-    if (!grid.main) return radiusOf(grid.range)
-    let farthest = radiusOf(grid.range)
-    for (const other of hlod.grids)
-      if (other.level === 0) farthest = Math.max(farthest, radiusOf(other.range))
-    return farthest
-  }
+  const radiusOf = (range: number) => radiusIn(streaming, range)
+  const reachOf = (grid: Reached, covered = true) => reachIn(streaming, hlod.grids, grid, covered)
   const rank = createSourceRank(streaming, pose, shape, radiusOf)
   /** Whether a setting `meets` reads changed since the last `set`: what moves `revision` with the
    *  eye and the axis. */
@@ -194,15 +163,72 @@ export function createStreamingSource(
       grid.main ? Math.max(reachOf(grid), reachOf(grid, false)) : reachOf(grid),
     /** Whether the shape turns with the view: a sector, the view headed or a grid not flat — what
      *  it meets then moves with the view's axis, the eye standing. */
-    turns: () => (pose.headed || hlod.grids.some(({ flat }) => solid(flat))) && sectored(),
+    turns: () => (pose.headed || !ground()) && shape.sectored(),
     /** Whether the view's shape for a grid meets the bounds `bounds` at `at` stream by. */
     meets,
-    /** What ranks the bounds `bounds` at `at` stream by, of a grid of loading range `range`, by
-     *  distance (`LoadingCell`), as the scheme says (`looseRanked`, `squareRanked`). */
-    ranked(bounds: ArrayLike<number>, at: number, range: number, out: LoadingCell) {
-      return loose ? rank.loose(bounds, at, range, out) : rank.square(bounds, at, range, out)
-    },
+    /** What ranks the bounds `bounds` at `at` stream by, of a grid of loading range `range` —
+     *  `grid`, if named —, by distance (`LoadingCell`), as the scheme says (`sourceRank.ts`): a
+     *  loose cell measured as it is wished (`ground`). */
+    ranked: (...[bounds, at, range, out, grid]: RankedArgs) =>
+      loose
+        ? rank.loose(bounds, at, range, out, ground(grid))
+        : rank.square(bounds, at, range, out),
   }
+}
+
+/** What the view streams (`createStreamingSource`): the partition's scheme, and its grids, each
+ *  lying flat or not. */
+type Streamed = Pick<TablePartition, 'scheme'> & {
+  hlod: { grids: readonly (Reached & Pick<PartitionGrid, 'flat'>)[] }
+}
+
+/** What a cell is ranked by (`ranked`): the bounds `bounds` at `at` it streams by, its grid's
+ *  loading range, the record ranked, and the grid, if named. */
+type RankedArgs = [
+  bounds: ArrayLike<number>,
+  at: number,
+  range: number,
+  out: LoadingCell,
+  grid?: Pick<PartitionGrid, 'flat'>,
+]
+
+/** A view standing nowhere yet, its eye and axis set at its first frame. */
+const restingPose = (): ViewPose => ({
+  eye: [0, 0],
+  heading: [0, 0],
+  eye3: [0, 0, 0],
+  axis3: [0, 0, 0],
+  headed: false,
+})
+
+/** The circle's radius under `streaming` for a grid of loading range `range`, its extra radius
+ *  added. */
+const radiusIn = (streaming: WorldStreaming, range: number) =>
+  (streaming.useGridRange ? range * streaming.rangeScale : streaming.radius) + streaming.extraRadius
+
+/** How far the view reaches under `streaming` on `grid` of `grids`: its circle's radius, but for an
+ *  HLOD level forced (`hlodForcedLevel`): a grid finer than that level reaches nowhere, its cells
+ *  never wished, so the forced level stands where they would; the objects forced (0), every grid
+ *  above HLOD 0 reaches nowhere and a main grid as far as the farthest grid of HLOD 0, its objects
+ *  standing where their HLOD 0 actors would. A main grid's cell no HLOD 0 cell `covered` — its
+ *  objects in no HLOD layer — keeps its own radius whatever is forced: nothing stands in its
+ *  place. */
+function reachIn(
+  streaming: WorldStreaming,
+  grids: readonly Reached[],
+  grid: Reached,
+  covered: boolean,
+) {
+  const forced = streaming.forcedLevel
+  if (forced < 0 || (grid.main && !covered)) return radiusIn(streaming, grid.range)
+  if (forced > 0) return grid.level < forced ? 0 : radiusIn(streaming, grid.range)
+  // The objects forced: no stand-in above HLOD 0; an HLOD 0 grid still loads its cells' objects.
+  if (grid.level > 0) return 0
+  if (!grid.main) return radiusIn(streaming, grid.range)
+  let farthest = radiusIn(streaming, grid.range)
+  for (const other of grids)
+    if (other.level === 0) farthest = Math.max(farthest, radiusIn(streaming, other.range))
+  return farthest
 }
 
 /** The eyes the walks read besides the camera's, in the cells' frame, `x y z` each, `count` of
