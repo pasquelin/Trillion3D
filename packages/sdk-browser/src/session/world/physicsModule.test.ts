@@ -75,7 +75,7 @@ test('the physics module starts and stops the life bound to it, and stops it wit
   assert.equal(running, false, 'a word written on a world let go of starts nothing')
   assert.deepEqual(
     modules.page.list().map(({ state }) => state.enabled),
-    [false, false, false, false, false],
+    ENGINE_MODULES.map(() => false),
     'and every module reads off',
   )
 })
