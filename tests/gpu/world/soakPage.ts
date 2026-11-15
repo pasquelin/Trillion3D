@@ -40,8 +40,9 @@ export type { Phase, Reading } from './soakReading.ts'
  *  every cache and pool grown to what the loop asks, every program compiled. */
 const WARM_FRAMES = 600
 /** The frames of the play, six turns of the loop, read in `PLAY_CYCLES` cycles of a turn each:
- *  two reads in each third the growth by the cycle compares (`grownByCycle`), so a growth once in
- *  a late cycle — a cache filled late, a table's room doubled — is told from a growth by the turn. */
+ *  a floor for each part the growth by the cycle steps through (`grownByCycle`), so a growth once
+ *  in a late cycle — a cache filled late, a table's room doubled — raises one step alone, told from
+ *  a growth by the turn. */
 const PLAY_FRAMES = 1800
 const PLAY_CYCLES = 6
 /** The frames a turn of the camera's loop takes: the play's first and last turns draw the same
@@ -68,8 +69,9 @@ const RELEASE_GRACE_MS = 1000
  *  (`QUIET_MS`) and its merge landed; the meshes of their own a cycle adds and removes, their roots
  *  and those the cell's merges let go past the count that compacts the catalogue
  *  (`compactionDue`: as many as stay and 64) every seven or eight cycles — every ten with four
- *  meshes —; its cycles read, a third of them longer than that period, so that each third holds a
- *  compaction's teeth whole (`grownByCycle`), after those that warm them past a first compaction. */
+ *  meshes —; its cycles read, after those that warm them past a first compaction: a fifth of them
+ *  is shorter than that period, and a part a tooth spans whole raises its floor a step the next
+ *  falls back by (`grownByCycle`). */
 const MEMBERS = 6
 const EDIT_FRAMES = 60
 const ADDED = 16
