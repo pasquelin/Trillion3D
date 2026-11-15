@@ -21,20 +21,22 @@ import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import type { Written } from '../cascadeSplits.ts'
 import type { FieldWaterSource } from './fieldShadowWater.ts'
 import {
-  bindField,
   cascadeSuns,
   copySuns,
   createCascadeSuns,
+  sameRun,
+  writeParams,
+  type CascadeSun,
+} from './fieldCascadeSuns.ts'
+import {
+  bindField,
   createPreparedField,
   FIELD_SHADOW_LABEL as LABEL,
   kitOf,
   NO_RAY_BIAS,
   fieldViewOf,
   preparedSubmitted,
-  sameRun,
   tracedImage,
-  writeParams,
-  type CascadeSun,
   type FieldKit,
   type FieldView,
   type PreparedField,
