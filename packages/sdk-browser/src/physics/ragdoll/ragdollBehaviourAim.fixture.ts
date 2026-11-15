@@ -214,11 +214,13 @@ export const REST_WITHIN = 8
 const WATCHED = 60
 
 /** Runs `body` until it sleeps, `REST_WITHIN` s at most: whether it slept, and the steps its
- *  reflexes ran and its drive was applied over the `WATCHED` frames after. */
-export function restCost({ world, run }: Pick<AimBody, 'world' | 'run'>) {
+ *  reflexes ran and its drive was applied over the `WATCHED` frames after. Asleep once settled as
+ *  the page tells it (`is('settled')`): what it was asked last — a release, a grab — written and
+ *  answered, never a sleep the simulation told before it heard that. */
+export function restCost({ world, ragdoll, run }: Pick<AimBody, 'world' | 'ragdoll' | 'run'>) {
   const reflexes = world.jolt.raw.exports.jolt_reflex_visits as () => number,
     drives = world.jolt.raw.exports.jolt_drive_visits as () => number
-  const slept = run.until(() => run.has(S.asleep), REST_WITHIN)
+  const slept = run.until(() => run.has(S.asleep) && ragdoll.is('settled'), REST_WITHIN)
   const [r, d] = [reflexes(), drives()]
   run.run(WATCHED)
   return { slept, reflexes: reflexes() - r, drives: drives() - d, watched: WATCHED }
