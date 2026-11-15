@@ -169,3 +169,18 @@ test('the blue noise is made once a device and shared by every pass that asks fo
   const other = fakeDevice()
   assert.notEqual(blueNoiseNow(other.device), first, 'a device its own')
 })
+
+test('a value forgotten is made again: by its key, or every key of the device, never another device', () => {
+  const [one, two] = [{} as GPUDevice, {} as GPUDevice]
+  let made = 0
+  const byKey = oncePerDeviceKey((_device: GPUDevice, key: string) => ({ key, at: made++ }))
+  const a = byKey(one, 'a'),
+    b = byKey(one, 'b'),
+    other = byKey(two, 'a')
+  byKey.forget(one, 'a')
+  assert.notEqual(byKey(one, 'a'), a, 'its key forgotten')
+  assert.equal(byKey(one, 'b'), b, 'another key kept')
+  byKey.forget(one)
+  assert.notEqual(byKey(one, 'b'), b, "every key of the device forgotten")
+  assert.equal(byKey(two, 'a'), other, 'another device kept')
+})
