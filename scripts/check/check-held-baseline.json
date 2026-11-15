@@ -1,6 +1,4 @@
 {
-  "packages/sdk-browser/src/audio/audioCode.ts:made": "The page's one AudioContext, made by its first sound and shared by every world: it names no session, each world's sound being its own (`WorldAudio`).",
-  "packages/sdk-browser/src/audio/reverbTail.ts:tails": "Reverb tails keyed by sample rate and settings, at most `KEPT` (8), the one asked longest ago let go first: sample buffers that name no world.",
   "packages/sdk-browser/src/blend/cloudVertexText.ts:texts": "One WGSL text record per pair of reads (four keys at most), made from module constants.",
   "packages/sdk-browser/src/blend/drawColour.ts:modulationMarked": "Holds only the module's own attachments (`modulationColour`, `reducedFeedback`, the feedback attachment of `frame/prepare/attachments.ts`), frame records whose views a session's close lets go.",
   "packages/sdk-browser/src/blend/drawColour.ts:openTargets": "Holds only the module's own attachments (`translucencyColour`, `modulationColour`), frame records whose views a session's close lets go.",
@@ -125,6 +123,8 @@
   "packages/sdk-browser/src/materials/table/graphRecord.ts:scratch": "A Uint32Array a graph's record words are written into before they are compared and copied: numbers only, naming nothing of a session.",
   "packages/sdk-browser/src/materials/texture/blockDecodeMore.ts:PARSED": "Each BC6H mode's fields parsed once, keyed by the module's own mode constants: numbers only, bounded by the modes.",
   "packages/sdk-browser/src/materials/texture/rawTexels.ts:band": "One ArrayBuffer band raw texels go up through, of at least BAND_BYTES: bytes only, naming nothing of a session.",
+  "packages/sdk-browser/src/modules/audio/audioCode.ts:made": "The page's one AudioContext, made by its first sound and shared by every world: it names no session, each world's sound being its own (`WorldAudio`).",
+  "packages/sdk-browser/src/modules/audio/reverbTail.ts:tails": "Reverb tails keyed by sample rate and settings, at most `KEPT` (8), the one asked longest ago let go first: sample buffers that name no world.",
   "packages/sdk-browser/src/modules/sky/clouds/cloudTextureFiles.ts:noiseVolumeBytes": "The cloud noise volume's file bytes, read once for the page (`fileReader`): the engine's own asset, no session object.",
   "packages/sdk-browser/src/modules/sky/clouds/cloudTextureFiles.ts:patternBytes": "The cloud pattern's file bytes, read once for the page (`fileReader`): the engine's own asset, no session object.",
   "packages/sdk-browser/src/modules/sky/clouds/compose.ts:groupsByKind": "Bind group layout entries, plain descriptors of constants, one per kind (four at most).",

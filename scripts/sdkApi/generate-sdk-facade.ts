@@ -74,9 +74,9 @@ await writeGenerated(
 
 const browserOnly = rowsOf('browser', (row) => !row.entries.includes('core'))
 // The browser facade is split like the common one, by area — the session's page words, the
-// diagnostics, the geometry's and the world's classes, the families a page loads on first use
-// (`api/`: their handles' types), the fluids' (the particles' and the water's specs and
-// modules), the physics' (bodies, joints, ragdolls), and the core's contracts (the
+// diagnostics, the geometry's and the world's classes (the sound's nodes among them), the
+// families a page loads on first use (`api/`: their handles' types), the fluids' (the particles'
+// and the water's specs and modules), the physics' (bodies, joints, ragdolls), and the core's contracts (the
 // compile job's options, events and result `prepareInBrowser` takes and gives, the settings'
 // options) apart from the engine's other browser exports — so no generated file outgrows the line
 // limit. A page word that shadows a common contract of the same name is named explicitly in
@@ -87,7 +87,7 @@ const AREAS: readonly (readonly [string, RegExp])[] = [
   ['api', /\/sdk-browser\/src\/api\//],
   ['diagnostic', /\/diagnostic\//],
   ['geometry', /\/sdk-browser\/src\/geometry\//],
-  ['world', /\/sdk-core\/src\/world\//],
+  ['world', /\/sdk-core\/src\/(?:world|modules\/audio)\//],
   ['fluids', /\/sdk-core\/src\/(?:fluids|modules\/particles)\//],
   ['physics', /\/src\/physics\//],
   ['contracts', /\/sdk-core\/src\/contracts\//],

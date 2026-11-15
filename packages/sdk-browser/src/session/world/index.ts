@@ -54,7 +54,7 @@ export type { CharacterSettings } from './characterAccessors.ts'
 export type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 export type { HlodCellInfo } from '../../diagnostic/world/hlodCellInfo.ts'
 // The world's sound: its listener (`world.listener`), the sound nodes and their settings.
-export * from '../../audio/index.ts'
+export * from '../../modules/audio/index.ts'
 export type { ModelSurface } from '../../foliage/modelSurface.ts'
 export type {
   OverlapBox,

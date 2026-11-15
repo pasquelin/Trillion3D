@@ -104,10 +104,10 @@ export const families = {
   /** The sequencer and the cine camera (`../../cinematics/cinematicsCode.ts`), behind
    *  `animation.sequence`, `animation.curve` and `camera.cine`, fetched by the first of them. */
   cinematics: family('cinematics', () => import('../../cinematics/cinematicsCode.ts')),
-  /** The worlds' sound (`../../audio/audioCode.ts`): the page's one `AudioContext`, the voices,
-   *  their attenuation, occlusion and rooms, fetched by the first sound a world plays or the first
-   *  file `loader.sound` decodes. */
-  audio: family('audio', () => import('../../audio/audioCode.ts')),
+  /** The worlds' sound (`../../modules/audio/audioCode.ts`): the page's one `AudioContext`, the
+   *  voices, their attenuation, occlusion and rooms, fetched by the first sound a world plays or
+   *  the first file `loader.sound` decodes. */
+  audio: family('audio', () => import('../../modules/audio/audioCode.ts')),
   /** The copies of a model a full-scope compile put in one cell (`object.instances`): the read of
    *  that cell and its rows at every copy (`../../session/world/models/modelCopiesCode.ts`),
    *  fetched by the first copies of such a model. */
