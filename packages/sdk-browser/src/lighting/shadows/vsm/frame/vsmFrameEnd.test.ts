@@ -8,9 +8,11 @@
 // pyramid and the camera's view, the raster's list its lights, or the raster's frame its device,
 // lights, throttle and atlas past the frame — the list keeping its length, its store reused —, or
 // where the projection's source and target and the marking's view kept the image's targets, light
-// lists, grid and masks, the strands', the water's, the front layer's and the samples' inputs.
+// lists, grid and masks, the strands', the water's, the front layer's and the samples' inputs; and
+// red where the view passes' lists kept the lights of a frame that drew more than the next.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { commitSubmitted, dropSubmitted } from '../../../../gpu/core/frameRetire.ts'
 import { abandonFrameEncoder, openFrameEncoder } from '../../../../frame/render/encoder.ts'
 import { makerDevice, submitting } from '../../../../frame/render/encoder.fixture.ts'
@@ -20,6 +22,8 @@ import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { createVsmEngineStats } from './vsmStats.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { finishVsmFrame, vsmImageDropped } from './vsmFrameEnd.ts'
+import { vsmViewPasses } from '../render/renderViewPasses.ts'
+import type { VsmViewLight } from '../mapViews.ts'
 
 /** The views the feedback copies of the frame ends were tagged with, in turn. */
 const tagged: string[] = []
@@ -307,5 +311,28 @@ test('a frame end whose own encode throws, its image then dropped, is forgotten:
     found(),
     { previous: null, uncached: true, kept: false, held: false, swaps: 0 },
     'its hooks were set before the encode that threw: the pages are forgotten, nothing swapped',
+  )
+})
+
+/** A frame whose view passes took twenty lights, past the run the sort merges through its scratch
+ *  (`sortStable`), out of the order of their ids, then a frame of another light alone: the twenty,
+ *  removed, held weakly. */
+function drawnThenRemoved() {
+  const lights = Array.from({ length: 20 }, (_, k): VsmViewLight => ({
+    kind: 'point',
+    count: 1,
+    firstId: 20 - k,
+  }))
+  vsmViewPasses(lights, Infinity)
+  vsmViewPasses([{ kind: 'point', count: 1, firstId: 0 }], Infinity)
+  return lights.map((light) => new WeakRef(light))
+}
+
+test('the lights a frame’s view passes were taken in, removed since, are let go at the frame end: neither the list of the lights in the order of their ids nor the sort’s scratch keeps them', async () => {
+  const removed = drawnThenRemoved()
+  finishVsmFrame({ lights: {} } as never, {} as GPUCommandEncoder)
+  assert.ok(
+    await collectUntil(() => removed.every((light) => !light.deref())),
+    'every light the frame of twenty took collected',
   )
 })

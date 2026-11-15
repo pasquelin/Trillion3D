@@ -54,11 +54,22 @@ export interface VsmViewPasses {
  *  counted, never cut, so a frame of fewer passes leaves those past them to the next that takes them
  *  again —, and the lights in the order of their ids from the first entry, written by index and never
  *  shortened — a list emptied by `length = 0` gives its store back —, sorted through `sorting`
- *  (`sortStable`: the built-in sort makes its work arrays at each call). */
+ *  (`sortStable`: the built-in sort makes its work arrays at each call); both lists let go of their
+ *  lights at the frame's end (`letGoViewPassLights`). */
 const result: VsmViewPasses = { list: [], count: 0, maps: 0, mostMaps: 0, mostMips: 0 }
 const byId: VsmViewLight[] = frameRecord([])
 const sorting: VsmViewLight[] = frameRecord([])
 const firstIdOrder = (a: VsmViewLight, b: VsmViewLight) => a.firstId! - b.firstId!
+
+/** The lights the frame's passes were taken in, and those the sort left in its scratch, let go at
+ *  the frame's end (`endFrameScratch`): written again by the next frame before any reads them, where
+ *  they kept the lights of the most a frame drew — their cache entries, clipmaps and local setups —,
+ *  lights since removed among them, until a frame drew as many again. Both lists keep their length
+ *  and their store. */
+export function letGoViewPassLights() {
+  for (let k = 0; k < byId.length; k++) byId[k] = undefined as never
+  for (let k = 0; k < sorting.length; k++) sorting[k] = undefined as never
+}
 
 /**
  * The view passes of the first `count` of `lights` (every one by default), taken in the order of
