@@ -48,9 +48,9 @@ async function traces(floor: ReturnType<typeof floorWorld>, setting: boolean) {
 test("the path tracer's row wants every image its code traces in", async (t) => {
   // The code arrived ahead: what it draws is read where it can draw at every image.
   const served = servedFamily('pathTracing', loadPathTracingCode)
-  served.open()
-  await served.demand.load()
   try {
+    served.open()
+    await served.demand.load()
     const drawing: Combination[] = []
     const alone = floorWorld(t)
     await running(alone.world, () => true)

@@ -55,11 +55,12 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
   // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
   // pause: the frames below ask no new round, and nothing waits for one.
   const served = servedFamily('pathTracing', () => new Promise(() => {}), HTTP_ATTEMPTS)
-  served.open()
-  const { world, traced, lead } = floorWorld(t)
-  await running(world, () => true)
-  const before = stillClock(1000)
+  let before = () => {}
   try {
+    served.open()
+    const { world, traced, lead } = floorWorld(t)
+    await running(world, () => true)
+    before = stillClock(1000)
     world.runtime.explorer!.setPathTracing('pathTracing', true)
     const from = world.gpu.computePasses.length
     await lead()
