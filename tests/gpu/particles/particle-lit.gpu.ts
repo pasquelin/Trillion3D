@@ -8,8 +8,8 @@
 // softness, half.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ParticleEmitter } from '../../../packages/sdk-core/src/modules/particles/emitter.ts'
-import { createWebgpuParticles } from '../../../packages/sdk-browser/src/modules/particles/gpu/webgpuParticles.ts'
+import { ParticleEmitter } from '../../../packages/sdk-core/src/modules/particles/kit.fixture.ts'
+import { createWebgpuParticles } from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
 import { saturate } from '../../../packages/math/src/scalar/reals.ts'
 import { TRANSLUCENCY_CLEAR } from '../../../packages/sdk-browser/src/blend/translucency.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'

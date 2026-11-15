@@ -5,7 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Ajv } from 'ajv'
 import { PARTICLE_EMITTER_SCHEMA } from './particleEmitterSchema.ts'
-import { ParticleEmitter, type ParticleEmitterSpec } from '../modules/particles/emitter.ts'
+import { ParticleEmitter } from '../modules/particles/kit.fixture.ts'
+import type { ParticleEmitterSpec } from '../modules/particles/index.ts'
 
 const valid = new Ajv({ strict: false }).compile(PARTICLE_EMITTER_SCHEMA)
 
