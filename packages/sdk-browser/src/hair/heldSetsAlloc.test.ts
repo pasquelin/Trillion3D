@@ -32,7 +32,9 @@ import { ensureSurfaceShadowSet } from './surfaceShadowPass.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 import { createHairVoxelState, ensureVoxels, type HairVoxelFrame } from './voxelPass.ts'
 
-const device = fakeDevice().device as unknown as GPUDevice
+// A device of a real one's limits: the light's sizes read its largest storage binding.
+const limits = { maxBufferSize: 1 << 28, maxStorageBufferBindingSize: 1 << 27 }
+const device = fakeDevice({ limits }).device as unknown as GPUDevice
 const size = [256, 128] as const
 const raster = { ...HAIR_RASTER_DEFAULTS, maxTiles: 1024 }
 const fail = (error: unknown) => {
