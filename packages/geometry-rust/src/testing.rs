@@ -64,7 +64,8 @@ pub fn on_line(positions: &[f32], indices: &[u32], x: f32) -> std::collections::
 }
 
 /// A closed sphere of `rings × rings` quads, radius `radius`, as the pebbles' (`geometry.sphere`):
-/// each ring's first and last vertex apart by a rounding, its bottom pole's copies too.
+/// each ring's first and last vertex apart by a rounding, its bottom pole's copies too. Its quads
+/// are the grid's (`grid_indices`), a ring along the grid's `x`, a column along its `y`.
 pub fn sphere(rings: usize, radius: f32) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for y in 0..=rings {
@@ -78,14 +79,8 @@ pub fn sphere(rings: usize, radius: f32) -> (Vec<f32>, Vec<u32>) {
             ]);
         }
     }
-    let mut indices = Vec::new();
-    let row = (rings + 1) as u32;
-    for y in 0..rings as u32 {
-        for x in 0..rings as u32 {
-            let a = y * row + x;
-            indices.extend([a, a + row, a + 1, a + 1, a + row, a + row + 1]);
-        }
-    }
+    let row = rings + 1;
+    let indices = grid_indices(rings, rings, |ring, column| (ring * row + column) as u32);
     (positions, indices)
 }
 
