@@ -16,7 +16,7 @@ import {
   tilesOf,
   volumeTablesBytes,
 } from './gpuState.ts'
-import { skyTableSize } from './skyWgsl.ts'
+import { skyTableSize } from '../skyTable/skyTableWgsl.ts'
 import { PT_STEPS } from './viewWgsl.ts'
 
 /** The tiles, the bounce levels and the room each of the resources needs, as one key: a view whose key moved is made again — the hits

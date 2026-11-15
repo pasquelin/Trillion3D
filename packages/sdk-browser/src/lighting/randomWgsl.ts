@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { evolveSobolSeed, fastOwenScrambling, strongIntegerHash } from '../sobolScramblingWgsl.ts'
+import { evolveSobolSeed, fastOwenScrambling, strongIntegerHash } from './sobolScramblingWgsl.ts'
 
 /**
  * THE PATH TRACER'S RANDOM NUMBERS (`PtRand`): a sequence a path draws from, one to four numbers at a time, each draw independent of the
