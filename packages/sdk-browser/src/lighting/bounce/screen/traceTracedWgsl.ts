@@ -28,6 +28,7 @@ import { rayFogWgsl } from './rayFogWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { SP_FAR_PENDING, SP_RAY_CONE, spListedRays } from './traceSceneWgsl.ts'
 import { spRays } from './traceWgsl.ts'
+import { spMoversWgsl } from './moversWgsl.ts'
 
 /**
  * THE SCENE STAGE'S RAYS CAST THROUGH THE SCENE'S TRIANGLES (`traceTriangles`): the stage that answers the rays the screen left when
@@ -52,6 +53,8 @@ import { spRays } from './traceWgsl.ts'
  * (`stHitVelocity`: its point less where the last image drew it) differ by more than the setting's share of the probe's depth (a metre at least); a ray that hit nothing writes the mark that leaves it to
  * the radiance cache (`SP_FAR_PENDING`) and keeps its light as the screen left it. Where the height fog is laid over the light of the probes' rays
  * (`screenProbeHeightFogOnGI`), a hit's light is fogged (`spRayFogged`, `rayFogWgsl.ts`) before it is written, from where the ray started (`spTracedStart`) over the distance it hit at.
+ * The radiance cache holds no mover (`../probeRayTracedWgsl.ts`): a ray that crosses a mover's cluster past its reach (`movers`, `moversWgsl.ts`) is
+ * traced on to where it leaves that cluster's box, so a mover it meets there, and what it hides, are this image's (`spMoversReach`).
  */
 export const TRACE_TRACED_BINDINGS = bindingTable({
   params: [0, 'uniform'],
@@ -64,6 +67,7 @@ export const TRACE_TRACED_BINDINGS = bindingTable({
   bounceGrid: [11, 'uniform'],
   sceneRays: [12, 'buffer-read'],
   blue: [13, 'float'],
+  movers: [30, 'uniform'],
 })
 /** The five top bits, all set, of a ray's word in the trace's radiance texture: they mark a hit to light again where it stands (the hit lighting's passes), the low fifteen bits holding the key of its material (`litMaterialKey`). A packed light never sets them all (the blue's exponent field tops at 11110), so a bright ray is never taken for a mark. */
 export const SP_LIT_MARK = 0xf8000000
@@ -114,17 +118,19 @@ const spTracedRayText = (
   hitLit: boolean,
 ) => `struct SpTraced{radiance:vec3f,distance:f32,hit:bool,speed:f32,}
 ${hitLit ? 'var<private> spTracedMark:u32=0u;\n' : ''}
-/** The ray \`d\` of \`probe\` that the screen left at \`missed\` metres, to the \`reach\` of its cell, traced against the scene's triangles; \`speed\` the metres the placement it hit moved since the last image. */
+/** The ray \`d\` of \`probe\` that the screen left at \`missed\` metres, to the \`reach\` of its cell — on to where it leaves a mover's cluster it crosses
+ *  past it (\`spMoversReach\`) —, traced against the scene's triangles; \`speed\` the metres the placement it hit moved since the last image. */
 fn spTracedRay(probe:SpProbe,d:vec3f,missed:f32,reach:f32,side:f32)->SpTraced{
  var rayBias=sp.traced.x;
  if(probe.hair){rayBias=max(rayBias,sp.traced.z);}
  var tMin=max(missed,rayBias);
- let tMax=max(reach,rayBias);
+ let origin=spTracedStart(probe,d);
+ // Past its reach the radiance cache answers, which holds no mover: a mover's cluster on the way is traced through, this image.
+ let tMax=spMoversReach(origin-view.display.yzw,d,max(reach,rayBias));
  var out=SpTraced(vec3f(0.0),tMax,false,0.0);
  if(!(tMin<tMax)){return out;}
  // The pull-back is applied only to a ray that did not reach its end, so that it is not traced again.
  tMin=max(tMin-sp.traced.w,rayBias);
- let origin=spTracedStart(probe,d);
  // Avoids the geometry the ray starts on as the setting says (stTraceAvoiding).
  let hit=stTraceAvoiding(origin-view.display.yzw,d,tMin,tMax,u32(sp.tracedHit.z));
  // A trace that stopped before its walk was whole and held no hit is a black hit at the ray's end; one that held a hit keeps its light.
@@ -153,6 +159,7 @@ const spTracedRayWgsl = (light: LightAtlasFormat, programs: SceneMaskPrograms, h
     [
       SP_TRACED_START,
       sceneTraceAvoidWgsl(TRACE_TRACED_SCENE.group, TRACE_TRACED_SCENE.first, programs),
+      spMoversWgsl(T.movers),
       SCENE_HIT_VELOCITY_WGSL,
       hitLit
         ? LIT_MATERIAL_WGSL
