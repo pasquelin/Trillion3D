@@ -4,9 +4,10 @@
  * way run puts it (`drive.ts`). In each, a saturated thing that stands still and one that moves light
  * white surfaces near them. The two outdoor ones stand in the charts' room made a street (`room`):
  * its grey ground, its sun and its sky light as the car's chart has them, its wall white, its sun
- * behind the wall, so all the light of the wall's front is indirect. Every surface is matte.
+ * behind the wall, so all the light of the wall's front is indirect. Every surface is matte. Its
+ * mover's hue, what holds it and its way are what a ghost proof walks too (`bounceWalks.ts`).
  */
-import type { ChartEngine, ChartWorld, Vec3 } from './chart.ts'
+import type { ChartEngine, ChartMover, ChartPaint, ChartWorld, Vec3 } from './chart.ts'
 import { blockCar, CAR_HALF_WIDTH } from './blockCar.ts'
 import { toAndFro } from './drive.ts'
 import { room, SKY } from './room.ts'
@@ -19,9 +20,20 @@ export type SituationName = (typeof SITUATIONS)[number]
 type SceneNode = Parameters<ChartWorld['scene']['add']>[0]
 type Light = ReturnType<ChartEngine['light']['spot']>
 
+/** A situation's mover: its node or light, the colours that hold its hue and that hue, and its
+ *  way along x, `middle ± reach`, `along(x)` placing it at x on it. */
+export interface SituationMover {
+  readonly node: ChartMover
+  readonly paints: readonly ChartPaint[]
+  readonly colour: string
+  readonly middle: number
+  readonly reach: number
+  along(x: number): void
+}
+
 /** What a situation shows: its nodes, in the scene while it is chosen and out of it after; its
  *  lights that cast, which the shadow switch turns; the camera's eye, aim and vertical field in
- *  degrees; the background; and its mover's drive, told the way run in metres. */
+ *  degrees; the background; and its mover. */
 export interface Situation {
   readonly nodes: readonly SceneNode[]
   readonly lights: readonly Light[]
@@ -29,8 +41,12 @@ export interface Situation {
   readonly target: Vec3
   readonly fov: number
   readonly background: ReturnType<ChartEngine['math']['color']>
-  drive(run: number): void
+  readonly mover: SituationMover
 }
+
+/** `situation`'s mover placed where a way run of `run` metres puts it, to and fro along its way. */
+export const driveTo = ({ mover }: Situation, run: number) =>
+  mover.along(mover.middle + toAndFro(run, mover.reach))
 
 /** The saturated paints and the white, sRGB; the background where no sky is seen. */
 const RED = '#d81c1c',
@@ -39,16 +55,23 @@ const RED = '#d81c1c',
   WHITE = '#eeeeee',
   DARK = '#1a1a1a'
 
-/** A matte box of `size` painted `color`, standing at `at`. */
-function slab({ geometry, material, object }: ChartEngine, size: Vec3, at: Vec3, color: string) {
-  const node = object.mesh(geometry.box(...size), material.meshStandard({ color, roughness: 0.9 }))
+/** A matte box of `size` painted `color`, standing at `at`, and its paint. */
+function paintedSlab(engine: ChartEngine, size: Vec3, at: Vec3, color: string) {
+  const paint = engine.material.meshStandard({ color, roughness: 0.9 })
+  const node = engine.object.mesh(engine.geometry.box(...size), paint)
   node.position.set(...at)
-  return node
+  return { node, paint }
 }
+
+/** A matte box of `size` painted `color`, standing at `at`. */
+const slab = (engine: ChartEngine, size: Vec3, at: Vec3, color: string) =>
+  paintedSlab(engine, size, at, color).node
 
 /** The room's inside, open toward +z: its width, depth and height, its shell's thickness; the
  *  moving column's half way across. */
-const ROOM = { width: 4.4, depth: 4.4, height: 3, shell: 0.1, reach: 1.1 }
+export const ROOM = { width: 4.4, depth: 4.4, height: 3, shell: 0.1, reach: 1.1 }
+/** The blue column: its sizes, its middle's height and depth. */
+export const COLUMN = { size: [0.6, 1.4, 0.6] as Vec3, y: 0.7, z: -1.45 }
 
 /** The room: white, its left wall red, its right wall green, a wide white lamp at the ceiling —
  *  its light fading from its axis out to its cone's edge, so that its cone draws no arc on the
@@ -57,7 +80,7 @@ const ROOM = { width: 4.4, depth: 4.4, height: 3, shell: 0.1, reach: 1.1 }
 function roomSituation(engine: ChartEngine): Situation {
   const { width: w, depth: d, height: h, shell: s, reach } = ROOM
   const make = (size: Vec3, at: Vec3, color: string) => slab(engine, size, at, color)
-  const column = make([0.6, 1.4, 0.6], [-reach, 0.7, -1.45], BLUE)
+  const column = paintedSlab(engine, COLUMN.size, [-reach, COLUMN.y, COLUMN.z], BLUE)
   const lamp = engine.light.spot({
     color: '#ffffff',
     intensity: 48,
@@ -76,7 +99,7 @@ function roomSituation(engine: ChartEngine): Situation {
       make([s, h, d], [w / 2 + s / 2, h / 2, 0], GREEN),
       make([0.5, 1.6, 0.5], [-1.45, 0.8, 0.5], WHITE),
       make([0.7, 0.7, 0.7], [1.4, 0.35, 0.7], WHITE),
-      column,
+      column.node,
       lamp,
     ],
     lights: [lamp],
@@ -84,7 +107,14 @@ function roomSituation(engine: ChartEngine): Situation {
     target: [0, 1.1, -d / 2],
     fov: 60,
     background: engine.math.color(DARK),
-    drive: (run) => void (column.position.x = toAndFro(run, reach)),
+    mover: {
+      node: column.node,
+      paints: [column.paint.color],
+      colour: BLUE,
+      middle: 0,
+      reach,
+      along: (x) => void (column.node.position.x = x),
+    },
   }
 }
 
@@ -92,12 +122,15 @@ function roomSituation(engine: ChartEngine): Situation {
  *  wall's shadow stops short of what stands before it —; the gap between the wall and the panels'
  *  faces; a panel's sizes; the still one's place across, the moving one's middle and half way; the
  *  car's gap to the wall, the moving car's middle and half way, the parked one's place. */
-const STREET = { wallZ: -1.5, width: 24, depth: 20, height: 1.8 }
+export const STREET = { wallZ: -1.5, width: 24, depth: 20, height: 1.8 }
 const STREET_SUN: Vec3 = [-2, 10, -6.6]
 const GAP = 1.5
-const PANEL: Vec3 = [2.4, 1.6, 0.1]
+export const PANEL: Vec3 = [2.4, 1.6, 0.1]
 const PANELS = { still: -3.2, middle: 1.7, reach: 1.7 }
 const CARS = { gap: 1, middle: 1.5, reach: 2.5, parked: -4.2 }
+/** The panels' middle's depth, their back face toward the wall; the cars' lane. */
+export const PANEL_FACE = STREET.wallZ + GAP + PANEL[2] / 2
+export const CAR_LANE = STREET.wallZ + CARS.gap + CAR_HALF_WIDTH
 
 /** The two street situations, sharing the street's nodes (`room`, which adds them to the scene). */
 function streetSituations(world: Pick<ChartWorld, 'scene' | 'exposure'>, engine: ChartEngine) {
@@ -108,23 +141,29 @@ function streetSituations(world: Pick<ChartWorld, 'scene' | 'exposure'>, engine:
   })
   const street = [floor, wall, sun, sky]
   const background = engine.math.color(SKY)
-  const face = STREET.wallZ + GAP + PANEL[2] / 2
-  const panel = (x: number, color: string) => slab(engine, PANEL, [x, PANEL[1] / 2, face], color)
-  const still = panel(PANELS.still, RED)
+  const panel = (x: number, color: string) =>
+    paintedSlab(engine, PANEL, [x, PANEL[1] / 2, PANEL_FACE], color)
+  const still = panel(PANELS.still, RED).node
   const moving = panel(PANELS.middle - PANELS.reach, GREEN)
-  const lane = STREET.wallZ + CARS.gap + CAR_HALF_WIDTH
-  const driven = blockCar(engine, RED, lane)
-  const parked = blockCar(engine, BLUE, lane)
+  const driven = blockCar(engine, RED, CAR_LANE)
+  const parked = blockCar(engine, BLUE, CAR_LANE)
   parked.drive(CARS.parked)
   driven.drive(CARS.middle - CARS.reach)
   const panels: Situation = {
-    nodes: [...street, still, moving],
+    nodes: [...street, still, moving.node],
     lights: [sun],
     eye: [7.5, 1.4, STREET.wallZ + 0.8],
     target: [-3, 0.8, STREET.wallZ + 0.5],
     fov: 55,
     background,
-    drive: (run) => void (moving.position.x = PANELS.middle + toAndFro(run, PANELS.reach)),
+    mover: {
+      node: moving.node,
+      paints: [moving.paint.color],
+      colour: GREEN,
+      middle: PANELS.middle,
+      reach: PANELS.reach,
+      along: (x) => void (moving.node.position.x = x),
+    },
   }
   const cars: Situation = {
     nodes: [...street, parked.body, driven.body],
@@ -133,7 +172,14 @@ function streetSituations(world: Pick<ChartWorld, 'scene' | 'exposure'>, engine:
     target: [0, 0.7, STREET.wallZ + 0.5],
     fov: 45,
     background,
-    drive: (run) => driven.drive(CARS.middle + toAndFro(run, CARS.reach)),
+    mover: {
+      node: driven.body,
+      paints: [driven.paint.color],
+      colour: RED,
+      middle: CARS.middle,
+      reach: CARS.reach,
+      along: driven.drive,
+    },
   }
   return { panels, cars }
 }
@@ -141,7 +187,9 @@ function streetSituations(world: Pick<ChartWorld, 'scene' | 'exposure'>, engine:
 /** The lamps' floor and wall: the wall's front depth, the lamps' height, how far before the wall
  *  they shine, how far apart the still ones stand — the green one sweeping between them —, their
  *  cones, narrow enough that none reaches the wall, and their strength in candelas. */
-const LAMPS = { wallZ: -1.5, height: 2.6, before: 1, apart: 2, outer: 0.34, inner: 0.18 }
+export const LAMPS = { wallZ: -1.5, height: 2.6, before: 1, apart: 2, outer: 0.34, inner: 0.18 }
+/** The sweeping lamp's light. */
+const GREEN_LIGHT = '#00ff00'
 const CANDELAS = 20
 
 /** The lamps: no sun, a dim sky, a white floor and a white wall, a red and a blue spot lamp still,
@@ -160,7 +208,7 @@ function lampSituation(engine: ChartEngine): Situation {
       target: [x, 0, z],
     })
   const red = spot('#ff0000', -apart)
-  const green = spot('#00ff00', -apart)
+  const green = spot(GREEN_LIGHT, -apart)
   const blue = spot('#0000ff', apart)
   return {
     nodes: [
@@ -176,8 +224,13 @@ function lampSituation(engine: ChartEngine): Situation {
     target: [0, 0.7, wallZ],
     fov: 50,
     background: engine.math.color(DARK),
-    drive: (run) => {
-      green.position.x = green.target.position.x = toAndFro(run, apart)
+    mover: {
+      node: green,
+      paints: [green.color],
+      colour: GREEN_LIGHT,
+      middle: 0,
+      reach: apart,
+      along: (x) => void (green.position.x = green.target.position.x = x),
     },
   }
 }

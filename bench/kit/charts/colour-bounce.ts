@@ -37,17 +37,33 @@
  * - car, its side a metre off the wall, sunlit at 1.6: its red body and roof fill ~20 % of the
  *   wall's view at the body's height, 0.69 × 1.6 × 0.2 ≈ 0.22 over ~0.7, +30 % red over about the
  *   car's length; the parked blue car's alike in blue.
+ *
+ * A ghost proof walks each situation (`situate`, `bounceWalks.ts`): its mover from its way's start
+ * to its middle at the speed by default, the camera strafed, both; it dresses the room's walk at
+ * first, the situation the page shows first. The page drives the movers itself, from its first
+ * change on (`wayRun`): a proof that never calls it places them.
  */
-import { turned, type Chart } from './chart.ts'
-import { SITUATIONS, situationsOf, type Situation, type SituationName } from './bounceSituations.ts'
+import { turned, type Chart, type GhostDressed } from './chart.ts'
+import {
+  driveTo,
+  SITUATIONS,
+  situationsOf,
+  type Situation,
+  type SituationName,
+} from './bounceSituations.ts'
+import { walkIn } from './bounceWalks.ts'
 import { wayRun } from './drive.ts'
 import { stand } from './ghost.ts'
 import { keepOut } from './room.ts'
 
 /** The movers' speed by default, metres a second. */
-const SPEED = 1.2
+export const SPEED = 1.2
 
-export const colourBounce: Chart = {
+/** Whether `name` names a situation of the chart. */
+const isSituation = (name: string): name is SituationName =>
+  (SITUATIONS as readonly string[]).includes(name)
+
+export const colourBounce: Chart<GhostDressed> = {
   id: 'colour-bounce',
   title: 'Colour bounce: coloured light on white surfaces',
   shows:
@@ -70,7 +86,7 @@ export const colourBounce: Chart = {
     const every = new Set(Object.values(situations).flatMap(({ nodes }) => nodes))
     const lights = new Set(Object.values(situations).flatMap(({ lights }) => lights))
     let shown: Situation | null = null
-    const drive = wayRun(world, (run) => shown?.drive(run))
+    const drive = wayRun(world, (run) => shown && driveTo(shown, run))
     // The situation chosen: the nodes of the others out of the scene, its own in, the camera set.
     const show = (name: SituationName) => {
       const next = situations[name]
@@ -85,21 +101,24 @@ export const colourBounce: Chart = {
       camera.lookAt(...next.target)
       camera.updateMatrixWorld(true)
     }
-    show(SITUATIONS[0])
-    return {
-      onChange(values, key) {
-        if (turned(key, 'situation')) show(values.situation as SituationName)
-        if (turned(key, 'speed')) drive.speed = Number(values.speed)
-        if (turned(key, 'pause')) stand(world, values)
-        if (turned(key, 'shadows'))
-          for (const light of lights) light.castShadow = values.shadows !== false
-        if (turned(key, 'indirectLight'))
-          keepOut(world, { indirect: values.indirectLight === false })
-        if (turned(key, 'smoothing')) keepOut(world, { temporal: values.smoothing === false })
-        // The page drives the movers from its first change on; a proof that never calls this
-        // places them itself.
-        drive.start()
-      },
+    const onChange: GhostDressed['onChange'] = (values, key) => {
+      if (turned(key, 'situation')) show(values.situation as SituationName)
+      if (turned(key, 'speed')) drive.speed = Number(values.speed)
+      if (turned(key, 'pause')) stand(world, values)
+      if (turned(key, 'shadows'))
+        for (const light of lights) light.castShadow = values.shadows !== false
+      if (turned(key, 'indirectLight')) keepOut(world, { indirect: values.indirectLight === false })
+      if (turned(key, 'smoothing')) keepOut(world, { temporal: values.smoothing === false })
+      // The page drives the movers from its first change on; a proof that never calls this
+      // places them itself.
+      drive.start()
     }
+    // A situation shown and its walk (`walkIn`), the page's listener beside it.
+    const walked = (name: SituationName): GhostDressed => {
+      show(name)
+      return { ...walkIn(world, situations[name], name, SPEED), onChange, situate }
+    }
+    const situate = (name: string) => (isSituation(name) ? walked(name) : undefined)
+    return walked(SITUATIONS[0])
   },
 }
