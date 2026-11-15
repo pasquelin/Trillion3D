@@ -186,3 +186,19 @@ test('the page’s controls play the chosen motion and speed at the world’s ti
     at(both.at(lived), 'paused, it stands')
   }
 })
+
+// A chart may keep a pass out of its world, never the scene from the pass it judges: a node kept
+// from the cards or the fields is what a reflection's ray leaving the screen meets nothing at — in
+// a room with no sky, black (`reflection.ts`). Mutant: the reflections' block kept from its cards
+// and fields again (`keepFrom(block, { shadow: true, cards: true, fields: true })`), red on both.
+test('a chart that shows the reflections keeps no node from the scene its rays trace', async (t) => {
+  for (const chart of CHARTS) {
+    const { world } = await dressed(t, chart)
+    if (world.reflections.reflectionQuality === 'off') continue
+    world.scene.traverse((node) => {
+      const { affectIndirectLighting, affectDistanceFieldLighting, visibleInReflections } = node
+      const kept = [affectIndirectLighting, affectDistanceFieldLighting, visibleInReflections]
+      assert.ok(!kept.includes(false), `${chart.id}: ${node.name || node.type} is kept from them`)
+    })
+  }
+})

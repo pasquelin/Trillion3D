@@ -19,12 +19,14 @@
  *
  * Kept out, so that the reflections' history alone can leave a blue trail: the temporal
  * antialiasing is off — its history would keep the reflected block where it passed —, and so are
- * the indirect light and the short-range occlusion; the block and the pillar cast no shadow; the
- * block gives the surface cache no card and stands in no distance field, so its reflection is the
- * screen's alone — the surface cache's lighting, a history of its own, never holds it. That hides no
- * interaction this chart judges: a mirror's hit is the screen's whatever the fields hold; the cache,
- * the resolve and the shadows have their charts, and the chart of them all at once holds their
- * meeting.
+ * the indirect light and the short-range occlusion; the block and the pillar cast no shadow. Those
+ * are passes; the scene is never kept from the pass under test: the block gives the surface cache
+ * its cards and stands in the distance fields as any surface does, because a mirror's ray the
+ * screen cannot answer — the block's underside, which the eye above never sees, what lies past the
+ * screen's edge — goes on into the scene, and a ray that meets nothing there in a room without a
+ * sky comes back black (`reflectionEnvironment`, `lighting/reflections/field.ts`). Kept out of
+ * them, the block drew a black band between itself and its reflection: a lie of the chart, not of
+ * the engine.
  */
 import type { Chart, ChartBox, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
@@ -78,7 +80,7 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
         geometry.box(2 * BLOCK[0], 2 * BLOCK[1], 2 * BLOCK[2]),
         material.meshStandard({ color: '#000000', emissive: '#2050ff', emissiveIntensity: 1.5 }),
       )
-      keepFrom(block, { shadow: true, cards: true, fields: true })
+      keepFrom(block, { shadow: true })
       const pillar = object.mesh(
         geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
         material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
