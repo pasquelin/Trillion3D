@@ -2575,6 +2575,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'noise phase',
     'The image is one of the noise phases the temporal history needs to settle.',
   ),
+  'reason.fieldsBuilding': word(
+    'fields building',
+    'A mesh made at run time still has its distance field built, a chunk an image.',
+  ),
 
   'term.taaConverging': word(
     'TAA converging',
