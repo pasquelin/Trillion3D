@@ -112,13 +112,15 @@ function worldOf(t: TestContext, preset: 'auto' | 'max', made: Made = {}) {
     queue: { onSubmittedWorkDone: async () => {} },
   }
   const load = made.load ?? familyOf(asked, worker, made.arrival)
+  const disposal = new AbortController()
   const source = worldBenchmark(
     { pending: granted, gpuDevice: drawing as unknown as GPUDevice },
     life,
     store,
     load,
-  )(new AbortController().signal)
-  return { ...quality({ preset }, undefined, source), modules, asked, worker, store, source }
+  )(disposal.signal)
+  const dispose = () => disposal.abort(new Error('WORLD_DISPOSED'))
+  return { ...quality({ preset }, undefined, source), modules, asked, worker, source, dispose }
 }
 
 test('the benchmark module is on by default and has no parts', () => {
@@ -206,6 +208,17 @@ test('stopped during the processor tests: its worker terminated, no test run aft
   await stoppedRun(world, world.worker.answer)
   const { asked, worker } = world
   assert.deepEqual([asked.loads, asked.workers, worker.posted, worker.terminated], [1, 1, 1, true])
+})
+
+test('the world disposed stops its run as the module’s stop does: no worker started', async (t) => {
+  const arrival = gate()
+  const world = worldOf(t, 'max', { arrival: arrival.promise })
+  const run = world.quality.benchmark()
+  await settle()
+  world.dispose()
+  arrival.open()
+  await assert.rejects(run, /WORLD_DISPOSED/)
+  assert.deepEqual([world.asked.loads, world.asked.workers], [1, 0])
 })
 
 test('stopped during the last graphics round, which the device cannot recall: nothing kept', async (t) => {
