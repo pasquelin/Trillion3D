@@ -1,12 +1,14 @@
 // The default fraction's guard takes the rate first (`scaleGuard.ts`): the fewest whole refreshes
 // the image at half the display holds — never fewer pixels for a faster rate —, then the largest
 // image that holds it, under the fraction or past it; under half the display only to hold 30 a
-// second. On the boss's street, 27 ms at the default fraction of a 2840×2020 buffer took four
-// refreshes of 120 Hz, 30 a second, the device idle 6 ms of each image.
+// second. A cost is brought to another scale by the power the guard's steps taught it, else never
+// to a kinder one: read as the area, the boss's street — 27 ms at the default fraction of a
+// 2840×2020 buffer, 25.3 at 0.506, its side — took a step for 40 a second that held 30, the image
+// smaller and the device idle 7 to 9 ms of each image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scaleControl.ts'
-import { renderScaleBounds } from './renderScaleOption.ts'
+import { autoFloor, renderScaleBounds } from './renderScaleOption.ts'
 import { HZ120, simulate } from './scaleFit.fixture.ts'
 
 /** The boss's drawing buffer, 1420×1010 at a density of 2, and its default fraction, 0.540. */
@@ -22,67 +24,89 @@ const at = (rung: number) => MAX * (1 - rung / 64)
 const near = (ms: number | null, expected: number) => Math.abs(ms! - expected) < 1e-9
 
 /** The guard of the 2840×2020 buffer, its refresh measured on a second of light images at 120 Hz;
- *  then `frames` frames of `ms` of GPU at the default fraction, going as its area, beside `beside`
- *  ms of work outside the images, which the control is told five times: each frame's scale and
- *  refreshes, and when it began, ms after the first. */
-function street(frames: number, ms: number, beside: number) {
+ *  then `frames` frames of `ms` of GPU at the default fraction, going as the scale to the `power`,
+ *  beside 0.35 ms of work outside the images — 0.6 with a present —, which the control is told five
+ *  times: each frame's scale and refreshes, and when it began, ms after the first. */
+function street(frames: number, ms: number, power: number) {
   const control = createScaleControl(undefined),
     scene = { ms: 2 },
     clock = { now: 0, frame: 0 }
   control.fit(WIDTH, HEIGHT)
-  const device = { gpu: (s: number) => scene.ms * (s / MAX) ** 2, other: () => beside }
+  const device = { gpu: (s: number) => scene.ms * (s / MAX) ** power, other: () => 0.35 }
   simulate(control, 120, device, clock)
   scene.ms = ms
-  for (let k = 0; k < 5; k++) control.between(beside)
+  for (let k = 0; k < 5; k++) control.between(0.35)
   const run = simulate(control, frames, device, clock)
   let from = 0
   const began = run.shown.map((n) => (from += n * HZ120) - n * HZ120),
-    steps = run.scales.flatMap((s, i) => (i > 0 && s !== run.scales[i - 1] ? [i] : []))
-  return { control, ...run, began, steps }
+    steps = run.scales.flatMap((s, i) => (i > 0 && s !== run.scales[i - 1] ? [i] : [])),
+    scaled = steps.map((i) => run.scales[i])
+  return { control, ...run, began, steps, scaled }
 }
 
-test("the boss's street: 27 ms at the default fraction is 23.1 at half the display, three refreshes — one sixteenth down, 40 a second, 1.3 ms of the slot left", () => {
-  // Beside 0.35 ms of work outside the images and a present: 0.6. Three refreshes' target, 25 ms
-  // less 0.6 and the timer's grain of sway, 24.3: one sixteenth down draws 23.73; a sixty-fourth
-  // back, 24.53, past the room.
-  const run = street(400, 27, 0.35)
-  assert.equal(run.steps.length, 1, `steps at ${run.steps}`)
-  assert.equal(run.control.wanted(), at(4))
-  assert.deepEqual(new Set(run.shown.slice(0, run.steps[0])), new Set([4]), 'before: 30 a second')
-  assert.deepEqual(new Set(run.shown.slice(run.steps[0])), new Set([3]), 'after: 40 a second')
-  const budget = run.control.budgetMs!,
-    left = budget - 27 * (60 / 64) ** 2
-  assert.ok(near(budget, 3 * HZ120), `the budget three refreshes: ${budget}`)
-  assert.ok(left > 1 && left < 2, `${left} ms of the slot left`)
+test("the boss's street as his browser drew it: 27.0 ms at 0.540 going as the scale's side holds no faster rate — four refreshes, the image climbing past the fraction to fill the slot, the wait the work beside and two sways", () => {
+  // Read as the side, half the display draws 25.0 ms, 25.6 with the work beside: four refreshes.
+  // Their room, 32.53 ms, holds six sixty-fourths past the fraction read as the area (32.30),
+  // drawn 29.53: the side learnt, the next step goes to thirteen (32.48), the targets asked at 0.625
+  // then 0.75 of the display, ten sixty-fourths taken while the second are made.
+  const run = street(600, 27, 1),
+    { control } = run
+  assert.deepEqual(run.scaled, [at(-6), at(-10), at(-13)], `steps at ${run.steps}`)
+  assert.ok(run.began[run.steps[1]] - run.began[run.steps[0]] >= 4000)
+  assert.ok(run.began[run.steps[2]] - run.began[run.steps[1]] >= 4000)
+  assert.ok(Math.min(...run.scales) === MAX, 'never under the fraction')
+  assert.deepEqual(new Set(run.shown), new Set([4]), '30 a second throughout')
+  assert.equal(control.allocated(), 0.75)
+  const budget = control.budgetMs!,
+    wait = budget - 27 * (at(-13) / MAX)
+  assert.ok(near(budget, 4 * HZ120), `the budget four refreshes: ${budget}`)
+  assert.ok(wait > 0.8 && wait < 0.9, `${wait} ms of the slot left: 0.6 beside, two sways`)
+})
+
+test('the street going as the area: one climb past the fraction teaches it, then the rate — one sixteenth under the fraction, 40 a second', () => {
+  // Six sixty-fourths past the fraction draw 32.30 ms, the area: half the display draws 23.1 ms,
+  // three refreshes. Their target, 24.3 ms, one sixteenth under the fraction holds (23.73), and the
+  // trial holds it: 24.33 ms with the work beside, under 25.
+  const run = street(400, 27, 2)
+  assert.deepEqual(run.scaled, [at(-6), at(4)], `steps at ${run.steps}`)
+  assert.deepEqual(new Set(run.shown.slice(run.steps[1])), new Set([3]), 'then 40 a second')
+  assert.ok(near(run.control.budgetMs, 3 * HZ120), 'the budget three refreshes')
 })
 
 test('a faster rate never takes the image under half the display: the step down stops at it', () => {
-  // 28 ms at the default fraction: 24.0 at half the display, three refreshes. One sixteenth down
-  // draws 24.61, past the 24.3-ms target; two would draw 21.4 at 0.47 of the display — the step
-  // stops at half of it, 23.99, under the target.
-  const run = street(400, 28, 0.35)
-  assert.equal(run.control.wanted(), 0.5)
-  assert.deepEqual(new Set(run.shown.slice(run.steps[0])), new Set([3]), '40 a second')
+  // 28 ms at the default fraction going as the area, learnt four sixty-fourths past it: 24.0 at
+  // half the display, three refreshes. One sixteenth under the fraction draws 24.61, past the
+  // 24.3-ms target; two would draw 21.4 at 0.47 of the display — the step stops at half of it.
+  const run = street(400, 28, 2)
+  assert.deepEqual(run.scaled, [at(-4), 0.5], `steps at ${run.steps}`)
+  assert.deepEqual(new Set(run.shown.slice(run.steps[1])), new Set([3]), '40 a second')
 })
 
-test('the lake: 50 ms at the default fraction holds no faster rate than 30 a second at half the display; under it to hold 30, then back up by sixty-fourths', () => {
-  // 42.8 ms at half the display: six refreshes, past four, the slowest — whose target, 32.63 ms,
-  // a quarter down holds (28.1 ms at 0.41 of the display). Four seconds on, three sixty-fourths
-  // back draw 31.75, under the room.
-  const run = street(400, 50, 0.35)
-  assert.equal(run.steps.length, 2, `steps at ${run.steps}`)
-  const [down, up] = run.steps
-  assert.deepEqual([run.scales[down], run.scales[up]], [at(16), at(13)])
-  assert.ok(at(16) < 0.5 && at(13) < 0.5)
-  assert.ok(run.began[up] - run.began[down] >= 4000, 'back up four seconds on')
-  assert.deepEqual(new Set(run.shown.slice(down)), new Set([4]), '30 a second from the step')
+test('the lake: 50 ms at the default fraction holds no faster rate than 30 a second; down to the floor to hold 30, then back up by sixty-fourths', () => {
+  // The slowest aim's target, 32.63 ms, no sixteenth down holds read as the side: the floor, drawn
+  // 25.0. Four seconds on, read as the area, six sixty-fourths back draw 31.75, under the room.
+  const run = street(400, 50, 2)
+  assert.deepEqual(run.scaled, [autoFloor(MAX), at(13)], `steps at ${run.steps}`)
+  assert.ok(run.began[run.steps[1]] - run.began[run.steps[0]] >= 4000, 'back up four seconds on')
+  assert.deepEqual(new Set(run.shown.slice(run.steps[0])), new Set([4]), '30 a second from it')
+})
+
+test('a faster aim its step does not hold is refused at once, the power it showed learnt, and the slot filled at the slower one', () => {
+  // 26 ms at the default fraction going as half the side: 24.1 at half the display read as the
+  // side, three refreshes — drawn 25.0, 25.6 with the work beside: past them, refused at once.
+  // Half the side learnt, the image climbs back past the fraction to thirty-six sixty-fourths
+  // (32.5 ms), the targets asked at 0.875 of the display.
+  const run = street(600, 26, 0.5)
+  assert.deepEqual(run.scaled, [0.5, MAX, at(-36)], `steps at ${run.steps}`)
+  assert.deepEqual(new Set(run.shown), new Set([4]), 'three refreshes never held')
+  assert.ok(near(run.control.budgetMs, 4 * HZ120), 'the budget four refreshes')
 })
 
 test("a light view takes its slot's spare past the default fraction once its targets are made there, and comes down to the targets in place", () => {
-  // 12 ms at the default fraction: 10.3 at half the display, two refreshes, 60 a second. Their
-  // room, 15.87 ms, holds nine sixty-fourths past the fraction (15.61 ms): the targets asked at
-  // 0.625 of the display, the step taken once they are made.
-  const run = street(600, 12, 0.35),
+  // 12 ms at the default fraction: 11.1 at half the display read as the side, two refreshes, 60 a
+  // second. Their room, 15.87 ms, holds nine sixty-fourths past the fraction read as the area
+  // (15.61 ms): the targets asked at 0.625 of the display, the step taken once they are made.
+  const run = street(600, 12, 2),
     { control } = run
   assert.equal(control.wanted(), at(-9))
   assert.equal(control.allocated(), 0.625)
