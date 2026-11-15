@@ -4,6 +4,7 @@ pub(in crate::tests) mod cuts;
 pub(in crate::tests) mod extension_tables;
 mod fallback_meshes;
 pub(in crate::tests) mod hlod_fields;
+mod hlod_layers;
 mod incremental_hlod;
 mod layer_grids;
 pub(in crate::tests) mod mesh_pages;
