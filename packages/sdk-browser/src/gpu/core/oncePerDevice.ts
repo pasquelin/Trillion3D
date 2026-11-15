@@ -70,8 +70,10 @@ export function oncePerDeviceKey<K, T>(make: (device: GPUDevice, key: K) => T) {
       return value
     },
     {
-      /** Drops the value of a device and a key: a key that was a text is not kept for good. The next call makes it again. */
-      forget: (device: GPUDevice, key: K) => void made.get(device)?.delete(key),
+      /** Drops the value of a device and a key — with no key, every value of the device —: a key
+       *  that was a text is not kept for good. The next call makes it again. */
+      forget: (device: GPUDevice, key?: K) =>
+        void (key === undefined ? made.delete(device) : made.get(device)?.delete(key)),
     },
   )
 }

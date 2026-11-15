@@ -191,10 +191,11 @@ test("the module's stop lets go of the pipelines the session's device made of th
   const { device, rt } = bareRuntime()
   const denoiser = denoisePipelinesOf(device)
   const shade = shadePipelinesFor(device, false, false)
-  const maker = pathTracingMaker(device, 'plain')
+  const makers = [pathTracingMaker(device, 'plain'), pathTracingMaker(device, 'cloudsClosures')]
   assert.equal(passSlot.release!(rt), false, 'no view held a run')
   assert.equal(denoisePipelinesOf.known(device), undefined)
   assert.notEqual(denoisePipelinesOf(device), denoiser, "the denoiser's made again")
   assert.notEqual(shadePipelinesFor(device, false, false), shade, "the shade's made again")
-  assert.notEqual(pathTracingMaker(device, 'plain'), maker, "the trace's maker made again")
+  assert.notEqual(pathTracingMaker(device, 'plain'), makers[0], "the trace's makers made again")
+  assert.notEqual(pathTracingMaker(device, 'cloudsClosures'), makers[1])
 })

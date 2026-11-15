@@ -78,7 +78,12 @@ export function oncePerDeviceOverPrograms<K extends string, T extends object>(
       if (!byKey) byDevice.set(device, (byKey = new Map()))
       return madeForPrograms(byKey, key, programs, () => make(device, key, programs))
     },
-    { forget: (device: GPUDevice, key: K) => void byDevice.get(device)?.delete(key) },
+    {
+      /** Drops what was made for a device under `key` — with no key, all it made for the device —:
+       *  the next call makes it again. */
+      forget: (device: GPUDevice, key?: K) =>
+        void (key === undefined ? byDevice.delete(device) : byDevice.get(device)?.delete(key)),
+    },
   )
 }
 
