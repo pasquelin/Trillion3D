@@ -5,10 +5,10 @@ import assert from 'node:assert/strict'
 import { failuresOf } from './ghostFailures.ts'
 import type { GhostReading } from './ghostPage.ts'
 
-export type Played = GhostReading['cases'][number]
+type Played = GhostReading['cases'][number]
 
 /** What both laws read of a case that holds. */
-export const HELD = {
+const HELD = {
   motion: 'object',
   speed: 'slow',
   cadence: 12,
@@ -28,7 +28,7 @@ export const HELD = {
   apart: null,
 } as const
 /** No block read past its levels, of those read. */
-export const BLOCKS = { read: 60, over: 0, most: 0.4 }
+const BLOCKS = { read: 60, over: 0, most: 0.4 }
 /** An instant at which no pixel left stood over, its edges a pixel wide. */
 export const NONE_OVER = {
   reach: 1,
