@@ -21,7 +21,7 @@ import {
   releaseMeshShadow,
 } from '../../../surfaceCache/lighting/meshShadow.ts'
 import { meshShadowLayoutEntries } from '../../../surfaceCache/lighting/meshShadowWgsl.ts'
-import { createSunCascades, sunCascadesOf } from '../../vsm/frame/vsmDense.ts'
+import { createSunCascades, sunCascadesOf } from '../../vsm/frame/classicSunCascades.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import { viewCascadesAt, writeFieldReach } from '../classicView.ts'
 import { createViewCascades, shadowFadeoutOf, type Written } from '../cascadeSplits.ts'

@@ -1,15 +1,13 @@
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
-import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/fields.ts'
-import { VSM_CM_PER_UNIT } from '../constants.ts'
 import {
-  cascadeCount,
   createViewCascades,
   type SunCascadeSettings,
   type Written,
 } from '../../classic/cascadeSplits.ts'
-import { viewCascadesAt, viewCascadesOf } from '../../classic/classicView.ts'
+import { viewCascadesAt } from '../../classic/classicView.ts'
+import { createSunCascades, sunCascadesOf } from './classicSunCascades.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
@@ -43,46 +41,6 @@ import { frameRecord } from '../../../../frame/frameRecord.ts'
 const data = new ArrayBuffer(DENSE_MAX_ENTRIES * DENSE_ENTRY_WORDS * 4)
 const words = new Uint32Array(data)
 const floats = new Float32Array(data)
-/** Cascade settings to write a sun's into (`sunCascadesOf`). */
-export const createSunCascades = (): Written<SunCascadeSettings> => ({
-  cascades: 0,
-  exponent: 0,
-  transitionFraction: 0,
-  distance: 0,
-  fadeoutFraction: 0,
-  fieldDistance: 0,
-})
-
-/** A sun's cascade settings: its own near levels (`shadowOfLight`, each its default where the
- *  record names none), its distance in centimetres, the share it fades out over and its distance-field cascade's end,
- *  written into `into`. */
-export function sunCascadesOf(
-  light: SceneLight,
-  into: Written<SunCascadeSettings> = createSunCascades(),
-): SunCascadeSettings {
-  const own = shadowOfLight(light)
-  into.cascades = own.shadowCascades
-  into.exponent = own.shadowCascadeExponent
-  into.transitionFraction = own.shadowCascadeTransition
-  into.distance = own.shadowDistance * VSM_CM_PER_UNIT
-  into.fadeoutFraction = own.shadowDistanceFadeoutFraction
-  into.fieldDistance = own.distanceFieldShadows
-    ? own.distanceFieldShadowDistance * VSM_CM_PER_UNIT
-    : 0
-  return into
-}
-
-/** The cascade settings and the view `cascadeMapCount` counts with, written at each call. */
-const countedSun = createSunCascades()
-const countedView = createViewCascades()
-
-/** The maps a classic sun's entry holds past its clipmap's levels: one for each cascade its light and the view give it (`vsmClipmapCascadeMap`); none in a virtual frame or an
- *  orthographic view, which draws no cascade. Counted into held records, with nothing made. */
-export const cascadeMapCount = (light: SceneLight, shadows: ShadowValues, perspective: boolean) =>
-  shadows.shadowVirtualEnable || !perspective
-    ? 0
-    : cascadeCount(sunCascadesOf(light, countedSun), viewCascadesOf(shadows, countedView))
-
 const suns: DenseSun[] = []
 const locals: DenseLocal[] = []
 /** A sun's record of `suns`, held from frame to frame with the cascade settings and the bias it carries while its light is found. */
