@@ -1,6 +1,6 @@
 import { Group, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { guidesGate, type Guides, type TransformLife } from '../guideSet.ts'
+import { guidesGate, type Guides } from '../guideSet.ts'
 import type { ViewRect } from '../../../session/world/views.ts'
 import { createListeners, type Listeners } from '../../../../../sdk-core/src/runtime/listeners.ts'
 import { families } from '../../../session/host/families.ts'
@@ -189,7 +189,7 @@ function transformBody(held: TransformHeld) {
     dispose() {
       work?.dispose()
       disposed = true
-      gate?.controls.delete(listed)
+      if (listed) gate?.controls.delete(listed)
       gate?.kept.delete(body)
     },
     /** The part `transform` stopped: the body let go — its drag ended and its handles taken off
@@ -205,8 +205,7 @@ function transformBody(held: TransformHeld) {
   }
   // Listed weakly, held by the control alone: one the page drops with no body is let go
   // (`GuidesGate.controls`).
-  const listed = new WeakRef<TransformLife>(body)
-  gate?.controls.add(listed)
+  const listed = gate?.controls.add(body)
   return body
 }
 

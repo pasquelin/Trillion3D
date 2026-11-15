@@ -21,6 +21,7 @@ import {
   type GuideShapeHandle,
 } from './guideShape.ts'
 import { families } from '../../session/host/families.ts'
+import { createWeakList, type WeakList } from './weakList.ts'
 
 export type { GuideShapeHandle } from './guideShape.ts'
 
@@ -142,16 +143,15 @@ export type TransformLife = { start(): void; stop(): boolean }
  * set is a declaration no view draws nor picks, no frame is asked for one, their code is never
  * fetched —, and `transform` while its part `transform` runs, the body of each transform control
  * drawn on the set (`controls`) started and stopped with it. Both on in a set no world switches.
- * The controls are held weakly, each pruned at a turn once collected: a control the page dropped
- * with no body is let go, as before the module; one with a body is held by its frame hook and its
- * listeners, as ever, and once the stop let that body go, by the set itself (`kept`) until the
- * start gives it one again or it is disposed — its handles come back whether the page kept it or
- * not.
+ * The controls are held weakly (`createWeakList`): a control the page dropped with no body is let
+ * go, as before the module; one with a body is held by its frame hook and its listeners, as ever,
+ * and once the stop let that body go, by the set itself (`kept`) until the start gives it one
+ * again or it is disposed — its handles come back whether the page kept it or not.
  */
 interface GuidesGate {
   readonly drawn: boolean
   readonly transform: boolean
-  readonly controls: Set<WeakRef<TransformLife>>
+  readonly controls: WeakList<TransformLife>
   /** The controls whose body the part's stop let go, held strongly until its start. */
   readonly kept: Set<TransformLife>
   /** The module's word, written by its life alone (`createGuidesLife`): the controls stopped
@@ -313,14 +313,14 @@ function newEntry(
 function createGuideGroups() {
   const shared = groupPair()
   const byCamera = new WeakMap<object, GroupPair>()
-  const cameras = new Set<WeakRef<GroupPair>>()
+  const cameras = createWeakList<GroupPair>()
   /** The pair of `camera`, made if `make`; every view's without one. */
   const of = (camera: object | undefined, make = false) => {
     if (!camera) return shared
     let pair = byCamera.get(camera)
     if (!pair && make) {
       byCamera.set(camera, (pair = groupPair(camera)))
-      cameras.add(new WeakRef(pair))
+      cameras.add(pair)
     }
     return pair
   }
@@ -331,11 +331,9 @@ function createGuideGroups() {
      *  (`packGroup`). */
     drop() {
       for (const group of shared) group.packing = undefined
-      for (const ref of cameras) {
-        const pair = ref.deref()
-        if (!pair) cameras.delete(ref)
-        else for (const group of pair) group.packing = undefined
-      }
+      cameras.each((pair) => {
+        for (const group of pair) group.packing = undefined
+      })
     },
     /** The change the views through `camera` last saw moved: their groups' and every view's. */
     revisionFor(camera?: object) {
@@ -487,16 +485,14 @@ function createGuideGate(store: ReturnType<typeof createGuideStore>, onChange: (
   let drawn = true,
     transform = true,
     turnedAt = 0
-  const controls = new Set<WeakRef<TransformLife>>(),
+  const controls = createWeakList<TransformLife>(),
     kept = new Set<TransformLife>()
   const turnControls = (on: boolean) => {
     transform = on
-    for (const listed of controls) {
-      const control = listed.deref()
-      if (!control) controls.delete(listed)
-      else if (on) control.start()
+    controls.each((control) => {
+      if (on) control.start()
       else if (control.stop()) kept.add(control)
-    }
+    })
     if (on) kept.clear()
   }
   const gate: GuidesGate = {
