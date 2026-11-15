@@ -1,5 +1,5 @@
-import { runCpuMethod } from '../../../../sdk-core/src/runtime/benchmarkProcessor.ts'
-import type { WorkerScope } from '../host/workerScope.ts'
+import { runCpuMethod } from '../../../../sdk-core/src/modules/benchmark/benchmarkProcessor.ts'
+import type { WorkerScope } from '../../session/host/workerScope.ts'
 
 /**
  * Entry point of the hardware benchmark's worker (`hardwareBenchmark.ts`): each message names a

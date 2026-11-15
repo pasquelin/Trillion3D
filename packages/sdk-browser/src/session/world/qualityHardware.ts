@@ -3,8 +3,11 @@ import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevel
 import {
   resultLevels,
   type HardwareBenchmarkResult,
-} from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
-import type { HardwareBenchmarkOptions, QualityBenchmark } from './benchmarkSource.ts'
+} from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
+import type {
+  HardwareBenchmarkOptions,
+  QualityBenchmark,
+} from '../../modules/benchmark/benchmarkSource.ts'
 import { pageShown } from './pageLeave.ts'
 
 /** What the benchmark found on this machine (`world.quality.hardware`): the indices, each test's

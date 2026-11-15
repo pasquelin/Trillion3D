@@ -47,7 +47,7 @@ export function emitInstalledBrowserBundle({
   const workRoot = join(packageRoot, 'dist/sdk-browser/src/geometry/work')
   const integrationRoot = join(packageRoot, 'dist/sdk-browser/src/geometry/integration')
   const physicsRoot = join(packageRoot, 'dist/sdk-browser/src/physics')
-  const worldRoot = join(packageRoot, 'dist/sdk-browser/src/session/world')
+  const benchmarkRoot = join(packageRoot, 'dist/sdk-browser/src/modules/benchmark')
   const wasmRoot = join(packageRoot, 'dist/sdk-browser/src/wasm')
   const explorer = join(fixture, 'explorer.ts')
   const metafile = join(outputRoot, 'metafile.json')
@@ -64,7 +64,7 @@ export function emitInstalledBrowserBundle({
       join(workRoot, 'pageWorker.js'),
       join(integrationRoot, 'pageIntegrationWorker.js'),
       join(physicsRoot, 'physicsWorker.js'),
-      join(worldRoot, 'benchmarkWorker.js'),
+      join(benchmarkRoot, 'benchmarkWorker.js'),
       '--bundle',
       '--format=esm',
       '--platform=browser',

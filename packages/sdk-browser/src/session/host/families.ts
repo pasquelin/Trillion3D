@@ -60,7 +60,10 @@ export const families = {
   /** The measurement's build provenance table and frame report. */
   measurement: family('measurement', () => import('../../measurement/measurementCode.ts')),
   /** The hardware benchmark's run, which a page asks (`world.quality.benchmark()`). */
-  benchmark: family('hardware benchmark', () => import('../../session/world/hardwareBenchmark.ts')),
+  benchmark: family(
+    'hardware benchmark',
+    () => import('../../modules/benchmark/hardwareBenchmark.ts'),
+  ),
   /** The world pages' server, under their detached source (`../../geometry/hlod/worldRoots.ts`, `stream`). */
   worldStream: family('world stream', () => import('../../geometry/hlod/worldRootPages.ts')),
   /** The stats module's panel (its words and its drawing) and the report it shows, built from the

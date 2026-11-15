@@ -39,7 +39,7 @@ export type {
   GltfSkipped,
   GltfSkipReason,
 } from '../../sdk-browser/src/session/saved/gltf/context.ts'
-export type { HardwareBenchmarkOptions } from '../../sdk-browser/src/session/world/benchmarkSource.ts'
+export type { HardwareBenchmarkOptions } from '../../sdk-browser/src/modules/benchmark/benchmarkSource.ts'
 export { LoadedModel } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
 export type {
   ModelCollides,

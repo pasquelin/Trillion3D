@@ -1,8 +1,8 @@
 // What a run of the hardware benchmark leaves (`hardwareBenchmark.ts`): the level each quality group
 // takes from its indices, and the result as it is kept between visits. A world reads these at its
 // start, without a run, whose tests and arithmetic the benchmark family holds.
-import { QUALITY_PRESETS, type QualityLevel } from './qualityLevels.ts'
-import type { QualityGroup } from './renderSettings.ts'
+import { QUALITY_PRESETS, type QualityLevel } from '../../runtime/qualityLevels.ts'
+import type { QualityGroup } from '../../runtime/renderSettings.ts'
 
 /** What a run found, as kept between visits: the indices (the processor one `null` where no worker
  *  ran its tests, the graphics one on a device with no GPU timestamps or with a test unmeasured),

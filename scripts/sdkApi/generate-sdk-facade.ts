@@ -73,8 +73,8 @@ await writeGenerated(
 )
 
 const browserOnly = rowsOf('browser', (row) => !row.entries.includes('core'))
-// The browser facade is split like the common one, by area — the session's page words, the
-// diagnostics, the geometry's and the world's classes (the sound's nodes among them), the
+// The browser facade is split like the common one, by area — the session's page words (the
+// hardware benchmark's options among them), the diagnostics, the geometry's and the world's classes (the sound's nodes among them), the
 // families a page loads on first use (`api/`: their handles' types), the fluids' (the particles'
 // and the water's specs and modules), the physics' (bodies, joints, ragdolls), and the core's contracts (the
 // compile job's options, events and result `prepareInBrowser` takes and gives, the settings'
@@ -83,7 +83,7 @@ const browserOnly = rowsOf('browser', (row) => !row.entries.includes('core'))
 // `installed-package/browser.ts`: two star exports of one name would cancel each other, an
 // explicit one wins.
 const AREAS: readonly (readonly [string, RegExp])[] = [
-  ['session', /\/sdk-browser\/src\/session\//],
+  ['session', /\/sdk-browser\/src\/(?:session|modules\/benchmark)\//],
   ['api', /\/sdk-browser\/src\/api\//],
   ['diagnostic', /\/diagnostic\//],
   ['geometry', /\/sdk-browser\/src\/geometry\//],

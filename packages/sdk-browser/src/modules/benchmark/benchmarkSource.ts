@@ -2,9 +2,9 @@ import {
   keptRecord,
   keptResult,
   type HardwareBenchmarkResult,
-} from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
+} from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
-import { families } from '../host/families.ts'
+import { families } from '../../session/host/families.ts'
 
 /** What a run of the hardware benchmark asks: its work, a whole number from 1 to 1000 (10 by
  *  default: ten runs of each processor test, and graphics passes at ten times their base work, a

@@ -4,10 +4,10 @@
  * graphics indices. The level each quality group takes from them and the result as it is kept are
  * `benchmarkResult.ts`, which a world reads without a run; the processor tests are
  * `benchmarkProcessor.ts`; the browser runs the graphics tests
- * (`sdk-browser/src/session/world/hardwareBenchmark.ts`); everything that turns times into levels
+ * (`sdk-browser/src/modules/benchmark/hardwareBenchmark.ts`); everything that turns times into levels
  * is in the two, proved on the CPU.
  */
-import { ceilDiv } from '../../../math/src/scalar/integers.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { seriesValue } from './benchmarkSeries.ts'
 
 /** The work a run asks by default: ten runs of each processor test, and the graphics passes at ten
