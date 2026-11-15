@@ -14,8 +14,15 @@
  * The chart: a saturated emissive bar before a neutral grey wall, a grey pillar in the foreground.
  * Moving and stopping, the bar uncovers the wall; the strafing camera slides the pillar across the
  * bar, which it hides and uncovers. A green left on the wall where the bar no longer is, or the
- * bar seen through where the pillar was, is a history the pass kept: a trail. The bar casts no
- * shadow, so the shadow maps' own history does not enter it.
+ * bar seen through where the pillar was, is a history the pass kept: a trail.
+ *
+ * Kept out, so that the temporal history alone can leave a green trail: the bar casts no shadow and
+ * the pillar none (the shadow maps' cache), gives the surface cache no card and stands in no
+ * distance field, and no reflection sees it; the room's indirect light is off — its screen traces
+ * would see the bar on the screen and bounce its green, with their own history —, and so are its
+ * reflections and its short-range occlusion, two more histories. That hides no interaction this
+ * chart judges: the temporal pass resolves the image whatever lit it; the shadows, the bounce and
+ * the reflections have their charts, and the chart of them all at once holds their meeting.
  *
  * What the bar crosses an image on a 1080-row view (6 m away under 40°: 247 pixels a metre; at
  * `normal` 1.4 m a second), against its own width of 59 pixels:
@@ -29,8 +36,8 @@
  * The strafe moves the wall 7.5 m away 290 pixels a second at `normal`, the pillar 4 m away 545.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { GHOST_CONTROLS, ghostMotions, ghostPlayer } from './ghost.ts'
-import { room } from './room.ts'
+import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
+import { keepFrom, keepOut, room } from './room.ts'
 
 /** The camera's vertical field, degrees. */
 const FOV = 40
@@ -53,7 +60,7 @@ export const temporalResolve: Chart<GhostDressed> = {
   id: 'temporal-resolve',
   title: 'Temporal resolve: a bar that moves and stops',
   shows:
-    'A green bar slides and stops before a grey wall, or the camera slides past a pillar. Images per second at most only lowers the rate, which makes a trail easier to see.',
+    'A green bar slides and stops before a grey wall, or the camera slides past a pillar; images per second at most only lowers the rate, to make a trail easier to see. The bar casts no shadow and lights nothing: shadows, reflections and bounce light have their own charts.',
   right:
     'Once all stops, the wall where the bar passed is plain grey. While it moves, no green streak trails behind the bar.',
   proof: 'tests/gpu/ghost/temporal-resolve.gpu.ts',
@@ -61,36 +68,30 @@ export const temporalResolve: Chart<GhostDressed> = {
   dress(world, engine) {
     const { geometry, material, object } = engine
     room(world, engine, { wallZ: -1.5 })
+    keepOut(world, { indirect: true, reflections: true, occlusion: true })
     const bar = object.mesh(
       geometry.box(2 * BAR[0], 2 * BAR[1], 2 * BAR[2]),
       material.meshStandard({ color: '#000000', emissive: GREEN, emissiveIntensity: 1.5 }),
     )
-    bar.castShadow = false
+    keepFrom(bar, { shadow: true, cards: true, fields: true, reflections: true })
     const pillar = object.mesh(
       geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
       material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
     )
+    keepFrom(pillar, { shadow: true })
     pillar.position.set(...PILLAR_AT)
     world.scene.add(bar, pillar)
-    const place = (pose: ChartPose) => {
-      bar.position.set(...pose.mover)
-      world.camera.fov = FOV
-      world.camera.position.set(...pose.eye)
-      world.camera.lookAt(...pose.target)
-      world.camera.updateMatrixWorld(true)
-    }
-    const motions = ghostMotions(REST, BAR_FROM, STRAFE, SECONDS)
-    place(REST)
-    return {
-      motions,
+    return ghostDressed(world, bar, {
+      rest: REST,
+      from: BAR_FROM,
+      strafe: STRAFE,
+      seconds: SECONDS,
       fov: FOV,
       signature: [-0.5, 1, -0.5],
-      place,
       boxes: (pose) => [
         { centre: pose.mover, half: BAR },
         { centre: PILLAR_AT, half: PILLAR },
       ],
-      onChange: ghostPlayer(world, motions, place),
-    }
+    })
   },
 }
