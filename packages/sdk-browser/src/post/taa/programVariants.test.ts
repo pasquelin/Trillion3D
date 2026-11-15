@@ -102,6 +102,9 @@ test('the wave variant is chosen as the device, its adapter and the settings all
   assert.doesNotMatch(plain16, /for\(var px/)
 })
 
+/** The workgroup barriers a program's text holds. */
+const barriers = (text: string) => text.split('workgroupBarrier();').length - 1
+
 test('the wave program gathers the half-size image through the subgroup, the plain one through workgroup memory', () => {
   const text = (wave?: Wave) => taaResolveShader(false, 'rgba16float', { half: true, wave })
   const plain = text()
@@ -129,12 +132,16 @@ test('the wave program gathers the half-size image through the subgroup, the pla
     /vec2i\(8,4\)\+lanePixel\(lane\);/,
     'a tile of 8 across and the lanes over 8 down',
   )
-  assert.doesNotMatch(fixed, /workgroupBarrier|halfTile|subgroup_size/)
+  // Its one barrier is the kernels' span's (`loadSpan`), the gathering none.
+  assert.doesNotMatch(fixed, /halfTile|subgroup_size/)
+  assert.equal(barriers(fixed), 1)
   const pinned = text({ lanes: 16, pinned: true })
   assert.match(pinned, /enable subgroup_size_control;/)
   assert.match(pinned, /@compute @workgroup_size\(16\) @subgroup_size\(16\)/)
-  // No half-size image: no gathering at all.
-  assert.doesNotMatch(taaResolveShader(), /halfTile|halfOut|workgroupBarrier|subgroup/)
+  // No half-size image: no gathering at all, the span's barrier alone.
+  assert.doesNotMatch(taaResolveShader(), /halfTile|halfOut|subgroup/)
+  assert.equal(barriers(taaResolveShader()), 1)
+  assert.equal(barriers(plain), 5, "the span's, then the gathering's four")
 })
 
 // The shading rejection's network shuffles across a subgroup of the tile's width and keeps only each
