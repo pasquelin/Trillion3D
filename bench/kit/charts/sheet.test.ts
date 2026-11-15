@@ -48,9 +48,12 @@ test('the crop holds the wake and a margin, its rows read from the bottom and la
   const mask = new Uint8Array(20 * 10)
   mask[2 * 20 + 5] = mask[3 * 20 + 7] = 1
   const crop = cropOf(mask, 20, 10, 1)
-  assert.deepEqual(crop, { x: 4, y: 1, width: 4, height: 3 })
+  assert.deepEqual(crop, { x: 4, y: 1, width: 5, height: 4 })
   const rows = cropped(mask, 20, crop, 1)
-  assert.deepEqual([...rows], [0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0])
+  const top = [0, 0, 0, 0, 0],
+    third = [0, 0, 0, 1, 0],
+    second = [0, 1, 0, 0, 0]
+  assert.deepEqual([...rows], [...top, ...third, ...second, ...top])
 })
 
 // Mutant: the line drawn on every masked pixel (no inner test), red at the centre.
