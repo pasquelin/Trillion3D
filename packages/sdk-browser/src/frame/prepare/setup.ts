@@ -8,6 +8,7 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvents.ts'
 import { RequestStamps } from '../../geometry/selection/requests.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
+import { createGivenIds } from '../../geometry/residency/givenIds.ts'
 import { RASTER_BACKGROUND } from '../../geometry/pages/raster.ts'
 import { DEFAULT_TEXTURE_POOL_BUDGET } from '../../../../sdk-core/src/contracts/poolBudgets.ts'
 import type { TexturePools } from '../../geometry/residency/memoryBudgets.ts'
@@ -105,6 +106,9 @@ export function createWebgpuPagesSetup(context: EngineContext, diag: WebgpuDiagn
     requestUrls,
     /** Rank of each request key, which a source added later is ranked on (`growCatalogue`). */
     requests,
+    /** The ranks a compaction gave back, which the next request keys take
+     *  (`../../placement/ranks/compactKeys.ts`, `rankPageRequests`). */
+    requestsGiven: createGivenIds(),
     /** Moves each time the requests' lists are made again (`compactCatalogue`): what was made of
      *  them — an arrival's specs (`createArrivalSpecs`) — is made again. */
     requestsRevision: 0,

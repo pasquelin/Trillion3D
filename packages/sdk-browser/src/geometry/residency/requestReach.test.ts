@@ -52,7 +52,7 @@ function world(leaves: number) {
     }),
     keyOf: counted((rec: PageRec) => (read.keys++, tracking.keyOf(rec))),
     parents: counted(createUnitParents(createPageParents(roots, placement, rankOf), tracking)),
-    ...{ covers: counted((key: number) => cover[key] > 0), keyCount: () => tracking.keyCount },
+    ...{ covers: counted((key: number) => cover[key] > 0), filed: () => tracking.filed },
     ...{ followCover() {}, placement, closure: createGroupClosure(roots, placement, records) },
   })
   return { records, tracking, options, read }

@@ -83,6 +83,7 @@ export function createWebgpuResidencyQueue(options: QueueOptions) {
     },
     /** Whether `page`'s streaming page was given up for good (`refuse`, its bytes failed). */
     refused: (page: PageRec) => s.refused.has(s.o.tracking.units.of(s.o.tracking.keyOf(page))),
+    ...catalogueFollowers(s),
     quietPending: () => void s.pump?.catch(() => {}),
     /** True while a page is started and not installed, or the last update left pages to start:
      *  residency can still change. */
@@ -100,6 +101,23 @@ export function createWebgpuResidencyQueue(options: QueueOptions) {
       return s.requests.byteLength + s.priority.ranks.byteLength
     },
   })
+}
+
+/** What a compaction of the catalogue asks the streaming (`../../placement/ranks/compactKeys.ts`). */
+function catalogueFollowers(s: QueueState) {
+  return {
+    /** Whether the streaming holds key `key` of streaming page `unit`, or the page: started or
+     *  resident, loading for the cover, requested by the last update, `key` held by the requests'
+     *  closure — what a compaction gives back no number of. */
+    holds(unit: number, key: number) {
+      const { streamed } = s.o.sets
+      if (streamed.has(unit) || s.covering.has(unit) || s.requests.requested(unit)) return true
+      for (const started of s.pending) if (started.unit === unit) return true
+      return s.requests.holds(key)
+    },
+    /** Streaming page `unit` given back by the catalogue: refused no more, its number another's. */
+    forget: (unit: number) => void s.refused.delete(unit),
+  }
 }
 
 function update(s: QueueState, readbacks: ViewReadbacks) {

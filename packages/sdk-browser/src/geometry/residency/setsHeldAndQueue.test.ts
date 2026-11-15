@@ -81,7 +81,7 @@ test('a prefetch asks its pages ahead of the views’, the nearer its deadline t
   const requests = createPageRequests({
     ...{ packedPages: w.packed, keyOf: w.tracking.keyOf, units: w.tracking.units },
     ...{ parents: () => [], covers: w.sets.covers, coverHolders: w.sets.coverHolders },
-    keyCount: () => w.tracking.keyCount,
+    filed: () => w.tracking.filed,
     ...{ followCover: w.sets.followCover, ...unplaced(w.packed) },
   })
   requests.prefetch([0], 2)

@@ -7,6 +7,7 @@ import { createWebgpuPageTracking } from '../../geometry/rows/page/pageTracking.
 import { describePageSlots, forgetPageSlots } from '../../geometry/rows/page/pageSlots.ts'
 import { indexPageRequests, RequestStamps } from '../../geometry/selection/requests.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
+import { createGivenIds } from '../../geometry/residency/givenIds.ts'
 import { arenaList, countBundleReads } from '../../geometry/streaming/hostRanks.fixture.ts'
 import { rootCoverOf, rootRegionOf } from './rootCover.ts'
 import { catalogueRefusal, growCatalogue } from './catalogueGrowth.ts'
@@ -57,6 +58,7 @@ function session(held: number) {
     ...{ allPages, requests, requestUrls, tracking, census },
     ...cover,
     requestStamps: new RequestStamps(requestUrls.length),
+    requestsGiven: createGivenIds(),
     hostRanks,
     byUrl: new Map<string, PageRec[]>(),
     sourceBytes: new Map<string, Uint8Array>(),
