@@ -92,17 +92,17 @@ export type SunStore = NonNullable<ReturnType<typeof makeStore>>
 /** The group the shadow pass reads the suns' lists through, held by the state: the store's buffers and the meshes', written in
  *  place at each image (`meshShadowGroup`) — the pass's kernel copies what `identity` names to know a moved one (`Kernel.group`):
  *  the store's two buffers, the mesh scene and its generation (a count the scene keeps, which a new scene starts again). */
-export interface HeldGroup extends MeshShadow {
+export interface MeshListsGroup extends MeshShadow {
   readonly identity: unknown[]
   store: SunStore | undefined
   objects: MeshFieldScene | undefined
 }
 
 /** A group naming nothing yet, its entries read from what it names when the kernel makes it. */
-export function heldGroup(): HeldGroup {
+export function meshListsGroup(): MeshListsGroup {
   const named = (resources: Partial<Record<keyof typeof B, GPUBindingResource>>) =>
     namedEntries(B, resources)
-  const group: HeldGroup = {
+  const group: MeshListsGroup = {
     identity: [undefined, undefined, undefined, 0],
     store: undefined,
     objects: undefined,
@@ -117,9 +117,9 @@ export function heldGroup(): HeldGroup {
   return group
 }
 
-/** `group` naming nothing, as `heldGroup` made it: the store it named — given back, or refused — and the mesh scene let go, by
+/** `group` naming nothing, as `meshListsGroup` made it: the store it named — given back, or refused — and the mesh scene let go, by
  *  its slots too. */
-export function releaseListsGroup(group: HeldGroup) {
+export function releaseListsGroup(group: MeshListsGroup) {
   group.store = undefined
   group.objects = undefined
   group.identity[0] = group.identity[1] = group.identity[2] = undefined
@@ -128,7 +128,7 @@ export function releaseListsGroup(group: HeldGroup) {
 
 /** `group` naming the store's buffers and the meshes' fields of this image. */
 export function meshShadowGroup(
-  group: HeldGroup,
+  group: MeshListsGroup,
   store: SunStore,
   objects: MeshFieldScene,
 ): MeshShadow {
