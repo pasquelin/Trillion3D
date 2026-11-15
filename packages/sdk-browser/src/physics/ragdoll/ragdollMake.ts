@@ -23,6 +23,7 @@ import {
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
+import { animatesIn } from '../../modules/animation/engine.ts'
 import type { SessionState } from '../session/sessionLink.ts'
 import type { SessionParts } from '../session/sessionParts.ts'
 import { engineIdOf, type createSimulatedIds } from '../simulatedIds.ts'
@@ -228,7 +229,7 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   r._reach.remade()
   r._acts.remade()
   r._scale = scale
-  r._session = made.link = { invalidate: c.invalidate }
+  r._session = made.link = { invalidate: c.invalidate, animates: () => animatesIn(c.root) }
   r._engines = engines
   // Its bodies stand: its parts are framed by them from now on.
   r._framer = null

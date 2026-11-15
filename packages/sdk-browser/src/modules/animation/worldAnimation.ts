@@ -32,6 +32,9 @@ const worlds = { made: 0, running: 0 }
 /** The rich update's fetch a call asked while worlds existed and none ran its animation, owed to
  *  the first that starts it; none otherwise. */
 let owed: (() => void) | null = null
+/** Each world's animation by its scene: what the physics, which holds the scene alone, reads of
+ *  it (`animatesIn`). */
+const ofScene = new WeakMap<Object3D, AnimationRuns>()
 
 /** `fetch`, the rich update's family asked (`richUpdate.fetch`), through the worlds' switches: at
  *  once, unless worlds exist and none runs its animation — then owed to the first that starts it.
@@ -40,6 +43,10 @@ export const throughWorlds = (fetch: () => void) => () => {
   if (worlds.made > 0 && worlds.running === 0) owed = fetch
   else fetch()
 }
+
+/** Whether the world whose scene is `scene` advances its mixers — a ragdoll's get-up plays its clip
+ *  only there: true for a scene no world's animation holds, a page's own. */
+export const animatesIn = (scene: Object3D) => ofScene.get(scene)?.clips ?? true
 
 /** Whether a frame of the world `runs` lets waits for the mixers' rich update (`frameFamilies.ts`):
  *  a mixer asked it, and the world's animation runs — a world that says nothing waits, as ever. */
@@ -67,13 +74,15 @@ export function advanceAnimation(
  * A world's animation, which its animation module runs (`run`, at its start and as its part
  * changes) and stops (`stop`), a frame asked through `ask` where a start finds what it stopped
  * still playing; `dispose` when the world goes. Its start fetches nothing and allocates nothing
- * but where a fetch was owed.
+ * but where a fetch was owed. Held by the world's `scene`, if given, for the physics to read
+ * (`animatesIn`).
  */
-export function createWorldAnimation(ask: () => void) {
+export function createWorldAnimation(ask: () => void, scene?: Object3D) {
   const runs = { clips: false, sequences: false }
   let started = false,
     alive = true
   worlds.made++
+  if (scene) ofScene.set(scene, runs)
   const stop = () => {
     if (!runs.clips) return
     worlds.running--
@@ -109,6 +118,7 @@ export function createWorldAnimation(ask: () => void) {
       stop()
       alive = false
       worlds.made--
+      if (scene) ofScene.delete(scene)
     },
   }
 }
