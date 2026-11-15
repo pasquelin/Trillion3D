@@ -24,7 +24,7 @@ import {
   SCENE_CULL_MODE,
   SCENE_CULL_WGSL,
 } from './sceneCullWgsl.ts'
-import { SCENE_CULL_WORDS } from './sceneTraceWgsl.ts'
+import { SCENE_CULL_LEFT_OUT, SCENE_CULL_WORDS } from './sceneTraceWgsl.ts'
 
 /** What a culling is asked: the mode, the radius in metres, the angle in degrees, the switches, the view's direction, the
  *  scale of the instances' draw distances and whether they are tested. */
@@ -60,6 +60,8 @@ export interface Placed {
   instance?: boolean
   /** Bits of the mark beside the draw distance's (`NO_RAY_TRACING_ROOT`). */
   mark?: number
+  /** The world the previous image drew it at: `m`, by default — it did not move. */
+  before?: number[]
 }
 
 /**
@@ -154,19 +156,20 @@ const scopeOf = (p: Placed, c: Culling, parked = false) => {
               ? f32Bits(p.far ?? 0)
               : 0,
     worldsWorldAtEye: () => new Mat(p.m),
+    previousWorldAtEye: () => new Mat(p.before ?? p.m),
     nodesLow: () => p.low,
     nodesHigh: () => p.high,
   }
 }
 
-/** The program run in JavaScript for the placement `p` as placement 0 of the cut, under the culling `c`. */
+/** The program run in JavaScript for the placement `p` as placement 0 of the cut, under the culling `c`: whether it left it out. */
 export function shipped(p: Placed, c: Culling) {
   const kernel = shaderRun<{ scCulled(w: number): { word: number } }>(
     SCENE_CULL_WGSL,
     ['scCulled'],
     scopeOf(p, c),
   )
-  return kernel.scCulled(0).word !== 0
+  return (kernel.scCulled(0).word & SCENE_CULL_LEFT_OUT) !== 0
 }
 
 /** The words the kernel writes of the placement `p`: its word, then its box's corners as the floats they are. */
