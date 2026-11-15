@@ -25,10 +25,11 @@ export interface HardwareBenchmarkOptions {
 }
 
 /** Where the world's quality finds the benchmark: the result kept for the world's adapter, and a
- *  run, which keeps what it finds. */
+ *  run, which keeps what it finds — or, asked with `found` (the run `'auto'` makes), takes what the
+ *  measure of the adapter it waited for just found on another device, measuring nothing. */
 export type QualityBenchmark = {
   saved(): Promise<HardwareBenchmarkResult | null>
-  run(options?: HardwareBenchmarkOptions): Promise<HardwareBenchmarkResult>
+  run(options?: HardwareBenchmarkOptions, found?: boolean): Promise<HardwareBenchmarkResult>
 }
 
 /** What a result is kept in: the origin's local storage where the page grants it. */
@@ -85,15 +86,18 @@ type Measure = SharedRead<HardwareBenchmarkResult> & { stop: AbortController }
 const measuring = new Map<GPUDevice | undefined, Measure>()
 
 /** The end of the last measure started for each adapter, stopped or not, whichever device it ran
- *  on: the next one starts after it (`measureOn`). */
-const ends = new Map<string, Promise<void>>()
+ *  on, with what it found (`undefined` where it found nothing): the next one starts after it
+ *  (`measureOn`). */
+const ends = new Map<string, Promise<HardwareBenchmarkResult | undefined>>()
 
 /** What a measure runs on: the device the world draws with (`undefined` while none is granted),
- *  the store its result is kept in and its code. */
+ *  the store its result is kept in, its code, and whether what the measure before it found
+ *  answers it (`found`). */
 type MeasureNeeds = {
   drawing: GPUDevice | undefined
   store: () => ResultStore | null
   load: typeof loadRun
+  found: boolean
 }
 
 /**
@@ -103,16 +107,19 @@ type MeasureNeeds = {
  * (`createPageStore`). A store that refuses keeps nothing.
  */
 async function measureOn(
-  { drawing, store, load }: MeasureNeeds,
+  { drawing, store, load, found }: MeasureNeeds,
   options: HardwareBenchmarkOptions | undefined,
   stopped: AbortSignal,
-  before: Promise<void> | undefined,
+  before: Promise<HardwareBenchmarkResult | undefined> | undefined,
 ) {
   // One measure at a time on an adapter, a stopped one included until it ends: its graphics round
   // under way cannot be recalled, and its submits after the flush would be timed with this one's.
-  await before
+  const previous = await before
   // Stopped meanwhile, it leaves the device's queue as it stands.
   stopped.throwIfAborted()
+  // What the measure before it just found on the adapter answers a run that takes it: one measure
+  // for the worlds of a page, whatever device each draws on.
+  if (found && previous) return previous
   await drawing?.queue.onSubmittedWorkDone()
   // A measure stopped meanwhile fetches no code, and starts no worker once its code has come.
   stopped.throwIfAborted()
@@ -148,7 +155,10 @@ function measureOf(
   const own: Measure = { promise, askers: 0, stop }
   const forget = () => void (measuring.get(drawing) === own && measuring.delete(drawing))
   stop.signal.addEventListener('abort', forget, { once: true })
-  const end = promise.then(forget, forget)
+  const end = promise.then(
+    (result) => (forget(), result),
+    () => void forget(),
+  )
   void end.then(() => void (ends.get(key) === end && ends.delete(key)))
   ends.set(key, end)
   measuring.set(drawing, own)
@@ -217,7 +227,7 @@ function pageBenchmark(
         return null
       }
     },
-    async run(options) {
+    async run(options, found) {
       // A world disposed refuses with its own end, whatever its module then reads.
       signal.throwIfAborted()
       // Refused while the module is off, before the device is waited for; this world's wait
@@ -226,9 +236,11 @@ function pageBenchmark(
       const drawing = await waited(device(), stopped)
       // One measure at a time for an adapter, whichever world asks: a second world on the same
       // device waits on the first one's, the last to leave it stopping it; one on another device
-      // measures on its own after it.
+      // measures on its own after it — or takes what that one found, where its run takes it and
+      // the adapter is stated: a result is never another unknown adapter's.
       const key = (drawing && gpuCapsOf(drawing).adapter) || ''
-      const measure = measureOf(key, { drawing, store, load }, options)
+      const needs = { drawing, store, load, found: !!found && key !== '' }
+      const measure = measureOf(key, needs, options)
       return waitShared(measure, stopped, () => measure.stop.abort(ABANDONED))
     },
   }
