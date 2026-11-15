@@ -30,6 +30,11 @@ walk.stop().seek(0.5)
 world.invalidate()
 ```
 
+A world's step advances its mixers while its `animation` module runs, on by default
+([Modules](modules.md)): `world.modules.set('animation', false)` holds every mixer under its scene
+in its pose — its calls still taken —, and switched back on each goes on from where it stood. The
+animation banks' clocks are the deformation's: they advance whatever the module says.
+
 `model.skeleton` is the file's reference skeleton, one per manifest whatever the placements:
 `bones` lists each node the model holds by rank (`index`, the node list's), with the `name`
 `getObjectByName` finds it by, its `parent` rank (-1 at the top) and its rest `position`,
