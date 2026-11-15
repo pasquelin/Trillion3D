@@ -136,7 +136,7 @@ function referenceOf(node: ts.Node): readonly [ReferenceForm, ts.Node | undefine
     node.expression.text === 'URL' &&
     isImportMeta(node.arguments?.[1], 'url')
   )
-    return ['new URL()', node.arguments[0]]
+    return ['new URL()', node.arguments?.[0]]
   return undefined
 }
 
