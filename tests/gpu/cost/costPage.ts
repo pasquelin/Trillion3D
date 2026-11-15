@@ -86,7 +86,10 @@ async function readFrames(world: CubeWorld, watch: WorkWatch) {
   for (let k = 0; k < READ; k++) {
     watch.begin()
     await frameOf(world)
-    for (const work of await watch.end(sessionOf(world).gpuDevice)) {
+    const device = sessionOf(world).gpuDevice
+    // A session with no device draws nothing: there is no work of it to read.
+    if (!device) throw new Error('COST_WORLD_HAS_NO_DEVICE')
+    for (const work of await watch.end(device)) {
       const key = `${work.pass}\u0000${work.program}\u0000${work.kind}`
       const kept = most.get(key)
       if (!kept || work.size > kept.size || (work.size === kept.size && work.calls > kept.calls))
