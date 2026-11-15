@@ -23,6 +23,9 @@ class HeldContext {
   async resume() {
     if (this.unlocks) this.state = 'running'
   }
+  async close() {
+    this.state = 'closed'
+  }
 }
 page.AudioContext = HeldContext
 
@@ -41,4 +44,15 @@ test('the context wakes at the first gesture that runs it, the listeners kept un
   await Promise.resolve()
   assert.equal(context.state, 'running')
   assert.deepEqual(listened(), [], 'no longer listening once it runs')
+})
+
+test('the context the last hold closes is no longer listened for; the next is a new one', async () => {
+  const { heldPageContext, pageAudioContext } = await import('./audioCode.ts')
+  heldPageContext().letGo(true) // whatever the page held before: closed, none held
+  const hold = heldPageContext()
+  const held = hold.context as unknown as HeldContext
+  assert.equal(listened().length, 4, 'a new context, held until a gesture')
+  hold.letGo(true)
+  assert.deepEqual([held.state, listened()], ['closed', []])
+  assert.notEqual(pageAudioContext(), held)
 })
