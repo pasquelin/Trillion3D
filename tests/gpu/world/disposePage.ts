@@ -126,7 +126,8 @@ const SNAPSHOTS = process.env.TRILLION3D_DISPOSE_SNAPSHOTS ?? null
 /** What a dispose leaves of a world: the resources the device still holds by label, the bytes the
  *  engine's ledger still counts, and, once the collector ran, the runtimes something still reaches,
  *  the destroyed resources it reaches, by label, the heap's bytes in use — its objects,
- *  compiled code left out, and in all (`heapBytes`) — and the process's resident ones. */
+ *  compiled code left out, and in all —, the bytes behind its array buffers and what the program
+ *  keeps, both (`heapBytes`), and the process's resident ones. */
 export type Round = {
   kind: string
   labels: Record<string, number>
@@ -135,6 +136,8 @@ export type Round = {
   reached: Record<string, number>
   objects: number
   heap: number
+  buffers: number
+  kept: number
   rss: number
 }
 /** The rounds, the spread of the heap read back to back at the end of `SETTLED_CYCLE`, and the
@@ -155,7 +158,7 @@ export type Disposals = {
 async function cycleEnd(cycle: number, result: Partial<Disposals>) {
   result.gpu!.push(gpuMemoryInUse())
   if (cycle !== SETTLED_CYCLE && cycle !== CYCLES) return
-  const noise = await heapNoise(result.rounds!.at(-1)!.objects)
+  const noise = await heapNoise(result.rounds!.at(-1)!.kept)
   if (cycle === SETTLED_CYCLE) result.noise = noise
   writeSnapshot(SNAPSHOTS, `dispose-cycle-${cycle}`, 'dispose')
 }

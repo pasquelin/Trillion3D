@@ -21,6 +21,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { collectedHeapBytes, heapNoise, writeSnapshot } from '../../kit/device/objectHeap.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
@@ -33,10 +34,11 @@ import { compiledFrame } from '../../kit/device/frame.ts'
 /** The frames before the play's first reading: two turns of the camera's loop, every pose seen,
  *  every cache and pool grown to what the loop asks, every program compiled. */
 const WARM_FRAMES = 600
-/** The frames of the play, six turns of the loop, read in `PLAY_CYCLES` cycles of two turns: a
- *  growth by the turn told from a growth once. */
+/** The frames of the play, six turns of the loop, read in `PLAY_CYCLES` cycles of a turn each:
+ *  two reads in each third the growth by the cycle compares (`grownByCycle`), so a growth once in
+ *  a late cycle — a cache filled late, a table's room doubled — is told from a growth by the turn. */
 const PLAY_FRAMES = 1800
-const PLAY_CYCLES = 3
+const PLAY_CYCLES = 6
 /** The frames a turn of the camera's loop takes: the play's first and last turns draw the same
  *  poses, their frame times compared. */
 const LOOP_FRAMES = 300
@@ -56,9 +58,16 @@ const HIDES = 10
 const SHOWN_FRAMES = 60
 /** Past the page's hidden delay, the time the session's release takes to land. */
 const RELEASE_GRACE_MS = 1000
-/** Past every idle hold of the engine (`holdIdle`, a second): what a burst of frames kept for
- *  itself is let go before a reading, at its start as at its end. */
+/** Past the idle holds of what the page's frames keep (`holdIdle`, a second): what a burst of
+ *  frames kept for itself is let go before a reading, at its start as at its end. The page workers'
+ *  hold (ten seconds) is not one of them: the proof runs where no worker is made. */
 const REST_MS = 2000
+/** The boxes of the cell the edits phase merges and edits, one geometry, one material
+ *  (`furnish`); the frames each of its edits draws, past the quiet window a cell merges after
+ *  (`QUIET_MS`) and its merge landed; its cycles read, after one that warms them. */
+const MEMBERS = 6
+const EDIT_FRAMES = 60
+const EDITS = 6
 /** The mutant the proof runs with, none by default (`mutate`). */
 const MUTANT = process.env.TRILLION3D_SOAK_MUTANT ?? null
 /** The folder each phase writes a heap snapshot into after its start's and its end's readings,
@@ -86,6 +95,8 @@ export type Reading = {
   reached: Record<string, number>
   objects: number
   heap: number
+  buffers: number
+  kept: number
   backlog: ReturnType<typeof retireBacklog>
 }
 /** A phase read at its start and its end, with the heap its growth is read from (`base`: read
@@ -116,7 +127,8 @@ export type Soak = {
 const kept: unknown[] = []
 
 /** The mutant `MUTANT` at frame `at` of the play: `buffer` makes a buffer the session's ledger
- *  counts and never destroys it, `closure` keeps a closure, `slow` spends 2 µs more than the frame
+ *  counts and never destroys it, `closure` keeps a closure, `bytes` keeps 256 bytes behind a typed
+ *  array, which the heap's objects read as its header alone, `slow` spends 2 µs more than the frame
  *  before; `encoder` holds an encoder open from the play's start (`play`), which every resource
  *  retired after it waits on. */
 function mutate({ runtime }: Soaked, at: number) {
@@ -129,6 +141,7 @@ function mutate({ runtime }: Soaked, at: number) {
       }),
     )
   else if (MUTANT === 'closure') kept.push(() => at)
+  else if (MUTANT === 'bytes') kept.push(new Uint8Array(256))
   else if (MUTANT === 'slow') {
     const until = performance.now() + 0.002 * at
     while (performance.now() < until);
@@ -186,7 +199,7 @@ type Cycles = { cycles: number; cycle: () => Promise<void>; snapshots?: boolean 
 async function phase(name: string, soaked: Soaked, run: Cycles): Promise<Phase> {
   const start = await reading(soaked)
   const base = await collectedHeapBytes()
-  const noise = await heapNoise(base.objects)
+  const noise = await heapNoise(base.kept)
   if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-start`, 'soak')
   const cycles: Cycle[] = []
   for (let at = 0; at < run.cycles; at++) {
@@ -238,7 +251,8 @@ async function play(soaked: Soaked, times: Float64Array, from: number) {
   for (let at = from; at < to; at++) times[at] = await frameAt(soaked, at, true)
 }
 
-/** The world, its scene and its sun. */
+/** The world, its scene and its sun, and the boxes of a cell behind them: one geometry, one material
+ *  side by side, merged in one cell once quiet; they are returned. */
 function furnish(world: World) {
   const paint = (color: string) => material.meshStandard({ color })
   const floor = object.mesh(geometry.plane(12, 12), paint('#808080'))
@@ -253,10 +267,47 @@ function furnish(world: World) {
   mirror.position.set(1.2, 0.5, 0)
   const sun = light.directional({ intensity: 3, position: [3, 8, 5], castShadow: true })
   world.scene.add(sun, light.hemisphere({ intensity: 0.6 }), floor, box, glass, mirror)
+  const shape = geometry.box(0.3, 0.3, 0.3),
+    grey = paint('#8a8f99')
+  return Array.from({ length: MEMBERS }, (_, k) => {
+    const member = object.mesh(shape, grey)
+    member.position.set(-1.25 + 0.5 * k, 0.15, -2)
+    world.scene.add(member)
+    return member
+  })
 }
 
-/** The three phases on `soaked`, read into `result`. */
-async function soak(soaked: Soaked, result: Partial<Soak>) {
+/** One cycle of edits, each drawn for `EDIT_FRAMES` from the loop's first pose: a box of the cell
+ *  moved a hair and back, the cell merged again each time; another hidden and shown, volatile in
+ *  its cell from then on, drawn beside its merged mesh; and a mesh of a geometry and a material of
+ *  its own added and removed, its pages joined to the catalogue then let go. */
+async function editCycle(soaked: Soaked, members: Mesh[]) {
+  const settle = async () => {
+    for (let at = 0; at < EDIT_FRAMES; at++) await frameAt(soaked, 0)
+  }
+  const moved = members[MEMBERS - 1],
+    x = moved.position.x
+  moved.position.x = x - 0.01
+  await settle()
+  moved.position.x = x
+  await settle()
+  members[0].visible = false
+  await settle()
+  members[0].visible = true
+  await settle()
+  const added = object.mesh(
+    geometry.sphere(0.2, 16, 8),
+    material.meshStandard({ color: '#40a0c0' }),
+  )
+  added.position.set(0, 0.2, -1.2)
+  soaked.world.scene.add(added)
+  await settle()
+  soaked.world.scene.remove(added)
+  await settle()
+}
+
+/** The four phases on `soaked`, read into `result`; `members`, the boxes of the cell it edits. */
+async function soak(soaked: Soaked, members: Mesh[], result: Partial<Soak>) {
   const phases: Phase[] = (result.phases = [])
   const times = new Float64Array(PLAY_FRAMES)
   for (let at = 0; at < WARM_FRAMES; at++) await frameAt(soaked, at)
@@ -265,6 +316,9 @@ async function soak(soaked: Soaked, result: Partial<Soak>) {
   phases.push(await phase('play', soaked, { cycles: PLAY_CYCLES, cycle, snapshots: true }))
   const p95 = (from: number) => quantileOf(times.subarray(from, from + LOOP_FRAMES), 0.95) ?? NaN
   result.p95 = { first: p95(0), last: p95(PLAY_FRAMES - LOOP_FRAMES) }
+  await editCycle(soaked, members)
+  const edits = { cycles: EDITS, cycle: () => editCycle(soaked, members), snapshots: true }
+  phases.push(await phase('edits', soaked, edits))
   const widths: number[] = (result.widths = [])
   await resizeAndBack(soaked, widths)
   const resized = { cycles: RESIZES, cycle: () => resizeAndBack(soaked, widths), snapshots: true }
@@ -296,9 +350,9 @@ export const run = () =>
     try {
       await world.ready
       time = await world.diagnostic.time.open()
-      furnish(world)
+      const members = furnish(world)
       await world.awaitPages()
-      await soak({ world, canvas, device, counter, runtime }, result)
+      await soak({ world, canvas, device, counter, runtime }, members, result)
     } finally {
       time?.close()
       world.dispose()

@@ -1,11 +1,13 @@
-// The heap a leak grows, apart from the code the JIT compiles: the leak proofs read the bytes the
+// The memory a leak grows, apart from the code the JIT compiles: the leak proofs read the bytes the
 // heap's spaces use, the spaces of compiled code and of its trusted records (bytecode, code
 // metadata) left out — a function compiled or tiered up a cycle later grows the heap with no
-// object kept —, and print the whole heap beside it; its noise, the bound a run may grow it by, and
-// its snapshots where a folder takes them.
+// object kept —, and the bytes behind the array buffers, which live outside the heap (a page's
+// `Uint8Array` reads some hundred bytes there): what the program keeps is both (`kept`). The whole
+// heap is printed beside it; its noise, the bound a run may grow it by, its growth by the cycle, the
+// JIT held still while it is read, and its snapshots where a folder takes them.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { getHeapSpaceStatistics, writeHeapSnapshot } from 'node:v8'
+import { getHeapSpaceStatistics, setFlagsFromString, writeHeapSnapshot } from 'node:v8'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -19,7 +21,27 @@ const CODE_SPACES = new Set([
   'shared_trusted_large_object_space',
 ])
 
-/** The bytes the heap uses, compiled code left out (`objects`), and in all (`heap`). */
+/** The JIT held still, set before the proof's page loads: a function's feedback made at its first
+ *  call — not once it ran long enough, which a function run once a cycle reaches a cycle or ten
+ *  later, each growing the heap by its feedback —, no tier compiling code mid-run — the baseline
+ *  one neither, which compiles a function run a few times a session once enough sessions ran it,
+ *  17,000 code records more over ten hides of the soak, some in the heap it reads —, no bytecode
+ *  flushed and compiled again. The heap a proof reads is then what the program keeps; the code runs
+ *  in the interpreter. */
+const STILL_JIT = [
+  '--no-lazy-feedback-allocation',
+  '--no-sparkplug',
+  '--no-turbofan',
+  '--no-maglev',
+  '--no-flush-bytecode',
+]
+export function holdJitStill() {
+  for (const flag of STILL_JIT) setFlagsFromString(flag)
+}
+
+/** The bytes the heap uses, compiled code left out (`objects`), and in all (`heap`); the bytes
+ *  behind the array buffers (`buffers`); what the program keeps, the objects and the buffers
+ *  (`kept`). */
 export function heapBytes() {
   let heap = 0,
     objects = 0
@@ -27,7 +49,8 @@ export function heapBytes() {
     heap += used
     if (!CODE_SPACES.has(name)) objects += used
   }
-  return { heap, objects }
+  const buffers = process.memoryUsage().arrayBuffers
+  return { heap, objects, buffers, kept: objects + buffers }
 }
 
 /** `heapBytes` once the collector ran, four turns of the event loop apart. */
@@ -39,15 +62,28 @@ export async function collectedHeapBytes() {
 /** The collected heap's reads back to back, the first included: their spread is its noise. */
 const NOISE_READS = 5
 
-/** The noise of the heap's objects: the spread of `NOISE_READS` reads back to back, collected, the
- *  first `first` — what the collector moves with no object kept. */
+/** The noise of what the program keeps: the spread of `NOISE_READS` reads back to back, collected,
+ *  the first `first` — what the collector moves with no object kept. */
 export async function heapNoise(first: number) {
   const heaps = [first]
-  while (heaps.length < NOISE_READS) heaps.push((await collectedHeapBytes()).objects)
+  while (heaps.length < NOISE_READS) heaps.push((await collectedHeapBytes()).kept)
   return maxOf(heaps) - minOf(heaps)
 }
 
-/** How many times its noise the heap's objects may grow by: a move of that size is the
+/** How much what the program keeps grew by the cycle over `reads`, one after each cycle: the least
+ *  read after its last third of cycles over the least after its first third. A leak grows it cycle
+ *  after cycle; what grows once to a steady size, or comes and goes within a few cycles — a table's
+ *  room following the most resources held at once, a ring's turn —, is left out by the least. */
+export function grownByCycle(reads: readonly { kept: number }[]) {
+  const third = Math.max(1, Math.floor(reads.length / 3))
+  let first = Infinity,
+    last = Infinity
+  for (let at = 0; at < third; at++) first = Math.min(first, reads[at].kept)
+  for (let at = reads.length - third; at < reads.length; at++) last = Math.min(last, reads[at].kept)
+  return last - first
+}
+
+/** How many times its noise what the program keeps may grow by: a move of that size is the
  *  collector's, not the code's. */
 const NOISE_TIMES = 4
 

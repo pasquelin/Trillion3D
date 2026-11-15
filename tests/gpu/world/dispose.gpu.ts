@@ -4,8 +4,9 @@
 // left, and the second time a kind of world is opened the device holds exactly what it held after
 // the first. A dispose that kept a texture shows here, and so does a world something of the engine
 // still reaches once the collector ran — its runtime, or a resource it destroyed. The heap the
-// collector leaves after the second cycle stays there over the six after, within its own noise; the
-// process's resident bytes and the GPU's memory in use are printed beside it, cycle by cycle.
+// collector leaves — its objects and the bytes behind its array buffers — grows by no cycle from the
+// second on past its own noise, the JIT held still (`holdJitStill`); the process's resident bytes
+// and the GPU's memory in use are printed beside it, cycle by cycle.
 //
 //   node bench/dawn/proofs.ts tests/gpu/world/dispose.gpu.ts
 //   TRILLION3D_DISPOSE_SNAPSHOTS=<folder> node bench/dawn/proofs.ts tests/gpu/world/dispose.gpu.ts
@@ -18,11 +19,14 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import { CYCLES, SETTLED_CYCLE, type Disposals } from './disposePage.ts'
-import { heapBound } from '../../kit/device/objectHeap.ts'
+import { grownByCycle, heapBound, holdJitStill } from '../../kit/device/objectHeap.ts'
 
-/** The heap's objects the cycles after `SETTLED_CYCLE` may leave over it, compiled code left out
- *  (`heapBytes`: the JIT tiering a function up grows the heap with no object kept): four times the
- *  spread of the objects read back to back, collected, at its end (`heapBound`) — a move of that
+// The JIT held still before the page loads: what the cycles read is what the program keeps.
+holdJitStill()
+
+/** What the program keeps the cycles from `SETTLED_CYCLE` on may grow by the cycle, compiled code
+ *  left out (`heapBytes`: the JIT tiering a function up grows the heap with no object kept): four
+ *  times the spread of what it keeps read back to back, collected, at its end (`heapBound`) — a move of that
  *  size is the collector's, not the code's —, and no less than 128 KB for reads that did not move:
  *  under the 170 KB a disposed world something kept holds, so one world kept over the cycles after
  *  is caught. */
@@ -43,8 +47,9 @@ test('worlds disposed in a row leave the device as the first left it', async () 
   console.log(
     JSON.stringify({
       bytes: rounds.map((round) => round.bytes),
-      ...{ noise: result.noise, bound, objects: ends.map((round) => round.objects) },
-      grown: ends.map((round) => round.objects - settled.objects),
+      ...{ noise: result.noise, bound, kept: ends.map((round) => round.kept) },
+      grown: ends.map((round) => round.kept - settled.kept),
+      buffers: ends.map((round) => round.buffers),
       heap: ends.map((round) => round.heap),
       grownHeap: ends.map((round) => round.heap - settled.heap),
       rss: ends.map((round) => round.rss),
@@ -58,12 +63,13 @@ test('worlds disposed in a row leave the device as the first left it', async () 
   }
   for (let i = kinds.length; i < rounds.length; i++)
     assert.equal(rounds[i].bytes, rounds[i - kinds.length].bytes, `world ${i}: ledger bytes`)
-  // The heap after the collector, from the second cycle on: the first compiles the code the worlds
-  // run; the proof keeps no log that grows (`disposePage.ts`), so what grows after is held by the
-  // engine, cycle after cycle.
-  const grown = ends.at(-1)!.objects - settled.objects
+  // What the program keeps after the collector, from the second cycle on: the first compiles the
+  // code the worlds run; the proof keeps no log that grows (`disposePage.ts`), so what grows by the
+  // cycle after is held by the engine (`grownByCycle`: the least of the last third of cycle ends
+  // over the least of the first).
+  const grown = grownByCycle(ends.slice(SETTLED_CYCLE - 1))
   assert.ok(
     grown <= bound,
-    `the heap's objects grew ${grown} bytes after the second cycle, past ${bound}: ${ends.map((round) => round.objects)}`,
+    `what the program keeps grew ${grown} bytes by the cycle from the second on, past ${bound}: ${ends.map((round) => round.kept)}`,
   )
 })
