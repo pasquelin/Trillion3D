@@ -29,7 +29,8 @@ import {
   HAIR_DEEP_SHADOW_PARAM_WORDS,
 } from './deepShadowWgsl.ts'
 import { HAIR_VIEW_WORDS } from './ribbonWgsl.ts'
-import { boundGroups, type DrawnInstance } from './ribbonBinds.ts'
+import { boundGroups } from '../gpu/bind/boundGroups.ts'
+import type { DrawnInstance } from './ribbonBinds.ts'
 import type { MacroGroup } from './macroGroups.ts'
 import type { HairInstance } from './scene.ts'
 import { wordViews } from '../gpu/core/wordViews.ts'

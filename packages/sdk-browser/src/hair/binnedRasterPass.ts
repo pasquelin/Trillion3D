@@ -10,7 +10,8 @@ import {
 } from '../gpu/core/heldTextures.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 import { dispatchRows } from '../gpu/dispatch/grid.ts'
-import { boundGroups, type DrawnInstance } from './ribbonBinds.ts'
+import { boundGroups } from '../gpu/bind/boundGroups.ts'
+import type { DrawnInstance } from './ribbonBinds.ts'
 import {
   HAIR_TILE_GRID_BINDING,
   HAIR_TILE_LIST_BINDING,

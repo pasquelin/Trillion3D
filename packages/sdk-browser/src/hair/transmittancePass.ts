@@ -8,7 +8,8 @@ import { sequentialEntries } from '../gpu/core/computeBindings.ts'
 import { coverageMapBinds } from './coverageMapPass.ts'
 import { hairMsaaPass, msaaBinds } from './msaaPass.ts'
 import { HAIR_MSAA_SAMPLES, HAIR_MSAA_VIS_FORMAT } from './msaaWgsl.ts'
-import { boundGroups, type DrawnInstance } from './ribbonBinds.ts'
+import { boundGroups } from '../gpu/bind/boundGroups.ts'
+import type { DrawnInstance } from './ribbonBinds.ts'
 import {
   CLEAR_TARGETS_WGSL,
   RESOLVE_WGSL,

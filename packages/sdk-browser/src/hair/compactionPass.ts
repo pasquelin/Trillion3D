@@ -4,7 +4,7 @@ import { preparedPipelines } from '../gpu/core/preparedPipelines.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
 import { compactWgsl, NODE_ARGS_WGSL } from './compactionWgsl.ts'
 import type { HairBandBuffers } from './rasterPass.ts'
-import { boundGroups } from './ribbonBinds.ts'
+import { boundGroups } from '../gpu/bind/boundGroups.ts'
 import type { HairTiles } from './tilesPass.ts'
 import {
   HAIR_ALL_TILES_DISPATCH,

@@ -16,7 +16,8 @@ import {
   msaaResolveWgsl,
 } from './msaaWgsl.ts'
 import { clearSamplesPipeline, type HairBandBuffers } from './rasterPass.ts'
-import { boundGroups, type DrawnInstance } from './ribbonBinds.ts'
+import { boundGroups } from '../gpu/bind/boundGroups.ts'
+import type { DrawnInstance } from './ribbonBinds.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
 import {
