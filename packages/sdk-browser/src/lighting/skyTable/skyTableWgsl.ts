@@ -14,7 +14,7 @@ export const skyTableSize = (cubeSide: number, maxTexture: number) =>
 export const skyTableMips = (size: number) => Math.log2(size) + 1
 
 /**
- * WHAT THE PATH TRACER READS OF THE SKY (`ptSkyEval`, `ptSkySample`, `ptSkyEstimate`), over the tables `ptSkyTexture` (the sky light's radiance along the
+ * WHAT A TRACED RAY READS OF THE SKY — the path tracer's, the sky light traced's — (`ptSkyEval`, `ptSkySample`, `ptSkyEstimate`), over the tables `ptSkyTexture` (the sky light's radiance along the
  * direction of each cell of an equal-area map of the sphere, times the sky light's colour) and `ptSkyPdf` (a density for each cell, the greatest channel of its
  * radiance, with a mip chain of the means of four cells down to the one texel that holds the table's mean), declared by the program that lists this block.
  * A table of a black sky has the mean 0 and is never sampled.
