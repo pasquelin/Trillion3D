@@ -39,6 +39,9 @@ test('a root given up for good is no root its cell waits for: its actor and its 
 
 test('an HLOD 0 cell whose placement root was given up for good turns visible: it loads what it can', () => {
   // Placement 0's one page never comes; every other page is resident.
-  const { follower } = followedScene((page) => +(page !== 0), (page) => +(page === 0))
+  const { follower } = followedScene(
+    (page) => +(page !== 0),
+    (page) => +(page === 0),
+  )
   assert.equal(follower.visible(0, 0), true, 'its given-up root holds the cell back no longer')
 })
