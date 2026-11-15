@@ -60,15 +60,31 @@ export function createGpuPageCache(
   const context = pageContext(device, source, options)
   const pinning = createGpuPagePins(context)
   const load = createGpuPageLoader(context, pinning.pin)
-  const { resident, state } = context
-  return joined({
-    /** The pool buffer: a new identity after `resize`. */
-    get buffer() {
-      return context.buffer
+  return joined(
+    {
+      /** The pool buffer: a new identity after `resize`. */
+      get buffer() {
+        return context.buffer
+      },
+      /** Settles once the install passes are compiled; rejects when the device refuses one. */
+      prepare: () => context.install.prepare(),
+      load,
     },
-    /** Settles once the install passes are compiled; rejects when the device refuses one. */
-    prepare: () => context.install.prepare(),
-    load,
+    layoutCalls(context),
+    residencyCalls(context),
+    pinning,
+    {
+      unload: (key: string) => unloadPage(context, key),
+      stats: () => pageCacheStats(context),
+      dispose: () => disposePageCache(context),
+    },
+  )
+}
+
+/** The calls that lay the pool out: its size changed while its pages are kept, and the bytes a
+ *  layout would take. */
+function layoutCalls(context: GpuPageContext) {
+  return {
     /**
      * Changes the pool size while keeping its pages, behind in-flight loads: nothing is written
      * into a buffer while it is being copied. The cache keeps held pins before ordinary pins.
@@ -91,6 +107,14 @@ export function createGpuPageCache(
     /** The bytes the homes would span with the streaming pages `widths` names joined, those let go
      *  freed first (`joinedHomeBytes`). */
     joinedHomeBytes: (widths: ReadonlyMap<string, number>) => joinedHomeBytes(context, widths),
+  }
+}
+
+/** What the cache answers of the pages it holds, and the changes of its residency told since the
+ *  last call. */
+function residencyCalls(context: GpuPageContext) {
+  const { resident, state } = context
+  return {
     get(key: string) {
       return resident.get(key)
     },
@@ -117,11 +141,7 @@ export function createGpuPageCache(
     /** Moves the pending residency changes into the caller's arrays, then empties the log: one
      *  entry a key, its last place (`residencyLog.ts`). */
     drainResidencyChanges: (keys: string[], slots: number[]) => context.changes.drain(keys, slots),
-    ...pinning,
-    unload: (key: string) => unloadPage(context, key),
-    stats: () => pageCacheStats(context),
-    dispose: () => disposePageCache(context),
-  })
+  }
 }
 
 /** The cache is still open, else the refusal said and thrown; `signal` not aborted. */
