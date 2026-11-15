@@ -19,7 +19,7 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { SplineMesh } from '../../../packages/sdk-core/src/world/spline/splineMesh.ts'
 import { ObjectPhysics } from '../../../packages/sdk-core/src/physics/objectPhysics.ts'
 import { physicsState } from '../../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
-import { createWorldPhysics } from '../../../packages/sdk-browser/src/physics/worldPhysics.ts'
+import { worldPhysicsAlone } from '../../../packages/sdk-browser/src/physics/worldPhysics.fixture.ts'
 import { WORLD_PHYSICS_RULES } from '../../../packages/sdk-browser/src/physics/worldPhysicsOptions.ts'
 import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
@@ -241,7 +241,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
     kinds: () => [],
     make: () => {
       const runtime = { invalidate() {}, explorer: null }
-      const physics = createWorldPhysics(runtime, new Object3D(), () => camera.perspective())
+      const physics = worldPhysicsAlone(runtime, new Object3D(), () => camera.perspective())
       return { object: physics.handle, release: () => physics.dispose() }
     },
     // The option `step` is the member `fixedStep`: the one rule its setter holds it to.

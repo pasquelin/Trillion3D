@@ -12,7 +12,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { fakePhysicsWorld, fakeWorkers, idleTick, loaded, poseRecord } from '../worker.fixture.ts'
 
 test('world.physics.add sends the joint once its body is simulated; a break reply breaks it', async () => {
@@ -20,7 +20,7 @@ test('world.physics.add sends the joint once its body is simulated; a break repl
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     const door = new Mesh(box(1, 2, 0.1), new Material('meshStandard'))
     const hinge = joint.hinge(door, null, { anchor: [0.5, 0, 0], breakForce: 10 })
     physics.handle.add(hinge)
@@ -159,7 +159,7 @@ test('a distance joint given only limits.min keeps a maximum no shorter than it'
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     const bob = new Mesh(box(), new Material('meshStandard'))
     bob.physics = 'dynamic'
     scene.add(bob)

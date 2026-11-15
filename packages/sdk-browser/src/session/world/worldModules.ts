@@ -3,7 +3,11 @@ import {
   type ModuleHooks,
   type ModuleManager,
 } from '../../../../sdk-core/src/modules/manager.ts'
-import type { ModuleOption, ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
+import type {
+  ModuleDescriptor,
+  ModuleOption,
+  ModuleState,
+} from '../../../../sdk-core/src/modules/descriptor.ts'
 import {
   checkSkyOption,
   resolveSky,
@@ -17,6 +21,7 @@ import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { textureJournals } from '../../../../sdk-core/src/texture/writes.ts'
 import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/index.ts'
+import type { PhysicsLife } from '../../physics/worldPhysics.ts'
 import { skyLights } from './skyLights.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
@@ -24,28 +29,12 @@ export type ModuleName = EngineModuleName
 
 /** A module of the world as an editor lists it (`world.modules.list()`): what its descriptor says
  *  of it, and its state now. */
-export interface ModuleInfo {
-  /** Its unique name. */
-  readonly name: ModuleName
-  /** What it is, in one sentence. */
-  readonly summary: string
-  /** Its sub-features, each switched alone. */
-  readonly parts: readonly string[]
-  /** The modules it needs: each one runs whenever this one does. */
-  readonly requires: readonly string[]
-  /** Whether it runs when no source holds a word for it. */
-  readonly enabledByDefault: boolean
+export interface ModuleInfo extends Pick<
+  ModuleDescriptor<ModuleName>,
+  'name' | 'summary' | 'parts' | 'requires' | 'enabledByDefault'
+> {
   /** Whether it runs now, who decided, and its merged parts (`world.modules.state(name)`). */
   readonly state: ModuleState
-}
-
-/** What the physics module starts and stops: the world's physics' own life (`createWorldPhysics`),
- *  each call harmless where the simulation already stands so. */
-export interface PhysicsLife {
-  /** Starts the simulation: its session opens, its code fetched the first time. */
-  start(): void
-  /** Ends the simulation: its session and its worker. */
-  stop(): void
 }
 
 /** What the sky module gives the world while it runs: its parts resolved, and its own lights. */
@@ -138,6 +127,17 @@ function skyHooks(
   }
 }
 
+/** `state`, a reading of the manager's made for its caller alone, frozen down to its parts' fields:
+ *  what the sources hold in them is theirs, and stays as they gave it. */
+function frozenState({ enabled, by, parts }: ModuleState): ModuleState {
+  for (const fields of Object.values(parts)) if (fields) Object.freeze(fields)
+  return Object.freeze({
+    enabled,
+    by: typeof by === 'object' ? Object.freeze(by) : by,
+    parts: Object.freeze(parts),
+  })
+}
+
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
  *  frozen plain snapshot an editor lists, its switches read from it. */
 const listOf = (manager: ModuleManager<ModuleName, Context>): readonly ModuleInfo[] =>
@@ -149,7 +149,7 @@ const listOf = (manager: ModuleManager<ModuleName, Context>): readonly ModuleInf
         parts,
         requires,
         enabledByDefault,
-        state: Object.freeze(manager.state(name)),
+        state: frozenState(manager.state(name)),
       }),
     ),
   )
@@ -157,10 +157,10 @@ const listOf = (manager: ModuleManager<ModuleName, Context>): readonly ModuleInf
 /**
  * The page's words on the modules (`world.modules`), written through `write`: they hold over the
  * scene's and the quality's, under the editor's. A sky option no source could hold is refused
- * before it is written, and nothing changes. A word that switches on a physics module already on
- * — it ran before and runs after, so its start hook does not run — asks its life to start again
- * (`PhysicsLife.start`, harmless while it runs): a simulation a fatal failure ended, its module
- * still on, starts again, the physics asked again next time as a family that did not load is.
+ * before it is written, and nothing changes. A word that leaves the physics module on asks its life
+ * to start (`PhysicsLife.start`, harmless while it runs), as a module already on runs no start
+ * hook: a simulation a fatal failure ended, its module still on, starts again, the physics asked
+ * again next time as a family that did not load is.
  */
 function pageWords(
   manager: ModuleManager<ModuleName, Context>,
@@ -171,9 +171,8 @@ function pageWords(
     /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
     set(name: ModuleName, value: ModuleOption) {
       if (name === 'sky') checkSkyOption(value)
-      const kept = name === 'physics' && !!value && manager.state(name).enabled
       write('page', name, value)
-      if (kept && manager.state(name).enabled) context.physics?.start()
+      if (name === 'physics' && value && manager.state(name).enabled) context.physics?.start()
     },
     /** Clears the page's value of module `name`, so a weaker source's word, or the module's
      *  default, holds again. */

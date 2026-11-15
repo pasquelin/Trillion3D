@@ -8,7 +8,7 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { fakeWorkers, idleTick, loaded, poseRecord } from '../worker.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 
 /** A world's physics on a fake worker, ready, one crate in it; `told` lists the kinds of what the
  *  page sent since the last call, advances with their numbers. */
@@ -17,7 +17,7 @@ async function world() {
   const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
   const scene = new Group()
   const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+  const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
   await loaded()
   const [worker] = workers
   worker.onmessage({ data: { type: 'ready' } })
@@ -223,7 +223,7 @@ test('steps asked before the physics runs are taken once it does; running again 
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), false)
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), false)
     physics.handle.step(2)
     physics.handle.enabled = true
     await loaded()
