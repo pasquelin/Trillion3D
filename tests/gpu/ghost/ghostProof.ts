@@ -5,7 +5,8 @@
 // the fresh world's past the floor nowhere — wake, mover, rim, room —, and no pixel of the wake past
 // the room's signature once the pass's own forgetting images have passed. In motion: no pixel the
 // mover left past the images the pass needs to forget it carries more of its signature than the
-// room does anywhere. The chart is sound: its mover's signature reads above all of the room's, its
+// room does anywhere — where the pass states that number (`ghostPasses.ts`); else printed alone,
+// not asserted. The chart is sound: its mover's signature reads above all of the room's, its
 // motion sweeps a wake, every world holds. On failure, the worst image, its reference and their
 // difference eight times over are written to `.mesure/out/ghost/<id>/`.
 import test from 'node:test'
@@ -52,7 +53,7 @@ function failuresOf(read: GhostReading) {
       )
     for (const instant of played.moving)
       for (const [age, band] of Object.entries(instant.bands))
-        if (Number(age) >= moving && band.over > 0)
+        if (moving !== null && Number(age) >= moving && band.over > 0)
           failures.push(
             `${name}, at ${instant.at.toFixed(3)} s: ${band.over} of the ${band.pixels} pixels left ${age} images before carry the mover past the room's ${instant.floor.max.toFixed(1)}`,
           )

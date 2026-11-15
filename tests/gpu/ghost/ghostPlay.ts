@@ -59,7 +59,7 @@ export async function play(ask: PlayAsk) {
   try {
     const { screen } = live
     const startHeld = await settle(live)
-    const forget = forgets.atRest(ask.runtime()!)
+    const forget = forgets.atRest(ask.runtime()!, live.world)
     let start: number | null = null
     live.world.beforeFrame(({ time }) => {
       start ??= time
@@ -87,7 +87,8 @@ export async function play(ask: PlayAsk) {
       moving.push({ at, frame: j, ...read })
       // What the pass should have forgotten: the bands past the images it needs.
       let over = 0
-      for (const age of BANDS) if (age >= forgets.moving) over += read.bands[age].over
+      for (const age of BANDS)
+        if (forgets.moving !== null && age >= forgets.moving) over += read.bands[age].over
       keep(over, `${name} at ${at.toFixed(3)} s`, image, reference)
     }
     // The stop, and each image after it till the view holds: the wake's pixels past the room's
