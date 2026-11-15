@@ -35,7 +35,11 @@ import {
   hairSkyPipeline,
 } from './hairLightPass.ts'
 import { HAIR_LIGHT_NO_SLOT, HAIR_LIGHT_PARAM_WORDS } from './hairLightWgsl.ts'
-import { encodeSampledHair, sampledHairReady } from '../modules/sampledLights/hairFrame.ts'
+import {
+  encodeHairSamples,
+  sampledHairLit,
+  type SampledHair,
+} from '../modules/sampledLights/engine.ts'
 import {
   encodeHairEnvironment,
   encodeHairStaticLight,
@@ -262,7 +266,7 @@ interface BatchFrame {
   readonly stride: number
   readonly side: number
   readonly inputs: HairFrameInputs
-  draws: ReturnType<typeof encodeSampledHair> | undefined
+  draws: SampledHair | undefined
   readonly environment: HairEnvironment
   readonly scene: GPUTextureView
   readonly lutView: GPUTextureView
@@ -467,7 +471,7 @@ function hairLightingReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
     return undefined
   const lit = program.hair
   // The lights of the strands' samples drawn by the sampled lighting (`sampledLightsHairStrands`), where its passes are compiled.
-  const sampled = sampledHairReady(
+  const sampled = sampledHairLit(
     rt,
     device,
     view.voxel.set && view.inputs.voxel ? view.inputs.voxel : undefined,
@@ -540,7 +544,7 @@ function encodeSampledDraws(
   voxelized: boolean,
 ) {
   if (!sampled) return undefined
-  return encodeSampledHair(
+  return encodeHairSamples(
     rt,
     device,
     encoder,

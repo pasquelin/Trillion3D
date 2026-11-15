@@ -231,5 +231,5 @@ export function sampleTranslucencyCells(
 
 /** Forgets the programs of a device (a session's dispose; the views' volumes are freed with their records, `releaseSampledViewsOf`). */
 export function disposeSampledVolumes(device: GPUDevice) {
-  devices.delete(device)
+  return devices.delete(device)
 }

@@ -1,5 +1,5 @@
 import { directLightResources } from '../prepare/contractLight.ts'
-import { encodeSampledSamples } from '../../modules/sampledLights/frame.ts'
+import { encodePoint } from '../slots/run.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
 import { environmentCurve } from '../../../../sdk-core/src/scene/core/environment.ts'
@@ -324,8 +324,13 @@ export function encodeDirectLights(
   const filling = lit && shadowsFill(lights.vsm, rt.views.active.id)
   encoder = cutAtFill(rt, device, encoder, filling)
   // Shadow pages of this image, which the lighting below reads.
-  // The sampled lighting's samples, before the maps' pages are marked, where the samples mark them (`marksPagesFromSamples`); nothing otherwise.
-  if (lit) encodeSampledSamples(rt, encoder, directLightResources(rt))
+  // The passes of the `beforeMarking` point (`../slots/table.ts`): the sampled lighting's samples, before the maps' pages are marked, where the samples mark them; nothing otherwise.
+  // The lit image's resources resolved for them, as before they moved, which they read as resolved
+  // (`heldDirectLightResources`).
+  if (lit) {
+    directLightResources(rt)
+    encodePoint(rt, 'beforeMarking', device, encoder, cam)
+  }
   if (lit) encodeVsmFrame(rt, device, encoder, cam)
   encoder = cutAtFill(rt, device, encoder, filling)
   // The light of the cards' texels, which the rays of the bounce and of the reflections read, brought up to date by the lights just pushed.

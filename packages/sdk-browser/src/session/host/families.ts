@@ -179,6 +179,13 @@ export const families = {
     'subsurface scattering',
     () => import('../../modules/subsurface/subsurfaceCode.ts'),
   ),
+  /** The sampled lighting's passes, their programs, the views' histories and debug views
+   *  (`../../modules/sampledLights/sampledLightsCode.ts`), behind its row of the renderer's pass
+   *  slots (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
+  sampledLights: family(
+    'sampled lights',
+    () => import('../../modules/sampledLights/sampledLightsCode.ts'),
+  ),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),

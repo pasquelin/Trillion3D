@@ -422,11 +422,13 @@ function releaseIdleFront(rt: WebgpuPagesRuntime, device: GPUDevice) {
     releasePart(record, 'front')
 }
 
-/** Frees the sampled lighting of a device (a session's dispose): what its views kept, then its kits. */
+/** Frees the sampled lighting of a device (the module's stop, a session's close): what its views
+ *  kept, then its kits, each resource an image being encoded may name retired. Whether it held any. */
 export function disposeSampledLights(device: GPUDevice) {
-  releaseSampledViewsOf(device)
+  const held = releaseSampledViewsOf(device) || kits.has(device) || frontKits.has(device)
   kits.get(device)?.dispose()
   kits.delete(device)
   frontKits.get(device)?.dispose()
   frontKits.delete(device)
+  return held
 }

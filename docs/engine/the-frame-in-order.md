@@ -38,13 +38,20 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   it (`slotsReplaceLighting`: the lighting is then not drawn) —, and `overLitImage` over the lit
   surfaces, before the sky lit by rays, the decals' emissions added there ahead of a traced image
   by the table's order (`render/surfaceLighting.ts`);
+  `lightingHead` at the head of the lighting, before the shadow maps' layers are marked and the
+  direct lights drawn (`prepareLighting`); `beforeMarking` once the light lists are made, before the
+  shadow maps' pages are marked (`render/encodeLights.ts`), and `litPass` once the lit pass is bound
+  and its view written, before it draws (`lightSurfaces`) — at both the lit image's resources
+  resolved just before, as the frame's own read of them (`heldDirectLightResources`) —; `beforeFog` once the indirect light is
+  composed, before the fog's volume is built (`render/preLight.ts`);
   `preLight` at the head of the pre-light step, after the direct lights and the transparents' front
   pass (`prepareLighting`); `underTransparents` over the lit image, the sky and the fog on it, before
   the transparents (`drawOverLit`), and `overTransparents` once they are on it; `beforeSky` over
   the lit image once the hair and the translucency volume are lit, before the sky, the fog and the
   transparents (`encodeVolumeAndScattering`), the view's subsurface settings read ahead of it
   whether a code arrived or not; `overImage` over the composed image, among the debug views
-  (`encodeOverImage`). A row's code chooses
+  (`encodeOverImage`), the sampled lighting's under the subsurface scattering's by the table's
+  order. A row's code chooses
   at each of its points whether it draws there (the volumes' composition, under the transparents or
   over them).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
@@ -99,7 +106,9 @@ The renderer's chunk never holds a row's code: `check:bundle-size` refuses one o
 ([Ambient occlusion](ambient-occlusion.md)), the path tracer
 ([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the heterogeneous volumes
 ([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)),
-the decals ([Decals](../sdk/material-graph/decals.md)), the subsurface scattering
+the decals ([Decals](../sdk/material-graph/decals.md)), the sampled lighting
+(`modules/sampledLights/`: the lights' power, its samples, the fog's volume, the lit surfaces and
+the nearest translucent layer, its debug views), the subsurface scattering
 ([Subsurface scattering](subsurface-scattering.md)).
 
 ## An image that fills, cut at its fills

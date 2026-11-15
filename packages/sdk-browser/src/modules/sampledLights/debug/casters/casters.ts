@@ -9,6 +9,7 @@ import { createWebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
 import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { releaseSized, sizedTexture, type SizedTexture } from '../../../../gpu/core/sizedTexture.ts'
+import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { isPending, isReady } from '../../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { SceneMaskPrograms } from '../../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneTraceGroupBinder } from '../../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -17,7 +18,7 @@ import { hairVoxelsOf } from '../../frame.ts'
 import { followSampledLights } from '../../sampledRead.ts'
 import { HAIR_SURFACE_OCCLUSION } from '../../hairSurfaceTraceWgsl.ts'
 import { noiseFrame } from '../../../../frame/render/noiseFrame.ts'
-import { HAIR_TRAVERSAL_MAX_DISTANCE } from '../../../../hair/voxelTraversalWgsl.ts'
+import { HAIR_TRAVERSAL_MAX_DISTANCE } from '../../../../hair/view/engine.ts'
 import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
 import { skyLightReadBindEntries } from '../../../sky/skyLight/read.ts'
 import { visualizeTonemapBindings } from '../../../../lighting/surfaceCache/sceneDebug/visualizeTonemap.ts'
@@ -338,16 +339,19 @@ function encodeCastersHair(
   return state.hair.view
 }
 
-/** Gives the rays' texture and parameters of `rt` back. */
+/** Gives the rays' texture and parameters of `rt` back, retired with the image that may still name
+ *  them. Whether it held any. */
 export function releaseCasters(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   const device = rt.gpu.device
-  if (!state) return
+  if (!state) return false
   if (device) {
     state.hits = releaseSized(device, state.hits)
     state.hair = releaseSized(device, state.hair)
   }
-  state.params?.destroy()
-  state.hairParams?.destroy()
-  states.delete(rt)
+  // The image being encoded may still name them: retired, destroyed after its submit.
+  for (const params of [state.params, state.hairParams])
+    if (params && device) retire(device, params)
+    else params?.destroy()
+  return states.delete(rt)
 }

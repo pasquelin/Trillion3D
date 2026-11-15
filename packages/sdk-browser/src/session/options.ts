@@ -14,7 +14,6 @@ import type { EngineFactory } from './engine/factory.ts'
 import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import type { EffectsGate } from '../modules/effects/world/engine.ts'
 import type { SlotGate } from './world/worldModules.ts'
-import type { SampledLightsGate } from '../modules/sampledLights/world/engine.ts'
 import type { GuideSet } from '../modules/guides/engine.ts'
 
 /** A named view of a scene a page can jump to. */
@@ -179,10 +178,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** The subsurface module's word on the world's images (`SlotGate`), read live by the frame
    *  and by the code it asks: absent, they scatter (a measurement's session). */
   subsurfaceGate?: SlotGate
-  /** The sampled lights module's word on the world's images (`SampledLightsGate`), read live by the
+  /** The sampled lights module's word on the world's images (`SlotGate`), read live by the
    *  frame and by the code it asks: absent, the session's own `sampledLights` setting says (a
    *  measurement's session). */
-  sampledLightsGate?: SampledLightsGate
+  sampledLightsGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */

@@ -1,21 +1,47 @@
 // The sampled lighting's door to the renderer: what it reads of the module while its code may be
-// absent — its settings as the frame decides from them (the nearest translucent layer it lights, the
-// transparents' front pass drawn before the shadow maps' marking, the lit contract's cuts, the shadow
-// caster views' rays), read through the module's word (`./sampledRead.ts`), and what its code leaves
+// absent — its row of the pass slots (`SAMPLED_LIGHTS_SLOT`), decided by the module's word and the
+// settings (`./wanted.ts`); its settings as the frame decides from them (the nearest translucent
+// layer it lights, the transparents' front pass drawn before the shadow maps' marking, the lit
+// contract's cuts, the shadow caster views' rays), read through the module's word (`./sampledRead.ts`), and what its code leaves
 // the other owners (the samples the shadow maps' marking reads, the fog's volume the fog's scatter and
-// the translucency volume's injection read), none while it is absent (`./sampledOutputs.ts`). What
+// the translucency volume's injection read) and lends them as it arrives (the translucency volume's
+// own cells, the hair strands' draws), none while it is absent (`./sampledOutputs.ts`). Its code —
+// the passes, their programs, the views' histories and the debug views — is the `sampledLights`
+// family's (`./sampledLightsCode.ts`), fetched by the first image that wants it. What
 // the lighting compiles of the sampled lighting whatever the module says — the samples' bindings,
 // layout and words, the texts the shadows', the fog's, the translucency volume's and the blend's
 // programs read — is no part of it (`lighting/lightSampling/`).
+import type { PassSlot } from '../../frame/slots/passSlot.ts'
+import { sampledLightsWanted } from './wanted.ts'
+
 export {
   drawsFrontBeforeSampledMarking,
   lightsFrontLayer,
   sampledLightsKey,
 } from './sampledRead.ts'
 export {
+  encodeHairSamples,
+  sampledHairLit,
   sampledMarkingFrontSamples,
   sampledMarkingSamples,
+  sampledTranslucencyCells,
   sampledVolumeFog,
 } from './sampledOutputs.ts'
+export type { SampledHair } from './sampledOutputs.ts'
 export { castersTraced } from './debug/casters/castersGate.ts'
 export type { SampledVolumeBinding } from './volume.ts'
+
+/** The sampled lighting's row of the pass slots: drawn at five points — the lights' power at the head
+ *  of the lighting (`lightingHead`), the samples before the shadow maps' pages are marked
+ *  (`beforeMarking`), the fog's volume before the fog is built (`beforeFog`), the surfaces and the
+ *  nearest translucent layer once the lit pass is bound, before it draws (`litPass`), and its debug
+ *  views over the image (`overImage`) —; wanted where the view is lit by it (`sampledLightsWanted`).
+ *  It fills no resource of the lit program: its code writes the light it leaves the local lights'
+ *  pass (`DirectLightResources.sampledLight`) at its `litPass` point, as it did before it moved, and
+ *  the lit contract's cuts stay off until that code lit a pass (`sampledLightsKey`). It owes no
+ *  settling and publishes no metric. */
+export const SAMPLED_LIGHTS_SLOT: PassSlot = {
+  family: 'sampledLights',
+  points: ['lightingHead', 'beforeMarking', 'beforeFog', 'litPass', 'overImage'],
+  wanted: sampledLightsWanted,
+}

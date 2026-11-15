@@ -42,10 +42,8 @@ import { encodePreLight } from './preLight.ts'
 import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts'
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { encodeTranslucencyVolume } from '../../lighting/translucency/frame.ts'
-import { encodeHairStrands } from '../../hair/frame.ts'
-import { encodeHairLighting } from '../../hair/lighting.ts'
+import { encodeHairDebug, encodeHairLighting, encodeHairStrands } from '../../hair/engine.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
-import { encodeHairDebug } from '../../hair/debugView.ts'
 import { encodeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
 import { encodeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
 import { encodeShadowCasterBounds } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
@@ -60,7 +58,6 @@ import { encodeClusterStats } from '../../lighting/shadows/vsm/debug/clusterStat
 import { encodeClipmapVirtualSpace } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import { encodeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { encodeSceneDebug } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
-import { encodeSampledDebug } from '../../modules/sampledLights/debug/frame.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
 import {
   bindBlend,
@@ -83,11 +80,6 @@ import { BOUNCE_LIGHT_VIEW, lightViewCode, showsRaw } from '../../visibility/sha
 import { createFrameDifference } from '../../diagnostic/see/frameDifference.ts'
 import { atlasViewReady, drawAtlasView } from '../../lighting/surfaceCache/frame.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import {
-  encodeLightPower,
-  encodeSampledFront,
-  encodeSampledLights,
-} from '../../modules/sampledLights/frame.ts'
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
 import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
@@ -221,7 +213,9 @@ function targetOf(rt: WebgpuPagesRuntime, device: GPUDevice, guided: boolean) {
  *  asks for the irradiance the probes bounced and the frame is lit with the program that reads them — that. */
 function lightSurfaces(
   rt: WebgpuPagesRuntime,
+  device: GPUDevice,
   encoder: GPUCommandEncoder,
+  cam: EngineCamera,
   clear: ReturnType<typeof clearValueOf>,
   raw: boolean,
   direct: ArrayLike<number>,
@@ -248,11 +242,15 @@ function lightSurfaces(
   deferred.setModelSwitches(run.shading[SHADING.switches] | slotSwitches(rt))
   deferred.setSubsurfaceDistance(subsurfaceTransmittanceDistance(rt))
   deferred.update(inverseViewProj, cameraWorldArray, width, height, clear, raw, direct)
-  // The sampled lighting's samples and their screen traces, after the reflection view is staged (`encodePreLight`) and before the lit passes.
-  const sampledDirect = directLightResources(rt)
-  encodeSampledLights(rt, encoder, sampledDirect)
-  // The nearest translucent layer, written by the transparents' front pass (`encodeFrontPass`), lit by the same lighting with its own histories.
-  encodeSampledFront(rt, encoder, sampledDirect)
+  // The passes of the `litPass` point (`../slots/table.ts`), after the reflection view is staged
+  // (`encodePreLight`) and before the lit passes, over the lit image's resources resolved here: the
+  // sampled lighting's samples and their screen traces, then the nearest translucent layer the
+  // transparents' front pass wrote (`encodeFrontPass`), lit by the same lighting with its own histories.
+  // The lit image's resources resolved again for them, as before they moved, which they read as
+  // resolved (`heldDirectLightResources`); the light they leave the local lights' pass is their
+  // code's at this point alone: none where it is absent, or not wanted.
+  directLightResources(rt).sampledLight = undefined
+  encodePoint(rt, 'litPass', device, encoder, cam)
   if (draw) {
     // The size of the lit image's target, which the toon data's targets share (`ContractKey.toonData`).
     const { width: targetWidth, height: targetHeight } = gpu.hdrTexture!
@@ -330,9 +328,8 @@ function encodeOverImage(
   if (guided) encodeWebgpuGuides(rt, encoder, cam)
   // The hair strands' debug views, over the image and the guides.
   encodeHairDebug(rt, device, encoder, cam)
-  // The sampled lighting's debug views, over the image too.
-  encodeSampledDebug(rt, device, encoder, cam)
-  // The pass slots' views over the image: the subsurface scattering's debug views.
+  // The pass slots' views over the image: the sampled lighting's debug views, then the subsurface
+  // scattering's.
   encodePoint(rt, 'overImage', device, encoder, cam)
   // The virtual shadow maps' shadow caster boxes, over the image when asked.
   encodeShadowCasterBounds(rt, device, encoder, cam)
@@ -487,8 +484,9 @@ function prepareLighting(
   const blendRuns = prepareBlend(rt, encoder, cam)
   // What the sun's page marking reads of the transparents, in the lights (`encodeDirectLights`): the
   // water's depth, and the front layer where no image before left one.
-  // The change of each light's power since the image before, measured at the head of the lighting for every sampling that follows.
-  encodeLightPower(rt, encoder, cam.eye, preExposureOf(rt))
+  // The passes of the `lightingHead` point (`../slots/table.ts`): the change of each light's power
+  // since the image before, measured at the head of the lighting for every sampling that follows.
+  encodePoint(rt, 'lightingHead', device, encoder, cam)
   encodeMarkedLayers(rt, device, encoder, blendRuns)
   const air = encodeDirectLights(rt, device, encoder, cam, viewProj, inverseViewProj, blendRuns)
   // An image cut at its fills goes on in the part its last cut opened (`imageCut.ts`).
@@ -564,7 +562,7 @@ export function encodeSurfaceLighting(
   // A row may draw its own lit image (the path tracer's): the lighting is set up all the same, and
   // drawn only where none stands in for it.
   encodePoint(rt, 'litImage', device, encoder, cam)
-  lightSurfaces(rt, encoder, clear, raw, direct, !slotsReplaceLighting(rt))
+  lightSurfaces(rt, device, encoder, cam, clear, raw, direct, !slotsReplaceLighting(rt))
   // The rows' images over the lit surfaces: the decals' emissions added, then the path tracer's,
   // where it stands in for them.
   encodePoint(rt, 'overLitImage', device, encoder, cam)

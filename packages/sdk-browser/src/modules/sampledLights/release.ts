@@ -92,17 +92,24 @@ function releaseRecord(record: SampledView) {
   if (record.ref) refsOfDevice.get(record.device)?.delete(record.ref)
 }
 
-/** Frees everything the sampled lighting keeps for a view that leaves (its light power and previous ranks, its kits' state and groups, its volumes), found by the view's key alone. */
+/** Frees everything the sampled lighting keeps for a view that leaves, or for every view at the
+ *  module's stop (its light power and previous ranks, its kits' state, groups and histories, its
+ *  volumes), found by the view's key alone. Whether the view held a record. */
 export function releaseSampledLightsView(gpu: { viewKey?: object }) {
   const held = records.get(viewKey(gpu))
   if (held) releaseRecord(held)
+  return !!held
 }
 
-/** Frees what the views of a device left (a session's dispose). */
+/** Frees what the views of a device left (a session's close, the module's stop). Whether any
+ *  held a record. */
 export function releaseSampledViewsOf(device: GPUDevice) {
+  let held = false
   for (const ref of [...(refsOfDevice.get(device) ?? [])]) {
     const record = ref.deref()
     if (record) releaseRecord(record)
+    held ||= !!record
   }
   refsOfDevice.delete(device)
+  return held
 }

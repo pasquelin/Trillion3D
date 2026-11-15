@@ -49,6 +49,7 @@ export const FAMILY_MODULES = {
   volumes: ['sdk-browser/src/modules/volumes/volumesCode.js'],
   decals: ['sdk-browser/src/modules/decals/decalCode.js'],
   subsurface: ['sdk-browser/src/modules/subsurface/subsurfaceCode.js'],
+  sampledLights: ['sdk-browser/src/modules/sampledLights/sampledLightsCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/modules/audio/audioCode.js'],
   pageAudio: ['sdk-browser/src/api/pageAudioCode.js'],
