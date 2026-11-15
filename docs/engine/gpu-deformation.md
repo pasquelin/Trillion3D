@@ -41,6 +41,7 @@ root sends the GPU cut and its one writer, `holdReach` and `holdOffsetReach` —
 tree (`geometry/dag/placement/rootReach.ts`); the words a vertex's results are laid out by, which
 every page program reads, beside the page geometry's shader
 (`visibility/shader/deformedVertexWords.ts`); the temporal pass's motion of a deformed surface
-(`post/taa/deformWgsl.ts`); the rays' index of the deformed pages (`lighting/rays/deformIndexWgsl.ts`);
-the skin and morph streams a runtime cut packs (`geometry/runtime/runtime{Cut,Pack,Primitive}.ts`);
-and the clocks of the animation banks, the animation's (`sdk-core/src/world/animation/bankClock.ts`).
+(`post/taa/deformWgsl.ts`); the rays' index of the deformed pages
+(`lighting/rays/deformIndexWgsl.ts`); the skin and morph streams a runtime cut packs
+(`geometry/runtime/runtime{Cut,Pack,Primitive}.ts`); and the clocks of the animation banks, the
+animation's (`sdk-core/src/world/animation/bankClock.ts`).
