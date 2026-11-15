@@ -2,6 +2,7 @@ import { taaPrelude } from './shaderWgsl.ts'
 import { taaWindowWgsl } from './filterWeights.ts'
 import { layerText, taaStores } from './layers.ts'
 import { HALF_MAX, MAX_10_BIT_FLOAT } from '../../../../math/src/constants.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import {
@@ -37,7 +38,7 @@ export const TAA_SURFACE_REACH = 0.5 + KERNEL_STEP + 0.5
 /** `TAA_SURFACE_REACH` in display pixels, whole, of a frame drawn `render` pixels wide and shown
  *  `display` wide. */
 export const taaReachPixels = (render: number, display: number) =>
-  Math.ceil((TAA_SURFACE_REACH * display) / render)
+  ceilDiv(TAA_SURFACE_REACH * display, render)
 
 /**
  * The kernel of the current image around render texel `k`, the display pixel's centre `ko` off it

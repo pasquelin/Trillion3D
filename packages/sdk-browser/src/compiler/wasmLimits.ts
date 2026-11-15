@@ -6,6 +6,7 @@
  * memory a module defines for itself, what instantiating it asks (`ownMemoryPages`).
  */
 import { MAX_WASM_RAM_BUDGET_MB } from '../../../sdk-core/src/contracts/compilerAbi.ts'
+import { alignUp } from '../../../math/src/scalar/integers.ts'
 
 /** A reader of the module's bytes from `at`. */
 interface Reader {
@@ -136,6 +137,6 @@ export function wantOfMemory(
 ) {
   const { asked, reached } = refusal ?? {}
   if (asked === undefined || reached === undefined) return null
-  const grown = Math.ceil((asked + ALLOCATOR_OVERHEAD) / PAGE_BYTES) * PAGE_BYTES
+  const grown = alignUp(asked + ALLOCATOR_OVERHEAD, PAGE_BYTES)
   return { asked, by: reached + grown > maximum * PAGE_BYTES ? 'budget' : 'browser' } as const
 }

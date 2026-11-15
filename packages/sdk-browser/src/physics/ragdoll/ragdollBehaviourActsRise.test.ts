@@ -7,6 +7,7 @@
 // `give` of its target, where at its plain rate the light parts it turns gave long before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { centreOf, HUMANOID, lowestOf, tipOf } from './ragdollBehaviour.fixture.ts'
 import { acrossOf, frames, n, rankOf, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
@@ -24,7 +25,7 @@ test('knocked down onto its face, its arms push it up and its knees come under i
     if (fell < 0 && ragdoll.is('fallen')) fell = f
     // A second after it fell it lies: what lifts it from then on is its own.
     if (fell < 0 || f < fell + frames(1)) continue
-    const ground = Math.min(...ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
+    const ground = minOf(ragdoll.parts.map((_, k) => lowestOf(ragdoll, k)))
     highest = Math.max(highest, centreOf(ragdoll, 0).y - ground)
   }
   const hips = tuned('rise.hips') * HUMANOID.leg

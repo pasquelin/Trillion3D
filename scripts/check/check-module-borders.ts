@@ -15,6 +15,7 @@
 //
 //   --module <name>   that module alone, its crossings listed even while it is not held.
 import { posix } from 'node:path'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 import { isTestModule, sourceFilesOf } from '../git/repository-files.ts'
 import { importFacts, moduleReferences } from './import-facts.ts'
 import {
@@ -150,7 +151,7 @@ export function moduleBorders(
   const heavy = (file: string) =>
     onDemand.has(file) || CODE_LOADERS.has(file) || file.endsWith('Code.ts')
   for (const [index, module] of modules.entries())
-    reach[index].crossings.push(...heavyBehindDoors(files, module, heavy))
+    appendAll(reach[index].crossings, heavyBehindDoors(files, module, heavy))
   return reach.map(({ name, held, importers, reached, crossings }) => ({
     name,
     held,
