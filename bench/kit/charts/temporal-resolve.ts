@@ -42,9 +42,9 @@ export const temporalResolve: Chart = {
   id: 'temporal-resolve',
   title: 'Temporal resolve: a bar that moves and stops',
   shows:
-    "The temporal antialiasing's history: a bright green bar slides before a grey wall and stops, a camera strafes past a grey pillar and stops, or both, at 120, 60, 30 or 12 images a second.",
+    'A green bar slides and stops before a grey wall, or the camera slides past a pillar. The smoothing of edges keeps a memory of past images.',
   right:
-    'Once everything stops, the wall where the bar passed is the same grey as the wall around it, and no green or pillar grey stays where the pillar slid off the bar. While it moves, no green streak trails more than a frame behind the bar.',
+    'Once all stops, the wall where the bar passed is plain grey. While it moves, no green streak trails behind the bar.',
   proof: 'tests/gpu/ghost/temporal-resolve.gpu.ts',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
