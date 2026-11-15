@@ -13,6 +13,7 @@ import { families } from '../../../session/host/families.ts'
 import { reportsIn } from '../../../diagnostic/events/thrown.fixture.ts'
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { modulesOver, segment, worldOf } from '../guidesModule.fixture.ts'
+import { guidesGate } from '../guideSet.ts'
 import { rig } from './transform.fixture.ts'
 import { createTransformControls } from './transform.ts'
 
@@ -88,6 +89,31 @@ test('a control that had a body comes back at the start, the page holding no var
   assert.equal(gone, false, 'held by the guides while its part is off')
   page.set('guides', { transform: true })
   assert.ok(made.handles.children.length > 0, 'its handles back on its object')
+})
+
+test('a control whose code is still on its way at the stop comes back at the start as well', async (t) => {
+  const { guides, page } = worldOf(t)
+  const canvas = fixtureSurface(400).element as HTMLCanvasElement
+  const host = { canvas, camera: new Camera('perspective'), guides, onFrame: () => () => {} }
+  const code = await families.transformControls.load()
+  // The controls' code asked and not arrived: the family answers nothing until `land`.
+  const absent = t.mock.method(families.transformControls, 'get', () => undefined)
+  let land = (_: typeof code) => {}
+  const fetched = new Promise<typeof code>((arrive) => (land = arrive))
+  const loading = t.mock.method(families.transformControls, 'load', () => fetched)
+  // The page keeps the handles' group alone, no variable of the control.
+  const made = {
+    handles: createTransformControls(host).attach(object.mesh(geometry.box(1, 1, 1))).handles,
+  }
+  assert.equal(made.handles.children.length, 0, 'no body yet: its code on its way')
+  page.set('guides', { transform: false })
+  assert.equal(guidesGate(guides)?.kept.size, 1, 'held by the guides while its part is off')
+  land(code)
+  await fetched
+  absent.mock.restore()
+  loading.mock.restore()
+  page.set('guides', { transform: true })
+  assert.ok(made.handles.children.length > 0, 'its handles on its object')
 })
 
 test('a stop under a drag ends it, a listener’s throw said and the next told; the start brings the control back as it stood', (t) => {
