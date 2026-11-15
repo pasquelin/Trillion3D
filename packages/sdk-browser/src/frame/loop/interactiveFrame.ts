@@ -7,7 +7,7 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { overdue } from '../framePace.ts'
 import { PAUSE_MS } from '../refreshClock.ts'
 import { placedOver } from '../io/displayRead.ts'
-import { letWaitingGo, presentAtSlot } from './slot.ts'
+import { letWaitingGo, presentAtSlot, presentWhileHeld } from './slot.ts'
 import { askFramePipelines } from './framePipelines.ts'
 
 /**
@@ -78,11 +78,17 @@ function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
  * the main canvas (`placedOver`) — and whether the main view's is the only image it draws — no view
  * drawn beside it. Only the main view's loop frames: an explicit render, a capture or another view
  * always draws. Each such tick puts a paced image on the canvas at its slot, and sends a frame held
- * behind it (`presentAtSlot`), noting whether it put one (`drawsApartWebgpuFrame`).
+ * behind it (`presentAtSlot`), noting whether it put one (`drawsApartWebgpuFrame`). A tick a capture
+ * holds (`holdsWebgpuFrame`) still puts the main image due at its slot on the canvas
+ * (`presentWhileHeld`): none waits out the capture.
  */
 export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   rt.run.slotPut = false
-  if (rt.views.active !== rt.views.main || rt.capture.capturing) return false
+  if (rt.capture.capturing) {
+    rt.run.slotPut = presentWhileHeld(rt, frameStart())
+    return false
+  }
+  if (rt.views.active !== rt.views.main) return false
   const at = frameStart()
   // Every display frame the browser gives, drawn or not: one it did not give makes no frame late.
   rt.views.main.scale.ticked(at)
