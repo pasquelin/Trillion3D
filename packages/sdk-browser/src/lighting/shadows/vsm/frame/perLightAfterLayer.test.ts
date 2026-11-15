@@ -11,14 +11,22 @@ import {
   VSM_DENOISE_TILES_PASS,
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { perLightAfterLayer, type MaskContributor } from './maskContributors.ts'
-import { denoiseGrowth, denoiseHeldBytes, releaseVsmDenoise } from '../denoise/denoisePass.ts'
+import {
+  denoiseGrowth,
+  denoiseHeldBytes,
+  releaseVsmDenoise,
+  type DenoiseKinds,
+} from '../denoise/denoisePass.ts'
 import { engineVsmBytes } from './vsmStats.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { madeBytesOf } from '../../../../gpu/core/textureBytes.ts'
+import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { LIGHT, SIZE, denoise, filteredLayer, perLightMask } from './denoisedLayer.fixture.ts'
 
 /** The pixels the light reaches: all of them. */
 const RECT = [0, 0, SIZE, SIZE] as const
+/** What a frame of the per-light path filters: each light's layer. */
+const LAYERS: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
 
 test('a light’s layer is denoised once its shadow is complete, with the local lights’ passes, before the contributors lay theirs', async () => {
   const { f, mask } = perLightMask()
@@ -63,18 +71,23 @@ test('what the denoise made for its set — its ring, its tile buffers, its scra
   assert.deepEqual(all.map(times), Array(8).fill(1), 'each destroyed once')
 })
 
-// The bytes the denoise holds are the shadows' (`engineVsmBytes`, `shadowHeldBytes`), and a larger frame asks what making them
-// again there adds (`denoiseGrowth`, read by `vsmAskedBytes`): one count of what it makes, its images at the mask's size, its
-// tile lists past the 1024 tiles they start at (33 × 33 at 264 pixels a side).
-test('the denoise holds what it made, the set counts it, and a larger frame asks what filtering there adds, to the byte', async () => {
-  const { f, held, made } = await filteredLayer()
+// The bytes the denoise holds are the shadows' (`engineVsmBytes`, `shadowHeldBytes`), and a frame asks what filtering there
+// adds (`denoiseGrowth`, read by `vsmAskedBytes`): one count of what it makes — its first filter's ring, tile buffers and
+// images where it holds nothing yet, then, at a larger frame, its images at the mask's size and its tile lists past the 1024
+// tiles they start at (33 × 33 at 264 pixels a side).
+test('the denoise holds what it made, the set counts it, and a frame asks what filtering there adds, its first filter’s too, to the byte', async () => {
+  const f = fakeDevice()
+  const { limits } = f.device
+  const first = denoiseGrowth({}, limits, LAYERS, SIZE, SIZE, SIZE, SIZE)
+  const { held, made } = await filteredLayer(SIZE, f)
   const before = denoiseHeldBytes(held)
   assert.equal(before, madeBytesOf(made()), 'what it made, as the ledger counts it')
+  assert.equal(first, before, 'its first filter made what was asked of the budget')
   const set = { res: { bytes: 0 }, denoise: held.denoise } as unknown as EngineVsm
   assert.equal(engineVsmBytes(set), before, "the set's count reads it")
-  assert.equal(denoiseGrowth(held, SIZE, SIZE, SIZE, SIZE), 0, 'at its own size, nothing')
+  assert.equal(denoiseGrowth(held, limits, LAYERS, SIZE, SIZE, SIZE, SIZE), 0, 'at its own size')
   const LARGE = 264
-  const asked = denoiseGrowth(held, LARGE, LARGE, LARGE, LARGE)
+  const asked = denoiseGrowth(held, limits, LAYERS, LARGE, LARGE, LARGE, LARGE)
   await filteredLayer(LARGE, f, held)
   assert.ok(asked > 0)
   assert.equal(denoiseHeldBytes(held) - before, asked, 'what filtering there added')

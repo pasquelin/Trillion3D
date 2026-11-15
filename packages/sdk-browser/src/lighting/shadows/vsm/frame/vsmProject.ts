@@ -74,7 +74,7 @@ import { shadowEpoch } from '../../../../frame/backend/state/shadowEpoch.ts'
 import { shadowsUnsettled } from '../../../../frame/backend/state/lights.ts'
 import { lightGridCulled } from '../../../tiles/cullView.ts'
 import { ensureMask, type VsmPerLightMask } from './vsmMask.ts'
-import { vsmSunOccluders } from './vsmLightMaps.ts'
+import { vsmSunOccluders, writeDenoiseIterations } from './vsmLightMaps.ts'
 import { sunPenumbraOf } from './sunPenumbra.ts'
 import { vsmProjectionReserve } from '../projection/projectionStore.ts'
 import { shadowsBatched, shadowsOnePass } from './vsmGates.ts'
@@ -610,31 +610,16 @@ function chooseProjectionPass(frame: VsmFrame, variant: OnePassVariant, image: P
   image.forced = image.onePass && !shadowsOnePass(rt)
 }
 
-/** The filter passes of the shadow mask denoise (`shadowDenoise`) for a kind of light whose rays are counted by `rays`, `iterations`'
- *  count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
-const denoisePasses = (
-  rt: WebgpuPagesRuntime,
-  on: boolean,
-  rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
-  iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
-) => (on && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
-
 /** @internal The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the
- *  reference), written in place into its record of them — where each image made it —, its frame begun, its resources let go where
- *  neither kind has passes and the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
+ *  reference), written in place into its record of them (`writeDenoiseIterations`) — where each image made it —, its frame
+ *  begun, its resources let go where neither kind has passes and the suns' disk spreads no penumbra (`image.penumbra`,
+ *  `sunPenumbraOf`). */
 export function denoiseIterationsOf(
   { rt, device, vsm }: Pick<VsmFrame, 'rt' | 'device' | 'vsm'>,
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
 ) {
-  const on = readShadowSetting(rt, 'shadowDenoise')
   const { iterations } = image
-  iterations.suns = denoisePasses(
-    rt,
-    on,
-    'shadowRayCountDirectional',
-    'shadowDenoiseIterationsDirectional',
-  )
-  iterations.locals = denoisePasses(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
+  writeDenoiseIterations(rt, iterations)
   beginDenoiseFrame(vsm)
   if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device, vsm)
 }
