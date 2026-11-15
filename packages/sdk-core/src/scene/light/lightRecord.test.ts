@@ -14,7 +14,7 @@ const SUN: SceneLight = {
 }
 const LAMP: SceneLight = {
   ...{ id: 'lamp', kind: 'point', position: [1, 2, 3], range: 12.5, color: [1, 0.5, 0.25] },
-  ...{ emitterRadius: 0.25 },
+  ...{ castsShadow: false, emitterRadius: 0.25 },
 }
 
 test('the store keeps every light in one shape, and hands the host the fields it named', () => {
