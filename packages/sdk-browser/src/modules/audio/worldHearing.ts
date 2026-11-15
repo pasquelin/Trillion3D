@@ -13,6 +13,7 @@ import { HOLD, type Voice } from './voice.ts'
 import { createClock } from './clock.ts'
 import { quietAfter } from './quiet.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import type { PageContextHold } from '../../api/pageAudioCode.ts'
 
 /** What the world's listener holds that the audio family reads (`world.listener`). */
 export type ListenerState = {
@@ -25,11 +26,13 @@ export type ListenerState = {
   hrtf: boolean
 }
 
-/** What a world's audio is made with: the page's context, the listener's state, the world's audio
- *  volumes, its camera, frames and clock, its line-of-sight queries and its player — a sound filed
- *  with another world's since it asked plays there, never here. */
+/** What a world's audio is made with: its hold on the page's context, the listener's state, the
+ *  world's audio volumes, its camera, frames and clock, its line-of-sight queries and its player — a
+ *  sound filed with another world's since it asked plays there, never here. */
 export type AudioNeeds = {
-  context: BaseAudioContext
+  /** The world's hold on the page's one context (`heldPageContext`): what it mixes into, let go at
+   *  its disposal (`WorldAudio.dispose`). */
+  hold: PageContextHold
   state: ListenerState
   volumes: readonly AudioVolume[]
   camera: () => Object3D
@@ -79,7 +82,7 @@ export class WorldHearing {
   protected readonly needs: AudioNeeds
   constructor(needs: AudioNeeds) {
     this.needs = needs
-    this.context = needs.context
+    this.context = needs.hold.context
     this.state = needs.state
     this.volumes = needs.volumes
     this.mix = createMix(this.context)

@@ -5,7 +5,6 @@ import { families } from '../../session/host/families.ts'
 import type { PhysicsSession } from '../../physics/session/engine.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { AudioLife } from '../../session/world/worldModules.ts'
-import type { PageContextHold } from '../../api/pageAudioCode.ts'
 import type { WorldAudio } from './runtime.ts'
 import type { AudioNeeds, ListenerState } from './worldHearing.ts'
 import type { SoundClassMix } from './mix.ts'
@@ -108,8 +107,6 @@ export class WorldListener {
   private readonly volumes: AudioVolume[] = []
   private readonly classes = new Map<string, SoundClassMix>()
   private audio: WorldAudio | null = null
-  /** The world's hold on the page's context while its sound is made (`heldPageContext`). */
-  private held: PageContextHold | null = null
   private asked: Task[] | null = null
   private disposed = false
   /** Where the world's sound clock stood when its sound was last let go: its next one goes on
@@ -241,8 +238,7 @@ export class WorldListener {
     void Promise.all([families.audio.load(), families.pageAudio.load()]).then(
       ([{ WorldAudio }, { heldPageContext }]) => {
         if (this.asked !== ask) return
-        const held = heldPageContext()
-        this.arrived(new WorldAudio(this.needsOf(held.context)), held, ask)
+        this.arrived(new WorldAudio(this.needsOf(heldPageContext())), ask)
       },
       () => {
         // Refused: told on the world's error channel (`familyRefusals`).
@@ -250,17 +246,17 @@ export class WorldListener {
       },
     )
   }
-  private needsOf(context: BaseAudioContext): AudioNeeds {
+  /** What the world's sound is made with, holding the page's context by `hold`. */
+  private needsOf(hold: AudioNeeds['hold']): AudioNeeds {
     const { camera, frames, clock } = this.needs,
       { state, volumes, tracer } = this
     const since = this.clockStood
-    return { camera, frames, clock, context, state, volumes, tracer, player: this._player, since }
+    return { camera, frames, clock, hold, state, volumes, tracer, player: this._player, since }
   }
   /** The family arrived: the world's sound made on the page's context it holds, the classes mixed,
    *  the asks `ask` replayed. */
-  private arrived(audio: WorldAudio, held: PageContextHold, ask: Task[]) {
+  private arrived(audio: WorldAudio, ask: Task[]) {
     this.audio = audio
-    this.held = held
     for (const [name, mix] of this.classes) audio.mixClass(name, mix)
     for (const run of ask) run(audio)
     this.asked = null
@@ -269,11 +265,10 @@ export class WorldListener {
    *  go: closing it, once what was stopped faded out, where no other world's sound holds it when
    *  the audio module stopped (`closing`), leaving it open as ever when the world is disposed. */
   private release(closing: boolean) {
-    if (this.audio) this.clockStood = this.audio.time()
-    const faded = this.audio?.dispose() ?? 0
+    if (!this.audio) return
+    this.clockStood = this.audio.time()
+    this.audio.dispose(closing)
     this.audio = null
-    this.held?.letGo(closing ? faded : null)
-    this.held = null
   }
   /**
    * The audio module's start and stop on the world (`AudioLife`), each harmless where the world
