@@ -640,7 +640,6 @@ function ensureNodes(state: HairViewGpu, device: GPUDevice, room: number) {
     (made) => hairNodes(room, made),
   )
   state.nodes = nodes.resources
-  state.nodes = nodes.resources
   return nodes
 }
 
