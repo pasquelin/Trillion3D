@@ -75,6 +75,21 @@ test('a start asked out of every world waits, its offset sought, and plays once 
   assert.deepEqual(heard, ['entered Sound true', 'asked 0'])
 })
 
+test('a volume adjusted while no voice plays is the held start’s, from where its own fade starts', () => {
+  const { scene } = heardScene() // its player plays no voice: every fade asked of it is refused
+  const sound = object.sound(BUFFER, { autoplay: false })
+  scene.add(sound)
+  sound.fadeIn(0.5, 0.8, 1.5)
+  sound.adjustVolume(1, 0.3)
+  assert.deepEqual(sound._start, { offset: 1.5, fade: 1, level: 0.3, from: 0 }, 'from silence')
+  sound.play(1)
+  sound.adjustVolume(-2, 0.2)
+  assert.deepEqual(sound._start, { offset: 1, fade: 0, level: 0.2, from: 1 }, 'at once')
+  sound.stop()
+  sound.adjustVolume(1, 0.5)
+  assert.equal(sound.playing, false, 'nothing held, nothing started')
+})
+
 test('a copy of a sound takes its buffer and fields, none of its play', () => {
   const sound = object.sound(BUFFER, { pitch: 2, concurrency: { maxCount: 3 } })
   sound.play(1)

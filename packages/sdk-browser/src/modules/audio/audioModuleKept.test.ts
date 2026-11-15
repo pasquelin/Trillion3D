@@ -1,6 +1,6 @@
 // What the audio module's stop keeps of a sound, and what its start makes of it: a grouped sound
 // plays again on the new context; a fade under way goes on to its target; a sound taken out of the
-// scene while off holds no start.
+// scene while off holds no start; a volume adjusted while off is the start's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -68,4 +68,23 @@ test('a sound taken out of the scene while off holds no start: added back, it st
   world.modules.page.set('audio', true)
   await world.settled()
   assert.deepEqual(startsOf(context, hum), [0, 0], 'from its beginning, as it entered the world')
+})
+
+test('a volume adjusted while off is heard from the start, at once or eased from the kept level', async (t) => {
+  const world = worldOf(t)
+  const [music, hum] = [0, 1].map(() => object.sound(seconds(4), { loop: true }))
+  world.add(music, hum)
+  await world.settled()
+  world.modules.page.set('audio', false)
+  music.adjustVolume(0, 0.1)
+  hum.adjustVolume(2, 0.5)
+  world.modules.page.set('audio', true)
+  await world.settled()
+  const now = (await pageContext()).currentTime
+  close(faderOf(music).value, 0.1, 'the music at its new level')
+  const [set, ramp] = faderOf(hum).calls.slice(-2)
+  assert.deepEqual([set?.kind, ramp?.kind], ['set', 'ramp'])
+  close(set.value, 1, 'the hum from the level it was kept at')
+  close(ramp.value, 0.5, 'to the level asked')
+  close(ramp.at, now + 2, 'over the seconds asked')
 })
