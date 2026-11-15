@@ -145,6 +145,27 @@ test('on, the code is asked and the views path traced; off, all the tracer held 
   }
 })
 
+test("a session closed while it traces gives back the tracer's own scene trace", async (t) => {
+  const served = servedFamily('pathTracing', loadPathTracingCode)
+  served.open()
+  try {
+    const { world, traced } = floorWorld(t, { pathTracing: true })
+    await running(world, () => traced())
+    const traces = world.gpu.buffers.filter(({ label }) =>
+      label?.startsWith('Trillion3D scene trace'),
+    )
+    assert.ok(traces.length > 0)
+    await world.runtime.explorer!.dispose()
+    assert.deepEqual(
+      traces.filter((buffer) => !world.gpu.destroyed.includes(buffer)).map(({ label }) => label),
+      [],
+      'every scene trace of the session destroyed',
+    )
+  } finally {
+    served.restore()
+  }
+})
+
 /** A session's runtime as the tracer's code reads it, on the kit's device, its main view the one
  *  drawn and none beside it. */
 function bareRuntime() {
