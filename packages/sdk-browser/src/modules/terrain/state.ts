@@ -1,0 +1,97 @@
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
+import type { HeldComponent } from './component.ts'
+import type { TerrainSamples } from './samples.ts'
+import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
+
+/** A component loaded or let go by the streaming (`Terrain.onStreaming`). */
+export type TerrainStreamingEvent = {
+  /** The component's place on the grid, along x and z. */
+  readonly x: number
+  /** The component's place on the grid along z. */
+  readonly z: number
+  /** Whether it was loaded (drawn and solid) or let go (neither). */
+  readonly loaded: boolean
+}
+
+/** What the world tells a terrain of a view it draws — the main one, or one beside it
+ *  (`world.addView`): its eye in world space, the scale of an error on its screen (`lod.ts`,
+ *  `lodScale`) and whether it is a perspective one. */
+export type TerrainView = {
+  readonly eye: ArrayLike<number>
+  readonly scale: number
+  readonly perspective: boolean
+}
+
+/**
+ * WHAT A TERRAIN HOLDS BETWEEN FRAMES: its samples, the components it holds and the views it last
+ * chose their levels for; `pending` keeps the frames choosing while a write or a hand-over has
+ * not settled, `edges` names the components whose sides are to be drawn again.
+ */
+export type TerrainState = {
+  readonly data: TerrainSamples
+  material: Material
+  /** The node its meshes hang under: the terrain itself. */
+  readonly root: Object3D
+  readonly held: (HeldComponent | undefined)[]
+  loadingRange: number
+  /** Whether its held components are solid (`collision.ts`). */
+  readonly collision: boolean
+  /** The views last chosen for, five numbers each — whether perspective, the scale, the local eye —,
+   *  written each frame; `viewCount` of them. */
+  views: Float64Array
+  viewCount: number
+  /** The streaming sources, local `(x, z, reach)` triples — the views' eyes first while the camera
+   *  is a source, then the shapes of the page's own sources (`world.partition()`,
+   *  `../terrain/frame.ts`) —, written each frame; `sourceCount` of them. A source that moved,
+   *  came, went or reaches otherwise is a moved view. */
+  sources: Float64Array
+  sourceCount: number
+  pending: boolean
+  /** The frames it worked at — a view or a source moved, a write or a build waited —: what grows on
+   *  it looks again at each (`fieldFrame`, `grass/grassField.ts`), a still terrain's still. */
+  worked: number
+  readonly edges: Uint8Array
+  /** The resource the world draws a mesh from now, none while it draws it from no row
+   *  (`../../session/world/drawnFrom.ts`): a mesh is handed over to its level once drawn from the
+   *  resource that level's keeper is drawn from. */
+  readonly drawnFrom: (mesh: Mesh) => object | undefined
+  readonly streaming: ReturnType<typeof createListeners<[event: TerrainStreamingEvent]>>
+  /** What lets go of the world it is bound to (`createTerrain`), none while unbound. */
+  detach: (() => void) | null
+  /** The budget its world's terrains build in, and what grows on them (`grass/grassCode.ts`):
+   *  none while unbound. */
+  clock: FrameClock | null
+}
+
+/** The state of a terrain of `data`, under `root`, drawn in `material`, solid if `collision`. */
+export function terrainState(
+  data: TerrainSamples,
+  root: Object3D,
+  material: Material,
+  drawnFrom: (mesh: Mesh) => object | undefined,
+  collision = true,
+): TerrainState {
+  const count = data.grid.componentsX * data.grid.componentsZ
+  return {
+    data,
+    material,
+    root,
+    held: new Array<HeldComponent | undefined>(count),
+    loadingRange: Infinity,
+    collision,
+    views: new Float64Array(5),
+    viewCount: 0,
+    sources: new Float64Array(3),
+    sourceCount: 0,
+    pending: true,
+    worked: 0,
+    edges: new Uint8Array(count),
+    drawnFrom,
+    streaming: createListeners<[event: TerrainStreamingEvent]>(),
+    detach: null,
+    clock: null,
+  }
+}

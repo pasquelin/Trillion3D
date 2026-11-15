@@ -4,7 +4,7 @@ import {
   DEFAULT_TERRAIN_QUAD,
   MAX_TERRAIN_LAYERS,
   TERRAIN_GRAINS,
-} from '../contracts/terrainOptions.ts'
+} from '../modules/terrain/terrainOptions.ts'
 
 /** A number described as `description`, an array of them when `items` names one. */
 const numbers = (description: string, item: string): JsonSchemaProperty => ({

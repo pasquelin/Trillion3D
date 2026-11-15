@@ -13,7 +13,7 @@ import type { LightContactShadowParameters } from '../../../../sdk-core/src/worl
 import type { LightUnits } from '../../../../sdk-core/src/scene/light/lightUnits.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import type { TerrainLayer, TerrainPhysicalMaterial } from '../../terrain/layers.ts'
+import type { TerrainLayer, TerrainPhysicalMaterial } from '../../modules/terrain/layers.ts'
 
 /** The name a saved scene carries, and the version of its layout this runtime writes. Version 1
  *  wrote a mesh's `castShadow` as `false` by default, which the engine never read: it is refused.

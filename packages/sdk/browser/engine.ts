@@ -50,7 +50,7 @@ export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/
 export type {
   GrassVariety,
   TerrainGrassOptions,
-} from '../../sdk-browser/src/terrain/grass/grassOptions.ts'
+} from '../../sdk-browser/src/modules/terrain/grass/grassOptions.ts'
 export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/guides/guideSet.ts'
 export type {
   GuideAddOptions,
@@ -70,7 +70,7 @@ export type {
   SurfaceQueryOptions,
 } from '../../sdk-browser/src/foliage/surfaceQueries.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
-export type { ParticleHandle } from '../../sdk-browser/src/particles/emitterSet.ts'
+export type { ParticleHandle } from '../../sdk-browser/src/modules/particles/emitterSet.ts'
 export type { PartitionGrid } from '../../sdk-core/src/scene/core/tablePartition.ts'
 export type { PathRun } from '../../sdk-browser/src/camera/path.ts'
 export type { Pawn, PawnInput, PawnTarget } from '../../sdk-browser/src/camera/pawn/pawn.ts'
@@ -97,14 +97,14 @@ export type {
   SurfaceDisplacement,
   VisMaterial,
 } from '../../sdk-browser/src/visibility/materialType.ts'
-export type { TerrainGrid, TerrainRegion } from '../../sdk-browser/src/terrain/grid.ts'
+export type { TerrainGrid, TerrainRegion } from '../../sdk-browser/src/modules/terrain/grid.ts'
 export type {
   TerrainLayer,
   TerrainPhysicalMaterial,
   TerrainSurface,
-} from '../../sdk-browser/src/terrain/layers.ts'
-export type { TerrainOptions } from '../../sdk-browser/src/terrain/terrain.ts'
-export type { TerrainStreamingEvent } from '../../sdk-browser/src/terrain/state.ts'
+} from '../../sdk-browser/src/modules/terrain/layers.ts'
+export type { TerrainOptions } from '../../sdk-browser/src/modules/terrain/terrain.ts'
+export type { TerrainStreamingEvent } from '../../sdk-browser/src/modules/terrain/state.ts'
 export type { TexelKind } from '../../sdk-browser/src/materials/texture/floatTexels.ts'
 export type { TextureCache } from '../../sdk-browser/src/materials/texture/textureCaches.ts'
 export type {

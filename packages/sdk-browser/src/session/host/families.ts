@@ -35,11 +35,11 @@ export const families = {
   /** The animation graph (`animation.graph`): its state machine, blend spaces and marker sync. */
   animationGraph: family('animation graph', () => import('../../animation/graphCode.ts')),
   /** The terrain: its components, levels, stitched sides, writes and streaming (`terrain.create`). */
-  terrain: family('terrain', () => import('../../terrain/terrainCode.ts')),
+  terrain: family('terrain', () => import('../../modules/terrain/terrainCode.ts')),
   /** A terrain's grass (`terrain.grass`): laid out, grown and let go by the views' eyes. */
-  terrainGrass: family('terrain grass', () => import('../../terrain/grass/grassCode.ts')),
+  terrainGrass: family('terrain grass', () => import('../../modules/terrain/grass/grassCode.ts')),
   /** The particle steps and draws. */
-  particles: family('particles', () => import('../../particles/particleCode.ts')),
+  particles: family('particles', () => import('../../modules/particles/particleCode.ts')),
   /** WebGPU transmission: the stages every transmissive surface draws through, and its distortion. */
   transmission: family('transmission', () => import('../../blend/transmission/family.ts')),
   /** WebGPU skinning, morphing and the waves of `mesh.waves`. */

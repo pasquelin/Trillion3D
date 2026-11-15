@@ -1,6 +1,6 @@
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { STREAMING_RULES } from '../../../../../../sdk-core/src/contracts/streamingOptions.ts'
-import { levelAt } from '../../../../terrain/lod.ts'
+import { levelAt } from '../../../../modules/terrain/lod.ts'
 
 /** What the shadows' level of detail reads of the engine: the shadow settings, and the streaming
  *  quality scale the residency holds (`../../../../geometry/residency/poolPressure.ts`). */
