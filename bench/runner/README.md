@@ -638,7 +638,8 @@ heights>`), read 2 s by default; `idle[:<seconds>]` does nothing;
 - **A chart.** `--chart <id>` plays the page of an engine chart (`bench/kit/charts/`, `chartPage.ts`)
   instead of an example: built over the runtime the play builds, under `engine-charts/` of its
   scratch tree, from this checkout's engine by default (`--engine <checkout>|<commit>` another; never
-  the site's built tree, which holds no chart). The cadence chart's proof is one play and its check,
+  the site's built tree, whose debug page draws the charts of the site's own bundle, not the chosen
+  engine's). The cadence chart's proof is one play and its check,
   a `set` path each pair of the loads `CADENCE_LOADS` lists (`cadencePaths`, which the check's test
   holds the command to); the check refuses by name a report that proves nothing of the chart —
   another page's, a play that stopped, a path with no pass, a pair of loads no path plays, a pass
