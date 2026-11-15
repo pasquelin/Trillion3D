@@ -5,6 +5,7 @@ import {
   type CascadeBounds,
   type CascadeCacheMode,
   type CascadeCacheSettings,
+  type ScrollRect,
 } from './csmScroll.ts'
 
 /**
@@ -144,12 +145,8 @@ function meetsSquare(at: number, bounds: CascadeBounds, now: CascadeNow) {
 const holds = (record: CascadeRecord, object: object) =>
   record.seen.get(object) === record.generation
 
-/** The rectangles of the cascade's scroll, written in place (`writeScrollOverlap`). */
-const scroll = {
-  onCached: [0, 0, 0, 0] as [number, number, number, number],
-  onCurrent: [0, 0, 0, 0] as [number, number, number, number],
-  zOffset: 0,
-}
+/** The part of the current map the cascade's scroll keeps, written in place (`writeScrollOverlap`). */
+const kept: ScrollRect = [0, 0, 0, 0]
 
 /** The static casters a scrolled frame draws again: those the cache does not hold and those that reach into the strips the cascade newly covers. A loop of its own, the
  *  scroll written in place: where a closure over the casters, the scroll's rectangles and their destructuring were made at each frame. */
@@ -160,8 +157,7 @@ function extraStatics(
   nowBounds: CascadeBounds,
   cached: CascadeBounds,
 ) {
-  writeScrollOverlap(nowBounds, cached, 1, scroll)
-  const on = scroll.onCurrent
+  const on = writeScrollOverlap(nowBounds, cached, kept)
   const side = nowBounds.radius * 2
   const left = nowBounds.centre[0] - nowBounds.radius + on[0] * side
   const right = nowBounds.centre[0] - nowBounds.radius + on[2] * side
