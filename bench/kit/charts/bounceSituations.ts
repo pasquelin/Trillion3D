@@ -50,18 +50,20 @@ function slab({ geometry, material, object }: ChartEngine, size: Vec3, at: Vec3,
  *  moving column's half way across. */
 const ROOM = { width: 4.4, depth: 4.4, height: 3, shell: 0.1, reach: 1.1 }
 
-/** The room: white, its left wall red, its right wall green, a wide white lamp at the ceiling, a
- *  tall and a short white block near the coloured walls, a blue column sliding across the back. */
+/** The room: white, its left wall red, its right wall green, a wide white lamp at the ceiling —
+ *  its light fading from its axis out to its cone's edge, so that its cone draws no arc on the
+ *  walls —, a tall and a short white block near the coloured walls, a blue column sliding across
+ *  the back. */
 function roomSituation(engine: ChartEngine): Situation {
   const { width: w, depth: d, height: h, shell: s, reach } = ROOM
   const make = (size: Vec3, at: Vec3, color: string) => slab(engine, size, at, color)
   const column = make([0.6, 1.4, 0.6], [-reach, 0.7, -1.45], BLUE)
   const lamp = engine.light.spot({
     color: '#ffffff',
-    intensity: 24,
+    intensity: 48,
     intensityUnits: 'candelas',
     outerConeAngle: 1.0,
-    innerConeAngle: 0.7,
+    innerConeAngle: 0.1,
     position: [0, h - 0.05, -0.2],
     target: [0, 0, -0.2],
   })
