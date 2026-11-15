@@ -215,19 +215,19 @@ test('the stop lets every packing go, a camera’s own included', (t) => {
   assert.equal(held(), 0, 'nothing of before held')
 })
 
-test('a control the page dropped with no body is let go, and the part’s start builds it none', async (t) => {
+test('a control the page dropped with no body is let go; one it holds gets its body at the part’s start', async (t) => {
   const { guides, page } = worldOf(t)
   page.set('guides', { transform: false })
   const canvas = fixtureSurface(400).element as HTMLCanvasElement
-  const camera = new Camera('perspective')
-  const dropped = (() => {
-    const host = { canvas, camera, guides, onFrame: () => () => {} }
-    return new WeakRef(createTransformControls(host).attach(object.mesh(geometry.box(1, 1, 1))))
-  })()
+  const host = { canvas, camera: new Camera('perspective'), guides, onFrame: () => () => {} }
+  const kept = createTransformControls(host).attach(object.mesh(geometry.box(1, 1, 1)))
+  const dropped = (() =>
+    new WeakRef(createTransformControls(host).attach(object.mesh(geometry.box(1, 1, 1)))))()
   assert.ok(await collectUntil(() => dropped.deref() === undefined), 'let go, as before the module')
   const asked = t.mock.method(families.transformControls, 'get')
   page.set('guides', { transform: true })
-  assert.equal(asked.mock.callCount(), 0, 'no body built for it')
+  assert.equal(asked.mock.callCount(), 1, 'a body for the control held alone')
+  assert.ok(kept.handles.children.length > 0, 'built on its object')
 })
 
 test('a stop under a drag ends it, a listener’s throw said and the next told; the start brings the control back as it stood', (t) => {
