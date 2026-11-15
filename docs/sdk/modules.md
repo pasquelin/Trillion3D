@@ -48,10 +48,9 @@ that writes
 `world.modules.set('terrain', false)` for each world it makes — a site that says nothing of it
 keeps its files. The audio's family is the module's alone: `loader.sound` decodes through the
 page's audio, a small family no module declares, so a host that left the audio out still decodes
-sound files. The animation's families are fetched by
-`animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine` too, which name no
-world: a host leaves them out only where every world has the animation off and the page calls none
-of those four. The effects' family is asked only by a world whose chain holds a pass that can draw:
+sound files. The animation publishes no file: its graph's and cinematics' families are fetched by
+`animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine`, which name no world,
+whatever the module says, so a host keeps them. The effects' family is asked only by a world whose chain holds a pass that can draw:
 a page whose every world switches the effects off, or draws no pass, never asks it. A chunk two
 modules
 share alone lists both, and stays while either may run.
