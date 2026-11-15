@@ -1,5 +1,5 @@
 import { directLightResources } from '../prepare/contractLight.ts'
-import { encodeSampledSamples } from '../../lighting/manyLightsSampled/frame.ts'
+import { encodeSampledSamples } from '../../modules/sampledLights/frame.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
 import { environmentCurve } from '../../../../sdk-core/src/scene/core/environment.ts'

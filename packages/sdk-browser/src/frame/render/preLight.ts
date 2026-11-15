@@ -20,7 +20,7 @@ import { placeScreenProbes, traceScreenProbes } from '../../lighting/bounce/scre
 import { encodePoint } from '../slots/run.ts'
 import { encodeFogVolume, fogVolumeMedium } from './encodeFogVolume.ts'
 import { encodeSunFogFunction } from '../../lighting/fog/sunFunction/frame.ts'
-import { encodeSampledVolume } from '../../lighting/manyLightsSampled/volumeFrame.ts'
+import { encodeSampledVolume } from '../../modules/sampledLights/volumeFrame.ts'
 import { directTiles } from './directTiles.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'

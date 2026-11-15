@@ -4,7 +4,7 @@ import { SIMPLE_WORD } from '../../../../sdk-core/src/scene/light/fields.ts'
 /**
  * What a program reads of a simple light's word (`LIGHT_FIELD.simpleWord`, `SIMPLE_WORD`): the simple lights follow the scene's lights in rank (`directLights.count` is the rank of the first), a
  * scene light's word is 0. Which pass lights the light (`sampledTakes`: the sampled lighting, or the classic pass alone), whether the sampled lighting traces a shadow ray for it, whether the translucency
- * lighting volume takes it. The rank a light had in the image before, by which the sampling reads its history, is not here: it is per view (`../manyLightsSampled/previousRanks.ts`).
+ * lighting volume takes it. The rank a light had in the image before, by which the sampling reads its history, is not here: it is per view (`../../modules/sampledLights/previousRanks.ts`).
  */
 export const SIMPLE_LIGHT_WGSL = wgslBlock(
   'SIMPLE_LIGHT_WGSL',

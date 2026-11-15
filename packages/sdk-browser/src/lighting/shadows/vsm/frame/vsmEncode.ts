@@ -1,7 +1,7 @@
 import {
   sampledMarkingFrontSamples,
   sampledMarkingSamples,
-} from '../../../manyLightsSampled/frame.ts'
+} from '../../../../modules/sampledLights/frame.ts'
 import { vsmViewToShifted } from '../froxel/froxelView.ts'
 import { VSM_POOL_SLICES } from '../constants.ts'
 import { vsmLightGridFor, vsmProjectionReserve } from '../projection/projectionStore.ts'

@@ -1,4 +1,4 @@
-import { sampledLightsKey, lightsFrontLayer } from '../../lighting/manyLightsSampled/frame.ts'
+import { sampledLightsKey, lightsFrontLayer } from '../../modules/sampledLights/frame.ts'
 import { indirectWordsView } from '../../lighting/bounce/screen/indirectWordsHeld.ts'
 import {
   askLightFunctionPrograms,

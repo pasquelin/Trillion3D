@@ -13,7 +13,7 @@ import { tracedTranslucencyTraced } from '../../reflections/translucency/stage.t
 import { sceneVisualizeTraced } from '../sceneDebug/hardware/wants.ts'
 import { reflectionsTraced } from '../../reflections/hardware.ts'
 import { hardwareRayTracing } from '../../rays/hardwareRayTracing.ts'
-import { castersTraced } from '../../manyLightsSampled/debug/casters/casters.ts'
+import { castersTraced } from '../../../modules/sampledLights/debug/casters/casters.ts'
 import { rayTracedAoTraced } from '../../ao/engine.ts'
 import { skyLightTracedWanted } from '../../skyLightTraced/skyLightTracedGate.ts'
 import { rayTracedShadowsTraced } from '../../shadows/rayTraced/rayTracedLights.ts'

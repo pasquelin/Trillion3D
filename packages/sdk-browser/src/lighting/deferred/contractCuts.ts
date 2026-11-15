@@ -30,7 +30,7 @@ export type ContractKey = {
   /** The image makes no reflection capture: no capture read in the indirect pass, no cube array, sampler nor records bound (`reflectionCapture/localLightWgsl.ts`).
    *  The opaque lit passes' alone. Left out, the code is kept. */
   captureless?: boolean
-  /** The sampled lighting lights the local lights (`manyLightsSampled`): the local lights' pass adds the light it left (`sampledLight`) in place of walking the lights,
+  /** The sampled lighting lights the local lights (`modules/sampledLights/`): the local lights' pass adds the light it left (`sampledLight`) in place of walking the lights,
    *  and no light is lit one by one. Left out, false. Kept by the twin, and by every program that serves a frame of this cut. */
   sampled?: boolean
   /** The sampled lighting lights the directional lights too: the sun's pass lights none. Left out, false. */

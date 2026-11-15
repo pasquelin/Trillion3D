@@ -1,5 +1,5 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
-import { sampledDebugSubmitted } from '../../lighting/manyLightsSampled/debug/frame.ts'
+import { sampledDebugSubmitted } from '../../modules/sampledLights/debug/frame.ts'
 import { translucencyVolumeDebugSubmitted } from '../../lighting/translucency/debug.ts'
 import { sceneDebugSubmitted } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import { slotsSubmitted } from '../slots/run.ts'

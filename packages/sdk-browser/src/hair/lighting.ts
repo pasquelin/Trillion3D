@@ -35,7 +35,7 @@ import {
   hairSkyPipeline,
 } from './hairLightPass.ts'
 import { HAIR_LIGHT_NO_SLOT, HAIR_LIGHT_PARAM_WORDS } from './hairLightWgsl.ts'
-import { encodeSampledHair, sampledHairReady } from '../lighting/manyLightsSampled/hairFrame.ts'
+import { encodeSampledHair, sampledHairReady } from '../modules/sampledLights/hairFrame.ts'
 import {
   encodeHairEnvironment,
   encodeHairStaticLight,

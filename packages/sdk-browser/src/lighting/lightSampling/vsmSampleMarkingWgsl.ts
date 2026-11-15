@@ -27,7 +27,7 @@ import { SAMPLED_BINDINGS } from './bindings.ts'
 import { SAMPLED_GROUP } from './layout.ts'
 import { lightSampleIndex, lightSampleWeight, NO_LIGHT_INDEX } from './lightSamplerWgsl.ts'
 import { sampledParamsWgsl } from './paramsWgsl.ts'
-import { jitterWgsl } from '../manyLightsSampled/samplingWgsl.ts'
+import { jitterWgsl } from '../../modules/sampledLights/samplingWgsl.ts'
 
 /** Group 1 of the marking, by name. */
 export const VSM_SAMPLE_MARKING_BINDING = {

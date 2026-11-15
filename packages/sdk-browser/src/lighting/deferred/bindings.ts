@@ -119,7 +119,7 @@ export const DEFERRED_BINDINGS = {
   /** The indirect capsule shadows' factors (`../capsuleShadows/host.ts`): a read-only storage buffer of bytes, one a pixel, 255 for light let through, read by load
    *  (`capsuleIndirectAt`); the indirect pass's of an image that casts them, a stand-in where it drew none. */
   capsuleIndirect: 79,
-  /** The light the sampled lighting leaves for the local lights' pass to add (`../manyLightsSampled/spatialWgsl.ts`, `ContractKey.sampled`): a sampled texture read by load, a stand-in where the image made none. */
+  /** The light the sampled lighting leaves for the local lights' pass to add (`../../modules/sampledLights/spatialWgsl.ts`, `ContractKey.sampled`): a sampled texture read by load, a stand-in where the image made none. */
   sampledLight: 81,
   /** The shadows the heterogeneous volumes cast, one read-only storage buffer of words (`beerShadowMapPack.ts`): the opaque lit passes' of a
    *  scene whose volumes cast shadows (`ContractKey.volumeShadow`), a one-word stand-in where the image built none. */

@@ -94,7 +94,7 @@ struct HairVsOut{@builtin(position) position:vec4f,@location(0) @interpolate(fla
 }
 `
 
-/** The draws of the sampled lighting (`manyLightsSampled/hairWgsl.ts`) the sampled form of the pass reads: three words a draw, the rank, the weight, the mask. */
+/** The draws of the sampled lighting (`modules/sampledLights/hairWgsl.ts`) the sampled form of the pass reads: three words a draw, the rank, the weight, the mask. */
 const SAMPLED_DRAWS = `var<private> hairDrawnMask:vec2f=vec2f(0.0,1.0);
 var<private> hairDrawnActive:bool=false;
 @group(1) @binding(${G.draws}) var<storage,read> hairDraws:array<u32>;

@@ -250,7 +250,7 @@ function growFrontHeld(
     const n = growFront(device, size, held.normals, () =>
         frontTexture(device, FRONT_OUTPUT.normal.format, attached(), [width, height]),
       ),
-      // Twice the view tall while the sampled lighting lights the layer: its light lies in the second half (`manyLightsSampled/frontLightWgsl.ts`).
+      // Twice the view tall while the sampled lighting lights the layer: its light lies in the second half (`modules/sampledLights/frontLightWgsl.ts`).
       tracedSize = { width, height: outputs > 2 ? height * 2 : height },
       t = growFront(device, tracedSize, held.traced, () =>
         createFrontTraced(device, [tracedSize.width, tracedSize.height]),
