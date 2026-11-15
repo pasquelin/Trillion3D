@@ -1,5 +1,6 @@
 import { idleRuntime } from '../../session/world/switches.fixture.ts'
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
@@ -68,6 +69,13 @@ test('a stopped run is refused, its worker given back, no device asked', async (
   assert.ok(worker.terminated)
   assert.equal(asked, false)
   await assert.rejects(runHardwareBenchmark({ workScale: 2.5 }), /HARDWARE_BENCHMARK_OPTIONS/)
+})
+
+test('a measure leaves its stop as it found it: no listener kept per processor test run', async () => {
+  const stop = new AbortController()
+  await runHardwareBenchmark({ workScale: 3 }, stop.signal, needs(fakeWorker(0.05)))
+  const left = getEventListeners(stop.signal, 'abort').length
+  assert.ok(left <= 1, `${left} listeners left on the stop after six runs`)
 })
 
 const kept: HardwareBenchmarkResult = {
