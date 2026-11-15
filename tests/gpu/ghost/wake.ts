@@ -4,6 +4,15 @@
 // ghost proof reads: the wake (swept and left), the mover where it is, the rest of the room. Masks
 // are in the capture's order, the bottom row first, a byte a pixel.
 import type { ChartBox, ChartPose, Vec3 } from '../../../bench/kit/charts/chart.ts'
+import {
+  crossVector3,
+  dotVector3,
+  normalizeVector3,
+  subVector3,
+} from '../../../packages/math/src/vector/vector.ts'
+import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The image a proof reads: its size in pixels and the camera's vertical field in degrees. */
 export interface Screen {
@@ -21,33 +30,27 @@ const EDGE_PIXELS = 2
 export const AGES = 8
 const NEVER = 255
 
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-const unit = (a: Vec3): Vec3 => {
-  const length = Math.hypot(a[0], a[1], a[2])
-  return [a[0] / length, a[1] / length, a[2] / length]
-}
+/** The world's up, the camera's up as it looks at its target. */
+const UP = [0, 1, 0]
 
 /** The screen point of a world point seen by a camera at `pose` looking at its target, the
  *  world's up its up: column and row from the bottom left, in pixels; none at or behind its eye. */
 function projector({ width, height, fov }: Screen, { eye, target }: ChartPose) {
-  const forward = unit(sub(target, eye)),
-    right = unit(cross(forward, [0, 1, 0])),
-    up = cross(right, forward)
-  const slope = Math.tan((fov * Math.PI) / 360),
+  const forward = subVector3(new Float64Array(3), target, eye)
+  normalizeVector3(forward)
+  const right = crossVector3(new Float64Array(3), forward, UP)
+  normalizeVector3(right)
+  const up = crossVector3(new Float64Array(3), right, forward)
+  const slope = perspectiveSlope(fov),
     aspect = width / height
+  const d = new Float64Array(3)
   return (point: Vec3): [number, number] | null => {
-    const d = sub(point, eye),
-      depth = dot(d, forward)
+    subVector3(d, point, eye)
+    const depth = dotVector3(d, forward)
     if (depth <= 1e-3) return null
     return [
-      ((dot(d, right) / (depth * slope * aspect) + 1) / 2) * width,
-      ((dot(d, up) / (depth * slope) + 1) / 2) * height,
+      ((dotVector3(d, right) / (depth * slope * aspect) + 1) / 2) * width,
+      ((dotVector3(d, up) / (depth * slope) + 1) / 2) * height,
     ]
   }
 }
@@ -70,8 +73,8 @@ function hull(points: [number, number][]) {
 
 /** The span of pixels `values` reach, held to the image's `size`. */
 const span = (values: number[], size: number): [number, number] => [
-  Math.max(0, Math.floor(Math.min(...values))),
-  Math.min(size - 1, Math.ceil(Math.max(...values))),
+  clamp(Math.floor(minOf(values)), 0, size - 1),
+  clamp(Math.ceil(maxOf(values)), 0, size - 1),
 ]
 
 /** Marks in `mask` the pixels whose centre the boxes cover at `pose`; a box reaching behind the eye
@@ -118,14 +121,14 @@ export function grown({ width, height }: Screen, mask: Uint8Array, reach = EDGE_
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++)
       for (let d = -reach; d <= reach; d++)
-        if (mask[y * width + Math.min(width - 1, Math.max(0, x + d))]) {
+        if (mask[y * width + clamp(x + d, 0, width - 1)]) {
           across[y * width + x] = 1
           break
         }
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++)
       for (let d = -reach; d <= reach; d++)
-        if (across[Math.min(height - 1, Math.max(0, y + d)) * width + x]) {
+        if (across[clamp(y + d, 0, height - 1) * width + x]) {
           out[y * width + x] = 1
           break
         }
