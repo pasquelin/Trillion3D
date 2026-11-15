@@ -82,9 +82,10 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
   return {
     levels,
     /** Reads the result kept for the world's adapter; where none is kept, runs the benchmark,
-     *  never in a frame, and keeps it for the adapter — a run the benchmark module refuses, off,
-     *  leaves no result known. One attempt at a time, none once a result is known: `'auto'` asked
-     *  again while one runs waits for it. */
+     *  never in a frame, and keeps it for the adapter — or takes what the measure of the adapter
+     *  it waited for, another world's on another device, just found; a run the benchmark module
+     *  refuses, off, leaves no result known. One attempt at a time, none once a result is known:
+     *  `'auto'` asked again while one runs waits for it. */
     look() {
       if (result || looking) return
       looking = true
@@ -94,7 +95,7 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
           if (result) return
           // A run is seconds of the GPU's work: never on a hidden page, whose throttled frames
           // would skew what is kept for the adapter.
-          if (!kept) kept = await pageShown().then(() => benchmark.run())
+          if (!kept) kept = await pageShown().then(() => benchmark.run(undefined, true))
           result = kept
           found()
         })

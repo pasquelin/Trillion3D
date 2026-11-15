@@ -221,7 +221,8 @@ runs —, and keeps nothing. A run a stop ended is never resumed: the page asks 
 measures anew. The measure on a device is one read the worlds of a page drawing on it share
 (`SharedRead`, `waitShared`, `runtime/sharedRead.ts`) — a world on another device of the same
 adapter joins none, as the measure runs on its first asker's device, which a page may destroy
-once that world is gone: it measures on its own device after it —: each world waits on it under its own stop — its module's,
+once that world is gone: it measures on its own device after it, where the page asks it, and
+takes what that measure found, measuring nothing, where its `'auto'` asks it —: each world waits on it under its own stop — its module's,
 its disposal's —, and the measure runs on a stop of its own, which the last world to leave aborts:
 then it fetches no family, starts no worker, its worker is terminated at once, and a graphics
 round, which the device cannot recall, is kept for none once it ends; it leaves the table at that
