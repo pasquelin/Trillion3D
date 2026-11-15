@@ -98,6 +98,57 @@ test('a source let go keeps the bundles another primitive of the manifest is rea
   }
 })
 
+// A primitive's leave learns which of its pages another primitive of the manifest is read through
+// from a count of the primitives naming each (`manifestUrlCount`), which follows the manifest's
+// joins and leaves: it reads its own pages alone, where it walked every other primitive's bundles,
+// or all their pages — a cell merged again at each switch of a city's lamps walking every page of
+// the city. A primitive counted (at the leave before its own) is counted out as it leaves. Mutants:
+// the manifest walked at each leave, red; a primitive that leaves not counted out, red.
+test("a source let go reads none of the manifest's other primitives, and its primitive is counted out", async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    let reads = 0
+    const counted = (made: Primitive) => {
+      const { pages, streams } = made
+      return Object.defineProperties(made, {
+        pages: {
+          get() {
+            reads++
+            return pages
+          },
+        },
+        streams: {
+          get() {
+            reads++
+            return streams
+          },
+        },
+      })
+    }
+    for (let k = 0; k < 4; k++)
+      rt.context.metadata.primitives.push(counted(streamed(20 + k, `other-${k}`, 'shared-bundle')))
+    // The first leave of the session counts the manifest's urls, once.
+    await joinedAndLetGo(world, streamed(8, 'fresh', 'fresh-bundle'))
+    const joined = async (made: Primitive) => {
+      assert.equal((await world.join(1, made)).refused, undefined)
+      return rt.layout.selectionRoots.at(-1)!.pages[0].drawSource!
+    }
+    const again = await joined(streamed(9, 'again', 'shared-bundle')),
+      last = await joined(streamed(10, 'last', 'last-bundle'))
+    const forgotten: string[] = []
+    rt.context.forgetPages = (urls) => void appendAll(forgotten, urls)
+    reads = 0
+    releaseWebgpuPlacements(rt, again)
+    assert.deepEqual(forgotten.splice(0), ['again'], 'its page alone, the others share its bundle')
+    releaseWebgpuPlacements(rt, last)
+    assert.deepEqual(forgotten, ['last', 'last-bundle'], 'counted by the leave before, counted out')
+    assert.equal(reads, 0, 'no other primitive of the manifest read')
+  } finally {
+    world.dispose()
+  }
+})
+
 test('a record drawn from a geometry page lets its index bytes go, which no eviction drops', async () => {
   const world = await session(1)
   try {
