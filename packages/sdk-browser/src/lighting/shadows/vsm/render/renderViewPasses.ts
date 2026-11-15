@@ -38,21 +38,24 @@ export interface VsmViewPass {
   mips: number
 }
 
-/** The view passes of a frame (`vsmViewPasses`): the passes in order, the maps of all of them, and
- *  the most maps and mip views any one pass holds — what the lists of a pass are sized for, the
- *  lists being reused from one pass to the next. */
+/** The view passes of a frame (`vsmViewPasses`): the passes in order, the first `count` of `list` —
+ *  a list never shortened, its records kept for the frames that take more passes again, so read to
+ *  `count` —, the maps of all of them, and the most maps and mip views any one pass holds — what the
+ *  lists of a pass are sized for, the lists being reused from one pass to the next. */
 export interface VsmViewPasses {
   list: VsmViewPass[]
+  count: number
   maps: number
   mostMaps: number
   mostMips: number
 }
 
-/** The passes' records and the result handed out, rewritten in place by each frame, and the lights
- *  in the order of their ids from the first entry, written by index and never shortened — a list
- *  emptied by `length = 0` gives its store back —, sorted through `sorting` (`sortStable`: the
- *  built-in sort makes its work arrays at each call). */
-const result: VsmViewPasses = { list: [], maps: 0, mostMaps: 0, mostMips: 0 }
+/** The passes' records and the result handed out, rewritten in place by each frame — the records
+ *  counted, never cut, so a frame of fewer passes leaves those past them to the next that takes them
+ *  again —, and the lights in the order of their ids from the first entry, written by index and never
+ *  shortened — a list emptied by `length = 0` gives its store back —, sorted through `sorting`
+ *  (`sortStable`: the built-in sort makes its work arrays at each call). */
+const result: VsmViewPasses = { list: [], count: 0, maps: 0, mostMaps: 0, mostMips: 0 }
 const byId: VsmViewLight[] = frameRecord([])
 const sorting: VsmViewLight[] = frameRecord([])
 const firstIdOrder = (a: VsmViewLight, b: VsmViewLight) => a.firstId! - b.firstId!
@@ -64,7 +67,7 @@ const firstIdOrder = (a: VsmViewLight, b: VsmViewLight) => a.firstId! - b.firstI
  * `limit` (`vsmViewsPerPass`) — then it opens the next.
  * Every light lies in exactly one pass, a pass is a run of consecutive ids (from the first light's
  * `firstId`, else from where the one before ended), and the maps of a pass are that run. The result
- * is rewritten in place by the next call.
+ * is rewritten in place by the next call, its passes the first `count` of its list.
  */
 export function vsmViewPasses(
   lights: readonly VsmViewLight[],
@@ -101,6 +104,6 @@ export function vsmViewPasses(
     result.mostMaps = Math.max(result.mostMaps, pass.maps)
     result.mostMips = Math.max(result.mostMips, pass.mips)
   }
-  list.length = used
+  result.count = used
   return result
 }
