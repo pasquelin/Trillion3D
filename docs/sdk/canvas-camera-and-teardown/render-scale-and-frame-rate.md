@@ -9,22 +9,29 @@ temporal antialiasing rebuilds the image.
   stands, moved by a guard (`scale/scaleGuard.ts`) the rate first. Its aim is the fewest whole
   refreshes the image at half the display holds (the reference's own least; the fraction where it
   is under it) — the middle of its newest GPU times brought there by the power of the scale its
-  own steps taught it (two settled middles around a step past a sixteenth, within 0.5 and 2),
-  else as the scale's side to a smaller scale and its area to a larger, never a kinder cost than
-  it may be —, with the work the device runs beside the image, their sway and the script's lead
-  behind it, 30 a second at the slowest; faster with a second sway free, slower at once. A faster
-  aim whose step down draws a time the pace's whole schedule does not hold is refused at once,
-  and kept off till the cost falls a sway under the one that refused it. Its image is the largest
-  that holds that aim, in sixty-fourths of the fraction: whole sixteenths down as soon as the
-  middle passes the aim's target, before an image is lost; sixty-fourths up four seconds after
-  the cost left two sways of room under it, past the fraction too, up to the display's own size,
-  its render targets asked an eighth of the display at a time and stepped into once made. Under
-  half the display it goes only to hold 30 a second, the floor of `'auto'` its least. 27 ms at
-  the 0.54 of a 2840×2020 buffer beside 0.6 ms of other work, going as the scale's side, holds
-  four refreshes of 120 Hz at half the display: the image climbs past the fraction to 0.65 of the
-  display, 0.85 ms of the slot left; going as the area, the first climb teaches it, and one
-  sixteenth under the fraction shows 40 a second. A step begins its window again: the next judges
-  the times since it alone, five at least. While it holds the scale off the fraction every image is timed;
+  own steps taught it (two settled middles around a step past a sixteenth, five times after it,
+  within 0 and 2), else as the scale's side to a smaller scale and its area to a larger, never a
+  kinder cost than it may be —, with the work the device runs beside the image, their sway and
+  the script's lead behind it, 30 a second at the slowest; faster with a second sway free, slower
+  at once. A faster aim whose step down draws a time the pace's whole schedule does not hold is
+  refused at once, and kept off till the cost falls a sway under the one that refused it. Its
+  image is the largest that holds that aim, in sixty-fourths of the fraction: whole sixteenths
+  down as soon as the middle passes the aim's target, before an image is lost; sixty-fourths up
+  four seconds after the cost left two sways of room under it — where no step taught it a power,
+  as far as the area's reading holds or to the nearest rung a power is learnt from, read as the
+  side, the further —, past the fraction too, up to the display's own size, its render targets
+  asked an eighth of the display at a time and stepped into once made. A step up is judged on its
+  new rung's first five times, which teach the power: past the target, it is stepped back at once
+  and that rung asked again only on new evidence. A step down on a cost that rose — a load —
+  teaches nothing. Under half the display it goes only to hold 30 a second, the floor of
+  `'auto'` its least. 27 ms at the 0.54 of a 2840×2020 buffer beside 0.6 ms of other work, going
+  as the scale's side, holds four refreshes of 120 Hz at half the display: the image climbs past
+  the fraction to 0.65 of the display, 0.85 ms of the slot left; going as the area, the first
+  climb teaches it, and one sixteenth under the fraction shows 40 a second; going as the scale to
+  the power 0.25, from the floor a load took it to, to the display's own size, 31.5 ms, 1.8 of
+  the slot left, its targets 3.4 times the fraction's pixels. A step begins its window again: the
+  next judges the times since it alone, five at least. While it holds the scale off the fraction
+  every image is timed;
   once it read its times the frames are begun its aim's interval apart at the least, as the aim
   begins them below — never a faster fraction of it the pace's costs allow, which held the frames'
   submits and ran the device back to back —; a step down begins the pace again at that interval,
