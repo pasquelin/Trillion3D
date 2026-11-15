@@ -23,13 +23,22 @@ export const pageContext = async () =>
 /** What a test may give the world: its physics or its engine, for the line-of-sight queries. */
 export type WorldGiven = { physics?: PhysicsSession; engine?: Engine }
 
+/** A scene of its own link, as a world's runtime links its scene. */
+function linkedScene() {
+  const scene = new Group()
+  scene._link = { pose() {}, posed() {}, structure() {}, content() {} } as SceneLink
+  return scene
+}
+
 /** A world's sound: its scene, camera, listener and clock, the frames it runs by hand. */
 export function audioWorld(given: WorldGiven = {}) {
   const camera = new Camera('perspective')
   const hooks: ((frame: FrameInfo) => void)[] = []
   let lived = 0
   const clock = new WorldClock(() => lived)
+  const scene = linkedScene()
   const listener = new WorldListener({
+    scene,
     clock,
     camera: () => camera,
     frames: {
@@ -41,15 +50,7 @@ export function audioWorld(given: WorldGiven = {}) {
     physics: () => given.physics ?? null,
     engine: () => given.engine,
   })
-  const scene = new Group()
-  const link = {
-    pose: () => {},
-    posed: () => {},
-    structure: () => {},
-    content: () => {},
-  } as SceneLink
-  scene._link = link
-  playSoundsThrough(link, listener._player)
+  playSoundsThrough(scene._link!, listener._player)
   const info: FrameInfo = { delta: 0, realDelta: 0, time: 0, frame: 0, metrics: NOT_DRAWN }
   /** A frame's seconds, the world's written over the real ones (`WorldClock._worldSeconds`). */
   const step = new Float64Array(1)

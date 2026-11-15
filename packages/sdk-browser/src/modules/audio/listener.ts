@@ -4,6 +4,8 @@ import type { AudioVolume } from '../../../../sdk-core/src/modules/audio/audioVo
 import { families } from '../../session/host/families.ts'
 import type { PhysicsSession } from '../../physics/session/engine.ts'
 import type { Engine } from '../../session/engine/types.ts'
+import type { AudioLife } from '../../session/world/worldModules.ts'
+import type { PageContextHold } from './audioCode.ts'
 import type { WorldAudio } from './runtime.ts'
 import type { AudioNeeds, ListenerState } from './worldHearing.ts'
 import type { SoundClassMix } from './mix.ts'
@@ -17,16 +19,22 @@ import {
   rulesOf,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
-/** What the world's listener is made with: its camera, frames and clock, and the physics and engine
- *  its line-of-sight queries ask. */
+/** What the world's listener is made with: its scene, camera, frames and clock, and the physics and
+ *  engine its line-of-sight queries ask. */
 export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames' | 'clock'> & {
+  /** The world's scene, whose sounds the audio module's start plays again (`_life`). */
+  scene: Object3D
   physics: () => PhysicsSession | null
   engine: () => Engine | undefined
   /** The world is headless (`worldParts`): as Unreal's world that allows no audio playback
    *  (`FWorldInitializationValues::AllowAudioPlayback(false)`), it holds its sounds, audio volumes
-   *  and settings and plays nothing — no audio family fetched, no `AudioContext` made. */
+   *  and settings and plays nothing — no audio family fetched, no `AudioContext` made —, its
+   *  audio module on or off. */
   silent?: boolean
 }
+
+/** What the world's sound runs once the family arrived. */
+type Task = (audio: WorldAudio) => void
 
 /** What the listener's fields take — a level, a pace and two counts, each a finite number of 0 or
  *  more, and two switches —: its setters' one rule, a write by name's too, and the bounds the LLM
@@ -84,8 +92,12 @@ const ruled = <T>(name: keyof typeof LISTENER_RULES, value: T) =>
  * (`SoundPlayer`): it keeps which volumes stand in the world and, once a sound has to sound, fetches
  * the audio family (`audioCode.ts`), makes the page's one `AudioContext` and hands everything
  * to the world's sound (`WorldAudio`), every ask made meanwhile replayed in its order. Nothing of
- * the sound runs before a world plays a sound. A field written a value its rule does not take
- * (`LISTENER_RULES`), typed or by name, is refused with a `TypeError` naming it.
+ * the sound runs before a world plays a sound. Its audio module off (`world.modules.set('audio',
+ * false)`), the world plays nothing, as a headless one: its fields, classes, sounds and volumes are
+ * held, a sound asked to play holds its start, and no family is fetched and no context made; the
+ * stop that switched it off stopped every voice and let go of the world's sound, and its start
+ * plays the scene's sounds again as if each entered the world then. A field written a value its
+ * rule does not take (`LISTENER_RULES`), typed or by name, is refused with a `TypeError` naming it.
  */
 export class WorldListener {
   /** Its fields: no node — the camera's ears —, the others at their rules' defaults
@@ -94,14 +106,20 @@ export class WorldListener {
   private readonly volumes: AudioVolume[] = []
   private readonly classes = new Map<string, SoundClassMix>()
   private audio: WorldAudio | null = null
-  private asked: ((audio: WorldAudio) => void)[] | null = null
+  /** The world's hold on the page's context while its sound is made (`heldPageContext`). */
+  private held: PageContextHold | null = null
+  private asked: Task[] | null = null
   private disposed = false
+  /** Whether the world plays nothing: a headless one always (`ListenerNeeds.silent`), any other
+   *  while its audio module is off (`_life`). */
+  private silent: boolean
   private readonly needs: ListenerNeeds
   /** The world's line-of-sight queries (`trace.ts`): the page's and its sounds' occlusion, in one
    *  batch a tick. */
   private readonly tracer
   constructor(needs: ListenerNeeds) {
     this.needs = needs
+    this.silent = !!needs.silent
     this.tracer = createTracer(needs.physics, needs.engine)
   }
 
@@ -206,16 +224,23 @@ export class WorldListener {
     this.audio?.listenerChanged(key)
   }
   /** Runs `task` on the world's sound, made first: now once it is, else once the family arrived;
-   *  never for a world that plays nothing (`silent`). */
-  private sounding(task: (audio: WorldAudio) => void) {
-    if (this.disposed || this.needs.silent) return
+   *  never while the world plays nothing (`silent`). Asks the audio module's stop let go are left:
+   *  the family arrives unused, and no context is made for them. */
+  private sounding(task: Task) {
+    if (this.disposed || this.silent) return
     if (this.audio) return task(this.audio)
     if (this.asked) return void this.asked.push(task)
-    this.asked = [task]
+    const ask = (this.asked = [task])
     void families.audio.load().then(
-      ({ WorldAudio, pageAudioContext }) =>
-        this.arrived(new WorldAudio(this.needsOf(pageAudioContext()))),
-      () => (this.asked = null), // refused: told on the world's error channel (`familyRefusals`)
+      ({ WorldAudio, heldPageContext }) => {
+        if (this.asked !== ask) return
+        const held = heldPageContext()
+        this.arrived(new WorldAudio(this.needsOf(held.context)), held, ask)
+      },
+      () => {
+        // Refused: told on the world's error channel (`familyRefusals`).
+        if (this.asked === ask) this.asked = null
+      },
     )
   }
   private needsOf(context: BaseAudioContext): AudioNeeds {
@@ -223,13 +248,52 @@ export class WorldListener {
       { state, volumes, tracer } = this
     return { camera, frames, clock, context, state, volumes, tracer, player: this._player }
   }
-  /** The family arrived: the world's sound made, the classes mixed, the asks replayed. */
-  private arrived(audio: WorldAudio) {
-    if (this.disposed) return audio.dispose()
+  /** The family arrived: the world's sound made on the page's context it holds, the classes mixed,
+   *  the asks `ask` replayed. */
+  private arrived(audio: WorldAudio, held: PageContextHold, ask: Task[]) {
     this.audio = audio
+    this.held = held
+    if (this.disposed) return this.release(false)
     for (const [name, mix] of this.classes) audio.mixClass(name, mix)
-    for (const run of this.asked ?? []) run(audio)
+    for (const run of ask) run(audio)
     this.asked = null
+  }
+  /** The world's sound stopped and taken off the speakers, and its hold on the page's context let
+   *  go: closing it where no other world's sound holds it when the audio module stopped
+   *  (`closing`), leaving it open as ever when the world is disposed. */
+  private release(closing: boolean) {
+    this.audio?.dispose()
+    this.audio = null
+    this.held?.letGo(closing)
+    this.held = null
+  }
+  /**
+   * The audio module's start and stop on the world (`AudioLife`), each harmless where the world
+   * already plays so. The stop silences the world: every voice stopped, its sound let go (its mix,
+   * rooms, frame hook, clock and timers) and the page's context closed where no other world's sound
+   * holds it, an ask on its way left; the sounds, volumes and fields stay declared. The start plays
+   * the scene's sounds again as if each entered the world then — one to autoplay or asked to play
+   * meanwhile starts, the family and the context made by the first —; a headless world's plays
+   * nothing.
+   */
+  readonly _life: AudioLife = {
+    start: () => {
+      if (!this.silent || this.needs.silent) return
+      this.silent = false
+      this.needs.scene.traverse(this.entersAgain)
+    },
+    stop: () => {
+      if (this.silent) return
+      this.silent = true
+      this.asked = null
+      this.release(true)
+    },
+  }
+  /** A node of the scene as the audio module starts: a sound filed with this world enters it
+   *  again. */
+  private readonly entersAgain = (node: Object3D) => {
+    if ((node as Sound).isSound && (node as Sound)._player === this._player)
+      this._player.entered(node)
   }
   /** What the scene's sounds and audio volumes ask. */
   readonly _player: SoundPlayer = {
@@ -254,8 +318,7 @@ export class WorldListener {
   /** The world's sound stopped and taken off the speakers; nothing is asked of it any more. */
   _dispose() {
     this.disposed = true
-    this.audio?.dispose()
-    this.audio = null
+    this.release(false)
     this.tracer.dispose()
   }
 }
