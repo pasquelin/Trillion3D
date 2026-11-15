@@ -1,4 +1,3 @@
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { topOf } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
