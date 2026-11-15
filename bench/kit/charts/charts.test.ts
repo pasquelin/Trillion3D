@@ -18,6 +18,7 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { controls, pressControl } from '../controls.ts'
 import { CHARTS } from './index.ts'
+import { car } from './car.ts'
 import { cube } from './cube.ts'
 import { atSpeed, ghostMotions, SPEEDS } from './ghost.ts'
 import {
@@ -164,9 +165,9 @@ test('the page’s controls play the chosen motion and speed at the world’s ti
   /** The first tick lives no time: the motion starts at it, then lives a step a tick. */
   const TICKS = 7
   const lived = ((TICKS - 1) * STEP_MS) / 1000
-  for (const chart of CHARTS) {
+  for (const chart of CHARTS.filter(({ controls }) => controls?.motion)) {
     const { world, dressed: chartWorld } = await dressed(t, chart)
-    if (!isGhost(chartWorld)) continue
+    assert.ok(isGhost(chartWorld), `${chart.id} offers motions`)
     controls(chart.controls ?? {}, chartWorld.onChange)
     assert.equal(world.maxFrameRate, Infinity, `${chart.id}: no ceiling at first`)
     pressControl('imagesPerSecondAtMost', '12')
@@ -193,6 +194,27 @@ test('the page’s controls play the chosen motion and speed at the world’s ti
     world.render()
     at(both.at(lived), 'paused, it stands')
   }
+})
+
+// Mutant: the car's way run read at a fixed speed whatever the slider, red on the step.
+test('the car’s page drives it at the speed chosen, and the pause stands it', async (t) => {
+  const page = globalThis as { benchControls?: unknown }
+  const kept = page.benchControls
+  delete page.benchControls
+  t.after(() => (page.benchControls = kept))
+  const { world, dressed: chartWorld } = await dressed(t, car)
+  assert.ok(isGhost(chartWorld))
+  controls(car.controls ?? {}, chartWorld.onChange)
+  pressControl('speed', 2)
+  const x = () => chartWorld.mover.position.x
+  world.render()
+  const before = x()
+  world.render()
+  assert.ok(Math.abs(x() - before - (2 * STEP_MS) / 1000) < 1e-9, `${x() - before} m a step`)
+  pressControl('pause', true)
+  const paused = x()
+  world.render()
+  assert.equal(x(), paused, 'paused, it stands')
 })
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
@@ -244,12 +266,29 @@ function lightsOf(world: ChartWorldOf) {
   return lights
 }
 
+/** The switches by which a node takes part in the passes that light the room. */
+const LIGHTING_SWITCHES = [
+  'castShadow',
+  'castContactShadow',
+  'affectIndirectLighting',
+  'affectDistanceFieldLighting',
+  'visibleInReflections',
+  'visibleInRayTracing',
+] as const
+
+/** Each switch of `LIGHTING_SWITCHES` of every node of `mover`'s tree. */
+function presenceOf(mover: ChartNodeOf) {
+  const switches: boolean[] = []
+  mover.traverse((node) => switches.push(...LIGHTING_SWITCHES.map((name) => node[name])))
+  return switches
+}
+
 /** Whether the mover carries its mark into the history the chart judges: its colour seen by it —
  *  the image, the bounce's cards and fields, the reflections' captures and rays —, its shadow cast
- *  into the maps, or its contact shadow cast. */
+ *  into the maps, its contact shadow cast, or itself, in every pass that lights the room. */
 const CARRIES: Record<
   Carrier,
-  (mover: ChartNodeOf, history: History, world: ChartWorldOf) => boolean
+  (mover: ChartNodeOf, history: History | 'every', world: ChartWorldOf) => boolean
 > = {
   colour: (mover, history) =>
     history === 'bounce'
@@ -260,15 +299,19 @@ const CARRIES: Record<
   shadow: (mover, _, world) => mover.castShadow && lightsOf(world).some((l) => l.castShadow),
   contactShadow: (mover, _, world) =>
     mover.castContactShadow && lightsOf(world).some((l) => l.contactShadowLength > 0),
+  presence: (mover, _, world) =>
+    presenceOf(mover).every(Boolean) && lightsOf(world).some((l) => l.castShadow),
 }
 
 // A ghost chart isolates the one history it judges (`Isolation`): every other its world could keep
 // is off; its mover carries its mark into it, and casts no shadow into the maps, nor any light a
 // contact shadow, unless that is the mark; a mark of colour has no bloom spread its hue round it.
-// Mutants: the temporal resolve's chart leaving the reflections on (`keepOut` without
-// `reflections`), the shadow cache's block kept from casting (`keepFrom(block, { shadow: true })`),
-// the contact chart's sun casting no contact shadow (`sunContact: 0`), the bloom left on the
-// temporal resolve's chart (`bloom: true` left out), each red.
+// A chart of every pass at once (`'every'`, a street's case) isolates none: it leaves every history
+// on, its mover present in each. Mutants: the temporal resolve's chart leaving the reflections on
+// (`keepOut` without `reflections`), the shadow cache's block kept from casting (`keepFrom(block,
+// { shadow: true })`), the contact chart's sun casting no contact shadow (`sunContact: 0`), the
+// bloom left on the temporal resolve's chart (`bloom: true` left out), the car's cabin kept from the
+// reflections (`cabin.visibleInReflections = false`), each red.
 test('a chart a ghost proof holds isolates one history, its mover carrying its mark into it', async (t) => {
   const held = CHARTS.filter(({ proof }) => proof.startsWith('tests/gpu/ghost/'))
   assert.ok(held.length > 0, 'ghost proofs hold charts')
@@ -277,9 +320,14 @@ test('a chart a ghost proof holds isolates one history, its mover carrying its m
     assert.ok(isGhost(chartWorld) && chartWorld.isolates, `${chart.id} isolates a history`)
     const { history, carrier } = chartWorld.isolates
     const { mover } = chartWorld
+    assert.ok(CARRIES[carrier](mover, history, world), `${chart.id}: its mover carries its mark`)
+    if (history === 'every') {
+      for (const [name, runs] of Object.entries(RUNS))
+        assert.ok(runs(world), `${chart.id}: ${name}`)
+      continue
+    }
     for (const [name, runs] of Object.entries(RUNS))
       assert.equal(runs(world), name === history, `${chart.id}: ${name} runs only if judged`)
-    assert.ok(CARRIES[carrier](mover, history, world), `${chart.id}: its mover carries its mark`)
     assert.equal(mover.castShadow, carrier === 'shadow', `${chart.id}: its mover's shadow`)
     const contact = lightsOf(world).some((l) => l.contactShadowLength > 0)
     assert.equal(contact, carrier === 'contactShadow', `${chart.id}: contact shadows`)
@@ -293,21 +341,26 @@ test('a ghost chart’s mark hides its signature and shows it again', async (t) 
     const { dressed: chartWorld } = await dressed(t, chart)
     if (!isGhost(chartWorld) || !chartWorld.isolates) continue
     const { mover, isolates } = chartWorld
+    const { carrier } = isolates
+    // A colour's signature, or the switches the mark turns.
     const read = () =>
-      isolates.carrier === 'shadow'
-        ? mover.castShadow
-        : isolates.carrier === 'contactShadow'
-          ? mover.castContactShadow
-          : signatureOf(mover, chartWorld.signature)
+      carrier === 'colour'
+        ? signatureOf(mover, chartWorld.signature)
+        : carrier === 'presence'
+          ? presenceOf(mover)
+          : [carrier === 'shadow' ? mover.castShadow : mover.castContactShadow]
     const shown = read()
     isolates.mark(false)
     const hidden = read()
     isolates.mark(true)
     assert.deepEqual(read(), shown, `${chart.id}: shown again as it was`)
-    if (isolates.carrier === 'colour') {
+    if (typeof shown === 'number' || typeof hidden === 'number') {
       assert.ok(Math.abs(Number(shown)) > 0, `${chart.id}: its colour carries its signature`)
       assert.ok(Math.abs(Number(hidden)) < 1e-12, `${chart.id}: its grey carries none`)
-    } else assert.equal(hidden, false, `${chart.id}: hidden, it casts none`)
+    } else {
+      assert.ok(shown.every(Boolean), `${chart.id}: shown, it takes part`)
+      assert.ok(!hidden.some(Boolean), `${chart.id}: hidden, it takes part in nothing`)
+    }
   }
 })
 

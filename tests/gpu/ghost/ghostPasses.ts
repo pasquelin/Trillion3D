@@ -77,11 +77,22 @@ const REFLECTIONS: PassLaw = {
 const SHADOW_MAPS: PassLaw = { forgets: () => 0, carried: () => 0 }
 
 /** Each history's law, by the name a chart isolates it by. */
-export const LAWS: Readonly<Record<History, PassLaw>> = {
+const LAWS: Readonly<Record<History, PassLaw>> = {
   temporal: TEMPORAL,
   bounce: BOUNCE,
   reflections: REFLECTIONS,
   shadowMaps: SHADOW_MAPS,
+}
+
+/** The law a chart is held to: its history's; for a chart of every pass at once (`'every'`), their
+ *  meeting — the most images any takes to forget, the most share any may still carry. */
+export function lawOf(history: History | 'every'): PassLaw {
+  if (history !== 'every') return LAWS[history]
+  const all = Object.values(LAWS)
+  return {
+    forgets: (rt, world) => Math.max(...all.map((law) => law.forgets(rt, world))),
+    carried: (rt, world, age) => Math.max(...all.map((law) => law.carried(rt, world, age))),
+  }
 }
 
 /** How far past the mover's silhouette, in display pixels, `world` draws it this image: the temporal
