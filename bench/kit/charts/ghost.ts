@@ -210,18 +210,13 @@ interface GhostWalk {
   move?: (at: Vec3) => void
 }
 
-/** A ghost chart's `dress` hands back, `mover` its moving node: the motions (`ghostMotions`), the
- *  pose written — the mover's place, the camera's eye and aim, its field — and set at rest, the
- *  page's player (`ghostPlayer`) and its contact sheet (`showContactSheet`), which takes the
- *  page's engine's captures (`ChartEngine.capture`). */
-export function ghostDressed(
-  world: ChartWorld,
-  { capture }: ChartEngine,
-  mover: ChartNode,
-  walk: GhostWalk,
-): GhostDressed {
+/** A ghost chart's walk, `mover` its moving node, all a page's player aside: the motions
+ *  (`ghostMotions`), the pose written — the mover's place, the camera's eye and aim, its field —
+ *  and set at rest. What a chart that drives itself on its page hands back with its own
+ *  `onChange` (the car's); `ghostDressed` gives it the page's player. */
+export function ghostWalk(world: Pick<ChartWorld, 'camera'>, mover: ChartNode, walk: GhostWalk) {
   const { rest, from, strafe = WALK.strafe, seconds = WALK.seconds, fov = WALK.fov } = walk
-  const { signature, boxes, isolates, hold = HOLD_SECONDS } = walk
+  const { signature, boxes, isolates } = walk
   const { move = (at: Vec3) => mover.position.set(...at) } = walk
   const { camera } = world
   const place = (pose: ChartPose) => {
@@ -233,23 +228,28 @@ export function ghostDressed(
   }
   const motions = ghostMotions(rest, from, strafe, seconds)
   place(rest)
+  return { mover, ...(isolates ? { isolates } : {}), motions, fov, signature, place, boxes }
+}
+
+/** A ghost chart's `dress` hands back, `mover` its moving node: its walk (`ghostWalk`), the page's
+ *  player (`ghostPlayer`) and its contact sheet (`showContactSheet`), which takes the page's
+ *  engine's captures (`ChartEngine.capture`). */
+export function ghostDressed(
+  world: ChartWorld,
+  { capture }: ChartEngine,
+  mover: ChartNode,
+  walk: GhostWalk,
+): GhostDressed {
+  const walked = ghostWalk(world, mover, walk)
+  const { hold = HOLD_SECONDS } = walk
   const sheet = (player: Player) =>
     void showContactSheet(world, capture?.shown, {
       motion: player.motion,
       restart: () => (player.start = null),
       started: () => player.start,
       hold,
-      fov,
-      boxes,
+      fov: walked.fov,
+      boxes: walked.boxes,
     })
-  return {
-    mover,
-    ...(isolates ? { isolates } : {}),
-    motions,
-    fov,
-    signature,
-    place,
-    boxes,
-    onChange: ghostPlayer(world, motions, place, hold, sheet),
-  }
+  return { ...walked, onChange: ghostPlayer(world, walked.motions, walked.place, hold, sheet) }
 }

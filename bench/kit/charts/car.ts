@@ -18,7 +18,7 @@
  * Its page drives the car to and fro at the speed chosen, a turn at each end, its way run summed
  * from the frames' seconds, so a new speed goes on from where the car stands; the pause stands it,
  * the freeze stands it and draws no image, keeping the last on screen (`stand`). A proof walks its
- * motions (`ghostDressed`): the car from the shaded end of its way to the sunlit one at the default
+ * motions (`ghostWalk`, the page's player left out: the page drives the car itself): the car from the shaded end of its way to the sunlit one at the default
  * speed, stopping by the light wall, the camera strafed, both.
  */
 import {
@@ -31,7 +31,7 @@ import {
 } from './chart.ts'
 import { blockCar, carBox, TOP } from './blockCar.ts'
 import { toAndFro, wayRun } from './drive.ts'
-import { ghostDressed, stand } from './ghost.ts'
+import { ghostWalk, stand } from './ghost.ts'
 import { keepOut, LIGHTING_SWITCHES, room, SKY } from './room.ts'
 
 /** The street, the room made wide (`room`): its ground's width and depth, its top at 0, the wall's
@@ -112,7 +112,7 @@ export const car: Chart<GhostDressed> = {
     // The body carries the car's other parts: placing it places the car.
     const { body, drive } = blockCar(engine, RED)
     world.scene.add(building, lightWall, body)
-    const walked = ghostDressed(world, engine, body, {
+    const walked = ghostWalk(world, body, {
       rest: REST,
       from: FROM,
       seconds: (2 * REACH) / SPEED,
