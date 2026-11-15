@@ -22,7 +22,6 @@ import { atlasEntry } from '../atlas.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { BOUNCE_CM_WGSL } from '../tracedHitWgsl.ts'
 import { spCacheRead } from './cacheReadWgsl.ts'
-import { SP_LEVEL_WORDS } from './moverLevelWgsl.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from './commonWgsl.ts'
 import { spProbeRecords, spReach } from './probesWgsl.ts'
 import { rayFogLayoutEntries, type RayFogBindings } from '../../reflections/rayFog.ts'
@@ -247,13 +246,8 @@ const sceneRay = (fog: boolean, light: LightAtlasFormat, filterableMip: boolean)
   wgslBlock(
     `SP_SCENE_RAY(${fog},${light},${filterableMip})`,
     fog
-      ? [
-          spMarchWgsl(light, filterableMip),
-          SCENE_POSES,
-          SP_LEVEL_WORDS,
-          rayFogWgsl(TRACE_SCENE_FOG),
-        ]
-      : [spMarchWgsl(light, filterableMip), SCENE_POSES, SP_LEVEL_WORDS],
+      ? [spMarchWgsl(light, filterableMip), SCENE_POSES, rayFogWgsl(TRACE_SCENE_FOG)]
+      : [spMarchWgsl(light, filterableMip), SCENE_POSES],
     `struct SpScene{radiance:vec3f,word:u32,}
 /** What the radiance cache answers along \`d\` from the probe: its eight probes gathered for the ray alone, in the level the probe's number
  *  \`dither\` draws (\`spCacheDither\`), those on the side it leaves by kept, then what lies past the near scene. */
@@ -266,15 +260,14 @@ fn spRayLit(radiance:vec3f,probe:SpProbe,d:vec3f,end:f32,hit:bool)->vec3f{
  let light=radiance+spSkyLeak(d,end);
 ${fog ? ' return spRayFogged(light,probe.P,d,end,hit);' : ' return light;'}
 }
-/** Whether the hit of the field's march moves: the object whose cards lit it is a placement the poses moved (\`SP_FLAG_POSES_MOVING\`; none, or a still image, never moves), and the speed of the probe's surface and the speed that placement went at since the last
- *  drawn frame (\`stHitVelocity\`, the hit's point from the eye) differ as a hit of the scene's triangles tells (\`spHitMoving\`) — or, for a still
- *  surface's probe at an image the mover's level is measured (\`spLevelHeld\`), that placement moved at all: the march keeps its reach as the hit's
- *  end, so the movers' rays tell a hit on a mover by this bit and the box the ray crosses (\`moverRaysWgsl.ts\`), whose bit they then clear —
- *  never a share of a depth, which fell under at each turn of a mover and lost its hits for an image. */
+/** Whether the hit of the field's march moves: the object whose cards lit it is a placement the poses moved (\`SP_FLAG_POSES_MOVING\`; none, or a
+ *  still image, never moves), at the speed that placement went at since the last drawn frame (\`stHitVelocity\`, the hit's point from the eye)
+ *  against the probe's, as a pose's speed tells (\`spPoseHitMoving\`: for a probe whose surface does not move, that placement moved at all). The
+ *  march keeps its reach as the hit's end, so this bit alone tells a direction that met a mover. */
 fn spMarchMoving(probe:SpProbe,march:SpMarch)->bool{
  if(!march.hit||march.instance==0xffffffffu||!spFlag(SP_FLAG_POSES_MOVING)){return false;}
  let speed=length(stHitVelocity(march.instance,march.point-view.display.yzw,sp.eyeXY,sp.eyeZ));
- return spHitMoving(probe,speed)||(spLevelHeld(probe)&&speed>0.0);
+ return spPoseHitMoving(probe,speed);
 }
 fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)->SpScene{
  let reach=spLocalReachBiased(probe.P,0u,dither);

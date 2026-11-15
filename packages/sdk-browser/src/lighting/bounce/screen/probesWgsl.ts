@@ -252,7 +252,12 @@ fn spReadProbe(atlas:vec2u)->SpProbe{
  return SpProbe(a.xyz,a.w,spProbeNormal(word),spProbeSpeed(word),(word>>31u)!=0u,((word>>16u)&1u)!=0u);
 }
 /** Whether what a ray of \`probe\` met moves against it: their speeds differ by more than the setting's share of the probe's depth, a metre at least (\`sp.motion.x\`). */
-fn spHitMoving(probe:SpProbe,speed:f32)->bool{return abs(probe.speed-speed)/max(probe.depth,1.0)>sp.motion.x;}`,
+fn spHitMoving(probe:SpProbe,speed:f32)->bool{return abs(probe.speed-speed)/max(probe.depth,1.0)>sp.motion.x;}
+/** The same where \`speed\` is a pose's — the placement's world displacement since the last drawn frame, none bit for bit where it did not
+ *  move: the hits of the march and of the scene's triangles. A probe whose surface does not move at all (its speed none) tells a hit moving
+ *  wherever that placement moved at all, never past a share of its depth, which a mover's turn fell under for an image (its direction then
+ *  kept the mover's light as a still one's). The screen's hits, whose speed the vectors give, are told by \`spHitMoving\` alone. */
+fn spPoseHitMoving(probe:SpProbe,speed:f32)->bool{return spHitMoving(probe,speed)||(probe.speed==0.0&&speed>0.0);}`,
   )
 
 /** The probes' records and `probeCounts` the adaptive probes placed (`spProbeLive`), and the record of a probe placed or an

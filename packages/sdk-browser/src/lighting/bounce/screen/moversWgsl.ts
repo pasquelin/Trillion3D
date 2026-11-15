@@ -4,14 +4,6 @@ import { rayBoxSpan, rayInverseDirection } from '../../../../../math/src/wgsl/ge
 import { eyeAsSingle } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
 import { MOVER_CLUSTERS, moverListRead } from '../../movers/moverListWgsl.ts'
 
-/** The words of the screen probes' movers' light (`moverRaysWgsl.ts`): `MOVER_FACES` a cluster of the list (`../../movers/moverListWgsl.ts`,
- *  `MOVER_CLUSTERS`), `MOVER_FACE_WORDS` a face (the three channels and the rays' weight, each a sum of 64 bits: its low word, then its high one),
- *  the faces two an axis — the low one, entered going up the axis, then the high one. */
-export const MOVER_FACES = 6,
-  MOVER_FACE_WORDS = 8
-/** The words of the movers' light, for the list's clusters. */
-export const MOVER_LIGHT_WORDS = MOVER_CLUSTERS * MOVER_FACES * MOVER_FACE_WORDS
-
 /**
  * `spMoversReach(origin,d,end)`: where a ray of the screen probes from \`origin\` (from the eye, as the scene trace takes it) along \`d\`, which the
  * scene stage traces to \`end\` and the radiance cache answers past it, is to be traced to instead: past \`end\` to where it leaves the farthest

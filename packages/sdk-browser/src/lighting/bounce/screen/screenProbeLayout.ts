@@ -272,7 +272,6 @@ export const SCREEN_PROBE_FLAGS = {
   skipFoliageHits: 1 << 16,
   cacheSky: 1 << 17,
   backfaceDiffuse: 1 << 18,
-  moverLevel: 1 << 19,
   skipUnlitHits: 1 << 20,
   occlusionInIntegration: 1 << 21,
   probeTemporal: 1 << 22,
