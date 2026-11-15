@@ -144,7 +144,9 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   state.growVisible = 0
   // Held as the cut's growth till it ends, settled once its tables are in place or refused: a join
   // that lands meanwhile waits for it (`cutAhead`) and never takes its failure, which stays the
-  // owner's work (`behind`, `state.pending`) that a drain and a landing await, as before.
+  // owner's work (`behind`, `state.pending`) that a drain and a landing await, as before. The work
+  // handed back is taken here too, its failure left in `state.pending`: no drain asked, it would be
+  // a rejection no one handles, which ends the process under the platform's default.
   const ended = createDeferred<void>()
   state.growing = ended.promise
   void behind(state, async () => {
@@ -169,7 +171,7 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
       if (reshape || visible > resources.visibleCap)
         owner.cuts.forEach((_, v) => recutView(owner, v + 1))
     }
-  })
+  }).catch(() => {})
 }
 
 /** The lists laid out for `asked` (`made`), its caps the cut's from now; or refused, their caps
