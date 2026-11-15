@@ -268,10 +268,9 @@ interface TileBuffers {
   counter: GPUBuffer
 }
 
-/** What the denoise keeps for the shadow set it filters the masks of (`DenoiseHolder`), on the device it made them on: the
- *  uniform ring and the next slot, the scratch of each kind, the tile buffers. */
+/** What the denoise keeps for the shadow set it filters the masks of (`DenoiseHolder`): the uniform ring and the next slot, the
+ *  scratch of each kind, the tile buffers. */
 export interface DenoiseState {
-  device: GPUDevice
   ring: GPUBuffer
   stride: number
   slot: number
@@ -320,7 +319,6 @@ function stateOf(device: GPUDevice, held: DenoiseHolder) {
     const align = device.limits.minUniformBufferOffsetAlignment
     const stride = ceilDiv(DENOISE_PARAM_WORDS * 4, align) * align
     state = {
-      device,
       ring: device.createBuffer({
         label: `${VSM_DENOISE_PASS}.params`,
         size: stride * RING_SLOTS,
@@ -451,24 +449,22 @@ export function releaseDenoise(device: GPUDevice, held: DenoiseHolder) {
   state.scratch.clear()
 }
 
-/** Frees everything the denoise `held` keeps, with the shadow set (`destroyEngineVsm`) — a session's close, a set made again
- *  larger (`regrowEngineVsm`) or refused by the device's late verdict (`madeSet`) —: its ring, its tile buffers with their
- *  arguments and counter, and its scratch images, retired as a resize retires the images it replaces — a frame that holds its
- *  submit for its slot (`OwedImage.part`) may still name them —, those a release let go retired already. The set's next filter
- *  makes them anew. */
+/** Destroys everything the denoise `held` keeps — its ring, its tile buffers with their arguments and counter, its scratch
+ *  images; those a release let go are retired already —, as the shadow set's retirement destroys its members once no frame can
+ *  name them (`destroyEngineVsm`), which alone calls it. The set's next filter makes them anew. */
 export function releaseVsmDenoise(held: DenoiseHolder) {
   const state = held.denoise
   if (!state) return
   held.denoise = undefined
-  const { device, tiles } = state
-  retire(device, state.ring)
+  state.ring.destroy()
+  const { tiles } = state
   if (tiles) {
-    if (tiles.capacity) retireTiles(device, tiles)
-    retire(device, tiles.args)
-    retire(device, tiles.counter)
+    if (tiles.capacity) for (const buffer of listsOf(tiles)) buffer.destroy()
+    tiles.args.destroy()
+    tiles.counter.destroy()
   }
   for (const scratch of state.scratch.values())
-    for (const texture of scratch.textures) retire(device, texture)
+    for (const texture of scratch.textures) texture.destroy()
 }
 
 /** The tile buffers for at least `tiles` tiles. One set serves every filter of a frame: their dispatches run in order, each list used before the next is written. */
