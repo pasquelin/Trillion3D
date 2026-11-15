@@ -13,7 +13,8 @@
  * unpinned and unloaded, a slot or root grain free for the next, as a cell let go frees its root
  * pages (`../../geometry/residency/pinUpdater.ts`): no view draws them again —, the streamer's
  * catalogue with their cached bytes (`EngineContext.forgetPages`), and its records their index
- * bytes; each request is then dropped as an eviction drops it (`dropPage`).
+ * bytes; each request is then dropped as an eviction drops it (`dropPage`). Its primitive leaves
+ * the manifest, the indexes made over it and the collector's templates (`leavePrimitive`).
  */
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
@@ -33,6 +34,7 @@ import {
   sourcesJoining,
 } from './classMoves.ts'
 import { releaseParked, retire, type Ranked } from './classMoveParked.ts'
+import { leaveManifest } from '../../scene/primitiveLookup.ts'
 
 /** The roots that read a row of `source`, one per row a root reads, with their ranks. */
 const rootsOf = (rt: WebgpuPagesRuntime, { rows }: DrawSource): Ranked[] =>
@@ -101,12 +103,25 @@ function letPagesGo(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>
   for (const url of requests) dropPage(rt, url)
 }
 
+/** `source`'s primitive, which no source the session draws or joins draws any more
+ *  (`primitiveShared`), leaves the manifest and every index made over it (`leaveManifest`: the
+ *  finder, the object each page url belongs to) and the collector's templates: the manifest holds
+ *  what the session draws, however many sources joined and left — where each one's primitive, its
+ *  tree for the rays and its culling nodes, stayed for the session's life. A source that draws it
+ *  later joins it anew, its pages admitted again (`webgpuAppend.ts`, `addWebgpuPlacements`), as
+ *  they were let go with it. */
+export function leavePrimitive(rt: WebgpuPagesRuntime, source: DrawSource) {
+  const primitive = sourcePrimitive(rt, source)
+  if (primitive && leaveManifest(rt.context.metadata.primitives, primitive))
+    rt.setup.collector.forget(primitive)
+}
+
 /** The session draws `source` no more: its roots are parked for good and its records leave, and a
  *  class move of it in flight with them — let go before the catalogue takes its new generation, or
  *  that generation left out as it lands (`classMove.ts`). The pages its roots read are let go too,
- *  unless another source draws its primitive (`primitiveShared`): a mesh handed over to another
- *  material wears the resource it wore, its new source the pages of the old one. Nothing on a
- *  session that holds no GPU cut. */
+ *  and its primitive (`leavePrimitive`), unless another source draws it (`primitiveShared`): a mesh
+ *  handed over to another material wears the resource it wore, its new source the pages of the old
+ *  one. Nothing on a session that holds no GPU cut. */
 export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSource) {
   if (shut(rt) || !rt.run.gpuSelection) return
   // No longer among what the session draws: its materials leave the scene's table.
@@ -124,8 +139,10 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
   // the transparent pass no more — the pass off with the last —, nothing walked of it each frame,
   // its records out of the residency and the census (`letGoForGood`).
   retire(rt, [{ roots: ranked }])
+  if (primitiveShared(rt, source)) return
   const roots = ranked.map(({ root }) => root)
-  if (!primitiveShared(rt, source)) letPagesGo(rt, roots, true)
+  letPagesGo(rt, roots, true)
+  leavePrimitive(rt, source)
 }
 
 /**

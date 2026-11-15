@@ -5,6 +5,7 @@ import type {
   StreamBundle,
 } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { GeometryPageDescriptor } from '../../../sdk-core/src/page/contracts.ts'
+import { followManifest } from './primitiveLookup.ts'
 
 /**
  * Manifest pages deduplicated by URL in a single pass: the geometry pages, each a slice of its
@@ -45,16 +46,29 @@ export function primitivePages(primitive: Primitive) {
   return pages
 }
 
-/** The object each page url of the manifest belongs to, as its primitive's place in the manifest:
- *  the pages and bundles a primitive is read through (`primitivePages`), those of a primitive
- *  joined to the manifest later too. A url the manifest does not name belongs to none. */
+/** The object each page url of the manifest belongs to, a number for each primitive in the order
+ *  the manifest lists them — its place in it, while none left it —: the pages and bundles a
+ *  primitive is read through (`primitivePages`), those of a primitive joined to the manifest later
+ *  too. A url the manifest does not name belongs to none, nor one of a primitive that left it
+ *  (`leaveManifest`): the others keep their numbers. */
 export function indexManifestObjects(metadata: ClusterManifest) {
-  const objectByUrl = new Map<string, number>()
-  let indexed = 0
+  const objectByUrl = new Map<string, number>(),
+    numbers = new WeakMap<Primitive, number>()
+  let indexed = 0,
+    next = 0
+  followManifest(metadata.primitives, (at, gone) => {
+    if (at >= indexed) return
+    indexed--
+    const object = numbers.get(gone)
+    for (const page of primitivePages(gone))
+      if (objectByUrl.get(page.url) === object) objectByUrl.delete(page.url)
+  })
   return (url: string) => {
-    for (; indexed < metadata.primitives.length; indexed++)
-      for (const page of primitivePages(metadata.primitives[indexed]))
-        objectByUrl.set(page.url, indexed)
+    for (; indexed < metadata.primitives.length; indexed++, next++) {
+      const primitive = metadata.primitives[indexed]
+      numbers.set(primitive, next)
+      for (const page of primitivePages(primitive)) objectByUrl.set(page.url, next)
+    }
     return objectByUrl.get(url)
   }
 }

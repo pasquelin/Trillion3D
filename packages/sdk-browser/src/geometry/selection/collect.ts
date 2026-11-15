@@ -155,7 +155,7 @@ export function createCollector(
     order++
     return primitive
   }
-  return { add, worlds, primitiveOf }
+  return { add, worlds, primitiveOf, forget: templates.forget }
 }
 
 /** The first of `into`'s records from `from` on that no visibility identifier addresses, said
