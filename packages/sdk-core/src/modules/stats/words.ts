@@ -2765,6 +2765,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'ray tracing',
     "The scene's acceleration structures were read, or their read failed.",
   ),
+  'cause.distanceFieldBuilt': word(
+    'distance field built',
+    "A mesh made at run time had its distance field built: the scene's traces meet it.",
+  ),
   'cause.programLanded': word(
     'program landed',
     'A program the image was drawn without while it compiled landed: the image is drawn with it.',
