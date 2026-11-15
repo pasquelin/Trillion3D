@@ -13,7 +13,14 @@ import type { UnsettledReason } from '../../diagnostic/why/names.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { askPassSlots, encodePoint, fillSlotResources, slotMetric, slotsSettling } from './run.ts'
+import {
+  askPassSlots,
+  encodePoint,
+  fillSlotResources,
+  passSlotsArrived,
+  slotMetric,
+  slotsSettling,
+} from './run.ts'
 import { servedOcclusion } from './passSlot.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -203,6 +210,26 @@ test('a refused round lets the preparation go, and the next ask starts a new one
     }
   } finally {
     before()
+    served.restore()
+  }
+})
+
+test('a capture waits for the code its view wants, arrived or refused, and for none its view does not want', async () => {
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
+  try {
+    assert.equal(passSlotsArrived(runtime(false)), undefined, 'a raw view waits for nothing')
+    assert.equal(served.tries(), 0)
+    const waiting = passSlotsArrived(runtime())
+    assert.ok(waiting, 'the lit view waits for the code')
+    let ended = false
+    void waiting.then(() => void (ended = true))
+    await turn()
+    assert.equal(ended, false, 'its round is on its way')
+    // Every load of the round refused: the capture goes on without the row, the refusal told.
+    served.open()
+    await waiting
+    assert.deepEqual([served.demand.arrived, served.refusals()], [false, 1])
+  } finally {
     served.restore()
   }
 })
