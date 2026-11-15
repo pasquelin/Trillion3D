@@ -24,9 +24,10 @@
  * its cards and stands in the distance fields as any surface does, because a mirror's ray the
  * screen cannot answer — the block's underside, which the eye above never sees, what lies past the
  * screen's edge — goes on into the scene, and a ray that meets nothing there in a room without a
- * sky comes back black (`reflectionEnvironment`, `lighting/reflections/field.ts`). Kept out of
- * them, the block drew a black band between itself and its reflection: a lie of the chart, not of
- * the engine.
+ * sky comes back black (`reflectionEnvironment`, `lighting/reflections/field.ts`). The chart shows
+ * what a page gets by default and sets no switch of the engine beyond the passes it keeps out: the
+ * black patches a mirror shows where its rays leave the screen are the engine's, and its proof reads
+ * them (`tests/gpu/ghost/mirrorBlack.ts`).
  */
 import type { Chart, ChartBox, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
@@ -43,6 +44,26 @@ const BLOCK: Vec3 = [0.25, 0.25, 0.25]
 const FLOOR: Vec3 = [7, 0.02, 4]
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.2]
 const PILLAR: Vec3 = [0.2, 1.5, 0.2]
+
+/** A slab of the metal floor's top, `x0` to `x1` across and `z0` to `z1` deep. */
+const slab = (x0: number, x1: number, z0: number, z1: number): ChartBox => ({
+  centre: [(x0 + x1) / 2, FLOOR[1], (z0 + z1) / 2],
+  half: [(x1 - x0) / 2, 0.001, (z1 - z0) / 2],
+})
+
+/** The places of the mirror where its rays leave the screen, by name, at rest — what the
+ *  reflections' proofs read for black (`tests/gpu/ghost/mirrorBlack.ts`): the strip between the
+ *  block and its reflection, which shows the block's underside; the floor at the pillar's foot,
+ *  which shows its sides; the floor's near corners, which show what lies past the screen's edges. */
+export const MIRROR_PLACES: Readonly<Record<string, ChartBox>> = {
+  underBlock: {
+    centre: [REST.mover[0], FLOOR[1], REST.mover[2]],
+    half: [BLOCK[0], REST.mover[1] - FLOOR[1], BLOCK[2]],
+  },
+  pillarFoot: slab(PILLAR_AT[0] - 0.5, PILLAR_AT[0] + 0.5, 1.2, FLOOR[2] / 2),
+  nearLeft: slab(-FLOOR[0] / 2, -1, 1.2, FLOOR[2] / 2),
+  nearRight: slab(1.5, FLOOR[0] / 2, 1.2, FLOOR[2] / 2),
+}
 
 /** `box` mirrored by the floor's top, grown by `blur` metres each way across the floor. */
 const mirrored = ({ centre, half }: ChartBox, blur: number): ChartBox => ({
