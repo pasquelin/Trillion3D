@@ -72,14 +72,14 @@ const forwardZViewToClip = new Float32Array(16)
 /** This image's render projection, the TAA jitter in it (`taaRenderProjection`). */
 const renderProjection = new Float64Array(16)
 
-/** What a set's frames rebuild in place (`frameScratch`, kept on `EngineVsm.frameScratch`): the
- *  per-page entries and their bins, the suns' ids and the projection's context and sources. */
 /** An image's projection held for after the depth pyramid: its frame and the views of its G-buffer. */
 interface VsmHeldProjection {
   frame: VsmFrame
   views: GPUTextureView[]
 }
 
+/** What a set's frames rebuild in place (`frameScratch`, kept on `EngineVsm.frameScratch`): the
+ *  per-page entries and their bins, the suns' ids and the projection's context and sources. */
 export interface VsmFrameScratch {
   perPage: VsmPerPageFrame
   suns: Uint32Array<ArrayBuffer>
