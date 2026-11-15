@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired } from './frameRetire.ts'
-import { sizedTexture } from './sizedTexture.ts'
+import { sizedFor, sizedTexture } from './sizedTexture.ts'
 
 const SPEC = { label: 'Trillion3D sized texture', format: 'r32float', usage: 0x10 } as const
 
@@ -21,4 +21,15 @@ test('a live size written in place makes the texture again: the size it was made
   assert.equal(textures.length, 2)
   destroyRetired(device)
   assert.ok(destroyed.includes(held.texture), 'the old one retired, then destroyed')
+})
+
+// Behaviour: a texture is kept for the size it was made at, its width and height each, never one
+// alone. Mutant: a test of the width alone keeps a texture of another height.
+test('a texture is kept for its width and its height, both', () => {
+  const { device } = fakeDevice()
+  const held = sizedTexture(device, undefined, [8, 4], SPEC)!
+  assert.deepEqual(
+    [sizedFor(held, 8, 4), sizedFor(held, 8, 5), sizedFor(held, 9, 4)],
+    [true, false, false],
+  )
 })
