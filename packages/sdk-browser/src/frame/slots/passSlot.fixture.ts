@@ -18,6 +18,7 @@ import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
 import type { PassSlotCode, PassSlotFamily } from './passSlot.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
 
 /** One turn of the event loop. */
 export const turn = () => new Promise<void>((done) => setImmediate(done))
@@ -64,17 +65,18 @@ export function servedFamily(
 export const servedOcclusion = (code: () => Promise<{ passSlot: PassSlotCode }>, refusals = 0) =>
   servedFamily('ambientOcclusion', code, refusals)
 
-/** A session of the lit quad under the sun, the bounce off, on a device roomy enough for its
- *  shadows, `context` over its own (a row's scene objects, a world's word on its module): its
+/** A session of the lit quad under the sun — wearing `surface` where given, the red one else —, the
+ *  bounce off, on a device roomy enough for its shadows, `context` over its own (a row's scene
+ *  objects, a world's word on its module): its
  *  runtime, its device's records, the commands its device recorded whose label holds `label`, the
  *  images it composed and rastered, and the compiles its frames wait for on its own handle of the
  *  device (`rt.gpu.device`, made at its preparation). */
-export function litSession(context: Partial<EngineContext> = {}) {
+export function litSession(context: Partial<EngineContext> = {}, surface?: PageSurface) {
   installGpuGlobals()
   const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
   const sceneLights = createSceneLightStore()
   sceneLights.add(SUN)
-  const fixture = quadScene()
+  const fixture = quadScene(surface)
   const made = {
     textureCaches: createTextureCaches(createPageCache()),
     maxResidentPages: 2,

@@ -148,18 +148,24 @@ function shapePrograms(device: GPUDevice, layouts: ProgramLayouts, tier1: boolea
 
 /** The stand-in textures and the sampler the groups bind where a pass reads none. */
 function standIns(device: GPUDevice, tier1: boolean) {
-  const black = standInTexture(device, label('black'), SSS_COLOUR_FORMAT, { storage: true })
+  const made: GPUTexture[] = []
+  const standIn = (name: string, format: GPUTextureFormat, storage = false) => {
+    const texture = standInTexture(device, label(name), format, { storage })
+    made.push(texture)
+    return texture.createView()
+  }
   return {
-    black: black.createView(),
-    sinks: [0, 1].map(() =>
-      standInTexture(device, label('sink'), SSS_COLOUR_FORMAT, { storage: true }).createView(),
-    ) as [GPUTextureView, GPUTextureView],
-    idsSink: standInTexture(device, label('ids sink'), SSS_IDS_FORMAT(tier1), {
-      storage: true,
-    }).createView(),
-    ids: standInTexture(device, label('ids'), SSS_IDS_FORMAT(tier1)).createView(),
-    noVectors: standInTexture(device, label('no vectors'), VECTOR_FORMAT).createView(),
+    black: standIn('black', SSS_COLOUR_FORMAT, true),
+    sinks: [standIn('sink', SSS_COLOUR_FORMAT, true), standIn('sink', SSS_COLOUR_FORMAT, true)] as [
+      GPUTextureView,
+      GPUTextureView,
+    ],
+    idsSink: standIn('ids sink', SSS_IDS_FORMAT(tier1), true),
+    ids: standIn('ids', SSS_IDS_FORMAT(tier1)),
+    noVectors: standIn('no vectors', VECTOR_FORMAT),
     sampler: postSamplers(device).clamped,
+    /** The stand-ins' textures destroyed: the programs let go (`releaseSubsurfacePrograms`). */
+    destroy: () => made.forEach((texture) => texture.destroy()),
   }
 }
 

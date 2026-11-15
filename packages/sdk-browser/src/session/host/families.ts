@@ -172,6 +172,13 @@ export const families = {
    *  records, behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched
    *  by the first image of a session whose scene holds a decal its module draws. */
   decals: family('decals', () => import('../../modules/decals/decalCode.ts')),
+  /** The subsurface scattering's passes, their programs and debug views
+   *  (`../../modules/subsurface/subsurfaceCode.ts`), behind its row of the renderer's pass slots
+   *  (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
+  subsurface: family(
+    'subsurface scattering',
+    () => import('../../modules/subsurface/subsurfaceCode.ts'),
+  ),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),

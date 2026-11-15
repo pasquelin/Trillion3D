@@ -92,13 +92,14 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   gpu.effects?.dispose()
   gpu.postMaterials?.dispose()
   gpu.screenProbes?.dispose()
-  gpu.subsurface?.dispose()
   gpu.temporal = gpu.velocity = gpu.exposure = undefined
+  // The view's reading of the subsurface scattering goes with it: CPU values alone.
   gpu.finish = gpu.effects = gpu.postMaterials = gpu.screenProbes = gpu.subsurface = undefined
   // What the commands of this image already encoded may still name is retired, never destroyed at once, on the device each state holds.
   releaseScreenSpaceTracing(gpu)
   releaseSampledLightsView(gpu)
-  // What the pass slots' code holds for the view: the heterogeneous volumes'.
+  // What the pass slots' code holds for the view: the heterogeneous volumes', the subsurface
+  // scattering's.
   releaseSlotViews(gpu)
   // The states the stages keep by view (`viewState`) go, each by its own disposer: the ambient occlusion's among them.
   disposeViewStates(gpu)

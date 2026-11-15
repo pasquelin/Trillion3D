@@ -2,12 +2,32 @@ import {
   litProfileRows,
   litTransmissionRows,
 } from '../../../../sdk-core/src/lighting/subsurfaceProfile/litRows.ts'
+import { buildProfileTable } from '../../../../sdk-core/src/lighting/subsurfaceProfile/table.ts'
+import type { SubsurfaceProfile } from '../../../../sdk-core/src/lighting/subsurfaceProfile/profile.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import { wantsPixelModels } from '../../materials/surface/subsurface.ts'
-import { followRegisteredProfiles } from '../../modules/subsurface/frame.ts'
 import { registeredSubsurfaceProfiles } from './registry.ts'
-import { profileHalves } from '../../modules/subsurface/table.ts'
+import { followRegisteredProfiles } from './viewProfiles.ts'
+
+const halvesMade = new WeakMap<
+  readonly SubsurfaceProfile[],
+  { revision: number; samplingChannel: number; halves: Uint16Array }
+>()
+
+/** The table of `profiles` as its half floats (`buildProfileTable`), made once for a revision of them and a sampling channel: what the
+ *  lights' rows are made from, and the scattering's table on the GPU (`modules/subsurface/table.ts`). */
+export function profileHalves(
+  profiles: readonly SubsurfaceProfile[],
+  revision: number,
+  samplingChannel: number,
+) {
+  const made = halvesMade.get(profiles)
+  if (made?.revision === revision && made.samplingChannel === samplingChannel) return made.halves
+  const halves = buildProfileTable(profiles, samplingChannel)
+  halvesMade.set(profiles, { revision, samplingChannel, halves })
+  return halves
+}
 
 const written = new WeakMap<GPUBuffer, number>()
 

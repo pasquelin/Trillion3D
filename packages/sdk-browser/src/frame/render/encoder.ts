@@ -2,7 +2,7 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { sampledDebugSubmitted } from '../../lighting/manyLightsSampled/debug/frame.ts'
 import { translucencyVolumeDebugSubmitted } from '../../lighting/translucency/debug.ts'
 import { sceneDebugSubmitted } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
-import { subsurfaceDebugSubmitted } from '../../modules/subsurface/frame.ts'
+import { slotsSubmitted } from '../slots/run.ts'
 import { oitDebugSubmitted } from '../../blend/oit/oitDebug.ts'
 import { oitSubmitted } from '../../blend/oit/oitResources.ts'
 import {
@@ -245,7 +245,8 @@ function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: bool
  *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucency volume's own cache's too), the sky's
  *  harmonics, the exposure it left (`../../post/exposure/meter.ts`), the particles' live counts
  *  (`../../modules/particles/gpu/poolCount.ts`), the reflections' counters
- *  (`../../lighting/reflections/census.ts`) and the shadow pages. */
+ *  (`../../lighting/reflections/census.ts`), the shadow pages and what the pass slots' code copied
+ *  (`slotsSubmitted`). */
 function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.vis.voxelSteps?.submitted()
   rt.vis.gpuRaster?.tessellation?.losses.submitted()
@@ -259,7 +260,7 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   cardCaptureSubmitted(rt.run)
   sampledDebugSubmitted(rt)
   translucencyVolumeDebugSubmitted(rt)
-  subsurfaceDebugSubmitted(rt)
+  slotsSubmitted(rt)
   sceneDebugSubmitted(rt)
   hzbOcclusionSubmitted(rt)
   vsmSubmitted(rt)

@@ -101,6 +101,10 @@ const kernels = oncePerDevice((device: GPUDevice) => {
   return { textures, output, stages }
 })
 
+/** The pixel reading's programs on `device` let go (`releaseSubsurface`): layouts and pipelines
+ *  alone, nothing to destroy; made again at the next reading asked. */
+export const releasePixelKernels = (device: GPUDevice) => kernels.forget(device)
+
 /**
  * The reading of one pixel of the subsurface pass's image (`sssDebugPixelWgsl`): the kernel runs before the recombine, the buffer it fills is copied and mapped
  * without a wait, and the last reading to come back is kept (`found`, the zeros before any). Made when the option is first on.

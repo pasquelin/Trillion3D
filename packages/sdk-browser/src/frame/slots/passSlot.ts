@@ -2,7 +2,7 @@
 // (`PassPoint`), what its code does once its family arrived (`PassSlotCode`), and its row, always
 // loaded and light, which says what the frame reads of it while its code is absent (`PassSlot`). The
 // rows are `./table.ts`'s; the renderer reads them through `./run.ts` alone.
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { PublishedMetrics } from '../io/metrics.ts'
@@ -19,7 +19,10 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  `preLight`: at the head of the pre-light step, after the direct lights and the transparents'
  *  front pass (`prepareLighting`); `underTransparents`: over the lit image, the sky, the fog and a
  *  see-through view's background on it, before the transparents (`drawOverLit`);
- *  `overTransparents`: over the lit image once the transparents are on it. */
+ *  `overTransparents`: over the lit image once the transparents are on it; `beforeSky`: over the
+ *  lit image once the hair and the translucency volume are lit, before the sky, the fog and the
+ *  transparents (`encodeVolumeAndScattering`); `overImage`: over the composed image, among the
+ *  debug views (`encodeOverImage`). */
 export type PassPoint =
   | 'occlusion'
   | 'litImage'
@@ -28,6 +31,8 @@ export type PassPoint =
   | 'underTransparents'
   | 'overTransparents'
   | 'writtenSurfaces'
+  | 'beforeSky'
+  | 'overImage'
 
 /** What a point hands the passes encoded at it: one record, refilled at each call. */
 export interface PassFrame {
@@ -70,6 +75,13 @@ export interface PassSlotCode {
   /** A view parked or let go (`releaseSlotViews`): what it holds for the view of `gpu` given back, a
    *  GPU resource an image still being encoded may name retired with that image. */
   releaseView?(gpu: { viewKey?: object }): void
+  /** The switches of the lit program's view uniform (`MODEL_SWITCH`) its passes ask this image:
+   *  none while the code is absent — the lit program's stand-in path, its key unchanged
+   *  (`slotSwitches`). */
+  switches?(rt: WebgpuPagesRuntime): number
+  /** The image it encoded at its points submitted: what it copied for the CPU mapped
+   *  (`slotsSubmitted`). */
+  submitted?(rt: WebgpuPagesCore): void
 }
 
 /** The lit program's resources a row may fill: those the lighting binds a stand-in in place of

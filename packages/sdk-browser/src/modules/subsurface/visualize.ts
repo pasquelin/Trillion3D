@@ -8,6 +8,8 @@ import { drawScreenPass, screenPassPipeline } from '../../diagnostic/see/screenP
 import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../hair/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
+import { viewState } from '../../frame/backend/state/viewState.ts'
 import {
   defaultSkinProfile,
   type SubsurfaceProfile,
@@ -20,7 +22,8 @@ import { SSS_VISUALIZE_ENTRY, SSS_VISUALIZE_WGSL } from './visualizeWgsl.ts'
 
 const FRAGMENT = 2
 
-const programs = oncePerDevice((device: GPUDevice) => {
+/** The profile map's programs on a device: its layout, its uniform block and its pipeline. */
+export const visualizePrograms = oncePerDevice((device: GPUDevice) => {
   const shown = device.createBindGroupLayout({
     label: `${SUBSURFACE_PASS} visualize`,
     entries: [{ binding: 0, visibility: FRAGMENT, buffer: { type: 'uniform' } }],
@@ -58,7 +61,13 @@ const entryString = (index: number, p: SubsurfaceProfile) =>
   `BoundaryColorBleeding=${triple(p.boundaryColorBleed)}, TransmissionTintColor=${triple(p.transmissionTintColor)}, ` +
   (p.implementation === 'importanceSampling' ? 'AFIS' : 'Separable')
 
-const texts = new WeakMap<object, ReturnType<typeof createTextOverlay>>()
+/** Each view's text of the debug views (`viewState`), made by its first image that shows one on the device it is drawn with: given back,
+ *  retired with the image that may still name it, once the view shows none, is let go (`PassSlotCode.releaseView`) or the module
+ *  stops. */
+export const subsurfaceTexts = viewState<{
+  readonly text: ReturnType<typeof createTextOverlay>
+  readonly device: GPUDevice
+}>(({ text, device }) => retire(device, { destroy: text.dispose }))
 
 /** Writes the table of the pixel the debug cursor points at, from the pixel (50, 50): what the kernel found of its lighting and its recombine. */
 function writePixelTable(
@@ -103,13 +112,7 @@ function writePixelTable(
   rows.forEach(([line, color], i) => lines.text(line, 50, 50 + i * TEXT_LINE, color))
 }
 
-/** Gives the text pass of a runtime's subsurface debug views back. */
-export function disposeSubsurfaceDebug(rt: object) {
-  texts.get(rt)?.dispose()
-  texts.delete(rt)
-}
-
-/** Draws the subsurface debug views over the display image of `rt`. */
+/** Draws the subsurface debug views over the display image of `rt`; a view that shows none gives its text back. */
 export function encodeSubsurfaceDebug(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -120,12 +123,13 @@ export function encodeSubsurfaceDebug(
   const source = subsurfaceDebugSource(rt)
   const map = rt.run.diagnostic === 'subsurface-profiles'
   const pixel = source?.pixel?.ready && source.settings.debugPixel ? source.pixel : undefined
-  if (!source || !gpu.displayView || (!map && !pixel)) return disposeSubsurfaceDebug(rt)
-  let text = texts.get(rt)
-  if (!text) texts.set(rt, (text = createTextOverlay(device)))
+  if (!source || !gpu.displayView || (!map && !pixel)) return subsurfaceTexts.release(gpu)
+  let held = subsurfaceTexts.get(gpu)
+  if (!held) subsurfaceTexts.set(gpu, (held = { text: createTextOverlay(device), device }))
+  const { text } = held
   text.begin(cam)
   if (map) {
-    const made = programs(device)
+    const made = visualizePrograms(device)
     const pipeline = made.pipeline.get()
     if (pipeline) {
       device.queue.writeBuffer(made.block, 0, new Float32Array([...gpu.displaySize, 0, 0]))

@@ -21,7 +21,7 @@ import type { TranslucencyTargets } from '../../../blend/translucency.ts'
 import type { TemporalAntialiasing } from '../../../post/taa/temporalAntialiasing.ts'
 import type { Velocity } from '../../../post/taa/velocity.ts'
 import type { ScreenProbeView } from '../../../lighting/bounce/screen/view.ts'
-import type { SubsurfaceScattering } from '../../../modules/subsurface/frame.ts'
+import type { SubsurfaceReading } from '../../../lighting/subsurfaceProfile/viewProfiles.ts'
 import type { ExposureMeter } from '../../../post/exposure/meter.ts'
 import type { Finish } from '../../../post/finish/finish.ts'
 import { isTaaLevelOn } from '../../../post/taa/levels.ts'
@@ -174,10 +174,10 @@ export interface WebgpuGpuState {
   /** The view's screen probes — the pixels' indirect light, at the size its targets are made at —, made at the first image
    *  that casts them and given back with a level `'off'` (`../../../lighting/bounce/screen/view.ts`). */
   screenProbes: ScreenProbeView | undefined
-  /** The view's screen-space subsurface scattering — its textures at the size its targets are made at, the profile table and the
-   *  quality history —, made at the first image whose surfaces may carry a subsurface-profile pixel and given back when none do
-   *  (`../../../modules/subsurface/frame.ts`). */
-  subsurface: SubsurfaceScattering | undefined
+  /** The view's reading of the subsurface scattering — its settings and the profiles its materials name —, which the lighting
+   *  reads whatever the subsurface module says (`../../../lighting/subsurfaceProfile/viewProfiles.ts`); the passes' own state is
+   *  kept by their code under the view's key (`viewState`). */
+  subsurface: SubsurfaceReading | undefined
   /** The level the host wants the pass at (`../../../post/taa/levels.ts`), `'off'` none: set at
    *  preparation, then by `setTemporalAntialiasing` (`taaWanted`). */
   temporalLevel: TemporalAntialiasingLevel
@@ -351,7 +351,6 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
     | 'finish'
     | 'velocity'
     | 'screenProbes'
-    | 'subsurface'
     | 'viewKey'
     | 'fogVolume'
     | 'fogSeparate'
@@ -365,7 +364,7 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
 
 /** Bytes of the passes a view holds in targets: its effect chain's, its finishing's, its velocity
  *  stage's, its screen probes', the states its stages keep by view (`viewStateBytes`: its ambient
- *  occlusion's), its subsurface's, its fog's, its
+ *  occlusion's, its subsurface scattering's), its fog's, its
  *  translucency volumes', its local fog's, its light shafts', its clouds', its hair strands' and,
  *  where `deferred` is given, its tone table's. The table is the session's, not the view's
  *  (`VIEW_GPU_KEYS` holds no `deferred`): the state of the view drawn has it, the share a view
@@ -377,7 +376,6 @@ export const viewPassBytes = (gpu: ViewPassHolders) =>
   (gpu.velocity?.bytes ?? 0) +
   (gpu.screenProbes?.bytes ?? 0) +
   viewStateBytes(gpu) +
-  (gpu.subsurface?.bytes ?? 0) +
   (gpu.fogVolume?.bytes ?? 0) +
   (gpu.fogSeparate?.bytes ?? 0) +
   (gpu.translucencyVolume?.bytes ?? 0) +
