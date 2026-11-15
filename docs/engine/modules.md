@@ -423,7 +423,10 @@ that declares it, and no hand writes it. `check:module-borders` holds every modu
 these doors (the stats, the physics, the terrain, the particles, the audio, the effects, the
 benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots —,
 the path tracing — `modules/pathTracing/`, behind them too —, the compiler — `compiler/` in the
-browser, named in place, where the native build writes its WebAssembly — and the animation, whose
+browser, named in place, where the native build writes its WebAssembly —, the deformation —
+`deformation/` in the browser, named in place ahead of its descriptor, its doors the renderer's
+`engine.ts`, the core's pass labels `labels/engine.ts` and the soft bodies' source
+`soft/engine.ts` ([GPU deformation](gpu-deformation.md)) — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
