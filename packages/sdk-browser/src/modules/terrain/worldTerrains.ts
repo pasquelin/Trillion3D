@@ -1,6 +1,6 @@
 /** A terrain of a world as its module builds and releases it: one made (`createTerrain`), or one a
  *  saved scene declared while the module was off (`declared.ts`). */
-interface TerrainLife {
+export interface TerrainLife {
   /** Builds again what it draws and simulates: its frames followed, its components loaded. */
   build(): void
   /** Lets go of everything it built — components, meshes, textures, collision, frame steps,
@@ -10,7 +10,7 @@ interface TerrainLife {
 
 /** Grass grown on a terrain of the world (`createGrass`), as the module's part `grass` grows and
  *  releases it. */
-interface GrassLife {
+export interface GrassLife {
   /** Grows it again: its frames followed, its copies grown near the eyes. */
   grow(): void
   /** Lets every copy go and stops growing, its handle and its node kept. */

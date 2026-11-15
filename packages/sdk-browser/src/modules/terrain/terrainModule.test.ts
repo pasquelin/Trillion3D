@@ -141,8 +141,7 @@ test('its grass part off, grass is refused before its family is asked, a terrain
   assert.equal(land.isTerrain, true)
   await assert.rejects(terrain.grass(world, land, { layer: 'grass', varieties: [] }), {
     code: 'MODULE_OFF',
-    message:
-      /the terrain module's part grass: .*world\.modules\.set\('terrain', \{ grass: true \}\)/,
+    message: /terrain module's part grass: .*world\.modules\.set\('terrain', \{ grass: true \}\)/,
   })
   assert.equal(loads.grass.mock.callCount(), 0, 'the grass family never asked')
   land.dispose()
