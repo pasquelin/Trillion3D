@@ -16,13 +16,17 @@ import { createVisibilityMoves } from './worldMoves.ts'
 import { createUnshown } from './worldUnshown.ts'
 import { alongside, NO_SOLO, soloWord, type HlodSolo } from '../../hlod/hlodSolo.ts'
 
-/** What the partition tells of a cell (`show`), bit by bit: wished, every cell file of an HLOD 0
- *  cell placed, its actor's hold failed for good — it never comes: the cell it lies in shows only
- *  along with it, wished and loaded, drawing its area itself, or stays on its own coarser actor
- *  (`worldReady.ts`) —, a file of it refused
- *  for good — never placed whole: nothing waits for its content (`shown`) —, its rows placed, and
- *  only loaded — its sources ask it loaded, none activated (`../../hlod/hlodCells.ts`): it switches
- *  as ever, and nothing in it is drawn, neither its content nor its children's actors. */
+/** What the partition tells of a cell (`show`), bit by bit:
+ *  - wished, and every cell file of an HLOD 0 cell placed;
+ *  - `failed`, its actor does not come: its hold failed for good, or its rows wait for room the
+ *    session refused (`../../hlod/hlodRows.ts`, `roomless`) — the cell it lies in shows only along
+ *    with it, wished and loaded, drawing its area itself, or stays on its own coarser actor
+ *    (`worldReady.ts`);
+ *  - `lost`, a file of it refused for good — never placed whole: nothing waits for its content
+ *    (`shown`);
+ *  - its rows placed;
+ *  - only loaded — its sources ask it loaded, none activated (`../../hlod/hlodCells.ts`): it
+ *    switches as ever, and nothing in it is drawn, neither its content nor its children's actors. */
 export const CELL_TOLD = {
   wished: 1,
   placed: 2,
