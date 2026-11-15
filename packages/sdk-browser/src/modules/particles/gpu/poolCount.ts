@@ -8,6 +8,7 @@
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import { PARTICLES_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { PoolState } from './poolModules.ts'
 
@@ -114,9 +115,10 @@ export function createPoolCounts(device: GPUDevice) {
       list = (list + 1) % lists.length
     },
     submitted: () => ring.submitted(),
+    /** Gives the ring and the words back, retired: an image still open may name them. */
     dispose() {
       ring.destroy()
-      words.destroy()
+      retire(device, words)
     },
   }
 }

@@ -16,6 +16,7 @@ import { cullPool, cullUnheld, cullView, seeView } from './poolCull.ts'
 import { shareInto, sharesHold } from './qualityShare.ts'
 import { PARTICLES_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { LazyComputePass } from '../../../gpu/core/lazyComputePass.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { refreshModules, type PoolState } from './poolModules.ts'
 import { createStepSlots } from './stepSlots.ts'
@@ -98,7 +99,7 @@ export function createWebgpuParticles(
     empty = emptyBuffer(device)
   const made = createPoolStates<PoolState>(
     (pool) => makeState(device, arenas, pool),
-    (kept) => (freeState(arenas, kept), drawn.forget(kept)),
+    (kept) => (freeState(device, arenas, kept), drawn.forget(kept)),
   )
   const drawn = createWebgpuParticleDraw(device, made.peek, fail, empty, clipping)
   const counts = createPoolCounts(device),
@@ -140,7 +141,7 @@ export function createWebgpuParticles(
       arenas.dispose()
       slots.dispose()
       counts.dispose()
-      empty.destroy()
+      retire(device, empty)
     },
   }
 }

@@ -64,7 +64,8 @@ export function createStepSlots(device: GPUDevice) {
       }
       device.queue.writeBuffer(made, 0, floats.buffer, 0, n * slots.stride)
     },
-    dispose: () => made?.destroy(),
+    /** Gives the steps' buffer back, retired: an image still open may name it. */
+    dispose: () => made && retire(device, made),
   }
 }
 
