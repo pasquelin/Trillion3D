@@ -199,7 +199,7 @@ function hashPoses(hash: Hash, words: Uint32Array, last: Map<number, number[]>) 
  *  by id. */
 function hashVehicles(hash: Hash, words: Uint32Array, last: Map<number, number[]>) {
   hash.update(words)
-  for (let at = 0; at < words.length; ) {
+  for (let at = 0; at < words.length;) {
     const end = at + VEHICLE_STATE_WORDS + words[at + 1] * WHEEL_STATE_WORDS
     last.set(words[at], Array.from(words.subarray(at, end)))
     at = end

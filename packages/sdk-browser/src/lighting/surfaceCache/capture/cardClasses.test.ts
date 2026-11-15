@@ -7,11 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cardClassesCompiled } from './cardClasses.ts'
 import { noteClass } from '../../../gpu/core/presentClasses.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../deferred/compileLedger.ts'
+import { noteFirstImage, pipelinesCompiling, swapsSettled } from '../../deferred/compileLedger.ts'
 import { armed, census, classes } from '../../../frame/loop/framePipelines.fixture.ts'
 
 /** A session past prepare on a gated device, its census counting `keys`, its classes compiled. */
