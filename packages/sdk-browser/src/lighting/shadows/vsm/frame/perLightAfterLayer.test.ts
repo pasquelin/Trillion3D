@@ -92,8 +92,11 @@ async function filteredLayer(side = SIZE, f = fakeDevice(), held: DenoiseHolder 
   filter()
   await pipelinesSettled(f.device)
   filter()
-  const made = () =>
-    [...f.buffers, ...f.textures].filter(({ label }) => label?.startsWith(VSM_DENOISE_PASS))
+  /** What it has made so far, the kit's stand-ins read as the device's resources. */
+  const made = () => {
+    const all = [...f.buffers, ...f.textures] as unknown as (GPUBuffer | GPUTexture)[]
+    return all.filter(({ label }) => label?.startsWith(VSM_DENOISE_PASS))
+  }
   return { f, held, made }
 }
 
