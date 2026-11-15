@@ -1,13 +1,17 @@
 // THE PATH TRACER'S CODE, the `pathTracing` family (`session/host/families.ts`): the traced image of
 // each view, prepared at the `litImage` point and drawn over the lit surfaces at the `overLitImage`
 // point, whether it stands in for the lit image, whether a quiet view is drawn again for it, the
-// prune of its shade's pipelines and the release of all it holds once its module stopped, as the
-// pass slots call them once the family arrived (`frame/slots/run.ts`).
+// prune of its shade's pipelines, a view's tracer let go as the view parks or goes, and the release
+// of all it holds once its module stopped, as the pass slots call them once the family arrived (`frame/slots/run.ts`).
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { preparePathTracing } from './frame.ts'
 import type { PathTracedImage } from './frameShown.ts'
-import { pathTracingAccumulating, releaseSessionPathTracing } from './frameState.ts'
+import {
+  pathTracingAccumulating,
+  releasePathTracingView,
+  releaseSessionPathTracing,
+} from './frameState.ts'
 import { forgetTracerPipelines } from './pipelines.ts'
 import { denoisePipelinesOf } from './denoisePipelines.ts'
 import { forgetHitShades, pruneHitShades } from './shadeHitPipelines.ts'
@@ -40,6 +44,7 @@ export const passSlot: PassSlotCode = {
   },
   drawsAgain: pathTracingAccumulating,
   prune: pruneHitShades,
+  releaseView: releasePathTracingView,
   /** Every view's accumulation, targets, tables and denoiser, and the tracer's own scene trace,
    *  retired with the image that may still name them (`releaseSessionPathTracing`); the pipelines
    *  the session's device made of the tracer, its denoiser and its shade let go, made again by the

@@ -21,6 +21,7 @@ import { denoisePipelinesOf } from './denoisePipelines.ts'
 import { shadePipelinesFor } from './shadeHitPipelines.ts'
 import { passSlot } from './pathTracingCode.ts'
 import { noteTraceRefusal } from './ownRays.ts'
+import { stateOn } from './frameState.ts'
 import { floorWorld } from './floorWorld.fixture.ts'
 import { loadPathTracingCode } from './kit.fixture.ts'
 import { createPathTracingGate, createPathTracingLife } from './world/worldPathTracing.ts'
@@ -186,6 +187,13 @@ test("a stop where the session held the tracer's own trace alone answers it held
   noteTraceRefusal(rt, undefined)
   assert.equal(passSlot.release!(rt), true, 'its own trace given back')
   assert.equal(passSlot.release!(rt), false, 'once')
+})
+
+test('a view parked or let go gives back its tracer, made anew by its next image', () => {
+  const { device, rt } = bareRuntime()
+  const state = stateOn(rt, device)
+  passSlot.releaseView!(rt.gpu)
+  assert.notEqual(stateOn(rt, device), state)
 })
 
 test("the module's stop lets go of the pipelines the session's device made of the tracer", () => {

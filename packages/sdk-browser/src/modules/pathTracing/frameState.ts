@@ -120,6 +120,11 @@ export function releasePathTracing(rt: WebgpuPagesRuntime) {
   releasePathTracingRays(rt)
 }
 
+/** A view parked or let go (`passSlot.releaseView`): its tracer — its accumulation, targets, tables
+ *  and denoiser — let go, retired with the image that may still name it; made anew by the view's
+ *  next traced image. The session's own scene trace stays: the views drawn on cast through it. */
+export const releasePathTracingView = (gpu: { viewKey?: object }) => void states.release(gpu)
+
 /** The path tracing module stopped (`passSlot.release`, `./pathTracingCode.ts`): every view's tracer
  *  of the session `rt` let go — the main view's and each drawn beside it (`viewGpu`) —, and its own
  *  scene trace with its mask hold. Whether the session held any of them. */
