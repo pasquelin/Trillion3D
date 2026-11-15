@@ -13,19 +13,28 @@
 // parameters is written where it is worked out or read, the calls handed records and word indices
 // alone, a tile side handed back as a 32-bit integer, and the snap texels worked as one only once
 // their resolution or the device moves — a number handed to or back from a call left in place is
-// boxed, a whole one too: 64 bytes an image with two suns. Measured as the optimiser compiles it,
-// escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): the
-// image's writes and commands dropped, an object made an image weighs sixteen bytes at least.
+// boxed, a whole one too: 64 bytes an image with two suns. The lighting's call of the lists
+// (`meshShadowOf`) hands them the volume the state holds and hands its passes the state's record of
+// the lists and their program, both written in place — where each image made the volume and the
+// record, 48 bytes; the record of the shadows through the distance fields it is part of
+// (`fieldShadowsOf`) is held the same way, but is not measured here: the masks it names are asked of
+// the held sets (`ensureFieldShadowMasks`, `ensureSet`), whose ask makes its key and options at each
+// call. Measured as the optimiser compiles it, escape analysis off, on a process of its own
+// (`heapGrowth.fixture.ts`, imported first): the image's writes and commands dropped, an object made
+// an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { trackSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { pipelinesSettled } from '../../deferred/compileLedger.ts'
 import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
 import { resourcesOn } from '../../rays/meshTrace/bindResources.fixture.ts'
+import { fieldShadowMeshKernel } from './kernels.ts'
 import { createMeshShadowState, encodeMeshShadow } from './meshShadow.ts'
+import { createSurfaceLighting, meshShadowOf, type LightingInputs } from './surfaceLighting.ts'
 
 const LIMITS = {
   maxStorageBuffersPerShaderStage: 64,
@@ -36,7 +45,8 @@ const LIMITS = {
   maxUniformBuffersPerShaderStage: 32,
 }
 
-test('an image that lists the suns’ meshes again allocates nothing', async () => {
+/** A session of two suns over four meshes with fields, on a fake device. */
+function sunsOverMeshes() {
   const gpu = fakeDevice({ limits: LIMITS })
   const device = gpu.device as unknown as GPUDevice
   const resources = resourcesOn(device)
@@ -53,22 +63,23 @@ test('an image that lists the suns’ meshes again allocates nothing', async () 
     distanceFields: { scene: { meshes: objects } },
     lights: { vsm: { plan: { projected: [sun([0.3, -1, 0.2]), sun([-0.5, -1, 0])] } } },
   } as unknown as WebgpuPagesRuntime
-  const state = createMeshShadowState()
-  const volume = { eye: [1, 2, 3], reach: 4000 }
-  const options = { surfaceCacheDirectLightingMeshSdfShadowRayBias: 1 }
-  const encode = (encoder: GPUCommandEncoder) =>
-    encodeMeshShadow(state, rt, device, encoder, options, volume)
-  // The programs compiled and the lists' resources made, on the fake device.
+  return { device, rt }
+}
+
+const options = { surfaceCacheDirectLightingMeshSdfShadowRayBias: 1 }
+
+/** Images of `image` until the programs it asks are compiled and the lists' resources made, on the fake device. */
+async function settle(device: GPUDevice, image: (encoder: GPUCommandEncoder) => unknown) {
   for (;;) {
-    encode(device.createCommandEncoder())
+    image(device.createCommandEncoder())
     const pending = pipelinesSettled(device)
-    if (!pending) break
+    if (!pending) return
     await pending
   }
-  const lists = encode(device.createCommandEncoder())
-  assert.ok(lists, 'the suns’ lists are made')
-  assert.equal(lists.identity[0], state.store!.params, 'the group names the store')
-  // The images measured, their writes and commands dropped.
+}
+
+/** An encoder whose commands are dropped, `device`'s writes dropped too: the images measured. */
+function droppedEncoder(device: GPUDevice) {
   device.queue.writeBuffer = () => {}
   const pass = {
     setPipeline() {},
@@ -78,16 +89,50 @@ test('an image that lists the suns’ meshes again allocates nothing', async () 
     drawIndirect() {},
     end() {},
   }
-  const encoder = {
+  return {
     beginComputePass: () => pass,
     beginRenderPass: () => pass,
     clearBuffer() {},
     copyBufferToBuffer() {},
   } as unknown as GPUCommandEncoder
+}
+
+test('an image that lists the suns’ meshes again allocates nothing', async () => {
+  const { device, rt } = sunsOverMeshes()
+  const state = createMeshShadowState()
+  const volume = { eye: [1, 2, 3], reach: 4000 }
+  const encode = (encoder: GPUCommandEncoder) =>
+    encodeMeshShadow(state, rt, device, encoder, options, volume)
+  await settle(device, encode)
+  const lists = encode(device.createCommandEncoder())
+  assert.ok(lists, 'the suns’ lists are made')
+  assert.equal(lists.identity[0], state.store!.params, 'the group names the store')
+  const encoder = droppedEncoder(device)
   let other = 0
   const bytes = grown(() => {
     if (encode(encoder) !== lists) other++
   }, [encodeMeshShadow])
   assert.equal(other, 0, 'the same group at every image')
+  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
+})
+
+test('an image whose cards are lit through the suns’ meshes hands its passes the held lists: it allocates nothing', async () => {
+  const { device, rt } = sunsOverMeshes()
+  const state = createSurfaceLighting()
+  const kernel = fieldShadowMeshKernel(device, 'grey')
+  const settings = options as SurfaceCacheSettings
+  const inputs = { image: { eye: [1, 2, 3] }, meshReach: 4000 } as unknown as LightingInputs
+  const image = (encoder: GPUCommandEncoder) =>
+    meshShadowOf(state, rt, device, encoder, settings, kernel, inputs)
+  await settle(device, image)
+  const mesh = image(device.createCommandEncoder())
+  assert.ok(mesh, 'the suns’ lists are made and their program compiled')
+  assert.equal(mesh.lists, state.meshShadow.group, 'the passes read the state’s group')
+  const encoder = droppedEncoder(device)
+  let other = 0
+  const bytes = grown(() => {
+    if (image(encoder) !== mesh) other++
+  }, [meshShadowOf, encodeMeshShadow])
+  assert.equal(other, 0, 'the same record at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
 })
