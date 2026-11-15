@@ -184,7 +184,7 @@ test('the part transform off: the controls neither drawn, taken nor fetched; the
   surface.fire('pointerup', onArrow)
 })
 
-test('a stop under a drag ends it, its listener’s throw said and gone past; the start brings the control back as it stood', (t) => {
+test('a stop under a drag ends it, a listener’s throw said and the next told; the start brings the control back as it stood', (t) => {
   const { surface, gizmo, guides } = rig({ x: 0, y: 0, z: 0 })
   const { page } = modulesOver(t, guides)
   gizmo.attach(object.mesh(geometry.box(1, 1, 1))).setSpace('local')
@@ -194,11 +194,13 @@ test('a stop under a drag ends it, its listener’s throw said and gone past; th
     ended.push('dragEnd')
     throw new Error('the page’s listener')
   })
+  gizmo.addEventListener('dragEnd', () => void ended.push('orbit given back'))
   surface.fire('pointerdown', onArrow)
   assert.equal(gizmo.dragging, true)
   const reports = reportsIn(t)
   page.set('guides', false)
-  assert.deepEqual([ended, reports.reported.length, gizmo.dragging], [['dragEnd'], 1, false])
+  assert.deepEqual(ended, ['dragEnd', 'orbit given back'], 'every listener told')
+  assert.deepEqual([reports.reported.length, gizmo.dragging], [1, false])
   assert.equal(surface.captured.size, 0, 'the pointer let go')
   assert.deepEqual([gizmo.handles.children.length, guides.vertexCount], [0, 0], 'nothing held')
   assert.ok(surface.listeners() < built[2]!, 'its listeners off the canvas')

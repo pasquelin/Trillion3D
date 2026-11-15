@@ -104,6 +104,9 @@ export type TransformHeld = {
   root: Group
   state: TransformState
   emit: (type: TransformEvent) => void
+  /** Tells every listener of `type` from the engine's own work, what one throws handed to
+   *  `report` and the next told all the same (`Listeners.tell`). */
+  tell: (type: TransformEvent, report: (error: unknown) => void) => void
   controls: TransformControls
 }
 
@@ -131,6 +134,7 @@ function createTransformEvents() {
   }
   return {
     emit: (type: TransformEvent) => heard[type].emit(),
+    tell: (type: TransformEvent, report: (error: unknown) => void) => heard[type].tell(report),
     addEventListener: (type: TransformEvent, listener: () => void) =>
       void heard[type].subscribe(listener),
     removeEventListener: (type: TransformEvent, listener: () => void) =>
@@ -262,7 +266,8 @@ export function createTransformControls(
       events.clear()
     },
   }
-  const body = transformBody({ host, options, look, root, state, emit: events.emit, controls })
+  const { emit, tell } = events
+  const body = transformBody({ host, options, look, root, state, emit, tell, controls })
   body.ask()
   return controls
 }

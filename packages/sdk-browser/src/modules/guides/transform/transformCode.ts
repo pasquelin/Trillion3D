@@ -24,6 +24,11 @@ import type { DragStart, TransformHandle, TransformMode, TransformSpace } from '
 
 type Parts = ReturnType<typeof buildTransformHandles>
 
+/** What a page's `dragEnd` listener throws as the guides module's stop ends a drag: said and gone
+ *  past (`reportUncaught`), the next listener told all the same. */
+const saidPast = (error: unknown) =>
+  reportUncaught("A transform control's dragEnd listener threw; its handles were let go", error)
+
 /** What draws the handles of the mode shown as guides of the foreground, their faces flat in their
  *  colours and their lines `stemWidth` wide (`Guides.add`), read again from their parts — none while
  *  no object holds them: the mode's group as one guide, and each part that turns with the view
@@ -200,7 +205,7 @@ function createTransformActions(held: {
  * the handles drawn on the object they were put on.
  */
 export function startTransformControl(held: TransformHeld): TransformWork {
-  const { host, options, look, root, state, emit, controls } = held
+  const { host, options, look, root, state, emit, tell, controls } = held
   const parts = buildTransformHandles(options, root, look)
   const { fit, sync, start, own, clear } = createHandlePlacing(host, parts, state)
   const pick = createHandlePick(host.guides, parts.parts, own, parts.pickTolerance)
@@ -222,13 +227,9 @@ export function startTransformControl(held: TransformHeld): TransformWork {
     actions: createTransformActions({ state, fit, sync, drag }),
     dragging: drag.dragging,
     dispose() {
-      // A drag the guides module's stop cuts short ends first, lit no more (a page's own dispose
-      // ended it before): what the page's listener throws is said and gone past.
-      try {
-        drag.end()
-      } catch (error) {
-        reportUncaught("A transform control's dragEnd listener threw; its handles were let go", error)
-      }
+      // A drag the guides module's stop cuts short ends first, lit no more, every `dragEnd`
+      // listener told from the engine's own work (a page's own dispose ended it before).
+      drag.end((type) => tell(type, saidPast))
       unhook()
       drag.dispose()
       clear()
