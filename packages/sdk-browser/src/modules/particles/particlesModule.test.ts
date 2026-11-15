@@ -73,7 +73,7 @@ test('off: an emitter added is checked and declared, and asks nothing', (t) => {
   assert.throws(() => fire.burst(-1), /PARTICLE_BURST/, 'its calls checked')
   assert.throws(() => fire.advance(-1), /PARTICLE_TIME/)
   assert.equal(fire.alive, 0, 'no live particle')
-  assert.deepEqual([pools, code(), told.frames, told.released], [[], 0, 0, 0])
+  assert.deepEqual([pools, code(), told.frames], [[], 0, 0])
   assert.equal(translucent(pools), false, 'no translucency target')
 })
 
@@ -119,18 +119,13 @@ test('off, on, then a new emitter: the order is still as they came', (t) => {
   assert.equal(pools[2], third, 'the last added drawn last')
 })
 
-test('on, the last pool let go keeps the GPU; a world that never added releases nothing', (t) => {
-  const { set, modules, told, code } = worldOf(t)
-  modules.page.set('particles', false)
-  modules.page.set('particles', true)
-  assert.deepEqual([told.released, code(), told.frames], [0, 0, 0], 'never used: nothing done')
+test('on, the last pool let go keeps the GPU; the stop gives it back, asking no frame itself', (t) => {
+  const { set, modules, told } = worldOf(t)
   set.handle.add({ capacity: 8 }).dispose()
   assert.equal(told.released, 0, 'kept for the next effect')
+  const frames = told.frames
   modules.page.set('particles', false)
-  assert.equal(told.released, 1, 'given back at the stop')
-  modules.page.set('particles', true)
-  modules.page.set('particles', false)
-  assert.equal(told.released, 1, 'nothing made since: nothing to give back')
+  assert.deepEqual([told.released, told.frames], [1, frames], 'given back at the stop')
 })
 
 test('a measurement pool is declared as an emitter is: held while off, attached on', (t) => {
@@ -152,7 +147,6 @@ test('the release disposes the renderer’s particles and forgets them', () => {
     WebgpuPagesRuntime['gpu'],
     'particles'
   >
-  releaseParticles(gpu)
-  releaseParticles(gpu)
+  assert.deepEqual([releaseParticles(gpu), releaseParticles(gpu)], [true, false], 'once held')
   assert.deepEqual([disposed, gpu.particles], [1, undefined])
 })

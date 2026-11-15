@@ -169,10 +169,17 @@ const worldPhysicsOf = (
 
 /** The world's particle emitters (`createParticleSet`) on its held pools, stepping with its frames,
  *  spawning at its effects quality; a change asks a frame as `world.invalidate` does, and their
- *  release gives back what its open session holds of them on the GPU. Made ahead of the world's
- *  modules, whose particles module starts and stops their life from the modules' first start. */
+ *  release gives back what its open session holds of them on the GPU, the image after drawn
+ *  without them where it held some. A world being disposed releases nothing here: its session's
+ *  close gives them back, its held image dropped first. Made ahead of the world's modules, whose
+ *  particles module starts and stops their life from the modules' first start. */
 function worldParticlesOf(
-  { switches, frames, headless }: Pick<WorldParts, 'switches' | 'frames' | 'headless'>,
+  {
+    switches,
+    frames,
+    state,
+    headless,
+  }: Pick<WorldParts, 'switches' | 'frames' | 'state' | 'headless'>,
   runtime: () => WorldParts['runtime'],
 ) {
   return createParticleSet(
@@ -184,9 +191,9 @@ function worldParticlesOf(
       onFrame: frames.add,
       invalidate: () => runtime().ask(),
       release() {
-        const live = runtime()
-        live.explorer?.engine.releaseParticles()
-        live.invalidate()
+        if (state.disposed) return
+        const session = runtime().explorer
+        if (session?.engine.releaseParticles()) session.invalidate()
       },
     },
     !!headless,
@@ -244,7 +251,7 @@ function builtParts(
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
   taken.push(switches)
   const changed = () => runtime.displayChanged()
-  const particles = worldParticlesOf({ switches, frames, headless }, () => runtime)
+  const particles = worldParticlesOf({ switches, frames, state, headless }, () => runtime)
   const modules = createWorldModules({
     canvas,
     changed,

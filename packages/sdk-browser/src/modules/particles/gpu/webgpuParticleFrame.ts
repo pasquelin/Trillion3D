@@ -44,10 +44,14 @@ export function encodeParticles(rt: WebgpuPagesRuntime, encoder: GPUCommandEncod
  *  sort's kit and the counts' readbacks —, made again by the next frame with a pool: the session's
  *  close (`../../../frame/io/metrics.ts`) and the particles module's stop
  *  (`Engine.releaseParticles`), the only places they go: while the module runs, the last pool let
- *  go keeps them for the next. */
+ *  go keeps them for the next. Their buffers are retired, never destroyed under an image still
+ *  open. Whether there were any: none drew a particle where none was made. */
 export function releaseParticles(gpu: Pick<WebgpuPagesRuntime['gpu'], 'particles'>) {
-  gpu.particles?.dispose()
+  const made = gpu.particles
+  if (!made) return false
+  made.dispose()
   gpu.particles = undefined
+  return true
 }
 
 /** At a frame's entry (`../../../frame/loop/framePipelines.ts`): the world's pools' step, made by the
