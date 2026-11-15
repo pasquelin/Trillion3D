@@ -106,9 +106,12 @@ export function worldOn(
 
 /** A world (`worldOn`) whose modules switch `lives`, its sessions' opening held: each reads its
  *  options, runs `prepare` — its preparation, which makes what the modules let draw then —, and
- *  arrives once `arrive` is called. */
+ *  arrives once `arrive` is called. Its runtime is disposed after the test: the disposal stops the
+ *  modules while the session is still there, and a life's stand-in release would give back then
+ *  what the test reads (a world's own releases do nothing once it is being disposed). */
 export function heldOpening(t: TestContext, lives: Lives, prepare: () => void) {
   const world = worldOn(regrantedDevice().device, () => undefined, { lives })
+  t.after(() => world.runtime.dispose())
   let arrive = () => {}
   const arrival = new Promise<void>((done) => (arrive = done))
   t.mock.method(families.session, 'load', async () => ({
@@ -123,7 +126,7 @@ export function heldOpening(t: TestContext, lives: Lives, prepare: () => void) {
 }
 
 /** Opens the session of `world` (`heldOpening`), `during` written while it opened — its preparation
- *  done, no session there yet —; the world's runtime disposed once it is open. */
+ *  done, no session there yet —, and returns once it is open. */
 export async function openedWith(world: ReturnType<typeof heldOpening>, during: () => void) {
   world.runtime.ask()
   await until(() => world.given.length === 1)
@@ -131,5 +134,4 @@ export async function openedWith(world: ReturnType<typeof heldOpening>, during: 
   during()
   world.arrive()
   await until(() => world.runtime.explorer !== null)
-  world.runtime.dispose()
 }
