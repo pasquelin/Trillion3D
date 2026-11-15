@@ -66,15 +66,14 @@ const RELEASE_GRACE_MS = 1000
 /** The boxes of the cell the edits phase merges and edits, one geometry, one material
  *  (`furnish`); the frames each of its edits draws, past the quiet window a cell merges after
  *  (`QUIET_MS`) and its merge landed; the meshes of their own a cycle adds and removes, their roots
- *  let go past the count that compacts the catalogue (`compactionDue`: as many as stay and 64) in
- *  four cycles at most — a root each, and the cell's merges two or three more —, so that each third
- *  of the cycles read holds a compaction's teeth whole (`grownByCycle`); those cycles read after
- *  those that warm them past a first compaction. Four meshes a cycle compacted every ten, more than
- *  a third of the cycles read. */
+ *  and those the cell's merges let go past the count that compacts the catalogue
+ *  (`compactionDue`: as many as stay and 64) every seven or eight cycles — every ten with four
+ *  meshes —; its cycles read, a third of them longer than that period, so that each third holds a
+ *  compaction's teeth whole (`grownByCycle`), after those that warm them past a first compaction. */
 const MEMBERS = 6
 const EDIT_FRAMES = 60
 const ADDED = 16
-const EDITS = 18
+const EDITS = 30
 const EDITS_WARM = 6
 /** The mutant the proof runs with, none by default (`mutate`). */
 const MUTANT = process.env.TRILLION3D_SOAK_MUTANT ?? null
