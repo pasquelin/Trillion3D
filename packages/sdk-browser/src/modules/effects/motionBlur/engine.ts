@@ -1,10 +1,10 @@
 /**
- * The motion blur's door to the renderer: the temporal pass's nearest velocity flattens the blur's
- * motion for it (`../../../post/taa/nearestVelocityWgsl.ts`), so it reads the flattening's text, the
- * forms and tiles it writes, and asks its program ahead (`askFusedVelocity`), as the frame's entry
- * does. The blur's own passes load behind the code families (`check:module-borders`).
+ * The motion blur's door to the temporal pass, whose nearest velocity flattens the blur's motion for
+ * it (`../../../post/taa/nearestVelocityWgsl.ts`): the flattening's text and the forms and tiles it
+ * writes, WGSL and sizes alone. The frame's entry asks its program ahead through the renderer's door
+ * (`../engine.ts`, `askFusedVelocity`); the blur's own passes load behind the code families
+ * (`check:module-borders`).
  */
-export { askFusedVelocity } from './fusedAsk.ts'
 export {
   FUSED_FLATTEN_SLOTS,
   STILL_MOTION_WGSL,

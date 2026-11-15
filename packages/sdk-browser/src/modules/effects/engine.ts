@@ -16,6 +16,7 @@ export {
   type PlanStage,
 } from './stagePlan.ts'
 export { createKindSettings, type KindSettings } from './kindSettings.ts'
+export { askFusedVelocity } from './motionBlur/fusedAsk.ts'
 export type {
   FusedBlend,
   OverlayFrame,
