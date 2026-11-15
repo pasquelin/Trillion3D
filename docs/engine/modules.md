@@ -131,10 +131,11 @@ stop keeps each voice playing declared as its sound's start where it stands, at 
 the rest of a fade under way with it (`SoundStart.from`, `Fader.rest`), so the start carries the
 fade on to its level (`WorldAudio.keepStarts`: one its buffer ran out of, or a fade out stops, is
 let end), then stops every voice and disposes the world's sound — its mix, rooms, frame and clock hooks —
-and lets go of its hold on the page's one context (`heldPageContext`, `api/pageAudioCode.ts`);
+and lets go of its hold on the page's one context (`heldPageContext`, `api/pageAudioCode.ts`;
+the world's sound holds it, `AudioNeeds.hold`, and `WorldAudio.dispose` lets it go);
 an ask on its way leaves the family to arrive unused. The last hold a stop lets go closes the
-context once what the stop stopped faded out (`EDGE_END`, the seconds `WorldAudio.dispose`
-returns: closed at once, the fades would never be heard, a click) — unless a world's sound held it
+context once what the stop stopped faded out (`EDGE_END`, the seconds the stop's
+`WorldAudio.dispose` gives its hold: closed at once, the fades would never be heard, a click) — unless a world's sound held it
 again meanwhile, and after the decodes under way (`decodeSound`), which hold it too —, stops
 listening for the gestures that wake it and lets the reverb tails go; the next sound or file
 decoded makes a new one. The context is closed by that alone: the stop of the last world's sound
