@@ -8,6 +8,7 @@ import { restartTranslucencyCache } from '../../lighting/translucencyGi/cache.ts
 import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { NO_PLACEMENT_BOXES } from '../../geometry/dag/placement/placementBoxes.ts'
 
 /** What the capability declares while bouncing light is not rigged on this device. */
 export const BOUNCE_CAPABILITY = 'global illumination and surface cache'
@@ -64,7 +65,17 @@ export function ensureBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   publish(rt)
 }
 
-/** The probes' pool, allocated over the extent of the placements, its levels following the eye; the rays march the global distance field. */
+/** The boxes of the placements the running cut holds, read at each sync: a cut a growth or a
+ *  compaction made in its stead is the one followed (`adoptCut`). None between two cuts. */
+const runningBoxes = (rt: WebgpuPagesRuntime) =>
+  rt.run.gpuSelection?.placementBoxes() ?? NO_PLACEMENT_BOXES
+
+/** The probes' pool, allocated over the extent of the placements, its levels following the eye; the
+ *  rays march the global distance field. The probes follow the placements of the cut that runs,
+ *  read through the runtime (`runningBoxes`): no closure names the cut they were rigged over —
+ *  every closure made here shares one scope, so one that named it kept it, and with it each of its
+ *  tables, destroyed when a cut replaced it, for the session's life, while the probes followed its
+ *  boxes, which no move reached any more. */
 function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce, lights } = rt
   // The placements' extent is the cut's: rigged at the first image that has one.
@@ -74,7 +85,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const rigging = createGpuBounceProbes(
     device,
     selection.placementExtent(),
-    { boxes: () => selection.placementBoxes() },
+    { boxes: () => runningBoxes(rt) },
     () => lights.buffer!,
     () => screenProbeSettingsOf(rt),
     { phase: () => lightingPhase(rt) },
