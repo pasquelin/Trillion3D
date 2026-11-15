@@ -74,7 +74,9 @@ export function holdIdle(ms = HOLD_IDLE_MS) {
  * post and closed by `close`. A real task, run after the one that posts it and the browser's
  * rendering update it ends in — without the four-millisecond ceiling a nested `setTimeout`
  * eventually suffers, and in a hidden tab, where no animation frame ever comes. Each post runs
- * `run` once; nothing is made past the first.
+ * `run` once; nothing is made past the first. Closed, a post on its way runs nothing: its port
+ * hears no message from then on — a port closed still hands the one already queued to its
+ * listener, which a scheduler disposed between its post and its task would draw.
  */
 export function taskPoster(run: () => void) {
   let channel: MessageChannel | undefined
@@ -87,8 +89,10 @@ export function taskPoster(run: () => void) {
       channel.port2.postMessage(undefined)
     },
     close() {
-      channel?.port1.close()
-      channel?.port2.close()
+      if (!channel) return
+      channel.port1.onmessage = null
+      channel.port1.close()
+      channel.port2.close()
       channel = undefined
     },
   }
