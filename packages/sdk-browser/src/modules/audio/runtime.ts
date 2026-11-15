@@ -170,10 +170,8 @@ export class WorldAudio extends WorldHearing {
   keepStarts() {
     const now = this.context.currentTime
     for (const [sound, voice] of this.bySound) {
-      const time = voice.time()
-      const over = !voice.loop && time >= voice.buffer.duration
-      if (voice.ended || over || voice.fader.stopAt !== Infinity) continue
-      sound._start = { offset: time, fade: 0, level: voice.fader.levelAt(now) }
+      if (voice.ended || voice.ranOut() || voice.fader.stopAt !== Infinity) continue
+      sound._start = { offset: voice.time(), fade: 0, level: voice.fader.levelAt(now) }
     }
   }
   /** Every voice stopped, the world's mix taken off the speakers; returns the seconds until all it
