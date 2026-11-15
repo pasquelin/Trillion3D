@@ -20,7 +20,7 @@ export { webgpuPagesEngine } from '../frame/backend/pages.ts'
 export { attachParticles } from '../session/world/session.ts'
 // The screen-error measure reads a drawn mesh's side the way the engine does (`bench/runner`).
 export { sideOf } from '../materials/surface/materialSide.ts'
-export { ParticlePool } from '../../../sdk-core/src/modules/particles/particles.ts'
+export { ParticlePool } from '../../../sdk-core/src/modules/particles/engine.ts'
 
 /** Browser job adapter. A completed session is owned by the caller; cancel/fail after construct disposes it. */
 export async function createMeasuredWorldJob(

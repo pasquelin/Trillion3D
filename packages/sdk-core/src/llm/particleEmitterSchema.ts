@@ -4,7 +4,7 @@
  * bounds and meaning — the defaults the declarations' `@defaultValue` say, which its test holds them
  * to —, as `RAGDOLL_SCHEMA` publishes a ragdoll's.
  */
-import { PARTICLE_BLENDS } from '../modules/particles/particles.ts'
+import { PARTICLE_BLENDS, PARTICLE_FLOORS as F, PARTICLE_TOPS } from '../modules/particles/llm.ts'
 import { translucencyPass } from '../world/constants/index.ts'
 import {
   color,
@@ -19,7 +19,6 @@ import {
 import { LOOK } from './particleLookSchema.ts'
 import { withUnits } from './schemaParts.ts'
 import type { UnitTable } from './fieldUnits.ts'
-import { PARTICLE_FLOORS as F, PARTICLE_TOPS } from '../modules/particles/particleBounds.ts'
 
 const OFFSET = vector("Where the shape's centre lies from the emitter, in its frame.", [0, 0, 0])
 

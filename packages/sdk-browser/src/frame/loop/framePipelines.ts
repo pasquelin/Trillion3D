@@ -1,7 +1,7 @@
 import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import type { ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { askGuidePass } from '../render/encodeGuides.ts'
-import { askParticles } from '../../modules/particles/gpu/webgpuParticleFrame.ts'
+import { askParticles } from '../../modules/particles/gpu/engine.ts'
 import { ensureGpuRaster } from '../render/encodeVisSetup.ts'
 import { askPrimeHiz } from '../render/primeHiz.ts'
 import { startComposeKernels } from '../../placement/compose/gpuComposeFrame.ts'
