@@ -12,12 +12,14 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     name: 'the ambient occlusion',
     under: ['sdk-browser/src/lighting/ao/', 'sdk-browser/src/hair/skyAoPass.js'],
     // Its row of the pass slots and what decides it, which the renderer reads while the code is
-    // absent (`lighting/ao/engine.ts`, `wanted.ts`), and the format of the stand-in the lighting
-    // binds in its place (`layout.ts`).
+    // absent (`lighting/ao/engine.ts`, `wanted.ts`), the format of the stand-in the lighting binds in
+    // its place (`layout.ts`), and whether an image casts its ray-traced rays, for which the surface
+    // cache's lighting keeps the scene trace (`rayTraced/rayTracedAoGate.ts`): settings read, no pass.
     held: [
       'sdk-browser/src/lighting/ao/engine.js',
       'sdk-browser/src/lighting/ao/wanted.js',
       'sdk-browser/src/lighting/ao/layout.js',
+      'sdk-browser/src/lighting/ao/rayTraced/rayTracedAoGate.js',
     ],
   },
 ]
