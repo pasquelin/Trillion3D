@@ -7,15 +7,9 @@ import { wgslBufferBindings } from '../../../gpu/core/wgslBindings.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { FEEDBACK_AT, FEEDBACK_HEADER_WORDS } from '../feedbackLayout.ts'
-import {
-  CONTEXT_ENTRIES,
-  CONTEXT_FEEDBACK_BINDING,
-  CONTEXT_PAGE_ARGS_BINDING,
-  CONTEXT_WGSL,
-  SPLICE_CONTEXT_BINDING,
-  SPLICE_ENTRIES,
-  SPLICE_WGSL,
-} from './contextWgsl.ts'
+import { CONTEXT_ENTRIES, CONTEXT_PAGE_ARGS_BINDING, CONTEXT_WGSL } from './contextWgsl.ts'
+import { CONTEXT_FEEDBACK_BINDING } from './pagePriorityWgsl.ts'
+import { SPLICE_CONTEXT_BINDING, SPLICE_ENTRIES, SPLICE_WGSL } from './spliceWgsl.ts'
 import { LIGHTING_FLAG } from './layout.ts'
 import { near } from './params.fixture.ts'
 
