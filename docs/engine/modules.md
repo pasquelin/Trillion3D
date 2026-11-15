@@ -39,6 +39,13 @@ world's guides, `GuidesLife`, made with the world's parts over its guide set). T
 manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
+A stop written while a session opens is honoured as it opens: no session was open to give back
+through, and the session's preparation made what the module held then. The lives the hooks
+switch are held together in the context (`Lives`), and a session the world opened tells each that
+hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through `WorldModules.opened`,
+which walks them): the particles', the effects' and the guides' give back what that session holds
+of their module while it is off — every effect kind off —, through their own release, and do
+nothing while it runs.
 
 **Layered sources.** A module's value is the strongest source's that holds one, `editor > page >
 quality > scene`, else its default; per part and per field the strongest word wins
@@ -180,11 +187,7 @@ the public API has no asynchronous call that needs the passes' code. A kind turn
 back at once through the open session (`Engine.releaseEffects`): in each view, what its kind
 made — its images, programs and histories, a load still on its way freed as it lands —, the
 chain's pass targets once no kind before tone mapping is left, and the view's chain itself once
-the module lets no kind draw; a world being disposed leaves them to its session's close. A kind
-turned off while a session opens finds no session, its preparation having asked the kinds then on
-(`askEffectChain`): the session gives back what it holds of every kind off as it opens
-(`EffectsLife.opened`, told by `openedIn` in `worldRuntime.ts` through `WorldModules.opened`), and
-does nothing where every kind is on. Its
+the module lets no kind draw; a world being disposed leaves them to its session's close. Its
 start fetches and makes nothing: the next image that draws a pass of a kind makes it again, as at
 its first. The quality levels' `off` (`bloomQuality`, `depthOfFieldQuality`, `motionBlurQuality`)
 are no switch of the module: they are how a kind draws on a machine, as the sky's `cloudsOn`

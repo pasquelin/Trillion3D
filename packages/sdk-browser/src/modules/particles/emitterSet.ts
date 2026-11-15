@@ -137,7 +137,8 @@ function declareIn(set: ParticleSet, pool: ParticlePool, invalidate: () => void)
 
 /** The life of `set`, which the particles module starts and stops: its start attaches the declared
  *  pools in their order, each as if made then; its stop detaches them all and gives back what the
- *  GPU holds of them. */
+ *  GPU holds of them; a session opened while it is off gives back what that session's preparation
+ *  made of them before the stop, which found no session to give it back through. */
 function lifeOf(set: ParticleSet): ParticlesLife {
   const { declared, attached, world } = set
   return {
@@ -157,6 +158,9 @@ function lifeOf(set: ParticleSet): ParticlesLife {
       for (const detach of attached.values()) detach()
       attached.clear()
       world.release()
+    },
+    opened() {
+      if (!set.running) world.release()
     },
   }
 }
