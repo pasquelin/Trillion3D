@@ -27,7 +27,7 @@ test("a source let go takes its pages out of the cover, the catalogue and the ho
       [opened] = rt.layout.selectionRoots
     const [page] = joined.pages,
       [kept] = opened.pages
-    const holders = (rec: typeof page) => setup.bootstrapKey[setup.tracking.keyOf(rec)]
+    const holders = (rec: typeof page) => setup.bootstrapKey.holders[setup.tracking.keyOf(rec)]
     assert.equal(page.url, 'fresh')
     assert.ok(setup.coverUrls.has('fresh') && holders(page) === 1, 'covered by its join')
     assert.ok(setup.sourceBytes.has('fresh') && page.array, 'its bytes at hand')
@@ -149,9 +149,9 @@ test('a source the session opened with lets its pages go the same way', async ()
     rt.context.forgetPages = (urls) => void appendAll(forgotten, urls)
     const [opened] = rt.layout.selectionRoots
     const [page] = opened.pages
-    assert.equal(setup.bootstrapKey[setup.tracking.keyOf(page)], 1, 'covered from the open')
+    assert.equal(setup.bootstrapKey.holders[setup.tracking.keyOf(page)], 1, 'covered from the open')
     releaseWebgpuPlacements(rt, page.drawSource!)
-    assert.equal(setup.bootstrapKey[setup.tracking.keyOf(page)], 0, 'its holder gone')
+    assert.equal(setup.bootstrapKey.holders[setup.tracking.keyOf(page)], 0, 'its holder gone')
     assert.deepEqual(forgotten, [page.url])
     assert.ok(!setup.sourceBytes.has(page.url) && !page.array)
   } finally {
@@ -199,7 +199,7 @@ test('a source whose primitive another draws lets its records go and leaves the 
       [root] = rt.layout.selectionRoots
     releaseWebgpuPlacements(rt, opened)
     assert.deepEqual(rt.context.draws, [shared.drawSource], 'the old source drawn no more')
-    assert.equal(setup.bootstrapKey[setup.tracking.keyOf(page)], 1, 'still covered')
+    assert.equal(setup.bootstrapKey.holders[setup.tracking.keyOf(page)], 1, 'still covered')
     assert.ok(setup.coverUrls.has(page.url) && setup.sourceBytes.has(page.url), 'still pooled')
     assert.deepEqual(forgotten, [], 'nothing out of the catalogue')
     assert.ok(page.left && !shared.left, 'the old records alone leave')

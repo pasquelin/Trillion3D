@@ -53,7 +53,7 @@ function catalogue(pages: PageRec[], kept: PageRec) {
         wanted: new Set(),
         keep: new Set([1]),
       },
-      bootstrapKey: new Uint8Array(4),
+      bootstrapKey: { holders: new Uint8Array(4) },
       requestsRevision: 0,
       blendCopies: [],
     },

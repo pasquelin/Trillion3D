@@ -23,7 +23,7 @@ function runtime(traceEnabled: boolean) {
     setup: {
       tracking: { traceSet: () => ({}), traceRecs: () => ({}) },
       bootstrap: [],
-      bootstrapKey: new Uint8Array(64),
+      bootstrapKey: { holders: new Uint8Array(64) },
       slots: 4,
     },
     layout: { clusters: { surfaces: createResidentSurfaces(), candidateCount: 0 } },

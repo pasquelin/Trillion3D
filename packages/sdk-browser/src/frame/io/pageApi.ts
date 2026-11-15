@@ -64,7 +64,7 @@ export function acceptPage(
     url,
     bytes: array.byteLength,
     clusters: recs.length,
-    bootstrap: recs.some((rec) => bootstrapKey[tracking.keyOf(rec)] > 0),
+    bootstrap: recs.some((rec) => bootstrapKey.holders[tracking.keyOf(rec)] > 0),
     wanted: recs.some((rec) => tracking.wanted.has(tracking.keyOf(rec))),
     pinned: recs.some((rec) => rt.gpu.cache?.isPinned(pageAddress(rec))),
   }))
@@ -89,7 +89,7 @@ export function dropPage(rt: WebgpuPagesCore, url: string, again = false) {
   if (!recs || recs.every((rec) => rec.geometryPage)) return
   // A request is kept whole: dropping it would take away every cluster it carries, so one held
   // cluster is enough to defer the drop.
-  if (recs.some((rec) => bootstrapKey[tracking.keyOf(rec)] > 0)) {
+  if (recs.some((rec) => bootstrapKey.holders[tracking.keyOf(rec)] > 0)) {
     diag.traceDiagnostic(
       'page-drop-deferred',
       'Bootstrap page drop ignored to preserve coverage',

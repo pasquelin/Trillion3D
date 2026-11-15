@@ -61,7 +61,7 @@ function placed(root: ClusterRoot<PageRec>, covered: (rec: PageRec) => boolean) 
     (...args: A) => (read.all++, f(...args))
   const { units } = tracking
   const options = () => ({
-    ...{ packedPages: records, coverHolders: cover, rankOf: counted(rankOf), roots },
+    ...{ packedPages: records, coverHolders: { holders: cover }, rankOf: counted(rankOf), roots },
     units: Object.assign(Object.create(units) as typeof units, {
       of: counted(units.of.bind(units)),
       keys: counted(units.keys.bind(units)),

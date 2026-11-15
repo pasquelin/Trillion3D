@@ -9,6 +9,7 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
 import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 import { sortCounted } from '../dag/readoutWords.ts'
 import type { PageUnits } from './pageUnits.ts'
+import type { CoverKeys } from './coverKeys.ts'
 import { liftsTo, type RequestList } from './requestReach.ts'
 import { keptRanks, type RankMap } from '../../placement/ranks/rankMap.ts'
 
@@ -20,9 +21,10 @@ export type KeptOptions = {
   units: Pick<PageUnits, 'of' | 'keys' | 'records' | 'count'>
   /** The streaming pages a streaming page depends on (`./queueHold.ts`, `createUnitParents`). */
   parents: (unit: number) => readonly number[]
-  /** True for a key of the root cover; its holders per key (`./sets.ts`, `bootstrapKey`). */
+  /** True for a key of the root cover; its holders per key, read through their owner at each use
+   *  (`./sets.ts`, `bootstrapKey`; `./coverKeys.ts`). */
   covers: (key: number) => boolean
-  coverHolders: Uint8Array
+  coverHolders: CoverKeys
   /** The keys the catalogue filed in all (`WebgpuPageTracking.filed`): a source added files its
    *  pages — a key a compaction gave back taken again too —, and a streaming page's parents may
    *  follow (`./queueHold.ts`, `createUnitParents`). */
@@ -185,7 +187,6 @@ function keptState(o: KeptOptions) {
     asked: createCutDelta(),
     pageKeys: createKeyUnion({
       members: createDenseKeySet(),
-      keyCount: o.coverHolders.length,
       covered: o.coverHolders,
       onListed: (key) => countKey(k, key, 1),
       onUnlisted: (key) => countKey(k, key, -1),

@@ -47,7 +47,7 @@ export function rootCoverOf(roots: readonly ClusterRoot<PageRec>[], tracking: We
   const bootstrap = coverPagesOf(roots)
   const coverUrls = new Set(bootstrap.map(pageAddress))
   const bootstrapKey = createCoverKeys(tracking.keyCount)
-  for (const page of bootstrap) bootstrapKey[tracking.keyOf(page)] = 1
+  for (const page of bootstrap) bootstrapKey.holders[tracking.keyOf(page)] = 1
   const rootUrls = addRootUrls(roots, new Set(coverUrls))
   return { bootstrap, coverUrls, bootstrapKey, rootUrls }
 }

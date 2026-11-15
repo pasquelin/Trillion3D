@@ -40,7 +40,7 @@ function runtime(instances = [7]) {
         wanted: new Set(),
         keep: new Set(),
       },
-      bootstrapKey: new Uint8Array(64),
+      bootstrapKey: { holders: new Uint8Array(64) },
     },
   } as unknown as WebgpuPagesCore
   return { rt, rec, touched, causes, resources: () => causes.length }

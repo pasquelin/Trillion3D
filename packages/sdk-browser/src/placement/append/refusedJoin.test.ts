@@ -78,7 +78,7 @@ test('a join refused once the catalogue took its records lets the pages it broug
     const forgotten: string[] = []
     rt.context.forgetPages = (urls) => void appendAll(forgotten, urls)
     const [opened] = rt.layout.selectionRoots[0].pages
-    const holders = (rec: typeof opened) => setup.bootstrapKey[setup.tracking.keyOf(rec)]
+    const holders = (rec: typeof opened) => setup.bootstrapKey.holders[setup.tracking.keyOf(rec)]
     await refusedJoin(rt, G.basicSurface({ color: 0x00ffff, side: G.DOUBLE_SIDE }))
     const [page] = setup.allPages.filter((rec) => rec.url === 'fresh')
     assert.ok(!setup.coverUrls.has('fresh') && !setup.rootUrls.has('fresh'), 'out of the cover')
@@ -179,7 +179,7 @@ async function raceRefused(world: Awaited<ReturnType<typeof session>>, refusal: 
   rt.context.readPage = async () => new Uint32Array([0, 1, 2])
   assert.equal((await world.join(1, fresh)).refused, undefined)
   const [page] = rt.layout.selectionRoots.at(-1)!.pages
-  const holders = () => setup.bootstrapKey[setup.tracking.keyOf(page)]
+  const holders = () => setup.bootstrapKey.holders[setup.tracking.keyOf(page)]
   assert.equal(holders(), 1, 'covered by its join')
   assert.ok(rt.gpu.cache!.isPinned('fresh'), 'pinned in the pool by its join')
   const opened = rt.context.metadata.primitives.filter((held) => held !== fresh)
@@ -256,7 +256,7 @@ test('a join that lands, the source drawing its primitive gone meanwhile, holds 
     const fresh = primitive(8, 'fresh')
     assert.equal((await world.join(1, fresh)).refused, undefined)
     const [page] = rt.layout.selectionRoots.at(-1)!.pages
-    const holders = () => setup.bootstrapKey[setup.tracking.keyOf(page)]
+    const holders = () => setup.bootstrapKey.holders[setup.tracking.keyOf(page)]
     const joining = world.join(1, fresh)
     releaseWebgpuPlacements(rt, page.drawSource!)
     assert.equal((await joining).refused, undefined, 'it joins')

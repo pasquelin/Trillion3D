@@ -2,6 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../selection/types.ts'
 import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
 import type { createKeyUnion } from '../cut/adoption/keyUnion.ts'
+import type { CoverKeys } from './coverKeys.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
 import { sortStable } from '../../../../math/src/sequence/stableSort.ts'
 
@@ -76,7 +77,7 @@ const countKey = (c: Cover, key: number, by: number) => {
 const joinCover = (c: Cover, page: PageRec) => {
   const { options } = c
   const key = options.keyOf(page)
-  if (options.holders[key]++ > 0) return false
+  if (options.keys.holders[key]++ > 0) return false
   countKey(c, key, 1)
   options.keep.retain(key, page)
   options.requested.cover(key, true, page)
@@ -89,7 +90,8 @@ const joinCover = (c: Cover, page: PageRec) => {
 const leaveCover = (c: Cover, page: PageRec) => {
   const { options, lacking } = c
   const key = options.keyOf(page)
-  if (!options.holders[key] || --options.holders[key] > 0) return false
+  const { holders } = options.keys
+  if (!holders[key] || --holders[key] > 0) return false
   countKey(c, key, -1)
   options.requested.cover(key, false, page)
   options.keep.release(key)
@@ -117,7 +119,9 @@ const missingOf = (
 }
 
 type CoverOptions = {
-  holders: Uint8Array
+  /** The holders per key, read through their owner at each use: a growth of the catalogue
+   *  replaces the table (`./coverKeys.ts`). */
+  keys: CoverKeys
   keyOf: (page: PageRec) => number
   /** The streaming page of a key (`pageUnits.ts`): the unit a pool slot holds. */
   unitOf: (key: number) => number
@@ -129,7 +133,7 @@ type CoverOptions = {
 }
 
 /**
- * THE ROOT COVER, COUNTED BY ITS HOLDERS. `holders` says per key how many hold it: the session its
+ * THE ROOT COVER, COUNTED BY ITS HOLDERS. `keys` says per key how many hold it: the session its
  * roots from open, and each held cell the roots it alone needs. A page joins the cover with its
  * first holder — kept, out of what the cut asks the budget for (`requested.cover`), its streaming
  * page counted in `covered` — and leaves it with its last. The session's pages are loaded at open
@@ -138,7 +142,6 @@ type CoverOptions = {
  * streams (`queue.ts`).
  */
 export function createCoverHolders(options: CoverOptions) {
-  const { holders } = options
   const missingPages: PageRec[] = []
   const c: Cover = {
     options,
@@ -147,6 +150,7 @@ export function createCoverHolders(options: CoverOptions) {
     missingPages,
     lacking: createDenseKeySet(missingPages),
   }
+  const { holders } = options.keys
   for (let key = 0; key < holders.length; key++) if (holders[key]) countKey(c, key, 1)
   return joined({
     /** `pages` gain a holder, `held`, or lose one; true when one joined or left the cover. */
@@ -160,7 +164,7 @@ export function createCoverHolders(options: CoverOptions) {
     lack(pages: readonly PageRec[]) {
       for (const page of pages) {
         const key = options.keyOf(page)
-        if (holders[key] > 0) c.lacking.add(key, page)
+        if (options.keys.holders[key] > 0) c.lacking.add(key, page)
       }
     },
     /** The pages a later holder brought into the cover that the pool lacks, as `holds` says, by
