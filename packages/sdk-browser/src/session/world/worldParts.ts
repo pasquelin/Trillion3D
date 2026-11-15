@@ -247,7 +247,7 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
-function particlesAndModules(
+function modulesWithLives(
   parts: Pick<WorldParts, 'canvas' | 'switches'> &
     ListenerParts & { benchmark: ReturnType<typeof worldDrawing>['benchmark'] },
   runtime: () => WorldParts['runtime'],
@@ -320,7 +320,7 @@ function builtParts(
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark?.quality)
   taken.push(switches)
-  const { particles, listener, modules } = particlesAndModules(
+  const { particles, listener, modules } = modulesWithLives(
     { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },
     () => runtime,
     invalidate,
