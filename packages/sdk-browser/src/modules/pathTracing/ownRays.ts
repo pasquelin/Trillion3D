@@ -44,8 +44,8 @@ function ownOf(rt: WebgpuPagesRuntime) {
 
 /**
  * THE SCENE THE PATH TRACER'S RAYS ARE CAST THROUGH in the image: a scene trace of the tracer's own over the scene's acceleration
- * structures and the cut (`imageSceneTrace`), its placements chosen on `encoder` before any ray is cast — as Unreal's path tracer
- * traces the ray tracing scene whatever Lumen does: the same at every image, whether the surface cache lights it or not, has cards or
+ * structures and the cut (`imageSceneTrace`), its placements chosen on `encoder` before any ray is cast — the scene traced whatever
+ * the surface cache's lighting does: the same at every image, whether the surface cache lights it or not, has cards or
  * none. None while the scene has no acceleration structures or its file is being read, the cut has no tables, or the device refuses
  * the trace (its budget, or a buffer too large to bind: `ensureSceneTrace`).
  */

@@ -233,8 +233,8 @@ function argsStage(device: GPUDevice) {
 }
 
 /**
- * The accumulation's stages, each pass binding the images it reads and those alone it writes, as Unreal's passes bind their own
- * UAVs: the resolve its four (the radiance, the albedo, the normal and the depth), the variance and the start of adaptive sampling
+ * The accumulation's stages, each pass binding the images it reads and those alone it writes:
+ * the resolve its four (the radiance, the albedo, the normal and the depth), the variance and the start of adaptive sampling
  * the variance alone — so that each fits the four storage textures a stage of any WebGPU device binds.
  */
 function accumulateStages(device: GPUDevice) {
