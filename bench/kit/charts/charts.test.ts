@@ -17,7 +17,7 @@ import { car } from './car.ts'
 import { cube } from './cube.ts'
 import { atSpeed, ghostMotions, SPEEDS } from './ghost.ts'
 import { isGhost, type ChartPose } from './chart.ts'
-import { dressed, STEP_MS } from './charts.fixture.ts'
+import { dressed, freshPanels, STEP_MS } from './charts.fixture.ts'
 
 const FOLDER = 'bench/kit/charts'
 /** Where a chart's proof stands: a GPU proof on Dawn, or the checker of a play of its page in a
@@ -115,10 +115,7 @@ test('a motion at a speed walks its path in its time divided, to the same end', 
 
 // Mutant: the cubes taken away one short, red on the count after the fall.
 test('the cube chart lays the count of cubes asked, up and down, the camera backing off', async (t) => {
-  const page = globalThis as { benchControls?: unknown }
-  const kept = page.benchControls
-  delete page.benchControls
-  t.after(() => (page.benchControls = kept))
+  freshPanels(t)
   const { world, dressed: chartWorld } = await dressed(t, cube)
   // The room and its lights, before the controls lay the first cube.
   const room = world.scene.children.length
@@ -133,10 +130,7 @@ test('the cube chart lays the count of cubes asked, up and down, the camera back
 
 // Mutant: the player placing the pose of the motion's start whatever the time, red on the place.
 test('the page’s controls play the chosen motion and speed at the world’s time, and the pause stands it', async (t) => {
-  const page = globalThis as { benchControls?: unknown }
-  const kept = page.benchControls
-  delete page.benchControls
-  t.after(() => (page.benchControls = kept))
+  freshPanels(t)
   /** The first tick lives no time: the motion starts at it, then lives a step a tick. */
   const TICKS = 7
   const lived = ((TICKS - 1) * STEP_MS) / 1000
@@ -173,10 +167,7 @@ test('the page’s controls play the chosen motion and speed at the world’s ti
 
 // Mutant: the car's way run read at a fixed speed whatever the slider, red on the step.
 test('the car’s page drives it at the speed chosen, and the pause stands it', async (t) => {
-  const page = globalThis as { benchControls?: unknown }
-  const kept = page.benchControls
-  delete page.benchControls
-  t.after(() => (page.benchControls = kept))
+  freshPanels(t)
   const { world, dressed: chartWorld } = await dressed(t, car)
   assert.ok(isGhost(chartWorld))
   controls(car.controls ?? {}, chartWorld.onChange)
@@ -211,10 +202,7 @@ test('the car placed at a pose rides on its wheels, turned by the way run', asyn
 
 // Mutant: `stand` leaving the drawing on, red on the frozen world.
 test('a freeze stands the world and draws no image till it is let go', async (t) => {
-  const page = globalThis as { benchControls?: unknown }
-  const kept = page.benchControls
-  delete page.benchControls
-  t.after(() => (page.benchControls = kept))
+  freshPanels(t)
   for (const chart of CHARTS.filter(({ controls }) => controls && 'freeze' in controls)) {
     const { world, dressed: chartWorld } = await dressed(t, chart)
     controls(chart.controls ?? {}, chartWorld.onChange)
