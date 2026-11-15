@@ -65,7 +65,7 @@ import { writeRanges, type RangeSource, type RangeTarget } from '../runWrites.ts
 import { CELL_DRAW } from './worldLinks.ts'
 import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
 import { NO_SOLO } from '../../hlod/hlodSolo.ts'
-import { fileHeld, heldBack } from './worldHeld.ts'
+import { fileHeld, heldBack, heldPlacements } from './worldHeld.ts'
 import {
   CELL_TOLD,
   createFollowState,
@@ -105,6 +105,8 @@ function cellQueries(s: Follow) {
     /** Whether cell file `file` of instance `instance` was loaded and held back at the last cut
      *  under the actor drawn over its HLOD 0 cell, which draws its area (`worldHeld.ts`). */
     fileHeld: (instance: number, file: number) => fileHeld(s, s.files.slotIn(instance, file)),
+    /** Each placement of a file held back under an actor at the last cut (`worldHeld.ts`). */
+    heldPlacements: (visit: (w: number) => void) => heldPlacements(s, visit),
     /** The packed page of world rank 0 in instance `instance`: its rank `r` is packed page
      *  `pageBase(instance) + r`. */
     pageBase: (instance: number) => s.packed.cutLinks[roots[instance]].pageBase,

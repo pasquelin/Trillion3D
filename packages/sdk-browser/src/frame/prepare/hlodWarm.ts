@@ -48,8 +48,9 @@ import {
 /** The nearest distance, metres, the pixels a warming actor covers are measured from: a
  *  centimetre. */
 const NEAREST = 0.01
-/** The bundles past an actor's root page whose pages its warm-up asks: its first, the coarsest. */
-const PREFETCH_BUNDLES = 16
+/** The bundles past an actor's root page whose pages its warm-up asks: its first, the coarsest —
+ *  as a held cell file's placements ask theirs (`heldWarm.ts`). */
+export const PREFETCH_BUNDLES = 16
 
 /** A map of an actor's material: its atlas and its texture, its slot there read as it stands. */
 type ActorMap = { kind: 'color' | 'data'; texture: Texture }
@@ -69,7 +70,7 @@ const warmUps = new WeakMap<object, WarmUp>()
 const read = new WeakMap<object, HlodWarmup>()
 /** The warm-up settings of `rt`'s session as they stand (`EngineContext`), read by their resolvers
  *  (`resolveHlodWarmup`) into the runtime's one object: no reading allocates. */
-function settingsOf(rt: WebgpuPagesRuntime) {
+export function settingsOf(rt: WebgpuPagesRuntime) {
   let settings = read.get(rt)
   if (!settings) read.set(rt, (settings = {} as HlodWarmup))
   return resolveHlodWarmup(rt.context, settings)

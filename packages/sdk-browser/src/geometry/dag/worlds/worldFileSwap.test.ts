@@ -57,6 +57,14 @@ test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: neve
     'a placement of the cell not resident: its actor alone',
   )
   assert.equal(follower.fileShown(0, 0), false, 'the file loaded waits for its cell')
+  // The placements of the file held ask their pages meanwhile (`heldWarm.ts`); file 1's are not
+  // resident: not loaded, it is not held.
+  const held = () => {
+    const placements: number[] = []
+    follower.heldPlacements((w) => placements.push(w))
+    return placements
+  }
+  assert.deepEqual(held(), [0], 'the placements of the file held')
   // Its page resident: the cell shows, its actor hidden and both files shown, in one sync.
   away.clear()
   reach()
@@ -74,6 +82,7 @@ test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: neve
     [true, true, true],
   )
   assert.equal(follower.shown, true, 'everything wished shows its own content')
+  assert.deepEqual(held(), [], 'none held any more')
 })
 
 test('a cell file waits under the actor of a cell above its own, and shows once no actor stands over its cell', () => {

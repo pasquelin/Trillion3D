@@ -19,6 +19,16 @@ import { partitionBy } from '../../../../math/src/select.ts'
 export const coverPagesOf = (roots: readonly ClusterRoot<PageRec>[]) =>
   rootPages(roots).filter((page) => page.holder === undefined && hasPage(page))
 
+/** The bundles of a primitive's `pages` that hold a root — a page no parent replaces, or one of
+ *  its ROOT PAGES (`PageRec.pinned`) —: the root cover holds each whole (`rootPages`). */
+export function rootBundles(pages: readonly PageRec[]) {
+  const bundles = new Set<string>()
+  for (const page of pages)
+    if ((page.parentError == null || page.pinned) && page.streamUrl !== undefined)
+      bundles.add(page.streamUrl)
+  return bundles
+}
+
 /** The root cover grown to each ROOT PAGE: every page of a primitive's root pages
  *  (`PageRec.pinned`) and of any bundle holding a root — the roots, then the coarsest groups the
  *  cook assigned beside them (`compiler/pages/bundles.rs`) —, so the cut refines it with nothing to
@@ -29,10 +39,7 @@ function rootPages(roots: readonly ClusterRoot<PageRec>[]) {
   for (const { pages } of roots) {
     if (walked.has(pages)) continue
     walked.add(pages)
-    const bundles = new Set<string>()
-    for (const page of pages)
-      if ((page.parentError == null || page.pinned) && page.streamUrl !== undefined)
-        bundles.add(page.streamUrl)
+    const bundles = rootBundles(pages)
     if (bundles.size)
       for (const page of pages)
         if (page.streamUrl !== undefined && bundles.has(page.streamUrl))
