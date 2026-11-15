@@ -14,7 +14,8 @@ import { BUILT_RESOURCES } from './built-resources.ts'
 /** The core module a page imports. */
 export const BUNDLE_ENTRY = 'trillion3d.module.js'
 
-const WORKERS = [
+/** The workers, each bundled standalone from its entry module, as `dist/` names it. */
+export const WORKERS = [
   'sdk-browser/src/geometry/work/pageWorker.js',
   'sdk-browser/src/geometry/integration/pageIntegrationWorker.js',
   'sdk-browser/src/physics/physicsWorker.js',
