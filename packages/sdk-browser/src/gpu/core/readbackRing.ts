@@ -264,11 +264,11 @@ async function mapThenRead<T>(
  *
  * `destroy` gives every buffer back: a buffer taken whose copy waits for its encoder's submit — an
  * image held open for its display window — is retired on `device` (`retire`), destroyed once that
- * encoder settles; the others at once. `device` is a session's device or a face of one
- * (`deviceFace`), which the retire list answers the device of.
+ * encoder settles; the others at once. `device` is a session's device, its handle or a face of
+ * one (`deviceFace`): the retire list files a buffer under the device behind each.
  */
 export function createReadbackRing<T = number>(
-  device: Pick<GPUDevice, 'createBuffer'>,
+  device: GPUDevice,
   options: RingOptions<T>,
   read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
 ): ReadbackRing<T> {
@@ -310,7 +310,7 @@ export function createReadbackRing<T = number>(
     destroy() {
       state.destroyed = true
       for (const staging of all)
-        if (pending.includes(staging)) retire(device as GPUDevice, staging.buffer)
+        if (pending.includes(staging)) retire(device, staging.buffer)
         else staging.buffer.destroy()
       all.length = free.length = pending.length = ring.bytes = 0
     },
