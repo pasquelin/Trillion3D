@@ -25,4 +25,4 @@ hi.z]` of the vertices no weight surely moves — none normal: the blend leaves 
 - Flags: `FLAG_SKIN`, `FLAG_MORPH` (`codec/deform.rs`), `FLAG_SOFT_SOURCE` (`codec/lib.rs`).
 - Writes `codec/encode/deformation.rs:page_deformation`; reads `codec/deform.rs:parse` (through
   `browser/geometry/codec/geometryPage.ts:decodeGeometryPage`),
-  `browser/deformation/softSource.ts:cookedSoftSource`.
+  `browser/deformation/soft/softSource.ts:cookedSoftSource`.
