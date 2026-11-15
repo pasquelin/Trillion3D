@@ -30,9 +30,10 @@ export class Fader {
     this.t0 = this.t1 = now
     this.node.gain.value = level
   }
-  /** Its voice's start at `now`: at `level` at once, or from silence to it over `seconds`. */
-  begin(now: number, seconds: number, level: number) {
-    this.hold(seconds > 0 ? 0 : level, now)
+  /** Its voice's start at `now`: at `level` at once, or from `from` — silence unless given — to it
+   *  over `seconds`. */
+  begin(now: number, seconds: number, level: number, from = 0) {
+    this.hold(seconds > 0 ? from : level, now)
     if (seconds > 0) this.fade(now, seconds, level, false)
   }
   /** Brought from where it stands at `now` to `level` over `seconds`; its voice stopped then when
@@ -50,10 +51,15 @@ export class Fader {
     this.t1 = now + seconds
     this.stopAt = stop ? now + seconds : Infinity
   }
+  /** The rest of its ramp from `now`, as a start carries it on (`begin`): where it stands, the
+   *  seconds left of it and the level it ends at. */
+  rest(now: number) {
+    return { from: this.levelAt(now), fade: Math.max(0, this.t1 - now), level: this.to }
+  }
   /** Where `other` stands at `now`, the rest of its ramp and its stop carried on. */
   follow(other: Fader, now: number) {
-    this.hold(other.levelAt(now), now)
-    if (other.t1 > now) this.fade(now, other.t1 - now, other.to, false)
+    const { from, fade, level } = other.rest(now)
+    this.begin(now, fade, level, from)
     this.stopAt = other.stopAt
   }
 }

@@ -8,7 +8,7 @@ export interface SoundBuffer {
 }
 
 /** A start a sound was asked for that no voice plays yet: the offset into its buffer, and the fade
- *  it comes in with (0 seconds: at once) up to `level`. */
+ *  it comes in with (0 seconds: at once) from `from` up to `level`. */
 export type SoundStart = {
   /** Seconds into the sound's buffer it starts at. */
   offset: number
@@ -16,6 +16,9 @@ export type SoundStart = {
   fade: number
   /** The level it fades up to: a finite number of 0 or more. */
   level: number
+  /** The level the fade starts from, silence when left out: where a fade under way stood when its
+   *  world's audio module stopped, the fade's rest carried on at the module's start. */
+  from?: number
 }
 
 /** A sound's playback as the world plays it (the audio family's voice): its time read on the clock. */

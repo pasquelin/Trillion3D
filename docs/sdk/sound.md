@@ -19,9 +19,10 @@ A world whose sounds do not play runs no hook at its frames.
 **The `audio` module.** A world's sound is its `audio` module ([Modules](modules.md)), on by
 default. `world.modules.set('audio', false)` silences the world as a headless world is silent:
 each sound playing is kept as a start where it stands (`playing` stays true, `time` reads where
-it stood), every voice stops, the world lets go of its sound, and the page's `AudioContext` is
-closed once what stopped faded out, where no other world's sound holds it and no file is being
-decoded on it; while off nothing is fetched or made, the sounds,
+it stood), at its level, a fade under way going on to its level once back on, every voice
+stops, the world lets go of its sound, and the page's `AudioContext` is closed once what stopped
+faded out, where no other world's sound holds it and no file is being decoded on it; while off
+nothing is fetched or made, the sounds,
 volumes and listener's fields stay as written, and a sound asked to play holds its start
 (`playing` reads true, `time` its offset). Back on, the scene's sounds are heard as if each
 entered the world then: what played at the switch goes on from where it stood — an `autoplay`
