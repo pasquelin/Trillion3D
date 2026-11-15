@@ -47,10 +47,11 @@ test('each pass is proved at the presets its rows run it at by a path of its own
   assert.deepEqual(Object.keys(lawOf('bounce').owed), ['balanced'], 'the irradiance field')
   assert.deepEqual(lawOf('every').presets, ['smooth', 'fine', 'max', 'cinematic'])
   assert.deepEqual(Object.keys(lawOf('every').owed), ['balanced'])
+  // A preset a pass's table writes no row for writes nothing of it: the defaults, `max`'s
+  // (`runtime/qualityLevels.ts`) — `cinematic` here, alike `max`, the finer kept.
   const rows = { smooth: { a: 0 }, balanced: { a: 1 }, fine: { a: 1 } }
-  assert.deepEqual(
-    presetsBy(rows, (row) => row.a === 0),
-    ['fine', 'max'],
-    'the finest of alike',
-  )
+  const off = (row: Readonly<Record<string, unknown>>) => row.a === 0
+  assert.deepEqual(presetsBy(rows, off), ['fine', 'cinematic'], 'the finest of alike')
+  const own = { ...rows, cinematic: { a: 2 } }
+  assert.deepEqual(presetsBy(own, off), ['fine', 'max', 'cinematic'], 'a row of its own')
 })
