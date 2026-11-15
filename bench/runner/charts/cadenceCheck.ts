@@ -16,7 +16,7 @@
 // slider or a choice cannot be set. Until then each load is a play of its own, its values set by
 // hand or by the page's address where the site's kit reads them.
 import { readFileSync } from 'node:fs'
-import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/drawnQuality.ts'
+import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { renderScaleBounds } from '../../../packages/sdk-browser/src/frame/scale/renderScaleOption.ts'
 import type { PathNumbers } from '../sitePlay/numbers.ts'
 
