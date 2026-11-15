@@ -46,6 +46,8 @@ export * from './api/budgetFamily.ts'
 export * from '../../sdk-core/src/physics/index.ts'
 export type * from './modules/particles/index.ts'
 export type * from '../../sdk-core/src/modules/particles/index.ts'
+// The world's sound: its listener (`world.listener`), the sound nodes and their settings.
+export * from './modules/audio/index.ts'
 export type { ReferenceMode, ReferenceOptions } from './frame/reference/referenceMode.ts'
 export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
 export type { WaveSpec, Waves } from '../../sdk-core/src/fluids/waves.ts'

@@ -6,8 +6,7 @@
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
-import { audioWorld } from '../../../packages/sdk-browser/src/modules/audio/audioWorld.fixture.ts'
-import { seconds } from '../../../packages/sdk-browser/src/modules/audio/fakeAudio.fixture.ts'
+import { audioWorld, seconds } from '../../../packages/sdk-browser/src/modules/audio/kit.fixture.ts'
 import { measure } from '../../core/measure.ts'
 import { rapport } from '../../core/report.ts'
 
