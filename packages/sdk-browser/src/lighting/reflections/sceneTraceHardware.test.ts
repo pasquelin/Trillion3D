@@ -109,9 +109,8 @@ fn testWork()->u32{return reflectionWork;}`,
       ),
       reflectionUncardedLight: () => UNCARDED,
       reflectionHitSpread: (cone: number) => cone,
-      // The lit image is read once for the mark and for what the hit shows: here it never wins.
+      // The lit image is read once for the mark and for what the hit shows: here it holds nothing.
       reflectionEdgeNoise: () => 0.5,
-      reflectionHeldWins: () => false,
       reflectionLitHolds: () => [0, 0, 0, 0],
       reflectionSeenFrom: (...args: unknown[]) => ((asked.seen = args), args[0]),
     },
@@ -219,8 +218,9 @@ test('the lit image a hit may take is read once, for the mark of the hits to lig
   )
   assert.equal(hit.split('reflectionLitHolds(').length - 1, 1)
   assert.equal(hit.split('reflectionEdgeNoise(').length - 1, 1)
-  assert.match(hit, /!light\.valid&&!screen/)
-  assert.match(hit, /reflectionSeenFrom\(given,held,screen,at,hit\.normal\)/)
+  // Lit again where the lit image does not answer it whole, the two blended by the lit image's weight: no coin toss.
+  assert.match(hit, /!light\.valid&&held\.w<1\.0/)
+  assert.match(hit, /reflectionSeenFrom\(given,held,at,hit\.normal\)/)
 })
 
 test('a hit no card lights is lit all the same, never black, a hit; a trace that stopped holding no hit leaves the field’s answer, one that held a hit gives the cards’ light (kills: reflectionHardwareHit answering the cards’ black)', () => {

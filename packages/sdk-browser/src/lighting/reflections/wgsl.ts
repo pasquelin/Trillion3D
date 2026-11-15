@@ -36,6 +36,7 @@ import { LOBE_AXIS_WGSL } from '../lobeAxisWgsl.ts'
 import {
   REFLECTION_CLAMP_WGSL,
   REFLECTION_ENVIRONMENT_WGSL,
+  REFLECTION_MET_SHARE_WGSL,
   REFLECTION_MISS_WGSL,
 } from './field.ts'
 import { reflectionSeenWgsl } from './seen.ts'
@@ -91,7 +92,14 @@ fn reflectionScreenEnd(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,cone:f32,aimed:Ref
  return ended;
 }`
 
-const SCENE_STAGE_TEXT = `/** The scene stage of a ray the screen missed, which begins at \`begin\` metres: a hit of the scene, or else a miss that looks at the screen
+const SCENE_STAGE_TEXT = `/** The stage's end \`ended\` with the screen's share \`share\` of the ray blended in (\`reflectionMetShare\`, \`REFLECTION_MET_SHARE_WGSL\`):
+ *  the screen's light \`light\` by its share, a hit, at the screen's point \`at\` where it answers the more of the ray or the stage met
+ *  nothing; the end as it is where the screen holds no share. */
+fn reflectionMetBlend(ended:ReflectionEnd,share:f32,light:vec3f,at:f32)->ReflectionEnd{
+ if(!(share>0.0)){return ended;}
+ return ReflectionEnd(mix(ended.radiance,light,share),true,select(ended.distance,at,share>=0.5||!ended.hit));
+}
+/** The scene stage of a ray the screen missed, which begins at \`begin\` metres: a hit of the scene, or else a miss that looks at the screen
  *  once more past the field where the ray left the scene, then at the environment. \`firstPerson\`: the ray is cast from a pixel of a
  *  first-person object (\`reflectionSceneTrace\` then leaves out the stand-ins of first-person objects). */
 fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionEnd{
@@ -152,6 +160,7 @@ export const reflectionStagesWgsl = (
       REFLECTION_MISS_WGSL,
       REFLECTION_LOBE_RAY_WGSL,
       LOBE_AXIS_WGSL,
+      REFLECTION_MET_SHARE_WGSL,
       sceneTrace,
     ],
     `${SCREEN_STAGE_TEXT}\n${SCENE_STAGE_TEXT}`,
