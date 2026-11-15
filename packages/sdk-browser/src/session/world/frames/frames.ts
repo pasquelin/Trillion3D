@@ -274,8 +274,8 @@ function prepare(state: FramesState, seconds: number) {
  * The work ahead of a frame, whoever leads it, in this order: the physics' time is set to the
  * frame's, the controller steps the camera unless the page took the step or leads the frame
  * (`null`) — a character it moves is drawn at that time —, the playing sequences move their head
- * and write their tracks (an animation track's clip times among them), the scene's clips advance, the
- * physics draws its bodies — streaming around the pawn in hand — and is owed the same seconds, the
+ * and write their tracks (an animation track's clip times among them), the scene's clips advance —
+ * as the world's animation module lets them (`animation`, `advanceAnimation`) —, the physics draws its bodies — streaming around the pawn in hand — and is owed the same seconds, the
  * controller places a camera on an arm where they put what it hangs from — a pawn's body, a bone
  * —, the early hooks run. What they move is written to the engine after them, so it is drawn in
  * this frame. The physics' view — its simulated range, the ragdolls' levels of detail — reads the
