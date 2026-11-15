@@ -1,5 +1,6 @@
 // The reflections' accumulation of one pixel (`temporalPixel`, run in JavaScript by `shaderRun`) on a surface the tests write: the
-// colour space and the store taken as they are, so that what the pixel writes is its light and the images it counts.
+// colour space and the store taken as they are — its rounding by chance into halves aside (`temporalStored.test.ts` holds it) —, so
+// that what the pixel writes is its light and the images it counts.
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
@@ -37,6 +38,7 @@ export const temporalPixelOf = (rough: number, scope: object, layer = 0) =>
       reflectionToneScale: () => 0,
       makeFinite3: (c: number[]) => c,
       makeFinite: (x: number) => x,
+      temporalStored: (c: number[]) => c,
       historyPack: (
         light: number[],
         _d: number,
