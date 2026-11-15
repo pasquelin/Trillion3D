@@ -19,8 +19,14 @@ import {
   MARK_WORD,
   ROOT_WORD,
 } from '../../../geometry/dag/frameTable.ts'
-import { DAG_READ_TABLES_WGSL } from '../../../geometry/dag/shader/bindings.ts'
+import {
+  DAG_BINDING,
+  DAG_READ_TABLES_WGSL,
+  dagReadLayoutEntries,
+} from '../../../geometry/dag/shader/bindings.ts'
 import { worldAtEyeWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
+import { worldTableWgsl } from '../../../geometry/dag/worlds/worldTable.ts'
+import { sceneHitVelocityEntry } from './sceneHitVelocityWgsl.ts'
 import { MARGIN } from '../../../geometry/dag/placement/placementTree.ts'
 import { eyeAsSingle } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
@@ -29,6 +35,7 @@ import { NO_RAY_TRACING_ROOT } from '../../../visibility/shader/castingMark.ts'
 import {
   SCENE_CULL_HIGH,
   SCENE_CULL_LOW,
+  SCENE_CULL_MOVED,
   SCENE_CULL_UNDRAWN,
   SCENE_CULL_WORDS,
   sceneTraceParamsWgsl,
@@ -57,7 +64,14 @@ export const SCENE_CULL_FLAGS = {
 const SCENE_CULL_GROUP = 1
 export const SCENE_CULL_BINDING = { params: 0, culled: 1 } as const
 
-/** The layout entries of the pass's own group (`SCENE_CULL_GROUP`); the cut's tables are group 0 (`dagReadLayoutEntries`). */
+/** The layout entries of the pass's group 0: the cut's tables at the culling's bindings (`dagReadLayoutEntries`) and the poses the previous image
+ *  drew beside them (`DAG_BINDING.previous`), which the moved bit is read against. */
+export const sceneCullTablesLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
+  ...dagReadLayoutEntries(),
+  sceneHitVelocityEntry(),
+]
+
+/** The layout entries of the pass's own group (`SCENE_CULL_GROUP`); the cut's tables are group 0 (`sceneCullTablesLayoutEntries`). */
 export const sceneCullLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
   computeUniformEntry(SCENE_CULL_BINDING.params),
   computeBufferEntry(SCENE_CULL_BINDING.culled, 'storage'),
@@ -90,6 +104,12 @@ export const SCENE_CULL_ENTRY = 'cullPlacements'
  *
  * The eye is the origin of the placements' worlds (`worldsWorldAtEye`); the view's direction is `stParams.viewDirection`.
  *
+ * Beside whether it is left out, the word of a placement a ray can meet holds whether its pose moved since the last drawn frame
+ * (`SCENE_CULL_MOVED`): its world at the eye is not the one the previous image drew it at (`previousWorldAtEye`, the poses the last
+ * drawn frame drew, `../../../geometry/dag/previousPoses.ts`) — the test the motion of a placement makes (`placementMotionAtEye`), at the
+ * trace's eye, so a placement a ray finds with a speed (`stHitVelocity`) is one the word says moved, and a still one is the same words.
+ * A ray that asks it passes the movers by (`ST_SKIP_MOVING`). An object no traced ray meets, or one parked, has no motion told.
+ *
  * The text as a session that draws no copy of a model's instances runs it, or (`copies`) one that draws some, its table holding
  * the copies' words (`SCENE_COPY_WORDS`): there, a copy that fades is measured to its whole copy's centre for its draw distances
  * (`stCopyCullDistance`), as the camera's cut measures it (`DAG_DRAW_DISTANCE_COPIES_WGSL`); every other test the same in both.
@@ -111,6 +131,7 @@ export const sceneCullWgsl = (copies: boolean) =>
       SC_MODE_DISTANCE_AND_ANGLE: SCENE_CULL_MODE.distanceAndSolidAngle,
       SC_MODE_DISTANCE_OR_ANGLE: SCENE_CULL_MODE.distanceOrSolidAngle,
       SC_UNDRAWN_WORD: SCENE_CULL_UNDRAWN,
+      SC_MOVED: SCENE_CULL_MOVED,
       SC_WORDS: SCENE_CULL_WORDS,
       SC_LOW: SCENE_CULL_LOW,
       SC_HIGH: SCENE_CULL_HIGH,
@@ -171,17 +192,25 @@ fn scWorldBox(centre:vec3f,extent:vec3f)->ScPlaced{
  let grown=extent+vec3f(max(max(far.x,far.y),far.z)*${wgslF32(MARGIN)});
  return ScPlaced(0u,placed-grown,placed+grown);
 }
+/** \`SC_MOVED\` where placement \`w\`, its world at the eye \`world\`, moved since the last drawn frame: the previous image drew it at another
+ *  (the test of \`placementMotionAtEye\`, at the trace's eye); none where it stands as it was drawn. */
+fn scMoved(w:u32,world:mat4x4f)->u32{
+ let before=previousWorldAtEye(w,stParams.eyeXY,stEyeZ());
+ return select(0u,SC_MOVED,any(world[0]!=before[0])||any(world[1]!=before[1])||any(world[2]!=before[2])||any(world[3]!=before[3]));
+}
 /** What the image keeps of placement \`w\`: its box, and its word: 0 kept; left out, as an object
  *  no traced ray meets, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where no ray meets
- *  it or it stands outside its draw distances, else 1. */
+ *  it or it stands outside its draw distances, else 1; with \`SC_MOVED\` beside, where a ray may meet it, if it moved (\`scMoved\`). */
 fn scCulled(w:u32)->ScPlaced{
  var placed=ScPlaced(0u,vec3f(0.0),vec3f(0.0));
  let root=framesWord(w,SC_ROOT_WORD);
  if(root==NO_INDEX){return placed;}
  let mark=framesWord(w,SC_MARK_WORD);
  if((mark&SC_NO_RAY_TRACING)!=0u){placed.word=SC_UNDRAWN_WORD;return placed;}
- if(reachUnbounded(mark)){return placed;}
  let world=worldsWorldAtEye(w,stParams.eyeXY,stEyeZ());
+ let moved=scMoved(w,world);
+ placed.word=moved;
+ if(reachUnbounded(mark)){return placed;}
  let reach=vec3f(markReach(mark));
  let low=nodesLow(root)-reach;
  let high=nodesHigh(root)+reach;
@@ -189,6 +218,7 @@ fn scCulled(w:u32)->ScPlaced{
  let centre=(world*vec4f((low+high)*0.5,1.0)).xyz;
  let extent=transformHalfExtent(world,half);
  placed=scWorldBox(centre,extent);
+ placed.word=moved;
  // The draw distances a placement names: the least of a primitive's, both of an instance of an instanced mesh's.
  // A placement that names none reads no word of them.
  let instance=(mark&SC_DRAW_INSTANCE)!=0u;
@@ -200,7 +230,7 @@ fn scCulled(w:u32)->ScPlaced{
  }
 ${copies ? COPY_DISTANCE : ''} if(!scCullBounds(centre,extent,drawSphereRadius(world,half),near)&&!scCullInstance(world,centre,half,extent,drawDistances${copies ? ',drawn' : ''})){return placed;}
  let undrawn=scNearerThanDrawn(dot(centre,centre),near)||outsideDrawDistances(${copies ? 'drawn' : 'length(centre)'},0.0,drawDistances.x,drawDistances.y,stParams.viewDistanceScale);
- placed.word=select(1u,SC_UNDRAWN_WORD,undrawn);
+ placed.word=select(1u,SC_UNDRAWN_WORD,undrawn)|moved;
  return placed;
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_CULL_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
@@ -220,6 +250,8 @@ ${copies ? COPY_DISTANCE : ''} if(!scCullBounds(centre,extent,drawSphereRadius(w
       sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params),
       DAG_READ_TABLES_WGSL,
       worldAtEyeWgsl('worlds'),
+      worldTableWgsl('previous', { group: 0, binding: DAG_BINDING.previous, access: 'read' }),
+      worldAtEyeWgsl('previous'),
       FLAT_INDEX_WGSL,
       WORKGROUP_THREADS_WGSL,
       doubleAsSingle,

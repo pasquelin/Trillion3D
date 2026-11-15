@@ -165,13 +165,21 @@ export const SCENE_CULL_LOW = 1,
   SCENE_CULL_HIGH = 4,
   SCENE_CULL_WORDS = 7
 
-/** The word of the culling's table (`sceneCullWgsl.ts`) for a placement outside its draw distances, which no ray meets; any other word but zero is a placement culled by size or distance. */
+/** The word of the culling's table (`sceneCullWgsl.ts`) for a placement outside its draw distances, which no ray meets; any other word but zero
+ *  under `SCENE_CULL_LEFT_OUT` is a placement culled by size or distance. */
 export const SCENE_CULL_UNDRAWN = 2
+
+/** The bits of a culling's word that say whether the image left the placement out (0 kept, 1 culled, `SCENE_CULL_UNDRAWN`), and the bit beside
+ *  them that says its pose moved since the last drawn frame (`SCENE_CULL_MOVED`: its world at the trace's eye is not the one the previous image
+ *  drew it at, `sceneCullWgsl.ts`), which a ray that asks it passes it by for (`ST_SKIP_MOVING`). */
+export const SCENE_CULL_LEFT_OUT = 3,
+  SCENE_CULL_MOVED = 4
 
 /** What a ray's `flags` choose: the first hit, ignoring the faces toward the ray or those away from it, the shadow
  *  rule (the placements that cast none), the translucent primitives left out, the near hits passed by, the stand-ins of
  *  first-person objects met, the placements this image's culling left out by size or distance met all the same (`sceneCullWgsl.ts`), the translucent
- *  surfaces the cards hold met all the same (`stLeavesOut`). */
+ *  surfaces the cards hold met all the same (`stLeavesOut`), the placements whose pose moved since the last drawn frame passed by
+ *  (`SCENE_CULL_MOVED`: a cache that keeps what its rays find over many images holds none of them). */
 const SCENE_TRACE_FLAGS = {
   anyHit: 1,
   cullFront: 2,
@@ -190,6 +198,7 @@ const SCENE_TRACE_FLAGS = {
   meetCulled: 16384,
   shortWalk: 32768,
   meetCarded: 65536,
+  skipMoving: 131072,
 } as const
 
 const R = RAY_TRACING_RECORD_AT
@@ -243,7 +252,10 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_MEET_CULLED: SCENE_TRACE_FLAGS.meetCulled,
   ST_SHORT_WALK: SCENE_TRACE_FLAGS.shortWalk,
   ST_MEET_CARDED: SCENE_TRACE_FLAGS.meetCarded,
+  ST_SKIP_MOVING: SCENE_TRACE_FLAGS.skipMoving,
   ST_UNDRAWN: SCENE_CULL_UNDRAWN,
+  ST_CULL_LEFT_OUT: SCENE_CULL_LEFT_OUT,
+  ST_CULL_MOVED: SCENE_CULL_MOVED,
   ST_CULL_WORDS: SCENE_CULL_WORDS,
   ST_CULL_LOW: SCENE_CULL_LOW,
   ST_CULL_HIGH: SCENE_CULL_HIGH,
@@ -495,13 +507,15 @@ const stDirectoryWgsl = (visit: string) =>
 
 /** Where a ray meets a placement, read before anything of it is, and the placement entered and taken into its primitive's space. */
 const ST_ENTER = `/** Where the ray from origin, inverse the inverse of its direction, enters the world box of placement w, past limit where it meets
- *  none or the image's culling left it out (sceneCullWgsl.ts): one word and two corners of the table, where the world's matrix alone
- *  would be sixteen doubles and an inverse. A placement the culling wrote no box of, unbounded or not culled yet, is met from the ray's start. */
+ *  none, the image's culling left it out (sceneCullWgsl.ts), or it moved since the last drawn frame and the ray passes the movers by
+ *  (ST_SKIP_MOVING): one word and two corners of the table, where the world's matrix alone would be sixteen doubles and an inverse. A
+ *  placement the culling wrote no box of, unbounded or not culled yet, is met from the ray's start. */
 fn stPlacementEntry(w:u32,origin:vec3f,inverse:vec3f,limit:f32)->f32{
  if(w>=stParams.placements){return 2.0*limit+1.0;}
  let at=stParams.cullWord+w*ST_CULL_WORDS;
- let leftOut=stTable[at];
- if(leftOut==ST_UNDRAWN||(leftOut!=0u&&(stRay.flags&ST_MEET_CULLED)==0u)){return 2.0*limit+1.0;}
+ let word=stTable[at];
+ let leftOut=word&ST_CULL_LEFT_OUT;
+ if(leftOut==ST_UNDRAWN||(leftOut!=0u&&(stRay.flags&ST_MEET_CULLED)==0u)||((word&ST_CULL_MOVED)!=0u&&(stRay.flags&ST_SKIP_MOVING)!=0u)){return 2.0*limit+1.0;}
  let low=stVec3(at+ST_CULL_LOW);
  let high=stVec3(at+ST_CULL_HIGH);
  if(all(low==high)){return stRay.tMin;}
@@ -611,7 +625,8 @@ ${placementTreeCast({
  * but for those of a mesh all of whose primitives are translucent, `ST_ALL_TRANSLUCENT`, which only a ray that sets `ST_MEET_TRANSLUCENT` meets, as a path tracer's); `ST_SKIP_NEAR` passes by, past the ray's `tMin`, a hit on a two-sided primitive nearer than
  * `params.skipTwoSidedDistance` and a back face of a one-sided one nearer than `params.skipBackFaceDistance`
  * (the ray goes on to the next hit, as a retrace from past it would find); a ray that does not set `ST_MEET_WORLD_SPACE` passes by the placements whose mark says they stand, in the world, for
- * a first-person object (`WORLD_SPACE_ROOT`): only the rays that ask meet them, and a ray cast from a first-person pixel does not, for it would meet the other copy of its own mesh. An any-hit ray answers `hit`
+ * a first-person object (`WORLD_SPACE_ROOT`): only the rays that ask meet them, and a ray cast from a first-person pixel does not, for it would meet the other copy of its own mesh; `ST_SKIP_MOVING` passes by the
+ * placements whose pose moved since the last drawn frame (`SCENE_CULL_MOVED` in the culling's word, read with it: no read more). An any-hit ray answers `hit`
  * alone: its normal is not turned into the world. `ST_BARYCENTRIC` adds to a hit the weights of its triangle's second and third corners (`StHit.bary`), the point's coordinates in the triangle.
  *
  * Level 1 is the cast of the ray through the placement tree (`placementTreeCast`, as the ray query
