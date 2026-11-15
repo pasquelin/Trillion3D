@@ -156,6 +156,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       imageShareMs(
         rt.views.main.scale.refreshMs,
         rt.views.main.scale.rules.dynamicResolutionHeadroomPercent,
+        rt.context.worldImageClock === true,
       ),
     ),
   }
