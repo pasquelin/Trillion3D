@@ -21,7 +21,7 @@ import type { TranslucencyTargets } from '../../../blend/translucency.ts'
 import type { TemporalAntialiasing } from '../../../post/taa/temporalAntialiasing.ts'
 import type { Velocity } from '../../../post/taa/velocity.ts'
 import type { ScreenProbeView } from '../../../lighting/bounce/screen/view.ts'
-import type { SubsurfaceScattering } from '../../../lighting/subsurface/frame.ts'
+import type { SubsurfaceScattering } from '../../../modules/subsurface/frame.ts'
 import type { ExposureMeter } from '../../../post/exposure/meter.ts'
 import type { Finish } from '../../../post/finish/finish.ts'
 import { isTaaLevelOn } from '../../../post/taa/levels.ts'
@@ -176,7 +176,7 @@ export interface WebgpuGpuState {
   screenProbes: ScreenProbeView | undefined
   /** The view's screen-space subsurface scattering — its textures at the size its targets are made at, the profile table and the
    *  quality history —, made at the first image whose surfaces may carry a subsurface-profile pixel and given back when none do
-   *  (`../../../lighting/subsurface/frame.ts`). */
+   *  (`../../../modules/subsurface/frame.ts`). */
   subsurface: SubsurfaceScattering | undefined
   /** The level the host wants the pass at (`../../../post/taa/levels.ts`), `'off'` none: set at
    *  preparation, then by `setTemporalAntialiasing` (`taaWanted`). */

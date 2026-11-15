@@ -298,7 +298,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  the translucency lighting volume's (`../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts`), written by
  *  `setTranslucencyVolume`, read at each image by the volume's injection (`../../lighting/translucency/frame.ts`);
  *  the screen-space subsurface scattering's (`../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts`), written by
- *  `setSubsurfaceScattering`, read at each image by its passes (`../../lighting/subsurface/frame.ts`);
+ *  `setSubsurfaceScattering`, read at each image by its passes (`../../modules/subsurface/frame.ts`);
  *  the screen probes' (`../../../../sdk-core/src/bounce/screenProbeOptions.ts`), written by
  *  `setIndirectLight`, read at each image by the probes (`../../lighting/bounce/screen/frame.ts`);
  *  the reflections' trace's (`../../../../sdk-core/src/contracts/reflectionOptions.ts`), written by
