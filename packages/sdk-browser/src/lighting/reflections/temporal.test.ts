@@ -223,7 +223,7 @@ test('every constant of the reference in pre-exposed radiance is divided by the 
   const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
   assert.match(
     text,
-    /length\(window\.centre-surfaceY\)\+0\.01\/max\(view\.preExposure\.x,REFLECTION_EPSILON\)\)\{alpha=0\.8;\}/,
+    /length\(window\.centre-surfaceY\)\+0\.01\/max\(view\.preExposure\.x,REFLECTION_EPSILON\)\)\{alpha=0\.8\*\(1\.0-mirrorShare\);\}/,
   )
   assert.match(text, /REFLECTION_CLAMP_FLOOR\/max\(view\.preExposure\.x,REFLECTION_EPSILON\)/)
   assert.match(
