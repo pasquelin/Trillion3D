@@ -3,7 +3,7 @@ import { viewKey } from './viewKey.ts'
 /** Each stage that keeps a state by view, registered once as its module loads: its release of a
  *  view's state, and, where its state holds targets, its count of the bytes a view's state holds,
  *  both by the view's key. */
-const stages: { release(key: object): void; count?(key: object): number }[] = []
+const stages: { release(key: object): boolean; count?(key: object): number }[] = []
 
 /** The count of the bytes a stage's state holds for a view's key, by its `bytes`: none where the
  *  view holds no state. */
@@ -29,9 +29,10 @@ export function viewState<T extends object>(
   const held = new WeakMap<object, T>()
   const release = (key: object) => {
     const state = held.get(key)
-    if (!state) return
+    if (!state) return false
     held.delete(key)
     dispose(state)
+    return true
   }
   stages.push({
     release,
@@ -44,7 +45,7 @@ export function viewState<T extends object>(
     set(gpu: { viewKey?: object }, state: T) {
       held.set(viewKey(gpu), state)
     },
-    /** The view's state let go (`dispose`) and forgotten. */
+    /** The view's state let go (`dispose`) and forgotten: whether it held one. */
     release: (gpu: { viewKey?: object }) => release(viewKey(gpu)),
   }
 }

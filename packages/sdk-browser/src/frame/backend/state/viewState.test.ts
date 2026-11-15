@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewPublished } from './viewPublished.ts'
 import { disposeViewStates, viewState, viewStateBytes } from './viewState.ts'
+import { releaseEveryView } from './view.ts'
 
 test('a view state is released with its view and with no other', () => {
   const disposed: object[] = []
@@ -18,10 +19,26 @@ test('a view state is released with its view and with no other', () => {
   assert.deepEqual(disposed, [mine])
   assert.equal(states.get(a), undefined)
   assert.equal(states.get(b), theirs)
-  states.release(b)
+  assert.equal(states.release(b), true, 'it held one')
   assert.deepEqual(disposed, [mine, theirs])
+  assert.equal(states.release(b), false, 'none left')
   disposeViewStates(b)
   assert.equal(disposed.length, 2)
+})
+
+test("a module's stop releases the state of every view of a session: the drawn one, the main one and those beside it", () => {
+  const states = viewState<{ id: number }>(() => {})
+  const drawn = {},
+    main = { gpu: {} },
+    beside = { gpu: {} }
+  const rt = {
+    gpu: drawn,
+    views: { main, active: undefined, persistent: [beside] },
+  } as unknown as Parameters<typeof releaseEveryView>[0]
+  for (const gpu of [drawn, main.gpu, beside.gpu]) states.set(gpu, { id: 1 })
+  assert.equal(releaseEveryView(rt, states.release), true)
+  for (const gpu of [drawn, main.gpu, beside.gpu]) assert.equal(states.get(gpu), undefined)
+  assert.equal(releaseEveryView(rt, states.release), false, 'nothing left')
 })
 
 test("a published value is the view's own and goes with undefined", () => {

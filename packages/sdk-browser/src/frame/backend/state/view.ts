@@ -341,6 +341,19 @@ export const viewGroup = <G extends ViewGroup>(
 export const viewGpu = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>, view: WebgpuView) =>
   viewGroup(rt, view, 'gpu')
 
+/** `release` run on every view of `rt`, each by its share of the GPU group (`viewGpu`): the one
+ *  drawn, the main one and each drawn beside it — what a module's stop gives back of a session.
+ *  Whether one of them held something. */
+export function releaseEveryView(
+  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>,
+  release: (gpu: { viewKey?: object }) => boolean,
+) {
+  let held = release(rt.gpu)
+  held = release(viewGpu(rt, rt.views.main)) || held
+  for (const view of rt.views.persistent) held = release(viewGpu(rt, view)) || held
+  return held
+}
+
 /** The main view's share of the GPU group: a session-wide pass such as temporal antialiasing is
  *  rigged for the main view, never for a capture drawn aside. */
 export const mainViewGpu = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>) =>
