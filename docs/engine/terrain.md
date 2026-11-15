@@ -6,8 +6,8 @@ The public side is [SDK.md](../sdk/terrain.md#terrain). The family's files are u
 its doors ([modules.md](modules.md)): `engine.ts`, `index.ts` and `kit.fixture.ts` there, the grass
 part's own under `grass/`, the saved scene reader's under `saved/`, and `llm.ts` beside its options
 in `packages/sdk-core/src/modules/terrain/`. The core holds of it only what its light door reaches
-— the world's terrains, `lod.ts` and the descriptor —, which `scripts/build/not-in-core.ts` holds it
-to: the checks of a terrain's shape (`shape.ts`) ride in the reader's chunk and the terrain's own.
+— the world's terrains, `lod.ts` and the descriptor —, which `scripts/build/not-in-core-modules.ts`
+holds it to: the checks of a terrain's shape (`shape.ts`) ride in the reader's chunk and the terrain's own.
 
 **The module.** The terrain is the module `terrain`, on by default, its grass the part `grass`
 (`packages/sdk-core/src/modules/terrain/descriptor.ts`, [modules.md](modules.md)). Each terrain
