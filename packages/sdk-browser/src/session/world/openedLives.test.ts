@@ -139,7 +139,11 @@ test('a world that says nothing of its particles: its session opens holding thei
 test('the particles switched off while a session opens again: that session gives them back, once', async (t) => {
   const { world, told } = particlesOpening(t)
   await reopenedWith(world, () => world.modules.page.set('particles', false))
-  assert.deepEqual([told.held, told.reached], [false, ['2 held']], 'the first session never reached')
+  assert.deepEqual(
+    [told.held, told.reached],
+    [false, ['2 held']],
+    'the first session never reached',
+  )
 })
 
 test('the particles switched off before a session opens: its preparation makes none, none given back', async (t) => {
@@ -164,7 +168,11 @@ test('a world that says nothing of its guides: its session opens holding its gui
 test('the guides switched off while a session opens again: that session gives its pass back, once', async (t) => {
   const { world, told } = guidesOpening(t)
   await reopenedWith(world, () => world.modules.page.set('guides', false))
-  assert.deepEqual([told.held, told.reached], [false, ['2 held']], 'the first session never reached')
+  assert.deepEqual(
+    [told.held, told.reached],
+    [false, ['2 held']],
+    'the first session never reached',
+  )
 })
 
 test('the guides switched off before a session opens: its preparation makes no pass, none given back', async (t) => {
