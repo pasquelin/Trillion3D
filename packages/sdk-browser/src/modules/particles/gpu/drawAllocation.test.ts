@@ -14,7 +14,7 @@ import type { ParticleEmitterSpec } from '../../../../../sdk-core/src/modules/pa
 import { DRAW, DRAW_FLOATS, DRAW_SLOTS } from '../drawWords.ts'
 import { headAt } from './arena.ts'
 import type { ParticleView } from './webgpuParticleDraw.ts'
-import { busy, lastDrawCommands, world, type World } from './batchedWorld.fixture.ts'
+import { busy, lastDrawCommands, world, type World } from '../batched/batchedWorld.fixture.ts'
 import {
   drawView,
   KINDS,

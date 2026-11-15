@@ -22,7 +22,14 @@ import { structOf } from './stepRun.fixture.ts'
 import { drawScope } from './drawScope.fixture.ts'
 import { headAt } from './arena.ts'
 import { SORT_STEP, SORTED_HEAD } from './depthSortWgsl.ts'
-import { busy, lastDraws, lastSlotOf, placedOf, world, type World } from './batchedWorld.fixture.ts'
+import {
+  busy,
+  lastDraws,
+  lastSlotOf,
+  placedOf,
+  world,
+  type World,
+} from '../batched/batchedWorld.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** Two triangles: the leaving pool's mesh, twice the size, and the mesh pool's. */

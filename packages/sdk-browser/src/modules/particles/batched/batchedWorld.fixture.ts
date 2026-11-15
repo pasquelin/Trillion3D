@@ -17,10 +17,10 @@ import {
 } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { PARTICLE_DRAW_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import { createWebgpuParticles } from './webgpuParticles.ts'
-import { ARENA_HEAD_BYTES, WINDOW_BYTES } from './stateWgsl.ts'
-import { PARTICLE_BYTES } from './arena.ts'
-import { STEP } from './stepLayout.ts'
+import { createWebgpuParticles } from '../gpu/webgpuParticles.ts'
+import { ARENA_HEAD_BYTES, WINDOW_BYTES } from '../gpu/stateWgsl.ts'
+import { PARTICLE_BYTES } from '../gpu/arena.ts'
+import { STEP } from '../gpu/stepLayout.ts'
 
 /** The view every image of the world sees: the identity, from the origin. */
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
