@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -39,9 +40,11 @@ const gate = (work: string, name: string, body: string) => {
 }
 
 // A throwaway repository with the tracked hooks active, a bare remote, and a local
-// (tool-installed) hook that logs its calls — the situation of every developer checkout.
-function makeRepo() {
+// (tool-installed) hook that logs its calls — the situation of every developer checkout; removed,
+// remote and all, when the test `t` ends.
+function makeRepo(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'workflow-gates-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
   const remote = join(root, 'remote.git')
   const work = join(root, 'work')
   execFileSync('git', ['init', '-q', '--bare', remote])
@@ -71,8 +74,18 @@ const commit = (cwd: string, message: string) => {
   return git(cwd, 'commit', '-q', '-m', message)
 }
 
-test('pre-commit: only a branch named <issue>-<short-name> takes commits, even before its first commit', () => {
-  const work = makeRepo()
+// Mutant: the repositories left behind, red on the folder that outlives its test.
+test('a throwaway repository is removed, remote and all, when its test ends', async (t) => {
+  let work = ''
+  await t.test('one repository', (inner) => {
+    work = makeRepo(inner)
+    assert.ok(existsSync(work))
+  })
+  assert.equal(existsSync(dirname(work)), false)
+})
+
+test('pre-commit: only a branch named <issue>-<short-name> takes commits, even before its first commit', (t) => {
+  const work = makeRepo(t)
   assert.match(commit(work, 'first on develop').stderr, /branch named <issue>-<short-name>/)
   ok(work, 'switch', '-q', '-c', '1abc-not-an-issue')
   assert.equal(commit(work, 'digits then letters').status, 1)
@@ -82,8 +95,8 @@ test('pre-commit: only a branch named <issue>-<short-name> takes commits, even b
   assert.equal(commit(work, 'detached is allowed').status, 0)
 })
 
-test('pre-push: develop and main refuse a push, other branches accept it', () => {
-  const work = makeRepo()
+test('pre-push: develop and main refuse a push, other branches accept it', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
   commit(work, 'one')
   assert.equal(git(work, 'push', '-q', '-u', 'origin', '12-thing').status, 0)
@@ -91,8 +104,8 @@ test('pre-push: develop and main refuse a push, other branches accept it', () =>
   assert.match(git(work, 'push', '-q', 'origin', '12-thing:main').stderr, /no push to 'main'/)
 })
 
-test('the gates of the checkout hold a commit and a push: check-staged-format, then check:changed', () => {
-  const work = makeRepo()
+test('the gates of the checkout hold a commit and a push: check-staged-format, then check:changed', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
   gate(work, 'lint/check-staged-format.ts', 'process.exit(2)\n')
   assert.match(commit(work, 'unformatted').stderr, /scripts\/lint\/check-staged-format\.ts failed/)
@@ -134,8 +147,8 @@ if (unformatted.length) {
 }
 `
 
-test('pre-commit refuses a commit by path that holds an unformatted file, writes nothing, takes a formatted one', () => {
-  const work = makeRepo()
+test('pre-commit refuses a commit by path that holds an unformatted file, writes nothing, takes a formatted one', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
   gate(work, 'lint/check-staged-format.ts', UPPER_CASE_CHECK)
   const tracked = () => ok(work, 'status', '--short', '--untracked-files=no').stdout
@@ -158,15 +171,15 @@ test('pre-commit refuses a commit by path that holds an unformatted file, writes
   assert.equal(tracked(), '', 'and the commit’s staged.txt')
 })
 
-test('the tool-installed hook of the same name still runs behind core.hooksPath', () => {
-  const work = makeRepo()
+test('the tool-installed hook of the same name still runs behind core.hooksPath', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
   commit(work, 'one')
   assert.equal(execFileSync('cat', [join(work, 'local.log')], { encoding: 'utf8' }), 'ran\n')
 })
 
-test('a failing tool-installed hook still stops git, and pre-push hands it the refs on stdin', () => {
-  const work = makeRepo()
+test('a failing tool-installed hook still stops git, and pre-push hands it the refs on stdin', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
   // No shebang: sh runs it, as it ran it behind the former shell hooks.
   writeFileSync(join(work, '.git/hooks/pre-commit'), 'exit 3\n', { mode: 0o755 })
