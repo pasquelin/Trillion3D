@@ -4,7 +4,7 @@ import { preparedPipelines } from '../gpu/core/preparedPipelines.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
 import type { HairVoxelSettings } from './inputs.ts'
-import { boundGroups } from './ribbonBinds.ts'
+import { boundGroups } from '../gpu/bind/boundGroups.ts'
 import { voxelSetResources, type HairVoxelSet } from './voxelPass.ts'
 import { voxelTransmittanceWgsl } from './voxelTransmittanceWgsl.ts'
 

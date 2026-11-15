@@ -4,7 +4,7 @@ import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 import { CUSTOM_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { boundGroups } from '../../hair/ribbonBinds.ts'
+import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { CustomDepthTargets } from './customDepthTargets.ts'
 import { CUSTOM_DEPTH_EMIT_WGSL, CUSTOM_STENCIL_FORMAT } from './customDepthWgsl.ts'
 
