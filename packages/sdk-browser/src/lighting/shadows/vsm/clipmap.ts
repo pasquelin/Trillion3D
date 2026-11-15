@@ -20,8 +20,8 @@ import type { SunCascades } from '../../../../../sdk-core/src/contracts/sunCasca
 import { FLOAT32_MAX } from '../../../../../math/src/constants.ts'
 import { multiplyMatrix4, transposeMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import {
+  ForwardOrthographicTerms,
   forwardOrthographicProjection,
-  type ForwardOrthographic,
 } from '../../../../../math/src/projection/forwardZ.ts'
 import {
   length2,
@@ -230,7 +230,7 @@ const direction: [number, number, number] = [0, 0, 0],
   // each level's projection writing its own end over it (`projectLevel`).
   bandEnd = new Float64Array(1),
   // A level's projection from metres, written at each level (`projectLevel`).
-  levelBox: ForwardOrthographic = { halfWidth: 0, halfHeight: 0, depthScale: 0, depthOffset: 0 }
+  levelBox = new ForwardOrthographicTerms()
 
 /** The clipmap `cacheEntry` keeps, made with it. */
 function heldClipmap(cacheEntry: VsmLightCache) {
