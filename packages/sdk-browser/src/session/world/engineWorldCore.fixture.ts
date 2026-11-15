@@ -112,7 +112,7 @@ export function engineWorld(
     viewport: () => undefined,
     options: () => ({ manifestUrl: '', interactive: false, ...given }),
     drawing: () => given.drawing !== false,
-    ...{ opened() {}, frame() {}, drawn: () => false },
+    ...{ opened() {}, frame, drawn: () => false },
     display: () => ({ exposure: 1, toneMapping: 'filmic' }),
     modules: createWorldModules({ canvas, changed: () => {} }),
     diagnostic: {
