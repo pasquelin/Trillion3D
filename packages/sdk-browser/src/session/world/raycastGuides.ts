@@ -2,7 +2,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { GuideIntersection } from '../../api/query/types.ts'
 import {
-  guidesHeld,
+  anyGuideShown,
   type GuidePicked,
   type Guides,
   type PickView,
@@ -31,8 +31,8 @@ function guideHit({ entry, piece, index, point, distance }: GuidePicked): GuideI
  * `ray`, its direction a unit vector, so a distance is in world units —, as the guides' own pick
  * takes it (`pickGuides`): within `linePixels` of the point when none is under it, nearer than
  * `reach`. With it, whether it is of the foreground, which wins before the scene. None for a world
- * that holds no guide; the guides' code — which every frame that shows one has fetched — fetched
- * first otherwise.
+ * that shows no guide — it holds none, or holds them all hidden —, its code never fetched for it;
+ * the guides' code — which every frame that shows one has fetched — fetched first otherwise.
  */
 export async function guideAt(
   guides: Guides,
@@ -41,7 +41,7 @@ export async function guideAt(
   ray: Ray,
   given: RaycastOptions,
 ) {
-  if (!guidesHeld(guides)?.size) return null
+  if (!anyGuideShown(guides)) return null
   const code = families.guides.get() ?? (await families.guides.load())
   const { camera, canvas, viewport } = eye
   const view: PickView = { camera, aspect: 1, width: 0, height: 0, x: 0, y: 0 }
