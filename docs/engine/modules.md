@@ -2,7 +2,7 @@
 
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
-post effects, the hardware benchmark. Each
+post effects, the hardware benchmark, the guides. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -13,7 +13,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -34,9 +34,10 @@ world's parts through a context bound once those parts exist (`bind` for the sta
 world's particle set ahead of the modules; the listener's, `AudioLife`, made with the world's
 listener ahead of them; the world's animation, `WorldAnimation`, made with the world's parts; the
 life of the world's effect chain, `EffectsLife`, made with the world's parts over its chain; the
-life of the world's hardware benchmark, `BenchmarkLife`, made with its device). The
+life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
+world's guides, `GuidesLife`, made with the world's parts over its guide set). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
-particles, the audio, the animation, the effects, the benchmark) runs from the world's creation, its start building
+particles, the audio, the animation, the effects, the benchmark, the guides) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
 
 **Layered sources.** A module's value is the strongest source's that holds one, `editor > page >
@@ -53,7 +54,7 @@ has no lights and no parts off, the stats no collector, the physics no session, 
 WebAssembly and no code fetched, the terrain no component built, the audio no voice, no audio
 context and no code fetched, the animation nothing advanced and nothing waited for, the effects no
 pass drawn, nothing of theirs on the GPU and no code fetched, the benchmark no run, no worker and
-no code fetched. What a page declared for it stays declared (the physics' bodies,
+no code fetched, the guides nothing drawn nor picked, no guide pass and no code fetched. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
 asked of them) and is read again when it starts. The rule, the same for every module:
 
@@ -207,6 +208,33 @@ the processor tests' worker terminated at once, a graphics round the device alre
 it cannot recall, refused once it ends —, and keeps nothing. A run a stop ended is never resumed: the page asks it again. Two worlds of
 a page that share a run in flight share its stop as they share a disposal's.
 
+The guides keep it so (`modules/guides/guideSet.ts`, the world's guide set and its `GuidesGate`;
+`guidesLife.ts`, `createGuidesLife`): what a host draws over the image — `world.guides`' lines,
+dots and helpers, a spring arm's lag markers — and, the part `transform`, the transform controls'
+handles. The gate is held by the world's guide set, which every session it opens draws, and read
+live by every reader: off (`drawn` false) the set shows no guide to a view (`visibleInstances`
+reads 0, so the frame waits for no family, draws no pass and composes as with no guide), asks no
+frame for a change, follows no node, and its revision a view compares stands still; the pass is
+not made (`askGuidePass`), a pick meets none (`world.raycast`'s `guideAt`, as with no guide), and
+the guides' code is never fetched — fetched only for a guide shown in some view
+(`anyGuideShown`), never for guides all hidden. No call is refused: `world.guides.add`, `lines`,
+`points`, the handles' calls and `controls.transform` are synchronous declarations, checked and
+counted against the ceiling as while it runs; no asynchronous maker of the guides names a world.
+The stop lets every group's packing go and gives back through the open session
+(`Engine.releaseGuides`, `releaseGuidePass`) the guide pass whole — its programs, each packing's
+buffers and uniform, each view's depth of the foreground —, retired with the image that may still
+name them; a world being disposed leaves it to its session's close. A turn of the word moves the
+set's revision and asks a frame where the set holds a guide, so a view held on its image draws it
+again, with its guides or without them; a set that holds none asks nothing. The start draws them
+as they stand then: the next image that shows one makes the pass again. The part: each transform
+control registers its life with the gate of the guides its host draws them as
+(`GuidesGate.controls`); the part's stop lets its body go — a drag under way ended with `dragEnd`
+(what the page's listener throws is said and gone past, `reportUncaught`), its listeners off the
+canvas, its handles' guides taken off and its group emptied — and keeps what the page set; while
+the part is off no body is asked nor its family fetched; its start asks one again, built on the
+object, mode, space and size the control holds then. The other guides draw on while the part
+alone is off.
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -219,8 +247,8 @@ session, its module on or off.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
-module on by default, the terrain, the particles, the audio, the animation, the effects or the
-benchmark, is off only where a
+module on by default, the terrain, the particles, the audio, the animation, the effects, the
+benchmark or the guides, is off only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -235,12 +263,15 @@ cinematics' families are fetched by the page's own `animation.graph`, `animation
 rich update by a mixer no world holds or by the ragdolls' family; the effects: the `effects` family, which a frame asks only when its chain holds
 a pass that can draw (`chainMayDraw`: its kind on, not idle, its quality not `off`, read live), and
 the post-process materials draw without; the benchmark: the `benchmark` family and
-`benchmarkWorker.js`, which that family alone starts. A file is declared only when a world whose module is off never asks
+`benchmarkWorker.js`, which that family alone starts; the guides: the `guides` family (the guide
+pass, its packer and their pick), asked only for a guide shown while the module runs, and the
+`transformControls` family, asked only while its part `transform` runs. A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
 terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
 `audioModule.test.ts`, the animation's `animationModule.test.ts`, the effects'
-`effectsModule.test.ts`, the benchmark's `benchmarkModule.test.ts` and `benchmarkWorld.test.ts`);
+`effectsModule.test.ts`, the benchmark's `benchmarkModule.test.ts` and `benchmarkWorld.test.ts`,
+the guides' `guidesModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -311,7 +342,7 @@ test inside may test a door. The generated public facade (`packages/sdk/`, writt
 `scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
 these doors (the stats, the physics, the terrain, the particles, the audio, the effects, the
-benchmark, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots — and the
+benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots — and the
 animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.

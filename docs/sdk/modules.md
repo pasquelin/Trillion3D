@@ -2,7 +2,7 @@
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
 page used before it was one, on by default (the terrain, the particles, the audio, the
-animation, the effects, the benchmark) —, and free while off.
+animation, the effects, the benchmark, the guides) —, and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -42,7 +42,8 @@ serving the engine leaves a file out when every module listed for it is off in E
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
 with it. A module off by default (the sky, the stats, the physics) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
-terrain, the particles, the audio, the animation, the effects, the benchmark) is off only where a
+terrain, the particles, the audio, the animation, the effects, the benchmark, the guides) is off
+only where a
 word switches it off, world by world: an editor's export of a project that switched it off, a page
 that writes
 `world.modules.set('terrain', false)` for each world it makes — a site that says nothing of it
@@ -51,7 +52,10 @@ page's audio, a small family no module declares, so a host that left the audio o
 sound files. The animation publishes no file: its graph's and cinematics' families are fetched by
 `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine`, which name no world,
 whatever the module says, so a host keeps them. The effects' family is asked only by a world whose chain holds a pass that can draw:
-a page whose every world switches the effects off, or draws no pass, never asks it. A chunk two
+a page whose every world switches the effects off, or draws no pass, never asks it. The guides'
+families — the guide pass and its pick, the transform controls' body — are asked only by a world
+that shows a guide, or makes a control, while its guides module (and, for the controls, its part
+`transform`) runs: a page whose every world switches the guides off never asks them. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -61,9 +65,10 @@ share alone lists both, and stays while either may run.
   "joltPhysics.wasm": ["physics"], "joltPhysicsThreads.wasm": ["physics"],
   "physicsWorker.js": ["physics"], "trillion3d-audioCode-X.js": ["audio"],
   "trillion3d-effectCode-X.js": ["effects"], "trillion3d-grassCode-X.js": ["terrain"],
-  "trillion3d-hardwareBenchmark-X.js": ["benchmark"], "trillion3d-panel-X.js": ["stats"],
-  "trillion3d-particleCode-X.js": ["particles"], "trillion3d-session-X.js": ["physics"],
-  "trillion3d-terrainCode-X.js": ["terrain"] }
+  "trillion3d-guideCode-X.js": ["guides"], "trillion3d-hardwareBenchmark-X.js": ["benchmark"],
+  "trillion3d-panel-X.js": ["stats"], "trillion3d-particleCode-X.js": ["particles"],
+  "trillion3d-session-X.js": ["physics"], "trillion3d-terrainCode-X.js": ["terrain"],
+  "trillion3d-transformCode-X.js": ["guides"] }
 ```
 
 A page that turns on a module whose files were left out gets what an absent file gives: its code
@@ -72,7 +77,9 @@ family is asked twice, then refused with `FAMILY_LOAD_FAILED` (`T3D-E090`, namin
 does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `world.quality.benchmark()`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an
-emitter added to a world, a pass of the effect chain that can draw) stay held; a module that
+emitter added to a world, a pass of the effect chain that can draw, a guide every view shows) stay
+held; a
+transform control builds no handles; a module that
 cannot start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
 reads false, the stats' `ready` rejects. A worker or a resource left out fails as a file that does
 not answer does: the physics' worker or its WebAssembly fails the session's start; the
@@ -93,3 +100,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `animation` | What a world's step advances of the animation: the mixers' clips, with the graphs and montages they play, and, a part of its own, the playing sequences ([Animation graph](animation-graph.md), [Sequencer](sequencer.md)). Off, the step advances no mixer and moves no sequence, each holding its pose, and no frame waits for the graph's code; switched back on, each goes on from where it stood — no time it did not live is caught up. No call is refused: the clips, mixers and their calls are made at once, and `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine` name no world, so they fetch their family whatever a world says; a call on a mixer under the scene of a world whose animation is off asks the graph's code when that world switches it back on, a mixer under no world's scene or one that animates at once. A ragdoll's get-up in a world whose animation is off rises as one with no get-up clip. The deformation's animation banks advance whatever it says. The part `cinematics` off holds the sequences alone. | `cinematics` | on |
 | `effects` | The passes of the world's effect chain, `world.effects`: the bloom, the depth of field, the motion blur and the outline, each kind a part ([Effect chain](canvas-camera-and-teardown/effect-chain-bloom-and-film-effects.md)). Off, or a part off, a pass of those kinds is a declaration: `effect.*`, `world.effects.add` and a pass's fields are taken and kept in the chain in their place, nothing is drawn, made or fetched, and what the GPU held of them is given back; back on, the chain draws as declared. Its code is fetched only when a pass can draw — its kind on, not idle, its quality not `off`. An editor that keeps its selection outline under a project's "off" writes `world.modules.editor.set('effects', { bloom: false, depthOfField: false, motionBlur: false })`. The post-process materials the chain holds are no part of it. The motion blur's, the depth of field's and the bloom's settings families are its own (`WORLD_SETTINGS_SCHEMA[name].module`). | `bloom`, `depthOfField`, `motionBlur`, `outline` | on |
 | `benchmark` | The engine's own measure of the machine — processor tests in a worker, graphics tests on the world's device —, whose result gives each quality group its level under the preset `'auto'` and is kept for the adapter in the page's storage ([Quality](lights/sky-module.md)). On, a world under `'auto'` with nothing kept runs it once, before its first image. Off, the machine is never measured: nothing is fetched, no worker starts, the device is given no work; `'auto'` reads the result kept for the adapter, else draws every group at `max`, and `world.quality.benchmark()` is refused (`MODULE_OFF`). Switched off, a run under way ends, refused, its worker terminated, keeping nothing; back on, nothing runs until a run is asked. | none | on |
+| `guides` | What a host draws over a world's image to work on it: the lines, dots and helpers of `world.guides` ([Guides](canvas-camera-and-teardown/guides-lines-points-and-helpers-over-the-image.md)) and, a part of its own, the transform controls' handles (`controls.transform`, [Transform handles](canvas-camera-and-teardown/picking-moving-and-saving.md#transform-handles)). Off, every guide stays as the page made it and none is drawn — no pass, no target, no pipeline, no code fetched, no frame asked —, `world.raycast` meets none, and what the GPU held of them is given back; back on, they are drawn as they stand then. No call is refused: `world.guides.add`, `lines`, `points`, the handles' calls and `controls.transform` are synchronous declarations, taken as when it runs. The part `transform` off lets each control's body go — its handles off the image and the pointer, a drag under way ended with `dragEnd` — and fetches none, the control still made and set; back on, its handles are built again as the control stands. An editor keeps its viewport's guides with `world.modules.editor.set('guides', true)`. | `transform` | on |
