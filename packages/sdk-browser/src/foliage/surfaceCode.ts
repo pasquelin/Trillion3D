@@ -8,3 +8,4 @@
 export { modelSurface, releaseSurface } from './modelSurface.ts'
 export { raycastNow } from './surfaceQueries.ts'
 export { overlapNow } from './surfaceOverlap.ts'
+export { surfaceWalk } from './surfaceWalk.ts'
