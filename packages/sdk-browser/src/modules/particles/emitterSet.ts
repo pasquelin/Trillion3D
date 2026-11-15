@@ -73,16 +73,19 @@ export interface ParticleHandle {
    *  image and space, its live particles kept where they fit — never a frame without them —; a
    *  field left out stays, a refused patch changes nothing. */
   update(patch: ParticleEmitterUpdate): void
-  /** Spawns `count` particles now, whatever the rate and `active` say; none while the particles
-   *  module is off, the count checked all the same. */
+  /** Spawns `count` particles now, whatever the rate and `active` say. While the particles module
+   *  is off, a `burst`, an `advance` or a `restart` is checked and dropped: its start begins the
+   *  effect from 0. */
   burst(count: number): void
   /** Steps the effect `seconds` ahead at the next image, whatever `paused` says (Niagara's
    *  `AdvanceSimulation`): a warm-up, a seek forward, in steps of a fifteenth of a second. While
-   *  the particles module is off, the effect has no clock: the seconds are checked, and its start
-   *  begins it from 0. */
+   *  the particles module is off, a `burst`, an `advance` or a `restart` is checked and dropped:
+   *  its start begins the effect from 0. */
   advance(seconds: number): void
   /** Empties it and starts its clock again from 0, its `warmup` stepped again (Niagara's reset):
-   *  with `advance`, a seek backward replays the same effect. */
+   *  with `advance`, a seek backward replays the same effect. While the particles module is off, a
+   *  `burst`, an `advance` or a `restart` is checked and dropped: its start begins the effect
+   *  from 0. */
   restart(): void
   /** Its live particles at the GPU's last count, read back a few images late (Niagara's GPU
    *  instance count): 0 until the first count lands, and while the particles module is off; a read
