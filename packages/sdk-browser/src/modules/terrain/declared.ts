@@ -17,9 +17,9 @@ import { checkSavedTerrain } from './shape.ts'
  * stopped again before its family arrived, it stays declared until the next start; not in the
  * world's scene yet — a read still under way adds its nodes once all are made —, it stays held, and
  * is built once it is (`_build`, which the read asks once it added it). A family that does not
- * load is told on the world's error channel (`familyRefusals`) and asked again at the next start. It leaves its world
- * as a terrain does, disposed or destroyed: its world's terrains forget it, and what it holds goes
- * with it. A save writes it back as it was read (`_saved`).
+ * load is told on the world's error channel (`familyRefusals`) and asked again at the next start.
+ * It leaves its world as a terrain does, disposed or destroyed: its world's terrains forget it, and
+ * what it holds goes with it. A save writes it back as it was read (`_saved`).
  */
 class DeclaredTerrain extends Group {
   /** Always `true`: a terrain declared, not built (a built one is a `Terrain`). */
