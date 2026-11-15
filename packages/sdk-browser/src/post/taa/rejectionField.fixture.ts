@@ -10,7 +10,7 @@ import {
   REJECT_SHADING_STRIDE,
 } from './rejectionNetworkWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
-import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
+import { type Column, inLockstep, TILE } from './rejectionNetwork.fixture.ts'
 import type { Wave } from './waveOps.ts'
 
 const ROWS = LANE_ROWS_GUARANTEED
@@ -43,6 +43,21 @@ ${hold}
  return HeldFlicker(measured.blend,cellError);
 }`
 }
+
+/** What a test runs of `measureProgramOf`'s program over a lane's rows (`inLockstep`): the input and
+ *  the history held to each other, then measured (`heldMeasured`), each row's blend. */
+export type HeldMeasure = {
+  heldMeasured: (
+    input: Column,
+    history: Column,
+    cellError: number[],
+    relax: number[],
+    relaxing: boolean,
+  ) => { blend: number[] }
+}
+
+/** A lane's rows all 0: no cell error, nothing relaxed. */
+export const NONE = Array<number>(ROWS).fill(0)
 
 /** What the rejection and the flicker measure read of a texel of the field: the input and the
  *  history in the measurement space (`m`, a channel each), the scene colour (linear), the flicker
@@ -126,14 +141,7 @@ const scopeOf = (
   ...(networkAt ? { networkAt } : {}),
 })
 
-type Measures = {
-  heldMeasured: (
-    input: number[][],
-    history: number[][],
-    cellError: number[],
-    relax: number[],
-    relaxing: boolean,
-  ) => { blend: number[] }
+type Measures = HeldMeasure & {
   flickerHeldMeasured: (
     pixel: number[][],
     word: number[],

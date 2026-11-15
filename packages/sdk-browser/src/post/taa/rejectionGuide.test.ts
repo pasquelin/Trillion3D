@@ -17,9 +17,8 @@ import {
 } from './guide.fixture.ts'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
 import { FILTERING_WEIGHT } from './rejectionShared.ts'
-import { measureProgramOf } from './rejectionField.fixture.ts'
+import { type HeldMeasure, measureProgramOf, NONE } from './rejectionField.fixture.ts'
 import {
-  type Column,
   columnOf,
   inLockstep,
   onUniformTile,
@@ -27,19 +26,8 @@ import {
   TILE,
 } from './rejectionNetwork.fixture.ts'
 
-type Measure = {
-  heldMeasured: (
-    input: Column,
-    history: Column,
-    cellError: number[],
-    relax: number[],
-    relaxing: boolean,
-  ) => { blend: number[] }
-}
-
 /** What the measure reads beyond the lane's: no flicker measure, no analysis view. */
 const SCOPE = { view: { params: [0, 0, 0, 0], quality: [0, 0, 0, 0] } }
-const NONE = Array<number>(LANE_ROWS_GUARANTEED).fill(0)
 
 test('a history its store rounds is never rejected: the rejection keeps it whole at every texel of a smooth ramp, in deep shadow, mid grey and bright', () => {
   const levels = [0.05, 0.5, 0.9]
@@ -52,7 +40,7 @@ test('a history its store rounds is never rejected: the rejection keeps it whole
       )
     const inputs = tile(input)
     const histories = tile((x, y) => input(x, y).map(farther))
-    const blends = inLockstep<Measure, number[]>(
+    const blends = inLockstep<HeldMeasure, number[]>(
       measureProgramOf(format),
       ['heldMeasured'],
       SCOPE,
@@ -97,7 +85,7 @@ const uniformBlend = (
   history: number,
   withoutError = false,
 ) => {
-  const { heldMeasured } = onUniformTile<Measure>(measureProgramOf(format), ['heldMeasured'], {
+  const { heldMeasured } = onUniformTile<HeldMeasure>(measureProgramOf(format), ['heldMeasured'], {
     ...SCOPE,
     ...(withoutError ? { guideError: (m: number[]) => m.map(() => 0) } : {}),
   })
