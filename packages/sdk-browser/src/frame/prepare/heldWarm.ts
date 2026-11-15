@@ -16,7 +16,8 @@
  */
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
-import { PREFETCH_BUNDLES, settingsOf } from './hlodWarm.ts'
+import { settingsOf } from './hlodWarm.ts'
+import { firstBundles } from './hlodWarmBundles.ts'
 import { rootBundles } from './rootCover.ts'
 
 /** Per primitive's pages, the ranks a held placement of it asks (`warmRanks`). */
@@ -24,8 +25,8 @@ const ranksOf = new WeakMap<readonly PageRec[], readonly number[]>()
 /** Per placement's root, the main image it last asked at. */
 const askedAt = new WeakMap<object, number>()
 
-/** The ranks of a primitive's `pages` a held placement asks: those of its first `PREFETCH_BUNDLES`
- *  bundles past its root cover — the bundles holding a root (`rootBundles`) —, the coarsest levels
+/** The ranks of a primitive's `pages` a held placement asks: those of its first bundles past its
+ *  root cover — the bundles holding a root (`rootBundles`) — (`firstBundles`), the coarsest levels
  *  first; made once per pages. */
 function warmRanks(pages: readonly PageRec[]) {
   const known = ranksOf.get(pages)
@@ -35,14 +36,7 @@ function warmRanks(pages: readonly PageRec[]) {
     page.streamUrl === undefined || covered.has(page.streamUrl) ? [] : [rank],
   )
   past.sort((a, b) => (pages[b].level ?? 0) - (pages[a].level ?? 0))
-  const bundles = new Set<string>(),
-    ranks: number[] = []
-  for (const rank of past) {
-    const bundle = pages[rank].streamUrl!
-    if (!bundles.has(bundle) && bundles.size === PREFETCH_BUNDLES) continue
-    bundles.add(bundle)
-    ranks.push(rank)
-  }
+  const ranks = firstBundles(past, (rank) => pages[rank].streamUrl)
   ranksOf.set(pages, ranks)
   return ranks
 }
