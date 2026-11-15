@@ -117,6 +117,7 @@ async function playAgainst(ask: PresenceAsk, rt: WebgpuPagesRuntime, live: Opene
       motion: ask.name,
       speed: ask.speed,
       cadence: ask.cadence,
+      instants: ask.instants,
       frames: walk.frames,
       scale,
       forget,

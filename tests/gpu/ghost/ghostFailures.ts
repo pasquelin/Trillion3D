@@ -115,8 +115,9 @@ function presenceParts(played: Presence) {
 }
 
 /** Every failure of `read`, in words: the run's own — the errors its frames threw, then its page's
- *  (`pageErrors`): one a frame throws may be thrown at every frame —, then a line a failing case,
- *  bounded (`MOST_LINES`). Boxes are columns and rows from the bottom left. */
+ *  (`pageErrors`): one a frame throws may be thrown at every frame —, then a line a failing case —
+ *  first, a case its plan reads at no instant of its motion, which proves nothing of it in motion
+ *  —, bounded (`MOST_LINES`). Boxes are columns and rows from the bottom left. */
 export function failuresOf(
   read: Pick<GhostReading, 'errors' | 'black' | 'signature' | 'cases'>,
   pageErrors: readonly string[],
@@ -131,7 +132,8 @@ export function failuresOf(
       )
   if (read.signature.carried === 0) lines.push("the mover's mark shows nowhere where it rests")
   for (const played of read.cases) {
-    const parts = played.law === 'twin' ? twinParts(played) : presenceParts(played)
+    const parts = played.instants.length ? [] : ['read at no instant of its motion']
+    appendAll(parts, played.law === 'twin' ? twinParts(played) : presenceParts(played))
     if (parts.length)
       lines.push(`${played.motion} ${played.speed} at ${played.cadence}/s: ${parts.join('; ')}`)
   }
