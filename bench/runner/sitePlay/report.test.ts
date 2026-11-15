@@ -1,14 +1,15 @@
 // A site play's report (`report.ts`) of a path's passes: at one level, their median and spread
 // under their rows and the Node bench's line to paste; at different levels, no median nor spread,
-// the refusal by name, each pass's levels in the JSON; the settings each pass played with.
+// the refusal by name, each pass's levels in the JSON; the settings each pass played with. The
+// play's folder is made for it and removed again where the play throws.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { benchEnvironment } from './quality.ts'
-import { writeReport } from './report.ts'
+import { inPlayFolder, writeReport } from './report.ts'
 
 type Setup = Parameters<typeof writeReport>[1]
 type Result = Parameters<typeof writeReport>[2]
@@ -136,4 +137,19 @@ test('what each pass played with is in its JSON, each set of settings said once 
     '- settings played: Gpu load 0, Pause false',
     '- settings played: Gpu load 64, Pause false',
   ])
+})
+
+// Mutant: the folder kept whatever the play did, red on the refusal.
+test('a play’s folder is made for it, and removed again where the play throws', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'trillion3d-site-play-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const files = join(dir, 'play')
+  const refused = inPlayFolder(files, async () => {
+    assert.ok(existsSync(files), 'made before the play')
+    throw new Error('SITE_PLAY_TURN: the page’s camera turns by no known drag')
+  })
+  await assert.rejects(refused, /SITE_PLAY_TURN/)
+  assert.equal(existsSync(files), false, 'no empty folder left by a refusal')
+  assert.equal(await inPlayFolder(files, async () => 'read'), 'read')
+  assert.ok(existsSync(files), 'kept with what the play wrote')
 })
