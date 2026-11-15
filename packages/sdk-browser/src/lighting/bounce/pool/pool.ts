@@ -595,6 +595,9 @@ function poolPasses(kit: PoolKit) {
     },
     /** After the image's submit: its copy maps. */
     submitted: () => ring.submitted(),
+    /** The statistics' copies in flight, landed: what a flush waits for, so that the image after it reads those of the last one submitted
+     *  (`working`) — two worlds of one scene drawn image for image read them at the same images, whatever the mappings took. */
+    settled: () => ring.settled(),
     dispose() {
       ring.destroy()
       kit.surfaceMarks?.probeMarks.destroy()
