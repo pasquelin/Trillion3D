@@ -2,7 +2,7 @@
 // world and its device — the session's ledger, the device's live resources by kind from outside the
 // engine (`liveResources.ts`), the destroyed ones still reached, what the program keeps, the retire
 // list's backlog —, once it rested past the engine's idle holds, drained the device's queue and
-// collected the heap; a phase: read, its cycles run, the heap read after each, read again; and the
+// collected the heap; a phase: read, its cycles run, each read rested as well, read again; and the
 // play's turns, each frame's draw on the CPU told from the wait for its work on the GPU.
 import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
@@ -61,14 +61,20 @@ export type Phase = {
   start: Reading
   end: Reading
 }
-/** What the world holds now, read once it rested and the device's queue drained: the destroyed
- *  resources the collector let go are dropped from the count's watch (`reachable`) before the heap
- *  is read, so the proof's own instrument keeps none of them; the heap is read before the counts,
- *  which the reading then holds. */
-async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
+/** `soaked` rested past the engine's idle holds, its device's queue drained, the destroyed
+ *  resources the collector let go dropped from the count's watch (`reachable`), so the proof's own
+ *  instrument keeps none of them when the heap is read. */
+async function rest({ counter }: Soaked) {
   await new Promise((done) => setTimeout(done, REST_MS))
   await counter.settled()
   await collectUntil(() => counter.reachable() === 0)
+}
+
+/** What the world holds now, read once it rested (`rest`): the heap is read before the counts,
+ *  which the reading then holds. */
+async function reading(soaked: Soaked): Promise<Reading> {
+  const { device, counter, runtime } = soaked
+  await rest(soaked)
   const heap = await collectedHeapBytes()
   const ledger = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot()
   return {
@@ -82,9 +88,12 @@ async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
   }
 }
 
-/** What `soaked` holds at a cycle's end (`CycleRead`): the heap read first, collected, the counts
- *  after it, so the heap holds none of them. */
-async function cycleReading({ counter, runtime }: Soaked): Promise<CycleRead> {
+/** What `soaked` holds at a cycle's end (`CycleRead`), rested as a phase's start and end are
+ *  (`rest`) — what a burst of frames holds for a second is no cycle's —: the heap read first,
+ *  collected, the counts after it, so the heap holds none of them. */
+async function cycleReading(soaked: Soaked): Promise<CycleRead> {
+  const { counter, runtime } = soaked
+  await rest(soaked)
   const heap = await collectedHeapBytes()
   const bytes = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot().bytes ?? 0
   let live = 0
@@ -97,7 +106,7 @@ async function cycleReading({ counter, runtime }: Soaked): Promise<CycleRead> {
 export type Cycles = { cycles: number; cycle: () => Promise<void>; snapshots?: boolean }
 
 /** Phase `name`: read, the heap read again back to back — the first its base — for its noise, its
- *  cycles run, the heap collected and read after each, then read again. */
+ *  cycles run, each read rested (`cycleReading`), then read again. */
 export async function phase(name: string, soaked: Soaked, run: Cycles): Promise<Phase> {
   const start = await reading(soaked)
   const base = await collectedHeapBytes()
@@ -106,7 +115,6 @@ export async function phase(name: string, soaked: Soaked, run: Cycles): Promise<
   const cycles: CycleRead[] = []
   for (let at = 0; at < run.cycles; at++) {
     await run.cycle()
-    await collectUntil(() => soaked.counter.reachable() === 0)
     cycles.push(await cycleReading(soaked))
   }
   const end = await reading(soaked)

@@ -37,14 +37,15 @@ holdJitStill()
  *  (`heapBytes`: the JIT tiering a function up grows the heap with no object kept): four times the
  *  spread of what it keeps read back to back, collected, at its start (`heapBound`) — a move of
  *  that size is the collector's, not the code's —, and no less than 32 KB for a phase whose reads
- *  did not move at all: under half of what the `closure` mutant keeps between the play's first and
- *  last thirds (1200 closures, some 60 bytes each with their context), a leak of 27 bytes a frame
- *  caught. */
+ *  did not move at all: under half of what the `closure` mutant is read to grow by the cycle, its
+ *  growth from the play's first third to its last (1200 closures, some 60 bytes each with their
+ *  context), a leak of 27 bytes a frame caught. */
 const HEAP_FLOOR = 32 << 10
 /** How much slower the play's last turn may draw than its first, at the 95th percentile. */
 const SLOWER = 1.1
-/** The run's bound: its phases take about nine minutes, the eleven hides two of them, the
- *  twenty-four cycles of edits three more. */
+/** The run's bound: its phases take about eleven minutes, the eleven hides two of them, the
+ *  twenty-four cycles of edits three more, and each of the fifty-four cycles read rests two
+ *  seconds before it is read. */
 const WITHIN_MS = 15 * 60_000
 
 /** The heap `phase` may grow by (`heapBound`, `HEAP_FLOOR`). */

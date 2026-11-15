@@ -67,11 +67,13 @@ const RELEASE_GRACE_MS = 1000
  *  (`furnish`); the frames each of its edits draws, past the quiet window a cell merges after
  *  (`QUIET_MS`) and its merge landed; the meshes of their own a cycle adds and removes, their roots
  *  let go past the count that compacts the catalogue (`compactionDue`: as many as stay and 64) in
- *  a few cycles; its cycles read, a third of them as long as a compaction's period, after those
- *  that warm them past a first compaction. */
+ *  four cycles at most — a root each, and the cell's merges two or three more —, so that each third
+ *  of the cycles read holds a compaction's teeth whole (`grownByCycle`); those cycles read after
+ *  those that warm them past a first compaction. Four meshes a cycle compacted every ten, more than
+ *  a third of the cycles read. */
 const MEMBERS = 6
 const EDIT_FRAMES = 60
-const ADDED = 4
+const ADDED = 16
 const EDITS = 18
 const EDITS_WARM = 6
 /** The mutant the proof runs with, none by default (`mutate`). */
@@ -228,7 +230,7 @@ async function editCycle(soaked: Soaked, members: Mesh[]) {
   const added = Array.from({ length: ADDED }, (_, k) => {
     const shape = geometry.sphere(0.2, 16, 8)
     const mesh = object.mesh(shape, material.meshStandard({ color: '#40a0c0' }))
-    mesh.position.set(-0.75 + 0.5 * k, 0.2, -1.2)
+    mesh.position.set(-0.75 + 0.5 * (k % 4), 0.2, -1.2 - 0.5 * Math.floor(k / 4))
     return mesh
   })
   soaked.world.scene.add(...added)
