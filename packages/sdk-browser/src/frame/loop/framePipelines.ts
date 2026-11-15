@@ -27,8 +27,7 @@ import { compiledOrSwapped, takeRefusals } from '../../lighting/deferred/compile
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
 import { askExposure } from '../../post/exposure/frame.ts'
 import { askFinish } from '../../post/finish/frame.ts'
-import { askEffectPrograms } from '../../modules/effects/engine.ts'
-import { askFusedVelocity } from '../../modules/effects/motionBlur/engine.ts'
+import { askEffectPrograms, askFusedVelocity } from '../../modules/effects/engine.ts'
 import { askEffectChain } from '../render/effectsFrame.ts'
 import { askVelocity, startTaaReach } from '../../post/taa/velocityFrame.ts'
 import {
