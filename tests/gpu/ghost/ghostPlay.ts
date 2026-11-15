@@ -10,19 +10,11 @@
 // the motion's middle and back at its stop, as a page's automatic resolution moves while the mover
 // does.
 import type { Chart, ChartMotion, GhostDressed } from '../../../bench/kit/charts/chart.ts'
-import type { Motion, Speed } from '../../../bench/kit/charts/ghost.ts'
+import type { Motion } from '../../../bench/kit/charts/ghost.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
 import { coverAges, coverOf, grown, restRegions, WAKE } from './wake.ts'
-import {
-  apartByRegion,
-  excess,
-  leftOver,
-  levelsHeld,
-  signatureBound,
-  type Box,
-  type ByRegion,
-} from './ghostReading.ts'
+import { apartByRegion, leftOver, levelsHeld, type Box, type ByRegion } from './ghostReading.ts'
 import {
   capture,
   drawFrame,
@@ -43,11 +35,12 @@ const HISTORIES = 2
 
 interface PlayAsk {
   chart: Chart
-  /** The chart's boxes and signature (`dressedOf`). */
+  /** The chart as dressed (`dressedOf`): its boxes. */
   dressed: GhostDressed
-  /** The motion by its name and speed, and as it is walked at that speed (`atSpeed`). */
+  /** The motion by its name and the name of its speed, and as it is walked at that speed
+   *  (`atSpeed`). */
   name: Motion
-  speed: Speed
+  speed: string
   motion: ChartMotion
   cadence: number
   /** The canvas, and the share the render scale steps by at the motion's middle and back at its
@@ -70,7 +63,7 @@ type Left = { at: string; left: number; over: Record<number, number> }
 
 export async function play(ask: PlayAsk) {
   const { chart, dressed, motion, cadence, law, scaleStep } = ask
-  const { boxes, signature } = dressed
+  const { boxes } = dressed
   const name = `${ask.name} ${ask.speed} ${cadence}/s`
   const step = 1000 / cadence
   const live = await openChart(chart, step, motion.at(0), ask.size)
@@ -124,7 +117,10 @@ export async function play(ask: PlayAsk) {
       ? playSheet(screen, motion, cadence, frames, forget, boxes)
       : null
     const ages = coverAges(screen.width * screen.height)
-    const levels = (age: number) => levelsHeld(law.carried(rt, live.world, age))
+    // A left pixel may hold the mover the images its pass takes to follow it; in motion, within the
+    // motion blur's streak too. None after.
+    const follows = law.follows(rt, live.world)
+    const allowedIn = (images: number) => (age: number) => (age <= images ? Infinity : 0)
     const moving: Left[] = []
     const rest = motion.at(motion.seconds)
     let covered = new Uint8Array(0)
@@ -146,17 +142,9 @@ export async function play(ask: PlayAsk) {
       }
       if (!read.has(j)) continue
       const [image, other] = await captureBoth()
-      // Within the streak of the motion blur, a left pixel may show the mover: any of it.
-      const bound = (age: number) =>
-        age <= streak ? Infinity : signatureBound(signature, levels(age))
       const at = `${(j / cadence).toFixed(3)} s`
-      const left = leftOver(
-        excess(image, other, signature),
-        ages,
-        j,
-        grown(screen, covered, reach),
-        bound,
-      )
+      const edges = grown(screen, covered, reach)
+      const left = leftOver(image, other, ages, j, edges, allowedIn(Math.max(streak, follows)))
       moving.push({ at, ...left })
       keep(count(left.over), `${name} at ${at}`, image, other)
     }
@@ -182,8 +170,7 @@ export async function play(ask: PlayAsk) {
       ages.cover(covered, j)
       const [image, other] = await captureBoth()
       if (sheet?.wants(images)) sheet.keep(images, rest, image, other)
-      const bound = (age: number) => signatureBound(signature, levels(age))
-      const left = leftOver(excess(image, other, signature), ages, j, near, bound)
+      const left = leftOver(image, other, ages, j, near, allowedIn(follows))
       if (count(left.over)) after.push({ at: `${images} images after the stop`, ...left })
       keep(count(left.over), `${name}, ${images} images after the stop`, image, other)
       if (images < forget) continue

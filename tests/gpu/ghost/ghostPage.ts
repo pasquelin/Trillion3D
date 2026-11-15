@@ -4,10 +4,11 @@
 // its twin, the same chart walking the same motion on the same sequences with its mover's mark
 // hidden till the stop (`ghostPlay.ts`); the law it is held to is the one of the history its chart
 // isolates (`ghostPasses.ts`). Before the plays, the chart's soundness: two fresh worlds at rest on
-// one sequence, the mark shown and hidden, must differ by the mark where its boxes lie; and on a
-// mirror, the live image against the engine's reference at rest (`mirrorBlack.ts`).
+// one sequence, the mark shown and hidden, must differ by the mark's signature where it shows at
+// rest (`GhostDressed.showsAt`, its boxes where left out); and on a mirror, the live image against
+// the engine's reference at rest (`mirrorBlack.ts`).
 import { CHARTS } from '../../../bench/kit/charts/index.ts'
-import { atSpeed, MOTIONS, SPEEDS, type Speed } from '../../../bench/kit/charts/ghost.ts'
+import { atSpeed, MOTIONS } from '../../../bench/kit/charts/ghost.ts'
 import type { ChartMotion } from '../../../bench/kit/charts/chart.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { coverOf } from './wake.ts'
@@ -24,8 +25,9 @@ const SHARES = [4 / 9, 8 / 9]
 /** The step a reference world lives a frame: a still world, held, whose time no motion reads. */
 const REFERENCE_STEP_MS = 1000 / 120
 
-/** What a proof plays: each cadence, images a second, at its speeds. */
-type Plan = readonly { cadence: number; speeds: readonly Speed[] }[]
+/** What a proof plays: each cadence, images a second, at its speeds — by name, the factor the
+ *  chart's motions are walked faster by (`atSpeed`). */
+export type Plan = readonly { cadence: number; speeds: Readonly<Record<string, number>> }[]
 
 /** A regime a proof plays its chart in (`ghostProof.ts`): its name, its canvas, its plan, the
  *  share its render scale steps by mid-motion (`ghostPlay.ts`), none for a fixed one. */
@@ -73,7 +75,7 @@ export async function run({
   if (!shown.holds || !hidden.holds) errors.push('a fresh world at rest never held')
   const apart = sequencesApart(shown.sequences, hidden.sequences)
   if (apart) errors.push(`the fresh worlds, the mark shown and hidden, parted: ${apart}`)
-  const carrier = coverOf(screen, final, dressed.boxes(final))
+  const carrier = coverOf(screen, final, dressed.showsAt ?? dressed.boxes(final))
   const signature = signatureShown(shown.image, hidden.image, dressed.signature, carrier)
   // A mirror's black at rest (`mirrorBlack.ts`): the live image against the reference of the rest.
   const places = blackPlaces(id)
@@ -85,9 +87,9 @@ export async function run({
   const cases: Awaited<ReturnType<typeof play>>['reading'][] = []
   let worst: Worst | null = null
   for (const { cadence, speeds } of plan)
-    for (const speed of speeds)
+    for (const [speed, factor] of Object.entries(speeds))
       for (const name of MOTIONS) {
-        const motion = atSpeed(dressed.motions[name]!, SPEEDS[speed])
+        const motion = atSpeed(dressed.motions[name]!, factor)
         const played = await play({
           chart,
           dressed,

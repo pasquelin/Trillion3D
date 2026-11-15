@@ -213,15 +213,19 @@ number, the noise clock, the jitter's rank, the history's images), else the proo
 part. What differs between the two is what the past holds of the mark:
 
 - **Left pixels.** In motion, at its instants, and after the stop, each image till both hold: a
-  pixel the mover left (`wake.ts`, known from the motion) carries no more of the signature over the
-  twin's than the pass may still hold at its age (`ghostPasses.ts`) — none for a pass that drops it,
-  past the motion blur's streak; what a history never cut keeps, for one that states no drop.
+  pixel the mover left (`wake.ts`, known from the motion) is the twin's to the bit past the images
+  its pass takes to follow a mover (`ghostPasses.ts`, `follows`: none till the engine states a
+  count — a lag is the trail) and, in motion, the motion blur's streak.
 - **At rest.** From the pass's forgetting images after the stop on, every pixel, every channel, is
   the twin's to the residue two histories that followed a change keep, under one display step each
   (`imagesToForget`) — to the bit for a pass that keeps no history; the count by region and the box.
 
 Every bound is the engine's, read where it is defined (`ghostPasses.ts`): the forgetting images, the
-history's kept share, the resolve's reach past an edge (`taaReachPixels`), the motion blur's streak.
+images to follow a mover, the resolve's reach past an edge (`taaReachPixels`), the motion blur's
+streak. A chart of every pass at once (`car.ts`) is held to their meeting (`lawOf('every')`), its
+mark the mover's presence in every pass that lights the room. The mark's signature shows at rest
+where the chart says (`showsAt`): the chart's soundness. A chart's proof may name its own plan of
+cadences and speeds (`proveChart`).
 The proof prints one JSON line of its numbers, and writes the worst image, its twin's and their
 difference only when it fails (`.mesure/out/ghost/<id>/`). Each proof names one mutant of its pass
 that turns it red.
