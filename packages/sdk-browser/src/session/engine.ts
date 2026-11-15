@@ -141,6 +141,7 @@ function optionContext(session: ExplorerSession) {
     volumesGate: options.volumesGate,
     decalsGate: options.decalsGate,
     subsurfaceGate: options.subsurfaceGate,
+    sampledLightsGate: options.sampledLightsGate,
     geometryPoolBytes: options.geometryPoolBytes,
     // The settings declared by rule (`SETTING_FAMILIES`), each refused at the opening when of
     // another kind or out of range, as the world refuses them.

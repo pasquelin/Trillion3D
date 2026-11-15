@@ -1,8 +1,3 @@
-import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
-import {
-  resolveSettings,
-  resolveSettingsStamped,
-} from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { screenProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
@@ -17,14 +12,20 @@ import { surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
 import { blueNoiseNow } from '../../gpu/noise/blueNoiseTextures.ts'
 import { CUTS, FULL_CONTRACT, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
-import type { SampledLightsSettings } from '../../lighting/lightSampling/parameters.ts'
 import { createLightPower } from './lightPower.ts'
 import { createPreviousRanks } from './previousRanks.ts'
 import { lightFunctionResources } from '../../lighting/lightFunction/frame.ts'
 import { createSampledLights, type SampledSamples, type SampledSurface } from './sampledLights.ts'
+import { followSampledLights, marksPagesFromSamples } from './sampledRead.ts'
+import type { SampledLightsSettings } from '../../lighting/lightSampling/parameters.ts'
+import {
+  earlyFrontFrame,
+  holdEarlySamples,
+  holdLit,
+  sampledMarkingSamples,
+} from './sampledOutputs.ts'
 import { frontStamp } from '../../lighting/reflections/frontLayer.ts'
 import type { FrontTiles } from '../../lighting/reflections/frontTiles.ts'
-import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import {
   findRecord,
   partOf,
@@ -36,33 +37,10 @@ import {
 } from './release.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import { queueSubmits } from '../../gpu/core/sessionHandle.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import type { VsmMarkingFrontSamples, VsmMarkingSamples } from '../../lighting/shadows/vsm/markingPass.ts'
-import { FRONT_MARK } from './frontLightWgsl.ts'
+import { FRONT_MARK } from '../../lighting/lightSampling/frontMark.ts'
 import { readsSpatialDebug, visualizeViewOf } from './debug/modes.ts'
 import { complexityRequest } from './debug/complexity/view.ts'
 import { debugPixelsTexture, rememberSampled } from './debug/state.ts'
-
-/** The view's sampled lighting settings, read by the stamped reader into this one object (an image where no setting was written costs a compare). */
-const settings: SampledLightsSettings = resolveSettings(SAMPLED_LIGHTS_RULES, {})
-
-/** The view's sampled lighting settings, read now. */
-export function followSampledLights(rt: WebgpuPagesRuntime): SampledLightsSettings {
-  resolveSettingsStamped(SAMPLED_LIGHTS_RULES, rt.context, settings)
-  return settings
-}
-
-/** Whether the sampled lighting lights the nearest translucent layer (`sampledLightsFrontLayer`): it is on, whatever the directional lights do (the layer's mark says whether its light holds them). */
-export function lightsFrontLayer(rt: WebgpuPagesRuntime) {
-  const values = followSampledLights(rt)
-  return values.sampledLights && values.sampledLightsFrontLayer
-}
-
-/** Whether the nearest translucent layer is to be drawn before the shadow maps' pages are marked: the samples of the layer mark them too. */
-export function drawsFrontBeforeSampledMarking(rt: WebgpuPagesRuntime) {
-  const values = followSampledLights(rt)
-  return marksPagesFromSamples(values) && values.sampledLightsFrontLayer
-}
 
 /**
  * The cuts the sampling's programs are made for: the lit image's (`CUTS`), the sampled ones apart (the programs that sample and shade light no light by the way they are lit).
@@ -78,24 +56,6 @@ const keyOf = (direct: DirectLightResources): ContractKey => {
   const key: ContractKey = { ...FULL_CONTRACT, sampled: false, sampledSun: false }
   for (const cut of CUT_FIELDS) key[cut] = direct[cut] ?? key[cut] ?? false
   return key
-}
-
-/** Whether the last image of a runtime was lit with the sampled light: only then do the lit passes leave the lights to it. */
-const lit = new WeakMap<WebgpuPagesRuntime, boolean>()
-
-/**
- * The sampled cuts of the key of the opaque lit passes (`contractKey`): the local lights' pass adds the light the sampled lighting left in place of walking the lights, and the sun's
- * lights none, once the sampled lighting has lit an image (so that a frame in which it could not run is lit by the passes it leaves, never by none).
- */
-export function sampledLightsKey(
-  rt: WebgpuPagesRuntime,
-  opaque: boolean,
-  key: { sampled?: boolean; sampledSun?: boolean },
-) {
-  const values = followSampledLights(rt)
-  const on = opaque && values.sampledLights && lit.get(rt) === true
-  key.sampled = on
-  key.sampledSun = on && values.sampledLightsDirectional
 }
 
 const kits = new WeakMap<GPUDevice, ReturnType<typeof createSampledLights>>()
@@ -199,17 +159,6 @@ export function hairVoxelsOf(rt: WebgpuPagesRuntime, values: SampledLightsSettin
     : undefined
 }
 
-/** Whether the view's shadow maps are asked for their pages by the samples: the sampled lighting is on, shadows its lights by the maps, and marks them from the samples alone. */
-const marksPagesFromSamples = (values: SampledLightsSettings) =>
-  values.sampledLights &&
-  values.sampledLightsShadowMethod === 'virtualShadowMap' &&
-  values.sampledLightsVsmMarkPages
-
-/** The image whose samples phase was encoded before the shadow maps, per runtime, with what that phase left. */
-const early = new WeakMap<WebgpuPagesRuntime, { frame: number; samples: SampledSamples }>()
-/** The same for the nearest translucent layer, once the front pass wrote it. */
-const earlyFront = new WeakMap<WebgpuPagesRuntime, { frame: number; samples: SampledSamples }>()
-
 /** The sampled lighting of the nearest translucent layer, a device's own (its histories are the layer's). */
 const frontKits = new WeakMap<GPUDevice, ReturnType<typeof createSampledLights>>()
 
@@ -285,43 +234,14 @@ export function encodeSampledSamples(
   if (made) {
     const { kit, state } = kitStateOf(rt, made.device, 'surface')
     const samples = kit.encode(state, encoder, made.inputs, 'samples')
-    if (samples) early.set(rt, { frame: made.inputs.frame, samples })
+    if (samples) holdEarlySamples(rt, 'surface', made.inputs.frame, samples)
   }
   const layer = values.sampledLightsFrontLayer && frontTarget(rt)
   const madeFront = layer && sampledInputs(rt, direct, values, layer.target)
   if (!madeFront) return
   const { kit, state } = kitStateOf(rt, madeFront.device, 'front')
   const samples = kit.encode(state, encoder, madeFront.inputs, 'samples')
-  if (samples) earlyFront.set(rt, { frame: madeFront.inputs.frame, samples })
-}
-
-/** The samples a marking marks pages from: their texture and parameters, and the workgroups that cover them. */
-function markingOf({ geometry, samples, params }: SampledSamples) {
-  return {
-    texture: samples,
-    params,
-    workgroups: [
-      ceilDiv(geometry.sampleView[0], SAMPLED_GROUP),
-      ceilDiv(geometry.sampleView[1], SAMPLED_GROUP),
-    ] as [number, number],
-  }
-}
-
-/** The samples the shadow maps' marking marks pages from this image, none when the samples phase was not encoded before them. */
-export function sampledMarkingSamples(rt: WebgpuPagesRuntime): VsmMarkingSamples | undefined {
-  const held = early.get(rt)
-  if (!held || held.frame !== noiseFrame(rt)) return undefined
-  return markingOf(held.samples)
-}
-
-/** The nearest translucent layer's samples the marking marks pages from this image, with the layer's depth they stand on; none when its samples phase was not encoded before the marking. */
-export function sampledMarkingFrontSamples(
-  rt: WebgpuPagesRuntime,
-): VsmMarkingFrontSamples | undefined {
-  const held = earlyFront.get(rt)
-  const front = rt.gpu.reflection?.front
-  if (!held || !front || held.frame !== noiseFrame(rt)) return undefined
-  return { ...markingOf(held.samples), depth: front.views.depth }
+  if (samples) holdEarlySamples(rt, 'front', madeFront.inputs.frame, samples)
 }
 
 /**
@@ -338,7 +258,7 @@ export function encodeSampledLights(
   direct.sampledLight = undefined
   if (rt.gpu.device) tickKits(rt, rt.gpu.device)
   if (!values.sampledLights) {
-    lit.delete(rt)
+    holdLit(rt, undefined)
     if (rt.gpu.device) releaseKitStates(rt.gpu, rt.gpu.device, rt.run.frame)
     return undefined
   }
@@ -352,7 +272,7 @@ export function encodeSampledLights(
   const kitState = made && kitStateOf(rt, made.device, 'surface')
   const result =
     made && kitState?.kit.encode(kitState.state, encoder, made.inputs, done ? 'traces' : 'all')
-  lit.set(rt, !!result)
+  holdLit(rt, !!result)
   direct.sampledLight = result?.composite
   if (result) rememberSampled(rt, rt.run.frame, result)
   return result
@@ -375,12 +295,11 @@ export function encodeSampledFront(
   const made = sampledInputs(rt, direct, values, layer.target)
   if (!made) return
   const { kit, state } = kitStateOf(rt, made.device, 'front')
-  const done = earlyFront.get(rt)
   const result = kit.encode(
     state,
     encoder,
     made.inputs,
-    done?.frame === made.inputs.frame ? 'traces' : 'all',
+    earlyFrontFrame(rt) === made.inputs.frame ? 'traces' : 'all',
   )
   const mark =
     FRONT_MARK.lit +

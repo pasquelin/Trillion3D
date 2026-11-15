@@ -1,6 +1,6 @@
 /**
  * THE SAMPLED LIGHTING'S VOLUMES IN THE FRAME: the fog's volume is sampled, traced and hashed once an image (`encodeSampledVolume`) by a pass of its own, before the fog is built and apart from it, whenever the fog or the
- * translucency volume sharing its samples needs it; the fog's scatter (`sampledVolumeFog`) and the translucency volume's injection read it. Where the translucency volume has samples of its own
+ * translucency volume sharing its samples needs it; the fog's scatter (`sampledVolumeFog`, `./sampledOutputs.ts`) and the translucency volume's injection read it. Where the translucency volume has samples of its own
  * (`sampledLightsVolumeUnified` off) they are drawn in the injection's compute pass, over its cascades as it placed them (`sampleTranslucencyCells`).
  */
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
@@ -17,7 +17,9 @@ import { lightFunctionResources } from '../../lighting/lightFunction/frame.ts'
 import { opaquePyramidOf } from '../../lighting/reflections/frame.ts'
 import { surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
 import type { Cascade } from '../../lighting/translucency/bounds.ts'
-import { followSampledLights, powerOf } from './frame.ts'
+import { powerOf } from './frame.ts'
+import { followSampledLights } from './sampledRead.ts'
+import { holdVolumeFog } from './sampledOutputs.ts'
 import { findRecord, partOf, viewRecord } from './release.ts'
 import { createSampledVolume, type SampledVolumeBinding } from './volume.ts'
 import {
@@ -52,7 +54,6 @@ export interface VolumeFrameInputs {
   readonly lampSoftening: number
 }
 const shared = new WeakMap<WebgpuPagesRuntime, VolumeFrameInputs>()
-const drawn = new WeakMap<WebgpuPagesRuntime, SampledVolumeBinding>()
 
 /** The device's programs and the volumes of the view being drawn (its record's), made at their first image. */
 function volumesOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -148,7 +149,7 @@ export function encodeSampledVolume(
   medium: { farEnd: number; startAt: number; anisotropy: number } | undefined,
   frameInputs: VolumeFrameInputs,
 ) {
-  drawn.delete(rt)
+  holdVolumeFog(rt, undefined)
   shared.set(rt, frameInputs)
   const settings = followSampledLights(rt)
   const sharesWithTranslucency =
@@ -189,15 +190,7 @@ export function encodeSampledVolume(
   const pass = encoder.beginComputePass({ label: 'Trillion3D sampled volume' })
   encodeVolumePass(device, pass, programs, fogGroups, inputs, binding)
   pass.end()
-  drawn.set(rt, binding)
-}
-
-/** The fog's volume of this image if its samples were drawn: what the fog's scatter and the translucency volume's injection read. */
-export function sampledVolumeFog(rt: WebgpuPagesRuntime) {
-  const binding = drawn.get(rt)
-  return binding && binding.drawn === binding.image && binding.image === rt.run.frame
-    ? binding
-    : undefined
+  holdVolumeFog(rt, binding)
 }
 
 /**

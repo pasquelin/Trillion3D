@@ -8,14 +8,11 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
 import { FRONT_TRACED_FORMAT } from '../../lighting/reflections/frontLayer.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
+import { FRONT_MARK } from '../../lighting/lightSampling/frontMark.ts'
 
 export const FRONT_LIGHT_ENTRY = 'frontLightMain'
 /** The bindings of the kernel: the composite, the layer's words and the traced radiance written. */
 export const FRONT_LIGHT_BINDINGS = { composite: 0, words: 1, traced: 2 } as const
-
-/** What the mark a lit texel carries says besides that it is lit: the sampled light of the layer holds no diffuse light (`specularOnly`: the translucency volume's, which the
- *  fragment adds), or holds no sun (`sunsApart`: the directional lights stay with the forward loop). The mark is their sum on one: 1, 3, 5 or 7. */
-export const FRONT_MARK = { lit: 1, specularOnly: 2, sunsApart: 4 } as const
 
 export const frontLightWgsl = () =>
   wgslProgram(

@@ -10,7 +10,7 @@ import {
   lightViewCode,
 } from '../../visibility/shader/shadeMode.ts'
 import { litPassShaders } from '../../gpu/core/shaderTexts.fixture.ts'
-import { SAMPLED_CLOSURE_WGSL } from '../../modules/sampledLights/closurePickWgsl.ts'
+import { SAMPLED_CLOSURE_WGSL } from '../../modules/sampledLights/kit.fixture.ts'
 import { LIGHTING_ONLY_BRIGHTNESS, LIT_VIEW, LIT_VIEW_WGSL } from './litViewWgsl.ts'
 
 type Rules = {

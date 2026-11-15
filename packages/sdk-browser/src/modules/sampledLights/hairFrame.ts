@@ -15,7 +15,8 @@ import { directTiles } from '../../frame/render/directTiles.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { strandNodeEntries } from '../../hair/environment.ts'
-import { followSampledLights } from './frame.ts'
+import { followSampledLights } from './sampledRead.ts'
+import type { SampledHair } from './sampledOutputs.ts'
 import {
   sampledDownsampleFactor,
   sampledMinSampleWeightEstimate,
@@ -31,13 +32,6 @@ import {
   hairSampleWgsl,
 } from './hairWgsl.ts'
 import { directLightResources } from '../../frame/prepare/contractLight.ts'
-
-/** The draws of the strands' samples the lighting reads, and how many each sample holds. */
-export interface SampledHair {
-  readonly draws: GPUBuffer
-  /** The draws of a sample (4 at most) and whether the directional lights are drawn too: the word `HairLightParams` holds. */
-  readonly word: number
-}
 
 const ro = (binding: number) => computeBufferEntry(binding, 'read-only-storage')
 
