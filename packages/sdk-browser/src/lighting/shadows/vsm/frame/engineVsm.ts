@@ -20,6 +20,7 @@ import { createStatsAccumulator, type VsmStatsAccumulator } from '../statsAccumu
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createVsmResources, type VsmResources, vsmNinthStorage } from '../resources.ts'
 import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
+import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { releaseVsmInvalidation } from '../invalidation/castStale.ts'
 import type { VsmCastBoxes } from '../invalidation/castBoxes.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
@@ -63,6 +64,8 @@ import { createVsmEngineStats, resetVsmEngineStats, type VsmEngineStats } from '
 
 /** What the engine keeps of the virtual shadow maps between frames. */
 export interface EngineVsm {
+  /** The device it was made on, where it is given back (`destroyEngineVsm`). */
+  readonly device: GPUDevice
   res: VsmResources
   /** The clipmap maps the tables' receiver cover holds (`engineVsmOptions`): more grow them. */
   sunMaps: number
@@ -194,6 +197,7 @@ export function createEngineVsm(
     const overflow = new VsmOverflowLog()
     const settles = createVsmViewSettles(viewOf)
     return {
+      device,
       res,
       sunMaps: sunMapsOf(options),
       state,
@@ -230,7 +234,20 @@ export function createEngineVsm(
   })
 }
 
+/**
+ * Gives back everything the set holds — its maps and tables, its passes' state, its mask, its mask
+ * denoise, its ids and readbacks —, retired whole on its device (`retire`): the frame under way, or
+ * one that holds its submit for its slot (`OwedImage.part`), may still name any of them; they are
+ * destroyed together once no encoder open at the release is left. A session's close, a set made
+ * again larger (`regrowEngineVsm`) or refused by the device's late verdict (`madeSet`), and a
+ * quality that lets the set go (`shadowDynamicDeallocationMode`) give it back so.
+ */
 export function destroyEngineVsm(vsm: EngineVsm) {
+  retire(vsm.device, { destroy: () => destroySet(vsm) })
+}
+
+/** What `vsm` holds, destroyed: run by its retirement (`destroyEngineVsm`) alone. */
+function destroySet(vsm: EngineVsm) {
   vsm.marking.destroy()
   vsm.feedback.destroy()
   releaseVsmRender(vsm.res)
