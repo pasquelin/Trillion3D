@@ -1,4 +1,7 @@
 {
+  "packages/sdk-browser/src/api/pageAudioCode.ts:closed": "What the audio module's code lets go with the page's one AudioContext, set once by that code as it loads (its reverb tails' clearing): a function of the page that names no session.",
+  "packages/sdk-browser/src/api/pageAudioCode.ts:made": "The page's one AudioContext, made by its first sound or file decoded and shared by every world and `loader.sound`: it names no session, each world's sound being its own (`WorldAudio`); closed and let go when the last world's sound held is let go by its audio module's stop.",
+  "packages/sdk-browser/src/api/pageAudioCode.ts:stopWaking": "The remover of the gesture listeners that wake the page's one AudioContext, held while they listen: it names that context alone, no session, and is let go once the context runs or is closed.",
   "packages/sdk-browser/src/blend/cloudVertexText.ts:texts": "One WGSL text record per pair of reads (four keys at most), made from module constants.",
   "packages/sdk-browser/src/blend/drawColour.ts:modulationMarked": "Holds only the module's own attachments (`modulationColour`, `reducedFeedback`, the feedback attachment of `frame/prepare/attachments.ts`), frame records whose views a session's close lets go.",
   "packages/sdk-browser/src/blend/drawColour.ts:openTargets": "Holds only the module's own attachments (`translucencyColour`, `modulationColour`), frame records whose views a session's close lets go.",
@@ -123,8 +126,6 @@
   "packages/sdk-browser/src/materials/table/graphRecord.ts:scratch": "A Uint32Array a graph's record words are written into before they are compared and copied: numbers only, naming nothing of a session.",
   "packages/sdk-browser/src/materials/texture/blockDecodeMore.ts:PARSED": "Each BC6H mode's fields parsed once, keyed by the module's own mode constants: numbers only, bounded by the modes.",
   "packages/sdk-browser/src/materials/texture/rawTexels.ts:band": "One ArrayBuffer band raw texels go up through, of at least BAND_BYTES: bytes only, naming nothing of a session.",
-  "packages/sdk-browser/src/modules/audio/audioCode.ts:made": "The page's one AudioContext, made by its first sound and shared by every world: it names no session, each world's sound being its own (`WorldAudio`); closed and let go when the last world's sound held is let go by its audio module's stop.",
-  "packages/sdk-browser/src/modules/audio/audioCode.ts:stopWaking": "The remover of the gesture listeners that wake the page's one AudioContext, held while they listen: it names that context alone, no session, and is let go once the context runs or is closed.",
   "packages/sdk-browser/src/modules/audio/reverbTail.ts:tails": "Reverb tails keyed by sample rate and settings, at most `KEPT` (8), the one asked longest ago let go first: sample buffers that name no world.",
   "packages/sdk-browser/src/modules/benchmark/benchmarkSource.ts:measuring": "A benchmark run under way per adapter, taken out as it settles (`finally`).",
   "packages/sdk-browser/src/modules/effects/motionBlur/filterWgsl.ts:filterInputs": "One WGSL declaration of each flat form, made once (`once`): text, no session object.",

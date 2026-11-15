@@ -113,7 +113,9 @@ audio volumes, listener's fields and classes' mixes are held as written; a sound
 holds its start (`playing` reads true, `time` its offset, a seek moves it) and
 `world.listener.time` reads 0; no family is fetched, no context made, no frame hooked. No call is
 refused: none needs the audio's code or a world's running sound — `loader.sound` decodes for the
-page whatever its worlds say, and `world.listener.trace` asks the physics or what is drawn. The
+page whatever its worlds say, through the page's audio (`api/pageAudioCode.ts`, the `pageAudio`
+family, no module's: the page's one context and the decoding on it, which the audio's code reads
+too), and `world.listener.trace` asks the physics or what is drawn. The
 stop keeps each voice playing declared as its sound's start where it stands, at its fader's level
 (`WorldAudio.keepStarts`: one its buffer ran out of, or a fade out stops, is let end), then stops
 every voice and disposes the world's sound — its mix, rooms, frame and clock hooks —
@@ -213,8 +215,8 @@ word switches it off: a site that says nothing of it keeps its files).
 name them. The physics: the `physics` family, `physicsWorker.js`, `joltPhysics.wasm` and
 `joltPhysicsThreads.wasm`; the stats: the `statsPanel` family; the sky: `cloudPattern.bin` and
 `cloudNoise.bin`; the terrain: the `terrain` and `terrainGrass` families; the particles: the
-`particles` family; the audio: the `audio` family, which the page's own `loader.sound`, which
-names no world, fetches too; the animation: the `animationGraph` and `cinematics` families, which
+`particles` family; the audio: the `audio` family, its alone — `loader.sound` decodes through
+the page's audio, a family no module declares; the animation: the `animationGraph` and `cinematics` families, which
 the page's own `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine`, naming
 no world, fetch too — a host leaves them out only where the module is off in every world and the
 page calls none of those four; the rich update the ragdolls' family composes too stays in a chunk
