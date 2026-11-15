@@ -23,6 +23,7 @@ const HELD = {
   reach: 1,
   streak: 0,
   levels: 2,
+  tolerance: { residue: 2, dither: 0, bits: [6, 6, 5], block: { levels: 2, side: 13 } },
   startHeld: true,
   holds: true,
   heldAfter: 12,
@@ -30,8 +31,20 @@ const HELD = {
   after: null,
   apart: null,
 } as const
+/** No block read past its levels, of those read. */
+const BLOCKS = { read: 60, over: 0, most: 0.4 }
 /** An instant at which no pixel left stood over, its edges a pixel wide. */
-const NONE_OVER = { reach: 1, left: 100, skipped: 20, differ: 0, most: 0, over: 0, ages: null }
+const NONE_OVER = {
+  reach: 1,
+  left: 100,
+  skipped: 20,
+  differ: 0,
+  most: 0,
+  over: 0,
+  overBy: 0,
+  blocks: BLOCKS,
+  ages: null,
+}
 
 const twin = (more: Partial<Extract<Played, { law: 'twin' }>> = {}): Played => ({
   law: 'twin',
@@ -41,6 +54,9 @@ const twin = (more: Partial<Extract<Played, { law: 'twin' }>> = {}): Played => (
   ...more,
 })
 
+/** The room it never covered, none of it apart. */
+const ROOM_HELD = { read: 3000, over: 0, blocks: BLOCKS, box: null }
+
 const presence = (more: Partial<Extract<Played, { law: 'presence' }>> = {}): Played => ({
   law: 'presence',
   ...HELD,
@@ -48,7 +64,7 @@ const presence = (more: Partial<Extract<Played, { law: 'presence' }>> = {}): Pla
   restSmooth: 5000,
   unheld: [],
   wakeRead: 40,
-  moving: [{ at: '0.417 s', ...NONE_OVER, smooth: 5000, room: { read: 3000, over: 0, box: null } }],
+  moving: [{ at: '0.417 s', ...NONE_OVER, smooth: 5000, room: ROOM_HELD }],
   ...more,
 })
 
@@ -66,7 +82,7 @@ test('a reading that holds says nothing', () => {
 // Mutant: the worst instant taken as the one with fewer pixels over (`over(b) < over(a)`), red on
 // the line.
 test('a failing case is one line: its worst instants, the images after the stop folded', () => {
-  const room = { read: 3000, over: 0, box: null }
+  const room = ROOM_HELD
   const failing = presence({
     heldAfter: 5,
     unheld: ['at 0.417 s'],
@@ -79,6 +95,8 @@ test('a failing case is one line: its worst instants, the images after the stop 
         differ: 3,
         most: 9,
         over: 3,
+        overBy: 9,
+        blocks: BLOCKS,
         ages: [4, 9],
         smooth: 5000,
         room,
@@ -91,12 +109,20 @@ test('a failing case is one line: its worst instants, the images after the stop 
         differ: 7,
         most: 9,
         over: 7,
+        overBy: 9,
+        blocks: BLOCKS,
         ages: [2, 30],
         smooth: 5000,
-        room: { read: 2800, over: 12, box: [3, 4, 50, 60] },
+        room: { read: 2800, over: 12, blocks: BLOCKS, box: [3, 4, 50, 60] },
       },
     ],
-    after: { images: 4, first: 1, last: 9, ages: [1, 9], worst: { image: 2, left: 90, over: 11 } },
+    after: {
+      images: 4,
+      first: 1,
+      last: 9,
+      ages: [1, 9],
+      worst: { image: 2, left: 90, over: 11, blocks: 0 },
+    },
   })
   const always = 'past 2 levels from a world that always stood there'
   assert.deepEqual(failuresOf(reading(failing), []), [
@@ -167,7 +193,7 @@ test('a case that read none of what the mover left fails by name, with the count
   assert.deepEqual(failuresOf(reading(blindTwin), []), [
     'object slow at 12/s: at 0.667 s, none of the 345 pixels it left read, every one on its edges',
   ])
-  const room = { read: 3000, over: 0, box: null }
+  const room = ROOM_HELD
   const rough = 'where the world that always stood there is not smooth'
   const blind = presence({ wakeRead: 0, moving: [{ ...unread, smooth: 0, room }] })
   assert.deepEqual(failuresOf(reading(blind), []), [
@@ -181,7 +207,7 @@ test('a case that read none of what the mover left fails by name, with the count
 // Mutant: the tail's largest difference said as its count (`by ${left.most} levels` made
 // `by ${left.differ} levels`), red on the line.
 test('a twin case past two histories’ residue says the levels, and beside them its tail', () => {
-  const over = { reach: 1, left: 400, skipped: 0, differ: 120, most: 9, over: 12 }
+  const over = { ...NONE_OVER, left: 400, skipped: 0, differ: 120, most: 9, over: 12, overBy: 9 }
   const tail = { ...NONE_OVER, differ: 266, most: 2 }
   const failing = twin({
     moving: [

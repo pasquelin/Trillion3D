@@ -222,12 +222,18 @@ Which law reads a chart follows what its pass does with the mover, not what carr
   where they part, and says that alone where they part before the motion. What differs between the
   two is what the past holds of the mark. A pixel the mover left (`wake.ts`, known from the motion)
   is the twin's, past the images its pass takes to follow a mover (`follows`: none till the engine
-  states a count — a lag is the trail) and, in motion, the motion blur's streak, to two histories'
-  residue under one display step each (`residueLevels`): under a step is the engine's own
-  definition of forgotten, in both worlds; to the bit for a pass that keeps no history. In motion,
-  after the stop, and from the pass's forgetting images on for every pixel by region, the same
-  tolerance; the reading says beside it how many pixels left differ at all and by how many levels
-  at most, the tail under it.
+  states a count — a lag is the trail) and, in motion, the motion blur's streak, to its tolerance
+  (`tolerance.ts`). A trail is what a pixel shares with its neighbours; what it holds alone is its
+  own: so each pixel, each channel, to two histories' residue under one display step each
+  (`residueLevels`: under a step is the engine's own definition of forgotten, in both worlds; to the
+  bit for a pass that keeps no history) and one step of the store the image's history rounds it
+  into at its level, by its own draw (`storeSteps`, the engine's mantissa bits, `mantissaBitsOf`;
+  none where the smoothing is off); and the signed mean of each channel over the block round each
+  pixel read to the residue, on a side that holds the mean of what is own to the pixels to a
+  quarter of it, a block read where half its pixels are (`blocks.ts`). In motion, after the stop,
+  and from the pass's forgetting images on for every pixel by region, the same tolerance; the
+  reading says beside it how many pixels left differ at all and by how many levels at most, the
+  tail under it.
 - **The presence law**, a pass that carries the mover past its boxes — the screen probes' bounce
   (the indirect light's chart), every pass at once (the car's, `lawOf('every')`) —
   (`presencePlay.ts`). A twin would carry none of what the mover lights or hides in the room, and
@@ -238,10 +244,12 @@ Which law reads a chart follows what its pass does with the mover, not what carr
   world opens and let go once read; at the rest, for the plan's first cadence, the image of the
   soundness pair's world whose mark shows, and a fresh world for another cadence. It reads only
   where the reference is smooth round a pixel — no channel spreading past `SMOOTH_LEVELS` (6) over
-  its 3 × 3 neighbourhood (`smoothOf`) —, off the mover's edges, to two histories' residue, the
-  reference's and the moved world's (2 levels): in motion, the pixels the mover left by age and the
-  room it never covered — smoke, or light lagging far from the mover —; after the stop, the pixels
-  left, and from the forgetting images on every pixel by region, against the rest's.
+  its 3 × 3 neighbourhood (`smoothOf`) —, off the mover's edges, to the same tolerance, the
+  reference's history and the moved world's, and each pixel the display's dither besides
+  (`DITHER_LEVELS`), which a reference draws at an image of its own: in motion, the pixels the
+  mover left by age and the room it never covered — smoke, or light lagging far from the mover —;
+  after the stop, the pixels left, and from the forgetting images on every pixel by region, against
+  the rest's.
 
 Every bound is the engine's, read where it is defined (`ghostPasses.ts`): the forgetting images, the
 images to follow a mover, the motion blur's streak, and the reach past the mover's edge

@@ -12,7 +12,8 @@ import type { World } from '../../../packages/sdk-browser/src/session/world/worl
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import type { apartByRegion, leftOver } from './ghostReading.ts'
 import { coverAges, coverOf, framesOf, imageAt, shareAt, type Screen } from './wake.ts'
-import { edgeReach, streakImages, type PassLaw } from './ghostPasses.ts'
+import { edgeReach, storeBits, streakImages, type PassLaw } from './ghostPasses.ts'
+import { DITHER_LEVELS, residueLevels, toleranceOf } from './tolerance.ts'
 import { playSheet, type Sheets } from './ghostSheet.ts'
 import type { Size } from './ghostWorld.ts'
 
@@ -58,7 +59,8 @@ export type Worst = {
  *  read against past what their age allows, the span of their ages. */
 export type Left = { at: string; reach: number } & ReturnType<typeof leftOver>
 
-/** The image after the stop the most pixels stood apart on, and their counts by region. */
+/** The image after the stop the most pixels and blocks stood apart on, and their counts by
+ *  region. */
 export type Apart = { image: number } & ReturnType<typeof apartByRegion>
 
 /** The sum of a record's counts. */
@@ -68,18 +70,18 @@ export const count = (counts: Readonly<Record<string | number, number>>) =>
 /** A play's name in a reading's words. */
 export const playName = ({ name, speed, cadence }: PlayAsk) => `${name} ${speed} ${cadence}/s`
 
-/** What a pixel the mover left `age` images before may differ by: anything within `images` — the
- *  images its pass takes to follow a mover, in motion the motion blur's streak —, `beyond` levels
- *  past them. */
-export const allowedIn = (images: number, beyond: number) => (age: number) =>
-  age <= images ? Infinity : beyond
+/** How many pixels and blocks `found` stands apart on. */
+export const apartCount = ({ counts, blocks }: ReturnType<typeof apartByRegion>) =>
+  count(counts) + count(blocks.over)
 
-/** `apart`, or the image `image` after the stop where `found` stands apart on more pixels. */
+/** `apart`, or the image `image` after the stop where `found` stands apart on more pixels and
+ *  blocks. */
 export const mostApart = (
   apart: Apart | null,
   image: number,
   found: ReturnType<typeof apartByRegion>,
-): Apart | null => (count(found.counts) > count(apart?.counts ?? {}) ? { image, ...found } : apart)
+): Apart | null =>
+  apartCount(found) > (apart ? apartCount(apart) : 0) ? { image, ...found } : apart
 
 /** A world a play draws, as `openChart` opens it. */
 type Drawn = { world: World; dressed: Pick<GhostDressed, 'place'> }
@@ -117,18 +119,24 @@ export function stepScale(
  *  of the size that image was drawn at, `rt.gpu.targetSize`), read right after each image is drawn:
  *  an image drawn at a stepped scale reaches further than one at the whole — on a page's canvas, 5
  *  display pixels where the whole scale's reach is 4 —, so a reach read once at the whole scale
- *  read the ring between at no level, where the bound is the edge. */
+ *  read the ring between at no level, where the bound is the edge. And the tolerance a pixel and a
+ *  block are read to (`toleranceOf`): the residue of the pass's histories, the display's dither
+ *  where the law reads worlds that drew it at other images — the presence law's references, its
+ *  pass spreading —, the store the image's history rounds it into. */
 export function boundsOf(
   { law, cadence }: Pick<PlayAsk, 'law' | 'cadence'>,
   rt: WebgpuPagesRuntime,
   world: World,
 ) {
+  const forget = law.forgets(rt, world)
+  const dither = law.spreads ? DITHER_LEVELS : 0
   return {
-    forget: law.forgets(rt, world),
+    forget,
     follows: law.follows(rt, world),
     reach: () => edgeReach(rt, world),
     streak: streakImages(world, cadence),
     scale: world.renderScale,
+    tolerance: toleranceOf(residueLevels(forget), dither, storeBits(forget, rt, world)),
   }
 }
 export type Bounds = ReturnType<typeof boundsOf>
