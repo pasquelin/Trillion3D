@@ -2,13 +2,7 @@
 // a moving camera never settles it — so that two worlds of one scene, whose inputs came at other instants, end on the same history.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  DISPLAY_STEPS,
-  followHistory,
-  imagesToForget,
-  keptShare,
-  probeInputsReady,
-} from './historyReady.ts'
+import { DISPLAY_STEPS, followHistory, imagesToForget, probeInputsReady } from './historyReady.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 const world = (over: { pending?: number; begun?: boolean; converging?: boolean } = {}) =>
@@ -66,15 +60,11 @@ test('the history begins at the image its inputs are ready, and is not dropped a
 })
 
 test('a history forgets a change to under a display step after the images this counts', () => {
+  // An exponential average of `most + 1` frames keeps `most / (most + 1)` of what it held at each image.
+  const kept = (most: number, images: number) => (most / (most + 1)) ** images
   for (const most of [1, 4, 10, 30]) {
     const n = imagesToForget(most)
-    assert.ok(keptShare(most, n) <= 1 / DISPLAY_STEPS, `${most}: ${n} images`)
-    assert.ok(keptShare(most, n - 1) > 1 / DISPLAY_STEPS, `${most}: ${n - 1} images are too few`)
+    assert.ok(kept(most, n) <= 1 / DISPLAY_STEPS, `${most}: ${n} images`)
+    assert.ok(kept(most, n - 1) > 1 / DISPLAY_STEPS, `${most}: ${n - 1} images are too few`)
   }
-})
-
-test('a history keeps most / (most + 1) of what it held at each image', () => {
-  assert.equal(keptShare(4, 0), 1)
-  assert.equal(keptShare(4, 1), 0.8)
-  assert.equal(keptShare(4, 2), 0.8 ** 2)
 })

@@ -1,20 +1,22 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { ndcToPixel } from '../../../../../math/src/wgsl/projection.ts'
 import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from './commonWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
+import { SP_HISTORY_TILE } from './historyTileWgsl.ts'
+import { spMovedAdd } from './movedLightWgsl.ts'
 import { spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
   PROBE_PIXEL_BINDINGS,
   bindingTable,
 } from './screenProbeLayout.ts'
-import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
+import { spVectors } from './vectorsWgsl.ts'
 
 /** The temporal filter of the probes' bindings: the probes' records and pixels, the last image's records and radiance history, this image's composited
- *  radiance, the filtered radiance written, the surfaces' vectors, the radiance history written and the probes' share of moving rays. */
+ *  radiance, the filtered radiance written, the surfaces' vectors, the radiance history written, the probes' share of moving rays and their records
+ *  of the light that moved (`movedLightWgsl.ts`), which it adds the change of its moving texels to. */
 export const PROBE_FILTER_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   historyInfo: [5, 'float'],
@@ -24,6 +26,7 @@ export const PROBE_FILTER_BINDINGS = bindingTable({
   vectors: [9, 'uint'],
   historyOut: [10, { store: F.gather }],
   moving: [11, 'buffer-read'],
+  moved: [12, 'buffer'],
 })
 
 const B = PROBE_FILTER_BINDINGS.at
@@ -56,10 +59,15 @@ const PLANE_MIN_WEIGHT = 0.1
  * images, each weighing as much: the light of what moves is seven images old at most, and gone at once where it leaves a direction. The
  * history keeps the code of the nearest hit beside the images (`spMovingWord`). A texel no ray fell in, a probe no ray of which meets
  * a mover and a texel without a history are written as the composite left them, bit for bit.
+ *
+ * THE TEXELS WHOSE HIT MOVES: the composite writes the code of a texel some ray of which met what moves negative (`gatherWgsl.ts`); the
+ * filter writes the code whole for the spatial filter, and the history's word negative for the image after, which reads it whole
+ * (`abs`) and its sign as the hit that moved at the last image (`movedLightWgsl.ts`). Where the probe's record of the light that moved
+ * asks it (`spMovedAdd`), the change of what a texel whose hit moves now or moved at the last image shows is added to it.
  */
 const SP_PROBE_FILTER = wgslBlock(
   'SP_PROBE_FILTER',
-  [ndcToPixel, SP_QUANTIZE, SP_TARGET_DITHER, STILL_PAST_WGSL, ACCUMULATION_WGSL],
+  [SP_QUANTIZE, SP_TARGET_DITHER, SP_HISTORY_TILE, ACCUMULATION_WGSL, spMovedAdd(B.moved)],
   `const SP_FILTER_PLANE_SCALE:f32=${PLANE_SCALE};
 const SP_FILTER_MIN_WEIGHT:f32=${PLANE_MIN_WEIGHT};
 @group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
@@ -71,20 +79,6 @@ const SP_FILTER_MIN_WEIGHT:f32=${PLANE_MIN_WEIGHT};
 @group(0) @binding(${B.moving}) var<storage,read> probeMoving:array<f32>;
 /** The last image's radiance history of the probes round a point: their mean, how many stood there and the fewest images their history holds. */
 struct SpProbeHistory{radiance:vec3f,found:f32,held:f32,}
-/** Where the point of \`probe\`, standing on pixel \`pixel\`, stood in the last image, in the tiles of that image's jitter (\`xy\`: the four
- *  uniform probes round it are the one at its floor and the three after it), \`z\` one; none where it stood off that image. */
-fn spHistoryTile(probe:SpProbe,pixel:vec2u)->vec3f{
- let clip=reflectionView.radianceViewProj*vec4f(probe.P,1.0);
- let size=reflectionView.radiance.xy;
- if(clip.w<=0.0){return vec3f(0.0);}
- let px=ndcToPixel(spMotionOf(vec2i(pixel),probe.P,stillPast(clip)).ndc,size);
- if(any(px<vec2f(0.0))||any(px>size)){return vec3f(0.0);}
- return vec3f((px-vec2f(0.5)-vec2f(spTileJitter(sp.mode.y)))/f32(sp.size.z),1.0);
-}
-/** The last image's uniform probe \`i\` of the four round \`at\` (\`spHistoryTile\`), held in its grid. */
-fn spHistoryNeighbour(at:vec2f,i:u32)->vec2u{
- return vec2u(clamp(at+vec2f(f32(i&1u),f32(i>>1u)),vec2f(0.0),vec2f(sp.grid.xy-vec2u(1u))));
-}
 /** Whether the last image's probe \`neighbour\` stood on a lit surface on the plane of \`probe\` (\`exp2(-10000 · (distance / depth)²)\` over a tenth). */
 fn spHistoryOnPlane(probe:SpProbe,neighbour:vec2u)->bool{
  let kept=textureLoad(historyInfo,vec2i(neighbour),0);
@@ -105,7 +99,7 @@ fn spHistoryRadiance(probe:SpProbe,pixel:vec2u,t:vec2u)->SpProbeHistory{
   if(spHistoryOnPlane(probe,neighbour)){
    let texel=textureLoad(historyRadiance,vec2i(neighbour*SP_GATHER+t),0);
    radiance+=texel.rgb;
-   held=min(held,texel.w);
+   held=min(held,abs(texel.w));
    total+=1.0;
   }
  }
@@ -140,7 +134,7 @@ fn spMovingHistory(probe:SpProbe,pixel:vec2u,t:vec2u,code:f32)->SpProbeHistory{
   let neighbour=spHistoryNeighbour(tile.xy,i);
   if(!spHistoryOnPlane(probe,neighbour)){continue;}
   let texel=textureLoad(historyRadiance,vec2i(neighbour*SP_GATHER+t),0);
-  let word=u32(max(texel.w,0.0));
+  let word=u32(abs(texel.w));
   let images=f32(word&7u);
   if(images>0.0&&spHitsAgree(f32(word>>3u),code)){
    radiance+=texel.rgb;
@@ -157,9 +151,12 @@ fn probeFilter(@builtin(global_invocation_id) id:vec3u){
  if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return;}
  let t=id.xy%SP_GATHER;
  let fresh=textureLoad(composite,vec2i(id.xy),0);
+ // The code of the texel's nearest hit, and whether a ray of it met what moves (the composite's sign).
+ let code=abs(fresh.w);
+ let moves=fresh.w<0.0;
  let probe=spProbeOrDead(atlas);
  let index=spIndexOf(atlas);
- var out=fresh;
+ var out=vec4f(fresh.rgb,code);
  // A history of this image alone, where the probe keeps none.
  var images=1.0;
  let filtering=spFlag(SP_FLAG_PROBE_TEMPORAL);
@@ -169,17 +166,21 @@ fn probeFilter(@builtin(global_invocation_id) id:vec3u){
   let mixed=mix(kept.radiance,fresh.rgb,accumulationShare(kept.held,1.0,sp.screen.y));
   images=accumulationCount(kept.held,1.0,sp.screen.y);
   let dither=spTargetDither(id.xy,10);
-  out=vec4f(spQuantize(mixed,dither),fresh.w);
- }else if(probe.depth>0.0&&spFlag(SP_FLAG_MOVING_HISTORY)&&probeMoving[index]>0.0&&fresh.w>0.0){
+  out=vec4f(spQuantize(mixed,dither),code);
+ }else if(probe.depth>0.0&&spFlag(SP_FLAG_MOVING_HISTORY)&&probeMoving[index]>0.0&&code>0.0){
   let own=probePixels[index];
-  let kept=spMovingHistory(probe,vec2u(own&0xffffu,own>>16u),t,fresh.w);
+  let kept=spMovingHistory(probe,vec2u(own&0xffffu,own>>16u),t,code);
   if(kept.found>0.0){
    images=min(kept.held+1.0,SP_MOVING_IMAGES);
-   out=vec4f(spQuantize(mix(kept.radiance,fresh.rgb,1.0/images),spTargetDither(id.xy,10)),fresh.w);
+   out=vec4f(spQuantize(mix(kept.radiance,fresh.rgb,1.0/images),spTargetDither(id.xy,10)),code);
   }
  }
  textureStore(filtered,vec2i(id.xy),out);
- textureStore(historyOut,vec2i(id.xy),vec4f(out.rgb,select(spMovingWord(fresh.w,images),images,filtering)));
+ textureStore(historyOut,vec2i(id.xy),vec4f(out.rgb,select(1.0,-1.0,moves)*select(spMovingWord(code,images),images,filtering)));
+ if(probe.depth>0.0&&spFlag(SP_FLAG_MOVING_HISTORY)){
+  let own=probePixels[index];
+  spMovedAdd(index,probe,vec2u(own&0xffffu,own>>16u),t,out.rgb,moves);
+ }
 }`,
 )
 
@@ -187,7 +188,7 @@ fn probeFilter(@builtin(global_invocation_id) id:vec3u){
 export const probeFilterShader = (gather: number, samples: readonly [number, number]) =>
   wgslProgram(
     `${spParams(B.params)}
-${wgslConsts({ SP_GATHER: gather })}`,
+${wgslConsts({ SP_GATHER: gather, SP_TEXELS: gather * gather })}`,
     [
       spCommon(samples),
       spProbes(B.info, B.normal, B.counts),
