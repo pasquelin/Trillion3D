@@ -1,6 +1,6 @@
-import { PHYSICS_MODULE } from './physics/descriptor.ts'
+import { PHYSICS_MODULE } from './physics/engine.ts'
 import { SKY_MODULE } from './sky/descriptor.ts'
-import { STATS_MODULE } from './stats/index.ts'
+import { STATS_MODULE } from './stats/engine.ts'
 
 /**
  * Every module of the engine, by its descriptor, in the order a world's manager registers them —

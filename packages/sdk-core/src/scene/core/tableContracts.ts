@@ -13,7 +13,7 @@ import type { TableDocument } from './tableDocuments.ts'
 import type { TableMaterial, TableTexture } from './tableSurfaces.ts'
 import type { TableAnimation, TableSkin } from './tableMotion.ts'
 import type { TableDrawDistance, TableRootParent } from './tableCell.ts'
-import type { RagdollAsset } from '../../physics/ragdoll/ragdollAsset.ts'
+import type { RagdollAsset } from '../../physics/ragdoll/engine.ts'
 import { readTableRagdoll } from './tableRagdoll.ts'
 import {
   assertTablePartition,

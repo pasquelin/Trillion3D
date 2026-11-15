@@ -4,7 +4,7 @@ import type { Pawn, PawnTarget } from '../../../camera/pawn/pawn.ts'
 import {
   channelIndex,
   type CollisionChannel,
-} from '../../../../../sdk-core/src/physics/collisionChannels.ts'
+} from '../../../../../sdk-core/src/physics/body/engine.ts'
 import type { SpringArmSettings } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import { SPRING_ARM_RULES } from '../../../../../sdk-core/src/collision/springArmDefaults.ts'
 import {

@@ -5,7 +5,7 @@
  */
 import type { TableDocument } from '../../../../../sdk-core/src/scene/core/tableDocuments.ts'
 import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
-import { drawnTwoSided } from '../../../../../sdk-core/src/physics/soft/soft.ts'
+import { drawnTwoSided } from '../../../../../sdk-core/src/physics/soft/engine.ts'
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { Group, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'

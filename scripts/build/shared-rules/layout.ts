@@ -1,23 +1,25 @@
 // The physics word layouts printed (`../generate-shared-rules.ts`): the opcodes, the error codes
 // and the word counts of the command, pose and event buffers, into the physics module's C++ header.
-import * as layout from '../../../packages/sdk-core/src/physics/layout.ts'
 import { NO_INDEX } from '../../../packages/math/src/constants.ts'
-import { GRAVITY_PRESETS, SHAPE_DENSITY } from '../../../packages/sdk-core/src/physics/options.ts'
 import {
-  SOFT_STATE_WORDS,
-  SOFT_VERTEX_WORDS,
-  SOFT_WORDS,
-} from '../../../packages/sdk-core/src/physics/soft/softLayout.ts'
-import * as vehicle from '../../../packages/sdk-core/src/physics/vehicle/vehicleLayout.ts'
-import * as ragdoll from '../../../packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { SOFT_MAX_SWELL, SOFT_SUBSTEPS } from '../../../packages/sdk-core/src/physics/soft/soft.ts'
-import {
+  GRAVITY_PRESETS,
   RAGDOLL_REFERENCE_BODY,
   RAGDOLL_TUNING_NAMES,
   tuningScale,
   tuningSpec,
-} from '../../../packages/sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-import { PHYSICS_LAYOUT_DIGEST } from '../../../packages/sdk-core/src/physics/layoutDigest.ts'
+} from '../../../packages/sdk-core/src/physics/index.ts'
+import {
+  PHYSICS_LAYOUT_DIGEST,
+  physicsLayout as layout,
+  ragdollLayout as ragdoll,
+  SHAPE_DENSITY,
+  SOFT_MAX_SWELL,
+  SOFT_STATE_WORDS,
+  SOFT_SUBSTEPS,
+  SOFT_VERTEX_WORDS,
+  SOFT_WORDS,
+  vehicleLayout as vehicle,
+} from '../../../packages/sdk-core/src/physics/generators.ts'
 import { upper } from './printer.ts'
 import { float, header } from './statements.ts'
 

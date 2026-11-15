@@ -33,6 +33,8 @@ export {
   resolveCollision,
   RESPONSE,
   type CollisionChannel,
+  type CollisionEnabled,
+  type CollisionOptions,
   type CollisionProfileName,
   type CollisionResponse,
   type ResolvedCollision,

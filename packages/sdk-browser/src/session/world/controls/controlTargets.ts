@@ -1,4 +1,4 @@
-import type { VehicleDriver } from '../../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import type { VehicleDriver } from '../../../../../sdk-core/src/physics/vehicle/engine.ts'
 import type {
   ArmProbe,
   CharacterBodyFactory,

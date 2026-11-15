@@ -3,7 +3,7 @@
 // yet. Served under `/runner/` and imported by URL; only types come from the packages.
 import type * as SdkBrowser from '../../witnesses/measurement.ts'
 import type { FluidsPayload, FluidsScene } from './fluids.ts'
-import type { PhysicsPart } from '../../../packages/sdk-core/src/physics/options.ts'
+import type { PhysicsPart } from '../../../packages/sdk-core/src/physics/index.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { posterCapture } from '../harness/measurePage.ts'
 import { animationFrame } from '../../../tests/kit/device/frame.ts'

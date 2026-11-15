@@ -1,13 +1,13 @@
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Material } from '../../../sdk-core/src/world/material/material.ts'
-import { CAST_WORDS, HIT_AT, HIT_WORDS } from '../../../sdk-core/src/physics/layout.ts'
+import { CAST_WORDS, HIT_AT, HIT_WORDS } from '../../../sdk-core/src/physics/engine.ts'
 import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
-import { hitFloat, writeCast, writeCastChannel } from '../physics/raycast.ts'
-import type { PhysicsSession } from '../physics/session/session.ts'
+import { hitFloat, writeCast, writeCastChannel } from '../physics/engine.ts'
+import type { PhysicsSession } from '../physics/session/engine.ts'
 import type { Engine } from '../session/engine/types.ts'
 
 /** What blocks a line: the node met first, and its metres from the line's start. */

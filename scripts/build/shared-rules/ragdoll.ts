@@ -4,7 +4,7 @@
 // ranges, and the roles a part plays, by the name the contract gives them, in the runtime's order
 // (`packages/sdk-core/src/physics/ragdoll/ragdollSpec.ts`).
 import * as ragdoll from '../../../packages/sdk-core/src/contracts/ragdollAbi.ts'
-import { RAGDOLL_ROLES } from '../../../packages/sdk-core/src/physics/ragdoll/ragdollSpec.ts'
+import { RAGDOLL_ROLES } from '../../../packages/sdk-core/src/physics/index.ts'
 import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import { float, header, rustStrings } from './statements.ts'
 

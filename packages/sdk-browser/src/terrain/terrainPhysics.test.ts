@@ -7,14 +7,15 @@ import { test } from 'node:test'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
 import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
-import { jointRig, type Rig } from '../physics/joints/joints.fixture.ts'
-import { createSessionHost } from '../physics/session/sessionHost.ts'
-import { standCharacter, startModule } from '../physics/module.fixture.ts'
-import { body } from '../physics/records.fixture.ts'
-import { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
-import { HEIGHT_FIELD_HOLE } from '../../../sdk-core/src/physics/layout.ts'
-import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
-import { resolveShape } from '../../../sdk-core/src/physics/shape.ts'
+import { jointRig, type Rig } from '../physics/joints/kit.fixture.ts'
+import { createSessionHost } from '../physics/session/kit.fixture.ts'
+import { standCharacter, startModule, body } from '../physics/kit.fixture.ts'
+import {
+  CommandWriter,
+  PHYSICS_STEP,
+  resolveShape,
+} from '../../../sdk-core/src/physics/kit.fixture.ts'
+import { HEIGHT_FIELD_HOLE } from '../../../sdk-core/src/physics/engine.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { stateOf, type Terrain } from './terrain.ts'

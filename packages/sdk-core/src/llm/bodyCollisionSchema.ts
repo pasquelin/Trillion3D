@@ -12,8 +12,8 @@ import {
   defaultProfile,
   MOTION_PROFILES,
   RESPONSE,
-} from '../physics/collisionChannels.ts'
-import type { PhysicsShape } from '../physics/options.ts'
+  type PhysicsShape,
+} from '../physics/llm.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
 /** What each kind of collision shape is: every kind `PhysicsShape` declares, none other. */

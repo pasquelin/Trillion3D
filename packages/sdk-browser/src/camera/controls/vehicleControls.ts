@@ -4,7 +4,7 @@ import { controlPose } from './pose.ts'
 import type {
   VehicleDriver,
   VehicleInput,
-} from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+} from '../../../../sdk-core/src/physics/vehicle/engine.ts'
 import type { CameraControlBase, ControlCamera } from './types.ts'
 
 /**

@@ -4,7 +4,7 @@ import type { SubsurfaceProfileInput } from '../../lighting/subsurfaceProfile/pr
 import type { ToonProfileInput } from '../../lighting/toonProfile/profile.ts'
 import type { MaterialGraph } from './graph/api.ts'
 import type { GraphData } from './graph/graph.ts'
-import type { PhysicsMaterialPreset } from '../../physics/options.ts'
+import type { PhysicsMaterialPreset } from '../../physics/body/engine.ts'
 import type { ColorInput } from '../math/color.ts'
 import type { XYLike } from '../math/likes.ts'
 import type { Blending, Side, TranslucencyLighting, TranslucencyPass } from '../constants/index.ts'

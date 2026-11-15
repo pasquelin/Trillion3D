@@ -53,11 +53,7 @@ export type {
 export type * from '../../sdk-core/src/fluids/particleModules.ts'
 export type { ParticleBlend } from '../../sdk-core/src/fluids/particles.ts'
 export type { ParticlePoolSpec, ParticleSpace } from '../../sdk-core/src/fluids/poolShape.ts'
-export type { WorldPhysics } from './physics/worldPhysics.ts'
 export type { ReferenceMode, ReferenceOptions } from './frame/reference/referenceMode.ts'
-export type { OverlapHit, OverlapOptions, OverlapResult } from './physics/overlap.ts'
-export type { OverlapShape } from './physics/raycast.ts'
-export type { WorldPhysicsOptions, GravityInput } from './physics/worldPhysicsOptions.ts'
 export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
 export type { WaveSpec, Waves } from '../../sdk-core/src/fluids/waves.ts'
 export type { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
@@ -67,8 +63,7 @@ export type {
   WaterExclusionVolume,
 } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
 export * from '../../sdk-core/src/world/object/placedObjects.ts'
-export type { PhysicsStats } from './physics/protocol.ts'
-export type * from './physics/ragdoll/ragdollTypes.ts'
+export type * from './physics/index.ts'
 // The page's `ragdoll`: an asset's check, and its fit (`api/ragdollFamily.ts`).
 export * from './api/ragdollFamily.ts'
 export * from './api/metricFamily.ts'
