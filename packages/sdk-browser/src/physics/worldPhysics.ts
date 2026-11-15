@@ -6,6 +6,7 @@ import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { listen } from '../../../sdk-core/src/world/observed.ts'
 import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import type { PhysicsLife } from '../../../sdk-core/src/modules/physics/descriptor.ts'
 import type { Engine } from '../session/engine/types.ts'
 import { physicsLink } from './physicsLink.ts'
 import { physicsOverlap, type OverlapOptions } from './overlap.ts'
@@ -289,15 +290,6 @@ const physicsHandle = (
         physicsOverlap(queried(), shape, options),
     },
   )
-
-/** What the physics module starts and stops (`session/world/worldModules.ts`): the world's
- *  physics' own life, each call harmless where the simulation already stands so. */
-export interface PhysicsLife {
-  /** Starts the simulation: its session opens, its code fetched the first time. */
-  start(): void
-  /** Ends the simulation: its session and its worker. */
-  stop(): void
-}
 
 /**
  * The world's physics, `world.physics`: off until enabled, and then the physics engine in a worker. The
