@@ -2,8 +2,9 @@ import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { evolveSobolSeed, fastOwenScrambling, strongIntegerHash } from './sobolScramblingWgsl.ts'
 
 /**
- * THE PATH TRACER'S RANDOM NUMBERS (`PtRand`): a sequence a path draws from, one to four numbers at a time, each draw independent of the
- * ones before and each call stratified in its own dimensions.
+ * THE TRACED LIGHTING'S RANDOM NUMBERS (`PtRand`) — the path tracer's, the traced shadows', occlusion's, reflections' and sky light's —:
+ * a sequence a path draws from, one to four numbers at a time, each draw independent of the ones before and each call stratified in its
+ * own dimensions.
  *
  * A draw is a point of an Owen-scrambled Sobol sequence: the index scrambled to decorrelate it from the other four-number draws, its two pairs
  * of dimensions evaluated in closed form (the second pair of the first from the first, the third and fourth from a bit reversal), then each
