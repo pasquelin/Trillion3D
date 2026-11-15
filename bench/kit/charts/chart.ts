@@ -28,7 +28,7 @@ export interface ChartEngine {
 }
 export type ChartNode = ReturnType<ChartEngine['object']['mesh']>
 /** A light a chart makes. */
-export type ChartLight = ReturnType<ChartEngine['light']['spot']>
+type ChartLight = ReturnType<ChartEngine['light']['spot']>
 /** What moves in a ghost chart: a node, or a light that sweeps (the colour bounce's lamps). */
 export type ChartMover = ChartNode | ChartLight
 /** A colour a chart's mover carries its hue in: a material's or a light's. */
