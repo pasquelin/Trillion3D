@@ -116,17 +116,6 @@ pub(super) fn build_levels(
     // Held within range and corrected once cut, as each level-0 cluster's vertices are.
     let grown = input::finished(built, &indices, (positions, attributes));
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
-    let welds = {
-        let _t = Timer::new(Phase::Weld);
-        // Each triangle's piece, by its rank among the source's (`DagSettings::pieces`).
-        let piece = |&t: &u32| settings.pieces.partition_point(|&end| end <= t) as u32;
-        let pieces: Vec<u32> = match settings.pieces.is_empty() {
-            true => Vec::new(),
-            false => triangle_source.iter().map(piece).collect(),
-        };
-        let cut = cut_border(drawn, &indices, &pieces);
-        welds::Welds::of(drawn, DagAttributes { carried: &carried }, &indices, cut)
-    };
     let mut dag: Vec<DagCluster> = Vec::with_capacity(level0.len());
     let mut identities = Vec::with_capacity(level0.len());
     let mut begin = 0;
@@ -156,11 +145,33 @@ pub(super) fn build_levels(
             triangle_source,
         }
     } else {
+        let read = (&indices[..], &triangle_source[..]);
+        let welds = climbing_welds((drawn, &carried), read, settings.pieces);
         let source = (positions, attributes, indices, triangle_source);
         let level0 = (dag, identities, outer);
         super::levels::coarsen(source, (welds, grown), level0, settings, checkpoint)?
     };
     Ok(build)
+}
+
+/// What every reduction of a build that climbs reads beside its group's border (`welds::Welds`),
+/// made once, for it alone — a build of level 0 alone reads none: the welds of the triangles
+/// `indices` over `drawn` and `carried`, as the build read them, and the border a cut made of them
+/// (`cut_border`), each triangle in its piece by its rank among the source's (`triangle_source`,
+/// `DagSettings::pieces`).
+fn climbing_welds(
+    (drawn, carried): (&[f32], &[&trillion3d_page_codec::encode::Attribute]),
+    (indices, triangle_source): (&[u32], &[u32]),
+    pieces: &[u32],
+) -> welds::Welds {
+    let _t = Timer::new(Phase::Weld);
+    let piece = |&t: &u32| pieces.partition_point(|&end| end <= t) as u32;
+    let pieces: Vec<u32> = match pieces.is_empty() {
+        true => Vec::new(),
+        false => triangle_source.iter().map(piece).collect(),
+    };
+    let cut = cut_border(drawn, indices, &pieces);
+    welds::Welds::of(drawn, DagAttributes { carried }, indices, cut)
 }
 
 /// The encoder's steps, once every level is built: the triangles with two equal corners go, then
