@@ -8,6 +8,8 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { Light } from '../../../../sdk-core/src/world/light/light.ts'
+import { helper } from '../../api/helperFamily.ts'
 import { GUIDES_MODULE } from '../../../../sdk-core/src/modules/guides/descriptor.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { frameFamilies } from '../../session/frameFamilies.ts'
@@ -107,6 +109,21 @@ test('off: no guide drawn, picked nor asked, its code never fetched; the guides 
   assert.equal(asked.frames, 3, 'back on: a frame asked')
   assert.ok(guides.revisionFor() > held, 'the held image drawn again')
   assert.deepEqual([guides.visibleInstances(), frameFamilies({ guides })], [2, ['guides']])
+})
+
+test('off, a guide that follows a node stands still; back on, it follows again', (t) => {
+  const { guides, page } = worldOf(t)
+  const bulb = new Light('PointLight')
+  guides.add(helper.pointLight(bulb, 0.5))
+  page.set('guides', false)
+  const revision = guides.revision
+  bulb.position.set(1, 2, 3)
+  guides.follow()
+  assert.equal(guides.revision, revision, 'not followed while off')
+  page.set('guides', true)
+  const started = guides.revision
+  guides.follow()
+  assert.equal(guides.revision, started + 1, 'followed where the node stands now')
 })
 
 test('the stop gives the guide pass back after the image that may name it; the start draws the same', async (t) => {
