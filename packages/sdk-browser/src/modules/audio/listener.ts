@@ -261,12 +261,12 @@ export class WorldListener {
     this.asked = null
   }
   /** The world's sound stopped and taken off the speakers, and its hold on the page's context let
-   *  go: closing it where no other world's sound holds it when the audio module stopped
-   *  (`closing`), leaving it open as ever when the world is disposed. */
+   *  go: closing it, once what was stopped faded out, where no other world's sound holds it when
+   *  the audio module stopped (`closing`), leaving it open as ever when the world is disposed. */
   private release(closing: boolean) {
-    this.audio?.dispose()
+    const faded = this.audio?.dispose() ?? 0
     this.audio = null
-    this.held?.letGo(closing)
+    this.held?.letGo(closing ? faded : null)
     this.held = null
   }
   /**
