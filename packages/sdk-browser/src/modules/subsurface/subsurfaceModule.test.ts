@@ -57,7 +57,7 @@ function runtimeOf(device: GPUDevice, gate: SubsurfaceGate) {
     lights: { store: { unlit: false } },
     layout: { clusters: { surfaces: { list: () => [] }, infoEpoch: 0 } },
   } as unknown as WebgpuPagesRuntime
-  return { rt, side: { ...rt, gpu: beside.gpu } as WebgpuPagesRuntime }
+  return { rt, side: { ...rt, gpu: beside.gpu } as unknown as WebgpuPagesRuntime }
 }
 
 /** One image of `rt` at the `beforeSky` point, as the renderer draws it: the settings read at the
