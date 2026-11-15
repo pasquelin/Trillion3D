@@ -1,13 +1,14 @@
 // The contact shadow leaves no trail (#1598), on its chart (`bench/kit/charts/contact-shadow.ts`): a
 // self-lit white block slides and stops on a white mat, the sun's contact shadow darkening the mat
-// at its foot. The contact shadow keeps no history of its own: its grain is resolved by the temporal
-// antialiasing, whose history is the only one that can hold it — so the forgetting asserted is the
-// resolve's (`ghostPasses.ts`). At rest the moved world draws the fresh world's image, and the mat it
-// left reads no darkness past the room's once `taaForgettingImages` have passed; in motion, no pixel
-// the block left two images before or more is darker than the room anywhere (`ghostProof.ts`
-// asserts, `ghostPage.ts` reads; 43 small worlds, by estimate 15 to 25 minutes).
+// at its foot; beside it its twin, whose block casts no contact shadow till the stop, on the same
+// sequences (`ghostPlay.ts`). The contact shadow keeps no history of its own: its grain is resolved
+// by the temporal antialiasing, whose history is the only one that can hold it — so the law is the
+// resolve's (`ghostPasses.ts`): no pixel the shadow left is darker than the twin's past the motion
+// blur's streak, and from `taaForgettingImages` after the stop on the image is the twin's, every
+// channel, to the two histories' residue (`ghostProof.ts` asserts).
 //
-//   node bench/dawn/proofs.ts tests/gpu/ghost/contact-shadow.gpu.ts
+//   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/contact-shadow.gpu.ts
+//   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/contact-shadow.gpu.ts
 //
 // Mutant, red on the wake: the resolve's history no longer held to the image's neighbourhood box, the
 // contact shadow's darkness kept where the block uncovers the mat — the one history that holds it —

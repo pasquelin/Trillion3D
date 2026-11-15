@@ -1,32 +1,58 @@
-// The at-rest reading by region (`ghostReading.ts`), with no GPU: each region is held to what two
-// worlds nothing moved differ by in it — the mover's high-contrast edge to its own spread, the flat
-// room to its own —, so a mover pixel inside its edge's floor is no failure and a room pixel past
-// the room's is one.
+// What a ghost proof reads of a moved world against its twin (`ghostReading.ts`), with no GPU: a
+// left pixel counts where its signature passes what its age allows; at rest, a pixel counts in its
+// region where a channel passes the levels allowed, and the box holds them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { differingByRegion, floorsByRegion } from './ghostReading.ts'
-import { MOVER, ROOM, WAKE } from './wake.ts'
+import { apartByRegion, excess, leftOver, levelsHeld, signatureBound } from './ghostReading.ts'
+import { coverAges, MOVER, ROOM, WAKE } from './wake.ts'
 
-/** Four pixels, RGBA, grey `levels` each. */
-const image = (...levels: number[]) =>
-  Uint8Array.from(levels.flatMap((level) => [level, level, level, 255]))
+/** Pixels, RGBA, each `[r, g, b]`. */
+const image = (...pixels: [number, number, number][]) =>
+  Uint8Array.from(pixels.flatMap((rgb) => [...rgb, 255]))
 
-const REGIONS = Uint8Array.from([ROOM, ROOM, MOVER, WAKE])
+const GREEN = [-0.5, 1, -0.5] as const
 
-test("each region's floor is the largest difference two still worlds show in it", () => {
-  const floors = floorsByRegion(image(100, 102, 140, 90), image(100, 100, 130, 90), REGIONS)
-  assert.deepEqual(floors, { room: 2, wake: 0, mover: 10, rim: 0 })
+test('a history holding nothing allows no level; one holding a share, that share of the range', () => {
+  assert.equal(levelsHeld(0), 0)
+  assert.equal(levelsHeld(1 / 256), 1)
+  assert.equal(levelsHeld(2 / 256), 2)
+  assert.equal(levelsHeld(0.5), 128)
+  assert.equal(signatureBound(GREEN, 2), 4)
 })
 
-// Mutant: `differingByRegion` holding every region to the room's floor, red on the mover.
-test("a pixel counts where it passes its own region's floor, not another's", () => {
-  const floors = { room: 2, wake: 0, mover: 10, rim: 0 }
-  const fresh = image(100, 100, 130, 90)
-  const moved = image(100, 103, 138, 91)
-  assert.deepEqual(differingByRegion(moved, fresh, REGIONS, floors), {
-    room: 1,
-    wake: 1,
-    mover: 0,
-    rim: 0,
+// Mutant: `leftOver` reading pixels covered now, red on the count of the left.
+test('a left pixel counts where its signature passes what its age allows, covered and near ones aside', () => {
+  const ages = coverAges(4)
+  ages.cover(Uint8Array.of(1, 1, 1, 0), 0)
+  ages.cover(Uint8Array.of(0, 0, 1, 0), 3)
+  const live = image([100, 120, 100], [100, 101, 100], [0, 255, 0], [100, 140, 100])
+  const twin = image([100, 100, 100], [100, 100, 100], [90, 90, 90], [100, 100, 100])
+  const values = excess(live, twin, GREEN)
+  assert.deepEqual([...values], [20, 1, 255, 40])
+  const near = Uint8Array.of(0, 0, 0, 0)
+  const read = leftOver(values, ages, 3, near, (age) => (age === 3 ? 1 : 0))
+  // The third pixel is covered now, the fourth never was: two left, the first past its bound.
+  assert.deepEqual(read, { left: 2, over: { 3: 1 } })
+  assert.deepEqual(
+    leftOver(values, ages, 3, Uint8Array.of(1, 0, 0, 0), () => 0),
+    {
+      left: 1,
+      over: { 3: 1 },
+    },
+  )
+})
+
+// Mutant: `apartByRegion` counting a pixel at the allowed levels, red on the room.
+test('at rest a pixel counts in its region past the levels allowed, the box holding them', () => {
+  const twin = image([100, 100, 100], [100, 100, 100], [130, 130, 130], [90, 90, 90])
+  const live = image([100, 102, 100], [100, 103, 100], [131, 130, 130], [94, 90, 90])
+  const regions = Uint8Array.from([ROOM, ROOM, MOVER, WAKE])
+  assert.deepEqual(apartByRegion(live, twin, regions, 2, 2), {
+    counts: { room: 1, wake: 1, mover: 0, rim: 0 },
+    box: [1, 0, 1, 1],
+  })
+  assert.deepEqual(apartByRegion(twin, twin, regions, 2, 0), {
+    counts: { room: 0, wake: 0, mover: 0, rim: 0 },
+    box: null,
   })
 })

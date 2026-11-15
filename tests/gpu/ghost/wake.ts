@@ -8,17 +8,9 @@ import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 
 export { coverOf, type Screen } from '../../../bench/kit/charts/screen.ts'
 
-/** The pixels around an edge an image may draw otherwise in motion than at rest — the temporal
- *  pass's jitter and filter reach two (`tests/gpu/taa/temporal-antialiasing.gpu.ts`) —, left out
- *  of the wake and of the room around a moving silhouette. */
-const EDGE_PIXELS = 2
-
-/** The most images back a pixel's age is told (`ages`): 255, never covered in them. */
-export const AGES = 8
-const NEVER = 255
-
-/** `mask` grown by `reach` pixels each way (a square), a fresh mask. */
-export function grown({ width, height }: Screen, mask: Uint8Array, reach = EDGE_PIXELS) {
+/** `mask` grown by `reach` pixels each way (a square), a fresh mask: what a pass that draws a
+ *  surface `reach` pixels past its edge may show of it (`ghostPasses.ts`, `edgeReach`). */
+export function grown({ width, height }: Screen, mask: Uint8Array, reach: number) {
   const across = new Uint8Array(mask.length),
     out = new Uint8Array(mask.length)
   for (let y = 0; y < height; y++)
@@ -38,29 +30,42 @@ export function grown({ width, height }: Screen, mask: Uint8Array, reach = EDGE_
   return out
 }
 
-/** Each pixel's age over `covers`, the masks of the last images, the newest last: the images since
- *  it was last covered, 0 covered now, `NEVER` in none of them. */
-export function ages(covers: readonly Uint8Array[]) {
-  const newest = covers.length - 1
-  const out = new Uint8Array(covers[newest]!.length).fill(NEVER)
-  for (let back = Math.min(AGES, newest); back >= 0; back--) {
-    const mask = covers[newest - back]!
-    for (let p = 0; p < out.length; p++) if (mask[p]) out[p] = back
+/** A pixel's age never covered: no image of the motion covered it. */
+export const NEVER = -1
+
+/** The image each pixel was last covered at (`cover`), and what the motion swept so far: a pixel's
+ *  age at image `j` is `j` less it, every image back, none told apart past a window. */
+export function coverAges(pixels: number) {
+  const last = new Int32Array(pixels).fill(NEVER)
+  const swept = new Uint8Array(pixels)
+  return {
+    swept,
+    /** Notes the mask the boxes cover at image `j`. */
+    cover(mask: Uint8Array, j: number) {
+      for (let p = 0; p < mask.length; p++)
+        if (mask[p]) {
+          last[p] = j
+          swept[p] = 1
+        }
+    },
+    /** The images since pixel `p` was last covered, at image `j`: 0 covered now, `NEVER` never. */
+    age: (p: number, j: number) => (last[p] === NEVER ? NEVER : j - last[p]!),
   }
-  return out
 }
+export type CoverAges = ReturnType<typeof coverAges>
 
 /** The regions of an image at rest after a motion: the room (0), the wake — swept, left, off the
  *  mover's edges — (1), the mover where it rests and its edges (2), the swept screen's own edges
- *  (3). */
+ *  (3); the edges `reach` pixels wide. */
 export const ROOM = 0,
   WAKE = 1,
   MOVER = 2,
   RIM = 3
 
-/** The region of each pixel once the boxes, which swept `sweep`, rest on `rest`. */
-export function restRegions(screen: Screen, sweep: Uint8Array, rest: Uint8Array) {
-  const mover = grown(screen, rest),
-    near = grown(screen, sweep)
+/** The region of each pixel once the boxes, which swept `sweep`, rest on `rest`, the edges `reach`
+ *  pixels wide. */
+export function restRegions(screen: Screen, sweep: Uint8Array, rest: Uint8Array, reach: number) {
+  const mover = grown(screen, rest, reach),
+    near = grown(screen, sweep, reach)
   return sweep.map((swept, p) => (mover[p] ? MOVER : swept ? WAKE : near[p] ? RIM : ROOM))
 }
