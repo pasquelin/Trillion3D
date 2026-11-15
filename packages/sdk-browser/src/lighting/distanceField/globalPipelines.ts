@@ -222,7 +222,8 @@ function createGlobalPipelines(device: GPUDevice) {
   const textured = hasTextureFormatsTier2(device)
   const layouts = passLayouts(device, textured)
   const pipelines = passStages(device, layouts, textured)
-  // The object grid's stage is compiled from the first frame a pass reads the grid, never for a field none does.
+  // The object grid's stage is started ahead where the session's surface cache, which reads the grid, holds cards
+  // (`startDistanceFieldPrograms`), else from the first frame a pass reads the grid; never for a field none does.
   let grid: ReturnType<typeof stagesOf> | undefined
   const gridStage = () =>
     (grid ??= stagesOf(
