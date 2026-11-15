@@ -42,20 +42,23 @@ import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
 import { CELL_DRAW } from './worldLinks.ts'
 import { createMarkStack } from './worldMarks.ts'
 import { createUnshown } from './worldUnshown.ts'
+import { createFileList } from './worldFileList.ts'
 
 /** What the files hold, per slot: its file's key (`key`), the HLOD 0 cell slot it lies in (-1 for
- *  none), its placements, those whose main cell is wished, those not resident, and whether it is
- *  shown; those wished and not shown (`worldUnshown.ts`), and the slots waiting to be switched again
- *  (`worldMarks.ts`). Then the slot of each file, its rows waiting for a root, the slots given back,
- *  those held back; the first slot never taken, and how many times a slot was taken or given back;
- *  the slots `settle` keeps hidden this sync (`holding`), and whether a word moved meanwhile
- *  (`changed`); `visit` switches a slot marked. */
+ *  none), its placements — their count, and each (`list`, `worldFileList.ts`) —, those whose main
+ *  cell is wished, those not resident, and whether it is shown; those wished and not shown
+ *  (`worldUnshown.ts`), and the slots waiting to be switched again (`worldMarks.ts`). Then the slot
+ *  of each file, its rows waiting for a root, the slots given back, those held back at the last
+ *  sync; the first slot never taken, and how many times a slot was taken or given back; the slots
+ *  `settle` keeps hidden this sync (`holding`), and whether a word moved meanwhile (`changed`);
+ *  `visit` switches a slot marked. */
 type Files = {
   words: Uint32Array
   instances: number
   drawn: () => boolean
   keyOf: Float64Array
   cellOf: Int32Array
+  list: ReturnType<typeof createFileList>
   members: Int32Array
   mains: Int32Array
   uncovered: Int32Array
@@ -156,6 +159,7 @@ function createFiles(words: Uint32Array, instances: number, drawn: () => boolean
     drawn,
     keyOf: new Float64Array(slots),
     cellOf: new Int32Array(slots).fill(-1),
+    list: createFileList(slots, slots),
     members: new Int32Array(slots),
     mains: new Int32Array(slots),
     uncovered: new Int32Array(slots),
@@ -176,13 +180,21 @@ function createFiles(words: Uint32Array, instances: number, drawn: () => boolean
   return f
 }
 
-/** A placement lying in HLOD 0 cell slot `at` (-1 for none) joins slot `g`'s file, saying its main
- *  cell is wished (`wished`, 1) or not, its roots not resident (`missing`, 1) or resident: the file
- *  lies in that cell, which every row of a cell file names, its one HLOD 0 cell
+/** Placement `w`, lying in HLOD 0 cell slot `at` (-1 for none), joins slot `g`'s file, saying its
+ *  main cell is wished (`wished`, 1) or not, its roots not resident (`missing`, 1) or resident: the
+ *  file lies in that cell, which every row of a cell file names, its one HLOD 0 cell
  *  (`../../partition/placements.ts`). */
-function joinSlot(f: Files, g: number, at: number, wished: number, missing: number) {
+function joinSlot(f: Files, g: number, w: number, at: number, wished: number, missing: number) {
   f.cellOf[g] = at
+  f.list.add(g, w)
   countSlot(f, g, 1, wished, missing)
+}
+
+/** Placement `w` leaves slot `g`'s file, taking off what it counted there: `wished`, 1 where it
+ *  said its main cell is, and `missing`, 1 where its roots were not resident. */
+function partSlot(f: Files, g: number, w: number, wished: number, missing: number) {
+  f.list.remove(g, w)
+  countSlot(f, g, -1, -wished, -missing)
 }
 
 /** `by` rows of the file `key` names wait for their root, or no more. */
@@ -212,20 +224,29 @@ const fileSlots = (f: Files) => ({
   },
   /** Whether the file whose slot is `g` is wished and loaded, and not shown: held back. */
   pending: (g: number) => f.shown[g] === 0 && wishedIn(f, g) && loadedIn(f, g),
+  /** Each slot held back at the last sync, told to `visit`. */
+  heldSlots(visit: (g: number) => void) {
+    for (const g of f.heldBack) visit(g)
+  },
+  /** Each placement of the file whose slot is `g`, told to `visit`. */
+  placementsIn: (g: number, visit: (w: number) => void) => f.list.each(g, visit),
   open: (key: number) => openSlot(f, key),
   close: (g: number) => closeSlot(f, g),
 })
 
-/** What moves a file's counts: its placements (`count`, `join`) and its rows waiting for a root
- *  (`wait`). */
+/** What moves a file's counts: its placements (`count`, `join`, `part`) and its rows waiting for a
+ *  root (`wait`). */
 const fileCounts = (f: Files) => ({
   /** Slot `g`'s counts moved by `placements` placements, `wished` of them saying their main cell
    *  is wished, `missing` without their roots resident. */
   count: (g: number, placements: number, wished: number, missing: number) =>
     countSlot(f, g, placements, wished, missing),
-  /** A placement lying in HLOD 0 cell slot `at` joins slot `g`'s file (`joinSlot`). */
-  join: (g: number, at: number, wished: number, missing: number) =>
-    joinSlot(f, g, at, wished, missing),
+  /** Placement `w`, lying in HLOD 0 cell slot `at`, joins slot `g`'s file (`joinSlot`). */
+  join: (g: number, w: number, at: number, wished: number, missing: number) =>
+    joinSlot(f, g, w, at, wished, missing),
+  /** Placement `w` leaves slot `g`'s file (`partSlot`). */
+  part: (g: number, w: number, wished: number, missing: number) =>
+    partSlot(f, g, w, wished, missing),
   /** `by` rows of the file `key` names wait for their root, or no more. */
   wait: (key: number, by: number) => waitIn(f, key, by),
 })
@@ -255,6 +276,7 @@ export function createWorldFiles(words: Uint32Array, instances: number, drawn: (
       return byteLengths(
         f.keyOf,
         f.cellOf,
+        f.list,
         f.members,
         f.mains,
         f.uncovered,

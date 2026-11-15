@@ -31,3 +31,12 @@ export function heldBack(s: Follow, g: number) {
 /** Whether the file in slot `g` (-1 for none) of `s`'s files is loaded and held back under the
  *  actor drawn over its HLOD 0 cell, which draws its area. */
 export const fileHeld = (s: Follow, g: number) => g >= 0 && s.files.pending(g) && underActor(s, g)
+
+/** Each placement of a file of `s` held back under an actor at the last sync, told to `visit`:
+ *  what asks its pages while it waits for its cell, so that its sources show fine at the swap
+ *  (`../../../frame/prepare/heldWarm.ts`). */
+export function heldPlacements(s: Follow, visit: (w: number) => void) {
+  s.files.heldSlots((g) => {
+    if (underActor(s, g)) s.files.placementsIn(g, visit)
+  })
+}
