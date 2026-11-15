@@ -7,6 +7,10 @@
  */
 import { MAX_WASM_RAM_BUDGET_MB } from '../../../sdk-core/src/contracts/compilerAbi.ts'
 import { alignUp } from '../../../math/src/scalar/integers.ts'
+import { MIB } from '../../../math/src/constants.ts'
+
+/** The pages, of 64 KiB, a memory starts and ends at. */
+export type MemoryPages = { initial: number; maximum: number }
 
 /** A reader of the module's bytes from `at`. */
 interface Reader {
@@ -62,7 +66,7 @@ function sectionOf(module: Uint8Array, id: number): Reader | null {
  * The pages, of 64 KiB, the module's imported memory starts and ends at.
  * @throws Error when the module imports no memory, or imports one without a maximum.
  */
-export function memoryLimits(module: ArrayBuffer): { initial: number; maximum: number } {
+export function memoryLimits(module: ArrayBuffer): MemoryPages {
   const reader = sectionOf(new Uint8Array(module), 2)
   if (reader)
     for (let count = leb(reader); count > 0; count--) {
@@ -93,7 +97,7 @@ export function ownMemoryPages(module: Uint8Array) {
 /** WebAssembly's page, in bytes. */
 export const PAGE_BYTES = 2 ** 16
 /** Pages in a megabyte. */
-const MB_PAGES = 2 ** 20 / PAGE_BYTES
+const MB_PAGES = MIB / PAGE_BYTES
 
 /**
  * The pages the memory made for a compilation starts and ends at: the module's start, and an end
@@ -105,7 +109,7 @@ const MB_PAGES = 2 ** 20 / PAGE_BYTES
  * maximum. Lowering the end frees none of the address space a browser reserves for a memory; it
  * holds the run to its budget.
  */
-export function jobMemory(limits: { initial: number; maximum: number }, ramBudgetMb: number) {
+export function jobMemory(limits: MemoryPages, ramBudgetMb: number): MemoryPages {
   const unused = Math.floor(Math.max(0, MAX_WASM_RAM_BUDGET_MB - ramBudgetMb) * MB_PAGES)
   return { initial: limits.initial, maximum: Math.max(limits.initial, limits.maximum - unused) }
 }
