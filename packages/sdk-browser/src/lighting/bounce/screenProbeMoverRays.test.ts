@@ -39,7 +39,8 @@ function probeRays(
   { probe = WALL, index = 3, flags = F.moverLevel, boxes = [COLUMN] } = {},
 ) {
   const moverLight = new Array<number>(MOVER_LIGHT_WORDS).fill(0)
-  const probeLevels = new Array<number>(16 * PROBE_LEVEL_WORDS).fill(7)
+  // Room for the uniform probes and the first adaptive one (index 16), whose record is read too.
+  const probeLevels = new Array<number>(17 * PROBE_LEVEL_WORDS).fill(7)
   const laneOf = (at: number[]) => (at[1]! % 8) * 8 + (at[0]! % 8)
   const stored: number[][] = []
   const run = shaderRun<{
