@@ -61,34 +61,82 @@ struct Hit {
     at: vec2f,
 }
 
-// Where the ray meets triangle `slot` of the corners from record `corners`, either face, for
-// `low < t < high`.
-fn ray_triangle(corners: u32, slot: u32, origin: vec3f, ray: vec3f, low: f32, high: f32) -> Hit {
+// A ray as its triangles are read against it (`ray_triangle`): its origin; the axis it runs along
+// most (`k.z`) and the two others, swapped where it runs that axis down so that a triangle keeps
+// its winding (`k.x`, `k.y`); and the shear that lays it along that axis (`shear`: its other two
+// components over that one, then the inverse of that one).
+struct RayFrame {
+    origin: vec3f,
+    k: vec3u,
+    shear: vec3f,
+}
+
+// The frame of the ray from `origin` along `ray` (`RayFrame`).
+fn ray_frame(origin: vec3f, ray: vec3f) -> RayFrame {
+    let size = abs(ray);
+    var kz = 2u;
+    if size.x > size.y && size.x > size.z {
+        kz = 0u;
+    } else if size.y > size.z {
+        kz = 1u;
+    }
+    var kx = (kz + 1u) % 3u;
+    var ky = (kx + 1u) % 3u;
+    if ray[kz] < 0.0 {
+        let swapped = kx;
+        kx = ky;
+        ky = swapped;
+    }
+    let inverse = 1.0 / ray[kz];
+    return RayFrame(origin, vec3u(kx, ky, kz), vec3f(ray[kx] * inverse, ray[ky] * inverse,
+        inverse));
+}
+
+// Point `p` in the ray's frame `f`: across the ray, the ray through the origin, and along it.
+fn in_frame(f: RayFrame, p: vec3f) -> vec3f {
+    let d = p - f.origin;
+    return vec3f(d[f.k.x] - f.shear.x * d[f.k.z], d[f.k.y] - f.shear.y * d[f.k.z],
+        f.shear.z * d[f.k.z]);
+}
+
+// Twice the signed area the ray spans with the edge from `p` to `q`, both in its frame
+// (`in_frame`): read from the lower of the two ends, its sign turned when the edge is walked the
+// other way, so that an edge two triangles share gives the two the same value, opposite in sign,
+// however the arithmetic rounds — a ray through it meets one of them at least.
+fn edge_function(p: vec3f, q: vec3f) -> f32 {
+    if q.x < p.x || (q.x == p.x && q.y < p.y) {
+        return -(p.x * q.y - p.y * q.x);
+    }
+    return q.x * p.y - q.y * p.x;
+}
+
+// Where the ray of frame `f` meets triangle `slot` of the corners from record `corners`, either
+// face, for `low < t < high`: watertight — the ray lies inside or on each of the triangle's edges,
+// whose functions (`edge_function`) are the weights of the corners facing them —, so a ray through
+// an edge two triangles share, or a corner several share, meets one of them, where the barycentric
+// bounds of a ray's test against each triangle alone let it through between them along the edge.
+// A ray within `1e-12` of the triangle's plane (the edge functions' sum) misses it.
+fn ray_triangle(corners: u32, slot: u32, f: RayFrame, low: f32, high: f32) -> Hit {
     let miss = Hit(false, 0.0, slot, vec2f(0.0));
-    let tri = edges_of(corners, slot);
-    let e0 = tri.e0;
-    let e1 = tri.e1;
-    let p = cross(ray, e1);
-    let det = dot(e0, p);
+    let at = corners + slot * CORNER_RECORDS;
+    let a = in_frame(f, f4(at).xyz);
+    let b = in_frame(f, f4(at + 1u).xyz);
+    let c = in_frame(f, f4(at + 2u).xyz);
+    let u = edge_function(b, c);
+    let v = edge_function(c, a);
+    let w = edge_function(a, b);
+    if (u < 0.0 || v < 0.0 || w < 0.0) && (u > 0.0 || v > 0.0 || w > 0.0) {
+        return miss;
+    }
+    let det = u + v + w;
     if abs(det) < 1e-12 {
         return miss;
     }
-    let inv = 1.0 / det;
-    let offset = origin - tri.a;
-    let u = dot(offset, p) * inv;
-    if u < 0.0 || u > 1.0 {
-        return miss;
-    }
-    let q = cross(offset, e0);
-    let v = dot(ray, q) * inv;
-    if v < 0.0 || u + v > 1.0 {
-        return miss;
-    }
-    let t = dot(e1, q) * inv;
+    let t = (u * a.z + v * b.z + w * c.z) / det;
     if t <= low || t >= high {
         return miss;
     }
-    return Hit(true, t, slot, vec2f(u, v));
+    return Hit(true, t, slot, vec2f(v, w) / det);
 }
 
 // Whether a ray along `ray` reading the sources stops at triangle `slot` at `at`: a surface a view
@@ -107,6 +155,7 @@ fn stops(slot: u32, at: vec2f, ray: vec3f) -> bool {
 // checked when it is packed).
 fn first_hit(tree: Tree, origin: vec3f, ray: vec3f, past: f32, limit: f32, blocker: bool) -> Hit {
     let inv_dir = 1.0 / select(ray, vec3f(1e-20), abs(ray) < vec3f(1e-20));
+    let frame = ray_frame(origin, ray);
     var best = Hit(false, limit, 0u, vec2f(0.0));
     let root = box_entry(tree, 0u, origin, inv_dir, past);
     if root < 0.0 || root >= limit {
@@ -131,7 +180,7 @@ fn first_hit(tree: Tree, origin: vec3f, ray: vec3f, past: f32, limit: f32, block
                 if best.found {
                     high = bitcast<f32>(bitcast<u32>(best.t) + 1u);
                 }
-                let h = ray_triangle(tree.corners, slot, origin, ray, past, high);
+                let h = ray_triangle(tree.corners, slot, frame, past, high);
                 if !h.found {
                     continue;
                 }
