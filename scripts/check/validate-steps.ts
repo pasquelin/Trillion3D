@@ -35,8 +35,15 @@
 /** The fast gates that read the whole tree, which `check:changed` runs too: each `check:x` is
  *  `node scripts/check/check-x.ts`. The two maths gates are among them: a helper copied from
  *  `packages/math` (`check:helpers`) and a WGSL library declaration written again
- *  (`check:wgsl-library`); the lint refuses the maths' inline forms (`scripts/lint/lint-maths.ts`). */
-export const TREE_GATES = ['check:english', 'check:helpers', 'check:wgsl-library'] as const
+ *  (`check:wgsl-library`); the lint refuses the maths' inline forms (`scripts/lint/lint-maths.ts`).
+ *  The modules' work border is one too (`check:module-borders`): a file outside a held module
+ *  imports its `index.ts` alone, and only the code families load its code. */
+export const TREE_GATES = [
+  'check:english',
+  'check:helpers',
+  'check:wgsl-library',
+  'check:module-borders',
+] as const
 
 export const VALIDATE_GROUPS = {
   quick: [
