@@ -103,3 +103,29 @@ test('a world’s first sound asks the audio’s code and the page’s audio at 
   )
   await world.settled()
 })
+
+test('sounds of a group kept at the stop all go on at the start: no retrigger of their group', async (t) => {
+  const world = worldOf(t)
+  const group = { retriggerTime: 0.1 }
+  const grouped = () => object.sound(seconds(4), { loop: true, concurrency: group })
+  const [first, second, third] = [grouped(), grouped(), grouped()]
+  world.add(first)
+  await world.settled()
+  world.frame(0.5)
+  world.add(second)
+  assert.equal(second.playing, true, 'past the retrigger time, it starts')
+  world.modules.page.set('audio', false)
+  world.modules.page.set('audio', true)
+  await world.settled()
+  assert.deepEqual([first.playing, second.playing], [true, true], 'both go on')
+  world.modules.page.set('audio', false)
+  world.frame(0.5) // the page's context, still open, runs on
+  world.modules.page.set('audio', true)
+  await world.settled()
+  world.add(third)
+  assert.deepEqual(
+    [first.playing, second.playing, third.playing],
+    [true, true, true],
+    'what went on dated no start of the group: the last is the second’s, half a second ago',
+  )
+})
