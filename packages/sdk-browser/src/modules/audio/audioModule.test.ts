@@ -12,6 +12,7 @@ import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
 import { AUDIO_MODULE } from '../../../../sdk-core/src/modules/audio/descriptor.ts'
 import { families } from '../../session/host/families.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
+import { loader } from '../../api/loaderFamily.ts'
 import { audioWorld, pageContext } from './audioWorld.fixture.ts'
 import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { tailOf } from './reverbTail.ts'
@@ -218,4 +219,15 @@ test('a world that plays no sound starts and stops making nothing', (t) => {
   world.modules.page.set('audio', false)
   world.modules.page.set('audio', true)
   assert.deepEqual([loads.mock.callCount(), made.length - contexts, world.hooks()], [0, 0, 0])
+})
+
+test('loader.sound decodes without the audio module’s family: a host that left it out', async (t) => {
+  // The family left out: every ask of it refused, as a file that does not come.
+  const left = t.mock.method(families.audio, 'load', () => Promise.reject(new Error('left out')))
+  const scope = globalThis as Record<string, unknown>
+  const kept = scope.fetch
+  scope.fetch = async () => new Response(new Uint8Array(480), { status: 200 })
+  t.after(() => void (scope.fetch = kept))
+  const samples = await loader.sound('https://example.test/bell.ogg')
+  assert.deepEqual([samples.length, left.mock.callCount()], [480, 0])
 })

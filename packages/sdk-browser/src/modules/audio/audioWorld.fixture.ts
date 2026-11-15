@@ -10,15 +10,16 @@ import { families } from '../../session/host/families.ts'
 import type { PhysicsSession } from '../../physics/session/engine.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { WorldClock } from '../../session/world/frames/worldClock.ts'
+import { pageAudioContext } from '../../api/pageAudioCode.ts'
 import { WorldListener } from './listener.ts'
 import { FakeContext } from './fakeAudio.fixture.ts'
 
 // The page's one context is made by `new AudioContext`: the fake one stands in for it.
 ;(globalThis as { AudioContext?: unknown }).AudioContext = FakeContext
 
-/** The page's one context, once the family made it. */
+/** The page's one context, once the page's audio made it. */
 export const pageContext = async () =>
-  (await families.audio.load()).pageAudioContext() as unknown as FakeContext
+  (await families.pageAudio.load()).pageAudioContext() as unknown as FakeContext
 
 /** What a test may give the world: its physics or its engine, for the line-of-sight queries. */
 export type WorldGiven = { physics?: PhysicsSession; engine?: Engine }
@@ -71,8 +72,7 @@ export function audioWorld(given: WorldGiven = {}) {
       info.delta = step[0]
       info.time = clock.time
       for (const hook of [...hooks]) hook(info)
-      const audio = families.audio.get()
-      if (audio) (audio.pageAudioContext() as unknown as FakeContext).currentTime += delta
+      if (families.audio.get()) (pageAudioContext() as unknown as FakeContext).currentTime += delta
     },
     /** Every ask made so far answered: the family arrived and its promises settled. */
     async settled() {
