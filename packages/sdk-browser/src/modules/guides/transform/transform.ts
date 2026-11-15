@@ -180,19 +180,7 @@ function transformBody(held: TransformHeld) {
     setSpace: (next) => void (state.space = next),
     setSize: (share) => void (state.size = share),
   }
-  const life: TransformLife = {
-    start: ask,
-    stop() {
-      const body = work
-      work = undefined
-      root.clear()
-      body?.dispose()
-    },
-  }
-  // Listed weakly: a control the page drops with no body is let go (`GuidesGate.controls`).
-  const listed = new WeakRef(life)
-  gate?.controls.add(listed)
-  return {
+  const body = {
     ask,
     /** The actions of the body, or the record of them until it is made. */
     actions: () => (ask(), work?.actions ?? record),
@@ -202,7 +190,21 @@ function transformBody(held: TransformHeld) {
       disposed = true
       gate?.controls.delete(listed)
     },
+    /** The part `transform` started: a body asked (`TransformLife`). */
+    start: ask,
+    /** The part `transform` stopped: the body let go, what the page set kept. */
+    stop() {
+      const made = work
+      work = undefined
+      root.clear()
+      made?.dispose()
+    },
   }
+  // Listed weakly, held by the control alone: one the page drops with no body is let go
+  // (`GuidesGate.controls`).
+  const listed = new WeakRef<TransformLife>(body)
+  gate?.controls.add(listed)
+  return body
 }
 
 /**
