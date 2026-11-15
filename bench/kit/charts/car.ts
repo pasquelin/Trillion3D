@@ -20,7 +20,15 @@
  * motions (`ghostDressed`): the car from the shaded end of its way to the sunlit one at the default
  * speed, stopping by the light wall, the camera strafed, both.
  */
-import type { Chart, ChartBox, ChartNode, ChartPose, GhostDressed, Vec3 } from './chart.ts'
+import {
+  turned,
+  type Chart,
+  type ChartBox,
+  type ChartNode,
+  type ChartPose,
+  type GhostDressed,
+  type Vec3,
+} from './chart.ts'
 import { ghostDressed, stand } from './ghost.ts'
 import { keepOut, LIGHTING_SWITCHES, room } from './room.ts'
 
@@ -173,15 +181,16 @@ export const car: Chart<GhostDressed> = {
         },
       ],
       onChange(values, key) {
-        const turned = (name: string) => key === undefined || key === name
-        if (turned('speed')) speed = Number(values.speed)
-        if (turned('pause') || turned('freeze')) stand(world, values)
-        if (turned('shadows')) sun.castShadow = values.shadows !== false
+        if (turned(key, 'speed')) speed = Number(values.speed)
+        if (turned(key, 'pause', 'freeze')) stand(world, values)
+        if (turned(key, 'shadows')) sun.castShadow = values.shadows !== false
         // A pass switched off is kept out, switched on given back to the world's preset.
-        if (turned('indirectLight')) keepOut(world, { indirect: values.indirectLight === false })
-        if (turned('occlusion')) keepOut(world, { occlusion: values.occlusion === false })
-        if (turned('reflections')) keepOut(world, { reflections: values.reflections === false })
-        if (turned('smoothing')) keepOut(world, { temporal: values.smoothing === false })
+        if (turned(key, 'indirectLight'))
+          keepOut(world, { indirect: values.indirectLight === false })
+        if (turned(key, 'occlusion')) keepOut(world, { occlusion: values.occlusion === false })
+        if (turned(key, 'reflections'))
+          keepOut(world, { reflections: values.reflections === false })
+        if (turned(key, 'smoothing')) keepOut(world, { temporal: values.smoothing === false })
         // The page drives the car from its first change on, to and fro at the speed chosen — a
         // triangle wave of the way run, a turn at each end; a proof that never calls this walks
         // the motions itself.

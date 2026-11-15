@@ -8,16 +8,17 @@
  * holds its stop for a person to watch the wake, and plays again (`ghostPlayer`); a proof walks it
  * once, on the world's fixed time step.
  */
-import type {
-  ChartBox,
-  ChartEngine,
-  ChartMotion,
-  ChartNode,
-  ChartPose,
-  ChartWorld,
-  GhostDressed,
-  Isolation,
-  Vec3,
+import {
+  turned,
+  type ChartBox,
+  type ChartEngine,
+  type ChartMotion,
+  type ChartNode,
+  type ChartPose,
+  type ChartWorld,
+  type GhostDressed,
+  type Isolation,
+  type Vec3,
 } from './chart.ts'
 import { showContactSheet } from './sheetPage.ts'
 import type { Value } from '../controls.ts'
@@ -153,16 +154,16 @@ function ghostPlayer(
   const player: Player = { motion: motions.object, start: null, press: () => press(player) }
   let hooked = false
   return (values: Readonly<Record<string, Value>>, key?: string) => {
-    if (key === undefined || key === 'motion' || key === 'speed') {
+    if (turned(key, 'motion', 'speed')) {
       const chosen = motions[values.motion as Motion] ?? motions.object
       player.motion = atSpeed(chosen, SPEEDS[values.speed as Speed] ?? SPEEDS.normal)
       player.start = null
     }
-    if (key === undefined || key === 'imagesPerSecondAtMost') {
+    if (turned(key, 'imagesPerSecondAtMost')) {
       const most = values.imagesPerSecondAtMost
       world.maxFrameRate = most === 'display' ? Infinity : Number(most)
     }
-    if (key === undefined || key === 'pause' || key === 'freeze') stand(world, values)
+    if (turned(key, 'pause', 'freeze')) stand(world, values)
     if (hooked) return
     hooked = true
     shownPlayer = new WeakRef(player)

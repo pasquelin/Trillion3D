@@ -9,8 +9,9 @@
  * pass of the engine stays on at its defaults (no `keepOut`): the cost read is a page's. Its proof
  * holds the work of each pass to what the image shows (`tests/gpu/cost/cube-budget.gpu.ts`).
  */
-import type { Chart } from './chart.ts'
-import { room } from './room.ts'
+import { turned, type Chart } from './chart.ts'
+import { stand } from './ghost.ts'
+import { room, shownNodes } from './room.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 
 /** The most cubes, a cube's side and the grid's spacing, metres. */
@@ -34,19 +35,16 @@ export const cube: Chart = {
     room(world, engine, { wallZ: -40, width: 80, depth: 80 })
     const shape = geometry.box(SIDE, SIDE, SIDE)
     const paint = material.meshStandard({ color: '#c4c4c4', roughness: 0.5 })
-    const cubes: ReturnType<typeof object.mesh>[] = []
-    let shown = 0
+    const cubes = shownNodes(world, () => object.mesh(shape, paint))
     // The grid of `count`, its side the fewest rows that hold them, the camera framing it whole.
     const lay = (count: number) => {
       const side = Math.ceil(Math.sqrt(count))
-      while (cubes.length < count) cubes.push(object.mesh(shape, paint))
+      cubes.show(count)
       for (let k = 0; k < count; k++) {
         const [row, column] = [Math.floor(k / side), k % side]
         const across = (column - (side - 1) / 2) * SPACING
-        cubes[k]!.position.set(across, SIDE / 2, (row - (side - 1) / 2) * SPACING)
+        cubes.nodes[k]!.position.set(across, SIDE / 2, (row - (side - 1) / 2) * SPACING)
       }
-      for (; shown < count; shown++) world.scene.add(cubes[shown]!)
-      for (; shown > count; shown--) world.scene.remove(cubes[shown - 1]!)
       const extent = side * SPACING
       world.camera.fov = FOV
       world.camera.position.set(0, 0.5 + 0.55 * extent, 1.2 + 0.95 * extent)
@@ -54,12 +52,12 @@ export const cube: Chart = {
       world.camera.updateMatrixWorld(true)
     }
     world.beforeFrame(({ time }) => {
-      for (let k = 0; k < shown; k++) cubes[k]!.rotation.y = time * HALF_PI
+      for (let k = 0; k < cubes.count; k++) cubes.nodes[k]!.rotation.y = time * HALF_PI
     })
     return {
       onChange(values, key) {
-        if (key === undefined || key === 'count') lay(Number(values.count))
-        if (key === undefined || key === 'pause') world.clock.paused = values.pause === true
+        if (turned(key, 'count')) lay(Number(values.count))
+        if (turned(key, 'pause')) stand(world, values)
       },
     }
   },

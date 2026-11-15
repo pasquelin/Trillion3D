@@ -18,9 +18,9 @@
  * on a display at fixed loads, read by `bench/runner/charts/cadenceCheck.ts`: a beat exists only
  * there.
  */
-import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
+import { turned, type Chart, type ChartPose, type GhostDressed, type Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { boxOfHalf, keepFrom, room } from './room.ts'
+import { boxOfHalf, keepFrom, room, shownNodes } from './room.ts'
 import type { Value } from '../controls.ts'
 
 /** Where the crossing ends, the eye and its aim; where the bar starts; the strafe's start. */
@@ -96,19 +96,13 @@ export const cadence: Chart<GhostDressed> = {
       transparent: true,
       opacity: PANE_OPACITY,
     })
-    const panes: ReturnType<typeof object.mesh>[] = []
-    let shown = 0
-    const stack = (count: number) => {
-      while (panes.length < count) {
-        const made = object.mesh(pane, frosted)
-        const depth = ALCOVE.from + (panes.length / (MOST_PANES - 1)) * (ALCOVE.to - ALCOVE.from)
-        made.position.set(ALCOVE.x, ALCOVE.height / 2, depth)
-        keepFrom(made, { shadow: true })
-        panes.push(made)
-      }
-      for (; shown < count; shown++) world.scene.add(panes[shown]!)
-      for (; shown > count; shown--) world.scene.remove(panes[shown - 1]!)
-    }
+    const panes = shownNodes(world, (k) => {
+      const made = object.mesh(pane, frosted)
+      const depth = ALCOVE.from + (k / (MOST_PANES - 1)) * (ALCOVE.to - ALCOVE.from)
+      made.position.set(ALCOVE.x, ALCOVE.height / 2, depth)
+      keepFrom(made, { shadow: true })
+      return made
+    })
     let cpuMs = 0
     world.beforeFrame(() => {
       if (cpuMs > 0) spend(cpuMs)
@@ -128,8 +122,8 @@ export const cadence: Chart<GhostDressed> = {
       ...crossing,
       onChange(values: Readonly<Record<string, Value>>, key?: string) {
         crossing.onChange(values, key)
-        if (key === undefined || key === 'gpuLoad') stack(Number(values.gpuLoad))
-        if (key === undefined || key === 'cpuLoad') cpuMs = Number(values.cpuLoad)
+        if (turned(key, 'gpuLoad')) panes.show(Number(values.gpuLoad))
+        if (turned(key, 'cpuLoad')) cpuMs = Number(values.cpuLoad)
       },
     }
   },
