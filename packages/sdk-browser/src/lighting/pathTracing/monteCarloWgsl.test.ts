@@ -5,7 +5,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { coneSolidAngle, sampleConeLocal } from '../../../../math/src/wgsl/coneSampling.ts'
 import { PT_MONTE_CARLO_WGSL } from './monteCarloWgsl.ts'
-import { PT_RANDOM_WGSL } from './randomWgsl.ts'
+import { PT_RANDOM_WGSL } from '../randomWgsl.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 type Run = Record<string, (...args: never[]) => unknown>

@@ -15,7 +15,7 @@ import {
   sphericalRectInversePdf,
 } from '../../../../math/src/wgsl/sphericalRect.ts'
 import { frameAround, outOfFrame } from '../../../../math/src/wgsl/basis.ts'
-import { PT_SKY_WGSL } from './skyWgsl.ts'
+import { PT_SKY_WGSL } from '../skyTable/skyTableWgsl.ts'
 import { RECT_BARN_DOORS_WGSL } from '../direct/rectBarnDoorsWgsl.ts'
 
 /** @internal The length of a ray that goes to infinity: the sky and the suns are met by a ray of this length alone. */

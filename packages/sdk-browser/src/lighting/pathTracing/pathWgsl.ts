@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { PT_MONTE_CARLO_WGSL } from './monteCarloWgsl.ts'
 import { PT_SCATTER_WGSL } from './surfaceWgsl.ts'
-import { PT_RANDOM_WGSL } from './randomWgsl.ts'
+import { PT_RANDOM_WGSL } from '../randomWgsl.ts'
 
 /**
  * A PATH, AND WHAT IT KEEPS BETWEEN TWO BOUNCES (`PtState`, a record a pixel of the tile in `ptStates`, 128 bytes): the random sequence, the light it has gathered and its alpha, the

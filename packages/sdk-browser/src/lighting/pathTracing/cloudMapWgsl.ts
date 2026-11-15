@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { cloudMaterialBindings } from '../../modules/sky/clouds/materialWgsl.ts'
 import { PT_CLOUD_MAP_FORMAT, PT_CLOUD_POINT_WGSL, PT_CLOUD_STRUCT } from './cloudMediumWgsl.ts'
-import { PT_RANDOM_WGSL } from './randomWgsl.ts'
+import { PT_RANDOM_WGSL } from '../randomWgsl.ts'
 
 /** The entry of the kernel that builds the clouds' acceleration map, and the bindings of its group: the clouds' block, the map of the image before and the one written, then the cloud material from `material`. */
 export const PT_CLOUD_MAP_ENTRY = 'ptCloudMapBuild'
