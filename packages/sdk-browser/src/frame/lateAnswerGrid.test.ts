@@ -10,13 +10,15 @@
 // two refreshes do not hold, never let through faster than on the grid's device nor queued — every
 // image at one delay, none skipped, twice or out of order —; and one spike the loop's account of
 // the device cannot know, a device truly behind, still drained: the schedule shown before it shown
-// again a quarter second after it. Last the page's answers as measured — 4.7 ms at the median, one
-// in twenty past 20, the longest 25 — and a tick the browser gives 6 ms late: two or three answers
-// in a hundred come past the loop's reading of how late answers come, each read as a device
-// behind, so the forecast is no image twice or out of order and up to three in a hundred shown at
-// another delay or left out — not none.
+// again a quarter second after it; and one the GPU timer reads, every image read as at an automatic
+// render scale, on answers 20 ms late — the device idle a refresh at most behind its queue, one
+// interval past the spacing, where the loop waited for every answer. Last the page's answers as
+// measured — 4.7 ms at the median, one in twenty past 20, the longest 25 — and a tick the browser
+// gives 6 ms late: two or three answers in a hundred come past the loop's reading of how late
+// answers come, each read as a device behind, so the forecast is no image twice or out of order
+// and up to three in a hundred shown at another delay or left out — not none.
 import { createStage, play, type Load, type Stage } from './paceGrid.fixture.ts'
-import { display, type Events } from './paceGridQueue.fixture.ts'
+import { display, type Events, type Shot } from './paceGridQueue.fixture.ts'
 import { ALL, even, fixed, judge, keysOf, shows, tally } from './paceGridRule.fixture.ts'
 import { row, table, TAIL_MS } from './paceGridTable.fixture.ts'
 import { late, lateStage, measured, onTicks, tailed, type Answer } from './lateAnswer.fixture.ts'
@@ -96,18 +98,25 @@ async function lateRow(
   return { body: `${shows(shown)}; answered at once ${shows(once)}`, breaks }
 }
 
-/** The page's load with one spike of `SPIKE_MS` at `EVENT_MS`, on the page's answers: rule (b)
- *  before it, and its schedule shown again `DRAINED_MS` after the spike's work. */
-async function spikeRow() {
-  const [hz, gpu, lead] = LOADS[0],
-    spiked = { image: -1 },
+/** `gpu` ms of GPU behind `lead` ms of script, but the first frame begun at `EVENT_MS` costs
+ *  `SPIKE_MS`: the load, and that frame's image once begun. */
+function spikeAmong(gpu: number, lead: number) {
+  const spiked = { image: -1 },
     load: Load = {
       gpu: (i, t) => {
         if (spiked.image < 0 && t >= EVENT_MS) spiked.image = i
         return i === spiked.image ? SPIKE_MS : gpu
       },
       lead: () => lead,
-    },
+    }
+  return { load, spiked }
+}
+
+/** The page's load with one spike of `SPIKE_MS` at `EVENT_MS`, on the page's answers: rule (b)
+ *  before it, and its schedule shown again `DRAINED_MS` after the spike's work. */
+async function spikeRow() {
+  const [hz, gpu, lead] = LOADS[0],
+    { load } = spikeAmong(gpu, lead),
     from = EVENT_MS + SPIKE_MS + DRAINED_MS,
     shown = display(hz, (from + 2000 + TAIL_MS) / 1000)
   const { shots, vsyncs, failures } = await play(await lateStage(PAGE_ANSWERS[1]), shown, load),
@@ -123,6 +132,53 @@ async function spikeRow() {
     body: `before ${shows(before)}; from ${fixed(from - EVENT_MS)} ms on ${shows(after)}`,
     breaks,
   }
+}
+
+/** How long the device idled once it ran the spike's image `s` and the images queued behind it,
+ *  ms: from its run of them, each begun at its submit or at the end of the one before, to the
+ *  submit of the first it had run out before — the presents between left out, a hair more. */
+function idleAfter(shots: readonly Shot[], s: number) {
+  let free = shots[s].workAt + shots[s].gpu
+  for (let j = s + 1; j < shots.length; j++) {
+    if (shots[j].workAt > free) return shots[j].workAt - free
+    free += shots[j].gpu
+  }
+  return 0
+}
+
+/** The refreshes between each image shown, of those begun from image `from` and before `to` ms,
+ *  and the one shown before it. */
+function shownIntervals(shots: readonly Shot[], from: number, to: number) {
+  const at = shots
+    .filter((shot, i) => i >= from && shot.at < to && Number.isFinite(shot.shown))
+    .map((shot) => shot.shown)
+  return at.slice(1).map((refresh, i) => refresh - at[i])
+}
+
+/** The page's load with one spike of `SPIKE_MS` at `EVENT_MS` on a device that answers 20 ms after
+ *  the work — its 95th percentile — and whose timer reads every image, as the engine's does at an
+ *  automatic render scale: the device idle a refresh at most once it ran the spike's queue, and
+ *  of the images shown from the one before the spike for a second, one at most an interval past
+ *  the longest shown before it — the spike's own. Where the loop waited for the device to answer
+ *  every image it held, the device idled the answer's 20 ms and the frame's script, and the image
+ *  begun after the wait came three refreshes past its spacing. */
+async function timedSpikeRow() {
+  const [hz, gpu, lead] = LOADS[0],
+    { load, spiked } = spikeAmong(gpu, lead),
+    shown = display(hz, (EVENT_MS + 1000 + TAIL_MS) / 1000),
+    played = await play(await lateStage(late(20), true), shown, load),
+    { shots, vsyncs, failures } = played,
+    before = judge(shots, vsyncs, SETTLE_MS, EVENT_MS),
+    spacing = Math.max(...before.intervals.keys()),
+    idle = idleAfter(shots, spiked.image),
+    past = shownIntervals(shots, spiked.image - 1, EVENT_MS + 1000).filter((n) => n > spacing),
+    breaks: string[] = []
+  if (!even(before)) breaks.push('b before')
+  if (idle > 1000 / hz) breaks.push(`the device idle ${fixed(idle)} ms after the spike's queue`)
+  if (past.length > 1) breaks.push(`${past.length} intervals past ${spacing}: ${past.join(' ')}`)
+  if (failures.length) breaks.push(`engine said ${failures.join(' ')}`)
+  const body = `before ${shows(before)}; idle ${fixed(idle)} ms after the spike's queue; intervals past ${spacing}: ${past.join(' ') || 'none'}`
+  return { body, breaks }
 }
 
 /** Of the images a page shows a second, the share the measured answers may show at another delay
@@ -168,6 +224,7 @@ const ROWS: readonly (readonly [string, () => ReturnType<typeof spikeRow>])[] = 
   ...LOADS.flatMap((load) => rowsOf(load, false)),
   ...rowsOf(HEAVY, true),
   [headOf(LOADS[0], `${PAGE_ANSWERS[0]}, one ${SPIKE_MS}-ms spike`), spikeRow],
+  [headOf(LOADS[0], `20 ms late, every image timed, one ${SPIKE_MS}-ms spike`), timedSpikeRow],
   [headOf(LOADS[0], 'as measured, a tick 6 ms late'), measuredRow],
 ]
 
