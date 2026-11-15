@@ -1,0 +1,103 @@
+/**
+ * COLOUR BOUNCE (#1598): the light a coloured surface gives back tints a white one near it — the
+ * light arriving on the coloured surface, times its colour, times the share of the white one's view
+ * it fills. The car's chart holds all three small: a grey wall, the car's face toward it in shade,
+ * a tint of 2 %. Here each is made large, honestly: saturated matte paints, faces in full light,
+ * receivers near them lit by little else, the engine's defaults, every pass a page's world runs left
+ * on as the car's chart leaves them. Four situations (`bounceSituations.ts`), in each a coloured
+ * thing that stands still beside one that moves to and fro at the speed chosen, driven from the
+ * frame's seconds (`drive.ts`), so the eye weighs the mover's bounce against the still one's in one
+ * image: a room lit by one lamp, red and green walls, a blue column sliding across its back; a red
+ * and a green panel in the sun before a white wall, the green sliding along it; three lamps over a
+ * white floor before a white wall, the green sweeping between the red and the blue; a red car
+ * driving along the white wall, a blue one parked by it. Indirect light off, the tints go.
+ *
+ * The tint each receiver should show, BY A HAND ESTIMATE — a form factor of the coloured surface
+ * seen from the receiver, its albedo in its channel, the light arriving on it, against the
+ * receiver's own light, first bounce only; the lead measures them in a browser. Light in the
+ * engine's units at exposure 1; albedos linear: the reds and the blue 0.69 in their channel, the
+ * green 0.53, the whites 0.85.
+ * - room, a lamp of 24 cd 2.95 m up (2.8 under it): the red wall's lower half takes about 1.2. The
+ *   tall block's face toward it, half a metre off, sees it fill ~70 % of its view and takes no
+ *   direct light: red 0.69 × 1.2 × 0.7 ≈ 0.58 over ~0.25 of its own, red about three times its
+ *   green — a plain red face; the short block's face toward the green wall about 2.8 times green.
+ *   The floor 0.3 m off the red wall: ~35 % of its view, 0.29 over 1.7 direct, +17 % red. The back
+ *   wall half a metre over the column's top, out of the lamp's cone: the top, lit ~4.7, fills
+ *   ~10 % of its view, blue ≈ 0.32 over ~0.7 of its own, +45 % blue, following the column.
+ * - sunlit panel, the sun of 3 at 55° behind the wall: a panel's face toward the wall takes 1.6 and
+ *   fills ~33 % of the wall's view across the 1.5 m gap. Opposite the red panel 0.69 × 1.6 × 0.33 ≈
+ *   0.36 over ~0.7 of the wall's own sky and ground light, +50 % red; opposite the green one ≈
+ *   0.28, +40 % green; each fading to none within a metre past the panel's end.
+ * - lamps, 20 cd 2.6 m up: a pool's middle takes 3.0 in its lamp's colour, ~1.8 over the pool. The
+ *   wall 0.6 m up before a pool sees it fill ~27 % of its view: 0.85 × 1.8 × 0.27 ≈ 0.41 in that
+ *   colour over ~0.15 of its own from the dim sky, the colour about 2.7 times the others; between
+ *   two lamps their glows add.
+ * - car, its side a metre off the wall, sunlit at 1.6: its red body and roof fill ~20 % of the
+ *   wall's view at the body's height, 0.69 × 1.6 × 0.2 ≈ 0.22 over ~0.7, +30 % red over about the
+ *   car's length; the parked blue car's alike in blue.
+ */
+import { turned, type Chart } from './chart.ts'
+import { SITUATIONS, situationsOf, type Situation, type SituationName } from './bounceSituations.ts'
+import { wayRun } from './drive.ts'
+import { stand } from './ghost.ts'
+import { keepOut } from './room.ts'
+
+/** The movers' speed by default, metres a second. */
+const SPEED = 1.2
+
+export const colourBounce: Chart = {
+  id: 'colour-bounce',
+  title: 'Colour bounce: coloured light on white surfaces',
+  shows:
+    'Coloured walls, panels, lamps and cars light the white surfaces near them, one thing still and one moving in each situation. Indirect light off takes the tints away.',
+  right:
+    'A white surface takes the hue of what faces it, steady by the still thing. By the mover the tint follows it as a rough shape of it, never coming and going, and nothing stays where it was.',
+  proof: 'tests/gpu/bounce/colour-bounce.gpu.ts',
+  owed: 'the lead of #1598: the tint of each situation’s receiver against the engine’s reference render',
+  controls: {
+    situation: SITUATIONS,
+    speed: [0, 10, SPEED, 0.1],
+    pause: false,
+    shadows: true,
+    indirectLight: true,
+    smoothing: true,
+  },
+  stats: true,
+  dress(world, engine) {
+    const situations = situationsOf(world, engine)
+    const every = new Set(Object.values(situations).flatMap(({ nodes }) => nodes))
+    const lights = new Set(Object.values(situations).flatMap(({ lights }) => lights))
+    let shown: Situation | null = null
+    const drive = wayRun(world, (run) => shown?.drive(run))
+    // The situation chosen: the nodes of the others out of the scene, its own in, the camera set.
+    const show = (name: SituationName) => {
+      const next = situations[name]
+      if (next === shown) return
+      shown = next
+      world.scene.remove(...[...every].filter((node) => !next.nodes.includes(node)))
+      world.scene.add(...next.nodes.filter((node) => node.parent !== world.scene))
+      world.scene.background = next.background
+      const { camera } = world
+      camera.fov = next.fov
+      camera.position.set(...next.eye)
+      camera.lookAt(...next.target)
+      camera.updateMatrixWorld(true)
+    }
+    show(SITUATIONS[0])
+    return {
+      onChange(values, key) {
+        if (turned(key, 'situation')) show(values.situation as SituationName)
+        if (turned(key, 'speed')) drive.speed = Number(values.speed)
+        if (turned(key, 'pause')) stand(world, values)
+        if (turned(key, 'shadows'))
+          for (const light of lights) light.castShadow = values.shadows !== false
+        if (turned(key, 'indirectLight'))
+          keepOut(world, { indirect: values.indirectLight === false })
+        if (turned(key, 'smoothing')) keepOut(world, { temporal: values.smoothing === false })
+        // The page drives the movers from its first change on; a proof that never calls this
+        // places them itself.
+        drive.start()
+      },
+    }
+  },
+}
