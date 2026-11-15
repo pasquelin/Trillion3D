@@ -187,19 +187,15 @@ function noteCuts(
 export type Rewritten = { code: string; entry: string; missing: string[] }
 
 /** The history update's program `code` run for the display pixel alone: its entry `resolve` renamed, one lane, its history pixel the
- *  display pixel's (`taaHistoryPixel`), its kernels' span empty — one lane loads no workgroup's share, so every texel is read from the
- *  scene colour's buffer, the values the span holds (`spanText`, `resolveWgsl.ts`) —, noted and stopped at `dither`. */
+ *  display pixel's (`taaHistoryPixel`), noted and stopped at `dither`. */
 export function rewriteUpdate(code: string): Rewritten {
   const lines = code.split('\n')
   const at = lines.findIndex((l) => l.startsWith('fn resolve('))
   const pixel = lines.findIndex((l) => l.trimStart().startsWith('let hp=vec2i(wg.xy)'))
-  const span = lines.findIndex((l) => l.trimStart().startsWith('let span=spanOf('))
-  if (at < 1 || pixel < at || span < at)
-    return { code, entry: '', missing: ['fn resolve(', 'let hp=', 'let span='] }
+  if (at < 1 || pixel < at) return { code, entry: '', missing: ['fn resolve(', 'let hp='] }
   lines[at - 1] = '@compute @workgroup_size(1)'
   lines[at] = lines[at].replace('fn resolve(', 'fn taaUpdatePixel(')
   lines[pixel] = ' let hp=taaHistoryPixel();'
-  lines[span] = ' let span=TaaSpan(vec2i(1),vec2i(0));'
   const noted = noteCuts(lines, UPDATE_NOTES, { name: 'dither', tail: '' }, (n) => ` ${n}`)
   const program = `${noted.lines.join('\n')}\n${ASK_WGSL}`
   return { code: program, entry: 'taaUpdatePixel', missing: noted.missing }
