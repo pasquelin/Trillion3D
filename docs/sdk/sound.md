@@ -96,7 +96,9 @@ options: the voice never reads it.
 `play(offset = 0)`, `stop()`, `seek(offset)`, `fadeIn(seconds, level = 1, offset = 0)`,
 `fadeOut(seconds, level = 0)` (then stopped), `adjustVolume(seconds, level)` (playing on);
 `playing` and `time` (seconds into the buffer, a loop's wrapped) are read only. A start asked out of
-every world waits for one: the sound plays once it enters. A field written — `volume`, `pitch`,
+every world waits for one: the sound plays once it enters. A start held — out of a world, or while
+the world's audio module is off — takes `adjustVolume`: it starts at the level its own fade starts
+from, brought to the new level over the seconds asked. A field written — `volume`, `pitch`,
 `paused`, `loop`, `soundClass`, `attenuation` — is heard at once, with no frame drawn; a field of the
 attenuation object written in place is heard at the next frame that moves the sound or the
 listener: write a whole object to hear it now.

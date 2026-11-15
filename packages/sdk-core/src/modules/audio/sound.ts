@@ -254,11 +254,18 @@ export class Sound extends Object3D {
     if (!this._player?.fade(this, Math.max(0, seconds), level, true)) this.stop()
   }
   /**
-   * Brings its level to `level` over `seconds`, playing on.
+   * Brings its level to `level` over `seconds`, playing on. A start it holds that no voice plays
+   * yet — asked out of a world, or while its world's audio module is off, or kept by that module's
+   * stop — takes it: it starts at the level its own fade starts from, brought to `level` over
+   * `seconds`.
    * @param seconds - The fade's length. @param level - The level it ends at, 0 to 1.
    */
   adjustVolume(seconds: number, level: number) {
-    this._player?.fade(this, Math.max(0, seconds), level, false)
+    const fade = Math.max(0, seconds),
+      start = this._start
+    if (this._player?.fade(this, fade, level, false) || !start) return
+    const from = start.fade > 0 ? (start.from ?? 0) : start.level
+    this._start = { offset: start.offset, fade, level, from }
   }
   /**
    * Jumps to `offset` seconds into its buffer, playing on, exactly on the audio clock: a sequence's
