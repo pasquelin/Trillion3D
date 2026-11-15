@@ -1,0 +1,96 @@
+/**
+ * What every ghost chart shares (#1598): a ghost is a trail of what moved, left by a pass that keeps
+ * a history of the image. Three motions, each a pure function of time ending on one pose — the
+ * mover goes and stops, the camera strafes past the foreground and stops, both at once —; the
+ * image cadence, the same world time walked in 120, 60, 30 or 12 images a second; a pause. On a
+ * page the motion plays, holds its stop for a person to watch the wake, and plays again
+ * (`ghostPlayer`); a proof walks it once, on the world's fixed time step.
+ */
+import type { ChartMotion, ChartPose, ChartWorld, Vec3 } from './chart.ts'
+import type { Value } from '../controls.ts'
+
+/** The motions a ghost chart offers, by the name its `motion` control gives. */
+export const MOTIONS = ['object', 'camera', 'both'] as const
+export type Motion = (typeof MOTIONS)[number]
+
+/** The image cadences, images a second, a choice: 120 is the display's own where it is slower. */
+const CADENCES = ['120', '60', '30', '12'] as const
+
+/** The controls every ghost chart offers: the motion, the cadence, the pause. */
+export const GHOST_CONTROLS = { motion: MOTIONS, cadence: CADENCES, pause: false } as const
+
+/** How long a page holds the stop before the motion plays again, seconds: the time a person
+ *  watches the wake. */
+const HOLD_SECONDS = 2.5
+
+const lerp = (a: Vec3, b: Vec3, u: number): Vec3 => [
+  a[0] + (b[0] - a[0]) * u,
+  a[1] + (b[1] - a[1]) * u,
+  a[2] + (b[2] - a[2]) * u,
+]
+const offset = (a: Vec3, d: Vec3): Vec3 => [a[0] + d[0], a[1] + d[1], a[2] + d[2]]
+
+/** The share of a motion of `seconds` lived at `t`: 0 before it, 1 from its end on. A constant
+ *  speed to the stop: the stop is where a history has the most to forget. */
+const share = (t: number, seconds: number) => Math.min(Math.max(t / seconds, 0), 1)
+
+/**
+ * The three ghost motions over `seconds`, each ending on `rest`: `object`, the mover from `from`
+ * to its rest place, the camera at rest; `camera`, the camera strafed from `strafe` off its rest
+ * (its aim moved alike) to it, the mover at rest; `both` at once.
+ */
+export function ghostMotions(
+  rest: ChartPose,
+  from: Vec3,
+  strafe: Vec3,
+  seconds: number,
+): Record<Motion, ChartMotion> {
+  const eye = offset(rest.eye, strafe),
+    target = offset(rest.target, strafe)
+  const posed =
+    (moves: boolean, strafes: boolean): ChartMotion['at'] =>
+    (t) => {
+      const u = share(t, seconds)
+      return {
+        mover: moves ? lerp(from, rest.mover, u) : rest.mover,
+        eye: strafes ? lerp(eye, rest.eye, u) : rest.eye,
+        target: strafes ? lerp(target, rest.target, u) : rest.target,
+      }
+    }
+  return {
+    object: { seconds, at: posed(true, false) },
+    camera: { seconds, at: posed(false, true) },
+    both: { seconds, at: posed(true, true) },
+  }
+}
+
+/**
+ * The page's side of the ghost controls, told as `Dressed.onChange`: the motion chosen plays from
+ * its start at the world's time — its pose placed ahead of each frame (`world.beforeFrame`) —,
+ * holds its stop for `HOLD_SECONDS`, and plays again; the cadence caps the world's images a second
+ * (`world.maxFrameRate`); the pause stands the world's clock, the motion with it. The frame hook is
+ * added at the first call: a proof that never calls it walks the motions itself.
+ */
+export function ghostPlayer(
+  world: Pick<ChartWorld, 'beforeFrame' | 'clock' | 'maxFrameRate'>,
+  motions: Readonly<Record<Motion, ChartMotion>>,
+  place: (pose: ChartPose) => void,
+) {
+  let motion = motions.object
+  let start: number | null = null
+  let hooked = false
+  return (values: Readonly<Record<string, Value>>, key?: string) => {
+    if (key === undefined || key === 'motion') {
+      motion = motions[values.motion as Motion] ?? motions.object
+      start = null
+    }
+    if (key === undefined || key === 'cadence') world.maxFrameRate = Number(values.cadence)
+    if (key === undefined || key === 'pause') world.clock.paused = values.pause === true
+    if (hooked) return
+    hooked = true
+    world.beforeFrame(({ time }) => {
+      start ??= time
+      place(motion.at((time - start) % (motion.seconds + HOLD_SECONDS)))
+    })
+  }
+}
