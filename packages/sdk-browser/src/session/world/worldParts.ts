@@ -241,8 +241,9 @@ function particlesAndModules(
     pictured,
     particles: particles.life,
     audio: listener._life,
-    // Started again, it asks a frame as a picture written does: the world's own ask.
-    animation: createWorldAnimation(pictured),
+    // Started again, it asks a frame as a picture written does: the world's own ask. Held by its
+    // scene, where the physics' ragdolls read it.
+    animation: createWorldAnimation(pictured, parts.scene),
   })
   return { particles, listener, modules }
 }
