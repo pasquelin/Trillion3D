@@ -85,7 +85,7 @@ import type { VsmProjectionSource, VsmProjectionTarget } from '../projection/pro
 import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmThrottleState } from '../throttle.ts'
 import { createProjectionLight, writeProjectionLight } from './vsmPlan.ts'
-import { createSunCascades, sunCascadesOf } from './vsmDense.ts'
+import { createSunCascades, sunCascadesOf } from './classicSunCascades.ts'
 import {
   classicCascadeResolution,
   type CascadeAtlasSettings,

@@ -26,7 +26,7 @@ import { vsmClipmapCascadeMap } from '../clipmap.ts'
 import { vsmClipmapConfig } from '../mapSettings.ts'
 import type { VsmLightCache } from '../lightCache.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
-import { createSunCascades, sunCascadesOf } from './vsmDense.ts'
+import { createSunCascades, sunCascadesOf } from './classicSunCascades.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The cascade records of each sun's cache entry. */
