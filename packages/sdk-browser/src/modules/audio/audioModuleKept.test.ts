@@ -1,9 +1,11 @@
 // What the audio module's stop keeps of a sound, and what its start makes of it: a grouped sound
 // plays again on the new context; a fade under way goes on to its target; a sound taken out of the
-// scene while off holds no start; a volume adjusted while off is the start's.
+// scene while off holds no start; a volume adjusted while off is the start's. A world's first sound
+// asks the audio's code and the page's audio at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { families } from '../../session/host/families.ts'
 import type { Sound } from '../../../../sdk-core/src/modules/audio/sound.ts'
 import { pageContext } from './audioWorld.fixture.ts'
 import { handTimers, noContext, startsOf, worldOf } from './audioModule.fixture.ts'
@@ -87,4 +89,13 @@ test('a volume adjusted while off is heard from the start, at once or eased from
   close(set.value, 1, 'the hum from the level it was kept at')
   close(ramp.value, 0.5, 'to the level asked')
   close(ramp.at, now + 2, 'over the seconds asked')
+})
+
+test('a world’s first sound asks the audio’s code and the page’s audio at once: one round trip', async (t) => {
+  const world = worldOf(t)
+  const code = t.mock.method(families.audio, 'load')
+  const page = t.mock.method(families.pageAudio, 'load')
+  world.add(object.sound(seconds(4), { loop: true }))
+  assert.deepEqual([code.mock.callCount(), page.mock.callCount()], [1, 1], 'both, before either came')
+  await world.settled()
 })
