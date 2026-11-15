@@ -279,18 +279,6 @@ const worldSlotLivesOf = (
   ),
 })
 
-/** The modules bound once the world's runtime exists: its physics' life (`worldPhysicsOf`), and the
- *  `pathTracing` setting the page wrote, and writes, followed as its word on the path tracing module
- *  (`followPathTracingWord`), whose life asks that runtime's session an image. */
-function boundModules(
-  parts: Parameters<typeof worldPhysicsOf>[0] & Pick<WorldParts, 'switches'>,
-  options: WorldOptions,
-) {
-  const physics = worldPhysicsOf(parts, options)
-  followPathTracingWord(parts.switches.settings, parts.modules.page)
-  return physics
-}
-
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
  *  line-of-sight queries asking its physics and its session once they exist; made idle — nothing
  *  of the sound runs before a sound plays —, ahead of the world's modules, whose audio module starts
@@ -417,7 +405,8 @@ function builtParts(
     headless,
   })
   taken.push(runtime)
-  const physics = boundModules({ runtime, scene, state, modules, headless, switches }, options)
+  const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
+  followPathTracingWord(switches.settings, modules.page) // its life asks the runtime an image
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)
