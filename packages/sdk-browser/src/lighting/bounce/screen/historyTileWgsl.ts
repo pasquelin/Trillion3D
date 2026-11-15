@@ -8,8 +8,7 @@ import { STILL_PAST_WGSL } from './vectorsWgsl.ts'
  * floor and the three after it), `z` one; none where it stood off that image or behind its eye. The point goes there by its own motion
  * (`spMotionOf`), or, still, by the camera's alone, the change of sub-pixel jitter between the two images taken out (`stillPast`).
  * `spHistoryNeighbour` is the last image's uniform probe `i` of the four round it, held in its grid. What the temporal filter of the probes
- * reads its history by (`probeFilterWgsl.ts`), and the composite the moves of the last image round a probe by (`movedLightWgsl.ts`). A
- * program that names it declares the surfaces' vectors (`spVectors`).
+ * reads its history by (`probeFilterWgsl.ts`). A program that names it declares the surfaces' vectors (`spVectors`).
  */
 export const SP_HISTORY_TILE = wgslBlock(
   'SP_HISTORY_TILE',
