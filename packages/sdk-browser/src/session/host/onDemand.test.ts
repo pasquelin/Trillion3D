@@ -65,3 +65,32 @@ test('an import that always fails is FAMILY_LOAD_FAILED naming its family, asked
   await round
   assert.deepEqual([imports, told.length], [4, 2])
 })
+
+test("a module's arrival settles once it arrived, whichever round brings it, and starts no import", async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let imports = 0
+  const code = onDemand(
+    'ambient occlusion',
+    async () => {
+      if (++imports <= 2) throw new Error('CHUNK_MISSING')
+      return { name: 'ambient occlusion' }
+    },
+    () => {},
+  )
+  let arrived: unknown
+  void code.arrival().then((module) => void (arrived = module))
+  await Promise.resolve()
+  assert.equal(imports, 0, 'waiting for its arrival imports nothing')
+  // The first round refused whole: the arrival still on its way.
+  code.get()
+  await code.settled()
+  assert.deepEqual([imports, arrived], [2, undefined])
+  // The next round, after the wait, brings it.
+  code.get()
+  const round = code.settled()
+  t.mock.timers.tick(RETRY_AFTER_CAP_MS)
+  await round
+  await Promise.resolve()
+  assert.deepEqual(arrived, { name: 'ambient occlusion' })
+  assert.deepEqual(await code.arrival(), { name: 'ambient occlusion' }, 'once arrived, at once')
+})

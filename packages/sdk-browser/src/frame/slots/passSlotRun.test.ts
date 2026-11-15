@@ -174,6 +174,7 @@ test('after the preparation no frame waits for a code: it is asked, and its arri
     await turn()
     assert.equal(served.demand.arrived, true)
     assert.deepEqual(causes, [CAUSE.programLanded], 'told once, however often asked')
+    assert.ok(rt.run.gate, 'the runtime kept alive: the arrival reaches it weakly')
   } finally {
     served.restore()
   }
@@ -227,6 +228,36 @@ test('a capture waits for the code its view wants, arrived or refused, and for n
     await waiting
     assert.deepEqual([served.demand.arrived, served.refusals()], [false, 1])
   } finally {
+    served.restore()
+  }
+})
+
+test('a runtime that asked a code is told of its arrival whichever round brings it', async () => {
+  const { device } = fakeDevice()
+  // Its own round refused whole (`HTTP_ATTEMPTS`); the clock moved past the family's pause, another
+  // path's round — a capture's wait — brings the code.
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
+  served.open()
+  const before = stillClock(1000)
+  const causes: number[] = []
+  try {
+    // Kept alive to the end: the arrival reaches a runtime weakly.
+    const rt = heard(causes)
+    askPassSlots(rt, device, false)
+    await served.demand.settled()
+    assert.deepEqual(causes, [], 'its own round refused: nothing to draw again')
+    const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
+    try {
+      await passSlotsArrived(runtime())
+      await turn()
+      assert.equal(served.demand.arrived, true)
+      assert.deepEqual(causes, [CAUSE.programLanded], 'told of the arrival another round brought')
+      assert.ok(rt.run.gate)
+    } finally {
+      after()
+    }
+  } finally {
+    before()
     served.restore()
   }
 })
