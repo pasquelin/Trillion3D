@@ -84,11 +84,7 @@ export function grownByCycle<R extends { kept: number }>(
 ) {
   if (reads.length < 3) throw new Error(`a growth by the cycle read on ${reads.length} reads`)
   const third = Math.floor(reads.length / 3)
-  const floor = (from: number, to: number) => {
-    let least = Infinity
-    for (let at = from; at < to; at++) least = Math.min(least, of(reads[at]))
-    return least
-  }
+  const floor = (from: number, to: number) => minOf(reads.slice(from, to).map(of))
   const first = floor(0, third),
     middle = floor(third, reads.length - third),
     last = floor(reads.length - third, reads.length)
