@@ -4,10 +4,12 @@
 // (`bench/dawn/passes/passWorkHooks.ts`) leave an indirect call unsized, and what a pass does where
 // there is nothing to do is mostly indirect: a list it walks, a count it armed.
 //
-// Installed on the WebGPU prototypes before a world opens (`watchWork`): a buffer that carries
-// indirect arguments is made readable by a copy (`COPY_SRC` added to its usage, which changes
-// nothing it does), and a compute pipeline is named by its label, its module's and its entry point
-// — the engine labels its modules, few of its pipelines. A render bundle's draws are not read.
+// Installed on the WebGPU prototypes before a world opens (`watchWork`), through the bench's one way
+// to wrap a WebGPU call (`hookAfter`, `bench/dawn/page/hook.ts`): a buffer that carries indirect
+// arguments is made readable by a copy (`COPY_SRC` added to its usage, which changes nothing it
+// does), and a compute pipeline is named by its label, its module's and its entry point — the
+// engine labels its modules, few of its pipelines. A render bundle's draws are not read.
+import { hookAfter, onMade, type Proto } from '../../../bench/dawn/page/hook.ts'
 
 /** One kind of a frame's work: a pass's dispatches of one program, or its draws of one program. */
 export interface Work {
@@ -19,6 +21,10 @@ export interface Work {
   /** The workgroups dispatched, or the vertices drawn times their instances. */
   size: number
 }
+
+/** A kind of work's key: its pass, its program, its kind. */
+export const workKey = ({ pass, program, kind }: Pick<Work, 'pass' | 'program' | 'kind'>) =>
+  `${pass}\u0000${program}\u0000${kind}`
 
 /** An indirect call's arguments: where they lie, and their words (3 a dispatch's, 4 a draw's, 5 an
  *  indexed draw's: the size is the product of the first three of a dispatch, of the first two of a draw). */
@@ -33,97 +39,94 @@ const programOf = ({ label, compute }: GPUComputePipelineDescriptor) =>
     .filter(Boolean)
     .join(' ')
 
-type Methods = Record<string, (...args: never[]) => unknown>
+/** What a wrapped call runs after it (`hookAfter`). */
+type Hook = Parameters<typeof hookAfter>[2]
 
-/** `method` of `target` made to call `note` with its arguments first. */
-function around(target: object, method: string, note: (...args: never[]) => unknown) {
-  const methods = target as Methods
-  const call = methods[method]!.bind(target)
-  methods[method] = (...args: never[]) => (note(...args), call(...args))
-}
+/** The prototype of the WebGPU global `name`, as the hooks see it. */
+const prototypeOf = (name: string) =>
+  (globalThis as unknown as Record<string, { prototype: Proto }>)[name]!.prototype
 
 /** The watch: `begin` a frame, draw it, `end` it on the device once drawn — its work, by pass,
  *  program and kind —; `restore` gives the prototypes back. */
 export function watchWork() {
-  const device = GPUDevice.prototype
-  const encoder = GPUCommandEncoder.prototype
-  const saved = {
-    createBuffer: device.createBuffer,
-    createComputePipeline: device.createComputePipeline,
-    createComputePipelineAsync: device.createComputePipelineAsync,
-    beginComputePass: encoder.beginComputePass,
-    beginRenderPass: encoder.beginRenderPass,
-  }
   const programs = new WeakMap<object, string>()
+  /** Each pass begun: its label, and the program it set last. */
+  const passes = new WeakMap<object, { label: string; program: string }>()
   const pending: Arguments[] = []
   let frame: Map<string, Work> | null = null
+  /** What gives each wrapped method back. */
+  const restores: (() => void)[] = []
 
-  const add = (pass: string, program: string, kind: Work['kind'], size: number) => {
-    if (!frame) return undefined
-    const key = `${pass}\u0000${program}\u0000${kind}`
+  /** `name` of the prototype of the WebGPU global `global` made to call `hook` after it
+   *  (`hookAfter`), given back by `restore`. */
+  const after = (global: string, name: string, hook: Hook) => {
+    const proto = prototypeOf(global)
+    const original = proto[name]!
+    restores.push(() => (proto[name] = original))
+    hookAfter(proto, name, hook)
+  }
+  /** A call of `kind` and `size` the pass `self` encodes, counted in the frame's work. */
+  const add = (self: object, kind: Work['kind'], size: number) => {
+    const pass = passes.get(self)
+    if (!frame || !pass) return undefined
+    const named = { pass: pass.label, program: pass.program, kind }
+    const key = workKey(named)
     let work = frame.get(key)
-    if (!work) frame.set(key, (work = { pass, program, kind, calls: 0, size: 0 }))
+    if (!work) frame.set(key, (work = { ...named, calls: 0, size: 0 }))
     work.calls++
     work.size += size
     return work
   }
-  const later = (
-    pass: string,
-    program: string,
-    kind: Work['kind'],
-    at: Omit<Arguments, 'work'>,
-  ) => {
-    const work = add(pass, program, kind, 0)
-    if (work) pending.push({ work, ...at })
-  }
-  const follow = <P extends GPUComputePassEncoder | GPURenderPassEncoder>(
-    pass: P,
-    label: string,
-  ) => {
-    let program = ''
-    around(pass, 'setPipeline', (pipeline: GPUObjectBase) => {
-      program = programs.get(pipeline) ?? untagged(pipeline.label)
-    })
-    const indirect =
-      (kind: Work['kind'], words: Arguments['words']) => (buffer: GPUBuffer, offset: number) =>
-        later(label, program, kind, { buffer, offset, words })
-    if ('dispatchWorkgroups' in pass) {
-      around(pass, 'dispatchWorkgroups', (x: number, y = 1, z = 1) =>
-        add(label, program, 'dispatch', x * y * z),
-      )
-      around(pass, 'dispatchWorkgroupsIndirect', indirect('dispatch', 3))
-    } else {
-      const drawn = (count: number, instances = 1) => add(label, program, 'draw', count * instances)
-      around(pass, 'draw', drawn)
-      around(pass, 'drawIndexed', drawn)
-      around(pass, 'drawIndirect', indirect('draw', 4))
-      around(pass, 'drawIndexedIndirect', indirect('draw', 5))
+  /** An indirect call of `kind`, its arguments `words` long: sized once the frame is done. */
+  const indirect =
+    (kind: Work['kind'], words: Arguments['words']) => (self: object, args: never[]) => {
+      const [buffer, offset] = args as unknown as [GPUBuffer, number]
+      const work = add(self, kind, 0)
+      if (work) pending.push({ work, buffer, offset, words })
     }
-    return pass
-  }
 
+  // A buffer that carries indirect arguments made readable by a copy: its usage changed before
+  // the call, which `hookAfter`, run after it, cannot do.
+  const device = GPUDevice.prototype
+  const createBuffer = device.createBuffer
+  restores.push(() => (device.createBuffer = createBuffer))
   device.createBuffer = function (this: GPUDevice, descriptor: GPUBufferDescriptor) {
-    if (!(descriptor.usage & GPUBufferUsage.INDIRECT))
-      return saved.createBuffer.call(this, descriptor)
+    if (!(descriptor.usage & GPUBufferUsage.INDIRECT)) return createBuffer.call(this, descriptor)
     const usage = descriptor.usage | GPUBufferUsage.COPY_SRC
-    return saved.createBuffer.call(this, { ...descriptor, usage })
+    return createBuffer.call(this, { ...descriptor, usage })
   }
-  device.createComputePipeline = function (this: GPUDevice, descriptor) {
-    const made = saved.createComputePipeline.call(this, descriptor)
-    programs.set(made, programOf(descriptor))
-    return made
+  const named: Hook = (_device, [descriptor], made) =>
+    onMade(made, (pipeline) =>
+      programs.set(pipeline, programOf(descriptor as GPUComputePipelineDescriptor)),
+    )
+  after('GPUDevice', 'createComputePipeline', named)
+  after('GPUDevice', 'createComputePipelineAsync', named)
+  const begun: Hook = (_encoder, [descriptor], made) => {
+    const label = untagged((descriptor as GPUObjectDescriptorBase | undefined)?.label)
+    passes.set(made as object, { label, program: '' })
   }
-  device.createComputePipelineAsync = async function (this: GPUDevice, descriptor) {
-    const made = await saved.createComputePipelineAsync.call(this, descriptor)
-    programs.set(made, programOf(descriptor))
-    return made
+  after('GPUCommandEncoder', 'beginComputePass', begun)
+  after('GPUCommandEncoder', 'beginRenderPass', begun)
+  for (const kind of ['GPUComputePassEncoder', 'GPURenderPassEncoder'])
+    after(kind, 'setPipeline', (self, [pipeline]) => {
+      const pass = passes.get(self)
+      if (pass)
+        pass.program =
+          programs.get(pipeline as object) ?? untagged((pipeline as GPUObjectBase).label)
+    })
+  after('GPUComputePassEncoder', 'dispatchWorkgroups', (self, args) => {
+    const [x = 0, y = 1, z = 1] = args as unknown as (number | undefined)[]
+    add(self, 'dispatch', x * y * z)
+  })
+  after('GPUComputePassEncoder', 'dispatchWorkgroupsIndirect', indirect('dispatch', 3))
+  const drawn: Hook = (self, args) => {
+    const [count = 0, instances = 1] = args as unknown as (number | undefined)[]
+    add(self, 'draw', count * instances)
   }
-  encoder.beginComputePass = function (this: GPUCommandEncoder, descriptor) {
-    return follow(saved.beginComputePass.call(this, descriptor), untagged(descriptor?.label))
-  }
-  encoder.beginRenderPass = function (this: GPUCommandEncoder, descriptor) {
-    return follow(saved.beginRenderPass.call(this, descriptor), untagged(descriptor.label))
-  }
+  after('GPURenderPassEncoder', 'draw', drawn)
+  after('GPURenderPassEncoder', 'drawIndexed', drawn)
+  after('GPURenderPassEncoder', 'drawIndirect', indirect('draw', 4))
+  after('GPURenderPassEncoder', 'drawIndexedIndirect', indirect('draw', 5))
 
   /** Each indirect call of the frame sized from its arguments, read back on `gpu`. */
   async function sizeIndirect(gpu: GPUDevice) {
@@ -166,15 +169,7 @@ export function watchWork() {
       return counted
     },
     restore() {
-      Object.assign(device, {
-        createBuffer: saved.createBuffer,
-        createComputePipeline: saved.createComputePipeline,
-        createComputePipelineAsync: saved.createComputePipelineAsync,
-      })
-      Object.assign(encoder, {
-        beginComputePass: saved.beginComputePass,
-        beginRenderPass: saved.beginRenderPass,
-      })
+      for (const restore of restores) restore()
     },
   }
 }

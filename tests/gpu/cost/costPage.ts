@@ -7,20 +7,12 @@
 //   image, then drawn on as a still view is drawn for a reader of its times (`drawStill`);
 // - `empty`: one cube turning out of a view of nothing — the camera looks up past the room, which
 //   has no ceiling and draws no sky —, drawn as a still view is.
-import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
-import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
-import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { cube } from '../../../bench/kit/charts/cube.ts'
-import type { ChartEngine } from '../../../bench/kit/charts/chart.ts'
-import { compiledFrame } from '../../kit/device/frame.ts'
 import { held } from '../frame/referenceWorld.ts'
-import { SIZE } from '../ghost/ghostWorld.ts'
-import { watchWork, type Work, type WorkWatch } from './passWork.ts'
+import { drawFrame, ENGINE, openOnCanvas, SIZE } from '../ghost/ghostWorld.ts'
+import { watchWork, workKey, type Work, type WorkWatch } from './passWork.ts'
 
 /** The cubes of the many world: twenty rows of twenty. */
 export const MANY = 400
@@ -46,51 +38,28 @@ export interface CostReading {
   errors: string[]
 }
 
-const ENGINE: ChartEngine = { geometry, light, material, math, object }
-
-type CubeWorld = ReturnType<typeof createWorld>
-
-/** One frame of `world`, drawn once its programs are compiled, its work landed. */
-async function frameOf(world: CubeWorld) {
-  await compiledFrame(sessionOf(world).gpuDevice)
-  world.render()
-  await sessionOf(world).engine.flush({ image: false })
-}
-
 /** A world of `count` cubes on a canvas of `SIZE`, standing where `still`, its camera looking up
  *  where `empty`; no frame drawn. */
-async function openCubes(count: number, still: boolean, empty: boolean) {
-  const canvas = new FakeCanvas(document, SIZE, 1) as unknown as HTMLCanvasElement
-  document.body.append(canvas)
-  const world = createWorld(canvas, { interactive: false, pixelRatio: 1, fixedTimeStep: STEP_MS })
-  const close = () => (world.dispose(), canvas.remove())
-  try {
-    await world.ready
+const openCubes = (count: number, still: boolean, empty: boolean) =>
+  openOnCanvas(SIZE, STEP_MS, (world) => {
     cube.dress(world, ENGINE).onChange({ count, pause: still })
-    if (empty) {
-      const { x, y, z } = world.camera.position
-      world.camera.lookAt(x, y + UP, z - 1)
-      world.camera.updateMatrixWorld(true)
-    }
-    await world.awaitPages()
-    return { world, close }
-  } catch (error) {
-    close()
-    throw error
-  }
-}
+    if (!empty) return
+    const { x, y, z } = world.camera.position
+    world.camera.lookAt(x, y + UP, z - 1)
+    world.camera.updateMatrixWorld(true)
+  })
 
 /** The most of each kind of work `watch` counts over `READ` frames of `world`. */
-async function readFrames(world: CubeWorld, watch: WorkWatch) {
+async function readFrames(world: World, watch: WorkWatch) {
   const most = new Map<string, Work>()
   for (let k = 0; k < READ; k++) {
     watch.begin()
-    await frameOf(world)
+    await drawFrame({ world })
     const device = sessionOf(world).gpuDevice
     // A session with no device draws nothing: there is no work of it to read.
     if (!device) throw new Error('COST_WORLD_HAS_NO_DEVICE')
     for (const work of await watch.end(device)) {
-      const key = `${work.pass}\u0000${work.program}\u0000${work.kind}`
+      const key = workKey(work)
       const kept = most.get(key)
       if (!kept || work.size > kept.size || (work.size === kept.size && work.calls > kept.calls))
         most.set(key, work)
@@ -109,7 +78,7 @@ async function readState(state: State, watch: WorkWatch) {
   try {
     let holds = true
     if (state === 'rest') holds = await held(world)
-    else for (let k = 0; k < WARM; k++) await frameOf(world)
+    else for (let k = 0; k < WARM; k++) await drawFrame({ world })
     // A view the engine would hold is drawn on as a reader of its times draws it.
     const still = state === 'rest' || state === 'empty'
     const reader = still ? await world.diagnostic.time.open({ drawStill: true }) : undefined
