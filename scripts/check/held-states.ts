@@ -1,7 +1,8 @@
 // The module states an expression of an engine source reaches, read through the compiler for
 // `check:held` (`check-held.ts`): the module variable an identifier names, through an import too; a
 // part of one, read through a property, an element or a table's `get`; a `const` local made of one;
-// and the locals of a factory a module's top calls, which live as long as the page.
+// and the locals of a factory a module's top calls, which live as long as the page; and whether a
+// value written there can name what a session made (`namesObjects`).
 import ts from 'typescript'
 
 /** The declaration `node` names, through an import too. */
@@ -42,6 +43,53 @@ export function skipCasts(node: ts.Expression): ts.Expression {
   )
     node = node.expression
   return node
+}
+
+/** The language's types whose value holds numbers alone: its typed arrays and the buffers of bytes
+ *  behind them. */
+const NUMBERS_ONLY = new Set([
+  'Int8Array',
+  'Uint8Array',
+  'Uint8ClampedArray',
+  'Int16Array',
+  'Uint16Array',
+  'Int32Array',
+  'Uint32Array',
+  'Float16Array',
+  'Float32Array',
+  'Float64Array',
+  'BigInt64Array',
+  'BigUint64Array',
+  'ArrayBuffer',
+  'SharedArrayBuffer',
+])
+
+/** Whether a value of `type` holds numbers alone (`NUMBERS_ONLY`): the default library's own type
+ *  of that name — never one an engine source declares by it —, whatever buffer it is generic in. */
+function holdsNumbersOnly(type: ts.Type) {
+  const symbol = type.getSymbol()
+  return (
+    !!symbol &&
+    NUMBERS_ONLY.has(symbol.getName()) &&
+    !!symbol.declarations?.some((declaration) => declaration.getSourceFile().hasNoDefaultLib)
+  )
+}
+
+/** Whether a value of `type` can name what a session made: an object or a function, alone or in a
+ *  union, but one that holds numbers alone (`holdsNumbersOnly`), which keeps nothing alive; `any`
+ *  and `unknown` too, which say nothing. */
+export function namesObjects(checker: ts.TypeChecker, type: ts.Type): boolean {
+  if (type.isUnion()) return type.types.some((member) => namesObjects(checker, member))
+  // A weak reference keeps nothing alive.
+  if (type.getSymbol()?.getName() === 'WeakRef') return false
+  if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return true
+  // A type parameter names what its constraint lets it be: anything, unconstrained.
+  if (type.flags & ts.TypeFlags.TypeParameter) {
+    const constraint = checker.getBaseConstraintOfType(type)
+    return !constraint || constraint === type || namesObjects(checker, constraint)
+  }
+  if (holdsNumbersOnly(type)) return false
+  return !!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.NonPrimitive)) || type.isIntersection()
 }
 
 /** The type of `node`'s value past `undefined`, and its name: `Map`, `WeakMap`, a class's. */
