@@ -30,7 +30,7 @@ export function bundleSources(metafile: Metafile, dist: string): BundleSources {
  *  prefix of a source's path under `dist`), and those of them the core holds all the same (`held`,
  *  each one source's whole path: a held file the core no longer holds is stale, and refused). A
  *  group's `held` exempts nothing from another group. */
-interface NotInCore {
+export interface NotInCore {
   readonly name: string
   readonly under: readonly string[]
   readonly held: readonly string[]
@@ -44,7 +44,7 @@ interface NotInCore {
  * around them. A new source under a group's folders needs no entry: the core refuses it. One the
  * core must hold is a deliberate byte decision, listed in its group's `held` with its reason.
  */
-const NOT_IN_CORE: readonly NotInCore[] = [
+export const NOT_IN_CORE: readonly NotInCore[] = [
   { name: 'measurement', under: ['sdk-browser/src/measurement/'], held: [] },
   // A page fetches the fields' names, defaults and writes with its first field by name (`fields`
   // family).
@@ -255,7 +255,7 @@ const NOT_IN_CORE: readonly NotInCore[] = [
 ]
 
 /** Whether one of `prefixes` covers `source`. */
-const covers = (prefixes: readonly string[], source: string) =>
+export const covers = (prefixes: readonly string[], source: string) =>
   prefixes.some((prefix) => source.startsWith(prefix))
 
 /** The folder a source is listed under: its package's own `src/` and the folder below it. */
@@ -295,5 +295,5 @@ export function coreSources(
   const stale = groups.flatMap(({ name, held: kept }) =>
     kept.filter((source) => !held.has(source)).map((source) => `${name} (${source})`),
   )
-  return { folders: [...folders].sort((a, b) => b[1] - a[1]), forbidden, stale }
+  return { folders: [...folders].sort((a, b) => b[1] - a[1]), forbidden, stale, holds: held }
 }
