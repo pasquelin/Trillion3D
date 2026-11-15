@@ -70,6 +70,7 @@ const POSE_LOCALE: Record<string, string> = {
   'frame/backend/testScenes.fixture.ts': 'test scene builder: it poses the camera',
   'frame/backend/twoPlaces.fixture.ts': 'test scene builder: it poses the camera',
   'geometry/dag/placement/placementTree.fixture.ts': 'test scene builder: it poses the camera',
+  'modules/terrain/terrainModule.fixture.ts': 'test scene builder: it poses the camera',
 }
 
 /**
