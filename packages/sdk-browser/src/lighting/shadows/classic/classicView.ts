@@ -114,7 +114,7 @@ export function viewCascadesAt(
 }
 
 /** What the block is written from (`VsmProjectionFrame.classic`): the suns — the first `CLASSIC_SUN_SLOTS` are written —, the settings, the
- *  view's near plane in centimetres and the resolution the cascades are drawn at (`atlas/atlasPlan.ts` `cascadeResolutionIn`). */
+ *  view's near plane in centimetres and the resolution the cascades are drawn at (`atlas/atlasBudget.ts` `cascadeResolutionIn`). */
 export interface ClassicViewInputs {
   readonly suns: readonly ClassicSun[]
   readonly settings: ClassicSettings
