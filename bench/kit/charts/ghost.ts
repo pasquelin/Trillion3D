@@ -90,16 +90,17 @@ export function ghostMotions(
 /**
  * The page's side of the ghost controls, told as `Dressed.onChange`: the motion chosen, at the
  * speed chosen, plays from its start at the world's time — its pose placed ahead of each frame
- * (`world.beforeFrame`) —, holds its stop for `HOLD_SECONDS`, and plays again; the ceiling caps the
- * world's images a second
- * (`world.maxFrameRate`, none for `display`); the pause stands the world's clock, the motion with
- * it. The frame hook is added at the first call: a proof that never calls it walks the motions
- * itself.
+ * (`world.beforeFrame`) —, holds its stop for `hold` seconds (`HOLD_SECONDS`; none, the motion
+ * played again at once, the view never still), and plays again; the ceiling caps the world's
+ * images a second (`world.maxFrameRate`, none for `display`); the pause stands the world's clock,
+ * the motion with it. The frame hook is added at the first call: a proof that never calls it walks
+ * the motions itself.
  */
 export function ghostPlayer(
   world: Pick<ChartWorld, 'beforeFrame' | 'clock' | 'maxFrameRate'>,
   motions: Readonly<Record<Motion, ChartMotion>>,
   place: (pose: ChartPose) => void,
+  hold = HOLD_SECONDS,
 ) {
   let motion = motions.object
   let start: number | null = null
@@ -119,7 +120,7 @@ export function ghostPlayer(
     hooked = true
     world.beforeFrame(({ time }) => {
       start ??= time
-      place(motion.at((time - start) % (motion.seconds + HOLD_SECONDS)))
+      place(motion.at((time - start) % (motion.seconds + hold)))
     })
   }
 }

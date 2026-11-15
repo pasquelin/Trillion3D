@@ -120,7 +120,9 @@ export const cadence: Chart<GhostDressed> = {
       world.camera.updateMatrixWorld(true)
     }
     const motions = ghostMotions(REST, BAR_FROM, STRAFE, SECONDS)
-    const play = ghostPlayer(world, motions, place)
+    // Crossing after crossing, no stop held: a still view is held by the engine, and a held image
+    // is no beat.
+    const play = ghostPlayer(world, motions, place, 0)
     place(REST)
     return {
       motions,
