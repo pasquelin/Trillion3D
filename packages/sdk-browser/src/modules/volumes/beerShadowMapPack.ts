@@ -3,7 +3,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedComputePipeline } from '../deferred/fullscreen.ts'
+import { preparedComputePipeline } from '../../lighting/deferred/fullscreen.ts'
 import { HV_SHADOW_BYTES, type HeterogeneousShadowMap } from './beerShadowMapGpu.ts'
 import { PACK_WGSL } from './beerShadowMapPackWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'

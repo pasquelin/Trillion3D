@@ -13,7 +13,7 @@ import { coerce, constantOf, type Value } from './value.ts'
  * A volume is held in a word of the values: the scene node that cites it (`Slots.sparseVolume`),
  * which the host's table of volumes names. A sample is compiled to the calls of the pass that
  * binds the volumes, which declares them (`svtCalculateMip`, `svtSample`, `svtVolumeUvw`;
- * `../../lighting/heterogeneousVolumes/sparseVolumeWgsl.ts` holds the reads they are made of):
+ * `../../modules/volumes/sparseVolumeWgsl.ts` holds the reads they are made of):
  *
  * - `svtVolumeUvw(ctx)` is the coordinate of a sample that wires none: the point's place in the
  *   object's local bounds, `(local position - bounds minimum) / bounds size`

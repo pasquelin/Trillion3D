@@ -6,42 +6,42 @@ import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import {
   compositeProgram,
   liveShadingProgram,
-} from '../../lighting/heterogeneousVolumes/liveShadingProgram.ts'
-import { HV_PRESHADING_MIPS_WGSL } from '../../lighting/heterogeneousVolumes/preshadingMips.ts'
-import { PACK_WGSL } from '../../lighting/heterogeneousVolumes/beerShadowMapPackWgsl.ts'
-import { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/allocateSparseVoxelsWgsl.ts'
-import { SV_ALLOCATE_TO_REFINE_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/allocateToRefineWgsl.ts'
-import { SV_CLEAR_ALLOCATOR_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/clearAllocatorWgsl.ts'
-import { SV_GROUP_ARGS_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/groupArgsWgsl.ts'
+} from '../../modules/volumes/liveShadingProgram.ts'
+import { HV_PRESHADING_MIPS_WGSL } from '../../modules/volumes/preshadingMips.ts'
+import { PACK_WGSL } from '../../modules/volumes/beerShadowMapPackWgsl.ts'
+import { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from '../../modules/volumes/sparseVoxels/allocateSparseVoxelsWgsl.ts'
+import { SV_ALLOCATE_TO_REFINE_WGSL } from '../../modules/volumes/sparseVoxels/allocateToRefineWgsl.ts'
+import { SV_CLEAR_ALLOCATOR_WGSL } from '../../modules/volumes/sparseVoxels/clearAllocatorWgsl.ts'
+import { SV_GROUP_ARGS_WGSL } from '../../modules/volumes/sparseVoxels/groupArgsWgsl.ts'
 import {
   SV_FLUSH_REFINED_WGSL,
   SV_REFINE_SPARSE_VOXELS_WGSL,
-} from '../../lighting/heterogeneousVolumes/sparseVoxels/refineSparseVoxelsWgsl.ts'
+} from '../../modules/volumes/sparseVoxels/refineSparseVoxelsWgsl.ts'
 import {
   SV_BOX_HIERARCHY_WGSL,
   SV_MIN_LEVEL_WGSL,
-} from '../../lighting/heterogeneousVolumes/sparseVoxels/boxHierarchyWgsl.ts'
-import { SV_BLAS_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/sparseVoxelBlasWgsl.ts'
-import { AVSM_COMBINE_WGSL } from '../../lighting/heterogeneousVolumes/volumetricShadow/combineVolumetricShadowMapsWgsl.ts'
-import { AVSM_COMPRESS_WGSL } from '../../lighting/heterogeneousVolumes/volumetricShadow/compressVolumetricShadowMapWgsl.ts'
-import { avsmConvertToBeerProgram } from '../../lighting/heterogeneousVolumes/volumetricShadow/convertAvsmToBeerWgsl.ts'
-import { avsmRenderProgram } from '../../lighting/heterogeneousVolumes/volumetricShadow/renderVolumetricShadowMapWgsl.ts'
-import { VG_CLEAR_TOP_LEVEL_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/clearTopLevelWgsl.ts'
-import { VG_RASTERIZE_BOTTOM_LEVEL_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/rasterizeBottomLevelWgsl.ts'
-import { VG_PREPARE_RASTER_SAMPLES_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/rasterSamplesWgsl.ts'
+} from '../../modules/volumes/sparseVoxels/boxHierarchyWgsl.ts'
+import { SV_BLAS_WGSL } from '../../modules/volumes/sparseVoxels/sparseVoxelBlasWgsl.ts'
+import { AVSM_COMBINE_WGSL } from '../../modules/volumes/volumetricShadow/combineVolumetricShadowMapsWgsl.ts'
+import { AVSM_COMPRESS_WGSL } from '../../modules/volumes/volumetricShadow/compressVolumetricShadowMapWgsl.ts'
+import { avsmConvertToBeerProgram } from '../../modules/volumes/volumetricShadow/convertAvsmToBeerWgsl.ts'
+import { avsmRenderProgram } from '../../modules/volumes/volumetricShadow/renderVolumetricShadowMapWgsl.ts'
+import { VG_CLEAR_TOP_LEVEL_WGSL } from '../../modules/volumes/voxelGrid/clearTopLevelWgsl.ts'
+import { VG_RASTERIZE_BOTTOM_LEVEL_WGSL } from '../../modules/volumes/voxelGrid/rasterizeBottomLevelWgsl.ts'
+import { VG_PREPARE_RASTER_SAMPLES_WGSL } from '../../modules/volumes/voxelGrid/rasterSamplesWgsl.ts'
 import {
   VG_ALLOCATE_BOTTOM_LEVEL_WGSL,
   VG_GENERATE_RASTER_TILES_WGSL,
   VG_RASTER_ARGS_WGSL,
-} from '../../lighting/heterogeneousVolumes/voxelGrid/rasterTilesWgsl.ts'
+} from '../../modules/volumes/voxelGrid/rasterTilesWgsl.ts'
 import {
   renderTransmittanceProgram,
   VG_TRANSMITTANCE_MODES,
-} from '../../lighting/heterogeneousVolumes/voxelGrid/renderTransmittanceWgsl.ts'
-import { VG_MAJORANT_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/majorantWgsl.ts'
-import { VG_MARK_FRUSTUM_GRID_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/markFrustumGridWgsl.ts'
-import { VG_TOP_LEVEL_BITMASK_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/topLevelBitmaskWgsl.ts'
-import { VG_TOP_LEVEL_VOXEL_SIZE_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/topLevelVoxelSizeWgsl.ts'
+} from '../../modules/volumes/voxelGrid/renderTransmittanceWgsl.ts'
+import { VG_MAJORANT_WGSL } from '../../modules/volumes/voxelGrid/majorantWgsl.ts'
+import { VG_MARK_FRUSTUM_GRID_WGSL } from '../../modules/volumes/voxelGrid/markFrustumGridWgsl.ts'
+import { VG_TOP_LEVEL_BITMASK_WGSL } from '../../modules/volumes/voxelGrid/topLevelBitmaskWgsl.ts'
+import { VG_TOP_LEVEL_VOXEL_SIZE_WGSL } from '../../modules/volumes/voxelGrid/topLevelVoxelSizeWgsl.ts'
 
 /** A volume whose extinction and emission are a read of the sparse volume texture of the scene's node 0, its albedo a read of node 1's. */
 const compiled = (() => {

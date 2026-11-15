@@ -7,7 +7,7 @@ import {
 import {
   heterogeneousShadowBufferOf,
   volumeShadowsOn,
-} from '../../lighting/heterogeneousVolumes/volumeShadowRead.ts'
+} from '../../modules/volumes/volumeShadowRead.ts'
 import { bendResourcesOf } from '../../lighting/contactShadow/bendTarget.ts'
 import { lightProfileResources } from '../../lighting/lightProfile/frame.ts'
 import {

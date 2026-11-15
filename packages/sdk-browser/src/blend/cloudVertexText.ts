@@ -1,6 +1,6 @@
 import { wgslBlock, type WgslDecl } from '../../../math/src/wgsl/decl.ts'
 import { BLEND_BINDINGS, BLEND_CLOUD_FOG_BINDINGS } from '../gpu/bind/bindLayout.ts'
-import { hvCameraReadWgsl } from '../lighting/heterogeneousVolumes/cameraReadWgsl.ts'
+import { hvCameraReadWgsl } from '../modules/volumes/cameraReadWgsl.ts'
 import {
   CLOUD_FOG_MODEL_BIT,
   MODEL_SHIFT,

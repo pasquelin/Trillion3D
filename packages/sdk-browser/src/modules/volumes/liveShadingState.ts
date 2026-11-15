@@ -1,4 +1,4 @@
-import type { SparseVolumeEntry } from './sparseVolumeFile.ts'
+import type { SparseVolumeEntry } from './file/sparseVolumeFile.ts'
 import {
   advanceHeterogeneousVolumeFrame,
   playsOn,
@@ -33,7 +33,7 @@ import {
 import { type HeterogeneousShadowMap } from './beerShadowMapGpu.ts'
 import type { PackResources } from './beerShadowMapPack.ts'
 import { type SparseVolumeFrameGpu, uploadSparseVolumeFrame } from './sparseVolumeGpu.ts'
-import { type SparseVolumes } from './sparseVolumeLoad.ts'
+import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { VoxelGrids } from './voxelGridShadows.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'

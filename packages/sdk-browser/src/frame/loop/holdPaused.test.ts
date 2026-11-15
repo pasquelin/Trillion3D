@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
 import { establishedRt, keptImage } from './hold.fixture.ts'
-import { states as volumeStates } from '../../lighting/heterogeneousVolumes/liveShadingState.ts'
+import { states as volumeStates } from '../../modules/volumes/liveShadingState.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import {
   WORLD_TIME,
