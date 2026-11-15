@@ -44,7 +44,8 @@ export const terrain = {
    * aligned; grown near the views' eyes and let go far from them, again where the terrain is
    * written, anew at a new `world.foliage.grassDensityScale` (`TerrainGrass`). Its code is a chunk
    * of its own, fetched by the first call. Refused by name (`INVALID_GRASS`); the terrain module or
-   * its part `grass` off, refused before its code is fetched (`MODULE_OFF`).
+   * its part `grass` off, refused before its code is fetched, and again once it has arrived, the
+   * module switched off meanwhile (`MODULE_OFF`).
    * @param world - The world `land` stands in.
    * @param land - The terrain it grows on (`terrain.create`).
    * @param options - Its layer and varieties.
@@ -55,7 +56,9 @@ export const terrain = {
    */
   async grass(world: World, land: TerrainNode, options: TerrainGrassOptions): Promise<GrassNode> {
     refuseOff(world, 'Terrain grass', true)
-    return (await families.terrainGrass.load()).createGrass(world, land, options)
+    const code = await families.terrainGrass.load()
+    refuseOff(world, 'Terrain grass', true)
+    return code.createGrass(world, land, options)
   },
 }
 
