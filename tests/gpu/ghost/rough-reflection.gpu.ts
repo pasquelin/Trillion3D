@@ -9,6 +9,8 @@
 // after the stop on, every pixel is the rest's to that tolerance (`ghostPasses.ts`, `tolerance.ts`;
 // `ghostProof.ts` asserts).
 //
+// At the mirror's presets: fine — balanced's row alike —, max, cinematic; none at smooth.
+//
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/rough-reflection.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/rough-reflection.gpu.ts
 //
@@ -16,7 +18,7 @@
 //   sed -i '' 's/let clamped=mix(clamp(hitY,lo,hi),clamp(surfaceY,lo,hi),alpha);/let clamped=history;/' packages/sdk-browser/src/lighting/reflections/temporalWgsl.ts
 import { proveChart } from './ghostProof.ts'
 
-proveChart(
+await proveChart(
   'rough-reflection',
   'a block that moved and stopped over rough metal leaves no blurred reflection where it passed',
 )

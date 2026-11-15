@@ -85,9 +85,9 @@ async function takeAll({ references, reads, cadence }: PresenceAsk) {
 }
 
 export async function playPresence(ask: PresenceAsk) {
-  const { chart, motion, cadence, size } = ask
+  const { chart, motion, cadence, size, preset } = ask
   const taken = await takeAll(ask)
-  const live = await openChart(chart, 1000 / cadence, motion.at(0), size)
+  const live = await openChart(chart, 1000 / cadence, motion.at(0), size, { preset })
   // Its runtime: the world opened last.
   const rt = ask.runtime()!
   try {

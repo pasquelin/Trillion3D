@@ -28,6 +28,21 @@ export function skippedRegimes(names: readonly string[], only: string | undefine
   return names.map((name) => only !== undefined && name !== only)
 }
 
+/** Whether a run that plays the preset `only` alone (`TRILLION3D_GHOST_PRESET`) skips each preset
+ *  of `played`, none where left out. A name of no preset the proof plays or owes a law (`owed`) is
+ *  refused by name: the run would play none and pass having read nothing. */
+export function skippedPresets(
+  played: readonly string[],
+  owed: readonly string[],
+  only: string | undefined,
+) {
+  if (only !== undefined && !played.includes(only) && !owed.includes(only))
+    throw new Error(
+      `TRILLION3D_GHOST_PRESET=${only} names no preset this ghost proof plays (${played.join(', ')}) or owes a law (${owed.join(', ') || 'none'}): a run of none would pass having read nothing`,
+    )
+  return played.map((name) => only !== undefined && name !== only)
+}
+
 /** The first `most` of `lines`, the last of them the count of those left out where more stood. */
 export function bounded(lines: readonly string[], most: number) {
   if (lines.length <= most) return [...lines]
@@ -197,12 +212,20 @@ function presenceParts(played: Presence) {
   return parts
 }
 
-/** Every failure of `read`, in words: the run's own — the errors its frames threw, then its page's
- *  (`pageErrors`): one a frame throws may be thrown at every frame —, then a line a failing case —
- *  first, a case its plan reads at no instant of its motion, which proves nothing of it in motion
- *  —, bounded (`MOST_LINES`). Boxes are columns and rows from the bottom left. */
+/** What a run's worlds drew at, in words (`qualityOf`): its preset, what gathered the indirect
+ *  light and the screen probes' level, the smoothing's level — a reading is never another level's. */
+export function qualityWords({ preset, probes, gather, smoothing }: GhostReading['quality']) {
+  const light = probes === 'off' ? 'no indirect light' : `the indirect light by ${gather}`
+  return `at the ${preset} preset: ${light}, the screen probes ${probes}, the smoothing ${smoothing}`
+}
+
+/** Every failure of `read`, in words, after what its worlds drew at (`qualityWords`): the run's own
+ *  — the errors its frames threw, then its page's (`pageErrors`): one a frame throws may be thrown
+ *  at every frame —, then a line a failing case — first, a case its plan reads at no instant of its
+ *  motion, which proves nothing of it in motion —, bounded (`MOST_LINES`); none where none failed.
+ *  Boxes are columns and rows from the bottom left. */
 export function failuresOf(
-  read: Pick<GhostReading, 'errors' | 'black' | 'signature' | 'cases'>,
+  read: Pick<GhostReading, 'quality' | 'errors' | 'black' | 'signature' | 'cases'>,
   pageErrors: readonly string[],
 ) {
   const lines: string[] = []
@@ -220,5 +243,5 @@ export function failuresOf(
     if (parts.length)
       lines.push(`${played.motion} ${played.speed} at ${played.cadence}/s: ${parts.join('; ')}`)
   }
-  return bounded(lines, MOST_LINES)
+  return lines.length ? bounded([qualityWords(read.quality), ...lines], MOST_LINES) : []
 }

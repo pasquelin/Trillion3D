@@ -17,6 +17,10 @@
 // on the screen probes' lag, which the owner saw as smoke round the car
 // (`lighting/bounce/screen/temporalWgsl.ts`, `SP_TEMPORAL_HELD`).
 //
+// At each preset at which a pass runs by a row of its own, the bounce's owed one aside: smooth (no
+// bounce), fine, max, cinematic; balanced owed, the irradiance field gathering the bounce there
+// (`ghostPasses.ts`, `PassLaw.owed`).
+//
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/car.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/car.gpu.ts
 //
@@ -29,11 +33,13 @@ import { proveChart } from './ghostProof.ts'
 /** The car's speeds, metres a second by name: its default, and twice it. */
 const SPEEDS = { [`${SPEED}mps`]: 1, [`${2 * SPEED}mps`]: 2 }
 
-proveChart(
+await proveChart(
   'car',
   'a car that drove and stopped leaves nothing of itself on the ground and the walls, every pass on',
   {
-    plain: [{ cadence: 60, speeds: SPEEDS }],
-    page: [{ cadence: 60, speeds: SPEEDS }],
+    plans: {
+      plain: [{ cadence: 60, speeds: SPEEDS }],
+      page: [{ cadence: 60, speeds: SPEEDS }],
+    },
   },
 )

@@ -76,12 +76,12 @@ function twinsOf(live: Opened, twin: Opened) {
 type Twins = ReturnType<typeof twinsOf>
 
 export async function play(ask: PlayAsk) {
-  const { chart, motion, cadence, size } = ask
+  const { chart, motion, cadence, size, preset } = ask
   const step = 1000 / cadence
-  const live = await openChart(chart, step, motion.at(0), size)
+  const live = await openChart(chart, step, motion.at(0), size, { preset })
   // The live world's runtime: the one opened last until the twin opens.
   const rt = ask.runtime()!
-  const twin = await openChart(chart, step, motion.at(0), size, { marked: false }).catch(
+  const twin = await openChart(chart, step, motion.at(0), size, { preset, marked: false }).catch(
     (error: unknown) => {
       live.close()
       throw error

@@ -11,6 +11,9 @@
 // from `imagesToForget` of the setting's images after the stop on, every pixel is the rest's to
 // that tolerance (`tolerance.ts`; `ghostProof.ts` asserts).
 //
+// At each preset at which the reflections run by a row of their own (`REFLECTION_PRESET_LEVELS`):
+// fine — balanced's row alike —, max, cinematic; none at smooth, which traces none.
+//
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/mirror-reflection.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/mirror-reflection.gpu.ts
 //
@@ -19,7 +22,7 @@
 //   sed -i '' -e 's/if(fromSurface.mover){fromSurface.valid=false;}//' -e 's/if(fromHit.mover&&!moverHit){fromHit.valid=false;}//' packages/sdk-browser/src/lighting/reflections/temporalWgsl.ts
 import { proveChart } from './ghostProof.ts'
 
-proveChart(
+await proveChart(
   'mirror-reflection',
   'a block that moved and stopped over a mirror leaves no reflection where it passed',
 )

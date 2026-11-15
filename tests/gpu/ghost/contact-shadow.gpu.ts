@@ -8,6 +8,10 @@
 // after the stop on the image is the twin's, every channel, to the two histories' residue
 // (`ghostProof.ts` asserts).
 //
+// At each preset of the smoothing that holds the contact shadow (`QUALITY_LEVELS.edgeSmoothing`):
+// smooth, balanced, fine, max, cinematic; the contact shadow's own settings are no row of the
+// quality table, the same at every preset.
+//
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/contact-shadow.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/contact-shadow.gpu.ts
 //
@@ -16,7 +20,7 @@
 //   sed -i '' 's/let clamped=clamp(past.color,lo,hi);/let clamped=past.color;/' packages/sdk-browser/src/post/taa/resolveWgsl.ts
 import { proveChart } from './ghostProof.ts'
 
-proveChart(
+await proveChart(
   'contact-shadow',
   'a block that moved and stopped leaves no contact shadow where it stood, through the resolve that smooths it',
 )

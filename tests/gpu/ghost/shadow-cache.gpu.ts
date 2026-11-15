@@ -10,6 +10,9 @@
 // pixel and by a display step over a block, by its mean (`tolerance.ts`, a pass that keeps no
 // history: `ghostProof.ts` asserts). The lamp proof (`tests/gpu/vsm/animated-caster-trails.gpu.ts`) stays as it is.
 //
+// At each preset, the shadows' row its own (`SHADOW_PRESET_LEVELS`, `max` the defaults'): smooth,
+// balanced, fine, max, cinematic.
+//
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/shadow-cache.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/shadow-cache.gpu.ts
 //
@@ -18,7 +21,7 @@
 //   sed -i '' 's/emitBox(wasBox,dynamicWas,ALL_VIEWS,wasWord,roots.disableSq);//' packages/sdk-browser/src/lighting/shadows/casters/castDiffWgsl.ts
 import { proveChart } from './ghostProof.ts'
 
-proveChart(
+await proveChart(
   'shadow-cache',
   'a block that moved and stopped leaves none of its shadows, the sun’s or a lamp’s, where they fell',
 )

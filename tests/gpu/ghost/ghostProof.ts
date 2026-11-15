@@ -36,7 +36,14 @@
 // sooner keeps what it held. No picture reaches the disk unless asked: on failure, the worst image,
 // the one it was read against and their difference eight times over; the contact sheets of the
 // cases `TRILLION3D_GHOST_SHEETS` names (`sheetFiles.ts`), and the run's last line their count and
-// bytes — both in `.mesure/out/ghost/<id>/<regime>/`.
+// bytes — both in `.mesure/out/ghost/<id>/[<situation>/]<regime>/<preset>/`.
+//
+// Every world opens at a named quality preset, never `'auto'`, whose benchmark gives the bench
+// other levels than a browser on the same machine: the chart is proved at each preset its judged
+// pass runs at by a path of its own, read from the engine's quality tables (`PassLaw.presets`) — a
+// test a regime and a preset —, a preset whose path the engine states no law of declared owed and
+// skipped with why (`PassLaw.owed`). A run's first line, and a failing report's, say what its
+// worlds drew at (`qualityWords`): a reading is never another level's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -45,10 +52,14 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { differenceImage } from './ghostReading.ts'
-import { failuresOf, skippedRegimes } from './ghostFailures.ts'
+import { failuresOf, qualityWords, skippedPresets, skippedRegimes } from './ghostFailures.ts'
 import type { GhostReading, Plan, Regime } from './ghostPage.ts'
 import { SPEEDS, type Speed } from '../../../bench/kit/charts/ghost.ts'
-import { SIZE } from './ghostWorld.ts'
+import { CHARTS } from '../../../bench/kit/charts/index.ts'
+import { situated, type History } from '../../../bench/kit/charts/chart.ts'
+import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
+import { dressedOf, SIZE } from './ghostWorld.ts'
+import { lawOf } from './ghostPasses.ts'
 import { sheetFiles } from './sheetFiles.ts'
 
 /** The plans of the regimes a ghost proof plays its chart in (`Regime`), each regime a test of its
@@ -98,23 +109,32 @@ const regimesOf = (plans: Plans): readonly Regime[] => [
   { name: 'page', size: PAGE, plan: plans.page, scaleStep: 0.9 },
 ]
 /** The regime a run plays alone, by its name (`TRILLION3D_GHOST_REGIME`); left out, each; a name
- *  of none, refused (`skippedRegimes`). */
+ *  of none, refused (`skippedRegimes`). The preset alike (`TRILLION3D_GHOST_PRESET`,
+ *  `skippedPresets`). */
 const ONLY = process.env.TRILLION3D_GHOST_REGIME
+const ONLY_PRESET = process.env.TRILLION3D_GHOST_PRESET
 /** The longest a regime's proof may take: its worlds (`PLANS`), the slowest walk 720 images. */
 const WITHIN_MS = 3_600_000
 
-/** Where a proof of chart `id` in a regime, by its `name`, writes its pictures, when it writes
- *  any. */
-const picturesOf = (id: string, { name }: Pick<Regime, 'name'>) =>
-  join(REPOSITORY_ROOT, '.mesure', 'out', 'ghost', id, name)
+/** One test of a proof: its chart by its id, the situation of it, its regime, its preset. */
+type Run = { id: string; situation?: string; regime: Regime; preset: QualityPreset }
 
-/** The worst image, the image it was read against — its twin's, or a reference's — and their
- *  difference as PNGs (`picturesOf`). */
-function writeWorst(read: GhostReading) {
-  const { worst, regime, id } = read
+/** Where a run writes its pictures, when it writes any. */
+const picturesOf = ({ id, situation, regime, preset }: Run) =>
+  join(
+    REPOSITORY_ROOT,
+    ...['.mesure', 'out', 'ghost', id, ...(situation ? [situation.replaceAll(' ', '-')] : [])],
+    regime.name,
+    preset,
+  )
+
+/** The worst image of `run`'s reading `read`, the image it was read against — its twin's, or a
+ *  reference's — and their difference as PNGs (`picturesOf`). */
+function writeWorst(run: Run, read: GhostReading) {
+  const { worst, regime } = read
   const { size } = regime
   if (!worst) return
-  const dir = picturesOf(id, regime)
+  const dir = picturesOf(run)
   mkdirSync(dir, { recursive: true })
   const images = {
     live: worst.live,
@@ -126,36 +146,61 @@ function writeWorst(read: GhostReading) {
   console.log(`the worst image, ${worst.where}, and its ${worst.of}'s are in ${dir}`)
 }
 
-/** The ghost proof of the chart `id`, as `title`, in each regime (`regimesOf`) or the one asked, on
- *  the default plans or the chart's own. */
-export function proveChart(id: string, title: string, plans: Plans = PLANS) {
+/** What a chart's proof may name of its own: its plans (`PLANS` where left out), the situation of
+ *  the chart it walks, and the pass it judges where its chart isolates every pass but judges one —
+ *  the presets it is proved at are that pass's (`PassLaw.presets`). */
+type ProofAsk = { plans?: Plans; situation?: string; judges?: History }
+
+/** The history `id`'s chart, in its `situation` where named, isolates, read of it dressed in a
+ *  world that draws nothing (`dressedOf`). */
+async function historyOf(id: string, situation: string | undefined) {
+  const chart = CHARTS.find((each) => each.id === id)
+  if (!chart) throw new Error(`no chart ${id}`)
+  return (await dressedOf(situated(chart, situation))).isolates.history
+}
+
+/** The ghost proof of the chart `id`, as `title`, in each regime (`regimesOf`) at each preset its
+ *  judged pass runs at by a path of its own (`PassLaw.presets`), or the regime and the preset asked;
+ *  the presets the engine states no law of declared owed, skipped with why. */
+export async function proveChart(id: string, title: string, ask: ProofAsk = {}) {
+  const { plans = PLANS, situation, judges } = ask
   const regimes = regimesOf(plans)
-  const names = regimes.map(({ name }) => name)
-  const skipped = skippedRegimes(names, ONLY)
+  const skipped = skippedRegimes(
+    regimes.map(({ name }) => name),
+    ONLY,
+  )
+  const { presets, owed } = lawOf(judges ?? (await historyOf(id, situation)))
+  const notPlayed = skippedPresets(presets, Object.keys(owed), ONLY_PRESET)
   for (const [k, regime] of regimes.entries()) {
-    const skip = skipped[k]
-    test(`${title}, ${regime.name}`, { timeout: WITHIN_MS, skip }, () => proveIn(id, regime))
+    for (const [p, preset] of presets.entries()) {
+      const skip = skipped[k] || notPlayed[p]
+      const run = { id, ...(situation ? { situation } : {}), regime, preset }
+      test(`${title}, ${regime.name}, ${preset}`, { timeout: WITHIN_MS, skip }, () => proveIn(run))
+    }
+    for (const [preset, why] of Object.entries(owed))
+      test(`${title}, ${regime.name}, ${preset}`, { skip: `owed a law: ${why}` }, () => {})
   }
 }
 
-/** The proof of the chart `id` in `regime`. */
-async function proveIn(id: string, regime: Regime) {
+/** The proof of `run`. */
+async function proveIn(run: Run) {
   const page = (await loadPage(
     resolve(import.meta.dirname, 'ghostPage.ts'),
     'ghostCharts',
   )) as typeof import('./ghostPage.ts')
   const pageErrors: string[] = []
-  const dir = picturesOf(id, regime)
+  const dir = picturesOf(run)
   const sheets = sheetFiles(process.env.TRILLION3D_GHOST_SHEETS, dir)
   try {
-    const read = await runOnDawn(page.run, { id, regime, sheets }, pageErrors)
+    const read = await runOnDawn(page.run, { ...run, sheets }, pageErrors)
     const { worst, ...numbers } = read
     const where = worst && { score: worst.score, where: worst.where }
+    console.log(qualityWords(read.quality))
     console.log(JSON.stringify({ ...numbers, worst: where }))
-    // The report whole — the run's errors, then its cases —, and the worst image written, before
-    // the one assertion.
+    // The report whole — what its worlds drew at, the run's errors, then its cases —, and the
+    // worst image written, before the one assertion.
     const failures = failuresOf(read, pageErrors)
-    if (failures.length) writeWorst(read)
+    if (failures.length) writeWorst(run, read)
     assert.deepEqual(failures, [])
   } finally {
     const written = sheets?.written()

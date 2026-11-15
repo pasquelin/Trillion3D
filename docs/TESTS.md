@@ -209,7 +209,15 @@ each motion at 12 and 120 images a second slow, normal and very fast, and at 30 
 world's fixed time step, its temporal sequences running as a page's run them; and in a page's
 regime, on the Debug page's canvas at 60 images a second slow and very fast, its render scale
 stepped down a tenth mid-motion and back at the stop. Each play is read at instants of its motion
-(`instantsOf`), and after the stop each image till its view holds.
+(`instantsOf`), and after the stop each image till its view holds. Its worlds open at a named
+quality preset, never `'auto'`, whose benchmark gives the bench other levels than a browser on the
+same machine: it is proved at each preset its judged pass runs at by a row of its own of the
+engine's quality tables (`PassLaw.presets`), a test a regime and a preset — none where the row
+turns the pass off; a preset whose path the engine states no law of (the irradiance field's
+gather) is declared owed and skipped with why (`PassLaw.owed`) —, and a run says first what its
+worlds drew at: the preset, what gathered the indirect light, the smoothing's level
+(`qualityWords`). `TRILLION3D_GHOST_PRESET` plays one preset alone, refused by name as the regime
+is.
 
 Which law reads a chart follows what its pass does with the mover, not what carries its mark
 (`PassLaw.spreads`, `ghostPasses.ts`):

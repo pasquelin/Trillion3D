@@ -8,6 +8,7 @@
 import type { Chart, ChartMotion, GhostDressed } from '../../../bench/kit/charts/chart.ts'
 import type { Motion } from '../../../bench/kit/charts/ghost.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
+import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import type { apartByRegion, leftOver } from './ghostReading.ts'
@@ -34,6 +35,8 @@ export interface PlayAsk {
    *  stop — a page's automatic resolution moving while the mover does —, none for a fixed one. */
   size: Size
   scaleStep: number | null
+  /** The quality preset every world of the play opens at (`ghostWorld.ts`). */
+  preset: QualityPreset
   /** The instants of the motion read, seconds, each an image at this cadence. */
   instants: readonly number[]
   law: PassLaw
