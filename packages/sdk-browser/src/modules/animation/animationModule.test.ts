@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { ANIMATION_MODULE } from '../../../../sdk-core/src/modules/animation/descriptor.ts'
 import { createBankClock } from '../../../../sdk-core/src/world/animation/bankClock.ts'
 import { richUpdate } from '../../../../sdk-core/src/world/animation/mixer.ts'
-import { near, worldOf } from './animationModule.fixture.ts'
+import { near, pageOf, worldOf } from './animationModule.fixture.ts'
 
 test('the animation module is on by default, its part the cinematics', () => {
   assert.deepEqual(
@@ -26,6 +26,18 @@ test('a world that plays nothing: its stop and start ask nothing, fetch nothing'
   world.modules.page.set('animation', { cinematics: false })
   world.modules.page.set('animation', { cinematics: true })
   assert.deepEqual([world.told.frames, world.fetched()], [0, 0])
+})
+
+test('a world that plays nothing asks no frame at its start while another world plays', (t) => {
+  const page = pageOf(t)
+  const [still, busy] = [page.world(), page.world()]
+  busy.playing()
+  busy.sequence()
+  still.modules.page.set('animation', false)
+  still.modules.page.set('animation', true)
+  still.modules.page.set('animation', { cinematics: false })
+  still.modules.page.set('animation', { cinematics: true })
+  assert.equal(still.told.frames, 0, 'what plays is the other world’s')
 })
 
 test('no word: the step advances the mixers and the sequences, a layered call fetches at once', (t) => {

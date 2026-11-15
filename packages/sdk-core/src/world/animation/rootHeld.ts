@@ -36,6 +36,14 @@ export function rootHeldList<T extends object>(rootOf: (item: T) => object) {
     has: (item: T) => !!byRoot.get(rootOf(item))?.has(item),
     /** Those listed on `root`, in the order they began to play; none for a root with none. */
     on: (root: object): ReadonlySet<T> | undefined => byRoot.get(root),
+    /** Whether a live one passes `test`, read in order; nothing is dropped nor made. */
+    some(test: (item: T) => boolean) {
+      for (let i = 0; i < listed.length; i++) {
+        const item = listed[i].deref()
+        if (item && test(item)) return true
+      }
+      return false
+    },
     /** Writes the live ones into `into` from `at`, in order, dropping from the list those
      *  collected: the index past the last written. */
     copyInto(into: (T | undefined)[], at: number) {
