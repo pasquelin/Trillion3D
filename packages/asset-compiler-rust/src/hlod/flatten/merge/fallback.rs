@@ -78,7 +78,7 @@ pub(super) fn of(
     let weighted = group_weighted(&weighted, &welded, rules);
     // The border of the source's own level 0, as every level of its DAG keeps it.
     let source: Vec<u32> = level0().flat_map(|c| c.indices.iter().copied()).collect();
-    let border = cut_border(pos, &source, &[]);
+    let border = cut_border(pos, &source, (&[], None));
     let locked = |v: u32| border.contains(&position_key(pos, v));
     let region = Region::of(pos, &weighted, &locked, &welded, area, rules)?;
     // Past the locks, the simplifier merges the border's positions to reach its limit: each source

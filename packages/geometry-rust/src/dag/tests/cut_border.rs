@@ -104,7 +104,7 @@ fn an_open_sheet_keeping_its_border_climbs_to_its_roots() {
 #[test]
 fn a_sphere_has_no_border_a_cut_made() {
     let (positions, indices) = sphere(12, 0.08);
-    let cut = cut_border(&positions, &indices, &[]);
+    let cut = cut_border(&positions, &indices, (&[], None));
     assert!(cut.is_empty(), "{} positions", cut.len());
 }
 
@@ -136,7 +136,7 @@ fn a_fold_laid_on_the_cut_keeps_its_border_and_a_pane_apart_stays_free() {
     let indices = [
         r1, r2, r0, r0, r2, q, r0, q, s0, q, r2, s2, q, s2, s0, 6, 7, 8, 6, 8, 9,
     ];
-    let cut = cut_border(&positions, &indices, &[]);
+    let cut = cut_border(&positions, &indices, (&[], None));
     let key = |v: u32| position_key(&positions, v);
     for v in [r0, r1, r2] {
         assert!(cut.contains(&key(v)), "the row's vertex {v}");
@@ -185,8 +185,88 @@ fn a_merged_mesh_keeps_the_cut_on_its_box_and_none_on_its_small_pieces() {
         indices.extend([first, first + 1, first + 2, first, first + 2, first + 3]);
         pieces.extend([100, 100]);
     }
-    let cut: BTreeSet<[u32; 3]> = cut_border(&positions, &indices, &pieces)
+    let cut: BTreeSet<[u32; 3]> = cut_border(&positions, &indices, (&pieces, None))
         .into_iter()
         .collect();
     assert_eq!(cut, rim, "the cut is the sheet's rim alone");
+}
+
+/// A merged mesh as a cell's actor merges it: its positions, its triangles and each one's piece.
+#[derive(Default)]
+struct Merged {
+    positions: Vec<f32>,
+    indices: Vec<u32>,
+    pieces: Vec<u32>,
+}
+
+impl Merged {
+    /// Places `mesh` moved by `at`, its triangles all of piece `piece`.
+    fn place(&mut self, (positions, indices): (Vec<f32>, Vec<u32>), at: [f32; 3], piece: u32) {
+        let first = (self.positions.len() / 3) as u32;
+        for p in positions.as_chunks::<3>().0 {
+            self.positions.extend([0, 1, 2].map(|k| p[k] + at[k]));
+        }
+        self.pieces
+            .extend(std::iter::repeat_n(piece, indices.len() / 3));
+        self.indices.extend(indices.into_iter().map(|v| v + first));
+    }
+}
+
+// Behaviour: a cell's merged mesh — ten tiles in a row along x, each its own piece and a tenth of
+// the mesh, a stone reaching past their north side and a bush of cards standing on them, a piece
+// each — read on its cell's box keeps the row the tiles lie along the cell's north face, every
+// position of it, which neither a tile's own box, under an eighth of the mesh's side, nor the
+// mesh's box, which the stone carries past the row, holds: without its cell, the row's two ends
+// alone, on the mesh's box. The bush's cards, inside the cell, hold none. Mutant: the cell's faces
+// left out (`Boxes::on`) free the row, and this fails.
+#[test]
+fn a_merged_mesh_keeps_the_cut_on_its_cell_s_faces_past_an_object_reaching_over_them() {
+    let (tiles, quads, size) = (10, 8, 4.0);
+    let mut merged = Merged::default();
+    for k in 0..tiles {
+        merged.place(tile(quads, size, k as f32 * size), [0.0; 3], k);
+    }
+    let north = |positions: &[f32]| -> BTreeSet<[u32; 3]> {
+        (0..positions.len() / 3)
+            .filter(|&v| positions[v * 3 + 2] == size)
+            .map(|v| position_key(positions, v as u32))
+            .collect()
+    };
+    let row = north(&merged.positions);
+    assert_eq!(
+        row.len(),
+        tiles as usize * quads + 1,
+        "the tiles' north row"
+    );
+    merged.place(sphere(8, 1.0), [20.0, 0.0, size + 0.3], tiles);
+    let mut bush = (Vec::new(), Vec::new());
+    for card in 0..6u32 {
+        let first = (bush.0.len() / 3) as u32;
+        let side = 0.2 + 0.04 * card as f32;
+        let (sin, cos) = (card as f32 * 2.4).sin_cos();
+        let (low, reach) = (0.5 + 0.3 * card as f32, 0.2 * (card % 3) as f32);
+        for (u, v) in [(0.0, 0.0), (side, 0.0), (side, side), (0.0, side)] {
+            bush.0
+                .extend([cos * (reach + u), low + v, sin * (reach + u)]);
+        }
+        bush.1
+            .extend([first, first + 1, first + 2, first, first + 2, first + 3]);
+    }
+    let cards = bush.0.len() / 3;
+    merged.place(bush, [10.0, 0.0, 2.0], tiles + 1);
+    let Merged {
+        positions,
+        indices,
+        pieces,
+    } = &merged;
+    let cell = ([0.0, -1e10, 0.0], [tiles as f32 * size, 1e10, size]);
+    let cut = cut_border(positions, indices, (pieces, Some(cell)));
+    let missing = row.iter().filter(|key| !cut.contains(*key)).count();
+    assert_eq!(missing, 0, "positions of the row the cell's face holds not");
+    let all = positions.len() / 3;
+    let held = (all - cards..all).filter(|&v| cut.contains(&position_key(positions, v as u32)));
+    assert_eq!(held.count(), 0, "positions of the bush's cards held");
+    let free = cut_border(positions, indices, (pieces, None));
+    let ends = row.iter().filter(|key| free.contains(*key)).count();
+    assert_eq!(ends, 2, "without its cell, the row's ends alone");
 }
