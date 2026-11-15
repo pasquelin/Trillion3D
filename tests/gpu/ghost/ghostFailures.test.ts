@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { bounded, failuresOf, MOST_LINES, skippedPresets, skippedRegimes } from './ghostFailures.ts'
 import {
   AT,
+  BLOCKS,
   linesOf,
   NONE_OVER,
   presence,
