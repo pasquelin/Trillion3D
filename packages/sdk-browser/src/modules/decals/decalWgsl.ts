@@ -1,11 +1,11 @@
-import { wgslProgram } from '../../../math/src/wgsl/assemble.ts'
-import { pixelToNdc, unprojectPoint } from '../../../math/src/wgsl/projection.ts'
-import { PREVIEW_LAYOUT_NAMES } from '../../../sdk-core/src/texture/previewFormat.ts'
-import type { AtlasBindings } from '../gpu/bind/bindLayout.ts'
-import type { CompiledGraph } from '../materials/graph/compile.ts'
-import { outputCall } from '../materials/graph/outputsOf.ts'
-import { GRAPH_CONTEXT, VIEW_FORWARD_WGSL } from '../materials/graph/program.ts'
-import { colorSampleWgsl, tileDeclarations, tilePoolWgsl } from '../materials/virtual/wgsl.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { pixelToNdc, unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
+import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFormat.ts'
+import type { AtlasBindings } from '../../gpu/bind/bindLayout.ts'
+import type { CompiledGraph } from '../../materials/graph/compile.ts'
+import { outputCall } from '../../materials/graph/outputsOf.ts'
+import { GRAPH_CONTEXT, VIEW_FORWARD_WGSL } from '../../materials/graph/program.ts'
+import { colorSampleWgsl, tileDeclarations, tilePoolWgsl } from '../../materials/virtual/wgsl.ts'
 
 /**
  * THE DECAL PASS'S PROGRAM (`../../../sdk-core/src/world/material/decalMaterial.ts`): the box of a

@@ -1,20 +1,20 @@
-import { createWebgpuBindIdentity } from '../gpu/bind/bindIdentity.ts'
-import { atlasLayoutEntries } from '../gpu/bind/bindLayout.ts'
+import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
+import { atlasLayoutEntries } from '../../gpu/bind/bindLayout.ts'
 import {
   computeSamplerEntry,
   computeTextureEntry,
   computeUniformEntry,
-} from '../gpu/core/computeBindings.ts'
-import { retire } from '../gpu/core/frameRetire.ts'
-import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { releasePipelines } from '../gpu/core/pipelineCache.ts'
-import { uniformBlock, type UniformBlock } from '../gpu/core/uniformBlock.ts'
-import { pipelineLayoutOf, preparedPipeline } from '../lighting/deferred/fullscreen.ts'
-import { SURFACE_COLOURS_FORMAT } from '../materials/surface/surfaceOutputs.ts'
-import { HDR_FORMAT } from '../scene/targetFormats.ts'
+} from '../../gpu/core/computeBindings.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
+import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
+import { pipelineLayoutOf, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
+import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DECAL_BINDINGS, DECAL_MAPS, DECAL_SAMPLER, DECAL_VIEW } from './decalWgsl.ts'
 import { decalMasks, type DecalProgram } from './decalProgram.ts'
-import { appendAll } from '../../../math/src/sequence/lists.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The label of the decals' passes. */
 const LABEL = 'Trillion3D decals'

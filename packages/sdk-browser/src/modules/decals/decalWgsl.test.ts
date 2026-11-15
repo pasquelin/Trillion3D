@@ -3,9 +3,9 @@
 // graph reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { material } from '../../../sdk-core/src/world/material/index.ts'
-import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../materials/texture/shaderRunMatrix.fixture.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { decalWgsl } from './decalWgsl.ts'
 import { decalProgramOf, decalMasks, type DecalProgram } from './decalProgram.ts'
 import { decalTargets } from './decalGpu.ts'

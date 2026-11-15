@@ -15,7 +15,7 @@
   "packages/sdk-browser/src/camera/engineCamera.ts:defaultEngine": "An engine camera made once from constants (`DEFAULT_OPTICS`), the oracles' fallback before a first frame.",
   "packages/sdk-browser/src/compiler/compilerHostWorker.ts:running": "The host worker's own run: its state dies with the worker, never the page's.",
   "packages/sdk-browser/src/compiler/pageCompile.ts:modules": "The compiler's compiled module per address (a page names one), a failed fetch taken out: it names no session.",
-  "packages/sdk-browser/src/decals/decalProgram.ts:PLAIN": "One plain decal program per blend, its text and flags made from constants.",
+  "packages/sdk-browser/src/modules/decals/decalProgram.ts:PLAIN": "One plain decal program per blend, its text and flags made from constants.",
   "packages/sdk-browser/src/deformation/pooledRows.ts:run": "A typed scratch of numbers the module makes and grows itself.",
   "packages/sdk-browser/src/diagnostic/time/stage/mapping.ts:directSample": "The last GPU sample read, pass names and numbers only, kept so the readers of one image share one walk.",
   "packages/sdk-browser/src/diagnostic/time/stage/mapping.ts:directTimings": "Three durations of the last sample read: numbers.",

@@ -5,8 +5,8 @@ import { createNamedStoreApi, type NamedStoreApiInputs } from './namedStoreApi.t
 /**
  * Public API of the decals (`SceneDecal`), the shape of the fog volumes' (`fogVolumeApi.ts`): the
  * engine reads the store at the next frame and projects each decal's box onto the opaque surfaces
- * it holds (`../decals/decalFrame.ts`). A mesh that wears a decal material is one, which the world
- * writes here (`../session/world/decals.ts`).
+ * it holds (`../modules/decals/decalFrame.ts`). A mesh that wears a decal material is one, which
+ * the world writes here (`../session/world/decals.ts`).
  */
 export function createExplorerDecalApi(inputs: NamedStoreApiInputs<SceneDecalStore>) {
   const api = createNamedStoreApi<SceneDecal, ResolvedDecal, SceneDecalStore>(inputs, 'decal')
