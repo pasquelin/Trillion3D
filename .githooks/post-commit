@@ -1,2 +1,1 @@
-#!/bin/sh
-exec node scripts/git/hooks/delegate.ts post-commit "$@"
+delegate

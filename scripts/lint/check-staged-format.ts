@@ -6,12 +6,7 @@
 import { formatPattern } from '../check/changed-steps.ts'
 import { NATIVE_CRATES } from '../native/native-crates.ts'
 import { runChecked } from '../check/run.ts'
-import { git } from '../git/git-paths.ts'
-
-const paths = (...args: string[]) =>
-  git(process.cwd(), ...args)
-    .split('\n')
-    .filter(Boolean)
+import { gitPathsSync } from '../git/git-paths.ts'
 
 /** Whether `command` ends well, its output shown as it runs. */
 function passes(command: string, args: string[]) {
@@ -23,14 +18,14 @@ function passes(command: string, args: string[]) {
   }
 }
 
-const staged = paths('diff', '--cached', '--name-only', '--diff-filter=ACMR')
+const staged = gitPathsSync(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'])
 const prettier = staged.filter((file) => formatPattern.test(file))
 const crates = NATIVE_CRATES.map((crate) => crate.path).filter((crate) =>
   staged.some((file) => file.startsWith(`${crate}/`)),
 )
 const rust = staged.filter((file) => file.endsWith('.rs') && crates.some((c) => file.startsWith(c)))
 
-const unstaged = new Set(paths('diff', '--name-only'))
+const unstaged = new Set(gitPathsSync(['diff', '--name-only', '-z']))
 const partial = [...prettier, ...rust].filter((file) => unstaged.has(file))
 if (partial.length) {
   console.error(
@@ -52,9 +47,9 @@ if (
   !passes('pnpm', ['exec', 'prettier', ...IGNORED, '--log-level', 'warn', '--check', ...prettier])
 )
   fixes.push(`pnpm exec prettier ${IGNORED.join(' ')} --write ${prettier.join(' ')}`)
-for (const crate of crates)
-  if (!passes('cargo', ['fmt', '--all', '--check', '--manifest-path', `${crate}/Cargo.toml`]))
-    fixes.push(`cargo fmt --all --manifest-path ${crate}/Cargo.toml`)
+// The crates' format commands of `format:check` and `format`, for these crates alone.
+if (crates.length && !passes('node', ['scripts/native/native.ts', 'fmt-check', ...crates]))
+  fixes.push(`node scripts/native/native.ts fmt ${crates.join(' ')}`)
 if (fixes.length) {
   console.error(
     `check-staged-format: the commit holds files not formatted; run, then commit again:\n  ${fixes.join('\n  ')}`,

@@ -5,7 +5,7 @@
 // is fetched on first use and is not counted; neither are the workers and the WebAssembly modules.
 // Every family module (`../build/bundle-fold.ts`) must be such a chunk: one the core holds fails the gate,
 // by name; so does a source the core must never hold (`NOT_IN_CORE`), and a source moved out of such
-// a feature into what the core holds unless named core by nature (`feature-moves.ts`): a move
+// a feature into what the core holds unless held there as core by nature (`feature-moves.ts`): a move
 // satisfies a folder, never the feature. The core is listed by source folder. gzip is measured
 // with CI's Node, whose zlib the budget was set with.
 import { existsSync, readFileSync } from 'node:fs'

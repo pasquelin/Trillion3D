@@ -7,6 +7,12 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import globals from 'globals'
 
+/** The `no-restricted-syntax` entries refused in every file: a list spread into a call of any
+ *  number of arguments (`scripts/lint/lint-spread.ts`) and a buffer capped by `maxByteLength`
+ *  (`scripts/lint/lint-buffers.ts`). A later block that sets the rule for its own files replaces
+ *  them there, so it spreads them too. */
+const EVERY_FILE = [...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS]
+
 export default tseslint.config(
   {
     ignores: [
@@ -22,12 +28,8 @@ export default tseslint.config(
   },
   js.configs.recommended,
   {
-    // A list spread into a call of any number of arguments (`scripts/lint/lint-spread.ts`) and a
-    // buffer capped by `maxByteLength` (`scripts/lint/lint-buffers.ts`), refused in every file. A
-    // later block that sets `no-restricted-syntax` for its own files replaces these entries there,
-    // so it lists them too.
     files: ['**/*.{ts,mts}'],
-    rules: { 'no-restricted-syntax': ['error', ...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS] },
+    rules: { 'no-restricted-syntax': ['error', ...EVERY_FILE] },
   },
   {
     // The inline forms of a formula `packages/math` holds (`scripts/lint/lint-maths.ts`), refused outside
@@ -35,9 +37,7 @@ export default tseslint.config(
     // replaces these entries there, so it lists them too.
     files: ['**/*.{ts,mts}'],
     ignores: [MATHS_HOME, ...MATHS_ORACLES],
-    rules: {
-      'no-restricted-syntax': ['error', ...MATHS_FORMS, ...UNBOUNDED_SPREADS, ...CAPPED_BUFFERS],
-    },
+    rules: { 'no-restricted-syntax': ['error', ...MATHS_FORMS, ...EVERY_FILE] },
   },
   {
     // A geometry's index read raw outside the gate (`scripts/lint/lint-corners.ts`), refused in the
@@ -45,15 +45,7 @@ export default tseslint.config(
     // files that read it as the host built it. It replaces the entries above there, so it lists them.
     files: ['packages/*/src/**/*.{ts,mts}'],
     ignores: [MATHS_HOME, ...MATHS_ORACLES, ...INDEX_READERS],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...RAW_INDEX,
-        ...MATHS_FORMS,
-        ...UNBOUNDED_SPREADS,
-        ...CAPPED_BUFFERS,
-      ],
-    },
+    rules: { 'no-restricted-syntax': ['error', ...RAW_INDEX, ...MATHS_FORMS, ...EVERY_FILE] },
   },
   {
     // A WebAssembly memory made outside its doors (`scripts/lint/lint-buffers.ts`), in the engine's
@@ -102,8 +94,7 @@ export default tseslint.config(
         },
         ...RAW_INDEX,
         ...MATHS_FORMS,
-        ...UNBOUNDED_SPREADS,
-        ...CAPPED_BUFFERS,
+        ...EVERY_FILE,
       ],
     },
   },

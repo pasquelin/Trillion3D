@@ -64,13 +64,13 @@ const NUMBERS_ONLY = new Set([
   'SharedArrayBuffer',
 ])
 
-/** Whether a value of `type` holds numbers alone (`NUMBERS_ONLY`): the default library's own type
- *  of that name — never one an engine source declares by it —, whatever buffer it is generic in. */
-function holdsNumbersOnly(type: ts.Type) {
+/** Whether `type` is the default library's own type of one of `names` — never one an engine
+ *  source declares by that name —, whatever it is generic in. */
+function isLibraryType(type: ts.Type, names: ReadonlySet<string>) {
   const symbol = type.getSymbol()
   return (
     !!symbol &&
-    NUMBERS_ONLY.has(symbol.getName()) &&
+    names.has(symbol.getName()) &&
     !!symbol.declarations?.some((declaration) => declaration.getSourceFile().hasNoDefaultLib)
   )
 }
@@ -85,12 +85,10 @@ const TABLES_OF = new Set(['Map', 'ReadonlyMap', 'Set', 'ReadonlySet'])
 function contentsOf(checker: ts.TypeChecker, type: ts.Type) {
   if (checker.isArrayType(type) || checker.isTupleType(type))
     return checker.getTypeArguments(type as ts.TypeReference)
-  const symbol = type.getSymbol()
   const reference = (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference
-  if (!symbol || !reference || !TABLES_OF.has(symbol.getName())) return undefined
-  if (!symbol.declarations?.some((declaration) => declaration.getSourceFile().hasNoDefaultLib))
-    return undefined
-  return checker.getTypeArguments(type as ts.TypeReference)
+  return reference && isLibraryType(type, TABLES_OF)
+    ? checker.getTypeArguments(type as ts.TypeReference)
+    : undefined
 }
 
 /** The depth a type's contents are read to: a list of lists of lists, past it, is read as naming
@@ -98,7 +96,7 @@ function contentsOf(checker: ts.TypeChecker, type: ts.Type) {
 const CONTENTS_DEPTH = 4
 
 /** Whether a value of `type` can name what a session made: an object or a function, alone or in a
- *  union, but one that holds numbers alone (`holdsNumbersOnly`), or a list or a table whose type
+ *  union, but one that holds numbers alone (`NUMBERS_ONLY`), or a list or a table whose type
  *  proves it holds none (`contentsOf`): neither keeps anything alive; `any` and `unknown` too, which
  *  say nothing. */
 export function namesObjects(checker: ts.TypeChecker, type: ts.Type, depth = 0): boolean {
@@ -111,7 +109,7 @@ export function namesObjects(checker: ts.TypeChecker, type: ts.Type, depth = 0):
     const constraint = checker.getBaseConstraintOfType(type)
     return !constraint || constraint === type || namesObjects(checker, constraint, depth)
   }
-  if (holdsNumbersOnly(type)) return false
+  if (isLibraryType(type, NUMBERS_ONLY)) return false
   if (!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.NonPrimitive)) && !type.isIntersection())
     return false
   const contents = depth < CONTENTS_DEPTH && contentsOf(checker, type)
