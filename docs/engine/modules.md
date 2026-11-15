@@ -149,12 +149,16 @@ the clocks of the deformation's animation banks advance all the same. No call is
 `animation.createMixer`, `clip`, the track makers, `skeleton`, `twoBoneIK`, `windClip` and an
 action's calls are synchronous declarations, and `animation.graph`, `animation.sequence`,
 `animation.curve` and `camera.cine` name no world — no world's switch can refuse them, and no
-switch of the page's stands beside the worlds' —: they fetch their family as ever. A mixer's call
-that asks the rich update (a layer, a mask, a fade, a listener, root motion) while worlds exist and
-none runs its animation owes the fetch to the first world that starts it (`throughWorlds`); no
-frame of a world whose module is off waits for it (`waitsForRich`). The stop has nothing to
-release: the mixers and the sequences are the page's, held where they stand. The start lets them
-go on from there — no time the world did not live is caught up —, asks the fetch owed, and asks a
+switch of the page's stands beside the worlds' —: they fetch their family as ever. A world's switch
+governs the rich update for the mixers of its own scene alone: the ask of a mixer (a layer, a mask,
+a fade, a listener, root motion) whose root hangs under the scene of a world whose animation is off
+is held by that world (`richUpdate.held`, `holdsRich`) — nothing fetched, no frame waiting —, and
+any other mixer's, under no world's scene or under one that animates, fetches at once; no frame of
+a world whose module is off waits for it (`waitsForRich`). A world destroyed loses nothing a living
+mixer asked: what it held of a mixer the page moved out of its scene asks again where it stands,
+what it held of one still under its scene goes with the scene. The stop has nothing to release:
+the mixers and the sequences are the page's, held where they stand. The start lets them go on from
+there — no time the world did not live is caught up —, asks again what it held, and asks a
 frame where a mixer or a sequence still plays; a world that never played one asks nothing. The
 part `cinematics` off stops the sequences alone. A ragdoll's get-up in a world whose animation is
 off plays no clip and rises as one with none does, and a clip the module stops under it is let go
