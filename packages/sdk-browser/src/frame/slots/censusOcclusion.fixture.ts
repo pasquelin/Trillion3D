@@ -112,7 +112,6 @@ export function combinationInto(
 /** The turns an image of the oracle is encoded again while its programs compile. */
 const ORACLE_TURNS = 100
 
-
 /**
  * T4'S ORACLE: for each of the 256 combinations of the occlusion switched on or off, an intensity of 1
  * or 0, the horizon method or the disc, the ray-traced occlusion asked or not, the bounce on or off, the

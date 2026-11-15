@@ -158,7 +158,10 @@ test('at the preparation, an image that wants the code asks it and waits for it;
 /** A runtime whose frame gate hears what moves its resources, into `causes`. */
 const heard = (causes: number[]) =>
   Object.assign(runtime(), {
-    run: { diagnostic: 'beauty', gate: { resourcesChanged: (cause: number) => causes.push(cause) } },
+    run: {
+      diagnostic: 'beauty',
+      gate: { resourcesChanged: (cause: number) => causes.push(cause) },
+    },
   })
 
 test('after the preparation no frame waits for a code: it is asked, and its arrival draws the view again, once', async () => {

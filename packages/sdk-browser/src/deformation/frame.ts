@@ -253,33 +253,37 @@ function posedBoxOf(r: Records, i: number, out: Float32Array, o: number) {
 export function createDeformationFrame(placed: readonly (Deformed | null)[] = []) {
   const r = deformationRecords()
   appendRecords(r, placed)
-  return joined({
-    /** Placements `entries` join the records, behind the others': their floats follow the
-     *  others', the block grown by `resized` when it is full. Returns the first one's rank. */
-    append: (entries: readonly (Deformed | null)[]) => appendRecords(r, entries),
-    /** Placement `i`'s world is now `world`: its row is another buffer's, the same row. */
-    rebind: (i: number, world: MatrixElements) => rebindRecord(r, i, world),
-    /** Placement `i`'s record walked by no frame while `resting`, written cold once walked again
-     *  (`restRecord`). */
-    rest: (i: number, resting: boolean) => restRecord(r, i, resting),
-    /** The placements `entries` keeps, at their places, their records where they lie now
-     *  (`renumberRecords`). */
-    renumber: (entries: Renumbering) => renumberRecords(r, entries),
-    /** Where placement `i`'s vertices lie this frame and the last, in its palette's space
-     *  (`skinPalettes.ts` `boxOf`): `lo.xyz, hi.xyz` at `out[o..o+6]`. Only a record its skin
-     *  alone moves, this frame and the last, holds one — a morph, waves or a soft body move a vertex
-     *  past its joints' balls, and a bank's track is posed by the GPU —; false, `out` untouched,
-     *  for any other. */
-    posedBox: (i: number, out: Float32Array, o = 0) => posedBoxOf(r, i, out, o),
-    wavesAlone: (i: number) => wavesAloneOf(r, i),
-    /** How many waves placement `i`'s record draws: its count when the session opened. */
-    drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,
-    /** Wave placement `i`'s world `elements` inverted, as its record holds it (`heldInverse`). */
-    waveInverse: (i: number, elements: ArrayLike<number>) => heldInverse(r.waveHeld[i]!, elements),
-    pending: (frame?: number) => pendingRecords(r, frame),
-    forget: () => forgetKnown(r),
-    update: (frame?: number) => updateRecords(r, frame),
-  }, recordReads(r))
+  return joined(
+    {
+      /** Placements `entries` join the records, behind the others': their floats follow the
+       *  others', the block grown by `resized` when it is full. Returns the first one's rank. */
+      append: (entries: readonly (Deformed | null)[]) => appendRecords(r, entries),
+      /** Placement `i`'s world is now `world`: its row is another buffer's, the same row. */
+      rebind: (i: number, world: MatrixElements) => rebindRecord(r, i, world),
+      /** Placement `i`'s record walked by no frame while `resting`, written cold once walked again
+       *  (`restRecord`). */
+      rest: (i: number, resting: boolean) => restRecord(r, i, resting),
+      /** The placements `entries` keeps, at their places, their records where they lie now
+       *  (`renumberRecords`). */
+      renumber: (entries: Renumbering) => renumberRecords(r, entries),
+      /** Where placement `i`'s vertices lie this frame and the last, in its palette's space
+       *  (`skinPalettes.ts` `boxOf`): `lo.xyz, hi.xyz` at `out[o..o+6]`. Only a record its skin
+       *  alone moves, this frame and the last, holds one — a morph, waves or a soft body move a vertex
+       *  past its joints' balls, and a bank's track is posed by the GPU —; false, `out` untouched,
+       *  for any other. */
+      posedBox: (i: number, out: Float32Array, o = 0) => posedBoxOf(r, i, out, o),
+      wavesAlone: (i: number) => wavesAloneOf(r, i),
+      /** How many waves placement `i`'s record draws: its count when the session opened. */
+      drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,
+      /** Wave placement `i`'s world `elements` inverted, as its record holds it (`heldInverse`). */
+      waveInverse: (i: number, elements: ArrayLike<number>) =>
+        heldInverse(r.waveHeld[i]!, elements),
+      pending: (frame?: number) => pendingRecords(r, frame),
+      forget: () => forgetKnown(r),
+      update: (frame?: number) => updateRecords(r, frame),
+    },
+    recordReads(r),
+  )
 }
 
 /** What a session reads of `r`'s records as they stand now (`createDeformationFrame`), each an

@@ -1,5 +1,8 @@
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
-import { segmentDistance2, triangleDistance2 } from '../../../../math/src/geometry/planarDistance.ts'
+import {
+  segmentDistance2,
+  triangleDistance2,
+} from '../../../../math/src/geometry/planarDistance.ts'
 import {
   drawnView,
   drawnZoom,

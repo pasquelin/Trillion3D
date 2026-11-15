@@ -21,9 +21,7 @@ import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createWorldAnimation } from './worldAnimation.ts'
 
 /** A clip sliding `arm` along x by 10 a second for 4 s. */
-const slide = animation.clip('slide', 4, [
-  animation.numberTrack('arm.position.x', [0, 4], [0, 40]),
-])
+const slide = animation.clip('slide', 4, [animation.numberTrack('arm.position.x', [0, 4], [0, 40])])
 
 /** A sequence's spec lifting `arm` along y by 10 a second for 4 s. */
 const lift = (arm: Object3D): SequenceSpec => ({
