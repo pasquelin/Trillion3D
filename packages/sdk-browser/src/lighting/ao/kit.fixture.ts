@@ -28,6 +28,10 @@ export { aoShaders } from './shaders.fixture.ts'
 export { AO_SETUP_WGSL } from './setupWgsl.ts'
 export { AO_SMOOTH_WGSL } from './smoothWgsl.ts'
 
+/** The horizon search's parameters' source, for a test that reads which clock its noise turns on
+ *  (`surfaceCache/lighting/phase.test.ts`). */
+export const HORIZON_PARAMS_SOURCE = new URL('./horizon/params.ts', import.meta.url)
+
 /** The occlusion's code, loaded as its family loads it (`session/host/families.ts`): for a test that
  *  serves the family itself (`frame/slots/passSlot.fixture.ts`). */
 export const loadOcclusionCode = () => import('./aoCode.ts')
