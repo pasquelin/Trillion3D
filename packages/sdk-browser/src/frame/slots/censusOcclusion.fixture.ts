@@ -142,7 +142,7 @@ export async function occlusionOracle() {
       rt.run.frame++
       beginCamera(rt, camera)
       let pass = false
-      for (let turn = 0; !pass && turn < ORACLE_TURNS; turn++) {
+      for (let tried = 0; !pass && tried < ORACLE_TURNS; tried++) {
         const from = h.commands.length
         encodeAmbientOcclusion(rt, h.encoder, camera)
         pass = h.commands.slice(from).some((command) => OCCLUSION.test(command))
