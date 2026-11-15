@@ -1,3 +1,4 @@
+import { heldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { ledgerAdmitted, type HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
 import {
@@ -7,7 +8,9 @@ import {
 } from '../../distanceField/shadow/layout.ts'
 import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
 import { viewResources } from '../../distanceField/viewResources.ts'
+import type { Kernel } from '../kernel.ts'
 import type { MeshShadow, MeshShadowState } from './meshShadow.ts'
+import { MESH_SHADOW_GROUP } from './meshShadowWgsl.ts'
 
 /**
  * WHERE THE CARDS' MESH LISTS LIE (`meshShadow.ts` makes them): the buffers the shadow pass reads — a uniform block a sun and the suns'
@@ -91,7 +94,8 @@ export type SunStore = NonNullable<ReturnType<typeof makeStore>>
 
 /** The group the shadow pass reads the suns' lists through, held by the state: the store's buffers and the meshes', written in
  *  place at each image (`meshShadowGroup`) — the pass's kernel copies what `identity` names to know a moved one (`Kernel.group`):
- *  the store's two buffers, the mesh scene and its generation (a count the scene keeps, which a new scene starts again). */
+ *  the store's two buffers, the mesh scene and its generation (a count the scene keeps, which a new scene starts again) —, and
+ *  the bind group over them with that copy (`held`), which the state lets go with them. */
 export interface MeshListsGroup extends MeshShadow {
   readonly identity: unknown[]
   store: SunStore | undefined
@@ -104,6 +108,7 @@ export function meshListsGroup(): MeshListsGroup {
     namedEntries(B, resources)
   const group: MeshListsGroup = {
     identity: [undefined, undefined, undefined, 0],
+    held: heldGroup(),
     store: undefined,
     objects: undefined,
     entries: () => [
@@ -118,13 +123,20 @@ export function meshListsGroup(): MeshListsGroup {
 }
 
 /** `group` naming nothing, as `meshListsGroup` made it: the store it named — given back, or refused — and the mesh scene let go, by
- *  its slots too. */
+ *  its slots too, and by the bind group over them and the copy the kernel compared (`held`). */
 export function releaseListsGroup(group: MeshListsGroup) {
   group.store = undefined
   group.objects = undefined
   group.identity[0] = group.identity[1] = group.identity[2] = undefined
   group.identity[3] = 0
+  group.held.identity.clear()
+  group.held.group = undefined
 }
+
+/** The bind group the shadow pass reads `lists` through, on `kernel`'s group `MESH_SHADOW_GROUP`, held by the lists (`MeshShadow.held`):
+ *  the kernel lives as long as its device, and a group it held would keep the store and the mesh scene past the lists' release. */
+export const listsBindGroup = (kernel: Pick<Kernel<string>, 'group'>, lists: MeshShadow) =>
+  kernel.group(lists.identity, lists.entries, MESH_SHADOW_GROUP, lists.held)
 
 /** `group` naming the store's buffers and the meshes' fields of this image. */
 export function meshShadowGroup(

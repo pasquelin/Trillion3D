@@ -1,4 +1,5 @@
 import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
+import type { HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { vsmMapSettings } from '../../shadows/vsm/frame/vsmFarShadow.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
@@ -57,6 +58,8 @@ export interface MeshShadow {
   /** The group of the pass that traces the suns through the lists and the meshes' fields (`fieldShadowMeshKernel`). */
   readonly identity: readonly unknown[]
   entries(): GPUBindGroupEntry[]
+  /** That group and what it was made of, held with the lists and let go with them (`listsBindGroup`). */
+  readonly held: HeldGroup
 }
 
 /** What the host holds of the suns' lists between images: what an image writes in place, so that it makes nothing. */

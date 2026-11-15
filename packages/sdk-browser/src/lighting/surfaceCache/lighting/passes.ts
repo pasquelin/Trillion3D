@@ -30,7 +30,7 @@ import type {
 } from './kernels.ts'
 import type { Kernel } from '../kernel.ts'
 import type { MeshShadow } from './meshShadow.ts'
-import { MESH_SHADOW_GROUP } from './meshShadowWgsl.ts'
+import { listsBindGroup } from './meshShadowStore.ts'
 import type { StandalonePrepared } from './standaloneMask.ts'
 import { STANDALONE_MASK_GIVEN_BINDING } from './standaloneMaskWgsl.ts'
 import { LIGHTING_CONTEXTS } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
@@ -488,7 +488,7 @@ function fieldShadowPasses(e: Encoding, { kernels, buffers, mesh }: FieldShadows
       mesh.kernel.group(tiles, entries),
       LIGHT_TILE_ARGS.lights,
       undefined,
-      [mesh.kernel.group(mesh.lists.identity, mesh.lists.entries, MESH_SHADOW_GROUP)],
+      [listsBindGroup(mesh.kernel, mesh.lists)],
     )
   }
   const marching = kernels.fieldShadow.group([...tiles, field.readGeneration], () => [
