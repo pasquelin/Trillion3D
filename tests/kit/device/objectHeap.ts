@@ -71,20 +71,28 @@ export async function heapNoise(first: number) {
 }
 
 /** How much `of` of `reads`, one read after each cycle, grew by the cycle — what the program keeps
- *  by default: the least read after its last third of cycles over the least after its first third.
- *  A leak grows it cycle after cycle; what grows once to a steady size, or comes and goes within a
- *  few cycles — a table's room following the most resources held at once, a ring's turn, what a
- *  compaction gives back —, is left out by the least. */
+ *  by default: the least read in each third of the cycles, its floor, and twice the smaller of the
+ *  two steps from a floor to the next. A leak raises the floor third after third, each step by its
+ *  growth over a third: twice the smaller is its growth from the first third to the last. What
+ *  grows once to a steady size, in whichever cycle — a table's room doubled under resources made
+ *  and destroyed at a steady count, a cache filled late —, raises one step alone; what comes and
+ *  goes within a third — a ring's turn, what a compaction gives back — is left out by the least.
+ *  Three reads at least, a floor each. */
 export function grownByCycle<R extends { kept: number }>(
   reads: readonly R[],
   of: (read: R) => number = (read) => read.kept,
 ) {
-  const third = Math.max(1, Math.floor(reads.length / 3))
-  let first = Infinity,
-    last = Infinity
-  for (let at = 0; at < third; at++) first = Math.min(first, of(reads[at]))
-  for (let at = reads.length - third; at < reads.length; at++) last = Math.min(last, of(reads[at]))
-  return last - first
+  if (reads.length < 3) throw new Error(`a growth by the cycle read on ${reads.length} reads`)
+  const third = Math.floor(reads.length / 3)
+  const floor = (from: number, to: number) => {
+    let least = Infinity
+    for (let at = from; at < to; at++) least = Math.min(least, of(reads[at]))
+    return least
+  }
+  const first = floor(0, third),
+    middle = floor(third, reads.length - third),
+    last = floor(reads.length - third, reads.length)
+  return 2 * Math.min(middle - first, last - middle)
 }
 
 /** How many times its noise what the program keeps may grow by: a move of that size is the
