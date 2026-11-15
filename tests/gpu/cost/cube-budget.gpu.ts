@@ -27,10 +27,13 @@
 //                  and the `temporal` pass (over the whole image), `stochasticOffsets` where the
 //                  level interpolates so (`lighting/bounce/screen/encode.ts`)       RED; cure:
 //                  each dispatched over what the placement and the classification found
-//   many cubes   no work grows faster than the cubes: for each kind of work one cube makes,
-//                work(MANY) ≤ MANY · work(1)                   green by reading, not verified
+//   many cubes   no work grows faster than the cubes: for each kind of work the many world makes,
+//                work(MANY) ≤ MANY · work(1), a kind one cube makes none of held to none
+//                                                              not verified
 //
-// The worlds' work by kind is printed, one JSON line a world. A red rule names its kinds of work.
+// The worlds are read once; each rule is a test of its own, so a rule that holds stays guarded
+// while another is red. The worlds' work by kind is printed, one JSON line a world. A red rule
+// names its kinds of work.
 //
 //   node bench/dawn/proofs.ts tests/gpu/cost/cube-budget.gpu.ts
 //
@@ -67,33 +70,45 @@ const RESTING: readonly { name: string; holds: (work: Work) => boolean }[] = [
 /** The looks at the image's tiles that find where the screen probes have content. */
 const LOOKS = ['placeUniform', 'tileClassify']
 
-/** The rules' failures over `read`, its many world of `cubes` cubes, each a line. */
-function failuresOf({ works }: CostReading, cubes: number) {
-  const failures: string[] = []
-  for (const { name, holds } of RESTING)
-    for (const work of works.rest.filter((w) => holds(w) && w.size > 0))
-      failures.push(`at rest, ${name} works: ${named(work)}`)
+/** A kind of work's key: its pass, its program, its kind. */
+const key = (w: Work) => `${w.pass}\u0000${w.program}\u0000${w.kind}`
+
+/** At rest, each kind of work of what follows change that works, in words. */
+const restFailures = ({ works }: CostReading) =>
+  RESTING.flatMap(({ name, holds }) =>
+    works.rest
+      .filter((w) => holds(w) && w.size > 0)
+      .map((w) => `at rest, ${name} works: ${named(w)}`),
+  )
+
+/** In a view of nothing, each program of the screen probes that dispatches past a workgroup a call,
+ *  but the looks at the tiles that find where there is content, in words. */
+function emptyFailures({ works }: CostReading) {
   const lights = (w: Work) => w.pass === SCREEN_PROBE_PASS && w.kind === 'dispatch'
   // A program is named by its label, its module's and its entry point (`passWork.ts`): the last word.
   const looks = (w: Work) => LOOKS.includes(w.program.split(' ').pop()!)
-  for (const work of works.empty.filter((w) => lights(w) && !looks(w) && w.size > w.calls))
-    failures.push(`in a view of nothing, the screen probes work: ${named(work)}`)
-  const key = (w: Work) => `${w.pass}\u0000${w.program}\u0000${w.kind}`
-  const many = new Map(works.many.map((w) => [key(w), w]))
-  for (const one of works.one.filter((w) => w.size > 0)) {
-    const more = many.get(key(one))
-    if (more && more.size > cubes * one.size)
-      failures.push(
-        `with ${cubes} cubes, ${named(more)}: past ${cubes} times one cube's ${one.size}`,
-      )
-  }
-  return failures
+  return works.empty
+    .filter((w) => lights(w) && !looks(w) && w.size > w.calls)
+    .map((w) => `in a view of nothing, the screen probes work: ${named(w)}`)
 }
 
-test(
-  "an image's work follows what it shows: nothing at rest for what did not change, no surface lit in a view of nothing, none faster than the cubes",
-  { timeout: 600_000 },
-  async () => {
+/** With `cubes` cubes, each kind of work past `cubes` times one cube's — none, where one cube makes
+ *  none of it or no work of that kind at all —, in words. */
+function manyFailures({ works }: CostReading, cubes: number) {
+  const one = new Map(works.one.map((w) => [key(w), w.size]))
+  return works.many
+    .filter((more) => more.size > cubes * (one.get(key(more)) ?? 0))
+    .map(
+      (more) =>
+        `with ${cubes} cubes, ${named(more)}: past ${cubes} times one cube's ${one.get(key(more)) ?? 0}`,
+    )
+}
+
+/** The worlds read once, by the first rule that asks: each rule a test of its own, so a rule that
+ *  holds stays guarded while another is red. */
+let reading: Promise<{ read: CostReading; many: number }> | null = null
+const readCubes = () =>
+  (reading ??= (async () => {
     const page = (await loadPage(
       resolve(import.meta.dirname, 'costPage.ts'),
       'costCubes',
@@ -108,6 +123,24 @@ test(
     assert.ok(read.held, 'the still world held its image before it was drawn on')
     for (const state of page.STATES)
       assert.ok(read.works[state].length > 0, `the ${state} world encoded work`)
-    assert.deepEqual(failuresOf(read, page.MANY), [])
+    return { read, many: page.MANY }
+  })())
+
+const WITHIN = { timeout: 600_000 }
+
+test('at rest, nothing that follows change works', WITHIN, async () => {
+  assert.deepEqual(restFailures((await readCubes()).read), [])
+})
+
+test('in a view of nothing, the screen probes light no surface', WITHIN, async () => {
+  assert.deepEqual(emptyFailures((await readCubes()).read), [])
+})
+
+test(
+  'no work grows faster than the cubes, a kind one cube makes none of included',
+  WITHIN,
+  async () => {
+    const { read, many } = await readCubes()
+    assert.deepEqual(manyFailures(read, many), [])
   },
 )
