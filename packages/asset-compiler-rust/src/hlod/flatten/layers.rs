@@ -260,7 +260,7 @@ fn atlas_sides(
 /// first drawn `seen` metres away, its images cooked for `families` block families
 /// (`atlas_sides`). `stages` its triangles after each step, `ms` the milliseconds of the steps
 /// before, given the unwrap's and the bake's here. `Err` when its atlas could not be baked.
-fn baked(
+pub(super) fn baked(
     (positions, indices, normals): (Vec<f32>, Vec<u32>, Vec<[f32; 3]>),
     (objects, (framed, seen), library): (Vec<Object>, Framing, &Library),
     (layer, families): (&HlodLayer, usize),

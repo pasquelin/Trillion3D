@@ -73,17 +73,15 @@ const LUMINANCE: vec3f = vec3f(0.2126, 0.7152, 0.0722);
 // (`../seen.rs`): per channel, the diffuse albedo and the emission each lit layer adds at the share
 // of the light the layers before it let reach it that its layer covers, and the specular
 // reflectance at the share its lobe covers, whole where it transmits; its roughness weighed by that
-// reflectance (`rough` over `weight`), and its specular at the lobe's share's luminance; the share
-// of the light the layers let through still, tinted as each tints it (`through`), and the shares of
-// the pixel no layer, and no lobe, covered yet (`left`, `bare`), which the last layer stands for
-// where nothing opaque lies behind.
+// reflectance (`rough` over `weight`); the share of the light the layers let through still, tinted
+// as each tints it (`through`), and the shares of the pixel no layer, and no lobe, covered yet
+// (`left`, `bare`), which the last layer stands for where nothing opaque lies behind.
 struct Layers {
     diffuse: vec3f,
     reflect: vec3f,
     rough: f32,
     weight: f32,
     emission: vec3f,
-    specular: f32,
     through: vec3f,
     left: f32,
     bare: f32,
@@ -91,7 +89,7 @@ struct Layers {
 
 // No layer met yet: all the light and all the pixel still to be had.
 fn no_layers() -> Layers {
-    return Layers(vec3f(0.0), vec3f(0.0), 0.0, 0.0, vec3f(0.0), 0.0, vec3f(1.0), 1.0, 1.0);
+    return Layers(vec3f(0.0), vec3f(0.0), 0.0, 0.0, vec3f(0.0), vec3f(1.0), 1.0, 1.0);
 }
 
 // `l` with the lit layer of `s` added, per channel: its diffuse albedo and its emission at `share`
@@ -106,7 +104,6 @@ fn lit_at(l: Layers, s: Shade, share: vec3f, lobe: vec3f) -> Layers {
     out.rough = l.rough + weight * s.rough_metal.x;
     out.weight = l.weight + weight;
     out.emission = l.emission + share * s.emission;
-    out.specular = l.specular + dot(lobe, LUMINANCE) * s.specular;
     return out;
 }
 
@@ -132,11 +129,12 @@ fn stood_for(l: Layers, last: Shade) -> Layers {
     return out;
 }
 
-// The base colour and the roughness and metallic of a translucent texel composed over what lies
-// behind it.
+// The base colour, the roughness and metallic and the emission of a translucent texel composed
+// over what lies behind it.
 struct Seen {
     colour: vec3f,
     rough_metal: vec2f,
+    emission: vec3f,
 }
 
 // The one opaque surface of specular `specular` that sends back what the layers `l` do
@@ -146,7 +144,8 @@ struct Seen {
 // `k·u² − (r + d)·u + d = 0`, written `2d / (r + d + √((r + d)² − 4kd))`, which holds as `k` nears
 // 0 —; where nothing is diffuse, a metal whose colour is their reflectance. Its roughness is theirs
 // weighed by reflectance: the outermost glossy layer's reflection keeps its own, never blurred by
-// what lies behind it.
+// what lies behind it; its emission theirs. Both bakes resolve at the specular of the first
+// surface met, which the texel keeps (`capture.wgsl`'s `view_pixel`, `tile.wgsl`'s `seen_behind`).
 fn resolved(l: Layers, specular: f32) -> Seen {
     let d = dot(l.diffuse, LUMINANCE);
     let r = dot(l.reflect, LUMINANCE);
@@ -156,7 +155,7 @@ fn resolved(l: Layers, specular: f32) -> Seen {
     let u = clamp(2.0 * d / max(sum + root, 1e-12), 0.0, 1.0);
     let rough = l.rough / max(l.weight, 1e-12);
     if u <= 1e-6 {
-        return Seen(clamp(l.reflect, vec3f(0.0), vec3f(1.0)), vec2f(rough, 1.0));
+        return Seen(clamp(l.reflect, vec3f(0.0), vec3f(1.0)), vec2f(rough, 1.0), l.emission);
     }
-    return Seen(clamp(l.diffuse / u, vec3f(0.0), vec3f(1.0)), vec2f(rough, 1.0 - u));
+    return Seen(clamp(l.diffuse / u, vec3f(0.0), vec3f(1.0)), vec2f(rough, 1.0 - u), l.emission);
 }

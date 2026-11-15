@@ -100,8 +100,9 @@ fn kept(p: Pixel) -> Pixel {
 // layers it meets composed front to back until an opaque one — each layer's lobes added at the
 // share of the light the layers before it let through (`Layers`), the last layer standing for what
 // no layer covered where nothing opaque lies behind — and resolved into the one opaque surface
-// that sends back as much (`resolved`, `../seen.rs`), the normal the first's —, as the view's
-// buffers keep it (`kept`); zero where the ray meets nothing, as the view's image is cleared.
+// that sends back as much at the first's specular (`resolved`, `../seen.rs`), the normal and the
+// specular the first's —, as the view's buffers keep it (`kept`); zero where the ray meets
+// nothing, as the view's image is cleared.
 fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
     let side = image_side();
     let u = (f32(px) + 0.5) / side * 2.0 - 1.0;
@@ -132,12 +133,12 @@ fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
                 normal = -normal;
             }
             out.normal = normal * 0.5 + 0.5;
+            out.specular = s.specular;
             // An opaque surface met first is what the pixel shows, as it is.
             if s.covers >= 1.0 {
                 out.colour = s.colour;
                 out.rough_metal = s.rough_metal;
                 out.emission = s.emission;
-                out.specular = s.specular;
                 return kept(out);
             }
         }
@@ -149,12 +150,10 @@ fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
         return out;
     }
     // What the layers left, nothing opaque behind them, the last one met stands for.
-    let closed = stood_for(layers, last);
-    let seen = resolved(closed, closed.specular);
+    let seen = resolved(stood_for(layers, last), out.specular);
     out.colour = seen.colour;
     out.rough_metal = seen.rough_metal;
-    out.emission = closed.emission;
-    out.specular = closed.specular;
+    out.emission = seen.emission;
     return kept(out);
 }
 
