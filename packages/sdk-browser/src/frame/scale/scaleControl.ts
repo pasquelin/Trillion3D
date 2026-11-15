@@ -20,7 +20,6 @@ import { createScaleFollow } from './scaleFollow.ts'
 import { observeFrame, tickScale, type ScaleParts } from './scaleTick.ts'
 import { createScaleWindow, edgeOf, holdFrame, vsmOf } from './scaleWindow.ts'
 import { NO_TIMING } from './dynamicResolution.ts'
-import { holdGuard } from './scaleGuard.ts'
 
 /** `observe` over the controller's `parts`: the GPU time of an image, the times of its visibility
  *  passes and its shadow raster's where there are some to fit, and whether it was drawn as one of
@@ -117,17 +116,16 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
     return Math.max(cap.pace.interval, cap.aim) > cap.floor
   },
   /** The frame time the loop aims each image at, ms: the page's frame cap interval or the render
-   *  scale's aim, the slower (`../cadence.ts` `frameTimeBudget`) — the default fraction's guard's
-   *  once it read its times (`scaleTick.ts` `guardAim`) —, the display's refresh where none spans
-   *  more; null before the refresh is measured. */
+   *  scale's aim, the slower (`../cadence.ts` `frameTimeBudget`) — the slowest aim's while the
+   *  default fraction's guard holds the scale under it (`scaleTick.ts` `guardAim`) —, the display's
+   *  refresh where none spans more; null before the refresh is measured. */
   get budgetMs() {
     return refresh.settled ? frameTimeBudget(cap, refresh.display) : null
   },
-  /** Whether the default fraction's guard holds the scale off the fraction, under it or above it
-   *  (`scaleGuard.ts`): every image is timed, a rise stepped down on within a few images, a fall
-   *  back up (`../prepare/timing.ts`). */
+  /** Whether the default fraction's guard holds the scale under it (`scaleGuard.ts`): every image
+   *  is timed, a rise stepped down on within a few images, a fall back up (`../prepare/timing.ts`). */
   get guarding() {
-    return w.guard.rung !== 0
+    return w.guard.rung > 0
   },
   get pacing() {
     return wantsCosts(cap.pace)
@@ -166,11 +164,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  *   Without GPU times the dynamic resolution records nothing and the image is drawn at the bounds'
  *   maximum (`scaleTick.ts`).
  * - The default fraction's guard, where the page leaves the scale unset (`scaleGuard.ts`): the
- *   rate first — the fewest whole refreshes the image at half the display holds, 30 images a
- *   second at the slowest —, then the largest image in sixty-fourths of the fraction that holds
- *   it, under the fraction or above it up to the display's own size — where the controller
- *   `governs`, never where the world's clock is its own (a fixed time step, a reference:
- *   `../backend/runtime.ts`).
+ *   display's default fraction while it shows 30 images a second, whole sixteenths of it lower,
+ *   seconds apart, where it no longer does — where the controller `governs`, never where the
+ *   world's clock is its own (a fixed time step, a reference: `../backend/runtime.ts`).
  * - The cut's edge scale, one more budget of the same heuristic: a fraction of its screen error
  *   (`edge`), fitted to the GPU time of the passes that build the visibility buffer
  *   (`observe`) while the host gives it a budget. It is forgotten, and back at 1, where the render
@@ -192,10 +188,8 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * image is drawn at, the fraction under the targets' upper bound, the guard's rung, or the fixed one; `allocated`,
  * `capMemory`, `uncapMemory`, `memoryCapped`, `memoryRefused` and `liftMemoryCap`, the render
  * targets' scale, their memory cap and the clock its refusals are asked again by
- * (`scaleMemory.ts`); `drew(scale, steered, made)`, an image was drawn, its render targets made at
- * `made` (any scale where none says), which the guard steps within (`holdGuard`);
- * `tick(now, timed, withheld)`, a frame of the display began at `now`, ms, its rAF timestamp,
- * `timed`: the device has a GPU timer,
+ * (`scaleMemory.ts`); `drew(scale, steered)`, an image was drawn; `tick(now, timed, withheld)`, a
+ * frame of the display began at `now`, ms, its rAF timestamp, `timed`: the device has a GPU timer,
  * `withheld`: its image is not shown while the view loads, and paces nothing
  * (`tickScale`); `observe(gpuMs, scale, steered, edgeMs, vsmMs, drawnPaced)`, the GPU busy time
  * of an image drawn at `scale`, a few frames late, null where the timer read none, the time of
@@ -217,9 +211,9 @@ const paceOf = ({ w, refresh, cap }: ScaleParts, tally: Float64Array) => ({
  * (`../framePace.ts` `createFlight`); `tally`, the loop's cadence counted at each display frame,
  * `pace` and `spacedByPace`, the pace as it stands and whether its interval or the aim leaves out
  * the ticks `skips` does (`../loop/cadenceTally.ts`); `budgetMs`, the frame time the loop aims
- * each image at — the cap's interval or the render scale's aim (`scaleAim.ts`), the guard's once it
- * read its times —, which a frame's row files for the panel's budget; `guarding`, whether the guard
- * holds the scale off the default.
+ * each image at — the cap's interval or the render scale's aim (`scaleAim.ts`), the slowest aim's
+ * while the guard holds the scale under the default —, which a frame's row files for the panel's
+ * budget; `guarding`, whether the guard does.
  */
 export function createScaleControl(
   option: RenderScale | undefined,
@@ -261,10 +255,9 @@ export function createScaleControl(
     get memoryCapped() {
       return targets.capped
     },
-    drew(scale: number, steered: boolean, made = Number.POSITIVE_INFINITY) {
+    drew(scale: number, steered: boolean) {
       control.drawn = scale
       control.steered = steered
-      holdGuard(w.guard, made)
       w.images++
     },
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),

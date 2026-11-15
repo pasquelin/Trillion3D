@@ -79,25 +79,25 @@ const paces = ({ w, cap }: ScaleParts, above: boolean) =>
   !w.bounds.auto || !above || budgetRefreshes(cap) > 1
 
 /**
- * THE GUARD'S AIM (`scaleGuard.ts`): once the default fraction's guard read its times, it fits each
- * image to its aim's interval — the fewest whole refreshes the image at the rate's floor holds, 30
- * a second at the slowest (`aimGuard`) —, whatever its rung, and the frames are begun that many
- * refreshes apart at the least (`paceDrawn`, `paceAtLeast`), as the controller's own aim begins
- * them: a whole spacing, each image at its slot, the pace adding only what the costs ask past it.
- * A fraction of a refresh is no schedule the guard sized the scale for: its frames held their
+ * THE GUARD'S AIM (`scaleGuard.ts`): while the default fraction's guard holds the scale under the
+ * fraction, it fits each image to the slowest aim's interval (`guardFrame`: 30 images a second),
+ * and the frames are begun the guard's aim apart at the least (`paceDrawn`, `paceAtLeast`) — the
+ * fewest whole refreshes its image holds with its sway (`aimGuard`), as the controller's own aim
+ * begins them: a whole spacing, each image at its slot, the pace adding only what the costs ask past
+ * it. A fraction of a refresh is no schedule the guard sized the scale for: its frames held their
  * submits a refresh (`../loop/slot.ts`), the device ran their images back to back with less than a
  * millisecond to spare — 26 ms of GPU and 1.9 of the device's own between two images at 3.4
  * refreshes of 120 Hz —, and their answers, late on their way back, drained the loop every few
  * images: an interval of 5 to 11 refreshes one in ten, where the whole four showed every image four
- * refreshes apart. The spare goes to the scale: the guard takes rungs up, past the fraction too,
- * once their cost leaves two sways of the interval free (`judgeGuard`). The refresh where the guard
- * has read nothing, the scale is the page's own or the refresh is not measured. Written in place on
- * the refresh as it stands, at each tick and as the guard steps.
+ * refreshes apart. The spare goes to the scale: the guard gives a rung back once its cost leaves
+ * two sways of the interval free (`judgeGuard`). The refresh where the guard holds none, the scale
+ * is the page's own or the refresh is not measured. Written in place on the refresh as it stands,
+ * at each tick and as the guard steps.
  */
 function guardAim(p: ScaleParts) {
   const { w, cap, refresh } = p
   if (w.bounds.auto) return
-  if (!(w.guard.aim < Number.POSITIVE_INFINITY && refresh.settled)) return forgetAim(cap)
+  if (!(w.guard.rung > 0 && refresh.settled)) return forgetAim(cap)
   readRefresh(p, w.aimed)
   cap.aim = Math.min(w.guard.aim, slowestOf(w.aimed))
 }
@@ -139,13 +139,12 @@ function readRefresh({ refresh }: ScaleParts, aimed: ScaleWindow['aimed']) {
 }
 
 /**
- * The GPU time of an image drawn under the default fraction's guard, `gpuMs` at `scale`, the times
- * of its visibility passes and shadow raster `edgeMs` and `vsmMs` (`scaleGuard.ts`): one frame of
- * the history, then the guard judged on the middle of its newest times at its rung (`newestCosts`)
- * against its aim's interval — the fewest refreshes the image at the rate's floor holds, 30 images
- * a second at the slowest (`aimGuard`) — less what the device runs beside the image each frame
- * (`readBeside`) and the times' sway, and against the pace's serial bound with the script's lead it
- * reads high (`reading.cpu`), where a frame may take the over-budget headroom's share of an
+ * The GPU time of an image drawn at the default fraction or under it, `gpuMs` at `scale`, the times
+ * of its visibility passes and shadow raster `edgeMs` and `vsmMs`, for its guard (`scaleGuard.ts`):
+ * one frame of the history, then the guard judged on the middle of its newest times at its rung
+ * (`newestCosts`) against the slowest aim's interval (`slowestOf`: 30 images a second) less what the
+ * device runs beside the image each frame (`readBeside`) and the times' sway, its aim the fewest
+ * refreshes they hold (`aimGuard`), where a frame may take the over-budget headroom's share of an
  * interval. None while the guard is off, the session withholds its image or the refresh is not
  * measured yet. The pace keeps its law, at the guard's aim at the least (`guardAim`), read again as
  * the guard steps. A step down begins the pace again at that aim (`resetPace`, `paceAtLeast`): its
@@ -159,11 +158,10 @@ function guardFrame(p: ScaleParts, gpuMs: number, scale: number, edgeMs: number,
     { guard: g, aimed } = w
   if (!g.on || g.withheld) return
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
-  guardTimed(g, scale)
+  guardTimed(g)
   if (!refresh.settled) return
   readBeside(cap.pace.reading, aimed)
   readRefresh(p, aimed)
-  g.lead = cap.pace.reading.cpu
   g.reading.at = g.scale
   newestCosts(w.dynamic, w, g.reading)
   aimGuard(g, aimed, 1 - w.rules.dynamicResolutionOverBudgetHeadroomPercent / 100)
