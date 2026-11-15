@@ -61,6 +61,9 @@ void readPart(RagdollPartState &part, const uint32_t *p, const RagdollSettings::
   part.role = std::min(p[RAGDOLL_AT_ROLE], uint32_t(ROLE_OTHER));
   part.side = f32(p + RAGDOLL_AT_SIDE);
   part.mass = settings.mMassPropertiesOverride.mMass;
+  Mat44 axes;
+  Vec3 moments;
+  part.turning = settings.mMassPropertiesOverride.DecomposePrincipalMomentsOfInertia(axes, moments) ? moments.ReduceMax() : 0.0f;
   part.centre = settings.GetShape()->GetCenterOfMass();
   const uint32_t *c = p + RAGDOLL_AT_CAPSULE;
   part.radius = capsuleRadius(c);

@@ -346,6 +346,8 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
     "How many times each step the solver works its joints' and its parts' contacts' speeds — 0 the world's own, 10 —: more holds a light part on a heavy one together under a hard blow or a hang, and costs each step.",
   'muscle.positionSteps':
     "How many times each step the solver puts its joints' and contacts' places right — 0 the world's own, 2 —: what keeps a part on its joint under a load its own mass is small for.",
+  'muscle.give':
+    'The error at which a muscle that bears a load — a limb pressing on the ground, an arm holding what it carries — gives its whole torque: a tensed muscle stiffens with the torque it holds, some 3 to 5 N·m a radian for each N·m, whatever its limb weighs. A limb that bears nothing keeps its rate (`frequency`), as soft as its muscle.',
   step: '`reflexes.balance`: the step that catches it.',
   'step.reach': "The longest step from the hip at a `balance` of 1, in the leg's lengths.",
   'step.time':

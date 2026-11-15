@@ -623,6 +623,11 @@ export const RAGDOLL_TUNING = {
     /** How many times each step the solver puts its joints' and contacts' places right — 0 the
      *  world's own, 2 —: what keeps a part on its joint under a load its own mass is small for. */
     positionSteps: count(4, 0, 64),
+    /** The error at which a muscle that bears a load — a limb pressing on the ground, an arm
+     *  holding what it carries — gives its whole torque: a tensed muscle stiffens with the torque
+     *  it holds, some 3 to 5 N·m a radian for each N·m, whatever its limb weighs. A limb that bears
+     *  nothing keeps its rate (`frequency`), as soft as its muscle. */
+    give: radians(0.25, 0.02, 2),
   },
   /** `reflexes.balance`: the step that catches it. */
   step: {

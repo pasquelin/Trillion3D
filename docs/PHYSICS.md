@@ -442,7 +442,11 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
 - **Drive** (`ragdollDrive.cpp`). Kinematic parts are moved onto the clip's frames over the frame's
   steps. Simulated parts: each joint's motors turn the part toward the clip's turn in its parent's
   frame (a 4 Hz spring at strength 1, its torque at most three times its subtree's weight held out);
-  the hold springs each part toward the clip's frame in the world (3 Hz, critically damped, its
+  a joint an act has bear a load — a limb pressing on the ground, an arm holding what it carries —
+  is stiffer, giving its whole torque within `muscle.give` (0.25 rad) of its target, as a tensed
+  muscle stiffens with what it holds: a spring's rate is that of the inertia it turns, and the light
+  parts of such a limb gave the load long before their torque (no stiffer than 15 Hz at a 60 Hz
+  step); a limb that bears nothing keeps its rate. The hold springs each part toward the clip's frame in the world (3 Hz, critically damped, its
   motion followed, its weight carried by its share). Each part's mass is held within
   `MASS_RATIO` (2) of its parent's along each chain, their total kept (`partMasses`, where Jolt's
   `Stabilize` holds 0.8 to 1.2), a parent's inertia raised to its children's (`stiffen`); its
