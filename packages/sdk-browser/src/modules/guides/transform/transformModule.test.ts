@@ -74,6 +74,22 @@ test('a control the page dropped with no body is let go; one it holds gets its b
   assert.ok(kept.handles.children.length > 0, 'built on its object')
 })
 
+test('a control that had a body comes back at the start, the page holding no variable of it', async (t) => {
+  const { guides, page } = worldOf(t)
+  const canvas = fixtureSurface(400).element as HTMLCanvasElement
+  const host = { canvas, camera: new Camera('perspective'), guides, onFrame: () => () => {} }
+  const made = (() => {
+    const control = createTransformControls(host).attach(object.mesh(geometry.box(1, 1, 1)))
+    return { handles: control.handles, control: new WeakRef(control) }
+  })()
+  assert.ok(made.handles.children.length > 0, 'its body built at once')
+  page.set('guides', { transform: false })
+  const gone = await collectUntil(() => made.control.deref() === undefined, 5)
+  assert.equal(gone, false, 'held by the guides while its part is off')
+  page.set('guides', { transform: true })
+  assert.ok(made.handles.children.length > 0, 'its handles back on its object')
+})
+
 test('a stop under a drag ends it, a listener’s throw said and the next told; the start brings the control back as it stood', (t) => {
   const { surface, gizmo, guides } = rig({ x: 0, y: 0, z: 0 })
   const { page } = modulesOver(t, guides)
