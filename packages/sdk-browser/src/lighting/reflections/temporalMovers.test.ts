@@ -18,19 +18,21 @@ const ROAD = 10
 type Texel = [number, number, number, number, number, boolean]
 
 /** How the pixel runs: its hit's motion (`temporalHitMotion`: known, its image's shift, whether it was followed), the history every
- *  texel holds (`texel`), the texels loaded (`loads`), and whether its resolved light is, in part, a mover's (`fresh`, `freshMoves`). */
+ *  texel holds (`texel`), the texels loaded (`loads`), whether its resolved light is, in part, a mover's (`fresh`, `freshMoves`), and
+ *  its lobe's roughness (`rough`, 0.2 where unsaid). */
 interface Run {
   motion: { known: boolean; shift: number[]; moves: boolean }
   texel: (x: number) => Texel
   loads?: number[][]
   fresh?: boolean
+  rough?: number
 }
 
-/** What the pixel (20, 10) of a lobe of roughness 0.2 stores — its hit read (a narrow lobe), traced at full resolution, its resolved
- *  light 0.5 in red, its ray's hit 20 m on, the setting twelve images, the window 0.5 ± 0.1. */
-function stored({ motion, texel, loads = [], fresh = false }: Run): Stored {
+/** What the pixel (20, 10) of a lobe of roughness `rough` stores — its hit read where the lobe is narrow, traced at full resolution, its
+ *  resolved light 0.5 in red, its ray's hit 20 m on, the setting twelve images, the window 0.5 ± 0.1. */
+function stored({ motion, texel, loads = [], fresh = false, rough = 0.2 }: Run): Stored {
   const HISTORY = {}
-  return temporalPixelOf(0.2, {
+  return temporalPixelOf(rough, {
     ...runScope(HISTORY, orthoView(false, ROAD)),
     textureLoad: (texture: object, at: number[]) =>
       texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at[0]!)) : [0, 0, 0, 0],
@@ -88,6 +90,16 @@ test('a pixel whose own ray met the still road but whose resolved light borrows 
   )
   // Its own ray alone, a still road: told no mover, the car's light it carries would be kept once the car had left (the trail).
   assert.equal(stored({ motion: STILL, texel: () => held(0.45, false) }).mover, false)
+})
+
+test('a lobe too rough to read its hit’s history (its dominant-direction factor under ½) tells its history it reflects a mover where its resolved light is a mover’s: the next image, the mover gone, keeps none of it', () => {
+  // Roughness 0.7: s·(√s + r) = 0.3 · (0.548 + 0.7) = 0.374, its surface's history alone read.
+  const rough = 0.7
+  const lit = stored({ motion: STILL, texel: () => held(0.45, false), fresh: true, rough })
+  assert.deepEqual([lit.count, lit.mover], [12, true], 'kept, and told it reflects a mover')
+  const left = stored({ motion: STILL, texel: () => held(0.45, true), rough })
+  assert.deepEqual([left.count, left.mover], [0, false], 'the mover’s light gone: none kept')
+  near(left.light[0]!, 0.5, 'the image’s own light')
 })
 
 test('a hit followed onto texels that reflected no mover keeps them; one whose motion is not known keeps the history it reads as before', () => {

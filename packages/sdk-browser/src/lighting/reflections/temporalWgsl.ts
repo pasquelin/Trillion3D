@@ -69,7 +69,8 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   A hit whose motion
  *   is known — still, or moving on the screen, its motion mirrored across the mirror's plane (`temporalHitMotion`) — has its history
  *   read where its image stood, whatever the lobe; any other hit's, where a still hit's image would stand. A history whose texels
- *   reflected what moves by itself (`historyMover`, the hit followed when it was written) holds it where it stood: the surface's, which
+ *   reflected what moves by itself (`historyMover`: the hit followed, or, whatever the lobe, the resolved light a mover's, when it was
+ *   written) holds it where it stood: the surface's, which
  *   follows the surface, is never kept; the hit's only where this image's hit was followed too — where the mover's reflection left the
  *   pixel neither is, so no trail of it is left (a wheel's on a road). On an image where nothing moves by itself
  *   (`reflectionNoMovers`) no hit's motion is read: every one moved by the camera alone. The transparents' front surface, which has no
@@ -583,11 +584,13 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   var known=false;
   // The most images a mirror's hit's read can hold (\`temporalCurvedRead\`): none bound but on a curved mirror in motion.
   var held=1e30;
+  // Whatever the lobe, whether its light is a mover's: a history that reads no hit is told so too.
+  let resolved=textureLoad(temporalIn,coord,0).xy;
+  moverHit=freshMoves(resolved);
   // The dominant-direction factor of the lobe it traces, r its roughness: s·(√s + r), s = 1 − r
   // (Lagarde & de Rousiers 2014).
   let s=saturate(1.0-top.w);
   if(s*(sqrt(s)+top.w)>0.5){
-   let resolved=textureLoad(temporalIn,coord,0).xy;
    let hit=freshHit(resolved);
    var image=temporalHitPoint(P,V,hit);
    // A hit whose motion is known is read where its image stood, whatever the lobe — a hit moving by itself followed, the history then
@@ -595,7 +598,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    // would stand, a near mirror's under the short law.
    let motion=temporalHitMotion(coord,P,V,top.xyz,hit);
    known=motion.known;
-   moverHit=motion.moves||freshMoves(resolved);
+   moverHit=moverHit||motion.moves;
    image-=motion.shift;
    let imaged=reflectionView.radianceViewProj*vec4f(image,1.0);
    // A mirror's lobe in motion reads its neighbours: its curvature and the plane of its geometry, against which its texels are held
