@@ -47,6 +47,17 @@ test('a uniform probe of a still lit surface measures the mover’s level where 
   assert.equal(measures({ ...STILL, speed: 0.05 }, 3, MOVING), false, 'on a mover')
 })
 
+test('a still lit surface’s probe, uniform or adaptive, keeps no share of moving rays where a pose moved: its light is the level’s to carry', () => {
+  const held = (probe: Probe, flags: number) =>
+    shaderRun<{ spLevelHeld: (p: Probe) => boolean }>(composite, ['spLevelHeld'], {
+      sp: { mode: [0, 0, flags, 0], motion: [0.005, 50, 0.9, 0] },
+    }).spLevelHeld(probe)
+  assert.equal(held(STILL, MOVING), true)
+  assert.equal(held(STILL, F.movingHistory), false, 'no pose moved: the fast update’s, as before')
+  assert.equal(held({ ...STILL, speed: 0.05 }, MOVING), false, 'on a mover: the fast update’s')
+  assert.equal(held(STILL, MOVING | F.forceMoving), false, 'every trace forced to move')
+})
+
 test('the composite’s record: this image’s stamp, the point, the nearest moving hit, the mean light of the texels that met no mover', () => {
   const probeLevels = new Array<number>(4 * PROBE_LEVEL_WORDS).fill(7)
   const run = shaderRun<{

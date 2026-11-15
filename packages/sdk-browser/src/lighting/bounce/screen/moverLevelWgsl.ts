@@ -56,8 +56,11 @@ fn spLevelOf(stamp:u32,frame:u32)->bool{return (stamp>>1u)==(spLevelStampOf(fram
 )
 
 /**
- * THE COMPOSITE'S PART (`levels` this turn's records), a group a probe: `spLevelMeasures` says whether the probe measures a level this
- * image; `spLevelBegin` empties the group's sums; each texel of a probe that measures gives its part (`spLevelTexel`: a texel whose hit
+ * THE COMPOSITE'S PART (`levels` this turn's records), a group a probe: `spLevelHeld` says whether the light of the probe's surface is
+ * carried this image — a still lit surface at an image where a pose moved —, its share of moving rays then held at none (no fast update,
+ * no strong spatial filter, no moving probes' history: the rest's way, whose history the level's carry keeps right), unless every trace is
+ * forced to move (`SP_FLAG_FORCE_MOVING`); `spLevelMeasures` whether the probe measures a level, a uniform one of those; `spLevelBegin`
+ * empties the group's sums; each texel of a probe that measures gives its part (`spLevelTexel`: a texel whose hit
  * moves its nearest hit, one that does not and received a ray its light, the group's fixed-point words of it, and one to the count);
  * then the group's first thread writes the record (`spLevelWrite`): its stamp, point, nearest moving hit and mean still light, none gained
  * nor lost yet. A probe that measures none writes nothing: its record keeps a stamp of another image.
@@ -69,10 +72,12 @@ export const spLevelRecord = (levels: number) =>
     `@group(0) @binding(${levels}) var<storage,read_write> probeLevels:array<u32>;
 var<workgroup> levelStill:array<atomic<u32>,4>;
 var<workgroup> levelNearest:atomic<u32>;
-fn spLevelMeasures(probe:SpProbe,index:u32)->bool{
+fn spLevelStill(probe:SpProbe)->bool{
  let gated=spFlag(SP_FLAG_POSES_MOVING)&&spFlag(SP_FLAG_MOVING_HISTORY)&&!spFlag(SP_FLAG_PROBE_TEMPORAL);
- return gated&&index<sp.counts.y&&probe.depth>0.0&&!spHitMoving(probe,0.0);
+ return gated&&probe.depth>0.0&&!spHitMoving(probe,0.0);
 }
+fn spLevelHeld(probe:SpProbe)->bool{return spLevelStill(probe)&&!spFlag(SP_FLAG_FORCE_MOVING);}
+fn spLevelMeasures(probe:SpProbe,index:u32)->bool{return index<sp.counts.y&&spLevelStill(probe);}
 fn spLevelBegin(lane:u32){
  if(lane<4u){atomicStore(&levelStill[lane],0u);}
  if(lane==4u){atomicStore(&levelNearest,SP_LEVEL_FAR);}
