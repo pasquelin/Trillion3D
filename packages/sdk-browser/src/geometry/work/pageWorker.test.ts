@@ -6,7 +6,9 @@ import assert from 'node:assert/strict'
 import {
   PAGE_TASK_PROTOCOL,
   type PageTaskAnswer,
+  type PageTaskRequest,
 } from '../../../../sdk-core/src/page/taskContracts.ts'
+import { handedOver } from './task.ts'
 import { NodeWorker } from '../../../../../bench/kit/worker.ts'
 import { gcOf } from '../../../../math/src/collector.fixture.ts'
 
@@ -72,4 +74,63 @@ test("a request's bytes leave the worker with its answer, freed by the collector
   } finally {
     await worker.terminate()
   }
+})
+
+// A field-finish request carries, beside its triangles, the voxels the device measured and the
+// ones it doubted (`finishFieldOffThread`): the worker kept them once the task ended, as it kept
+// `source` before. The pool copies them to the worker; here they are transferred, so that what the
+// worker holds is this thread's to count. Two bytes hold no triangle: the task refuses at once, and
+// its answer hands them back all the same. Mutant: the request's `source` alone handed back, red.
+test("a field-finish request's voxels and doubtful ones leave the worker with its answer", async () => {
+  const gc = gcOf()
+  const worker = new NodeWorker(SOURCE)
+  try {
+    const held = () => {
+      gc()
+      return process.memoryUsage().arrayBuffers
+    }
+    const ask = (id: number, bytes: number) => {
+      const field = {
+        doubleSided: false,
+        mesh: 0,
+        voxels: new ArrayBuffer(2 * bytes),
+        doubtfulAt: new ArrayBuffer(bytes),
+        doubtfulSettled: new ArrayBuffer(bytes),
+      }
+      const request = {
+        protocol: PAGE_TASK_PROTOCOL,
+        id,
+        op: 'fieldFinish',
+        source: new ArrayBuffer(2),
+        field,
+      }
+      worker.postMessage(request, [field.voxels, field.doubtfulAt, field.doubtfulSettled])
+      return next(worker)
+    }
+    // The worker started, and loaded the task's modules, before the reading.
+    assert.equal((await ask(1, 8))?.ok, false, 'the worker refuses two bytes of triangles')
+    const before = held()
+    assert.equal((await ask(2, 2 << 20))?.id, 2)
+    await new Promise((done) => setImmediate(done))
+    const grown = held() - before
+    assert.ok(grown < 1 << 20, `${grown} bytes held once the answer came`)
+  } finally {
+    await worker.terminate()
+  }
+})
+
+// A transfer refuses a buffer named twice (`DataCloneError`): one the answer transfers already,
+// or two of the request's fields name, goes once. Mutant: the request's buffers handed over beside
+// the answer's without looking at those already there, red.
+test('a buffer the answer transfers, or two fields of the request name, is handed over once', () => {
+  const [source, shared, settled, made] = [4, 4, 8, 4].map((bytes) => new ArrayBuffer(bytes))
+  const field = { doubleSided: true, voxels: shared, doubtfulAt: shared, doubtfulSettled: settled }
+  const request: PageTaskRequest = {
+    protocol: PAGE_TASK_PROTOCOL,
+    id: 1,
+    op: 'fieldFinish',
+    source,
+    field,
+  }
+  assert.deepEqual(handedOver(request, [made, source]), [made, source, shared, settled])
 })
