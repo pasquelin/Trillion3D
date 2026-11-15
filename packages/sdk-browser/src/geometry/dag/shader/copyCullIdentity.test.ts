@@ -1,10 +1,12 @@
 // A session that draws no copy of a model's instances that fades pays nothing for them: the
 // programs that cull by the draw distances — the camera's cut (with and without the clip plane),
-// the sun's casters' candidates, the scene trace's culling and the placement tree's leaves — name
-// no word of a copy, and their layouts bind no copies' records. The words are the copies' own,
-// each proven named by a copies' variant, so the proof follows the feature and no edit of the rest
-// of a program moves it. The copies' variants, which cull a copy at its whole copy's centre, are
-// other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`).
+// the sun's casters' candidates, the scene trace's culling and the placement tree's leaves — read
+// no copy, and bind what their copies' twins bind but the copies' records. What reads a copy is
+// derived (`copyWords.fixture.ts`): the variables the copies' layouts alone bind and the address of
+// a copy's words in the scene trace's table (`stCopyAt`), and every function that reads them, so
+// the proof follows the feature and no edit of the rest of a program moves it. The copies'
+// variants, which cull a copy at its whole copy's centre, are other texts (`copyCull.test.ts`,
+// `treeLeavesWgsl.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dagSelectionShader } from './shader.ts'
@@ -15,48 +17,58 @@ import {
 } from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
 import { vsmCandidatesEntries } from '../../../lighting/shadows/vsm/render/renderParams.ts'
 import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
-import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLeavesWgsl.ts'
-import { assertNoCopyWords } from '../../../gpu/core/copyWords.fixture.ts'
+import { SCENE_COPY_AT_WGSL } from '../../../lighting/rays/sceneTrace/sceneCopyWgsl.ts'
+import {
+  TREE_LEAVES_RECORDS_BINDING,
+  TREE_LEAVES_WGSL,
+  treeLeavesWgsl,
+} from '../../../placement/tree/treeLeavesWgsl.ts'
+import {
+  assertCopyBindings,
+  assertNoCopyWords,
+  copyLayoutBindings,
+  varsAt,
+} from '../../../gpu/core/copyWords.fixture.ts'
 
-/** What the copies' variants declare and call: the placements' records and a copy's cull point
- *  (`copyCullWgsl.ts`), the leaves' box grown to it (`treeLeavesWgsl.ts`), the scene trace's copy
- *  words (`sceneCullWgsl.ts`, `sceneCopyWgsl.ts`). */
-const COPY_WORDS = [
-  /\bcopyRecords\b/,
-  /\bcopyCullPoint\b/,
-  /\bcopyCullCentre\b/,
-  /\bleafWithCullPoint\b/,
-  /\bstCopyCullDistance\b/,
-  /\bstCopyAt\b/,
-]
+/** A program of a session that draws no copy, beside its copies' twin. */
+type Twins = readonly (readonly [string, string])[]
 
-test('a session that draws no copy runs programs that name no word of a copy', () => {
-  const plain = {
-    cut: [dagSelectionShader(false), dagSelectionShader(true)],
-    candidates: [vsmRenderCandidatesWgsl()],
-    sceneCull: [SCENE_CULL_WGSL],
-    leaves: [TREE_LEAVES_WGSL],
-  }
-  const copies = [
-    dagSelectionShader(false, true),
-    dagSelectionShader(true, true),
-    vsmRenderCandidatesWgsl(true),
-    sceneCullWgsl(true),
-    treeLeavesWgsl(true),
+/** Each culling program of a session that draws no copy, beside its copies' twin. */
+const pairs = (): Record<'cut' | 'candidates' | 'sceneCull' | 'leaves', Twins> => ({
+  cut: [false, true].map(
+    (clip) => [dagSelectionShader(clip), dagSelectionShader(clip, true)] as const,
+  ),
+  candidates: [[vsmRenderCandidatesWgsl(), vsmRenderCandidatesWgsl(true)]],
+  sceneCull: [[SCENE_CULL_WGSL, sceneCullWgsl(true)]],
+  leaves: [[TREE_LEAVES_WGSL, treeLeavesWgsl(true)]],
+})
+const copiesOf = (twins: Twins) => twins.map(([, copies]) => copies)
+
+test('a session that draws no copy runs programs that read no copy', () => {
+  const { cut, candidates, sceneCull, leaves } = pairs()
+  const doors = [
+    ...varsAt(copiesOf(cut), 0, copyLayoutBindings(dagBindEntries)),
+    ...varsAt(copiesOf(candidates), 0, copyLayoutBindings(vsmCandidatesEntries)),
+    ...varsAt(copiesOf(leaves), 0, [TREE_LEAVES_RECORDS_BINDING]),
+    SCENE_COPY_AT_WGSL.name,
   ]
-  assertNoCopyWords(plain, copies, COPY_WORDS)
+  const twins = { cut, candidates, sceneCull, leaves }
+  const plain = Object.fromEntries(
+    Object.entries(twins).map(([family, of]) => [family, of.map(([text]) => text)]),
+  )
+  assertNoCopyWords(plain, Object.values(twins).flatMap(copiesOf), { doors })
 })
 
-test('their layouts bind what the copies’ variants bind but the copies’ records', () => {
-  const at = (entries: GPUBindGroupLayoutEntry[]) => entries.map(({ binding }) => binding)
-  const layouts = [
-    [dagBindEntries, DAG_COPIES_BINDING],
-    [vsmCandidatesEntries, VSM_RENDER_COPIES_BINDING],
-  ] as const
-  for (const [entries, records] of layouts) {
-    assert.ok(!at(entries()).includes(records), `binding ${records}, the copies’ records`)
-    assert.deepEqual(at(entries(true)), [...at(entries()), records])
-  }
+test('their layouts and programs bind what the copies’ twins bind but the copies’ records', () => {
+  const dag = copyLayoutBindings(dagBindEntries),
+    vsm = copyLayoutBindings(vsmCandidatesEntries)
+  assert.deepEqual([dag, vsm], [[DAG_COPIES_BINDING], [VSM_RENDER_COPIES_BINDING]])
+  const { cut, candidates, sceneCull, leaves } = pairs()
+  const own = (bindings: number[]) => bindings.map((binding) => `0:${binding}`)
+  assertCopyBindings(cut, own(dag))
+  assertCopyBindings(candidates, own(vsm))
+  assertCopyBindings(leaves, own([TREE_LEAVES_RECORDS_BINDING]))
+  assertCopyBindings(sceneCull)
 })
 
 test('the copies’ variants are other texts, which name the copies’ cull point', () => {
