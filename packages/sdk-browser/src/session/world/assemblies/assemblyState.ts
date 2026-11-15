@@ -62,6 +62,9 @@ export type AssemblyState = QuietTimer & {
    *  a merge, a merged mesh's pages. */
   unplaced: Set<Group>
   pending: Set<Cell>
+  /** The quiet cells the view did not reach (`ahead.ts`): out of `pending`, no step visits them
+   *  till the view may reach them (`AssemblyView.rewalk`) or they change. */
+  far: Set<Cell>
   /** Whether a mesh ever named a group: until one does, a move costs no walk. */
   eligible: boolean
   building: number
@@ -87,12 +90,18 @@ export type AssemblyState = QuietTimer & {
   wake: (seat: boolean) => void
 }
 
+/** `cell` waits on the steps again: among those each step visits, out of those set aside. */
+export function awaitSteps(state: AssemblyState, cell: Cell) {
+  state.far.delete(cell)
+  state.pending.add(cell)
+}
+
 /** `cell` changed: undone at once when merged, merged again once quiet. */
 export function changed(state: AssemblyState, cell: Cell) {
   cell.changed = quietNow(state)
   cell.version++
   undo(state, cell)
-  state.pending.add(cell)
+  awaitSteps(state, cell)
   later(state)
 }
 
@@ -179,6 +188,7 @@ export const newAssemblyState = (parts: Parts): AssemblyState => ({
   named: parts.named ?? (() => []),
   unplaced: new Set(),
   pending: new Set(),
+  far: new Set(),
   eligible: false,
   building: 0,
   merges: 0,
