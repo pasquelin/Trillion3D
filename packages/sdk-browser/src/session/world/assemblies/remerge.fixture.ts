@@ -26,7 +26,8 @@ import {
   createWebgpuPagesRuntime,
   type WebgpuPagesRuntime,
 } from '../../../frame/backend/runtime.ts'
-import { answeringLate, engineWorld, pause } from '../engineWorld.fixture.ts'
+import { pause } from '../../../geometry/cluster/checked.ts'
+import { answeringLate, engineWorld } from '../engineWorld.fixture.ts'
 
 /** A display frame's span, and the milliseconds each frame moves the world's clock. */
 const FRAME_MS = 16

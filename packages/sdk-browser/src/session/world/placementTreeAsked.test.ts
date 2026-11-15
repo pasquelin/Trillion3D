@@ -20,7 +20,8 @@ import { viewWord } from '../../geometry/dag/viewLayout.ts'
 import { TREE_SPAN, treeLevelCapacity } from '../../geometry/dag/placement/placementTree.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { answeringLate, engineWorld, pause } from './engineWorld.fixture.ts'
+import { pause } from '../../geometry/cluster/checked.ts'
+import { answeringLate, engineWorld } from './engineWorld.fixture.ts'
 
 /** A display frame's span. */
 const FRAME_MS = 16
