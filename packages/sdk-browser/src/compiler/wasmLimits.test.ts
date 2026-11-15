@@ -4,7 +4,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MAX_WASM_RAM_BUDGET_MB } from '../../../sdk-core/src/contracts/compilerAbi.ts'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import {
   jobMemory,
   MEMORY_REFUSED_EVENT,
@@ -12,11 +11,6 @@ import {
   PAGE_BYTES,
   wantOfMemory,
 } from './wasmLimits.ts'
-
-/** The repository's root, from this folder. */
-const REPOSITORY_ROOT = join(import.meta.dirname, '../../../..')
-/** Where the compiler's allocator writes its refusal. */
-const REFUSAL_SOURCE = 'packages/asset-compiler-rust/src/cli/refusal.rs'
 
 /** A module as the compiler's is built: a few pages of data and main stack, 4 GiB to grow in. */
 const MODULE = { initial: 17, maximum: 65536 }
@@ -33,15 +27,24 @@ test("a job's memory ends at its budget and the room no budget counts, within th
   assert.equal(jobMemory(large, 64).maximum, large.initial, 'never below its start')
 })
 
+/** The source of the compiler's allocator that writes its refusal, read once. */
+const RUST = readFileSync(
+  new URL('../../../asset-compiler-rust/src/cli/refusal.rs', import.meta.url),
+  'utf8',
+)
+/** The literal `RUST` writes before `number`. */
+const literal = (number: string) =>
+  new RegExp(`\\(\\s*"((?:[^"\\\\]|\\\\.)*)",\\s*${number},?\\s*\\)`)
+    .exec(RUST)?.[1]
+    ?.replace(/\\"/g, '"')
+/** What the allocator writes before the bytes asked, and before those reached. */
+const BEFORE_ASKED = literal('asked'),
+  BEFORE_REACHED = literal('reached')
+
 /** The event the compiler's allocator writes (`cli/refusal.rs`), made of the very literals of its
  *  source and the numbers given: the contract both sides hold. */
 function refusalEvent(asked: number, reached: number) {
-  const rust = readFileSync(join(REPOSITORY_ROOT, REFUSAL_SOURCE), 'utf8')
-  const literal = (number: string) =>
-    new RegExp(`\\(\\s*"((?:[^"\\\\]|\\\\.)*)",\\s*${number},?\\s*\\)`)
-      .exec(rust)?.[1]
-      ?.replace(/\\"/g, '"')
-  return JSON.parse(`${literal('asked')}${asked}${literal('reached')}${reached}}`) as {
+  return JSON.parse(`${BEFORE_ASKED}${asked}${BEFORE_REACHED}${reached}}`) as {
     event: string
     asked: number
     reached: number
