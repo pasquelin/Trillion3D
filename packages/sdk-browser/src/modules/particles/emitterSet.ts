@@ -25,8 +25,9 @@ interface PoolHooks {
  *  the session it draws in holds of them on the GPU. */
 interface ParticleSetHooks extends PoolHooks {
   /** Gives back what the open session holds of the world's particles on the GPU — their pools'
-   *  states, the arenas, the pipelines, the sort and the counts — and draws its next image without
-   *  them; nothing where no session is open. */
+   *  states, the arenas, the pipelines, the sort and the counts — and, where it held some, draws its
+   *  next image without them; nothing where no session is open, nor where the world is going (its
+   *  session's close gives them back). */
   release(): void
 }
 
@@ -108,14 +109,11 @@ export function createParticleSet(
 ) {
   // The pools declared, in the order they came, each with the hooks it steps by.
   const declared = new Map<ParticlePool, PoolHooks>()
-  // Each attached pool's remover, and whether one was attached since the GPU's were given back.
+  // Each attached pool's remover.
   const attached = new Map<ParticlePool, () => void>()
-  let running = false,
-    gpuHolds = false
-  const attach = (pool: ParticlePool, hooks: PoolHooks) => {
-    attached.set(pool, attachPool(pools, hooks, pool, headless))
-    gpuHolds = true
-  }
+  let running = false
+  const attach = (pool: ParticlePool, hooks: PoolHooks) =>
+    void attached.set(pool, attachPool(pools, hooks, pool, headless))
   /** Declares `pool`, attached at once while the module runs; returns the remover. A pool is
    *  declared once. Its frames are asked through `invalidate`, the set's own by default; the
    *  measurement's pools ask through the world's, which notes why (`attachParticles`). */
@@ -149,8 +147,7 @@ export function createParticleSet(
       running = false
       for (const detach of attached.values()) detach()
       attached.clear()
-      if (gpuHolds) world.release()
-      gpuHolds = false
+      world.release()
     },
   }
   const handle = {

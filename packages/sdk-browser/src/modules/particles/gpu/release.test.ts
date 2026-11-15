@@ -38,7 +38,7 @@ test('a release meeting an open image retires every buffer of the particles with
   const labels = new Set(own.map(({ label }) => label!.slice(PARTICLES_PASS.length + 1)))
   for (const label of ['counts', 'steps', 'empty', 'draw'])
     assert.ok(labels.has(label), `${label}: made, and named by the held image`)
-  releaseParticles({ particles })
+  assert.equal(releaseParticles({ particles }), true, 'a renderer given back')
   destroyRetired(gpu.device)
   assert.deepEqual(
     own.filter((buffer) => gpu.destroyed.includes(buffer)).map(({ label }) => label),
