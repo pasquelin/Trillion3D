@@ -40,7 +40,6 @@ interface VsmLevelCache {
   wpoThreshold: number
 }
 
-/** One shadow map's cache entry (clipmap level, cube face or spot map). */
 /** What a clipmap level asks of its cache entry (`VsmMapCache.updateLevel`), centimetres: the level's cell in the pages' grid, its radius,
  *  the depth it is centred at and the depth radius it holds, its world-position-offset threshold and whether a change of it draws the
  *  pages again. Written by the asker before it asks. */
@@ -63,6 +62,7 @@ export const createLevelAsk = (): { -readonly [K in keyof VsmLevelAsk]: VsmLevel
   wpoInvalidates: false,
 })
 
+/** One shadow map's cache entry (clipmap level, cube face or spot map). */
 export class VsmMapCache {
   nextMaps: VsmNextMap = { flags: 0, nextMapId: -1, pageShift: [0, 0] }
   /** Cached projection data, kept for inactive (unreferenced) maps too. */
