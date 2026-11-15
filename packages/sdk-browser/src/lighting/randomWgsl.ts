@@ -1,4 +1,4 @@
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { evolveSobolSeed, fastOwenScrambling, strongIntegerHash } from './sobolScramblingWgsl.ts'
 
 /**
