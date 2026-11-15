@@ -19,7 +19,7 @@ import {
   SOFT_VERTEX_WORDS,
   SOFT_WORDS,
   vehicleLayout as vehicle,
-} from '../../../packages/sdk-core/src/physics/build.ts'
+} from '../../../packages/sdk-core/src/physics/generators.ts'
 import { upper } from './printer.ts'
 import { float, header } from './statements.ts'
 
