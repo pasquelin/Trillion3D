@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SAMPLED_TILE } from './parameters.ts'
+import { SAMPLED_TILE } from '../lightSampling/parameters.ts'
 import {
   TILE_BITMASK_ENTRY,
   TILE_LISTS_ENTRY,

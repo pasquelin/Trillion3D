@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { sampledGeometry } from './layout.ts'
+import { sampledGeometry } from '../lightSampling/layout.ts'
 import { hashFilterOn } from './hashWgsl.ts'
-import { SAMPLED_PARAMS_WORDS, directionalRatio, writeSampledParams } from './paramsWgsl.ts'
+import { SAMPLED_PARAMS_WORDS, directionalRatio, writeSampledParams } from '../lightSampling/paramsWgsl.ts'
 
 test('the uniform holds the geometry, the switches and the weights at the words its struct declares', () => {
   const g = sampledGeometry(1920, 1080, [2, 2], [2, 2])

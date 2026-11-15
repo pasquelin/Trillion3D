@@ -37,7 +37,7 @@ import { HAIR_SAMPLE_WGSL } from '../../hair/sampleWgsl.ts'
 import { hairScatteringWgsl } from '../../hair/hairBsdfWgsl.ts'
 import { VOLUME_LAMP_WGSL } from '../direct/lampSeenWgsl.ts'
 import { SIMPLE_HEADER } from '../../../../sdk-core/src/scene/light/fields.ts'
-import { LIGHT_TRACE_WGSL } from './lightTraceWgsl.ts'
+import { LIGHT_TRACE_WGSL } from '../lightSampling/lightTraceWgsl.ts'
 import {
   NO_LIGHT_INDEX,
   addLightSample,
@@ -47,7 +47,7 @@ import {
   initLightSamplerStratified,
   lightTargetWeight,
   smoothFalloffMask,
-} from './lightSamplerWgsl.ts'
+} from '../lightSampling/lightSamplerWgsl.ts'
 
 export const HAIR_SAMPLE_ENTRY = 'hairSampleMain'
 export const HAIR_MASK_ENTRY = 'hairMaskMain'

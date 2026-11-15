@@ -20,7 +20,7 @@ import {
   sampledDownsampleFactor,
   sampledMinSampleWeightEstimate,
   sampledSamplesForInput,
-} from './parameters.ts'
+} from '../lightSampling/parameters.ts'
 import {
   HAIR_DRAW_WORDS,
   HAIR_MASK_ENTRY,

@@ -17,14 +17,14 @@ import { surfaceHitReads } from '../surfaceCache/frame.ts'
 import { blueNoiseNow } from '../../gpu/noise/blueNoiseTextures.ts'
 import { CUTS, FULL_CONTRACT, type ContractKey } from '../deferred/contractCuts.ts'
 import type { DirectLightResources } from '../deferred/program.ts'
-import type { SampledLightsSettings } from './parameters.ts'
+import type { SampledLightsSettings } from '../lightSampling/parameters.ts'
 import { createLightPower } from './lightPower.ts'
 import { createPreviousRanks } from './previousRanks.ts'
 import { lightFunctionResources } from '../lightFunction/frame.ts'
 import { createSampledLights, type SampledSamples, type SampledSurface } from './sampledLights.ts'
 import { frontStamp } from '../reflections/frontLayer.ts'
 import type { FrontTiles } from '../reflections/frontTiles.ts'
-import { SAMPLED_GROUP } from './layout.ts'
+import { SAMPLED_GROUP } from '../lightSampling/layout.ts'
 import {
   findRecord,
   partOf,

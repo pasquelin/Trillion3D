@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SCREEN_TRACE_ENTRY, screenTraceWgsl } from './screenTraceWgsl.ts'
-import { LIGHT_TRACE_WGSL } from './lightTraceWgsl.ts'
+import { LIGHT_TRACE_WGSL } from '../lightSampling/lightTraceWgsl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 
 test('the screen trace marches the engine’s pyramid and writes the samples in place', () => {

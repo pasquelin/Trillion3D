@@ -17,7 +17,7 @@ import {
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../../hair/debugLines.ts'
 import { followSampledLights } from '../frame.ts'
-import { SAMPLED_TILE_MODES } from '../parameters.ts'
+import { SAMPLED_TILE_MODES } from '../../lightSampling/parameters.ts'
 import {
   complexityTargetOf,
   overviewLayout,

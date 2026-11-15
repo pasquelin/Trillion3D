@@ -29,9 +29,9 @@ import {
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
 } from '../reflections/viewLayout.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
-import { SAMPLED_GROUP } from './layout.ts'
-import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
+import { SAMPLED_GROUP } from '../lightSampling/layout.ts'
+import { SAMPLED_PARAMS_WGSL } from '../lightSampling/paramsWgsl.ts'
 
 const B = SAMPLED_BINDINGS
 const SIDE = SAMPLED_GROUP + 4

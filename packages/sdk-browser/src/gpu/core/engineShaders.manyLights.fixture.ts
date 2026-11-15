@@ -13,7 +13,7 @@ import { clearSamplesWgsl, samplingWgsl } from '../../lighting/manyLightsSampled
 import { compactArgsWgsl, compactWgsl } from '../../lighting/manyLightsSampled/compactWgsl.ts'
 import { softwareTraceWgsl } from '../../lighting/manyLightsSampled/softwareTraceWgsl.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
-import { vsmSampleMarkingWgsl } from '../../lighting/manyLightsSampled/vsmSampleMarkingWgsl.ts'
+import { vsmSampleMarkingWgsl } from '../../lighting/lightSampling/vsmSampleMarkingWgsl.ts'
 import { frontLightWgsl } from '../../lighting/manyLightsSampled/frontLightWgsl.ts'
 import { injectProgram } from '../../lighting/translucency/injectWgsl.ts'
 import { volumeHashText, volumeSampleText } from '../../lighting/manyLightsSampled/volumeText.ts'
