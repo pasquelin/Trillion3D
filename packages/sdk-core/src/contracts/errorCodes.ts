@@ -72,6 +72,7 @@ const ENGINE_ERROR_CODES = [
   ['HEADLESS_WORLD'],
   ['SESSION_OPEN_FAILED'],
   ['FAMILY_LOAD_FAILED'],
+  ['MEMORY_REFUSED'],
   ['UNSUPPORTED_SCENE_FORMAT', 'SCENE_NOT_SAVABLE'],
   ['PHYSICS_BUDGET', 'PHYSICS_NESTED', 'PHYSICS_FAILED', 'PHYSICS_DIVERGED'],
   ['PHYSICS_FORMAT', 'PHYSICS_OFF'],
@@ -128,9 +129,38 @@ function textOf(cause: unknown) {
   }
 }
 
+/** The words a browser refuses an allocation with — a buffer, a typed array, a WebAssembly memory
+ *  or instance: "Array buffer allocation failed", "could not allocate memory", "Cannot allocate
+ *  Wasm memory", "Out of memory" —, on the errors it throws them as (`RangeError`, `InternalError`
+ *  in another engine). The language gives the refusal no type of its own: its words are all a page
+ *  can read of it. */
+const REFUSED_MEMORY = /allocation failed|could not allocate|cannot allocate|out of memory/i
+
+/** Whether `cause` is the browser refusing an allocation (`REFUSED_MEMORY`), read by its name and
+ *  message, so an error a worker or another realm cloned reads as one too. */
+export function refusedMemory(cause: unknown) {
+  const { name, message } = Object(cause) as Partial<Error>
+  return (
+    (name === 'RangeError' || name === 'InternalError') &&
+    typeof message === 'string' &&
+    REFUSED_MEMORY.test(message)
+  )
+}
+
+/** `cause`, the browser refusing `what` its memory, as the engine names it (`MEMORY_REFUSED`):
+ *  what asked, the browser's words, and what the page can do. */
+export const memoryRefusal = (what: string, cause: unknown) =>
+  new EngineError(
+    'MEMORY_REFUSED',
+    `${what}: the browser refused its memory (${(cause as Error).message}); close the engine's ` +
+      'other pages and frames, or reload this one',
+    { cause },
+  )
+
 /**
  * `cause` as a named engine error. An `EngineError` of a documented code as it is — one of
- * another copy of the engine (same `name` and `code`) as this copy's. Anything else under the
+ * another copy of the engine (same `name` and `code`) as this copy's. The browser refusing an
+ * allocation (`refusedMemory`) is `MEMORY_REFUSED` (`memoryRefusal`). Anything else under the
  * documented code it carries in `code`, else in its whole message (the bare
  * `new Error('WEBGPU_LOST')` of the renderers; an engine error's message is prose), else under
  * `fallback`; the error thrown is kept in `details.cause`.
@@ -148,6 +178,7 @@ export function engineErrorOf(
     return cause instanceof EngineError
       ? cause
       : new EngineError(known, String(said), { ...details, cause })
+  if (refusedMemory(cause)) return memoryRefusal(message, cause)
   const words =
     cause instanceof Error
       ? cause.message

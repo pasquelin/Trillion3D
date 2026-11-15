@@ -25,6 +25,27 @@ test('an error becomes a named engine error, its cause kept', () => {
   assert.equal(engineErrorOf('boom', FALLBACK, 'x').code, FALLBACK)
 })
 
+test('the browser refusing an allocation is MEMORY_REFUSED, its words and what to do said', () => {
+  const words = [
+    'Array buffer allocation failed',
+    'WebAssembly.Memory(): could not allocate memory',
+    'WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance',
+  ]
+  for (const said of words) {
+    const refused = new RangeError(said)
+    const named = engineErrorOf(refused, FALLBACK, 'Opening failed')
+    assert.equal(named.code, 'MEMORY_REFUSED', said)
+    assert.match(named.message, /^Opening failed: the browser refused its memory \(.+\); .*reload/)
+    assert.equal(named.details.cause, refused)
+  }
+  // Cloned from a worker or another realm: its name and words alone.
+  const cloned = { name: 'RangeError', message: 'Array buffer allocation failed' }
+  assert.equal(engineErrorOf(cloned, FALLBACK, 'x').code, 'MEMORY_REFUSED')
+  // A range refused with no allocation, or the words on another kind of error: the fallback.
+  assert.equal(engineErrorOf(new RangeError('Invalid array length'), FALLBACK, 'x').code, FALLBACK)
+  assert.equal(engineErrorOf(new TypeError('out of memory'), FALLBACK, 'x').code, FALLBACK)
+})
+
 test('an engine error of a code no page can test is the fallback, the original its cause', () => {
   const undocumented = new EngineError(unlisted('PAGE_HTTP_404'), 'not found')
   const converted = engineErrorOf(undocumented, FALLBACK, 'Opening failed')
@@ -90,7 +111,8 @@ const published = `
   SCENE_ROOT_PARENT SCENE_ROOT_DESTROY SCENE_ROOT_MISMATCH SCENE_COPY_OVERLAP
   UNSUPPORTED_SCENE_UPDATE BATCHED_WORLD_VIEW RAYCAST_NO_VIEW INVALID_RAYCAST_REACH INVALID_RAYCAST
   INVALID_TRANSFORM_HANDLES INVALID_INSTANCES INVALID_TERRAIN TERRAIN_GRAIN
-  VERTICES_NOT_LOADED WEBGPU_LOST SESSION_OPEN_FAILED FAMILY_LOAD_FAILED UNSUPPORTED_SCENE_FORMAT
+  VERTICES_NOT_LOADED WEBGPU_LOST SESSION_OPEN_FAILED FAMILY_LOAD_FAILED MEMORY_REFUSED
+  UNSUPPORTED_SCENE_FORMAT
   SCENE_NOT_SAVABLE PHYSICS_BUDGET PHYSICS_NESTED PHYSICS_FAILED PHYSICS_DIVERGED PHYSICS_FORMAT
   PHYSICS_OFF NO_VEHICLE GUIDE_CEILING REFERENCE_SHADOWS_REDUCED REFERENCE_NOT_HELD REFERENCE_SAMPLE_NOT_DRAWN
   REFERENCE_CANVAS_RESIZED REFERENCE_CAPTURE_BUSY INVALID_REFERENCE CAPTURE_SIZE
