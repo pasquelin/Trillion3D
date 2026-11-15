@@ -92,10 +92,10 @@ export function noteTraceRefusal(rt: WebgpuPagesRuntime, why: string | undefined
 export const pathTracingRefused = (rt: WebgpuPagesRuntime) => owned.get(rt)?.said !== undefined
 
 /** Gives back the path tracer's own scene trace and its hold, retired with the image that may
- *  still name them (`retire`): the view is no more path traced. */
+ *  still name them (`retire`): the view is no more path traced. Whether the session held them. */
 export function releasePathTracingRays(rt: WebgpuPagesRuntime) {
   const own = owned.get(rt)
-  if (!own) return
+  if (!own) return false
   owned.delete(rt)
   const release = () => {
     own.sceneTrace?.dispose()
@@ -104,4 +104,5 @@ export function releasePathTracingRays(rt: WebgpuPagesRuntime) {
   const { device } = rt.gpu
   if (device) retire(device, { destroy: release })
   else release()
+  return true
 }

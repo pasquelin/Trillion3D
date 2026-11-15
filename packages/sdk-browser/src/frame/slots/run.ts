@@ -9,6 +9,7 @@ import { families, familiesArriving } from '../../session/host/families.ts'
 import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
@@ -189,20 +190,22 @@ export function pruneSlots(device: GPUDevice) {
 }
 
 /**
- * The module behind the row of `family` stopped (`Engine.releasePassSlot`): all its code holds of
- * the session `rt` — every view's — given back (`PassSlotCode.release`), and, where it held any,
- * every view drawn again once, as after a write of the context its `wanted` reads
- * (`settingsWritten`), so a view at rest shows its image without the row. None where the code never
- * arrived: no view holds anything of it. Whether it held any.
+ * The module behind the row of `family` stopped (`Engine.releasePassSlot`, outside any frame): all
+ * its code holds of the session `rt` — every view's — given back (`PassSlotCode.release`), and,
+ * where it held any, what it retired destroyed at once (`destroyRetired`: held back only where an
+ * encoder still open may name it) — a page that draws no more, or that starts the module again
+ * before its next image, would otherwise keep those bytes alive and counted on the device's budget
+ * until a later submit —, and every view drawn again once, as after a write of the context its
+ * `wanted` reads (`settingsWritten`), so a view at rest shows its image without the row. None where
+ * the code never arrived: no view holds anything of it. Whether it held any.
  */
 export function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) {
-  for (const slot of PASS_SLOTS) {
-    if (slot.family !== family) continue
-    const held = !!slotCode(slot)?.release?.(rt)
-    if (held) settingsWritten(rt.context)
-    return held
-  }
-  return false
+  const slot = PASS_SLOTS.find((row) => row.family === family)
+  const held = !!(slot && slotCode(slot)?.release?.(rt))
+  if (!held) return false
+  if (rt.gpu.device) destroyRetired(rt.gpu.device)
+  settingsWritten(rt.context)
+  return true
 }
 
 /** The module behind a row of the pass slots started (`Engine.passSlotStarted`): every view drawn
