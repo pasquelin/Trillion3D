@@ -36,11 +36,11 @@ test('tiles go twelve a row, their layers stacked, each label above its tile', (
   assert.deepEqual(layout.label(12), [4, 4 + 176])
 })
 
-test('a page-sized crop holds the sheet within 8192 pixels a side', () => {
+test('a crop of a large screen holds the sheet within 8192 pixels a side', () => {
   const crop = { width: 2000, height: 1000 }
-  const { most } = sheetFit(crop, 1)
-  assert.equal(most, 32)
-  const layout = sheetLayout(crop, most, 1)
+  const { most } = sheetFit(crop, 3)
+  assert.equal(most, 8)
+  const layout = sheetLayout(crop, most, 3)
   assert.ok(layout.width <= 8192 && layout.height <= 8192, `${layout.width} × ${layout.height}`)
 })
 

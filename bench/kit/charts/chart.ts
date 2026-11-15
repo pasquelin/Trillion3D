@@ -16,35 +16,15 @@ export type Vec3 = readonly [number, number, number]
 /** The world a chart dresses, and a node a chart makes in it. */
 export type ChartWorld = Engine.World
 
-/** An image as the engine shows it: the world time of its frame — the `time` its `beforeFrame`
- *  hooks got —, its size and its pixels, RGBA, top row first. */
-interface ShownImage {
-  readonly time: number
-  readonly width: number
-  readonly height: number
-  readonly pixels: Uint8Array
-}
-
-/** THE ENGINE CALL A CONTACT SHEET NEEDS, not public yet (`capture.shown`): `hear` told each image
- *  of `world` as it goes on its canvas, in order — the pixels the display gets, never an image of
- *  the canvas taken in its frame's task, which may not hold it yet —, until it answers false; it
- *  resolves then. A page's engine without it gives no contact sheet (`sheetPage.ts`). */
-export type ShownCapture = (
-  world: ChartWorld,
-  hear: (image: ShownImage) => boolean,
-) => Promise<void>
-
 /** What a chart builds its world with, the makers it calls of each family a page imports, and no
  *  more: a page hands its families, a proof the core's, which make the same nodes. A chart that
- *  needs another maker names it here. A page's engine also hands its captures, of which a contact
- *  sheet takes `shown` where the engine has it. */
+ *  needs another maker names it here. */
 export interface ChartEngine {
   readonly geometry: Pick<typeof Engine.geometry, 'box' | 'plane' | 'sphere'>
   readonly light: Pick<typeof Engine.light, 'directional' | 'hemisphere' | 'spot'>
   readonly material: Pick<typeof Engine.material, 'meshStandard'>
   readonly math: Pick<typeof Engine.math, 'color'>
   readonly object: Pick<typeof Engine.object, 'mesh'>
-  readonly capture?: { readonly shown?: ShownCapture }
 }
 export type ChartNode = ReturnType<ChartEngine['object']['mesh']>
 
