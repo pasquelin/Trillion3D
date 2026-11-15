@@ -145,6 +145,17 @@ fn cloudFootprint(t:f32,dir:vec3f,rayX:CloudViewRay,rayY:CloudViewRay){
  cloudDdx=vec3f(dx.x,dx.z,dx.y);
  cloudDdy=vec3f(dy.x,dy.z,dy.y);
 }
+/** The probe of the view's sample at \`t\` along \`dir\` (\`cloudProbeAt\`), its pattern read at its own
+ *  footprint (\`cloudFootprint\`), which it leaves set. */
+fn cloudProbeAhead(t:f32,dir:vec3f,rayX:CloudViewRay,rayY:CloudViewRay)->CloudProbe{
+ cloudFootprint(t,dir,rayX,rayY);
+ return cloudProbeAt(dir*t);
+}
+/** The march of the ray \`r\`. Each step reads the probe of the step after it (\`ahead\`) before its own
+ *  material: a probe asks its sample's place alone, so its reads are in flight while the step's
+ *  material reads and its light is gathered, and a step waits on one read in a row, not two. The
+ *  footprint is then set back to the step's own sample, which its shadow rays keep. A step over empty
+ *  air longer than one sample (\`onEmpty\`) reads the probe after it again. */
 fn cloudMarch(r:CloudRay,closestCm:f32,p:vec2u)->CloudMarched{
  var m:CloudMarched;
  m.seen.transmittance=vec3f(1.0);
@@ -163,17 +174,20 @@ fn cloudMarch(r:CloudRay,closestCm:f32,p:vec2u)->CloudMarched{
  if(cloudTrace.options.y==0u){jitter=blueNoiseScalar(pixel,cloudTrace.sizes.x);}
  var t=r.tMin+jitter*stepT;
  var i=cloudStartSteps(p,&t,stepT);
+ var ahead=cloudProbeAhead(t,r.dir,rayX,rayY);
  loop{
   if(i>=steps){break;}
   let rel=r.dir*t;
+  let probe=ahead;
+  ahead=cloudProbeAhead(t+stepT,r.dir,rayX,rayY);
   cloudFootprint(t,r.dir,rayX,rayY);
-  let probe=cloudProbeAt(rel);
 ${
   debug
     ? '  if(cloudDebugEmpty(rel,probe)){cloudDebugZero++;}\n'
     : `  if(!cloudProbeDense(probe)){
    i+=onEmpty;
    t+=f32(onEmpty)*stepT;
+   if(onEmpty>0u){ahead=cloudProbeAhead(t+stepT,r.dir,rayX,rayY);}
    continue;
   }
 `
