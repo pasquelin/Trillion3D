@@ -4,18 +4,27 @@
 // root of `dist/`, what it starts or fetches by its own URL (`besideModule`, `import.meta.url`):
 // the workers, each one standalone module, the WebAssembly modules, and the optional
 // families' chunks, fetched on first use (`bundle-fold.ts`). A page loads it with one import.
+// Beside them, the files only modules ask (`BUNDLE_MODULES`), which a host may leave out.
 import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
-import { build, type BuildOptions } from 'esbuild'
-import { CHUNK_PREFIX, CORE_ENTRY, foldPlugin } from './bundle-fold.ts'
+import { basename, join, relative, resolve } from 'node:path'
+import { build, type BuildOptions, type Metafile } from 'esbuild'
+import { CHUNK_PREFIX, CORE_ENTRY, familyChunks, foldPlugin, type Family } from './bundle-fold.ts'
 import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
+import { filesOfModules, moduleRoots } from './module-files.ts'
 import { WORKERS } from './workers.ts'
+import { posixPath } from '../git/repository-files.ts'
 
 /** The core module a page imports. */
 export const BUNDLE_ENTRY = 'trillion3d.module.js'
 
-const MODULES = [
+/** Beside the CDN bundle, the files of `dist/` only modules ask, each with the modules that ask it
+ *  (`bundleModules`): `{ "<file>": ["<module>", …] }`. The package ships it: a host leaves a file
+ *  out when every module listed for it is off. */
+export const BUNDLE_MODULES = 'trillion3d.module.js.modules.json'
+
+/** The resources a page fetches beside the bundle, copied there by their built path. */
+export const RESOURCES = [
   'sdk-browser/src/wasm/kernels.wasm',
   'sdk-browser/src/gpu/noise/blueNoise.bin',
   'sdk-browser/src/lighting/direct/skinTable.bin',
@@ -29,7 +38,7 @@ const MODULES = [
 const written = (name: string) =>
   name.startsWith(CHUNK_PREFIX) ||
   name.startsWith(BUNDLE_ENTRY) ||
-  [...WORKERS, ...MODULES, ...BUILT_RESOURCES].some((path) => name.startsWith(basename(path)))
+  [...WORKERS, ...RESOURCES, ...BUILT_RESOURCES].some((path) => name.startsWith(basename(path)))
 
 /** Removes an earlier build's bundle, before the build fingerprints `dist/`
  *  (`write-build-provenance.ts`), which describes the unbundled modules alone. */
@@ -70,6 +79,29 @@ export const stripShaderComments = (source: string) =>
     )
     .replace(SHADER_COMMENT_LINE, '\n')
 
+/**
+ * The files of the bundle at `dist` only modules ask, each with the modules that ask it
+ * (`filesOfModules`): the core's outputs as `metafile` lists them, named under `dist`, from the
+ * page's entry; each module's families by the chunks the build wrote (`familyChunks`), its workers
+ * and its resources by the names they take beside the bundle, where no import reaches them.
+ */
+export function bundleModules(metafile: Pick<Metafile, 'outputs'>, dist: string) {
+  const under = (path: string) => posixPath(relative(dist, resolve(path)))
+  const outputs = Object.fromEntries(
+    Object.entries(metafile.outputs).map(([file, { imports }]) => [
+      under(file),
+      { imports: imports.map((link) => ({ ...link, path: under(link.path) })) },
+    ]),
+  )
+  const beside = (path: string) => [basename(path)]
+  const chunks = (family: Family) =>
+    familyChunks(dist, family).flatMap(({ chunk }) => (chunk ? [chunk] : []))
+  return filesOfModules(
+    outputs,
+    moduleRoots(BUNDLE_ENTRY, { family: chunks, worker: beside, resource: beside }),
+  )
+}
+
 /** Run by `build.ts` after `cleanBundle`, which the build provenance needs first. */
 async function buildBundle(dist: string) {
   const common: BuildOptions = {
@@ -104,11 +136,12 @@ async function buildBundle(dist: string) {
       writeFileSync(path, stripShaderComments(readFileSync(path, 'utf8')))
     }
   for (const path of [
-    ...MODULES,
+    ...RESOURCES,
     ...BUILT_RESOURCES.filter((built) => existsSync(join(dist, built))),
   ])
     copyFileSync(join(dist, path), join(dist, basename(path)))
   writeFileSync(join(dist, BUNDLE_SOURCES), JSON.stringify(bundleSources(core.metafile, dist)))
+  writeFileSync(join(dist, BUNDLE_MODULES), JSON.stringify(bundleModules(core.metafile, dist)))
 }
 
 if (import.meta.main) await buildBundle(resolve('dist'))

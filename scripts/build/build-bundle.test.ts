@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { stripShaderComments } from './build-bundle.ts'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import { build } from 'esbuild'
+import { BUNDLE_ENTRY, BUNDLE_MODULES, bundleModules, stripShaderComments } from './build-bundle.ts'
+import { CHUNK_PREFIX, CORE_ENTRY, FAMILY_MODULES, foldPlugin } from './bundle-fold.ts'
 import { ENGINE_SHADERS } from '../../packages/sdk-browser/src/gpu/core/engineShaders.fixture.ts'
 import { withoutComments } from '../../packages/math/src/wgsl/comments.fixture.ts'
 
@@ -63,4 +68,73 @@ test("every shader the engine compiles keeps its code, word for word, once the b
     after += stripped.length
   }
   assert.ok(after < before * 0.95, `the comments are stripped: ${before} to ${after} characters`)
+})
+
+/** The specifier of the module `to` from the module `from`, both under one root. */
+function specifier(from: string, to: string) {
+  const path = relative(dirname(from), to)
+  return path.startsWith('.') ? path : `./${path}`
+}
+
+// The files only modules ask (`BUNDLE_MODULES`), on a bundle built as the CDN's is: the folded core
+// and its family chunks, each module's chunks and the chunk two modules share alone listed, the
+// renderer's family, the core and what it shares with a family never, and no source map.
+test('the bundle lists the chunks, workers and resources only modules ask, each with its modules', async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-modules-')))
+  const [webgpu] = FAMILY_MODULES.webgpu,
+    [physics] = FAMILY_MODULES.physics,
+    [panel] = FAMILY_MODULES.statsPanel
+  const uses = (from: string, names: string[]) =>
+    names.map((name) => `import { ${name} } from '${specifier(from, `sdk/${name}.js`)}';`).join('')
+  try {
+    // `a` is the core's and the physics'; `c` the physics' and the panel's alone.
+    const files: Record<string, string> = {
+      'sdk/package.json': '{ "sideEffects": false }',
+      [CORE_ENTRY]: `${uses(CORE_ENTRY, ['a'])}export const open = () => [a(),
+import('${specifier(CORE_ENTRY, webgpu)}'), import('${specifier(CORE_ENTRY, physics)}'),
+import('${specifier(CORE_ENTRY, panel)}')];`,
+      'sdk/a.js': 'export const a = () => "a";',
+      'sdk/c.js': 'export const c = () => "c";',
+      [webgpu]: `${uses(webgpu, ['a'])}export const draw = () => a();`,
+      [physics]: `${uses(physics, ['a', 'c'])}export const step = () => a() + c();`,
+      [panel]: `${uses(panel, ['c'])}export const mount = () => c();`,
+    }
+    for (const [path, source] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true })
+      writeFileSync(join(root, path), source)
+    }
+    const out = join(root, 'out')
+    const { metafile } = await build({
+      entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(root, CORE_ENTRY) },
+      bundle: true,
+      format: 'esm',
+      splitting: true,
+      sourcemap: true,
+      chunkNames: `${CHUNK_PREFIX}[name]-[hash]`,
+      outdir: out,
+      logLevel: 'silent',
+      metafile: true,
+      plugins: [foldPlugin(root)],
+    })
+    const listed = bundleModules(metafile, out)
+    const chunks = (name: string) =>
+      Object.keys(listed).filter((file) => file.startsWith(`${CHUNK_PREFIX}${name}-`))
+    assert.deepEqual(chunks('session').map((file) => listed[file]), [['physics']])
+    assert.deepEqual(chunks('panel').map((file) => listed[file]), [['stats']])
+    assert.deepEqual(
+      chunks('chunk').map((file) => listed[file]),
+      [['physics', 'stats']],
+      'the chunk the physics and the panel share alone lists both',
+    )
+    for (const file of ['physicsWorker.js', 'joltPhysics.wasm', 'joltPhysicsThreads.wasm'])
+      assert.deepEqual(listed[file], ['physics'], file)
+    for (const file of ['cloudPattern.bin', 'cloudNoise.bin'])
+      assert.deepEqual(listed[file], ['sky'], file)
+    const never = (file: string) =>
+      file.endsWith('.map') || file.startsWith(BUNDLE_ENTRY) || file.includes('webgpuCode')
+    assert.deepEqual(Object.keys(listed).filter(never), [], 'the core, the renderer, no map')
+    assert.ok(BUNDLE_MODULES.startsWith(BUNDLE_ENTRY), 'removed with the bundle (`cleanBundle`)')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
