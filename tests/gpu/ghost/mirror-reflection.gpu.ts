@@ -4,7 +4,7 @@
 // no blue past the room's where the block's reflection no longer is once `imagesToForget` of the
 // setting's images have passed; in motion, no pixel its reflection left two images before or more
 // holds more blue than the room anywhere (`ghostPasses.ts`; `ghostProof.ts` asserts, `ghostPage.ts`
-// reads; 42 small worlds, by estimate 15 to 25 minutes).
+// reads; 43 small worlds, by estimate 15 to 25 minutes).
 //
 //   node bench/dawn/proofs.ts tests/gpu/ghost/mirror-reflection.gpu.ts
 //

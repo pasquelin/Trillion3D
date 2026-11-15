@@ -6,7 +6,8 @@
 // the room's signature once the pass's own forgetting images have passed. In motion: no pixel the
 // mover left past the images the pass needs to forget it carries more of its signature than the
 // room does anywhere — where the pass states that number (`ghostPasses.ts`); else printed alone,
-// not asserted. The chart is sound: its mover's signature reads above all of the room's, its
+// not asserted. The chart is sound: its mover's signature shows where it rests against an image of
+// it at its start, above all the room differs by (`signatureShown`); its
 // motion sweeps a wake, every world holds. On failure, the worst image, its reference and their
 // difference eight times over are written to `.mesure/out/ghost/<id>/`.
 import test from 'node:test'
@@ -20,23 +21,26 @@ import { differenceImage } from './ghostReading.ts'
 import type { GhostReading } from './ghostPage.ts'
 
 /** What a ghost proof plays: each cadence, images a second — the owner's 12 and 30, 120 the
- *  reached —, at its speeds. With three motions, 42 small worlds: 21 moved, a fresh pair a cadence,
+ *  reached —, at its speeds. With three motions, 43 small worlds: 21 moved, a fresh pair a cadence,
+ *  the mover at its start once (the chart's soundness),
  *  15 references of instants in motion (`ghostPage.ts`). */
 const PLAN = [
   { cadence: 12, speeds: ['slow', 'normal', 'veryFast'] },
   { cadence: 30, speeds: ['normal'] },
   { cadence: 120, speeds: ['slow', 'normal', 'veryFast'] },
 ] as const
-/** The longest a proof may take: 42 small worlds, each opened and held in seconds, the slowest
- *  walk 720 images. */
+/** The longest a proof may take: its small worlds (`PLAN`), each opened and held in seconds, the
+ *  slowest walk 720 images. */
 const WITHIN_MS = 3_600_000
 
 /** Every failure of `read`, in words. */
 function failuresOf(read: GhostReading) {
   const failures: string[] = []
   const { signature, moving } = read
-  if (!signature || signature.mover <= signature.roomMax)
-    failures.push(`the mover's signature reads under the room's: ${JSON.stringify(signature)}`)
+  if (!signature || signature.carried === 0)
+    failures.push(
+      `the mover's signature shows nowhere above the room: ${JSON.stringify(signature)}`,
+    )
   for (const played of read.cases) {
     const name = `${played.motion} ${played.speed} at ${played.cadence}/s`
     const { rest } = played

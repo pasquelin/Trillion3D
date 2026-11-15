@@ -29,28 +29,23 @@ export function excess(live: Uint8Array, reference: Uint8Array, signature: Vec3)
   return out
 }
 
-/** The mean of the mover's measure over the pixels `mover` keeps of `image`, and its largest over
- *  the room, the pixels off `around` (the mover and its edges): a signature the room holds nowhere
- *  reads a mean above that largest. */
-export function signatureContrast(
-  image: Uint8Array,
+/** Whether the mover's signature shows: the image at rest against an image of the mover elsewhere,
+ *  the pixels the rest boxes cover and the others do not (`carrier`) — the mover, the tint, the
+ *  shadow or the reflection where it rests — that hold more of the signature than any pixel of the
+ *  room (off `around`, both places and their edges) differs by. A chart whose mover leaves no
+ *  signature above that could never show a trail. */
+export function signatureShown(
+  rest: Uint8Array,
+  elsewhere: Uint8Array,
   signature: Vec3,
-  mover: Uint8Array,
+  carrier: Uint8Array,
   around: Uint8Array,
 ) {
-  let sum = 0,
-    count = 0,
-    room = -Infinity
-  for (let p = 0, i = 0; p < mover.length; p++, i += 4) {
-    const measure =
-      image[i]! * signature[0] + image[i + 1]! * signature[1] + image[i + 2]! * signature[2]
-    if (!around[p]) room = Math.max(room, measure)
-    else if (mover[p]) {
-      sum += measure
-      count++
-    }
-  }
-  return { mover: count ? sum / count : 0, roomMax: room }
+  const values = excess(rest, elsewhere, signature)
+  const { max: roomMax } = floorOf(values, (p) => !around[p])
+  let carried = 0
+  for (let p = 0; p < values.length; p++) if (carrier[p] && values[p]! > roomMax) carried++
+  return { carried, roomMax }
 }
 
 /** The room's excess over the pixels `room` keeps (`Floor`). */

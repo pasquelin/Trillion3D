@@ -4,7 +4,7 @@
 // (`mirror-reflection.gpu.ts`), on a lobe whose history is held to the neighbourhood's centre ± its
 // extent and whose rays are noisy: no blue past the room's where the blurred reflection no longer
 // is, at rest past `imagesToForget` of the setting's images, in motion past one image
-// (`ghostPasses.ts`; 42 small worlds, by estimate 15 to 25 minutes).
+// (`ghostPasses.ts`; 43 small worlds, by estimate 15 to 25 minutes).
 //
 //   node bench/dawn/proofs.ts tests/gpu/ghost/rough-reflection.gpu.ts
 //

@@ -5,7 +5,7 @@
 // resolve's (`ghostPasses.ts`). At rest the moved world draws the fresh world's image, and the mat it
 // left reads no darkness past the room's once `taaForgettingImages` have passed; in motion, no pixel
 // the block left two images before or more is darker than the room anywhere (`ghostProof.ts`
-// asserts, `ghostPage.ts` reads; 42 small worlds, by estimate 15 to 25 minutes).
+// asserts, `ghostPage.ts` reads; 43 small worlds, by estimate 15 to 25 minutes).
 //
 //   node bench/dawn/proofs.ts tests/gpu/ghost/contact-shadow.gpu.ts
 //

@@ -3,7 +3,7 @@
 // off. At rest the moved world draws the fresh world's image, and the mat it left reads no red past
 // the room's once the probes' forgetting images have passed (`imagesToForget`, `ghostPasses.ts`);
 // in motion the red each band holds is printed: the probes state no number of images for it
-// (`ghostProof.ts` asserts, `ghostPage.ts` reads; 42 small worlds, by estimate 15 to 25 minutes).
+// (`ghostProof.ts` asserts, `ghostPage.ts` reads; 43 small worlds, by estimate 15 to 25 minutes).
 //
 //   node bench/dawn/proofs.ts tests/gpu/ghost/indirect-light.gpu.ts
 //
