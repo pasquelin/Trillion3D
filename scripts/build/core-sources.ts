@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { join } from 'node:path'
 import type { Metafile } from 'esbuild'
-import { readJson, posixPath } from '../git/repository-files.ts'
+import { readJson, underFolder } from '../git/repository-files.ts'
 
 /** Beside the CDN bundle, the sources each of its files holds: `build-bundle.ts` writes it from
  *  esbuild's metafile, `cleanBundle` removes it with the bundle, the package never ships it. */
@@ -10,10 +10,6 @@ export const BUNDLE_SOURCES = 'trillion3d.module.js.sources.json'
 /** Each output file of the bundle at `dist`, by name: its sources, under `dist`, and the minified
  *  bytes each one takes in it. */
 type BundleSources = Record<string, Record<string, number>>
-
-/** `path`, as a metafile names a file (from the working directory), under `folder`. */
-export const underFolder = (folder: string, path: string) =>
-  posixPath(relative(folder, resolve(path)))
 
 /** The `BundleSources` of an esbuild metafile whose outputs and inputs lie under `dist`. */
 export function bundleSources(metafile: Metafile, dist: string): BundleSources {
