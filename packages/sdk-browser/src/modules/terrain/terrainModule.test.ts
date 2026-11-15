@@ -174,6 +174,8 @@ test('stopped, every terrain lets go of all it built and stays in the scene, dec
   frame(4)
   assert.deepEqual(stateOf(land).held.filter(Boolean), [], 'and nothing built while off')
   land.dispose()
+  modules.page.set('terrain', true)
+  assert.deepEqual([steps.size, stateOf(land).detach], [0, null], 'disposed: never built again')
 })
 
 test('started again, a terrain is built as one made then is: heights, levels and collision', () => {
@@ -227,6 +229,9 @@ test('its grass part switched alone releases and grows the grass alone; the modu
   frame(4)
   assert.equal(grass.instanceCount, grown, 'both again')
   grass.dispose()
+  modules.page.set('terrain', { grass: false })
+  modules.page.set('terrain', true)
+  assert.equal(steps.size, 2, 'disposed, the grass never grows again')
   land.dispose()
   assert.equal(steps.size, 0)
 })
