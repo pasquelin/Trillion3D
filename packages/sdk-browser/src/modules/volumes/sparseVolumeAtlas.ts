@@ -1,4 +1,4 @@
-import { PIXEL_FORMATS } from './sparseVolumeFile.ts'
+import { PIXEL_FORMATS } from './file/sparseVolumeFile.ts'
 import { floatToHalf } from './halfFloat.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 

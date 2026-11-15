@@ -7,8 +7,8 @@ import { lodFactorOfLevel, type LodValue } from './volumeLod.ts'
 import { HV_MAX_SPARSE, type HvVariant } from './liveShadingProgram.ts'
 import { compiledOf, programOf, uploadOf, bufferOf, type State } from './liveShadingState.ts'
 import { packedUniforms, type SparseVolumeFrameGpu } from './sparseVolumeGpu.ts'
-import type { SparseVolumeEntry, SparseVolumeFrame } from './sparseVolumeFile.ts'
-import type { SparseVolumes } from './sparseVolumeLoad.ts'
+import type { SparseVolumeEntry, SparseVolumeFrame } from './file/sparseVolumeFile.ts'
+import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 
 type SlotGpu =
   | { frame: SparseVolumeFrame; at: number; entry: SparseVolumeEntry; gpu: SparseVolumeFrameGpu }

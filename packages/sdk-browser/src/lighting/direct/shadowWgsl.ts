@@ -18,7 +18,7 @@ import {
 } from './shadowTraceWgsl.ts'
 import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
 import { vsmSampleMapLocalWgsl } from '../shadows/vsm/sampleMapWgsl.ts'
-import { beerShadowReadWgsl } from '../heterogeneousVolumes/beerShadowReadWgsl.ts'
+import { beerShadowReadWgsl } from '../../modules/volumes/beerShadowReadWgsl.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { VSM_TRACE_KINDS_BOTH, VSM_TRACE_KINDS_SUN } from '../shadows/vsm/trace/traceWgsl.ts'
 import {

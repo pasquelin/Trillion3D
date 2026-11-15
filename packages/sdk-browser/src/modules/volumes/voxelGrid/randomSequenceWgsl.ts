@@ -3,7 +3,7 @@ import {
   evolveSobolSeed,
   fastOwenScrambling,
   strongIntegerHash,
-} from '../../sobolScramblingWgsl.ts'
+} from '../../../lighting/sobolScramblingWgsl.ts'
 
 /**
  * A RANDOM SEQUENCE FOR A PIXEL, the Owen-scrambled Sobol one: made from a position and a frame, it gives a number in [0, 1) at each draw,

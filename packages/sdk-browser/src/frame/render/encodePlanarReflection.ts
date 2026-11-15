@@ -21,7 +21,7 @@ import { releaseFirstPersonSelfShadow } from '../../lighting/shadows/firstPerson
 import { releaseRayTracedLocal } from '../../lighting/shadows/rayTraced/rayTracedLocal.ts'
 import { releaseObjectShadows } from '../../lighting/shadows/perObject/objectShadowFrame.ts'
 import { releaseFieldShadow } from '../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
-import { releaseViewVolumes } from '../../lighting/heterogeneousVolumes/liveShadingState.ts'
+import { releaseViewVolumes } from '../../modules/volumes/liveShadingState.ts'
 import {
   createPlanarGpu,
   destroyPlanarGpu,

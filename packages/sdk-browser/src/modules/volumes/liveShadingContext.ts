@@ -16,7 +16,7 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import { TAA_VIEW_BYTES } from '../../post/taa/bindingsWgsl.ts'
 import { velocityTargetOf } from '../../post/taa/volumeVelocity.ts'
 import { clearVolumeHoldout, volumeHoldoutOf } from '../../post/volumeHoldout.ts'
-import { vsmOrStandIns } from '../shadows/vsm/frame/vsmConsumers.ts'
+import { vsmOrStandIns } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { createVolumeImage, downsampledSize } from './liveShadingGpu.ts'
 import { beerFormatOf } from './beerShadowMapGpu.ts'
@@ -38,7 +38,7 @@ import {
   states,
   stepImage,
 } from './liveShadingState.ts'
-import { type SparseVolumes } from './sparseVolumeLoad.ts'
+import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
