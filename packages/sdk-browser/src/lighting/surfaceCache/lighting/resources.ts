@@ -1,4 +1,12 @@
-import { ensureSet, heldAnswer, type HeldSet } from '../../../gpu/core/heldTextures.ts'
+import {
+  askedKey,
+  ensureSet,
+  heldAnswer,
+  heldFor,
+  keyCopy,
+  type HeldSet,
+} from '../../../gpu/core/heldTextures.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import { SURFACE_CACHE_ATLAS_LABEL } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { AtlasFormat } from '../../lightFunction/renderWgsl.ts'
@@ -32,9 +40,11 @@ import { STOCHASTIC_FRAMES_FORMAT, STOCHASTIC_RESOLVED_FORMAT } from './stochast
  * light tiles and the format of the masks (`tracedShadowWords`), and given back when they are not traced: turning the traced path on or off remakes
  * none of the lighting's memory, and the radiosity keeps its history.
  *
- * Each set is asked at every image: found held — the parts of its key compared in place —, it is answered by the record held
- * for it (`heldAnswer`) and its ask is not made. The ask is a function of its own (`makeLighting`, `makeTracedShadows`, …): its
- * closures read its arguments, which would put them in a context every call made, the call that finds its set held too.
+ * Each set is asked at every image: found held — the parts of its key written in place into the key its kind asks
+ * (`askedKey`), in their one order, and compared with the held set's (`heldFor`) —, it is answered by the record held for it
+ * (`heldAnswer`) and its ask is not made. The ask is a function of its own (`makeLighting`, `makeTracedShadows`, …), handed the
+ * asked key, whose copy is the key of the set it makes (`keyCopy`): its closures read its arguments, which would put them in a
+ * context every call made, the call that finds its set held too.
  */
 
 /** The lighting's resources of one shape, and the shape they are made for. */
@@ -156,22 +166,29 @@ export function ensureTracedShadows(
   lightTiles: number,
   format: AtlasFormat,
 ) {
-  return held && held.key[0] === lightTiles && held.key[1] === format
+  const asked = TRACED_KEY
+  asked[0] = lightTiles
+  asked[1] = format
+  return heldFor(held, asked)
     ? heldAnswer(held)
-    : makeTracedShadows(held, device, lightTiles, format)
+    : makeTracedShadows(held, device, lightTiles, format, asked)
 }
+
+/** The key the traced shadows' buffers are asked for: the light tiles, then the masks' format. */
+const TRACED_KEY = frameRecord(askedKey(2))
 
 function makeTracedShadows(
   held: TracedShadowBuffers | undefined,
   device: GPUDevice,
   lightTiles: number,
   format: AtlasFormat,
+  asked: readonly unknown[],
 ) {
   return ensureSet(
     held,
     device,
     {
-      key: [lightTiles, format],
+      key: keyCopy(asked),
       what: 'the traced shadows',
       label: `${SURFACE_CACHE_ATLAS_LABEL} traced shadows`,
     },
@@ -198,22 +215,29 @@ export function ensureFieldShadowMasks(
   lightTiles: number,
   format: AtlasFormat,
 ) {
-  return held && held.key[0] === lightTiles && held.key[1] === format
+  const asked = FIELD_MASKS_KEY
+  asked[0] = lightTiles
+  asked[1] = format
+  return heldFor(held, asked)
     ? heldAnswer(held)
-    : makeFieldShadowMasks(held, device, lightTiles, format)
+    : makeFieldShadowMasks(held, device, lightTiles, format, asked)
 }
+
+/** The key the masks of the distance fields' shadows are asked for: the light tiles, then the masks' format. */
+const FIELD_MASKS_KEY = frameRecord(askedKey(2))
 
 function makeFieldShadowMasks(
   held: FieldShadowMasks | undefined,
   device: GPUDevice,
   lightTiles: number,
   format: AtlasFormat,
+  asked: readonly unknown[],
 ) {
   return ensureSet(
     held,
     device,
     {
-      key: [lightTiles, format],
+      key: keyCopy(asked),
       what: 'the shadow masks',
       label: `${SURFACE_CACHE_ATLAS_LABEL} shadow masks`,
     },
@@ -232,15 +256,25 @@ export type LightSlots = ReturnType<typeof allocateLightSlots> & HeldSet
 
 /** The counters of `slots` slots (`lightSlotsOf`): `held` where it is for that many, else made, `held` given back. */
 export function ensureLightSlots(held: LightSlots | undefined, device: GPUDevice, slots: number) {
-  return held && held.key[0] === slots ? heldAnswer(held) : makeLightSlots(held, device, slots)
+  const asked = SLOTS_KEY
+  asked[0] = slots
+  return heldFor(held, asked) ? heldAnswer(held) : makeLightSlots(held, device, slots, asked)
 }
 
-function makeLightSlots(held: LightSlots | undefined, device: GPUDevice, slots: number) {
+/** The key the light slots' counters are asked for: the slots. */
+const SLOTS_KEY = frameRecord(askedKey(1))
+
+function makeLightSlots(
+  held: LightSlots | undefined,
+  device: GPUDevice,
+  slots: number,
+  asked: readonly unknown[],
+) {
   return ensureSet(
     held,
     device,
     {
-      key: [slots],
+      key: keyCopy(asked),
       what: 'the light tiles of the lights',
       label: `${SURFACE_CACHE_ATLAS_LABEL} light slots`,
     },
@@ -297,25 +331,30 @@ export function ensureStochastic(
   side: number,
   temporal: boolean,
 ) {
-  return held &&
-    held.key[0] === tiles &&
-    held.key[1] === samples &&
-    held.key[2] === side &&
-    held.key[3] === temporal
+  const asked = STOCHASTIC_KEY
+  asked[0] = tiles
+  asked[1] = samples
+  asked[2] = side
+  asked[3] = temporal
+  return heldFor(held, asked)
     ? heldAnswer(held)
-    : makeStochastic(held, device, { tiles, samples, side, temporal })
+    : makeStochastic(held, device, { tiles, samples, side, temporal }, asked)
 }
+
+/** The key the stochastic direct light's memory is asked for: the tiles, the lights picked a texel, the atlas's side, the blend. */
+const STOCHASTIC_KEY = frameRecord(askedKey(4))
 
 function makeStochastic(
   held: StochasticBuffers | undefined,
   device: GPUDevice,
   shape: { tiles: number; samples: number; side: number; temporal: boolean },
+  asked: readonly unknown[],
 ) {
   return ensureSet(
     held,
     device,
     {
-      key: [shape.tiles, shape.samples, shape.side, shape.temporal],
+      key: keyCopy(asked),
       what: 'the stochastic direct light',
       label: `${SURFACE_CACHE_ATLAS_LABEL} stochastic direct light`,
     },

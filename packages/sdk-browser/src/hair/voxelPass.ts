@@ -4,7 +4,8 @@ import { autoKernel } from '../gpu/core/computeStages.ts'
 import { preparedPipelines } from '../gpu/core/preparedPipelines.ts'
 import { sequentialEntries } from '../gpu/core/computeBindings.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../gpu/dispatch/grid.ts'
-import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
 import { wordViews } from '../gpu/core/wordViews.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
@@ -283,13 +284,17 @@ export function ensureVoxels(device: GPUDevice, state: HairVoxelState, frame: Ha
     ? ceiling
     : Math.max(ceiling, pageEntries(frame.macroGroups, settings, cpuVoxelSize(settings)))
   const held = state.set
-  return held &&
-    held.key[0] === settings.pageResolution &&
-    held.key[1] === pageCount &&
-    held.key[2] === indexCapacity
+  const asked = VOXELS_KEY
+  asked[0] = settings.pageResolution
+  asked[1] = pageCount
+  asked[2] = indexCapacity
+  return heldFor(held, asked)
     ? held
-    : makeVoxels(device, state, frame, pageCount, indexCapacity)
+    : makeVoxels(device, state, frame, pageCount, indexCapacity, asked)
 }
+
+/** The key the voxel volume is asked for: the pages' resolution, their count, then the index's entries. */
+const VOXELS_KEY = frameRecord(askedKey(3))
 
 /** The volume `ensureVoxels` makes for `pageCount` pages and an index of `indexCapacity` entries. A function of its own: the
  *  closures that make it read the arguments, which would put them in a context every call made, the call that finds its volume
@@ -300,6 +305,7 @@ function makeVoxels(
   frame: HairVoxelFrame,
   pageCount: number,
   indexCapacity: number,
+  asked: readonly unknown[],
 ) {
   const { settings } = frame
   const stride = voxelPageStride(settings.pageResolution)
@@ -308,7 +314,7 @@ function makeVoxels(
     state.set,
     device,
     {
-      key: [settings.pageResolution, pageCount, indexCapacity],
+      key: keyCopy(asked),
       what: 'the voxels of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}voxels`,
     },

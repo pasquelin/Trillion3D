@@ -3,7 +3,14 @@ import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
 import { DEG2RAD, FLOAT32_MAX, NO_INDEX } from '../../../../../math/src/constants.ts'
 import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { isWorldRoot } from '../../distanceField/hlodObjects.ts'
-import { ensureSet, type HeldSet } from '../../../gpu/core/heldTextures.ts'
+import {
+  askedKey,
+  ensureSet,
+  heldFor,
+  keyCopy,
+  type HeldSet,
+} from '../../../gpu/core/heldTextures.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
@@ -692,8 +699,9 @@ export type SceneTrace = ReturnType<typeof makeSceneTrace> & ReturnType<typeof a
  * leaves room (`ledgerAdmitted`); none where it does not, nor where a buffer of it would not bind whole on the device
  * (`storageBufferCap`), with the reason. The trace is made over `maskHold`, which its owner keeps from one trace to the next and drops itself (`MaskHold.dispose`): the trace never makes one;
  * with the placements' copy words once the session draws `copies` of models' instances (`sceneCopies.ts`). Asked at every image: found
- * held — the shape asked written in place (`askedShape`) and compared with its key part by part —, it is answered by the record held
- * for it (`heldTrace`) and its making not asked (`makeTraceSet`).
+ * held — the shape asked written in place (`askedShape`), then the file and the shape's parts into the key a trace is asked for
+ * (`TRACE_KEY`), compared with its key part by part —, it is answered by the record held for it (`heldTrace`) and its making not
+ * asked (`makeTraceSet`), which keeps a copy of that key; the file is let go of the asked key once the ask is answered.
  */
 export function ensureSceneTrace(
   held: SceneTrace | undefined,
@@ -706,18 +714,24 @@ export function ensureSceneTrace(
 ): { sceneTrace?: SceneTrace; why?: string } {
   const kept = held?.key[0] === file ? held.shape : undefined,
     shape = shapeOf(file, placements, world, kept, copies, askedShape)
-  if (
-    held &&
-    kept &&
-    held.key[1] === shape.placements &&
-    held.key[2] === shape.instances &&
-    held.key[3] === shape.cells &&
-    held.key[4] === shape.copies
-  )
-    return heldTrace(held)
+  const asked = TRACE_KEY
+  asked[0] = file
+  asked[1] = shape.placements
+  asked[2] = shape.instances
+  asked[3] = shape.cells
+  asked[4] = shape.copies
   // The trace's shape is its own, the one asked written in place at each image.
-  return makeTraceSet(held, device, file, { ...shape }, maskHold)
+  const answer = heldFor(held, asked)
+    ? heldTrace(held)
+    : makeTraceSet(held, device, file, { ...shape }, maskHold, asked)
+  // The file is the trace's to keep, not the module's.
+  asked[0] = undefined
+  return answer
 }
+
+/** The key a scene trace is asked for: its file, then the placements, the instances and the cells it has room for and whether it
+ *  holds the copies' words (`TableShape`). */
+const TRACE_KEY = frameRecord(askedKey(5))
 
 /** What `ensureSceneTrace` answers for a trace it finds held, made once a trace and let go with it: a call that finds its trace
  *  allocates nothing. The trace's own answer, as a set's is `heldAnswer`'s, under the trace's name. */
@@ -739,6 +753,7 @@ function makeTraceSet(
   file: RayTracing,
   shape: TableShape,
   maskHold: MaskHold,
+  asked: readonly unknown[],
 ): { sceneTrace?: SceneTrace; why?: string } {
   const words = tableWords(file, shape)
   // An actor's cell word is read at its cell in an instance's row of `shape.cells` words, unchecked by the trace: a file
@@ -757,7 +772,7 @@ function makeTraceSet(
     held,
     device,
     {
-      key: [file, shape.placements, shape.instances, shape.cells, shape.copies],
+      key: keyCopy(asked),
       what: 'the scene trace',
       label: SCENE_TRACE_LABEL,
     },
