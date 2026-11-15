@@ -18,6 +18,18 @@ fn top(layer: Value) -> std::result::Result<HlodLayer, String> {
     })
 }
 
+/// The one layer of a chain, named `only`, of `builder` with the fields `extra` names over it: the
+/// layer as a compile reads it.
+fn only(builder: &str, extra: Value) -> std::result::Result<HlodLayer, String> {
+    let mut layer = json!({"name": "only", "builder": builder});
+    layer
+        .as_object_mut()
+        .expect("an object")
+        .extend(extra.as_object().cloned().unwrap_or_default());
+    let hlod = crate::Hlod::read(Some(&json!({"layers": [layer]})))?;
+    Ok(hlod.layers.into_iter().next().expect("the layer"))
+}
+
 // Behaviour: a layer names the unwrap its mesh is given by any word the generator offers: a merge
 // layer the old chart layout (`legacy`) and the spectral charts (`uvAtlas`) beside the patches and
 // the charts, an approximate layer the spectral charts and the stretch they may reach, refused
@@ -120,15 +132,7 @@ fn a_layer_whose_parent_is_invalid_loses_it_and_the_job_is_told() {
 // on an instanced or voxel layer.
 #[test]
 fn a_layer_allows_the_distance_field_of_its_actors_as_its_builder_defaults_it() {
-    let allowed = |builder: &str, extra: Value| {
-        let mut layer = json!({"name": "only", "builder": builder});
-        layer
-            .as_object_mut()
-            .expect("an object")
-            .extend(extra.as_object().cloned().unwrap_or_default());
-        crate::Hlod::read(Some(&json!({"layers": [layer]})))
-            .map(|hlod| hlod.layers[0].allow_distance_field)
-    };
+    let allowed = |builder: &str, extra| only(builder, extra).map(|l| l.allow_distance_field);
     assert_eq!(allowed("approximate", json!({})), Ok(true));
     assert_eq!(allowed("merge", json!({})), Ok(false));
     assert_eq!(allowed("simplify", json!({})), Ok(false));
@@ -156,15 +160,7 @@ fn a_layer_allows_the_distance_field_of_its_actors_as_its_builder_defaults_it() 
 #[test]
 fn a_merged_mesh_gets_a_cluster_dag_unless_refused_others_when_asked_and_instances_keep_theirs() {
     use crate::hlod::options::HlodBuilder;
-    let layer = |extra: Value| {
-        let mut layer = json!({"name": "only", "builder": "merge"});
-        layer
-            .as_object_mut()
-            .expect("an object")
-            .extend(extra.as_object().cloned().unwrap_or_default());
-        let hlod = crate::Hlod::read(Some(&json!({"layers": [layer]}))).expect("reads");
-        hlod.layers[0].clone()
-    };
+    let layer = |extra: Value| only("merge", extra).expect("reads");
     assert!(
         layer(json!({})).cluster_dag,
         "a merged mesh gets a cluster DAG by default"
