@@ -24,7 +24,7 @@ import {
   lastSlotOf,
   world,
   type World,
-} from './batchedWorld.fixture.ts'
+} from '../batched/batchedWorld.fixture.ts'
 import { COUNTED, KINDS, landed, near, playCompany, SEEN, stubbed } from './allocation.fixture.ts'
 
 /** Arenas of 128 slots: two pools of 64 to one. */

@@ -9,7 +9,7 @@ import type { DisplayFilter } from '../../../blend/display/displayFilter.ts'
 import { BAKE_LAYOUT } from '../../../lighting/toneBakeWgsl.ts'
 import type { SeenView } from './stepPlan.ts'
 import type { ParticleView } from './webgpuParticleDraw.ts'
-import { busy, world, type World } from './batchedWorld.fixture.ts'
+import { busy, world, type World } from '../batched/batchedWorld.fixture.ts'
 
 /** The image's view: a camera turned about the vertical and moved off the origin, a projection
  *  with a depth, the world's clock, the scene's depth and the size the image is drawn in. */
