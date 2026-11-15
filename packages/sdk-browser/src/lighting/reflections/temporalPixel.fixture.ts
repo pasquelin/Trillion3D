@@ -7,13 +7,14 @@ import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 
 type Vec2 = [number, number]
 
-/** What a pixel stores (`historyPack`): its light, the second moment of its luminance, the images its history counts and whether
- *  what it reflected moves by itself. */
+/** What a pixel stores (`historyPack`): its light, the second moment of its luminance, the images its history counts, whether
+ *  what it reflected moves by itself and the images in a row it stood settled. */
 export interface Stored {
   light: number[]
   moment: number
   count: number
   mover: boolean
+  settled: number
 }
 
 /** What the pixel (20, 10) of the surface `layer` (the opaque one by default) stores, its resolved light (0.5, 0.25, 0.125), its
@@ -45,11 +46,13 @@ export const temporalPixelOf = (rough: number, scope: object, layer = 0) =>
         moment: number,
         count: number,
         mover: boolean,
+        settled: number,
       ) => ({
         light,
         moment,
         count,
         mover,
+        settled,
       }),
       ...scope,
     },

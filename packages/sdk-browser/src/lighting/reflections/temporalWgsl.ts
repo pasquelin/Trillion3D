@@ -102,7 +102,8 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   the setting's —; a mirror's lobe's, whichever history it carries, no more than its hit's read can hold: within half a pixel of the
  *   curved image whose place the incidence leaves unknown (`temporalCurvedRead`). SETTLED — read at rest, its hit not followed moving,
  *   its surface's stillness told (the front surface's where its layer moves by nothing of its own, `frontStillAt`), the box this image
- *   alone draws, its widening at rest aside, leaving it where it was —, a history gains an image up to the setting's for each turn of the view's noise, a mirror's (`temporalRestImages`,
+ *   alone draws, its widening at rest aside, leaving it where it was — longer than the setting's law takes to forget what it held before
+ *   (`ReflectionView.forgetImages`, its run of settled images `historySettled`; the setting's until then), a history gains an image up to the setting's for each turn of the view's noise, a mirror's (`temporalRestImages`,
  *   `REFLECTION_NOISE_TURNS`: 96 of 12 for a true mirror, 54 for a lobe of 0.025, the setting's from 0.05 on), and is never shortened
  *   while it stays so: a still mirror's rays turn between answers image after image, by draws whose cycle (8) and the jitter's (a prime)
  *   never repeat in step, and an average of twelve keeps a third of a toggle's swing; settled, its swing over twelve images is under
@@ -241,9 +242,10 @@ fn frontStillAt(coord:vec2i)->bool{
  return all(abs(textureLoad(frontMotion,coord,0).rg)<=vec2f(${wgslF32(LAYER_APART)}));
 }
 /** A history: its radiance in the denoiser's space, its luminance's second moment there, its count,
- *  whether it holds, whether it was read at rest — a still view's one texel, which softens nothing —, and whether what it reflected
- *  moved by itself (\`historyMover\`, any texel it kept). */
-struct TemporalHistory{radiance:vec3f,moment:f32,count:f32,valid:bool,still:bool,mover:bool,}
+ *  whether it holds, whether it was read at rest — a still view's one texel, which softens nothing —, whether what it reflected
+ *  moved by itself (\`historyMover\`, any texel it kept), and the images in a row it stood settled (\`historySettled\`; none for a read
+ *  between texels, which is no read at rest). */
+struct TemporalHistory{radiance:vec3f,moment:f32,count:f32,valid:bool,still:bool,mover:bool,settled:u32,}
 /** Whether the history texel \`t\` holds one the read keeps: one that holds, of the surface the read expects — its depth within
  *  \`threshold\` of \`depth\`, the depth the read expects that surface at in the last view, as a share of it (none kept where it expects
  *  none, a depth of zero). */
@@ -284,7 +286,7 @@ fn temporalExpected(expect:TemporalExpect,texel:vec2f)->f32{
 /** The history at \`screen\`, pixels of the last image, its four texels bilinearly, each kept where it holds what the read expects
  *  (\`temporalKeeps\`, \`temporalExpected\`). */
 fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
- var held=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false);
+ var held=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false,0u);
  let size=reflectionView.radiance.xy;
  if(any(screen<vec2f(0.0))||any(screen>size)){return held;}
  let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
@@ -310,7 +312,7 @@ fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
   weights+=w;
  }
  if(!kept){return held;}
- return TemporalHistory(sum/weights,moment/weights,count/weights,true,false,mover);
+ return TemporalHistory(sum/weights,moment/weights,count/weights,true,false,mover,0u);
 }
 /** The history at \`screen\`, pixels of the last image, the change of jitter taken out, \`seen\` the place the last image drew the point at
  *  (the jitter left in), its texels kept where they hold what the read expects. A point within \`REFLECTION_STILL_READ\` of a texel's
@@ -320,13 +322,13 @@ fn temporalBilinear(screen:vec2f,expect:TemporalExpect)->TemporalHistory{
  *  point reads its four, bilinearly. */
 fn temporalHistory(screen:vec2f,seen:vec2f,expect:TemporalExpect)->TemporalHistory{
  let size=reflectionView.radiance.xy;
- if(any(screen<vec2f(0.0))||any(screen>size)){return TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false);}
+ if(any(screen<vec2f(0.0))||any(screen>size)){return TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false,0u);}
  let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
  let nearest=round(at);
  if(!all(abs(at-nearest)<vec2f(REFLECTION_STILL_READ))){return temporalBilinear(screen,expect);}
  let t=textureLoad(historyIn,vec2i(nearest),0);
  if(temporalKeeps(t,temporalExpected(expect,nearest),expect.threshold)){
-  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true,true,historyMover(t));
+  return TemporalHistory(reflectionDenoised(texelRadiance(t.xy)),historyMoment(t),historyCount(t),true,true,historyMover(t),historySettled(t));
  }
  return temporalBilinear(seen,expect);
 }
@@ -554,6 +556,8 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let P=surfacePointAt(layer,coord);
  let V=viewToEye(P);
  var count=0.0;
+ // The images in a row its history has stood settled, this one included (\`historySettled\`): none but where it settles.
+ var settledRun=0u;
  // Whether the pixel's hit moves by itself and was followed (\`temporalHitMotion\`), or the light the resolve gave it is, whole or in part,
  // that of a surface that moves by itself (\`freshMoves\`: a texel it weighs, its own ray's or a neighbour's, took a mover's light): what
  // its history is told it reflected (\`historyPack\`). Judged by its own ray alone, a pixel that borrowed the mover's light from its
@@ -574,7 +578,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   let depth=select(reflectionLinearDepth(camera),reflectionLinearOfDevice(camera.z/camera.w-own.z),own.z!=0.0);
   // Where the last image drew a point: where it is read, less the change of jitter \`stillPast\` puts back.
   let jitterMoved=stillPast(vec4f(0.0,0.0,0.0,1.0));
-  var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false);
+  var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false,0u);
   // Whether the motion of the pixel's hit is known: still, or followed on the screen.
   var known=false;
   // The most images a mirror's hit's read can hold (\`temporalCurvedRead\`): none bound but on a curved mirror in motion.
@@ -613,7 +617,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
     fromHit=temporalHistory(ndcToPixel(read.past-own.xy,size),ndcToPixel(read.past-jitterMoved-own.xy,size),expect);
    }
   }
-  var fromSurface=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false);
+  var fromSurface=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false,0u);
   if(camera.w>0.0){
    let expect=TemporalExpect(depth,TemporalPlane(vec3f(0.0),0.0),false,widened);
    let past=stillPast(camera)-own.xy;
@@ -672,10 +676,16 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    // hold; any clamp, any motion, cuts it back to the setting's before its trust, as before. The widening at rest is the history's own
    // spread, which a leftover it carries swells by as much as the leftover: a history never vouches for itself, so one the widening
    // alone keeps from the clamp holds the setting's images at most and a leftover falls by the setting's law — where it settled, a
-   // mirror kept a reflection that had left it for hundreds of images.
+   // mirror kept a reflection that had left it for hundreds of images. A settled history grows past the setting's only once it stood
+   // settled longer than the setting's law takes to forget what it held before (\`ReflectionView.forgetImages\`, \`historySettled\`): until
+   // then, the setting's. What the eye's motion left in it — an edge resampled between texels, a reflection read from a place the
+   // mirror's neighbours hold too — lies within the box an edge's 3 × 3 draws, which tells it from nothing, and a history that grew from
+   // the image the eye stopped at kept its count over its count and the images since of it: 12 / 82 at the 70 images twelve forget in,
+   // where the setting's law keeps under a display's step.
    let still=atRest&&!moverHit&&(layer==0u||frontStillAt(coord))&&all(clamped==history);
    let settled=still&&all(temporalHeldTo(hitY,surfaceY,alpha,temporalBox(window,spread,0.0,mirrorShare))==history);
-   if(settled){count=min(min(chosen+1.0,max(temporalRestImages(most,mirrorShare),chosen)),held);}
+   if(settled){settledRun=select(fromHit.settled,fromSurface.settled,surfaceChosen)+1u;}
+   if(settled&&f32(settledRun)>reflectionView.forgetImages){count=min(min(chosen+1.0,max(temporalRestImages(most,mirrorShare),chosen)),held);}
    else if(still){count=min(min(chosen+1.0,reflectionView.denoise.x),held);}
    else{count=accumulationCount(min(chosen,reflectionView.denoise.x)*trust,1.0,most);}
    let fresh=1.0/(count+select(0.0,4.0,reconstructed));
@@ -687,7 +697,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   }
  }
  // Neither an infinity nor a NaN reaches the history: the radiance and its moment are made finite, then held above zero.
- return historyPack(temporalStored(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),coord),surfaceLinearDepth(P),max(makeFinite(moment),0.0),count,moverHit);
+ return historyPack(temporalStored(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),coord),surfaceLinearDepth(P),max(makeFinite(moment),0.0),count,moverHit,settledRun);
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn temporalSurface(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){

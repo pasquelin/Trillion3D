@@ -1,5 +1,6 @@
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
+import { imagesToForget } from '../bounce/screen/historyReady.ts'
 
 const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 /** The last image's drawn size. */
@@ -18,13 +19,15 @@ export function orthoView(moved: boolean, depth: number) {
 /** The stand-ins every run of the reflections' accumulation takes (`temporalPixelOf`'s `scope`): the view the last image was
  *  drawn through (`last`, its stillness bits `word`, the lobe's bias toward a mirror `bias`), the history the texels of which
  *  the test loads (`history`), a still noise, no motion of its own, and the history's texels read as `[light (red), holds,
- *  moment, count, depth]`. The test adds what it varies: the loads, the hit, the window. */
+ *  moment, count, depth, mover, settled]` (the images in a row it stood settled, none where unsaid). The test adds what it
+ *  varies: the loads, the hit, the window. */
 export function runScope(history: object, last: object, word = 0, bias = 0) {
   return {
     reflectionView: {
       traced: [1, 0, 0, 0],
       temporal: [0, 0, 0, word],
       denoise: [12, 1, 0.03, 10],
+      forgetImages: imagesToForget(12),
       radiance: [...SIZE, 0, 0],
       jitter: [0, 0, 0, 0],
       slab: [0.01, 0, 1, 0],
@@ -43,6 +46,7 @@ export function runScope(history: object, last: object, word = 0, bias = 0) {
     texelRadiance: (t: number[]) => [t[0], 0, 0],
     historyMoment: (t: number[]) => t[2],
     historyCount: (t: number[]) => t[3],
+    historySettled: (t: number[]) => t[6] ?? 0,
     historyDepth: (t: number[]) => t[4],
     reflectionDenoised: (c: number[]) => c,
     reflectionBlock: () => [1, 1],

@@ -70,7 +70,7 @@ test('a still view’s point, within 1/256 of a pixel of a texel’s centre, rea
   const { read, loads } = readAt([20.5 + 1e-4, 10.5 - 1e-4])
   assert.deepEqual(loads, [[20, 10]], 'one texel')
   const one = { radiance: [21.1, 21.1, 21.1], moment: 0.5, count: 7, valid: true, still: true }
-  assert.deepEqual(read, { ...one, mover: false })
+  assert.deepEqual(read, { ...one, mover: false, settled: 0 })
   // A texel whose depth is not the one expected is refused, alone as among four.
   const far = readAt([20.5, 10.5], DEPTH, (at) => [...field(at).slice(0, 4), 2 * DEPTH] as Texel)
   assert.equal(far.read.valid, false)
