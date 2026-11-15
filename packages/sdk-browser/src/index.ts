@@ -246,7 +246,7 @@ export type { PawnCameraControls } from './camera/pawn/pawnControls.ts'
 export type { TrackballCameraControls } from './camera/controls/trackballControls.ts'
 export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts'
 /** Named by signatures of the public API: exported so a caller can name what it is handed. */
-export type { ModuleName } from './session/world/worldModules.ts'
+export type { ModuleInfo, ModuleName } from './session/world/worldModules.ts'
 export type { WorldImageSettings } from './session/world/worldImageTypes.ts'
 export type { WorldSceneSettings } from './session/world/worldSceneTypes.ts'
 export type { ViewSet } from '../../sdk-core/src/world/camera/viewSet.ts'

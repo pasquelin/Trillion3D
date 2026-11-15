@@ -19,6 +19,9 @@ export type ModuleOption = boolean | null | undefined | ModuleParts
 export interface ModuleDescriptor<Name extends string = string> {
   /** Its unique name, in lower camel case. */
   readonly name: Name
+  /** What it is, in one English sentence: the line an editor's list of modules and the API
+   *  reference show beside its name. */
+  readonly summary: string
   /** Whether it runs when no source holds a value for it. */
   readonly enabledByDefault: boolean
   /** The modules it needs: each one runs whenever this one does. */
@@ -48,10 +51,13 @@ export interface ModuleState {
   readonly parts: Readonly<Record<string, false | ModulePartFields>>
 }
 
-/** Freezes `descriptor` after checking that its part names are unique, that it does not require
- *  itself and that each data field it declares is in one of its parts. */
+/** Freezes `descriptor` after checking that it says what it is (`summary`, not blank), that its
+ *  part names are unique, that it does not require itself and that each data field it declares is
+ *  in one of its parts. */
 export function defineModule<const D extends ModuleDescriptor>(descriptor: D): Readonly<D> {
-  const { name, parts, requires, data = [] } = descriptor
+  const { name, summary, parts, requires, data = [] } = descriptor
+  if (typeof summary !== 'string' || !summary.trim())
+    throw new TypeError(`Module ${name} has no summary: one sentence saying what it is`)
   if (new Set(parts).size !== parts.length)
     throw new TypeError(`Module ${name} declares a part name twice: ${parts.join(', ')}`)
   if (requires.includes(name)) throw new TypeError(`Module ${name} requires itself`)

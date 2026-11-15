@@ -4,7 +4,7 @@ import { OP, VIEW_WORDS } from '../../../sdk-core/src/physics/layout.ts'
 import { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { fakePhysicsWorld } from './worker.fixture.ts'
-import { createWorldPhysics } from './worldPhysics.ts'
+import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 
 /** The range the frame's VIEW command sends, the flush's last command in an empty scene; `null`
  *  when the frame sent none (the view did not change). */
@@ -41,7 +41,7 @@ test('createWorld takes the simulation range, and refuses one that is no distanc
   // Switched off at once: options turn the physics on, and no session is wanted here.
   const make = (simulationRange: number | null) => {
     const runtime = { invalidate() {}, explorer: null }
-    const world = createWorldPhysics(runtime, new Group(), () => new Camera('perspective'), {
+    const world = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), {
       simulationRange,
     })
     world.handle.enabled = false
@@ -55,7 +55,7 @@ test('createWorld takes the simulation range, and refuses one that is no distanc
 test('createWorld takes the fixed step and the restitution threshold, and refuses the wrong ones', () => {
   const make = (options: { step?: number; restitutionThreshold?: number }) => {
     const runtime = { invalidate() {}, explorer: null }
-    const world = createWorldPhysics(runtime, new Group(), () => new Camera('perspective'), options)
+    const world = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), options)
     world.handle.enabled = false
   }
   make({ step: 1 / 120, restitutionThreshold: 0 })

@@ -10,7 +10,7 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { startModule, startThreaded } from '../module.fixture.ts'
 import { cube, floater, floatingScene, raft, runWater } from './water.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import { fakeWorkers, loaded } from '../worker.fixture.ts'
 
 const CALM: WaterSpec = { waves: [], level: 0 }
@@ -114,7 +114,7 @@ test('water set or removed wakes every dynamic body, so one asleep floats or fal
   try {
     const scene = new Group()
     const runtime = { invalidate() {}, explorer: null }
-    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+    const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
     await loaded()
     const [worker] = workers
     worker.onmessage({ data: { type: 'ready' } })

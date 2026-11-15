@@ -13,7 +13,7 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
   `uvDensities` is the measured density of the first four coordinate sets (0: no triangle measured;
   absent when none was; a reader then uses 1). A reader that does not know the field reads it flat.
 - A material's `responsive`
-  ([Temporal anti-aliasing](../compiler/temporal-anti-aliasing.md#temporal-anti-aliasing)): only a
+  ([Temporal anti-aliasing](../compiler/temporal-antialiasing.md#temporal-anti-aliasing)): only a
   material above `off` has it, `"medium"` or `"full"` (from the job's `materials`, its `responsive`
   match and the material's `extras`).
 - A material's `sky` ([A sky material](../compiler/a-sky-material.md#a-sky-material)): only a sky

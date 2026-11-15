@@ -93,6 +93,7 @@
     "check:duplicates": "jscpd packages scripts tests bench --format typescript,rust --no-tips",
     "check:helpers": "node scripts/check/check-helpers.ts",
     "check:wgsl-library": "node scripts/check/check-wgsl-library.ts",
+    "check:module-borders": "node scripts/check/check-module-borders.ts",
     "check:unused": "node scripts/check/check-unused.ts",
     "validate": "node scripts/check/validate.ts",
     "check:structure": "tsc -p tsconfig.core.json --noEmit",

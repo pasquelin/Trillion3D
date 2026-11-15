@@ -5,25 +5,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
-import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { fakeWorkers, idleTick, loaded } from '../worker.fixture.ts'
-import { createWorldPhysics } from '../worldPhysics.ts'
+import { fakePhysicsWorld, idleTick, loaded } from '../worker.fixture.ts'
 
 /** A world's physics on a fake worker, ready, one crate in it; `hook` notes in `steps` each step it
  *  runs at, and pushes the crate at those `pushed` holds; `told` lists the commands and the
  *  advances the page sent since the last call. */
 async function world() {
   const sent: { type: string; to?: number; steps?: number; apart?: boolean }[] = []
-  const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
-  const scene = new Group()
-  const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
-  await loaded()
-  workers[0].onmessage({ data: { type: 'ready' } })
+  const { scene, physics, worker, workers, restore } = await fakePhysicsWorld((message) =>
+    sent.push(message as never),
+  )
   const crate = new Mesh(box(), new Material('meshStandard'))
   crate.physics = 'dynamic'
   scene.add(crate)
@@ -46,11 +40,11 @@ async function world() {
   }
   /** A frame `count` fixed steps after the last: its time set, then run (`frames/frames.ts`). */
   const frame = (count: number) => (physics.time(count * PHYSICS_STEP), physics.frame())
-  return { physics, workers, told, steps, pushed, hook, frame, restore }
+  return { physics, worker, workers, told, steps, pushed, hook, frame, restore }
 }
 
 test('with no hook a frame sends its steps in one advance; with one, each step apart after the hooks told it, their writes with it', async () => {
-  const { physics, workers, told, steps, pushed, hook, frame, restore } = await world()
+  const { physics, worker, told, steps, pushed, hook, frame, restore } = await world()
   try {
     frame(1.5)
     assert.deepEqual(told(), ['commands', '1/1'], 'the crate made at the first step')
@@ -70,7 +64,7 @@ test('with no hook a frame sends its steps in one advance; with one, each step a
       [6, PHYSICS_STEP],
     ])
     // The newest state the page holds moves on: the clock owes the next step.
-    workers[0].onmessage({ data: { ...idleTick, steps: 1, step: 6 } })
+    worker.onmessage({ data: { ...idleTick, steps: 1, step: 6 } })
     off()
     frame(1.25)
     assert.deepEqual(told(), ['7/1'], 'its hook removed: one advance again')
@@ -81,13 +75,13 @@ test('with no hook a frame sends its steps in one advance; with one, each step a
 })
 
 test('a world at rest runs its hooks each step, sent nothing until they wake it, then standing at the step before', async () => {
-  const { physics, workers, told, steps, pushed, hook, frame, restore } = await world()
+  const { physics, worker, told, steps, pushed, hook, frame, restore } = await world()
   try {
     physics.handle.onStep(hook)
     frame(1.5)
     assert.deepEqual(told(), ['commands', '1/1 apart'])
     // The page's one waking message heard, the world rests at step 1.
-    workers[0].onmessage({ data: { ...idleTick, steps: 1, step: 1, resting: true, heard: 1 } })
+    worker.onmessage({ data: { ...idleTick, steps: 1, step: 1, resting: true, heard: 1 } })
     frame(3.3)
     assert.deepEqual(told(), [], 'at rest, nothing sent')
     pushed.add(5)

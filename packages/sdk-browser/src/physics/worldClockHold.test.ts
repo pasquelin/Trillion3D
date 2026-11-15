@@ -10,7 +10,7 @@ import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { plane } from '../../../sdk-core/src/world/geometry/basic.ts'
 import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
-import { createWorldPhysics } from './worldPhysics.ts'
+import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 import { clock, physicsState, stands } from './worldPhysicsState.ts'
 import type { PhysicsSession } from './session/session.ts'
 import { createStepClock } from './step/stepClock.ts'
@@ -61,7 +61,7 @@ test('a held simulation owes no world second, and takes the steps a page asks', 
 test("the world's physics hears the world's pause, a session started later too: a frame asked at each", async (t) => {
   let frames = 0
   const runtime = { invalidate: () => void frames++, explorer: null }
-  const physics = createWorldPhysics(runtime, new Object3D(), () => new Camera('perspective'))
+  const physics = worldPhysicsAlone(runtime, new Object3D(), () => new Camera('perspective'))
   const told: [paused: boolean, scale: number][] = []
   const session = {
     writer: { gravity() {} },
@@ -84,7 +84,7 @@ test("the world's physics hears the world's pause, a session started later too: 
 test("waves a mesh holds ask no frame while the world's clock stands", async (t) => {
   const root = new Object3D()
   root._link = { pose() {}, posed() {}, structure() {}, content() {} } as never
-  const physics = createWorldPhysics(
+  const physics = worldPhysicsAlone(
     { invalidate() {}, explorer: null },
     root,
     () => new Camera('perspective'),
