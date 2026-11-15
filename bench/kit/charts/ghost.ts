@@ -57,15 +57,31 @@ interface Player {
 let shownPlayer: WeakRef<Player> | null = null
 
 /** The controls every ghost chart offers: the motion, its speed, the ceiling on the images a
- *  second, the pause, and the contact sheet of one play (`sheetPage.ts`). The key says what the
- *  control does, the panel's label is made of it. */
+ *  second, the pause, the freeze (`stand`), and the contact sheet of one play (`sheetPage.ts`). The
+ *  key says what the control does, the panel's label is made of it. */
 export const GHOST_CONTROLS = {
   motion: MOTIONS,
   speed: Object.keys(SPEEDS) as readonly Speed[],
   imagesPerSecondAtMost: AT_MOST,
   pause: false,
+  freeze: false,
   contactSheet: () => shownPlayer?.deref()?.press(),
 } as const
+
+/**
+ * The pause and the freeze of a page's panel, told its values: the pause stands the world's clock,
+ * what moves with it, and the engine draws on — its histories converge on the still view, and a
+ * trail they held fades away —; the freeze stands the clock and draws no image from the next frame
+ * (`world.drawing`), the canvas keeping the last one shown, the trail in it, till it is let go.
+ */
+export function stand(
+  world: Pick<ChartWorld, 'clock' | 'drawing'>,
+  values: Readonly<Record<string, Value>>,
+) {
+  const frozen = values.freeze === true
+  world.clock.paused = frozen || values.pause === true
+  world.drawing = !frozen
+}
 
 /** How long a page holds the stop before the motion plays again, seconds: the time a person
  *  watches the wake. */
@@ -117,13 +133,14 @@ export function ghostMotions(
  * speed chosen, plays from its start at the world's time — its pose placed ahead of each frame
  * (`world.beforeFrame`) —, holds its stop for `hold` seconds (`HOLD_SECONDS`; none, the motion
  * played again at once, the view never still), and plays again; the ceiling caps the world's
- * images a second (`world.maxFrameRate`, none for `display`); the pause stands the world's clock,
- * the motion with it. The frame hook is added at the first call: a proof that never calls it walks
+ * images a second (`world.maxFrameRate`, none for `display`); the pause and the freeze stand the
+ * world's clock, the motion with it, the freeze its drawing too (`stand`). The frame hook is added
+ * at the first call: a proof that never calls it walks
  * the motions itself. At that call it becomes the page's player, which the `contactSheet` button
  * presses (`press`, told the player).
  */
 function ghostPlayer(
-  world: Pick<ChartWorld, 'beforeFrame' | 'clock' | 'maxFrameRate'>,
+  world: Pick<ChartWorld, 'beforeFrame' | 'clock' | 'maxFrameRate' | 'drawing'>,
   motions: Readonly<Record<Motion, ChartMotion>>,
   place: (pose: ChartPose) => void,
   hold: number,
@@ -141,7 +158,7 @@ function ghostPlayer(
       const most = values.imagesPerSecondAtMost
       world.maxFrameRate = most === 'display' ? Infinity : Number(most)
     }
-    if (key === undefined || key === 'pause') world.clock.paused = values.pause === true
+    if (key === undefined || key === 'pause' || key === 'freeze') stand(world, values)
     if (hooked) return
     hooked = true
     shownPlayer = new WeakRef(player)
