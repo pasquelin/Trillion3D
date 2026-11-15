@@ -1,4 +1,4 @@
-import { lengthSqVector3 } from '../../../../../math/src/vector/vector.ts'
+import { lengthSqVector3, normalizeVector3OrZero } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { VsmLightAllocation } from '../../shadows/vsm/frameSetup.ts'
@@ -28,28 +28,9 @@ const castingSun = (projected: VsmLightAllocation) => {
 /** The centre of the cards' volume, from the eye. */
 export const EYE_CENTRE = [0, 0, 0] as const
 
-/** The unit direction toward a sun, worked before it is compared with the held one (`listSuns`). */
-const toward = new Float64Array(3)
-
-/** The unit direction toward the sun of direction `d` into `toward`: `normalizeVector3OrZero`'s bits negated, the direction long
- *  enough (`castingSun`). Worked here, where the reads and the writes see a sun's direction and this scratch alone: in the shared
- *  helper they are any caller's, and each double read or written there is boxed. */
-function towardSun(d: ArrayLike<number>) {
-  const x = d[0],
-    y = d[1],
-    z = d[2]
-  const sq = x * x + y * y + z * z
-  if (sq === 1) {
-    toward[0] = -x
-    toward[1] = -y
-    toward[2] = -z
-    return
-  }
-  const s = 1 / Math.sqrt(sq)
-  toward[0] = -(x * s)
-  toward[1] = -(y * s)
-  toward[2] = -(z * s)
-}
+/** A sun's direction made unit (`normalizeVector3OrZero`, the direction long enough: `castingSun`), worked before the direction
+ *  toward the sun, its negation, is compared with the held one (`listSuns`). */
+const unit = new Float64Array(3)
 
 /** The frame's suns that cast a shadow, the first `DFSH_MAX_LIGHTS`, written into `suns`: the unit
  *  direction toward each and the bounds of the cube `reach` centimetres round the eye, made again
@@ -62,18 +43,18 @@ export function listSuns(rt: WebgpuPagesRuntime, reach: number, suns: readonly H
     const sun = castingSun(projected[k])
     if (!sun) continue
     const held = suns[count++]
-    towardSun(sun.direction)
+    normalizeVector3OrZero(unit, sun.direction, SUN_DIRECTION_SQ)
     const { toLight } = held
     if (
       held.reach === reach &&
-      toLight[0] === toward[0] &&
-      toLight[1] === toward[1] &&
-      toLight[2] === toward[2]
+      toLight[0] === -unit[0] &&
+      toLight[1] === -unit[1] &&
+      toLight[2] === -unit[2]
     )
       continue
-    toLight[0] = toward[0]
-    toLight[1] = toward[1]
-    toLight[2] = toward[2]
+    toLight[0] = -unit[0]
+    toLight[1] = -unit[1]
+    toLight[2] = -unit[2]
     held.reach = reach
     boxBounds(EYE_CENTRE, reach / CM, toLight, held.bounds)
   }
