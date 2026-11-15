@@ -10,6 +10,7 @@ import {
   type FrontTiles,
 } from '../lighting/reflections/frontTiles.ts'
 import { colorBytesPerSample } from '../gpu/core/colorBytes.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import type { FrontStagePipelines, RankedPipelines } from './stagePipelines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
@@ -34,8 +35,9 @@ import { prepareTranslucencyVolume } from '../lighting/translucency/volumeProgra
 /** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none —: no
  *  reflection read, near to far — the depth it writes rejects early what lies behind —, on the
  *  items group (`blendItemsGroup`), which the front stages' layout holds; the water's with the
- *  others, or apart where its surface is cut. */
-const frontRuns: BlendRuns = { reflected: false, nearFirst: true }
+ *  others, or apart where its surface is cut; put back at a session's close (`frameRecord`), the
+ *  group a pass that threw left in it let go. */
+const frontRuns: BlendRuns = frameRecord({ reflected: false, nearFirst: true })
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
 const frontRead = { outputs: 0 as FrontOutputs, traced: false }
