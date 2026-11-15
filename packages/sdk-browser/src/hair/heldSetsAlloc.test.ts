@@ -2,7 +2,10 @@
 // tiles, the sky occlusion, the environment grid, the light, the voxels and the forward raster's resources —, found held, are
 // answered by the set held, the parts of their key (or what they fit) compared in place, and their making is not asked: where
 // each image made each ask's key, its options, the closures that make the set and the context of the call they read. Each set
-// is made first by its own making, so that its key is the one the comparison reads. Measured as the optimiser compiles it,
+// is made first by its own making, so that its key is the one the comparison reads. What an image asks them with is made by
+// its own maker inside the measure — the compute raster's geometry (`hairRasterGeometry`), the forward raster's layout
+// (`forwardLayout`) and the light's sizes (`lightingSizesOf`), each written into a record the image holds —, where each image
+// made a literal of each, its pairs and its bounds spread into a call. Measured as the optimiser compiles it,
 // escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): an object made an image weighs
 // sixteen bytes at least.
 import { grown, SAMPLES } from '../../../math/src/heapGrowth.fixture.ts'
@@ -14,11 +17,16 @@ import { ensureHairBinned } from './binnedRasterPass.ts'
 import { createHairDeepShadowState, ensureDeepShadow } from './deepShadowPass.ts'
 import { environmentOf } from './environment.ts'
 import { forwardSetOf } from './forward/forwardVisibility.ts'
-import { forwardLayout } from './forward/forwardMath.ts'
+import { blankForwardLayout, forwardLayout } from './forward/forwardMath.ts'
 import { hairLightSide } from './hairLightPass.ts'
 import type { HairVoxelSettings } from './inputs.ts'
-import { ensureHairLightingSet } from './lighting.ts'
-import { HAIR_RASTER_DEFAULTS, hairRasterGeometry, hairRasterPlan } from './rasterModes.ts'
+import { ensureHairLightingSet, lightingSizesOf } from './lighting.ts'
+import {
+  blankRasterGeometry,
+  HAIR_RASTER_DEFAULTS,
+  hairRasterGeometry,
+  hairRasterPlan,
+} from './rasterModes.ts'
 import { ensureSkyAo } from './skyAoPass.ts'
 import { ensureSurfaceShadowSet } from './surfaceShadowPass.ts'
 import type { HairViewGpu } from './viewGpu.ts'
@@ -54,14 +62,16 @@ test('each set of the strands an image asks, found held, is answered allocating 
   const deep = createHairDeepShadowState()
   foundHeld('the deep shadows', () => ensureDeepShadow(device, deep, 64, fail), ensureDeepShadow)
   const plan = hairRasterPlan(raster)
-  const geometry = hairRasterGeometry(raster, plan, size, 1024, 1 << 27)
+  const geometry = blankRasterGeometry()
   foundHeld(
     'the compute raster’s tiles',
     () => {
+      hairRasterGeometry(raster, plan, size, 1024, 1 << 27, geometry)
       const answer = ensureHairBinned(view.binned, device, geometry, plan)
       view.binned = answer.resources
       return answer
     },
+    hairRasterGeometry,
     ensureHairBinned,
   )
   foundHeld('the sky occlusion', () => ensureSkyAo(view, device, size), ensureSkyAo)
@@ -71,20 +81,15 @@ test('each set of the strands an image asks, found held, is answered allocating 
     () => (view.environment = environmentOf(view, device, side)),
     environmentOf,
   )
-  const rt = {} as WebgpuPagesRuntime
-  const sizes = {
-    stride: 1024,
-    perBatch: 8,
-    lights: 8,
-    batches: 1,
-    ranks: 8,
-    side,
-    room: 64,
-    count: 3,
-  }
+  const rt = { lights: { store: { count: 5 } } } as unknown as WebgpuPagesRuntime
+  const nodes = { capacity: 1024 }
   foundHeld(
     'the light',
-    () => ensureHairLightingSet(rt, device, view, sizes),
+    () => {
+      const sizes = lightingSizesOf(rt, device, nodes, 3)!
+      return ensureHairLightingSet(rt, device, view, sizes)
+    },
+    lightingSizesOf,
     ensureHairLightingSet,
   )
   const voxels = createHairVoxelState()
@@ -99,14 +104,16 @@ test('each set of the strands an image asks, found held, is answered allocating 
   } as unknown as HairVoxelSettings
   const frame = { settings, macroGroups: [], fail } as unknown as HairVoxelFrame
   foundHeld('the voxels', () => ensureVoxels(device, voxels, frame), ensureVoxels)
-  const layout = forwardLayout(size, raster, 1 << 27)!
+  const held = blankForwardLayout()
   foundHeld(
     'the forward raster',
     () => {
+      const layout = forwardLayout(size, raster, 1 << 27, held)!
       const answer = forwardSetOf(view, device, layout, 1024)
       view.forward = answer.resources
       return answer
     },
+    forwardLayout,
     forwardSetOf,
   )
 })
