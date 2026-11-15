@@ -26,7 +26,7 @@ import {
   FLAG_VOXEL,
 } from '../visibility/types.ts'
 import { DEFORM_WGSL } from './deformWgsl.ts'
-import { DEFORM_TAG_WORDS, DEFORM_VERTEX_WORDS, DEFORMED_FIELD } from './vertexWords.ts'
+import { DEFORM_TAG_WORDS, DEFORM_VERTEX_WORDS, DEFORMED_FIELD } from '../visibility/shader/deformedVertexWords.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../gpu/dispatch/grid.ts'
 import { VIS_WORK_WGSL } from '../visibility/decode/contract.ts'
 import {

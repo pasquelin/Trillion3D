@@ -8,7 +8,7 @@ import {
   DEFORMATION_COMPUTE_WGSL,
   deformationBindings,
 } from '../../../packages/sdk-browser/src/deformation/computeWgsl.ts'
-import { DEFORM_VERTEX_WORDS } from '../../../packages/sdk-browser/src/deformation/vertexWords.ts'
+import { DEFORM_VERTEX_WORDS } from '../../../packages/sdk-browser/src/visibility/shader/deformedVertexWords.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import type { BufferName, Frame } from './deformationKernelCases.ts'
 
