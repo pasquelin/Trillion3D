@@ -85,3 +85,16 @@ export function restRegions(screen: Screen, sweep: Uint8Array, rest: Uint8Array,
     near = grown(screen, sweep, reach)
   return sweep.map((swept, p) => (mover[p] ? MOVER : swept ? WAKE : near[p] ? RIM : ROOM))
 }
+
+/** The pixels of the wake among `regions` (`restRegions`), and of them those `read` holds — every
+ *  one where left out: a reading at rest that reads none of a wake proves nothing of it. */
+export function wakeOf(regions: Uint8Array, read?: Uint8Array) {
+  let pixels = 0,
+    held = 0
+  for (let p = 0; p < regions.length; p++) {
+    if (regions[p] !== WAKE) continue
+    pixels++
+    if (!read || read[p]) held++
+  }
+  return { pixels, read: held }
+}

@@ -84,10 +84,11 @@ export function smoothOf(image: Uint8Array, width: number, levels: number) {
  *  over; none where none was. */
 type Ages = readonly [number, number] | null
 
-/** The pixels the mover left — covered once, not now, off what `skip` holds (its edges, and for the
- *  presence law the reference's rough pixels) — at image `j` (`left`), how many differ from
- *  `against`'s — the twin's, or the reference's — in a channel by more than `allowed(age)` levels
- *  (`over`), and the span of their ages: a total and a range, whatever the images hold. */
+/** The pixels the mover left — covered once, not now — at image `j`: those `skip` holds (its edges,
+ *  and for the presence law the reference's rough pixels), not read (`skipped`); the others, read
+ *  (`left`), how many differ from `against`'s — the twin's, or the reference's — in a channel by
+ *  more than `allowed(age)` levels (`over`), and the span of their ages: counts and a range,
+ *  whatever the images hold. A reading that skipped every pixel left proved nothing. */
 export function leftOver(
   live: Uint8Array,
   against: Uint8Array,
@@ -97,12 +98,17 @@ export function leftOver(
   allowed: (age: number) => number,
 ) {
   let left = 0,
+    skipped = 0,
     over = 0,
     youngest = Infinity,
     oldest = 0
   for (let p = 0; p < skip.length; p++) {
     const age = ages.age(p, j)
-    if (age === NEVER || age === 0 || skip[p]) continue
+    if (age === NEVER || age === 0) continue
+    if (skip[p]) {
+      skipped++
+      continue
+    }
     left++
     if (channelDifference(live, against, 4 * p) <= allowed(age)) continue
     over++
@@ -110,7 +116,7 @@ export function leftOver(
     oldest = Math.max(oldest, age)
   }
   const span: Ages = over ? [youngest, oldest] : null
-  return { left, over, ages: span }
+  return { left, skipped, over, ages: span }
 }
 
 /** The left pixels read after the stop, image by image, folded (`foldAfter`): how many images held

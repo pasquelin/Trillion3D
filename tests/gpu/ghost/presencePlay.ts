@@ -15,11 +15,12 @@
 // stop, each image till the moved world holds, against the reference at the rest: the left pixels
 // by age; from its pass's forgetting images on, every pixel by region. Only where the reference is
 // smooth round a pixel (`smoothOf`, `SMOOTH_LEVELS`) and off the mover's edges: each reading says how
-// many pixels it read.
+// many pixels it read and skipped, and a case that read none where the mover left some — at an
+// instant, or of its wake after the stop — fails by name (`ghostFailures.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
-import { grown, NEVER, restRegions, WAKE } from './wake.ts'
+import { grown, NEVER, restRegions, wakeOf } from './wake.ts'
 import { apartByRegion, foldAfter, leftOver, levelsHeld, type AfterFold } from './ghostReading.ts'
 import { capture, drawFrame, openChart, settle } from './ghostWorld.ts'
 import { SMOOTH_LEVELS, type CaseReads, type Reference, type ReferenceStore } from './references.ts'
@@ -216,6 +217,7 @@ async function presenceAfter(
     apart = mostApart(apart, images, found)
     worst.keep(count(found.counts), where, image, rest.image)
   }
-  const wakePixels = regions.filter((region) => region === WAKE).length
-  return { holds, heldAfter: images, wakePixels, after, apart }
+  // The wake's pixels the reading after the stop reads: where the rest's world is smooth.
+  const wake = wakeOf(regions, rest.smooth)
+  return { holds, heldAfter: images, wakePixels: wake.pixels, wakeRead: wake.read, after, apart }
 }

@@ -3,7 +3,7 @@
 // right and up where it stands right of and above the aim, rows counted from the bottom as the
 // capture lays them —; a pixel's age is the images since its last cover; an image is drawn at the
 // stepped scale from the motion's middle to its stop; the regions at rest part the wake from the
-// mover's edges and the room.
+// mover's edges and the room, the wake counting the pixels a reading holds of it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -17,6 +17,7 @@ import {
   ROOM,
   shareAt,
   WAKE,
+  wakeOf,
   type Screen,
 } from './wake.ts'
 import type { ChartPose } from '../../../bench/kit/charts/chart.ts'
@@ -92,4 +93,13 @@ test('at rest, the wake is what was swept and left, off the mover’s edges and 
   assert.deepEqual([...restRegions(screen, sweep, rest, 2)], regions)
   const exact = [ROOM, ROOM, ROOM, ROOM, WAKE, WAKE, WAKE, WAKE, WAKE, MOVER, ROOM, ROOM]
   assert.deepEqual([...restRegions(screen, sweep, rest, 0)], exact, 'no reach, no edges')
+})
+
+// Mutant: the wake counted with the mover's edges (`regions[p] !== WAKE` made
+// `regions[p] === ROOM`), red on both.
+test('the wake counts its pixels, and of them those a reading holds, every one where none is named', () => {
+  const regions = Uint8Array.of(ROOM, WAKE, WAKE, MOVER, RIM, WAKE)
+  assert.deepEqual(wakeOf(regions, Uint8Array.of(1, 0, 1, 1, 1, 0)), { pixels: 3, read: 1 })
+  assert.deepEqual(wakeOf(regions, new Uint8Array(6)), { pixels: 3, read: 0 }, 'none read')
+  assert.deepEqual(wakeOf(regions), { pixels: 3, read: 3 }, 'every one')
 })
