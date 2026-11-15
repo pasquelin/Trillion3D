@@ -159,21 +159,11 @@ impl Faces {
 /// copies a rounding apart —, nor any edge inside the box — a card, a leaf —, nor one two pieces
 /// run: every other open border stays free, as the reference leaves it.
 pub fn cut_border(positions: &[f32], indices: &[u32], pieces: &[u32]) -> WordSet<[u32; 3]> {
-    let point = |key: [u32; 3]| key.map(f32::from_bits);
-    let triangles = indices.as_chunks::<3>().0;
-    let keys: Vec<[[u32; 3]; 3]> = (triangles.iter())
+    let keys: Vec<[[u32; 3]; 3]> = (indices.as_chunks::<3>().0.iter())
         .map(|t| t.map(|v| position_key(positions, v)))
         .collect();
-    let piece = |t: usize| pieces.get(t).map_or(0, |&p| p as usize);
-    let count = pieces.iter().max().map_or(1, |&p| p as usize + 1);
-    let mut extents = vec![([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]); count];
-    for (t, triangle) in keys.iter().enumerate() {
-        let (low, high) = &mut extents[piece(t)];
-        for &key in triangle {
-            extend_aabb_f32(low, high, point(key));
-        }
-    }
-    let boxes: Vec<Faces> = extents.into_iter().map(Faces::of_box).collect();
+    let piece = |t: usize| piece_of(pieces, t);
+    let boxes = piece_faces(&keys, pieces);
     let faces = |t: usize, key: [u32; 3]| boxes[piece(t)].on(point(key));
     // Per triangle, the faces of its piece's box its three corners lie on, and those it leaves: a
     // corner on, another off.
@@ -183,31 +173,8 @@ pub fn cut_border(positions: &[f32], indices: &[u32], pieces: &[u32]) -> WordSet
             (a & b & c, (a | b | c) & !(a & b & c))
         })
         .unzip();
-    // Per edge, both ways one, the triangles that run it: how many, and the first two.
-    let mut runs: WordMap<([u32; 3], [u32; 3]), (u32, [u32; 2])> = word_map(indices.len());
-    for (t, corners) in keys.iter().enumerate() {
-        for k in 0..3 {
-            let (from, to) = (corners[k], corners[(k + 1) % 3]);
-            let run = runs
-                .entry((from.min(to), from.max(to)))
-                .or_insert((0, [t as u32; 2]));
-            if run.0 < 2 {
-                run.1[run.0 as usize] = t as u32;
-            }
-            run.0 += 1;
-        }
-    }
-    // Per triangle lying in a face, those faces it meets a triangle of its piece leaving along an
-    // edge: a fold a simplification laid on the cut, still the surface that meets it, never a pane
-    // apart.
-    let mut attached = vec![0u8; triangles.len()];
-    for &(count, [t, u]) in runs.values() {
-        let (t, u) = (t as usize, u as usize);
-        if count == 2 && piece(t) == piece(u) {
-            attached[t] |= flat[t] & leaves[u];
-            attached[u] |= flat[u] & leaves[t];
-        }
-    }
+    let runs = edge_runs(&keys, indices.len());
+    let attached = attached(&runs, (&flat, &leaves), pieces);
     let mut cut = WordSet::default();
     for (&(from, to), &(count, [t, _])) in &runs {
         if count != 1 || from == to {
@@ -226,6 +193,67 @@ pub fn cut_border(positions: &[f32], indices: &[u32], pieces: &[u32]) -> WordSet
         }
     }
     cut
+}
+
+/// The point whose bits are `key`.
+fn point(key: [u32; 3]) -> [f32; 3] {
+    key.map(f32::from_bits)
+}
+
+/// The piece of the triangle `t` (`pieces`, one per triangle; none, the whole mesh one piece).
+fn piece_of(pieces: &[u32], t: usize) -> usize {
+    pieces.get(t).map_or(0, |&p| p as usize)
+}
+
+/// The faces of the box around the triangles of each piece (`piece_of`), whose corners lie at the
+/// positions `keys`.
+fn piece_faces(keys: &[[[u32; 3]; 3]], pieces: &[u32]) -> Vec<Faces> {
+    let count = pieces.iter().max().map_or(1, |&p| p as usize + 1);
+    let mut extents = vec![([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]); count];
+    for (t, triangle) in keys.iter().enumerate() {
+        let (low, high) = &mut extents[piece_of(pieces, t)];
+        for &key in triangle {
+            extend_aabb_f32(low, high, point(key));
+        }
+    }
+    extents.into_iter().map(Faces::of_box).collect()
+}
+
+/// Per edge, both ways one, the triangles that run it: how many, and the first two.
+type Runs = WordMap<([u32; 3], [u32; 3]), (u32, [u32; 2])>;
+
+/// The edges of the triangles whose corners lie at the positions `keys` (`Runs`), the map made for
+/// `capacity` of them.
+fn edge_runs(keys: &[[[u32; 3]; 3]], capacity: usize) -> Runs {
+    let mut runs: Runs = word_map(capacity);
+    for (t, corners) in keys.iter().enumerate() {
+        for k in 0..3 {
+            let (from, to) = (corners[k], corners[(k + 1) % 3]);
+            let run = runs
+                .entry((from.min(to), from.max(to)))
+                .or_insert((0, [t as u32; 2]));
+            if run.0 < 2 {
+                run.1[run.0 as usize] = t as u32;
+            }
+            run.0 += 1;
+        }
+    }
+    runs
+}
+
+/// Per triangle lying in a face (`flat`, per triangle the faces it lies in), those faces it meets a
+/// triangle of its piece leaving (`leaves`) along an edge (`runs`): a fold a simplification laid on
+/// the cut, still the surface that meets it, never a pane apart.
+fn attached(runs: &Runs, (flat, leaves): (&[u8], &[u8]), pieces: &[u32]) -> Vec<u8> {
+    let mut attached = vec![0u8; flat.len()];
+    for &(count, [t, u]) in runs.values() {
+        let (t, u) = (t as usize, u as usize);
+        if count == 2 && piece_of(pieces, t) == piece_of(pieces, u) {
+            attached[t] |= flat[t] & leaves[u];
+            attached[u] |= flat[u] & leaves[t];
+        }
+    }
+    attached
 }
 
 /// The clusters a solve of the vertices `corners` name over `positions` needs to keep every
