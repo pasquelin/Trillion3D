@@ -226,6 +226,15 @@ export function track(
   enter(device, compile, held ? HELD : AHEAD, label)
 }
 
+/** `compile`, swapped in after the session's first image, in flight on `device` until it settles: no
+ *  frame waits for it, a page's read does (`swapsSettled`), as for a program followed to its landing
+ *  (`followLanding`) — a pass slot's code asked after the preparation (`../../frame/slots/run.ts`). */
+export const trackSwapped = (
+  device: GPUDevice,
+  compile: Promise<unknown> | undefined,
+  label: string,
+) => enter(device, compile, SWAPPED, label)
+
 /** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered once, raised where more waits for it,
  *  named `label` where given, else as it was. A swap follows compiles asked as they started (`followLanding`): no ask of its own. */
 function enter(
