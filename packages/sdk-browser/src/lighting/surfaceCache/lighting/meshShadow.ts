@@ -32,6 +32,7 @@ import {
   heldGroup,
   listRegions,
   meshShadowGroup,
+  releaseListsGroup,
   type HeldGroup,
   type ListStore,
   type SunStore,
@@ -92,8 +93,7 @@ export function releaseMeshShadow(state: MeshShadowState) {
   releaseDfshGroups(state.dfsh.groups)
   state.store?.dispose()
   state.store = undefined
-  state.group.store = undefined
-  state.group.objects = undefined
+  releaseListsGroup(state.group)
 }
 
 const settings = {} as DfshSettings

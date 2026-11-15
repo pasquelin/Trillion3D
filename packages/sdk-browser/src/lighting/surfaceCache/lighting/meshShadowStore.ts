@@ -59,6 +59,7 @@ function makeStore(state: MeshShadowState, device: GPUDevice, tiles: number, ent
   if (sizes.lists > Math.min(maxStorageBufferBindingSize, maxBufferSize)) {
     held?.dispose()
     state.store = undefined
+    releaseListsGroup(state.group)
     state.dfsh.why = 'the suns’ meshes lists pass the largest buffer binding of the device'
     return undefined
   }
@@ -80,6 +81,8 @@ function makeStore(state: MeshShadowState, device: GPUDevice, tiles: number, ent
     },
   })
   state.store = value
+  // Refused, the held store was given back: the group over it lets go of its buffers and of the scene.
+  if (!value) releaseListsGroup(state.group)
   state.dfsh.why = why
   return value
 }
@@ -112,6 +115,15 @@ export function heldGroup(): HeldGroup {
     ],
   }
   return group
+}
+
+/** `group` naming nothing, as `heldGroup` made it: the store it named — given back, or refused — and the mesh scene let go, by
+ *  its slots too. */
+export function releaseListsGroup(group: HeldGroup) {
+  group.store = undefined
+  group.objects = undefined
+  group.identity[0] = group.identity[1] = group.identity[2] = undefined
+  group.identity[3] = 0
 }
 
 /** `group` naming the store's buffers and the meshes' fields of this image. */
