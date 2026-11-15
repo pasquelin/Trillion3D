@@ -7,6 +7,7 @@ import { listen } from '../../../sdk-core/src/world/observed.ts'
 import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Engine } from '../session/engine/types.ts'
+import type { PhysicsLife } from '../session/world/worldModules.ts'
 import { physicsLink } from './physicsLink.ts'
 import { physicsOverlap, type OverlapOptions } from './overlap.ts'
 import type { OverlapShape } from './raycast.ts'
@@ -35,15 +36,20 @@ import {
   type PhysicsState,
 } from './worldPhysicsState.ts'
 
-/** The handle's simulation controls: whether bodies are simulated, gravity and the clock. */
-const simulationControls = (s: PhysicsState) => ({
-  /** Whether bodies are simulated: off unless `createWorld(…, { physics })` turned it on. Turning
-   *  it on fetches the physics the first time. @defaultValue false */
+/** The handle's simulation controls: whether bodies are simulated, gravity and the clock;
+ *  `switchTo` writes the switch's word (`createWorldPhysics`). */
+const simulationControls = (s: PhysicsState, switchTo: (on: boolean) => void) => ({
+  /** Whether bodies are simulated: off unless `createWorld(…, { physics })` turned it on. Written,
+   *  the page's word on the physics module (`world.modules.set('physics', on)`, the same word):
+   *  turning it on fetches the physics the first time. A stronger source's word holds over it
+   *  (the editor's): under its "off", `true` reads false and starts nothing. Read, whether the
+   *  simulation runs or is on its way: false after a failure that stopped it (`error`), its module
+   *  still on, and written `true` again, it is asked again. @defaultValue false */
   get enabled() {
     return s.wanted
   },
   set enabled(on: boolean) {
-    enable(s, on)
+    switchTo(on)
   },
   /** Gravity in m/s², a live vector; set a preset (`'earth'`, `'moon'`, `'mars'`, `'none'`)
    *  or a vector. The Earth's by default, (0, −9.8, 0). @defaultValue "earth" */
@@ -256,33 +262,16 @@ type PhysicsRuntime = {
   } | null
 }
 
-/**
- * The world's physics, `world.physics`: off until enabled, and then the physics engine in a worker. The
- * worker and its WebAssembly are fetched on first use; bodies set before are queued. Every body
- * is an ordinary node with `physics` set: a mesh (`mesh.physics`) or a group of a declared shape
- * (`group.physics`). A `headless` world's physics starts no
- * session: on or off, it holds its fields and simulates nothing, and a query asked of it is refused
- * for its reason (`headless.refusal`). Unreal's test world makes a physics scene that does not
- * simulate (`ShouldSimulatePhysics(false)`); here the session is the simulation, Jolt in a worker,
- * so a world that simulates nothing starts none, its fields its own.
- */
-export function createWorldPhysics(
-  runtime: PhysicsRuntime,
-  root: Object3D,
-  camera: () => Camera,
-  options: boolean | WorldPhysicsOptions = false,
-  headless?: { refusal: () => Error },
-) {
-  const settings = typeof options === 'object' ? options : {}
-  const s = physicsState(() => runtime.invalidate(), root, settings, !headless)
-  const queried = queriedOf(s, headless)
-  listen(s.gravity, () => {
-    s.session?.writer.gravity(s.gravity.elements)
-    s.invalidate()
-  })
-  const handle = joined(
+/** The handle of `world.physics` on the state `s`: its switch (`switchTo`), clock, options, world,
+ *  joints, step hooks, and the overlap queries asked of the session `queried` gives. */
+const physicsHandle = (
+  s: PhysicsState,
+  switchTo: (on: boolean) => void,
+  queried: ReturnType<typeof queriedOf>,
+) =>
+  joined(
     { ...s.joints.methods },
-    simulationControls(s),
+    simulationControls(s, switchTo),
     sessionOptions(s),
     worldControls(s),
     stepHookControls(s.hooks, s.invalidate),
@@ -301,6 +290,38 @@ export function createWorldPhysics(
         physicsOverlap(queried(), shape, options),
     },
   )
+
+/**
+ * The world's physics, `world.physics`: off until enabled, and then the physics engine in a worker. The
+ * worker and its WebAssembly are fetched on first use; bodies set before are queued. Every body
+ * is an ordinary node with `physics` set: a mesh (`mesh.physics`) or a group of a declared shape
+ * (`group.physics`). A `headless` world's physics starts no
+ * session: on or off, it holds its fields and simulates nothing, and a query asked of it is refused
+ * for its reason (`headless.refusal`). Unreal's test world makes a physics scene that does not
+ * simulate (`ShouldSimulatePhysics(false)`); here the session is the simulation, Jolt in a worker,
+ * so a world that simulates nothing starts none, its fields its own.
+ * Its life (`PhysicsLife`) is the physics module's: `bind` hands it to the world's modules, whose
+ * hooks alone start and stop it, and gives back the switch `enabled` writes, the page's word on
+ * the module (`WorldModules.bindPhysics`); `options` given, that word is written at once. A
+ * physics made alone, with no world's modules to bind to (a test's), switches its life directly.
+ */
+export function createWorldPhysics(
+  runtime: PhysicsRuntime,
+  root: Object3D,
+  camera: () => Camera,
+  options: boolean | WorldPhysicsOptions = false,
+  headless?: { refusal: () => Error },
+  bind?: (life: PhysicsLife) => (on: boolean) => void,
+) {
+  const settings = typeof options === 'object' ? options : {}
+  const s = physicsState(() => runtime.invalidate(), root, settings, !headless)
+  const queried = queriedOf(s, headless)
+  listen(s.gravity, () => {
+    s.session?.writer.gravity(s.gravity.elements)
+    s.invalidate()
+  })
+  const life: PhysicsLife = { start: () => enable(s, true), stop: () => enable(s, false) }
+  const handle = physicsHandle(s, bind?.(life) ?? ((on) => enable(s, on)), queried)
   setGravity(s, settings.gravity ?? 'earth')
   const viewOriginCast = createViewOriginCast(() => s.session)
   if (options) handle.enabled = true
@@ -325,10 +346,12 @@ export function createWorldPhysics(
     frame: (eyes?: ViewTargetEyes) =>
       physicsFrame(s, camera(), runtime.explorer?.engine, viewOriginCast, eyes),
     character: characterSource(s),
-    /** The physics ends with its world: off, every hook (`onStep`) let go of. */
+    /** The physics ends with its world: its session ended, its module's word left as it stands
+     *  (the module stopping with the world's modules ends nothing more), every hook (`onStep`) let
+     *  go of. */
     dispose() {
       s.hooks.clear()
-      handle.enabled = false
+      life.stop()
     },
     /** The running session. */
     session: () => s.session,
