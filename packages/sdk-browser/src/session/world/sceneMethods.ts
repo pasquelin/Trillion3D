@@ -111,53 +111,54 @@ export function worldSceneMethods(
 
 /** The queries a world answers at once of the surfaces the models its scene holds now
  *  (`runtime.models`), the surfaces' family's code, each input checked at its door first
- *  (`../../foliage/surfaceInputs.ts`); the world's record of them (`own.walk`, `SurfaceWalk`), made
- *  by that code at the first query and written over at each, so a query makes nothing. */
-const surfaceQueries = (
-  runtime: { readonly models: ReadonlySet<LoadedModel> },
-  own: { walk?: SurfaceWalk } = {},
-) => ({
-  /**
-   * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as
-   * the reference's line trace against complex collision, which a foliage brush places by —: each
-   * model shown whose surface was read (`await model.surface()`), either face, the helper marks
-   * passed by unless asked, and what the physics holds no body of (a placement whose `collision`
-   * is false — a model's instances, which hold none, are met all the same —, a node set to collide
-   * with nothing, `setNodeCollision`); a model's instances at each copy drawn — among their
-   * `count`, kept at their world's foliage density, of a scale that is not 0 (one under about
-   * 1e-108 a side, whose volume no double holds, is one of 0) —, however far it stands from the
-   * eye; `null` for none. Of copies hit at one distance, one is named: the first the walk of their
-   * boxes reaches, not the lowest rank. A model whose surface was not read is not there for the
-   * query: `null` then does not mean the ray missed it — read its surface first
-   * (`await model.surface()`). Before any surface was read, `null` at once.
-   * @param ray - The world ray; its direction need not be unit.
-   * @param options - `objects`, `skip`, `reach` (0 or more) and `helpers` as `raycast` reads them.
-   * @throws `INVALID_RAYCAST` for an origin that is not finite, a direction of no finite length
-   *   above 0, or `objects` or `skip` that is no list; `INVALID_RAYCAST_REACH` for a reach below 0
-   *   or not a number.
-   */
-  raycastNow(ray: Ray, options?: SurfaceQueryOptions): SurfaceHit | null {
-    const query = rayQuery(ray, options)
-    if (!surfaces.arrived) return null
-    const code = surfaces.get()!
-    return code.raycastNow(runtime.models, query, (own.walk ??= code.surfaceWalk()))
-  },
-  /**
-   * The first triangle a world box meets of the surfaces the scene's models hold, at once — as
-   * the reference's `OverlapBlockingTestByChannel` against complex collision, which a foliage
-   * type's collision with the world tests —: each model as `raycastNow` tests it, its surface
-   * read first; `null` for none. First in the walk, not in rank: of several copies the box meets,
-   * the one named is the first the walk of their boxes reaches.
-   * @param box - Its `center`, `halfExtents` and `rotation` (a quaternion, made unit; none, the
-   *   world's axes).
-   * @throws `INVALID_OVERLAP` for a centre that is not finite, half extents that are no finite
-   *   numbers of 0 or more, a rotation that is not finite or of no length, or `objects` or `skip`
-   *   that is no list.
-   */
-  overlapNow(box: OverlapBox, options?: SurfaceQueryOptions): SurfaceOverlap | null {
-    const query = boxQuery(box, options)
-    if (!surfaces.arrived) return null
-    const code = surfaces.get()!
-    return code.overlapNow(runtime.models, query, (own.walk ??= code.surfaceWalk()))
-  },
-})
+ *  (`../../foliage/surfaceInputs.ts`); the world's record of them (`walk`, `SurfaceWalk`), made by
+ *  that code at the first query and written over at each, so a query makes nothing. */
+function surfaceQueries(runtime: { readonly models: ReadonlySet<LoadedModel> }) {
+  let walk: SurfaceWalk | undefined
+  return {
+    /**
+     * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once —
+     * as the reference's line trace against complex collision, which a foliage brush places by —:
+     * each model shown whose surface was read (`await model.surface()`), either face, the helper
+     * marks passed by unless asked, and what the physics holds no body of (a placement whose
+     * `collision` is false — a model's instances, which hold none, are met all the same —, a node
+     * set to collide with nothing, `setNodeCollision`); a model's instances at each copy drawn —
+     * among their `count`, kept at their world's foliage density, of a scale that is not 0 (one
+     * under about 1e-108 a side, whose volume no double holds, is one of 0) —, however far it
+     * stands from the eye; `null` for none. Of copies hit at one distance, one is named: the first
+     * the walk of their boxes reaches, not the lowest rank. A model whose surface was not read is
+     * not there for the query: `null` then does not mean the ray missed it — read its surface
+     * first (`await model.surface()`). Before any surface was read, `null` at once.
+     * @param ray - The world ray; its direction need not be unit.
+     * @param options - `objects`, `skip`, `reach` (0 or more) and `helpers` as `raycast` reads
+     *   them.
+     * @throws `INVALID_RAYCAST` for an origin that is not finite, a direction of no finite length
+     *   above 0, or `objects` or `skip` that is no list; `INVALID_RAYCAST_REACH` for a reach below
+     *   0 or not a number.
+     */
+    raycastNow(ray: Ray, options?: SurfaceQueryOptions): SurfaceHit | null {
+      const query = rayQuery(ray, options)
+      if (!surfaces.arrived) return null
+      const code = surfaces.get()!
+      return code.raycastNow(runtime.models, query, (walk ??= code.surfaceWalk()))
+    },
+    /**
+     * The first triangle a world box meets of the surfaces the scene's models hold, at once — as
+     * the reference's `OverlapBlockingTestByChannel` against complex collision, which a foliage
+     * type's collision with the world tests —: each model as `raycastNow` tests it, its surface
+     * read first; `null` for none. First in the walk, not in rank: of several copies the box
+     * meets, the one named is the first the walk of their boxes reaches.
+     * @param box - Its `center`, `halfExtents` and `rotation` (a quaternion, made unit; none, the
+     *   world's axes).
+     * @throws `INVALID_OVERLAP` for a centre that is not finite, half extents that are no finite
+     *   numbers of 0 or more, a rotation that is not finite or of no length, or `objects` or
+     *   `skip` that is no list.
+     */
+    overlapNow(box: OverlapBox, options?: SurfaceQueryOptions): SurfaceOverlap | null {
+      const query = boxQuery(box, options)
+      if (!surfaces.arrived) return null
+      const code = surfaces.get()!
+      return code.overlapNow(runtime.models, query, (walk ??= code.surfaceWalk()))
+    },
+  }
+}
