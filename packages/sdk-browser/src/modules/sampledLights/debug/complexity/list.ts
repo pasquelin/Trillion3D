@@ -2,7 +2,7 @@
  * THE LIST THE LIGHT COMPLEXITY VIEW WRITES (pure, no GPU): the rows of text, where they stand, which light the cursor selects, and the dump to the console. A row is the light's share of the
  * sum of the weights (four decimals, in eight columns), whether it was seen (two decimals, six columns), its kind (seven columns) and its name.
  */
-import { textSegments } from '../../../../hair/debugFont.ts'
+import { textSegments } from '../../../../diagnostic/see/debugFont.ts'
 import { TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import {
   COMPLEXITY_KIND,

@@ -7,7 +7,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
 import { DEBUG_COLORS, debugColor } from '../../hair/debugLines.ts'
-import { FONT_CELLS } from '../../hair/debugFont.ts'
+import { FONT_CELLS } from '../../diagnostic/see/debugFont.ts'
 import type { PublishedVolume } from './gpu.ts'
 import { createGpuLines, type GpuLines } from '../surfaceCache/sceneDebug/gpuLines.ts'
 import {
