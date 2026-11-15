@@ -92,7 +92,7 @@ import {
 } from '../../lighting/manyLightsSampled/frame.ts'
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
-import { encodeDecalEmission, encodeDecals } from '../../decals/decalFrame.ts'
+import { encodeDecalEmission, encodeDecals } from '../../modules/decals/decalFrame.ts'
 import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
 import { frameRecord } from '../frameRecord.ts'
 

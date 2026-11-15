@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { decalScreenExtent, decalToWorld } from './decalBox.ts'
 import { decalsWaiting, encodeDecals } from './decalFrame.ts'
-import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
