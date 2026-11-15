@@ -202,8 +202,9 @@ test('the page’s controls play the chosen motion and speed at the world’s ti
   }
 })
 
-// Mutant: the car's way run read at a fixed speed whatever the slider, red on the step.
-test('the car’s page drives it at the speed chosen, and the pause stands it', async (t) => {
+// Mutants: the car's way run read at a fixed speed whatever the slider, red on the step; read from
+// the world's time (`time * speed`), red on the step after the new speed.
+test('the car’s page drives it at the speed chosen, a new speed going on from where it stands, and the pause stands it', async (t) => {
   freshPanels(t)
   const { world, dressed: chartWorld } = await dressed(t, car)
   assert.ok(isGhost(chartWorld))
@@ -214,6 +215,10 @@ test('the car’s page drives it at the speed chosen, and the pause stands it', 
   const before = x()
   world.render()
   assert.ok(Math.abs(x() - before - (2 * STEP_MS) / 1000) < 1e-9, `${x() - before} m a step`)
+  pressControl('speed', 20)
+  const stood = x()
+  world.render()
+  assert.ok(Math.abs(x() - stood) <= (20 * STEP_MS) / 1000 + 1e-9, `${x() - stood} m, no jump`)
   pressControl('pause', true)
   const paused = x()
   world.render()
