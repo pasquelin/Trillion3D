@@ -89,7 +89,7 @@ import { createSunCascades, sunCascadesOf } from './vsmDense.ts'
 import {
   classicCascadeResolution,
   type CascadeAtlasSettings,
-} from '../../classic/atlas/atlasPlan.ts'
+} from '../../classic/atlas/atlasBudget.ts'
 import type { ClassicSettings, ClassicSun } from '../../classic/classicView.ts'
 import type { SunCascadeSettings, Written } from '../../classic/cascadeSplits.ts'
 import { nearInCentimetres } from '../../classic/denseEntries.ts'
