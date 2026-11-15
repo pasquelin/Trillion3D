@@ -24,7 +24,7 @@ import type { PathNumbers } from '../sitePlay/numbers.ts'
  *  nothing, a middle and the top of the GPU's panes; nothing, half a 60 Hz refresh and past a 30
  *  Hz one of the script's milliseconds. */
 export const CADENCE_LOADS = {
-  gpuLoad: [0, 256, 1024],
+  gpuLoad: [0, 64, 256],
   cpuLoad: [0, 8, 36],
   seconds: 10,
 } as const
