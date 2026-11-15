@@ -9,7 +9,7 @@
 // (`liveResources.ts`), the retire list's backlog and the heap; the heap is read again, collected,
 // after each cycle of a phase, so a growth by the cycle is told from a growth once. A mutant
 // (`TRILLION3D_SOAK_MUTANT`) adds a leak or a slowdown to every frame of the play, for the proof
-// to catch; a folder (`TRILLION3D_SOAK_SNAPSHOTS`) takes the resize and hidden phases' snapshots.
+// to catch; a folder (`TRILLION3D_SOAK_SNAPSHOTS`) takes each phase's snapshots.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { HIDDEN_RELEASE_MS } from '../../../packages/sdk-browser/src/session/world/pageLeave.ts'
 import {
@@ -33,8 +33,10 @@ import { compiledFrame } from '../../kit/device/frame.ts'
 /** The frames before the play's first reading: two turns of the camera's loop, every pose seen,
  *  every cache and pool grown to what the loop asks, every program compiled. */
 const WARM_FRAMES = 600
-/** The frames of the play, six turns of the loop. */
+/** The frames of the play, six turns of the loop, read in `PLAY_CYCLES` cycles of two turns: a
+ *  growth by the turn told from a growth once. */
 const PLAY_FRAMES = 1800
+const PLAY_CYCLES = 3
 /** The frames a turn of the camera's loop takes: the play's first and last turns draw the same
  *  poses, their frame times compared. */
 const LOOP_FRAMES = 300
@@ -59,8 +61,8 @@ const RELEASE_GRACE_MS = 1000
 const REST_MS = 2000
 /** The mutant the proof runs with, none by default (`mutate`). */
 const MUTANT = process.env.TRILLION3D_SOAK_MUTANT ?? null
-/** The folder the resize and hidden phases write a heap snapshot into after their start's and
- *  their end's readings, `soak-<phase>-<start|end>.heapsnapshot`; none by default. */
+/** The folder each phase writes a heap snapshot into after its start's and its end's readings,
+ *  `soak-<phase>-<start|end>.heapsnapshot`; none by default. */
 const SNAPSHOTS = process.env.TRILLION3D_SOAK_SNAPSHOTS ?? null
 
 type World = ReturnType<typeof createWorld>
@@ -86,10 +88,18 @@ export type Reading = {
   heap: number
   backlog: ReturnType<typeof retireBacklog>
 }
-/** A phase read at its start and its end, with the objects' noise at its start and the heap,
- *  collected, after each of its cycles. */
+/** A phase read at its start and its end, with the heap its growth is read from (`base`: read
+ *  with its start's reading held, as its end's heap is, so the counts that reading holds are no
+ *  growth), the objects' noise there and the heap, collected, after each of its cycles. */
 type Cycle = Awaited<ReturnType<typeof collectedHeapBytes>>
-export type Phase = { name: string; noise: number; cycles: Cycle[]; start: Reading; end: Reading }
+export type Phase = {
+  name: string
+  base: Cycle
+  noise: number
+  cycles: Cycle[]
+  start: Reading
+  end: Reading
+}
 /** What the page reads: the phases, the 95th percentile of the play's first and last turns'
  *  frame times (ms), the live resources while each hide held the page hidden, the canvas widths
  *  the resizes reached, and the mutant run. */
@@ -148,11 +158,13 @@ async function frameAt(soaked: Soaked, at: number, play = false) {
 
 /** What the world holds now, read once it rested and the device's queue drained: the destroyed
  *  resources the collector let go are dropped from the count's watch (`reachable`) before the heap
- *  is read, so the proof's own instrument keeps none of them. */
+ *  is read, so the proof's own instrument keeps none of them; the heap is read before the counts,
+ *  which the reading then holds. */
 async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
   await new Promise((done) => setTimeout(done, REST_MS))
   await counter.settled()
   await collectUntil(() => counter.reachable() === 0)
+  const heap = await collectedHeapBytes()
   const ledger = gpuDeviceLedgerOf(runtime()?.gpu.device)?.snapshot()
   return {
     bytes: ledger?.bytes ?? 0,
@@ -160,7 +172,7 @@ async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
     kinds: counter.kinds(),
     labels: counter.labels(),
     reached: counter.reached(),
-    ...(await collectedHeapBytes()),
+    ...heap,
     backlog: retireBacklog(device),
   }
 }
@@ -169,11 +181,12 @@ async function reading({ device, counter, runtime }: Soaked): Promise<Reading> {
  *  `snapshots` (`SNAPSHOTS`). */
 type Cycles = { cycles: number; cycle: () => Promise<void>; snapshots?: boolean }
 
-/** Phase `name`: read, the heap read again back to back for its noise, its cycles run, the heap
- *  collected and read after each, then read again. */
+/** Phase `name`: read, the heap read again back to back — the first its base — for its noise, its
+ *  cycles run, the heap collected and read after each, then read again. */
 async function phase(name: string, soaked: Soaked, run: Cycles): Promise<Phase> {
   const start = await reading(soaked)
-  const noise = await heapNoise(start.objects)
+  const base = await collectedHeapBytes()
+  const noise = await heapNoise(base.objects)
   if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-start`, 'soak')
   const cycles: Cycle[] = []
   for (let at = 0; at < run.cycles; at++) {
@@ -183,7 +196,7 @@ async function phase(name: string, soaked: Soaked, run: Cycles): Promise<Phase> 
   }
   const end = await reading(soaked)
   if (run.snapshots) writeSnapshot(SNAPSHOTS, `soak-${name}-end`, 'soak')
-  return { name, noise, cycles, start, end }
+  return { name, base, noise, cycles, start, end }
 }
 
 /** The page shown or hidden, as a browser tells it. */
@@ -215,11 +228,14 @@ async function resizeAndBack(soaked: Soaked, widths: number[]) {
   }
 }
 
-/** The play: `PLAY_FRAMES` frames on the loop, each timed into `times`, the mutant run in each. */
-async function play(soaked: Soaked, times: Float64Array) {
+/** A cycle of the play: its `PLAY_FRAMES / PLAY_CYCLES` frames on the loop from frame `from`, each
+ *  timed into `times`, the mutant run in each. */
+async function play(soaked: Soaked, times: Float64Array, from: number) {
   const { device } = soaked
-  if (MUTANT === 'encoder') kept.push(openEncoder(device, () => device.createCommandEncoder()))
-  for (let at = 0; at < PLAY_FRAMES; at++) times[at] = await frameAt(soaked, at, true)
+  if (MUTANT === 'encoder' && from === 0)
+    kept.push(openEncoder(device, () => device.createCommandEncoder()))
+  const to = from + PLAY_FRAMES / PLAY_CYCLES
+  for (let at = from; at < to; at++) times[at] = await frameAt(soaked, at, true)
 }
 
 /** The world, its scene and its sun. */
@@ -244,7 +260,9 @@ async function soak(soaked: Soaked, result: Partial<Soak>) {
   const phases: Phase[] = (result.phases = [])
   const times = new Float64Array(PLAY_FRAMES)
   for (let at = 0; at < WARM_FRAMES; at++) await frameAt(soaked, at)
-  phases.push(await phase('play', soaked, { cycles: 1, cycle: () => play(soaked, times) }))
+  let played = 0
+  const cycle = () => play(soaked, times, (played++ * PLAY_FRAMES) / PLAY_CYCLES)
+  phases.push(await phase('play', soaked, { cycles: PLAY_CYCLES, cycle, snapshots: true }))
   const p95 = (from: number) => quantileOf(times.subarray(from, from + LOOP_FRAMES), 0.95) ?? NaN
   result.p95 = { first: p95(0), last: p95(PLAY_FRAMES - LOOP_FRAMES) }
   const widths: number[] = (result.widths = [])

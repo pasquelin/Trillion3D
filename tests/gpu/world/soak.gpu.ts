@@ -12,8 +12,8 @@
 // Its mutants, each set by `TRILLION3D_SOAK_MUTANT` at every frame of the play, each red on its
 // own reading: `buffer` (a buffer the ledger counts, never destroyed: buffers and bytes),
 // `closure` (a closure kept: the heap), `encoder` (an encoder held open: the retire list), `slow`
-// (2 µs more a frame: the last turn's frame time). With `TRILLION3D_SOAK_SNAPSHOTS=<folder>`, the
-// resize and hidden phases write a heap snapshot after their start's and their end's readings.
+// (2 µs more a frame: the last turn's frame time). With `TRILLION3D_SOAK_SNAPSHOTS=<folder>`, each
+// phase writes a heap snapshot after its start's and its end's readings.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -74,12 +74,12 @@ function told({ phases, p95, hidden, widths, mutant }: Soak) {
   return {
     mutant,
     phases: phases.map((phase) => {
-      const { name, noise, cycles, start, end } = phase
+      const { name, base, noise, cycles, start, end } = phase
       return {
-        ...{ name, noise, bound: phaseBound(phase), objects: end.objects - start.objects },
-        heap: end.heap - start.heap,
-        cycles: cycles.map(({ objects }) => objects - start.objects),
-        cyclesHeap: cycles.map(({ heap }) => heap - start.heap),
+        ...{ name, noise, bound: phaseBound(phase), objects: end.objects - base.objects },
+        heap: end.heap - base.heap,
+        cycles: cycles.map(({ objects }) => objects - base.objects),
+        cyclesHeap: cycles.map(({ heap }) => heap - base.heap),
         reached: end.reached,
         ...{ bytes: end.bytes - start.bytes, allocations: end.allocations - start.allocations },
         ...{ kinds: moved(start.kinds, end.kinds), labels: moved(start.labels, end.labels) },
@@ -93,7 +93,7 @@ function told({ phases, p95, hidden, widths, mutant }: Soak) {
 /** `phase` ends as it began: its live resources, its ledger, its retire list, nothing it destroyed
  *  still reached and, within its bound, its heap's objects. */
 function assertSteady(phase: Phase) {
-  const { name, start, end } = phase
+  const { name, base, start, end } = phase
   const labels = JSON.stringify(moved(start.labels, end.labels))
   assert.deepEqual(end.kinds, start.kinds, `${name}: live resources by kind, by label ${labels}`)
   assert.equal(end.bytes, start.bytes, `${name}: the session ledger's bytes`)
@@ -106,7 +106,7 @@ function assertSteady(phase: Phase) {
     `${name}: a session's encoder orphaned`,
   )
   assert.deepEqual(end.reached, {}, `${name}: destroyed, still reached once the collector ran`)
-  const grown = end.objects - start.objects
+  const grown = end.objects - base.objects
   const bound = phaseBound(phase)
   assert.ok(grown <= bound, `${name}: the heap's objects grew ${grown} bytes, past ${bound}`)
 }
