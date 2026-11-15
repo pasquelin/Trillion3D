@@ -52,7 +52,7 @@ export function gate(command: string, args: string[], env: Record<string, string
 const RESTAGED = 'trillion3d-restaged'
 
 /** The blob each of `paths` holds in the index git hands this hook (`GIT_INDEX_FILE`), by path. */
-export function indexBlobs(paths: readonly string[]): Map<string, string> {
+function indexBlobs(paths: readonly string[]): Map<string, string> {
   const blobs = new Map<string, string>()
   if (!paths.length) return blobs
   for (const line of git('.', 'ls-files', '-s', '--', ...paths).split('\n')) {
