@@ -1,12 +1,12 @@
-import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
-import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
-import { families } from '../../session/host/families.ts'
-import type { SavedTerrain } from '../../session/saved/format.ts'
-import type { World } from '../../session/world/world.ts'
-import type { WorldTerrains } from './worldTerrains.ts'
-import { checkSavedTerrain } from './shape.ts'
+import { Group, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { hangsUnder } from '../../../../../sdk-core/src/world/object/hangsUnder.ts'
+import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import { jsonCopy } from '../../../../../sdk-core/src/runtime/jsonCopy.ts'
+import { families } from '../../../session/host/families.ts'
+import type { SavedTerrain } from '../../../session/saved/format.ts'
+import type { World } from '../../../session/world/world.ts'
+import type { WorldTerrains } from '../worldTerrains.ts'
+import { checkSavedTerrain } from '../shape.ts'
 
 /**
  * A TERRAIN A SAVED SCENE DECLARED WHILE ITS MODULE WAS OFF: a node holding the saved form it was
@@ -29,7 +29,7 @@ class DeclaredTerrain extends Group {
   readonly #forget: () => void
   /** @internal Its terrain built in its place if the module runs, its family fetched first: once it
    *  stands in the world's scene, else when it is added. What its module's start runs, and what the
-   *  read that made it asks once it added it to the scene (`../../session/saved/read.ts`). */
+   *  read that made it asks once it added it to the scene (`../../../session/saved/read.ts`). */
   readonly _build: () => void
   /** @internal Made by a saved scene's read (`declareTerrain`): `saved`, plain data already;
    *  `stood` told of the terrain that stands in for it once built. */
@@ -63,7 +63,7 @@ class DeclaredTerrain extends Group {
     this.#forget = terrains.hold({ build: this._build, release() {} })
   }
   /** @internal What a saved scene writes of it: a copy of the saved form it was read from, plain
-   *  data already (`declareTerrain`), its material itself (`../../session/saved/write.ts`). */
+   *  data already (`declareTerrain`), its material itself (`../../../session/saved/write.ts`). */
   _saved() {
     return { ...structuredClone(this.#saved), material: this.#material }
   }

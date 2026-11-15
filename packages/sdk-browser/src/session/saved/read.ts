@@ -32,7 +32,7 @@ import {
 } from './format.ts'
 import { legacySky, type LegacySkyLight } from './legacySky.ts'
 import { readAside } from './modelAside.ts'
-import { declareTerrain } from '../../modules/terrain/engine.ts'
+import { declareTerrain } from '../../modules/terrain/saved/engine.ts'
 
 /** What reading a scene needs of the scene it fills: its root, its load door, its surroundings. */
 type Target = Object3D & {

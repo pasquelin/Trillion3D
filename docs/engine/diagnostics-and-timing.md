@@ -23,7 +23,7 @@ so do its `Why` tab's reader and rows (`whyReader.ts`, `whySection.ts`), its str
 (`panel/details/`).
 `check:bundle-size` proves it: a source under the instruments' folders (`diagnostic/`, `modules/stats/`, in
 both packages) that the core holds fails the gate by name, but for those it holds on purpose, each listed with
-its reason (`scripts/build/core-sources.ts`, `NOT_IN_CORE`).
+its reason (`scripts/build/not-in-core.ts`, `NOT_IN_CORE`).
 
 ## When the GPU is timed
 

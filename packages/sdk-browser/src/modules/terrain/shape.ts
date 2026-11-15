@@ -14,7 +14,8 @@ import {
 /**
  * THE CHECKS OF A TERRAIN'S SHAPE, the one place a terrain's options (`Terrain`) and its saved form
  * (`checkSavedTerrain`) are refused, by name: they need no terrain code, so a saved scene read
- * while the terrain module is off refuses what one read while it runs refuses (`declared.ts`).
+ * while the terrain module is off refuses what one read while it runs refuses
+ * (`saved/declared.ts`).
  */
 
 /** What a terrain's options and its saved form say of its shape. */

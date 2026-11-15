@@ -3,7 +3,7 @@
 The page's side is [SDK.md](../sdk/canvas-camera-and-teardown/spline-meshes.md#spline-meshes). The
 code lives under `sdk-core/world/spline/`, reached only through the `splineMesh` family
 (`api/splineMeshCode.ts`, `session/host/families.ts`): the CDN core holds none of it
-(`scripts/build/core-sources.ts`, `NOT_IN_CORE`).
+(`scripts/build/not-in-core.ts`, `NOT_IN_CORE`).
 
 The source is read once (`sourceShape.ts`, `readSource`): each vertex as a share of the source's
 length, an offset across from the middle of its width and a height, its normal and tangent in that
