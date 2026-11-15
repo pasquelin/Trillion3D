@@ -1,8 +1,8 @@
 import { viewKey } from './viewKey.ts'
 
-const releasers: ((key: object) => void)[] = []
-/** The bytes each stage that counts them holds for a view's key. */
-const counters: ((key: object) => number)[] = []
+/** Each stage that keeps a state by view, registered once as its module loads: its release of a
+ *  view's state, and the bytes the state holds where it counts them, both by the view's key. */
+const stages: { release(key: object): void; bytes(key: object): number }[] = []
 
 /**
  * The state a stage keeps for each view (`viewKey`): made by the stage at the first image of a view,
@@ -23,12 +23,13 @@ export function viewState<T extends object>(
     held.delete(key)
     dispose(state)
   }
-  releasers.push(release)
-  if (bytes)
-    counters.push((key) => {
+  stages.push({
+    release,
+    bytes(key) {
       const state = held.get(key)
-      return state ? bytes(state) : 0
-    })
+      return state && bytes ? bytes(state) : 0
+    },
+  })
   return {
     /** The view's state, none before the stage made it. */
     get: (gpu: { viewKey?: object }): T | undefined => held.get(viewKey(gpu)),
@@ -44,7 +45,7 @@ export function viewState<T extends object>(
 /** Releases the state every stage kept for the view of `gpu` (`viewState`). */
 export function disposeViewStates(gpu: { viewKey?: object }) {
   const key = viewKey(gpu)
-  for (const release of releasers) release(key)
+  for (const stage of stages) stage.release(key)
 }
 
 /** The bytes the states of the view of `gpu` hold, as each stage that counts them says
@@ -53,6 +54,6 @@ export function viewStateBytes(gpu: { viewKey?: object }) {
   const key = gpu.viewKey
   if (!key) return 0
   let sum = 0
-  for (const count of counters) sum += count(key)
+  for (const stage of stages) sum += stage.bytes(key)
   return sum
 }
