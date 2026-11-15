@@ -76,6 +76,8 @@ let walked = 0
 
 /** `Mixer.update`'s step with its mode: `seeking` writes the true pose whatever the view. */
 let stepMixer: (mixer: Mixer, seconds: number, seeking: boolean) => boolean
+/** Whether a mixer's next update asks the rich update (`Mixer.#asksRich`). */
+let asksRichOf: (mixer: Mixer) => boolean
 
 /** The update of a mixer that asks more than a weighted blend (`mixerRich.ts`), `seconds` long:
  *  whether a clock, a fade or a driver still moves. A mixer it leaves with nothing playing and no
@@ -103,13 +105,18 @@ export const richUpdate: {
   leave: ((action: Action, back: boolean) => void) | null
 } = { write: null, fetch: null, asked: false, held: null, leave: null }
 
-/** A call or an update of `mixer` will need that update: its module is fetched now, the next frame
- *  waits for it — unless the world whose scene holds `mixer` holds the ask (`richUpdate.held`):
- *  nothing is asked then, and the next call, update or that world's start asks again. */
-export function askRich(mixer: Mixer) {
-  if (richUpdate.write || richUpdate.asked || richUpdate.held?.(mixer)) return
+/** That update asked: its module is fetched now, the next frame waits for it. */
+function fetchRich() {
   richUpdate.asked = true
   richUpdate.fetch?.()
+}
+
+/** A call or an update of `mixer` will need that update: fetched now (`fetchRich`) — unless the
+ *  world whose scene holds `mixer` holds the ask (`richUpdate.held`): nothing is asked then, and
+ *  the mixer's next call or update, or that world's start (`askRichUnder`), asks again. */
+function askRich(mixer: Mixer) {
+  if (richUpdate.write || richUpdate.asked || richUpdate.held?.(mixer)) return
+  fetchRich()
 }
 
 /** Whether `action` lays a layer above the base or a mask (`layer`, `bones`, `trackWeights`):
@@ -718,6 +725,7 @@ export class Mixer {
   }
   static {
     stepMixer = (mixer, seconds, seeking) => mixer.#step(seconds, seeking)
+    asksRichOf = (mixer) => mixer.#asksRich()
   }
   /** `update`, in the mode of a seek or not; whether a clock, a fade or a driver still moves. */
   #step(seconds: number, seeking: boolean): boolean {
@@ -882,6 +890,15 @@ export class Mixer {
 export function playingOn(root: Object3D, other: Mixer | null = null): Mixer | null {
   for (const mixer of playing.on(root) ?? []) if (mixer !== other) return mixer
   return null
+}
+
+/** Asks the rich update where a mixer playing under `scene` needs it at its next update: what a
+ *  world whose animation starts again asks ahead of its first step for the mixers whose asks it
+ *  held while it was off, read from the playing ones, held weakly by their roots — a mixer the page
+ *  dropped meanwhile asks nothing. Read at a switch, never per frame. */
+export function askRichUnder(scene: Object3D) {
+  if (richUpdate.write || richUpdate.asked) return
+  if (playing.some((mixer) => hangsUnder(mixer.root, scene) && asksRichOf(mixer))) fetchRich()
 }
 
 /** Whether a mixer whose root hangs under `scene` plays: a world whose animation module starts

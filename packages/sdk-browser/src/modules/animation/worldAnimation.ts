@@ -5,11 +5,13 @@
 // stops advancing those under its scene, which hold their pose and go on from there when it is
 // switched back on — no time they did not live is caught up. The rich update is the page's too:
 // a call that asks it fetches it at once, but the ask of a mixer under the scene of a world whose
-// animation is off is held by that world (`holdsRich`), and asked again at its start.
+// animation is off is held by that world (`holdsRich`) — kept nowhere: the mixer asks again at its
+// next call or update, and the world's start asks for the mixers playing under its scene that need
+// it (`askRichUnder`).
 import { advanceBankClocks } from '../../../../sdk-core/src/world/animation/bankClock.ts'
 import {
   advanceMixers,
-  askRich,
+  askRichUnder,
   mixersPlayUnder,
   richUpdate,
   type Mixer,
@@ -31,37 +33,23 @@ export interface AnimationRuns {
   readonly sequences: boolean
 }
 
-/** A world's animation as its scene keeps it: what it lets its frames do, and the mixers under its
- *  scene whose ask of the rich update it holds while it is off. */
-type Kept = { readonly runs: AnimationRuns; readonly held: Set<Mixer> }
 /** Each world's animation by its scene: what the mixers' asks (`holdsRich`) and the physics, which
  *  holds the scene alone (`animatesIn`), read of it. */
-const ofScene = new WeakMap<Object3D, Kept>()
+const ofScene = new WeakMap<Object3D, AnimationRuns>()
 
 /** Whether the world whose scene is `scene` advances its mixers — a ragdoll's get-up plays its clip
  *  only there: true for a scene no world's animation holds, a page's own. */
-export const animatesIn = (scene: Object3D) => ofScene.get(scene)?.runs.clips ?? true
+export const animatesIn = (scene: Object3D) => ofScene.get(scene)?.clips ?? true
 
 /** Whether the ask of `mixer` for the rich update (`richUpdate.held`) is held: its root hangs under
- *  the scene of a world whose animation is off, which keeps it to ask again at its start. A mixer
- *  under no world's scene, or under one that animates, is held by none: it fetches at once. */
+ *  the scene of a world whose animation is off. Nothing keeps it: the mixer asks again at its next
+ *  call or update, and the world's start asks for those playing under its scene (`askRichUnder`).
+ *  A mixer under no world's scene, or under one that animates, is held by none: it fetches at
+ *  once. */
 function holdsRich(mixer: Mixer) {
   let top: Object3D = mixer.root
   while (top.parent) top = top.parent
-  const kept = ofScene.get(top)
-  if (!kept || kept.runs.clips) return false
-  kept.held.add(mixer)
-  return true
-}
-
-/** Asks again what `held` held, each mixer let go before its ask, judged where it stands now — never
- *  held again here: its world runs, or is forgotten by its scene. Nothing is made, an empty `held`
- *  at a start among them. */
-function askAgain(held: Set<Mixer>) {
-  for (const mixer of held) {
-    held.delete(mixer)
-    askRich(mixer)
-  }
+  return ofScene.get(top)?.clips === false
 }
 
 /** Whether a frame of the world `runs` lets waits for the mixers' rich update (`frameFamilies.ts`):
@@ -90,16 +78,15 @@ export function advanceAnimation(
  * A world's animation, which its animation module runs (`run`, at its start and as its part
  * changes) and stops (`stop`), a frame asked through `ask` where a start finds what it stopped
  * still playing; `dispose` when the world goes. Its start fetches nothing and allocates nothing
- * but where a mixer under its scene asked the rich update while it was off. Held by the world's
- * `scene`, for the mixers' asks and the physics to read.
+ * but where a mixer playing under its scene needs the rich update. Held by the world's `scene`, for
+ * the mixers' asks and the physics to read.
  */
 export function createWorldAnimation(ask: () => void, scene: Object3D) {
   const runs = { clips: false, sequences: false }
-  const held = new Set<Mixer>()
   let started = false,
     alive = true
   const under = (sequence: SequenceStep) => hangsUnder(sequence.root, scene)
-  ofScene.set(scene, { runs, held })
+  ofScene.set(scene, runs)
   richUpdate.held = holdsRich
   const stop = () => {
     runs.clips = runs.sequences = false
@@ -107,8 +94,9 @@ export function createWorldAnimation(ask: () => void, scene: Object3D) {
   return {
     runs: runs as AnimationRuns,
     /** The module started, or its part changed: the mixers advance, the sequences while
-     *  `cinematics`; what a mixer under its scene asked while it was off is asked now, and a frame
-     *  asked where what had stood still plays — none at the world's first start. */
+     *  `cinematics`; the rich update is asked ahead of its first step where a mixer playing under
+     *  its scene needs it, and a frame asked where what had stood still plays — none at the world's
+     *  first start. */
     run(cinematics: boolean) {
       if (!alive) return
       // What plays under its scene alone: another world's loop is that world's to draw.
@@ -119,21 +107,18 @@ export function createWorldAnimation(ask: () => void, scene: Object3D) {
       runs.clips = true
       runs.sequences = cinematics
       started = true
-      askAgain(held)
+      askRichUnder(scene)
       if (resumed) ask()
     },
     /** The module stopped: nothing advances, each mixer and sequence held where it stands. */
     stop,
-    /** The world goes: stopped, and forgotten by its scene. What it held of a mixer still under
-     *  its scene goes with the scene; a mixer the page moved out of it meanwhile asks again where
-     *  it stands — at once, or held by the world whose scene holds it now. */
+    /** The world goes: stopped, and forgotten by its scene. It kept no mixer's ask: one the page
+     *  moved out of its scene asks again at its next call or update, where it stands. */
     dispose() {
       if (!alive) return
       stop()
       alive = false
       ofScene.delete(scene)
-      for (const mixer of held) if (hangsUnder(mixer.root, scene)) held.delete(mixer)
-      askAgain(held)
     },
   }
 }
