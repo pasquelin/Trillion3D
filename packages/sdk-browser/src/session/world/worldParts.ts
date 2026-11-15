@@ -209,8 +209,9 @@ function worldParticlesOf(
 
 /** The life of the world's effect chain (`createEffectsLife`) over its gate (`effectsGate`): a
  *  kind turned off gives back what its open session holds of it on the GPU, the image after drawn
- *  without it where it held some. A world being disposed releases nothing here: its session's close
- *  gives them back. */
+ *  without it where it held some — turned off while a session opens, as that session opens
+ *  (`EffectsLife.opened`). A world being disposed releases nothing here: its session's close gives
+ *  them back. */
 const worldEffectsOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],

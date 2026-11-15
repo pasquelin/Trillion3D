@@ -3,17 +3,20 @@
 // once granted, never handed to the session as none, which would ask a device of its own, in the
 // page's place or beside the engine's. And with what its page wrote until it read its settings: a
 // switch decided at the open is refused once a session read them, never while one waits before.
-import test from 'node:test'
+// An effect kind switched off while a session opens is given back as it opens.
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
+import { EffectChain, type EffectKind } from '../../../../sdk-core/src/world/effect/chain.ts'
+import { EFFECT_PARTS } from '../../../../sdk-core/src/modules/effects/descriptor.ts'
+import { createEffectsGate, createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import { sessionStandIn } from './runtime.fixture.ts'
 import { Scene } from './scene.ts'
 import type { WorldDevice } from './sharedDevice.ts'
-import { createWorldModules } from './worldModules.ts'
+import { createWorldModules, type EffectsLife } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
 import { worldSwitches } from './switches.ts'
 
@@ -52,11 +55,15 @@ const FRAMES = { clock: () => 0, real: () => 0, quietClock: undefined, dispatch(
 /** The runtime of a world of nothing on `device`, the models it waits for given by `loading`, and
  *  the device each session it opens is handed, and its options. `switched`: the world's own
  *  switches (`worldSwitches`), what its page writes read by each opening; `failed` hears an
- *  opening that failed. */
+ *  opening that failed; `effects`, the life its effects module switches. */
 function worldOn(
   device: WorldDevice,
   loading: () => Promise<unknown> | undefined,
-  { switched = false, failed = assert.fail as (error: unknown) => void } = {},
+  {
+    switched = false,
+    failed = assert.fail as (error: unknown) => void,
+    effects = undefined as EffectsLife | undefined,
+  } = {},
 ) {
   const canvas = { width: 1, height: 1 } as HTMLCanvasElement
   const handed: unknown[] = [],
@@ -76,6 +83,7 @@ function worldOn(
         ...{ held: { effects: new EffectChain() }, ruled: () => ({}) },
         ...{ decided: async () => {}, apply() {} },
       }
+  const modules = createWorldModules({ canvas, changed: () => {}, effects })
   const runtime: ReturnType<typeof worldRuntimeOf> = worldRuntimeOf({
     ...{ canvas, device, scene: new Scene(), options: {}, invalidate() {}, step() {} },
     state: { camera: new Camera('perspective'), animating: false, disposed: false },
@@ -84,10 +92,10 @@ function worldOn(
     pools: { geometryPool: 0, texturePool: 0 },
     diagnostic: { notices: createWorldNotices(), failed, opening() {}, apply() {} },
     views: { list: [], attach() {}, drawnIn() {}, dispatch() {} },
-    modules: createWorldModules({ canvas, changed: () => {} }),
+    modules,
     ...{ loading, flying: () => undefined },
   } as never)
-  return { runtime, switches, handed, given, openMeasuredWorld }
+  return { runtime, switches, modules, handed, given, openMeasuredWorld }
 }
 
 /** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
@@ -218,4 +226,70 @@ test('a switch decided at the open is taken until a session reads the settings, 
   await until(() => world.given.length === 4)
   assert.equal(world.given[3]!.cutClipPlane, true, 'the next opening reads it')
   world.runtime.dispose()
+})
+
+/** A world whose effects module switches its gate (`createEffectsLife`); its session, opening,
+ *  holds the kinds its preparation asks — those the gate lets draw then (`askEffectChain`) — and
+ *  arrives once `arrive` is called. Its release gives back the kinds off of the open session alone,
+ *  as the world's does (`worldParts.ts`, `worldEffectsOf`): with no session open, nothing. */
+function effectsOpening(t: TestContext) {
+  const gate = createEffectsGate(() => undefined)
+  const held = new Set<EffectKind>()
+  const releases: { open: boolean; off: EffectKind[] }[] = []
+  const life = createEffectsLife(gate, new EffectChain(), (off) => {
+    const open = world.runtime.explorer !== null
+    releases.push({ open, off: [...off] })
+    if (open) for (const kind of off) held.delete(kind)
+  })
+  const world = worldOn(regrantedDevice().device, () => undefined, { effects: life })
+  let arrive = () => {}
+  const arrival = new Promise<void>((done) => (arrive = done))
+  t.mock.method(families.session, 'load', async () => ({
+    openMeasuredWorld: async (canvas: unknown, options: MeasuredWorldOptions) => {
+      const session = await world.openMeasuredWorld(canvas, options)
+      for (const kind of EFFECT_PARTS) if (gate.kinds[kind]) held.add(kind)
+      await arrival
+      return session
+    },
+  }))
+  return { world, held, releases, arrive: () => arrive() }
+}
+
+/** The kinds the session of `opening` holds once open, `during` written while it opened — its
+ *  preparation done, the session not there yet —; the world disposed after. */
+async function heldOnceOpen(opening: ReturnType<typeof effectsOpening>, during: () => void) {
+  opening.world.runtime.ask()
+  await until(() => opening.world.given.length === 1)
+  assert.equal(opening.world.runtime.explorer, null, 'opening: no session to give anything back')
+  during()
+  opening.arrive()
+  await until(() => opening.world.runtime.explorer !== null)
+  const held = [...opening.held]
+  opening.world.runtime.dispose()
+  return held
+}
+
+test('the effects switched off while a session opens: once open, it holds none of their kinds', async (t) => {
+  const opening = effectsOpening(t)
+  const held = await heldOnceOpen(opening, () => opening.world.modules.page.set('effects', false))
+  assert.deepEqual(held, [])
+  // The switch found no session; the session gave every kind back as it opened.
+  const told = opening.releases.map(({ open, off }) => `${open ? 'open' : 'none'} ${off.length}`)
+  assert.deepEqual(told, ['none 4', 'open 4'])
+})
+
+test('a part switched off while a session opens: once open, it holds none of that kind', async (t) => {
+  const opening = effectsOpening(t)
+  const held = await heldOnceOpen(opening, () =>
+    opening.world.modules.page.set('effects', { motionBlur: false }),
+  )
+  assert.deepEqual(held, ['bloom', 'depthOfField', 'outline'], 'the other kinds kept')
+  assert.deepEqual(opening.releases.at(-1), { open: true, off: ['motionBlur'] })
+})
+
+test('a world that says nothing of its effects: its session opens holding what it asked, nothing given back', async (t) => {
+  const opening = effectsOpening(t)
+  const held = await heldOnceOpen(opening, () => {})
+  assert.deepEqual(held, [...EFFECT_PARTS])
+  assert.equal(opening.releases.length, 0)
 })

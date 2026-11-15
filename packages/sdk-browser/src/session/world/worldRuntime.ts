@@ -139,10 +139,12 @@ const waitingOf = (pawns: RuntimeNeeds['pawns']) => ({
 })
 
 /** A session the world opened: its device told, the switches changed since it was `given` its
- *  options applied, the world's diagnostic mode and views attached to it. */
+ *  options applied, what it holds of the effect kinds off now given back (`WorldModules.opened`),
+ *  the world's diagnostic mode and views attached to it. */
 function openedIn(parts: RuntimeNeeds, explorer: MeasuredWorld, given: MeasuredWorldOptions) {
   parts.device.opened()
   parts.switches.apply(explorer, given)
+  parts.modules.opened()
   parts.diagnostic.apply(explorer)
   parts.views.attach(explorer)
 }
