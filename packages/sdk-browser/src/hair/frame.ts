@@ -12,7 +12,7 @@ import type {
   HairSkyLightingSettings,
   HairVoxelSettings,
 } from './inputs.ts'
-import { HAIR_COMPONENT } from './hairBsdfWgsl.ts'
+import { HAIR_COMPONENT } from '../lighting/direct/hairBsdfWgsl.ts'
 import { createHairLut, hairLutKey, type HairLutSettings } from './hairLutPass.ts'
 import { deepShadowLights, type HairDeepShadowSettings } from './deepShadowMath.ts'
 import { voxelPageResolution } from './voxelMath.ts'

@@ -2,7 +2,7 @@ import { sinFromCosUnclamped } from '../../../math/src/wgsl/geometry.ts'
 import { wgslProgram } from '../../../math/src/wgsl/assemble.ts'
 import { PI } from '../../../math/src/wgsl/constants.ts'
 import { r2Sequence } from '../../../math/src/wgsl/sampling.ts'
-import { HAIR_BSDF_WGSL, HAIR_COMPONENT, HAIR_TRANSMITTANCE_FLAG } from './hairBsdfWgsl.ts'
+import { HAIR_BSDF_WGSL, HAIR_COMPONENT, HAIR_TRANSMITTANCE_FLAG } from '../lighting/direct/hairBsdfWgsl.ts'
 
 /** The threads of a workgroup of the table's pass: a cube of this side (64 threads). */
 export const HAIR_LUT_GROUP = 4
