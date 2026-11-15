@@ -98,15 +98,18 @@ export function viewCascadesOf(
   return into
 }
 
-/** `viewCascadesOf` of a camera, its near plane read here and brought to centimetres (`nearInCentimetres`'s unit): a frame hands the
- *  camera, no near plane, which a call boxes where the optimiser leaves it in place. */
+/** The view's near plane in the shadow settings' centimetres, from the engine's in the world's units. */
+export const nearInCentimetres = (near: number) => near * VSM_CM_PER_UNIT
+
+/** `viewCascadesOf` of a camera, its near plane read here and brought to centimetres (`nearInCentimetres`): a frame hands the camera,
+ *  no near plane, which a call boxes where the optimiser leaves it in place. */
 export function viewCascadesAt(
   shadows: ClassicSettings,
   cam: { readonly near: number },
   into: Written<ViewCascadeSettings>,
 ): ViewCascadeSettings {
   viewCascadesOf(shadows, into)
-  into.near = cam.near * VSM_CM_PER_UNIT
+  into.near = nearInCentimetres(cam.near)
   return into
 }
 

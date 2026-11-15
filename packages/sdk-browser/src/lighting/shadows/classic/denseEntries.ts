@@ -1,4 +1,4 @@
-import { VSM_UNIT_PER_CM, VSM_CM_PER_UNIT } from '../vsm/constants.ts'
+import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
 import {
   DEFAULT_SUN_CASCADES,
   type SunCascadeSettings,
@@ -203,6 +203,3 @@ export function writeDenseEntries(
     count = putLocalMaps(words, floats, count, locals[i]!, biases, tiles)
   return count
 }
-
-/** The view's near plane in the shadow settings' centimetres, from the engine's in the world's units. */
-export const nearInCentimetres = (near: number) => near * VSM_CM_PER_UNIT

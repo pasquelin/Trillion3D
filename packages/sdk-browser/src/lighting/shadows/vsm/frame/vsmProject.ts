@@ -90,9 +90,12 @@ import {
   classicCascadeResolution,
   type CascadeAtlasSettings,
 } from '../../classic/atlas/atlasBudget.ts'
-import type { ClassicSettings, ClassicSun } from '../../classic/classicView.ts'
+import {
+  nearInCentimetres,
+  type ClassicSettings,
+  type ClassicSun,
+} from '../../classic/classicView.ts'
 import type { SunCascadeSettings, Written } from '../../classic/cascadeSplits.ts'
-import { nearInCentimetres } from '../../classic/denseEntries.ts'
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
 import { vsmRasterHeld, vsmRasterScene } from './vsmRasterScene.ts'
