@@ -28,11 +28,14 @@ import { setFlagsFromString } from 'node:v8'
 
 /** The JIT held still, set before the page loads: a function's feedback made at its first call —
  *  not once it ran long enough, which a function run once a cycle reaches a cycle or ten later,
- *  each growing the heap by its feedback —, no tier compiling optimised code mid-phase, no bytecode
- *  flushed and compiled again. The heap the phases read is then what the program keeps; the code
- *  runs at the baseline tier, the play's two turns alike. */
+ *  each growing the heap by its feedback —, no tier compiling code mid-phase — the baseline one
+ *  neither, which compiles a function run a few times a session once enough sessions ran it, 17,000
+ *  code records more over ten hides, some in the heap the phase reads —, no bytecode flushed
+ *  and compiled again. The heap the phases read is then what the program keeps; the code runs in
+ *  the interpreter, the play's turns alike. */
 const STILL_JIT = [
   '--no-lazy-feedback-allocation',
+  '--no-sparkplug',
   '--no-turbofan',
   '--no-maglev',
   '--no-flush-bytecode',
