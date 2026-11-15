@@ -196,17 +196,14 @@ export function writtenChildren(o: Object3D) {
   )
 }
 
-/** Whether `o` is saved as a terrain: one built, or one declared while its module was off. */
-const savesTerrain = (o: Object3D) =>
-  !!((o as SavedTerrainSource).isTerrain || (o as SavedTerrainSource).isDeclaredTerrain)
-
-/** What `o` is saved as. */
+/** What `o` is saved as: a terrain built, or one declared while its module was off, as a terrain. */
 function kindOf(o: Object3D): SavedNode['kind'] {
   if ((o as Mesh).isMesh) return 'mesh'
   if ((o as Light).isLight) return 'light'
   if ((o as LoadedModel).isLoadedModel) return 'model'
   if ((o as WaterExclusionVolume).isWaterExclusionVolume) return 'waterExclusion'
-  if (savesTerrain(o)) return 'terrain'
+  const land = o as SavedTerrainSource
+  if (land.isTerrain || land.isDeclaredTerrain) return 'terrain'
   return (o as { isGroup?: boolean }).isGroup ? 'group' : 'object'
 }
 
@@ -233,7 +230,7 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
     userData: plain(o.userData),
     children: writtenChildren(o).map((c) => saveNode(c, tables)),
   }
-  if (savesTerrain(land)) {
+  if (saved.kind === 'terrain') {
     const { material, ...made } = land._saved()
     saved.terrain = { ...made, material: rank(tables.materials, material) }
   }
