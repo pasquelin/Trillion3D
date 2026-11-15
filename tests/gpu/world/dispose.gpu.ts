@@ -18,13 +18,14 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import { CYCLES, SETTLED_CYCLE, type Disposals } from './disposePage.ts'
+import { heapBound } from '../../kit/device/objectHeap.ts'
 
 /** The heap's objects the cycles after `SETTLED_CYCLE` may leave over it, compiled code left out
  *  (`heapBytes`: the JIT tiering a function up grows the heap with no object kept): four times the
- *  spread of the objects read back to back, collected, at its end — a move of that size is the
- *  collector's, not the code's —, and no less than 128 KB for reads that did not move: under the 170 KB a disposed world
- *  something kept holds, so one world kept over the cycles after is caught. */
-const NOISE_TIMES = 4
+ *  spread of the objects read back to back, collected, at its end (`heapBound`) — a move of that
+ *  size is the collector's, not the code's —, and no less than 128 KB for reads that did not move:
+ *  under the 170 KB a disposed world something kept holds, so one world kept over the cycles after
+ *  is caught. */
 const HEAP_FLOOR = 128 << 10
 
 test('worlds disposed in a row leave the device as the first left it', async () => {
@@ -38,7 +39,7 @@ test('worlds disposed in a row leave the device as the first left it', async () 
   /** The rounds that end a cycle of every kind. */
   const ends = rounds.filter((_, i) => (i + 1) % kinds.length === 0)
   const settled = ends[SETTLED_CYCLE - 1]!,
-    bound = Math.max(NOISE_TIMES * result.noise, HEAP_FLOOR)
+    bound = heapBound(result.noise, HEAP_FLOOR)
   console.log(
     JSON.stringify({
       bytes: rounds.map((round) => round.bytes),

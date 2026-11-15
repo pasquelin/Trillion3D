@@ -9,9 +9,6 @@
 // `TRILLION3D_DISPOSE_SNAPSHOTS` names a folder; the process's resident bytes and the GPU's memory
 // in use are read beside it. A world's events go with it but its failures: the proof keeps no log
 // of its own that grows world after world.
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { writeHeapSnapshot } from 'node:v8'
 import { failedEvent, type PageProofEvent } from '../../kit/device/enginePageProof.ts'
 import { gpuMemoryInUse } from '../../../bench/dawn/machine/gpuBusy.ts'
 import { EffectChain } from '../../../packages/sdk-core/src/world/effect/chain.ts'
@@ -29,8 +26,7 @@ import { countLive } from '../../kit/device/liveResources.ts'
 import { watchRuntimes } from '../../kit/device/pagesRuntime.ts'
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
-import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
-import { collectedHeapBytes, heapBytes } from '../../kit/device/objectHeap.ts'
+import { heapBytes, heapNoise, writeSnapshot } from '../../kit/device/objectHeap.ts'
 
 /** A world opened and drawn: what the engine's ledger counts, and its dispose. */
 type Open = { bytes(): number; dispose(): Promise<void> | void }
@@ -123,8 +119,6 @@ const KINDS = OPENERS.map(([kind]) => kind)
 export const CYCLES = 8
 /** The cycle whose end the heap's growth is read from, and its noise there: the second. */
 export const SETTLED_CYCLE = 2
-/** The collected heap's reads back to back after `SETTLED_CYCLE`: their spread is its noise. */
-const NOISE_READS = 5
 /** The folder the heap snapshots are written into, after `SETTLED_CYCLE` and after the last cycle
  *  (`dispose-cycle-<n>.heapsnapshot`); none by default. */
 const SNAPSHOTS = process.env.TRILLION3D_DISPOSE_SNAPSHOTS ?? null
@@ -148,24 +142,15 @@ export type Round = {
 /** The rounds, and the spread of the heap read back to back at the end of `SETTLED_CYCLE`. */
 export type Disposals = { kinds: readonly string[]; rounds: Round[]; noise: number }
 
-/** The heap snapshot after cycle `cycle`, in `SNAPSHOTS` where it names a folder. */
-function snapshot(cycle: number) {
-  if (!SNAPSHOTS) return
-  mkdirSync(SNAPSHOTS, { recursive: true })
-  const file = writeHeapSnapshot(join(SNAPSHOTS, `dispose-cycle-${cycle}.heapsnapshot`))
-  console.log(`dispose: heap snapshot ${file}`)
-}
-
 /** At the end of cycle `cycle`, counted from one, after `SETTLED_CYCLE` and after the last: the
  *  heap read back to back, collected — its noise, after `SETTLED_CYCLE` —, then a snapshot. Both
  *  snapshots follow the same reads, so what a registry's cleanup owes after the last collection
  *  (a buffer's record the device's shim keeps until its cleanup runs) has run alike at both. */
 async function cycleEnd(cycle: number, result: Partial<Disposals>) {
   if (cycle !== SETTLED_CYCLE && cycle !== CYCLES) return
-  const heaps = [result.rounds!.at(-1)!.objects]
-  while (heaps.length < NOISE_READS) heaps.push((await collectedHeapBytes()).objects)
-  if (cycle === SETTLED_CYCLE) result.noise = maxOf(heaps) - minOf(heaps)
-  snapshot(cycle)
+  const noise = await heapNoise(result.rounds!.at(-1)!.objects)
+  if (cycle === SETTLED_CYCLE) result.noise = noise
+  writeSnapshot(SNAPSHOTS, `dispose-cycle-${cycle}`, 'dispose')
 }
 
 export const run = (worlds = CYCLES * OPENERS.length) =>
