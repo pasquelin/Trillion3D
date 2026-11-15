@@ -10,11 +10,12 @@ import {
   PAGE_ARGS_WORDS,
   tracedShadowWords,
 } from './layout.ts'
-import { type LightingShape, shapeKey, sizesOf } from './params.ts'
+import { type LightingShape, sameShape, sizesOf } from './params.ts'
 import { STOCHASTIC_FRAMES_FORMAT, STOCHASTIC_RESOLVED_FORMAT } from './stochasticWgsl.ts'
 
 /**
- * THE LIGHTING'S OWN MEMORY, made for a shape (`shapeOf`) and again when it changes: the parameters' uniform, the update
+ * THE LIGHTING'S OWN MEMORY, made for a shape (`shapeOf`) and again when it changes — the set keeps a copy of the shape it is
+ * made for (`shape`), which the image's, written in place, is compared with field by field (`sameShape`) —: the parameters' uniform, the update
  * context (the header and the lists of pages and tiles: it is the dispatches' arguments too), the depth range of each tile, the light tiles the
  * cull picks and the compaction places (`lightTilesWgsl.ts`: the culled, the compacted and each tile's own list, with where each tile's lights begin
  * in it), a small buffer that stands in for the traced shadows' where they are not made, the radiosity's rays filtered, and the two atlases
@@ -36,8 +37,10 @@ import { STOCHASTIC_FRAMES_FORMAT, STOCHASTIC_RESOLVED_FORMAT } from './stochast
  * closures read its arguments, which would put them in a context every call made, the call that finds its set held too.
  */
 
-/** The lighting's resources of one shape. */
-export type LightingResources = ReturnType<typeof allocate> & HeldSet
+/** The lighting's resources of one shape, and the shape they are made for. */
+export type LightingResources = ReturnType<typeof allocate> & {
+  readonly shape: LightingShape
+} & HeldSet
 
 /** The resources of `shape`, asked of `allocator`. */
 function allocate(allocator: ResourceAllocator, shape: LightingShape) {
@@ -106,25 +109,27 @@ export function ensureLighting(
   device: GPUDevice,
   shape: LightingShape,
 ) {
-  const key = shapeKey(shape)
-  return held && held.key[0] === key ? heldAnswer(held) : makeLighting(held, device, shape, key)
+  return held && sameShape(held.shape, shape) ? heldAnswer(held) : makeLighting(held, device, shape)
 }
 
+/** The lighting's resources made for a copy of `asked`, the set's own: the image's shape is written in place at each image. Its
+ *  key is that copy, which no set held has: a set is found held by its shape's fields (`ensureLighting`). */
 function makeLighting(
   held: LightingResources | undefined,
   device: GPUDevice,
-  shape: LightingShape,
-  key: string,
+  asked: LightingShape,
 ) {
-  return ensureSet(
+  const shape: LightingShape = { ...asked }
+  return ensureSet<ReturnType<typeof allocate>, { readonly shape: LightingShape }>(
     held,
     device,
     {
-      key: [key],
+      key: [shape],
       what: 'the surface cache lighting',
       label: `${SURFACE_CACHE_ATLAS_LABEL} lighting`,
     },
     (allocator) => allocate(allocator, shape),
+    () => ({ shape }),
   )
 }
 

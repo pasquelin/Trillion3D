@@ -75,12 +75,14 @@ import {
   type TracedShadows,
 } from './passes.ts'
 import {
+  blankShape,
   feedbackWritten,
   shapeOf,
   stochasticSamplesOf,
   tracedRaysFit,
   writeLightingParams,
   type BufferLimits,
+  type HeldShape,
   type LightingImage,
   type LightingShape,
 } from './params.ts'
@@ -202,10 +204,21 @@ interface HeldFieldShadows {
   mesh: FieldShadows['mesh']
 }
 
+/** The stochastic direct light an image hands its passes (`Encoding.stochastic`), as the state holds it, written in place. */
+interface HeldStochastic {
+  kernels: ReturnType<typeof stochasticKernels>
+  buffers: StochasticBuffers
+  read: 0 | 1
+  temporal: boolean
+}
+
 /** What the surface cache keeps of its lighting. */
 export interface SurfaceLightingState {
   shaped?: ShapedKernels
   resources?: LightingResources
+  /** The shape of the image's lighting (`shapeOf`), written in place at each image: what its resources are found held for, field by
+   *  field (`ensureLighting`), and its passes sized by. */
+  readonly shape: HeldShape
   readonly words: Uint32Array<ArrayBuffer>
   readonly pass: LazyComputePass
   /** Why the lighting is not made, or why its shadows traced through the scene's triangles are not, the distance fields then tracing them (a budget
@@ -253,6 +266,9 @@ export interface SurfaceLightingState {
   stochasticBuffers?: StochasticBuffers
   stochasticRead: 0 | 1
   stochasticHistory: boolean
+  /** The stochastic direct light the image hands its passes (`stochasticOf`): written in place at each image that has it, made at the
+   *  first, let go with the memory it names (`releaseStochastic`, a refusal of the memory). */
+  stochastic?: HeldStochastic
 }
 
 /** The scene trace the lighting made for the world probes' rays in the image `frame`, none where it made none in that image. */
@@ -268,6 +284,7 @@ export const mirrorRaysOf = (state: SurfaceLightingState | undefined, frame: num
 export function createSurfaceLighting(): SurfaceLightingState {
   return {
     words: new Uint32Array(new ArrayBuffer(LIGHTING_PARAMS.words * 4)),
+    shape: blankShape(),
     pass: new LazyComputePass(SURFACE_CACHE_LIGHTING_PASS),
     why: null,
     settle: 0,
@@ -408,14 +425,16 @@ function releaseShadowBuffers(state: SurfaceLightingState) {
 function releaseStochastic(state: SurfaceLightingState) {
   state.stochasticBuffers?.dispose()
   state.stochasticBuffers = undefined
+  state.stochastic = undefined
   state.stochasticHistory = false
 }
 
 /**
- * What the stochastic direct light is made of for this image: its programs, compiled, and its memory, made again (and its history lost) where the shape changed; none where it is
+ * @internal What the stochastic direct light is made of for this image: its programs, compiled, and its memory, made again (and its history lost) where the shape changed; none where it is
  * not asked for, the shadows are not traced, the programs are still compiling or the budget refuses the memory (`state.why`). The memory is given back where it is not asked for.
+ * What it hands the passes is the state's record (`stochastic`), written in place: once the memory is made, an image allocates nothing.
  */
-function stochasticOf(
+export function stochasticOf(
   state: SurfaceLightingState,
   device: GPUDevice,
   shape: LightingShape,
@@ -442,16 +461,21 @@ function stochasticOf(
     settings.surfaceCacheDirectLightingStochasticTemporal,
   )
   if (made.resources !== state.stochasticBuffers) state.stochasticHistory = false
-  state.stochasticBuffers = made.resources
+  const buffers = (state.stochasticBuffers = made.resources)
   state.why = made.why ?? state.why
-  return (
-    made.resources && {
-      kernels,
-      buffers: made.resources,
-      read: state.stochasticRead,
-      temporal: settings.surfaceCacheDirectLightingStochasticTemporal,
-    }
-  )
+  if (!buffers) {
+    // The memory held was given back: the record that named it goes with it.
+    state.stochastic = undefined
+    return undefined
+  }
+  const read = state.stochasticRead,
+    temporal = settings.surfaceCacheDirectLightingStochasticTemporal
+  const held = (state.stochastic ??= { kernels, buffers, read, temporal })
+  held.kernels = kernels
+  held.buffers = buffers
+  held.read = read
+  held.temporal = temporal
+  return held
 }
 
 /** Gives back the masks and traces of the shadows traced through the distance fields: the state holds none after. */
@@ -948,7 +972,7 @@ export function encodeLighting(
   tables: SurfaceTables,
   inputs: LightingInputs,
 ) {
-  const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light)
+  const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light, state.shape)
   const format = lightFunctionFormatOf(rt)
   const ready = prepared(state, device, shape, format)
   // The lighting whose memory the budget refused lights nothing, and asks no program it would not run.
