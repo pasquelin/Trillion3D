@@ -11,6 +11,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
 import { createWorld } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
+import { anyGuideShown } from './guideSet.ts'
+import { segment } from './guidesModule.fixture.ts'
 
 /** A world on the kit's device whose open session is a stand-in: its engine answers whether it
  *  held a guide pass (`held`), and every release and frame asked of it is counted. */
@@ -55,4 +57,14 @@ test('a world being disposed leaves the release to its session’s close', (t) =
   const { world, told } = worldOf(t)
   world.dispose()
   assert.equal(told.released, 0)
+})
+
+test("a world's own guides are its guides module's: switched off, it shows none of them", (t) => {
+  const { world } = worldOf(t)
+  t.after(() => world.dispose())
+  world.guides.lines({ positions: segment })
+  world.modules.set('guides', false)
+  assert.equal(anyGuideShown(world.guides), false)
+  world.modules.set('guides', true)
+  assert.equal(anyGuideShown(world.guides), true)
 })
