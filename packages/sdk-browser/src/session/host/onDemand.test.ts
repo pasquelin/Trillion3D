@@ -66,7 +66,7 @@ test('an import that always fails is FAMILY_LOAD_FAILED naming its family, asked
   assert.deepEqual([imports, told.length], [4, 2])
 })
 
-test("a module's arrival settles once it arrived, whichever round brings it, and starts no import", async (t) => {
+test('a holder waiting for a module is told once, at the round that brings it, and the wait starts no import', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let imports = 0
   const code = onDemand(
@@ -77,20 +77,24 @@ test("a module's arrival settles once it arrived, whichever round brings it, and
     },
     () => {},
   )
-  let arrived: unknown
-  void code.arrival().then((module) => void (arrived = module))
+  const holder = { told: [] as unknown[] }
+  const tell = (held: typeof holder, module: unknown) => void held.told.push(module)
+  code.waitArrival(holder, tell)
   await Promise.resolve()
   assert.equal(imports, 0, 'waiting for its arrival imports nothing')
-  // The first round refused whole: the arrival still on its way.
+  // The first round refused whole: the holder still waits.
   code.get()
   await code.settled()
-  assert.deepEqual([imports, arrived], [2, undefined])
-  // The next round, after the wait, brings it.
+  assert.deepEqual([imports, holder.told.length], [2, 0])
+  // The next round, after the wait, brings it: told once.
   code.get()
   const round = code.settled()
   t.mock.timers.tick(RETRY_AFTER_CAP_MS)
   await round
-  await Promise.resolve()
-  assert.deepEqual(arrived, { name: 'ambient occlusion' })
-  assert.deepEqual(await code.arrival(), { name: 'ambient occlusion' }, 'once arrived, at once')
+  assert.deepEqual(holder.told, [{ name: 'ambient occlusion' }])
+  // Asked once it arrived: told at once.
+  const late = { told: [] as unknown[] }
+  code.waitArrival(late, tell)
+  assert.deepEqual(late.told, [{ name: 'ambient occlusion' }])
+  assert.equal(holder.told.length, 1, 'a holder told once')
 })
