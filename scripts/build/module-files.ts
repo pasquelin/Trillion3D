@@ -93,6 +93,9 @@ export const MODULE_FILES = {
   // A world whose decals are off, or whose sessions' scenes hold none in a lit view, asks it not:
   // their row wants no image.
   decals: { families: ['decals'], workers: [], resources: [] },
+  // A world whose subsurface scattering is off asks it not, nor one whose surfaces carry no
+  // subsurface model or whose settings leave the pass off: its row wants no image.
+  subsurface: { families: ['subsurface'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
