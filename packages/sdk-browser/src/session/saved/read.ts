@@ -255,12 +255,14 @@ type Declared = ReturnType<typeof declareTerrain>
  *  `material`: its family fetched by the first (`../../modules/terrain/terrainCode.ts`,
  *  `readTerrain`). The world's terrain module off, it is declared, its family not fetched
  *  (`declareTerrain`), and filed in `declared`: built at the module's start, or once the read added
- *  it if the module started meanwhile. A scene of no world holds none: refused by name. */
+ *  it if the module started meanwhile, `stood` told then of the terrain that stands in for it. A
+ *  scene of no world holds none: refused by name. */
 async function readTerrainOf(
   scene: Target,
   saved: SavedTerrain,
   material: Material,
   declared: Declared[],
+  stood: (node: Object3D, land: Object3D) => void,
 ) {
   const world = worldOfScene(scene)
   if (!world)
@@ -270,7 +272,7 @@ async function readTerrainOf(
     )
   const terrains = worldPartsOf(world)?.modules?.terrains
   if (terrains && !terrains.on) {
-    const land = declareTerrain(world as World, terrains, saved, material)
+    const land = declareTerrain(world as World, terrains, saved, material, stood)
     declared.push(land)
     return land
   }
@@ -278,24 +280,29 @@ async function readTerrainOf(
 }
 
 /** The bodies each water exclusion volume of `built` names, found again: ranks in the saved tree
- *  of `tops` read depth first, or a loaded model's node by its name. */
+ *  of `tops` read depth first, or a loaded model's node by its name. Returns those volumes. */
 function nameBodies(tops: readonly SavedNode[], built: ReadonlyMap<SavedNode, Object3D>) {
-  const ranked: Object3D[] = []
+  const ranked: Object3D[] = [],
+    volumes: WaterExclusionVolume[] = []
   const rankAll = (saved: SavedNode) => {
     ranked.push(built.get(saved)!)
     saved.children.forEach(rankAll)
   }
   tops.forEach(rankAll)
-  for (const [saved, o] of built)
-    if (saved.waterExclusion)
-      (o as WaterExclusionVolume).bodies = saved.waterExclusion.bodies.map((ref) => {
-        const body =
-          typeof ref === 'number'
-            ? ranked[ref]
-            : ref && (ranked[ref.model] as LoadedModel | undefined)?.getObjectByName(ref.name)
-        // A body the save could not name keeps its place in the list, as a node that is in no scene.
-        return body ?? new Object3D()
-      })
+  for (const [saved, o] of built) {
+    if (!saved.waterExclusion) continue
+    const volume = o as WaterExclusionVolume
+    volume.bodies = saved.waterExclusion.bodies.map((ref) => {
+      const body =
+        typeof ref === 'number'
+          ? ranked[ref]
+          : ref && (ranked[ref.model] as LoadedModel | undefined)?.getObjectByName(ref.name)
+      // A body the save could not name keeps its place in the list, as a node that is in no scene.
+      return body ?? new Object3D()
+    })
+    volumes.push(volume)
+  }
+  return volumes
 }
 
 /**
@@ -318,6 +325,15 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
   const built = new Map<SavedNode, Object3D>()
   /** Every terrain declared, its world's terrain module off (`readTerrainOf`). */
   const declared: Declared[] = []
+  /** The water exclusion volumes of the read, once their bodies are named (`nameBodies`). */
+  let volumes: readonly WaterExclusionVolume[] = []
+  /** A terrain declared here and built later named in place of its declared node by the volumes
+   *  the read named it in: what the read resolved, the read follows; a page's own references to
+   *  the declared node do not. */
+  const stood = (node: Object3D, land: Object3D) => {
+    for (const volume of volumes)
+      volume.bodies = volume.bodies.map((body) => (body === node ? land : body))
+  }
   const node = async (saved: SavedNode): Promise<Object3D> => {
     let o: Object3D
     if (saved.mesh) {
@@ -337,7 +353,8 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
       o = new WaterExclusionVolume()
       ;(o as WaterExclusionVolume).mode = saved.waterExclusion.mode
     } else if (saved.terrain) {
-      const load = readTerrainOf(scene, saved.terrain, materials[saved.terrain.material], declared)
+      const material = materials[saved.terrain.material]
+      const load = readTerrainOf(scene, saved.terrain, material, declared, stood)
       loads.push(load)
       o = await load
     } else o = saved.kind === 'group' ? new Group() : new Object3D()
@@ -357,7 +374,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     await dropLoads(loads)
     throw error
   }
-  nameBodies(json.children, built)
+  volumes = nameBodies(json.children, built)
   for (const child of before) leave(child)
   for (const child of children) scene.add(child)
   // Its terrain module started while the read was under way: a terrain declared is built now that

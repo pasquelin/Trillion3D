@@ -73,8 +73,11 @@ Off, `terrain.create` and `terrain.grass` are refused, and `terrain.grass` alone
 textures, collision, frame steps and budget (`releaseTerrain`), each node staying with its samples
 and its writes; the start binds every terrain again — its components loaded, levels and collision
 as made then — and grows its grass. A saved scene read while it is off holds each terrain as a
-`DeclaredTerrain` (`declared.ts`), written back as read; the start fetches the family and builds
-the terrain in its place, under its parent, before its next sibling, wearing its pose and children.
+`DeclaredTerrain` (`declared.ts`), checked as a read while it runs checks it and written back as
+read; the start fetches the family and builds the terrain in its place, under its parent, before
+its next sibling, wearing its pose, its body and its children, and the read's water exclusion
+volumes that named it name the terrain. The page's own references to the declared node do not
+follow: it is a placeholder until the start, looked up again after it.
 
 The particles keep it so (`modules/particles/emitterSet.ts`, `createParticleSet`): every emitter
 `world.particles.add` makes, and every pool of its own the measurement attaches

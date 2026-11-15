@@ -8,6 +8,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { PhysicsHeightField } from '../../../../sdk-core/src/physics/body/engine.ts'
 import { terrain } from '../../api/terrainFamily.ts'
@@ -436,6 +437,34 @@ test('a terrain declared by a read still under way as its module starts is built
   const land = reader.scene.children[0] as Partial<Terrain>
   assert.equal(land.isTerrain, true, 'built once added')
   ;(land as Terrain).dispose()
+})
+
+test('a terrain built from one declared while it is off takes its body, and the read’s volumes name it', async (t) => {
+  const source = moduleWorld()
+  const land = createTerrain(source.world, OPTIONS)
+  land.physics = { type: 'static', shape: { type: 'box', halfExtents: [8, 1, 8] } }
+  const volume = new WaterExclusionVolume()
+  volume.bodies = [land]
+  source.scene.add(volume)
+  const saved = JSON.parse(JSON.stringify(source.scene.toJSON()))
+  land.dispose()
+  const reader = moduleWorld()
+  reader.modules.page.set('terrain', false)
+  await reader.scene.fromJSON(saved)
+  const loads = familyLoads(t)
+  reader.modules.page.set('terrain', true)
+  await new Promise((wake) => setImmediate(wake))
+  assert.equal(loads.terrain.mock.callCount(), 1)
+  const [read, named] = reader.scene.children as [Terrain, WaterExclusionVolume]
+  assert.equal(read.isTerrain, true, 'built')
+  assert.deepEqual(
+    [read.physics?.type, read.physics?.shape?.type],
+    ['static', 'box'],
+    'the body it was saved with',
+  )
+  assert.equal(named.bodies.length, 1)
+  assert.ok(named.bodies[0] === read, 'the volume names the terrain built')
+  read.dispose()
 })
 
 test('a terrain declared while it is off and destroyed is forgotten: its start asks no family', async (t) => {

@@ -36,8 +36,15 @@ class DeclaredTerrain extends Group {
    *  stands in the world's scene, else when it is added. What its module's start runs, and what the
    *  read that made it asks once it added it to the scene (`../../session/saved/read.ts`). */
   readonly _build: () => void
-  /** @internal Made by a saved scene's read (`declareTerrain`): `saved`, plain data already. */
-  constructor(world: World, terrains: WorldTerrains, saved: SavedTerrain, material: Material) {
+  /** @internal Made by a saved scene's read (`declareTerrain`): `saved`, plain data already;
+   *  `stood` told of the terrain that stands in for it once built. */
+  constructor(
+    world: World,
+    terrains: WorldTerrains,
+    saved: SavedTerrain,
+    material: Material,
+    stood: (node: Object3D, land: Object3D) => void,
+  ) {
     super()
     this.#saved = saved
     this.#material = material
@@ -50,7 +57,9 @@ class DeclaredTerrain extends Group {
           asked = false
           if (!terrains.on || !inScene(this, world.scene)) return
           // Checked as it was read: its terrain refuses nothing of it.
-          standIn(this, code.readTerrain(world, saved, material))
+          const land = code.readTerrain(world, saved, material)
+          standIn(this, land)
+          stood(this, land)
         },
         () => void (asked = false),
       )
@@ -76,13 +85,17 @@ class DeclaredTerrain extends Group {
 }
 
 /** `land`, which its making added to the scene, put where `node` stands instead: under its parent,
- *  before its next sibling, wearing its name, pose, flags and user data (`Object3D.copy`), its
- *  children moved under it; `node`, childless, taken out and destroyed — its world's terrains forget
- *  it, and its saved form goes with it. */
+ *  before its next sibling, wearing its name, pose, flags and user data (`Object3D.copy`) and its
+ *  body — the very one, its handlers with it —, its children moved under it; `node`, childless and
+ *  bodiless, taken out and destroyed — its world's terrains forget it, and its saved form goes with
+ *  it. */
 function standIn(node: DeclaredTerrain, land: Object3D) {
   const parent = node.parent!
   land.removeFromParent()
   land.copy(node, false)
+  const body = node.physics
+  node.physics = null
+  land.physics = body
   for (const child of [...node.children]) land.add(child)
   const after = parent.children.slice(parent.children.indexOf(node) + 1)
   parent.remove(node)
@@ -95,15 +108,17 @@ function standIn(node: DeclaredTerrain, land: Object3D) {
 /**
  * The terrain `saved` describes, wearing `material`, read into `world` while its module is off
  * (`terrains.on`): declared, never built (`DeclaredTerrain`), held among the world's terrains and
- * built at the module's start. A saved form the terrain refuses is refused at once, as one read
- * while the module runs is (`checkSavedTerrain`).
+ * built at the module's start, `stood` told then of the terrain that stands in for it. A saved form
+ * the terrain refuses is refused at once, as one read while the module runs is
+ * (`checkSavedTerrain`).
  */
 export function declareTerrain(
   world: World,
   terrains: WorldTerrains,
   saved: SavedTerrain,
   material: Material,
+  stood: (node: Object3D, land: Object3D) => void,
 ) {
   checkSavedTerrain(saved)
-  return new DeclaredTerrain(world, terrains, jsonCopy(saved), material)
+  return new DeclaredTerrain(world, terrains, jsonCopy(saved), material, stood)
 }
