@@ -87,15 +87,21 @@ type JoinWatch = {
   collected(into: Collected, copies: readonly BlendCopy[]): void
 }
 
-/** `refusal`, said of a join whose records the catalogue took (`growCatalogue`): they leave it for
- *  good (`leaveCatalogue`), the census counting out what they wore — counted in, they would hold
- *  their classes for the session's life —, and the pages they brought leave the cover, its list,
- *  the pool and the streamer's catalogue as a released source's do (`letRefusedPagesGo`). */
-function leftRefused(rt: WebgpuPagesRuntime, into: Collected, refusal: string) {
+/** `refusal`, said of a join whose records the catalogue took (`growCatalogue`), growing the cover
+ *  by `cover`: they leave it for good (`leaveCatalogue`), the census counting out what they wore —
+ *  counted in, they would hold their classes for the session's life —, and the pages they brought
+ *  leave the cover, its list, the pool and the streamer's catalogue as a released source's do
+ *  (`letRefusedPagesGo`). */
+function leftRefused(
+  rt: WebgpuPagesRuntime,
+  into: Collected,
+  cover: readonly PageRec[],
+  refusal: string,
+) {
   // Read before they name no source.
   const source = into.allPages[0]?.drawSource
   leaveCatalogue(rt, into.allPages)
-  letRefusedPagesGo(rt, into.roots, source)
+  letRefusedPagesGo(rt, into.roots, source, cover)
   return refusal
 }
 
@@ -126,7 +132,7 @@ export async function joinCatalogued(
   if (overtaken?.()) return LET_GO
   const { grown, cover } = growCatalogue(rt, into)
   if (!(await growWebgpuPagePool(rt, grown)))
-    return leftRefused(rt, into, 'the device refused the size of the page pool')
+    return leftRefused(rt, into, cover, 'the device refused the size of the page pool')
   if (closed(rt)) return CLOSED
   // The cover's pages served from memory — a geometry cut at run time — are read from the host
   // first, as the open's cover is (`../../frame/loop/bootstrap.ts`): the pool loads the cover at once,
@@ -135,7 +141,7 @@ export async function joinCatalogued(
   const read = await fetchHostPages(rt, unread()).catch(() => undefined)
   if (closed(rt)) return CLOSED
   if (read !== 0 || unread().length)
-    return leftRefused(rt, into, 'the host gave no bytes for the pages of its cover')
+    return leftRefused(rt, into, cover, 'the host gave no bytes for the pages of its cover')
   holdCatalogueCover(rt, cover)
   // In the pool before its roots join, as a new resource's root pages are uploaded with its add:
   // the image they join draws it.

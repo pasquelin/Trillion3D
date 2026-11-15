@@ -148,16 +148,27 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
 /**
  * A join the catalogue took and then refused (`webgpuAppend.ts`, `leftRefused`) lets go of the
  * pages its `roots` brought as a released source does (`letPagesGo`): out of the cover and its
- * list, the pool, the streamer's catalogue and the host's tables — its cover took no holder, being
- * refused before it was held —; unless the session draws its primitive still, from `source` itself
- * — the generation a class move asked of a source it draws — or from another source, drawn or on
- * its way (`primitiveShared`). `source` none: the world DAG's records, its own pages.
+ * list, the pool, the streamer's catalogue and the host's tables — the cover it grew, `cover`, took
+ * no holder, being refused before it was held; a page covered before it, the holder of the source
+ * that left it to the join as it left (`releaseWebgpuPlacements`, the join among those of its
+ * primitive), let go with it, where it kept the page pinned in the pool for the session —; unless
+ * the session draws its primitive still, from `source` itself — the generation a class move asked
+ * of a source it draws — or from another source, drawn or on its way (`primitiveShared`). `source`
+ * none: the world DAG's records, its own pages.
  */
 export function letRefusedPagesGo(
   rt: WebgpuPagesRuntime,
   roots: readonly ClusterRoot<PageRec>[],
   source: DrawSource | undefined,
+  cover: readonly PageRec[],
 ) {
   if (source && (rt.context.draws.includes(source) || primitiveShared(rt, source))) return
+  const { coverUrls } = rt.setup,
+    grown = new Set(cover.map(pageAddress))
+  const left = coverPagesOf(roots).filter((page) => {
+    const address = pageAddress(page)
+    return coverUrls.has(address) && !grown.has(address)
+  })
+  if (left.length) rt.services.residencySets.holdCover(left, false)
   letPagesGo(rt, roots, false)
 }
