@@ -128,6 +128,16 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/lighting/ao/'],
     held: true,
   },
+  // The path tracing, a drawing module behind the renderer's pass slots too: its code the
+  // `pathTracing` family, its doors the slots' row and the world's word on its views.
+  {
+    name: 'pathTracing',
+    folders: [
+      'packages/sdk-browser/src/modules/pathTracing/',
+      'packages/sdk-core/src/modules/pathTracing/',
+    ],
+    held: false,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's
