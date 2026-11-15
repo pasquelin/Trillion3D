@@ -7,20 +7,16 @@ import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { fakeWorkers, idleTick, loaded, poseRecord } from '../worker.fixture.ts'
+import { fakePhysicsWorld, fakeWorkers, idleTick, loaded, poseRecord } from '../worker.fixture.ts'
 import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 
 /** A world's physics on a fake worker, ready, one crate in it; `told` lists the kinds of what the
  *  page sent since the last call, advances with their numbers. */
 async function world() {
   const sent: { type: string; to?: number; steps?: number; at?: number }[] = []
-  const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
-  const scene = new Group()
-  const runtime = { invalidate() {}, explorer: null }
-  const physics = worldPhysicsAlone(runtime, scene, () => new Camera('perspective'), true)
-  await loaded()
-  const [worker] = workers
-  worker.onmessage({ data: { type: 'ready' } })
+  const { scene, physics, worker, restore } = await fakePhysicsWorld((message) =>
+    sent.push(message as never),
+  )
   sent.length = 0 // the start, the gravity and the clock it starts with
   const crate = new Mesh(box(), new Material('meshStandard'))
   crate.physics = 'dynamic'
