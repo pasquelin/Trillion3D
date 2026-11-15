@@ -4,8 +4,8 @@
  * through which alone its family acts, if one, and its kind, default, bounds and meaning — a
  * family's settings as the explorer's options publish them (`EXPLORER_OPTIONS_SCHEMA`,
  * `ruleProperties`), each with its unit where it counts in one (`SETTING_FIELD_UNITS`), the three
- * the registry declares outside the families (`WORLD_SETTING_PLACES`) with their own. Built by a call marked pure: a bundle that never reads
- * the schema drops it.
+ * the registry declares outside the families (`WORLD_SETTING_PLACES`) with their own. Built by a
+ * call marked pure: a bundle that never reads the schema drops it.
  */
 import type { JsonSchemaProperty } from './types.ts'
 import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
