@@ -21,7 +21,9 @@ The particles are a module (`particles`, [Modules](../modules.md)), on by defaul
 says nothing of it draws its emitters. `world.modules.set('particles', false)` switches them off:
 an emitter added then is checked and returned, held declared — nothing steps, draws or is
 fetched, `alive` reads 0 —, every emitter lets go of its particles and of all the GPU held for
-them, and switched back on each starts again from its beginning, in the order added.
+them, and switched back on each starts again from its beginning, in the order added. After the
+module starts again, an effect a sequence drives by its desired age (`ageUpdate: 'desiredAge'`)
+plays from its beginning until the playhead moves back.
 
 ```js
 const fire = world.particles.add({
