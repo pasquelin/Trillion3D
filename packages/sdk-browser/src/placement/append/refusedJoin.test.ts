@@ -11,23 +11,28 @@ import { triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture
 import { createPlacementRows } from '../rows/rows.ts'
 import { drawSourceOf } from '../../geometry/selection/drawSource.ts'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
+import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { primitive, session } from './appendSession.fixture.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
-/** A source of one row worn with `surface`, bringing the primitive `fresh`, joins `rt` and is
- *  refused: the host gives no bytes for its cover. */
-async function refusedJoin(rt: WebgpuPagesRuntime, surface: ReturnType<typeof G.basicSurface>) {
+/** A source of one row of mesh 8 worn with `surface`. */
+function sourceOf(surface: ReturnType<typeof G.basicSurface>) {
   const rows = createPlacementRows(1)
   rows.matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
   rows.live[0] = 1
-  const source = drawSourceOf(G.mesh(triangleGeometry(), surface), {
+  return drawSourceOf(G.mesh(triangleGeometry(), surface), {
     meshes: 8,
     primitives: 0,
     placements: rows,
   })
-  const refused = await addWebgpuPlacements(rt, source, primitive(8, 'fresh'))
+}
+
+/** A source of one row worn with `surface`, bringing the primitive `fresh`, joins `rt` and is
+ *  refused: the host gives no bytes for its cover. */
+async function refusedJoin(rt: WebgpuPagesRuntime, surface: ReturnType<typeof G.basicSurface>) {
+  const refused = await addWebgpuPlacements(rt, sourceOf(surface), primitive(8, 'fresh'))
   assert.equal(refused, 'the host gave no bytes for the pages of its cover')
 }
 
@@ -103,6 +108,47 @@ test('a join refused lets the primitive it brought leave the manifest: asked aga
     rt.services.hasBytes = hasBytes
     rt.context.readPage = async () => new Uint32Array([0, 1, 2])
     assert.equal((await world.join(1, primitive(8, 'again'))).refused, undefined, 'it joins')
+  } finally {
+    world.dispose()
+  }
+})
+
+// The source drawing a primitive leaves while another of the same ranks joins, and leaves the pages
+// to that join (`releaseWebgpuPlacements`, `primitiveShared`); the join, refused once the catalogue
+// took its records, lets them go (`letRefusedPagesGo`), nothing drawing the primitive any more — and
+// the primitive leaves the manifest with them, which the join found held at its start: kept, the
+// next source of it found it held, joined the manifest nor admitted its pages, and never streamed.
+// Mutant: the primitive left only by a join that found none held, red.
+test('a join refused once the source drawing its primitive left meanwhile takes the primitive out of the manifest', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    const fresh = primitive(8, 'fresh')
+    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+    assert.equal((await world.join(1, fresh)).refused, undefined)
+    const drawing = rt.layout.selectionRoots.at(-1)!.pages[0].drawSource!
+    const opened = rt.context.metadata.primitives.filter((held) => held !== fresh)
+    // The device refuses the pool the join lays out; the source drawing the primitive leaves as the
+    // join starts, the join among those of the same primitive.
+    const poolFor = rt.setup.geometryPoolFor
+    rt.setup.geometryPoolFor = () => undefined as never
+    const joining = addWebgpuPlacements(
+      rt,
+      sourceOf(G.basicSurface({ color: 0xffff00, side: G.DOUBLE_SIDE })),
+      fresh,
+    )
+    releaseWebgpuPlacements(rt, drawing)
+    assert.equal(await joining, 'the device refused the size of the page pool')
+    rt.setup.geometryPoolFor = poolFor
+    assert.deepEqual(rt.context.metadata.primitives, opened, 'out of the manifest')
+    assert.equal(rt.setup.collector.primitiveOf({ meshes: 8 }), undefined, 'found no more')
+    // The next source of it brings it anew, its pages admitted again.
+    const admitted: string[] = []
+    rt.context.admitPages = (pages) => {
+      for (const { url } of pages) admitted.push(url)
+    }
+    assert.equal((await world.join(1, fresh)).refused, undefined, 'it joins')
+    assert.ok(admitted.includes('fresh'), 'its pages admitted again')
   } finally {
     world.dispose()
   }
