@@ -2,7 +2,7 @@ import { wgslBlock, wgslStruct } from '../../../../math/src/wgsl/decl.ts'
 import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
 import { REFLECTION_FATE_WGSL } from './censusWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from './constantsWgsl.ts'
-import { RADIANCE_ANSWER, REFLECTION_LOBE_WGSL } from './field.ts'
+import { RADIANCE_ANSWER, REFLECTION_LOBE_WGSL, REFLECTION_MET_SHARE_WGSL } from './field.ts'
 import { REFLECTION_REACH_WGSL } from './reach.ts'
 import { reflectionFieldWgsl, reflectionSurfaceHitWgsl } from './trace/traceBindings.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
@@ -54,17 +54,25 @@ fn reflectionHitAnswer(P:vec3f,lobe:ReflectionLobe,marched:GdfTraceResult,bias:f
 }
 /** The screen's answer to a ray the screen stage left here having met a surface \`begin\` metres along it (\`reflectionScreenMet\`), where the march did not vouch for that surface: it met nothing there, nothing within two voxels of it (a mesh too small for its clipmap,
  *  one whose field is not composited yet), or no card lights what it met. What the fields and the cards hold is the scene's, so that a reflection does not follow the camera; the rest stays what the screen shows.
- *  The lit image where it holds the point, its \`w\` 0 where it does not, the march's answer then standing. */
+ *  The lit image where it holds the point, its \`w\` its share of the ray — one, its vignette near the screen's border, 0 where it does
+ *  not hold it, the march's answer then standing. */
 fn reflectionMetAnswers(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u)->vec4f{
  let at=P+N*reflectionRayBias(P,N)+R*begin;
- let noise=reflectionEdgeNoise(coord);
- let held=reflectionLitHolds(at,viewToEye(at),noise);
- return select(vec4f(0.0),held,reflectionHeldWins(held,noise));
+ return reflectionLitHolds(at,viewToEye(at),reflectionEdgeNoise(coord));
 }
-/** Puts the screen's answer in \`answer\` where it holds (\`reflectionMetAnswers\`): the ray is settled, the triangles have nothing to add past what the screen met. */
+/** Puts the screen's answer in \`answer\` where it holds the whole ray (\`reflectionMetAnswers\`): the ray is settled, the triangles have
+ *  nothing to add past what the screen met. Where it holds a share of it, near the screen's border, the share is kept for the stage's end
+ *  to blend with what the stage answers (\`reflectionMetBlend\`), and the march's answer stands meanwhile — never a coin toss between the
+ *  two. */
 fn reflectionMetAnswer(answer:ptr<function,RadianceAnswer>,P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u)->bool{
  let held=reflectionMetAnswers(P,N,R,begin,coord);
  if(held.w<=0.0){return false;}
+ if(held.w<1.0){
+  reflectionMetShare=held.w;
+  reflectionMetLight=reflectionClampRay(held.rgb);
+  reflectionMetAt=begin;
+  return false;
+ }
  *answer=RadianceAnswer(reflectionClampRay(held.rgb),true,begin);
  reflectionNearAt=-1.0;
  return true;
@@ -164,6 +172,7 @@ export const reflectionSceneTraceWgsl = (light: LightAtlasFormat, filterableMip:
       reflectionFieldWgsl(filterableMip),
       reflectionSurfaceHitWgsl(light, filterableMip),
       RADIANCE_ANSWER,
+      REFLECTION_MET_SHARE_WGSL,
       REFLECTION_SCENE_TRACE_RESULT,
       interleavedGradientNoise,
     ],

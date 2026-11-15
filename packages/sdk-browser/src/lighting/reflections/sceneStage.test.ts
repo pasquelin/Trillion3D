@@ -82,9 +82,10 @@ test('a surface no card lights shows the lit image where it holds the point, the
         skyLit: () => sky,
         // The sky light's diffuse light at the face: what a white surface reflects of it.
         skyLightDiffuse: () => [0.4, 0.8, 1.2],
-        // What a card's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, or the lit image where it wins.
-        reflectionSeenFrom: (light: Vec3, held: number[], screened: boolean) =>
-          screened ? held.slice(0, 3) : light,
+        // What a card's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, blended with the
+        // lit image by its weight (`borderShare.test.ts`).
+        reflectionSeenFrom: (light: Vec3, held: number[]) =>
+          light.map((v, k) => v + (held[k]! - v) * held[3]!),
       },
     ).reflectionUncarded([1, 2, 3], [0, 1, 0], [0, 0])
   }

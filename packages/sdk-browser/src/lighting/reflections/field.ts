@@ -58,3 +58,14 @@ export const RADIANCE_ANSWER = wgslStruct(
   [],
   'struct RadianceAnswer{color:vec3f,hit:bool,distance:f32,}',
 )
+
+/** The share of a ray the screen answers where the scene stage met its surface near the screen's border, the light it gives there and
+ *  where (`reflectionMetAnswer`, `sceneTrace.ts`), which the stage's end blends in (`reflectionMetBlend`, `wgsl.ts`): none for a ray the
+ *  screen answers whole or not at all. One ray a thread. */
+export const REFLECTION_MET_SHARE_WGSL = wgslBlock(
+  'REFLECTION_MET_SHARE_WGSL',
+  [],
+  `var<private> reflectionMetShare:f32=0.0;
+var<private> reflectionMetLight:vec3f=vec3f(0.0);
+var<private> reflectionMetAt:f32=0.0;`,
+)
