@@ -82,8 +82,9 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
   return {
     levels,
     /** Reads the result kept for the world's adapter; where none is kept, runs the benchmark,
-     *  never in a frame, and keeps it for the adapter. One attempt at a time, none once a result is
-     *  known: `'auto'` asked again while one runs waits for it. */
+     *  never in a frame, and keeps it for the adapter — a run the benchmark module refuses, off,
+     *  leaves no result known. One attempt at a time, none once a result is known: `'auto'` asked
+     *  again while one runs waits for it. */
     look() {
       if (result || looking) return
       looking = true
@@ -112,7 +113,8 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
         return view()
       },
       /** Runs the hardware benchmark, keeps its result for this adapter and draws it: the preset
-       *  becomes `'auto'`. Answers what it found. */
+       *  becomes `'auto'`. Answers what it found. Refused while the benchmark module is off, before
+       *  its code is fetched, and ended by its stop, nothing kept (`MODULE_OFF`). */
       async benchmark(asked?: HardwareBenchmarkOptions): Promise<QualityHardware> {
         result = await benchmark.run(asked)
         chosen()

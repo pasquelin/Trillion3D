@@ -23,7 +23,17 @@ test('the table names each module once, requires only its own, and each module i
   const names = ENGINE_MODULES.map(({ name }) => name)
   assert.deepEqual(
     names,
-    ['sky', 'stats', 'physics', 'terrain', 'particles', 'audio', 'animation', 'effects'],
+    [
+      'sky',
+      'stats',
+      'physics',
+      'terrain',
+      'particles',
+      'audio',
+      'animation',
+      'effects',
+      'benchmark',
+    ],
     'every module, in its order',
   )
   assert.equal(new Set(names).size, names.length, 'each name once')

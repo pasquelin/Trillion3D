@@ -3,10 +3,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
-import { createPageStore, worldBenchmark } from './benchmarkSource.ts'
+import { benchmarkLife, createPageStore, worldBenchmark } from './benchmarkSource.ts'
 import { worldSwitches } from '../../session/world/switches.ts'
 
 const INFO = { vendor: 'v', architecture: 'a', device: 'd', description: 'x' }
+
+/** The life of a world whose benchmark module runs. */
+const RUNNING = benchmarkLife(() => ({ enabled: true, by: 'default', parts: {} }))
 
 /** A worker that answers each run `seconds`, or fails at its first message. */
 function fakeWorker(seconds: number | 'fails') {
@@ -119,6 +122,7 @@ test('a run keeps its result for its adapter; another adapter, a refused store o
   const made = (drawing: unknown, into = store, signal = new AbortController().signal) =>
     worldBenchmark(
       { pending: Promise.resolve(), gpuDevice: drawing as GPUDevice | undefined },
+      RUNNING,
       () => into,
       load,
     )(signal)
@@ -173,6 +177,7 @@ test('two worlds of a page measure once: the result is kept in the process where
   const world = () =>
     worldBenchmark(
       { pending: Promise.resolve(), gpuDevice: { ...device, adapterInfo } as unknown as GPUDevice },
+      RUNNING,
       pageStore,
       load,
     )(new AbortController().signal)
