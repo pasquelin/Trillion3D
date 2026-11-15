@@ -49,7 +49,7 @@ import { LISTED_ROOTS_WGSL } from '../../../placement/roots/listedRootsWgsl.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { bitIsSet, bitWord } from '../../../../../math/src/wgsl/integer.ts'
 import { ROOT_BOX_AXES, ROOT_BOX_DOUBLES } from '../../../placement/roots/rootWorldSends.ts'
-import { UNBOUNDED_EXTENT_WGSL } from '../../../deformation/halfFloat.ts'
+import { UNBOUNDED_EXTENT_WGSL } from '../../../geometry/dag/placement/rootReach.ts'
 import {
   MOBILITY_CACHE_STATIC,
   MOBILITY_CAST_BITS,

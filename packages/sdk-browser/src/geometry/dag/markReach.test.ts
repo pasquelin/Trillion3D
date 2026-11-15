@@ -11,7 +11,7 @@ import { mockDagDevice } from './selection/selection.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { kernelUniforms, packed } from './selection/selectionHelpers.fixture.ts'
 import { primitiveFrameWords, primitiveWordAt } from './worlds/worlds.ts'
-import { rootMark } from '../../deformation/halfFloat.ts'
+import { rootMark } from './placement/rootReach.ts'
 import {
   CACHE_STATIC_ROOT,
   HIDDEN_SHADOW_ROOT,

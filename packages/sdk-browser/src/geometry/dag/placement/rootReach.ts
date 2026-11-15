@@ -1,9 +1,9 @@
-import { halfCeilBits } from '../../../math/src/float/half.ts'
-import { wgslConst, wgslFn } from '../../../math/src/wgsl/decl.ts'
-import { wgslF32 } from '../../../math/src/wgsl/number.ts'
-import { REACH_UNBOUNDED } from '../geometry/dag/placement/placementTree.ts'
-import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
+import { halfCeilBits } from '../../../../../math/src/float/half.ts'
+import { wgslConst, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
+import { REACH_UNBOUNDED } from './placementTree.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { ClusterRoot, PageRec } from '../../selection/types.ts'
 
 /** THE MARK WORD A ROOT SENDS THE GPU CUT (`markWorld`): its `mark` with its deformation `reach`
  *  in the high sixteen bits — the smallest half float at or above it (`halfCeilBits`): a reach the

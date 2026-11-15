@@ -11,7 +11,7 @@ import { boxUnionBatch } from '../../../../math/src/batch/batch.ts'
 
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { extendSpan } from '../../../../math/src/sequence/span.ts'
-import { holdReach } from '../../deformation/halfFloat.ts'
+import { holdReach } from '../../geometry/dag/placement/rootReach.ts'
 import { markRootEntries } from './movedRoot.ts'
 import type { ClusterRoot, MovedBox, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'

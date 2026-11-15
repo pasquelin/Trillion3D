@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { receiveSoftSource, type SoftSource } from './softSource.ts'
-import { rootMark } from './halfFloat.ts'
+import { rootMark } from '../geometry/dag/placement/rootReach.ts'
 import { hypot3 } from '../../../math/src/float/hypot.ts'
 import {
   assertSameFloat32,

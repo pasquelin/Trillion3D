@@ -1,5 +1,5 @@
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
-import { markReachWgsl } from '../../deformation/halfFloat.ts'
+import { markReachWgsl } from '../../geometry/dag/placement/rootReach.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { placementRay } from '../../geometry/dag/placement/placementRayWgsl.ts'
 import { matrixWindingCw, worldMatrix3 } from '../../../../math/src/wgsl/matrix.ts'

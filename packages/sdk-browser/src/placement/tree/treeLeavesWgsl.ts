@@ -38,7 +38,7 @@ import {
 } from '../../geometry/dag/placement/placementTree.ts'
 import { CARRIED_BOX_WGSL } from '../compose/gpuComposeDerivedWgsl.ts'
 import { NODE_MAX, NODE_MIN, PARENT_ERROR, PARENT_SPHERE } from '../../geometry/dag/nodeLayout.ts'
-import { markReachWgsl, reachUnboundedWgsl } from '../../deformation/halfFloat.ts'
+import { markReachWgsl, reachUnboundedWgsl } from '../../geometry/dag/placement/rootReach.ts'
 import { nodeTableWgsl } from '../../geometry/dag/nodeTable.ts'
 import { dAdd, dMax, dMin, dSub } from '../../../../math/src/wgsl/double.ts'
 import { LISTED_ROOTS_WGSL } from '../roots/listedRootsWgsl.ts'
