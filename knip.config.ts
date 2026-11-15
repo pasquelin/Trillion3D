@@ -44,9 +44,9 @@ const config: KnipConfig = {
         // Run by `scripts/build/build.ts`, steps of `pnpm run build`.
         'scripts/build/{build-witnesses,copy-resources}.ts',
         // Run by git through the one-line shims of `.githooks/`.
-        'scripts/git/hooks/{delegate,pre-commit,post-commit,pre-push}.ts',
+        'scripts/git/hooks/{delegate,pre-commit,pre-push}.ts',
         // Run by the pre-commit hook.
-        'scripts/lint/format-staged.ts',
+        'scripts/lint/check-staged-format.ts',
         'bench/runner/bench.ts',
         'bench/runner/sitePlay/sitePlay.ts',
         // The GPU bench in Node (`pnpm run bench:gpu`, `bench:gpu:suite`), its recorder, and the
