@@ -1,0 +1,63 @@
+// The wake's geometry (`wake.ts`), with no GPU: a box is seen where a pinhole camera at the pose sees
+// it — straight ahead at the image's middle, as wide as its distance and the field make it, to the
+// right and up where it stands right of and above the aim, rows counted from the bottom as the
+// capture lays them —; a pixel's age is the images since its last cover; the regions at rest part
+// the wake from the mover's edges and the room.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  ages,
+  coverOf,
+  grown,
+  MOVER,
+  restRegions,
+  RIM,
+  ROOM,
+  WAKE,
+  type Screen,
+} from './wake.ts'
+import type { ChartPose } from '../../../bench/kit/charts/chart.ts'
+
+const SCREEN: Screen = { width: 320, height: 180, fov: 40 }
+const POSE: ChartPose = { mover: [0, 0, 0], eye: [0, 0, 5], target: [0, 0, 0] }
+const at = (x: number, y: number) => y * SCREEN.width + x
+
+test('a box straight ahead covers the middle, as wide as the pinhole makes it', () => {
+  const mask = coverOf(SCREEN, POSE, [{ centre: [0, 0, 0], half: [0.5, 0.5, 0.01] }])
+  // Half a metre at 5 m under a 40° field on 180 rows: 0.5 / (5 tan 20°) × 90 = 24.7 rows.
+  const reach = (0.5 / (5 * Math.tan(Math.PI / 9))) * 90
+  assert.equal(mask[at(160, 90)], 1, 'the middle')
+  assert.equal(mask[at(160 + Math.floor(reach) - 1, 90)], 1, 'inside its right edge')
+  assert.equal(mask[at(160 + Math.ceil(reach) + 1, 90)], 0, 'past its right edge')
+  assert.equal(mask[at(160, 90 - Math.ceil(reach) - 1)], 0, 'past its lower edge')
+})
+
+// Mutant: the camera's right taken as up × forward (the image mirrored), red on the right side.
+test('a box right of and above the aim lands right of and above the middle, rows from the bottom', () => {
+  const mask = coverOf(SCREEN, POSE, [{ centre: [1, 0.6, 0], half: [0.1, 0.1, 0.1] }])
+  const covered = [...mask.keys()].filter((p) => mask[p])
+  assert.ok(covered.length > 0, 'seen')
+  for (const p of covered) {
+    assert.ok(p % SCREEN.width > 160, `column ${p % SCREEN.width} right of the middle`)
+    assert.ok(Math.floor(p / SCREEN.width) > 90, `row ${Math.floor(p / SCREEN.width)} above it`)
+  }
+})
+
+test('a box behind the eye covers nothing', () => {
+  const mask = coverOf(SCREEN, POSE, [{ centre: [0, 0, 6], half: [0.5, 0.5, 0.5] }])
+  assert.equal(mask.reduce((sum, v) => sum + v, 0), 0)
+})
+
+test('a pixel’s age is the images since it was last covered, none past the window', () => {
+  const masks = [Uint8Array.of(1, 1, 0, 0), Uint8Array.of(0, 1, 0, 0), Uint8Array.of(0, 0, 0, 1)]
+  assert.deepEqual([...ages(masks)], [2, 1, 255, 0])
+})
+
+test('at rest, the wake is what was swept and left, off the mover’s edges and the room’s', () => {
+  const screen = { width: 12, height: 1, fov: 40 }
+  const sweep = Uint8Array.of(0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0)
+  const rest = Uint8Array.of(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0)
+  assert.deepEqual([...grown(screen, rest, 1)], [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0])
+  const regions = [ROOM, ROOM, RIM, RIM, WAKE, WAKE, WAKE, MOVER, MOVER, MOVER, MOVER, MOVER]
+  assert.deepEqual([...restRegions(screen, sweep, rest)], regions)
+})
