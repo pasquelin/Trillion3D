@@ -20,8 +20,9 @@ test('a trace one of whose buffers would not bind whole on the device is not mad
   const held = ensureSceneTrace(undefined, device, file, 3, undefined, hold).sceneTrace
   assert.ok(held, 'a trace whose largest buffer binds whole')
   const gone = destroyed.length
-  limits.maxStorageBufferBindingSize = most - 4
-  const refused = ensureSceneTrace(held, device, file, 3, undefined, hold)
+  // A device's limits never move: the trace held is made again only once it no longer fits, its
+  // placements past its room, and the larger one would not bind.
+  const refused = ensureSceneTrace(held, device, file, 64, undefined, hold)
   assert.equal(refused.sceneTrace, undefined)
   assert.match(refused.why!, /bind past the device's storage limit/)
   destroyRetired(device)
