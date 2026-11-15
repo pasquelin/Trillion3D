@@ -11,7 +11,7 @@ import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDe
 import type { ObjectDefault } from '../../packages/sdk-core/src/llm/types.ts'
 import { MATERIAL_BOOKKEEPING } from '../../packages/sdk-core/src/world/material/material.ts'
 import { resolvedMobility } from '../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
-import { reverbDistances } from '../../packages/sdk-browser/src/audio/attenuation.ts'
+import { reverbDistances } from '../../packages/sdk-browser/src/modules/audio/attenuation.ts'
 import { objectDefaults, printedChannel, sameRow } from '../build/shared-rules/objectDefaults.ts'
 import { isTestModule, repositoryFiles, REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { objectFields, type ObjectType } from './object-fields.ts'

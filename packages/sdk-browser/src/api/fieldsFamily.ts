@@ -12,7 +12,7 @@ import type { PartitionSourceByName } from './sourceByName.ts'
 import { families } from '../session/host/families.ts'
 import type { WorldSettingsByName } from '../session/world/settingsByName.ts'
 import type { WORLD_CLOCK_RULES, WorldClock } from '../session/world/frames/worldClock.ts'
-import type { LISTENER_RULES, WorldListener } from '../audio/listener.ts'
+import type { LISTENER_RULES, WorldListener } from '../modules/audio/listener.ts'
 
 // What a write by name is asked of, its classes the browser entry's alone, and the running physics'
 // and a grid's fields by name.

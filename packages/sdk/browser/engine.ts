@@ -86,8 +86,8 @@ export type {
 } from '../../sdk-browser/src/frame/reference/referenceMode.ts'
 export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
-export type { SoundClassMix } from '../../sdk-browser/src/audio/mix.ts'
-export type { SoundTraceHit, TracePoint } from '../../sdk-browser/src/audio/trace.ts'
+export type { SoundClassMix } from '../../sdk-browser/src/modules/audio/mix.ts'
+export type { SoundTraceHit, TracePoint } from '../../sdk-browser/src/modules/audio/trace.ts'
 export type { SpringArmSettings } from '../../sdk-core/src/collision/springArmSettings.ts'
 export type {
   SurfaceBuffer,
@@ -129,7 +129,7 @@ export type {
   TransformSpace,
 } from '../../sdk-browser/src/guides/transform/transformMath.ts'
 export type { TransparentOcclusionAudit } from '../../sdk-browser/src/blend/transparent/occlusionAudit.ts'
-export type { WorldListener } from '../../sdk-browser/src/audio/listener.ts'
+export type { WorldListener } from '../../sdk-browser/src/modules/audio/listener.ts'
 export {
   createEngineCamera,
   defaultEngineCamera,
