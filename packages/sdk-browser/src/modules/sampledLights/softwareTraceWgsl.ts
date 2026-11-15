@@ -21,7 +21,7 @@ import { COMPACT_THREADS, TRACE_TEXEL_WGSL } from './compactWgsl.ts'
 import { LIGHT_TRACE_WGSL } from '../../lighting/lightSampling/lightTraceWgsl.ts'
 import { lightSampleIndex, lightSampleRayDistance, lightSampleRayUv } from '../../lighting/lightSampling/lightSamplerWgsl.ts'
 import { SAMPLED_PARAMS_WGSL } from '../../lighting/lightSampling/paramsWgsl.ts'
-import { JITTER_WGSL } from './samplingWgsl.ts'
+import { JITTER_WGSL } from '../../lighting/lightSampling/jitterWgsl.ts'
 import { SAMPLE_IO_WGSL } from './screenTraceWgsl.ts'
 
 const B = SAMPLED_BINDINGS

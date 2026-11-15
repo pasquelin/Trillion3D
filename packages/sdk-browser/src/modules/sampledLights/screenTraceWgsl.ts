@@ -38,7 +38,7 @@ import {
 import { COMPACT_THREADS, TRACE_TEXEL_WGSL } from './compactWgsl.ts'
 import { CLOSURE_PICK_WGSL } from './closurePickWgsl.ts'
 import { SAMPLED_PARAMS_WGSL } from '../../lighting/lightSampling/paramsWgsl.ts'
-import { JITTER_WGSL } from './samplingWgsl.ts'
+import { JITTER_WGSL } from '../../lighting/lightSampling/jitterWgsl.ts'
 
 const B = SAMPLED_BINDINGS
 
