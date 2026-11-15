@@ -122,7 +122,8 @@ fn reflectionReuseWeight(P:vec3f,N:vec3f,V:vec3f,f:ReflectionFrame,widths:vec2f,
  *   10⁻³, then up to the level's samples of neighbours on the disc of that radius
  *   (`REFLECTION_REUSE_WGSL`), in pixels, each texel's ray weighed on the pixel's
  *   lobe — its point and pdf read beside its ray (`reflectionRayData`), two texels a tap beside its
- *   fresh one —, its hit held to the centre's, the nearest kept; the neighbours together weigh at least the level's
+ *   fresh one —, its hit held to the centre's, the nearest kept, its light a mover's where it is (`freshMoves`: the pixel's light then is,
+ *   in part, whichever texel lent it, and its history is told so); the neighbours together weigh at least the level's
  *   share of the centre's weight, their mean scaled up to it where they weigh less. The lobe the rays are weighed on is the pixel's
  *   (`reflectionTopLobe`), its widths scaled by the roughness scale (`ReflectionView.reconstructionScale`); an anisotropic lobe
  *   stretches the disc along the screen image of its axes, to the radius times one plus or minus the anisotropy's strength (the blocks'
@@ -189,8 +190,8 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
  var best=0.0;
  var centreTexel=vec2i(0);
  var hit=REFLECTION_DISTANCE_MAX;
- // Whether the light of any texel the pixel weighs is a mover's (\`freshMoves\`): the pixel's then is, in part — the hit it hands on is
- // one texel's alone, which a neighbour's ray that met the mover may not be.
+ // Whether the light of any texel the pixel weighs — of its centre or of its reconstruction's neighbours — is a mover's (\`freshMoves\`):
+ // the pixel's then is, in part — the hit it hands on is one texel's alone, which a neighbour's ray that met the mover may not be.
  var moves=false;
  for(var k=select(0,3,single);k<4;k++){
   let g=first+select(vec2i(k&1,k>>1u),resolveCheckerStep(k,coord.x),checker);
@@ -260,6 +261,8 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
    around+=wn*reflectionDenoised(texelRadiance(t));
    aroundTotal+=wn;
    hit=min(hit,reached);
+   // A neighbour's ray that met a mover lends the pixel the mover's light, as a texel of its centre does.
+   if(freshMoves(t)){moves=true;}
   }
   let least=reflectionView.spread.z*weight;
   if(aroundTotal>1e-6&&least>aroundTotal){

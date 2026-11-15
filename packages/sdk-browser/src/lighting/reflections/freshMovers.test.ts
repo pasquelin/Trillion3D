@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { reflectionSeenWgsl } from './seen.ts'
 import { REFLECTION_RESOLVE_WGSL } from './resolveWgsl.ts'
@@ -81,9 +82,9 @@ test('the screen’s answer to a ray that met a surface moving by itself is a mo
   assert.deepEqual(screenAnswer(true, false), { hit: false, mover: false, asked: [] })
 })
 
-/** What the resolve writes for the pixel `coord` of a checkerboard (blocks two pixels across, one down, each block's jitter pixel its
- *  left one), the grid texels' rays met still surfaces 20 m on but those of `moving`, a mover 5 m on. */
-function resolved(coord: number[], moving: number[][]) {
+/** What the resolve writes for the pixel `coord` — whether its light is a mover's, its hit, its light —, the grid texels' rays met
+ *  still surfaces 20 m on but those of `moving`, a mover 5 m on; `scope` the lobe, the blocks and the rest the test asks for. */
+function resolvedOver(coord: number[], moving: number[][], scope: object) {
   const run = shaderRun<{ resolvePixel: (coord: number[], layer: number) => Words }>(
     wgslModule(REFLECTION_RESOLVE_WGSL),
     ['resolvePixel'],
@@ -91,15 +92,10 @@ function resolved(coord: number[], moving: number[][]) {
       surfaceFlagsAt: () => 0,
       surfaceReflects: () => true,
       reflectionPixelTraces: () => true,
-      surfaceTopAt: () => [0, 0, 1, 0],
-      lobeAlpha: () => 0,
       reflectionGridSize: () => [16, 16],
-      reflectionBlock: () => [2, 1],
       reflectionJitter: () => [0, 0],
       reflectionRayTraces: () => true,
       reflectionRayDepth: () => 1,
-      reflectionPickedPixel: (g: number[]) => [g[0]! * 2, g[1]!],
-      reflectionDone: () => false,
       reflectionDenoised: (c: number[]) => c,
       reflectionLinear: (c: number[]) => c,
       freshIn: {},
@@ -107,11 +103,23 @@ function resolved(coord: number[], moving: number[][]) {
         const mover = moving.some(([x, y]) => x === g[0] && y === g[1])
         return texels.freshPack(mover ? [0, 0, 1] : [0.5, 0.5, 0.5], mover ? 5 : 20, mover)
       },
+      ...scope,
     },
   )
   const t = run.resolvePixel(coord, 0).slice(0, 2)
   return { moves: texels.freshMoves(t), hit: texels.freshHit(t), light: texels.texelRadiance(t) }
 }
+
+/** What the resolve writes for the pixel `coord` of a checkerboard (blocks two pixels across, one down, each block's jitter pixel its
+ *  left one), a true mirror's, which reconstructs nothing. */
+const resolved = (coord: number[], moving: number[][]) =>
+  resolvedOver(coord, moving, {
+    surfaceTopAt: () => [0, 0, 1, 0],
+    lobeAlpha: () => 0,
+    reflectionBlock: () => [2, 1],
+    reflectionPickedPixel: (g: number[]) => [g[0]! * 2, g[1]!],
+    reflectionDone: () => false,
+  })
 
 test('a pixel that borrows a mover’s light from a neighbour’s ray is told its light is a mover’s, its hit its own block’s still one', () => {
   // Pixel (5, 3) borrows: its block's texel (2, 3), the one beside it (3, 3), above (2, 2) and below (2, 4), a quarter each.
@@ -121,4 +129,44 @@ test('a pixel that borrows a mover’s light from a neighbour’s ray is told it
   // The jitter pixel (4, 3) weighs its own texel alone: a neighbour's mover is none of its light.
   assert.equal(resolved([4, 3], [[3, 3]]).moves, false)
   assert.equal(resolved([4, 3], [[2, 3]]).moves, true)
+})
+
+/** What the resolve writes for the pixel (5, 5) of a lobe of roughness 0.3 traced a ray a pixel, its own ray's still: its reconstruction
+ *  reads two neighbours, (7, 5) and (5, 7), each weighing one on its lobe but where `weights` says otherwise. */
+const reconstructed = (moving: number[][], weights: Record<string, number> = {}) =>
+  resolvedOver([5, 5], moving, {
+    surfaceTopAt: () => [0, 0, 1, 0.3],
+    lobeAlpha: () => 0.09,
+    reflectionBlock: () => [1, 1],
+    reflectionPickedPixel: (g: number[]) => g,
+    reflectionDone: () => true,
+    reflectionView: {
+      spread: [4, 0, 0.5, 0],
+      reconstructionScale: 1,
+      viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+      taps: [2, 0, 0, 0],
+    },
+    reflectingPixelAt: () => ({ P: [0, 0, 0], V: [0, 0, 1], top: 0.3, topN: [0, 0, 1] }),
+    reflectionTopLobe: () => ({ lobe: [0, 0, 0, 0.09], across: 0.09 }),
+    reflectionFrameOf: () => ({ T: [1, 0, 0], B: [0, 1, 0] }),
+    resolveCentreWeight: () => 1,
+    reflectionReuseSeed: () => [0, 0],
+    reflectionReuseTap: (k: number) => (k === 0 ? [0.5, 0] : [0, 0.5]),
+    reflectionRayData: (g: number[]) => ({ Q: [g[0], g[1], 0], d: [0, 0, 1], pdf: 1 }),
+    reflectionReuseWeight: (...args: number[][]) => weights[`${args[5]![0]},${args[5]![1]}`] ?? 1,
+  })
+
+test('a rough pixel whose light a reconstruction’s neighbour lends from a mover is told its light is a mover’s; a neighbour that weighs nothing lends none', () => {
+  // Its own ray met the still surface; the neighbour (7, 5) met the mover 5 m on: a third of its light and its hit are the mover's.
+  assert.deepEqual(
+    [reconstructed([[7, 5]]).moves, reconstructed([[7, 5]]).hit],
+    [true, 5],
+    'a neighbour’s mover',
+  )
+  assert.equal(reconstructed([]).moves, false, 'no neighbour met a mover')
+  assert.equal(
+    reconstructed([[7, 5]], { '7,5': 0 }).moves,
+    false,
+    'the mover’s neighbour weighs nothing',
+  )
 })
