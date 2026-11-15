@@ -61,6 +61,24 @@ function sameKey(held: readonly unknown[], key: readonly unknown[]) {
   return true
 }
 
+/**
+ * A key a set is asked for, of `length` parts: its asker writes its ask into it in place at each ask, in the one order of the
+ * set's key, then compares it with the key of the set it holds (`heldFor`) and, where that set is not for it, hands it to the
+ * set's making, which keeps a copy as the key of the set it makes (`keyCopy`) — one list of the parts, where an ask compared
+ * them in one order and its making listed them again in a literal of its own. A module keeps one a kind of set, made by
+ * `frameRecord`; a part that names an object is let go once the ask is answered.
+ */
+export const askedKey = (length: number): unknown[] => Array.from({ length }, () => undefined)
+
+/** Whether `held` was made for the key `asked` (`askedKey`), part by part, compared in place. */
+export const heldFor = <T extends HeldSet>(
+  held: T | undefined,
+  asked: readonly unknown[],
+): held is T => held !== undefined && sameKey(held.key, asked)
+
+/** The key of the set made for `asked` (`askedKey`): a copy, the asked key being written again at the next ask. */
+export const keyCopy = (asked: readonly unknown[]): readonly unknown[] => asked.slice()
+
 /** What a set is asked for (`ensureSet`): the key it is made for, what the budget names where it refuses it, the label of its
  *  allocations, and whether a set held for another key holds what is asked all the same (`fits`). */
 interface SetAsk<Held> {

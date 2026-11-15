@@ -1,5 +1,6 @@
 import { noiseViewOn } from '../gpu/noise/blueNoiseTextures.ts'
-import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { startedComputeStages } from '../gpu/core/computeStages.ts'
 import { wordViews } from '../gpu/core/wordViews.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
@@ -168,17 +169,27 @@ export function armHairEnvironment(rt: WebgpuPagesRuntime, device: GPUDevice, vi
  *  holding none: the grid it held was given back. */
 export function environmentOf(view: HairViewGpu, device: GPUDevice, side: number) {
   const held = view.environment
-  return held && held.key[0] === side ? held : makeEnvironment(view, device, side)
+  const asked = ENVIRONMENT_KEY
+  asked[0] = side
+  return heldFor(held, asked) ? held : makeEnvironment(view, device, side, asked)
 }
+
+/** The key the environment grid is asked for: its side. */
+const ENVIRONMENT_KEY = frameRecord(askedKey(1))
 
 /** The grid `environmentOf` makes. A function of its own: the closures that make it read the arguments, which would put them in a
  *  context every call made, the call that finds its grid held too. */
-function makeEnvironment(view: HairViewGpu, device: GPUDevice, side: number) {
+function makeEnvironment(
+  view: HairViewGpu,
+  device: GPUDevice,
+  side: number,
+  asked: readonly unknown[],
+) {
   return (view.environment = ensureSet<ReturnType<typeof allocateEnvironment>, EnvironmentExtra>(
     view.environment,
     device,
     {
-      key: [side],
+      key: keyCopy(asked),
       what: 'the environment light of the hair strands',
       label: `${HAIR_STRANDS_PASS_PREFIX}environment`,
     },

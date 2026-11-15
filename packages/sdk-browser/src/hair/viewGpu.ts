@@ -1,6 +1,7 @@
 import { alignUp } from '../../../math/src/scalar/integers.ts'
 import { retire } from '../gpu/core/frameRetire.ts'
-import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { storageBufferCap } from '../session/memory/pools.ts'
 import { uniformBlock, type UniformBlock } from '../gpu/core/uniformBlock.ts'
@@ -442,18 +443,29 @@ export function allocateSamples(
   }
 }
 
+/** The key the strands' textures are asked for by `demand`, written in place: the width and the height the render targets were
+ *  made at, then whether they blend, are the device rasterizer's and map the coverage — the one order of their parts, which the
+ *  held textures are compared with (`heldFits`) and the textures made keep a copy of (`ensureTargets`). */
+function targetsKey(demand: HairImageDemand) {
+  const asked = TARGETS_KEY
+  asked[0] = demand.allocated[0]
+  asked[1] = demand.allocated[1]
+  asked[2] = demand.blendable
+  asked[3] = demand.hardware
+  asked[4] = demand.mapped
+  return asked
+}
+const TARGETS_KEY = frameRecord(askedKey(5))
+
 /** Whether the sets `state` holds hold what `demand` asks: the targets made for the size of the
- *  render targets, the samples and tiles for an image at least as large, the room at least as large. */
+ *  render targets, the samples and tiles for an image at least as large, the room at least as large.
+ *  The image's size read by index: a destructured pair walks an iterator, which each image made. */
 const heldFits = (state: HairViewGpu, demand: HairImageDemand, room: number) => {
   const { targets, buffers, nodes } = state
-  const [width, height] = demand.size
+  const width = demand.size[0],
+    height = demand.size[1]
   return (
-    !!targets &&
-    targets.key[0] === demand.allocated[0] &&
-    targets.key[1] === demand.allocated[1] &&
-    targets.key[2] === demand.blendable &&
-    targets.key[3] === demand.hardware &&
-    targets.key[4] === demand.mapped &&
+    heldFor(targets, targetsKey(demand)) &&
     !!buffers &&
     buffers.width >= width &&
     buffers.height >= height &&
@@ -494,17 +506,14 @@ export function ensureHairResources(
 }
 
 /** The textures of the strands for `demand`, kept or made. */
-function ensureTargets(
-  state: HairViewGpu,
-  device: GPUDevice,
-  { allocated, blendable, hardware, mapped }: HairImageDemand,
-) {
+function ensureTargets(state: HairViewGpu, device: GPUDevice, demand: HairImageDemand) {
+  const { allocated, blendable, hardware, mapped } = demand
   const { readback } = state
   const targets = ensureSet(
     state.targets,
     device,
     {
-      key: [allocated[0], allocated[1], blendable, hardware, mapped],
+      key: keyCopy(targetsKey(demand)),
       what: 'the textures of the hair strands',
       label: TARGETS_LABEL,
     },
