@@ -43,10 +43,14 @@ test('a maths-only bundle keeps baseline bytes and excludes platform modules', a
   // reason: its lazily initialized modules now call the 2D vector's and the modules it imports,
   // four empty initializers more, still none of their code. The browser's 3_207 since the turn of a
   // vector by a quaternion is a module of its own (`rotateVector.ts`) the quaternion module imports:
-  // one lazily initialized module more, its initializer empty, none of its code kept.
-  assert.equal(baseline.outputFiles[0].contents.length, 1_371)
-  assert.equal(proposed.outputFiles[0].contents.length, 1_362)
-  assert.equal(browserProposed.outputFiles[0].contents.length, 3_207)
+  // one lazily initialized module more, its initializer empty, none of its code kept. The core's
+  // 1_264, the package's 1_255 and the browser's 3_093 since the light record's list of fields (a
+  // call on a literal, which kept 2_433 bytes of the lights alive in the core's bundle), the
+  // transform reads' three scratch arrays and the node edits' journal are marked pure: none of the
+  // three modules is kept any more, the last two 107 bytes the earlier figures still held.
+  assert.equal(baseline.outputFiles[0].contents.length, 1_264)
+  assert.equal(proposed.outputFiles[0].contents.length, 1_255)
+  assert.equal(browserProposed.outputFiles[0].contents.length, 3_093)
   assert.ok(
     !Object.keys(browserProposed.metafile.inputs).some((path) => path.includes('/sdk-node/')),
   )
