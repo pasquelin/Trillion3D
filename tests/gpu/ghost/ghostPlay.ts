@@ -21,6 +21,7 @@ import {
 } from './ghostReading.ts'
 import { capture, drawFrame, openChart, settle, type Size } from './ghostWorld.ts'
 import type { PassForgets } from './ghostPasses.ts'
+import { playSheet, type Sheets } from './ghostSheet.ts'
 
 /** The most images a moved world is drawn after its stop for its view to hold: `held`'s bound. */
 const HOLD_WITHIN = 640
@@ -46,6 +47,8 @@ interface PlayAsk {
   references: ReadonlyMap<number, Uint8Array>
   forgets: PassForgets
   runtime: () => WebgpuPagesRuntime | undefined
+  /** The contact sheets the run asks (`sheetFiles.ts`); none: no image kept for one. */
+  sheets: Sheets | null
 }
 
 /** A reading's worst image, and its reference: what a failing proof writes. */
@@ -77,6 +80,12 @@ export async function play(ask: PlayAsk) {
     // The motion: image `j` at `j / cadence` seconds, the last the first at or past its end.
     const frames = Math.ceil(motion.seconds * cadence - 1e-6)
     const instants = new Map([...references.keys()].map((t) => [Math.round(t * cadence), t]))
+    // The contact sheet, where the run asks this case's (`ghostSheet.ts`); else none, nothing kept.
+    const sheetName = `${ask.name}-${ask.speed}-${cadence}`
+    const sheet = ask.sheets?.asks(sheetName)
+      ? playSheet(screen, motion, cadence, frames, forget, boxes)
+      : null
+    const rest = motion.at(motion.seconds)
     const recent: Uint8Array[] = []
     const sweep = new Uint8Array(screen.width * screen.height)
     const moving: Instant[] = []
@@ -91,6 +100,11 @@ export async function play(ask: PlayAsk) {
       recent.push(covered)
       if (recent.length > AGES + 1) recent.shift()
       const at = instants.get(j)
+      // The stop is drawn at the rest pose: the fresh world is its reference.
+      if (sheet?.wants(j - frames)) {
+        const truth = j === frames ? fresh : at === undefined ? null : references.get(at)!
+        sheet.keep(j - frames, pose, await capture(live), truth)
+      }
       if (at === undefined) continue
       const image = await capture(live)
       const reference = references.get(at)!
@@ -110,8 +124,11 @@ export async function play(ask: PlayAsk) {
     let holds = false
     while (!holds && trail.length < HOLD_WITHIN) {
       holds = !!(await drawFrame(live))?.frameHeld
-      trail.push(wakeOver(excess(await capture(live), fresh, signature), regions))
+      const after = await capture(live)
+      if (sheet?.wants(trail.length + 1)) sheet.keep(trail.length + 1, rest, after, fresh)
+      trail.push(wakeOver(excess(after, fresh, signature), regions))
     }
+    if (sheet) ask.sheets!.write(sheetName, sheet.sheet())
     await live.world.awaitPages()
     const image = await capture(live)
     const floors = floorsByRegion(fresh, again, regions)
