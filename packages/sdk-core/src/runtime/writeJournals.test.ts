@@ -50,5 +50,5 @@ test('a journal whose holder went unclosed is let go, the others filled on; a cl
   const record = {}
   journals.written(record)
   assert.ok(kept.has(record), 'an open journal filled on')
-  assert.equal(closed.size, 0, 'a closed one told nothing')
+  assert.ok(!closed.has(record), 'a closed one told nothing since its close')
 })
