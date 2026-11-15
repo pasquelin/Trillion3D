@@ -40,25 +40,14 @@ import assert from 'node:assert/strict'
 import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
 import { FILTERING_WEIGHT } from './rejectionShared.ts'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
-import { measureProgramOf } from './rejectionField.fixture.ts'
-import { type Column, columnOf, inLockstep, type Texel, TILE } from './rejectionNetwork.fixture.ts'
-
-type Measure = {
-  heldMeasured: (
-    input: Column,
-    history: Column,
-    cellError: number[],
-    relax: number[],
-    relaxing: boolean,
-  ) => { blend: number[] }
-}
+import { type HeldMeasure, measureProgramOf, NONE } from './rejectionField.fixture.ts'
+import { columnOf, inLockstep, type Texel, TILE } from './rejectionNetwork.fixture.ts'
 
 /** What the measure reads beyond the lane's: no flicker measure, no analysis view, no store error. */
 const SCOPE = {
   view: { params: [0, 0, 0, 0], quality: [0, 0, 0, 0] },
   guideError: (m: number[]) => m.map(() => 0),
 }
-const NONE = Array<number>(LANE_ROWS_GUARANTEED).fill(0)
 const BACKGROUND = 0.04,
   B = 0.6,
   Q = DISPLAY_STEP_ERROR,
@@ -80,7 +69,7 @@ function blendsOf(input: (x: number) => number, history: (x: number) => number) 
     })
   const inputs = tile(input),
     histories = tile(history)
-  const blends = inLockstep<Measure, number[]>(
+  const blends = inLockstep<HeldMeasure, number[]>(
     measureProgramOf('rgb10a2unorm'),
     ['heldMeasured'],
     SCOPE,
