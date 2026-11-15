@@ -40,7 +40,7 @@ module, `dist/trillion3d.module.js.modules.json` lists every file of `dist/` tha
 each with the modules that ask it; a file it does not list is one any world may ask. A host
 serving the engine leaves a file out when every module listed for it is off in EVERY world it
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
-with it. A module off by default (the sky, the stats, the physics) is off while no word — the
+with it. A module off by default (the sky, the stats, the physics, the path tracing) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
 terrain, the particles, the audio, the animation, the effects, the benchmark, the guides) is off
 only where a
@@ -55,7 +55,9 @@ whatever the module says, so a host keeps them. The effects' family is asked onl
 a page whose every world switches the effects off, or draws no pass, never asks it. The guides'
 families — the guide pass and its pick, the transform controls' body — are asked only by a world
 that holds a guide, or makes a control, while its guides module (and, for the controls, its part
-`transform`) runs: a page whose every world switches the guides off never asks them. A chunk two
+`transform`) runs: a page whose every world switches the guides off never asks them. The path
+tracer's family is asked only by a world whose path tracing module draws a view: a page whose worlds
+leave it off — every page that writes no `pathTracing` — never asks it. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -67,6 +69,7 @@ share alone lists both, and stays while either may run.
   "trillion3d-effectCode-X.js": ["effects"], "trillion3d-grassCode-X.js": ["terrain"],
   "trillion3d-guideCode-X.js": ["guides"], "trillion3d-hardwareBenchmark-X.js": ["benchmark"],
   "trillion3d-panel-X.js": ["stats"], "trillion3d-particleCode-X.js": ["particles"],
+  "trillion3d-pathTracingCode-X.js": ["pathTracing"],
   "trillion3d-session-X.js": ["physics"], "trillion3d-terrainCode-X.js": ["terrain"],
   "trillion3d-transformCode-X.js": ["guides"] }
 ```
@@ -101,3 +104,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `effects` | The passes of the world's effect chain, `world.effects`: the bloom, the depth of field, the motion blur and the outline, each kind a part ([Effect chain](canvas-camera-and-teardown/effect-chain-bloom-and-film-effects.md)). Off, or a part off, a pass of those kinds is a declaration: `effect.*`, `world.effects.add` and a pass's fields are taken and kept in the chain in their place, nothing is drawn, made or fetched, and what the GPU held of them is given back; back on, the chain draws as declared. Its code is fetched only when a pass can draw — its kind on, not idle, its quality not `off`. An editor that keeps its selection outline under a project's "off" writes `world.modules.editor.set('effects', { bloom: false, depthOfField: false, motionBlur: false })`. The post-process materials the chain holds are no part of it. The motion blur's, the depth of field's and the bloom's settings families are its own (`WORLD_SETTINGS_SCHEMA[name].module`). | `bloom`, `depthOfField`, `motionBlur`, `outline` | on |
 | `benchmark` | The engine's own measure of the machine — processor tests in a worker, graphics tests on the world's device —, whose result gives each quality group its level under the preset `'auto'` and is kept for the adapter in the page's storage ([Quality](lights/sky-module.md)). On, a world under `'auto'` with nothing kept runs it once, before its first image. Off, the machine is never measured: nothing is fetched, no worker starts, the device is given no work; `'auto'` reads the result kept for the adapter, else draws every group at `max`, and `world.quality.benchmark()` is refused (`MODULE_OFF`). Switched off, a run under way is refused at once and keeps nothing, its worker terminated unless another world of the page waits on the same measure; back on, nothing runs until a run is asked, which measures anew, or joins the measure another world of the page drawing on the same device still waits on. | none | on |
 | `guides` | What a host draws over a world's image to work on it: the lines, dots and helpers of `world.guides` ([Guides](canvas-camera-and-teardown/guides-lines-points-and-helpers-over-the-image.md)) and, a part of its own, the transform controls' handles (`controls.transform`, [Transform handles](canvas-camera-and-teardown/picking-moving-and-saving.md#transform-handles)). Off, every guide stays as the page made it and none is drawn — no pass, no target, no pipeline, no code fetched, no frame asked —, `world.raycast` meets none, and what the GPU held of them is given back; back on, they are drawn as they stand then. No call is refused: `world.guides.add`, `lines`, `points`, the handles' calls and `controls.transform` are synchronous declarations, taken as when it runs. The part `transform` off lets each control's body go — its handles off the image and the pointer, a drag under way ended with `dragEnd` — and fetches none, the control still made and set; back on, its handles are built again as the control stands. An editor keeps its viewport's guides with `world.modules.editor.set('guides', true)`. | `transform` | on |
+| `pathTracing` | The path tracer: a world's views drawn by tracing the scene's triangles bounce after bounce, the samples added while the view stands still, and its denoiser ([Path tracer](path-tracer-and-its-denoiser.md)). The `pathTracing` setting the page writes (`createWorld`'s `pathTracing`, `world.pathTracing`) is the page's word on it, as `world.modules.set('pathTracing', on)` is. Off, no view is traced and nothing is fetched or made; the other `pathTracing…` settings stay as written. Switched off, every view lets go of its accumulation, targets and tables; back on, it traces from nothing. `world.pathTracing.pathTracing` reads the setting as written, `world.modules.state('pathTracing').enabled` whether the views are traced. Its settings family is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | off |
