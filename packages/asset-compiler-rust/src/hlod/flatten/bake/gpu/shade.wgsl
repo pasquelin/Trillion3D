@@ -130,9 +130,10 @@ fn drawn(t: u32, at: vec2f, ray: vec3f) -> bool {
 
 // What a surface shows at a point: its linear base colour, shading normal, roughness and metallic,
 // the share of what lies behind it its own layer covers (`covers`) and the share its specular lobe
-// covers (`lobe`, `opacity`), its linear emission, its specular, its base colour's alpha (factor, texture and vertex colour), drawn by a graph, its
-// occlusion (one for any other surface, whose occlusion map a tile reads apart, `occlusion_of`),
-// and the tint it lays on the light it lets through (`passes`).
+// covers (`lobe`, `opacity`), its linear emission, its specular, its base colour's alpha (factor,
+// texture and vertex colour) and, drawn by a graph, its occlusion (one for any other surface, whose
+// occlusion map a tile reads apart, `occlusion_of`), and the tint it lays on the light it lets
+// through (`passes`).
 struct Shade {
     colour: vec3f,
     normal: vec3f,

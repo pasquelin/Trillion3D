@@ -19,12 +19,12 @@
 //! roughness weighed by that reflectance —, front to back, until an opaque surface, which takes all
 //! that is let through, or `LAYERS` layers (`Layers`); where nothing opaque lies behind, the last
 //! layer met stands for the shares of the pixel no layer and no lobe covered: a pane against the
-//! sky keeps its own colour. Then it solves for the
-//! one base colour and metallic that send back as much: the diffuse albedo per channel, the
-//! reflectance at its luminance (`resolved`), at the specular of the outermost surface, which the
-//! texel keeps; its emission is what each layer emits where its layer covers, through the layers
-//! before it, as the engine adds it (`thinAdd`: `(diffuse + emissive)·top`). The normal is the
-//! outermost surface's: the shape the eye meets first. An opaque surface is baked as it is.
+//! sky keeps its own colour. Then it solves for the one base colour and metallic that send back as
+//! much: the diffuse albedo per channel, the reflectance at its luminance (`resolved`), at the
+//! specular of the outermost surface, which the texel keeps; its emission is what each layer emits
+//! where its layer covers, through the layers before it, as the engine adds it (`thinAdd`:
+//! `(diffuse + emissive)·top`). The normal is the outermost surface's: the shape the eye meets
+//! first. An opaque surface is baked as it is.
 //!
 //! Why this rule: from far, the eye sees the reflection of the outermost glossy layer and, through
 //! it, what lies behind as the glass darkens it. Mixing each channel at the layers' shares — as the
@@ -34,9 +34,10 @@
 //! transmission 0.4 half a metre before a core of (0.08, 0.09, 0.10), roughness 0.6, bakes to
 //! (0.268, 0.345, 0.423), metallic 0.420, roughness 0.076, where it baked to (0.244, 0.307,
 //! 0.374), 0.18 and 0.27 — and, its reflection counted at the pane's cover alone, to (0.212, 0.274,
-//! 0.335), metallic 0.268: the glass's mirror cut by its transmission. The capture and the merge bake by this one rule, so no level differs
-//! from the next. What the engine lays on the light passing through beyond the tint — the
-//! absorption of a volume, the path a grazing look lengthens — no material channel holds.
+//! 0.335), metallic 0.268: the glass's mirror cut by its transmission. The capture and the merge
+//! bake by this one rule, so no level differs from the next. What the engine lays on the light
+//! passing through beyond the tint — the absorption of a volume, the path a grazing look lengthens
+//! — no material channel holds.
 use crate::trace::surface::material::Surface;
 
 /// The most layers a texel composes, front to back: past them, the last stands for what lies
