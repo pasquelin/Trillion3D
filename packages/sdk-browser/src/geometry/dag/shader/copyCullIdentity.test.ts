@@ -1,67 +1,77 @@
-// A session that draws no copy of a model's instances that fades culls by the draw distances with
-// the texts and layouts these digests pin, each printed by a run of the same calls: the camera's
-// cut (with and without the clip plane) and the sun's casters' candidates read a cluster's
-// residency at its share's cluster record (`recordWgsl.ts`); the scene trace's culling and the
-// placement tree's leaves are develop's texts. The copies' variants, which cull a copy at its whole
-// copy's centre, are other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`). The cut's text is
-// pinned without the bench's cut lines (`selectionCuts.test.ts`), comments the program does not read:
-// the rest of it is develop's, byte for byte.
+// A session that draws no copy of a model's instances that fades pays nothing for them: the
+// programs that cull by the draw distances — the camera's cut (with and without the clip plane),
+// the sun's casters' candidates, the scene trace's culling and the placement tree's leaves — name
+// no word of a copy, and their layouts bind no copies' records. The words are the copies' own,
+// each proven named by a copies' variant, so the proof follows the feature and no edit of the rest
+// of a program moves it. The copies' variants, which cull a copy at its whole copy's centre, are
+// other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { textsDigest } from '../../../gpu/core/textsDigest.fixture.ts'
-import { withoutCutLines } from '../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
 import { dagSelectionShader } from './shader.ts'
-import { dagBindEntries } from './bindings.ts'
-import { vsmRenderCandidatesWgsl } from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
+import { DAG_COPIES_BINDING, dagBindEntries } from './bindings.ts'
+import {
+  VSM_RENDER_COPIES_BINDING,
+  vsmRenderCandidatesWgsl,
+} from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
 import { vsmCandidatesEntries } from '../../../lighting/shadows/vsm/render/renderParams.ts'
-import { SCENE_CULL_WGSL } from '../../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
+import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLeavesWgsl.ts'
 
-test('a session that draws no copy runs its cut’s and its casters’ texts, and develop’s for the rays and the leaves', () => {
-  // The plain cut holds the asked rows' and the floor's code (`askingWgsl.ts`, `floorWgsl.ts`), its
-  // counters from a base aligned for a binding's offset (`counterBase`), a level's thread reading
-  // its held words once (`DAG_HELD_WORDS_WGSL`) and four lanes an entry (`LEVEL_LANES`).
-  assert.equal(
-    textsDigest([dagSelectionShader(false), dagSelectionShader(true)].map(withoutCutLines)),
-    '6a8b0f318a0a91e68568c594c4f445c10a5a173081dae69681e722ffa06a8dbb',
-    'the camera’s cut',
-  )
-  // The candidates draw a skin's cluster in a sun's map at the pages its posed box reaches, which it
-  // weighs only while it deforms (`VSM_RENDER_CAND_TIGHT`, `VSM_RENDER_CAND_DEFORMING`), the box read
-  // in the placements' words (`ROOT_SECTION.posedLoX`…); develop's side left this text as it was.
-  assert.equal(
-    textsDigest([vsmRenderCandidatesWgsl()]),
-    '4090a0eb7fa9501d71c3bca10ba2fca63cbdda985fed8d579ee29871648e945a',
-    'the casters’ candidates',
-  )
-  assert.equal(
-    textsDigest([SCENE_CULL_WGSL]),
-    '5be13d7fec9e1d15474980dc605491aee023dda7756c20ddf80987e243bb871b',
-    'the scene trace’s culling',
-  )
-  assert.equal(
-    textsDigest([TREE_LEAVES_WGSL]),
-    '40ff6bdc881821ccd1850d1ae6183c5c10ee446590decd362bf051830699ecf5',
-    'the placement tree’s leaves',
-  )
+/** What the copies' variants declare and call: the placements' records and a copy's cull point
+ *  (`copyCullWgsl.ts`), the leaves' box grown to it (`treeLeavesWgsl.ts`), the scene trace's copy
+ *  words (`sceneCullWgsl.ts`, `sceneCopyWgsl.ts`). */
+const COPY_WORDS = [
+  'copyRecords',
+  'copyCullPoint',
+  'copyCullCentre',
+  'leafWithCullPoint',
+  'stCopyCullDistance',
+  'stCopyAt',
+]
+
+const names = (text: string, word: string) => new RegExp(`\\b${word}\\b`).test(text)
+
+test('a session that draws no copy runs programs that name no word of a copy', () => {
+  const plain = {
+    cut: dagSelectionShader(false),
+    clippedCut: dagSelectionShader(true),
+    candidates: vsmRenderCandidatesWgsl(),
+    sceneCull: SCENE_CULL_WGSL,
+    leaves: TREE_LEAVES_WGSL,
+  }
+  const copies = [
+    dagSelectionShader(false, true),
+    dagSelectionShader(true, true),
+    vsmRenderCandidatesWgsl(true),
+    sceneCullWgsl(true),
+    treeLeavesWgsl(true),
+  ]
+  for (const word of COPY_WORDS) {
+    assert.ok(copies.some((text) => names(text, word)), `${word}, named by a copies’ variant`)
+    for (const [program, text] of Object.entries(plain))
+      assert.ok(!names(text, word), `${word} in the ${program} of a session that draws no copy`)
+  }
 })
 
-test('their layouts are develop’s: the cut’s fourteen bindings, the candidates’ eight', () => {
+test('their layouts bind what the copies’ variants bind but the copies’ records', () => {
   const at = (entries: GPUBindGroupLayoutEntry[]) => entries.map(({ binding }) => binding)
-  assert.deepEqual(at(dagBindEntries()), [...Array(14).keys()])
-  assert.deepEqual(at(vsmCandidatesEntries()), [...Array(8).keys()])
+  const layouts = [
+    [dagBindEntries, DAG_COPIES_BINDING],
+    [vsmCandidatesEntries, VSM_RENDER_COPIES_BINDING],
+  ] as const
+  for (const [entries, records] of layouts) {
+    assert.ok(!at(entries()).includes(records), `binding ${records}, the copies’ records`)
+    assert.deepEqual(at(entries(true)), [...at(entries()), records])
+  }
 })
 
 test('the copies’ variants are other texts, which name the copies’ cull point', () => {
   for (const clip of [false, true]) {
     assert.notEqual(dagSelectionShader(clip, true), dagSelectionShader(clip))
     assert.match(dagSelectionShader(clip, true), /copyCullPoint\(w\)/)
-    assert.doesNotMatch(dagSelectionShader(clip), /copyCullPoint|copyRecords/)
   }
   assert.match(vsmRenderCandidatesWgsl(true), /copyCullCentre\(w,pose,object\.xyz\)/)
-  assert.doesNotMatch(vsmRenderCandidatesWgsl(), /copyCullPoint|copyRecords/)
   assert.match(treeLeavesWgsl(true), /leafWithCullPoint\(w,world,carriedBox\(world,lo,hi\)\)/)
-  assert.doesNotMatch(TREE_LEAVES_WGSL, /copyCullPoint|copyRecords/)
   // The groups' test by their farthest distance is the same text in both: the leaves hold the
   // copies' cull points.
   const groupTest = (text: string) => /fn outsideGroupDrawDistance[\s\S]*?\n}/.exec(text)?.[0]
