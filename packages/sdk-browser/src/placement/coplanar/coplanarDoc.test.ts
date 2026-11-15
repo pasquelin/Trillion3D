@@ -6,7 +6,9 @@ import { readFile } from 'node:fs/promises'
 import { DEEPEST_PLACED_LAYER } from './coplanarLayers.ts'
 
 const WORDS =
-  'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'.split(' ')
+  'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'.split(
+    ' ',
+  )
 
 test('the page says as many steps as a placed stack takes, under the name of its bound', async () => {
   const page = await readFile(

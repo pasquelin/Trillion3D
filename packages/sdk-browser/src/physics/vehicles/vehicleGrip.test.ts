@@ -93,5 +93,8 @@ test('a tracked vehicle’s wheels tell their ground and their spin, and no slip
     assert.ok(wheel.onGround && wheel.compression > 0, `on its ground: ${wheel.compression}`)
     assert.deepEqual([wheel.longitudinalSlip, wheel.lateralSlip], [0, 0])
   }
-  assert.ok(wheels.every((wheel) => wheel.angularVelocity > 1), 'every wheel rolls on')
+  assert.ok(
+    wheels.every((wheel) => wheel.angularVelocity > 1),
+    'every wheel rolls on',
+  )
 })
