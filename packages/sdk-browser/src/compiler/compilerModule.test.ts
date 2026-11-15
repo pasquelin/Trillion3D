@@ -12,8 +12,8 @@ import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { ragdoll } from '../api/ragdollFamily.ts'
 import { families } from '../session/host/families.ts'
 import { listNodesInBrowser, prepareInBrowser } from './browserCompile.ts'
-import { compilerWorld } from './compilerWorld.fixture.ts'
 import { compilerForFit } from './fitGate.ts'
+import { compilerWorld } from './kit.fixture.ts'
 
 /** A model's sources a fit or a compilation is handed: never read, the compiler stood in for. */
 const source = { files: new Map([['body.gltf', new Uint8Array(1)]]), main: 'body.gltf' }
