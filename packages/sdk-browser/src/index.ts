@@ -281,13 +281,13 @@ export {
   BROWSER_RAM_BUDGET_MB,
   listNodesInBrowser,
   prepareInBrowser,
-} from './compiler/browserCompile.ts'
+} from './compiler/index.ts'
 export type {
   BrowserCompilation,
   BrowserListOptions,
   BrowserPrepareOptions,
   BrowserSource,
-} from './compiler/browserCompile.ts'
+} from './compiler/index.ts'
 export type {
   CompiledNode,
   CompiledNodeList,

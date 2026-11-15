@@ -138,6 +138,15 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The browser compiler, its folder named in place: the native build writes its WebAssembly there
+  // (`build-compiler-wasm.ts`) and other repositories' scripts read it there. Its code is the
+  // `browserCompiler` family and its two workers' entries; its doors hold the page's names, the
+  // gate of a ragdoll's fit and a world of its own modules for tests.
+  {
+    name: 'compiler',
+    folders: ['packages/sdk-browser/src/compiler/', 'packages/sdk-core/src/modules/compiler/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's
