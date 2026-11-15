@@ -37,7 +37,7 @@ interface MatWalk {
  *  the pillar, which a chart keeps from what it names. */
 export function matChart(
   world: ChartWorld,
-  { geometry, material, object }: ChartEngine,
+  { geometry, material, object, capture }: ChartEngine,
   { rest, from, half, marks }: MatWalk,
 ): { dressed: GhostDressed; block: ChartNode; pillar: ChartNode } {
   const mat = object.mesh(
@@ -68,6 +68,7 @@ export function matChart(
       ...marks(mover),
       { centre: PILLAR_AT, half: PILLAR },
     ],
+    capture,
   })
   return { dressed, block, pillar }
 }

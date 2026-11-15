@@ -125,6 +125,7 @@ export const cadence: Chart<GhostDressed> = {
       // Crossing after crossing, no stop held: a still view is held by the engine, and a held
       // image is no beat.
       hold: 0,
+      capture: engine.capture,
     })
     return {
       ...crossing,
