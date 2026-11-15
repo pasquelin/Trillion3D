@@ -99,16 +99,13 @@ test('the noise of a ray is drawn at its texel of the traces’ atlas, and the l
   assert.match(trace, /packLight\(ditherLight\(seen\.radiance,noise\)\)/)
 })
 
-test('the composite writes the dithered light, the code of the nearest hit — negative where a ray of the texel met what moves —, and each texel’s moving weight as a byte, a probe’s the mean of its bytes', () => {
+test('the composite writes the dithered light, the code of the nearest hit, and each texel’s moving weight as a byte, a probe’s the mean of its bytes', () => {
   const composite = code('composite')
   assert.match(
     composite,
     /atomicAdd\(&accumulated\[base\+5u\],select\(0u,u32\(weight\*share\),spHitMoves\(hitWord\)\)\);/,
   )
-  assert.match(
-    composite,
-    /out=vec4f\(spQuantize\(light,e\),select\(1\.0,-1\.0,moving>0\.0\)\*spHitCode\(nearest\)\);/,
-  )
+  assert.match(composite, /out=vec4f\(spQuantize\(light,e\),spHitCode\(nearest\)\);/)
   assert.match(
     composite,
     /var out=vec4f\(0\.0,0\.0,0\.0,255\.0\);/,
@@ -116,7 +113,7 @@ test('the composite writes the dithered light, the code of the nearest hit — n
   )
   assert.match(
     composite,
-    /probeMoving\[index\]=select\(0\.0,select\(round\(f32\(atomicLoad\(&movingBytes\)\)\/f32\(SP_TEXELS\)\)\/255\.0,1\.0,spFlag\(SP_FLAG_FORCE_MOVING\)\),valid&&!spLevelHeld\(probe\)\);/,
+    /probeMoving\[index\]=select\(0\.0,select\(round\(f32\(atomicLoad\(&movingBytes\)\)\/f32\(SP_TEXELS\)\)\/255\.0,1\.0,spFlag\(SP_FLAG_FORCE_MOVING\)\),valid\);/,
   )
 })
 

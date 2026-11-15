@@ -8,7 +8,6 @@ import type { CastKernels, ScreenProbeKernels } from './kernels.ts'
 import type { ScreenProbeResources } from './resources.ts'
 import type { ScreenProbeGeometry } from './screenProbeLayout.ts'
 import { CLASSIFIED_POINTS } from './integratePassWgsl.ts'
-import { SPREAD_LEVEL } from './probeFilterWgsl.ts'
 import {
   INTEGRATE_TILE_SIDE,
   PIXEL_TILE_SIDE,
@@ -57,8 +56,6 @@ export interface ScreenProbeRun {
   meshes?: MeshStageRun
   /** A stage a pass of the frame adds once the rays are traced and filtered (`ScreenProbeStage`), where its kernel is compiled: dispatched over the scene stage's group 0. */
   stage?: { pipeline: GPUComputePipeline; encode(pass: GPUComputePassEncoder): void }
-  /** A pose moved since the last drawn frame (`GpuSelection.posesMoving`): the probes measure the mover's level, which is spread (`spreadLevel`). */
-  moving: boolean
 }
 
 /** What the passes over the probes are made of: the run, its kernels and groups over the probes. */
@@ -203,8 +200,8 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
 }
 
 /** The trace of the rays — the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the radiance
- *  cache for the share of a ray it leaves —, then the filter: the composite into the octahedron, the temporal filter of the probes, at an image where a
- *  pose moved the spread of the mover's level over the probes, the spatial passes, the conversion to what the pixels read and the levels of the filtered radiance. */
+ *  cache for the share of a ray it leaves —, then the filter: the composite into the octahedron, the temporal filter of the probes, the spatial passes, the
+ *  conversion to what the pixels read and the levels of the filtered radiance. */
 function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, settings, resources } = run
   const { args } = resources
@@ -212,10 +209,6 @@ function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   traceScene(pass, run)
   dispatchOver(pass, kernels.composite.pipelines.composite, groups.composite, args, PROBES_AT)
   dispatchOver(pass, kernels.probeFilter.pipelines.probeFilter, groups.probeFilter, args, TEXELS_AT)
-  // Each uniform probe's level spread over the probes round it, once every texel added its own (`spLevelSpread`): none where no pose moved.
-  const { tilesX, tilesY } = resources.geometry
-  const spread = kernels.probeFilter.pipelines[SPREAD_LEVEL]
-  if (run.moving) dispatch(pass, spread, groups.probeFilter, ceilDiv(tilesX, 8), ceilDiv(tilesY, 8))
   for (let k = 0; k < settings.spatialFilterPasses; k++)
     dispatchOver(pass, kernels.spatial.pipelines.spatialFilter, groups.spatial[k], args, TEXELS_AT)
   dispatchOver(pass, kernels.convert.pipelines.convert, groups.convert, args, PROBES_AT)
