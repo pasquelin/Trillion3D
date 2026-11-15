@@ -37,8 +37,13 @@ pass slots ([The frame, in order](the-frame-in-order.md)): the renderer reads it
 which the surface cache's lighting keeps the scene trace). The row wants an image (`wanted.ts`) where the
 contract's lighting draws light and the mode the settings and the bounce give is not `none` — read
 with the ray-traced method drawn and not, as its code draws it only where the scene trace is there —:
-a superset of what the code draws or writes. A page whose images want none fetches none of it; the
-first that wants it is held until it arrived. The view's state is kept under its key (`occlusions`),
-released with the view and counted in its bytes; while the code is absent the lighting binds the
-stand-in and the metric `ambientOcclusion` reads as the code's for a view that draws none — nothing
-drawn, no byte, no reason, the method the settings name (`occlusionIdleMetric`, `wanted.ts`).
+a superset of what the code draws or writes. A page whose images want none fetches none of it. One
+whose options want it at its opening waits for it before its first image; one that comes to want it
+later — a raw view left for the lit one, the switch turned on — draws on without it and takes it the
+frame after it arrived; a code refused (a file the host left out, a network down) is told once and
+the view draws on without it. A capture waits for it before its first image. The view's state is
+kept under its key (`occlusions`), released with the view and counted in its bytes; while the code
+is absent the lighting binds the stand-in and the metric `ambientOcclusion` is `null` until an image
+of the view passed the occlusion's point, then reads as the code's for a view that draws none —
+nothing drawn, no byte, no reason, the method the settings name (`occlusionIdleMetric`,
+`wanted.ts`).
