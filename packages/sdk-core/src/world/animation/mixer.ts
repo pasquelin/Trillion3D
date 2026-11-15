@@ -91,19 +91,23 @@ export type RichWrite = (
 /** That update and its arrival: `write`, installed by its module (`mixerRich.ts`), `null` until
  *  then; `fetch`, what fetches that module — the page's family loader (`animationFamily.ts`);
  *  `asked`, whether a call or an update will need it: the world's next frame waits for its
- *  family (`frameFamilies.ts`), whose module installs it; `leave`, its close of the windows an
- *  action holds open (`actionEvents.ts`'s `leaveWindows`), which it alone opens. */
+ *  family (`frameFamilies.ts`), whose module installs it; `held`, whether the ask of a mixer is
+ *  held by the world whose scene holds it, its animation off, which asks it again at its start
+ *  (`modules/animation/worldAnimation.ts`) — none held without; `leave`, its close of the windows
+ *  an action holds open (`actionEvents.ts`'s `leaveWindows`), which it alone opens. */
 export const richUpdate: {
   write: RichWrite | null
   fetch: (() => void) | null
   asked: boolean
+  held: ((mixer: Mixer) => boolean) | null
   leave: ((action: Action, back: boolean) => void) | null
-} = { write: null, fetch: null, asked: false, leave: null }
+} = { write: null, fetch: null, asked: false, held: null, leave: null }
 
-/** A call or an update will need that update: its module is fetched now, the next frame waits
- *  for it. */
-function askRich() {
-  if (richUpdate.write || richUpdate.asked) return
+/** A call or an update of `mixer` will need that update: its module is fetched now, the next frame
+ *  waits for it — unless the world whose scene holds `mixer` holds the ask (`richUpdate.held`):
+ *  nothing is asked then, and the next call, update or that world's start asks again. */
+export function askRich(mixer: Mixer) {
+  if (richUpdate.write || richUpdate.asked || richUpdate.held?.(mixer)) return
   richUpdate.asked = true
   richUpdate.fetch?.()
 }
@@ -238,7 +242,7 @@ export class Action {
     if (!(layer >= 0)) throw new RangeError(`A layer is a number from 0 up: ${layer}.`)
     if (layer === this._layer) return
     this._layer = layer
-    if (layer) askRich()
+    if (layer) askRich(this.mixer)
     this.mixer._wake()
   }
   /** `'additive'` adds the clip's motion from its first key on top of what the other actions
@@ -260,7 +264,7 @@ export class Action {
   set bones(bones: readonly string[] | null) {
     if (bones === this.#bones) return
     this.#bones = bones
-    if (bones) askRich()
+    if (bones) askRich(this.mixer)
     this.mixer._wake()
   }
   /** A weight per track of its clip, in the clip's order, taking its weight on that track — a
@@ -271,7 +275,7 @@ export class Action {
   set trackWeights(weights: ArrayLike<number> | null) {
     if (weights === this.#trackWeights) return
     this.#trackWeights = weights
-    if (weights) askRich()
+    if (weights) askRich(this.mixer)
     this.mixer._wake()
   }
   /** Whether the motion of its mixer's root bone (`Mixer.rootBone`) is taken out of its pose —
@@ -283,7 +287,7 @@ export class Action {
   set rootMotion(taken: boolean) {
     if (taken === this.#rootMotion) return
     this.#rootMotion = taken
-    if (taken) askRich()
+    if (taken) askRich(this.mixer)
     this.mixer._wake()
   }
   /** How much this action counts, 0 to 1. A write that changes it asks its mixer a frame. */
@@ -365,7 +369,7 @@ export class Action {
     const seconds = handed[FADE]
     this._fadeRate = (to - this._fade) / (seconds > 0 ? seconds : 0)
     this.mixer._wake()
-    askRich()
+    askRich(this.mixer)
     this.mixer._pending = true
     return this
   }
@@ -422,7 +426,7 @@ export class Action {
     this.playingNow = true
     addPlaying(this.mixer)
     this.mixer.root._link?.pose(this.mixer.root)
-    if (asksRich(this)) askRich()
+    if (asksRich(this)) askRich(this.mixer)
     return this
   }
   /** Stops, and goes back to the start; a fade, a montage's blend out and the windows of its clip
@@ -764,7 +768,7 @@ export class Mixer {
   #stepRich(seconds: number, seeking: boolean) {
     const write = richUpdate.write
     if (write) return write(this, this.#actions, this.#blends, seconds, seeking)
-    askRich()
+    askRich(this)
     // A frame asked, and the mixer walked by it: a seek of an idle world is posed once it arrived.
     addPlaying(this)
     this.root._link?.pose(this.root)
