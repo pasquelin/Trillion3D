@@ -1,11 +1,31 @@
 // The one lifecycle of a worker that may fail (`workerLatch.ts`): served once its probe says yes,
 // latched broken when it dies, made again after a release — and a probe that answers after its
 // worker was released judges nothing. Nothing keeps a worker no task asks: a task a release
-// overtook makes none, and one idle for its hold retires — its tasks stamping their use, the one
-// wait of its hold armed again for the time left when it runs out.
-import test from 'node:test'
+// overtook makes none, and one idle for its hold retires — its tasks stamping their use on the
+// engine's CPU clock, which a wall clock set back does not move, the one wait of its hold armed
+// again for the time left when it runs out.
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createWorkerLatch } from './workerLatch.ts'
+
+/** The timers and the engine's CPU clock (`cpuNow`) mocked, `tick` moving both and the wall clock
+ *  (`Date.now`) alike — a wait that runs out reads the tick's end, as the mocked timers' own clock
+ *  does —; `setBack` sets the wall clock back alone. */
+function clocked(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let now = 0,
+    wall = 1_700_000_000_000
+  t.mock.method(performance, 'now', () => now)
+  t.mock.method(Date, 'now', () => wall)
+  return {
+    tick(ms: number) {
+      now += ms
+      wall += ms
+      t.mock.timers.tick(ms)
+    },
+    setBack: (ms: number) => void (wall -= ms),
+  }
+}
 
 const worker = () => ({ alive: true, owed: 0, retired: false, retire() {} })
 
@@ -77,15 +97,15 @@ test('a task a release overtook makes no worker; a task asked after it makes one
 })
 
 test('a worker no task asked for its hold retires, and the next task makes it again', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const clock = clocked(t)
   const { made, make, alive } = counted()
   const latch = createWorkerLatch(make, undefined, 1000)
   latch.open()
-  t.mock.timers.tick(600)
+  clock.tick(600)
   latch.open()
-  t.mock.timers.tick(600)
+  clock.tick(600)
   assert.equal(alive(), 1, 'a task within the hold keeps it')
-  t.mock.timers.tick(400)
+  clock.tick(400)
   assert.equal(alive(), 0, 'retired once idle for the hold')
   assert.equal(latch.held, undefined)
   assert.ok(latch.open(latch.epoch), 'no release: a task asked before still serves')
@@ -93,24 +113,37 @@ test('a worker no task asked for its hold retires, and the next task makes it ag
   latch.release()
 })
 
+test('a wall clock set back holds an idle worker no longer than its hold', (t) => {
+  const clock = clocked(t)
+  const { make, alive } = counted()
+  const latch = createWorkerLatch(make, undefined, 1000)
+  latch.open()
+  clock.tick(600)
+  // A resume from sleep, or a correction of the time: an hour back.
+  clock.setBack(3_600_000)
+  clock.tick(400)
+  assert.equal(alive(), 0, 'retired once idle for the hold')
+  assert.equal(latch.held, undefined)
+})
+
 test('a worker still answering past its hold is kept until it owes nothing', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const clock = clocked(t)
   const { make, alive } = counted()
   const latch = createWorkerLatch(make, undefined, 1000)
   const busy = latch.open()!
   busy.owed = 1
-  t.mock.timers.tick(1000)
+  clock.tick(1000)
   assert.equal(alive(), 1, 'its task in flight keeps it')
   busy.owed = 0
-  t.mock.timers.tick(1000)
+  clock.tick(1000)
   assert.equal(alive(), 0, 'retired a hold after')
 })
 
 test('a broken latch stays broken past its idle hold', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const clock = clocked(t)
   const latch = createWorkerLatch(worker, undefined, 1000)
   latch.open()!.alive = false
-  t.mock.timers.tick(1000)
+  clock.tick(1000)
   assert.ok(latch.broken, 'a worker dead since its last task is no idle one')
   assert.equal(latch.open(), undefined, 'none made again')
 })
