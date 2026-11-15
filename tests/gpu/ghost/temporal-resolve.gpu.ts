@@ -9,6 +9,9 @@
 // `post/taa/resolveWgsl.ts`); from the history's forgetting images on (`taaForgettingImages`), the
 // image is the twin's, every channel, to the two histories' residue (`ghostPasses.ts`).
 //
+// At each preset, the smoothing's row its own (`QUALITY_LEVELS.edgeSmoothing`: low, medium, high,
+// max, and max with the history in half floats): smooth, balanced, fine, max, cinematic.
+//
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/temporal-resolve.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/temporal-resolve.gpu.ts
 //
@@ -17,7 +20,7 @@
 //   sed -i '' -e 's/let restarts=offScreen||(disoccluded&&!resurrected);/let restarts=offScreen;/' -e 's/let clamped=clamp(past.color,lo,hi);/let clamped=past.color;/' packages/sdk-browser/src/post/taa/resolveWgsl.ts
 import { proveChart } from './ghostProof.ts'
 
-proveChart(
+await proveChart(
   'temporal-resolve',
   'a bar that moved and stopped, under a still or a strafing camera, leaves no trail in the temporal history',
 )

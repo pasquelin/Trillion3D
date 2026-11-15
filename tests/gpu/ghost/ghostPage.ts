@@ -1,6 +1,8 @@
 // The page of the ghost proofs (#1598): one chart (`bench/kit/charts/`), each of its motions at
 // each cadence and speed of its regime's plan, in fresh worlds on Dawn (`ghostWorld.ts`) on the
-// regime's canvas, their temporal sequences running as a page's run them. A moved world is read by
+// regime's canvas, at the run's quality preset (`Opening.preset`) — never `'auto'` —, their temporal
+// sequences running as a page's run them; a chart of situations in the one the run names
+// (`situated`). A moved world is read by
 // the law of what its chart's pass spreads (`PassLaw.spreads`, `ghostPasses.ts`), whatever carries
 // its mark: against its twin, the same chart walking the same motion on the same sequences with its
 // mover's mark hidden till the stop, for a pass that keeps the mover within its boxes
@@ -14,7 +16,13 @@
 // (`mirrorBlack.ts`).
 import { CHARTS } from '../../../bench/kit/charts/index.ts'
 import { atSpeed, MOTIONS } from '../../../bench/kit/charts/ghost.ts'
-import type { Chart, ChartMotion, ChartPose } from '../../../bench/kit/charts/chart.ts'
+import {
+  situated,
+  type Chart,
+  type ChartMotion,
+  type ChartPose,
+} from '../../../bench/kit/charts/chart.ts'
+import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { coverOf } from './wake.ts'
@@ -71,21 +79,23 @@ const casesOf = (plan: Plan, { motions }: Dressed) =>
   )
 type Case = ReturnType<typeof casesOf>[number]
 
-/** Where every motion of a run stops: the canvas, the pose, the step the soundness pair lives. */
-type Rest = { size: Size; final: ChartPose; step: number }
+/** Where every motion of a run stops: the canvas, the pose, the step the soundness pair lives, the
+ *  preset every world of the run opens at. */
+type Rest = { size: Size; final: ChartPose; step: number; preset: QualityPreset }
 
 /** The chart's soundness at `final`, its errors told `errors`: two fresh worlds at rest on one
  *  sequence living `step`, the mark shown and hidden (`freshPair`), over what its boxes cover there;
  *  a mirror's black at rest (`mirrorBlack.ts`), the live image against the reference of the rest.
- *  The image of the world whose mark shows, whether it held, and the scale the engine drew it at. */
+ *  The image of the world whose mark shows, whether it held, the scale the engine drew it at, and
+ *  what it drew at (`qualityOf`). */
 async function soundness(
   chart: Chart,
   dressed: Dressed,
-  { size, final, step }: Rest,
+  { size, final, step, preset }: Rest,
   errors: string[],
 ) {
   const screen = { ...size, fov: dressed.fov }
-  const fresh = await freshPair(chart, step, final, size)
+  const fresh = await freshPair(chart, step, final, size, preset)
   if (!fresh.holds) errors.push('a fresh world at rest never held')
   if (fresh.apart)
     errors.push(`the fresh worlds, the mark shown and hidden, parted: ${fresh.apart}`)
@@ -93,12 +103,12 @@ async function soundness(
   const signature = signatureShown(fresh.shown, fresh.hidden, dressed.signature, carrier)
   const places = dressed.mirrorPlaces
   const truth =
-    places && (await freshImage(chart, REFERENCE_STEP_MS, final, size, { reference: true }))
+    places && (await freshImage(chart, REFERENCE_STEP_MS, final, size, { preset, reference: true }))
   if (truth && !truth.holds) errors.push('the reference at rest never held')
   const black =
     places && truth ? blackByPlace(fresh.shown, truth.image, screen, final, places) : null
-  const { holds, shown: image, scale } = fresh
-  return { signature, black, shown: { holds, image, scale } }
+  const { holds, shown: image, scale, quality } = fresh
+  return { signature, black, quality, shown: { holds, image, scale } }
 }
 
 /** The references the plays of a presence chart read (`references.ts`), each case's reads by its
@@ -110,7 +120,7 @@ function presenceOf(
   chart: Chart,
   { size, scaleStep }: Regime,
   cases: readonly Case[],
-  { final, step }: Rest,
+  { final, step, preset }: Rest,
   shown: { holds: boolean; image: Uint8Array; scale: number },
 ) {
   const reads = cases.map((each) =>
@@ -126,7 +136,7 @@ function presenceOf(
         at.stepMs,
         at.pose,
         size,
-        at.share === 1 ? {} : { renderScale: scale * at.share },
+        at.share === 1 ? { preset } : { preset, renderScale: scale * at.share },
       ),
     all,
     size.width,
@@ -149,14 +159,21 @@ async function beforePlays(
   errors: string[],
 ) {
   const law = lawOf(dressed.isolates.history)
-  const { signature, black, shown } = await soundness(chart, dressed, rest, errors)
+  const { signature, black, quality, shown } = await soundness(chart, dressed, rest, errors)
   const presence = law.spreads ? presenceOf(chart, regime, cases, rest, shown) : null
-  return { law, signature, black, presence }
+  return { law, signature, black, quality, presence }
 }
 
-/** What a run asks: its chart by its id, its regime, and the contact sheets written as each case
- *  ends (`sheets`, none: none built). */
-type RunAsk = { id: string; regime: Regime; sheets: Sheets | null }
+/** What a run asks: its chart by its id and the situation of it it walks (none: the chart's
+ *  own), its regime, the quality preset its worlds open at, and the contact sheets written as each
+ *  case ends (`sheets`, none: none built). */
+type RunAsk = {
+  id: string
+  situation?: string
+  regime: Regime
+  preset: QualityPreset
+  sheets: Sheets | null
+}
 
 /** The proof's reading of a chart in a regime (`readChart`), the runtime of the world opened last
  *  kept for its plays alone (`keepWorldRuntime`): released as the run ends, whatever it ends on. */
@@ -169,21 +186,24 @@ export async function run(ask: RunAsk) {
   }
 }
 
-/** The reading of chart `id` in `regime`, `runtime` the runtime of the world opened last. */
+/** The reading of chart `id`, in its `situation` where named, in `regime` at `preset`, `runtime`
+ *  the runtime of the world opened last. */
 async function readChart(
-  { id, regime, sheets }: RunAsk,
+  { id, situation, regime, preset, sheets }: RunAsk,
   runtime: () => WebgpuPagesRuntime | undefined,
 ) {
   const { plan, size, scaleStep } = regime
-  const chart = CHARTS.find((each) => each.id === id)
-  if (!chart) throw new Error(`no chart ${id}`)
+  const found = CHARTS.find((each) => each.id === id)
+  if (!found) throw new Error(`no chart ${id}`)
+  const chart = situated(found, situation)
   const errors: string[] = []
   const dressed = await dressedOf(chart)
   const { history } = dressed.isolates
   const normal = dressed.motions[MOTIONS[0]]!
-  const rest = { size, final: normal.at(normal.seconds), step: 1000 / plan[0]!.cadence }
+  const final = normal.at(normal.seconds)
+  const rest = { size, final, step: 1000 / plan[0]!.cadence, preset }
   const cases = casesOf(plan, dressed)
-  const { law, signature, black, presence } = await beforePlays(
+  const { law, signature, black, quality, presence } = await beforePlays(
     chart,
     dressed,
     regime,
@@ -194,7 +214,7 @@ async function readChart(
   const readings: Played['reading'][] = []
   let worst: Worst | null = null
   for (const [k, each] of cases.entries()) {
-    const ask = { chart, dressed, ...each, size, scaleStep, law, runtime, sheets }
+    const ask = { chart, dressed, ...each, size, scaleStep, preset, law, runtime, sheets }
     const played: Played = presence
       ? await playPresence({ ...ask, references: presence.store, reads: presence.reads[k]! })
       : await play(ask)
@@ -206,7 +226,9 @@ async function readChart(
   const read = presence ? 'presence' : 'twin'
   return {
     id,
+    ...(situation === undefined ? {} : { situation }),
     regime: regimeRead,
+    quality,
     history,
     law: read,
     errors,

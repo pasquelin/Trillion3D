@@ -1,6 +1,8 @@
 // A chart's world on Dawn (#1598): `createWorld` on a canvas of the regime's size (`ghostProof.ts`),
-// the engine left to choose the scale it draws that display at, as a page leaves it; the chart dressed
-// with the engine's families, on the engine's fixed time step — each frame lives the cadence's step,
+// at a named quality preset — never `'auto'`, whose benchmark gives the bench other levels than a
+// browser on the same machine (on Dawn, every group `balanced`) —, the engine left to choose the
+// scale it draws that display at, as a page leaves it; the chart dressed with the engine's
+// families, on the engine's fixed time step — each frame lives the cadence's step,
 // whatever the wall clock (`WorldOptions.fixedTimeStep`), so two plays of one motion live one
 // sequence of times —, a pose placed before its first frame, its session open before any frame.
 // Every frame is drawn as the reference capture's proof draws one (`held`): no compile in flight,
@@ -9,6 +11,7 @@
 // before they are read against each other (`restInStep`); a fresh world held at a pose is a world
 // that always stood there, the presence law's reference (`freshImage`, `references.ts`).
 import { createWorld, type World } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
@@ -103,16 +106,27 @@ export function sequencesApart(a: Sequences | null, b: Sequences | null) {
   return key ? `${key} ${a[key]} against ${b[key]}` : null
 }
 
-/** How a world of a chart opens: in the engine's reference mode, its mover's mark shown, and at a
- *  render scale of its own — the engine's default for its display where left out. */
-type Opening = { reference?: boolean; marked?: boolean; renderScale?: number }
+/** How a world of a chart opens: at a quality preset, in the engine's reference mode, its mover's
+ *  mark shown, at a render scale of its own — the engine's default for its display where left out. */
+type Opening = {
+  preset: QualityPreset
+  reference?: boolean
+  marked?: boolean
+  renderScale?: number
+}
+
+/** What a world draws at, read back from it: its preset, its screen probes' level and what gathers
+ *  its indirect light (`finalGatherMethod`), its smoothing's level. */
+export function qualityOf(world: World) {
+  const { screenProbes: probes, finalGatherMethod: gather } = world.indirectLight
+  return { preset: world.quality.preset, probes, gather, smoothing: world.temporalAntialiasing }
+}
 
 /**
  * A world of `chart` on a canvas of `size`, living `stepMs` a frame, at `pose` from its first frame,
- * its session open and no frame drawn — its render scale the engine's default for that display
- * (`WorldOptions.renderScale` left out: 1 on a canvas 720 tall or less, about half on a page's
- * 3132 × 2108, the temporal chain then rebuilding the display's size) —, its temporal sequences
- * running as a page's run them. Not `marked`, its mover's mark hidden (`Isolation.mark`): a twin's.
+ * at the quality `preset`, its session open and no frame drawn — its render scale the engine's
+ * default for that display (1 on a canvas 720 tall or less, about half on a page's 3132 × 2108,
+ * the temporal chain rebuilding the display's size) —, its temporal sequences running as a page's. Not `marked`, its mover's mark hidden (`Isolation.mark`): a twin's.
  * With `reference`, in the engine's reference mode at a ghost run's settings (`GHOST_SETTINGS`,
  * `bench/dawn/truth/settings.ts`): its capture is the mean of 64 samples of the view, no history
  * of the image, every history of the light converged at the pose. With `renderScale`, drawn at that
@@ -123,10 +137,11 @@ export async function openChart(
   stepMs: number,
   pose: ChartPose,
   size: Size,
-  { reference = false, marked = true, renderScale }: Opening = {},
+  { preset, reference = false, marked = true, renderScale }: Opening,
 ) {
   const { factor, holdFrames, holdSeconds, samplesSeconds } = GHOST_SETTINGS
   const options = {
+    quality: { preset },
     ...(reference ? { reference: { factor, holdFrames, holdSeconds, samplesSeconds } } : {}),
     ...(renderScale === undefined ? {} : { renderScale }),
   }
@@ -237,7 +252,7 @@ export async function freshImage(
   stepMs: number,
   pose: ChartPose,
   size: Size,
-  opening: Opening = {},
+  opening: Opening,
 ) {
   const fresh = await openChart(chart, stepMs, pose, size, opening)
   try {
@@ -248,13 +263,20 @@ export async function freshImage(
   }
 }
 
-/** The held images of two fresh worlds of `chart` at `pose` on a canvas of `size`, its mark shown
- *  in one and hidden in the other, brought to rest on one sequence (`restInStep`): whether both
- *  held, where their next images part — none where they draw on one sequence —, and the scale the
- *  engine drew them at, its default for that display. */
-export async function freshPair(chart: Chart, stepMs: number, pose: ChartPose, size: Size) {
-  const shown = await openChart(chart, stepMs, pose, size)
-  const hidden = await openChart(chart, stepMs, pose, size, { marked: false }).catch(
+/** The held images of two fresh worlds of `chart` at `pose` on a canvas of `size`, at the quality
+ *  `preset`, its mark shown in one and hidden in the other, brought to rest on one sequence
+ *  (`restInStep`): whether both held, where their next images part — none where they draw on one
+ *  sequence —, the scale the engine drew them at, its default for that display, and what they drew
+ *  at (`qualityOf`). */
+export async function freshPair(
+  chart: Chart,
+  stepMs: number,
+  pose: ChartPose,
+  size: Size,
+  preset: QualityPreset,
+) {
+  const shown = await openChart(chart, stepMs, pose, size, { preset })
+  const hidden = await openChart(chart, stepMs, pose, size, { preset, marked: false }).catch(
     (error: unknown) => {
       shown.close()
       throw error
@@ -267,6 +289,7 @@ export async function freshPair(chart: Chart, stepMs: number, pose: ChartPose, s
       holds,
       apart: parted ?? sequencesApart(sequencesOf(shown), sequencesOf(hidden)),
       scale: shown.world.renderScale,
+      quality: qualityOf(shown.world),
       ...images,
     }
   } finally {

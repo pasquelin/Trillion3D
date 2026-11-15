@@ -23,6 +23,14 @@ import { imagesToForget } from '../../../packages/sdk-browser/src/lighting/bounc
 import { mantissaBitsOf } from '../../../packages/sdk-browser/src/post/taa/colorSpaceWgsl.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import {
+  QUALITY_LEVELS,
+  QUALITY_PRESETS,
+  type QualityPreset,
+} from '../../../packages/sdk-core/src/runtime/qualityLevels.ts'
+import { SCREEN_PROBE_PRESET_LEVELS } from '../../../packages/sdk-core/src/bounce/screenProbeLevels.ts'
+import { REFLECTION_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/reflectionLevels.ts'
+import { SHADOW_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
 
 export interface PassLaw {
   /** The images a history that followed a change takes to forget the view before it, under one
@@ -40,6 +48,28 @@ export interface PassLaw {
    *  worlds that always stood at its poses (`presencePlay.ts`), whatever its carrier; else beside
    *  its twin (`ghostPlay.ts`). */
   readonly spreads: boolean
+  /** The quality presets the pass runs at by a path of its own, each once, which a proof plays
+   *  (`presetsBy`); and those at which it runs by a path whose law the engine states none of, each
+   *  with why — a proof owes them a law and plays none of them. */
+  readonly presets: readonly QualityPreset[]
+  readonly owed: Readonly<Partial<Record<QualityPreset, string>>>
+}
+
+/** What a quality preset writes of a pass's settings (a row of its table). */
+type Row = Readonly<Record<string, unknown>>
+
+/** The presets at which a pass whose rows by preset are `rows` runs by a path of its own, in the
+ *  presets' order: none whose row turns it `off`; of the presets whose rows are alike, the finest —
+ *  the owner's —, the pass the same at each. `max` writes nothing: its row is the defaults'
+ *  (`runtime/qualityLevels.ts`). */
+export function presetsBy(rows: Partial<Record<QualityPreset, Row>>, off: (row: Row) => boolean) {
+  const finest = new Map<string, QualityPreset>()
+  for (const preset of QUALITY_PRESETS) {
+    const row = rows[preset] ?? {}
+    if (!off(row)) finest.set(JSON.stringify(row), preset)
+  }
+  const kept = new Set(finest.values())
+  return QUALITY_PRESETS.filter((preset) => kept.has(preset))
 }
 
 /** The temporal resolve's (`post/taa/`). At rest: `taaForgettingImages` (`landing.ts`), what the
@@ -57,7 +87,29 @@ const TEMPORAL: PassLaw = {
   },
   follows: () => 0,
   spreads: false,
+  // The edge smoothing's rows: its level at each preset, the cinematic one's history in half floats.
+  presets: presetsBy(QUALITY_LEVELS.edgeSmoothing, (row) => row.antialiasing === 'off'),
+  owed: {},
 }
+
+/** The presets the bounce runs at (`SCREEN_PROBE_PRESET_LEVELS`, `max` the defaults'): none where
+ *  its row turns the probes off (`smooth`: no bounce, so no proof); owed where the irradiance field
+ *  gathers the light (`finalGatherMethod`, `balanced`): the field's probes are traced again on a
+ *  budget of maps an image, the stalest first (`irradianceFieldNumProbesToTraceBudget`,
+ *  `lighting/bounce/pool/`), and the engine states no images within which a probe holds a change —
+ *  the screen probes' law (`imagesToForget` of their frames) is another pass's. */
+function probesAndField() {
+  const off = (row: Row) => row.screenProbes === 'off'
+  const field = (row: Row) => row.finalGatherMethod === 'irradianceField'
+  const rows: Partial<Record<QualityPreset, Row>> = SCREEN_PROBE_PRESET_LEVELS
+  const owed = Object.fromEntries(
+    presetsBy(rows, (row) => off(row) || !field(row)).map((preset) => [preset, FIELD_OWED]),
+  )
+  return { presets: presetsBy(rows, (row) => off(row) || field(row)), owed }
+}
+/** Why a proof owes the irradiance field's gather a law (`probesAndField`). */
+const FIELD_OWED =
+  'the irradiance field gathers the bounce, whose probes the engine states no images to forget a change in'
 
 /** The screen probes' (`lighting/bounce/screen/`). At rest: `screenProbesSettling` (`frame.ts`),
  *  `imagesToForget` of the frames the history holds at most, read as it reads them. In motion: near
@@ -75,6 +127,7 @@ const BOUNCE: PassLaw = {
   },
   follows: () => 0,
   spreads: true,
+  ...probesAndField(),
 }
 
 /** The reflections', a mirror's and a rough lobe's (`lighting/reflections/temporalWgsl.ts`). At
@@ -94,6 +147,8 @@ const REFLECTIONS: PassLaw = {
   forgets: (_rt, world) => imagesToForget(world.reflections.reflectionMaxFramesAccumulated),
   follows: () => 0,
   spreads: true,
+  presets: presetsBy(REFLECTION_PRESET_LEVELS, (row) => row.reflectionQuality === 'off'),
+  owed: {},
 }
 
 /** The shadow maps' cache (`lighting/shadows/`) holds pages, no image: a placement that moved has the
@@ -108,7 +163,13 @@ const REFLECTIONS: PassLaw = {
  *  some 3800 pixels of the floor all round the present shadow, thinning with the distance to it,
  *  on pixels the mark never covered as on those it left, at every age (at 8726869d83, plain
  *  regime). */
-const SHADOW_MAPS: PassLaw = { forgets: () => 0, follows: () => 0, spreads: true }
+const SHADOW_MAPS: PassLaw = {
+  forgets: () => 0,
+  follows: () => 0,
+  spreads: true,
+  presets: presetsBy(SHADOW_PRESET_LEVELS, () => false),
+  owed: {},
+}
 
 /** Each history's law, by the name a chart isolates it by. */
 const LAWS: Readonly<Record<History, PassLaw>> = {
@@ -116,6 +177,14 @@ const LAWS: Readonly<Record<History, PassLaw>> = {
   bounce: BOUNCE,
   reflections: REFLECTIONS,
   shadowMaps: SHADOW_MAPS,
+}
+
+/** The presets every pass of `laws` runs at by a path of its own, owed none — each once, in the
+ *  presets' order —, and those any owes. */
+function meetingOf(laws: readonly PassLaw[]) {
+  const owed = Object.assign({}, ...laws.map((law) => law.owed)) as PassLaw['owed']
+  const played = new Set(laws.flatMap((law) => law.presets))
+  return { presets: QUALITY_PRESETS.filter((p) => played.has(p) && !(p in owed)), owed }
 }
 
 /** The law a chart is held to: its history's; for a chart of every pass at once (`'every'`), their
@@ -128,6 +197,7 @@ export function lawOf(history: History | 'every'): PassLaw {
     forgets: (rt, world) => maxOf(all.map((law) => law.forgets(rt, world))),
     follows: (rt, world) => maxOf(all.map((law) => law.follows(rt, world))),
     spreads: all.some((law) => law.spreads),
+    ...meetingOf(all),
   }
 }
 
