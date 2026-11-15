@@ -13,6 +13,7 @@ import {
   type BenchmarkMeasure,
 } from '../../../../sdk-core/src/modules/benchmark/hardwareBenchmark.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
+import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { createGpuBenchmark } from './gpu/gpuBenchmark.ts'
@@ -31,10 +32,10 @@ const PAGE_NEEDS: BenchmarkNeeds = {
 const f = Math.fround
 
 /** One run of processor test `method` in `worker`: its seconds; refused if the worker fails or the
- *  run is stopped. */
+ *  run is stopped, its wait on the stop let go once it answers (`waited`). */
 function processorRun(worker: Worker, method: number, signal?: AbortSignal) {
-  return new Promise<number>((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason)
+  signal?.throwIfAborted()
+  const answer = new Promise<number>((resolve, reject) => {
     const failed = (event: Event) => {
       event.preventDefault()
       reject(new Error('HARDWARE_BENCHMARK_WORKER: the processor tests did not run'))
@@ -42,9 +43,9 @@ function processorRun(worker: Worker, method: number, signal?: AbortSignal) {
     worker.onmessage = (event) => resolve((event.data as { total: number }).total)
     worker.onerror = failed
     worker.onmessageerror = failed
-    signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
     worker.postMessage(method)
   })
+  return waited(answer, signal)
 }
 
 /** The processor index at `workScale`: each test run `workScale` times in the worker, in order;
