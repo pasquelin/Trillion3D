@@ -1,7 +1,9 @@
 // The clock of the animation banks (`bankClock.ts`): a track is as long as its bake's frames less
 // one over the bake's own rate.
 import test from 'node:test'
+import assert from 'node:assert/strict'
 import type { BankItem, DecodedBanks } from '../../scene/core/animationBanks.ts'
+import { collectUntil } from '../../runtime/collect.fixture.ts'
 import { advanceBankClocks, createBankClock } from './bankClock.ts'
 import type { Object3D } from '../object/object3d.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
@@ -65,4 +67,18 @@ test('an owner destroyed is gone as one collected: its clock no longer steps, no
   advanceBankClocks(scene, 0.25)
   advanceBankClocks(scene, 0.25)
   near([...apart.time], [0], 'held by no node of the scene')
+})
+
+test('the registry keeps no clock: one owned, then dropped with its owner, is collected with no advance', async () => {
+  let dropped: WeakRef<object> | undefined
+  ;(() => {
+    const clock = createBankClock({
+      bakes: [bake(25, 24)],
+      items: [item(0, 0)],
+      pool: new Float32Array(0),
+    })
+    dropped = new WeakRef(clock)
+    clock.own(object.group())
+  })()
+  assert.ok(await collectUntil(() => dropped!.deref() === undefined), 'its clock collected')
 })
