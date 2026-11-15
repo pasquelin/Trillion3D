@@ -142,6 +142,10 @@ pub struct Simplifier {
     /// Whether a position is held (`Input::held`): only then does a collapse look for one it would
     /// leave drawn by nothing (`held.rs`).
     holding: bool,
+    /// Per triangle, the piece of the input it lies in (`Simplifier::count_pieces`), and per piece,
+    /// by its root vertex, its live triangles: empty unless `holding`.
+    piece: Vec<u32>,
+    piece_live: Vec<u32>,
     /// Per material (`prepare::MATERIAL_MASK`), the area the collapses made gained less the area
     /// they lost (`moves.rs`): negative where a material thinned; empty unless `keep_area`.
     area_change: Vec<f32>,

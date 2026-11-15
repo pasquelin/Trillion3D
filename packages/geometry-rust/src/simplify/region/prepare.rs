@@ -11,7 +11,7 @@ const MIRROR_SHIFT: u32 = 24;
 impl Region {
     /// Holds drawn the locked positions of the compact vertices `held` marks, one flag a vertex:
     /// every solve after it leaves one drawn by none of its triangles only where nothing else
-    /// reaches its target, or with the whole piece around it (`collapse/held.rs`).
+    /// reaches its target, or with the whole piece of the region around it (`collapse/held.rs`).
     pub fn hold(&mut self, held: Vec<bool>) {
         self.held = held;
     }

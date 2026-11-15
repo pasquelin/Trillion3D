@@ -1,7 +1,7 @@
 //! The simplifier built from its input: the vertex floats laid position then attributes, the
 //! corners and vertices listed by position, every edge's pair of positions listed once, the
-//! corners at a locked position flagged, held too where it is, and the per-material area tally
-//! sized only when the solve keeps the area.
+//! corners at a locked position flagged, held too where it is — the pieces of the input then
+//! counted —, and the per-material area tally sized only when the solve keeps the area.
 use super::merge::Scratch;
 use super::positions::ByPosition;
 use super::{Input, Simplifier, HELD, LOCKED};
@@ -63,6 +63,8 @@ impl Simplifier {
             edge_length_bound: input.edge_length_bound,
             keep_area: input.keep_area,
             holding: false,
+            piece: Vec::new(),
+            piece_live: Vec::new(),
             area_change: vec![0.0; counted_materials],
             near_verts: Vec::new(),
             near_pairs: Vec::new(),
@@ -83,17 +85,26 @@ impl Simplifier {
                 s.pairs.push(pair);
             }
         }
-        for (v, &locked) in input.locked.iter().enumerate() {
-            if locked {
-                let held = input.held.get(v).is_some_and(|&held| held);
-                s.holding |= held;
-                let flags = if held { LOCKED | HELD } else { LOCKED };
-                let p = s.position(v as u32);
-                for &corner in s.corner_hash.at(p) {
-                    s.corner_flags[corner as usize] |= flags;
+        s.flag_locks(input.locked, input.held);
+        s
+    }
+
+    /// Flags the corners at each `locked` position, `held` too where it is (`Input::held`); a
+    /// simplifier that holds one counts the pieces of its input (`count_pieces`).
+    fn flag_locks(&mut self, locked: &[bool], held: &[bool]) {
+        for (v, &lock) in locked.iter().enumerate() {
+            if lock {
+                let hold = held.get(v).is_some_and(|&hold| hold);
+                self.holding |= hold;
+                let flags = if hold { LOCKED | HELD } else { LOCKED };
+                let p = self.position(v as u32);
+                for &corner in self.corner_hash.at(p) {
+                    self.corner_flags[corner as usize] |= flags;
                 }
             }
         }
-        s
+        if self.holding {
+            self.count_pieces();
+        }
     }
 }
