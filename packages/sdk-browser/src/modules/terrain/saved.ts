@@ -4,8 +4,6 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
 import type { SavedTerrain } from '../../session/saved/format.ts'
-import { terrainRefusal } from './grid.ts'
-import { checkedPhysicalMaterial } from './layers.ts'
 import { levelLists } from './levelMesh.ts'
 import type { TerrainState } from './state.ts'
 
@@ -44,43 +42,22 @@ export function savedTerrain(state: TerrainState): Omit<SavedTerrain, 'material'
   }
 }
 
-/** `list`, or a refusal when it is not `length` long: a saved terrain of another shape. */
-function sized(list: readonly number[] | undefined, length: number, what: string) {
-  if (list && list.length !== length)
-    throw terrainRefusal(`a saved terrain's ${what}: ${length} values expected`, {
-      length: list.length,
-    })
-  return list
-}
-
 /**
  * What was written into the terrain `saved` describes written again into `state`, which holds no
  * component yet: its offsets, holes, absent components, weights and components' physical
- * materials, each list of the terrain's own length or refused (`INVALID_TERRAIN`).
+ * materials, the saved form checked before its terrain was made (`checkSavedTerrain`).
  */
 export function writeSaved(state: TerrainState, saved: SavedTerrain) {
   const { data } = state,
-    { samplesX, samplesZ, componentsX, componentsZ } = data.grid
-  const offsets = sized(saved.offsets, 2 * samplesX * samplesZ, 'offsets'),
-    holes = sized(saved.holes, (samplesX - 1) * (samplesZ - 1), 'holes'),
-    weights = sized(saved.weights, data.weights.length, 'weights'),
-    own = saved.componentMaterials
+    { offsets, holes, weights, componentMaterials: own } = saved
   if (offsets) data.offsets = Float32Array.from(offsets)
   if (holes) {
     for (let at = 0; at < holes.length; at++) data.holes[at] = holes[at] ? 1 : 0
     data.holeCount = data.holes.reduce((sum, hole) => sum + hole, 0)
   }
   if (weights) data.weights.set(weights)
-  for (const rank of saved.absent ?? []) {
-    if (!(Number.isInteger(rank) && rank >= 0 && rank < componentsX * componentsZ))
-      throw terrainRefusal(`a saved terrain has no component of rank ${rank}`, { rank })
-    data.present[rank] = 0
-  }
-  if (own && own.length !== componentsX * componentsZ)
-    throw terrainRefusal("a saved terrain's componentMaterials: one a component expected")
-  own?.forEach(
-    (m, rank) => (data.componentMaterials[rank] = checkedPhysicalMaterial(m ?? undefined)),
-  )
+  for (const rank of saved.absent ?? []) data.present[rank] = 0
+  own?.forEach((m, rank) => (data.componentMaterials[rank] = m ?? undefined))
 }
 
 /** Each present component of `state` at its finest level, a mesh of its own wearing the terrain's

@@ -1,11 +1,11 @@
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
-import { log } from '../../diagnostic/events/log.ts'
 import { families } from '../../session/host/families.ts'
 import type { SavedTerrain } from '../../session/saved/format.ts'
 import type { World } from '../../session/world/world.ts'
 import type { WorldTerrains } from './worldTerrains.ts'
+import { checkSavedTerrain } from './shape.ts'
 
 /**
  * A TERRAIN A SAVED SCENE DECLARED WHILE ITS MODULE WAS OFF: a node holding the saved form it was
@@ -57,9 +57,10 @@ function standIn(node: DeclaredTerrain, land: Object3D) {
  * At the module's next start its family is fetched and the terrain built as a saved scene read
  * while the module runs builds it (`readTerrain`), standing in for the declared node (`standIn`).
  * The module stopped again before its family arrived, it stays declared until the next start; taken
- * out of the world's scene by then, it is let go, never built; a saved form the terrain refuses is
- * told, and stays declared. A family that does not load is told on the world's error channel
- * (`familyRefusals`) and asked again at the next start.
+ * out of the world's scene by then, it is let go, never built. A saved form the terrain refuses is
+ * refused at once, as one read while the module runs is (`checkSavedTerrain`). A family that does
+ * not load is told on the world's error channel (`familyRefusals`) and asked again at the next
+ * start.
  */
 export function declareTerrain(
   world: World,
@@ -67,6 +68,8 @@ export function declareTerrain(
   saved: SavedTerrain,
   material: Material,
 ) {
+  // Refused as a saved terrain read while the module runs is (`readTerrain`).
+  checkSavedTerrain(saved)
   const form = jsonCopy(saved)
   const node = new DeclaredTerrain(form, material)
   let asked = false
@@ -79,16 +82,8 @@ export function declareTerrain(
           asked = false
           if (!terrains.on) return
           if (!inScene(node, world.scene)) return forget()
-          let land: Object3D
-          try {
-            land = code.readTerrain(world, form, material)
-          } catch (error) {
-            log.warn('scene: a saved terrain does not read, kept declared', {
-              node: node.name,
-              error,
-            })
-            return
-          }
+          // Checked as it was read: its terrain refuses nothing of it.
+          const land = code.readTerrain(world, form, material)
           forget()
           standIn(node, land)
         },
