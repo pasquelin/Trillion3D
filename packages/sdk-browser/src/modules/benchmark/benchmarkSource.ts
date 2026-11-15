@@ -81,6 +81,10 @@ type Measure = SharedRead<HardwareBenchmarkResult> & { stop: AbortController }
  *  its stop aborts, so the next run asked starts a measure of its own, never a stopped one. */
 const measuring = new Map<string, Measure>()
 
+/** The end of the last measure started for each adapter, stopped or not: the next one starts
+ *  after it (`measureOn`). */
+const ends = new Map<string, Promise<void>>()
+
 /** What a measure runs on: the device the world draws with (`undefined` while none is granted),
  *  the store its result is kept in and its code. */
 type MeasureNeeds = {
@@ -90,15 +94,20 @@ type MeasureNeeds = {
 }
 
 /**
- * One measure on `drawing`, stopped by `stopped`: it waits for the device's work to finish — the
- * reference flushes its renderer first —, fetches its code, runs the benchmark on that device and
- * keeps its result for the adapter (`createPageStore`). A store that refuses keeps nothing.
+ * One measure on `drawing`, stopped by `stopped`, once the measure of the adapter before it ended
+ * (`before`): it waits for the device's work to finish — the reference flushes its renderer
+ * first —, fetches its code, runs the benchmark on that device and keeps its result for the adapter
+ * (`createPageStore`). A store that refuses keeps nothing.
  */
 async function measureOn(
   { drawing, store, load }: MeasureNeeds,
   options: HardwareBenchmarkOptions | undefined,
   stopped: AbortSignal,
+  before: Promise<void> | undefined,
 ) {
+  // One measure at a time on an adapter, a stopped one included until it ends: its graphics round
+  // under way cannot be recalled, and its submits after the flush would be timed with this one's.
+  await before
   await drawing?.queue.onSubmittedWorkDone()
   // A measure stopped meanwhile fetches no code, and starts no worker once its code has come.
   stopped.throwIfAborted()
@@ -118,8 +127,9 @@ async function measureOn(
   return result
 }
 
-/** The measure of adapter `key` in flight, else one started on `needs`: it leaves `measuring` the
- *  moment its stop aborts, or once it settles. */
+/** The measure of adapter `key` in flight, else one started on `needs` after the last one's end:
+ *  it leaves `measuring` the moment its stop aborts, or once it settles, and `ends` once it ended
+ *  with no measure started after it. */
 function measureOf(
   key: string,
   needs: MeasureNeeds,
@@ -128,10 +138,13 @@ function measureOf(
   const running = measuring.get(key)
   if (running) return running
   const stop = new AbortController()
-  const own: Measure = { promise: measureOn(needs, options, stop.signal), askers: 0, stop }
+  const promise = measureOn(needs, options, stop.signal, ends.get(key))
+  const own: Measure = { promise, askers: 0, stop }
   const forget = () => void (measuring.get(key) === own && measuring.delete(key))
   stop.signal.addEventListener('abort', forget, { once: true })
-  own.promise.then(forget, forget)
+  const end = promise.then(forget, forget)
+  void end.then(() => void (ends.get(key) === end && ends.delete(key)))
+  ends.set(key, end)
   measuring.set(key, own)
   return own
 }
