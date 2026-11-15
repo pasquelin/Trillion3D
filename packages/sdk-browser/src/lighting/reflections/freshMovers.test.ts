@@ -102,6 +102,7 @@ function resolved(coord: number[], moving: number[][]) {
       reflectionDone: () => false,
       reflectionDenoised: (c: number[]) => c,
       reflectionLinear: (c: number[]) => c,
+      freshIn: {},
       textureLoad: (_: object, g: number[]) => {
         const mover = moving.some(([x, y]) => x === g[0] && y === g[1])
         return texels.freshPack(mover ? [0, 0, 1] : [0.5, 0.5, 0.5], mover ? 5 : 20, mover)
