@@ -96,9 +96,11 @@ const HEARD = {
 /** The fields a sound reads as it plays, each with its type: `SoundOptions` gives them. */
 export type SoundFields = { -readonly [K in keyof typeof HEARD]: (typeof HEARD)[K] }
 
-/** The range each number of a sound takes, its ends included: a pitch past 4 or under 0.125 is
- *  heard clamped there, a value with no meaning refused. */
-const RANGES: { readonly [K in keyof SoundFields]?: readonly [number, number] } = {
+/** The range each number of a sound takes, its ends included — its fields and the `level` its
+ *  fades bring it to —: a pitch past 4 or under 0.125 is heard clamped there, a value with no
+ *  meaning refused. */
+const RANGES: { readonly [K in keyof SoundFields | 'level']?: readonly [number, number] } = {
+  level: [0, Infinity],
   volume: [0, Infinity],
   pitch: [0, Infinity],
   priority: [0, 100],
@@ -106,8 +108,9 @@ const RANGES: { readonly [K in keyof SoundFields]?: readonly [number, number] } 
   occlusionInterval: [0, Infinity],
 }
 
-/** Checks `value` for the field `name`: a finite number within its range, refused by name. */
-function checked(name: keyof SoundFields, value: unknown) {
+/** Checks `value` for the field `name`, or a fade's `level`: a finite number within its range,
+ *  refused by name. */
+function checked(name: keyof SoundFields | 'level', value: unknown) {
   const range = RANGES[name]
   if (!range) return value
   const [least, most] = range
@@ -241,8 +244,10 @@ export class Sound extends Object3D {
    * Starts it silent, its level brought to `level` over `seconds`.
    * @param seconds - The fade's length. @param level - The level it ends at, 0 to 1.
    * @param offset - Seconds into the buffer it starts from.
+   * @throws RangeError naming `sound.level` when `level` is not a finite number of 0 or more.
    */
   fadeIn(seconds: number, level = 1, offset = 0) {
+    checked('level', level)
     this._start = { offset: Math.max(0, offset), fade: Math.max(0, seconds), level }
     this._player?.asked(this)
   }
@@ -263,8 +268,10 @@ export class Sound extends Object3D {
    * stop — takes it: it starts at the level its own fade starts from, brought to `level` over
    * `seconds`.
    * @param seconds - The fade's length. @param level - The level it ends at, 0 to 1.
+   * @throws RangeError naming `sound.level` when `level` is not a finite number of 0 or more.
    */
   adjustVolume(seconds: number, level: number) {
+    checked('level', level)
     const fade = Math.max(0, seconds),
       start = this._start
     if (this._player?.fade(this, fade, level, false) || !start) return
