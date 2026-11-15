@@ -50,7 +50,7 @@ import {
   VSM_PASS_PREFIX,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import type { CostReading, State } from './costPage.ts'
-import type { Work } from './passWork.ts'
+import { workKey, type Work } from './passWork.ts'
 
 /** A kind of work, as a failure names it. */
 const named = ({ pass, program, kind, calls, size }: Work) =>
@@ -69,9 +69,6 @@ const RESTING: readonly { name: string; holds: (work: Work) => boolean }[] = [
 
 /** The looks at the image's tiles that find where the screen probes have content. */
 const LOOKS = ['placeUniform', 'tileClassify']
-
-/** A kind of work's key: its pass, its program, its kind. */
-const key = (w: Work) => `${w.pass}\u0000${w.program}\u0000${w.kind}`
 
 /** At rest, each kind of work of what follows change that works, in words. */
 const restFailures = ({ works }: CostReading) =>
@@ -95,13 +92,13 @@ function emptyFailures({ works }: CostReading) {
 /** With `cubes` cubes, each kind of work past `cubes` times one cube's — none, where one cube makes
  *  none of it or no work of that kind at all —, in words. */
 function manyFailures({ works }: CostReading, cubes: number) {
-  const one = new Map(works.one.map((w) => [key(w), w.size]))
-  return works.many
-    .filter((more) => more.size > cubes * (one.get(key(more)) ?? 0))
-    .map(
-      (more) =>
-        `with ${cubes} cubes, ${named(more)}: past ${cubes} times one cube's ${one.get(key(more)) ?? 0}`,
-    )
+  const one = new Map(works.one.map((w) => [workKey(w), w.size]))
+  return works.many.flatMap((more) => {
+    const single = one.get(workKey(more)) ?? 0
+    return more.size > cubes * single
+      ? [`with ${cubes} cubes, ${named(more)}: past ${cubes} times one cube's ${single}`]
+      : []
+  })
 }
 
 /** The worlds read once, by the first rule that asks: each rule a test of its own, so a rule that

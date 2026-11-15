@@ -15,6 +15,7 @@ import type { Chart, ChartMotion, GhostDressed } from '../../../bench/kit/charts
 import type { Motion } from '../../../bench/kit/charts/ghost.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { DISPLAY_STEPS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyReady.ts'
+import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import { coverAges, coverOf, grown, restRegions, WAKE } from './wake.ts'
 import { apartByRegion, leftOver, levelsHeld } from './ghostReading.ts'
 import {
@@ -212,5 +213,4 @@ export async function play(ask: PlayAsk) {
 }
 
 /** The sum of a record's counts. */
-const count = (counts: Readonly<Record<string | number, number>>) =>
-  Object.values(counts).reduce((sum, n) => sum + n, 0)
+const count = (counts: Readonly<Record<string | number, number>>) => sum(Object.values(counts))
