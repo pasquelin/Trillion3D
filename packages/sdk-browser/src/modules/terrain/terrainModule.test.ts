@@ -148,6 +148,21 @@ test('its grass part off, grass is refused before its family is asked, a terrain
   land.dispose()
 })
 
+test('its grass part switched off while the grass code arrives, grass is refused by the module', async (t) => {
+  const { world, modules } = moduleWorld()
+  const land = createTerrain(world, OPTIONS)
+  let arrive = () => {}
+  const code = families.terrainGrass.load()
+  // The grass code's first download, which arrives once the part is switched off.
+  const late = () => new Promise((wake) => (arrive = () => wake(code)))
+  t.mock.method(families.terrainGrass, 'load', late as never)
+  const grown = terrain.grass(world, land, { layer: 'grass', varieties: [] })
+  modules.page.set('terrain', { grass: false })
+  arrive()
+  await assert.rejects(grown, { code: 'MODULE_OFF', message: /the terrain module's part grass/ })
+  land.dispose()
+})
+
 test('stopped, every terrain lets go of all it built and stays in the scene, declared', () => {
   const { world, scene, modules, steps, frame } = moduleWorld()
   const land = createTerrain(world, OPTIONS)
