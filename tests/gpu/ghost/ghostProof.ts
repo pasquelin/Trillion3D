@@ -62,7 +62,12 @@ const WITHIN_MS = 3_600_000
 /** Every failure of `read`, in words. */
 function failuresOf(read: GhostReading) {
   const failures: string[] = []
-  const { signature, moving } = read
+  const { signature, moving, black } = read
+  for (const [place, pixels] of Object.entries(black ?? {}))
+    if (pixels > 0)
+      failures.push(
+        `at rest, ${pixels} pixels of the mirror's ${place} black where the reference is not`,
+      )
   if (!signature || signature.carried === 0)
     failures.push(
       `the mover's signature shows nowhere above the room: ${JSON.stringify(signature)}`,

@@ -15,6 +15,7 @@ import { signatureShown } from './ghostReading.ts'
 import { dressedOf, drawnOnImage, freshImage, type Size } from './ghostWorld.ts'
 import { play, type Worst } from './ghostPlay.ts'
 import { PASSES } from './ghostPasses.ts'
+import { blackByPlace, blackPlaces } from './mirrorBlack.ts'
 
 /** The shares of a motion's path it is read at in motion, each taken to a whole twelfth of a
  *  second — an image at 12, 60 and 120 a second, at 30 where it is a sixth. */
@@ -84,6 +85,11 @@ export async function run({ id, regime }: { id: string; regime: Regime }) {
   )
   const away = await freshImage(chart, 1000 / plan[0]!.cadence, start, size)
   if (!away.holds) errors.push('the fresh world of the mover at its start never held')
+  // A mirror's black at rest (`mirrorBlack.ts`): the live image against the reference of the rest.
+  const places = blackPlaces(id)
+  const truth = places && (await freshImage(chart, REFERENCE_STEP_MS, final, size, true))
+  if (truth && !truth.holds) errors.push('the reference at rest never held')
+  let black: Record<string, number> | null = null
   const cases: Awaited<ReturnType<typeof play>>['reading'][] = []
   const floors: Record<string, { maxChannel: number; differing: number }> = {}
   let signature: ReturnType<typeof signatureShown> | null = null
@@ -93,6 +99,7 @@ export async function run({ id, regime }: { id: string; regime: Regime }) {
     const fresh = await freshImage(chart, step, final, size)
     if (!fresh.holds) errors.push(`a fresh world at ${cadence}/s never held`)
     signature ??= signatureShown(fresh.image, away.image, dressed.signature, carrier, around)
+    if (places && truth) black ??= blackByPlace(fresh.image, truth.image, screen, final, places)
     for (const speed of speeds) {
       // The floor of this speed: a still world drawn on as many images as its motion draws.
       const seconds = normal.seconds / SPEEDS[speed]
@@ -127,7 +134,8 @@ export async function run({ id, regime }: { id: string; regime: Regime }) {
     }
   }
   const regimeRead = { name: regime.name, size, scaleStep }
-  return { id, regime: regimeRead, errors, moving: forgets.moving, signature, floors, cases, worst }
+  const { moving } = forgets
+  return { id, regime: regimeRead, errors, moving, signature, black, floors, cases, worst }
 }
 
 export type GhostReading = Awaited<ReturnType<typeof run>>
