@@ -5,8 +5,6 @@ import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from './commonWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
 import { SP_HISTORY_TILE } from './historyTileWgsl.ts'
-import { spLevelSpread } from './moverLevelSpreadWgsl.ts'
-import { spLevelMeasure } from './moverLevelWgsl.ts'
 import { spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
@@ -16,8 +14,7 @@ import {
 import { spVectors } from './vectorsWgsl.ts'
 
 /** The temporal filter of the probes' bindings: the probes' records and pixels, the last image's records and radiance history, this image's composited
- *  radiance, the filtered radiance written, the surfaces' vectors, the radiance history written, the probes' share of moving rays, and, for the
- *  mover's level its entries measure and spread (`moverLevelWgsl.ts`), this turn's records of it, the movers' clusters and their light. */
+ *  radiance, the filtered radiance written, the surfaces' vectors, the radiance history written, the probes' share of moving rays. */
 export const PROBE_FILTER_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   historyInfo: [5, 'float'],
@@ -27,18 +24,9 @@ export const PROBE_FILTER_BINDINGS = bindingTable({
   vectors: [9, 'uint'],
   historyOut: [10, { store: F.gather }],
   moving: [11, 'buffer-read'],
-  levels: [12, 'buffer'],
-  movers: [13, 'uniform'],
-  light: [14, 'buffer-read'],
 })
 
 const B = PROBE_FILTER_BINDINGS.at
-
-/** The program's entries of the mover's level, dispatched at an image it is measured (`SP_FLAG_MOVER_LEVEL`) after `probeFilter`: the level a
- *  probe's texels measure (`spLevelTexel`, a thread a texel as the filter's), then its spread over the probes round it (`spLevelSpread`, a thread
- *  a uniform probe, eight by eight a workgroup). */
-export const LEVEL_TEXEL = 'levelTexel',
-  SPREAD_LEVEL = 'spreadLevel'
 
 /** The scale of the plane test of a probe of the last image (`exp2(scale · (distance / depth)²)`) and the weight over which it stands on the probe's plane. */
 const PLANE_SCALE = -10000
@@ -182,38 +170,7 @@ fn probeFilter(@builtin(global_invocation_id) id:vec3u){
 }`,
 )
 
-/**
- * THE MOVER'S LEVEL, the program's two other entries (`moverLevelWgsl.ts`), at an image it is measured: `levelTexel`, a thread a texel of a
- * probe that measures (its record this image's, `spLevelMeasured`), adds what the movers' boxes cover of its direction against its background
- * to the probe's light gained or lost (`spLevelTexel`), and writes into the probes' radiance history, in place of what the filter wrote, the
- * still track of each of its directions — what it showed over its last images, followed where no box comes near, kept as it was where one
- * does —, never the mover's light: a direction a mover covers keeps, image after image, the still light it showed before the mover came, and
- * the level takes out the image the mover leaves what it put in against that same light. `spreadLevel`, a thread a uniform probe, spreads
- * the level over the probes round it
- * (`spLevelSpread`). The filtered radiance every later pass reads is the filter's alone: the probes' light is drawn as without them.
- */
-const SP_LEVEL_ENTRIES = wgslBlock(
-  'SP_LEVEL_ENTRIES',
-  [SP_PROBE_FILTER, spLevelMeasure(B.levels, B.movers, B.light), spLevelSpread(B.levels)],
-  `@compute @workgroup_size(8,8)
-fn ${LEVEL_TEXEL}(@builtin(global_invocation_id) id:vec3u){
- let atlas=id.xy/SP_GATHER;
- if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return;}
- let index=spIndexOf(atlas);
- if(!spLevelMeasured(index)){return;}
- let own=probePixels[index];
- let fresh=textureLoad(composite,vec2i(id.xy),0);
- let kept=spLevelTexel(spProbeOrDead(atlas),vec2u(own&0xffffu,own>>16u),id.xy%SP_GATHER,index,fresh);
- textureStore(historyOut,vec2i(id.xy),vec4f(kept.light,spMovingWord(kept.code,kept.images)));
-}
-@compute @workgroup_size(8,8)
-fn ${SPREAD_LEVEL}(@builtin(global_invocation_id) id:vec3u){
- if(any(id.xy>=sp.grid.xy)){return;}
- spLevelSpread(id.xy);
-}`,
-)
-
-/** The temporal filter of the probes' program over `gather × gather` texels a probe and `samples` of a tile, with the mover's level's entries. */
+/** The temporal filter of the probes' program over `gather × gather` texels a probe and `samples` of a tile. */
 export const probeFilterShader = (gather: number, samples: readonly [number, number]) =>
   wgslProgram(
     `${spParams(B.params)}
@@ -223,6 +180,5 @@ ${wgslConsts({ SP_GATHER: gather })}`,
       spProbes(B.info, B.normal, B.counts),
       spVectors(B.vectors),
       SP_PROBE_FILTER,
-      SP_LEVEL_ENTRIES,
     ],
   )

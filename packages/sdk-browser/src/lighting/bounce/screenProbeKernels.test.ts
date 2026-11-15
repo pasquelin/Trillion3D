@@ -91,8 +91,6 @@ test('every kernel reads the blue noise where the probes need a random number â€
       'blueNoiseScalar(id,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u)',
     ],
     rays: ['blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)'],
-    // The movers' rays take each ray's direction as it was traced: its point of the octahedron by the same noise.
-    moverRays: ['blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)'],
     traceScreen: [
       'blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w)',
       'f32(sp.frames.x%SP_TILE_JITTERS)',

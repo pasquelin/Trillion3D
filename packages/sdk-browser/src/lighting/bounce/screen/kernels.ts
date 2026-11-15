@@ -22,13 +22,7 @@ import {
 } from './integratePassWgsl.ts'
 import { occlusionEntries, occlusionShader, type OcclusionShape } from './occlusionWgsl.ts'
 import { placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
-import { CLEAR_MOVER_LIGHT, MOVER_RAYS_BINDINGS, moverRaysShader } from './moverRaysWgsl.ts'
-import {
-  LEVEL_TEXEL,
-  PROBE_FILTER_BINDINGS,
-  probeFilterShader,
-  SPREAD_LEVEL,
-} from './probeFilterWgsl.ts'
+import { PROBE_FILTER_BINDINGS, probeFilterShader } from './probeFilterWgsl.ts'
 import { screenDataShader, SCREEN_DATA_BINDINGS } from './screenDataWgsl.ts'
 import { adaptiveSamples } from './screenProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
@@ -253,35 +247,25 @@ const castHeadSources = (shape: KernelShape) => {
   }
 }
 
-/** The sources of the filter of the radiance the trace left: what the rays found on the movers' clusters, the composite, the temporal filter of the probes, the spatial filter, the conversion, the border and the coarser levels. */
+/** The sources of the filter of the radiance the trace left: the composite, the temporal filter of the probes, the spatial filter, the conversion, the border and the coarser levels. */
 const castFilterSources = (shape: KernelShape, waves: number) => {
   const { side, gather, samples, extraAo, gatherMips } = shape
   const probes = probesKey(shape)
   const leveled = `${gather}|${samples}|${gatherMips}`
   const levels = Array.from({ length: gatherMips - 1 }, (_, at) => at + 1)
   return {
-    // What the rays found on the movers' clusters, at an image the mover's level is measured (`moverRaysWgsl.ts`).
-    moverRays: sourceOf(
-      probes,
-      moverRaysShader(side, samples),
-      MOVER_RAYS_BINDINGS.entries,
-      'moverRays',
-      CLEAR_MOVER_LIGHT,
-    ),
     composite: sourceOf(
       `${probes}|${extraAo}`,
       compositeShader(side, gather, samples, extraAo),
       compositeEntries(extraAo),
       'composite',
     ),
-    // The temporal filter of the probes: the setting's history of every probe, else the moving probes' own (`spMovingHistory`); and the mover's level its texels measure and its spread.
+    // The temporal filter of the probes: the setting's history of every probe, else the moving probes' own (`spMovingHistory`).
     probeFilter: sourceOf(
       `${gather}|${samples}`,
       probeFilterShader(gather, samples),
       PROBE_FILTER_BINDINGS.entries,
       'probeFilter',
-      LEVEL_TEXEL,
-      SPREAD_LEVEL,
     ),
     spatial: sourceOf(
       `${probes}|${extraAo}`,
@@ -486,14 +470,12 @@ export interface CastKernels {
   rays: Kernel<'genRays' | 'scatterLobes'>
   traceScreen: Kernel<'traceScreen'>
   traceScene: Kernel<'traceScene' | 'traceFar'>
-  /** What the rays found on the movers' clusters, dispatched at an image the mover's level is measured (`moverRaysWgsl.ts`). */
-  moverRays: Kernel<'moverRays' | typeof CLEAR_MOVER_LIGHT>
   composite: Kernel<'composite'>
   spatial: Kernel<'spatialFilter'>
   convert: Kernel<'convert'>
   /** The temporal filter of the probes: every probe's history where `screenProbeTemporalFilterProbes` asks it, else the moving probes' own
-   *  (`spMovingHistory`); then, at an image the mover's level is measured, the level its texels measure and its spread. */
-  probeFilter: Kernel<'probeFilter' | typeof LEVEL_TEXEL | typeof SPREAD_LEVEL>
+   *  (`spMovingHistory`). */
+  probeFilter: Kernel<'probeFilter'>
   /** The border of the filtered radiance's finest level. */
   fixup: Kernel<'fixup'>
   /** The coarser levels of the filtered radiance, the first level first: none where the gather holds one level. */
