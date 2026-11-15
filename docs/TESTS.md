@@ -203,14 +203,14 @@ on one pose: the mover goes and stops, the camera strafes past a pillar and stop
 runs from under a pixel an image to past the mover's width; a ceiling on the images a second only
 lowers the rate. Its world keeps out every history but the one under test (`keepOut`, `keepFrom`),
 and the bloom where its mark is a colour; its header says which and why that hides no interaction
-it judges, and `charts.test.ts` holds it (`Isolation`: one history runs, the mover carries its mark
-into it). Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays each
-motion at 12 and 120 images a second slow, normal and very fast, and at 30 normal, on the world's
-fixed time step, its temporal sequences running as a page's run them. Each moved world is drawn
-image for image beside its twin — the same chart, the same motion, its mark hidden till the stop's
-image —, both drawing each image from the same sequences (`world.diagnostic.sequences()`: the image's
-number, the noise clock, the jitter's rank, the history's images), else the proof fails where they
-part. What differs between the two is what the past holds of the mark:
+it judges, and `isolation.test.ts` holds it (`Isolation`: one history runs, the mover carries its
+mark into it). Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays
+each motion at 12 and 120 images a second slow, normal and very fast, and at 30 normal, on the
+world's fixed time step, its temporal sequences running as a page's run them. Each moved world is
+drawn image for image beside its twin — the same chart, the same motion, its mark hidden till the
+stop's image —, both drawing each image from the same sequences (`world.diagnostic.sequences()`: the
+image's number, the noise clock, the jitter's rank, the history's images), else the proof fails
+where they part. What differs between the two is what the past holds of the mark:
 
 - **Left pixels.** In motion, at its instants, and after the stop, each image till both hold: a
   pixel the mover left (`wake.ts`, known from the motion) is the twin's to the bit past the images
@@ -240,6 +240,7 @@ settings given by `set:<key>=<value>` paths); a proof another lot writes is name
 
 ```bash
 node --experimental-strip-types --test bench/kit/charts/charts.test.ts   # the index
+node --experimental-strip-types --test bench/kit/charts/isolation.test.ts # the isolation
 node bench/dawn/proofs.ts tests/gpu/ghost/temporal-resolve.gpu.ts         # one ghost proof
 ```
 
