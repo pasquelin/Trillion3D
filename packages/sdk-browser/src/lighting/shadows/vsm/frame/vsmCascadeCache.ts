@@ -20,7 +20,7 @@ import {
   type CascadeRecord,
   type CascadeRoots,
 } from '../../classic/atlas/csmCache.ts'
-import { classicCascadeResolution } from '../../classic/atlas/atlasPlan.ts'
+import { classicCascadeResolution } from '../../classic/atlas/atlasBudget.ts'
 import { VSM_UNIT_PER_CM } from '../constants.ts'
 import { vsmClipmapCascadeMap } from '../clipmap.ts'
 import { vsmClipmapConfig } from '../mapSettings.ts'

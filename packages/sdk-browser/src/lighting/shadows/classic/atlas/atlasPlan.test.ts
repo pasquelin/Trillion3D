@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { atlasBudgetOf, cascadeResolutionIn } from './atlasBudget.ts'
 import {
-  atlasBudgetOf,
-  cascadeResolutionIn,
   atlasTileAt,
   createAtlasPlan,
   localTileSide,

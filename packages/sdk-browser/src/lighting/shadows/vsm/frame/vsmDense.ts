@@ -22,9 +22,8 @@ import {
   type DenseSun,
   type DenseTiles,
 } from '../../classic/denseEntries.ts'
+import { atlasBudgetOf, cascadeResolutionIn } from '../../classic/atlas/atlasBudget.ts'
 import {
-  atlasBudgetOf,
-  cascadeResolutionIn,
   createAtlasPlan,
   planAtlasIn,
   type AtlasLimits,
