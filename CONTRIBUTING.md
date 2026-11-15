@@ -83,6 +83,11 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
   `Math.max(...list)`, a node's `add(...children)`): past about 100,000 items V8 overflows the
   stack. `packages/math/src/sequence/lists.ts` walks the list instead; the lint refuses the spread
   (`scripts/lint/lint-spread.ts`).
+- No buffer capped by `maxByteLength` (a resizable `ArrayBuffer`, a growable `SharedArrayBuffer`):
+  it reserves its whole cap of the process's address space, and a renderer refuses buffers once
+  its reservations pass about a terabyte. A buffer of the bytes it holds, grown by `resized`
+  (`packages/math/src/sequence/resized.ts`); the lint refuses the cap
+  (`scripts/lint/lint-buffers.ts`).
 - Generic engine: no scene names, no constant tuned on a measurement scene (every value derives
   from what the object carries, or is declared); the engine never reads another project.
 - Platform APIs (DOM, filesystem, React, Vite) stay out of the core contracts. `formatVersion`
