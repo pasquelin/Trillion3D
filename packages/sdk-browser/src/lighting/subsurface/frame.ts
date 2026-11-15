@@ -41,7 +41,7 @@ import { SSS_PARAMS } from './layout.ts'
 import { createSubsurfaceDebugPixel } from './debugPixel.ts'
 import { debugCursor } from '../manyLightsSampled/debug/cursor.ts'
 import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
-import { registeredSubsurfaceProfiles } from './registry.ts'
+import { registeredSubsurfaceProfiles } from '../subsurfaceProfile/registry.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 

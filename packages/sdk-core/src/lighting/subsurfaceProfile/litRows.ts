@@ -2,7 +2,7 @@ import { fromHalf } from '../../../../math/src/float/half.ts'
 import { PROFILE_COLUMNS, PROFILE_TABLE_WIDTH } from './table.ts'
 
 /**
- * WHAT THE LIGHTS READ OF A PROFILE'S ROW, as the light buffer holds it (`packages/sdk-browser/src/lighting/subsurface/litRows.ts`): the
+ * WHAT THE LIGHTS READ OF A PROFILE'S ROW, as the light buffer holds it (`packages/sdk-browser/src/lighting/subsurfaceProfile/litRows.ts`): the
  * dual specular's texel of the profile table (`PROFILE_COLUMNS.dualSpecular`: the two lobes' roughness scales over the largest, and their
  * mix), four floats, a row after the other; and its transmission's (`litTransmissionRows`): the table's transmission texel (the
  * extinction scale, the normal scale, the scattering distribution and the inverse index of refraction, as the table encodes them) then the
