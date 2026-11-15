@@ -155,3 +155,11 @@ test("a chart is played over this checkout's engine by default, never the site's
   assert.throws(() => read('--chart', 'cadence', '--engine', 'site'), /built over the runtime/)
   assert.throws(() => read('--chart', 'cadence', '--page', 'p'), /plays one page/)
 })
+
+// Mutant: every id refused under `--page`, red on the chart's.
+test('an id that names no page is refused under the flag that gave it', () => {
+  assert.throws(() => read('--chart', 'a chart?'), { message: '--chart: a chart? names no chart' })
+  assert.throws(() => read('--page', 'a page?'), {
+    message: '--page: a page? names no example page',
+  })
+})
