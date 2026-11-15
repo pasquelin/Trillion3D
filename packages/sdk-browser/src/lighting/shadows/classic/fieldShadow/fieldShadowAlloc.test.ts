@@ -17,7 +17,8 @@ import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/cont
 import { VSM_DEFAULT_SHADOWS } from '../../vsm/mapSettings.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import { cascadeRun, listRun } from './fieldShadow.ts'
-import { createPreparedField, sameRun, writeParams, type FieldKit } from './fieldShadowKit.ts'
+import { createPreparedField, type FieldKit } from './fieldShadowKit.ts'
+import { sameRun, writeParams } from './fieldCascadeSuns.ts'
 
 test('a classic image’s cascade run allocates nothing', () => {
   const light: SceneLight = {

@@ -6,9 +6,8 @@ import {
   sameRun,
   writeParams,
   type CascadeSun,
-  type FieldKit,
-  type PreparedField,
-} from './fieldShadowKit.ts'
+} from './fieldCascadeSuns.ts'
+import type { FieldKit, PreparedField } from './fieldShadowKit.ts'
 import { VSM_DEFAULT_SHADOWS } from '../../vsm/mapSettings.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'

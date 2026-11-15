@@ -10,11 +10,11 @@ import {
   kitOf,
   peekFieldView,
   tracedImage,
-  type CascadeSun,
   type FieldKit,
   type FieldView,
   type PreparedField,
 } from './fieldShadowKit.ts'
+import type { CascadeSun } from './fieldCascadeSuns.ts'
 import {
   FIELD_SHADOW_TRACE_ENTRY,
   FIELD_SHADOW_UPSAMPLE_ENTRY,
