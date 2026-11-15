@@ -130,15 +130,23 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
  *  (`../../geometry/clusters/clusterResidency.ts`), and the census counts out the surfaces they
  *  wore, once each — the pages themselves stay where another source reads them
  *  (`webgpuRelease.ts`). Each root lets go of its local box, which every reader of a root let go
- *  skips — parked for good, read by no follow, cloned for no row — or reads as none: the box, its
- *  primitive's, goes with the last placement that holds it, and the cards the surface cache made
- *  of it for a primitive cut at run time with it (`fromBounds`), where they stayed till the next
- *  compaction. */
+ *  skips — parked for good, read by no follow, cloned for no row — or reads as none, and so does
+ *  each blended root's item, through it (`pageBox`) and its copy (`BlendCopy.localBox`), with its
+ *  world box: an item let go is walked by no pose (`refreshBlendWorlds`), drawn by no pass, and its
+ *  key record reads its origin. The box, its primitive's, goes with the last placement that holds
+ *  it, and the cards the surface cache made of it for a primitive cut at run time with it
+ *  (`fromBounds`), where they stayed till the next compaction. */
 function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'roots' | 'items'>) {
   const { clusters, placement } = rt.layout,
     records: PageRec[] = []
   // Its items are drawn never again either: the next cut made beside drops them with its roots.
-  for (const rank of items) rt.blendState.blendGpu[rank].left = true
+  // Each lets go of its world box and of its root's local box, held by it and by its copy.
+  for (const rank of items) {
+    const item = rt.blendState.blendGpu[rank]
+    item.left = true
+    item.pageBox = item.worldBox = item.bounds = undefined
+    if (item.copy) item.copy.localBox = undefined
+  }
   for (const { root, rank } of roots) {
     const base = placement.baseOfRoot[rank]
     // Never drawn again: the surface its cards were captured with goes (`ClusterRoot.worn`), and
