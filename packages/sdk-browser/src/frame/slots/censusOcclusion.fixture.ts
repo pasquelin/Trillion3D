@@ -24,6 +24,7 @@ import {
 } from './censusFacts.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { OCCLUSION } from './censusShapes.fixture.ts'
+import { turn } from './passSlot.fixture.ts'
 
 /** The occlusion's settings of the census of its own passes: the default method, and the horizon. */
 export const OCCLUSION_METHODS: Readonly<Record<string, Record<string, unknown>>> = {
@@ -111,8 +112,6 @@ export function combinationInto(
 /** The turns an image of the oracle is encoded again while its programs compile. */
 const ORACLE_TURNS = 100
 
-/** One turn of the event loop: a compile the kit's device answers lands. */
-const nextTurn = () => new Promise<void>((done) => setImmediate(done))
 
 /**
  * T4'S ORACLE: for each of the 256 combinations of the occlusion switched on or off, an intensity of 1
@@ -147,7 +146,7 @@ export async function occlusionOracle() {
         const from = h.commands.length
         encodeAmbientOcclusion(rt, h.encoder, camera)
         pass = h.commands.slice(from).some((command) => OCCLUSION.test(command))
-        if (!pass) await nextTurn()
+        if (!pass) await turn()
       }
       const word = told.some((value) => value !== 0)
       const name = ORACLE_DIMENSIONS.map((d) => `${d} ${has(d) ? 'yes' : 'no'}`).join(', ')
