@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { VSM_DEFAULT_SHADOWS } from '../vsm/mapSettings.ts'
 import { cascadeSphere } from './cascadeSplits.ts'
 import { DENSE_ENTRY_WORDS, createDenseTiles, writeDenseEntries } from './denseEntries.ts'
-import { localMip, sunLevelIndex } from './denseLevels.ts'
+import { localMip, sunLevelIndexOf } from './denseLevels.ts'
 
 test("a cascade's sphere reaches its farthest corner, at least a centimetre, its centre held between its planes", () => {
   const s = cascadeSphere(100, 1000, 1, 0.5)
@@ -16,9 +16,9 @@ test("a cascade's sphere reaches its farthest corner, at least a centimetre, its
 
 test('a cascade takes the level whose texels are the nearest at or above those of its resolution, held to the levels there are', () => {
   // A sphere of 2^13 cm radius at 2048 texels: 2^14 cm over 2048 texels is 8 cm, a level of absolute 2^a with 2^(a+2)/16384 >= 8 → a = 15.
-  assert.equal(sunLevelIndex(2 ** 13, 2048, 6, 40), 15 - 6)
-  assert.equal(sunLevelIndex(2 ** 13, 2048, 6, 5), 4)
-  assert.equal(sunLevelIndex(1, 2048, 6, 40), 0)
+  assert.equal(sunLevelIndexOf({ radius: 2 ** 13 }, 2048, 6, 40), 15 - 6)
+  assert.equal(sunLevelIndexOf({ radius: 2 ** 13 }, 2048, 6, 5), 4)
+  assert.equal(sunLevelIndexOf({ radius: 1 }, 2048, 6, 40), 0)
 })
 
 test("a local light's map is the mip whose texels are the nearest at or under its resolution", () => {

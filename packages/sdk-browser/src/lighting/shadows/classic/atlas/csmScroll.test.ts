@@ -4,13 +4,20 @@ import {
   DEFAULT_CASCADE_CACHE,
   cascadeCacheMode,
   overlapAreaRatio,
-  scrollOverlap,
+  writeScrollOverlap,
   type CascadeBounds,
   type CascadeCacheState,
 } from './csmScroll.ts'
 
 const ON = { ...DEFAULT_CASCADE_CACHE, enabled: true }
 const at = (x: number, y = 0, z = 0, radius = 100): CascadeBounds => ({ centre: [x, y, z], radius })
+/** The rectangles of a scroll, into a record of their own. */
+const scrollOverlap = (current: CascadeBounds, cached: CascadeBounds, border = 1) =>
+  writeScrollOverlap(current, cached, border, {
+    onCached: [0, 0, 0, 0],
+    onCurrent: [0, 0, 0, 0],
+    zOffset: 0,
+  })
 const STILL: CascadeCacheState = {
   valid: true,
   sameProjection: true,

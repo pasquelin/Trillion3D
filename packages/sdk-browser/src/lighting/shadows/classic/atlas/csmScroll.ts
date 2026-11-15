@@ -131,17 +131,8 @@ export function cascadeCacheMode(
   return overlapRatio[0]! > settings.overlapAreaThrottle ? 'scrolling' : 'refresh'
 }
 
-/** The four numbers of a rectangle as fractions of a map: (u0, v0, u1, v1), v down. */
-type UvRect = readonly [number, number, number, number]
-
-/** What a scroll copies: the part of the cached map to read, the part of the current map to write, and the displacement in depth. */
-export interface ScrollOverlap {
-  readonly onCached: UvRect
-  readonly onCurrent: UvRect
-  readonly zOffset: number
-}
-
-/** A scroll written in place (`writeScrollOverlap`). */
+/** What a scroll copies, written in place (`writeScrollOverlap`): the part of the cached map to read and the part of the current map to
+ *  write, each a rectangle as fractions of a map (u0, v0, u1, v1, v down), and the displacement in depth. */
 export interface HeldScrollOverlap {
   readonly onCached: [number, number, number, number]
   readonly onCurrent: [number, number, number, number]
@@ -173,17 +164,4 @@ export function writeScrollOverlap(
   writeUv(nowSquare, into.onCurrent)
   into.zOffset = cached.centre[2] - current.centre[2]
   return into
-}
-
-/** The rectangles of a scroll (`writeScrollOverlap`), a record of their own. */
-export function scrollOverlap(
-  current: CascadeBounds,
-  cached: CascadeBounds,
-  border = 1,
-): ScrollOverlap {
-  return writeScrollOverlap(current, cached, border, {
-    onCached: [0, 0, 0, 0],
-    onCurrent: [0, 0, 0, 0],
-    zOffset: 0,
-  })
 }
