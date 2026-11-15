@@ -30,7 +30,7 @@ import { layersReady, layersTarget, selectReduced, type LayersTarget } from './r
 import { reducedResponsiveOf, upsampleResponsive } from './translucencyResponsive.ts'
 import { slotMayDraw, viewArgsWord, type DrawViews } from './expand/expansionViews.ts'
 import { readFilmSetting } from '../../../sdk-core/src/contracts/filmOptions.ts'
-import { effectsShown } from '../modules/effects/stagePlan.ts'
+import { effectsShown } from '../modules/effects/engine.ts'
 import { applyHoldout, copyHoldoutStart, holdoutPassesReady } from './holdoutPasses.ts'
 import { directLightResources } from '../frame/prepare/contractLight.ts'
 import {

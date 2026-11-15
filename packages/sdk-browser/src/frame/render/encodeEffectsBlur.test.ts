@@ -17,7 +17,7 @@ import { TAA_VIEW } from '../../post/taa/bindingsWgsl.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { wordsOf } from '../../modules/effects/webgpuEffects.fixture.ts'
+import { wordsOf } from '../../modules/effects/kit.fixture.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 
 /** A view on a kit device, its temporal pass off, its lit image `lit`: what the velocity stage reads, and the camera. */

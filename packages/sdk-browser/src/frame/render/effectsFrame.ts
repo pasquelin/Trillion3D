@@ -1,8 +1,13 @@
 import { families } from '../../session/host/families.ts'
-import { effectsShown, stagePlan, type PlanStage } from '../../modules/effects/stagePlan.ts'
+import {
+  effectsShown,
+  type PlanStage,
+  type ResolveFrame,
+  type ResolveTemporal,
+  stagePlan,
+} from '../../modules/effects/engine.ts'
 import type { EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import type { ResolveFrame, ResolveTemporal } from '../../modules/effects/webgpuKinds.ts'
 import type { Velocity } from '../../post/taa/velocity.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'

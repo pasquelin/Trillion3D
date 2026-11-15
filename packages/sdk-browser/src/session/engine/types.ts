@@ -105,6 +105,13 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  made again by the first frame with a pool once it starts. Whether it held any: an image drawn
    *  since showed none where it held none. */
   releaseParticles(): boolean
+  /** The effects module stopped, or a part of it: what the session holds of the kinds `off` in each
+   *  of its views — their passes' resources, programs and histories, the pass targets once no kind
+   *  before tone mapping is left, the view's chain once no kind is on — given back at once, made
+   *  again by the first image that draws a pass of one once it starts. Whether it held any. */
+  releaseEffects(
+    off: readonly import('../../../../sdk-core/src/world/effect/chain.ts').EffectKind[],
+  ): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
@@ -388,6 +395,9 @@ export interface EngineContext extends SettingOptions {
   maxFrameRate?: number
   /** The world's effect chain, drawn after temporal antialiasing; absent or empty, nothing is. */
   effects?: import('../../../../sdk-core/src/world/effect/chain.ts').EffectChain
+  /** The effects module's word on the chain (`EffectsGate`): the kinds it lets draw, read live;
+   *  absent, every kind draws. */
+  effectsGate?: import('../../modules/effects/world/engine.ts').EffectsGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: import('../../guides/guideSet.ts').GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]

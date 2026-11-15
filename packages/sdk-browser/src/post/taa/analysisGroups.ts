@@ -10,9 +10,8 @@ import { REPROJECT_BINDINGS } from './reprojectWgsl.ts'
 import { THIN_GEOMETRY_BINDINGS, THIN_RELAXATION_BINDINGS } from './thinGeometryWgsl.ts'
 import { REJECT_SHADING_BINDINGS } from './rejectionWgsl.ts'
 import { SPATIAL_AA_BINDINGS } from './spatialAntiAliasingWgsl.ts'
-import { FUSED_FLATTEN_SLOTS } from '../../modules/effects/motionBlur/flattenWgsl.ts'
+import { FUSED_FLATTEN_SLOTS, type FusedFlatten } from '../../modules/effects/motionBlur/engine.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import type { FusedFlatten } from '../../modules/effects/motionBlur/motionBlurLayout.ts'
 
 /** What the analysis reads of the frame (`TaaInputs`), in its groups' identity order. */
 const ANALYSIS_INPUTS = [

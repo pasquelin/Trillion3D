@@ -7,7 +7,7 @@ import { convolutionArriving } from './bloom/convolution/convolutionPrograms.ts'
 import { createBloomSet, type BloomSet } from './bloom/bloomSet.ts'
 import { createBloomTargets, type BloomTargets } from './bloom/bloomTargets.ts'
 import { dirtLevel, dirtShows } from './bloom/dirtMask.ts'
-import type { ValuesOf } from './kindRules.ts'
+import type { ValuesOf } from './world/kindSwitches.ts'
 import { type FusedBlend, type WebgpuEffectKind } from './webgpuKinds.ts'
 
 /**

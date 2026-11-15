@@ -5,12 +5,12 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { FUSED_FLATTEN_SLOTS } from '../../modules/effects/motionBlur/flattenWgsl.ts'
 import {
-  FLAT_FORMS,
-  TILE_FORMAT,
   type BlurVariant,
-} from '../../modules/effects/motionBlur/motionBlurLayout.ts'
+  FLAT_FORMS,
+  FUSED_FLATTEN_SLOTS,
+  TILE_FORMAT,
+} from '../../modules/effects/motionBlur/engine.ts'
 import { CLOSEST_FORMAT, MARKS_FORMAT } from './velocityWgsl.ts'
 import { VELOCITY_BINDINGS } from './nearestVelocityWgsl.ts'
 import { FIELD_FORMAT } from './reprojectionFieldWgsl.ts'

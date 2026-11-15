@@ -1,7 +1,7 @@
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { Bloom } from '../../../../../sdk-core/src/world/effect/bloom.ts'
 import type { PostFrame } from '../../../post/finish/finish.ts'
-import type { ValuesOf } from '../kindRules.ts'
+import type { ValuesOf } from '../world/kindSwitches.ts'
 import type { createBloomPrograms } from './bloomPrograms.ts'
 import { createGaussianGlow } from './bloomGaussian.ts'
 import type { BloomTargets } from './bloomTargets.ts'

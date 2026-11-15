@@ -69,6 +69,15 @@ export interface AudioLife {
   stop(): void
 }
 
+/** What the effects module switches: the life of the world's effect chain (`createEffectsLife`),
+ *  each kind of pass drawn as the module's parts leave it. Declared here, beside the hooks that call
+ *  it, as the physics' is. */
+export interface EffectsLife {
+  /** Lets the kinds `parts` leave on draw — none where `parts` is absent, the module off —, gives
+   *  back what the open session holds of those turned off, and draws the next image as it says. */
+  switch(parts: ModuleState['parts'] | undefined): void
+}
+
 /** What the sky module gives the world while it runs: its parts resolved, and its own lights. */
 export interface WorldSky {
   readonly resolved: ResolvedSky | undefined
@@ -88,6 +97,7 @@ type Run =
   | ParticlesLife
   | AudioLife
   | WorldAnimation
+  | EffectsLife
   | undefined
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
@@ -103,6 +113,8 @@ type Context = {
   audio: AudioLife | undefined
   /** The world's animation (`createWorldAnimation`), given with the world's modules. */
   animation: WorldAnimation | undefined
+  /** The life of the world's effect chain (`EffectsLife`), given with the world's modules. */
+  effects: EffectsLife | undefined
 }
 
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
@@ -130,6 +142,17 @@ const lifeHooks = (life: 'physics' | 'particles' | 'audio'): ModuleHooks<Context
   },
   stop: (run) => (run as PhysicsLife | ParticlesLife | AudioLife | undefined)?.stop(),
 })
+
+/** The effects module's start, update and stop: the world's chain's life (`EffectsLife`), each kind
+ *  drawn as its part is switched, every kind off once the module stops. */
+const EFFECTS_HOOKS: ModuleHooks<Context, Run> = {
+  start({ effects }, parts) {
+    effects?.switch(parts)
+    return effects
+  },
+  stop: (run) => (run as EffectsLife | undefined)?.switch(undefined),
+  update: (run, parts) => (run as EffectsLife | undefined)?.switch(parts),
+}
 
 /** The terrain module's start, update and stop: the world's terrains (`WorldTerrains`), built and
  *  released, its grass part grown and released alone as it is switched. */
@@ -224,6 +247,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   audio: false,
   // Its start asks its own frame where what it held still plays (`WorldAnimation.run`).
   animation: false,
+  // A kind switched touches the chain, which asks its own frame (`EffectsLife`).
+  effects: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -315,6 +340,9 @@ interface ModulesHost {
   /** The world's animation (`createWorldAnimation`), which the animation module runs and stops,
    *  given here for the same reason; disposed with the modules. */
   animation?: WorldAnimation
+  /** The life of the world's effect chain (`createEffectsLife`), which the effects module switches,
+   *  given here for the same reason. */
+  effects?: EffectsLife
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
@@ -327,18 +355,20 @@ const contextOf = (host: ModulesHost): Context => ({
   particles: host.particles,
   audio: host.audio,
   animation: host.animation,
+  effects: host.effects,
 })
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
- * physics, the terrain, the particles, the audio and the animation —, their layered options (the
- * scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
+ * physics, the terrain, the particles, the audio, the animation and the effects —, their layered
+ * options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
- * context, the animation nothing advanced nor waited for. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
+ * theirs on the GPU. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
- * on by default (the terrain, the particles, the audio, the animation) start as
+ * on by default (the terrain, the particles, the audio, the animation, the effects) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */
@@ -354,6 +384,7 @@ export function createWorldModules(host: ModulesHost) {
     particles: lifeHooks('particles'),
     audio: lifeHooks('audio'),
     animation: ANIMATION_HOOKS,
+    effects: EFFECTS_HOOKS,
   })
   manager.apply(context)
   const write: Write = (source, name, value) => {

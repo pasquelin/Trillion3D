@@ -1,7 +1,6 @@
 import type { SelectionMasks } from '../../visibility/passes/selectionMask.ts'
 import type { EffectKind } from '../../../../sdk-core/src/world/effect/chain.ts'
-import { type EffectPassOf } from './targets.ts'
-import type { ValuesOf } from './kindRules.ts'
+import type { EffectPassOf, ValuesOf } from './world/kindSwitches.ts'
 import type { RootsOwner } from '../../frame/render/movedNode.ts'
 import type { PlacedTargets } from '../../api/query/types.ts'
 import type { FrameRevisions } from '../../frame/revisions.ts'

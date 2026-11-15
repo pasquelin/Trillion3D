@@ -3,7 +3,9 @@ import {
   settingsWatch,
   type SettingsWatch,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { KIND_RULES, type ValuesOf } from './kindRules.ts'
+import { KIND_RULES } from './kindRules.ts'
+import { passDraws, type ValuesOf } from './world/kindSwitches.ts'
+import type { EffectsGate } from './world/gate.ts'
 
 type Watch = SettingsWatch<Record<string, never>>
 
@@ -16,12 +18,23 @@ const WITH_SETTINGS = (Object.keys(KIND_RULES) as EffectKind[]).filter(
 )
 
 /** Whether `passes` hold a pass of `kind` that may draw: one not idle of its own, or any of a kind
- *  whose view says whether it is (`KIND_RULES[kind].idle`). */
-function draws(passes: readonly EffectPass[], kind: EffectKind) {
+ *  whose view says whether it is (`KIND_RULES[kind].idle`); none of a kind the effects module
+ *  switches off (`kinds`). */
+function draws(
+  passes: readonly EffectPass[],
+  kind: EffectKind,
+  kinds: EffectsGate['kinds'] | undefined,
+) {
+  if (kinds?.[kind] === false) return false
   for (let at = 0; at < passes.length; at++)
     if (passes[at].kind === kind && (KIND_RULES[kind].idle || !passes[at].idle)) return true
   return false
 }
+
+/** The kinds the effects module lets draw in the session of `context` (`EngineContext.effectsGate`),
+ *  read live; none where no world handed it one: every kind then. */
+const kindsOn = (context: object | undefined) =>
+  (context as { readonly effectsGate?: EffectsGate } | undefined)?.effectsGate?.kinds
 
 /** Whether the passes hold one that reads the motion the velocity stage measures
  *  (`KIND_RULES[kind].motion`). */
@@ -38,9 +51,10 @@ export function readsMotion(passes: readonly EffectPass[]) {
  * - `peek` reads a kind's settings apart, for whoever else asks the same rules (the passes that draw,
  *   the programs to ask): it consumes no change, and gives the kind's defaults where there is no
  *   session;
- * - `drawn` is the passes that draw (not idle, not turned off by `KIND_RULES[kind].off`).
+ * - `drawn` is the passes that draw (of a kind the effects module lets draw, not idle, not turned
+ *   off by `KIND_RULES[kind].off`).
  * Nothing is read for a kind the chain holds no pass of that draws. One per view, kept in its GPU
- * state; a kind adds a line to the table and the type `KindValues`, and no site of its own.
+ * state; a kind adds a line to the table and the type `ValuesOf`, and no site of its own.
  */
 export function createKindSettings() {
   const watches: Partial<Record<EffectKind, Watch>> = {}
@@ -50,6 +64,9 @@ export function createKindSettings() {
     (KIND_RULES[kind].settings
       ? watchOf(kind).peek((context ?? NONE) as never)
       : undefined) as ValuesOf<K>
+  // The session `drawn` reads its passes' settings from, set by each call: `peekRead` reads them.
+  let reading: object | undefined
+  const peekRead = (kind: EffectKind) => peek(kind, reading)
   return {
     /** The settings the view of `context` holds for `kind`, resolved: one object, overwritten by the
      *  next read — the kind's defaults where there is no `context` —; none for a kind with no rules. */
@@ -59,30 +76,28 @@ export function createKindSettings() {
     },
     peek,
     /**
-     * Writes into `into` the passes of `passes` that draw — not idle (as the view's settings of their
-     * kind leave them, where it says: `KIND_RULES[kind].idle`), and not turned off by them — and
-     * returns it: nothing is allocated. The settings of a kind are read when the chain holds a pass of
-     * it that is not idle and the kind can be turned off, and for no other.
+     * Writes into `into` the passes of `passes` that draw — of a kind the effects module lets draw
+     * (`EngineContext.effectsGate`), not idle (as the view's settings of their kind leave them, where
+     * it says: `KIND_RULES[kind].idle`), and not turned off by them (`passDraws`) — and returns it:
+     * nothing is allocated. The settings of a kind are read when the chain holds a pass of it the
+     * module lets draw that is not idle and the kind can be turned off, and for no other.
      */
     drawn(passes: readonly EffectPass[], context: object | undefined, into: EffectPass[]) {
       into.length = 0
-      for (const pass of passes) {
-        const { idle, off } = KIND_RULES[pass.kind] as {
-          idle?: (pass: EffectPass, values: unknown) => boolean
-          off?: (values: unknown) => boolean
-        }
-        if (idle ? idle(pass, peek(pass.kind, context)) : pass.idle) continue
-        if (!off?.(peek(pass.kind, context))) into.push(pass)
-      }
+      reading = context
+      const kinds = kindsOn(context)
+      for (const pass of passes)
+        if (kinds?.[pass.kind] !== false && passDraws(pass, peekRead)) into.push(pass)
       return into
     },
     /** Whether the settings of a kind `passes` hold a pass of that draws moved since they were last
      *  read — by the image drawn, or by this: a kind turned off is read here alone, so turning it on
-     *  again is seen. */
+     *  again is seen; a kind the effects module switches off is not read. */
     moved(passes: readonly EffectPass[], context: object) {
       let moved = false
+      const kinds = kindsOn(context)
       for (const kind of WITH_SETTINGS) {
-        if (!draws(passes, kind)) continue
+        if (!draws(passes, kind, kinds)) continue
         const watch = watchOf(kind)
         watch.read(context as never)
         moved ||= watch.moved

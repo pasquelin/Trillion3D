@@ -10,7 +10,7 @@ import {
 import { buildComputeStage, preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import type { AnalysisLayouts } from './analysisLayouts.ts'
 import { TEXEL_TILE } from './velocityWgsl.ts'
-import { FLATTEN_TILE, type BlurVariant } from '../../modules/effects/motionBlur/motionBlurLayout.ts'
+import { type BlurVariant, FLATTEN_TILE } from '../../modules/effects/motionBlur/engine.ts'
 import { velocityShader } from './nearestVelocityWgsl.ts'
 import { reprojectShader } from './reprojectWgsl.ts'
 import {

@@ -27,6 +27,7 @@ import { createWorldModules } from './worldModules.ts'
 import { createParticleSet } from '../../modules/particles/engine.ts'
 import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
+import { createEffectsLife } from '../../modules/effects/world/engine.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
@@ -202,6 +203,20 @@ function worldParticlesOf(
   )
 }
 
+/** The life of the world's effect chain (`createEffectsLife`) over its gate (`effectsGate`): a
+ *  kind turned off gives back what its open session holds of it on the GPU, the image after drawn
+ *  without it where it held some. A world being disposed releases nothing here: its session's close
+ *  gives them back. */
+const worldEffectsOf = (
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) =>
+  createEffectsLife(switches.held.effectsGate, switches.held.effects, (off) => {
+    if (state.disposed) return
+    const session = runtime().explorer
+    if (session?.engine.releaseEffects(off)) session.invalidate()
+  })
+
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
  *  line-of-sight queries asking its physics and its session once they exist; made idle — nothing
  *  of the sound runs before a sound plays —, ahead of the world's modules, whose audio module starts
@@ -244,6 +259,7 @@ function particlesAndModules(
     // Started again, it asks a frame as a picture written does: the world's own ask. Held by its
     // scene, where the physics' ragdolls read it.
     animation: createWorldAnimation(pictured, parts.scene),
+    effects: worldEffectsOf(parts, runtime),
   })
   return { particles, listener, modules }
 }

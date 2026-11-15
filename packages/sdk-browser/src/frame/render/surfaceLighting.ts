@@ -74,7 +74,7 @@ import {
   prepareBlend,
 } from './encodeBlend.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
-import { effectsShown } from '../../modules/effects/stagePlan.ts'
+import { effectsShown } from '../../modules/effects/engine.ts'
 import { holdReflectionImage } from '../../lighting/reflections/frame.ts'
 import { adoptLitImage } from '../../lighting/reflections/litImage.ts'
 import { viewProj } from '../backend/helpers.ts'
