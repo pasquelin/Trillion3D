@@ -157,3 +157,47 @@ test('a still view tests no quiet cell it does not reach again, and finds those 
   assert.deepEqual(cells.map(found), [false, true, true, true, true, true, true, true])
   assert.deepEqual([...state.far], [cells[0]])
 })
+
+// A cell set aside at a pose the others set aside were not tested at — the view passing there for a
+// step, under a sixteenth of its reach from them — is tested again once the view rests, though it
+// rests where they were tested, a saved view gone back to: the cell within its reach there is found.
+// Mutant: no note of a cell set aside elsewhere, the cell never tested again, red.
+test('a cell set aside where the view passed is tested again where it rests, back where the others were', () => {
+  // At the origin, looking down -z.
+  const camera = new Camera('perspective')
+  camera.lookAt(0, 0, -1)
+  const state = newAssemblyState({ camera: () => camera } as Parts)
+  const cellAt = (key: string, z: number): Cell => {
+    const at = (x: number) => {
+      const mesh = fakeMesh(x)
+      mesh.matrixWorld.elements[14] = z
+      return mesh
+    }
+    return { key, members: new Set([at(0), at(1)]), changed: -QUIET_MS, version: 1 }
+  }
+  // Every page worker busy: a cell found ready stays among those waiting on a step.
+  state.building = Infinity
+  const step = () => {
+    setView(state)
+    for (const cell of state.pending) stepCell(state, cell, () => false, 0, 16)
+    mergeReady(state)
+  }
+  // 150 m behind, past the view's reach of 100 m: set aside where the view stands.
+  const far = cellAt('far', 150)
+  state.pending.add(far)
+  step()
+  assert.deepEqual([...state.far], [far])
+  // 5 m ahead for one step, under a sixteenth of the reach: a cell changed 97.5 m behind the
+  // origin, 102.5 m from the view, set aside there.
+  camera.position.z = -5
+  const near = cellAt('near', 97.5)
+  state.pending.add(near)
+  step()
+  assert.deepEqual([...state.far], [far, near], 'set aside where the view passed')
+  // Back at the origin, then resting there: the cell within its reach found.
+  camera.position.z = 0
+  step()
+  step()
+  assert.ok(state.pending.has(near) && !state.far.has(near), 'found where the view rests')
+  assert.deepEqual([...state.far], [far], 'the other still aside')
+})
