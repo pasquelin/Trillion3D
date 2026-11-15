@@ -33,6 +33,29 @@ world.modules.state('physics') // { enabled: false, by: 'editor', parts: {} }
 world.modules.editor.clear('physics') // the game's word holds again: the simulation starts
 ```
 
+**Files a host may leave out.** A module that is off fetches none of its files. Beside the CDN
+module, `dist/trillion3d.module.js.modules.json` lists every file of `dist/` that only modules ask,
+each with the modules that ask it; a file it does not list is one any world may ask. A host
+serving the engine leaves a file out when every module listed for it stays off for every world it
+serves — no word of the editor, the page, the quality or the scene turns it on, and no module on
+requires it (`requires`) —, and the file's source map (`<file>.map`) with it. A chunk two modules
+share alone lists both, and stays while either may run.
+
+```js
+// trillion3d.module.js.modules.json (chunk hashes shortened)
+{ "cloudNoise.bin": ["sky"], "cloudPattern.bin": ["sky"], "joltPhysics.wasm": ["physics"],
+  "joltPhysicsThreads.wasm": ["physics"], "physicsWorker.js": ["physics"],
+  "trillion3d-panel-X.js": ["stats"], "trillion3d-session-X.js": ["physics"] }
+```
+
+A page that turns on a module whose files were left out gets what an absent file gives: its code
+family is asked twice, then refused with `FAMILY_LOAD_FAILED` (`T3D-E090`, naming the family) on
+`world.diagnostic.error`, what waits for it keeps waiting, and the next ask tries again; a worker
+or a resource left out fails the module's start as a file that does not answer does. An editor
+reads the same split for its own build from `scripts/build/module-files.ts`
+([engine/modules.md](../engine/modules.md), "Files"), and hides a setting whose family acts
+through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/llm`).
+
 | Module | What it is | Parts | Default |
 | - | - | - | - |
 | `sky` | The air, the sun, the sky light, the height fog, the clouds and a backdrop ([Sky module](lights/sky-module.md)). | `atmosphere`, `sun`, `skyLight`, `heightFog`, `clouds`, `backdrop` | off |
