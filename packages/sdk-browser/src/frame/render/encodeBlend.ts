@@ -26,7 +26,7 @@ import { drawParticles, encodeParticles } from '../../modules/particles/gpu/engi
 import { forget } from '../../blend/translucency.ts'
 import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCompose.ts'
 import { layerDraws } from '../../blend/translucencyPhase.ts'
-import { effectsShown } from '../../post/effects/stagePlan.ts'
+import { effectsShown } from '../../modules/effects/stagePlan.ts'
 import { keepsLitImage } from '../../lighting/reflections/frame.ts'
 import { encodeTracedTranslucency } from '../../lighting/reflections/translucency/stage.ts'
 import { blendLightResources } from '../../blend/lighting.ts'

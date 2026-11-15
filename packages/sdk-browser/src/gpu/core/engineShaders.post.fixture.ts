@@ -1,21 +1,21 @@
 // The post-processing passes' WGSL texts of `ENGINE_SHADERS`: depth of field, bloom, filters, tone finishing and exposure metering.
-import { BLOOM_COMPOSITE_WGSL, BLOOM_SETUP_WGSL } from '../../post/effects/bloom/bloomWgsl.ts'
-import { fftShader } from '../../post/effects/bloom/convolution/fftWgsl.ts'
-import { KERNEL_WGSL } from '../../post/effects/bloom/convolution/kernelWgsl.ts'
-import { CONVOLUTION_INPUT_WGSL } from '../../post/effects/bloom/convolution/inputWgsl.ts'
+import { BLOOM_COMPOSITE_WGSL, BLOOM_SETUP_WGSL } from '../../modules/effects/bloom/bloomWgsl.ts'
+import { fftShader } from '../../modules/effects/bloom/convolution/fftWgsl.ts'
+import { KERNEL_WGSL } from '../../modules/effects/bloom/convolution/kernelWgsl.ts'
+import { CONVOLUTION_INPUT_WGSL } from '../../modules/effects/bloom/convolution/inputWgsl.ts'
 import {
   setupFullShader,
   setupHalfShader,
   cocDownsampleShader,
-} from '../../post/effects/depthOfField/dofSetupWgsl.ts'
-import { dofTemporalShader } from '../../post/effects/depthOfField/dofTemporalWgsl.ts'
-import { dilateShader, cocFlattenShader } from '../../post/effects/depthOfField/dofTilesWgsl.ts'
-import { dofReduceShader } from '../../post/effects/depthOfField/dofReduceWgsl.ts'
-import { bokehLutShader } from '../../post/effects/depthOfField/dofLutWgsl.ts'
-import { dofGatherShader } from '../../post/effects/depthOfField/dofGatherWgsl.ts'
-import { dofPostfilterShader } from '../../post/effects/depthOfField/dofPostfilterWgsl.ts'
-import { packShader, spriteShader } from '../../post/effects/depthOfField/dofScatterWgsl.ts'
-import { dofRecombineShader } from '../../post/effects/depthOfField/dofRecombineMainWgsl.ts'
+} from '../../modules/effects/depthOfField/dofSetupWgsl.ts'
+import { dofTemporalShader } from '../../modules/effects/depthOfField/dofTemporalWgsl.ts'
+import { dilateShader, cocFlattenShader } from '../../modules/effects/depthOfField/dofTilesWgsl.ts'
+import { dofReduceShader } from '../../modules/effects/depthOfField/dofReduceWgsl.ts'
+import { bokehLutShader } from '../../modules/effects/depthOfField/dofLutWgsl.ts'
+import { dofGatherShader } from '../../modules/effects/depthOfField/dofGatherWgsl.ts'
+import { dofPostfilterShader } from '../../modules/effects/depthOfField/dofPostfilterWgsl.ts'
+import { packShader, spriteShader } from '../../modules/effects/depthOfField/dofScatterWgsl.ts'
+import { dofRecombineShader } from '../../modules/effects/depthOfField/dofRecombineMainWgsl.ts'
 import { DOWNSAMPLE_WGSL } from '../../post/filters/downsampleWgsl.ts'
 import { GAUSSIAN_WGSL } from '../../post/filters/gaussianWgsl.ts'
 import { gridWgsl, LOG_LIGHT_WGSL } from '../../post/finish/localWgsl.ts'
@@ -33,7 +33,7 @@ import {
 export const POST_SHADERS: Record<string, string> = {
   // The mean a reference capture sums its samples into (`../../frame/reference/referenceMean.ts`).
   REFERENCE_MEAN: REFERENCE_MEAN_WGSL,
-  // The depth of field's passes (`../../post/effects/depthOfField/`), each at its pipeline constants' defaults.
+  // The depth of field's passes (`../../modules/effects/depthOfField/`), each at its pipeline constants' defaults.
   DOF_SETUP_HALF: setupHalfShader(),
   DOF_SETUP_FULL: setupFullShader(),
   DOF_TEMPORAL: dofTemporalShader(),

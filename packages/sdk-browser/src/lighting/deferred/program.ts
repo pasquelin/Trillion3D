@@ -1,5 +1,5 @@
 import type { ContractKey } from './contractCuts.ts'
-import { type FusedBlend } from '../../post/effects/webgpuKinds.ts'
+import { type FusedBlend } from '../../modules/effects/webgpuKinds.ts'
 import type { FogRead } from '../fog/read.ts'
 import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
 import type { CloudShadowSet } from '../atmosphere/cloudShadowRead.ts'

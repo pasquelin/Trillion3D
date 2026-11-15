@@ -1,12 +1,12 @@
-import { classifyShader } from '../../post/effects/motionBlur/classifyWgsl.ts'
-import { gatherShader, scatterShader } from '../../post/effects/motionBlur/dilateWgsl.ts'
-import { filterShader } from '../../post/effects/motionBlur/filterWgsl.ts'
-import { flattenShader } from '../../post/effects/motionBlur/flattenWgsl.ts'
-import { filterTwoShader } from '../../post/effects/motionBlur/weighTwoWgsl.ts'
+import { classifyShader } from '../../modules/effects/motionBlur/classifyWgsl.ts'
+import { gatherShader, scatterShader } from '../../modules/effects/motionBlur/dilateWgsl.ts'
+import { filterShader } from '../../modules/effects/motionBlur/filterWgsl.ts'
+import { flattenShader } from '../../modules/effects/motionBlur/flattenWgsl.ts'
+import { filterTwoShader } from '../../modules/effects/motionBlur/weighTwoWgsl.ts'
 
 const FLATS = ['packed', 'float'] as const
 
-/** The texts of the motion blur's passes (`../../post/effects/motionBlur/`): the gathering, the spread
+/** The texts of the motion blur's passes (`../../modules/effects/motionBlur/`): the gathering, the spread
  *  and the classifying for one direction and for two, and each form of the flattened motion (packed,
  *  or float for an orthographic view) with its flattening and its filters of both kinds, with the
  *  subgroup vote and without. */

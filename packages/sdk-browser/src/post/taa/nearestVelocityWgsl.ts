@@ -7,8 +7,8 @@ import {
   flattenOutputs,
   flattenParams,
   flattenReduction,
-} from '../effects/motionBlur/flattenWgsl.ts'
-import { FLATTEN_TILE, type BlurVariant } from '../effects/motionBlur/motionBlurLayout.ts'
+} from '../../modules/effects/motionBlur/flattenWgsl.ts'
+import { FLATTEN_TILE, type BlurVariant } from '../../modules/effects/motionBlur/motionBlurLayout.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { ndcToPixel } from '../../../../math/src/wgsl/projection.ts'
 import { safeRcp } from '../../../../math/src/wgsl/reals.ts'
