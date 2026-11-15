@@ -168,9 +168,8 @@ const drawnBy = new WeakMap<GuideHandle, HeldEntry>(),
 export const guideOf = (handle: GuideHandle) => drawnBy.get(handle)
 /** The guides `guides` holds now, none for a set `createGuideSet` did not make. */
 export const guidesHeld = (guides: Guides) => heldBy.get(guides)?.entries
-/** Whether `guides` holds a guide shown, in any view, its module running: what the guides' code is
- *  fetched for — the pass made (`askGuidePass`), a pick run (`world.raycast`) —, never for guides
- *  all hidden, nor while the module is off. */
+/** Whether `guides` holds a guide shown, in any view, its module running: what a pick fetches the
+ *  guides' code for (`world.raycast`), never for guides all hidden, nor while the module is off. */
 export const anyGuideShown = (guides: Guides) => !!heldBy.get(guides)?.shown()
 /** The guides module's word on `guides` (`GuidesGate`), none for a set `createGuideSet` did not
  *  make. */
