@@ -1,4 +1,5 @@
 import { shippedBytes, type ByteSource } from '../geometry/cluster/shippedBytes.ts'
+import { retriableError } from '../geometry/cluster/checked.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
@@ -101,20 +102,37 @@ export type SdkWasm = {
 }
 
 /** The instantiation: the module, or none where it cannot run here; rejected with the engine's
- *  error (`instantiate`). */
+ *  error (`instantiate`). Kept as `held` keeps. */
 let pending: Promise<SdkWasm | null> | null = null
 let ready: SdkWasm | null = null
-/** The module's bytes, read once from the source the first ask names — what it is instantiated
- *  from —, and their digest once asked (`sdkWasmIdentity`). */
+/** The module's bytes, read from the source the first ask names — what it is instantiated
+ *  from —, and their digest once asked (`sdkWasmIdentity`). Each kept as `held` keeps. */
 let bytes: Promise<BufferSource> | null = null,
   identity: Promise<string> | null = null
+
+/**
+ * THE ONE RULE OF WHAT THIS LOADER KEEPS: `made`, which its holder keeps — the bytes, the digest,
+ * the instantiation —, the holder let go (`forget`) when it fails in any way but the one another
+ * request would meet again (`retriableError`): a read the network or the server failed, a memory
+ * the browser refused as the memory a page holds changes, are made again at the next ask, where
+ * the failure would answer every ask until the page reloads. The server's refusal of the file, a
+ * 4xx, stays kept, said at every ask without asking the server again.
+ */
+function held<T>(made: Promise<T>, forget: () => void) {
+  return made.catch((error: unknown) => {
+    if (retriableError(error)) forget()
+    throw error
+  })
+}
 
 /** Resource shipped next to the module: the browser takes it by URL, not from disk. */
 const resource = () => shippedBytes(new URL('./kernels.wasm', import.meta.url).href)
 
 /** The module's bytes (`bytes`), read from `source` at the first ask. */
 const moduleBytes = (source: ByteSource) =>
-  (bytes ??= typeof source === 'function' ? source() : Promise.resolve(source))
+  (bytes ??= held(typeof source === 'function' ? source() : Promise.resolve(source), () => {
+    bytes = null
+  }))
 
 /** `source` as the bytes it holds. */
 const bytesOf = (source: BufferSource) =>
@@ -125,9 +143,8 @@ const bytesOf = (source: BufferSource) =>
 /** The module instantiated from `source`'s bytes, through the engine's door to its stores
  *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
  *  WebAssembly memory reserves its address space, which a renderer runs out of — is
- *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`), as the memory a page holds
- *  changes; a start no store may ask is the engine's defect, said at every ask; a module that
- *  cannot run here never can. */
+ *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`, `held`); a start no store may
+ *  ask is the engine's defect, said at every ask; a module that cannot run here never can. */
 async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
   try {
     if (typeof WebAssembly === 'undefined') return null
@@ -146,14 +163,16 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
 /**
  * The module, instantiated once and for all, or an error naming that the page encoder has nowhere
  * to run: the run-time cut writes its pages with it and has no second encoder. The host may supply
- * the bytes — that is what Node does, which cannot follow a file URL with `fetch`.
- * @throws EngineError `MEMORY_REFUSED` when the browser refused the module its memory, its bytes
- *   said, asked again at the next call; `INTERNAL` when the module asks a start no store may.
+ * the bytes — that is what Node does, which cannot follow a file URL with `fetch`. A failure a
+ * later call may pass is asked again at the next call, any other said at each (`held`).
+ * @throws EngineError `RESOURCE_HTTP_ERROR` when the module's file could not be read, asked again
+ *   at the next call unless the server refused it (a 4xx); `MEMORY_REFUSED` when the browser
+ *   refused the module its memory, its bytes said, asked again at the next call; `INTERNAL` when
+ *   the module asks a start no store may.
  */
 export async function requireSdkWasm(source: ByteSource = resource): Promise<SdkWasm> {
-  const module = await (pending ??= instantiate(source).catch((error: unknown) => {
-    if (error instanceof EngineError && error.code === 'MEMORY_REFUSED') pending = null
-    throw error
+  const module = await (pending ??= held(instantiate(source), () => {
+    pending = null
   }))
   if (!module || typeof module.encode_page !== 'function') throw new Error('SDK_WASM_UNAVAILABLE')
   return module
@@ -162,9 +181,12 @@ export async function requireSdkWasm(source: ByteSource = resource): Promise<Sdk
 /** The digest of the module's bytes (`moduleBytes`), taken at the first ask and never by
  *  instantiating it: what a result it made is kept under, so that another build of it never reads
  *  one (`../geometry/runtime/cutStore.ts`) — a page worker answering from that store holds no
- *  memory of the module's, which only one that runs a kernel takes. */
+ *  memory of the module's, which only one that runs a kernel takes. A read that failed is asked
+ *  again at the next ask (`held`). */
 export function sdkWasmIdentity() {
-  return (identity ??= moduleBytes(resource).then(sha256Hex))
+  return (identity ??= held(moduleBytes(resource).then(sha256Hex), () => {
+    identity = null
+  }))
 }
 
 /** The module once `requireSdkWasm` has resolved, for the code that runs after its family has
