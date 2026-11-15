@@ -78,6 +78,8 @@ interface Held {
   live: boolean
   /** Whether the cache followed it when it was last told: not one too small for a card (`setPlacement`). */
   followed: boolean
+  /** The list of surfaces it was last told it wears, by its share number (`shareOf`): none before, or for no number. */
+  share: ShareNode | undefined
   surfaceVersion: number
   shown: number
   channels: number
@@ -95,7 +97,8 @@ interface PlacementState {
   held: Set<Held>
   ids: Map<number, Held>
   free: number[]
-  /** The share numbers by mesh (`shareOf`), and how many were given. */
+  /** The share numbers by mesh (`shareOf`), as long as a placement held was last told one of them
+   *  (`holdShare`), and how many were given. */
   shares: Map<MeshCards['mesh'], ShareNode>
   shareCount: number
   surfaces: WeakMap<object, number>
@@ -165,33 +168,74 @@ function surfacesVersion(roots: readonly CardRoot[]) {
 interface ShareNode {
   id: number
   readonly next: Map<number, ShareNode>
+  /** The node it follows, none for a mesh's first, and what that holds it by: its surface's number there (`next`), or
+   *  its mesh in `shares`. */
+  readonly before: ShareNode | undefined
+  readonly key: number
+  /** The placements held that were last told the list that ends at it (`Held.share`). */
+  told: number
 }
 
-const shareNode = (): ShareNode => ({ id: -1, next: new Map() })
+const shareNode = (before: ShareNode | undefined, key: number): ShareNode => ({
+  id: -1,
+  next: new Map(),
+  before,
+  key,
+  told: 0,
+})
 
-/** The number the placements of one mesh whose shown primitives — those of `roots` a capture draws, `hardware` how
- *  the rays are traced — wear the same surfaces share: theirs may copy one another. Numbers are given in the order
- *  the lists are met; none (-1) for a cell's cards or a primitive that wears no surface. */
+/** The node of the number the placements of one mesh whose shown primitives — those of `roots` a capture draws,
+ *  `hardware` how the rays are traced — wear the same surfaces share: theirs may copy one another. Numbers are given
+ *  in the order the lists are met; none for a cell's cards or a primitive that wears no surface. */
 function shareOf(
   state: PlacementState,
   cardsOfMesh: MeshCards,
   roots: readonly CardRoot[],
   hardware: boolean,
 ) {
-  if (cardsOfMesh.hlodCell) return -1
+  if (cardsOfMesh.hlodCell) return undefined
   for (let at = 0; at < roots.length; at++)
-    if (cardRootVisible(roots[at], hardware) && !roots[at].worn) return -1
-  let node = state.shares.get(cardsOfMesh.mesh)
-  if (!node) state.shares.set(cardsOfMesh.mesh, (node = shareNode()))
+    if (cardRootVisible(roots[at], hardware) && !roots[at].worn) return undefined
+  const { mesh } = cardsOfMesh
+  let node = state.shares.get(mesh)
+  if (!node) state.shares.set(mesh, (node = shareNode(undefined, mesh)))
   for (let at = 0; at < roots.length; at++) {
     if (!cardRootVisible(roots[at], hardware)) continue
     const surface = surfaceId(state, roots[at].worn!.surface)
     let next = node.next.get(surface)
-    if (!next) node.next.set(surface, (next = shareNode()))
+    if (!next) node.next.set(surface, (next = shareNode(node, surface)))
     node = next
   }
   if (node.id < 0) node.id = state.shareCount++
-  return node.id
+  return node
+}
+
+/** `entry` is told the list that ends at `share` (none: no number), held while a placement held was last told it
+ *  (`ShareNode.told`), and lets go of the one it was told before: a node no placement held was last told, and that
+ *  none follows, leaves the one before it — or `shares` — and so on back. The lists held are those the placements
+ *  held wear, however many came and went, where every run-time primitive's cards (`boundsCardsOf`) and every
+ *  surface a mesh was ever told it wears kept theirs for the session. A number let go is never given again: the
+ *  cache's list of the cards that may copy one another by it goes once their removals are taken in
+ *  (`cardSharing.ts`). Told the list it was told before, nothing is walked. */
+function holdShare(state: PlacementState, entry: Held, share: ShareNode | undefined) {
+  let node = entry.share
+  if (share === node) return
+  if (share) share.told++
+  entry.share = share
+  if (node) node.told--
+  while (node && node.told === 0 && node.next.size === 0) {
+    const { before, key } = node
+    if (before) before.next.delete(key)
+    else state.shares.delete(key)
+    node = before
+  }
+}
+
+/** The nodes `nodes` hold, theirs with them. */
+function nodesIn(nodes: ReadonlyMap<number, ShareNode>): number {
+  let count = 0
+  for (const node of nodes.values()) count += 1 + nodesIn(node.next)
+  return count
 }
 
 /** Whether a shown primitive of `roots` lights the scene by what it wears (`surfaceEmitsLight`). */
@@ -236,7 +280,9 @@ function tell(
   const world = worldOf(entry.root)
   TOLD.world = world
   TOLD.cards = entry.cards
-  TOLD.shareId = shareOf(state, entry.cards, entry.roots, hardware)
+  const share = shareOf(state, entry.cards, entry.roots, hardware)
+  holdShare(state, entry, share)
+  TOLD.shareId = share?.id ?? -1
   TOLD.emissive = emitsLight(entry.roots, hardware)
   TOLD.opaqueOrMasked = opaqueOrMasked(entry.roots, hardware)
   TOLD.lightingChannels = channels
@@ -252,6 +298,7 @@ function tell(
 
 function release(state: PlacementState, cache: SurfaceCache, entry: Held) {
   removePlacement(cache, entry.id)
+  holdShare(state, entry, undefined)
   state.held.delete(entry)
   state.ids.delete(entry.id)
   state.free.push(entry.id)
@@ -295,6 +342,7 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
       version: NaN,
       live: false,
       followed: false,
+      share: undefined,
       surfaceVersion: surfacesVersion(sharing),
       shown: shownOf(sharing, hardwareRayTracing()),
       channels: DEFAULT_LIGHTING_CHANNELS_MASK,
@@ -541,6 +589,11 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
        *  placement that only moved leaves it. */
       get version() {
         return state.version
+      },
+      /** How many nodes the share numbers are held by (`holdShare`): what its tests read.
+       *  @internal */
+      get shareNodes() {
+        return nodesIn(state.shares)
       },
       /**
        * Brings the cache's placements level with `roots` — the cut's, the HLOD cells' stand-ins joined to

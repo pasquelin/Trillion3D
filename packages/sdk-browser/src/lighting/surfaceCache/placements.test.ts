@@ -181,3 +181,32 @@ test('a placement that moves keeps its number and the version; one that comes mo
   assert.ok(placements.version > later)
   assert.equal(cache.placements.size, 2)
 })
+
+// A page that adds and removes meshes of geometries of their own — a game's shots, an editor's adds
+// and deletes —: each one's run-time primitive has cards of its own, and the list of the surfaces its
+// placement was told it wears leaves with it, as does the list a mesh no longer wears: the share
+// numbers are held by the lists the placements held wear, where every one met stayed for the session.
+test('the share numbers are held for the lists the placements held wear, none for those let go', () => {
+  const cache = cacheOf()
+  const placements = placementsOf([MESH_SEVEN])
+  let epoch = 0
+  const sync = (roots: CardRoot[]) => placements.sync(cache, roots, ++epoch, () => 1, true, 0)
+  /** A root of mesh 7 at the origin, wearing a surface of its own. */
+  const compiled = (): CardRoot => ({ ...root(0, false), mesh: 7 })
+  const kept = compiled()
+  sync([kept])
+  const before = placements.shareNodes
+  assert.equal(before, 2, 'its mesh and the surface it wears')
+  for (let k = 0; k < 8; k++) {
+    // A primitive cut at run time, its box and the surface it wears its own.
+    const own = { ...root(5 + k, true), localBox: Float64Array.of(-1, -1, -1, 1, 1, 1 + k) }
+    sync([kept, own])
+    assert.equal(cache.placements.size, 2, 'both placed')
+    assert.equal(placements.shareNodes, before + 2, 'its cards and the surface it wears')
+    sync([kept])
+  }
+  assert.equal(placements.shareNodes, before, 'the run-time primitives let go: none of theirs held')
+  for (let k = 0; k < 8; k++) sync([compiled()])
+  assert.equal(cache.placements.size, 1)
+  assert.equal(placements.shareNodes, before, 'one surface after another: the one it wears alone')
+})
