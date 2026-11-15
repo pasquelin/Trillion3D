@@ -1,5 +1,6 @@
 // The pre-commit hook's formatting (`scripts/git/hooks/pre-commit.ts`): the staged files `format:check`
 // reads are written formatted and staged again, so a commit never carries a format the CI refuses.
+// Staged in the index the hook hands it (`GIT_INDEX_FILE`): a commit by path's own index.
 import { formatPattern } from '../check/changed-steps.ts'
 import { NATIVE_CRATES } from '../native/native-crates.ts'
 import { runChecked } from '../check/run.ts'
