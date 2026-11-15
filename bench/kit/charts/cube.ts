@@ -5,8 +5,9 @@
  * They turn a quarter turn a second on the world's clock, so every image is drawn and none held;
  * the pause stands them, and the engine may hold the image. Nothing else moves, nothing caps the
  * rate: one cube holds the display's top rate, and the time an image takes grows with what the
- * count adds — the cubes drawn, their shadows, their turn written each image —, not before. Its
- * proof is the cost-per-image lot's budget proof, owed while that lot writes it.
+ * count adds — the cubes drawn, their shadows, their turn written each image —, not before. Every
+ * pass of the engine stays on at its defaults (no `keepOut`): the cost read is a page's. Its proof
+ * is the cost-per-image lot's budget proof, owed while that lot writes it.
  */
 import type { Chart } from './chart.ts'
 import { room } from './room.ts'

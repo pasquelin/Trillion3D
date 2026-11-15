@@ -13,8 +13,10 @@
  *   strafe slides the alcove partly off the image, the load with it;
  * - `cpuLoad`, milliseconds the page's own script spends in each frame's hook before it is drawn,
  *   as a game's logic would: a loop on the clock whose sum is kept, so no step of it is left out.
- * The stats panel opens with the page. Its proof is a play of the page in a browser on a display
- * at fixed loads, read by `bench/runner/charts/cadenceCheck.ts`: a beat exists only there.
+ * Every pass of the engine stays on at its defaults (no `keepOut`): the beat is judged on the frame
+ * a page draws. The stats panel opens with the page. Its proof is a play of the page in a browser
+ * on a display at fixed loads, read by `bench/runner/charts/cadenceCheck.ts`: a beat exists only
+ * there.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
