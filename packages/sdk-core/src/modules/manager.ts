@@ -165,9 +165,12 @@ function runOn<Name extends string, Context, Instance>(
   key: string,
 ): boolean {
   const entry = running.get(name)
-  if (entry?.parts === key) return false
-  if (!entry) running.set(name, { instance: hook.start(context, parts), parts: key })
-  else if (hook.update) hook.update(entry.instance, parts)
+  if (!entry) {
+    running.set(name, { instance: hook.start(context, parts), parts: key })
+    return true
+  }
+  if (entry.parts === key) return false
+  if (hook.update) hook.update(entry.instance, parts)
   else {
     hook.stop(entry.instance)
     try {
@@ -177,7 +180,7 @@ function runOn<Name extends string, Context, Instance>(
       throw error
     }
   }
-  if (entry) entry.parts = key
+  entry.parts = key
   return true
 }
 
