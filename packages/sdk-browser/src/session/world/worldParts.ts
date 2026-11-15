@@ -184,8 +184,9 @@ function worldParticlesOf(
       onFrame: frames.add,
       invalidate: () => runtime().ask(),
       release() {
-        runtime().explorer?.engine.releaseParticles()
-        runtime().invalidate()
+        const live = runtime()
+        live.explorer?.engine.releaseParticles()
+        live.invalidate()
       },
     },
     !!headless,
@@ -245,7 +246,9 @@ function builtParts(
   const changed = () => runtime.displayChanged()
   const particles = worldParticlesOf({ switches, frames, headless }, () => runtime)
   const modules = createWorldModules({
-    ...{ canvas, changed, pictured: invalidate },
+    canvas,
+    changed,
+    pictured: invalidate,
     particles: particles.life,
   })
   // What its sessions read of its streaming sources, filled by `world.partition()`.

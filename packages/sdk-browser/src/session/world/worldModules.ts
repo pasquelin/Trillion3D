@@ -95,15 +95,17 @@ const STATS_HOOKS: ModuleHooks<Context, Run> = {
   stop: (run) => (run as StatsHandle).stop(),
 }
 
-/** The physics module's start and stop: the only switch of the world's physics' life
- *  (`PhysicsLife`), bound in the context before any word on the module is written. */
-const PHYSICS_HOOKS: ModuleHooks<Context, Run> = {
-  start({ physics }) {
-    physics?.start()
-    return physics
+/** The start and stop of a module that is a life the world holds in the context, read at the start:
+ *  the only switch of the world's physics' life (`PhysicsLife`), bound before any word on the
+ *  module is written, and of its particles' life (`ParticlesLife`), given with the world's modules,
+ *  before their first start. */
+const lifeHooks = (life: 'physics' | 'particles'): ModuleHooks<Context, Run> => ({
+  start(context) {
+    context[life]?.start()
+    return context[life]
   },
-  stop: (run) => (run as PhysicsLife | undefined)?.stop(),
-}
+  stop: (run) => (run as PhysicsLife | ParticlesLife | undefined)?.stop(),
+})
 
 /** The terrain module's start, update and stop: the world's terrains (`WorldTerrains`), built and
  *  released, its grass part grown and released alone as it is switched. */
@@ -114,16 +116,6 @@ const TERRAIN_HOOKS: ModuleHooks<Context, Run> = {
   },
   stop: (run) => (run as WorldTerrains).stop(),
   update: (run, parts) => (run as WorldTerrains).grow(parts.grass !== false),
-}
-
-/** The particles module's start and stop: the only switch of the world's particles' life
- *  (`ParticlesLife`), given with the world's modules, before their first start. */
-const PARTICLES_HOOKS: ModuleHooks<Context, Run> = {
-  start({ particles }) {
-    particles?.start()
-    return particles
-  },
-  stop: (run) => (run as ParticlesLife | undefined)?.stop(),
 }
 
 /** Hears the backdrop's picture while the sky runs, `pictured` told at each of its writes, heard as
@@ -303,9 +295,9 @@ export function createWorldModules(host: {
   const manager = createModuleManager<ModuleName, Context, Run>(ENGINE_MODULES, {
     sky: skyHooks(hearing, (run) => void (sky = run)),
     stats: STATS_HOOKS,
-    physics: PHYSICS_HOOKS,
+    physics: lifeHooks('physics'),
     terrain: TERRAIN_HOOKS,
-    particles: PARTICLES_HOOKS,
+    particles: lifeHooks('particles'),
   })
   manager.apply(context)
   const write: Write = (source, name, value) => {
