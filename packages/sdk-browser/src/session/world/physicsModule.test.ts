@@ -2,7 +2,8 @@
 // physics' life, `world.physics.enabled` writes the page's word on the module as
 // `world.modules.set('physics', …)` does, and `createWorld`'s `physics` writes that word at the
 // world's creation. A simulation a fatal failure ended reads off while its module stands on, and
-// switched on again — by the page or by the editor — it is asked again. `world.modules.list()` names every module of the engine.
+// switched on again — by the page or by the editor — it is asked again. `world.modules.list()`
+// names every module of the engine.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
