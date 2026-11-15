@@ -112,17 +112,20 @@ holds its start (`playing` reads true, `time` its offset, a seek moves it) and
 `world.listener.time` reads 0; no family is fetched, no context made, no frame hooked. No call is
 refused: none needs the audio's code or a world's running sound — `loader.sound` decodes for the
 page whatever its worlds say, and `world.listener.trace` asks the physics or what is drawn. The
-stop stops every voice and disposes the world's sound — its mix, rooms, frame and clock hooks —
+stop keeps each voice playing declared as its sound's start where it stands, at its fader's level
+(`WorldAudio.keepStarts`: one its buffer ran out of, or a fade out stops, is let end), then stops
+every voice and disposes the world's sound — its mix, rooms, frame and clock hooks —
 and lets go of its hold on the page's one context (`heldPageContext`, `modules/audio/audioCode.ts`);
 an ask on its way leaves the family to arrive unused. The last hold a stop lets go closes the
 context, stops listening for the gestures that wake it and lets the reverb tails go: a page whose
 every world's audio is off holds no `AudioContext`, and its next sound or file decoded makes a
 new one. A world disposed lets go of its hold and leaves the context open, as it always did. The
-start walks the world's scene, each sound filed with the world entering it again: one to autoplay,
-or holding a start asked while off, plays — from its beginning, or where it was asked —; a sound
-the page played and that was playing at the stop stays stopped, as one taken out of the scene and
-added back. A sequence's audio track drives a sound while off as a page does — its plays and
-seeks held, its clock at 0 —, never an error. A saved scene writes a sound as a plain node, none
+start walks the world's scene, each sound filed with the world entering it again: one holding a
+start — kept by the stop, or asked while off — plays from it, so what played goes on from where
+it stood, an `autoplay` sound too; one to autoplay that holds none starts from its beginning;
+what had ended stays ended. One rule for every sound, as the animation's clips hold their pose. A
+sequence's audio track drives a sound while off as a page does — its plays and seeks held —,
+never an error, and a section playing across the stop is heard again where its head stands. A saved scene writes a sound as a plain node, none
 of its samples or fields, so it holds no audio data to keep.
 
 The animation keeps it so (`modules/animation/worldAnimation.ts`, `createWorldAnimation`): what it
