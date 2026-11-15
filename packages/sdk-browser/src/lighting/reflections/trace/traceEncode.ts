@@ -42,6 +42,7 @@ import {
   type TraceResources,
 } from './traceGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { encodeMoverList } from '../../movers/moverList.ts'
 
 /** The kernels' entries on their module, the opaque surface's then the front one's, each compiled for its surface's layer (`REFLECTION_LAYER_WGSL`): what reads the surface's block of pixels (`reflectionBlock`) reads its own. */
 const ENTRIES = {
@@ -521,6 +522,9 @@ function encodeTracePass(
   const pass = encoder.beginComputePass({ label })
   // The depth pyramid's group, every kernel's: set once, kept across their pipelines.
   pass.setBindGroup(REFLECTION_GROUP, run.depthGroup)
+  // The movers' list the accumulation reads, listed before it where no reader listed it this image: one listing an image.
+  if (label === REFLECTION_TEMPORAL_PASS && run.inputs.moverRun)
+    encodeMoverList(pass, run.inputs.moverRun)
   for (const side of run.sides) encodeSurface(pass, run, label, kernels, side)
   for (const at of run.past) encodeClosure(pass, run, label, kernels, at)
   // The depth this image's march walked (`reflectionKeptDepth`, `../past.ts`: the opaque one, the nearest transparent folded over it where the image folds the transparents), kept after every kernel that reads the last image's, for the next image's hits.

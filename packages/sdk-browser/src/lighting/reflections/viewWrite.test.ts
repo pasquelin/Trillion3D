@@ -173,6 +173,20 @@ test('the view says whether the image is still and whether anything in it moves 
   assert.equal(unsaid.sent.bits[REFLECTION_VIEW_AT.temporal + 3], 0)
 })
 
+test('the view says whether the movers’ list holds this image’s movers, its fifth bit beside the others; none unsaid (#1598)', () => {
+  const { sent, write, held, frame } = stillView({})
+  frame.movers = true
+  frame.moversListed = true
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 16, 'a car drives')
+  frame.layerMovers = false
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 20, 'and no pane moves')
+  frame.moversListed = undefined
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 4, 'unsaid: none read')
+})
+
 test('the view says whether a see-through surface moves by itself, a bit of its own: none, though something else moves, its third (#1598)', () => {
   const { sent, write, held, frame } = stillView({})
   frame.movers = true

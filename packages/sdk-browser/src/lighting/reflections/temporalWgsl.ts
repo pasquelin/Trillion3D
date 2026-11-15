@@ -25,6 +25,7 @@ import {
 import { REFLECTION_VECTORS_WGSL } from './past.ts'
 import { surfaceReflects } from '../../materials/surface/surfaceModel.ts'
 import { LAYER_APART } from '../../post/taa/reprojectHelpersWgsl.ts'
+import { moverListRead } from '../movers/moverListWgsl.ts'
 
 /** The border of the resolved pixels a tile of the accumulation stages around its own, the
  *  neighbourhood's reach (a 5 × 5 window's half), and the side of what it stages. */
@@ -72,7 +73,9 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   reflected what moves by itself (`historyMover`: the hit followed, or, whatever the lobe, the resolved light a mover's, when it was
  *   written) holds it where it stood: the surface's, which
  *   follows the surface, is never kept; the hit's only where this image's hit was followed too — where the mover's reflection left the
- *   pixel neither is, so no trail of it is left (a wheel's on a road). On an image where nothing moves by itself
+ *   pixel neither is, so no trail of it is left (a wheel's on a road). A mover's light written while it stood carries no mark: on an image
+ *   a pose moved, where the pixel's lobe crossed the box a placement that moved stood in the image before and crosses none it stands in now
+ *   (`temporalMoverLeft`, over the movers' list, `moverListRead`), neither is kept but the hit's followed. On an image where nothing moves by itself
  *   (`reflectionNoMovers`) no hit's motion is read: every one moved by the camera alone. The transparents' front surface, which has no
  *   vector, stands where no see-through surface moves by itself (`reflectionFrontStill`), whatever else does, or where the layer that
  *   covers the pixel drew no motion of its own (`frontStillAt`): its hit's motion is then read as the opaque surface's. A still image
@@ -144,6 +147,7 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     weightedUntonemap,
     surfaceReflects,
     DITHER_INTO_FLOAT_WGSL,
+    moverListRead(B.movers),
   ],
   `@group(0) @binding(${B.temporalIn}) var temporalIn:texture_2d<u32>;
 @group(0) @binding(${B.layerMotion}) var frontMotion:texture_2d<f32>;
@@ -467,6 +471,37 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
  let own=H-before.xyz/before.w;
  return TemporalHitMotion(true,own-2.0*dot(own,N)*N,true);
 }
+/** Whether the movers' list holds this image's movers (\`ReflectionView.temporal.w\`'s fifth bit, \`moverListRun\`): a pose moved since the last
+ *  drawn image and the list was made of it before this pass. Where it does not, its words are another image's and none is read. */
+fn reflectionMoversListed()->bool{return (reflectionView.temporal.w&16u)!=0u;}
+/** What the light of the pixel at \`P\`, of a lobe of roughness \`rough\`, spans about its lobe's axis: in metres at the pixel (\`x\`), the pixels its
+ *  resolve weighs — its block's longer side, or the disc of neighbours where it reads one (\`reflectionReuseRadius\`) — at the angle a pixel
+ *  spans at the eye (\`ReflectionView.eyeSpread\`), over the pixel's distance from it; per metre along the axis (\`y\`), that angle's tangent and
+ *  the lobe's (\`reflectionLobeTangent\`). The lobe's alone under an orthographic projection, whose pixel spans no angle. */
+fn temporalSpan(P:vec3f,rough:f32)->vec2f{
+ let pixel=tan(reflectionView.eyeSpread);
+ let pixels=max(reflectionReuseRadius(rough),f32(max(reflectionBlock().x,reflectionBlock().y)));
+ return vec2f(viewEyeDistance(P)*pixel*pixels,pixel+reflectionLobeTangent(rough));
+}
+/** Whether the axis \`R\` of a lobe from \`P\` crosses, before \`P\` or about it, the box \`low\`–\`high\` grown by what the lobe's light spans
+ *  (\`temporalSpan\`, \`span\`) at the distance of the box's centre (\`moverBoxEntry\`: its entry not past its exit). */
+fn temporalCrosses(low:vec3f,high:vec3f,P:vec3f,R:vec3f,span:vec2f)->bool{
+ let grown=vec3f(span.x+span.y*distance((low+high)*0.5,P));
+ let at=moverBoxEntry(low-grown,high+grown,P,R);
+ return at.x<=at.y;
+}
+/** Whether the pixel at \`P\`, its lobe's axis \`R\` and its span \`span\`, reflected the image before a mover it no longer reflects: of a cluster of
+ *  the list, its lobe crosses the box the placements that moved stood in then (\`moverLowBefore\`, \`moverHighBefore\`) and not the one they
+ *  stand in now (\`moverLow\`, \`moverHigh\`). A lobe that crosses the box now still reflects the mover: its history is told so by the marks
+ *  (\`historyMover\`, \`freshMoves\`). */
+fn temporalMoverLeft(P:vec3f,R:vec3f,span:vec2f)->bool{
+ let held=moverList.held.x;
+ for(var c=0u;c<MOVER_CLUSTERS;c++){
+  if((held&(1u<<c))==0u){continue;}
+  if(temporalCrosses(moverLowBefore(c),moverHighBefore(c),P,R,span)&&!temporalCrosses(moverLow(c),moverHigh(c),P,R,span)){return true;}
+ }
+ return false;
+}
 /** The images a pixel's history holds at most, \`rough\` the roughness of the lobe it traces, \`still\` whether the history it carries is
  *  the one read from its hit, a hit whose motion is known (\`temporalHitMotion\`), read at rest — a still view's one texel
  *  (\`TemporalHistory.still\`): the setting's. At full resolution the short law (\`reflectionHistoryLaw\`), two lerped up to the setting's
@@ -580,8 +615,9 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   // Where the last image drew a point: where it is read, less the change of jitter \`stillPast\` puts back.
   let jitterMoved=stillPast(vec4f(0.0,0.0,0.0,1.0));
   var fromHit=TemporalHistory(vec3f(0.0),0.0,0.0,false,false,false,0u);
-  // Whether the motion of the pixel's hit is known: still, or followed on the screen.
+  // Whether the motion of the pixel's hit is known: still, or followed on the screen; and whether it was followed, moving by itself.
   var known=false;
+  var followed=false;
   // The most images a mirror's hit's read can hold (\`temporalCurvedRead\`): none bound but on a curved mirror in motion.
   var held=1e30;
   // Whatever the lobe, whether its light is a mover's: a history that reads no hit is told so too.
@@ -598,7 +634,8 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    // would stand, a near mirror's under the short law.
    let motion=temporalHitMotion(coord,P,V,top.xyz,hit);
    known=motion.known;
-   moverHit=moverHit||motion.moves;
+   followed=motion.moves;
+   moverHit=moverHit||followed;
    image-=motion.shift;
    let imaged=reflectionView.radianceViewProj*vec4f(image,1.0);
    // A mirror's lobe in motion reads its neighbours: its curvature and the plane of its geometry, against which its texels are held
@@ -631,6 +668,13 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   // pixel, neither is kept: no trail of it.
   if(fromSurface.mover){fromSurface.valid=false;}
   if(fromHit.mover&&!moverHit){fromHit.valid=false;}
+  // A mover's light written while it stood carries no mark — its vectors told none —: on an image a pose moved (the movers' list holds it),
+  // a pixel whose lobe crossed the box a mover stood in the image before and crosses none it stands in now reflected it and no longer
+  // does. Neither history is its past, but the hit's read where its own motion carried it (\`followed\`).
+  if(reflectionMoversListed()&&(fromSurface.valid||fromHit.valid)&&temporalMoverLeft(P,reflect(-V,top.xyz),temporalSpan(P,top.w))){
+   fromSurface.valid=false;
+   fromHit.valid=fromHit.valid&&followed;
+  }
   if(fromSurface.valid||fromHit.valid){
    let reconstructed=any(vec2u(coord)%reflectionBlock()!=reflectionJitter(vec2u(coord)/reflectionBlock()));
    let window=temporalWindow(local,mine.xyz);
