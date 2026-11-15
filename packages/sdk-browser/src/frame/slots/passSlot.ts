@@ -67,6 +67,9 @@ export interface PassSlot {
   readonly fills?: readonly SlotResource[]
   /** The unsettled reason its history's convergence sets. */
   readonly settles?: UnsettledReason
-  /** The metric it publishes: `null` while its code is absent. */
+  /** The metric it publishes, as its code reads it once it arrived. */
   readonly metric?: SlotMetricKey
+  /** What its metric reads while its code is absent: the code's own reading of a view that draws
+   *  none, read from the settings and the frame's facts, allocation-free. */
+  idleMetric?(rt: WebgpuPagesRuntime): PublishedMetrics[SlotMetricKey]
 }

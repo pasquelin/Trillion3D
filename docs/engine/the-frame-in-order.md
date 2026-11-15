@@ -40,8 +40,9 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   without the code it wants; `wanted` is a superset of what the code draws or writes, so an image
   the code would leave unchanged is never held.
 - While a code is absent, the lit program's resource a row fills (`fillSlotResources`) is none and
-  its stand-in is bound, its history owes no settling (`slotsSettling`) and its metric is `null`
-  (`slotMetric`): what an image that drew none of it leaves.
+  its stand-in is bound, its history owes no settling (`slotsSettling`) and its metric reads as the
+  row gives it for a view that draws none (`PassSlot.idleMetric`, `slotMetric`): what an image that
+  drew none of it leaves, so a page reads the same metric whether the code was fetched or not.
 - Shader text another owner's program reads, bind entries and stand-ins stay with that owner, never
   with the row, so no program changes, or waits, for a code being absent. A row's per-view state is
   kept by its code under the view's key (`viewState`, counted by `viewStateBytes`) and released with
