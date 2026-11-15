@@ -15,13 +15,14 @@ import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 /**
  * THE COMPILER'S DISTANCE-FIELD KERNEL ON THE PAGE'S DEVICE (`asset-compiler-rust/src/distance_field/gpu.rs`, whose batches this follows):
  * the program is the compiler's own text (`distanceFieldKernel.ts`), one voxel an invocation, its value written at its own rank. A job's
- * scene is uploaded once; its voxels go in chunks, the first small, each next sized from the time the last took, so a chunk never holds the
- * device longer than a frame's share of it — the page draws on this device. Each chunk's results start all ones, which no voxel the kernel
- * measures holds: a voxel a device dropped is told from one it wrote, and measured again on the CPU (`landVoxels`).
+ * scene is uploaded once; its voxels go in chunks, one an image the page draws (`VoxelPace.turn`), each after that image's own work on the
+ * device ended, the first small, each next sized from the time the last took to the share of an image it is given (`VoxelPace.shareMs`,
+ * `pacedChunk`): the page draws on this device, and a build takes no more of an image than that share, spread over as many images as it
+ * needs. A chunk's time runs from its submission to its results, the image's work done before it: its own, the latency of the read
+ * aside, which only makes the next chunk smaller. Each chunk's results start all ones, which no voxel the kernel measures holds: a voxel
+ * a device dropped is told from one it wrote, and measured again on the CPU (`landVoxels`).
  */
 
-/** What one chunk should take, milliseconds: the page's frames go on between chunks. */
-const TARGET_MS = 10
 const WORKGROUP = DISTANCE_FIELD_KERNEL_WORKGROUP
 /** A voxel's point, four floats, and its value, two words. */
 const ITEM_BYTES = 16
@@ -45,17 +46,62 @@ async function pipelineOf(device: GPUDevice) {
   })
 }
 
-/** The next chunk's size, in invocations, from the `count` the last held and the `took` milliseconds it took. */
-const paced = (count: number, took: number, most: number) =>
+/** When a chunk of a build goes and what it may take of the device: `turn` resolves once the page's next image is submitted — one
+ *  waiter at a time, as builds go one at a time; it rejects with `signal`'s reason once that aborts —, and `shareMs` is the
+ *  milliseconds of the device a chunk may take of that image. */
+export interface VoxelPace {
+  turn(signal?: AbortSignal): Promise<void>
+  shareMs(): number
+}
+
+/** The pace of the page's images: `submitted()`, which the frame calls once an image's encoder went, lets the chunk waiting go; a
+ *  chunk takes `shareMs()` of an image. Nothing is made by `submitted`, called every image. */
+export function createImagePace(shareMs: () => number) {
+  let release: (() => void) | undefined
+  return {
+    shareMs,
+    turn(signal?: AbortSignal) {
+      signal?.throwIfAborted()
+      return new Promise<void>((resolve, reject) => {
+        const abort = () => reject(signal!.reason)
+        release = () => {
+          signal?.removeEventListener('abort', abort)
+          resolve()
+        }
+        signal?.addEventListener('abort', abort, { once: true })
+      })
+    },
+    submitted() {
+      const go = release
+      release = undefined
+      go?.()
+    },
+  } satisfies VoxelPace & { submitted(): void }
+}
+
+/** The share of an image a build may take of the device, ms: what the render scale leaves free of the display's frame, `headroomPercent`
+ *  (`dynamicResolutionHeadroomPercent`, 10 by default) of its `refreshMs` — 1.7 ms at 60 Hz, 0.8 at 120 —, the frame's own budget
+ *  the build spends and no number of its own; none while the refresh is not measured (the least chunk then). */
+export const imageShareMs = (refreshMs: number | null, headroomPercent: number) =>
+  ((refreshMs ?? 0) * headroomPercent) / 100
+
+/** The next chunk's size, in invocations: what the `count` the last held, which took `took` milliseconds, would hold in `shareMs`,
+ *  whole workgroups, from sixteen of them to `most`. */
+export const pacedChunk = (count: number, took: number, shareMs: number, most: number) =>
   clamp(
-    Math.floor(((count / Math.max(took, 0.1)) * TARGET_MS) / WORKGROUP) * WORKGROUP,
+    Math.floor(((count / Math.max(took, 0.1)) * shareMs) / WORKGROUP) * WORKGROUP,
     WORKGROUP * 16,
     most,
   )
 
-/** The kernel of `device`: measures a job's voxels and hands the results back in order. A `VoxelKernelRefused` for a scene past one
- *  binding of the device; rejects when the device fails, or with the reason of `signal` once it is aborted. */
-export function createVoxelKernel(device: GPUDevice, signal?: AbortSignal): VoxelKernel {
+/** The kernel of `device`: measures a job's voxels and hands the results back in order, a chunk an image as `pace` lets it. A
+ *  `VoxelKernelRefused` for a scene past one binding of the device; rejects when the device fails, or with the reason of `signal` once
+ *  it is aborted. */
+export function createVoxelKernel(
+  device: GPUDevice,
+  pace: VoxelPace,
+  signal?: AbortSignal,
+): VoxelKernel {
   return async (job: VoxelJob, land) => {
     const sceneBytes = job.words.byteLength
     if (sceneBytes > device.limits.maxStorageBufferBindingSize)
@@ -103,6 +149,9 @@ export function createVoxelKernel(device: GPUDevice, signal?: AbortSignal): Voxe
       const unwritten = new Uint32Array(most * 2).fill(0xffffffff)
       let chunk = Math.min(most, WORKGROUP * 64)
       for (let first = 0; first < job.count;) {
+        await pace.turn(signal)
+        // The image's own work ends first: the chunk's time is its own, spent in what the image left free.
+        await device.queue.onSubmittedWorkDone()
         signal?.throwIfAborted()
         const count = Math.min(chunk, job.count - first)
         job.fill(first, count, items)
@@ -127,7 +176,7 @@ export function createVoxelKernel(device: GPUDevice, signal?: AbortSignal): Voxe
         }
         const results = new Uint32Array(read.getMappedRange(0, count * VALUE_BYTES).slice(0))
         read.unmap()
-        chunk = paced(count, performance.now() - sent, most)
+        chunk = pacedChunk(count, performance.now() - sent, pace.shareMs(), most)
         land(first, results)
         first += count
       }
