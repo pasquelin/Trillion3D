@@ -155,7 +155,8 @@ export async function joinCatalogued(
  *  (`joinEnded`), the one it found held included once the source drawing it left meanwhile, the
  *  pages that source handed the join let go with it: a join asked again brings it anew, where the
  *  manifest kept it, the pages a refusal let go never admitted again and one of the same ranks
- *  refused for good. */
+ *  refused for good. A join that throws — the collection's 'Missing primitive association', a
+ *  device's throw — ends as a refused one, and its promise rejects with that error. */
 export async function addWebgpuPlacements(
   rt: WebgpuPagesRuntime,
   source: DrawSource,
@@ -179,16 +180,20 @@ export async function addWebgpuPlacements(
   // A material write met while it joins reaches it as it reaches what the session draws: moved
   // once its roots joined, its records collected maybe before the write (`classMove.ts`).
   const joining = joiningOf(rt).add(source)
+  // Landed once it answers no refusal: one that throws ends as a refused one, the error reaching
+  // its caller as thrown — where the pages handed to it stayed held and its primitive catalogued.
+  let landed = false
   try {
     const refused = await joinWebgpuSource(rt, gpu.device, source)
+    landed = !refused
     // Among what the session draws: its materials are in the scene's table from now on.
-    if (!refused) context.draws.push(source)
-    else forgetLandingAsk(rt, source)
-    // Asked as it ends, not of what it found at its start: the source that drew the primitive then
-    // may have left while it joined, handing it the pages.
-    joinEnded(rt, source, refused)
+    if (landed) context.draws.push(source)
     return refused
   } finally {
+    if (!landed) forgetLandingAsk(rt, source)
+    // Asked as it ends, not of what it found at its start: the source that drew the primitive then
+    // may have left while it joined, handing it the pages.
+    joinEnded(rt, source, landed)
     // Out of the joining ones in the step it enters what the session draws: no write meets neither.
     joining.delete(source)
   }

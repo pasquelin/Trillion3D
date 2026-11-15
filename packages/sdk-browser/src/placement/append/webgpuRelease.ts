@@ -241,17 +241,17 @@ export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSour
 }
 
 /**
- * The first join of `source` ended (`webgpuAppend.ts`, `addWebgpuPlacements`), `refused` or not.
- * Joined, it draws its primitive: the pages handed to its joins (`handToJoins`) are its own, their
+ * The first join of `source` ended (`webgpuAppend.ts`, `addWebgpuPlacements`), `landed` or not.
+ * Landed, it draws its primitive: the pages handed to its joins (`handToJoins`) are its own, their
  * holder let go with them as it leaves (`uncover`), its own cover having taken none where they were
- * covered. Refused, with no other source drawing its primitive or joining with it
+ * covered. Refused or thrown, with no other source drawing its primitive or joining with it
  * (`primitiveShared`), they go as the leave of the source that handed them would have let them go
  * (`letHandedGo`) — where they stayed covered, pinned in the pool and their key never given back,
  * for the session —, and the primitive leaves the manifest, its pages the streamer's catalogue
  * (`leavePrimitive`): asked again, the join brings it anew.
  */
-export function joinEnded(rt: WebgpuPagesRuntime, source: DrawSource, refused: string | undefined) {
-  if (!refused) return void takeHanded(rt, source)
+export function joinEnded(rt: WebgpuPagesRuntime, source: DrawSource, landed: boolean) {
+  if (landed) return void takeHanded(rt, source)
   if (primitiveShared(rt, source)) return
   letHandedGo(rt, source)
   leavePrimitive(rt, source)
