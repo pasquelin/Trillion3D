@@ -158,8 +158,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
 }
 
 /** The composite into the octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes,
- *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history; the
- *  composite writes this turn's records of the light that moved over the last turn's, which the temporal filter adds to. */
+ *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history. */
 function compositeGroups(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, last, turn, common, records } = g
   return {
@@ -174,9 +173,8 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         hit: r.hit,
         gather: r.gather[1],
         blue: inputs.blue,
-        vectors: inputs.vectors,
         ...(features.extraAo && { ao: r.extraAo[0] }),
-        ...buffers({ moving: r.moving, moved: r.moved[turn], movedLast: r.moved[last] }),
+        ...buffers({ moving: r.moving }),
       }),
     ),
     probeFilter: groupOf(
@@ -191,7 +189,7 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         filtered: r.gather[0],
         historyOut: r.probeHistory[turn],
         vectors: inputs.vectors,
-        ...buffers({ moving: r.moving, moved: r.moved[turn] }),
+        ...buffers({ moving: r.moving }),
       }),
     ),
   }
@@ -391,7 +389,7 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       shortOut: r.short[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
-      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks, moved: r.moved[turn] }),
+      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
       ...(features.shortRangeGi && {
         giNew: r.shortRangeGi,
         giHistory: r.shortRangeGiHistory[last],
