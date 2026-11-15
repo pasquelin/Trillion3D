@@ -30,7 +30,8 @@ import {
 export interface GpuDeviceLedger extends JoinedObject {
   snapshot(): GpuDeviceLedgerSnapshot
   readonly bytes: number
-  /** Bytes the limit still admits beside `bytes` (negative past it, none when it is not finite);
+  /** Bytes the limit still admits beside `bytes`, those counted as gone though still live
+   *  (`replacing`, `retiring`) given back (negative past it, none when it is not finite);
    *  unbounded without a limit, or while the limit answers none. A caller with a smaller fallback
    *  asks no more than this, and its allocation is never refused. */
   readonly room: number
@@ -48,6 +49,10 @@ export interface GpuDeviceLedger extends JoinedObject {
    *  is filled — a pool drawn again, its pages copied over —: the limit admits it beside what is
    *  held less those bytes, the state the replacement leaves, never the moment both live. */
   replacing<T>(bytes: number, build: () => T): T
+  /** `bytes` given back now and destroyed later — retired till no encoder open at their release is
+   *  left (`frameRetire.ts`) —: until the returned call, made as they are destroyed, the limit admits
+   *  beside what is held less those bytes, and `room` counts them, as `replacing`'s. */
+  retiring(bytes: number): () => void
   transaction(): { commit(): void; rollback(): void }
   /** `resource`, one this ledger counts, is held by design between its holder's uses
    *  (`heldBuffers.ts`) while `held` (true by default): the close's sweep frees it as what it is
@@ -119,7 +124,7 @@ function ledgerOver(
     get room() {
       const ceiling = limit?.()
       if (ceiling === undefined) return Infinity
-      return Number.isFinite(ceiling) ? ceiling - ledger.bytes : 0
+      return Number.isFinite(ceiling) ? ceiling - ledger.bytes + books.replacing : 0
     },
     get refusal() {
       return books.refusal ?? base?.refusal
@@ -152,6 +157,12 @@ function ledgerOver(
         books.replacing -= bytes
       }
     },
+    retiring(bytes) {
+      books.replacing += bytes
+      return () => {
+        books.replacing -= bytes
+      }
+    },
     transaction: () => ledgerTransaction(books),
     declareHeld: (resource, held) => declareHeld(books, resource, held),
     sweep: () => ledgerSweep(books, base && booksOf.get(base)),
@@ -180,6 +191,11 @@ export const ledgerReplacing = <T>(
   const ledger = gpuDeviceLedgerOf(device)
   return ledger ? ledger.replacing(bytes, build) : build()
 }
+
+/** `bytes` retired on the device's ledger (`GpuDeviceLedger.retiring`): the call that takes them
+ *  back once they are destroyed; none without a ledger. */
+export const ledgerRetiring = (device: LedgerDevice | undefined, bytes: number) =>
+  gpuDeviceLedgerOf(device)?.retiring(bytes)
 
 /** Whether `error` is a budget's refusal (`checkAllocation`), by its code: the limit, never the
  *  device. */

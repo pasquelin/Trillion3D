@@ -19,7 +19,7 @@
 import { createStatsAccumulator, type VsmStatsAccumulator } from '../statsAccumulate.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createVsmResources, type VsmResources, vsmNinthStorage } from '../resources.ts'
-import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
+import { constructGpuResources, ledgerRetiring } from '../../../../gpu/core/deviceLedger.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { releaseVsmInvalidation } from '../invalidation/castStale.ts'
 import type { VsmCastBoxes } from '../invalidation/castBoxes.ts'
@@ -60,7 +60,12 @@ import { destroyMask, type VsmMask } from './vsmMask.ts'
 import { releaseVsmDenoise, type DenoiseState } from '../denoise/denoisePass.ts'
 import { releaseVsmThrottle } from '../throttle.ts'
 import { sunMapsOf } from './vsmLightMaps.ts'
-import { createVsmEngineStats, resetVsmEngineStats, type VsmEngineStats } from './vsmStats.ts'
+import {
+  createVsmEngineStats,
+  engineVsmBytes,
+  resetVsmEngineStats,
+  type VsmEngineStats,
+} from './vsmStats.ts'
 
 /** What the engine keeps of the virtual shadow maps between frames. */
 export interface EngineVsm {
@@ -238,16 +243,21 @@ export function createEngineVsm(
  * Gives back everything the set holds — its maps and tables, its passes' state, its mask, its mask
  * denoise, its ids and readbacks —, retired whole on its device (`retire`): the frame under way, or
  * one that holds its submit for its slot (`OwedImage.part`), may still name any of them; they are
- * destroyed together once no encoder open at the release is left. A session's close, a set made
+ * destroyed together once no encoder open at the release is left. Its bytes count as room on the
+ * budget from the release (`ledgerRetiring`): what replaces it — a set, its mask, the frame's lists —
+ * is admitted as if they were gone, and the credit leaves as they do. A session's close, a set made
  * again larger (`regrowEngineVsm`) or refused by the device's late verdict (`madeSet`), and a
  * quality that lets the set go (`shadowDynamicDeallocationMode`) give it back so.
  */
 export function destroyEngineVsm(vsm: EngineVsm) {
-  retire(vsm.device, { destroy: () => destroySet(vsm) })
+  const credit = ledgerRetiring(vsm.device, engineVsmBytes(vsm))
+  retire(vsm.device, { destroy: () => destroySet(vsm, credit) })
 }
 
-/** What `vsm` holds, destroyed: run by its retirement (`destroyEngineVsm`) alone. */
-function destroySet(vsm: EngineVsm) {
+/** What `vsm` holds, destroyed, and its budget's `credit` taken back: run by its retirement
+ *  (`destroyEngineVsm`) alone. */
+function destroySet(vsm: EngineVsm, credit: (() => void) | undefined) {
+  credit?.()
   vsm.marking.destroy()
   vsm.feedback.destroy()
   releaseVsmRender(vsm.res)
