@@ -41,20 +41,21 @@ const moversKernels = oncePerDevice((device: GPUDevice) => {
 
 /** An image's listing of the movers' clusters (`moversWgsl.ts`): its kernels, its group, the placements the table has room for and the dispatch's row width. */
 export interface MoversRun {
-  readonly clear: GPUComputePipeline
-  readonly list: GPUComputePipeline
-  readonly group: GPUBindGroup
-  readonly placements: number
-  readonly width: number
+  clear: GPUComputePipeline
+  list: GPUComputePipeline
+  group: GPUBindGroup
+  placements: number
+  width: number
 }
 
 /** The binder of a view's listing: `(device, movers, sceneTrace, posesMoving)` the run of the image — its group over the view's list `movers` and
- *  the scene trace of the image, made again only where one of them moved —, none where no pose moved since the last drawn frame (the scene
- *  stage then reads no list) or while the kernels compile (no pose has been listed yet: the list holds none). The kernels are asked by the
- *  first image the scene stage casts through the triangles, moving or not, so the first move finds them made. */
+ *  the scene trace of the image, made again only where one of them moved; one record the binder keeps, written over each image —, none where no
+ *  pose moved since the last drawn frame (the scene stage then reads no list) or while the kernels compile (no pose has been listed yet: the
+ *  list holds none). The kernels are asked by the first image the scene stage casts through the triangles, moving or not, so the first move
+ *  finds them made. */
 export function moversBinder() {
   const identity = createWebgpuBindIdentity()
-  let group: GPUBindGroup | undefined
+  let run: MoversRun | undefined
   return (
     device: GPUDevice,
     movers: GPUBuffer,
@@ -67,23 +68,24 @@ export function moversBinder() {
     next[0] = movers
     next[1] = sceneTrace.params
     next[2] = sceneTrace.table
-    if (identity.moved() || !group)
-      group = device.createBindGroup({
-        label: MOVERS_LABEL,
-        layout: kernels.layout,
-        entries: [
-          { binding: B.movers, resource: { buffer: movers } },
-          { binding: B.params, resource: { buffer: sceneTrace.params } },
-          { binding: B.table, resource: { buffer: sceneTrace.table } },
-        ],
-      })
-    return {
-      clear: kernels.stages.pipelineOf(CLEAR_MOVERS),
-      list: kernels.stages.pipelineOf(LIST_MOVERS),
-      group,
-      placements: sceneTrace.capacity,
-      width: groupWidth(device.limits),
-    }
+    if (identity.moved() || !run)
+      run = {
+        clear: kernels.stages.pipelineOf(CLEAR_MOVERS),
+        list: kernels.stages.pipelineOf(LIST_MOVERS),
+        group: device.createBindGroup({
+          label: MOVERS_LABEL,
+          layout: kernels.layout,
+          entries: [
+            { binding: B.movers, resource: { buffer: movers } },
+            { binding: B.params, resource: { buffer: sceneTrace.params } },
+            { binding: B.table, resource: { buffer: sceneTrace.table } },
+          ],
+        }),
+        placements: 0,
+        width: groupWidth(device.limits),
+      }
+    run.placements = sceneTrace.capacity
+    return run
   }
 }
 
