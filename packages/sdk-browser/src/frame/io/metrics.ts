@@ -268,7 +268,8 @@ function writeLightMetrics(
   out.bounce = bounceState(rt.bounce)
   out.surfaceCache = surfaceCacheMetrics(rt)
   out.reflections = gpu.reflection?.census.metrics() ?? null
-  // The pass slots' metrics, in the contract's key order: `null` while a code is absent.
+  // The pass slots' metrics, in the contract's key order, each as its code reads it, or as its row
+  // reads it while the code is absent (`slotMetric`).
   for (const key of SLOT_METRIC_KEYS) out[key] = slotMetric(rt, key)
   out.toneTable = toneTableMetrics(gpu.deferred?.toneLut) ?? null
   const direct = directLightTimings(timing.lastGpuPassMs)
