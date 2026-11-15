@@ -47,6 +47,7 @@ fn reflectionSeenAnswer(P:vec3f,H:vec2f,along:f32,cell:vec2f,plane:vec3f,coord:v
  // The last lit image at the texel that showed the hit's surface: one point of its level 0, as the denoiser averages it.
  seen.color=reflectionClampRay(reflectionLitAt(texel));
  seen.hit=true;
+ reflectionMover=reflectionMovesAt(H);
  seen.distance=distance(worldAt(H,along),P);
  return seen;
 }

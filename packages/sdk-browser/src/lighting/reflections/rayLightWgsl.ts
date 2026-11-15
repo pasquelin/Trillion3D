@@ -59,7 +59,15 @@ export const reflectionFogWgsl = (cubemap: number, sampler: number) =>
 
 /** The lit image a hit may take in place of the cache's light (`reflectionHeld`), with the vignette weight that is the chance it
  *  does (`reflectionHitVignette`) and the noise that weight must reach (`reflectionEdgeNoise`). */
-const REFLECTION_RAY_HELD_WGSL = `fn reflectionEdgeNoise(coord:vec2u)->f32{
+const REFLECTION_RAY_HELD_WGSL = `/** Whether the light the ray's answer took from the lit image is that of a surface that moves by itself (\`reflectionMovesAt\`), which
+ *  its fresh texel carries (\`freshPack\`): set by each read of the lit image a ray takes — a read that gives a light is taken, its
+ *  weight having reached the noise —, the last one taken being the answer's (\`reflectionLitHolds\`, \`reflectionSeenAnswer\`). One ray
+ *  a thread: it starts each ray false. */
+var<private> reflectionMover:bool=false;
+/** Whether the light of a ray's answer, \`hit\` whether it met something, is a mover's (\`freshPack\`'s \`moves\`): the lit image it last
+ *  took was (\`reflectionMover\`). The sky, the background and a light no lit image gave never are. */
+fn reflectionAnswerMoves(hit:bool)->bool{return hit&&reflectionMover;}
+fn reflectionEdgeNoise(coord:vec2u)->f32{
  return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),f32(reflectionView.temporal.y));
 }
 /** The last lit image at texel, one point of its level 0, in the units of a ray's radiance: a channel that is not finite or is negative reads as black. */
@@ -93,6 +101,7 @@ fn reflectionLitHolds(at:vec3f,N:vec3f,noise:f32)->vec4f{
  if(weight<noise){return none;}
  let shown=reflectionPastShown(past,noise,reflectionView.light.y);
  if(!shown.shown){return none;}
+ if(weight>0.0){reflectionMover=reflectionMovesAt(S.xy);}
  return vec4f(reflectionLitAt(shown.texel),weight);
 }`
 

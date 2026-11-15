@@ -194,11 +194,6 @@ fn temporalWindow(local:vec2u,centre:vec3f)->TemporalWindow{
  let m=sum/n;
  return TemporalWindow(m,reflectionView.denoise.y*sqrt(max(square/n-m*m,vec3f(0.0))),low,high);
 }
-/** The words the velocity stage drew at the pixel \`coord\` (\`temporalVectors\`), held within its texture. */
-fn temporalVectorsAt(coord:vec2i)->vec4u{
- let last=vec2i(textureDimensions(temporalVectors))-vec2i(1);
- return textureLoad(temporalVectors,clamp(coord,vec2i(0),last),0);
-}
 /** How far, in device position, the surface of the pixel \`coord\` moves by itself beyond the camera's
  *  motion, from the vector the velocity stage drew (\`temporalVectors\`): where the camera alone puts the
  *  surface's point in the last image (\`stillPast\` of \`camera\`, the point's clip position through the last
@@ -460,7 +455,7 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
  if(any(S<vec2f(0.0))||any(S>=size)){return unknown;}
  let depth=reflectionLinearDepth(clip);
  if(abs(reflectionLinearOfDevice(surfaceDepthAt(0u,vec2i(S)))-depth)>=depth*reflectionView.denoise.z){return unknown;}
- if(!hasOwnMotion(temporalVectorsAt(vec2i(S)).r)){return still;}
+ if(!reflectionMovesAt(S)){return still;}
  let past=screenPast(temporalVectors,H,S,clip.z/clip.w);
  // Its device position in the last image's raster: \`screenPast\` puts this image's jitter in place of the last one's, as \`stillPast\` does.
  let raster=pixelToNdc(past.pixel,reflectionView.radiance.xy)-stillPast(vec4f(0.0,0.0,0.0,1.0));
@@ -559,7 +554,10 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let P=surfacePointAt(layer,coord);
  let V=viewToEye(P);
  var count=0.0;
- // Whether the pixel's hit moves by itself and was followed (\`temporalHitMotion\`): what its history is told it reflected (\`historyPack\`).
+ // Whether the pixel's hit moves by itself and was followed (\`temporalHitMotion\`), or the light the resolve gave it is, whole or in part,
+ // that of a surface that moves by itself (\`freshMoves\`: a texel it weighs, its own ray's or a neighbour's, took a mover's light): what
+ // its history is told it reflected (\`historyPack\`). Judged by its own ray alone, a pixel that borrowed the mover's light from its
+ // neighbours' rays was told it reflected none, and kept that light once the mover had left it.
  var moverHit=false;
  if(reflectionView.traced.x!=0u&&reflectionDone(REFLECTION_TEMPORAL)){
   // The interleaved gradient noise at the pixel, the image's turn modulo eight.
@@ -585,14 +583,15 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   // (Lagarde & de Rousiers 2014).
   let s=saturate(1.0-top.w);
   if(s*(sqrt(s)+top.w)>0.5){
-   let hit=freshHit(textureLoad(temporalIn,coord,0).xy);
+   let resolved=textureLoad(temporalIn,coord,0).xy;
+   let hit=freshHit(resolved);
    var image=temporalHitPoint(P,V,hit);
    // A hit whose motion is known is read where its image stood, whatever the lobe — a hit moving by itself followed, the history then
    // carried by following it alone —; a near mirror's so known holds, at rest, the setting's images. Any other where a still hit's image
    // would stand, a near mirror's under the short law.
    let motion=temporalHitMotion(coord,P,V,top.xyz,hit);
    known=motion.known;
-   moverHit=motion.moves;
+   moverHit=motion.moves||freshMoves(resolved);
    image-=motion.shift;
    let imaged=reflectionView.radianceViewProj*vec4f(image,1.0);
    // A mirror's lobe in motion reads its neighbours: its curvature and the plane of its geometry, against which its texels are held
