@@ -5,6 +5,7 @@ import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitCardsEntries, surfaceHitEntries } from '../../surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import { COMPOSITE_BINDINGS, CONVERT_BINDINGS } from './gatherWgsl.ts'
+import { MOVER_RAYS_BINDINGS } from './moverRaysWgsl.ts'
 import { FIXUP_BINDINGS, MIP_BINDINGS } from './gatherMipsWgsl.ts'
 import { buffers, groupOf, type GroupParts } from './groupParts.ts'
 import { hitLitBinder } from './hitLitStage.ts'
@@ -157,11 +158,25 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   }
 }
 
-/** The composite into the octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes,
- *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history. */
+/** What the rays found on the movers' clusters, which writes their light and this turn's records of the mover's level; the composite into the
+ *  octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes, which reads it beside
+ *  the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history. */
 function compositeGroups(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, last, turn, common, records } = g
   return {
+    moverRays: groupOf(
+      device,
+      kernels.moverRays,
+      namedEntries(MOVER_RAYS_BINDINGS.at, {
+        ...common,
+        ...records,
+        ray: r.ray,
+        radiance: r.radiance,
+        hit: r.hit,
+        blue: inputs.blue,
+        ...buffers({ movers: r.movers, light: r.moverLight, levels: r.levels[turn] }),
+      }),
+    ),
     composite: groupOf(
       device,
       kernels.composite,

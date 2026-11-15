@@ -233,6 +233,8 @@ test('the kernels are keyed by what their code depends on: a switch of the occlu
       'fixup',
       // The tiles' classification and the integration read the probes' samples a tile.
       'integrate',
+      // What the rays found on the movers' clusters reads the probes' rays a side and samples a tile, as the composite does.
+      'moverRays',
       'occlusion',
       'place',
       // The temporal filter of the probes reads the probes' samples a tile, as the composite does.

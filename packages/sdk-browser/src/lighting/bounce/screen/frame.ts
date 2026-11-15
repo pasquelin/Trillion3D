@@ -54,6 +54,7 @@ import {
   type ScreenProbeRun,
 } from './encode.ts'
 import { createScreenProbeGroups, type ScreenProbeGroups } from './groups.ts'
+import { moverLevelMeasured } from './modeFlags.ts'
 import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
 import type { ScreenProbeStore } from './store.ts'
 import { screenProbeStoreOf } from './settingsOf.ts'
@@ -323,6 +324,7 @@ function writeImageParameters(
     skylightLeak: lobes.skylightLeakColor,
     roughSpecularFoliage: lobes.maxRoughnessEvaluateFoliage,
     posesMoving: !!rt.run.gpuSelection?.posesMoving,
+    movers: !!traced?.traced.movers,
     eye: rt.run.gate.cam.eye,
     exactLight: settings.cache.light !== 'r11g11b10',
     rays: traced?.rays,
@@ -345,6 +347,7 @@ const moversOf = (
   groups.cast.movers(
     device,
     state.resources.movers,
+    state.resources.moverLight,
     rays.sceneTrace,
     !!rt.run.gpuSelection?.posesMoving,
   )
@@ -466,6 +469,7 @@ function runOf(
   bound: ScreenProbeRun['groups'],
   traced: ReturnType<typeof tracedSceneOf>,
   meshes: ScreenProbeRun['meshes'],
+  moverLevel: boolean,
 ): ScreenProbeRun {
   const { device, reflection, depth, lightView } = needed
   const occlusionTriangles = occlusionTrianglesStageOf(
@@ -490,6 +494,7 @@ function runOf(
     meshes,
     closureTiles: store.inputs?.closureTiles,
     stage: stageOf(rt, store, device, settings, kernels),
+    moverLevel,
   }
 }
 
@@ -555,7 +560,12 @@ function placeProbes(
   )
   const read = { history, screen, velocity, traced: !!traced }
   writeImageParameters(rt, state, geometry, settings, reflection, read, lobes, traced)
-  const run = runOf(rt, store, state, kernels, settings, needed, bound, traced, meshes)
+  const moverLevel = moverLevelMeasured(settings, {
+    posesMoving: !!rt.run.gpuSelection?.posesMoving,
+    movers: !!traced?.traced.movers,
+    history,
+  })
+  const run = runOf(rt, store, state, kernels, settings, needed, bound, traced, meshes, moverLevel)
   // The turn the records are marked from is this image's: the hand-over, after the trace, moves it on.
   const cast = encodeProbePlacement(encoder, run)
   return {

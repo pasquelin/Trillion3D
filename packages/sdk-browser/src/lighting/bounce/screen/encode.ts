@@ -56,6 +56,8 @@ export interface ScreenProbeRun {
   meshes?: MeshStageRun
   /** A stage a pass of the frame adds once the rays are traced and filtered (`ScreenProbeStage`), where its kernel is compiled: dispatched over the scene stage's group 0. */
   stage?: { pipeline: GPUComputePipeline; encode(pass: GPUComputePassEncoder): void }
+  /** The mover's level is measured this image (`moverLevelMeasured`, `SP_FLAG_MOVER_LEVEL`): its passes are dispatched, none else. */
+  moverLevel: boolean
 }
 
 /** What the passes over the probes are made of: the run, its kernels and groups over the probes. */
@@ -200,13 +202,16 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
 }
 
 /** The trace of the rays — the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the radiance
- *  cache for the share of a ray it leaves —, then the filter: the composite into the octahedron, the temporal filter of the probes, the spatial passes, the
+ *  cache for the share of a ray it leaves —, then, where the mover's level is measured, what the rays found on the movers' clusters
+ *  (`moverRays`), then the filter: the composite into the octahedron, the temporal filter of the probes, the spatial passes, the
  *  conversion to what the pixels read and the levels of the filtered radiance. */
 function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, settings, resources } = run
   const { args } = resources
   dispatchOver(pass, kernels.traceScreen.pipelines.traceScreen, groups.traceScreen, args, PROBES_AT)
   traceScene(pass, run)
+  if (run.moverLevel)
+    dispatchOver(pass, kernels.moverRays.pipelines.moverRays, groups.moverRays, args, PROBES_AT)
   dispatchOver(pass, kernels.composite.pipelines.composite, groups.composite, args, PROBES_AT)
   dispatchOver(pass, kernels.probeFilter.pipelines.probeFilter, groups.probeFilter, args, TEXELS_AT)
   for (let k = 0; k < settings.spatialFilterPasses; k++)

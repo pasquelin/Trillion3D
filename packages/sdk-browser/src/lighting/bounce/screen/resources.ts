@@ -3,7 +3,8 @@ import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/scr
 import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
 import { listBytes } from '../../../gpu/dispatch/listBytes.ts'
 import { countingAllocator, type ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
-import { MOVERS_WORDS } from './moversWgsl.ts'
+import { PROBE_LEVEL_WORDS } from './moverLevelWgsl.ts'
+import { MOVER_LIGHT_WORDS, MOVERS_WORDS } from './moversWgsl.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,
   INTEGRATE_TILE_MODE_COUNT,
@@ -206,8 +207,9 @@ function closureTextures(
  * the probes' records, the rays' words, the trace's radiance and ends, the gathered radiance, the probes' irradiance, the pixels'
  * history (with the shading and depth it was found at), the young history's filtered words with the list and marks of the tiles its filter runs over,
  * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded, its share of
- * rays that move, the placement's mask, counts and lists, the list of the rays the screen left to the scene (and the head that
- * empties it), the movers' clusters the scene traces them through, the indirect arguments of the kernels over the probes in use, the tiles of pixels each integration is dispatched over (and their arguments). All written by compute passes, so every texture is a
+ * rays that move, the records of the mover's level of the uniform probes (this image's and the last's), the placement's mask, counts and lists,
+ * the list of the rays the screen left to the scene (and the head that empties it), the movers' clusters the scene traces them through and
+ * what the probes' rays found on them, the indirect arguments of the kernels over the probes in use, the tiles of pixels each integration is dispatched over (and their arguments). All written by compute passes, so every texture is a
  * storage texture and a sampled one.
  */
 export function createScreenProbeResources(
@@ -235,6 +237,12 @@ export function createScreenProbeResources(
     brdf: storage('cosine lobes', maxProbes * PDF_LOBE_WORDS),
     disocclusion: storage('disocclusion', maxProbes),
     moving: storage('probe moving', maxProbes),
+    // The uniform probes' records of the mover's level (`moverLevelWgsl.ts`), this image's and the last's: the temporal pass carries the
+    // pixels' history by this image's level less the last image's.
+    levels: [
+      storage('probe levels 0', uniform * PROBE_LEVEL_WORDS),
+      storage('probe levels 1', uniform * PROBE_LEVEL_WORDS),
+    ] as const,
     mask: storage('placement mask', tilesX * tilesY),
     header: storage('tile kept ranks', tilesX * tilesY),
     indices: storage('tile probe numbers', tilesX * tilesY * samplesX * samplesY),
@@ -262,6 +270,8 @@ export function createScreenProbeResources(
     listHead: a.buffer('scene rays head', 4, 'head'),
     // The movers' clusters the scene stage traces its rays through past their reach (`moversWgsl.ts`): listed as storage, read as a uniform.
     movers: a.buffer('movers', MOVERS_WORDS, 'storage', BUFFER_UNIFORM),
+    // What the probes' rays found on each cluster this image, by face (`moverRaysWgsl.ts`): cleared with the list.
+    moverLight: storage('mover light', MOVER_LIGHT_WORDS),
   }
 }
 
