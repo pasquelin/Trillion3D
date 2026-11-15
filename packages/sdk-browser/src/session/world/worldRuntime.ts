@@ -18,6 +18,9 @@ import type { worldSwitches } from './switches.ts'
 import type { createWorldViews } from './views.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
+import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
+import type { MeasuredWorld } from '../explorer.ts'
+import type { MeasuredWorldOptions } from '../options.ts'
 
 /** What a world shows of itself and its page sets: its camera, curve, exposure, sharpening and
  *  vignette, and whether it is gone. */
@@ -135,6 +138,26 @@ const waitingOf = (pawns: RuntimeNeeds['pawns']) => ({
   },
 })
 
+/** A session the world opened: its device told, the switches changed since it was `given` its
+ *  options applied, the world's diagnostic mode and views attached to it. */
+function openedIn(parts: RuntimeNeeds, explorer: MeasuredWorld, given: MeasuredWorldOptions) {
+  parts.device.opened()
+  parts.switches.apply(explorer, given)
+  parts.diagnostic.apply(explorer)
+  parts.views.attach(explorer)
+}
+
+/** A frame the world's session drew: the views it drew told, the world's hooks run before the
+ *  views', and the next asked while a clip plays. */
+function frameDrawn(parts: RuntimeNeeds, metrics: FrameMetrics) {
+  // The frame's metrics carry the views it drew; their hooks run after the world's.
+  parts.views.drawnIn(metrics)
+  parts.frames.dispatch(metrics)
+  parts.views.dispatch()
+  // A clip still playing asks for the next; the last pauses.
+  if (parts.state.animating) parts.invalidate()
+}
+
 /** The session runtime of a world (`runtime.ts`), opened with its options of the moment. */
 export function worldRuntimeOf(parts: RuntimeNeeds) {
   const { canvas, options, device, scene, state, frames, switches, pools, diagnostic } = parts
@@ -175,20 +198,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         partition: parts.partition,
         onFrame: (metrics) => runtime.afterDraw(metrics),
       }),
-    opened: (explorer, given) => {
-      device.opened()
-      switches.apply(explorer, given)
-      diagnostic.apply(explorer)
-      views.attach(explorer)
-    },
-    frame: (metrics) => {
-      // The frame's metrics carry the views it drew; their hooks run after the world's.
-      views.drawnIn(metrics)
-      frames.dispatch(metrics)
-      views.dispatch()
-      // A clip still playing asks for the next; the last pauses.
-      if (state.animating) parts.invalidate()
-    },
+    opened: (explorer, given) => openedIn(parts, explorer, given),
+    frame: (metrics) => frameDrawn(parts, metrics),
     drawn: () => frames.last !== null,
     clock: frames.quietClock,
     named: worldNamed(parts),
