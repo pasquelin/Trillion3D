@@ -94,6 +94,20 @@ function releaseBloom(s: BloomState) {
   s.composite.release()
 }
 
+/** @internal The chain's blooms held to `count`: a set of passes (`make`), a blend and a composite's look for each, those
+ *  past it given back — their sets disposed, and their blends dropped with the glow and mask views of those sets they named,
+ *  the glow left to the composition by one of them as well. */
+export function keepBlooms(s: BloomState, count: number, make: () => BloomSet) {
+  const { sets, blends } = s
+  while (sets.length < count) sets.push(make())
+  while (sets.length > count) sets.pop()!.dispose()
+  if (blends.length > count) {
+    if (s.blend && blends.indexOf(s.blend) >= count) s.blend = undefined
+    blends.length = count
+  }
+  s.composite.keep(count)
+}
+
 /** Draws the nth bloom's glow over `input`, into `output` when there is one, else leaves it to the
  *  composition (`s.blend`), and returns the passes drawn: none where every level is left out. */
 function encodeBloom(
@@ -160,13 +174,11 @@ export async function createWebgpuBloom(
     get bytes() {
       return sets.reduce((bytes, set) => bytes + set.bytes, targets.bytes)
     },
-    /** Holds a set of passes and a composite's look for each of `count` blooms; none frees them
+    /** Holds a set of passes, a blend and a composite's look for each of `count` blooms (`keepBlooms`); none frees them
      *  and the images. A set sizes itself at its first frame, from the scene's chain. */
     resize(_width: number, _height: number, count: number) {
       if (!count) return release()
-      while (sets.length < count) sets.push(createBloomSet(device, programs, targets))
-      while (sets.length > count) sets.pop()!.dispose()
-      s.composite.keep(count)
+      keepBlooms(s, count, () => createBloomSet(device, programs, targets))
     },
     /** The glow the last `encode` left to the composition. */
     get blend() {
