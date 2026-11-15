@@ -1,6 +1,6 @@
 /**
  * The hardware benchmark's two processor tests (`hardwareBenchmark.ts`, `CPU_METHODS`), run by the
- * benchmark's worker (`sdk-browser/src/session/world/benchmarkWorker.ts`): segments against a
+ * benchmark's worker (`sdk-browser/src/modules/benchmark/benchmarkWorker.ts`): segments against a
  * triangle in double precision, and a Julia set in single precision.
  */
 

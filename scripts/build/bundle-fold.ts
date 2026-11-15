@@ -28,7 +28,7 @@ export const FAMILY_MODULES = {
   transformControls: ['sdk-browser/src/guides/transform/transformCode.js'],
   diagnostics: ['sdk-browser/src/diagnostic/see/viewCode.js'],
   measurement: ['sdk-browser/src/measurement/measurementCode.js'],
-  benchmark: ['sdk-browser/src/session/world/hardwareBenchmark.js'],
+  benchmark: ['sdk-browser/src/modules/benchmark/hardwareBenchmark.js'],
   worldStream: ['sdk-browser/src/geometry/hlod/worldRootPages.js'],
   statsPanel: ['sdk-browser/src/modules/stats/panel/panel.js'],
   sceneDrive: ['sdk-browser/src/scene/drive/scene.js'],

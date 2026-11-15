@@ -7,7 +7,7 @@ import { joined, type UnionToIntersection } from '../../../../sdk-core/src/runti
 import { createWorldSettings, type WorldSettings } from './settings.ts'
 import { createWorldQuality } from './quality.ts'
 import { QUALITY_LEVELS } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
-import type { QualityBenchmark } from './benchmarkSource.ts'
+import type { QualityBenchmark } from '../../modules/benchmark/benchmarkSource.ts'
 import { temporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/materialOptions.ts'
 import { worldFamilies, type WorldFamilies } from './ruledSwitches.ts'
 import { rasterAccessors, ruledAccessors } from './ruledAccessors.ts'

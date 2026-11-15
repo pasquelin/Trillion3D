@@ -210,7 +210,7 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   kernels, the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
   the held readbacks, the display read and the surface capture: what of these is copies alone reads no time
   (the previous poses, table growth, the texture tail). Not timed: the hardware benchmark's encoders
-  (`gpu/benchmark/`, on the world's device, no session's handle), an encoder made before the session's
+  (`modules/benchmark/gpu/`, on the world's device, no session's handle), an encoder made before the session's
   first frame, and work the page submits itself. The timer is made with the session's GPU timer; its query
   set and readbacks at its first round admitted.
 - **The device's idle, at most** (`diagnostic/time/gpu/timeline.ts`, `gpu.idleAtMost`): every timer of a

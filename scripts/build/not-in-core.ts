@@ -230,9 +230,12 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
   },
   {
     // A run of the hardware benchmark, its tests, their times and their arithmetic, fetched with the
-    // benchmark family: a world reads its kept result alone (`runtime/benchmarkResult.ts`).
+    // benchmark family: a world reads its kept result alone (`modules/benchmark/benchmarkResult.ts`).
     name: 'the hardware benchmark run',
-    under: ['sdk-core/src/runtime/hardwareBenchmark.js', 'sdk-core/src/runtime/benchmarkSeries.js'],
+    under: [
+      'sdk-core/src/modules/benchmark/hardwareBenchmark.js',
+      'sdk-core/src/modules/benchmark/benchmarkSeries.js',
+    ],
     held: [],
   },
   {
