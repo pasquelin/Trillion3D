@@ -53,24 +53,26 @@ type Ready = Omit<ReadyState, 'world'> & ReadyState['world']
 const stands = (r: Ready, cell: number) =>
   (r.actor[cell] & CHAIN_ACTOR.built) !== 0 && (r.rootsOf[cell].length > 0 || r.rowsOf[cell] > 0)
 
-/** Whether cell slot `at` was told `bit`. */
-const toldAt = (r: Ready, at: number, bit: number) => (r.told[at] & bit) !== 0
+/** Whether cell slot `at` of `told`, the words the partition told the follower (`CELL_TOLD`), holds
+ *  `bit`: the one reader of a told bit, the follower's (`worldFollowState.ts`) and the
+ *  readiness's. */
+export const toldAt = (told: Uint8Array, at: number, bit: number) => (told[at] & bit) !== 0
 
 /** Whether the actor of cell `cell` at `base` stands for it and never comes: its hold failed for
  *  good, it is not resident. */
 const failedOut = (r: Ready, base: number, cell: number) =>
-  stands(r, cell) && toldAt(r, base + cell, r.bits.failed) && r.missing[base + cell] !== 0
+  stands(r, cell) && toldAt(r.told, base + cell, r.bits.failed) && r.missing[base + cell] !== 0
 
 /** Whether cell `cell` at `base` is loaded: every actor of its children that stands for its
  *  cell resident, or, its hold failed, that child wished and loaded to show along. */
 function loaded(r: Ready, base: number, cell: number): boolean {
   const at = base + cell
-  if (r.layer[cell] === 0) return toldAt(r, at, r.bits.placed) && r.unready[at] === 0
+  if (r.layer[cell] === 0) return toldAt(r.told, at, r.bits.placed) && r.unready[at] === 0
   for (const child of r.below[cell]) {
     if (!stands(r, child) || r.missing[base + child] === 0) continue
     if (
       !failedOut(r, base, child) ||
-      !toldAt(r, base + child, r.bits.wished) ||
+      !toldAt(r.told, base + child, r.bits.wished) ||
       !loaded(r, base, child)
     )
       return false
@@ -85,8 +87,8 @@ function waitsOnFailed(r: Ready, base: number, cell: number): boolean {
     if (!failedOut(r, base, child)) continue
     const at = base + child
     if (
-      !toldAt(r, at, r.bits.wished) ||
-      toldAt(r, at, r.bits.lost) ||
+      !toldAt(r.told, at, r.bits.wished) ||
+      toldAt(r.told, at, r.bits.lost) ||
       waitsOnFailed(r, base, child)
     )
       return true

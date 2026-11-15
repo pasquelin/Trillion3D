@@ -9,7 +9,7 @@ import { CELL_DRAW, LINK_WORDS, cellChildren, type PackedWorld } from './worldLi
 import { createMarkStack } from './worldMarks.ts'
 import { createWorldFiles } from './worldFiles.ts'
 import { createWorldPlacements } from './worldPlacements.ts'
-import { createCellReadiness } from './worldReady.ts'
+import { createCellReadiness, toldAt } from './worldReady.ts'
 import { createSwitchedPages } from './worldSwitched.ts'
 import { createSwitchWarmth } from './worldWarm.ts'
 import { createVisibilityMoves } from './worldMoves.ts'
@@ -153,14 +153,11 @@ function releaseIn(s: Follow, base: number, cell: number) {
   for (const child of s.below[cell]) s.warmth.release(base, child)
 }
 
-/** Whether cell slot `slot` is wished (`CELL_TOLD.wished`). */
-const wishedAt = (s: Follow, slot: number) => (s.told[slot] & CELL_TOLD.wished) !== 0
-
 /** Whether the parent of cell `cell` at `base` is wished and not visible yet: it shows first, its
  *  actor drawn over the cell until then. */
 function parentPending(s: Follow, base: number, cell: number) {
   const up = s.world.parent[cell]
-  return up >= 0 && s.visible[base + up] === 0 && wishedAt(s, base + up)
+  return up >= 0 && s.visible[base + up] === 0 && toldAt(s.told, base + up, CELL_TOLD.wished)
 }
 
 /** Whether a child of cell `cell` at `base` is visible and wished no more: it hides first, what
@@ -170,7 +167,7 @@ function childLeaving(s: Follow, base: number, cell: number) {
   for (const child of s.below[cell])
     if (
       s.visible[base + child] === 1 &&
-      !wishedAt(s, base + child) &&
+      !toldAt(s.told, base + child, CELL_TOLD.wished) &&
       !s.ready.failedOut(base, child)
     )
       return true
@@ -204,7 +201,7 @@ function nextVisible(s: Follow, at: number, wished: boolean) {
 /** Whether cell slot `slot` draws what lies in it: visible, and not only loaded
  *  (`CELL_TOLD.dormant`). */
 const drawsIn = (s: Follow, slot: number) =>
-  s.visible[slot] === 1 && (s.told[slot] & CELL_TOLD.dormant) === 0
+  s.visible[slot] === 1 && !toldAt(s.told, slot, CELL_TOLD.dormant)
 
 /** Cell slot `at`'s draw word written — the distance rule's, the cell shown drawing its stand-in
  *  (`soloWord`) —, its pages told to move, if it moved. */
@@ -241,7 +238,7 @@ function settle(s: Follow, at: number) {
   const { cells } = s.world
   const cell = at % cells,
     base = at - cell
-  const wished = (s.told[at] & CELL_TOLD.wished) !== 0
+  const wished = toldAt(s.told, at, CELL_TOLD.wished)
   const was = s.visible[at]
   s.visible[at] = nextVisible(s, at, wished)
   writeState(s, at)
@@ -252,7 +249,7 @@ function settle(s: Follow, at: number) {
   // A cell whose content is lost, held back by a child's actor that failed, or under a parent
   // wished that waits for nothing, waits for nothing; its children follow what it waits for.
   const above = !pending || s.unshown.has(base + up)
-  const waits = (s.told[at] & CELL_TOLD.lost) === 0 && !s.ready.waitsOnFailed(base, cell) && above
+  const waits = !toldAt(s.told, at, CELL_TOLD.lost) && !s.ready.waitsOnFailed(base, cell) && above
   if (s.unshown.set(at, wished && !s.visible[at] && waits))
     for (const child of s.below[cell]) s.marks.mark(base + child)
   if (s.visible[at] === was) {
