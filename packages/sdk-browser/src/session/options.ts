@@ -12,6 +12,7 @@ import type {
 import type { EngineDiagnostic, DiagnosticDetail } from '../diagnostic/events/types.ts'
 import type { EngineFactory } from './engine/factory.ts'
 import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
+import type { EffectsGate } from '../modules/effects/world/engine.ts'
 
 /** A named view of a scene a page can jump to. */
 export type PointOfInterest = {
@@ -162,7 +163,7 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** The effects module's word on the world's chain (`EffectsGate`), read live by the frame and by
    *  the families it waits for: absent, every kind draws and a chain with a pass asks the effects'
    *  code. */
-  effectsGate?: import('../modules/effects/world/engine.ts').EffectsGate
+  effectsGate?: EffectsGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: import('../modules/guides/engine.ts').GuideSet
   /** Particle pools, held by the world (`world.particles`). */

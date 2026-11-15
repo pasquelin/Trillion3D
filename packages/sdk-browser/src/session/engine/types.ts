@@ -38,6 +38,7 @@ import type { EngineDiagnostic, DiagnosticDetail } from '../../diagnostic/events
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
+import type { EffectsGate } from '../../modules/effects/world/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineProbes } from './probes.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
@@ -401,7 +402,7 @@ export interface EngineContext extends SettingOptions {
   effects?: import('../../../../sdk-core/src/world/effect/chain.ts').EffectChain
   /** The effects module's word on the chain (`EffectsGate`): the kinds it lets draw, read live;
    *  absent, every kind draws. */
-  effectsGate?: import('../../modules/effects/world/engine.ts').EffectsGate
+  effectsGate?: EffectsGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: import('../../modules/guides/engine.ts').GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
