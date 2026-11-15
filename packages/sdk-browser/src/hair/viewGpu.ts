@@ -670,7 +670,11 @@ function makeHairResources(
   const buffers = ensureBuffers(state, device, demand, bandRows)
   const nodes = ensureNodes(state, device, room)
   const why = targets.why ?? buffers.why ?? nodes.why
-  if (!state.targets || !state.buffers || !state.nodes) return refuse(why ?? 'no room')
+  if (!state.targets || !state.buffers || !state.nodes) {
+    // A set refused gave back the one held (`ledgerAdmitted`): the record that named it goes with it.
+    state.record = undefined
+    return refuse(why ?? 'no room')
+  }
   const held = state.record
   if (
     held?.targets !== state.targets ||

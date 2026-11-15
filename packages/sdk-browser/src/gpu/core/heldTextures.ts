@@ -73,7 +73,8 @@ interface SetAsk<Held> {
 /**
  * The resources `allocate` names, for `key`: `held` where it is for that key, else made, those held given back (retired,
  * the image being encoded may still name them) — where the device's budget leaves room (`ledgerAdmitted`); none where it
- * does not, with the reason. The bytes the budget is asked for are the allocations themselves, counted. `extend` adds to
+ * does not, with the reason. Asked for anew, `held` is given back whichever answers: its caller holds what is answered, none
+ * included, never `held` again. The bytes the budget is asked for are the allocations themselves, counted. `extend` adds to
  * what is made what is not an allocation (an upload, the writers over its buffers): it runs only on a making.
  * `fits`, given, keeps `held` too when it says the held set already holds what is asked (a set that only grows). Found
  * held, the set is answered by a record held for it (`heldAnswer`), nothing made.

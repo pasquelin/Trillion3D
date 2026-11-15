@@ -173,7 +173,8 @@ const lightingFits = (held: HairLighting, sizes: LightingSizes) =>
   held.batches >= ceilDiv(Math.max(sizes.count, 1), held.perBatch)
 
 /** @internal The view's lighting set for `sizes`: the one it holds where it fits — compared in place, its making not asked
- *  (`makeHairLightingSet`) —, else made; none, said, where the device has no room. */
+ *  (`makeHairLightingSet`) —, else made; none, said, where the device has no room, the view then holding none: the set it held was
+ *  given back. */
 export function ensureHairLightingSet(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -223,14 +224,13 @@ function makeHairLightingSet(
       lit: false,
     }),
   )
-  if (!made.resources) {
+  view.lighting = made.resources
+  if (!view.lighting)
     rt.diag.diagnosticFailure(
       'hair-strands-light-failed',
       new Error(`the light of the hair strands cannot be made: ${made.why ?? 'no room'}`),
     )
-    return undefined
-  }
-  return (view.lighting = made.resources)
+  return view.lighting
 }
 
 /** What a batch of the strands' light reads: the image's, the traced lights and the pipelines (`encodeHairLighting`). */

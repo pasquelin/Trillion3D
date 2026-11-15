@@ -68,7 +68,8 @@ const hairSkyAoWanted = (rt: WebgpuPagesRuntime) =>
   readHairStrandsSetting(rt, 'hairSkyAO') && !!rt.gpu.hair?.visible && !!rt.gpu.hair.voxel.set
 
 /** @internal The view's occlusion pass set for `size`: the one it holds where it is for that size — compared in place, its making
- *  not asked (`makeSkyAo`) —, else made; none where the device has no room. */
+ *  not asked (`makeSkyAo`) —, else made; none where the device has no room, the view then holding none: the set it held was given
+ *  back. */
 export function ensureSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [number, number]) {
   const held = view.skyAo
   return held && held.key[0] === size[0] && held.key[1] === size[1]
@@ -97,7 +98,6 @@ function makeSkyAo(view: HairViewGpu, device: GPUDevice, size: readonly [number,
       },
     }),
   )
-  if (!made.resources) return undefined
   return (view.skyAo = made.resources)
 }
 

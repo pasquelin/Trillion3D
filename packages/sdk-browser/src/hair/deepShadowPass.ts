@@ -193,7 +193,8 @@ const slotWords = new Uint32Array(HAIR_DEEP_SHADOW_LIGHT_WORDS * HAIR_DEEP_SHADO
 const slotFloats = new Float32Array(slotWords.buffer)
 
 /** @internal The deep shadows' resources for `resolution`: those held where they are for it and the device's stride — compared in
- *  place, their making not asked (`makeDeepShadow`) —, else made. */
+ *  place, their making not asked (`makeDeepShadow`) —, else made; none where the device's budget refuses them (told to `fail`), the
+ *  state then holding none: those it held were given back. */
 export function ensureDeepShadow(
   device: GPUDevice,
   state: HairDeepShadowState,
@@ -260,11 +261,8 @@ function makeDeepShadow(
       }
     },
   )
-  if (!made.resources) {
-    fail(new Error(`the hair deep shadows cannot be made: ${made.why ?? 'no room'}`))
-    return undefined
-  }
   state.set = made.resources
+  if (!state.set) fail(new Error(`the hair deep shadows cannot be made: ${made.why ?? 'no room'}`))
   return state.set
 }
 
