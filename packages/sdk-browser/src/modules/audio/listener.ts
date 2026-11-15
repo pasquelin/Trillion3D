@@ -229,16 +229,17 @@ export class WorldListener {
     this.state[key] = value
     this.audio?.listenerChanged(key)
   }
-  /** Runs `task` on the world's sound, made first: now once it is, else once the family arrived;
-   *  never while the world plays nothing (`silent`). Asks the audio module's stop or the world's
+  /** Runs `task` on the world's sound, made first: now once it is, else once the family arrived —
+   *  asked with the page's audio, which its code reads, so both come in one round trip —; never
+   *  while the world plays nothing (`silent`). Asks the audio module's stop or the world's
    *  disposal let go are left: the family arrives unused, and no context is made for them. */
   private sounding(task: Task) {
     if (this.disposed || this.silent) return
     if (this.audio) return task(this.audio)
     if (this.asked) return void this.asked.push(task)
     const ask = (this.asked = [task])
-    void families.audio.load().then(
-      ({ WorldAudio, heldPageContext }) => {
+    void Promise.all([families.audio.load(), families.pageAudio.load()]).then(
+      ([{ WorldAudio }, { heldPageContext }]) => {
         if (this.asked !== ask) return
         const held = heldPageContext()
         this.arrived(new WorldAudio(this.needsOf(held.context)), held, ask)
