@@ -10,7 +10,7 @@ import type { ChartMotion } from '../../../bench/kit/charts/chart.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { AGES, coverOf, grown } from './wake.ts'
-import { signatureContrast } from './ghostReading.ts'
+import { signatureShown } from './ghostReading.ts'
 import { dressedOf, drawnOnImage, freshImage, SIZE } from './ghostWorld.ts'
 import { play, type Worst } from './ghostPlay.ts'
 import { PASSES } from './ghostPasses.ts'
@@ -60,14 +60,22 @@ export async function run({ id, plan }: { id: string; plan: Plan }) {
       }
       references.set(`${name} ${speed}`, instants)
     }
-  // The mover where it rests (its box, the first): what its signature is read over, the room off
-  // its edges.
+  // The chart is sound where its mover's signature shows: a fresh world with the mover at its
+  // start, camera at rest, against the first fresh world at rest — over what the rest boxes cover
+  // and the start's do not, against the room off both and their edges.
   const screen = { ...SIZE, fov: dressed.fov }
-  const mover = coverOf(screen, final, dressed.boxes(final).slice(0, 1))
-  const around = grown(screen, mover)
+  const start = normal.at(0)
+  const [atRest, atStart] = [final, start].map((pose) => coverOf(screen, pose, dressed.boxes(pose)))
+  const carrier = atRest!.map((on, p) => on & ~atStart![p]! & 1)
+  const around = grown(
+    screen,
+    atRest!.map((on, p) => on | atStart![p]!),
+  )
+  const away = await freshImage(chart, 1000 / plan[0]!.cadence, start)
+  if (!away.holds) errors.push('the fresh world of the mover at its start never held')
   const cases: Awaited<ReturnType<typeof play>>['reading'][] = []
   const floors: Record<number, { maxChannel: number; differing: number }> = {}
-  let signature: ReturnType<typeof signatureContrast> | null = null
+  let signature: ReturnType<typeof signatureShown> | null = null
   let worst: Worst | null = null
   for (const { cadence, speeds } of plan) {
     const step = 1000 / cadence
@@ -76,7 +84,7 @@ export async function run({ id, plan }: { id: string; plan: Plan }) {
     if (!fresh.holds || !again.holds) errors.push(`a fresh world at ${cadence}/s never held`)
     const apart = compareImages(fresh.image, again.image, { alpha: false })
     floors[cadence] = { maxChannel: apart.maxChannelError, differing: apart.differentPixels }
-    signature ??= signatureContrast(fresh.image, dressed.signature, mover, around)
+    signature ??= signatureShown(fresh.image, away.image, dressed.signature, carrier, around)
     for (const speed of speeds)
       for (const name of MOTIONS) {
         const kept = references.get(`${name} ${speed}`)!

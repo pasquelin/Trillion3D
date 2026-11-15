@@ -2,7 +2,7 @@
 // a saturated green bar before a grey wall, a grey pillar before it. The bar slides and stops, the
 // camera strafes past the pillar and stops, or both, slow, normal and very fast, at 12 and 120
 // images a second, and at 30 at the normal speed (`ghostProof.ts` asserts and plans, `ghostPage.ts`
-// reads): 42 small worlds, by estimate 15 to 25 minutes, not measured. At rest the moved world
+// reads): 43 small worlds, by estimate 15 to 25 minutes, not measured. At rest the moved world
 // draws the fresh world's image, and its wake reads no green past the room's once the temporal
 // history's forgetting images have passed (`taaForgettingImages`); in motion, no pixel the bar left
 // two images before or more holds more of its green than the room does anywhere (`ghostPasses.ts`).

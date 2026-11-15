@@ -4,7 +4,7 @@
 // moved world draws the fresh world's image, and the mat its shadows left reads no darkness past the
 // room's from the first image after the stop; in motion, no pixel a shadow left one image before or
 // more is darker than the room anywhere — the old box's pages are staled the image the block moves
-// (`ghostPasses.ts`; `ghostProof.ts` asserts, `ghostPage.ts` reads; 42 small worlds, by estimate 15
+// (`ghostPasses.ts`; `ghostProof.ts` asserts, `ghostPage.ts` reads; 43 small worlds, by estimate 15
 // to 25 minutes). The lamp proof (`tests/gpu/vsm/animated-caster-trails.gpu.ts`) stays as it is.
 //
 //   node bench/dawn/proofs.ts tests/gpu/ghost/shadow-cache.gpu.ts
