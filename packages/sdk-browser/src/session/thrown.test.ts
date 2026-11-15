@@ -8,7 +8,7 @@ import { reportsIn } from './thrown.fixture.ts'
 
 test("an error is reported as it was thrown: the engine's refusal, a page's own words", (t) => {
   const { reported, said } = reportsIn(t)
-  const refused = memoryRefusal('A table of 8 Float32Array entries (resized)', 32)
+  const refused = memoryRefusal('A WebAssembly memory of 32 bytes', 32)
   reportUncaught('A frame failed; the next one draws again', refused)
   const own = new RangeError('Array buffer allocation failed')
   reportUncaught('A handler threw', own)

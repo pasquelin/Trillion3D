@@ -2652,7 +2652,7 @@
       "code": "MEMORY_REFUSED",
       "level": "error",
       "message": "The browser refused the memory a part of the engine asked for; the message names what asked and the bytes it asked, the browser's own error is in `details.cause`.",
-      "cause": "The page's process holds too much memory or address space: a WebAssembly memory reserves gigabytes of address space whatever bytes it holds, and a renderer refuses buffers and memories once its reservations pass about a terabyte; the frames and tabs of one site may share a renderer, and a page left keeps what it held until the browser collects it",
+      "cause": "The page's process holds too much memory or address space: a WebAssembly memory reserves gigabytes of address space whatever bytes it holds, and a renderer refuses WebAssembly memories once its reservations pass about a terabyte; the frames and tabs of one site may share a renderer, and a page left keeps what it held until the browser collects it",
       "action": "Close the engine's other pages and frames of this site, or reload the page; the engine asks again at its next use."
     },
     {
