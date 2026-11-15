@@ -1,7 +1,7 @@
 // K — THE IMAGES A VIEW MAY DRAW AFTER A CHANGE BEFORE IT RESTS — composed of what each subsystem that
 // keeps a still view drawing declares, read for each view from the engine's own bounds: the
 // histories a view runs side by side, the slowest bounding them — the temporal pass and its noise
-// cycle, the screen probes, the translucency lighting volume, the translucency's global illumination,
+// cycle, the screen probes, the reflections, the translucency lighting volume, the translucency's global illumination,
 // the fog's volume, the short-range occlusion —; then, after them, the confirming image and the late
 // cut, the shadow maps' settle, each distant lamp's turn. A subsystem whose settle the engine bounds by
 // nothing has no term here: a row it keeps drawing stays red, its reason named.
@@ -10,6 +10,7 @@ import type { WebgpuGpuState } from './backend/state/gpu.ts'
 import { taaForgettingImages } from '../post/taa/landing.ts'
 import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
 import { imagesToForget } from '../lighting/bounce/screen/historyReady.ts'
+import { reflectionImagesToForget } from '../lighting/reflections/frame.ts'
 import { historyImages } from '../lighting/translucency/gpu.ts'
 import { historyHorizon } from '../lighting/fog/layout.ts'
 import { forgettingImages, settlingImages } from '../lighting/ao/horizon/frame.ts'
@@ -64,6 +65,7 @@ function viewHistories(grid: Grid, view: WebgpuView): [string, number][] {
   const held: [string, number][] = [
     ['temporal pass', temporalImages(gpu)],
     ['screen probes', probeImages(grid, gpu)],
+    ['reflections', reflectionImagesToForget(gpu.reflection)],
   ]
   if (gpu.translucencyVolume?.gpu) {
     const weight = s.translucencyVolumeHistoryWeight

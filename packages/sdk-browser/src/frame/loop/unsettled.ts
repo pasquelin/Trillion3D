@@ -5,7 +5,7 @@ import { ambientOcclusionSettling } from '../../lighting/ao/frame.ts'
 import { skyLightTracedSettling } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { screenProbesSettling } from '../../lighting/bounce/screen/frame.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
-import { keepsLitImage } from '../../lighting/reflections/frame.ts'
+import { keepsLitImage, reflectionsSettling } from '../../lighting/reflections/frame.ts'
 import { drawsNoLight } from '../backend/state/viewOverrides.ts'
 import { translucencyVolumeSettling } from '../../lighting/translucency/frame.ts'
 import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
@@ -145,14 +145,14 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
  * Pending work that can change the frame. Read by hold and the barrier without allocation, but for
  * the exposure's change test, whose curves are listed anew (`exposureCurvesOf`); the
  * hold names the `frame` it is about to draw, whose update then reuses what was read. The
- * reflections hold no state of their own to settle — they trace and accumulate every image
- * drawn —: their bit says only that the view holds no lit image of itself yet
- * (`reflectionsPending`), which a view that keeps none never waits for (`keepsLitImage`).
+ * reflections' bit says that the view holds no lit image of itself yet (`reflectionsPending`), or
+ * that their history has not yet forgotten the view's last change (`reflectionsSettling`); a view
+ * that keeps no lit image waits for neither (`keepsLitImage`).
  */
 export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
   const other = runMask(rt) | loadMask(rt) | historyMask(rt, frame)
   if (drawsNoLight(rt.views.active.overrides)) return other & ~LIT_WORK
-  return keepsLitImage(rt) && reflectionsPending(rt.gpu.reflection)
+  return keepsLitImage(rt) && (reflectionsPending(rt.gpu.reflection) || reflectionsSettling(rt))
     ? other | BIT.reflections
     : other
 }
