@@ -55,7 +55,7 @@ function carry(frame: number, now: number[], last: number[]) {
 
 test('what an image carries in the next takes out: over any run the carries sum to the last level less the first, whatever each draw', () => {
   let seed = 1598
-  const next = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32
+  const next = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32
   // The four probes round the pixel weigh a quarter each; a draw of none (the stamp's bit down) is a level of none.
   const draws: number[][] = []
   const at = (t: number) => (x: number, y: number) => draws[t]![y * 4 + x]!
@@ -163,7 +163,7 @@ test('a wall carried by a level drawn afresh each image shows that draw once: it
   // the gap: over 300 images it deviates by the level's own twentieth and a little — where carried in and never out, each draw stayed for
   // the history's length, a walk of the level's deviation over the root of twice its share: 2.3 times as far.
   let seed = 11
-  const next = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32
+  const next = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32
   const gauss = () => Math.sqrt(-2 * Math.log(next() + 1e-12)) * Math.cos(2 * Math.PI * next())
   let history = 0.75
   let level = 0.25
