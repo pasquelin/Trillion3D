@@ -1,7 +1,8 @@
 // The word format, the default of `lightingDataFormat`, changes nothing in the surface cache and the passes that read its light. Its words
 // are derived from the format table (`lightAtlasFormat.ts`, `lightWords.ts`), never listed by hand: each program another format makes
 // binds what its word-format twin binds, the bindings that differ its atlases of light alone, declared in that format's types and in the
-// word's by the twin (`lightAtlasScalar`), so a word program can neither read a float atlas nor store the native texel; and no word program
+// word's by the twin, one law of the table on both sides (`lightAtlasScalar`, `radianceRawFormat`, `irradianceFieldFormat`), so a word
+// program can neither read a float atlas nor store the native texel, nor store one atlas in another's format; and no word program
 // names a function a wider format reads its light through (`lightWordsWgsl`, `indirectWordsWgsl`), each proven named by a program of that
 // format. Their layouts and the atlases' textures are those they held before the setting existed (golden digests). The programs were
 // pinned by digest too, broken by every edit of a reflection or a trace shader (#1598).
@@ -19,6 +20,7 @@ import { bindingsOf } from './copyWords.fixture.ts'
 import { lightWordsOf, lightWordsWgsl } from './lightWords.ts'
 import { indirectWordsWgsl } from '../../lighting/surfaceCache/indirectWords.ts'
 import { radianceRawFormat } from '../../lighting/bounce/cache/cacheLayout.ts'
+import { irradianceFieldFormat } from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
 import { ensureSurfaceAtlases } from '../../lighting/surfaceCache/atlases.ts'
 import { createCaptureKernels } from '../../lighting/surfaceCache/copy.ts'
 import {
@@ -86,17 +88,26 @@ const WORD_PROGRAMS = [
   'CACHE_TRACE_PROGRAM',
 ]
 
-/** The types an atlas of light of `format` is declared with, as the format table gives them: sampled
- *  (`lightAtlasScalar`), stored in the format, or stored as the radiance cache's raw words
- *  (`radianceRawFormat`). */
+/** The types an atlas of light of `format` is declared with, one a law of the format table, in one
+ *  order whatever the format: sampled (`lightAtlasScalar`), stored in the format, stored as the
+ *  radiance cache's raw words (`radianceRawFormat`), or stored as the irradiance field's maps
+ *  (`irradianceFieldFormat`). */
 const atlasTypes = (format: LightAtlasFormat) => [
   `texture_2d<${lightAtlasScalar(format)}>`,
   `texture_storage_2d<${format},`,
   // The radiance cache's raw atlas, the light's words and the ray's distance word in one texel.
   `texture_storage_2d<${radianceRawFormat(format)},`,
+  // The irradiance maps, half floats but in single floats where the light is.
+  `texture_storage_2d<${irradianceFieldFormat(format)},`,
 ]
-const isAtlasOf = (declaration: string, format: LightAtlasFormat) =>
-  atlasTypes(format).some((type) => declaration.startsWith(type))
+/** Whether a binding a program of `format` declares `theirs` and its word twin `own` is one atlas of
+ *  light: declared by the same law in both, each in its format's type. */
+const isAtlasPair = (theirs: string, own: string, format: LightAtlasFormat) => {
+  const word = atlasTypes(WORD_LIGHT_FORMAT)
+  return atlasTypes(format).some(
+    (type, law) => theirs.startsWith(type) && own.startsWith(word[law]!),
+  )
+}
 
 /** The functions a format of light more than one word wide is read and written through (`lightWordsOf`): the light's words and the
  *  indirect layer's (`lightWordsWgsl`, `indirectWordsWgsl`), by the names their declarations give. */
@@ -181,8 +192,10 @@ test('a program of another format binds what its word-format twin binds, its atl
     for (const [binding, declaration] of theirs) {
       if (own.get(binding) === declaration) continue
       differing.set(format, differing.get(format)! + 1)
-      assert.ok(isAtlasOf(declaration, format), `${format}, ${binding}: ${declaration}`)
-      assert.ok(isAtlasOf(own.get(binding)!, WORD_LIGHT_FORMAT), `the word's ${binding}`)
+      assert.ok(
+        isAtlasPair(declaration, own.get(binding)!, format),
+        `${format}, ${binding}: ${declaration}, the word's ${own.get(binding)}`,
+      )
     }
   }
   for (const [format, count] of differing) assert.ok(count > 0, `${format} binds its atlases`)
