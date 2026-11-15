@@ -36,8 +36,8 @@ const near = (a: number, b: number, what: string) =>
 
 /** What the stage does with the ray the screen missed 2 cm on, its pixel 10 m from the eye, the meshes of its cell meeting it `meets`
  *  centimetres from its start: the reach it is traced to (centimetres), what it writes in the fresh grid, and its entry in the list of the
- *  rays missed after it. */
-function traced(field: typeof BAND, meets: number) {
+ *  rays missed after it. `carded`: whether a card lights the hit; none does, and the hit takes (0.7, 0.8, 0.9) (`reflectionUncardedLight`). */
+function traced(field: typeof BAND, meets: number, carded = true) {
   const reaches: number[] = []
   const stores: { radiance: number[]; distance: number }[] = []
   const entries = [[3 | (4 << 16), bitsOf(0.02)]]
@@ -64,7 +64,8 @@ function traced(field: typeof BAND, meets: number) {
       msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
       view: { camera: [0, -10, 0, 1] },
       interleavedGradientNoise: () => 0.5,
-      scMeshHit: () => ({ radiance: [0.1, 0.2, 0.3], valid: true }),
+      scMeshHit: () => ({ radiance: [0.1, 0.2, 0.3], valid: carded }),
+      reflectionUncardedLight: () => [0.7, 0.8, 0.9],
       reflectionHitSpread: () => 0,
       reflectionDone: () => true,
       reflectionFogged: (c: number[]) => c,
@@ -91,6 +92,13 @@ test('a ray grazing a mirror meets the floor of the car over it past the trace d
   assert.equal(before.reach, 180)
   assert.equal(before.stores.length, 0)
   near(floatOf(before.entry[1]!), 1.8, 'from the trace distance')
+})
+
+test('a mesh hit no card lights takes the light such a surface is taken to give, never black (kills: the meshes’ fields stage answering a card-less hit black)', () => {
+  const dark = traced(BAND, FLOOR, false)
+  assert.equal(dark.stores.length, 1)
+  assert.deepEqual(dark.stores[0]!.radiance, [0.7, 0.8, 0.9])
+  assert.deepEqual(traced(BAND, FLOOR).stores[0]!.radiance, [0.1, 0.2, 0.3], 'a card’s')
 })
 
 test('a ray the band holds no mesh for goes on to the field from the trace distance, never past it: what the meshes listed near its pixel do not hold, the field still meets', () => {
