@@ -21,7 +21,8 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
-import { madeTextureBytes, textureBytesOf } from '../../../../gpu/core/textureBytes.ts'
+import { madeBytesOf, textureBytesOf } from '../../../../gpu/core/textureBytes.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
@@ -388,27 +389,35 @@ const scratchDescriptor = (
 const scratchBytes = (kind: DenoiseKind, width: number, height: number, layers: number) =>
   2 * textureBytesOf(scratchDescriptor(kind, width, height, layers, 'a'))!
 
-/** Every kind a denoise keeps images of: what its counts walk, no map's iterator made. */
+/** Every kind a denoise keeps images of: what its walks take, no map's iterator made. */
 const KINDS = Object.keys(DENOISE_FORMAT) as DenoiseKind[]
 
-/** Bytes the denoise `held` keeps holds, each as the device ledger counted it: its ring, its tile
- *  buffers — the lists while it holds any —, and every kind's two images. */
-export function denoiseHeldBytes(held: DenoiseHolder) {
-  const state = held.denoise
-  if (!state) return 0
-  let bytes = state.ring.size
+/** The members of a denoise state, listed in place at each walk (`membersOf`). */
+const members = frameRecord<(GPUBuffer | GPUTexture)[]>([])
+
+/** What the denoise `state` holds, listed in `members`: its ring, its tile buffers — the lists while
+ *  it holds any (`releaseDenoise` lets them go) — and every kind's two images. The one list its
+ *  bytes are counted from (`denoiseHeldBytes`) and its set's retirement destroys
+ *  (`releaseVsmDenoise`). */
+function membersOf(state: DenoiseState) {
+  members.length = 0
+  members.push(state.ring)
   const { tiles } = state
   if (tiles) {
-    bytes += tiles.args.size + tiles.counter.size
-    if (tiles.capacity) bytes += tiles.stats.size + tiles.flags.size + tiles.list.size
+    // The lists (`listsOf`), named one by one: no list made a walk.
+    if (tiles.capacity) members.push(tiles.stats, tiles.flags, tiles.list)
+    members.push(tiles.args, tiles.counter)
   }
   for (const kind of KINDS) {
     const scratch = state.scratch.get(kind)
-    if (scratch)
-      bytes += madeTextureBytes(scratch.textures[0]) + madeTextureBytes(scratch.textures[1])
+    if (scratch) members.push(scratch.textures[0], scratch.textures[1])
   }
-  return bytes
+  return members
 }
+
+/** Bytes the denoise `held` keeps holds, each as the device ledger counted it (`membersOf`). */
+export const denoiseHeldBytes = (held: DenoiseHolder) =>
+  held.denoise ? madeBytesOf(membersOf(held.denoise)) : 0
 
 /** The masks a frame's denoise filters, as the budget funds them before the frame (`vsmAskedBytes`): the suns' (`sun`, or
  *  `penumbra` where their disk spreads one) over `sunLayers` layers, and the local lights' (their packed format, or `light`
@@ -493,22 +502,14 @@ export function releaseDenoise(device: GPUDevice, held: DenoiseHolder) {
   state.scratch.clear()
 }
 
-/** Destroys everything the denoise `held` keeps — its ring, its tile buffers with their arguments and counter, its scratch
- *  images; those a release let go are retired already —, as the shadow set's retirement destroys its members once no frame can
- *  name them (`destroyEngineVsm`), which alone calls it. The set's next filter makes them anew. */
+/** Destroys every member the denoise `held` keeps (`membersOf`) — its ring, its tile buffers with their arguments and counter,
+ *  its scratch images; those a release let go are retired already —, as the shadow set's retirement destroys its members once no
+ *  frame can name them (`destroyEngineVsm`), which alone calls it. The set's next filter makes them anew. */
 export function releaseVsmDenoise(held: DenoiseHolder) {
   const state = held.denoise
   if (!state) return
   held.denoise = undefined
-  state.ring.destroy()
-  const { tiles } = state
-  if (tiles) {
-    if (tiles.capacity) for (const buffer of listsOf(tiles)) buffer.destroy()
-    tiles.args.destroy()
-    tiles.counter.destroy()
-  }
-  for (const scratch of state.scratch.values())
-    for (const texture of scratch.textures) texture.destroy()
+  for (const member of membersOf(state)) member.destroy()
 }
 
 /** The tile buffers for at least `tiles` tiles. One set serves every filter of a frame: their dispatches run in order, each list used before the next is written. */
