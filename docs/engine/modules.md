@@ -14,7 +14,8 @@ named twice, a module that requires itself and data in no field of its parts.
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
 stats, physics), and `EngineModuleName`. It is the one list: a world's manager is built from it,
 `world.modules.list()` reads it, and so do this page and an editor's module manager. It imports
-descriptors only, each through its module's door: a descriptor draws in nothing past the core.
+descriptors only, each held module's through its `engine.ts` door (the sky's, whose border is not
+read yet, from its descriptor): a descriptor draws in nothing past the core.
 
 **The manager and its hooks.** `sdk-core/modules/manager.ts` holds one decision per source and runs
 what is on. A module starts after the modules it requires, otherwise in the table's order; stops
