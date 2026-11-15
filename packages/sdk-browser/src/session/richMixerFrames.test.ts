@@ -4,8 +4,7 @@ import assert from 'node:assert/strict'
 // core does not hold — makes the next frame wait for the animation graph's family, as a pool waits
 // for the particles': no frame is drawn with its pose unwritten, and the family's arrival installs
 // it.
-import { animation } from '../../../sdk-core/src/world/animation/family.ts'
-import { Mixer, richUpdate } from '../../../sdk-core/src/world/animation/mixer.ts'
+import { animation, Mixer, richUpdate } from '../../../sdk-core/src/world/animation/engine.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { familiesArriving } from './host/families.ts'
 import { frameFamilies } from './frameFamilies.ts'

@@ -10,7 +10,7 @@ import { Group, Object3D } from '../../../../../sdk-core/src/world/object/object
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import { PALETTE_FLOATS, Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS, Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { placementDeformation } from '../../../deformation/placementSource.ts'
 import { createSkinPalettes } from '../../../deformation/skinPalettes.ts'
 import type { Deformed } from '../../../deformation/frame.ts'

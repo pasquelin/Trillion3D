@@ -21,7 +21,7 @@ import type { SoftSource } from '../../../deformation/softSource.ts'
 import { placedNodes, type LoadedModel } from './loadedModel.ts'
 import { isModelInstances } from './modelInstances.ts'
 import { placedObject, placedSkeleton } from './placementPose.ts'
-import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import type { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 
 /** The switches of an object that holds none. */
 const DEFAULTS = offsetSwitchesOf({})

@@ -3,7 +3,7 @@
 // deformation carried into the view from outside it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { paletteReach, PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { paletteReach, PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/engine.ts'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { collectClusterPages } from '../geometry/selection/collect.ts'
 import { selectVisiblePages } from '../geometry/cut/cut.fixture.ts'

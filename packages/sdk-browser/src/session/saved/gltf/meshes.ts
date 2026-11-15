@@ -12,7 +12,7 @@ import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geomet
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Mesh, Primitive } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { InstancedMesh } from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
-import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import type { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { isSkinIndex } from '../../../../../sdk-core/src/world/geometry/skin.ts'
 import {
   ALL_CORNERS,

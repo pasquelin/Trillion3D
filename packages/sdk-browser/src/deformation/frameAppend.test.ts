@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
 import { recordLayout } from './layout.ts'
-import { animation } from '../../../sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../sdk-core/src/world/animation/engine.ts'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
 import { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 

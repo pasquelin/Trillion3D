@@ -9,9 +9,7 @@ import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
-import type { Track } from '../../../../../sdk-core/src/world/animation/clip.ts'
-import { sample } from '../../../../../sdk-core/src/world/animation/sample.ts'
+import { animation, sample, type Track } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { accessorValues, asFloats, readGlb, told } from './glb.fixture.ts'
 
 /** A hip, a face under it with two morph targets, in a scene. */

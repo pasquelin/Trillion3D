@@ -9,8 +9,7 @@ import assert from 'node:assert/strict'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
-import { Skeleton } from '../../../sdk-core/src/world/animation/skeleton.ts'
-import { createBankClock } from '../../../sdk-core/src/world/animation/bankClock.ts'
+import { createBankClock, Skeleton } from '../../../sdk-core/src/world/animation/engine.ts'
 import {
   bankTrack,
   type AnimationBanks,

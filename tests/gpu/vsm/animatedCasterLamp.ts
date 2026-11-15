@@ -4,7 +4,7 @@ import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
-import { animation } from '../../../packages/sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 
 /** One hop's stride across the desk. */

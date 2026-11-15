@@ -6,7 +6,7 @@
  */
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { checkRagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
-import { installRich } from '../../../../sdk-core/src/world/animation/mixerRich.ts'
+import { installRich } from '../../../../sdk-core/src/world/animation/richCode.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollSessions } from '../session/ragdollHook.ts'
 import { RagdollHandle } from './ragdoll.ts'

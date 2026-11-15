@@ -11,7 +11,7 @@
  */
 import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { drawOver, type HeldUnder } from '../../../../sdk-core/src/world/animation/blend.ts'
+import { drawOver, type HeldUnder } from '../../../../sdk-core/src/world/animation/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { poseQuietly } from '../nodePose.ts'

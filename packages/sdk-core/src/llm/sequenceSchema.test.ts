@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 // fields, names and defaults a curve compiles with, the same lens fields, defaults and bounds a
 // cine camera holds.
 import { CINE_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from './sequenceSchema.ts'
-import { createCurve } from '../world/sequence/curve.ts'
-import { CineCamera } from '../world/camera/cine/cineCamera.ts'
+import { createCurve } from '../world/sequence/kit.fixture.ts'
+import { CineCamera } from '../world/camera/cine/kit.fixture.ts'
 
 test('a curve key of the schema is a curve key of the runtime, its defaults the compiled ones', () => {
   const [key] = createCurve({ keys: [{ time: 0, value: 1 }] }).keys
