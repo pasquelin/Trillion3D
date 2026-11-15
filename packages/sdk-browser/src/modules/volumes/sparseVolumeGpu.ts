@@ -4,7 +4,7 @@ import {
   TILE_RES,
   TILE_RES_PADDED,
   type SparseVolumeFrame,
-} from './sparseVolumeFile.ts'
+} from './file/sparseVolumeFile.ts'
 import { atlasResolutionInTiles, atlasCell, fallbackVoxel } from './sparseVolumeAtlas.ts'
 
 /**

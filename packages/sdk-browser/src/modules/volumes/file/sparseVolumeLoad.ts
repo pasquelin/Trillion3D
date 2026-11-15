@@ -1,6 +1,6 @@
-import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
-import type { ByteMeter } from '../../geometry/cluster/byteMeter.ts'
-import { sidecarReader } from '../../geometry/cluster/sidecarFile.ts'
+import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
+import type { ByteMeter } from '../../../geometry/cluster/byteMeter.ts'
+import { sidecarReader } from '../../../geometry/cluster/sidecarFile.ts'
 import {
   assertSparseVolumesSection,
   parseSparseVolumeFrame,

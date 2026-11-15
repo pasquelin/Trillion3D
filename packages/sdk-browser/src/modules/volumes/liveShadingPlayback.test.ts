@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placeVolumes, placementOf, playbackSeconds, type State } from './liveShadingState.ts'
-import type { SparseVolumes } from './sparseVolumeLoad.ts'
+import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 

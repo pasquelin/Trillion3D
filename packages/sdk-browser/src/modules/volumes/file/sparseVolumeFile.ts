@@ -1,9 +1,9 @@
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import {
   assertSidecarSection,
   type SidecarSection,
-} from '../../../../sdk-core/src/contracts/sidecarSection.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+} from '../../../../../sdk-core/src/contracts/sidecarSection.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 
 /**
  * THE SPARSE VOLUMES' FILE (`sparseVolumes.bin`, the manifest's `sparseVolumes` section), as the

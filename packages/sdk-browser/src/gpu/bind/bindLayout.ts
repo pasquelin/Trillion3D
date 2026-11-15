@@ -166,7 +166,7 @@ export const BLEND_BINDINGS = {
    *  fourth and last storage texture of the fragment stage. They lie in the surfaces' word target (`SURFACE_OUTPUTS`), which
    *  no other texture the stage binds holds: the slot stays. */
   surfaceFlags: 48,
-  /** The beer map of the camera and the radiance the volumes composited with the translucency lay (`../../lighting/heterogeneousVolumes/cameraMap.ts`): one
+  /** The beer map of the camera and the radiance the volumes composited with the translucency lay (`../../modules/volumes/cameraMap.ts`): one
    *  sampled 2D array of half floats, in the sampled texture the front depth freed (`FRONT_TRACED_FORMAT` carries it). */
   volumeCamera: 50,
 }
