@@ -4,12 +4,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { namesNoSession, sessionHandle } from '../../gpu/core/sessionHandle.ts'
 import { heldBuffers } from '../../gpu/core/heldBuffers.ts'
 import { sweepSession, TEARDOWN_FORGOT } from './sessionSweep.ts'
 import type { PagesSession } from '../backend/backendApi.ts'
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
+
+installGpuGlobals()
 
 /** A session's handle on a kit's device, its ledger over the device's, as a backend opens one. */
 function session() {
