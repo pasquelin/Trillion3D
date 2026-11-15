@@ -202,6 +202,28 @@ const takesOf = (s: CellsState): CellsState['takes'] => ({
   readBy: (cell) => s.plan.priority(cell) ?? s.slots.priorityOf(),
 })
 
+/** The weighing of a load blocking on slow streaming over the cell files of `state()`
+ *  (`slowStreaming.ts`), seen by the camera, under `streams`' settings and grids for a partition
+ *  of `scheme`: a file refused for good, shown, or held back under the actor drawn over its HLOD 0
+ *  cell — its area drawn, its cell no block lets turn visible (`WorldCells.fileHeld`) — blocks
+ *  nothing. */
+const slowOf = (
+  { streaming, grids, source }: ReturnType<typeof streamingParts>,
+  scheme: TablePartition['scheme'],
+  state: () => CellsState,
+) =>
+  createSlowStreaming(streaming, scheme, grids, source.camera, {
+    shown(cell) {
+      const s = state(),
+        { cells, instance } = s
+      if (s.at.io.failed(cellUrl(s, cell))) return true
+      return cells
+        ? cells.fileShown(instance, cell) || cells.fileHeld(instance, cell)
+        : s.rows.held.has(cell)
+    },
+    mainOf: (cell) => state().index.cell(cell).main,
+  })
+
 /** The state of a partition's cells: its index, its streaming, its rows and its HLOD cells. */
 function createState(inputs: Inputs, share: PartitionShare, self: object): CellsState {
   const { partition, base, root, parents, meshes, streamed, world } = inputs
@@ -235,12 +257,7 @@ function createState(inputs: Inputs, share: PartitionShare, self: object): Cells
     actors,
     hlod,
     plan,
-    slow: createSlowStreaming(streaming, partition.scheme, grids, source.camera, {
-      shown: (cell) =>
-        failed(cellUrl(s, cell)) ||
-        (s.cells ? s.cells.fileShown(s.instance, cell) : rows.held.has(cell)),
-      mainOf: (cell) => index.cell(cell).main,
-    }),
+    slow: slowOf(streams, partition.scheme, () => s),
     cells: undefined,
     waiting: 0,
     jumpLoad: false,

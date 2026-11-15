@@ -30,7 +30,7 @@ async function rested(
 const cutStandIn = () =>
   ({
     ...{ activated() {}, hlodEnabled() {}, solo: () => false },
-    ...{ blockingLoad() {}, fileShown: () => false },
+    ...{ blockingLoad() {}, fileShown: () => false, fileHeld: () => false },
   }) as never
 
 /** Whether the far cell's row (cell 1) draws, and whether it draws as its HLOD 0 actor. */

@@ -23,10 +23,10 @@
  * waited on — so the actor of a parent still hidden is never drawn over what its child shows, nor a
  * coplanar pair drawn for an image; a parent wished no more stays as it is, its actor drawn over a
  * child still wished. A cell file waits so on its HLOD 0 cell: loaded while that cell, wished and
- * waited for, is not visible and an actor stands over it — the cell's own, or one above it, which
+ * waited for, is not visible and an actor is drawn over it — the cell's own, or one above it, which
  * stands for every file of the cell —, it shows in the sync the cell turns visible, its sources
- * never drawn under that actor; under no actor, it shows once loaded, nothing there to swap with
- * (`held`, `worldFiles.ts`). A cell whose content is lost, or held back by a child's failed actor,
+ * never drawn under that actor (`fileHeld`); under no actor, it shows once loaded, nothing there to
+ * swap with (`worldHeld.ts`). A cell whose content is lost, or held back by a child's failed actor,
  * waits for nothing, and holds no file back.
  *
  * A warm-up (`warmWith`, `worldWarm.ts`, `../../../frame/prepare/hlodWarm.ts`) asks an actor's
@@ -36,8 +36,8 @@
  * stands for hidden, or the cell it lies in wished no more while hidden — its actors' hold let go.
  * No switch waits on one during the initial load — till the first image is shown
  * (`firstImageShown`) —, nor while a load blocks on slow streaming (`blockingLoad`), when no cell
- * turns visible, nor any cell file but those the load waits for, whatever stands over their cell.
- * The HLOD actors off (`hlodEnabled`), no cell draws its actor nor its HLOD 0 actor; the cells
+ * turns visible, nor any cell file but those the load waits for — none held under an actor
+ * (`worldHeld.ts`). The HLOD actors off (`hlodEnabled`), no cell draws its actor nor its HLOD 0 actor; the cells
  * only loaded (`activated`), none is shown — each cell and file stays loaded, wished and counted as
  * it is, its word zero —, so an actor draws wherever its cell is not shown, and the actors always
  * loaded, which no cell holds, over every cell, wished or not; those held in a cell draw as that
@@ -65,7 +65,7 @@ import { writeRanges, type RangeSource, type RangeTarget } from '../runWrites.ts
 import { CELL_DRAW } from './worldLinks.ts'
 import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
 import { NO_SOLO } from '../../hlod/hlodSolo.ts'
-import { heldBack } from './worldHeld.ts'
+import { fileHeld, heldBack } from './worldHeld.ts'
 import {
   CELL_TOLD,
   createFollowState,
@@ -102,6 +102,9 @@ function cellQueries(s: Follow) {
      *  word (-1 for none), and how many times a file took a slot or gave one back (`worldFiles.ts`). */
     fileShown: s.files.shownIn,
     fileSlot: s.files.slotIn,
+    /** Whether cell file `file` of instance `instance` was loaded and held back at the last cut
+     *  under the actor drawn over its HLOD 0 cell, which draws its area (`worldHeld.ts`). */
+    fileHeld: (instance: number, file: number) => fileHeld(s, s.files.slotIn(instance, file)),
     /** The packed page of world rank 0 in instance `instance`: its rank `r` is packed page
      *  `pageBase(instance) + r`. */
     pageBase: (instance: number) => s.packed.cutLinks[roots[instance]].pageBase,

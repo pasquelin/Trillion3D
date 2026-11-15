@@ -6,8 +6,10 @@
  * while the setting is on (`worldStreamingBlockOnSlowStreaming`) and the camera streams
  * (`worldStreamingCameraSource`) — the one source that blocks: a page's own blocks no load, as
  * the reference's streaming source component asks none (`sourceSet.ts`) —, each cell file whose main grid
- * cell is wished and not yet shown (`WorldCells.fileShown`; placed, without a world DAG), not
- * refused for good, on a main grid that blocks, is weighed by a ratio over the view's radius for
+ * cell is wished and not yet shown (`WorldCells.fileShown`; placed, without a world DAG), nor held
+ * back under the actor drawn over its HLOD 0 cell — its area drawn, its cell no block lets turn
+ * visible (`WorldCells.fileHeld`) —, not refused for good, on a main grid that blocks, is weighed by
+ * a ratio over the view's radius for
  * the grid its cell lies on (`TableCell.main`)
  * (`StreamingSource.radius`: the grid's loading range scaled, or the one radius): on a loose grid
  * (`hashSet`) the distance from the eye to the bounds it streams by, in 3D; on a square grid
@@ -30,8 +32,9 @@ import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStr
 import type { StreamingSource } from './source.ts'
 import { NEARLY_ZERO_RADIUS } from './sourceShape.ts'
 
-/** What the weighing reads of a cell file: whether it shows — or is refused for good — and the
- *  rank of the main grid its cell lies on. */
+/** What the weighing reads of a cell file: whether it blocks no more — shown, held back under the
+ *  actor drawn over its HLOD 0 cell, or refused for good — and the rank of the main grid its cell
+ *  lies on. */
 export type SlowStreamingFiles = {
   shown(cell: number): boolean
   mainOf(cell: number): number
