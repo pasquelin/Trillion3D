@@ -223,7 +223,9 @@ measures anew. The measure of an adapter is one read the worlds of a page share 
 its disposal's —, and the measure runs on a stop of its own, which the last world to leave aborts:
 then it fetches no family, starts no worker, its worker is terminated at once, and a graphics
 round, which the device cannot recall, is kept for none once it ends; it leaves the table at that
-abort, so a run asked after it never joins it. One world switched off leaves the measure going on
+abort, so a run asked after it never joins it, but the measure that run starts waits for it to
+end before it empties the device's queue: one measure at a time on an adapter, a stopped one's
+round on the device never timed with the next one's work. One world switched off leaves the measure going on
 for another that waits on it. A world disposed ends its runs with its own end, as before the
 module: its modules' stop, which its disposal runs, leaves them to the world's signal, and a run
 asked of a world already disposed is refused with it before the module's state is read.
