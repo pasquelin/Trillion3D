@@ -45,7 +45,7 @@ export const FAMILY_MODULES = {
   splineMesh: ['sdk-browser/src/api/splineMeshCode.js'],
   lightProfile: ['sdk-browser/src/lighting/lightProfile/ies/iesCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
-  audio: ['sdk-browser/src/audio/audioCode.js'],
+  audio: ['sdk-browser/src/modules/audio/audioCode.js'],
   modelCopies: ['sdk-browser/src/session/world/models/modelCopiesCode.js'],
   modelImages: ['sdk-browser/src/session/world/models/modelImagesCode.js'],
   modelArrival: ['sdk-browser/src/session/world/models/modelArrivalCode.js'],

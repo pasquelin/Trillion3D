@@ -8,12 +8,12 @@
 //   packages/sdk-browser/src/physics/worldPhysicsOptions.ts
 //   packages/sdk-browser/src/physics/physicsByName.ts
 //   packages/sdk-browser/src/api/sourceByName.ts
-//   packages/sdk-core/src/world/object/sound.ts
-//   packages/sdk-core/src/world/object/soundSettings.ts
-//   packages/sdk-core/src/world/object/audioVolume.ts
-//   packages/sdk-browser/src/audio/listener.ts
+//   packages/sdk-core/src/modules/audio/sound.ts
+//   packages/sdk-core/src/modules/audio/soundSettings.ts
+//   packages/sdk-core/src/modules/audio/audioVolume.ts
+//   packages/sdk-browser/src/modules/audio/listener.ts
 //   packages/sdk-browser/src/session/world/frames/worldClock.ts
-//   packages/sdk-browser/src/audio/mix.ts
+//   packages/sdk-browser/src/modules/audio/mix.ts
 //   packages/sdk-core/src/collision/characterSettings.ts
 //   packages/sdk-browser/src/camera/controls/look.ts
 //   packages/sdk-browser/src/camera/controls/characterArm.ts
