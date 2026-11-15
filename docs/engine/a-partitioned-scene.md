@@ -51,7 +51,9 @@ while its cell is visible and the cell it stands for is not.
   resident, the cell wished and not yet visible) waits for that cell and shows in the image the
   cell does: its sources never draw under an actor that stands for the whole cell. Under no actor,
   it shows once loaded. Its `shown` event (`partition().onCell`) and `isStreamingComplete` come
-  then, with its cell's swap, not as its own placements land. While held, its placements in view
+  then, with its cell's swap, not as its own placements land. A file shown before such an actor
+  came (its roots landing after the file's, `hlodEnabled` turned on again) is hidden again as it
+  comes (`hidden` event) and shows with its cell. While held, its placements in view
   ask their geometry as a warming actor does (`frame/prepare/heldWarm.ts`: nearest first, a
   primitive once, pages of its first 16 bundles past the root cover, coarsest first, 16 bundles an
   image at most), so the swap draws them finer than their roots.

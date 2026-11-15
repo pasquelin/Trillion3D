@@ -12,7 +12,7 @@ test('a root given up for good is no root its cell waits for: its actor and its 
   const s = worldScene()
   const world = s.packed.world!
   world.links.fill(0xffffffff)
-  const files = createWorldFiles(world.files, 1, () => true)
+  const files = createWorldFiles(world.files, 1, world.cells, () => true)
   const placed = createWorldPlacements(s.packed, world, files, { mark() {}, markWithParent() {} })
   const h = world.rootsOf.findIndex((list) => list.length > 0)
   assert.ok(h >= 0, 'an actor with a root')
