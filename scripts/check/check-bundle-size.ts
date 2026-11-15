@@ -68,7 +68,9 @@ export function coreSize(dist: string, budget = CORE_BUDGET_BYTES) {
   const files = coreFiles(dist),
     held = familiesInCore(dist, files),
     sources = coreSources(dist, files),
-    renderer = coreSources(dist, rendererFiles(dist), NOT_IN_RENDERER)
+    drawing = rendererFiles(dist),
+    // No renderer chunk, no renderer to read: the gate fails on that by name (`familiesInCore`).
+    renderer = drawing.length ? coreSources(dist, drawing, NOT_IN_RENDERER) : null
   const bytes = files.reduce(
     (sum, name) => sum + gzipSync(readFileSync(join(dist, name)), { level: 9 }).length,
     0,
