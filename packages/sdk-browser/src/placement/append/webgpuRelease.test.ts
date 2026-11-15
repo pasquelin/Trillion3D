@@ -1,8 +1,9 @@
 // The last source of a primitive leaves a running session (`webgpuRelease.ts`): the pages its
 // roots read leave the root cover — their holder gone, unpinned and out of the pool at the next
 // pin step —, the streamer's catalogue with their cached bytes, and the host's tables with their
-// index bytes; what the session opened with stays as it was. One whose primitive another source
-// draws leaves the pages to it.
+// index bytes; what the session opened with stays as it was; its records, listed till the next
+// compaction and by the residency for the session, read none of its vertices. One whose primitive
+// another source draws leaves the pages to it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { primitive, session } from './appendSession.fixture.ts'
@@ -63,6 +64,34 @@ test('a record drawn from a geometry page lets its index bytes go, which no evic
     releaseWebgpuPlacements(rt, page.drawSource!)
     assert.ok(!page.array, 'its index bytes let go')
     assert.ok(!rt.setup.sourceBytes.has('fresh-geometry'), 'and the host table of them')
+  } finally {
+    world.dispose()
+  }
+})
+
+test('a source let go leaves its records reading none of its vertices: its geometry goes with it', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+    assert.equal((await world.join(1, primitive(8, 'fresh'))).refused, undefined)
+    const [page] = rt.layout.selectionRoots.at(-1)!.pages
+    const source = page.drawSource!,
+      { attributes } = source
+    assert.equal(page.attributes, attributes, "its record reads its geometry's vertices")
+    releaseWebgpuPlacements(rt, source)
+    // Every list of the session that names a record: the catalogue's, its requests', the roots'
+    // and the residency's streaming pages'.
+    const { units } = rt.setup.tracking
+    const named = [
+      ...rt.setup.allPages,
+      ...[...rt.setup.byUrl.values()].flat(),
+      ...rt.layout.selectionRoots.flatMap((root) => root.pages),
+      ...Array.from({ length: units.count }, (_, unit) => units.records(unit)).flat(),
+    ]
+    assert.ok(named.includes(page) && page.left, 'its record, let go for good, still listed')
+    assert.ok(!named.some((rec) => rec.attributes === attributes), 'none reads its vertices')
+    assert.deepEqual(Object.keys(page.attributes), [], 'it reads none')
   } finally {
     world.dispose()
   }
