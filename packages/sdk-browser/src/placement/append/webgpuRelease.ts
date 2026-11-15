@@ -40,7 +40,7 @@ import {
 } from './classMoves.ts'
 import { releaseParked, retire, type Ranked } from './classMoveParked.ts'
 import { leaveManifest } from '../../scene/primitiveLookup.ts'
-import { primitivePages } from '../../scene/manifestPageIndex.ts'
+import { manifestUrlCount, primitivePages } from '../../scene/manifestPageIndex.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The roots of the sources let go while only first joins of their primitive on their way drew it
@@ -170,25 +170,19 @@ function readStill({ setup }: WebgpuPagesRuntime, url: string) {
  * the bundles its records lie in — and its pages, where its records never reached the catalogue —
  * stayed catalogued for the session, their table bytes held, each cooked mesh added and removed so
  * one more entry a bundle. A page a record of the catalogue reads still stays (`readStill`); one
- * another primitive of the manifest is read through stays too: an address two primitives name
- * (`catalogueRefusal`) is the other's, the primitives of one container share their bundles, and a
- * join of another on its way reads its pages through the streamer's catalogue. The manifest is
- * walked while one is left to forget — its bundles alone where only bundles are, a fraction of its
- * pages: a page is never a bundle.
+ * another primitive of the manifest is read through stays too (`manifestUrlCount`): an address two
+ * primitives name (`catalogueRefusal`) is the other's, the primitives of one container share their
+ * bundles, and a join of another on its way reads its pages through the streamer's catalogue. The
+ * count follows the manifest's joins and leaves: a leave costs its own pages, never a walk of the
+ * others' — a cell merged again at each switch of a city's lamps walked every page of the city.
  */
 function forgetPrimitivePages(rt: WebgpuPagesRuntime, primitive: Primitive) {
   const { context } = rt
   if (!context.forgetPages) return
-  const urls = new Set<string>()
-  for (const { url } of primitivePages(primitive)) if (!readStill(rt, url)) urls.add(url)
-  const bundles = (primitive.streams?.pages ?? []).filter(({ url }) => urls.has(url))
-  const paged = urls.size > bundles.length
-  const others = context.metadata.primitives
-  for (let at = 0; at < others.length && urls.size; at++) {
-    const other = others[at]
-    for (const { url } of paged ? primitivePages(other) : (other.streams?.pages ?? []))
-      urls.delete(url)
-  }
+  const named = manifestUrlCount(context.metadata.primitives),
+    urls = new Set<string>()
+  for (const { url } of primitivePages(primitive))
+    if (!named(url) && !readStill(rt, url)) urls.add(url)
   if (urls.size) context.forgetPages([...urls])
 }
 
