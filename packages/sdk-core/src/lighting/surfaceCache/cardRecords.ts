@@ -24,7 +24,9 @@ export interface CardWords {
 }
 
 /** The words of a card's record. */
-export const CARD_WORDS = 28
+export const CARD_WORDS = 29
+/** The word of a card's record that holds the update clock its mesh cards last moved at (`MeshCardsInstance.movedAt`). */
+export const CARD_MOVED_WORD = 28
 /** The bit of the card's flags word (word 3) its object's lighting channels start at, three bits, stored
  *  (`storedLightingChannels`: zero is the default). */
 export const CARD_CHANNELS_SHIFT = 20
@@ -56,7 +58,8 @@ function writeMipRecord(u32: Uint32Array, at: number, card: Card, resLevel: numb
 
 /**
  * Writes the record of `card` at word `at` of `words`, `CARD_WORDS` words, zero for a card not
- * there (`undefined`); `lightingChannels` is the mask of its object's lighting channels. In order:
+ * there (`undefined`); `lightingChannels` is the mask of its object's lighting channels and `movedAt`
+ * the update clock its mesh cards last moved at, 0 never. In order:
  *
  * - 0..2 the centre's high part; 3 flags: the width's and the height's bias (bits 0-7 and 8-15), the
  *   direction (16-19), its object's lighting channels, stored (`CARD_CHANNELS_SHIFT`, 20-22), and bit 24 when the law
@@ -67,13 +70,15 @@ function writeMipRecord(u32: Uint32Array, at: number, card: Card, resLevel: numb
  *   finest (the page counts are `X | Y << 16`);
  * - 20..22 the centre in the space of the mesh cards, 23 its axes packed (`packObjectAxes`);
  * - 24..26 the half sides in that space, by object axis, 27 the mean size of a texel of the
- *   coarsest mip in the world, 100 where the card is not in the atlas.
+ *   coarsest mip in the world, 100 where the card is not in the atlas;
+ * - 28 (`CARD_MOVED_WORD`) `movedAt`.
  */
 export function writeCardWords(
   words: CardWords,
   at: number,
   card: Card | undefined,
   lightingChannels: number,
+  movedAt: number,
 ) {
   const { f32, u32 } = words
   if (!card) {
@@ -114,6 +119,7 @@ export function writeCardWords(
   f32[at + 27] = desc
     ? 0.5 * (card.extent[0] / desc.resolutionX + card.extent[1] / desc.resolutionY)
     : 100
+  u32[at + CARD_MOVED_WORD] = movedAt
 }
 
 /**

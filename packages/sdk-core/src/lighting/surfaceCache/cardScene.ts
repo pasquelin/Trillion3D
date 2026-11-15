@@ -329,6 +329,7 @@ export function buildMeshCards(
     mostlyTwoSided: mesh.mostlyTwoSided,
     emissive: properties.emissive,
     lightingChannels: properties.lightingChannels,
+    movedAt: 0,
     lookup: new Uint32Array(AXIS_DIRECTIONS),
     lawEyes: new Float64Array(0),
     lawSlack: 0,
