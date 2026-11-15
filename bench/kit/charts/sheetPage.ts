@@ -11,8 +11,9 @@
  * says so and plays nothing.
  */
 import type { ChartBox, ChartMotion, ChartPose, ChartWorld, ShownCapture } from './chart.ts'
-import { cover, coverOf, type Screen } from './screen.ts'
+import { cover, type Screen } from './screen.ts'
 import {
+  BEFORE,
   composeSheet,
   cropOf,
   cropped,
@@ -22,15 +23,13 @@ import {
   type Tile,
 } from './sheet.ts'
 
-/** The images of the motion a page keeps before its stop. */
-const BEFORE = 8
 /** The steps a second the swept screen is sampled at, to crop round it before any image. */
 const SAMPLES = 120
 
 /** What the page's player hands the button: its motion as played, its restart, the time its
  *  motion started at (null before its first frame), how long it holds the stop, the camera's
  *  field, the chart's boxes. */
-export interface SheetAsk {
+interface SheetAsk {
   motion: ChartMotion
   restart(): void
   started(): number | null
@@ -57,10 +56,39 @@ function swept(screen: Screen, { motion, boxes }: SheetAsk) {
     mover = new Uint8Array(all.length)
   for (let k = 0; k <= Math.ceil(motion.seconds * SAMPLES); k++) {
     const pose = motion.at(k / SAMPLES)
-    cover(screen, pose, boxes(pose), all)
-    cover(screen, pose, boxes(pose).slice(0, 1), mover)
+    const seen = boxes(pose)
+    cover(screen, pose, seen, all)
+    cover(screen, pose, seen.slice(0, 1), mover)
   }
   return { all, mover }
+}
+
+/** An image a play keeps: its time from the motion's start, its crop, top row first. */
+interface Taken {
+  t: number
+  live: Uint8Array
+}
+
+/** The tiles of the images a play kept, `before` its stop and from it on (`after`), the mover's
+ *  place at each one's time (`Tile.now`) drawn into one mask of the screen, cropped. */
+function tilesOf(
+  ask: SheetAsk,
+  screen: Screen,
+  crop: Rect,
+  before: readonly Taken[],
+  after: readonly Taken[],
+) {
+  const mask = new Uint8Array(screen.width * screen.height)
+  const tile = ({ t, live }: Taken, place: number): Tile => {
+    const pose = ask.motion.at(t)
+    cover(screen, pose, ask.boxes(pose).slice(0, 1), mask.fill(0))
+    const now = cropped(mask, screen.width, crop, 1)
+    return { place, marked: false, live, reference: null, now }
+  }
+  return [
+    ...before.map((taken, k) => tile(taken, k - before.length)),
+    ...after.map((taken, k) => tile(taken, k)),
+  ]
 }
 
 /** A canvas painted with `sheet`, which it keeps nothing of. */
@@ -72,6 +100,27 @@ function canvasOf({ width, height, rgba }: Sheet) {
     .getContext('2d')!
     .putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), width, height), 0, 0)
   return canvas
+}
+
+/** `canvas` over the page with its Save button, a download; closing empties it. Its own function,
+ *  so that the overlay's listeners hold the canvas alone, nothing of the play nor of the world. */
+function showCanvas(canvas: HTMLCanvasElement) {
+  const save = document.createElement('button')
+  save.textContent = 'Save as PNG'
+  save.addEventListener('click', (event) => {
+    event.stopPropagation()
+    canvas.toBlob((blob) => {
+      if (!blob) return
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'contact-sheet.png'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href))
+    }, 'image/png')
+  })
+  const box = document.createElement('div')
+  box.append(save, document.createElement('br'), canvas)
+  overlay(box, () => (canvas.width = canvas.height = 0))
 }
 
 /** The `contactSheet` button's work on a page: `world` its engine draws, `shown` its call. */
@@ -92,8 +141,8 @@ export async function showContactSheet(
     crop: Rect | null = null,
     was: Uint8Array | null = null,
     most = 0
-  const before: Tile[] = [],
-    after: Tile[] = []
+  const before: Taken[] = [],
+    after: Taken[] = []
   await shown(world, ({ time, width, height, pixels }) => {
     const start = ask.started()
     if (start === null || time < start) return true
@@ -105,42 +154,16 @@ export async function showContactSheet(
       was = cropped(sweep.mover, width, crop, 1)
       most = sheetFit(crop, 1).most
     }
-    const pose = ask.motion.at(t)
-    const place = t < ask.motion.seconds ? -1 : after.length
-    const tile: Tile = {
-      place,
-      marked: false,
-      live: cropped(pixels, width, crop!, 4, true),
-      reference: null,
-      now: cropped(coverOf(screen, pose, ask.boxes(pose).slice(0, 1)), width, crop!, 1),
-    }
-    if (place < 0) {
-      before.push(tile)
+    // The image's crop alone while the play goes: the mover's mask is drawn for the kept ones
+    // after it (`tilesOf`), never a mask of the screen an image.
+    const taken = { t, live: cropped(pixels, width, crop!, 4, true) }
+    if (t < ask.motion.seconds) {
+      before.push(taken)
       if (before.length > BEFORE) before.shift()
       return true
     }
-    after.push(tile)
+    after.push(taken)
     return t < ask.motion.seconds + ask.hold && before.length + after.length < most
   })
-  before.forEach((tile, k) => (tile.place = k - before.length))
-  const canvas = canvasOf(composeSheet(crop!, [...before, ...after], 1, was!))
-  const save = document.createElement('button')
-  save.textContent = 'Save as PNG'
-  save.addEventListener('click', (event) => {
-    event.stopPropagation()
-    canvas.toBlob((blob) => {
-      if (!blob) return
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = 'contact-sheet.png'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href))
-    }, 'image/png')
-  })
-  const box = document.createElement('div')
-  box.append(save, document.createElement('br'), canvas)
-  overlay(box, () => {
-    canvas.width = canvas.height = 0
-    before.length = after.length = 0
-  })
+  showCanvas(canvasOf(composeSheet(crop!, tilesOf(ask, screen!, crop!, before, after), 1, was!)))
 }

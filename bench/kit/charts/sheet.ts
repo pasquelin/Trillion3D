@@ -17,8 +17,9 @@ import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 const TILES_A_ROW = 12
 const MOST_TILES = 36
 const MOST_SIDE = 8192
-/** The images of the motion a sheet keeps before the stop; the images past the forgetting ones. */
-const BEFORE = 8
+/** The images of the motion a sheet keeps before the stop, a proof's and a page's; the images past
+ *  the forgetting ones. */
+export const BEFORE = 8
 const PAST = 4
 /** The side a crop's zoom aims at, and the largest zoom. */
 const ZOOM_AIM = 192
