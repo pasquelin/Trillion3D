@@ -1,9 +1,9 @@
 // A world's switch governs the mixers' rich update for the mixers of ITS scene alone: the ask of a
 // mixer under the scene of a world whose animation is off is held by that world — nothing fetched,
 // no frame waiting — and asked again at its start; a mixer under no world's scene, or under a scene
-// that animates, fetches at once, as before modules. A world destroyed loses nothing a living mixer
-// asked: what it held of a mixer the page moved out of its scene asks again there; what it held of
-// one still under its scene goes with the scene.
+// that animates, fetches at once, as before modules. The world keeps no mixer: a mixer asks again
+// at its next call or update, and the world's start asks for those still playing under its scene —
+// one the page took out of it meanwhile asks where it stands, at its own next update.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { richUpdate } from '../../../../sdk-core/src/world/animation/mixer.ts'
@@ -47,13 +47,14 @@ test('the off world destroyed: what it held of a mixer still under its scene goe
   assert.deepEqual([page.fetched(), richUpdate.asked], [0, false])
 })
 
-test('the off world destroyed: a held mixer the page moved out of its scene asks again, and fetches', (t) => {
+test('taken out of the off world’s scene: not asked at the world’s start, fetched at its own next update', (t) => {
   const page = pageOf(t)
   const world = page.world()
   world.modules.page.set('animation', false)
-  const node = world.layered()
-  world.scene.remove(node) // the page's own node now, under no world's scene
-  assert.equal(page.fetched(), 0, 'held while its world stands')
-  world.modules.dispose()
-  assert.deepEqual([page.fetched(), richUpdate.asked], [1, true])
+  const mixer = world.layered()
+  world.scene.remove(mixer.root) // the page's own node now, under no world's scene
+  world.modules.page.set('animation', true)
+  assert.deepEqual([page.fetched(), richUpdate.asked], [0, false], 'the world kept nothing of it')
+  mixer.update(0.1) // the page advances its own mixer
+  assert.deepEqual([page.fetched(), richUpdate.asked], [1, true], 'asked where it stands')
 })
