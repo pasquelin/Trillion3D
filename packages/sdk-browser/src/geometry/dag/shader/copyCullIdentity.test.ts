@@ -71,6 +71,14 @@ test('their layouts and programs bind what the copies’ twins bind but the copi
   assertCopyBindings(sceneCull)
 })
 
+// The plain layouts are develop's, which the browser keys its compiled pipelines by: the cut's
+// fourteen bindings and the candidates' eight, from zero, none skipped.
+test('the plain layouts are develop’s: the cut’s fourteen bindings, the candidates’ eight', () => {
+  const at = (entries: GPUBindGroupLayoutEntry[]) => entries.map(({ binding }) => binding)
+  assert.deepEqual(at(dagBindEntries()), [...Array(14).keys()])
+  assert.deepEqual(at(vsmCandidatesEntries()), [...Array(8).keys()])
+})
+
 test('the copies’ variants are other texts, which name the copies’ cull point', () => {
   for (const clip of [false, true]) {
     assert.notEqual(dagSelectionShader(clip, true), dagSelectionShader(clip))
