@@ -7,7 +7,6 @@ import {
   transformDirectionFrom,
 } from '../../../math/src/vector/transformFrom.ts'
 import type { Model } from '../physics/tiles/tilePlace.ts'
-import type { HeldSurface } from './modelSurface.ts'
 import { nearest, rayEnters, rayHit } from './surfaceTree.ts'
 import type { Meets } from './copyIndex.ts'
 import type { RayQuery } from './surfaceInputs.ts'
@@ -15,11 +14,11 @@ import {
   eachWorld,
   forgetTested,
   inverse,
-  one,
   OWN,
   testOne,
   worldOf,
   type Models,
+  type SurfaceWalk,
 } from './surfaceWalk.ts'
 
 /** What `world.raycastNow` and `world.overlapNow` may be told; every field is optional. */
@@ -80,17 +79,7 @@ export interface OverlapBox {
   rotation?: { x: number; y: number; z: number; w: number }
 }
 
-/** The ray under way (`raycastNow`) and its best hit: the model and the copy hit (`OWN` none), the
- *  surface, its tile and its slot — one record of one shape, written over at each query —; and its
- *  parameter along the ray, the reach until a hit (`reached`). */
-const best: {
-  ray: RayQuery | undefined
-  model: Model | undefined
-  index: number
-  held: HeldSurface | undefined
-  tile: number
-  slot: number
-} = { ray: undefined, model: undefined, index: OWN, held: undefined, tile: -1, slot: -1 }
+/** The ray's parameter under way, the reach until a hit: its best hit's (`SurfaceWalk.best`). */
 const reached = new Float64Array(1)
 
 /** Scratch of a ray against a model: its direction's reciprocal, and the ray in a tile's frame. */
@@ -98,12 +87,13 @@ const reciprocal = new Float64Array(3),
   tileOrigin = new Float64Array(3),
   tileDirection = new Float64Array(3)
 
-/** The ray `o + t · d`, in a world of the model tested — copy `index`'s —, against each of its
- *  tiles nearer than the best hit whose node collides (`collides`, none: every node). Every number
- *  goes from array to array (`transformAffinePointFrom`, `transformDirectionFrom`:
+/** The ray `o + t · d`, in a world of the model `walk` tests — copy `index`'s —, against each of
+ *  its tiles nearer than the best hit whose node collides (`collides`, none: every node). Every
+ *  number goes from array to array (`transformAffinePointFrom`, `transformDirectionFrom`:
  *  docs/engine/rules-across-files.md, "No garbage in a frame"). */
-function rayAgainst(o: Float64Array, d: Float64Array, index: number) {
-  const { model, held, collides } = one
+function rayAgainst(walk: SurfaceWalk, o: Float64Array, d: Float64Array, index: number) {
+  const { model, held, collides } = walk.tested,
+    { best } = walk
   for (let a = 0; a < 3; a++) reciprocal[a] = 1 / d[a]
   if (!rayEnters(held.box, 0, o, reciprocal, reached)) return
   for (let k = 0; k < held.tiles.length; k++) {
@@ -132,7 +122,7 @@ const edges = new Float64Array(6),
 /** The world normal of the best hit's triangle, as its winding orients it in the world: the
  *  inverse transpose of what brings the tile there, its sign the determinant's — a mirror turns the
  *  corners the other way round, and the side their winding faces with them. */
-function normalOf() {
+function normalOf({ best }: SurfaceWalk) {
   const tile = best.held!.tiles[best.tile],
     c = tile.tree.corners,
     at = 9 * best.slot
@@ -160,8 +150,8 @@ const worldOrigin = new Float64Array(3),
   ownReciprocal = new Float64Array(3)
 
 /** The ray under way in an object's own frame, `back` that frame's inverse, its parameter kept. */
-function rayInto(back: Float64Array) {
-  const { origin: o, direction: d } = best.ray!
+function rayInto(walk: SurfaceWalk, back: Float64Array) {
+  const { origin: o, direction: d } = walk.best.ray!
   transformAffinePointFrom(ownOrigin, 0, back, o, 0)
   transformDirectionFrom(ownDirection, 0, back, d, 0)
   for (let a = 0; a < 3; a++) ownReciprocal[a] = 1 / ownDirection[a]
@@ -173,29 +163,31 @@ const rayMeets: Meets = (boxes, at) => rayEnters(boxes, at, ownOrigin, ownRecipr
 
 /** The ray under way against the model tested at one of its worlds, `back` its inverse: never the
  *  end of the walk — a nearer hit may lie at the next. */
-function rayWorld(index: number, back: Float64Array) {
-  const { origin: o, direction: d } = best.ray!
+function rayWorld(walk: SurfaceWalk, index: number, back: Float64Array) {
+  const { origin: o, direction: d } = walk.best.ray!
   transformAffinePointFrom(worldOrigin, 0, back, o, 0)
   transformDirectionFrom(worldDirection, 0, back, d, 0)
-  rayAgainst(worldOrigin, worldDirection, index)
+  rayAgainst(walk, worldOrigin, worldDirection, index)
   return false
 }
 
-/** The ray under way against `model`, where it is tested. */
-function rayModel(model: Model) {
-  if (testOne(model, best.ray!.options)) eachWorld(rayInto, rayMeets, rayWorld)
+/** The ray under way against `model`, where it is tested: `this` the world's record of the query,
+ *  as `forEach` hands it. */
+function rayModel(this: SurfaceWalk, model: Model) {
+  if (testOne(this, model, this.best.ray!.options)) eachWorld(this, rayInto, rayMeets, rayWorld)
 }
 
-/** The answer of the ray `query` once its walk is done: its best hit, `null` for none. */
-function bestHit({ origin: o, direction: d }: RayQuery): SurfaceHit | null {
-  const held = best.held
+/** The answer of the ray `query` once `walk` is done: its best hit, `null` for none. */
+function bestHit(walk: SurfaceWalk, { origin: o, direction: d }: RayQuery): SurfaceHit | null {
+  const { best } = walk,
+    held = best.held
   if (!held) return null
   const tile = held.tiles[best.tile],
     t = reached[0]
   const hit: SurfaceHit = {
     object: best.model!,
     point: new Vector3(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t),
-    normal: normalOf(),
+    normal: normalOf(walk),
     distance: t,
     triangle: tile.first + tile.tree.ranks[best.slot],
     node: tile.node,
@@ -215,19 +207,20 @@ function bestHit({ origin: o, direction: d }: RayQuery): SurfaceHit | null {
  * kept: no rounding of a hit's distance by a scale. Cost: per model, a box test — for a model's
  * instances, the index's nodes and copies whose boxes the ray meets before the best hit —; per tile
  * its box meets, a walk of its tree. The walk makes nothing — no record a model, a copy or a tile
- * —: what is made is the answer. No model is held past the query, one that throws — a page's
- * getter, its `_collides` — included.
+ * —, its records the world's own (`walk`, written over): what is made is the answer. No model is
+ * held past the query, one that throws — a page's getter, its `_collides` — included.
  */
-export function raycastNow(models: Models, query: RayQuery): SurfaceHit | null {
+export function raycastNow(models: Models, query: RayQuery, walk: SurfaceWalk): SurfaceHit | null {
+  const { best } = walk
   best.ray = query
   reached[0] = query.reach
   best.index = OWN
   best.tile = best.slot = -1
   try {
-    models.forEach(rayModel)
-    return bestHit(query)
+    models.forEach(rayModel, walk)
+    return bestHit(walk, query)
   } finally {
-    forgetTested()
+    forgetTested(walk)
     best.ray = best.model = best.held = undefined
   }
 }

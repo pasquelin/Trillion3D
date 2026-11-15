@@ -17,6 +17,7 @@ import type {
   SurfaceQueryOptions,
 } from '../../foliage/surfaceQueries.ts'
 import { boxQuery, rayQuery } from '../../foliage/surfaceInputs.ts'
+import type { SurfaceWalk } from '../../foliage/surfaceWalk.ts'
 
 /** The surfaces' family (`../../foliage/surfaceCode.ts`), which a query never fetches: none read,
  *  none arrived. */
@@ -110,8 +111,12 @@ export function worldSceneMethods(
 
 /** The queries a world answers at once of the surfaces the models its scene holds now
  *  (`runtime.models`), the surfaces' family's code, each input checked at its door first
- *  (`../../foliage/surfaceInputs.ts`). */
-const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) => ({
+ *  (`../../foliage/surfaceInputs.ts`); the world's record of them (`own.walk`, `SurfaceWalk`), made
+ *  by that code at the first query and written over at each, so a query makes nothing. */
+const surfaceQueries = (
+  runtime: { readonly models: ReadonlySet<LoadedModel> },
+  own: { walk?: SurfaceWalk } = {},
+) => ({
   /**
    * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as
    * the reference's line trace against complex collision, which a foliage brush places by —: each
@@ -133,7 +138,9 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
    */
   raycastNow(ray: Ray, options?: SurfaceQueryOptions): SurfaceHit | null {
     const query = rayQuery(ray, options)
-    return surfaces.arrived ? surfaces.get()!.raycastNow(runtime.models, query) : null
+    if (!surfaces.arrived) return null
+    const code = surfaces.get()!
+    return code.raycastNow(runtime.models, query, (own.walk ??= code.surfaceWalk()))
   },
   /**
    * The first triangle a world box meets of the surfaces the scene's models hold, at once — as
@@ -149,6 +156,8 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
    */
   overlapNow(box: OverlapBox, options?: SurfaceQueryOptions): SurfaceOverlap | null {
     const query = boxQuery(box, options)
-    return surfaces.arrived ? surfaces.get()!.overlapNow(runtime.models, query) : null
+    if (!surfaces.arrived) return null
+    const code = surfaces.get()!
+    return code.overlapNow(runtime.models, query, (own.walk ??= code.surfaceWalk()))
   },
 })

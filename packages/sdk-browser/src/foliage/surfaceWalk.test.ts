@@ -7,9 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { leastHeapGrowth } from '../../../sdk-core/src/runtime/collect.fixture.ts'
 import { families } from '../session/host/families.ts'
-import { raycastNow } from './surfaceQueries.ts'
-import { overlapNow } from './surfaceOverlap.ts'
-import { boxAt, copiesOf, down } from './surfaceCopies.fixture.ts'
+import { boxAt, cast, copiesOf, down, meet } from './surfaceCopies.fixture.ts'
 
 await families.modelCopies.load()
 
@@ -20,10 +18,10 @@ test('a query that meets no triangle makes nothing, its walk through the copies 
   const models = [copies],
     inside = boxAt(20.5, 3),
     between = down(10.5)
-  assert.deepEqual([overlapNow(models, inside), raycastNow(models, between)], [null, null])
+  assert.deepEqual([meet(models, inside), cast(models, between)], [null, null])
   const least = leastHeapGrowth(() => {
-    overlapNow(models, inside)
-    raycastNow(models, between)
+    meet(models, inside)
+    cast(models, between)
   })
   assert.ok(least < 50_000, `${least} bytes over ten thousand pairs of queries`)
 })

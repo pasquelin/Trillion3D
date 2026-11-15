@@ -4,7 +4,14 @@ import type { Model } from '../physics/tiles/tilePlace.ts'
 import type { Meets } from './copyIndex.ts'
 import type { BoxQuery } from './surfaceInputs.ts'
 import type { SurfaceOverlap } from './surfaceQueries.ts'
-import { eachWorld, forgetTested, one, OWN, testOne, type Models } from './surfaceWalk.ts'
+import {
+  eachWorld,
+  forgetTested,
+  OWN,
+  testOne,
+  type Models,
+  type SurfaceWalk,
+} from './surfaceWalk.ts'
 import { boxOverlap } from './surfaceTree.ts'
 
 /** Scratch: the query's box in a model's or a tile's frame, read before the next is made there;
@@ -37,17 +44,18 @@ function meet(a: ArrayLike<number>, boxes: ArrayLike<number>, at = 0) {
   return true
 }
 
-/** The first triangle the model tested (`one`) holds at the world `placed` — copy `index`'s, `OWN`
+/** The first triangle the model `walk` tests holds at the world `placed` — copy `index`'s, `OWN`
  *  its own; `back` the world's inverse — the box meets, or `null`: the box in the model's frame
  *  against the surface's box, in each tile's against its tree, each leaf's triangles brought to the
  *  world and tested there. */
 function metAt(
+  walk: SurfaceWalk,
   box: BoxQuery['box'],
   index: number,
   back: Float64Array,
   placed: Float64Array,
 ): SurfaceOverlap | null {
-  const { model, held, collides } = one
+  const { model, held, collides } = walk.tested
   if (!meet(boundsOf(bounds, box.corners, back), held.box)) return null
   for (let k = 0; k < held.tiles.length; k++) {
     const tile = held.tiles[k]
@@ -71,16 +79,9 @@ function metAt(
   return null
 }
 
-/** The box under way (`overlapNow`) and the first triangle it met: one record, written over at each
- *  query. */
-const asked: { query: BoxQuery | undefined; found: SurfaceOverlap | null } = {
-  query: undefined,
-  found: null,
-}
-
 /** The box under way's own box in an object's frame, `back` that frame's inverse. */
-function boxInto(back: Float64Array) {
-  boundsOf(ownBounds, asked.query!.box.corners, back)
+function boxInto(walk: SurfaceWalk, back: Float64Array) {
+  boundsOf(ownBounds, walk.asked.query!.box.corners, back)
 }
 
 /** Whether the box under way meets, in an object's frame, the copy's box at word `at` of `boxes`:
@@ -88,15 +89,18 @@ function boxInto(back: Float64Array) {
 const boxMeets: Meets = (boxes, at) => meet(ownBounds, boxes, at)
 
 /** The box under way against the model tested at one of its worlds: the walk ends once it met. */
-function boxWorld(index: number, back: Float64Array, placed: Float64Array) {
-  asked.found = metAt(asked.query!.box, index, back, placed)
+function boxWorld(walk: SurfaceWalk, index: number, back: Float64Array, placed: Float64Array) {
+  const { asked } = walk
+  asked.found = metAt(walk, asked.query!.box, index, back, placed)
   return asked.found !== null
 }
 
-/** The box under way against `model`, where it is tested and nothing was met before. */
-function boxModel(model: Model) {
-  if (asked.found === null && testOne(model, asked.query!.options))
-    eachWorld(boxInto, boxMeets, boxWorld)
+/** The box under way against `model`, where it is tested and nothing was met before: `this` the
+ *  world's record of the query, as `forEach` hands it. */
+function boxModel(this: SurfaceWalk, model: Model) {
+  const { asked } = this
+  if (asked.found === null && testOne(this, model, asked.query!.options))
+    eachWorld(this, boxInto, boxMeets, boxWorld)
 }
 
 /**
@@ -106,17 +110,23 @@ function boxModel(model: Model) {
  * model's instances at each copy drawn whose box the box's own meets in the object's frame
  * (`copyIndex.ts`) —, a tile whose node collides with nothing passed by; `null` for none. The box is
  * checked at its door (`boxQuery`) and tested in the world, each leaf's triangles brought there,
- * exact under any placement; no world more is looked at once one met it. The walk makes nothing:
- * what is made is the answer. No model is held past the query, one that throws included.
+ * exact under any placement; no world more is looked at once one met it. The walk makes nothing,
+ * its records the world's own (`walk`, written over): what is made is the answer. No model is held
+ * past the query, one that throws included.
  */
-export function overlapNow(models: Models, query: BoxQuery): SurfaceOverlap | null {
+export function overlapNow(
+  models: Models,
+  query: BoxQuery,
+  walk: SurfaceWalk,
+): SurfaceOverlap | null {
+  const { asked } = walk
   asked.query = query
   asked.found = null
   try {
-    models.forEach(boxModel)
+    models.forEach(boxModel, walk)
     return asked.found
   } finally {
-    forgetTested()
+    forgetTested(walk)
     asked.query = undefined
     asked.found = null
   }

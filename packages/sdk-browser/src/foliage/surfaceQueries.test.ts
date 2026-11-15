@@ -16,14 +16,15 @@ import { raycastNow, type OverlapBox, type SurfaceQueryOptions } from './surface
 import { overlapNow } from './surfaceOverlap.ts'
 import { boxQuery, rayQuery } from './surfaceInputs.ts'
 import { FLOOR, FLOOR_TRIANGLES, served, surfaceBytes } from './surface.fixture.ts'
-import { one } from './surfaceWalk.ts'
+import { walk } from './surfaceCopies.fixture.ts'
 import { markHelper } from '../session/world/helperMark.ts'
 
-/** The queries as a world asks them, each input through its door (`surfaceInputs.ts`). */
+/** The queries as a world asks them, each input through its door (`surfaceInputs.ts`), of its one
+ *  record (`walk`). */
 const cast = (models: Model[], ray: Ray, options?: SurfaceQueryOptions) =>
-  raycastNow(models, rayQuery(ray, options))
+  raycastNow(models, rayQuery(ray, options), walk)
 const meet = (models: Model[], box: OverlapBox, options?: SurfaceQueryOptions) =>
-  overlapNow(models, boxQuery(box, options))
+  overlapNow(models, boxQuery(box, options), walk)
 
 /** A compiled model of the record `record`, in `scene`. */
 function model(scene: Object3D, record: { base: string }) {
@@ -194,9 +195,10 @@ test('a query a model throws in holds no model past it, the one it hit before in
   const box = { center: { x: 0.5, y: 4, z: 0 }, halfExtents: { x: 0.25, y: 0.25, z: 0.25 } }
   // Compared, never inspected: a model's graph printed whole is no failure message.
   assert.throws(() => cast([rock, broken], down), /a page defect/)
-  assert.ok(one.model === undefined, 'the ray’s model tested let go')
+  assert.ok(walk.tested.model === undefined, 'the ray’s model tested let go')
+  assert.ok(walk.best.model === undefined, 'and the model it hit')
   assert.throws(() => meet([broken, rock], box), /a page defect/)
-  assert.ok(one.model === undefined, 'the box’s')
+  assert.ok(walk.tested.model === undefined, 'the box’s')
   assert.equal(cast([rock], down)?.node, 4, 'the next query answers')
 })
 
