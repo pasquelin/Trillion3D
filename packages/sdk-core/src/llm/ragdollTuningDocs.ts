@@ -738,20 +738,21 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
   'rise.strength':
     "The share of its weight each arm lifts, and each leg, each joint no stronger than that share on its bone's own length: a person pushes up from the ground at some 0.6 to 0.8 of their weight on two limbs; less, it is slower, and past what lifts it, it lies back.",
   'rise.pace':
-    "How long each move takes to come — over onto its front, up on its arms, its knees under it, its foot forward, its trunk up —: a person's whole rise, 2 to 4 s.",
+    "How long each move takes to come — over onto its front, up on its arms, its knees under it, its trunk up on them, its foot forward —: a person's whole rise, 2 to 4 s.",
   'rise.give': 'How long it strains on a move before it lies back, too weak for it.',
   'rise.twist': 'How far its trunk turns about its length as it rolls over onto its front.',
   'rise.kneel':
-    "How far its hips fold on its hands and knees, and its leading leg's as its foot comes forward under it: some 90° and 110°.",
+    "How far its hips and knees fold on its hands and knees, and its leading leg's as its foot comes forward, drawn up, before it is set down at the first: some 90° and 110°.",
   'rise.lunge':
-    "How far its hips fold on its hands and knees, and its leading leg's as its foot comes forward under it: some 90° and 110°.",
+    "How far its hips and knees fold on its hands and knees, and its leading leg's as its foot comes forward, drawn up, before it is set down at the first: some 90° and 110°.",
   'rise.prone':
     "How far from facing straight down its pelvis's front may stand for it to lie on its front: past it, it turns over first — the crawl's too.",
   'rise.arms': 'How high its shoulders come up on its arms before its knees come under it.',
-  'rise.hips': 'How high its pelvis comes up on its knees before its foot comes forward.',
-  'rise.foot': 'How far ahead of its hip its leading foot comes down before its trunk comes up.',
+  'rise.hips': 'How high its pelvis comes up on its knees before its trunk comes up on them.',
+  'rise.foot':
+    'How far ahead of its hip its leading foot comes down, its trunk up, for its balance to take it up.',
   'rise.upright':
-    'How far from upright its trunk may lean, its foot down, for its balance to take it up: well within the 60° past which a balance is lost.',
+    'How far from upright its trunk may lean on its knees for its foot to come forward, and with that foot down for its balance to take it up: well within the 60° past which a balance is lost.',
   'rise.hand': 'How far ahead of its shoulder a hand is planted to push up on.',
   crawl: "`act('crawl')`: on its front along the ground.",
   'crawl.reach':
