@@ -1,0 +1,146 @@
+// What each engine module publishes in a build: the files a page asks only while the module runs
+// (`MODULE_FILES`), and the files of a build that only modules reach (`filesOfModules`). Declared
+// build-side, so no bundle holds a byte of it; importable alone by another repository's build
+// script under Node's type stripping: its value imports are `node:` modules and the build's own
+// lists (`bundle-fold.ts`, `workers.ts`), its product imports types alone.
+import type { EngineModuleName } from '../../packages/sdk-core/src/modules/table.ts'
+import { FAMILY_MODULES, type Family } from './bundle-fold.ts'
+import { WORKERS } from './workers.ts'
+
+/** What a module alone asks for, each named as the build's own lists name it. */
+export interface ModuleFiles {
+  /** Its code families (`FAMILY_MODULES`), each fetched by a page only while the module runs. */
+  readonly families: readonly Family[]
+  /** Its workers, by their entry's built path (`WORKERS`), started only while it runs. */
+  readonly workers: readonly string[]
+  /** Its resources, by their built path, copied beside the bundle (`RESOURCES`, `build-bundle.ts`)
+   *  and fetched only while it runs. */
+  readonly resources: readonly string[]
+}
+
+/**
+ * THE FILES OF EACH MODULE (`ENGINE_MODULES`): the families, workers and resources a world asks
+ * only while that module runs, and that no other module asks — a module that is off never asks
+ * them (`docs/engine/modules.md`, "Files"), so a host may leave them out. A module of the table
+ * without a row, or a family absent from `FAMILY_MODULES`, fails the type check; a worker or a
+ * resource absent from the build's lists, or a file two modules declare, fails
+ * `module-files.test.ts`. A file a world may ask while its module is off is not declared: the
+ * ragdolls' families, which `model.ragdoll()` and the ragdoll tools fetch whether the physics
+ * runs or not, and the sky's code, which sits in the renderer's family.
+ */
+export const MODULE_FILES = {
+  sky: {
+    families: [],
+    workers: [],
+    resources: [
+      'sdk-browser/src/modules/sky/clouds/cloudPattern.bin',
+      'sdk-browser/src/modules/sky/clouds/cloudNoise.bin',
+    ],
+  },
+  stats: { families: ['statsPanel'], workers: [], resources: [] },
+  physics: {
+    families: ['physics'],
+    workers: ['sdk-browser/src/physics/physicsWorker.js'],
+    resources: [
+      'sdk-browser/src/physics/joltPhysics.wasm',
+      'sdk-browser/src/physics/joltPhysicsThreads.wasm',
+    ],
+  },
+} as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
+
+/** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
+ *  files it imports, static and dynamic, by the same names as the outputs' keys. */
+export interface BuiltFile {
+  readonly imports: readonly {
+    readonly path: string
+    readonly kind: string
+    readonly external?: boolean
+  }[]
+}
+
+/** The files a page asks first: those any world asks (`always`), and those each module asks
+ *  (`modules`), by the build's output names. */
+export interface FileRoots {
+  readonly always: readonly string[]
+  readonly modules: Readonly<Partial<Record<EngineModuleName, readonly string[]>>>
+}
+
+/** How a build names what a module declares: the output files of a family (its chunk; none where
+ *  the build folded it into another), of a worker's entry and of a resource. */
+export interface BuildNames {
+  family(family: Family): readonly string[]
+  worker(worker: string): readonly string[]
+  resource(resource: string): readonly string[]
+}
+
+/** The roots of a build whose page's entry is the output `entry`, named by `names`: always asked,
+ *  the entry and every family and worker no module declares; each module's, its families, workers
+ *  and resources (`MODULE_FILES`). */
+export function moduleRoots(entry: string, names: BuildNames): FileRoots {
+  // Each row read as the shape every row has.
+  const rows = Object.entries(MODULE_FILES as Readonly<Record<EngineModuleName, ModuleFiles>>)
+  const ownedFamilies = new Set(rows.flatMap(([, { families }]) => families))
+  const ownedWorkers = new Set(rows.flatMap(([, { workers }]) => workers))
+  return {
+    always: [
+      entry,
+      ...(Object.keys(FAMILY_MODULES) as Family[])
+        .filter((family) => !ownedFamilies.has(family))
+        .flatMap((family) => names.family(family)),
+      ...WORKERS.filter((worker) => !ownedWorkers.has(worker)).flatMap((worker) =>
+        names.worker(worker),
+      ),
+    ],
+    modules: Object.fromEntries(
+      rows.map(([module, { families, workers, resources }]) => [
+        module,
+        [
+          ...families.flatMap((family) => names.family(family)),
+          ...workers.flatMap((worker) => names.worker(worker)),
+          ...resources.flatMap((resource) => names.resource(resource)),
+        ],
+      ]),
+    ),
+  }
+}
+
+/**
+ * The files of a build that only modules ask: for every file the roots any world asks
+ * (`roots.always`) do not reach, the modules whose roots reach it, sorted, by file in order. A
+ * file reaches the files it imports statically, and those it imports dynamically but a root — a
+ * family, a worker or a resource is asked by its own module's code alone, and counts for its
+ * owner only; an external import is no file of the build. A root absent from `outputs` (a resource, a worker
+ * built apart) reaches itself alone.
+ *
+ * A host leaves a file out exactly when every module listed for it is off: a chunk two modules
+ * share alone lists both, and stays while either runs. A module runs while a module that runs
+ * requires it, whatever a source says of it (`ModuleDescriptor.requires`), so a caller counts it
+ * on then. A source map (`<file>.map`) is no root and lists nowhere: it goes with its file, left
+ * out when the file is.
+ */
+export function filesOfModules(
+  outputs: Readonly<Record<string, BuiltFile>>,
+  roots: FileRoots,
+): Record<string, EngineModuleName[]> {
+  const modules = Object.entries(roots.modules) as [EngineModuleName, readonly string[]][]
+  const rooted = new Set([...roots.always, ...modules.flatMap(([, starts]) => starts)])
+  const reach = (starts: readonly string[]) => {
+    const reached = new Set<string>()
+    const next = [...starts]
+    for (let file = next.pop(); file !== undefined; file = next.pop()) {
+      if (reached.has(file)) continue
+      reached.add(file)
+      for (const { path, kind, external } of outputs[file]?.imports ?? [])
+        if (!external && !(kind === 'dynamic-import' && rooted.has(path))) next.push(path)
+    }
+    return reached
+  }
+  const always = reach(roots.always)
+  const owners = new Map<string, EngineModuleName[]>()
+  for (const [module, starts] of modules)
+    for (const file of reach(starts))
+      if (!always.has(file)) owners.set(file, [...(owners.get(file) ?? []), module])
+  return Object.fromEntries(
+    [...owners.keys()].sort().map((file) => [file, owners.get(file)!.sort()]),
+  )
+}
