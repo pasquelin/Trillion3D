@@ -93,17 +93,18 @@ function diagnosticOf(
 
 /** What a world draws with: its device (the page's, else the engine's one, `worldDevice`), a loss
  *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it, with the
- *  life its module (`modules`) stops and whose runs read its state; for a headless world, its own
- *  and none. */
+ *  life its module (`modules`) stops and whose runs read its state — a world being disposed
+ *  (`state`) ends them with its own end; for a headless world, its own and none. */
 function worldDrawing(
   options: WorldOptions,
   headless: HeadlessParts | undefined,
+  state: WorldParts['state'],
   runtime: () => WorldParts['runtime'],
   modules: () => WorldParts['modules'],
 ) {
   if (headless) return { device: headless.device, benchmark: undefined }
   const device = worldDevice(options.device, (lostAt) => runtime().renew('device-lost', lostAt))
-  const life = benchmarkLife(() => modules().page.state('benchmark'))
+  const life = benchmarkLife(() => modules().page.state('benchmark'), () => state.disposed)
   return { device, benchmark: { life, quality: benchmarkOf(device, life) } }
 }
 
@@ -323,7 +324,7 @@ function builtParts(
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const { device, benchmark } = worldDrawing(options, headless, () => runtime, () => modules)
+  const { device, benchmark } = worldDrawing(options, headless, state, () => runtime, () => modules)
   taken.push(device)
   const loader = worldLoaderOf(
     { device, options, pools },

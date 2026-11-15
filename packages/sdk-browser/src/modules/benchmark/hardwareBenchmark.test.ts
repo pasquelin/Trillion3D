@@ -10,7 +10,7 @@ import { worldSwitches } from '../../session/world/switches.ts'
 const INFO = { vendor: 'v', architecture: 'a', device: 'd', description: 'x' }
 
 /** The life of a world whose benchmark module runs. */
-const RUNNING = benchmarkLife(() => ({ enabled: true, by: 'default', parts: {} }))
+const RUNNING = benchmarkLife(() => ({ enabled: true, by: 'default', parts: {} }), () => false)
 
 /** A device with no GPU timestamps, which counts its own destruction. */
 function fakeDevice() {
