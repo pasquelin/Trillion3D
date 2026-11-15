@@ -58,7 +58,7 @@ import { askedUnder } from '../../geometry/dag/asking.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { sameSelectionUniforms } from '../../gpu/core/selectionCopy.ts'
 import { forgetLandingAsk, joiningOf, sourcePrimitive } from './classMoves.ts'
-import { leavePrimitive, letRefusedPagesGo, primitiveShared } from './webgpuRelease.ts'
+import { joinEnded, letRefusedPagesGo } from './webgpuRelease.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -87,21 +87,15 @@ type JoinWatch = {
   collected(into: Collected, copies: readonly BlendCopy[]): void
 }
 
-/** `refusal`, said of a join whose records the catalogue took (`growCatalogue`), growing the cover
- *  by `cover`: they leave it for good (`leaveCatalogue`), the census counting out what they wore —
- *  counted in, they would hold their classes for the session's life —, and the pages they brought
- *  leave the cover, its list, the pool and the streamer's catalogue as a released source's do
- *  (`letRefusedPagesGo`). */
-function leftRefused(
-  rt: WebgpuPagesRuntime,
-  into: Collected,
-  cover: readonly PageRec[],
-  refusal: string,
-) {
+/** `refusal`, said of a join whose records the catalogue took (`growCatalogue`): they leave it for
+ *  good (`leaveCatalogue`), the census counting out what they wore — counted in, they would hold
+ *  their classes for the session's life —, and the pages they brought leave the cover, its list,
+ *  the pool and the streamer's catalogue as a released source's do (`letRefusedPagesGo`). */
+function leftRefused(rt: WebgpuPagesRuntime, into: Collected, refusal: string) {
   // Read before they name no source.
   const source = into.allPages[0]?.drawSource
   leaveCatalogue(rt, into.allPages)
-  letRefusedPagesGo(rt, into.roots, source, cover)
+  letRefusedPagesGo(rt, into.roots, source)
   return refusal
 }
 
@@ -132,7 +126,7 @@ export async function joinCatalogued(
   if (overtaken?.()) return LET_GO
   const { grown, cover } = growCatalogue(rt, into)
   if (!(await growWebgpuPagePool(rt, grown)))
-    return leftRefused(rt, into, cover, 'the device refused the size of the page pool')
+    return leftRefused(rt, into, 'the device refused the size of the page pool')
   if (closed(rt)) return CLOSED
   // The cover's pages served from memory — a geometry cut at run time — are read from the host
   // first, as the open's cover is (`../../frame/loop/bootstrap.ts`): the pool loads the cover at once,
@@ -141,7 +135,7 @@ export async function joinCatalogued(
   const read = await fetchHostPages(rt, unread()).catch(() => undefined)
   if (closed(rt)) return CLOSED
   if (read !== 0 || unread().length)
-    return leftRefused(rt, into, cover, 'the host gave no bytes for the pages of its cover')
+    return leftRefused(rt, into, 'the host gave no bytes for the pages of its cover')
   holdCatalogueCover(rt, cover)
   // In the pool before its roots join, as a new resource's root pages are uploaded with its add:
   // the image they join draws it.
@@ -158,9 +152,10 @@ export async function joinCatalogued(
 /** The session draws `source` too, from now on; `undefined` once its roots wait to join, else the
  *  refusal by name (a closing session, a device or a catalogue that cannot hold it) — the primitive
  *  it drew leaving the manifest with it, unless another source draws it or joins with it
- *  (`leavePrimitive`), the one it found held included once the source drawing it left meanwhile: a
- *  join asked again brings it anew, where the manifest kept it, the pages a refusal let go never
- *  admitted again and one of the same ranks refused for good. */
+ *  (`joinEnded`), the one it found held included once the source drawing it left meanwhile, the
+ *  pages that source handed the join let go with it: a join asked again brings it anew, where the
+ *  manifest kept it, the pages a refusal let go never admitted again and one of the same ranks
+ *  refused for good. */
 export async function addWebgpuPlacements(
   rt: WebgpuPagesRuntime,
   source: DrawSource,
@@ -188,13 +183,10 @@ export async function addWebgpuPlacements(
     const refused = await joinWebgpuSource(rt, gpu.device, source)
     // Among what the session draws: its materials are in the scene's table from now on.
     if (!refused) context.draws.push(source)
-    else {
-      forgetLandingAsk(rt, source)
-      // Asked as it is refused, not of what it found at its start: the source that drew the
-      // primitive then may have left while it joined, leaving the pages to it, which its refusal
-      // let go (`letRefusedPagesGo`).
-      if (!primitiveShared(rt, source)) leavePrimitive(rt, source)
-    }
+    else forgetLandingAsk(rt, source)
+    // Asked as it ends, not of what it found at its start: the source that drew the primitive then
+    // may have left while it joined, handing it the pages.
+    joinEnded(rt, source, refused)
     return refused
   } finally {
     // Out of the joining ones in the step it enters what the session draws: no write meets neither.
