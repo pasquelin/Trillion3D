@@ -59,10 +59,15 @@ test('the cards forgotten, an address is planned only once sent its card again',
 test('a lane made again once its idle hold let the last go is sent each card again', (t) =>
   withNodeWorkerShim(RunnerWorker, async () => {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+    // The engine's CPU clock the hold is measured on (`cpuNow`), moved with the timers.
+    const cpu = performance.now.bind(performance)
+    let skew = 0
+    t.mock.method(performance, 'now', () => cpu() + skew)
     try {
       const url = 'host:idle',
         specs = Int32Array.from([0, 1, 7])
       assert.equal((await laneSent(url, specs))?.count, 1, 'planned by the lane, its card sent')
+      skew += WORKER_IDLE_MS
       t.mock.timers.tick(WORKER_IDLE_MS)
       const before = pageIntegrationStats().offThread ?? 0
       assert.equal((await laneSent(url, specs))?.count, 1, 'planned by the lane made again')

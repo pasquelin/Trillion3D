@@ -1,4 +1,5 @@
 import { holdIdle } from '../../frame/scheduling.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 
 /** How long a worker no task asked is kept: the tasks of a camera's moves and of its pauses share
  *  one; a page at rest gives its threads back, and its next task makes them again. */
@@ -15,8 +16,9 @@ class WorkerLatch<T extends Latched> {
   readonly #probe: Probe<T> | undefined
   readonly #idle: ReturnType<typeof holdIdle>
   readonly #idleMs: number
-  /** When a task last opened it, on the wall clock, written in place: a use stamps it, and the
-   *  one idle wait armed (`#armed`) is armed again for the time left when it runs out. */
+  /** When a task last opened it, on the engine's CPU clock (`cpuNow`) — a wall clock set back, a
+   *  resume or a correction, holds nothing for the jump —, written in place: a use stamps it, and
+   *  the one idle wait armed (`#armed`) is armed again for the time left when it runs out. */
   readonly #used = new Float64Array(1)
   #armed = false
   #held: T | undefined
@@ -47,7 +49,7 @@ class WorkerLatch<T extends Latched> {
       if (this.#probe) void this.#probe(made).then((ok) => this.#answered(made, ok))
       else this.#started = true
     }
-    this.#used[0] = Date.now()
+    this.#used[0] = cpuNow()
     if (!this.#armed) this.#arm(this.#idleMs)
     if (this.#started && !this.#held.alive) this.#started = false
     return this.#started ? this.#held : undefined
@@ -90,7 +92,7 @@ class WorkerLatch<T extends Latched> {
    *  since its last task included, which only a release forgets. */
   readonly #idled = (): void => {
     this.#armed = false
-    const left = this.#used[0] + this.#idleMs - Date.now()
+    const left = this.#idleMs - msSince(this.#used[0])
     if (left > 0) return this.#arm(left)
     if (this.#started && this.#held?.alive === false) this.#started = false
     if (this.#started === false) return
