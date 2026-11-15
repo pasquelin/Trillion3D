@@ -12,11 +12,13 @@ export type PartitionSourceFields = Pick<
 >
 /** A field of a source a form names (`PartitionSourceFields`). */
 export type PartitionSourceField = keyof PartitionSourceFields
-/** What field `N` holds; any field's value where the name is read at run time. */
+/** The value a streaming source's field `N` holds (`PartitionSourceFields`); any of its fields'
+ *  values where the name is read at run time. */
 export type PartitionSourceFieldValue<N extends string> = N extends PartitionSourceField
   ? PartitionSourceFields[N]
   : PartitionSourceFields[PartitionSourceField]
-/** What field `N` takes; a value read at run time, checked there, where the name is. */
+/** What a streaming source's field `N` takes, `null` its default again; a value read at run time,
+ *  checked there, where the name is. */
 export type PartitionSourceFieldInput<N extends string> = N extends PartitionSourceField
   ? PartitionSourceFields[N] | null
   : unknown
