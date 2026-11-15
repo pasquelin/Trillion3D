@@ -42,6 +42,15 @@ const arrivedWork = (): typeof WorkCode | undefined =>
  *  and it runs on the main thread. None before the code arrived: no release found a pool then. */
 const askedEpoch = () => arrivedWork()?.poolEpoch()
 
+/** `task` given the code once arrived (`work`) and the pool's epoch it is asked under, read as it
+ *  is asked, before it waits for the code (`askedEpoch`). */
+async function onPool<T>(
+  task: (code: typeof WorkCode, asked: number | undefined) => T,
+): Promise<Awaited<T>> {
+  const asked = askedEpoch()
+  return task(await work(), asked)
+}
+
 /**
  * SHA-256 digest of freshly read page bytes, taken where they landed: `crypto.subtle` hashes off the
  * main thread, after a copy of the bytes on this one, which a page's size makes nothing and a large
@@ -68,15 +77,13 @@ export async function patientTask(
   blocks?: PageTaskBlocks,
   field?: PageTaskField,
 ) {
-  const asked = askedEpoch()
-  return (await work()).patientTask(op, source, { name, blocks, field }, asked)
+  return onPool((code, asked) => code.patientTask(op, source, { name, blocks, field }, asked))
 }
 
 /** A tile record's BC blocks decoded to RGBA8 off the main thread (`patientTask`), `width` ×
  *  `height` texels of whole blocks — BC5 when `twoChannel` (`materials/texture/blockDecode.ts`). */
 export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTaskBlocks) {
-  const asked = askedEpoch()
-  return (await work()).decodeBlocksOffThread(blocks, surface, asked)
+  return onPool((code, asked) => code.decodeBlocksOffThread(blocks, surface, asked))
 }
 
 /** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements
@@ -87,16 +94,14 @@ export async function cutPagesOffThread(
   packed: ArrayBuffer,
   transient = false,
 ): Promise<PageCutPayload> {
-  const asked = askedEpoch()
-  return (await work()).cutPagesOffThread(op, packed, transient, asked)
+  return onPool((code, asked) => code.cutPagesOffThread(op, packed, transient, asked))
 }
 
 /** The acceleration structures in `buffer`, checked and parsed off the main thread where a worker lives. **The caller yields its buffer.**
  *  What the task found, or none where the worker vanished with the buffer. */
 export async function rayTracingOffThread(buffer: ArrayBuffer, sidecar: PageTaskSidecar) {
   const started = cpuNow()
-  const asked = askedEpoch()
-  const answer = await (await work()).rayTracingOffThread(buffer, sidecar, asked)
+  const answer = await onPool((code, asked) => code.rayTracingOffThread(buffer, sidecar, asked))
   counters.checked++
   counters.checkMs += msSince(started)
   return answer
@@ -104,14 +109,10 @@ export async function rayTracingOffThread(buffer: ArrayBuffer, sidecar: PageTask
 
 /** The two CPU halves of a run-time mesh's distance field, in a worker where one lives (`runtimeFields.ts` puts the device between them). */
 export const fieldTasks = {
-  async plan(positions: Float32Array, doubleSided: boolean) {
-    const asked = askedEpoch()
-    return (await work()).fieldTasks.plan(positions, doubleSided, asked)
-  },
-  async finish(mesh: number, positions: Float32Array, doubleSided: boolean, measured: Measured) {
-    const asked = askedEpoch()
-    return (await work()).fieldTasks.finish(mesh, positions, doubleSided, measured, asked)
-  },
+  plan: (positions: Float32Array, doubleSided: boolean) =>
+    onPool((code, asked) => code.fieldTasks.plan(positions, doubleSided, asked)),
+  finish: (mesh: number, positions: Float32Array, doubleSided: boolean, measured: Measured) =>
+    onPool((code, asked) => code.fieldTasks.finish(mesh, positions, doubleSided, measured, asked)),
 }
 
 /** How many long tasks — a mesh's coarser levels being cut (`../../session/world/cuts.ts`) — may
