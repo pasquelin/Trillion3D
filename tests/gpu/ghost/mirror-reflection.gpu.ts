@@ -1,11 +1,15 @@
 // A mirror's reflection leaves no trail (#1598), on its chart
 // (`bench/kit/charts/mirror-reflection.ts`, the world of `reflection.ts`): a glowing blue block
-// glides and stops over a mirror floor, the temporal resolve off; beside it its twin, whose block
-// is a grey till the stop, on the same sequences (`ghostPlay.ts`). Where the block's reflection
-// left the pixel neither history is kept (`historyMover`): no pixel it left differs from the twin's
-// past the motion blur's streak by more than the two histories' residue, and from `imagesToForget`
-// of the setting's images after the stop on, the image is the twin's to the two histories' residue
-// (`ghostPasses.ts`; `ghostProof.ts` asserts).
+// glides and stops over a mirror floor, the temporal resolve off. Its reflections' rays go on into
+// the cards its block lights, which a twin whose block is a grey has none of, and whose noise clock
+// restarts after its mark shows at the stop (`ghostPasses.ts`, `REFLECTIONS`): the chart is read by
+// the presence law, against worlds that always stood at the poses it shows (`presencePlay.ts`),
+// the block's reflection boxed beside it (`mirrored`), so the pixels it left are read by age. Where
+// the block's reflection left the pixel neither history is kept (`historyMover`): no pixel it left
+// differs from a world that always stood there past the motion blur's streak but by the two
+// histories' residue and the display's dither, and none over a block by its mean past the residue;
+// from `imagesToForget` of the setting's images after the stop on, every pixel is the rest's to
+// that tolerance (`tolerance.ts`; `ghostProof.ts` asserts).
 //
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/mirror-reflection.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/mirror-reflection.gpu.ts

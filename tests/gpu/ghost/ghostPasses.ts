@@ -32,11 +32,13 @@ export interface PassLaw {
   /** The images the pass takes to follow a mover: a pixel the mover left that many images before
    *  or fewer may still hold some of it, none after. 0 till the engine states its count. */
   follows(rt: WebgpuPagesRuntime, world: World): number
-  /** Whether the pass carries the mover past its boxes, into the room: then no twin holds the
-   *  chart — its hidden mark carries nothing there, and shown at the stop it builds then what the
-   *  moved world built in motion and restarts its noise clock, the two parting —, and the chart is
-   *  read against worlds that always stood at its poses (`presencePlay.ts`), whatever its
-   *  carrier; else beside its twin (`ghostPlay.ts`). */
+  /** Whether the pass carries the mover's mark past its boxes — into the room, as the light it
+   *  bounces or the tail its filters spread a shadow by, or into what the pass reads beside the
+   *  image, as the cards the reflections' rays go on into —: then no twin holds the chart — its
+   *  hidden mark carries nothing there, and shown at the stop it builds then what the moved world
+   *  built in motion and restarts its noise clock, the two parting —, and the chart is read against
+   *  worlds that always stood at its poses (`presencePlay.ts`), whatever its carrier; else beside
+   *  its twin (`ghostPlay.ts`). */
   readonly spreads: boolean
 }
 
@@ -79,20 +81,34 @@ const BOUNCE: PassLaw = {
  *  rest: any clamp, any motion cuts a history's count back to the setting's
  *  (`reflectionMaxFramesAccumulated`), which forgets a change within `imagesToForget` of it. In
  *  motion: where the mover's reflection left the pixel neither history is kept (`historyMover`,
- *  "no trail of it"): none of the mover. The mover reflected lies within its mirrored boxes, a
- *  rough lobe's grown by its blur (`bench/kit/charts/reflection.ts`, `mirrored`): it does not
- *  spread. */
+ *  "no trail of it"): none of the mover. Its rays that leave the screen go on into the scene's
+ *  cards and fields (`lighting/reflections/field.ts`), where the mover's light lies, its mark
+ *  (`bench/kit/charts/reflection.ts`: the block gives the surface cache its cards): it spreads.
+ *  Read beside a twin, the reflections' charts parted from it after the stop in most cases (at
+ *  8726869d83, plain regime: 70 to 140 images after it, "noise 1 against 100") — the twin's mark,
+ *  shown at the stop, changed its view then, from which its noise clock counts (`noiseFrame`). The
+ *  mover reflected is the mover drawn past its own box, on the floor, which a chart boxes beside it
+ *  (`mirrored`, a rough lobe's grown by its blur): the pixels its reflection left are pixels the
+ *  mover left, read by age. */
 const REFLECTIONS: PassLaw = {
   forgets: (_rt, world) => imagesToForget(world.reflections.reflectionMaxFramesAccumulated),
   follows: () => 0,
-  spreads: false,
+  spreads: true,
 }
 
 /** The shadow maps' cache (`lighting/shadows/`) holds pages, no image: a placement that moved has the
  *  pages of its old box and of its new one staled the image it moves, and drawn again in that image
  *  (`casters/castDiffWgsl.ts`, `docs/shadows/one-frame.md`). Nothing to forget: it follows at
- *  once. Its shadow lies within the footprints its chart boxes: it does not spread. */
-const SHADOW_MAPS: PassLaw = { forgets: () => 0, follows: () => 0, spreads: false }
+ *  once. Its filters carry a shadow past its edge, beyond any footprint a chart boxes: the mask's
+ *  denoise, whose passes reach 2 + 4 + .. + 2ⁿ pixels (`denoiseTileReach`,
+ *  `shadowDenoiseIterations`), the suns' penumbra a tile (`PN_REACH`), a traced penumbra widening
+ *  with its occluder's distance (`vsm/trace/traceWgsl.ts`) — a tail under a level the display's
+ *  dither shows as single levels here and there, which a twin whose mark casts no shadow has none
+ *  of: it spreads. Read beside a twin, the shadow cache's chart stood one level apart from it on
+ *  some 3800 pixels of the floor all round the present shadow, thinning with the distance to it,
+ *  on pixels the mark never covered as on those it left, at every age (at 8726869d83, plain
+ *  regime). */
+const SHADOW_MAPS: PassLaw = { forgets: () => 0, follows: () => 0, spreads: true }
 
 /** Each history's law, by the name a chart isolates it by. */
 const LAWS: Readonly<Record<History, PassLaw>> = {
