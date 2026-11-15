@@ -7,11 +7,13 @@ import type { StreamingGrid } from './partitionFamily.ts'
 export type PartitionGridFields = Pick<StreamingGrid, 'loadingRange'>
 /** A field of a grid a form names (`PartitionGridFields`). */
 export type PartitionGridField = keyof PartitionGridFields
-/** What field `N` holds; any field's value where the name is read at run time. */
+/** The value a partitioned model's grid's field `N` holds (`PartitionGridFields`); any of its
+ *  fields' values where the name is read at run time. */
 export type PartitionGridFieldValue<N extends string> = N extends PartitionGridField
   ? PartitionGridFields[N]
   : PartitionGridFields[PartitionGridField]
-/** What field `N` takes; a value read at run time, checked there, where the name is. */
+/** What a partitioned model's grid's field `N` takes, `null` its default again; a value read at
+ *  run time, checked there, where the name is. */
 export type PartitionGridFieldInput<N extends string> = N extends PartitionGridField
   ? PartitionGridFields[N] | null
   : unknown
