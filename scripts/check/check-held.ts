@@ -8,10 +8,12 @@
 //   object, the module's own value not made by `frameRecord`, which puts it back at every close;
 // - a module `Map` or `Set` a function fills with an object (`set`, `add`), never a `WeakMap` or a
 //   `WeakSet`, whose objects go with their keys.
-// Each such state is let go at a session's close, or is device-wide by design: the reviewed ones
-// are named with why in `check-held-baseline.json`. A write the baseline does not name fails,
-// and so does a name of the baseline nothing writes any more. What an expression reaches of module
-// state is read in `held-states.ts`.
+// A value that holds numbers alone — a typed array, the bytes behind one — names nothing of a
+// session, and its write is none of these. Each such state is let go at a session's close, or is
+// device-wide by design: the reviewed ones are named with why in `check-held-baseline.json`. A
+// write the baseline does not name fails, and so does a name of the baseline nothing writes any
+// more. What an expression reaches of module state, and what a value can name, is read in
+// `held-states.ts`.
 import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import ts from 'typescript'
@@ -24,6 +26,7 @@ import {
   madeStates,
   moduleOwners,
   moduleRoots,
+  namesObjects,
   type Owners,
   rootOf,
   skipCasts,
@@ -36,21 +39,6 @@ export const BASELINE = resolve(REPOSITORY_ROOT, HELD_BASELINE)
 
 /** One module state a function writes an object to: `file:name`, how it is written, and where. */
 export type HeldWrite = { key: string; kind: 'binding' | 'record' | 'table'; at: string }
-
-/** Whether a value of `type` can name what a session made: an object or a function, alone or in a
- *  union; `any` and `unknown` too, which say nothing. */
-function namesObjects(checker: ts.TypeChecker, type: ts.Type): boolean {
-  if (type.isUnion()) return type.types.some((member) => namesObjects(checker, member))
-  // A weak reference keeps nothing alive.
-  if (type.getSymbol()?.getName() === 'WeakRef') return false
-  if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return true
-  // A type parameter names what its constraint lets it be: anything, unconstrained.
-  if (type.flags & ts.TypeFlags.TypeParameter) {
-    const constraint = checker.getBaseConstraintOfType(type)
-    return !constraint || constraint === type || namesObjects(checker, constraint)
-  }
-  return !!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.NonPrimitive)) || type.isIntersection()
-}
 
 /** Whether `node` is a call of `frameRecord`, which keeps its record and the parts it holds. */
 const isRecordCall = (node: ts.CallExpression) =>
