@@ -11,6 +11,9 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 type PumpParts = {
   device: GPUDevice
   clock: FrameClock
+  /** The CPU's clock a pass is timed on, apart from `clock`: the engine's (`cpuNow`) unless a test
+   *  drives it (`TileStreamerOptions.now`). */
+  now?: () => number
   budgetMs: number
   budgetBytes: number
   color: WebgpuTileAtlas
@@ -152,10 +155,10 @@ export const createTilePump = (p: PumpParts) => {
   const waiting = createWaitingTiles()
   let heardAt = 0
   return (frame: number, unbounded = false) => {
-    const { clock, requests, counters } = p
+    const { clock, requests, counters, now = cpuNow } = p
     // The pass is timed on the CPU's clock, apart from the frame's clock that admits its pieces: a
     // session on a fixed time step stands that one (`sessionFrameBudget`), which would time it 0.
-    const startedAt = cpuNow()
+    const startedAt = now()
     clock.stage(p.budgetMs)
     if (!unbounded) p.residency.follow(requests.coverageOf)
     const wanted = requests.take(frame),
@@ -179,7 +182,7 @@ export const createTilePump = (p: PumpParts) => {
     heardAt = closePass(p, pass.encoder, pass.at, index, pass.served, pass.bytes, heardAt)
     // What follows the landed colour tiles is the pass's cost too: timed before the clock stops.
     if (pass.colorLanded) p.onColorChanged()
-    counters.pass(cpuNow() - startedAt, unbounded)
+    counters.pass(now() - startedAt, unbounded)
     clock.pause()
     return { served: pass.served, pending: counters.pending }
   }
