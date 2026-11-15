@@ -263,9 +263,10 @@ function timersOf(rt: WebgpuPagesRuntime, images: GpuTiming) {
  * round each main frame, admitted alone at the session's cadence (`beginTimingFrame`), on the
  * session's timeline; the round under way as a reader opens is no sample, its work so far unseen.
  * The timer is made at the first reader, and kept dormant once the last closes: its round dropped
- * unread and its ring let go (`releaseOutside`), the hook off, `WebgpuTimingState.outside` unset —
- * no round runs, nothing is made. A device that is no session's handle takes no hook: no round
- * runs, the work outside the images unmeasured, never a measured 0.
+ * unread and its ring let go, what it made given back (`releaseOutside`), the hook off,
+ * `WebgpuTimingState.outside` unset — no round runs, nothing is made nor held. A device that is no
+ * session's handle takes no hook: no round runs, the work outside the images unmeasured, never a
+ * measured 0.
  */
 function followTime(rt: WebgpuPagesRuntime, device: GPUDevice, timeline: Timeline) {
   const { timing } = rt,

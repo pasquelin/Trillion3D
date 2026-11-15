@@ -224,13 +224,15 @@ function heardSubmit(timer: OutsideTimer, buffers: Iterable<GPUCommandBuffer>) {
 }
 
 /**
- * The ring let go, never destroyed: a buffer not yet submitted may still name its query set, and a
- * submit naming a destroyed one fails, its work dropped — the image would change. The GC takes it,
- * its resolve buffer and readbacks once nothing names them; the next round that may be sampled
- * makes others (`nextOutsideRound`). Its pairs, held or submitted, go with it.
+ * The ring let go, what it made given back by its timer (`destroyTimingResources`): its query set
+ * and resolve buffer handed to the engine's retire list — a buffer not yet submitted may still
+ * name the set, and a submit naming a destroyed one fails, its work dropped: the image would
+ * change —, its readbacks destroyed, a read in flight landing nowhere, its rounds no more pending.
+ * The next round that may be sampled makes others (`admits`). Its pairs, held or submitted, go
+ * with it.
  */
 function letGo({ state, pairs }: OutsideTimer) {
-  state.resources = undefined
+  destroyTimingResources(state, (resource) => retire(state.device, resource))
   pairs.held.fill(0)
   pairs.next = pairs.count = 0
   pairs.ring++
@@ -340,17 +342,16 @@ function admits(state: TimingState, round: number, every: number) {
 }
 
 /** The last reader closed: the round under way is dropped unread — nothing resolved, read back
- *  nor sampled — and the ring let go, its pairs, held or submitted, with it (`letGo`). */
+ *  nor sampled — and the ring let go, its pairs, held or submitted, and what it made with it
+ *  (`letGo`). */
 export function releaseOutside(timer: OutsideTimer) {
   timer.admitted = false
   letGo(timer)
 }
 
-/** The timer given up: its round unread, its query set and resolve buffer handed to the engine's
- *  retire list (an encoder not yet submitted may still name them), its readbacks destroyed. */
+/** The timer given up: its round unread, its ring let go (`releaseOutside`), no round admitted
+ *  again. */
 export function disposeOutside(timer: OutsideTimer) {
-  timer.admitted = false
-  const { state } = timer
-  state.disposed = true
-  destroyTimingResources(state, (resource) => retire(state.device, resource))
+  timer.state.disposed = true
+  releaseOutside(timer)
 }
