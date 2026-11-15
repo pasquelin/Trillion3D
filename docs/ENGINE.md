@@ -76,6 +76,9 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 ## Surface cache
 [engine/surface-cache.md](engine/surface-cache.md)
 
+## Modules
+[engine/modules.md](engine/modules.md): the descriptor, the table, the hooks, the layered sources, one switch per feature
+
 ## Sky module
 [engine/sky-module.md](engine/sky-module.md)
 
