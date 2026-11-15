@@ -67,7 +67,7 @@ interface MoverListState {
   readonly device: GPUDevice
   readonly list: GPUBuffer
   readonly params: GPUBuffer
-  readonly words: Uint32Array
+  readonly words: Uint32Array<ArrayBuffer>
   readonly identity: ReturnType<typeof createWebgpuBindIdentity>
   run?: MoverListRun
   asked: number
