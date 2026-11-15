@@ -1,18 +1,14 @@
 // A model the scene gains joins the running session by the functions the open runs on its content:
 // its cells first, then each source, one after the other; one the scene loses is parked, one it
 // takes back is drawn again; one the session cannot take is said by name. The session is never
-// asked to open again: no cause of a reopen is left but a lost device and an option.
+// asked to open again: no cause of a reopen is left but a lost device and an option. A placement of
+// a record the session holds joins it by a row alone (`modelJoinPlacements.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { keepWorldRoots, placeModel, placementIndex } from './loadedModel.ts'
-import { loadedModel, meshLinks } from './models.fixture.ts'
-import { joinWorld } from './modelJoin.fixture.ts'
+import { keepWorldRoots } from './loadedModel.ts'
+import { joinWorld, model } from './modelJoin.fixture.ts'
 import { SESSION_CLOSED } from '../../../placement/engineSceneUpdates.ts'
-
-/** A model of `count` meshes (`loadedModel`). */
-const model = (count: number, partitions: object[] = []) =>
-  loadedModel(meshLinks(count), { partitions }).loaded
 
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 
@@ -205,62 +201,6 @@ test('a session that follows no partition refuses a model with cells, by name', 
   assert.match(said[0][1], /follows no partition/)
 })
 
-test('a placement of a record the session holds adds a row alone, and leaves alone', async () => {
-  const { joins, session, calls, members, add, scene, models } = joinWorld()
-  joins.opened([])
-  const first = model(2)
-  add(first)
-  joins.reconcile(members, session)
-  await joins.flying
-  // The same manifest placed again: the same record, read once — its graph, images and pages.
-  const second = placeModel(first)
-  assert.deepEqual([second.record === first.record, placementIndex(second)], [true, 1])
-  assert.equal(placementIndex(placeModel(second)), 2, 'placed from any placement, ranked after')
-  second.position.set(100, 0, 0)
-  add(second)
-  calls.length = 0
-  joins.reconcile(members, session)
-  await joins.flying
-  // No source, primitive, page nor image handed again: each source grows a row, in place.
-  assert.deepEqual(calls, ['grow 1→2', 'grow 1→2'])
-  const drawn = models.drawsOf(first)
-  assert.equal(models.drawsOf(second), drawn, 'one set of sources for every placement')
-  scene.updateMatrixWorld(true)
-  models.pose(first, true)
-  models.pose(second, true)
-  const rows = drawn.rowed[0].rows,
-    x = (row: number) => rows.matrices[16 * row + 12]
-  assert.deepEqual(
-    [x(0), x(1), rows.live[0], rows.live[1]],
-    [0, 100, 1, 1],
-    'each at its own world',
-  )
-  // The second leaves: its row is parked, the first's drawn still.
-  members.delete(second)
-  scene.remove(second)
-  joins.reconcile(members, session)
-  assert.deepEqual([rows.live[0], rows.live[1]], [1, 0])
-  assert.deepEqual(calls, ['grow 1→2', 'grow 1→2'], 'nothing let go that the first draws')
-})
-
-test('the cells of a model placed again are placed under the session’s growth: they share its rows', async () => {
-  // Its first placement's cells are placed before their rows are handed to the session; the
-  // second's place theirs on those rows, which the session reads already.
-  const { joins, session, calls, members, add } = joinWorld()
-  joins.opened([])
-  const cells = () => ({ pose() {}, show() {}, placement: cells })
-  const first = model(1, [cells()])
-  add(first)
-  joins.reconcile(members, session)
-  await joins.flying
-  assert.deepEqual(calls, ['prepare', 'add 0/0', 'follow'])
-  calls.length = 0
-  add(placeModel(first))
-  joins.reconcile(members, session)
-  await joins.flying
-  assert.deepEqual(calls, ['grow 1→2', 'prepare under growth', 'follow'])
-})
-
 test('the cells of a placement are shown as its world writes its model: hidden with it', async () => {
   const { joins, session, members, scene, models } = joinWorld()
   joins.opened([])
@@ -291,29 +231,4 @@ test('copies whose cell lands while their model stays as it stood — lost by th
   loaded.destroy()
   models.joinCells = (_grow, landed) => landed(loaded as never)
   assert.doesNotThrow(() => joins.reconcile(members, session, (kept) => kept === loaded))
-})
-
-test("a join the closing session refuses leaves the model's record to the session opened meanwhile, which holds it by its open", async () => {
-  const { joins, session, said, calls, members, add } = joinWorld()
-  joins.opened([])
-  const first = model(1)
-  add(first)
-  // The session closes while it takes the model — its device lost —, and refuses it once the next
-  // one opened on it.
-  let refuse!: (reason: string) => void
-  const closing = {
-    ...session,
-    addPlacements: () => new Promise<string | undefined>((settle) => (refuse = settle)),
-  }
-  joins.reconcile(members, closing)
-  joins.opened(members)
-  refuse('the session is closed')
-  await joins.flying
-  assert.equal(await joins.record(first.record), true, 'held by the open')
-  assert.deepEqual(said, [], 'nothing said: the session that refused it is gone')
-  // A placement of it joins the next session by a row alone, never its record's content again.
-  add(placeModel(first))
-  joins.reconcile(members, session)
-  await joins.flying
-  assert.deepEqual(calls, ['grow 1→2'])
 })
