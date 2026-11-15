@@ -72,7 +72,7 @@ Each section lives in its own file under [`compiler/`](compiler); read only the 
 [compiler/reusing-a-compiled-folder.md](compiler/reusing-a-compiled-folder.md)
 
 ## Temporal anti-aliasing
-[compiler/temporal-anti-aliasing.md](compiler/temporal-anti-aliasing.md)
+[compiler/temporal-antialiasing.md](compiler/temporal-antialiasing.md)
 
 ## A sky material
 [compiler/a-sky-material.md](compiler/a-sky-material.md)

@@ -50,7 +50,7 @@ JSON. `--build-inputs` prints the files hashed into the implementation hash (`bu
 | `simplification` | `qem-endpoints`: coarser levels above exact clusters; `none`: exact clusters alone, each a root; HLOD builds either way | `qem-endpoints` |
 | `--textures-format=` | `all`, `bc7`, `astc` or `etc2`: GPU block families cooked beside stored BC, kept where they pass the quality gate ([FORMAT.md](../format/textures.md#textures)) | `bc7` |
 | `--hlod=` | HLOD layers and assignment rules, JSON, simple form `{ "levels", "default", "assign" }` or expert form ([HLOD](hlod.md#hlod)) | none |
-| `--temporal-antialiasing=` | `off`, `low`, `medium`, `high`, `max`, `true` / `false` ([Temporal anti-aliasing](temporal-anti-aliasing.md#temporal-anti-aliasing)) | none |
+| `--temporal-antialiasing=` | `off`, `low`, `medium`, `high`, `max`, `true` / `false` ([Temporal anti-aliasing](temporal-antialiasing.md#temporal-anti-aliasing)) | none |
 | `--responsive=` | Objects with responsive materials, JSON: exact node name, `{ "regex", "flags" }`, or a match | none |
 | `--materials=` | By material name, JSON `{ "name": { "responsive": "medium", "sky": true, "graph": … } }` ([A sky material](a-sky-material.md#a-sky-material); `graph`, a graph's translation by the job's host, [Graph materials](hlod/graph-materials.md#graph-materials)) | none |
 | `--voxelize=` | Objects voxelized far away, same forms as `--responsive=` ([Voxels far away](voxels-far-away.md#voxels-far-away)) | none |
