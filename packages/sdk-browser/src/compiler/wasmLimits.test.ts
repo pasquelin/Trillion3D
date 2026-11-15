@@ -37,31 +37,51 @@ const literal = (number: string) =>
   new RegExp(`\\(\\s*"((?:[^"\\\\]|\\\\.)*)",\\s*${number},?\\s*\\)`)
     .exec(RUST)?.[1]
     ?.replace(/\\"/g, '"')
-/** What the allocator writes before the bytes asked, and before those reached. */
+/** What the allocator writes before the bytes asked, before their alignment, and before the
+ *  bytes reached. */
 const BEFORE_ASKED = literal('asked'),
+  BEFORE_ALIGN = literal('align'),
   BEFORE_REACHED = literal('reached')
 
 /** The event the compiler's allocator writes (`cli/refusal.rs`), made of the very literals of its
  *  source and the numbers given: the contract both sides hold. */
-function refusalEvent(asked: number, reached: number) {
-  return JSON.parse(`${BEFORE_ASKED}${asked}${BEFORE_REACHED}${reached}}`) as {
-    event: string
-    asked: number
-    reached: number
-  }
+function refusalEvent(asked: number, align: number, reached: number) {
+  const line = `${BEFORE_ASKED}${asked}${BEFORE_ALIGN}${align}${BEFORE_REACHED}${reached}}`
+  return JSON.parse(line) as { event: string; asked: number; align: number; reached: number }
 }
 
 test('a trap the compiler told for want of memory is its budget spent or the browser refusing', () => {
   const maximum = 16,
     end = maximum * PAGE_BYTES,
     asked = 4096
-  const told = (bytes: number, reached: number) =>
-    wantOfMemory(refusalEvent(bytes, reached), maximum)
-  assert.equal(refusalEvent(1, 2).event, MEMORY_REFUSED_EVENT, 'the event the allocator writes')
+  const told = (bytes: number, reached: number, align = 8) =>
+    wantOfMemory(refusalEvent(bytes, align, reached), maximum)
+  assert.deepEqual(
+    refusalEvent(1, 2, 3),
+    { event: MEMORY_REFUSED_EVENT, job: '', asked: 1, align: 2, reached: 3 },
+    'the event the allocator writes',
+  )
   assert.deepEqual(told(asked, end - PAGE_BYTES + 1), { asked, by: 'budget' }, 'past its end')
   assert.deepEqual(told(asked, end - PAGE_BYTES), { asked, by: 'browser' }, 'a page within it')
   // A page asked a page from the end: with the allocator's own words, two pages, past it.
   assert.deepEqual(told(PAGE_BYTES, end - PAGE_BYTES), { asked: PAGE_BYTES, by: 'budget' })
   assert.equal(wantOfMemory(undefined, maximum), null, 'no refusal told')
-  assert.equal(wantOfMemory({ asked }, maximum), null)
+  assert.equal(wantOfMemory({ asked, reached: end }, maximum), null)
+})
+
+// The allocator's own words, by its source: 91 bytes at most past an allocation of an alignment up
+// to 16 — its request rounded to a chunk, 19, and the room a growth asks past it, 72 —, and past
+// 16 the alignment and 16 more, its aligned path's: the last page of the end holds exactly the most.
+test("a growth counts the allocator's words at the allocation's alignment", () => {
+  const maximum = 16,
+    lastPage = (maximum - 1) * PAGE_BYTES
+  const by = (asked: number, align: number) =>
+    wantOfMemory(refusalEvent(asked, align, lastPage), maximum)?.by
+  assert.equal(by(PAGE_BYTES - 91, 8), 'browser', 'the most a page holds, at 8')
+  assert.equal(by(PAGE_BYTES - 90, 8), 'budget', 'a byte more')
+  assert.equal(by(PAGE_BYTES - 91, 16), 'browser', 'at 16, the same path')
+  assert.equal(by(PAGE_BYTES - 90, 16), 'budget')
+  assert.equal(by(PAGE_BYTES - 91 - 144, 128), 'browser', 'at 128, its aligned path')
+  assert.equal(by(PAGE_BYTES - 90 - 144, 128), 'budget', 'a byte more')
+  assert.equal(by(PAGE_BYTES - 90 - 144, 16), 'browser', 'the same bytes at 16 fit')
 })
