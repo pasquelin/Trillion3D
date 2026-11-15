@@ -351,11 +351,15 @@ export function atlasFrameOf(
   return atlas
 }
 
-/** The lights of `plan` the raster draws, in `out`: those not fully cached (`VsmLightCache.isFullyCached`), a
- *  distant light drawn once, whose pages stay. */
-function rasterLights(plan: NonNullable<EngineVsm['plan']>, out: VsmLightAllocation[]) {
-  out.length = 0
-  for (const light of plan.lights) if (!light.entry.isFullyCached()) out.push(light)
+/** @internal The lights of `plan` the raster draws, in `out`: those not fully cached (`VsmLightCache.isFullyCached`), a
+ *  distant light drawn once, whose pages stay. Written in place by index, then cut to their count: a list emptied by
+ *  `length = 0` gives its store back, and the frame's refill made it again. */
+export function rasterLights(plan: NonNullable<EngineVsm['plan']>, out: VsmLightAllocation[]) {
+  const { lights } = plan
+  let drawn = 0
+  for (let k = 0; k < lights.length; k++)
+    if (!lights[k].entry.isFullyCached()) out[drawn++] = lights[k]
+  if (out.length !== drawn) out.length = drawn
   return out
 }
 
