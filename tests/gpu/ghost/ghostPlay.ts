@@ -98,9 +98,9 @@ export async function play(ask: PlayAsk) {
   const captureBoth = async () => [await capture(live), await capture(twin)] as const
   try {
     const { screen } = live
-    const inStep = await restInStep(live, twin, ['moved world', 'twin'])
-    const startHeld = inStep.holds
-    if (inStep.parted) parted = `before the motion, ${inStep.parted}`
+    const bothRest = await restInStep(live, twin, ['moved world', 'twin'])
+    const startHeld = bothRest.holds
+    if (bothRest.parted) parted = `before the motion, ${bothRest.parted}`
     const forget = law.forgets(rt, live.world)
     const reach = edgeReach(rt, live.world)
     const streak = streakImages(live.world, cadence)
