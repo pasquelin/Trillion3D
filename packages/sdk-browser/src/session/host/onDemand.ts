@@ -15,7 +15,8 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
  * of the HTTP loader (`RETRY_AFTER_CAP_MS`) has passed since it on the engine's one CPU clock
  * (`../../diagnostic/time/stopwatch.ts`). `get` starts the import and
  * answers the module once it has arrived, `undefined` until then; `held` answers it the same and
- * starts nothing, for a reader that must never fetch it; `arrived` says it has;
+ * starts nothing, for a reader that must never fetch it; `arrival` settles once it has, whichever
+ * round brings it, and starts nothing either; `arrived` says it has;
  * `settled` answers the round in flight — one promise for the whole round, never rejected — and
  * `load` waits for the module itself, refused as the round was. A frame never reads a module that
  * has not arrived: what uses it waits for it first (`families.ts`).
@@ -31,6 +32,8 @@ export function onDemand<M>(
   let module: M | undefined,
     refusal: EngineError | undefined,
     loading: Promise<void> | undefined,
+    arriving: Promise<M> | undefined,
+    arrive: ((module: M) => void) | undefined,
     refusedAt = -Infinity
   const round = async () => {
     const wait = RETRY_AFTER_CAP_MS - msSince(refusedAt)
@@ -41,6 +44,7 @@ export function onDemand<M>(
         module = await load()
         demand.arrived = true
         refusal = undefined
+        arrive?.(module)
         return
       } catch (error) {
         cause = error
@@ -65,6 +69,12 @@ export function onDemand<M>(
     },
     /** The module once it arrived, `undefined` before: no import started. */
     held: (): M | undefined => module,
+    /** Settles with the module once it arrived, whichever round brings it — one promise, never
+     *  rejected, a refused round leaving it on its way —; starts no import. */
+    arrival: (): Promise<M> =>
+      module !== undefined
+        ? Promise.resolve(module)
+        : (arriving ??= new Promise<M>((resolve) => (arrive = resolve))),
     /** Whether the module is here. */
     arrived: false,
     settled: () => loading ?? Promise.resolve(),
