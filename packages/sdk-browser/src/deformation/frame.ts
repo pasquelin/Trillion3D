@@ -265,6 +265,27 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
     /** The placements `entries` keeps, at their places, their records where they lie now
      *  (`renumberRecords`). */
     renumber: (entries: Renumbering) => renumberRecords(r, entries),
+    /** Where placement `i`'s vertices lie this frame and the last, in its palette's space
+     *  (`skinPalettes.ts` `boxOf`): `lo.xyz, hi.xyz` at `out[o..o+6]`. Only a record its skin
+     *  alone moves, this frame and the last, holds one — a morph, waves or a soft body move a vertex
+     *  past its joints' balls, and a bank's track is posed by the GPU —; false, `out` untouched,
+     *  for any other. */
+    posedBox: (i: number, out: Float32Array, o = 0) => posedBoxOf(r, i, out, o),
+    wavesAlone: (i: number) => wavesAloneOf(r, i),
+    /** How many waves placement `i`'s record draws: its count when the session opened. */
+    drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,
+    /** Wave placement `i`'s world `elements` inverted, as its record holds it (`heldInverse`). */
+    waveInverse: (i: number, elements: ArrayLike<number>) => heldInverse(r.waveHeld[i]!, elements),
+    pending: (frame?: number) => pendingRecords(r, frame),
+    forget: () => forgetKnown(r),
+    update: (frame?: number) => updateRecords(r, frame),
+  }, recordReads(r))
+}
+
+/** What a session reads of `r`'s records as they stand now (`createDeformationFrame`), each an
+ *  accessor `joined` keeps one. */
+function recordReads(r: Records) {
+  return {
     /** The placements held, with a record or none: the place the next one joins at. */
     get count() {
       return r.placed.length
@@ -300,21 +321,7 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
     get dirty() {
       return r.dirty
     },
-    /** Where placement `i`'s vertices lie this frame and the last, in its palette's space
-     *  (`skinPalettes.ts` `boxOf`): `lo.xyz, hi.xyz` at `out[o..o+6]`. Only a record its skin
-     *  alone moves, this frame and the last, holds one — a morph, waves or a soft body move a vertex
-     *  past its joints' balls, and a bank's track is posed by the GPU —; false, `out` untouched,
-     *  for any other. */
-    posedBox: (i: number, out: Float32Array, o = 0) => posedBoxOf(r, i, out, o),
-    wavesAlone: (i: number) => wavesAloneOf(r, i),
-    /** How many waves placement `i`'s record draws: its count when the session opened. */
-    drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,
-    /** Wave placement `i`'s world `elements` inverted, as its record holds it (`heldInverse`). */
-    waveInverse: (i: number, elements: ArrayLike<number>) => heldInverse(r.waveHeld[i]!, elements),
-    pending: (frame?: number) => pendingRecords(r, frame),
-    forget: () => forgetKnown(r),
-    update: (frame?: number) => updateRecords(r, frame),
-  })
+  }
 }
 
 /** A session's records (`createDeformationFrame`). */
