@@ -107,7 +107,7 @@ test('a world that says nothing makes its terrain as ever: the module on, the fa
   const loads = familyLoads(t)
   const land = await terrain.create(world, OPTIONS)
   assert.equal(loads.terrain.mock.callCount(), 1, 'its family asked once')
-  assert.equal(land.parent, world.scene)
+  assert.ok(land.parent === world.scene, 'in its scene')
   assert.equal(steps.size, 2, "its frame step and its world's terrain budget")
   assert.ok(stateOf(land).detach, 'bound to its world')
   land.dispose()
@@ -160,22 +160,20 @@ test('stopped, every terrain lets go of all it built and stays in the scene, dec
   assert.ok(land.children.length > 4, 'drawn, kept and solid meshes under it')
   modules.page.set('terrain', false)
   const state = stateOf(land)
-  assert.deepEqual(state.held.filter(Boolean), [], 'no component held')
-  assert.deepEqual(
-    land.children,
-    [sign],
-    "no mesh, keeper or collider left: the page's child alone",
-  )
+  assert.equal(state.held.filter(Boolean).length, 0, 'no component held')
+  assert.equal(land.children.length, 1, 'no mesh, keeper or collider left')
+  assert.ok(land.children[0] === sign, "the page's child alone")
   assert.equal(steps.size, 0, 'no frame step, no budget')
-  assert.equal(state.detach, null, 'bound to no world')
+  assert.ok(state.detach === null, 'bound to no world')
   assert.equal(events.filter((loaded) => !loaded).length, 4, 'each component told let go')
-  assert.equal(land.parent, scene, 'its node in the scene')
+  assert.ok(land.parent === scene, 'its node in the scene')
   assert.equal(land.readHeights({ x: 10, z: 10, width: 3, depth: 1 }).join(), '2,2.5,2')
   frame(4)
-  assert.deepEqual(stateOf(land).held.filter(Boolean), [], 'and nothing built while off')
+  assert.equal(stateOf(land).held.filter(Boolean).length, 0, 'and nothing built while off')
   land.dispose()
   modules.page.set('terrain', true)
-  assert.deepEqual([steps.size, stateOf(land).detach], [0, null], 'disposed: never built again')
+  assert.equal(steps.size, 0, 'disposed: never built again')
+  assert.ok(stateOf(land).detach === null, 'bound to no world')
 })
 
 test('started again, a terrain is built as one made then is: heights, levels and collision', () => {
@@ -217,7 +215,7 @@ test('its grass part switched alone releases and grows the grass alone; the modu
   modules.page.set('terrain', { grass: false })
   assert.equal(grass.instanceCount, 0, 'every copy let go')
   assert.equal(steps.size, 2, 'the grass alone stopped')
-  assert.equal(grass.node.parent, land, 'its node kept under its terrain')
+  assert.ok(grass.node.parent === land, 'its node kept under its terrain')
   frame(2)
   assert.deepEqual(built(land), levels, 'the terrain untouched')
   modules.page.set('terrain', true)
