@@ -13,7 +13,7 @@
  * came to rest at a pose those cells were not tested at — never while it stands still.
  *
  * Cost: O(1) a step for the view, O(1) per cell tested or ranked; a cell's box is measured once a
- * version, over its placements' points.
+ * version, over its placements' world boxes.
  */
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { resolveWorldStreaming } from '../../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
@@ -26,7 +26,15 @@ import {
 import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
-import { BOX_VALUES, boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
+import {
+  BOX_VALUES,
+  boxEmpty,
+  boxExpandByPoint,
+  boxIsEmpty,
+  boxTransform,
+  boxUnionBox,
+} from '../../../../../math/src/geometry/box.ts'
+import { readHostBox } from '../../../scene/host/world/bounds.ts'
 import { resolveCameraWorld } from '../../../camera/world.ts'
 import { cameraForward } from '../../../camera/forward.ts'
 import { standsAt, type Cell } from './cells.ts'
@@ -49,16 +57,28 @@ function samePose(a: Float64Array, b: Float64Array) {
  *  each step. */
 export type AssemblyView = ReturnType<typeof createAssemblyView>
 
-/** The box of `cell`'s placements, measured once a version (`Cell.box`): the points they stand
- *  at. */
+/** A placement's box, in its geometry's frame then in the world: one for every cell measured. */
+const placed = new Float64Array(BOX_VALUES)
+
+/** The box of `cell`'s placements, measured once a version (`Cell.box`): each one's geometry's box
+ *  (measured once, kept on the geometry) under its world, as the engine bounds a host object
+ *  (`../../../scene/host/world/bounds.ts`) — a long mesh whose pivot lies out of view and far is
+ *  reached where it draws —, the point it stands at for a geometry of no vertex. */
 function boxOf(cell: Cell) {
   const box = (cell.box ??= new Float64Array(BOX_VALUES))
   if (cell.boxed === cell.version) return box
   cell.boxed = cell.version
   boxEmpty(box, 0)
   for (const mesh of cell.members) {
-    const [x, y, z] = standsAt(mesh)
-    boxExpandByPoint(box, 0, x, y, z)
+    const { geometry } = mesh
+    readHostBox(geometry.boundingBox ?? geometry.computeBoundingBox(), placed, 0)
+    if (boxIsEmpty(placed, 0)) {
+      const [x, y, z] = standsAt(mesh)
+      boxExpandByPoint(box, 0, x, y, z)
+      continue
+    }
+    boxTransform(placed, 0, placed, 0, mesh.matrixWorld.elements)
+    boxUnionBox(box, 0, placed)
   }
   return box
 }

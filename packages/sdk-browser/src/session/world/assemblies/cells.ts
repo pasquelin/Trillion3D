@@ -42,7 +42,7 @@ export type Cell = {
   /** Whether a merge of it ever landed: a placement that changes in place in it from then on is
    *  volatile (`assemblyState.ts`, `leftAside`, `placedAside`). */
   landed?: boolean
-  /** The box of its placements' points and the version it was measured at, and its rank by
+  /** The box of its placements in the world and the version it was measured at, and its rank by
    *  distance from the view, the lower merged first (`ahead.ts`). */
   box?: Float64Array
   boxed?: number
