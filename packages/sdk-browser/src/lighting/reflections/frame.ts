@@ -1,7 +1,8 @@
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { imagesSinceChange, noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { imagesToForget } from '../bounce/screen/historyReady.ts'
 import { skyBackdropWanted } from '../../frame/render/skyBackdrop.ts'
 import { skyDrawn } from '../../frame/render/skyRoots.ts'
 import { fromUnorm8, srgbToLinear } from '../../../../math/src/color/color.ts'
@@ -414,6 +415,23 @@ const holdsLit = ({ gpu, vis }: WebgpuPagesRuntime) =>
  *  so that what is composed onto it is what they read. */
 export const keepsLitImage = (rt: WebgpuPagesRuntime) =>
   !!rt.gpu.reflection && holdsLit(rt) && reflects(rt.views.active.overrides)
+
+/** The images the view's reflections take to forget a change: those their history, at the setting's images, takes to forget it to
+ *  under a display step (`imagesToForget`, `ReflectionView.forgetImages`), where the image they last staged traced them
+ *  (`traceReflections`, the rank of its depth that image's) with their history on; none else. */
+export function reflectionImagesToForget(reflection: ScreenReflection | undefined) {
+  if (!reflection) return 0
+  const { frame } = reflection
+  return reflection.depthImage === frame.image && frame.settings?.temporal === true
+    ? imagesToForget(frame.settings.historyFrames)
+    : 0
+}
+
+/** Whether the view's reflections still follow its last change: fewer images have passed since it than they take to forget it
+ *  (`reflectionImagesToForget`). A history keeps the setting's images until it has stood settled that long (`temporalPixel`): a view
+ *  held sooner keeps for ever what the camera's motion left in it, which a world opened on the view does not show. */
+export const reflectionsSettling = (rt: WebgpuPagesRuntime) =>
+  imagesSinceChange(rt.run) < reflectionImagesToForget(rt.gpu.reflection)
 
 /** The image's lit colour is kept, once every surface drew into it and before the temporal resolve
  *  reads it: what the next image's reflections reproject their hits into, read as it is, the lit

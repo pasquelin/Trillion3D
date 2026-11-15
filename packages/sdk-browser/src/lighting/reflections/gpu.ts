@@ -251,8 +251,8 @@ export type ScreenReflection = ReturnType<typeof createScreenReflection>
 /**
  * Whether the view's reflections still wait for their first image: the view holds no lit image of
  * itself yet, so no image traced on it reflects the screen. Past it the reflections
- * trace and accumulate every image drawn (no image of the denoiser is ever held): nothing of theirs
- * keeps a view from holding.
+ * trace and accumulate every image drawn (no image of the denoiser is ever held), and keep a view
+ * from holding only while their history follows its last change (`reflectionsSettling`).
  */
 export const reflectionsPending = (reflection: ScreenReflection | undefined) =>
   !!reflection && !reflection.lit.held.valid
