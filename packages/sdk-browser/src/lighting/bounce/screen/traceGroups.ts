@@ -33,15 +33,12 @@ import {
   TRACE_TRACED_SCENE,
 } from './traceTracedWgsl.ts'
 import { TRACE_SCREEN_BINDINGS } from './traceWgsl.ts'
-import { moversBinder, type MoversRun } from './movers.ts'
 
 /** The groups of the scene stage that casts its rays through the scene's triangles (`traceTracedWgsl.ts`): its own over a view's resources and
- *  the cut's tables, the scene trace's over the scene trace of the image — each made again only where a resource it names moved —; and the
- *  listing of the movers' clusters it reads, where a pose moved since the last drawn frame (`movers.ts`), dispatched before it. */
+ *  the cut's tables, the scene trace's over the scene trace of the image — each made again only where a resource it names moved. */
 export interface TracedSceneGroups {
   readonly pipeline: GPUComputePipeline
   readonly groups: readonly [GPUBindGroup, GPUBindGroup]
-  readonly movers?: MoversRun
 }
 
 /** The binder of those groups: `(layouts, rays, previous)` the groups over the traced kernel's layouts, the scene trace `rays` of the image and the poses the last image drew (`previous`). */
@@ -72,7 +69,7 @@ function tracedSceneBinder(g: GroupParts) {
               bounceGrid: inputs.bounceGrid,
               pixels: r.pixels,
               sceneRays: r.sceneRays,
-              movers: r.movers,
+              movers: inputs.movers,
             }),
           }),
           ...dagReadGroupEntries(views),
@@ -128,7 +125,6 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   let meshScene: GPUBindGroup | undefined
   return {
     tracedScene: tracedSceneBinder(g),
-    movers: moversBinder(),
     hitLit: hitLitBinder(g),
     traceScreen: groupOf(
       device,
@@ -174,7 +170,7 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         radiance: r.radiance,
         hit: r.hit,
         blue: inputs.blue,
-        ...buffers({ movers: r.movers, light: r.moverLight, levels: r.levels[turn] }),
+        ...buffers({ movers: inputs.movers, light: r.moverLight, levels: r.levels[turn] }),
       }),
     ),
     composite: groupOf(
@@ -207,7 +203,7 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         ...buffers({
           moving: r.moving,
           levels: r.levels[turn],
-          movers: r.movers,
+          movers: inputs.movers,
           light: r.moverLight,
         }),
       }),

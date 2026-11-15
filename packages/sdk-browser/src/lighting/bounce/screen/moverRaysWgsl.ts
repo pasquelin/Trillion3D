@@ -29,12 +29,17 @@ export const MOVER_RAYS_BINDINGS = bindingTable({
 
 const M = MOVER_RAYS_BINDINGS.at
 
+/** The program's other entry: the faces' sums of the last image cleared, a thread a word, sixty-four a workgroup, before `moverRays`. */
+export const CLEAR_MOVER_LIGHT = 'clearMoverLight'
+
 /** The words of a probe's sums of the face its rays met: three channels and the weight, a face after the other. */
 const FACE_SUMS = MOVER_FACES * 4
 
 /** A ray's own: its direction as it was traced, its weight, its light held to the brightest a ray gives (in `SP_MOVER_ONE`-ths of it, times
- *  the weight), and which cluster and face it met (`spMoverMet`: the nearest box whose span along the ray holds its hit and that the probe
- *  does not stand in; `SP_MOVER_NONE` where none). */
+ *  the weight), and which cluster and face it met (`spMoverMet`: the nearest box the probe does not stand in whose span along the ray holds
+ *  its hit; else, for a ray of a still probe whose hit moves, the nearest box it crosses before its end — the march through the global
+ *  distance field keeps as a hit's end the reach it was marched to, not where it hit, and tells its hit moving where the placement whose cards
+ *  lit it moved at all, `spMarchMoving` —; `SP_MOVER_NONE` where none). */
 const SP_MOVER_RAY_OF = wgslBlock(
   'SP_MOVER_RAY_OF',
   [unpackLight, spMoverBoxes(M.movers)],
@@ -44,11 +49,15 @@ const SP_MOVER_RAY_OF = wgslBlock(
 @group(0) @binding(${M.hit}) var hitIo:texture_storage_2d<${F.hit},read_write>;
 const SP_MOVER_ONE:f32=1048576.0;
 const SP_MOVER_NONE:u32=0xffffffffu;
-fn spMoverMet(P:vec3f,d:vec3f,distance:f32)->vec2u{
+fn spMoverMet(P:vec3f,d:vec3f,hitWord:u32,still:bool)->vec2u{
  let shift=spMoverShift();
+ let distance=spHitDistance(hitWord);
+ let crossing=still&&spHitMoves(hitWord);
  var met=vec2u(SP_MOVER_NONE,0u);
+ var crossed=vec2u(SP_MOVER_NONE,0u);
  var nearest=3.4e38;
- var held=spMovers.held.x;
+ var first=3.4e38;
+ var held=moverList.held.x;
  for(var k=0u;k<MOVER_CLUSTERS&&held!=0u;k++){
   let c=firstTrailingBit(held);
   held^=1u<<c;
@@ -59,8 +68,12 @@ fn spMoverMet(P:vec3f,d:vec3f,distance:f32)->vec2u{
    nearest=span.x;
    met=vec2u(c,u32(span.z));
   }
+  if(crossing&&span.y-span.x>SP_MOVER_INSET_LEAST&&span.x<distance&&span.x<first){
+   first=span.x;
+   crossed=vec2u(c,u32(span.z));
+  }
  }
- return met;
+ return select(crossed,met,met.x!=SP_MOVER_NONE);
 }
 fn spMoverDirection(atlas:vec2u,index:u32,t:vec2u)->vec4f{
  var coord=t;
@@ -83,9 +96,12 @@ fn spMoverFixed(at:vec2i,weight:f32)->vec4u{
 
 /**
  * THE MOVERS' RAYS (#1598, `moverRays`), at an image the mover's level is measured (`SP_FLAG_MOVER_LEVEL`), before the composite: a group a
- * probe, a thread a ray. Each ray of a probe on a lit surface is taken as it was traced (`spMoverDirection`: its point of the octahedron and
- * the tile's blue noise, the composite's) and its hit is tested against the movers' boxes (`spMoverMet`): a ray whose hit lies within a box's
- * span along it met that mover, whatever the speed either moves at — the box's closed form, not the hit's speed, tells it.
+ * probe, a thread a ray, past the clearing of the faces' sums (`clearMoverLight`). Each ray of a probe on a lit surface is taken as it was
+ * traced (`spMoverDirection`: its point of the octahedron and the tile's blue noise, the composite's) and its hit is tested against the movers'
+ * boxes (`spMoverMet`): a ray whose hit lies within a box's span along it met that mover, whatever the speed either moves at — the box's
+ * closed form, not the hit's speed, tells it; a ray the march through the global distance field answered keeps its reach as its end, so a
+ * still probe's ray whose hit moves at all met the box it crosses before that end. The rays cast through the triangles, the screen's and the
+ * marched ones are read alike: the level is measured on every path that casts probes.
  *
  * - THE MOVERS' LIGHT: a ray that met cluster `c` by face `f` adds its light and its weight (`spMoverFixed`) to that face's sums
  *   (`moverLight`, `MOVER_FACE_WORDS` a face, each sum of 64 bits: the low word, and the high one where the low wrapped). A probe's rays
@@ -136,7 +152,7 @@ fn spMoverRay(atlas:vec2u,index:u32,t:vec2u,probe:SpProbe){
  let ray=spMoverDirection(atlas,index,t);
  let hitWord=textureLoad(hitIo,at).r;
  let fixed=spMoverFixed(at,ray.w);
- let met=spMoverMet(probe.P,ray.xyz,spHitDistance(hitWord));
+ let met=spMoverMet(probe.P,ray.xyz,hitWord,spLevelHeld(probe));
  if(met.x==SP_MOVER_NONE){
   for(var k=0u;k<4u;k++){atomicAdd(&moverStill[k],fixed[k]);}
   return;
@@ -148,7 +164,7 @@ fn spMoverRay(atlas:vec2u,index:u32,t:vec2u,probe:SpProbe){
 fn spMoverNearestWord(P:vec3f)->u32{
  let shift=spMoverShift();
  var nearest=SP_LEVEL_FAR;
- var held=spMovers.held.x;
+ var held=moverList.held.x;
  for(var k=0u;k<MOVER_CLUSTERS&&held!=0u;k++){
   let c=firstTrailingBit(held);
   held^=1u<<c;
@@ -178,6 +194,10 @@ fn spMoverRaysEnd(lane:u32,index:u32,probe:SpProbe){
   if(fixed.w>0u){spMoverStore(claim-1u,face,fixed);}
  }
  if(lane==0u&&spLevelMeasures(probe,index)){spLevelWrite(index,probe);}
+}
+@compute @workgroup_size(64)
+fn ${CLEAR_MOVER_LIGHT}(@builtin(global_invocation_id) id:vec3u){
+ if(id.x<arrayLength(&moverLight)){atomicStore(&moverLight[id.x],0u);}
 }
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn moverRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){

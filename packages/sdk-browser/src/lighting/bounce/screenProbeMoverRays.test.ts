@@ -10,6 +10,7 @@ import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
 import { moverLevelMeasured, screenProbeFlags } from './screen/modeFlags.ts'
 import { PROBE_LEVEL_WORDS } from './screen/moverLevelWgsl.ts'
 import { moverRaysShader } from './screen/moverRaysWgsl.ts'
+import { traceSceneShader } from './screen/traceSceneWgsl.ts'
 import { MOVER_FACE_WORDS, MOVER_FACES, MOVER_LIGHT_WORDS } from './screen/moversWgsl.ts'
 import { IMAGE_READS } from './screen/imageReads.fixture.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
@@ -49,7 +50,7 @@ function probeRays(
   }>(program, ['spMoverRay', 'spMoverRaysEnd'], {
     sp: { mode: [0, 0, flags, 0], counts: [10, 16, 0, 0], size: [64, 64, 16, FRAME], ...moverBits },
     view: { display: [0, 0, 0, 0] },
-    spMovers: clusters(boxes),
+    moverList: clusters(boxes),
     moverLight,
     probeLevels,
     moverClaim: 0,
@@ -198,4 +199,55 @@ test('the level is measured where a pose moved, the clusters were listed and the
     assert.equal(moverLevelMeasured(other, moving), false, JSON.stringify(option))
   }
   assert.equal(screenProbeFlags(settings, IMAGE_READS) & F.moverLevel, 0)
+})
+
+test('a ray the march answered keeps its reach as its end: a still probe’s ray whose hit moves met the box it crosses before that end, as a traced ray that hit the mover', () => {
+  // The march stores the reach it was marched to (3.6 m), not where it hit; its hit word tells the hit's placement moved (`spMarchMoving`).
+  const marched = { ...AT_COLUMN, distance: 3.625, moving: true }
+  const still = probeRays([marched])
+  assert.deepEqual(
+    still.face(0, 4),
+    probeRays([AT_COLUMN]).face(0, 4),
+    'the face’s light, as traced',
+  )
+  assert.deepEqual(still.stored, [[0, hitWord(3.625)]], 'its bit cleared: the level carries it')
+  // Its hit still: what the march met lay elsewhere, behind or beside the column. A probe that moves: its own rays tell no box so.
+  assert.deepEqual(probeRays([{ ...marched, moving: false }]).face(0, 4), [0, 0, 0, 0])
+  const moving = probeRays([marched], { probe: { ...WALL, speed: 0.001 } })
+  assert.deepEqual(moving.face(0, 4), [0, 0, 0, 0])
+  assert.deepEqual(moving.stored, [])
+  // A ray whose end lies before the box's entry crosses none before it: the march hit something nearer.
+  assert.deepEqual(probeRays([{ ...marched, distance: 0.375 }]).face(0, 4), [0, 0, 0, 0])
+})
+
+/** Whether the march's hit on a placement that went `speed` metres since the last drawn frame moves for `probe`, under `flags`
+ *  (`spMarchMoving`, the scene stage's march through the global distance field). */
+function marchMoving(speed: number, probe = WALL, flags = F.posesMoving | F.moverLevel) {
+  const { spMarchMoving } = shaderRun<{ spMarchMoving: (p: object, m: object) => boolean }>(
+    traceSceneShader(8, [4, 4], false, [], undefined, false),
+    ['spMarchMoving'],
+    {
+      sp: { mode: [0, 0, flags, 0], motion: [0.005, 0, 0, 0], ...moverBits },
+      view: { display: [0, 0, 0, 0] },
+      stHitVelocity: () => [speed, 0, 0],
+    },
+  )
+  return spMarchMoving(probe, { hit: true, instance: 3, point: [0, 0.75, -1.75] })
+}
+
+test('the march tells a still probe’s hit moving where its placement moved at all, the level measured: no share of a depth at a turn', () => {
+  // Four metres deep, a share of 0.005: 2 cm an image. The column at the apex of a turn moves a millimetre in the image.
+  assert.equal(marchMoving(0.001), true, 'the apex, the level measured')
+  assert.equal(marchMoving(0), false, 'a placement that did not move')
+  assert.equal(
+    marchMoving(0.001, WALL, F.posesMoving),
+    false,
+    'the level not measured: the share of the depth, as before',
+  )
+  assert.equal(marchMoving(0.03, WALL, F.posesMoving), true)
+  assert.equal(
+    marchMoving(0.001, { ...WALL, speed: 0.002 }),
+    false,
+    'a probe on a mover: their speeds alike',
+  )
 })

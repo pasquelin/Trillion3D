@@ -265,6 +265,7 @@ export const SCREEN_PROBE_FLAGS = {
   sceneTraces: 1 << 9,
   skipHairHits: 1 << 10,
   velocity: 1 << 11,
+  movers: 1 << 12,
   disocclusion: 1 << 13,
   occlusionTemporal: 1 << 14,
   fullResDepth: 1 << 15,
