@@ -36,13 +36,26 @@ const drawnJitter = new Float64Array(2)
 /** The drawn view, as the pass reads it, rewritten each image. */
 const viewer: GuideViewer = frameRecord({ camera: undefined, key: {} })
 
+/** The sessions waiting for the guides' code to make their pass ahead (`madeAhead`), each once. */
+const awaitingCode = new WeakSet<WebgpuPagesRuntime>()
+
+/** The guides' code came for `rt`, which asked it with no guide shown: its pass made at once, its
+ *  pipeline started ahead of a show — no image follows the code's arrival in a still view —, for a
+ *  session still open (`askGuidePass`). Captures nothing: the family holds the session weakly. */
+function madeAhead(rt: WebgpuPagesRuntime) {
+  awaitingCode.delete(rt)
+  const device = rt.gpu.device
+  if (device && !rt.run.lost && !rt.context.signal?.aborted) askGuidePass(rt, device)
+}
+
 /** The guide pass, made by the first ask — prepare's, or a frame entry's — that finds the world
  *  holding a guide, shown or not, of any camera: its code fetched then, no frame waiting for it while
  *  every guide is hidden (`frameFamilies` waits for it once one is shown), and its pipeline started
  *  once it arrived, before a camera or a show draws one (`createGuidePrograms`; a world that holds
- *  none fetches none); asked once one is shown, the frames held where it has not landed — the last
- *  resort. None, and nothing fetched, while the guides module is off (`guidesGate`). A growth of
- *  its buffers the memory budget refuses is said by name (`onContentRefused`, `content-refused`). */
+ *  none fetches none) — made as the code lands where it was asked before it had (`madeAhead`) —;
+ *  asked once one is shown, the frames held where it has not landed — the last resort. None, and
+ *  nothing fetched, while the guides module is off (`guidesGate`). A growth of its buffers the
+ *  memory budget refuses is said by name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
   if (!context.guides?.vertexCount || guidesGate(context.guides)?.drawn === false) return
@@ -50,6 +63,10 @@ export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   gpu.guides ??= families.guides
     .get()
     ?.createWebgpuGuidePass(device, (reason) => context.onContentRefused?.('guides', reason))
+  if (!gpu.guides && !awaitingCode.has(rt)) {
+    awaitingCode.add(rt)
+    families.guides.waitArrival(rt, madeAhead)
+  }
   if (gpu.guides && context.guides.visibleInstances(viewerCamera(rt))) gpu.guides.askShown()
 }
 
