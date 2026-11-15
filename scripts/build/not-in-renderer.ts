@@ -22,4 +22,16 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/lighting/ao/rayTraced/rayTracedAoGate.js',
     ],
   },
+  {
+    // The path tracer, fetched with its family (`modules/pathTracing/pathTracingCode.ts`): its traced
+    // image, its denoiser, its tables, clouds and air, and their programs.
+    name: 'the path tracer',
+    under: ['sdk-browser/src/modules/pathTracing/'],
+    // Its row of the pass slots and the word that decides it, which the renderer reads while the
+    // code is absent (`engine.ts`, `enabled.ts`): a word read, no pass.
+    held: [
+      'sdk-browser/src/modules/pathTracing/engine.js',
+      'sdk-browser/src/modules/pathTracing/enabled.js',
+    ],
+  },
 ]
