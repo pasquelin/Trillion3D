@@ -367,17 +367,22 @@ void bearOnTrunk(Rig &rig) {
     if (!ofTrunk(part) || part.torn || part.driveKinematic) continue;
     bearMoment(rig, i, momentOf(nowAt(part, part.joint), [&](int k) { return hangsFrom(rig.parts, k, int(i)); }), bodies);
   }
-  // Its planted legs bear it from under it, each its share: at each joint of theirs the load turns
-  // what stands above it — the hip under the pelvis a load before the chest pitches forward.
+  // Its planted legs bear it at their hips, each its share: the load turns the pelvis on them — a
+  // load before the chest pitches it forward. Below the hips its legs carry it by the push along
+  // their bones: the balance stands its centre over its soles, the load's weight counted
+  // (`Reflexes::centre`), and there the moment of all that stands over a knee or an ankle about it
+  // is the body's lean against the load's, nil — the hips back over the knees, the push down the
+  // thighs makes the couple the hips' share leaves on them. Fed the load's moment alone, a knee
+  // spent its muscle against that lean (`borne`), and the sole under it was turned by a moment no
+  // ground takes at a point: a calf on its round end, with no foot.
   const Reflexes &r = rig.reflexes;
   float planted = float(r.legs[0].planted) + float(r.legs[1].planted);
   for (const Leg &leg : r.legs) {
-    if (!leg.planted) continue;
-    for (int i : {leg.thigh, leg.calf, leg.foot}) {
-      if (i < 0 || rig.parts[size_t(i)].torn || rig.parts[size_t(i)].driveKinematic) continue;
-      Vec3 above = momentOf(nowAt(rig.parts[size_t(i)], rig.parts[size_t(i)].joint), [&](int k) { return !hangsFrom(rig.parts, k, i); });
-      bearMoment(rig, size_t(i), above * (-1.0f / planted), bodies);
-    }
+    if (!leg.planted || leg.thigh < 0) continue;
+    const RagdollPartState &thigh = rig.parts[size_t(leg.thigh)];
+    if (thigh.torn || thigh.driveKinematic) continue;
+    Vec3 above = momentOf(nowAt(thigh, thigh.joint), [&](int k) { return !hangsFrom(rig.parts, k, leg.thigh); });
+    bearMoment(rig, size_t(leg.thigh), above * (-1.0f / planted), bodies);
   }
 }
 
