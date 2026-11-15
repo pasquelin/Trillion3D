@@ -146,6 +146,13 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/modules/volumes/', 'packages/sdk-core/src/modules/volumes/'],
     held: true,
   },
+  // The decals, behind the renderer's pass slots too: their code the `decals` family; their doors
+  // the slots' row and the world's word on them and its life (`world/`).
+  {
+    name: 'decals',
+    folders: ['packages/sdk-browser/src/modules/decals/', 'packages/sdk-core/src/modules/decals/'],
+    held: true,
+  },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there
   // (`build-compiler-wasm.ts`) and other repositories' scripts read it there. Its code is the
   // `browserCompiler` family and its two workers' entries; its doors hold the page's names, the
