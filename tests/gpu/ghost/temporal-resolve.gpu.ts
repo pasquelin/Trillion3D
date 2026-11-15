@@ -1,10 +1,11 @@
-// The temporal resolve leaves no trail (#1598), on its chart (`bench/kit/charts/temporal-resolve.ts`):
-// a saturated green bar before a grey wall, a grey pillar before it. The bar slides and stops, the
-// camera strafes past the pillar and stops, or both, slow, normal and very fast, at 12 and 120
-// images a second, and at 30 at the normal speed (`ghostProof.ts` asserts and plans, `ghostPage.ts`
-// reads), each beside its twin, whose bar is a grey till the stop (`ghostPlay.ts`), on the same
-// sequences. In motion and after the stop, no pixel the bar left holds more of its green than the
-// twin's, past the motion blur's streak: a disoccluded pixel restarts its history (`restarts`,
+// The temporal resolve leaves no trail (#1598), on its chart
+// (`bench/kit/charts/temporal-resolve.ts`): a saturated green bar before a grey wall, a grey pillar
+// before it. The bar slides and stops, the camera strafes past the pillar and stops, or both, slow,
+// normal and very fast, at 12 and 120 images a second, and at 30 at the normal speed
+// (`ghostProof.ts` asserts and plans, `ghostPage.ts` reads), each beside its twin, whose bar is a
+// grey till the stop (`ghostPlay.ts`), on the same sequences. In motion and after the stop, no
+// pixel the bar left differs from the twin's past the motion blur's streak by more than the two
+// histories' residue, the tail under it said: a disoccluded pixel restarts its history (`restarts`,
 // `post/taa/resolveWgsl.ts`); from the history's forgetting images on (`taaForgettingImages`), the
 // image is the twin's, every channel, to the two histories' residue (`ghostPasses.ts`).
 //

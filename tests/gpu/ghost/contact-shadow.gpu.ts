@@ -1,11 +1,12 @@
-// The contact shadow leaves no trail (#1598), on its chart (`bench/kit/charts/contact-shadow.ts`): a
-// self-lit white block slides and stops on a white mat, the sun's contact shadow darkening the mat
-// at its foot; beside it its twin, whose block casts no contact shadow till the stop, on the same
-// sequences (`ghostPlay.ts`). The contact shadow keeps no history of its own: its grain is resolved
-// by the temporal antialiasing, whose history is the only one that can hold it — so the law is the
-// resolve's (`ghostPasses.ts`): no pixel the shadow left is darker than the twin's past the motion
-// blur's streak, and from `taaForgettingImages` after the stop on the image is the twin's, every
-// channel, to the two histories' residue (`ghostProof.ts` asserts).
+// The contact shadow leaves no trail (#1598), on its chart (`bench/kit/charts/contact-shadow.ts`):
+// a self-lit white block slides and stops on a white mat, the sun's contact shadow darkening the
+// mat at its foot; beside it its twin, whose block casts no contact shadow till the stop, on the
+// same sequences (`ghostPlay.ts`). The contact shadow keeps no history of its own: its grain is
+// resolved by the temporal antialiasing, whose history is the only one that can hold it — so the
+// law is the resolve's (`ghostPasses.ts`): no pixel the shadow left differs from the twin's past
+// the motion blur's streak by more than the two histories' residue, and from `taaForgettingImages`
+// after the stop on the image is the twin's, every channel, to the two histories' residue
+// (`ghostProof.ts` asserts).
 //
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/contact-shadow.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/contact-shadow.gpu.ts
