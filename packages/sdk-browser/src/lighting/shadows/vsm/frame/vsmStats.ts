@@ -17,6 +17,7 @@ import { vsmHairProjectionBytes } from '../projection/hairProjectionPass.ts'
 import { vsmProjectionHeldBytes } from '../projection/projectionStore.ts'
 import { vsmRenderContextBytes, type VsmRenderStats } from '../render/renderPass.ts'
 import { vsmThrottleBytes } from '../throttle.ts'
+import { denoiseHeldBytes } from '../denoise/denoisePass.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The diagnostics of a set's last frame (`EngineVsm.stats`). */
@@ -66,17 +67,19 @@ export const createVsmEngineStats = (): VsmEngineStats => ({ ...NO_STATS })
 export const resetVsmEngineStats = (stats: VsmEngineStats) => void Object.assign(stats, NO_STATS)
 
 /** Bytes freeing `vsm` gives back (`destroyEngineVsm`): its set, mask, projection views and blue
- *  noise and raster lists, each as the device ledger counted it. */
+ *  noise, raster lists and its mask denoise's ring, tile lists and images (`denoiseHeldBytes`),
+ *  each as the device ledger counted it. */
 export const engineVsmBytes = (vsm: EngineVsm) =>
   vsm.res.bytes +
   vsmProjectionHeldBytes(vsm.res) +
   vsmHairProjectionBytes(vsm.res) +
   heldMaskBytes(vsm) +
   vsmRenderContextBytes(vsm.res) +
-  vsmThrottleBytes(vsm.res)
+  vsmThrottleBytes(vsm.res) +
+  denoiseHeldBytes(vsm)
 
-/** GPU bytes the shadows hold: the virtual shadow maps — their set, mask and raster lists
- *  (`engineVsmBytes`, what freeing them gives back). The shadows' term of the
+/** GPU bytes the shadows hold: the virtual shadow maps — their set, mask, mask denoise and raster
+ *  lists (`engineVsmBytes`, what freeing them gives back). The shadows' term of the
  *  budget's admission (`fundFrameTargets`) and the stats' shadow memory: one count, disjoint from
  *  the screen images (`gpuFrameTargetBytes`). */
 export const shadowHeldBytes = ({ lights }: WebgpuPagesRuntime) =>
