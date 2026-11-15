@@ -3,8 +3,11 @@
 // module reaches it through its doors alone, each a file of a fixed name (`DOORS`) at the root of
 // one of the module's folders or of one of their direct sub-folders — a part of the module, with
 // doors of its own, so reading one part moves no other; a door's name two levels down is no door:
-//   `index.ts`        its public face, what a page gets: any file may import it;
-//   `engine.ts`       what the rest of the engine reads of it: any file;
+//   `index.ts`        its public face, what a page gets: the packages' public indexes publish it
+//                     (`PUBLISHERS`), a test, a fixture and a file under `bench/`, `scripts/` or
+//                     `tests/` read it, and no engine source;
+//   `engine.ts`       what the rest of the engine reads of it, through the narrowest door (a
+//                     part's before the root's): any file;
 //   `kit.fixture.ts`  what tests and tools read beyond those: a test or a fixture, and a file
 //                     under `bench/`, `scripts/` or `tests/` — a build generator
 //                     (`scripts/build/`), which writes product files, for the kit's fixtures
@@ -70,12 +73,24 @@ const MODULES = [
   },
 ] as const satisfies readonly BorderedModule[]
 
+/** The files that publish a module's public face: the packages' public indexes, and the core's
+ *  named types its index publishes. */
+const PUBLISHERS: ReadonlySet<string> = new Set([
+  'packages/sdk-core/src/index.ts',
+  'packages/sdk-core/src/namedTypes.ts',
+  'packages/sdk-browser/src/index.ts',
+])
+
+/** Whether `importer` is a test, a fixture or a proof, or a file of the benches, the scripts or the
+ *  tests' tree: the tools, which read the module as no bundle does. */
+const isTool = (importer: string) =>
+  isTestModule(importer) || /^(?:bench|scripts|tests)\//.test(importer)
+
 /** A module's doors by their name, each with the files outside that may import it statically. */
 const DOORS: Readonly<Record<string, (importer: string) => boolean>> = {
-  'index.ts': () => true,
+  'index.ts': (importer) => PUBLISHERS.has(importer) || isTool(importer),
   'engine.ts': () => true,
-  'kit.fixture.ts': (importer) =>
-    isTestModule(importer) || /^(?:bench|scripts|tests)\//.test(importer),
+  'kit.fixture.ts': isTool,
   'llm.ts': (importer) => importer.startsWith('packages/sdk-core/src/llm/'),
 }
 

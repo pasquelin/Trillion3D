@@ -17,8 +17,12 @@ import { circle, lines } from './helperLines.ts'
 import type { LoadedModel } from '../session/world/models/loadedModel.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { families } from '../session/host/families.ts'
-import type { Ragdoll, RagdollGuides, RagdollHelperColours } from '../physics/index.ts'
-import type { RagdollLit } from '../physics/ragdoll/engine.ts'
+import type {
+  Ragdoll,
+  RagdollGuides,
+  RagdollHelperColours,
+  RagdollLit,
+} from '../physics/ragdoll/engine.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** The four sides of the square of half-width `h` in the `xy` plane. */

@@ -1,7 +1,10 @@
 import { controllerState, createControlBase } from './base.ts'
 import { ADVANCE_ARROW_KEYS, axisOf, heldAny, STRAFE_ARROW_KEYS, trackKeys } from './input.ts'
 import { controlPose } from './pose.ts'
-import type { VehicleDriver, VehicleInput } from '../../../../sdk-core/src/physics/index.ts'
+import type {
+  VehicleDriver,
+  VehicleInput,
+} from '../../../../sdk-core/src/physics/vehicle/engine.ts'
 import type { CameraControlBase, ControlCamera } from './types.ts'
 
 /**

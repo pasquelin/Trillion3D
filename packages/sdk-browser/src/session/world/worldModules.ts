@@ -14,13 +14,13 @@ import {
   type ResolvedSky,
 } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
-import { statsParts } from '../../../../sdk-core/src/modules/stats/index.ts'
+import { statsParts } from '../../../../sdk-core/src/modules/stats/engine.ts'
 import { ENGINE_MODULES, type EngineModuleName } from '../../../../sdk-core/src/modules/table.ts'
 import type { RenderSettingSource } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { textureJournals } from '../../../../sdk-core/src/texture/writes.ts'
-import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/index.ts'
+import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/engine.ts'
 import { skyLights } from './skyLights.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */

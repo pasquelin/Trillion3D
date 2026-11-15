@@ -156,7 +156,7 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       // files from its start, before its panel arrives.
       'sdk-browser/src/modules/stats/filed.js',
       'sdk-browser/src/modules/stats/frameSeries.js',
-      'sdk-browser/src/modules/stats/index.js',
+      'sdk-browser/src/modules/stats/startStats.js',
       'sdk-browser/src/modules/stats/profile.js',
       'sdk-core/src/modules/stats/descriptor.js',
     ],

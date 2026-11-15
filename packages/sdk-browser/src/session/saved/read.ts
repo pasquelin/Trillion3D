@@ -1,7 +1,7 @@
 import { wearOffsets } from './offsets.ts'
 import { withModuleData, type ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
 import { SKY_MODULE } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import type { PhysicsOption } from '../../../../sdk-core/src/physics/index.ts'
+import type { PhysicsOption } from '../../../../sdk-core/src/physics/body/engine.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { RECIPES } from '../../../../sdk-core/src/world/geometry/recipes.ts'
