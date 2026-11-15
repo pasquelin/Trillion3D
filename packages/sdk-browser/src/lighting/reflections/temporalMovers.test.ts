@@ -99,7 +99,7 @@ test('a hit followed onto texels that reflected no mover keeps them; one whose m
   assert.deepEqual([kept.count, kept.mover], [12, false])
 })
 
-test('a history texel holds whether what it reflected moves by itself in its count’s sign bit, the count read whole beside it', () => {
+test('a history texel holds whether what it reflected moves by itself in its count’s sign bit, the count read whole beside it, and the images it stood settled in its high half, held at 65535', () => {
   const texels = shaderRun<{
     historyPack: (
       r: number[],
@@ -107,12 +107,27 @@ test('a history texel holds whether what it reflected moves by itself in its cou
       moment: number,
       count: number,
       mover: boolean,
+      settled: number,
     ) => number[]
     historyCount: (t: number[]) => number
     historyMover: (t: number[]) => boolean
-  }>(wgslModule(REFLECTION_TEXEL_WGSL), ['historyPack', 'historyCount', 'historyMover'], {})
-  for (const mover of [false, true]) {
-    const t = texels.historyPack([1, 1, 1], 10, 0.5, 7.25, mover)
-    assert.deepEqual([texels.historyCount(t), texels.historyMover(t)], [7.25, mover], `${mover}`)
-  }
+    historySettled: (t: number[]) => number
+  }>(
+    wgslModule(REFLECTION_TEXEL_WGSL),
+    ['historyPack', 'historyCount', 'historyMover', 'historySettled'],
+    {},
+  )
+  for (const mover of [false, true])
+    for (const [count, settled, read] of [
+      [7.25, 0, 0],
+      [96, 71, 71],
+      [255.5, 1e6, 65535],
+    ]) {
+      const t = texels.historyPack([1, 1, 1], 10, 0.5, count!, mover, settled!)
+      assert.deepEqual(
+        [texels.historyCount(t), texels.historyMover(t), texels.historySettled(t)],
+        [count, mover, read],
+        `${mover} ${count}`,
+      )
+    }
 })

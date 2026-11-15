@@ -32,10 +32,12 @@ import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
  *   half — within 0.05 % of itself, under the history's distance threshold
  *   (`REFLECTION_HISTORY_DISTANCE`), zero where none, as the clear writes it: it carries the surface
  *   it was resolved on into the next image, whose depth no longer holds it —, `z` the second moment of
- *   its luminance in the denoiser's space (`historyMoment`), `w` how many images it averages, not
- *   rounded (`historyCount`, the history's images at most, a settled mirror's up to the setting's for each turn of the noise:
- *   `temporalRestImages`), each an `f32`'s bits — the count's sign bit, a count never negative,
- *   whether what it reflected moved by itself (`historyMover`: its hit followed on the screen, `temporalHitMotion`).
+ *   its luminance in the denoiser's space (`historyMoment`, an `f32`'s bits), `w` how many images it averages, not
+ *   rounded to a whole image, as a half in its low half (`historyCount`, the history's images at most, a settled mirror's up to the
+ *   setting's for each turn of the noise, `temporalRestImages`: within a sixteenth of an image at 96) — the half's sign bit, a count
+ *   never negative, whether what it reflected moved by itself (`historyMover`: its hit followed on the screen, `temporalHitMotion`, or a
+ *   texel its resolve weighed, `freshMoves`) —, and in its high half how many images in a row it stood settled (`historySettled`,
+ *   `temporalPixel`), held at 65535.
  *
  * THE DENOISER'S SPACE: every mean of radiance — the resolve's, the accumulation's, the last pass's — is
  * taken on `reflectionDenoised` radiance, c / (1 + L(c)·e / the tonemap range), L the
@@ -80,17 +82,18 @@ fn freshPack(r:vec3f,hit:f32,moves:bool)->vec4u{
 fn freshValid(t:vec2u)->bool{return ((t.y>>16u)&REFLECTION_FRESH_VALID)!=0u;}
 fn freshMoves(t:vec2u)->bool{return (t.y&REFLECTION_FRESH_MOVER)!=0u;}
 fn freshHit(t:vec2u)->f32{return texelHalfOf((t.y>>16u)&0x7fffu);}
-fn historyPack(r:vec3f,depth:f32,moment:f32,count:f32,mover:bool)->vec4u{
+fn historyPack(r:vec3f,depth:f32,moment:f32,count:f32,mover:bool,settled:u32)->vec4u{
  let w=texelWords(r,texelHalf(depth));
- return vec4u(w.xy,bitcast<u32>(moment),(bitcast<u32>(count)&0x7fffffffu)|select(0u,0x80000000u,mover));
+ return vec4u(w.xy,bitcast<u32>(moment),(texelHalf(count)&0x7fffu)|select(0u,0x8000u,mover)|(min(settled,0xffffu)<<16u));
 }
 /** Whether a history texel holds one: a surface's depth, never zero; a fresh history counts no image
  *  yet, and holds. */
 fn historyValid(t:vec4u)->bool{return (t.y>>16u)!=0u;}
 fn historyDepth(t:vec4u)->f32{return unpack2x16float(t.y>>16u).x;}
 fn historyMoment(t:vec4u)->f32{return bitcast<f32>(t.z);}
-fn historyCount(t:vec4u)->f32{return bitcast<f32>(t.w&0x7fffffffu);}
-fn historyMover(t:vec4u)->bool{return (t.w>>31u)!=0u;}
+fn historyCount(t:vec4u)->f32{return texelHalfOf(t.w&0x7fffu);}
+fn historyMover(t:vec4u)->bool{return (t.w&0x8000u)!=0u;}
+fn historySettled(t:vec4u)->u32{return t.w>>16u;}
 fn reflectionToneScale()->f32{return select(0.0,view.preExposure.x/reflectionView.denoise.w,reflectionView.denoise.w>0.0);}
 fn reflectionDenoised(c:vec3f)->vec3f{return weightedTonemap(c,reflectionToneScale());}
 /** A radiance \`d\` of the denoiser's space turned back, the space holding no luminance past \`most\`, the brightest its rays bring

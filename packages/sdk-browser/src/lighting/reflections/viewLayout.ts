@@ -80,7 +80,9 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *    homogeneous point, the one every ray of the last view leaves from — a direction, its `w` zero, under an orthographic projection —,
  *    which the accumulation measures the depth the last image saw a mirror's plane at by (`temporalMirrorDepth`);
  *  - `background`, the world's background as scene radiance (`rgb`), what the screen shows where nothing is drawn and no sky either, which a
- *    ray that meets no surface reaches where no sky light shines (`reflectionMiss`, `field.ts`); none where a sky is drawn.
+ *    ray that meets no surface reaches where no sky light shines (`reflectionMiss`, `field.ts`); none where a sky is drawn;
+ *  - `forgetImages`, the images a history of the setting's images takes to forget a change to under a display's step
+ *    (`imagesToForget` of `denoise.x`), which a settled history stands before it grows past them (`temporalPixel`).
  */
 const LAYOUT = fieldLayout('ReflectionView', [
   ['viewProj', 'mat4x4f'],
@@ -116,6 +118,7 @@ const LAYOUT = fieldLayout('ReflectionView', [
   ['translucent', 'vec4u'],
   ['radianceInverse', 'mat4x4f'],
   ['background', 'vec4f'],
+  ['forgetImages', 'f32'],
 ] as const)
 
 /** Each field's first word in the view. */
