@@ -41,7 +41,12 @@ function classicSet() {
     fake.draws.splice(0)
     fake.dispatches.splice(0)
     const scene = { ...raster.scene, tiers: { twoSided, voxels: false } }
-    encodeVsmRender(raster.encoder, res, { device: fake.device, lights, atlas }, scene)
+    encodeVsmRender(
+      raster.encoder,
+      res,
+      { device: fake.device, lights, lightCount: lights.length, atlas },
+      scene,
+    )
     const labels = fake.draws.map(({ pipeline }) => pipeline.label ?? '')
     const entries = new Set(fake.dispatches.map(({ entryPoint }) => entryPoint))
     return {

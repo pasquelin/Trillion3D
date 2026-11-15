@@ -199,20 +199,21 @@ export function vsmWriteRenderParams(
 let lightImage = new Uint32Array(0)
 
 /**
- * The frame's `lights` laid in `buffer` for the views' kernel (`renderViewsWgsl.ts`): a `vec4u` a
- * light — its first map's id, its map count, its lighting channels as a mask (the default's for a
- * light that names none), a pad word —, only the words that changed going up
- * (`writeChanged`): a still frame sends none.
+ * The frame's first `count` `lights` (every one by default) laid in `buffer` for the views' kernel
+ * (`renderViewsWgsl.ts`): a `vec4u` a light — its first map's id, its map count, its lighting
+ * channels as a mask (the default's for a light that names none), a pad word —, only the words that
+ * changed going up (`writeChanged`): a still frame sends none.
  */
 export function vsmWriteLights(
   device: GPUDevice,
   buffer: GPUBuffer,
   lights: readonly Pick<VsmBoundLight, 'firstId' | 'count' | 'channels'>[],
+  count = lights.length,
 ) {
-  const words = lights.length * 4
+  const words = count * 4
   if (lightImage.length < words)
     lightImage = new Uint32Array(new ArrayBuffer(grownLength(lightImage.length, words) * 4))
-  for (let k = 0; k < lights.length; k++) {
+  for (let k = 0; k < count; k++) {
     const { firstId, count, channels } = lights[k]!
     lightImage[4 * k] = firstId
     lightImage[4 * k + 1] = count

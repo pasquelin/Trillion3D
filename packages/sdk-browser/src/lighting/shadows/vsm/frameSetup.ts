@@ -343,18 +343,19 @@ export function commitVirtualShadowFrame(state: VsmFrameState, plan: VsmFramePla
 }
 
 /**
- * The raster is about to draw the pages of `drawn` (lights of the plan): each is marked rendered, the
- * frame its pages are drawn at, and `plan.uncachedDrawn` says whether any of them whose maps keep
- * their pages started the frame uncached or invalidated, which the marks erase. Maps that keep
- * nothing (`VsmLightCache.keepsNothing`) are drawn so on every frame, whole, for the image that shows
+ * The raster is about to draw the pages of the first `count` lights of `drawn` (lights of the plan,
+ * every one by default): each is marked rendered, the frame its pages are drawn at, and
+ * `plan.uncachedDrawn` says whether any of them whose maps keep their pages started the frame
+ * uncached or invalidated, which the marks erase. Maps that keep nothing (`VsmLightCache.keepsNothing`) are drawn so on every frame, whole, for the image that shows
  * them: no cause, or a still view would never be held.
  */
 export function markVirtualShadowRendered(
   plan: VsmFramePlan,
   drawn: readonly VsmLightAllocation[],
+  count = drawn.length,
 ) {
   plan.uncachedDrawn = false
-  for (let k = 0; k < drawn.length; k++) {
+  for (let k = 0; k < count; k++) {
     const entry = drawn[k].entry
     if (!entry.keepsNothing && (entry.isUncached || entry.isInvalidated()))
       plan.uncachedDrawn = true

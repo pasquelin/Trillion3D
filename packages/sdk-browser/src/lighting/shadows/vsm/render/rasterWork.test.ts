@@ -11,7 +11,12 @@ import type { VsmBoundLight } from '../mapViews.ts'
 test('a set’s raster writes its stats and its work again at each frame, the same objects', () => {
   const { fake, res, raster, lights } = sunSet()
   const encode = (scene: VsmRenderScene, frameLights: readonly VsmBoundLight[] = lights) =>
-    encodeVsmRender(raster.encoder, res, { device: fake.device, lights: frameLights }, scene)!
+    encodeVsmRender(
+      raster.encoder,
+      res,
+      { device: fake.device, lights: frameLights, lightCount: frameLights.length },
+      scene,
+    )!
   const first = encode(raster.scene)
   const ctx = res.render!
   const work = ctx.work!
@@ -48,4 +53,22 @@ test('a set’s raster writes its stats and its work again at each frame, the sa
   const none = encode({ ...scene, rowCount: 0 })
   assert.equal(none, first)
   assert.deepEqual([none.passes, none.empty, work.empty], [0, true, true])
+})
+
+test('a frame’s raster reads its lights to their count: the held list, never shortened, its entries past it let go, is read no further', () => {
+  const { fake, res, raster, lights } = sunSet()
+  const point = { kind: 'point' as const, firstId: 17, count: 6 }
+  // As the frame's held list stands after a frame of three lights, then the frame's end let go of them.
+  const held = [...lights, point, undefined] as unknown as VsmBoundLight[]
+  const encode = (lightCount: number) =>
+    encodeVsmRender(
+      raster.encoder,
+      res,
+      { device: fake.device, lights: held, lightCount },
+      raster.scene,
+    )!
+  const both = encode(2)
+  assert.deepEqual([both.passes, res.render!.work!.lights], [1, 2])
+  const one = encode(1)
+  assert.deepEqual([one.passes, res.render!.work!.lights], [1, 1], 'the sun alone')
 })

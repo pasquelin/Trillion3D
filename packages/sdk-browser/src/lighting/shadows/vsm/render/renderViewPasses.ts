@@ -54,14 +54,19 @@ const byId: VsmViewLight[] = frameRecord([])
 const firstIdOrder = (a: VsmViewLight, b: VsmViewLight) => a.firstId! - b.firstId!
 
 /**
- * The view passes of `lights`, taken in the order of their ids (`allocateLightIds` gives them by class
- * of map, not in the order of the lights): a light joins the open pass, unless the pass holds maps
- * already and the light would take its ids past `limit` (`vsmViewsPerPass`) — then it opens the next.
+ * The view passes of the first `count` of `lights` (every one by default), taken in the order of
+ * their ids (`allocateLightIds` gives them by class of map, not in the order of the lights): a light
+ * joins the open pass, unless the pass holds maps already and the light would take its ids past
+ * `limit` (`vsmViewsPerPass`) — then it opens the next.
  * Every light lies in exactly one pass, a pass is a run of consecutive ids (from the first light's
  * `firstId`, else from where the one before ended), and the maps of a pass are that run. The result
  * is rewritten in place by the next call.
  */
-export function vsmViewPasses(lights: readonly VsmViewLight[], limit: number): VsmViewPasses {
+export function vsmViewPasses(
+  lights: readonly VsmViewLight[],
+  limit: number,
+  count = lights.length,
+): VsmViewPasses {
   const { list } = result
   let used = 0,
     end = 0,
@@ -71,7 +76,8 @@ export function vsmViewPasses(lights: readonly VsmViewLight[], limit: number): V
   // follow one another.
   byId.length = 0
   let ordered = true
-  for (const light of lights) {
+  for (let k = 0; k < count; k++) {
+    const light = lights[k]!
     byId.push(light)
     ordered &&= light.firstId !== undefined
   }

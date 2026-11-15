@@ -212,11 +212,11 @@ function heldCasters({ rt, device, vsm, plan }: VsmFrame) {
   return casters
 }
 
-/** The shadow raster of `lights`, the plan's but the fully cached ones: every resident cluster that may
- *  cast, listed and decoded as the casters of this frame, each map view selecting its own level of
+/** The shadow raster of the first `count` lights of `lights`, the plan's but the fully cached ones: every resident
+ *  cluster that may cast, listed and decoded as the casters of this frame, each map view selecting its own level of
  *  detail of them. Its casters, scene and frame are the ones the set holds, written again
  *  (`vsmRasterHeld`). */
-export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
+export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[], count: number) {
   const { rt, device, encoder, cam, vsm, plan, atlas } = f
   const casters = heldCasters(f)
   if (!casters) return
@@ -235,6 +235,7 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[]) {
   const { frame } = held
   frame.device = device
   frame.lights = lights
+  frame.lightCount = count
   frame.throttle = f.throttle
   frame.atlas = atlas
   // The streaming reads the shadow views' requests of this set (`vsmShadowRequestCuts`).
