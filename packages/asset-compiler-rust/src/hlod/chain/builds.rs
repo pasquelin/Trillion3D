@@ -29,14 +29,11 @@
 //! fingerprint of everything its actors are made of (`keys.rs`), and a job made is kept under it
 //! (`store.rs`, `stored.rs`); a later compile of the world reads every job whose key still holds
 //! and builds the others — a moved object's cells and every cell above them.
-//! The actors' builds live in `actors`, the objects standing as themselves in `instanced`, the
-//! distance field of a cell's actors in `fields`, the measures in `measures`, the world's jobs in
-//! `plan` and `schedule`.
+//! The actors' builds live in `actors`, their meshes' in `built`, the objects standing as
+//! themselves in `instanced`, the distance field of a cell's actors in `fields`, the measures in
+//! `measures`, the world's jobs in `plan` and `schedule`.
 use super::*;
-use crate::compiler::primitive::MeshShaping;
-use crate::dag::{
-    build_dag, DagAttributes, DagBuild, DagCluster, DagGroup, DagSettings, DagStrategy, InputRules,
-};
+use crate::dag::{DagCluster, DagGroup};
 use crate::hlod::flatten::bake::publish::{images, Image};
 use crate::hlod::flatten::{step, timed, Library};
 use crate::Hlod;
@@ -45,6 +42,7 @@ use trillion3d_page_codec::bits::grid::Extent;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::{FLAG_COLOR, FLAG_NORMAL, FLAG_TANGENT, FLAG_UV};
 mod actors;
+mod built;
 mod fields;
 mod instanced;
 mod keys;
@@ -55,6 +53,7 @@ mod store;
 mod stored;
 #[cfg(test)]
 mod tests;
+use built::build;
 pub(super) use instanced::{lay_rows, ActorRow};
 pub(crate) use keys::Sources;
 pub(crate) use plan::Prepared;
@@ -93,55 +92,6 @@ pub(crate) struct Builder<'a> {
     /// The compile cache's cells, where each job made is kept under its key (`store.rs`); none
     /// keeps nothing.
     pub cells: Option<&'a CellStore<'a>>,
-}
-
-/// One build of `positions`, `carried` and `indices`: the DAG, its groups and the arrays its
-/// clusters index — the actor's, followed by every vertex the DAG's solves placed (`Grown`) —; with
-/// no `dag` (a layer's `clusterDag` off), its exact clusters alone, one level, each a root: the
-/// mesh drawn whole at every distance. `shaping` is how the mesh keeps its shape and what its
-/// finest level keeps — its layer's `meshBuild` (`HlodLayer::mesh_build`) —, kept as a primitive's
-/// is (`compiler/primitive/dag.rs`): the rules every solve keeps, the near-collapsed triangles
-/// dropped or not, the finest detail cut away (`dag::cut_finest`), the border a cut made of each
-/// source it merges kept on its own box where it spans enough of the mesh (`dag::cut_border`), its
-/// frames as made (`InputRules::as_made`): an HLOD builder's mesh, or an object's level 0, built.
-fn build(
-    ((positions, carried, indices), pieces): ((Vec<f32>, Vec<Attribute>, Vec<u32>), &[u32]),
-    (builder, dag, shaping): (&Builder, bool, &MeshShaping),
-) -> Result<Built> {
-    let strategy = match dag {
-        true => DagStrategy::QemEndpoints,
-        false => DagStrategy::ExactClusters,
-    };
-    let settings = DagSettings {
-        rules: shaping.rules(),
-        drop_near_collapsed: shaping.drop_near_collapsed,
-        input: InputRules::as_made(),
-        pieces,
-        ..DagSettings::from(strategy)
-    };
-    let refs: Vec<&Attribute> = carried.iter().collect();
-    let attributes = DagAttributes { carried: &refs };
-    let DagBuild {
-        mut clusters,
-        mut groups,
-        grown,
-        indices: level0,
-        ..
-    } = build_dag(
-        &positions,
-        attributes,
-        &indices,
-        settings,
-        builder.checkpoint,
-    )?;
-    let (positions, carried) = grown.map_or((positions, carried), |g| (g.positions, g.carried));
-    let extents = crate::dag::cut_finest(
-        shaping.trim,
-        (&mut clusters, &mut groups),
-        &positions,
-        &level0,
-    );
-    Ok(((clusters, groups), positions, carried, extents))
 }
 
 /// What an actor wears: its own flattened material's images and whether it draws both faces
