@@ -56,8 +56,9 @@ export type LedgerBooks = {
   liveBytes: number
   refusal: Error | undefined
   tentative: number
-  /** Bytes the allocation in hand replaces (`GpuDeviceLedger.replacing`): freed once it is made
-   *  and filled, so the limit admits it as if they were already gone. */
+  /** Bytes counted as gone though still live: those the allocation in hand replaces
+   *  (`GpuDeviceLedger.replacing`), freed once it is made and filled, and those retired till their
+   *  submit is gone (`GpuDeviceLedger.retiring`); the limit admits as if they were already gone. */
   replacing: number
   admissions: Set<Admission>
   transactions: Set<Set<{ destroy(): void }>>
