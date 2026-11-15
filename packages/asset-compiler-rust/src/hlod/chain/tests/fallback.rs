@@ -9,7 +9,7 @@ use crate::hlod::flatten::merge::{merged, Taken};
 use crate::simplify::SolveRules;
 use crate::HlodLodSelection;
 use std::collections::BTreeSet;
-use trillion3d_geometry::testing::{on_line, tile};
+use trillion3d_geometry::testing::{on_line, tile, two_tiles};
 use trillion3d_math::matrix::translation;
 use trillion3d_math::vector::vecn::length;
 use trillion3d_page_codec::encode::Attribute;
@@ -111,14 +111,7 @@ fn a_fallback_carries_every_attribute_of_its_source_on_each_vertex() {
 #[test]
 fn two_tiles_simplified_apart_keep_the_border_they_meet_along() {
     let (n, size) = (32, 12.0);
-    let (west, east) = (tile(n, size, 0.0), tile(n, size, size));
-    let row = on_line(&west.0, &west.1, size);
-    assert_eq!(row.len(), n + 1, "the source's row");
-    assert_eq!(
-        on_line(&east.0, &east.1, size),
-        row,
-        "the sources meet along one row"
-    );
+    let (west, east, row) = two_tiles(n, size);
     let (west_placed, _, west_taken) = lowest(&cover(&west.0, &west.1, &[]));
     let (east_placed, _, east_taken) = lowest(&cover(&east.0, &east.1, &[]));
     assert!(west_taken.len() < west.1.len(), "the west tile simplified");

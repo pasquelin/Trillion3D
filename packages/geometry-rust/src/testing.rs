@@ -66,6 +66,24 @@ pub fn on_line(positions: &[f32], indices: &[u32], x: f32) -> std::collections::
         .collect()
 }
 
+/// A mesh's positions and its triangles' corners, as `tile` makes them.
+pub type Mesh = (Vec<f32>, Vec<u32>);
+
+/// Two tiles of `n` quads a side, `size` metres wide, side by side (`tile`): the west one from 0,
+/// the east one from `size`, and the row of vertices they meet along on the line `size`
+/// (`on_line`) — its `n + 1` vertices, the same in both, bit for bit.
+pub fn two_tiles(n: usize, size: f32) -> (Mesh, Mesh, std::collections::BTreeSet<[u32; 3]>) {
+    let (west, east) = (tile(n, size, 0.0), tile(n, size, size));
+    let row = on_line(&west.0, &west.1, size);
+    assert_eq!(row.len(), n + 1, "the source's row");
+    assert_eq!(
+        on_line(&east.0, &east.1, size),
+        row,
+        "the tiles meet along one row"
+    );
+    (west, east, row)
+}
+
 /// A closed sphere of `rings × rings` quads, radius `radius`, as the pebbles' (`geometry.sphere`):
 /// each ring's first and last vertex apart by a rounding, its bottom pole's copies too. Its quads
 /// are the grid's (`grid_indices`), a ring along the grid's `x`, a column along its `y`.

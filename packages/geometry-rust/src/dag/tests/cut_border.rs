@@ -2,7 +2,7 @@
 //! of one surface, each built apart, meet along one row of vertices whatever level each draws; and
 //! an open sheet keeping it, level by level, printed.
 use super::*;
-use crate::testing::{grid, on_line, sphere, tile};
+use crate::testing::{grid, on_line, sphere, two_tiles};
 use std::collections::BTreeSet;
 use trillion3d_page_codec::edges::position_key;
 
@@ -42,14 +42,7 @@ fn levels((positions, indices): (&[f32], &[u32]), x: f32) -> Vec<(usize, BTreeSe
 #[test]
 fn two_tiles_built_apart_meet_along_one_row_at_every_level() {
     let (n, size) = (32, 12.0);
-    let (west, east) = (tile(n, size, 0.0), tile(n, size, size));
-    let row = on_line(&west.0, &west.1, size);
-    assert_eq!(row.len(), n + 1, "the source's row");
-    assert_eq!(
-        on_line(&east.0, &east.1, size),
-        row,
-        "the tiles meet along one row"
-    );
+    let (west, east, row) = two_tiles(n, size);
     let border = 4 * n;
     for (name, (positions, indices)) in [("west", &west), ("east", &east)] {
         let kept = levels((positions, indices), size);
