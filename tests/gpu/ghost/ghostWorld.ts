@@ -108,7 +108,7 @@ export async function openChart(
     dressed.place(pose)
     await world.awaitPages()
     const screen: Screen = { ...size, fov: dressed.fov }
-    return { world, dressed, screen, close }
+    return { world, dressed, screen, stepMs, close }
   } catch (error) {
     close()
     throw error
@@ -144,21 +144,43 @@ const ALIGN_WITHIN = 640
 /** The number of the image `opened` draws next (`ImageSequences.image`). */
 const imageOf = (opened: OpenChart) => sequencesOf(opened)?.image ?? -1
 
+/** How many images `opened`'s number runs ahead of the steps it lived (`ImageSequences.real` over
+ *  its step, whole on a fixed time step): its loading's — the images a wait for its pages draws
+ *  live no step (`world.awaitPages`, behind the barrier), a frame held on an answer lives one and
+ *  draws none. */
+const aheadOf = (opened: OpenChart) =>
+  imageOf(opened) - Math.round(((sequencesOf(opened)?.real ?? 0) * 1000) / opened.stepMs)
+
+/** One step `world` lives and does not draw (`world.drawing` off: its clocks run, no image). */
+function liveUndrawn({ world }: OpenChart) {
+  world.drawing = false
+  world.render()
+  world.drawing = true
+}
+
 /**
  * Two worlds of one chart opened alike but for their mark — shown in one, hidden in the other —,
  * `names` theirs, brought to rest on one sequence. Each is drawn till it holds (`settle`), by
  * loadings of other lengths: a hidden mark lights, shades and reflects in nothing — no field, card
- * or shadow page is made of it —, a mark of another colour gives its light other work. The one held
- * in fewer images is held on, each frame a held one, the same picture, till their image numbers
- * meet; both sequences then restart as a first image finds them (`world.diagnostic.
- * restartSequences`: the view cut, its histories dropped, the noise and the jitter on their first
- * phase), and both are drawn, image for image, till both hold: from there they draw the same images
- * of the same sequences, the mark apart. Whether both held, and where they parted: a held world that
- * drew on, or one that held on another image after the restart.
+ * or shadow page is made of it —, a mark of another colour gives its light other work —, and on a
+ * device the first warmed for the second: their image numbers run ahead of their steps by other
+ * counts (`aheadOf`). The one further ahead lives the difference undrawn (`liveUndrawn`) and is
+ * drawn till it holds again: their clocks then differ as their image numbers do. The one held in
+ * fewer images is held on, each frame a held one, the same picture, till their image numbers —
+ * and so their clocks — meet; both sequences then restart as a first image finds them
+ * (`world.diagnostic.restartSequences`: the view cut, its histories dropped, the noise and the
+ * jitter on their first phase), and both are drawn, image for image, till both hold: from there
+ * they draw the same images of the same sequences, the mark apart. Whether both held, and where
+ * they parted: a held world that drew on, or one that held on another image after the restart.
  */
 export async function restInStep(a: OpenChart, b: OpenChart, names: readonly [string, string]) {
   if (!(await settle(a)) || !(await settle(b))) return { holds: false, parted: null }
   const pair = [a, b] as const
+  const [ahead, behind] = aheadOf(a) > aheadOf(b) ? pair : ([b, a] as const)
+  const undrawn = aheadOf(ahead) - aheadOf(behind)
+  for (let n = 0; n < undrawn; n++) liveUndrawn(ahead)
+  for (let n = 0; undrawn > 0 && !(await drawFrame(ahead))?.frameHeld; n++)
+    if (n === ALIGN_WITHIN) return { holds: false, parted: null }
   for (const [k, early] of pair.entries())
     for (let n = 0; imageOf(early) < imageOf(pair[1 - k]!); n++) {
       const at = imageOf(early)
