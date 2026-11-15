@@ -87,7 +87,7 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
       vsm.state.maps.shadows.shadowAccumulateStats,
       (csv) => rt.diag.engineDiagnostic('shadow-stats', csv, {}),
     )
-  const rendered = vsm.renderedPlan === plan
+  const rendered = vsm.renderedStamp === plan.frameStamp
   noteVsmFrame(
     vsm.settle,
     rt.run.frame,
@@ -97,7 +97,7 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
     rendered,
   )
   finishVirtualShadowFrame(vsm.state, plan, rendered)
-  vsm.renderedPlan = undefined
+  vsm.renderedStamp = 0
   // The prefiltered distant shadow's history is kept from every frame with data whose blend asks it;
   // a frame with none leaves it, as it leaves the rest of the previous frame.
   if (hasData)
@@ -123,7 +123,7 @@ export function vsmImageDropped(rt: { lights: { vsm?: EngineVsm } }) {
   if (!vsm?.plan) return
   forgetVsmPages(vsm)
   vsm.plan = undefined
-  vsm.renderedPlan = undefined
+  vsm.renderedStamp = 0
   if (vsm.frameScratch) vsm.frameScratch.projecting = false
 }
 
