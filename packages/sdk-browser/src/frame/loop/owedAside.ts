@@ -10,7 +10,12 @@
 // no door drew into it for `ASIDE_TICKS` ticks, once frames hold their submits no more, once it is
 // not the display's size (`followAside`), or with the session or its device (`letAsideGo`).
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { releaseSized, sizedTexture, type SizedTextureSpec } from '../../gpu/core/sizedTexture.ts'
+import {
+  releaseSized,
+  sizedFor,
+  sizedTexture,
+  type SizedTextureSpec,
+} from '../../gpu/core/sizedTexture.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { recomposeGraded } from '../io/displayRead.ts'
 import type { OwedImage } from './slot.ts'
@@ -57,10 +62,6 @@ function copyDisplay(encoder: GPUCommandEncoder, display: GPUTexture, aside: GPU
   from.texture = to.texture = undefined
 }
 
-/** Whether `aside` takes an image of `display`: its size. */
-const fits = (aside: NonNullable<OwedImage['aside']>, display: GPUTexture) =>
-  aside.size[0] === display.width && aside.size[1] === display.height
-
 /** `owed` drawn aside (`OwedImage.drawnAside`), before the frame held behind it is sent: its display
  *  colour copied, or the image it composed onto the canvas alone composed again into the texture
  *  in the grade its view drew it in, as the display colour is made fresh (`freshDisplay`). Whether
@@ -92,7 +93,8 @@ export function followAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { aside } = owed,
     display = rt.gpu.displayTexture
   if (!aside || owed.drawnAside) return
-  const held = rt.views.main.scale.holdsSubmits && display && fits(aside, display)
+  const held =
+    rt.views.main.scale.holdsSubmits && display && sizedFor(aside, display.width, display.height)
   if (held && ++owed.idle <= ASIDE_TICKS) return
   letAsideGo(rt, owed)
 }
