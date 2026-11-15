@@ -85,6 +85,68 @@ test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: neve
   assert.deepEqual(held(), [], 'none held any more')
 })
 
+// The hold is one rule both ways (`worldHeld.ts`): a file shown before an actor came over its
+// cell — that actor's roots landing after the file's, the HLOD actors on again — is hidden again in
+// the sync the actor comes, never drawn with it.
+test("a cell file shown before its cell's actor landed is hidden again as it lands, and shows with its cell", () => {
+  const { follower, world, away, reach, drawn } = followed()
+  // Cell 0's actor's root on its way; file 0 placed and resident, file 1 of the cell not yet.
+  away.add(follower.pageBase(0) + world.rootsOf[0][0])
+  reach()
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(
+    [follower.fileShown(0, 0), follower.fileHeld(0, 0)],
+    [true, false],
+    'no actor there over its cell: it shows',
+  )
+  away.clear()
+  reach()
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], 'the actor landed: the file hidden again, under it')
+  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[true, false]], 'its cell shown: the file with it')
+})
+
+test('a cell file shown while the HLOD actors were off is hidden again under its actor once on', () => {
+  const { follower, drawn } = followed()
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], 'held under the actor of its cell')
+  // The actors off, the partition wishes no HLOD cell: the file shows alone.
+  follower.hlodEnabled(false)
+  follower.show(0, 0, 0)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[true, false]], 'the actors off: its sources')
+  follower.hlodEnabled(true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], 'on again: under the actor, never both')
+})
+
+// What the held files' warm-up reads (`heldPlacements`) is what is held as it stands: a slot the
+// last sync held, given back and taken by another file since, lists none of that file's placements.
+test('the placements of a held file are read as the slot stands: a slot taken by another file lists none', () => {
+  const { follower } = followed()
+  const held = () => {
+    const placements: number[] = []
+    follower.heldPlacements((w) => placements.push(w))
+    return placements
+  }
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(held(), [0], 'file 0 held')
+  // Placement 0 leaves, its file's slot given back; placement 1, of file 1 not wished, takes it.
+  follower.placeInCell(0, -1)
+  follower.placeInCell(1, 0, 0, 1, false)
+  assert.equal(follower.fileSlot(0, 1), 0, 'the slot taken again')
+  assert.deepEqual(held(), [], 'file 1 is not held')
+})
+
 test('a cell file waits under the actor of a cell above its own, and shows once no actor stands over its cell', () => {
   // Cell 0 lies in cell 1, a top whose actor, always loaded, is built; cell 0's own actor is not
   // built: it stands for nothing.

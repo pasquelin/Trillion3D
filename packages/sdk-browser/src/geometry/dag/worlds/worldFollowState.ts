@@ -108,7 +108,12 @@ export function createFollowState(packed: PackedDag, world: PackedWorld): Follow
   const marks = createMarkStack(slots)
   markAll(marks, slots)
   // A cell shown alone draws no file (`alongside`).
-  const files = createWorldFiles(world.files, instances, () => warmth.drawn && alongside(s.solo))
+  const files = createWorldFiles(
+    world.files,
+    instances,
+    slots,
+    () => warmth.drawn && alongside(s.solo),
+  )
   const placed = createWorldPlacements(packed, world, files, {
     mark: marks.mark,
     markWithParent: (at: number) => markWithParent(marks, world, at),
@@ -233,8 +238,11 @@ function settle(s: Follow, at: number) {
   // wished that waits for nothing, waits for nothing; its children follow what it waits for.
   const above = !pending || s.unshown.has(base + up)
   const waits = !toldAt(s.told, at, CELL_TOLD.lost) && !s.ready.waitsOnFailed(base, cell) && above
-  if (s.unshown.set(at, wished && !s.visible[at] && waits))
+  // Its children, and its files, follow what it waits for: an actor may come over them now.
+  if (s.unshown.set(at, wished && !s.visible[at] && waits)) {
     for (const child of s.below[cell]) s.marks.mark(base + child)
+    s.files.markCell(at)
+  }
   if (s.visible[at] === was) {
     // Hidden and wished no more, it lets the actors in it go.
     if (!s.visible[at] && !wished) releaseIn(s, base, cell)
@@ -250,9 +258,10 @@ function settle(s: Follow, at: number) {
   if (up >= 0) s.marks.mark(base + up)
 }
 
-/** The cells and files waiting switched — the cells first, a file `held` names held back as they
- *  stand —, the links and words that moved ready to go up: whether any moved. */
-export function settleAll(s: Follow, held: (g: number) => boolean) {
+/** The cells and files waiting switched — the cells first, then each file wished as `held` says
+ *  (`FILE_HOLD`, `worldHeld.ts`), the cells as they stand —, the links and words that moved ready
+ *  to go up: whether any moved. */
+export function settleAll(s: Follow, held: (g: number, shown: boolean) => number) {
   s.warmth.again(s.marks.mark)
   s.marks.drain(s.visit)
   const redo = s.refile
