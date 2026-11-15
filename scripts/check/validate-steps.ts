@@ -37,7 +37,8 @@
  *  `packages/math` (`check:helpers`) and a WGSL library declaration written again
  *  (`check:wgsl-library`); the lint refuses the maths' inline forms (`scripts/lint/lint-maths.ts`).
  *  The modules' work border is one too (`check:module-borders`): a file outside a held module
- *  imports its `index.ts` alone, and only the code families load its code. */
+ *  reaches it through its doors alone (`module-doors.ts`; an engine source through its
+ *  `engine.ts`), and only the code families load its code. */
 export const TREE_GATES = [
   'check:english',
   'check:helpers',

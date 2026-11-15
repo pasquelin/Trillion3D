@@ -71,7 +71,8 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 
 - Code first, one final test pass, one test per changed behaviour. No dead code (a file or export
   only tests use is dead), no compatibility with abandoned formats, no claim of an unbuilt feature.
-- The pre-commit hook formats the staged files; the pre-push hook runs the fast gates,
+- The pre-commit hook checks the format of the staged files and refuses the commit with the command
+  that formats them, writing nothing itself; the pre-push hook runs the fast gates,
   `check:changed --push`.
 - `pnpm run check:changed` is the one local gate (changed-file format, lint, types, lines,
   duplicates, and the unit tests the change can affect); the CI runs all of `validate`.
