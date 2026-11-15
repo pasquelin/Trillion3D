@@ -210,3 +210,14 @@ test('a pipeline layout binds no more a stage than the limits: their defaults, o
     /storage buffers in the Compute stage \(10\)/,
   )
 })
+
+// A device lists every limit, as WebGPU's does: a test that grants one limit leaves the others at their
+// defaults, never unlisted — a size cut to an unlisted binding was no number (a run-time field's
+// kernel asked a buffer of `NaN` bytes on a device granted its storage textures alone).
+test('a device lists every limit: those granted, the defaults for the rest, its largest storage binding among them', () => {
+  const { limits } = fakeDevice({ limits: { maxStorageTexturesPerShaderStage: 8 } }).device
+  assert.equal(limits.maxStorageTexturesPerShaderStage, 8, 'the one granted')
+  assert.equal(limits.maxStorageBufferBindingSize, 134_217_728, 'the default beside it')
+  assert.equal(limits.maxBufferSize, 268_435_456)
+  assert.equal(fakeDevice(BACKEND).device.limits.maxStorageBufferBindingSize, 1 << 20, 'granted')
+})
