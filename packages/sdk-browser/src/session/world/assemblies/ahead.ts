@@ -10,7 +10,7 @@
  * placements draw it till its merged mesh is resident. A quiet cell the view does not reach is set
  * aside (`AssemblyState.far`) and tested again only once the view may reach it (`rewalk`): its eye
  * moved a sixteenth of its reach, a plane of its frustum turned as far at that reach, or the view
- * came to rest at a pose those cells were not tested at — never while it stands still.
+ * came to rest at a pose those cells were not all tested at — never while it stands still.
  *
  * Cost: O(1) a step for the view, O(1) per cell tested or ranked; a cell's box is measured once a
  * version, over its placements' world boxes.
@@ -103,10 +103,14 @@ export function createAssemblyView(cameraNow: () => Camera) {
   const step = source.radius(grid) * REWALK_SHARE
   /** Whether the view stands as it stood at the step before. */
   let still = false
+  /** Whether a cell was set aside since the last rewalk at a pose other than `walked`
+   *  (`setAside`): never tested there, it is once the view rests, wherever it rests. */
+  let asideElsewhere = false
   /** Whether the view may reach a cell it did not at its pose `walked`: it came to rest elsewhere,
-   *  its eye moved farther than `step` or a plane turned past `REWALK_SHARE` — each test written
-   *  `!(… <= …)`, so a pose of NaN walks. */
+   *  or at rest finds a cell set aside elsewhere, its eye moved farther than `step` or a plane
+   *  turned past `REWALK_SHARE` — each test written `!(… <= …)`, so a pose of NaN walks. */
   const movedFromWalked = () => {
+    if (still && asideElsewhere) return true
     if (samePose(pose, walked)) return false
     if (still) return true
     const x = eye[0] - walked[FRUSTUM_PLANE_VALUES],
@@ -140,7 +144,14 @@ export function createAssemblyView(cameraNow: () => Camera) {
     rewalk(none: boolean) {
       if (!none && !movedFromWalked()) return false
       walked.set(pose)
+      asideElsewhere = false
       return !none
+    },
+    /** A cell it does not reach set aside at the pose it stands at now (`AssemblyState.far`): one
+     *  past the pose they were tested at — the view passing there for a step, back at that pose
+     *  after it — is tested again once the view rests (`movedFromWalked`). */
+    setAside() {
+      if (!samePose(pose, walked)) asideElsewhere = true
     },
     /** Whether the camera sees `cell` or the view's streaming reaches it: its merge may begin. */
     reaches(cell: Cell) {
