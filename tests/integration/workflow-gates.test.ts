@@ -113,6 +113,36 @@ test('the gates of the checkout hold a commit and a push: format-staged, then ch
   assert.equal(git(work, 'push', '-q', 'origin', '12-thing').status, 0)
 })
 
+/** A format gate that writes each staged file upper-cased and stages it again, as the hook's runs
+ *  `format-staged.ts`, by the index its git commands are handed. */
+const UPPER_CASING = `import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
+for (const file of git('diff', '--cached', '--name-only', '--diff-filter=ACMR').split('\\n')) {
+  if (!file) continue
+  writeFileSync(file, readFileSync(file, 'utf8').toUpperCase())
+  git('add', '--', file)
+}
+`
+
+test('pre-commit formats a commit by path in the index git hands it, its files staged before or not', () => {
+  const work = makeRepo()
+  ok(work, 'switch', '-q', '-c', '12-thing')
+  commit(work, 'one')
+  mkdirSync(join(work, 'scripts/lint'), { recursive: true })
+  writeFileSync(join(work, 'scripts/lint/format-staged.ts'), UPPER_CASING)
+  // Named by path alone: the commit's own index holds it, the real one does not.
+  writeFileSync(join(work, 'path.txt'), 'by path\n')
+  ok(work, 'add', '-N', '--', 'path.txt')
+  ok(work, 'commit', '-q', '-m', 'by path', '--', 'path.txt')
+  assert.equal(ok(work, 'show', 'HEAD:path.txt').stdout, 'BY PATH\n')
+  // Staged before, then named by path: the real index is locked while the commit runs.
+  writeFileSync(join(work, 'staged.txt'), 'staged before\n')
+  ok(work, 'add', '--', 'staged.txt')
+  ok(work, 'commit', '-q', '-m', 'staged before', '--', 'staged.txt')
+  assert.equal(ok(work, 'show', 'HEAD:staged.txt').stdout, 'STAGED BEFORE\n')
+})
+
 test('the tool-installed hook of the same name still runs behind core.hooksPath', () => {
   const work = makeRepo()
   ok(work, 'switch', '-q', '-c', '12-thing')
