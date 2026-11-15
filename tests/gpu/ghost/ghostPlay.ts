@@ -39,6 +39,7 @@ import {
   type Bounds,
   type Left,
   type PlayAsk,
+  type Stop,
   type Walk,
   type WorstKept,
 } from './playWalk.ts'
@@ -108,10 +109,10 @@ async function playTwins(ask: PlayAsk, rt: WebgpuPagesRuntime, twins: Twins) {
   placeAlong(twins.pair, ask.motion)
   const walk = walkOf(ask, live.screen, bounds.forget)
   const worst = worstOf('twin')
-  const { moving, covered } = await twinsInMotion(ask, twins, walk, bounds, worst)
-  const stopped = await twinsAfter(ask, twins, walk, bounds, covered, worst)
+  const { moving, stop } = await twinsInMotion(ask, twins, walk, bounds, worst)
+  const stopped = await twinsAfter(ask, twins, walk, bounds, stop, worst)
   walk.written()
-  const { scale, forget, reach, streak } = bounds
+  const { scale, forget, streak } = bounds
   return {
     reading: {
       law: 'twin' as const,
@@ -122,7 +123,6 @@ async function playTwins(ask: PlayAsk, rt: WebgpuPagesRuntime, twins: Twins) {
       frames: walk.frames,
       scale,
       forget,
-      reach,
       streak,
       startHeld: bothRest.holds,
       parted: twins.parted(),
@@ -134,9 +134,9 @@ async function playTwins(ask: PlayAsk, rt: WebgpuPagesRuntime, twins: Twins) {
 }
 
 /** The motion, both worlds drawn each image, the twin's mark shown from the stop's: at each instant
- *  read, the pixels the mover left are the twin's to the bit past the images its pass takes to
- *  follow it and the motion blur's streak. What it read, and the screen the boxes cover at the
- *  stop. */
+ *  read, the pixels the mover left, off its edges as far as that image reaches (`Bounds.reach`),
+ *  are the twin's to the bit past the images its pass takes to follow it and the motion blur's
+ *  streak. What it read, and where it stopped (`Stop`). */
 async function twinsInMotion(
   ask: PlayAsk,
   twins: Twins,
@@ -148,14 +148,16 @@ async function twinsInMotion(
   const { screen } = twins.live
   const allowed = allowedIn(Math.max(bounds.streak, bounds.follows), 0)
   const moving: Left[] = []
-  let covered: Uint8Array = new Uint8Array(0)
+  // The reach of the image drawn last: the rest's, till the motion draws one.
+  const stop: Stop = { covered: new Uint8Array(0), reach: bounds.reach() }
   for (let j = 0; j <= frames && twins.inStep(`at image ${j} of the motion`); j++) {
     stepScale(twins.pair, j, frames, bounds.scale, ask.scaleStep)
     // The stop's image shows the twin's mark: from it on, both worlds draw it.
     if (j === frames) twins.twin.dressed.isolates.mark(true)
     await twins.draw()
-    const { pose, covered: now } = walk.coverAt(j)
-    covered = now
+    stop.reach = bounds.reach()
+    const { pose, covered } = walk.coverAt(j)
+    stop.covered = covered
     if (sheet?.wants(j - frames)) {
       const [image, other] = await twins.capture()
       sheet.keep(j - frames, pose, image, other)
@@ -163,28 +165,29 @@ async function twinsInMotion(
     if (!walk.read.has(j)) continue
     const [image, other] = await twins.capture()
     const at = `${(j / ask.cadence).toFixed(3)} s`
-    const edges = grown(screen, covered, bounds.reach)
+    const edges = grown(screen, covered, stop.reach)
     const left = leftOver(image, other, walk.ages, j, edges, allowed)
-    moving.push({ at, ...left })
+    moving.push({ at, reach: stop.reach, ...left })
     worst.keep(left.over, `${playName(ask)} at ${at}`, image, other)
   }
-  return { moving, covered }
+  return { moving, stop }
 }
 
 /** After the stop, each image till both hold: the pixels left hold none of the mover the pass may
  *  not keep, and from the pass's forgetting images on, every pixel is the twin's to what the two
- *  histories may still hold, by region — to the bit for a pass that keeps none. */
+ *  histories may still hold, by region — to the bit for a pass that keeps none —; the mover's edges
+ *  as far as the stop's image reaches, the scale of every image after it. */
 async function twinsAfter(
   ask: PlayAsk,
   twins: Twins,
   walk: Walk,
   bounds: Bounds,
-  covered: Uint8Array,
+  { covered, reach }: Stop,
   worst: WorstKept,
 ) {
   const { screen } = twins.live
-  const regions = restRegions(screen, walk.ages.swept, covered, bounds.reach)
-  const near = grown(screen, covered, bounds.reach)
+  const regions = restRegions(screen, walk.ages.swept, covered, reach)
+  const near = grown(screen, covered, reach)
   const restLevels = bounds.forget > 0 ? levelsHeld(HISTORIES / DISPLAY_STEPS) : 0
   const allowed = allowedIn(bounds.follows, 0)
   let after: AfterFold = null
@@ -214,5 +217,6 @@ async function twinsAfter(
     worst.keep(count(found.counts), where, image, other)
   }
   const holds = held.live && held.twin
-  return { restLevels, holds, heldAfter: images, wakePixels: wakeOf(regions).pixels, after, apart }
+  const wakePixels = wakeOf(regions).pixels
+  return { reach, restLevels, holds, heldAfter: images, wakePixels, after, apart }
 }
