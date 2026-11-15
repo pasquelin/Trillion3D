@@ -60,6 +60,54 @@ test('a shadow ray reads the material of the samples whose density bound is abov
   assert.ok(Math.abs(partly.through[0] - Math.exp(-0.75 * 10)) < 1e-6)
 })
 
+/** A shadow ray of three samples along x, 1800 cm long (their points 100, 500 and 1300 cm out, their
+ *  segments 1/9, 3/9 and 5/9 of the ray), over a material of an extinction of the point's distance
+ *  over 10⁵ that leaves the layer past `top` centimetres: what is read, in order, and what it lets
+ *  through. */
+function shadowOrder(top: number) {
+  const log: (string | number)[][] = []
+  const { cloudShadow } = shaderRun<{
+    cloudShadow: (rel: number[], toward: number[], o: object) => number[]
+  }>(cloudTraceProgram(KEY), ['cloudShadow'], {
+    cloudTrace: { samples: [0, 0, 1800, 0] },
+    cloudShadowEach: 1 / 3,
+    cloudProbeAt: (at: number[]) => (
+      log.push(['probe', Math.round(at[0])]),
+      { at: at[0], norm: at[0] > top ? 1 : 0.5 }
+    ),
+    cloudProbeDense: () => true,
+    cloudPointOf: (probe: { at: number }, at: number[]) => (
+      log.push(['point', Math.round(at[0]), Math.round(probe.at)]),
+      { spot: { extinction: [at[0] / 1e5, 0, 0] }, norm: 0.5 }
+    ),
+  })
+  const through = cloudShadow([0, 0, 0], [1, 0, 0], { count: 1, extinction: [1, 1, 1] })
+  return { log, through: through[0] }
+}
+
+test('a shadow ray reads the probe of the sample after it before its own material, and none past its last', () => {
+  const { log, through } = shadowOrder(Infinity)
+  assert.deepEqual(log, [
+    ['probe', 100],
+    ['probe', 500],
+    ['point', 100, 100],
+    ['probe', 1300],
+    ['point', 500, 500],
+    ['point', 1300, 1300],
+  ])
+  // Each sample's extinction over its own segment: 1/9, 3/9, 5/9 of 18 m.
+  const depth = (100 / 9 + (500 * 3) / 9 + (1300 * 5) / 9) / 1e5
+  assert.ok(Math.abs(through - Math.exp(-depth * 18)) < 1e-12)
+  // A ray that leaves the layer at its second sample stops there: the probe read ahead is the one more read.
+  const out = shadowOrder(400)
+  assert.deepEqual(
+    out.log.filter(([kind]) => kind === 'point'),
+    [['point', 100, 100]],
+  )
+  assert.equal(out.log.filter(([kind]) => kind === 'probe').length, 3)
+  assert.ok(Math.abs(out.through - Math.exp((-100 / 9 / 1e5) * 18)) < 1e-12)
+})
+
 test('the ground bounce reads the material of the samples whose density bound is above 0 alone', () => {
   const run = (from: number) => {
     const world = counted(from)
