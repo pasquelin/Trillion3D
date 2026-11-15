@@ -166,19 +166,23 @@ export const NO_CONE = -2
 /** The least side of a rectangle light, 1 cm: a smaller one lights and casts as one of 1 cm. */
 const RECT_MIN_SIDE = 0.01
 
-/** A rectangle's two sides, width then height, as its lighting and its shadow read them: each at
- *  least `RECT_MIN_SIDE`, the record keeping what the host declared. */
-const rectSidesOf = (light: Pick<SceneLight, 'size'>): [number, number] => {
-  const [width, height] = light.size!
-  return [Math.max(RECT_MIN_SIDE, width), Math.max(RECT_MIN_SIDE, height)]
-}
+/** A rectangle's side `axis` — 0 its width, 1 its height — as its lighting and its shadow read it:
+ *  at least `RECT_MIN_SIDE`, the record keeping what the host declared. A number, nothing made. */
+const rectSideOf = (light: Pick<SceneLight, 'size'>, axis: 0 | 1) =>
+  Math.max(RECT_MIN_SIDE, light.size![axis])
+
+/** A rectangle's two sides, width then height (`rectSideOf`). */
+const rectSidesOf = (light: Pick<SceneLight, 'size'>): [number, number] => [
+  rectSideOf(light, 0),
+  rectSideOf(light, 1),
+]
 
 /** The radius of the source its shadow's rays spread over, in metres, written into `into`: a point
- *  or a spot's emitter radius (0 for none), half a rectangle's width (`rectSidesOf`'s, read here: a
- *  frame that reads it makes no pair of sides). Written in each branch, at each frame: the half
- *  width worked out and the number a lamp holds, met in one value, would box the half width. */
+ *  or a spot's emitter radius (0 for none), half a rectangle's width (`rectSideOf`: a frame that
+ *  reads it makes no pair of sides). Written in each branch, at each frame: the half width worked
+ *  out and the number a lamp holds, met in one value, would box the half width. */
 export function writeSourceRadius(light: SceneLight, into: { sourceRadius: number }) {
-  if (light.kind === 'rect') into.sourceRadius = Math.max(RECT_MIN_SIDE, light.size![0]) / 2
+  if (light.kind === 'rect') into.sourceRadius = rectSideOf(light, 0) / 2
   else into.sourceRadius = light.emitterRadius ?? 0
 }
 
