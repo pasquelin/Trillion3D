@@ -27,6 +27,7 @@ import {
   type SavedGeometry,
   type SavedNode,
   type SavedPose,
+  type SavedScene,
   type SavedTerrain,
   isSavedTerrain,
 } from './format.ts'
@@ -328,9 +329,10 @@ export function followVolumes(
  * Fills `scene` with a saved scene (`format.ts`) in place of what it held, its `helper` marks
  * excepted: every node, shape, material and light built again through the families, each loaded
  * model loaded again from its address, siblings in their order; each terrain of what it held
- * leaves its world (`leave`). `camera`, when given, is put where the scene was saved from. Another format or version, or a model that cannot be loaded, is
- * refused by name and the scene is left as it was; a node's body that does not read is reported
- * and left out, the node and the rest read (`readBody`).
+ * leaves its world (`leave`). `camera`, when given, is put where the scene was saved from
+ * (`wearScene`). Another format or version, or a model that cannot be loaded, is refused by name
+ * and the scene is left as it was; a node's body that does not read is reported and left out, the
+ * node and the rest read (`readBody`).
  */
 export async function readScene(scene: Target, json: unknown, camera?: Camera) {
   assertSavedScene(json)
@@ -390,6 +392,18 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
   // Its terrain module started while the read was under way: a terrain declared is built now that
   // it stands in the scene, as the module's start builds one (`_build`).
   for (const land of declared) land._build()
+  wearScene(scene, json, skyLight, camera)
+}
+
+/** What `json` says of `scene` beyond its nodes worn: its background, its sky — a version-2 scene's
+ *  last visible sky light node (`skyLight`) is the sky module's sky light now —, and `camera`, when
+ *  given, put where the scene was saved from. */
+function wearScene(
+  scene: Target,
+  json: SavedScene,
+  skyLight: LegacySkyLight | undefined,
+  camera: Camera | undefined,
+) {
   scene.background = json.background && new Color().setRGB(...json.background)
   scene.sky =
     (json.sky && withModuleData(SKY_MODULE, json.sky, cubeNumbers)) ??
