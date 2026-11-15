@@ -72,6 +72,7 @@ function endFrameScratch(vsm: Pick<EngineVsm, 'frameScratch' | 'rasterScene'> | 
   if (raster) {
     raster.device = undefined as never
     raster.lights = undefined as never
+    raster.lightCount = 0
     raster.throttle = undefined
     raster.atlas = undefined
   }
