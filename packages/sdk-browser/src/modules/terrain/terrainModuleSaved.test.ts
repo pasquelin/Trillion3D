@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import { families } from '../../session/host/families.ts'
+import { followVolumes } from '../../session/saved/read.ts'
 import { stateOf, type Terrain } from './terrain.ts'
 import { createTerrain } from './terrainCode.ts'
 import {
@@ -226,4 +227,19 @@ test('a terrain declared, then built while a read again is under way, leaves wit
   )
   assert.ok(stateOf(land).detach === null, 'the terrain of before left its world')
   assert.equal(reader.steps.size, 0, 'no frame step, no budget left')
+})
+
+test('a volume of the read naming a declared terrain follows the terrain built in its place, and holds nothing else of the read', () => {
+  const named = { _stood: null } as { _stood: ((land: Group) => void) | null },
+    unnamed = { _stood: null } as { _stood: ((land: Group) => void) | null }
+  const volume = new WaterExclusionVolume(),
+    other = new Group()
+  volume.bodies = [other, named as never]
+  // Its signature is the proof: the follower is made of the declared terrains and the volumes alone.
+  followVolumes([named, unnamed] as never, [volume])
+  assert.ok(unnamed._stood === null, 'a terrain no volume names follows nothing')
+  const land = new Group()
+  named._stood!(land)
+  assert.equal(volume.bodies.length, 2)
+  assert.ok(volume.bodies[0] === other && volume.bodies[1] === land, 'the terrain in its place')
 })
