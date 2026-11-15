@@ -48,7 +48,7 @@ test('worlds disposed in a row leave the device as the first left it', async () 
       heap: ends.map((round) => round.heap),
       grownHeap: ends.map((round) => round.heap - settled.heap),
       rss: ends.map((round) => round.rss),
-      gpu: ends.map((round) => round.gpu),
+      gpu: result.gpu,
     }),
   )
   for (const round of rounds) {
