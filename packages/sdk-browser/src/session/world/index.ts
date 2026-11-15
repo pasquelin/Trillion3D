@@ -39,7 +39,6 @@ export type {
   WorldSettingsByName,
 } from './settingsByName.ts'
 export type { QualityHardware } from './qualityHardware.ts'
-export type { HardwareBenchmarkOptions } from '../../modules/benchmark/benchmarkSource.ts'
 export type { TemporalAntialiasingOption } from '../../../../sdk-core/src/contracts/materialOptions.ts'
 export { Scene } from './scene.ts'
 export { LoadedModel } from './models/loadedModel.ts'

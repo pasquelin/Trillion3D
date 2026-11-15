@@ -6,7 +6,7 @@ import {
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import { createWorldQuality, type WorldQualityOptions } from './quality.ts'
 import { createWorldSettings } from './settings.ts'
-import type { QualityBenchmark } from '../../modules/benchmark/benchmarkSource.ts'
+import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 
 export const WORLD_SETTINGS = createWorldSettings().table
 
