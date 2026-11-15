@@ -12,18 +12,20 @@ export const RESTING_BINDS = 8
 export function createRestingPrograms<P extends { release(): void }>() {
   const resting = new Map<P, number>()
   let binds = 0
+  // One walk of the table, made once: a `for … of` over it made an iterator and an entry at each bind
+  // while a program rests.
+  const releaseIfLong = (since: number, program: P) => {
+    if (binds - since < RESTING_BINDS) return
+    program.release()
+    resting.delete(program)
+  }
   return {
     /** The program `lent` lights this bind, `was` the one the bind before lent. */
     lend(was: P | undefined, lent: P | undefined) {
       binds++
       if (was && was !== lent) resting.set(was, binds)
       if (lent) resting.delete(lent)
-      if (resting.size === 0) return
-      for (const [program, since] of resting)
-        if (binds - since >= RESTING_BINDS) {
-          program.release()
-          resting.delete(program)
-        }
+      if (resting.size !== 0) resting.forEach(releaseIfLong)
     },
   }
 }
