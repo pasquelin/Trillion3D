@@ -9,6 +9,7 @@ import { createTileReads } from './tileReads.ts'
 import type { createResidentTiles } from './tileResident.ts'
 import {
   moversOf,
+  moversWalk,
   wantedNear,
   selectNearest,
   type Model,
@@ -54,6 +55,8 @@ export class TileSchedule {
    *  the lists once a model left (`trim`): it holds the tiles of past sorts. */
   private readonly sorting: TileShape[] = []
   private readonly movers: number[] = []
+  /** The walk the moving bodies are written by into `movers` (`moversOf`), the schedule's own. */
+  private readonly moversWalk = moversWalk(this.movers)
   private moving = 0
   /** How near the placement `collect` reads is wanted (`wantedNear`). */
   private readonly near = new Float64Array(1)
@@ -80,7 +83,7 @@ export class TileSchedule {
    *  is evicted. */
   want(openings: ReadonlyMap<Model, { placed: Placed[] }>, eye: ArrayLike<number>, range: number) {
     const bodies = this.parts.bodies
-    this.moving = moversOf(bodies.slots, bodies.state.velocity, this.movers)
+    this.moving = moversOf(bodies.slots, bodies.state.velocity, this.moversWalk)
     this.pass++
     this.wants = this.tileCount = 0
     this.eye = eye
