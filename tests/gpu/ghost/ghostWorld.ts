@@ -46,6 +46,17 @@ function ghostDress(chart: Chart, world: Parameters<Chart['dress']>[0]) {
   return { ...dressed, isolates }
 }
 
+/** What `chart` dresses, read once in a headless world (`headless`), which draws nothing: its
+ *  motions, boxes and signature are pure, and outlive it; its `place` writes into nothing. */
+export async function dressedOf(chart: Chart) {
+  const world = (await headless()).createWorld(null, { interactive: false })
+  try {
+    return ghostDress(chart, world)
+  } finally {
+    world.dispose()
+  }
+}
+
 /** What a chart's world draws, its image's sequences (`world.diagnostic.sequences`) and where they
  *  part. */
 type Sequences = NonNullable<ReturnType<World['diagnostic']['sequences']>>
