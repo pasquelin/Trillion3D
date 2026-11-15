@@ -199,3 +199,31 @@ test('a terrain built and taken out by a read again leaves its world', async () 
   assert.equal(reader.steps.size, 0, 'no frame step, no budget left')
   assert.ok(stateOf(land).detach === null, 'bound to no world')
 })
+
+test('a terrain declared, then built while a read again is under way, leaves with what the scene held', async (t) => {
+  const reader = moduleWorld()
+  reader.modules.page.set('terrain', false)
+  await reader.scene.fromJSON(savedLand())
+  // A scene of one model, whose load the test holds open.
+  const next = savedLand()
+  next.children = [Object.assign(next.children[1], { kind: 'model', model: { url: 'b.json' } })]
+  let arrive = () => {}
+  const late = () => new Promise((wake) => (arrive = () => wake(new Group())))
+  const asked = t.mock.method(reader.scene, 'load', late as never)
+  const reading = reader.scene.fromJSON(next)
+  for (let k = 0; k < 100 && !asked.mock.callCount(); k++)
+    await new Promise((wake) => setImmediate(wake))
+  reader.modules.page.set('terrain', true)
+  await new Promise((wake) => setImmediate(wake))
+  const land = reader.scene.children[0] as Terrain
+  assert.equal(land.isTerrain, true, 'built in its place while the read waits')
+  arrive()
+  await reading
+  assert.deepEqual(
+    reader.scene.children.map(({ name }) => name),
+    ['model'],
+    'the scene read alone',
+  )
+  assert.ok(stateOf(land).detach === null, 'the terrain of before left its world')
+  assert.equal(reader.steps.size, 0, 'no frame step, no budget left')
+})

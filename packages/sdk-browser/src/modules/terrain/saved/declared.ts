@@ -27,6 +27,9 @@ class DeclaredTerrain extends Group {
   readonly #saved: SavedTerrain
   readonly #material: Material
   readonly #forget: () => void
+  /** @internal The terrain built in its place (`standIn`), none before: what a read that takes it
+   *  out of the scene ends in its stead, it being destroyed (`../../../session/saved/read.ts`). */
+  _builtAs: Group | null = null
   /** @internal Its terrain built in its place if the module runs, its family fetched first: once it
    *  stands in the world's scene, else when it is added. What its module's start runs, and what the
    *  read that made it asks once it added it to the scene (`../../../session/saved/read.ts`). */
@@ -54,6 +57,7 @@ class DeclaredTerrain extends Group {
           // Checked as it was read: its terrain refuses nothing of it.
           const land = code.readTerrain(world, saved, material)
           standIn(this, land)
+          this._builtAs = land
           stood(this, land)
         },
         () => void (asked = false),
