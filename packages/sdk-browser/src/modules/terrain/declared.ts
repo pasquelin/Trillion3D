@@ -1,4 +1,5 @@
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
 import { families } from '../../session/host/families.ts'
@@ -6,12 +7,6 @@ import type { SavedTerrain } from '../../session/saved/format.ts'
 import type { World } from '../../session/world/world.ts'
 import type { WorldTerrains } from './worldTerrains.ts'
 import { checkSavedTerrain } from './shape.ts'
-
-/** Whether `node` stands in `scene`'s tree. */
-function inScene(node: Object3D, scene: Object3D) {
-  for (let at: Object3D | null = node; at; at = at.parent) if (at === scene) return true
-  return false
-}
 
 /**
  * A TERRAIN A SAVED SCENE DECLARED WHILE ITS MODULE WAS OFF: a node holding the saved form it was
@@ -55,7 +50,7 @@ class DeclaredTerrain extends Group {
       families.terrain.load().then(
         (code) => {
           asked = false
-          if (!terrains.on || !inScene(this, world.scene)) return
+          if (!terrains.on || !hangsUnder(this, world.scene)) return
           // Checked as it was read: its terrain refuses nothing of it.
           const land = code.readTerrain(world, saved, material)
           standIn(this, land)
