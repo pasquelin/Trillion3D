@@ -130,7 +130,12 @@ test('the shadow views descend the hierarchy first, and the casters run over the
 // made again only when it changes (`../traversal/requests.ts`).
 test('the leaves the shadow views ask for reach the streaming beside the views’ readbacks', async () => {
   const { fake, res, raster, lights } = sunSet()
-  encodeVsmRender(raster.encoder, res, { device: fake.device, lights }, raster.scene)
+  encodeVsmRender(
+    raster.encoder,
+    res,
+    { device: fake.device, lights, lightCount: lights.length },
+    raster.scene,
+  )
   // The descent asked for one leaf: 3 pages from page 42, at priority word 7.
   const out = fake.buffers.find((b) => b.label === 'vsm.descent.out')!
   const words = new Uint32Array((out as unknown as { data: Uint8Array }).data.buffer)
@@ -148,7 +153,12 @@ test('the leaves the shadow views ask for reach the streaming beside the views�
   const handed = { cuts: [], first: null }
   assert.equal(vsmShadowRequestCuts(streaming, handed), handed, 'nothing landed yet')
   // The copy is recorded after the words were set: encode the next frame's to take them.
-  encodeVsmRender(raster.encoder, res, { device: fake.device, lights }, raster.scene)
+  encodeVsmRender(
+    raster.encoder,
+    res,
+    { device: fake.device, lights, lightCount: lights.length },
+    raster.scene,
+  )
   vsmDescentRequestsSubmitted(res)
   await new Promise((done) => setTimeout(done, 0))
   const merged = vsmShadowRequestCuts(streaming, handed)
@@ -169,7 +179,12 @@ test('the leaves the shadow views ask for reach the streaming beside the views�
 test('the descent’s groups are made once, its VSM group once a frame set', () => {
   const { fake, res, raster, lights } = sunSet()
   for (let f = 0; f < 4; f++) {
-    encodeVsmRender(raster.encoder, res, { device: fake.device, lights }, raster.scene)
+    encodeVsmRender(
+      raster.encoder,
+      res,
+      { device: fake.device, lights, lightCount: lights.length },
+      raster.scene,
+    )
     res.swapFrames()
   }
   const made = (label: string) => fake.bindGroups.filter((g) => g.label === label).length
@@ -232,7 +247,12 @@ test('the descent copies the cut’s words without a view of them and clears its
   for (let k = 0; k < block.length; k++) block[k] = 1000 + k
   ;(block as { subarray: unknown }).subarray = () => assert.fail('a view of the cut’s block')
   for (let f = 0; f < 2; f++)
-    encodeVsmRender(raster.encoder, res, { device: fake.device, lights }, raster.scene)
+    encodeVsmRender(
+      raster.encoder,
+      res,
+      { device: fake.device, lights, lightCount: lights.length },
+      raster.scene,
+    )
   const labelled = (label: string) => (buffer: GPUBuffer) =>
     (buffer as unknown as { label: string }).label === label
   const uniform = fake.writes.filter((w) => labelled('vsm.descent.uniform')(w.buffer))

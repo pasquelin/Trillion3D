@@ -185,8 +185,11 @@ export interface VsmRenderScene {
 
 export interface VsmRenderFrame {
   device: GPUDevice
-  /** This frame's lights (`VsmFramePlan.lights`), every one drawn. */
+  /** This frame's lights (`VsmFramePlan.lights`), every one drawn, from the first entry: the list the frame holds
+   *  (`rasterLights`), never shortened, so read to `lightCount`. */
   lights: readonly VsmBoundLight[]
+  /** The lights of `lights` drawn. */
+  lightCount: number
   /** The compute throttle's buffers where it runs this frame: the cull counts the clusters per map. */
   throttle?: VsmThrottleState
   /** The classic shadow maps' atlas (`shadowVirtualEnable` off): the casters are drawn into its tiles and joined to the pool, in place of the pool raster. */
@@ -251,7 +254,7 @@ export function encodeVsmRender(
   // The views' bound: every map of the frame's lights, in the view passes their maps fill; the GPU
   // lists those with pages to draw.
   const limit = vsmViewsPerPass(device.limits, scene.multipassViews)
-  const passes = vsmViewPasses(frame.lights, limit)
+  const passes = vsmViewPasses(frame.lights, limit, frame.lightCount)
   if (passes.maps === 0 || scene.packedPages <= 0) return
   // The lists are sized for one caster at least, the slot of the candidates' parameters held; the
   // room itself is the scene's.
@@ -314,7 +317,7 @@ function writeWork(
   work.scene = scene
   work.passes = passes.list.length
   work.mostMaps = passes.mostMaps
-  work.lights = frame.lights.length
+  work.lights = frame.lightCount
   work.views = sized.descentSizes.views
   work.throttle = frame.throttle
   work.empty = empty
@@ -337,7 +340,7 @@ function sizeLists(
   frame: VsmRenderFrame,
   passes: VsmViewPasses,
 ) {
-  const lights = frame.lights.length
+  const lights = frame.lightCount
   descentSizesOf(res, scene, lights, passes.list, true)
   if (!recordsWithinRoom(ctx, res, scene, frame, passes)) {
     descentSizesOf(res, scene, lights, passes.list, false)
@@ -361,7 +364,7 @@ function listSizes(
     passes.list.length,
     passes.mostMaps,
     passes.mostMips,
-    frame.lights.length,
+    frame.lightCount,
     Math.max(1, scene.rowCount),
     records,
     frame.throttle?.feedbackWords,
@@ -382,7 +385,7 @@ function bindFrame(
 ) {
   const { device } = ctx
   const lists = vsmEnsureLists(ctx, RENDER_LABEL, sizes)
-  vsmWriteLights(device, lists.lights, frame.lights)
+  vsmWriteLights(device, lists.lights, frame.lights, frame.lightCount)
   const work = vsmRasterWork(ctx)
   const groups = renderGroups(ctx, res, scene, lists)
   const descent = prepareVsmDescent(
@@ -397,7 +400,7 @@ function bindFrame(
   // The candidates read the pages the descent listed behind its queue (`candBase`).
   layout.listedBase = descent.listedBase
   layout.casterCap = room
-  layout.lights = frame.lights.length
+  layout.lights = frame.lightCount
   layout.viewCap = sized.descentSizes.views
   layout.recordCapacity = sized.records
   layout.passes = passes.list

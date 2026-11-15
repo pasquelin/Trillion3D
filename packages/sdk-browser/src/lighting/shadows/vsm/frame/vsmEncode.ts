@@ -107,7 +107,8 @@ export interface VsmFrameScratch {
   /** The translucent front layer the marking reads (`markingFrontLayer`) and the image it last ran for. */
   markingFront: VsmMarkingFront
   frontSeen: VsmFrontSeen
-  /** The plan's lights the raster draws, the fully cached ones left out (`rasterLights`). */
+  /** The plan's lights the raster draws from its first entry, the fully cached ones left out (`rasterLights`, which
+   *  counts them): never shortened. */
   raster: VsmLightAllocation[]
   /** A classic frame's atlas (`atlasFrameOf`), its fields set each frame. */
   atlas: NonNullable<VsmFrame['atlas']>
@@ -254,20 +255,20 @@ export function vsmFrameOf(
   return frame
 }
 
-/** The raster of the lights `drawn`, with the tables kept for the occlusion and the pyramid built over what the view passes drew; the pyramid, none where every light was fully cached. */
-function encodeRasterWork(frame: VsmFrame, drawn: readonly VsmLightAllocation[]) {
+/** The raster of the first `count` lights of `drawn`, with the tables kept for the occlusion and the pyramid built over what the view passes drew; the pyramid, none where every light was fully cached. */
+function encodeRasterWork(frame: VsmFrame, drawn: readonly VsmLightAllocation[], count: number) {
   const { rt, device, encoder, vsm, plan } = frame
   const { res } = vsm
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
   // with no previous tables kept, culls once a view pass.
-  if (drawn.length === 0) {
+  if (count === 0) {
     vsm.renderedStamp = plan.frameStamp
     return undefined
   }
   // The frame's tables kept for the occlusion's second cull and the next frame's first.
   keepOcclusionTables(encoder, res, { mapCount: plan.projectionCount, blocks: plan.tableBlocks })
-  markVirtualShadowRendered(plan, drawn)
-  encodeVsmRaster(frame, drawn)
+  markVirtualShadowRendered(plan, drawn, count)
+  encodeVsmRaster(frame, drawn, count)
   // The pyramid's last build of the frame, over what the view passes drew since their own build
   // between the two culls.
   const pyramid = vsmOcclusionContext(res, device)
@@ -319,7 +320,7 @@ export function encodeVsmFrame(
   const drawn = rasterLights(plan, scratch.raster)
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
   // with no previous tables kept, culls once a view pass.
-  const pyramid = encodeRasterWork(frame, drawn)
+  const pyramid = encodeRasterWork(frame, scratch.raster, drawn)
   // The build and the post-render follow one another: one compute pass, but on a frame timed per pass.
   resetVsmClearArgs(encoder, res, pmFrame)
   resetVsmFilterable(encoder, res, pmFrame)
@@ -351,16 +352,17 @@ export function atlasFrameOf(
   return atlas
 }
 
-/** @internal The lights of `plan` the raster draws, in `out`: those not fully cached (`VsmLightCache.isFullyCached`), a
- *  distant light drawn once, whose pages stay. Written in place by index, then cut to their count: a list emptied by
- *  `length = 0` gives its store back, and the frame's refill made it again. */
+/** @internal The lights of `plan` the raster draws, written from the first entry of `out`: those not fully cached
+ *  (`VsmLightCache.isFullyCached`), a distant light drawn once, whose pages stay; their count. Written in place by index,
+ *  the list never shortened, every reader reading it to the count: a list cut by `length` — to none on a frame whose
+ *  lights are all cached, by half on a large drop — gives its store back, which the next frame that draws made again.
+ *  Its entries are let go at the frame's end (`endFrameScratch`). */
 export function rasterLights(plan: NonNullable<EngineVsm['plan']>, out: VsmLightAllocation[]) {
   const { lights } = plan
   let drawn = 0
   for (let k = 0; k < lights.length; k++)
     if (!lights[k].entry.isFullyCached()) out[drawn++] = lights[k]
-  if (out.length !== drawn) out.length = drawn
-  return out
+  return drawn
 }
 
 /** The page management's frame: the maps of `plan` over the frame's per-page bins `perPage`, and the
