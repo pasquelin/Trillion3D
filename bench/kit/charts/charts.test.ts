@@ -65,10 +65,16 @@ function importsOutside(entry: string) {
   return refused
 }
 
-test('every chart has a unique kebab id, its module of that name, and its proof on disk', () => {
+// Mutant: a third sentence, or a parenthesis, in a chart's `right`, red on its words.
+test('every chart has a unique kebab id, its module of that name, short words and its proof on disk', () => {
   const ids = CHARTS.map(({ id }) => id)
   assert.deepEqual([...new Set(ids)], ids, 'the ids are unique')
-  for (const { id, proof } of CHARTS) {
+  for (const { id, proof, shows, right } of CHARTS) {
+    // Read in a narrow banner over the image: two sentences at most, no parenthesis.
+    for (const words of [shows, right]) {
+      assert.ok((words.match(/[.!?](\s|$)/g) ?? []).length <= 2, `${id}: ${words}`)
+      assert.doesNotMatch(words, /[()]/, `${id}: no parenthesis`)
+    }
     assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${id} is kebab case`)
     assert.ok(existsSync(join(REPOSITORY_ROOT, FOLDER, `${id}.ts`)), `${id}.ts holds the chart`)
     assert.ok(proof.endsWith('.gpu.ts'), `${id}: ${proof} is a GPU proof`)

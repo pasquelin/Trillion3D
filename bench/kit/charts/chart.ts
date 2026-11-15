@@ -60,7 +60,8 @@ export interface Dressed {
 }
 
 /** A chart, as the site's Debug section lists it. Its words are English; the site translates
- *  `title`, `shows`, `right` and each control's key. */
+ *  `title`, `shows`, `right` and each control's key. `shows` and `right` reach the reader in a
+ *  narrow banner over the image: two short sentences each at most, plain words, no parenthesis. */
 export interface Chart {
   /** Kebab case, stable: the page's address and the key of its words. Its module is `<id>.ts`. */
   readonly id: string
