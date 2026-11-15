@@ -453,7 +453,7 @@ field's level reads its speed (`temporalReprojectionFieldSpeed`).
 
 ## What a material asks of its history
 
-(`responsive`, [Temporal anti-aliasing](../compiler/temporal-anti-aliasing.md#temporal-anti-aliasing).)
+(`responsive`, [Temporal anti-aliasing](../compiler/temporal-antialiasing.md#temporal-anti-aliasing).)
 A two-bit code: `off` 0, `medium` 1, `full` 3 (`responsiveCode`). Bit 0 reads the pixel as a pixel
 animation, bit 1 restarts its history.
 
