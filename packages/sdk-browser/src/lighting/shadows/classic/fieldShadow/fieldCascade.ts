@@ -2,6 +2,7 @@ import {
   CascadeSphere,
   cascadeCount,
   cascadeRange,
+  cascadesDistance,
   cascadeSphereIn,
   createCascadeRange,
   type SunCascadeSettings,
@@ -63,9 +64,9 @@ export function fieldCascade(
   into: Written<FieldCascade> = createFieldCascade(),
 ): FieldCascade | undefined {
   const count = cascadeCount(sun, view)
-  // The cascades' distance where there are cascades (`cascadeCount`'s rule: they are, so the view allows some) and the clamps, worked
-  // here: a distance handed back from a call the optimiser leaves in place is boxed.
-  const near = count > 0 ? sun.distance * Math.min(2, Math.max(0, view.distanceScale)) : view.near
+  // The cascades' distance where there are cascades (they are, so the view allows some), else the view's near plane; the clamps
+  // worked here: a number handed back from a call the optimiser leaves in place is boxed.
+  const near = count > 0 ? cascadesDistance(sun, view) : view.near
   if (!(count > 0 ? reach > near : reach > 0)) return undefined
   const transition = sun.transitionFraction * Math.min(2, Math.max(0, view.transitionScale))
   const fadeLength = (reach - near) * transition * Math.min(1, Math.max(0, farTransitionScale))

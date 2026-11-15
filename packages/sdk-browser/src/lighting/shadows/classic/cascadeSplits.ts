@@ -64,8 +64,8 @@ export const createViewCascades = (): Written<ViewCascadeSettings> => ({
  * static one — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of
  * its distance-field cascade where the view draws one past them (`field.reach`, centimetres, its distance scaled by the view's; 0 for none).
  * The depth it starts at and the one it ends at, centimetres, into `into`; equal where it has none (a fraction of 0, or no reach). Handed the
- * reach in a record, the cascades' distance (`cascadeCount`'s rule: there are cascades, so the view allows some) and the clamp worked
- * here — a number handed to or back from a call the optimiser leaves in place is boxed.
+ * reach in a record and the clamp worked here — a number handed to or back from a call the optimiser leaves in place is boxed —, the
+ * cascades' distance read where there are cascades (`cascadesDistance`: there are, so the view allows some).
  */
 export function shadowFadeoutOf(
   sun: SunCascadeSettings,
@@ -73,8 +73,7 @@ export function shadowFadeoutOf(
   field: { readonly reach: number },
   into: [near: number, far: number],
 ): [near: number, far: number] {
-  const cascades =
-    cascadeCount(sun, view) > 0 ? sun.distance * Math.min(2, Math.max(0, view.distanceScale)) : 0
+  const cascades = cascadeCount(sun, view) > 0 ? cascadesDistance(sun, view) : 0
   const far = Math.max(cascades, field.reach)
   const fraction = Math.min(
     1,
@@ -85,12 +84,18 @@ export function shadowFadeoutOf(
   return into
 }
 
-/** How many cascades the sun is drawn in: its own count held to the view's, none where the distance is 0. A 32-bit integer, handed
- *  back as one: a count worked as a double would be boxed where the call is left in place. The distance the cascades reach is the
- *  sun's scaled by the view's (0 to 2), 0 where the view allows no cascade: the rule its readers work in place (`writeSplits`,
- *  `shadowFadeoutOf`, `fieldCascade`, `writeClassicView`), a distance handed back from a call left in place being boxed. */
+/** The distance a sun's shadow-mapped cascades reach, centimetres: its `shadowDistance` times the view's `shadowDistanceScale`, held
+ *  to 0..2 — the one rule of it, which its readers take where the view allows a cascade (`cascadeCount`, `writeSplits`,
+ *  `shadowFadeoutOf`, `fieldCascade`, `writeClassicView`). Handed the two records, no number: a number handed to a call the optimiser
+ *  leaves in place is boxed, and a call this small is inlined, its result then boxed nowhere. */
+export const cascadesDistance = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
+  sun.distance * Math.min(2, Math.max(0, view.distanceScale))
+
+/** How many cascades the sun is drawn in: its own count held to the view's, none where the view allows no cascade or their distance
+ *  is 0 (`cascadesDistance`). A 32-bit integer, handed back as one: a count worked as a double would be boxed where the call is left
+ *  in place. */
 export const cascadeCount = (sun: SunCascadeSettings, view: ViewCascadeSettings) =>
-  view.maxCascades > 0 && sun.distance * Math.min(2, Math.max(0, view.distanceScale)) > 0
+  view.maxCascades > 0 && cascadesDistance(sun, view) > 0
     ? Math.min(Math.trunc(view.maxCascades), Math.max(0, Math.trunc(sun.cascades) || 0)) | 0
     : 0
 
@@ -99,9 +104,9 @@ const splits = new Float64Array(3)
 
 /**
  * Where splits `index - 1`, `index` and `index + 1` of the `count` cascades lie, into `splits`: 0 is the view's near plane, `count` the end of
- * the last cascade, a split the near plane carried toward the cascades' distance (`cascadeCount`'s rule) by the share of the cascades' sizes before
- * it (`accumulatedScale`'s rule: each `exponent` times the one before; none before the first). Worked in this one loop, the three at once:
- * a distance or a share handed back from a call the optimiser leaves in place is boxed.
+ * the last cascade, a split the near plane carried toward the cascades' distance (`cascadesDistance`, 0 where the view allows none) by the
+ * share of the cascades' sizes before it (`accumulatedScale`'s rule: each `exponent` times the one before; none before the first). Worked in
+ * this one loop, the three at once: a distance or a share handed back from a call the optimiser leaves in place is boxed.
  */
 function writeSplits(
   sun: SunCascadeSettings,
@@ -109,9 +114,7 @@ function writeSplits(
   index: number,
   count: number,
 ) {
-  const distance = !(view.maxCascades > 0)
-    ? 0
-    : sun.distance * Math.min(2, Math.max(0, view.distanceScale))
+  const distance = !(view.maxCascades > 0) ? 0 : cascadesDistance(sun, view)
   let size = 1
   let total = 0
   let beforePrevious = 0
