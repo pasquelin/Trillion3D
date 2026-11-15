@@ -2207,7 +2207,7 @@ export const RAGDOLL_BEHAVIOURS = [
     'riseUnaided',
     'fall',
     'rise',
-    'Knocked down, gets up with no clip by its own muscles against the ground — over onto its front, up on its arms, its knees under it, a foot forward and up, in 2 to 4 s, as getUp does with no clip —; too weak for it, it lies back.',
+    'Knocked down, gets up with no clip by its own muscles against the ground — over onto its front, up on its arms, its knees under it, its trunk up on them, a foot forward and up, in 2 to 4 s, as getUp does with no clip —; too weak for it, it lies back.',
     {
       params: { ...SHARE, side: option(1, [-1, 1]) },
       tuning: ['rise', 'roll', 'body'],

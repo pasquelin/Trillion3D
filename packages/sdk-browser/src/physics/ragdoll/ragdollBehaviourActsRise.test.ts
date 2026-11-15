@@ -1,0 +1,41 @@
+// The order of a rise by its own muscles (`ragdollRise.cpp`, `ragdollActs.h` law 14): on its hands
+// its trunk stands some 20° up at most, and a hip that folds 115° at most — a person's — brings no
+// foot down ahead of it there; from all fours a person kneels up, then steps a foot forward. Its
+// trunk comes up on its knees first, then its leading foot (its right, none named) comes down ahead
+// of its hip, its shin upright under its knee.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+import { centreOf, HUMANOID, tipOf } from './ragdollBehaviour.fixture.ts'
+import { acrossOf, frames, n, rankOf, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { staged } from './ragdollBehaviourStand.fixture.ts'
+
+test('knocked down onto its face, it comes up on its knees, its trunk upright, before its leading foot comes down ahead of its hip', async () => {
+  const row = ragdollBehaviour('riseUnaided')
+  const { world, ragdoll } = await staged(row)
+  ragdoll.show('riseUnaided', {}, { kind: 'shove', toward: 'front', speed: 2.9 })
+  const chest = rankOf(ragdoll, 'chest'),
+    thigh = rankOf(ragdoll, 'thigh', 1),
+    calf = rankOf(ragdoll, 'calf', 1)
+  const upright = Math.cos(tuned('rise.upright')),
+    ahead = tuned('rise.foot') * HUMANOID.leg
+  let [fell, up, foot] = [-1, -1, -1]
+  for (let f = 0; f < frames(row.within) && foot < 0; f++) {
+    world.run(1)
+    if (fell < 0 && ragdoll.is('fallen')) fell = f
+    if (fell < 0) continue
+    // Its trunk's line, its pelvis's centre to its chest's, within `rise.upright` of up.
+    const trunk = centreOf(ragdoll, chest).sub(centreOf(ragdoll, 0)).normalize()
+    if (up < 0 && trunk.y >= upright) up = f
+    // Its right ankle `rise.foot` ahead of its hip along its pelvis's front, its shin nearer
+    // upright than level under its knee.
+    const [knee, ankle] = [tipOf(ragdoll, thigh), tipOf(ragdoll, calf)]
+    const right = acrossOf(ragdoll),
+      along = ankle.clone().sub(ragdoll.parts[thigh].position)
+    const forward = along.x * right.z - along.z * right.x
+    if (forward >= ahead && knee.y - ankle.y > 0.5 * knee.distanceTo(ankle)) foot = f
+  }
+  const told = `fallen at ${n(seconds(fell))} s, its trunk up at ${n(seconds(up))} s, its foot down ahead at ${n(seconds(foot))} s`
+  assert.ok(foot > fell && fell >= 0, `its leading foot came down ahead of its hip (${told})`)
+  assert.ok(up >= 0 && up <= foot, `its trunk came up on its knees first (${told})`)
+})
