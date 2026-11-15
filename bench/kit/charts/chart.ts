@@ -75,6 +75,11 @@ export interface Dressed {
   onChange(values: Readonly<Record<string, Value>>, key?: string): void
 }
 
+/** Whether the change `key` a chart's `onChange` was told turned one of `names`: every one at the
+ *  start, where it is told none. */
+export const turned = (key: string | undefined, ...names: string[]) =>
+  key === undefined || names.includes(key)
+
 /** The histories a ghost chart's world may keep, of which it leaves one on: the temporal resolve's,
  *  the screen probes', the reflections', the shadow maps' cache of pages (`room.ts`, `keepOut`). */
 export type History = 'temporal' | 'bounce' | 'reflections' | 'shadowMaps'

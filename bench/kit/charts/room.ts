@@ -84,6 +84,22 @@ export function keepFrom(node: ChartNode, kept: KeptFrom) {
     if (kept[what]) for (const name of SWITCHES[what]) node[name] = false
 }
 
+/** The nodes `make` makes, the first `count` of which stand in `world`'s scene (`show`): each made
+ *  as a count first asks it, kept out of the scene when a lower count takes it away. */
+export function shownNodes(world: Pick<ChartWorld, 'scene'>, make: (k: number) => ChartNode) {
+  const nodes: ChartNode[] = []
+  const shown = {
+    nodes: nodes as readonly ChartNode[],
+    count: 0,
+    show(count: number) {
+      while (nodes.length < count) nodes.push(make(nodes.length))
+      for (; shown.count < count; shown.count++) world.scene.add(nodes[shown.count]!)
+      for (; shown.count > count; shown.count--) world.scene.remove(nodes[shown.count - 1]!)
+    },
+  }
+  return shown
+}
+
 /** A box of `geometry` by its half sizes, as a `ChartBox` names them. */
 export const boxOfHalf = (geometry: ChartEngine['geometry'], half: Vec3) =>
   geometry.box(2 * half[0], 2 * half[1], 2 * half[2])
