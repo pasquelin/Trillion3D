@@ -105,6 +105,17 @@ test('stop detaches the pools and releases the GPU once; start attaches them in 
   assert.deepEqual(pools, declared.slice(0, 2), 'a disposed emitter is no longer declared')
 })
 
+test('a handle counts the times its pool was emptied: its own restart, the module’s start', (t) => {
+  const { set, modules } = worldOf(t)
+  const fire = set.handle.add({ capacity: 8, rate: 10 })
+  const before = fire.restarts
+  fire.restart()
+  assert.equal(fire.restarts, before + 1, 'its own')
+  modules.page.set('particles', false)
+  modules.page.set('particles', true)
+  assert.equal(fire.restarts, before + 2, 'started again from its beginning')
+})
+
 test('off, on, then a new emitter: the order is still as they came', (t) => {
   const { pools, set, modules } = worldOf(t)
   set.handle.add({ capacity: 8 })
