@@ -146,6 +146,14 @@ struct Shade {
     passes: vec3f,
 }
 
+// An opaque surface's shade of base colour `colour`, shading normal `normal`, roughness and
+// metallic `rough_metal`, emission `emission` and specular `specular`: its layer and its lobe
+// cover all of the pixel, it tints nothing, its alpha and its occlusion are one.
+fn opaque_shade(colour: vec3f, normal: vec3f, rough_metal: vec2f, emission: vec3f,
+    specular: f32) -> Shade {
+    return Shade(colour, normal, rough_metal, 1.0, 1.0, emission, specular, 1.0, 1.0, vec3f(1.0));
+}
+
 // The share of the pixel a texel draws over, `alpha` its base colour's alpha there (factor,
 // texture and vertex colour): its opacity where its surface draws blended (`blended`), all of it
 // otherwise — the share its specular lobe covers, whole where it transmits, the mirror of a glass
