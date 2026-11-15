@@ -84,10 +84,11 @@ export interface VsmFrameScratch {
   perPage: VsmPerPageFrame
   suns: Uint32Array<ArrayBuffer>
   /** The image's projection, held until the depth pyramid holds its transparents (`encodeHeldVsmProjection`): `holding`, written
-   *  again at each image that holds one, or none. */
+   *  again at each image that holds one, or none; let go at the frame's end (`finishVsmFrame`). */
   held?: VsmHeldProjection
   readonly holding: VsmHeldProjection
-  /** The frame's context, written again at each image that draws (`vsmFrameOf`). */
+  /** The frame's context, written again at each image that draws (`vsmFrameOf`), its encoder, camera and plan let go at the
+   *  frame's end. */
   readonly frame: VsmFrame
   /** The frame's projection context (`projectionContext`, `vsmProject.ts`), which the opaque
    *  projection reads; this frame's while `projecting`. */

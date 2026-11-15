@@ -7,6 +7,7 @@ import { finishVirtualShadowFrame } from '../frameSetup.ts'
 import { keepFilterableHistory, keepVsmFrame } from '../pageManagementEncode.ts'
 import { noteVsmFrame, stampVsmStats } from '../../../../frame/backend/state/vsmSettle.ts'
 import type { EngineVsm } from './engineVsm.ts'
+import type { VsmFrameScratch } from './vsmEncode.ts'
 import { vsmDescentRequestsSubmitted } from '../traversal/requests.ts'
 import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
 
@@ -58,14 +59,31 @@ function holdFrameEnd(vsm: EngineVsm, encoder: GPUCommandEncoder) {
   onSettled(encoder, end.settled)
 }
 
+/** What a set's frames rebuild in place (`EngineVsm.frameScratch`) past its frame's end, or its
+ *  image dropped: the projection context is no longer this frame's, and what the frame named — its
+ *  encoder, its camera, its plan, a projection held and never encoded — is let go, written again by
+ *  the next frame that draws; a stretch of frames with no shadow, or a view removed, keeps none of it
+ *  alive. Nothing made. */
+function endFrameScratch(scratch: VsmFrameScratch | undefined) {
+  if (!scratch) return
+  scratch.projecting = false
+  scratch.held = undefined
+  scratch.holding.frame = undefined as never
+  scratch.holding.views = undefined as never
+  const { frame } = scratch
+  frame.encoder = undefined as never
+  frame.cam = undefined as never
+  frame.plan = undefined as never
+}
+
 /** Frame end: the feedback copy, the uncached mark of a skipped raster and the frame data extraction
  *  (the frame's buffers become the previous frame's; a frame with no map leaves the previous one in
  *  place), all of it standing once the queue takes `encoder` (`holdFrameEnd`). */
 export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const vsm = rt.lights.vsm,
     plan = vsm?.plan
-  // The frame's projection context is this frame's alone.
-  if (vsm?.frameScratch) vsm.frameScratch.projecting = false
+  // The frame's projection context and what its frame named are this frame's alone.
+  endFrameScratch(vsm?.frameScratch)
   if (!vsm || !plan) return
   vsm.plan = undefined
   holdFrameEnd(vsm, encoder)
@@ -124,7 +142,7 @@ export function vsmImageDropped(rt: { lights: { vsm?: EngineVsm } }) {
   forgetVsmPages(vsm)
   vsm.plan = undefined
   vsm.renderedStamp = 0
-  if (vsm.frameScratch) vsm.frameScratch.projecting = false
+  endFrameScratch(vsm.frameScratch)
 }
 
 /** After the frame's submit: the feedback, counters and shadow views' requests
