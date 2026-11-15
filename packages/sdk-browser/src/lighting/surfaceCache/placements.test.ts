@@ -12,6 +12,7 @@ import {
 } from './placements.fixture.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 afterEach(disposeMade)
 
@@ -209,4 +210,28 @@ test('the share numbers are held for the lists the placements held wear, none fo
   for (let k = 0; k < 8; k++) sync([compiled()])
   assert.equal(cache.placements.size, 1)
   assert.equal(placements.shareNodes, before, 'one surface after another: the one it wears alone')
+})
+
+// The record a tell writes (`TOLD`) keeps nothing it told past the tell: the cards made from a
+// run-time primitive's box are held by that box alone (`fromBounds`), where the last placement told
+// held them through it after its root was gone — a root let go for good, in a scene where nothing
+// else is told, for good. Mutant: the cards left in the record after the tell, red.
+test('a placement gone, nothing of the placements reaches the cards its box made', async () => {
+  const placements = placementsOf([])
+  // In a call of its own: once it returns, the test names nothing of the root gone nor the cache.
+  const toldThenGone = () => {
+    const cache = cacheOf()
+    const gone = { ...root(0, true), localBox: Float64Array.of(-2, -2, -2, 2, 2, 2) },
+      hidden: CardRoot = { ...root(5, true), parked: true }
+    placements.sync(cache, [hidden, gone], 0, () => 1, true, 0)
+    const [told] = cache.placements.values()
+    assert.ok(told && cache.placements.size === 1, 'the shown one told, the hidden one not')
+    const cards = new WeakRef(told.mesh)
+    // Read again without it: the hidden one, which stays, is told nothing.
+    placements.sync(cache, [hidden], 1, () => 1, true, 0)
+    assert.equal(cache.placements.size, 0, 'its placement gone')
+    return cards
+  }
+  const cards = toldThenGone()
+  assert.ok(await collectUntil(() => cards.deref() === undefined), 'its cards let go')
 })
