@@ -57,6 +57,13 @@ export const MODULE_FILES = {
   // A world whose effects are off, or whose chain holds no pass that can draw, asks it not; the
   // post-process materials the chain holds draw without it.
   effects: { families: ['effects'], workers: [], resources: [] },
+  // A world whose benchmark is off asks neither: its run, the page's or the one 'auto' makes, is
+  // refused before its code is fetched, and only that code starts the worker.
+  benchmark: {
+    families: ['benchmark'],
+    workers: ['sdk-browser/src/modules/benchmark/benchmarkWorker.js'],
+    resources: [],
+  },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
