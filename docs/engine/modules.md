@@ -20,7 +20,12 @@ descriptors only: a descriptor draws in nothing past the core.
 what is on. A module starts after the modules it requires, otherwise in the table's order; stops
 are the reverse. Each module gives three hooks: `start` (it became enabled: made with its merged
 parts), `stop` (it became disabled, or the manager is disposed), `update` (its merged parts changed
-while it runs). A world builds its manager in `session/world/worldModules.ts`; the hooks reach the
+while it runs). A module without `update` takes its parts at its start alone — the stats, whose
+collector is made for the tabs switched on —: it is stopped and started again on them, so a change
+is never dropped. `apply` returns the modules it stopped, started or updated; a world asks its
+lights to be written again only when one of them is drawn (the sky, the stats: `DRAWN`). A manager
+disposed runs nothing more: a word written after it starts no module, and each reads off.
+A world builds its manager in `session/world/worldModules.ts`; the hooks reach the
 world's parts through a context bound once those parts exist (`bind` for the stats' world,
 `bindPhysics` for the physics' life).
 

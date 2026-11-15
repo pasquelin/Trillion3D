@@ -73,7 +73,8 @@ const skyRun = (parts: ModuleState['parts']): SkyRun => {
 }
 
 /** The stats module's start and stop: a collector that watches the context's world, its panel shown
- *  in the context's panel. */
+ *  in the context's panel, made for the parts switched on — parts that change start it again, as
+ *  the manager does of a module that has no update hook. */
 const STATS_HOOKS: ModuleHooks<Context, Run> = {
   start: ({ world, panel }, parts) =>
     startStats(world, { parts: statsParts(parts), parent: panel }),
@@ -147,15 +148,9 @@ function frozenState({ enabled, by, parts }: ModuleState): ModuleState {
   })
 }
 
-/** `hooks` of a module the frame draws, `ran` told before each start, update and stop. */
-const drawing = (
-  { start, stop, update }: ModuleHooks<Context, Run>,
-  ran: () => void,
-): ModuleHooks<Context, Run> => ({
-  start: (context, parts) => (ran(), start(context, parts)),
-  stop: (run) => (ran(), stop(run)),
-  update: (run, parts) => (ran(), update?.(run, parts)),
-})
+/** The modules the frame draws: one of them started, updated or stopped asks the lights to be
+ *  written again (`createWorldModules`'s `changed`); the physics draws nothing. */
+const DRAWN: ReadonlySet<ModuleName> = new Set(['sky', 'stats'])
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
  *  frozen plain snapshot an editor lists, its switches read from it. */
@@ -221,20 +216,15 @@ export function createWorldModules(host: {
   let sky: SkyRun | undefined
   const context: Context = { world: undefined, panel: undefined, physics: undefined }
   const hearing = pictureHearing(host.pictured)
-  // Whether the apply under way ran a hook of a module the frame draws.
-  let drawn = false
-  const drew = () => void (drawn = true)
   const manager = createModuleManager<ModuleName, Context, Run>(ENGINE_MODULES, {
-    sky: drawing(skyHooks(hearing, (run) => void (sky = run)), drew),
-    stats: drawing(STATS_HOOKS, drew),
+    sky: skyHooks(hearing, (run) => void (sky = run)),
+    stats: STATS_HOOKS,
     physics: PHYSICS_HOOKS,
   })
   const write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => {
     manager.set(source, name, value)
     context.panel = host.canvas.parentElement ?? undefined
-    drawn = false
-    manager.apply(context)
-    if (drawn) host.changed()
+    if (manager.apply(context).some((ran) => DRAWN.has(ran))) host.changed()
   }
   const page = pageWords(manager, write, context)
   return {
