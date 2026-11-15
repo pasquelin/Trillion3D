@@ -22,7 +22,7 @@ import {
   type SequenceStep,
 } from '../../../../sdk-core/src/world/animation/sequenceSteps.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
+import { hangsUnder, topOf } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 
 /** What a world's animation module lets its frames do, read each frame. */
 export interface AnimationRuns {
@@ -47,9 +47,7 @@ export const animatesIn = (scene: Object3D) => ofScene.get(scene)?.clips ?? true
  *  A mixer under no world's scene, or under one that animates, is held by none: it fetches at
  *  once. */
 function holdsRich(mixer: Mixer) {
-  let top: Object3D = mixer.root
-  while (top.parent) top = top.parent
-  return ofScene.get(top)?.clips === false
+  return ofScene.get(topOf(mixer.root))?.clips === false
 }
 
 /** Whether a frame of the world `runs` lets waits for the mixers' rich update (`frameFamilies.ts`):

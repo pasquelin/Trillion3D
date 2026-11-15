@@ -1,4 +1,5 @@
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { topOf } from '../../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { worldOfScene, worldPartsOf } from '../session.ts'
 import type { WorldSettings } from '../settings.ts'
 import type { ModelInstances } from './modelInstances.ts'
@@ -16,9 +17,7 @@ const following = new WeakMap<WorldSettings, Set<ModelInstances>>(),
 
 /** The settings of the world whose scene holds `node`, none out of a world. */
 function settingsOf(node: Object3D) {
-  let root = node
-  while (root.parent) root = root.parent
-  const world = worldOfScene(root)
+  const world = worldOfScene(topOf(node))
   return world && worldPartsOf(world)?.switches.settings
 }
 
