@@ -1,73 +1,29 @@
 // The WGSL tokens and their JavaScript (`shaderRun.fixture.ts`): every operator a call of `$b`,
 // every swizzle one of `$sw`, a declaration's zero by `shaderRunStructs.fixture`; each expression's
 // WGSL type followed (`shaderRunTypes.fixture.ts`), so a division or a remainder of integers is
-// the integer one (`/u`, `/i`, `%u`, `%i`) wherever it stands.
+// the integer one (`/u`, `/i`, `%u`, `%i`) wherever it stands. The functions, blocks and statements
+// are read here, their expressions by `ExpressionTranslator` (`shaderRunExpressions.fixture.ts`).
 import { assigned } from './shaderRunBuiltins.fixture.ts'
+import { ExpressionTranslator } from './shaderRunExpressions.fixture.ts'
 import { zeroOf } from './shaderRunStructs.fixture.ts'
-import { BINARY, DEPTH, type Expression, PREFIX, SWIZZLE } from './shaderRunSyntax.fixture.ts'
-import {
-  binaryType,
-  callType,
-  concrete,
-  elementOf,
-  kindOf,
-  literalType,
-  memberOf,
-  NO_TYPES,
-  type ProgramTypes,
-  type Type,
-  typeOf,
-} from './shaderRunTypes.fixture.ts'
+import { BINARY, DEPTH } from './shaderRunSyntax.fixture.ts'
+import { concrete, type Type, typeOf } from './shaderRunTypes.fixture.ts'
 
 /** WGSL tokens to JavaScript text: every operator a call of `$b`, every swizzle one of `$sw`. */
-export class Translator {
-  at = 0
+export class Translator extends ExpressionTranslator {
   /** The scalar integer type the function being translated returns, if any: its value wrapped to
    *  it, as a `u32` below zero, run in doubles, is. */
   private integer = ''
-  private readonly t: string[]
-  /** The program's names' types beyond the function's (`programTypes`). */
-  private readonly types: ProgramTypes
-  /** The function's names' types, a block's own innermost. */
-  private readonly scopes: Map<string, Type>[] = [new Map()]
-  constructor(t: string[], types: ProgramTypes = NO_TYPES) {
-    this.t = t
-    this.types = types
-  }
-  peek = () => this.t[this.at]
-  next = () => this.t[this.at++]
-  eat(token: string) {
-    if (this.next() !== token) throw new Error(`WGSL: ${token} expected at token ${this.at - 1}`)
-  }
   /** Skips an attribute, `@name` or `@name(…)`. */
   attribute() {
     this.next()
     this.next()
     if (this.peek() === '(') while (this.next() !== ')');
   }
-  /** The tokens up to the `>` that closes the template list the next token, `<`, opens. */
-  template() {
-    const inner: string[] = []
-    this.eat('<')
-    for (let depth = 1; ;) {
-      const token = this.next()
-      depth += DEPTH[token] ?? 0
-      if (depth <= 0) return inner
-      inner.push(token)
-    }
-  }
   // Not named `declare`: the loader that strips the types reads that word after `private` as a
   // modifier and refuses the module.
   private define(name: string, type: Type) {
     this.scopes[this.scopes.length - 1].set(name, type)
-  }
-  private typeOfName(name: string): Type {
-    if (name === 'true' || name === 'false') return 'bool'
-    for (let i = this.scopes.length - 1; i >= 0; i--) {
-      const type = this.scopes[i].get(name)
-      if (type !== undefined) return type
-    }
-    return this.types.values.get(name) ?? ''
   }
   functionText() {
     while (this.peek() === '@') this.attribute()
@@ -210,96 +166,5 @@ export class Translator {
     }
     this.eat(end)
     return text
-  }
-  /** `op` on `left` and `right`: a division or a remainder of integers the integer one, `u` or `i`
-   *  appended to the operator by the result's kind (an abstract integer's an `i32`'s). */
-  binary(op: string, left: Expression, right: Expression): Expression {
-    const type = binaryType(op, left.type, right.type)
-    if (op === '&&' || op === '||') return { js: `(${left.js}${op}${right.js})`, type }
-    const kind = op === '/' || op === '%' ? kindOf(type) : ''
-    const integer = kind === 'u' ? 'u' : kind === 'i' || kind === 'AI' ? 'i' : ''
-    return { js: `$b("${op}${integer}",${left.js},${right.js})`, type }
-  }
-  expression(min = 1): Expression {
-    let left = this.unary()
-    for (let op = this.peek(); BINARY[op] >= min; op = this.peek()) {
-      this.next()
-      left = this.binary(op, left, this.expression(BINARY[op] + 1))
-    }
-    return left
-  }
-  unary(): Expression {
-    const token = this.peek()
-    const prefix = PREFIX[token]
-    if (prefix) {
-      const value = (this.next(), this.unary())
-      return { js: prefix(value.js), type: value.type }
-    }
-    if (token === '*') {
-      const value = (this.next(), this.unary())
-      return { js: `$deref(${value.js})`, type: /^ptr<(.*)>$/.exec(value.type)?.[1] ?? '' }
-    }
-    // `&` hands an atomic its pointer, through `$ref`.
-    if (token === '&') {
-      const target = (this.next(), this.postfix(this.primary()))
-      return {
-        js: `$ref(()=>${target.js},(v)=>{${assigned(target.js, 'v')};})`,
-        type: target.type && `ptr<${target.type}>`,
-      }
-    }
-    return this.postfix(this.primary())
-  }
-  primary(): Expression {
-    let token = this.next()
-    if (token === '(') {
-      const inner = this.expression()
-      this.eat(')')
-      return { js: `(${inner.js})`, type: inner.type }
-    }
-    if (/^0x/i.test(token))
-      return { js: String(Number(token.replace(/[iu]$/i, ''))), type: literalType(token) }
-    if (/^[\d.]/.test(token))
-      return { js: String(Number(token.replace(/[uif]$/i, ''))), type: literalType(token) }
-    // A typed array's constructor, `array<vec2f,5>(…)`: its template read for its type, its values
-    // an array.
-    const array = token === 'array' && this.peek() === '<' ? this.template() : undefined
-    // A vector's templated constructor, `vec3<bool>(…)`: its shorthand, `vec3b` for a boolean one.
-    if (/^vec[234]$/.test(token) && this.peek() === '<') token += this.template()[0][0]
-    if (this.peek() !== '(') return { js: token, type: this.typeOfName(token) }
-    this.next()
-    const args: Expression[] = []
-    while (this.peek() !== ')') {
-      args.push(this.expression())
-      if (this.peek() === ',') this.next()
-    }
-    this.next()
-    const type = array
-      ? typeOf(['array', '<', ...array, '>'], this.types.aliases)
-      : callType(
-          token,
-          args.map((arg) => arg.type),
-          this.types,
-        )
-    return { js: `${token}(${args.map((arg) => arg.js)})`, type }
-  }
-  postfix(value: Expression): Expression {
-    for (;;) {
-      if (this.peek() === '.') {
-        this.next()
-        const member = this.next()
-        value = {
-          js: SWIZZLE.test(member) ? `$sw(${value.js},"${member}")` : `${value.js}.${member}`,
-          type: memberOf(value.type, member, this.types),
-        }
-      } else if (this.peek() === '[') {
-        this.next()
-        // An index is an integer: one of an unknown type, run in doubles, is truncated there.
-        value = {
-          js: `${value.js}[Math.trunc(${this.expression().js})]`,
-          type: elementOf(value.type),
-        }
-        this.eat(']')
-      } else return value
-    }
   }
 }
