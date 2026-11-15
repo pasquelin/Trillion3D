@@ -72,6 +72,9 @@ pub(super) fn grids(scene: &Scene, settings: &DistanceFieldSettings) -> (Grid, M
 /// The placements of a field's mips, finest first.
 pub(super) type MipGrids = [MipGrid; DISTANCE_FIELD_MIPS];
 
+/// Every brick of every mip of a field, finest first, cell after cell.
+pub(super) type MipBricks = [Vec<Brick>; DISTANCE_FIELD_MIPS];
+
 /// The grid of the box `low, high` of `scene` at `settings` and its mips' placements.
 fn grids_over(
     scene: &Scene,
@@ -87,33 +90,32 @@ fn grids_over(
 /// parallel; the compilation's refusal once `cancelled` is raised.
 pub(super) fn on_cpu(
     scene: &Scene,
-    mips: &[MipGrid],
+    mips: &MipGrids,
     rays: &[[f64; 3]],
     cancelled: &AtomicBool,
-) -> crate::Result<Vec<Vec<Brick>>> {
-    (mips.iter())
-        .map(|mip| {
-            (0..mip.cells())
-                .into_par_iter()
-                .map(|rank| {
-                    cancel::check(cancelled)?;
-                    Ok(brick(scene, mip, rays, cell(rank, mip.bricks)))
-                })
-                .collect()
-        })
-        .collect()
+) -> crate::Result<MipBricks> {
+    let mut bricks: MipBricks = Default::default();
+    for (out, mip) in bricks.iter_mut().zip(mips) {
+        *out = (0..mip.cells())
+            .into_par_iter()
+            .map(|rank| {
+                cancel::check(cancelled)?;
+                Ok(brick(scene, mip, rays, cell(rank, mip.bricks)))
+            })
+            .collect::<crate::Result<_>>()?;
+    }
+    Ok(bricks)
 }
 
-/// The field of the mips `mips` of `grid`, their bricks `measured`, a list of them a mip (`on_cpu`,
-/// `gpu::measure`): those holding a surface's band stored in the order of their cells.
+/// The field of the mips `mips` of `grid`, their bricks `measured` (`on_cpu`, `gpu::measure`):
+/// those holding a surface's band stored in the order of their cells.
 pub(super) fn assemble(
     (grid, mips): (&Grid, &MipGrids),
-    measured: Vec<Vec<Brick>>,
+    mut measured: MipBricks,
     two_sided: bool,
 ) -> Field {
-    let mut measured = measured.into_iter();
-    let mips = mips.each_ref().map(|mip| {
-        let measured = measured.next().expect("the bricks of every mip measured");
+    let mips = std::array::from_fn(|index| {
+        let (mip, measured) = (&mips[index], std::mem::take(&mut measured[index]));
         let (mut indirection, mut voxels) = (vec![NO_BRICK; measured.len()], Vec::new());
         let mut stored = 0u32;
         for (slot, measured) in indirection.iter_mut().zip(measured) {
