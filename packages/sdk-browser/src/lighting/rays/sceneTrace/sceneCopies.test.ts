@@ -23,7 +23,7 @@ import { seatInstanceData } from '../../../session/world/models/copySeat.ts'
 import { fadeGroupOf } from '../../../session/world/models/copyFades.ts'
 import type { ModelInstances } from '../../../session/world/models/modelInstances.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { ptFinishProgram, ptTraceProgram } from '../../pathTracing/traceProgram.ts'
+import { ptFinishProgram, ptTraceProgram } from '../../../modules/pathTracing/traceProgram.ts'
 import { copyFadesOf } from '../../../frame/render/placementTables.ts'
 import {
   TRACED_MASK_FLAGS,

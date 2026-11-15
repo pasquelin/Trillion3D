@@ -33,7 +33,7 @@ export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
  * graph masks `maskHold` holds — until the atlas and the sampler are named, the stand-ins, and no placement marked masked —, its table
  * of placements brought level with the cut's roots — their copy words with them once this session draws copies of models' instances
  * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds — and its parameters written for the image's `eye`. What the surface cache's lighting
- * casts its rays through, and the path tracer through one of its own (`../../pathTracing/ownRays.ts`).
+ * casts its rays through, and the path tracer through one of its own (`../../../modules/pathTracing/ownRays.ts`).
  */
 export function imageSceneTrace(
   held: SceneTrace | undefined,
