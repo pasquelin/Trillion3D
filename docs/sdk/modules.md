@@ -2,7 +2,7 @@
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
 page used before it was one, on by default (the terrain, the particles, the audio, the
-animation, the effects, the benchmark, the guides) —, and free while off.
+animation, the effects, the benchmark, the guides, the compiler) —, and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -42,7 +42,7 @@ serving the engine leaves a file out when every module listed for it is off in E
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
 with it. A module off by default (the sky, the stats, the physics, the path tracing) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
-terrain, the particles, the audio, the animation, the effects, the benchmark, the guides) is off
+terrain, the particles, the audio, the animation, the effects, the benchmark, the guides, the compiler) is off
 only where a
 word switches it off, world by world: an editor's export of a project that switched it off, a page
 that writes
@@ -57,17 +57,24 @@ families — the guide pass and its pick, the transform controls' body — are a
 that holds a guide, or makes a control, while its guides module (and, for the controls, its part
 `transform`) runs: a page whose every world switches the guides off never asks them. The path
 tracer's family is asked only by a world whose path tracing module draws a view: a page whose worlds
-leave it off — every page that writes no `pathTracing` — never asks it. A chunk two
+leave it off — every page that writes no `pathTracing` — never asks it. The compiler's
+files — its family, its two workers and its WebAssembly, about 17.6 MB — are asked by a ragdoll's
+fit only where the world holding its root lets the compiler run, and by `prepareInBrowser` and
+`listNodesInBrowser` whatever any world says: a host leaves them out only for a project that
+compiles nothing in the page. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
 ```js
 // trillion3d.module.js.modules.json (chunk hashes shortened)
 { "benchmarkWorker.js": ["benchmark"], "cloudNoise.bin": ["sky"], "cloudPattern.bin": ["sky"],
+  "compilerHostWorker.js": ["compiler"], "compilerThreadWorker.js": ["compiler"],
   "joltPhysics.wasm": ["physics"], "joltPhysicsThreads.wasm": ["physics"],
   "physicsWorker.js": ["physics"], "trillion3d-audioCode-X.js": ["audio"],
+  "trillion3d-compiler.wasm": ["compiler"],
   "trillion3d-effectCode-X.js": ["effects"], "trillion3d-grassCode-X.js": ["terrain"],
   "trillion3d-guideCode-X.js": ["guides"], "trillion3d-hardwareBenchmark-X.js": ["benchmark"],
+  "trillion3d-pageCompile-X.js": ["compiler"],
   "trillion3d-panel-X.js": ["stats"], "trillion3d-particleCode-X.js": ["particles"],
   "trillion3d-pathTracingCode-X.js": ["pathTracing"],
   "trillion3d-session-X.js": ["physics"], "trillion3d-terrainCode-X.js": ["terrain"],
@@ -78,7 +85,8 @@ A page that turns on a module whose files were left out gets what an absent file
 family is asked twice, then refused with `FAMILY_LOAD_FAILED` (`T3D-E090`, naming the family) on
 `world.diagnostic.error`, and the next ask tries again. What asked for it gets what a family that
 does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
-`world.quality.benchmark()`) rejects with that refusal; `'auto'` with nothing kept for the
+`world.quality.benchmark()`, `prepareInBrowser`, `listNodesInBrowser`, `ragdoll.refit`,
+`ragdoll.fitPart`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an
 emitter added to a world, a pass of the effect chain that can draw, a guide every view shows) stay
 held; a
@@ -86,7 +94,8 @@ transform control builds no handles; a module that
 cannot start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
 reads false, the stats' `ready` rejects. A worker or a resource left out fails as a file that does
 not answer does: the physics' worker or its WebAssembly fails the session's start; the
-benchmark's worker leaves the processor index out of what a run finds (`cpuIndex` `null`); a cloud table
+benchmark's worker leaves the processor index out of what a run finds (`cpuIndex` `null`); the compiler's workers fail a compilation
+(`COMPILER_EXIT`) and its WebAssembly left out refuses it (`COMPILER_EXECUTABLE_MISSING`); a cloud table
 left out leaves the clouds undrawn, told by the `cloud-material-failed` diagnostic. An editor
 reads the same split for its own build from `scripts/build/module-files.ts`
 ([engine/modules.md](../engine/modules.md), "Files"), and hides a setting whose family acts
@@ -105,3 +114,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `benchmark` | The engine's own measure of the machine — processor tests in a worker, graphics tests on the world's device —, whose result gives each quality group its level under the preset `'auto'` and is kept for the adapter in the page's storage ([Quality](lights/sky-module.md)). On, a world under `'auto'` with nothing kept runs it once, before its first image. Off, the machine is never measured: nothing is fetched, no worker starts, the device is given no work; `'auto'` reads the result kept for the adapter, else draws every group at `max`, and `world.quality.benchmark()` is refused (`MODULE_OFF`). Switched off, a run under way is refused at once and keeps nothing, its worker terminated unless another world of the page waits on the same measure; back on, nothing runs until a run is asked, which measures anew, or joins the measure another world of the page drawing on the same device still waits on. | none | on |
 | `guides` | What a host draws over a world's image to work on it: the lines, dots and helpers of `world.guides` ([Guides](canvas-camera-and-teardown/guides-lines-points-and-helpers-over-the-image.md)) and, a part of its own, the transform controls' handles (`controls.transform`, [Transform handles](canvas-camera-and-teardown/picking-moving-and-saving.md#transform-handles)). Off, every guide stays as the page made it and none is drawn — no pass, no target, no pipeline, no code fetched, no frame asked —, `world.raycast` meets none, and what the GPU held of them is given back; back on, they are drawn as they stand then. No call is refused: `world.guides.add`, `lines`, `points`, the handles' calls and `controls.transform` are synchronous declarations, taken as when it runs. The part `transform` off lets each control's body go — its handles off the image and the pointer, a drag under way ended with `dragEnd` — and fetches none, the control still made and set; back on, its handles are built again as the control stands. An editor keeps its viewport's guides with `world.modules.editor.set('guides', true)`. | `transform` | on |
 | `pathTracing` | The path tracer: a world's views drawn by tracing the scene's triangles bounce after bounce, the samples added while the view stands still, and its denoiser ([Path tracer](path-tracer-and-its-denoiser.md)). The `pathTracing` setting the page writes (`createWorld`'s `pathTracing`, `world.pathTracing`) is the page's word on it, as `world.modules.set('pathTracing', on)` is. Off, no view is traced and nothing is fetched or made; the other `pathTracing…` settings stay as written. Switched off, every view lets go of its accumulation, targets and tables; back on, it traces from nothing. `world.pathTracing.pathTracing` reads the setting as written, `world.modules.state('pathTracing').enabled` whether the views are traced. Its settings family is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | off |
+| `compiler` | The model compiler run in the page — the native compiler in WebAssembly, its threads in workers, its GPU steps on a device of its own — behind `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`, `ragdoll.fitPart`) ([In a browser](../compiler/in-a-browser.md)), its code, about 17.6 MB, fetched by the first of them. A world holds none of it: switched on or off, nothing is made, fetched or let go. Off, a ragdoll's fit on a root under that world's scene is refused (`MODULE_OFF`) before anything is fetched, and again as its code arrives, the module switched off meanwhile; a fit under no world's scene is not. `prepareInBrowser` and `listNodesInBrowser` name no world, so no world's switch refuses them: where a host left the module's files out, they reject with `FAMILY_LOAD_FAILED`. | none | on |

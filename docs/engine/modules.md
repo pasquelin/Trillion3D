@@ -2,7 +2,7 @@
 
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
-post effects, the hardware benchmark, the guides, the path tracing. Each
+post effects, the hardware benchmark, the guides, the path tracing, the browser compiler. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -13,7 +13,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -36,9 +36,10 @@ listener ahead of them; the world's animation, `WorldAnimation`, made with the w
 life of the world's effect chain, `EffectsLife`, made with the world's parts over its chain; the
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
-world's path tracer, `PathTracingLife`, made with the world's parts over its gate). The
+world's path tracer, `PathTracingLife`, made with the world's parts over its gate; the compiler's
+hold nothing, a world holding none of it). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
-particles, the audio, the animation, the effects, the benchmark, the guides) runs from the world's creation, its start building
+particles, the audio, the animation, the effects, the benchmark, the guides, the compiler) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
 A stop written while a session opens is honoured as it opens: no session was open to give back
 through, and the session's preparation made what the module held then. The lives the hooks
@@ -63,7 +64,7 @@ WebAssembly and no code fetched, the terrain no component built, the audio no vo
 context and no code fetched, the animation nothing advanced and nothing waited for, the effects no
 pass drawn, nothing of theirs on the GPU and no code fetched, the benchmark no run, no worker and
 no code fetched, the guides nothing drawn nor picked, no guide pass and no code fetched, the path
-tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched. What a page declared for it stays declared (the physics' bodies,
+tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched, the compiler nothing, a world holding none of it. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
 asked of them) and is read again when it starts. The rule, the same for every module:
 
@@ -287,6 +288,23 @@ that wants it and makes nothing of the tracer — the first image that traces ma
 so its life hears no opening. Its doors: `world/engine.ts` is the core's (the gate, the life, the
 setting followed), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
 
+The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff` and `compilerForFit`): the model
+compiler run in the page — the `browserCompiler` family, its host and thread workers,
+`trillion3d-compiler.wasm` —, fetched by the first `prepareInBrowser`, `listNodesInBrowser` or
+ragdoll's fit (`ragdoll.refit`, `ragdoll.fitPart`). A world holds none of it: the compiled module
+is the page's, kept by its address (`pageCompile.ts`), and each run's workers are its call's,
+ended with it; so its hooks make and release nothing, and its start fetches nothing. The one call
+that names a world's object is the ragdoll's fit: on a root under the scene of a world whose
+module is off (`worldOfScene`), it is refused (`MODULE_OFF`) before the ragdolls' family is asked,
+and again as the ragdolls' code and the compiler's arrive, the module switched off meanwhile; a run
+already under way goes on to its end, its answer data that holds nothing. A root under no world's
+scene, or under one whose module runs, is fitted. `prepareInBrowser` and `listNodesInBrowser` name
+no world: no world's switch refuses them, and no switch of the page's stands beside the worlds' —
+a host that left the module's files out, for a project that switched it off, has them reject as a
+family that does not come (`FAMILY_LOAD_FAILED`). Its folder stays where the native build writes
+its WebAssembly (`sdk-browser/src/compiler/`); its doors: `index.ts` the page's names, `engine.ts`
+the fit's gate and the types a fit takes, `kit.fixture.ts` a world of its own modules for tests.
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -301,7 +319,7 @@ module the same way (`followPathTracingWord`), and the frame reads the module's 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
-benchmark or the guides, is off only where a
+benchmark, the guides or the compiler, is off only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -320,13 +338,17 @@ the post-process materials draw without; the benchmark: the `benchmark` family a
 pass, its packer and their pick), asked only for a guide held while the module runs, and the
 `transformControls` family, asked only while its part `transform` runs; the path tracing: the
 `pathTracing` family, which a frame asks only while the module's word draws a view (its row's
-`wanted`). A file is declared only when a world whose module is off never asks
+`wanted`); the compiler: the `browserCompiler` family, `compilerHostWorker.js`,
+`compilerThreadWorker.js` and `trillion3d-compiler.wasm` (about 17.6 MB), which a world asks only
+through a ragdoll's fit, refused while its module is off — `prepareInBrowser` and
+`listNodesInBrowser`, which name no world, ask them whatever a world says, the module's whole work,
+which a project that switches it off does not ask. A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
 terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
 `audioModule.test.ts`, the animation's `animationModule.test.ts`, the effects'
 `effectsModule.test.ts`, the benchmark's `benchmarkModule.test.ts` and `benchmarkWorld.test.ts`,
-the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`);
+the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`, the compiler's `compilerModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -400,7 +422,8 @@ test inside may test a door. The generated public facade (`packages/sdk/`, writt
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
 these doors (the stats, the physics, the terrain, the particles, the audio, the effects, the
 benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots —,
-the path tracing — `modules/pathTracing/`, behind them too — and the animation, whose
+the path tracing — `modules/pathTracing/`, behind them too —, the compiler — `compiler/` in the
+browser, named in place, where the native build writes its WebAssembly — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
