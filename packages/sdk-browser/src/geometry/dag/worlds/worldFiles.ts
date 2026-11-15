@@ -169,49 +169,68 @@ function createFiles(words: Uint32Array, instances: number, drawn: () => boolean
   return f
 }
 
+/** A placement lying in HLOD 0 cell slot `at` (-1 for none) joins slot `g`'s file, saying its main
+ *  cell is wished (`wished`, 1) or not, its roots not resident (`missing`, 1) or resident: the file
+ *  lies in that cell, which every row of a cell file names, its one HLOD 0 cell
+ *  (`../../partition/placements.ts`). */
+function joinSlot(f: Files, g: number, at: number, wished: number, missing: number) {
+  f.cellOf[g] = at
+  countSlot(f, g, 1, wished, missing)
+}
+
+/** `by` rows of the file `key` names wait for their root, or no more. */
+function waitIn(f: Files, key: number, by: number) {
+  const count = (f.waitingOf.get(key) ?? 0) + by
+  if (count) f.waitingOf.set(key, count)
+  else f.waitingOf.delete(key)
+  const g = f.slotOf.get(key)
+  if (g !== undefined) f.marks.mark(g)
+}
+
+/** The files' keys and slots: what names a file, the slot it takes and gives back, and whether it
+ *  is shown. */
+const fileSlots = (f: Files) => ({
+  /** The key of file `file` of instance `instance`. */
+  key: (file: number, instance: number) => file * f.instances + instance,
+  /** The key of the file whose slot is `g`. */
+  keyOf: (g: number) => f.keyOf[g],
+  /** The HLOD 0 cell slot the file whose slot is `g` lies in, -1 for none. */
+  cellOf: (g: number) => f.cellOf[g],
+  /** The slot of file `file` of instance `instance`, -1 while no placement lies in it. */
+  slotIn: (instance: number, file: number) => slotAt(f, instance, file) ?? -1,
+  /** Whether file `file` of instance `instance` is shown as its main cell. */
+  shownIn(instance: number, file: number) {
+    const g = slotAt(f, instance, file)
+    return g !== undefined && f.shown[g] === 1
+  },
+  open: (key: number) => openSlot(f, key),
+  close: (g: number) => closeSlot(f, g),
+})
+
+/** What moves a file's counts: its placements (`count`, `join`) and its rows waiting for a root
+ *  (`wait`). */
+const fileCounts = (f: Files) => ({
+  /** Slot `g`'s counts moved by `placements` placements, `wished` of them saying their main cell
+   *  is wished, `missing` without their roots resident. */
+  count: (g: number, placements: number, wished: number, missing: number) =>
+    countSlot(f, g, placements, wished, missing),
+  /** A placement lying in HLOD 0 cell slot `at` joins slot `g`'s file (`joinSlot`). */
+  join: (g: number, at: number, wished: number, missing: number) =>
+    joinSlot(f, g, at, wished, missing),
+  /** `by` rows of the file `key` names wait for their root, or no more. */
+  wait: (key: number, by: number) => waitIn(f, key, by),
+})
+
 /** The files of `instances` instances of the world DAG, their words in `words`, one slot per
  *  placement slot. */
 export function createWorldFiles(words: Uint32Array, instances: number, drawn: () => boolean) {
   const f = createFiles(words, instances, drawn)
   return {
-    /** The key of file `file` of instance `instance`. */
-    key: (file: number, instance: number) => file * instances + instance,
-    /** The key of the file whose slot is `g`. */
-    keyOf: (g: number) => f.keyOf[g],
-    /** The HLOD 0 cell slot the file whose slot is `g` lies in, -1 for none. */
-    cellOf: (g: number) => f.cellOf[g],
-    /** The slot of file `file` of instance `instance`, -1 while no placement lies in it. */
-    slotIn: (instance: number, file: number) => slotAt(f, instance, file) ?? -1,
-    /** Whether file `file` of instance `instance` is shown as its main cell. */
-    shownIn(instance: number, file: number) {
-      const g = slotAt(f, instance, file)
-      return g !== undefined && f.shown[g] === 1
-    },
+    ...fileSlots(f),
+    ...fileCounts(f),
     /** How many times a slot was taken or given back: what names one is stale once it moves. */
     get slotRevision() {
       return f.slotRevision
-    },
-    open: (key: number) => openSlot(f, key),
-    /** Slot `g`'s counts moved by `placements` placements, `wished` of them saying their main cell
-     *  is wished, `missing` without their roots resident. */
-    count: (g: number, placements: number, wished: number, missing: number) =>
-      countSlot(f, g, placements, wished, missing),
-    /** A placement lying in HLOD 0 cell slot `at` (-1 for none) joins slot `g`'s file, saying its
-     *  main cell is wished (`wished`, 1) or not, its roots not resident (`missing`, 1) or resident:
-     *  the file lies in that cell, which every row of a cell file names, its one HLOD 0 cell
-     *  (`../../partition/placements.ts`). */
-    join(g: number, at: number, wished: number, missing: number) {
-      f.cellOf[g] = at
-      countSlot(f, g, 1, wished, missing)
-    },
-    close: (g: number) => closeSlot(f, g),
-    /** `by` rows of the file `key` names wait for their root, or no more. */
-    wait(key: number, by: number) {
-      const count = (f.waitingOf.get(key) ?? 0) + by
-      if (count) f.waitingOf.set(key, count)
-      else f.waitingOf.delete(key)
-      const g = f.slotOf.get(key)
-      if (g !== undefined) f.marks.mark(g)
     },
     /** Every slot waiting switched, a slot `holds` names held back this sync — asked again at the
      *  next —, every slot when `all`; whether a word moved. */
