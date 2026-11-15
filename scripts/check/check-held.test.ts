@@ -174,16 +174,22 @@ test('a factory a module calls keeps its writes as the module state it made', ()
   assert.deepEqual(reported(made), marked(made))
 })
 
-// A value that holds numbers alone — a typed array, an array buffer — keeps no object of a session:
-// a binding made one again, a record's part, a list of them and a table of them pass, and so do a
-// list, a tuple and a table whose type holds no object either; a record of numbers is reported —
-// a richer value may stand in for its type —, the same binding holding objects too, and a type an
-// engine source declares by a typed array's name, which the language's own is not.
+// A value that holds numbers alone — a typed array, an array buffer — keeps no object of a session
+// as a binding's or a record part's own value, a scratch the next write replaces: a binding made
+// one again, a record's part, one part of a tuple pass, and so do a list, a tuple and a table whose
+// type holds no object either. Put into a list or a table — pushed, set, written at an index —, one
+// more each time a session puts one there, it is reported as any object, and so is a binding made
+// a list of them; a record of numbers is reported — a richer value may stand in for its type —, the
+// same binding holding objects too, and a type an engine source declares by a typed array's name,
+// which the language's own is not.
 const numeric = `let words = new Uint32Array(0)
 let bytes: ArrayBuffer | undefined
 const scratch = { pairs: new Int32Array(4), count: 0 }
-const views: Float32Array<ArrayBuffer>[] = []
-const boxes = new Map<number, Float64Array>()
+const pair: [Float32Array, Float32Array] = [new Float32Array(1), new Float32Array(1)]
+const views: Float32Array<ArrayBuffer>[] = [] // held record
+const boxes = new Map<number, Float64Array>() // held table
+const elements: Float32Array[] = [] // held record
+let rows: Float32Array[] = [] // held binding
 let names: readonly string[] = []
 let pairs: [number, number][] = []
 const lists = new Map<string, readonly number[]>()
@@ -193,8 +199,11 @@ export function frame(made: object, size: number) {
   words = new Uint32Array(size)
   bytes = new ArrayBuffer(size)
   scratch.pairs = new Int32Array(size)
+  pair[1] = new Float32Array(size)
   views.push(new Float32Array(size))
   boxes.set(size, new Float64Array(6))
+  elements[size] = new Float32Array(size)
+  rows = [new Float32Array(size)]
   names = Object.keys(made)
   pairs = [[size, size]]
   lists.set('a', [size])
@@ -215,7 +224,7 @@ export function frame() {
 }
 `
 
-test("a typed array, its buffer, a list or a table of no object keep nothing; a record, the same binding of objects and an engine's type by that name do", () => {
+test("a typed array or its buffer as a binding's or a part's own value, a list or a table of no object keep nothing; typed arrays put into a list or a table, a record, the same binding of objects and an engine's type by that name do", () => {
   assert.deepEqual(reported(numeric), marked(numeric))
   assert.deepEqual(reported(wordsOfObjects), marked(wordsOfObjects))
   assert.ok(marked(wordsOfObjects).includes('words binding'))

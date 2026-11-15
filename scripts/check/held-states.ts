@@ -2,7 +2,8 @@
 // `check:held` (`check-held.ts`): the module variable an identifier names, through an import too; a
 // part of one, read through a property, an element or a table's `get`; a `const` local made of one;
 // and the locals of a factory a module's top calls, which live as long as the page; and whether a
-// value written there can name what a session made (`namesObjects`).
+// value written there, or put into a table or a list there, can keep what a session made
+// (`namesObjects`).
 import ts from 'typescript'
 
 /** The declaration `node` names, through an import too. */
@@ -95,10 +96,12 @@ function contentsOf(checker: ts.TypeChecker, type: ts.Type) {
  *  objects. */
 const CONTENTS_DEPTH = 4
 
-/** Whether a value of `type` can name what a session made: an object or a function, alone or in a
- *  union, but one that holds numbers alone (`NUMBERS_ONLY`), or a list or a table whose type
- *  proves it holds none (`contentsOf`): neither keeps anything alive; `any` and `unknown` too, which
- *  say nothing. */
+/** Whether a value of `type` can keep what a session made: an object or a function, alone or in a
+ *  union, but a list or a table whose type proves it holds none (`contentsOf`); `any` and
+ *  `unknown` too, which say nothing. One that holds numbers alone (`NUMBERS_ONLY`) keeps nothing
+ *  as the value written itself (`depth` 0) — a binding's or a record part's own, a scratch the next
+ *  write replaces —, but does as a table's or a list's content (`depth` 1 and past): one more each
+ *  time a session puts one there, its bytes the session's. */
 export function namesObjects(checker: ts.TypeChecker, type: ts.Type, depth = 0): boolean {
   if (type.isUnion()) return type.types.some((member) => namesObjects(checker, member, depth))
   // A weak reference keeps nothing alive.
@@ -109,7 +112,7 @@ export function namesObjects(checker: ts.TypeChecker, type: ts.Type, depth = 0):
     const constraint = checker.getBaseConstraintOfType(type)
     return !constraint || constraint === type || namesObjects(checker, constraint, depth)
   }
-  if (isLibraryType(type, NUMBERS_ONLY)) return false
+  if (depth === 0 && isLibraryType(type, NUMBERS_ONLY)) return false
   if (!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.NonPrimitive)) && !type.isIntersection())
     return false
   const contents = depth < CONTENTS_DEPTH && contentsOf(checker, type)
