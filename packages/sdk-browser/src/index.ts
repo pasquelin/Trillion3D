@@ -85,6 +85,7 @@ export type { CreatedMaterial } from './api/createdMaterials.ts'
 export type { SceneMaterial, SceneMaterialPatch } from './api/materialValues.ts'
 export { EngineProfiler } from './diagnostic/time/telemetry.ts'
 export type { TelemetryReport } from './diagnostic/time/telemetryTypes.ts'
+export type { ImageSequences } from './frame/render/imageSequences.ts'
 export type { AssetScope, StablePreview } from '../../sdk-core/src/contracts/base.ts'
 export type { FrameMetrics, ViewFrameMetrics } from '../../sdk-core/src/contracts/metrics.ts'
 export type { ClusterManifest } from '../../sdk-core/src/contracts/geometry.ts'
@@ -175,7 +176,13 @@ export { presentationColorDiagnostic } from './diagnostic/events/presentationDia
 export { createGpuPageCache, type GpuPageCacheOptions } from './geometry/pages/pool/pages.ts'
 export type { ResidentPage } from './geometry/pages/pool/types.ts'
 export type { EvictionOrder } from './geometry/pages/pool/eviction.ts'
-export type { PageHome, PageHomes, PageUnit, PageUnitsOf } from './geometry/pages/pool/homes.ts'
+export type {
+  HomeHole,
+  PageHome,
+  PageHomes,
+  PageUnit,
+  PageUnitsOf,
+} from './geometry/pages/pool/homes.ts'
 export type { GrownPages } from './geometry/pages/pool/resize.ts'
 export type { RootSlots } from './geometry/pages/pool/placement.ts'
 // The animation banks a track names (`Mesh.bank`), their clock and the run-time options' rules.

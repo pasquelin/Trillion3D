@@ -41,14 +41,15 @@ export type { DrawDistance, RootParent } from '../../sdk-browser/src/geometry/se
 export type { EvictionOrder } from '../../sdk-browser/src/geometry/pages/pool/eviction.ts'
 export type { GrownPages } from '../../sdk-browser/src/geometry/pages/pool/resize.ts'
 export type { HlodCellView } from '../../sdk-browser/src/geometry/hlod/hlodCellView.ts'
-export { page } from '../../sdk-browser/src/geometry/runtime/index.ts'
-export type { PageStreamer, WorldPageSource } from '../../sdk-browser/src/geometry/runtime/index.ts'
 export type {
+  HomeHole,
   PageHome,
   PageHomes,
   PageUnit,
   PageUnitsOf,
 } from '../../sdk-browser/src/geometry/pages/pool/homes.ts'
+export { page } from '../../sdk-browser/src/geometry/runtime/index.ts'
+export type { PageStreamer, WorldPageSource } from '../../sdk-browser/src/geometry/runtime/index.ts'
 export type { PageMaterials, PageMesh } from '../../sdk-browser/src/geometry/pages/pageMesh.ts'
 export type { PageSurface, SurfaceFacts } from '../../sdk-browser/src/geometry/pages/surface.ts'
 export type { RangeAsk, ReadRange } from '../../sdk-browser/src/geometry/cluster/ranged.ts'
