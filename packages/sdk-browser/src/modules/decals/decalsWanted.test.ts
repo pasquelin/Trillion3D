@@ -44,10 +44,9 @@ function frameOf({ decals, lit, word, targets }: Combination) {
   return decalRuntime(store, { diagnostic: lit ? 'beauty' : 'xray', targets, gate })
 }
 
-/** What today's code does in an image of `combination`: the programs it asks, then, once they
- *  landed, the draws it encodes at both its points. */
-async function workOf(combination: Combination) {
-  const { device, rt, cam } = frameOf(combination)
+/** What today's code does in an image of a combination's frame (`frameOf`): the programs it asks,
+ *  then, once they landed, the draws it encodes at both its points. */
+async function workOf({ device, rt, cam }: ReturnType<typeof frameOf>) {
   const encode = () => {
     const encoder = device.createCommandEncoder()
     return encodeDecals(rt, device, encoder, cam) + encodeDecalEmission(rt, device, encoder)
@@ -63,10 +62,12 @@ test("the decals' row wants every image their code asks a program, lays a decal 
   const missed: string[] = []
   let working = 0
   for (const combination of COMBINATIONS) {
-    const { asked, drawn } = await workOf(combination)
+    // The row reads the context and the view alone, which the work leaves as they were.
+    const frame = frameOf(combination)
+    const { asked, drawn } = await workOf(frame)
     if (!asked && !drawn) continue
     working++
-    if (!DECALS_SLOT.wanted(frameOf(combination).rt)) missed.push(named(combination))
+    if (!DECALS_SLOT.wanted(frame.rt)) missed.push(named(combination))
   }
   assert.equal(COMBINATIONS.length, 36)
   assert.ok(working > 0, 'the oracle sees the decals drawn')
@@ -76,7 +77,7 @@ test("the decals' row wants every image their code asks a program, lays a decal 
 test('the oracle sees both points: the decal faded and laid over the surfaces, its emission added', async () => {
   const lit = { decals: 'one', lit: true, word: 'none', targets: true } as const
   // Its programs: the fade, the lay and the emission; its draws: the fade, the lay, the emission.
-  assert.deepEqual(await workOf(lit), { asked: 3, drawn: 3 })
+  assert.deepEqual(await workOf(frameOf(lit)), { asked: 3, drawn: 3 })
 })
 
 test('the row wants no image of a world whose module is off, whose scene holds no decal, nor of a painted view', () => {
