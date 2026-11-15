@@ -5,6 +5,8 @@ import {
 } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { moduleOff } from '../../../../sdk-core/src/contracts/errorCodes.ts'
 import type { ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
+import { waitShared, waited, type SharedRead } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { families } from '../../session/host/families.ts'
 import type { BenchmarkLife } from '../../session/world/worldModules.ts'
@@ -68,11 +70,71 @@ export function createPageStore(): () => ResultStore {
 /** The page's own store, shared by its worlds. */
 const pageStore = createPageStore()
 
-/** The runs in flight, by adapter: shared by every world of the page. */
-const measuring = new Map<string, Promise<HardwareBenchmarkResult>>()
-
 /** The run, from its own family (`families.benchmark`): a page that never asks downloads none. */
 const loadRun = () => families.benchmark.load().then((module) => module.runHardwareBenchmark)
+
+/** A measure of one adapter, which every world of the page that asks it waits on (`waitShared`),
+ *  each under its own stop, on a stop of its own that the last of them to leave aborts. */
+type Measure = SharedRead<HardwareBenchmarkResult> & { stop: AbortController }
+
+/** The measures in flight, by adapter: shared by every world of the page. One leaves the moment
+ *  its stop aborts, so the next run asked starts a measure of its own, never a stopped one. */
+const measuring = new Map<string, Measure>()
+
+/** What a measure runs on: the device the world draws with (`undefined` while none is granted),
+ *  the store its result is kept in and its code. */
+type MeasureNeeds = {
+  drawing: GPUDevice | undefined
+  store: () => ResultStore | null
+  load: typeof loadRun
+}
+
+/**
+ * One measure on `drawing`, stopped by `stopped`: it waits for the device's work to finish — the
+ * reference flushes its renderer first —, fetches its code, runs the benchmark on that device and
+ * keeps its result for the adapter (`createPageStore`). A store that refuses keeps nothing.
+ */
+async function measureOn(
+  { drawing, store, load }: MeasureNeeds,
+  options: HardwareBenchmarkOptions | undefined,
+  stopped: AbortSignal,
+) {
+  await drawing?.queue.onSubmittedWorkDone()
+  // A measure stopped meanwhile fetches no code, and starts no worker once its code has come.
+  stopped.throwIfAborted()
+  const measure = await waited(load(), stopped)
+  stopped.throwIfAborted()
+  // On the device the world draws with, as the reference's benchmark runs on its renderer's: no device of its own to make and give back.
+  const { result, adapter } = await measure(options, stopped, undefined, drawing)
+  // Stopped while its last graphics round ran, which the device cannot recall: kept for none.
+  stopped.throwIfAborted()
+  // An adapter the device does not state is kept for none: it could be any other one (`GpuCaps.adapter`).
+  if (adapter === undefined) return result
+  try {
+    store()?.setItem(STORE, JSON.stringify(keptRecord(result, adapter)))
+  } catch {
+    /* A store that refuses the record keeps nothing: the next visit measures again. */
+  }
+  return result
+}
+
+/** The measure of adapter `key` in flight, else one started on `needs`: it leaves `measuring` the
+ *  moment its stop aborts, or once it settles. */
+function measureOf(
+  key: string,
+  needs: MeasureNeeds,
+  options: HardwareBenchmarkOptions | undefined,
+) {
+  const running = measuring.get(key)
+  if (running) return running
+  const stop = new AbortController()
+  const own: Measure = { promise: measureOn(needs, options, stop.signal), askers: 0, stop }
+  const forget = () => void (measuring.get(key) === own && measuring.delete(key))
+  stop.signal.addEventListener('abort', forget, { once: true })
+  own.promise.then(forget, forget)
+  measuring.set(key, own)
+  return own
+}
 
 /** The call a run answers, which the quality's `'auto'` makes too: what a refusal names. */
 const RUN_CALL = 'world.quality.benchmark()'
@@ -86,8 +148,9 @@ type BenchmarkRuns = BenchmarkLife & { signal(): AbortSignal }
  * (`world.modules.state('benchmark')`): `signal` gives the signal a run asked now stops by, and
  * refuses the run while the module is off (`MODULE_OFF`, naming how the source that holds it off
  * switches it on), before anything is waited for or fetched; `stop`, the module's, ends every run
- * under way with that refusal — its worker terminated, nothing kept. Its start starts nothing: a run
- * the module's stop ended is asked again by the page, never resumed.
+ * of the world under way with that refusal, at once — its measure stopped, its worker terminated
+ * and nothing kept, unless another world of the page still waits on it. Its start starts nothing:
+ * a run the module's stop ended is asked again by the page, never resumed.
  */
 export function benchmarkLife(state: () => ModuleState): BenchmarkRuns {
   let runs = new AbortController()
@@ -107,9 +170,10 @@ export function benchmarkLife(state: () => ModuleState): BenchmarkRuns {
 /**
  * The page's benchmark for a world drawing on `device` (`undefined` while none is granted), stopped
  * by `signal` when the world is disposed and by its module's stop (`life`). `saved` reads the result
- * kept for the device's adapter, the module on or off; `run`, refused while the module is off, waits
- * for the device's work to finish — the reference flushes its renderer first —, runs the benchmark
- * (one run at a time) and keeps its result for that adapter (`createPageStore`). A store the caller hands in and refuses keeps nothing.
+ * kept for the device's adapter, the module on or off; `run`, refused while the module is off,
+ * waits on the adapter's measure (`measureOf`, one at a time whichever world asks) under the
+ * world's own stop, which refuses it at once wherever the measure stands; the measure goes on while
+ * another world waits on it, and is stopped once none does.
  */
 function pageBenchmark(
   device: () => Promise<GPUDevice | undefined>,
@@ -118,26 +182,6 @@ function pageBenchmark(
   store: () => ResultStore | null = pageStore,
   load = loadRun,
 ): QualityBenchmark {
-  const run = async (options: HardwareBenchmarkOptions | undefined, stopped: AbortSignal) => {
-    const drawing = await device()
-    await drawing?.queue.onSubmittedWorkDone()
-    // A run stopped meanwhile fetches no code, and starts no worker once its code has come.
-    stopped.throwIfAborted()
-    const measure = await load()
-    stopped.throwIfAborted()
-    // On the device the world draws with, as the reference's benchmark runs on its renderer's: no device of its own to make and give back.
-    const { result, adapter } = await measure(options, stopped, undefined, drawing)
-    // Stopped while its last graphics round ran, which the device cannot recall: kept for none.
-    stopped.throwIfAborted()
-    // An adapter the device does not state is kept for none: it could be any other one (`GpuCaps.adapter`).
-    if (adapter === undefined) return result
-    try {
-      store()?.setItem(STORE, JSON.stringify(keptRecord(result, adapter)))
-    } catch {
-      /* A store that refuses the record keeps nothing: the next visit measures again. */
-    }
-    return result
-  }
   return {
     async saved() {
       const drawing = await device()
@@ -152,18 +196,15 @@ function pageBenchmark(
       }
     },
     async run(options) {
-      // Refused while the module is off, before the device is waited for; stopped by its stop or
-      // the world's disposal.
+      // Refused while the module is off, before the device is waited for; this world's wait
+      // stopped by its stop or the world's disposal, whatever the measure waits for.
       const stopped = AbortSignal.any([signal, life.signal()])
-      // One run at a time for an adapter, whichever world asks: a second world meets the first one's.
-      const drawing = await device()
+      const drawing = await waited(device(), stopped)
+      // One measure at a time for an adapter, whichever world asks: a second world waits on the
+      // first one's; the last to leave it stops it.
       const key = (drawing && gpuCapsOf(drawing).adapter) || ''
-      let running = measuring.get(key)
-      if (!running) {
-        running = run(options, stopped).finally(() => measuring.delete(key))
-        measuring.set(key, running)
-      }
-      return running
+      const measure = measureOf(key, { drawing, store, load }, options)
+      return waitShared(measure, stopped, () => measure.stop.abort(ABANDONED))
     },
   }
 }
