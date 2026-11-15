@@ -48,7 +48,7 @@ async function onPool<T>(
   task: (code: typeof WorkCode, asked: number | undefined) => T,
 ): Promise<Awaited<T>> {
   const asked = askedEpoch()
-  return task(await work(), asked)
+  return await task(await work(), asked)
 }
 
 /**
