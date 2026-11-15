@@ -164,7 +164,7 @@ function standIns(device: GPUDevice, tier1: boolean) {
     ids: standIn('ids', SSS_IDS_FORMAT(tier1)),
     noVectors: standIn('no vectors', VECTOR_FORMAT),
     sampler: postSamplers(device).clamped,
-    /** The stand-ins' textures destroyed: the programs let go (`releaseSubsurfacePrograms`). */
+    /** The stand-ins' textures destroyed: the programs let go at the module's stop (`releaseSubsurface`). */
     destroy: () => made.forEach((texture) => texture.destroy()),
   }
 }
