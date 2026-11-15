@@ -90,6 +90,9 @@ export const MODULE_FILES = {
   // A world whose volumes are off, or whose sessions hold none, asks it not: their row wants no
   // image, and their file's reader reads nothing.
   volumes: { families: ['volumes'], workers: [], resources: [] },
+  // A world whose decals are off, or whose sessions' scenes hold none in a lit view, asks it not:
+  // their row wants no image.
+  decals: { families: ['decals'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
