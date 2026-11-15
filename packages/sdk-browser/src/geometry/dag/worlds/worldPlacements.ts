@@ -203,7 +203,7 @@ function leave(t: Tables, w: number, instance: number, file: number) {
     key = file >= 0 && instance < t.instances ? files.key(file, instance) : -1,
     stays = was >= 0 && files.keyOf(was) === key
   if (before >= 0 && !covered[w]) notResident(t, before, actorOf[w], -1)
-  if (was >= 0) files.count(was, -1, -mainOf[w], covered[w] - 1)
+  if (was >= 0) files.part(was, w, mainOf[w], 1 - covered[w])
   if (was >= 0 && !stays) files.close(was)
   return stays ? was : key >= 0 ? files.open(key) : -1
 }
@@ -234,7 +234,7 @@ function place(
   const at = linkedAt(t, w)
   covered[w] = (at >= 0 || g >= 0) && coverResident(t, w) ? 1 : 0
   if (at >= 0 && !covered[w]) notResident(t, at, actor, 1)
-  if (g >= 0) files.join(g, at, mainOf[w], 1 - covered[w])
+  if (g >= 0) files.join(g, w, at, mainOf[w], 1 - covered[w])
 }
 
 /** What a row counted before in its cell (or actor) and its file, taken off. */

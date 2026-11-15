@@ -1,6 +1,7 @@
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { pumpResidentTiles } from '../prepare/lightResources.ts'
 import { warmWorldActors } from '../prepare/hlodWarm.ts'
+import { warmHeldFiles } from '../prepare/heldWarm.ts'
 import { followTexturePressure, growWebgpuRootRegion } from '../io/memory.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { dropSubmitted, runAll } from '../../gpu/core/frameRetire.ts'
@@ -48,8 +49,10 @@ export function streamCutResidency(rt: WebgpuPagesRuntime, _gpuDevice: GPUDevice
   clusters.clearResidencyChanges()
   marks.residencyUploadEnd = cpuNow()
   // The world's HLOD switches wait for the actors they draw to warm: the tiles those ask are
-  // served in this pass beside the feedback's (`../prepare/hlodWarm.ts`).
+  // served in this pass beside the feedback's (`../prepare/hlodWarm.ts`). The cell files held under
+  // an actor ask their geometry meanwhile, to show fine as their cell swaps in (`heldWarm.ts`).
   warmWorldActors(rt)
+  warmHeldFiles(rt)
   // What the previous image's feedback requested of the textures becomes resident, on what the
   // cluster records left of the frame's clock: a page without its record draws a coarser ancestor — a
   // hole where a window was —, a tile not in yet only a coarser level. The pass times itself on its budget
