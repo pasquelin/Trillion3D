@@ -7,8 +7,6 @@ import {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
-import { sssDebugPixelWgsl } from '../../modules/subsurface/debugPixel.ts'
-import { SSS_VISUALIZE_WGSL } from '../../modules/subsurface/visualizeWgsl.ts'
 import { imageProgram } from '../../lighting/bounce/reservoirGather/imageWgsl.ts'
 import { resampleProgram } from '../../lighting/bounce/reservoirGather/resampleWgsl.ts'
 import {
@@ -58,11 +56,13 @@ import { OBJECT_GRID_SHADER } from '../../lighting/distanceField/objectGridWgsl.
 import { STREAMING_SHADER } from '../../lighting/distanceField/streamingWgsl.ts'
 import { HIZ_PRIMED_SHADER } from '../../visibility/hiz/gpu/primedWgsl.ts'
 import {
+  SSS_VISUALIZE_WGSL,
   sssArgsProgram,
   sssComputeProgram,
+  sssDebugPixelWgsl,
   sssRasterProgram,
-} from '../../modules/subsurface/programs.ts'
-import type { SubsurfaceShape } from '../../modules/subsurface/shape.ts'
+  type SubsurfaceShape,
+} from '../../modules/subsurface/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { UNLIT_LIGHTING_SHADER, litPassShaders } from './shaderTexts.fixture.ts'
 import { CLASSIFY_WGSL } from '../../lighting/deferred/classifyWgsl.ts'
