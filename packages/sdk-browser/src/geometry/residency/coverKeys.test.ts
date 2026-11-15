@@ -9,6 +9,9 @@ import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
 
 test('a growth keeps every holder, its new keys held by none, in a buffer of no reserved room', () => {
   const keys = createCoverKeys(4)
+  const made = keys.holders.buffer as ArrayBuffer & { resizable: boolean }
+  assert.equal(made.resizable, false, 'as made: no room reserved past its bytes')
+  assert.equal(made.byteLength, 4, 'as made: a byte a key')
   keys.holders.set([0, 2, 0, 1])
   for (const count of [5, 9, 40, 41]) {
     fitCoverKeys(keys, count)
