@@ -66,7 +66,17 @@ test('a trap the compiler told for want of memory is its budget spent or the bro
   // A page asked a page from the end: with the allocator's own words, two pages, past it.
   assert.deepEqual(told(PAGE_BYTES, end - PAGE_BYTES), { asked: PAGE_BYTES, by: 'budget' })
   assert.equal(wantOfMemory(undefined, maximum), null, 'no refusal told')
-  assert.equal(wantOfMemory({ asked, reached: end }, maximum), null)
+  assert.equal(wantOfMemory({ asked }, maximum), null)
+})
+
+// A compiler module built before its refusal said an alignment — a page's own `compilerModule`, or
+// one not built again — keeps the split it had: its line is read at the allocator's own alignment.
+test('a refusal that says no alignment is counted at the allocator’s own', () => {
+  const maximum = 16,
+    reached = (maximum - 1) * PAGE_BYTES
+  const by = (asked: number) => wantOfMemory({ asked, reached }, maximum)?.by
+  assert.equal(by(PAGE_BYTES - 91), 'browser', 'the most a page holds')
+  assert.equal(by(PAGE_BYTES - 90), 'budget', 'a byte more')
 })
 
 // The allocator's own words, by its source: 91 bytes at most past an allocation of an alignment up
