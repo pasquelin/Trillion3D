@@ -86,8 +86,9 @@ function tellArrival(rt: WebgpuPagesRuntime, at: number) {
  * preparation no frame waits for a code: the image draws on without the row, and the code's
  * arrival, whichever round brings it, moves the view's resources (`tellArrival`), so the frame after
  * it takes the row in; a
- * round refused is told once, and the next entry's ask starts the family's next round, which waits
- * out the family's own pause first (`onDemand.ts`). The last ask of a frame's entry
+ * round refused is told once per round, and while its pause runs (`resting`) no round is asked and
+ * nothing waits for it; the first entry after the pause asks the next round (`onDemand.ts`). The last
+ * ask of a frame's entry
  * (`askFramePipelines`).
  */
 export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
@@ -95,19 +96,24 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
     const slot = PASS_SLOTS[at]
     if (!wantedAbsent(slot, rt)) continue
     const family = families[slot.family]
+    if (!preparing) tellArrival(rt, at)
+    // Refused within its pause: no round asked, nothing waits; the first ask after it starts one.
+    if (family.resting()) continue
     family.get()
     if (preparing) track(device, family.settled(), true, CODE_LABELS[at])
-    else tellArrival(rt, at)
   }
 }
 
 /** The code of each row the active view wants, asked, and what settles once every round asked has
  *  ended — the code arrived or refused —; none where none is on its way (`familiesArriving`, the
- *  families' one wait). What a capture waits for
- *  before its first image: it knows its view at its call, and draws its images with the rows its
- *  view wants, or, a code refused for good, without them once the refusal is told. */
+ *  families' one wait). What a capture waits for before its first image: it knows its view at its
+ *  call, and draws its images with the rows its view wants, or without them where the code was
+ *  refused within its pause, or once the refusal is told; the wait ends with the session's signal. */
 export const passSlotsArrived = (rt: WebgpuPagesRuntime) =>
-  familiesArriving(PASS_SLOTS.filter((slot) => wantedAbsent(slot, rt)).map(({ family }) => family))
+  familiesArriving(
+    PASS_SLOTS.filter((slot) => wantedAbsent(slot, rt)).map(({ family }) => family),
+    { signal: rt.context.signal },
+  )
 
 /** The lit program's resources the rows fill (`PassSlot.fills`): each none, then filled by the
  *  code that arrived; a resource whose code is absent stays none, and the lighting binds its

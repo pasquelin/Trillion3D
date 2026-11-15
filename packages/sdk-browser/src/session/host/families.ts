@@ -2,6 +2,7 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { onDemand } from './onDemand.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
+import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 
 /** Who hears a family's final refusal (`FAMILY_LOAD_FAILED`): each open world, on its error
  *  channel (`world.diagnostic.error`, `world/handles.ts`), until it closes. */
@@ -179,14 +180,22 @@ export type FamilyName = keyof typeof families
 
 /**
  * Starts every family of `names`; answers a promise that settles once each round in flight is over —
- * arrived, or refused and told —, `undefined` when all have arrived.
+ * arrived, or refused and told —, `undefined` when all have arrived. A caller that may go on without
+ * a family (`aside`: a capture, drawn with what has arrived) waits for none refused within its pause
+ * (`resting`), whose next round would wait the pause out first, and leaves the wait with `signal`
+ * (its session closed).
  */
-export function familiesArriving(names: Iterable<FamilyName>): Promise<void> | undefined {
+export function familiesArriving(
+  names: Iterable<FamilyName>,
+  aside?: { signal?: AbortSignal },
+): Promise<void> | undefined {
   let waits: Promise<void>[] | undefined
   for (const name of names) {
     const family = families[name]
+    if (aside && family.resting()) continue
     family.get()
     if (!family.arrived) (waits ??= []).push(family.settled())
   }
-  return waits && Promise.all(waits).then(() => undefined)
+  const all = waits && Promise.all(waits).then(() => undefined)
+  return all && waited(all, aside?.signal)
 }

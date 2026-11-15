@@ -12,6 +12,10 @@ const loadRefused = (family: string, cause: unknown) =>
     { id: FAMILY_LOAD_FAILED_ID, family, attempts: HTTP_ATTEMPTS, cause },
   )
 
+/** What is left of the pause a refusal at `refusedAt` keeps before the next round: the HTTP loader's
+ *  longest wait (`RETRY_AFTER_CAP_MS`) on the engine's one CPU clock; none once it passed. */
+const pauseLeft = (refusedAt: number) => RETRY_AFTER_CAP_MS - msSince(refusedAt)
+
 /** Who waits for a family's module (`waitArrival`): each holder held weakly, with what tells it — a
  *  function of the holder that captures none of it —, so a holder let go leaves a dead reference
  *  alone, dropped as another is added and at each round; told, then forgotten, at the round that
@@ -48,7 +52,9 @@ function arrivalWaiters<M>() {
  * (`../../diagnostic/time/stopwatch.ts`). `get` starts the import and
  * answers the module once it has arrived, `undefined` until then; `held` answers it the same and
  * starts nothing, for a reader that must never fetch it; `waitArrival` tells a holder once it has,
- * whichever round brings it, and starts nothing either; `arrived` says it has;
+ * whichever round brings it, and starts nothing either; `resting` says its last round was refused
+ * and the pause before the next still runs — what a caller that may go on without it waits not
+ * for —; `arrived` says it has;
  * `settled` answers the round in flight — one promise for the whole round, never rejected — and
  * `load` waits for the module itself, refused as the round was. A frame never reads a module that
  * has not arrived: what uses it waits for it first (`families.ts`).
@@ -68,7 +74,7 @@ export function onDemand<M>(
   const waiters = arrivalWaiters<M>()
   const round = async () => {
     waiters.prune()
-    const wait = RETRY_AFTER_CAP_MS - msSince(refusedAt)
+    const wait = pauseLeft(refusedAt)
     if (wait > 0) await pause(wait)
     let cause: unknown
     for (let tried = 0; tried < HTTP_ATTEMPTS; tried++) {
@@ -88,8 +94,7 @@ export function onDemand<M>(
     refused(refusal)
   }
   const start = () => (loading ??= round())
-  // Whether it arrived a data field, set as it lands, never an accessor: one would make the family a
-  // dictionary, each ask a lookup by name.
+  // `arrived` a data field set as it lands: an accessor would make the family a dictionary.
   const demand = {
     get(): M | undefined {
       if (module === undefined) void start()
@@ -103,6 +108,8 @@ export function onDemand<M>(
       if (module === undefined) waiters.add(holder, tell)
       else tell(holder, module)
     },
+    /** Whether its last round was refused and the pause before the next still runs: no wait is owed. */
+    resting: () => module === undefined && pauseLeft(refusedAt) > 0,
     /** Whether the module is here. */
     arrived: false,
     settled: () => loading ?? Promise.resolve(),
