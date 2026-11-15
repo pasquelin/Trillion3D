@@ -146,29 +146,28 @@ struct Shade {
     passes: vec3f,
 }
 
-// The share of the pixel a texel surface `s` draws over, `alpha` the base colour's alpha there
-// (factor, texture and vertex colour): its opacity where it draws blended, all of it otherwise —
-// the share its specular lobe covers, whole where it transmits, the mirror of a glass being no less
-// for what it lets through, as the engine adds it (sdk-browser `thinAdd`).
-fn opacity(s: u32, alpha: f32) -> f32 {
-    if bitcast<vec4f>(materials[s + 2u]).w != 0.0 {
+// The share of the pixel a texel draws over, `alpha` its base colour's alpha there (factor,
+// texture and vertex colour): its opacity where its surface draws blended (`blended`), all of it
+// otherwise — the share its specular lobe covers, whole where it transmits, the mirror of a glass
+// being no less for what it lets through, as the engine adds it (sdk-browser `thinAdd`).
+fn opacity(blended: bool, alpha: f32) -> f32 {
+    if blended {
         return clamp(alpha, 0.0, 1.0);
     }
     return 1.0;
 }
 
-// The share of a texel surface `s` covers with its own layer, the rest showing what lies behind
-// it, `lobe` the share it draws over (`opacity`) and `rough_metal` its roughness and metallic there
-// (`../seen.rs`): all of `lobe` for a surface that does not transmit; else, times it, the largest
-// of the share it does not transmit, its metallic and its roughness — a metal transmits nothing, a
-// rough surface scatters what it does —, as the engine's thin layer covers (sdk-browser
-// `layerCover`).
-fn covers(s: u32, lobe: f32, rough_metal: vec2f) -> f32 {
-    let misc = bitcast<vec4f>(materials[s + 1u]);
-    if misc.w <= 0.0 {
+// The share of a texel its surface covers with its own layer, the rest showing what lies behind
+// it, `transmission` the share of the light the surface transmits, `lobe` the share it draws over
+// (`opacity`) and `rough_metal` its roughness and metallic there (`../seen.rs`): all of `lobe` for
+// a surface that does not transmit; else, times it, the largest of the share it does not transmit,
+// its metallic and its roughness — a metal transmits nothing, a rough surface scatters what it
+// does —, as the engine's thin layer covers (sdk-browser `layerCover`).
+fn covers(transmission: f32, lobe: f32, rough_metal: vec2f) -> f32 {
+    if transmission <= 0.0 {
         return lobe;
     }
-    let lit = max(1.0 - misc.w, max(rough_metal.y, rough_metal.x));
+    let lit = max(1.0 - transmission, max(rough_metal.y, rough_metal.x));
     return lobe * clamp(lit, 0.0, 1.0);
 }
 
@@ -179,17 +178,32 @@ fn reflectance(colour: vec3f, metal: f32, specular: f32) -> vec3f {
     return mix(vec3f(0.08 * specular), colour, metal);
 }
 
-// The tint a texel of surface `s`, of colour `colour`, metallic `metal` and specular `specular`,
-// lays on the light its layer lets through (`../seen.rs`): none where it does not transmit — a
-// blended surface lets through what it does not cover, as it is —; where it does, its colour
-// through both faces' Fresnel at its reflectance, as the engine's thin layer tints it at normal
-// incidence (sdk-browser `thinLayerOf`).
-fn passes(s: u32, colour: vec3f, metal: f32, specular: f32) -> vec3f {
-    if bitcast<vec4f>(materials[s + 1u]).w <= 0.0 {
+// The tint a texel of colour `colour`, metallic `metal` and specular `specular`, its surface
+// transmitting `transmission` of the light, lays on the light its layer lets through
+// (`../seen.rs`): none where it does not transmit — a blended surface lets through what it does
+// not cover, as it is —; where it does, its colour through both faces' Fresnel at its
+// reflectance, as the engine's thin layer tints it at normal incidence (sdk-browser
+// `thinLayerOf`).
+fn passes(transmission: f32, colour: vec3f, metal: f32, specular: f32) -> vec3f {
+    if transmission <= 0.0 {
         return vec3f(1.0);
     }
     let kept = vec3f(1.0) - reflectance(colour, metal, specular);
     return clamp(colour, vec3f(0.0), vec3f(1.0)) * kept * kept;
+}
+
+// What surface `s` shows at a texel of base colour `colour`, shading normal `normal`, roughness
+// and metallic `rough_metal`, emission `emission`, specular `specular`, base colour's alpha `alpha`
+// and occlusion `occlusion`: with the shares of what lies behind it its layer and its lobe cover
+// (`covers`, `opacity`) and the tint it lays on the light it lets through (`passes`), each read of
+// its records once — the share of the light it transmits, whether it draws blended.
+fn surface_shade(s: u32, colour: vec3f, normal: vec3f, rough_metal: vec2f, emission: vec3f,
+    specular: f32, alpha: f32, occlusion: f32) -> Shade {
+    let transmission = bitcast<vec4f>(materials[s + 1u]).w;
+    let lobe = opacity(bitcast<vec4f>(materials[s + 2u]).w != 0.0, alpha);
+    let through = passes(transmission, colour, rough_metal.y, specular);
+    return Shade(colour, normal, rough_metal, covers(transmission, lobe, rough_metal), lobe,
+        emission, specular, alpha, occlusion, through);
 }
 
 // The luminance of a linear colour's channels (Rec. 709).
@@ -359,10 +373,7 @@ fn shade(t: u32, at: vec2f, steps: Footprint) -> Shade {
         let r = read_uv(t, at, s, 4u, steps);
         specular = specular * filtered(more.y, wraps(s, 4u), r.uv, r.across).w;
     }
-    let lobe = opacity(s, base.w);
-    let through = passes(s, colour, rough_metal.y, specular);
-    return Shade(colour, normal, rough_metal, covers(s, lobe, rough_metal), lobe, emission,
-        specular, base.w, 1.0, through);
+    return surface_shade(s, colour, normal, rough_metal, emission, specular, base.w, 1.0);
 }
 
 // Whether `x` is a NaN, tested on its bits, which no compiler folds away.
