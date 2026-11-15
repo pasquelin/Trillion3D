@@ -24,14 +24,12 @@ import { surfaceCacheReadLayoutEntries } from '../sampleWgsl.ts'
 import { COMBINE_BINDINGS, COMBINE_ENTRIES, combineWgsl } from './combineWgsl.ts'
 import {
   CONTEXT_ENTRIES,
-  CONTEXT_FEEDBACK_BINDING,
   CONTEXT_PAGE_ARGS_BINDING,
   CONTEXT_TRACES_BINDING,
   CONTEXT_WGSL,
-  SPLICE_CONTEXT_BINDING,
-  SPLICE_ENTRIES,
-  SPLICE_WGSL,
 } from './contextWgsl.ts'
+import { CONTEXT_FEEDBACK_BINDING } from './pagePriorityWgsl.ts'
+import { SPLICE_CONTEXT_BINDING, SPLICE_ENTRIES, SPLICE_WGSL } from './spliceWgsl.ts'
 import { CULL_BINDINGS, CULL_ENTRY, cullWgsl } from './cullWgsl.ts'
 import {
   LIGHT_TILE_COMPACT_BINDINGS,

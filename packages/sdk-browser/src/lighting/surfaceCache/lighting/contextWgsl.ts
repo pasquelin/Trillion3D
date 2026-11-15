@@ -1,11 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { WORKGROUP_THREADS, GROUP_GRID_WGSL, indirectArgsWgsl } from '../../../gpu/dispatch/grid.ts'
-import { PRIORITY_HISTOGRAM_SIZE } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
-import { CARD_MOVED_WORD } from '../../../../../sdk-core/src/lighting/surfaceCache/cardRecords.ts'
-import { zOrderDecode } from '../../../../../math/src/wgsl/integer.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { FEEDBACK_AT } from '../feedbackLayout.ts'
 import { lightingCommonWgsl } from './commonWgsl.ts'
 import { LANE_SCAN_WGSL, laneRunOffsets } from '../../../gpu/core/laneScanWgsl.ts'
 import {
@@ -17,6 +13,8 @@ import {
   PAGE_ARGS_SLOT_WORDS,
   PAGE_LIGHTING,
 } from './layout.ts'
+import { PAGE_PRIORITY_WGSL } from './pagePriorityWgsl.ts'
+import { SPLICE_GROUPS_PER_PAGE } from './spliceWgsl.ts'
 
 /**
  * THE UPDATE CONTEXT: which tiles of which pages the image lights, chosen on the GPU from the pages' own records
@@ -51,33 +49,23 @@ import {
  *   radiosity's history was lost the pages' last radiosity is forgotten first;
  * - `contextPageArgs` writes the dispatches that cut the pages into tiles, four groups a page listed, a slot of
  *   `PAGE_ARGS_SLOT_WORDS` words an update;
- * - `spliceDirect` and `spliceIndirect`, of their own program (`SPLICE_WGSL`: a dispatch cannot take its size from a
- *   buffer it is bound to write), cut the pages of each update into tiles: a workgroup of 8 × 8 threads takes a quarter
- *   of a page of 16 × 16 tiles, a thread a tile, and appends its tiles to the update's list;
+ * - `spliceDirect` and `spliceIndirect`, of their own program (`spliceWgsl.ts`), cut the pages of each update into tiles;
  * - `contextArgs` writes the dispatches that follow, a group a tile of each list.
  *
- * The pages' records are the tables' (`pageRecords.ts`): words 16 to 19 of a page's record hold the lighting's own state,
- * the image of the last direct and the last indirect update and the number of each, which this program writes.
+ * The page's view, speed, bucket and lists are `pagePriorityWgsl.ts`'s. The pages' records are the tables' (`pageRecords.ts`):
+ * words 16 to 19 of a page's record hold the lighting's own state, the image of the last direct and the last indirect update
+ * and the number of each, which this program writes.
  */
 
-/** The side, in tiles, of the square of tiles a splice workgroup cuts: a page is cut by four of them. */
-const SPLICE_EDGE = 8
-const SPLICE_GROUPS_PER_PAGE = 4
-
 const PAGE_STATE = wgslConsts({
-  PAGE_LAST_UPDATE: PAGE_LIGHTING.lastUpdate,
   PAGE_TEMPORAL: PAGE_LIGHTING.temporal,
-  BUCKETS: PRIORITY_HISTOGRAM_SIZE,
-  NEVER_LIT_FRAMES: 2048,
   CLEAR_WORDS: CONTEXT_HEADER_WORDS,
-  FEEDBACK_HI_RES: FEEDBACK_AT.lastUsedHiRes,
   SPLICE_GROUPS_PER_PAGE,
   PAGE_ARGS_SLOT: PAGE_ARGS_SLOT_WORDS,
   CUT_BLOCKS,
   CUT_CHUNK,
   CUT_NONE,
   CONTEXT_LISTS,
-  CARD_MOVED: CARD_MOVED_WORD,
 })
 
 /** The writer of a slot of dispatch arguments in the context's header, for a program that holds the context as atomics. */
@@ -97,10 +85,9 @@ export const CONTEXT_ENTRIES = [
   'contextArgs',
 ] as const
 
-/** The context program's bindings beside the tables (1) and the context (2): the shadow traces, whose count it empties. */
+/** The context program's bindings beside the tables (1), the context (2) and the rays' feedback (`CONTEXT_FEEDBACK_BINDING`, 4,
+ *  the pages' priority's): the shadow traces, whose count it empties. */
 export const CONTEXT_TRACES_BINDING = 3
-/** The binding of the rays' feedback buffer, read: the image each page was last read at its finest level. */
-export const CONTEXT_FEEDBACK_BINDING = 4
 /** The binding of the page-splice dispatch arguments, written. */
 export const CONTEXT_PAGE_ARGS_BINDING = 5
 
@@ -110,7 +97,6 @@ const CUT_AT_PAGE = 'if(taken>0u&&cursor+taken>left){atomicMin(&cutAt,first+star
 export const CONTEXT_WGSL = wgslProgram(
   `${PAGE_STATE}
 @group(0) @binding(${CONTEXT_TRACES_BINDING}) var<storage,read_write> traces:array<atomic<u32>>;
-@group(0) @binding(${CONTEXT_FEEDBACK_BINDING}) var<storage,read> feedback:array<u32>;
 @group(0) @binding(${CONTEXT_PAGE_ARGS_BINDING}) var<storage,read_write> pageArgs:array<u32>;
 @compute @workgroup_size(${WORKGROUP_THREADS})
 fn contextClear(@builtin(local_invocation_index) lane:u32){
@@ -119,72 +105,6 @@ fn contextClear(@builtin(local_invocation_index) lane:u32){
 }
 fn pageMapped(page:u32)->bool{return scPageW(page,0u)!=0xffffffffu;}
 fn pageTilesOf(page:u32)->u32{let s=pageSize(page);return (s.x*s.y)/(LG_TILE*LG_TILE);}
-struct PageView{distance:f32,near:bool}
-/** The distance of the eye \`eye\` from the box of the page's part of its card (its \`centre\` and \`reach\` in the card's space) and whether that
- *  box is within the prioritised distance of every plane of the frustum \`planes\` of that view. */
-fn viewOfPage(card:ScCard,centre:vec3f,reach:vec3f,eye:vec3f,planes:array<vec4f,5>)->PageView{
- let toEye=eye-card.origin;
- let eyeLocal=vec3f(dot(toEye,card.axisX),dot(toEye,card.axisY),dot(toEye,card.axisZ));
- var view:PageView;
- view.distance=length(max(abs(eyeLocal-centre)-reach,vec3f(0.0)));
- view.near=false;
- if(lgFlag(FLAG_PRIORITIZE_FRUSTUM)){
-  let fromEye=card.axisX*centre.x+card.axisY*centre.y+card.axisZ*centre.z-toEye;
-  let spread=abs(card.axisX)*reach.x+abs(card.axisY)*reach.y+abs(card.axisZ)*reach.z;
-  var within=true;
-  for(var k=0u;k<5u;k++){
-   let plane=planes[k];
-   within=within&&dot(plane.xyz,fromEye)+plane.w<=dot(spread,abs(plane.xyz))+lp.frustumDistance;
-  }
-  view.near=within;
- }
- return view;
-}
-/** The page's view of the cache's eyes: the nearest eye's distance, and whether the box is near the frustum of either view (the reference's
- *  views, two at most: the nearest to any of them, near any of their frustums). */
-fn pageView(page:u32)->PageView{
- let card=scCard(scPageW(page,0u));
- let uv0=vec2f(scPageF(page,4u),scPageF(page,5u));
- let uv1=vec2f(scPageF(page,6u),scPageF(page,7u));
- let e=card.extent;
- let centre=vec3f(e.x*(uv0.x+uv1.x-1.0),e.y*(1.0-uv0.y-uv1.y),0.0);
- let reach=vec3f(e.x*(uv1.x-uv0.x),e.y*(uv1.y-uv0.y),e.z);
- var view=viewOfPage(card,centre,reach,lp.camera.xyz,lp.frustum);
- if(lp.otherEye.w>0.5){
-  let other=viewOfPage(card,centre,reach,lp.otherEye.xyz,lp.otherFrustum);
-  view.distance=min(view.distance,other.distance);
-  view.near=view.near||other.near;
- }
- return view;
-}
-/** The image the rays last read \`page\` at its finest level, 0 where they never did or the buffer holds no such part. */
-fn pageLastUsedHiRes(page:u32)->u32{
- let at=feedback[FEEDBACK_HI_RES]+page;
- if(at>=arrayLength(&feedback)){return 0u;}
- return feedback[at];
-}
-fn updateSpeed(page:u32,view:PageView)->f32{
- if(lgFlag(FLAG_FEEDBACK)){
-  let used=pageLastUsedHiRes(page);
-  if(used+2u>=lp.frame&&used<=lp.frame){return 4.0;}
- }
- return select(1.0,2.0,view.near)/(1.0+max(view.distance*lp.firstClipmapRcp,0.0));
-}
-fn priorityBucket(last:u32,speed:f32)->u32{
- let waited=select(lp.frame-last,NEVER_LIT_FRAMES,last==0u);
- return u32(f32(BUCKETS-1u)-clamp(log2(max(4.0*f32(waited)*speed,1.0)),0.0,f32(BUCKETS-1u)));
-}
-/** The update clock the mesh cards of \`card\` last moved at, 0 where they never did (\`CARD_MOVED_WORD\` of its record). */
-fn cardMovedAt(card:u32)->u32{return scW(scW(SC_AT_CARDS_AT)+card*SC_CARD_WORDS+CARD_MOVED);}
-/** The last update of \`page\` in update \`c\` as its list and bucket take it: none, a page never lit, where the indirect update has no valid history. */
-fn lastUpdateOf(page:u32,c:u32)->u32{return select(scPageW(page,PAGE_LAST_UPDATE+c),0u,c==1u&&!lgFlag(FLAG_HISTORY_VALID));}
-/** Where \`page\`, last updated at \`last\`, is listed in update \`c\`: its list — the update's moved queue (\`c+2\`) where its card moved at the clock of that update or
- *  after (the move is told before the lighting that follows it, which runs a tick later: \`MeshCardsInstance.movedAt\`), its still queue (\`c\`) otherwise — and the bucket
- *  of its priority. A world that never moved lists every page in the still queues. */
-fn listedAt(page:u32,c:u32,last:u32,speed:f32)->vec2u{
- let moved=cardMovedAt(scPageW(page,0u));
- return vec2u(c+select(0u,2u,moved!=0u&&moved>=last),priorityBucket(last,speed));
-}
 /** The bits a page index is shifted right by to give its block: the least that makes \`CUT_BLOCKS\` blocks hold every page. */
 fn cutShift()->u32{
  var shift=0u;
@@ -341,64 +261,8 @@ fn contextArgs(){
       tablesAccess: 'read_write',
       context: { binding: 2, access: 'atomic' },
     }),
+    PAGE_PRIORITY_WGSL,
     ARGS_WRITER_WGSL,
     LANE_SCAN_WGSL,
-  ],
-)
-
-export const SPLICE_ENTRIES = ['spliceDirect', 'spliceIndirect'] as const
-
-/** The splice's bindings: the context (2), written, beside the tables (1). */
-export const SPLICE_CONTEXT_BINDING = 2
-
-const SPLICE_STATE = wgslConsts({
-  SPLICE_EDGE,
-  SPLICE_GROUPS_PER_PAGE,
-})
-
-/** The program that cuts the pages each update listed into tiles. */
-export const SPLICE_WGSL = wgslProgram(
-  `${SPLICE_STATE}
-var<workgroup> splicedCount:atomic<u32>;
-var<workgroup> splicedTiles:array<u32,SPLICE_EDGE*SPLICE_EDGE>;
-var<workgroup> splicedAt:u32;
-/** A workgroup cuts the quarter \`group % 4\` of the page \`group / 4\` of update \`c\`'s page list into tiles, a thread a tile
- *  in the quarter, and appends the tiles it made together to the update's tiles. */
-fn splice(c:u32,thread:u32,group:u32){
- if(thread==0u){atomicStore(&splicedCount,0u);splicedAt=0u;}
- workgroupBarrier();
- let quarter=group%SPLICE_GROUPS_PER_PAGE;
- let rank=group/SPLICE_GROUPS_PER_PAGE;
- let inQuarter=zOrderDecode(thread);
- let coord=vec2u((quarter%2u)*SPLICE_EDGE+inQuarter.x,(quarter/2u)*SPLICE_EDGE+inQuarter.y);
- if(rank<atomicLoad(&ctx[CTX_PAGES_LISTED+c])){
-  let page=atomicLoad(&ctx[select(lp.indirectPagesAt,lp.directPagesAt,c==LG_LIST_DIRECT)+rank]);
-  if(all(coord<pageSize(page)/LG_TILE)){
-   splicedTiles[atomicAdd(&splicedCount,1u)]=page|(coord.x<<24u)|(coord.y<<28u);
-  }
- }
- workgroupBarrier();
- let made=atomicLoad(&splicedCount);
- if(thread==0u&&made>0u){splicedAt=atomicAdd(&ctx[CTX_LISTED+c],made);}
- workgroupBarrier();
- if(thread<made){
-  atomicStore(&ctx[select(lp.indirectAt,lp.directAt,c==LG_LIST_DIRECT)+splicedAt+thread],splicedTiles[thread]);
- }
-}
-@compute @workgroup_size(SPLICE_EDGE,SPLICE_EDGE)
-fn spliceDirect(@builtin(local_invocation_index) thread:u32,@builtin(workgroup_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
- splice(LG_LIST_DIRECT,thread,flatGroup(g,n));
-}
-@compute @workgroup_size(SPLICE_EDGE,SPLICE_EDGE)
-fn spliceIndirect(@builtin(local_invocation_index) thread:u32,@builtin(workgroup_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
- splice(LG_LIST_INDIRECT,thread,flatGroup(g,n));
-}
-`,
-  [
-    lightingCommonWgsl({
-      tables: 1,
-      context: { binding: SPLICE_CONTEXT_BINDING, access: 'atomic' },
-    }),
-    zOrderDecode,
   ],
 )

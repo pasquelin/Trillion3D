@@ -11,12 +11,9 @@ import {
 import type { SurfaceHitResources } from '../hitWgsl.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import { COMBINE_BINDINGS } from './combineWgsl.ts'
-import {
-  CONTEXT_FEEDBACK_BINDING,
-  CONTEXT_PAGE_ARGS_BINDING,
-  CONTEXT_TRACES_BINDING,
-  SPLICE_CONTEXT_BINDING,
-} from './contextWgsl.ts'
+import { CONTEXT_PAGE_ARGS_BINDING, CONTEXT_TRACES_BINDING } from './contextWgsl.ts'
+import { CONTEXT_FEEDBACK_BINDING } from './pagePriorityWgsl.ts'
+import { SPLICE_CONTEXT_BINDING } from './spliceWgsl.ts'
 import { CULL_BINDINGS, CULL_ENTRY } from './cullWgsl.ts'
 import { DIRECT_BINDINGS, DIRECT_ENTRY } from './directWgsl.ts'
 import { FIELD_SHADOW_FIRST, FIELD_SHADOW_MESH_ENTRY } from './fieldShadowWgsl.ts'
