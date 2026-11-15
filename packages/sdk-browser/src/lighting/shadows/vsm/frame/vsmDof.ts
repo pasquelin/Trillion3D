@@ -1,7 +1,7 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { compileCocModel } from '../../../../post/effects/depthOfField/cocModel.ts'
-import { drawnDepthOfField } from '../../../../post/effects/stagePlan.ts'
+import { compileCocModel } from '../../../../modules/effects/depthOfField/cocModel.ts'
+import { drawnDepthOfField } from '../../../../modules/effects/stagePlan.ts'
 import { setDofBias, type VsmDofBias } from '../dofBias.ts'
 
 /** The model last compiled and what it was compiled from: an image whose lens and view stand as the one

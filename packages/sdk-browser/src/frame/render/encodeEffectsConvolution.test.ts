@@ -6,10 +6,10 @@ import {
   testKernel,
   texelGrid,
   transformed,
-} from '../../post/effects/bloom/bloom.fixture.ts'
-import { analyseKernel, applyConstants } from '../../post/effects/bloom/convolution/kernelStats.ts'
-import { planConvolution } from '../../post/effects/bloom/convolution/plan.ts'
-import { transformLineOf } from '../../post/effects/bloom/convolution/convolutionPrograms.ts'
+} from '../../modules/effects/bloom/bloom.fixture.ts'
+import { analyseKernel, applyConstants } from '../../modules/effects/bloom/convolution/kernelStats.ts'
+import { planConvolution } from '../../modules/effects/bloom/convolution/plan.ts'
+import { transformLineOf } from '../../modules/effects/bloom/convolution/convolutionPrograms.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('the convolution plan and the kernel’s reading follow the reference’s numbers', () => {

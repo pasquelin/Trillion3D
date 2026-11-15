@@ -5,7 +5,7 @@ import type { ImageScratch, WebgpuGpuState } from '../backend/state/gpu.ts'
 import type { PostFrame } from '../../post/finish/finish.ts'
 import type { EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { composesFinish } from '../../post/finish/frame.ts'
-import { effectsShown, stagePlan, type PlanStage } from '../../post/effects/stagePlan.ts'
+import { effectsShown, stagePlan, type PlanStage } from '../../modules/effects/stagePlan.ts'
 import { velocitySettling } from '../../post/taa/velocityFrame.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { viewProj } from '../backend/helpers.ts'
@@ -77,7 +77,7 @@ function drawStage(
 }
 
 /**
- * The world's passes on the lit image, before the temporal pass resolves it (`../../post/effects/webgpuEffects.ts`),
+ * The world's passes on the lit image, before the temporal pass resolves it (`../../modules/effects/webgpuEffects.ts`),
  * the depth of field: drawn at the size the image is drawn, from the motion the velocity stage measured
  * for it. Returns the image the temporal pass — or, without it, the rest of the image — reads in place of
  * the lit one, `undefined` when no pass drew, a view that shows raw values or is not finished included.
@@ -121,7 +121,7 @@ export function encodeLitEffects(
 }
 
 /**
- * The world's passes on the resolved image (`../../post/effects/webgpuEffects.ts`), the motion
+ * The world's passes on the resolved image (`../../modules/effects/webgpuEffects.ts`), the motion
  * blur: drawn before the exposure is measured and before every other pass of the finishing, from
  * the motion the velocity stage measured for this image, on the temporal pass's image where it ran,
  * else on `lit`, the lit image or what the passes before the temporal pass made of it; returns the image
@@ -208,7 +208,7 @@ function drawResolved(
 }
 
 /**
- * The world's effect chain on this image (`../../post/effects/webgpuEffects.ts`): the passes that
+ * The world's effect chain on this image (`../../modules/effects/webgpuEffects.ts`): the passes that
  * run before tone mapping, over the resolved linear image — `accumulated`, or the lit image when
  * there is none — of `drawn` pixels: the display's after the temporal resolve, else the lit
  * image's, which the composition upscales (`composeSource`). Returns what composition reads,
@@ -261,7 +261,7 @@ export function encodeEffects(
 
 /**
  * The world's passes after tone mapping, drawn over the composed display image and the canvas it
- * was presented to (`presentation`), in chain order (`../../post/effects/webgpuEffects.ts`); returns
+ * was presented to (`presentation`), in chain order (`../../modules/effects/webgpuEffects.ts`); returns
  * the render passes drawn. A chain with none, or whose passes are all idle — an outline of no
  * object —, draws and holds nothing; a diagnostic view or a capture shows the image without them,
  * as without the passes before. While their programs compile the image keeps no revision, so the
@@ -321,7 +321,7 @@ function drawOverlays(
 }
 
 /** Whether the view's settings of the effect kinds the chain draws moved since the image before
- *  (`../../post/effects/kindSettings.ts`): none before an image drew the chain. */
+ *  (`../../modules/effects/kindSettings.ts`): none before an image drew the chain. */
 const kindSettingsMoved = (rt: WebgpuPagesRuntime) =>
   rt.gpu.kindSettings.moved(rt.context.effects!.passes, rt.context)
 

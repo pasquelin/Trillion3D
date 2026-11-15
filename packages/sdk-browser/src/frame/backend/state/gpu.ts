@@ -6,7 +6,7 @@ import type {
   KeptComposition,
 } from '../../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../../lighting/deferred/program.ts'
-import type { OverlayFrame } from '../../../post/effects/webgpuKinds.ts'
+import type { OverlayFrame } from '../../../modules/effects/webgpuKinds.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
 import type { Responsive } from '../../../blend/responsive.ts'
 import type { LayerMotionTarget } from '../../../blend/layerMotionHeld.ts'
@@ -17,7 +17,7 @@ import type { Velocity } from '../../../post/taa/velocity.ts'
 import type { ScreenProbeView } from '../../../lighting/bounce/screen/view.ts'
 import type { AmbientOcclusion } from '../../../lighting/ao/frame.ts'
 import type { SubsurfaceScattering } from '../../../lighting/subsurface/frame.ts'
-import { createKindSettings, type KindSettings } from '../../../post/effects/kindSettings.ts'
+import { createKindSettings, type KindSettings } from '../../../modules/effects/kindSettings.ts'
 import type { ExposureMeter } from '../../../post/exposure/meter.ts'
 import type { Finish } from '../../../post/finish/finish.ts'
 import { isTaaLevelOn } from '../../../post/taa/levels.ts'
@@ -25,7 +25,7 @@ import {
   DEFAULT_TEMPORAL_AA_LEVEL,
   type TemporalAntialiasingLevel,
 } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'
-import type { WebgpuEffects } from '../../../post/effects/webgpuEffects.ts'
+import type { WebgpuEffects } from '../../../modules/effects/webgpuEffects.ts'
 import type { WebgpuGuidePass } from '../../../guides/guidePass.ts'
 import type { WebgpuParticles } from '../../../modules/particles/gpu/engine.ts'
 import type { TargetGrant } from '../../prepare/targetsSet.ts'
@@ -195,7 +195,7 @@ export interface WebgpuGpuState {
   /** Revision of the chain the last encoded image drew, -1 while its programs compile: another
    *  one breaks the hold. */
   effectsRevision: number
-  /** The view's reading of the settings of the effect kinds (`../../../post/effects/kindSettings.ts`):
+  /** The view's reading of the settings of the effect kinds (`../../../modules/effects/kindSettings.ts`):
    *  another reading breaks the hold; made with the state, the chain's code not loaded yet. */
   kindSettings: KindSettings
   /** The guide pass, built by the first image that shows a guide (`guidePass.ts`). */

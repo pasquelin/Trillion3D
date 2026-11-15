@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { bounceLitImage } from '../../lighting/bounce/screen/cast.ts'
 import { tessellationWanted } from '../../visibility/tessellation/wanted.ts'
-import { motionWanted } from '../effects/stagePlan.ts'
+import { motionWanted } from '../../modules/effects/stagePlan.ts'
 import {
   cameraSeen,
   NEVER_SEEN,

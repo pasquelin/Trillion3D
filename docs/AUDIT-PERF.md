@@ -131,7 +131,7 @@ whose result nothing reads); "compromis visuel": the image changes, listed, neve
   (`RESURRECTION`, `HALF`); the quality flags are all taken at `fine`.
 - **Material shading** (0.6–7.7 ms): one pipeline per material class (`materials/classes/materialPasses.ts`), Nanite's
   shading bins; no untaken branch held in registers found.
-- **Bloom** (0.82 ms everywhere): Unreal's Gaussian glow over six levels (`post/effects/bloom/bloomGaussian.ts`); a
+- **Bloom** (0.82 ms everywhere): Unreal's Gaussian glow over six levels (`modules/effects/bloom/bloomGaussian.ts`); a
   linear-sampling blur halves the taps but changes the rounding: a compromise (P4).
 - **Two-phase software raster** (`raster occluder depth` + `raster identifiers`, 10 ms on Emerald): Chrome grants no
   64-bit atomic (`atomic-vec2u-min-max`), so depth then identifiers; no exact single pass with 32-bit atomics.

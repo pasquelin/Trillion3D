@@ -45,7 +45,7 @@ export const families = {
   /** WebGPU skinning, morphing and the waves of `mesh.waves`. */
   deformation: family('deformation', () => import('../../deformation/deformationCode.ts')),
   /** The effect chain's passes. */
-  effects: family('effects', () => import('../../post/effects/effectCode.ts')),
+  effects: family('effects', () => import('../../modules/effects/effectCode.ts')),
   /** The guide passes, and the pick of what they draw (`world.raycast` asked its `guides`). */
   guides: family('guides', () => import('../../guides/guideCode.ts')),
   /** The transform control's body (`../../guides/transform/transformCode.ts`): its handles built,

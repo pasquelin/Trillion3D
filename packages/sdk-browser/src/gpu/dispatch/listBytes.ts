@@ -1,5 +1,5 @@
 // A list's bytes (`list.ts`), apart from its shader text: the byte rules read them without the
-// renderer's (`../../post/effects/motionBlur/motionBlurLayout.ts`), as the memory budget the CDN
+// renderer's (`../../modules/effects/motionBlur/motionBlurLayout.ts`), as the memory budget the CDN
 // core splits at a world's creation does.
 
 /** Words of a list's head: the indirect dispatch's three and the count. */

@@ -13,19 +13,19 @@ import { createExplorerFrameScheduler } from '../schedule/frameScheduler.ts'
 import { frameQueue } from '../schedule/frameQueue.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
-import { createWebgpuEffects } from '../../post/effects/webgpuEffects.ts'
-import { WEBGPU_KINDS } from '../../post/effects/webgpuKinds.ts'
-import { KIND_RULES } from '../../post/effects/kindRules.ts'
+import { createWebgpuEffects } from '../../modules/effects/webgpuEffects.ts'
+import { WEBGPU_KINDS } from '../../modules/effects/webgpuKinds.ts'
+import { KIND_RULES } from '../../modules/effects/kindRules.ts'
 import type { PostFrame } from '../../post/finish/finish.ts'
 import { computePasses, drawing, encoder, framed, input, passes } from './encodeEffects.fixture.ts'
-import { testKernel } from '../../post/effects/bloom/bloom.fixture.ts'
-import { convolutionArriving } from '../../post/effects/bloom/convolution/convolutionPrograms.ts'
+import { testKernel } from '../../modules/effects/bloom/bloom.fixture.ts'
+import { convolutionArriving } from '../../modules/effects/bloom/convolution/convolutionPrograms.ts'
 import {
   heldCompiles,
   pipelinesCompiling,
   pipelinesSettled,
 } from '../../lighting/deferred/compileLedger.ts'
-import { askEffectPrograms } from '../../post/effects/stagePlan.ts'
+import { askEffectPrograms } from '../../modules/effects/stagePlan.ts'
 import { BLOOM_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** A complete frame encoding the chain. */

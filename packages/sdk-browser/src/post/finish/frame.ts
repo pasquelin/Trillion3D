@@ -26,7 +26,7 @@ import {
 import { createExposureMeter } from '../exposure/meter.ts'
 import { preExposureOf } from '../exposure/pre.ts'
 import { localExposureOn } from '../exposure/meterParams.ts'
-import type { FusedBlend } from '../effects/webgpuKinds.ts'
+import type { FusedBlend } from '../../modules/effects/webgpuKinds.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
 import { createFinish, GREY_BYTE, SCALES_BYTE, type Finish, type PostFrame } from './finish.ts'
 import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
