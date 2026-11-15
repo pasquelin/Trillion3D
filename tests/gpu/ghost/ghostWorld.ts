@@ -5,7 +5,7 @@
 // sequence of times —, a pose placed before its first frame, its session open before any frame.
 // Every frame is drawn as the reference capture's proof draws one (`held`): no compile in flight,
 // its work landed before the next, so worlds drawn alike land alike whatever reads them.
-import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import { createWorld, type World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import { headless } from '../../../packages/sdk-browser/src/api/headlessFamily.ts'
@@ -36,40 +36,47 @@ const ENGINE: ChartEngine = { geometry, light, material, math, object }
 
 type OpenChart = Awaited<ReturnType<typeof openChart>>
 
-/** `chart` dressed in `world`, a ghost chart's (`isGhost`): refused by name for another. */
+/** `chart` dressed in `world`, a ghost chart's that isolates the history a ghost proof judges
+ *  (`isGhost`, `Isolation`): refused by name for another. */
 function ghostDress(chart: Chart, world: Parameters<Chart['dress']>[0]) {
   const dressed = chart.dress(world, ENGINE)
   if (!isGhost(dressed)) throw new Error(`${chart.id} walks no motion: no ghost proof holds it`)
-  return dressed
+  const { isolates } = dressed
+  if (!isolates) throw new Error(`${chart.id} isolates no history: no ghost proof holds it`)
+  return { ...dressed, isolates }
 }
 
-/** What `chart` dresses, read once in a headless world (`headless`), which draws nothing: its
- *  motions, boxes and signature are pure, and outlive it; its `place` writes into nothing. */
-export async function dressedOf(chart: Chart) {
-  const world = (await headless()).createWorld(null, { interactive: false })
-  try {
-    return ghostDress(chart, world)
-  } finally {
-    world.dispose()
-  }
+/** What a chart's world draws, its image's sequences (`world.diagnostic.sequences`) and where they
+ *  part. */
+type Sequences = NonNullable<ReturnType<World['diagnostic']['sequences']>>
+
+/** The first index `a` and `b` draw their next image from differently, both read: none where they
+ *  agree on every one. */
+export function sequencesApart(a: Sequences | null, b: Sequences | null) {
+  if (!a || !b) return 'no session open'
+  const key = (Object.keys(a) as (keyof Sequences)[]).find((name) => a[name] !== b[name])
+  return key ? `${key} ${a[key]} against ${b[key]}` : null
 }
+
+/** How a world of a chart opens: in the engine's reference mode, and its mover's mark shown. */
+type Opening = { reference?: boolean; marked?: boolean }
 
 /**
  * A world of `chart` on a canvas of `size`, living `stepMs` a frame, at `pose` from its first frame,
  * its session open and no frame drawn — its render scale the engine's default for that display
  * (`WorldOptions.renderScale` left out: 1 on a canvas 720 tall or less, about half on a page's
- * 3132 × 2108, the temporal chain then rebuilding the display's size). With `reference`, in the
- * engine's reference mode at a ghost run's settings (`GHOST_SETTINGS`,
+ * 3132 × 2108, the temporal chain then rebuilding the display's size) —, its temporal sequences
+ * running as a page's run them. Not `marked`, its mover's mark hidden (`Isolation.mark`): a twin's.
+ * With `reference`, in the engine's reference mode at a ghost run's settings (`GHOST_SETTINGS`,
  * `bench/dawn/truth/settings.ts`): its capture is the mean of 64 samples of the view, no history
- * of the image, every history of the light converged at the pose — the image the bench's ghost
- * measure holds a live play to.
+ * of the image, every history of the light converged at the pose.
  */
 export async function openChart(
   chart: Chart,
   stepMs: number,
   pose: ChartPose,
   size: Size,
-  reference = false,
+  { reference = false, marked = true }: Opening = {},
 ) {
   const canvas = new FakeCanvas(document, size, 1) as unknown as HTMLCanvasElement
   document.body.append(canvas)
@@ -84,6 +91,7 @@ export async function openChart(
   try {
     await world.ready
     const dressed = ghostDress(chart, world)
+    if (!marked) dressed.isolates.mark(false)
     dressed.place(pose)
     await world.awaitPages()
     const screen: Screen = { ...size, fov: dressed.fov }
@@ -113,45 +121,22 @@ export async function settle({ world }: OpenChart) {
   return holds
 }
 
-/** The held image of a fresh world of `chart` at `pose` on a canvas of `size`, live or a
- *  reference; whether it held. */
+/** The sequences `world`'s next image draws from. */
+export const sequencesOf = ({ world }: OpenChart) => world.diagnostic.sequences()
+
+/** The held image of a fresh world of `chart` at `pose` on a canvas of `size`, opened as `opening`
+ *  asks; whether it held, and the sequences its next image would draw from. */
 export async function freshImage(
   chart: Chart,
   stepMs: number,
   pose: ChartPose,
   size: Size,
-  reference = false,
+  opening: Opening = {},
 ) {
-  const fresh = await openChart(chart, stepMs, pose, size, reference)
+  const fresh = await openChart(chart, stepMs, pose, size, opening)
   try {
     const holds = await settle(fresh)
-    return { holds, image: await capture(fresh) }
-  } finally {
-    fresh.close()
-  }
-}
-
-/** A second fresh world at `pose`, drawn on past its hold for `images` images as a moving view
- *  draws (`drawStill`), and held again: a world of a moved one's image count, which nothing
- *  moved — what two fresh worlds differ by, the floor. */
-export async function drawnOnImage(
-  chart: Chart,
-  stepMs: number,
-  pose: ChartPose,
-  size: Size,
-  images: number,
-) {
-  const fresh = await openChart(chart, stepMs, pose, size)
-  try {
-    const first = await settle(fresh)
-    const reader = await fresh.world.diagnostic.time.open({ drawStill: true })
-    try {
-      for (let i = 0; i < images; i++) await drawFrame(fresh)
-    } finally {
-      reader.close()
-    }
-    const holds = first && (await settle(fresh))
-    return { holds, image: await capture(fresh) }
+    return { holds, image: await capture(fresh), sequences: sequencesOf(fresh) }
   } finally {
     fresh.close()
   }

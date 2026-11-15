@@ -5,7 +5,18 @@
 // the wake from the mover's edges and the room.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ages, coverOf, grown, MOVER, restRegions, RIM, ROOM, WAKE, type Screen } from './wake.ts'
+import {
+  coverAges,
+  coverOf,
+  grown,
+  MOVER,
+  NEVER,
+  restRegions,
+  RIM,
+  ROOM,
+  WAKE,
+  type Screen,
+} from './wake.ts'
 import type { ChartPose } from '../../../bench/kit/charts/chart.ts'
 
 const SCREEN: Screen = { width: 320, height: 180, fov: 40 }
@@ -41,9 +52,20 @@ test('a box behind the eye covers nothing', () => {
   )
 })
 
-test('a pixel’s age is the images since it was last covered, none past the window', () => {
+// Mutant: `cover` keeping the first image a pixel was covered at, red on the second pixel.
+test('a pixel’s age is the images since it was last covered, however far back', () => {
+  const ages = coverAges(4)
   const masks = [Uint8Array.of(1, 1, 0, 0), Uint8Array.of(0, 1, 0, 0), Uint8Array.of(0, 0, 0, 1)]
-  assert.deepEqual([...ages(masks)], [2, 1, 255, 0])
+  masks.forEach((mask, j) => ages.cover(mask, j))
+  assert.deepEqual(
+    [0, 1, 2, 3].map((p) => ages.age(p, 2)),
+    [2, 1, NEVER, 0],
+  )
+  assert.deepEqual(
+    [0, 1, 2, 3].map((p) => ages.age(p, 40)),
+    [40, 39, NEVER, 38],
+  )
+  assert.deepEqual([...ages.swept], [1, 1, 0, 1])
 })
 
 test('at rest, the wake is what was swept and left, off the mover’s edges and the room’s', () => {
@@ -52,5 +74,7 @@ test('at rest, the wake is what was swept and left, off the mover’s edges and 
   const rest = Uint8Array.of(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0)
   assert.deepEqual([...grown(screen, rest, 1)], [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0])
   const regions = [ROOM, ROOM, RIM, RIM, WAKE, WAKE, WAKE, MOVER, MOVER, MOVER, MOVER, MOVER]
-  assert.deepEqual([...restRegions(screen, sweep, rest)], regions)
+  assert.deepEqual([...restRegions(screen, sweep, rest, 2)], regions)
+  const exact = [ROOM, ROOM, ROOM, ROOM, WAKE, WAKE, WAKE, WAKE, WAKE, MOVER, ROOM, ROOM]
+  assert.deepEqual([...restRegions(screen, sweep, rest, 0)], exact, 'no reach, no edges')
 })

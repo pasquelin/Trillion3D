@@ -1,11 +1,13 @@
 // The indirect light leaves no trail (#1598), on its chart (`bench/kit/charts/indirect-light.ts`): a
 // matte red box slides and stops on a white mat, its bounce tinting the mat, the temporal resolve
-// off. At rest the moved world draws the fresh world's image, and the mat it left reads no red past
-// the room's once the probes' forgetting images have passed (`imagesToForget`, `ghostPasses.ts`);
-// in motion the red each band holds is printed: the probes state no number of images for it
-// (`ghostProof.ts` asserts, `ghostPage.ts` reads; 43 small worlds, by estimate 15 to 25 minutes).
+// off; beside it its twin, whose box is a grey till the stop, on the same sequences (`ghostPlay.ts`).
+// The probes state no number of images for the light a mover leaves: a pixel the box left holds no
+// more red over the twin's than a history never cut keeps of it at that age (`keptShare`); from the
+// probes' forgetting images after the stop on (`imagesToForget`), the image is the twin's, every
+// channel, to the two histories' residue (`ghostPasses.ts`; `ghostProof.ts` asserts).
 //
-//   node bench/dawn/proofs.ts tests/gpu/ghost/indirect-light.gpu.ts
+//   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/indirect-light.gpu.ts
+//   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/indirect-light.gpu.ts
 //
 // Mutant, red on the wake at rest: the new light enters the history at a tenth of its share, which
 // the history then forgets ten times slower than it states —

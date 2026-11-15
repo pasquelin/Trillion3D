@@ -1,9 +1,8 @@
 // The contact sheet of one play of a ghost proof (#1598, `bench/kit/charts/sheet.ts`), built only
 // for a case its run asks (`sheetFiles.ts`): the images it keeps — the last of the motion, the stop,
 // the ones after it up to the pass's forgetting and four more, within the sheet's cap —, each the
-// crop round the wake of the live image, its reference (the instant's where the proof drew one, the
-// fresh world's from the stop on) and the mover's mask, nothing more; the sheet laid once the play
-// ends and handed to the run's writer.
+// crop round the wake of the live image, its twin's at the same image (`ghostPlay.ts`) and the
+// mover's mask, nothing more; the sheet laid once the play ends and handed to the run's writer.
 import type { ChartBox, ChartMotion, ChartPose } from '../../../bench/kit/charts/chart.ts'
 import { cover, coverOf, type Screen } from '../../../bench/kit/charts/screen.ts'
 import {
@@ -48,14 +47,14 @@ export function playSheet(
   return {
     /** Whether the image at `place` from the stop is kept. */
     wants: (place: number) => places.has(place),
-    /** Keeps the image at `place`, drawn at `pose`, and its reference (none: not drawn). */
-    keep(place: number, pose: ChartPose, live: Uint8Array, reference: Uint8Array | null) {
+    /** Keeps the image at `place`, drawn at `pose`, and its twin's. */
+    keep(place: number, pose: ChartPose, live: Uint8Array, twin: Uint8Array) {
       const now = coverOf(screen, pose, boxes(pose).slice(0, 1))
       tiles.push({
         place,
         marked: place === forget,
         live: cropped(live, width, crop, 4),
-        reference: reference && cropped(reference, width, crop, 4),
+        reference: cropped(twin, width, crop, 4),
         now: cropped(now, width, crop, 1),
       })
     },
