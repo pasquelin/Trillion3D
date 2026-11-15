@@ -53,7 +53,7 @@ function traced(field: typeof BAND, meets: number, carded = true) {
       surfaceFlagsAt: () => 0,
       reflectingPixelAt: () => ({ P: [0, 0, 0], N: UP, z: 10 }),
       reflectionStoredRay: () => ({ ray: { R }, cone: 0.001 }),
-      reflectionView: { reach: [BIAS, 0, 0, 0], ...field },
+      reflectionView: { reach: [BIAS, 0, 0, 0], temporal: [0, 0, 0, 0], ...field },
       reflectionFar: () => 100,
       msdf: MSDF,
       msdfCellIndex: () => 0,
