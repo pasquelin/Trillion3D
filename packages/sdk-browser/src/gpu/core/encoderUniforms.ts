@@ -57,6 +57,16 @@ function releasePool(pool: Pool, device: GPUDevice, replaced: boolean) {
   pool.ranks.length = 0
 }
 
+/** The ranks `owner` holds freed once `encoder` settles, unless the pool was released since. A
+ *  function of its own: the closure it hands captures its arguments, whose context a function
+ *  makes at each call, the runs that register none included — `nextRun` would make one a run. */
+function freeAtSettle(pool: Pool, encoder: GPUCommandEncoder, owner: Owner) {
+  const opened = pool.generation
+  onSettled(encoder, () => {
+    if (opened === pool.generation) keep(pool, owner)
+  })
+}
+
 /** The buffer of the next run of `forEncoder` on `on`, and the run's rank in the pool (`next`). */
 function nextRun(pool: Pool, on: GPUDevice, forEncoder: GPUCommandEncoder) {
   if (!isMadeEncoder(forEncoder)) throw new Error('GPU_UNIFORMS_RAW_ENCODER')
@@ -72,14 +82,8 @@ function nextRun(pool: Pool, on: GPUDevice, forEncoder: GPUCommandEncoder) {
   let index = 0
   while (ranks[index] !== undefined) index++
   ranks[index] = owner
-  if (fresh) {
-    // Registered once the rank is held: an encoder already settled frees it at once, not before it was taken.
-    const made = owner,
-      opened = pool.generation
-    onSettled(forEncoder, () => {
-      if (opened === pool.generation) keep(pool, made)
-    })
-  }
+  // Registered once the rank is held: an encoder already settled frees it at once, not before it was taken.
+  if (fresh) freeAtSettle(pool, forEncoder, owner)
   run.buffer = pool.buffers[index] ??= on.createBuffer({
     label: pool.label,
     size: pool.bytes,
