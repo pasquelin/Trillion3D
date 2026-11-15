@@ -225,11 +225,10 @@ name them. The physics: the `physics` family, `physicsWorker.js`, `joltPhysics.w
 `joltPhysicsThreads.wasm`; the stats: the `statsPanel` family; the sky: `cloudPattern.bin` and
 `cloudNoise.bin`; the terrain: the `terrain` and `terrainGrass` families; the particles: the
 `particles` family; the audio: the `audio` family, its alone — `loader.sound` decodes through
-the page's audio, a family no module declares; the animation: the `animationGraph` and `cinematics` families, which
-the page's own `animation.graph`, `animation.sequence`, `animation.curve` and `camera.cine`, naming
-no world, fetch too — a host leaves them out only where the module is off in every world and the
-page calls none of those four; the rich update the ragdolls' family composes too stays in a chunk
-any world may ask; the effects: the `effects` family, which a frame asks only when its chain holds
+the page's audio, a family no module declares; the animation: none, as the graph's and the
+cinematics' families are fetched by the page's own `animation.graph`, `animation.sequence`,
+`animation.curve` and `camera.cine`, which name no world, whatever the module says, and the mixers'
+rich update by a mixer no world holds or by the ragdolls' family; the effects: the `effects` family, which a frame asks only when its chain holds
 a pass that can draw (`chainMayDraw`: its kind on, not idle, its quality not `off`, read live), and
 the post-process materials draw without; the benchmark: the `benchmark` family and
 `benchmarkWorker.js`, which that family alone starts. A file is declared only when a world whose module is off never asks
