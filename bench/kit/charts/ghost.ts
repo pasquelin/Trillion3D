@@ -13,7 +13,8 @@ import {
   type ChartBox,
   type ChartEngine,
   type ChartMotion,
-  type ChartNode,
+  type ChartMover,
+  type ChartPaint,
   type ChartPose,
   type ChartWorld,
   type GhostDressed,
@@ -165,14 +166,22 @@ type ChartMaterial = ReturnType<ChartEngine['material']['meshStandard']>
  *  signature's weights sum to zero —; the mean keeps the colour's brightness near. */
 const greyOf = ({ r, g, b }: { r: number; g: number; b: number }) => (r + g + b) / 3
 
-/** The mark (`Isolation.mark`) of a mover whose `colour`, the `field` of `material`, carries its
- *  signature: shown, that colour; hidden, its grey (`greyOf`). */
-export function colourMark(material: ChartMaterial, field: 'color' | 'emissive', colour: string) {
+/** The mark (`Isolation.mark`) of a mover whose `colour`, held in each of `paints` — its materials'
+ *  colours, or its light's —, carries its signature: shown, that colour; hidden, its grey
+ *  (`greyOf`). */
+export function paintMark(paints: readonly ChartPaint[], colour: string) {
   return (shown: boolean) => {
-    const held = material[field].set(colour)
-    if (!shown) held.setScalar(greyOf(held))
+    for (const paint of paints) {
+      const held = paint.set(colour)
+      if (!shown) held.setScalar(greyOf(held))
+    }
   }
 }
+
+/** The mark of a mover whose `colour`, the `field` of `material`, carries its signature
+ *  (`paintMark`). */
+export const colourMark = (material: ChartMaterial, field: 'color' | 'emissive', colour: string) =>
+  paintMark([material[field]], colour)
 
 /** What a ghost chart walks: its rest, where its mover starts, how far off its rest the strafing
  *  camera starts, the motion's seconds at the normal speed, the camera's field — the three the
@@ -180,7 +189,7 @@ export function colourMark(material: ChartMaterial, field: 'color' | 'emissive',
  *  (`GhostDressed.boxes`), how long a page holds the stop, what it isolates where a ghost proof
  *  holds it (`Isolation`), and how its mover is set at a pose's place where more than its position
  *  moves (the car's wheels turn). */
-interface GhostWalk {
+export interface GhostWalk {
   rest: ChartPose
   from: Vec3
   strafe?: Vec3
@@ -197,7 +206,7 @@ interface GhostWalk {
  *  (`ghostMotions`), the pose written — the mover's place, the camera's eye and aim, its field —
  *  and set at rest. What a chart that drives itself on its page hands back with its own
  *  `onChange` (the car's); `ghostDressed` gives it the page's player. */
-export function ghostWalk(world: Pick<ChartWorld, 'camera'>, mover: ChartNode, walk: GhostWalk) {
+export function ghostWalk(world: Pick<ChartWorld, 'camera'>, mover: ChartMover, walk: GhostWalk) {
   const { rest, from, strafe = WALK.strafe, seconds = WALK.seconds, fov = WALK.fov } = walk
   const { signature, boxes, isolates } = walk
   const { move = (at: Vec3) => mover.position.set(...at) } = walk
@@ -216,7 +225,7 @@ export function ghostWalk(world: Pick<ChartWorld, 'camera'>, mover: ChartNode, w
 
 /** A ghost chart's `dress` hands back, `mover` its moving node: its walk (`ghostWalk`) and the
  *  page's player (`ghostPlayer`). */
-export function ghostDressed(world: ChartWorld, mover: ChartNode, walk: GhostWalk): GhostDressed {
+export function ghostDressed(world: ChartWorld, mover: ChartMover, walk: GhostWalk): GhostDressed {
   const walked = ghostWalk(world, mover, walk)
   const { hold = HOLD_SECONDS } = walk
   return { ...walked, onChange: ghostPlayer(world, walked.motions, walked.place, hold) }
