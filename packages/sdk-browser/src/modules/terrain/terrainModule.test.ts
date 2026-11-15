@@ -351,6 +351,33 @@ test('a saved scene read while it is off fetches nothing, is written back as rea
   for (const one of [land, read]) one.dispose()
 })
 
+test('a saved terrain read while it is off is refused as it is while it runs, the scene kept', async (t) => {
+  const source = moduleWorld()
+  const land = createTerrain(source.world, OPTIONS)
+  const bad = JSON.parse(JSON.stringify(source.scene.toJSON()))
+  bad.children[0].terrain.heights.pop()
+  land.dispose()
+  for (const on of [true, false]) {
+    const reader = moduleWorld()
+    reader.modules.page.set('terrain', on)
+    const kept = new Group()
+    kept.name = 'kept'
+    reader.scene.add(kept)
+    const loads = familyLoads(t)
+    await assert.rejects(reader.scene.fromJSON(bad), {
+      code: 'INVALID_TERRAIN',
+      message: /1089 heights expected/,
+    })
+    assert.deepEqual(
+      reader.scene.children.map(({ name }) => name),
+      ['kept'],
+      'the scene of before',
+    )
+    if (!on) assert.equal(loads.terrain.mock.callCount(), 0, 'off: its family not asked')
+    t.mock.restoreAll()
+  }
+})
+
 test('a world that makes no terrain fetches nothing and holds nothing as its module starts and stops', (t) => {
   const loads = familyLoads(t)
   const { modules, steps } = moduleWorld()

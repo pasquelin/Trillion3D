@@ -21,6 +21,7 @@ import type { StreamingSourceShapeValues } from '../../../../sdk-core/src/contra
 import { Terrain, releaseTerrain, stateOf, type TerrainOptions } from './terrain.ts'
 import type { TerrainState, TerrainView } from './state.ts'
 import { writeSaved } from './saved.ts'
+import { checkSavedTerrain } from './shape.ts'
 import type { SavedTerrain } from '../../session/saved/format.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 
@@ -197,19 +198,17 @@ export function createTerrain(world: World, options: TerrainOptions) {
 }
 
 /** The terrain a saved scene holds (`SavedTerrain`), made again in `world` wearing `material`, what
- *  was written into it written again (`../../session/saved/read.ts`). */
+ *  was written into it written again (`../../session/saved/read.ts`): a saved form its terrain
+ *  refuses is refused before anything is made (`checkSavedTerrain`), as one read while the
+ *  terrain module is off is (`declared.ts`). */
 export function readTerrain(world: World, saved: SavedTerrain, material: Material) {
+  checkSavedTerrain(saved)
   const { components, grain, quad, heights, layers, physicalMaterial, loadingRange } = saved
   const terrain = createTerrain(world, {
     ...{ components, grain, quad, heights, layers, physicalMaterial, material, loadingRange },
     collision: saved.collision ?? true,
   })
-  try {
-    writeSaved(stateOf(terrain), saved)
-  } catch (error) {
-    terrain.dispose()
-    throw error
-  }
+  writeSaved(stateOf(terrain), saved)
   return terrain
 }
 
