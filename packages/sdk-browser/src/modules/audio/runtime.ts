@@ -168,18 +168,20 @@ export class WorldAudio extends WorldHearing {
   keepStarts() {
     const now = this.context.currentTime
     for (const [sound, voice] of this.bySound) {
-      if (voice.ended || voice.ranOut() || voice.fader.stopAt !== Infinity) continue
+      if (voice.ranOut() || voice.fader.stopAt !== Infinity) continue
       sound._start = { offset: voice.time(), ...voice.fader.rest(now) }
     }
   }
-  /** Every voice stopped, the world's mix taken off the speakers; returns the seconds until all it
-   *  stopped is silent, its edges eased out (`EDGE_END`). */
-  dispose() {
+  /** Every voice stopped, the world's mix taken off the speakers and its hold on the page's context
+   *  let go: `closing` — the audio module stopped — closes the context once all it stopped is
+   *  silent, its edges eased out (`EDGE_END`), where no other world's sound holds it; a world
+   *  disposed leaves it open. */
+  dispose(closing: boolean) {
     this.stopFrames()
     this.rest.cancel()
     for (const voice of this.voices) voice.finish()
     this.rooms.dispose()
     this.mix.dispose()
-    return EDGE_END
+    this.needs.hold.letGo(closing ? EDGE_END : null)
   }
 }
