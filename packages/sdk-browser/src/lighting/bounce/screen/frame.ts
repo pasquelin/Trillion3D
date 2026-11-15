@@ -490,7 +490,6 @@ function runOf(
     meshes,
     closureTiles: store.inputs?.closureTiles,
     stage: stageOf(rt, store, device, settings, kernels),
-    moving: !!rt.run.gpuSelection?.posesMoving,
   }
 }
 
