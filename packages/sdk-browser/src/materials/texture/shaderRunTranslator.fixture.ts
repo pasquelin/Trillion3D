@@ -124,8 +124,7 @@ export class Translator {
     }
     if (token === 'switch') return this.switchText()
     if (token === 'while') return (this.next(), `while(${this.expression().js})${this.block()}`)
-    // `loop {…}`: left by a `break` or a `return`.
-    if (token === 'loop') return (this.next(), `while(true)${this.block()}`)
+    if (token === 'loop') return this.loopText()
     if (token === 'for') {
       this.next()
       this.eat('(')
@@ -139,6 +138,23 @@ export class Translator {
       return text
     }
     return `${this.simple(';')};`
+  }
+  /** `loop {…}`, left by a `break` or a `return`; its `continuing {…}` run after each pass of the
+   *  body, one a `continue` ends too — a JavaScript `for`'s update, as a call of its statements: it
+   *  sees the names round the loop, not the body's own. */
+  loopText() {
+    this.next()
+    this.eat('{')
+    this.scopes.push(new Map())
+    let body = '',
+      continuing = ''
+    while (this.peek() !== '}') {
+      if (this.peek() === 'continuing') continuing = (this.next(), this.block().slice(1, -1))
+      else body += this.statement()
+    }
+    this.next()
+    this.scopes.pop()
+    return continuing ? `for(;;(()=>{${continuing}})()){${body}}` : `while(true){${body}}`
   }
   /** `switch v { case a, b: {…} default: {…} }` as a JavaScript `switch(true)` over `v` held once:
    *  each clause its selectors' compares — `default` where it stands, JavaScript taking it last as
