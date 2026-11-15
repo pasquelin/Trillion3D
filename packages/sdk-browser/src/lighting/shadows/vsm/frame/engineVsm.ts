@@ -56,6 +56,7 @@ import type { VsmResourceOptions } from '../layout.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmRasterHeld } from './vsmRasterScene.ts'
 import { destroyMask, type VsmMask } from './vsmMask.ts'
+import { releaseVsmDenoise, type DenoiseState } from '../denoise/denoisePass.ts'
 import { releaseVsmThrottle } from '../throttle.ts'
 import { sunMapsOf } from './vsmLightMaps.ts'
 import { createVsmEngineStats, resetVsmEngineStats, type VsmEngineStats } from './vsmStats.ts'
@@ -118,6 +119,10 @@ export interface EngineVsm {
   frameEnd?: VsmFrameEnd
   /** What its raster writes again at each frame (`./vsmRasterScene.ts`), made at its first raster. */
   rasterScene?: VsmRasterHeld
+  /** What the shadow mask denoise keeps for its masks (`../denoise/denoisePass.ts`): its uniform
+   *  ring, tile lists and scratch images, made at its first filter, freed with it
+   *  (`releaseVsmDenoise`). */
+  denoise?: DenoiseState
   /** Diagnostics of the last frame. */
   stats: VsmEngineStats
 }
@@ -239,6 +244,7 @@ export function destroyEngineVsm(vsm: EngineVsm) {
   vsm.lightIds.destroy()
   vsm.directionalIds.destroy()
   destroyMask(vsm.mask)
+  releaseVsmDenoise(vsm)
   vsm.statsReadback.destroy()
   vsm.accumulate.destroy()
 }
