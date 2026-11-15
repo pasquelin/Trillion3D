@@ -123,7 +123,7 @@ const HANDED_IN = new Set([
   'lighting/shadows/vsm/projection/projectionPipelines.ts',
   'lighting/shadows/vsm/render/renderPipes.ts',
   'lighting/shadows/vsm/tessellation/shadowPrograms.ts',
-  'particles/gpu/particleStep.ts',
+  'modules/particles/gpu/particleStep.ts',
 ])
 
 test('the list holds the text of every call that compiles a module', () => {

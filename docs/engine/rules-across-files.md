@@ -68,13 +68,13 @@
   a table by slot in typed arrays rather than a map emptied each frame
   (`materials/virtual/slotCoverage.ts`); a function run every frame defines no closure that reads
   its parameters — its context is made at each call, an early return or not
-  (`particles/gpu/stepGroups.ts`, `arenaGroups`) —; a record read every frame is made by one
+  (`modules/particles/gpu/stepGroups.ts`, `arenaGroups`) —; a record read every frame is made by one
   literal naming every field in one order, each number field a number from its construction — a
   field read over records of several shapes is a generic load, and a fraction stored where
-  `undefined` stood first is boxed (`sdk-core/src/fluids/spawnRecord.ts`, `ParticlePool.ahead`) —;
+  `undefined` stood first is boxed (`sdk-core/src/modules/particles/spawnRecord.ts`, `ParticlePool.ahead`) —;
   a list refilled every frame is written in place with a count, never emptied by `length = 0`,
-  which gives its store back (`particles/gpu/poolCount.ts`) — each proved in bytes by
-  `math/src/heapGrowth.fixture.ts` and `particles/gpu/stepAllocation.test.ts`. A record or a list
+  which gives its store back (`modules/particles/gpu/poolCount.ts`) — each proved in bytes by
+  `math/src/heapGrowth.fixture.ts` and `modules/particles/gpu/stepAllocation.test.ts`. A record or a list
   a frame writes in place at a module's top is made by `frameRecord` (`frame/frameRecord.ts`):
   between two frames it still names what the last one drew with, and a session's close puts it
   back as its module made it, so a disposed world is not reached through it

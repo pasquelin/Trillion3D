@@ -44,15 +44,18 @@ export * from './guides/transform/index.ts'
 export * from './geometry/runtime/index.ts'
 export * from './api/budgetFamily.ts'
 export * from '../../sdk-core/src/physics/index.ts'
-export type { ParticleHandle } from './particles/emitterSet.ts'
+export type { ParticleHandle } from './modules/particles/emitterSet.ts'
 export type {
   ParticleEmitterSpec,
   ParticleEmitterUpdate,
   ParticleSpawn,
-} from '../../sdk-core/src/fluids/emitter.ts'
-export type * from '../../sdk-core/src/fluids/particleModules.ts'
-export type { ParticleBlend } from '../../sdk-core/src/fluids/particles.ts'
-export type { ParticlePoolSpec, ParticleSpace } from '../../sdk-core/src/fluids/poolShape.ts'
+} from '../../sdk-core/src/modules/particles/emitter.ts'
+export type * from '../../sdk-core/src/modules/particles/particleModules.ts'
+export type { ParticleBlend } from '../../sdk-core/src/modules/particles/particles.ts'
+export type {
+  ParticlePoolSpec,
+  ParticleSpace,
+} from '../../sdk-core/src/modules/particles/poolShape.ts'
 export type { ReferenceMode, ReferenceOptions } from './frame/reference/referenceMode.ts'
 export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
 export type { WaveSpec, Waves } from '../../sdk-core/src/fluids/waves.ts'

@@ -27,7 +27,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'
 import type { WebgpuEffects } from '../../../post/effects/webgpuEffects.ts'
 import type { WebgpuGuidePass } from '../../../guides/guidePass.ts'
-import type { WebgpuParticles } from '../../../particles/gpu/webgpuParticles.ts'
+import type { WebgpuParticles } from '../../../modules/particles/gpu/webgpuParticles.ts'
 import type { TargetGrant } from '../../prepare/targetsSet.ts'
 import type { FrameDifference } from '../../../diagnostic/see/frameDifference.ts'
 import type { AtmosphereGpu } from '../../../lighting/atmosphere/gpu.ts'
@@ -202,7 +202,7 @@ export interface WebgpuGpuState {
   guides: WebgpuGuidePass | undefined
   /** Revision of the page's guides the last encoded image drew (`encodeGuides.ts`). */
   guideRevision: number
-  /** The particle step, made by the first image with a pool (`../../../particles/gpu/`). */
+  /** The particle step, made by the first image with a pool (`../../../modules/particles/gpu/`). */
   particles: WebgpuParticles | undefined
   /** The frame-difference view's previous image and pass, made while that view is chosen alone
    *  (`../../../diagnostic/see/frameDifference.ts`). */

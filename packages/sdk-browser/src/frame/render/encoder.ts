@@ -244,7 +244,7 @@ function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: bool
  *  counts of a sampled image, the transparents' verdict counts (`verdictRead.ts`), the texture
  *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucency volume's own cache's too), the sky's
  *  harmonics, the exposure it left (`../../post/exposure/meter.ts`), the particles' live counts
- *  (`../../particles/gpu/poolCount.ts`), the reflections' counters
+ *  (`../../modules/particles/gpu/poolCount.ts`), the reflections' counters
  *  (`../../lighting/reflections/census.ts`) and the shadow pages. */
 function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.vis.voxelSteps?.submitted()

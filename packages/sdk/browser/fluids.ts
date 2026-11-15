@@ -26,14 +26,17 @@ export type {
   ParticleVector,
   ParticleVortex,
   ParticleWind,
-} from '../../sdk-core/src/fluids/particleModules.ts'
-export type { ParticleBlend } from '../../sdk-core/src/fluids/particles.ts'
+} from '../../sdk-core/src/modules/particles/particleModules.ts'
+export type { ParticleBlend } from '../../sdk-core/src/modules/particles/particles.ts'
 export type {
   ParticleEmitterSpec,
   ParticleEmitterUpdate,
   ParticleSpawn,
-} from '../../sdk-core/src/fluids/emitter.ts'
-export type { ParticlePoolSpec, ParticleSpace } from '../../sdk-core/src/fluids/poolShape.ts'
+} from '../../sdk-core/src/modules/particles/emitter.ts'
+export type {
+  ParticlePoolSpec,
+  ParticleSpace,
+} from '../../sdk-core/src/modules/particles/poolShape.ts'
 export type { WaterBodyOptions } from '../../sdk-core/src/fluids/waterBody.ts'
 export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
 export type { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
