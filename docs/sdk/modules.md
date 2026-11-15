@@ -2,7 +2,7 @@
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
 page used before it was one, on by default (the terrain, the particles, the audio, the
-animation, the effects, the benchmark, the guides, the compiler) —, and free while off.
+animation, the effects, the benchmark, the guides, the compiler, the volumes) —, and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -42,7 +42,8 @@ serving the engine leaves a file out when every module listed for it is off in E
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
 with it. A module off by default (the sky, the stats, the physics, the path tracing) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
-terrain, the particles, the audio, the animation, the effects, the benchmark, the guides, the compiler) is off
+terrain, the particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
+volumes) is off
 only where a
 word switches it off, world by world: an editor's export of a project that switched it off, a page
 that writes
@@ -61,7 +62,9 @@ leave it off — every page that writes no `pathTracing` — never asks it. The 
 files — its family, its two workers and its WebAssembly, about 17.6 MB — are asked by a ragdoll's
 fit only where the world holding its root lets the compiler run, and by `prepareInBrowser` and
 `listNodesInBrowser` whatever any world says: a host leaves them out only for a project that
-compiles nothing in the page. A chunk two
+compiles nothing in the page. The volumes' family is asked only by an image whose session's store
+holds a volume its module draws: a page whose worlds hold none, or switch the volumes off, never asks
+it. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -78,7 +81,7 @@ share alone lists both, and stays while either may run.
   "trillion3d-panel-X.js": ["stats"], "trillion3d-particleCode-X.js": ["particles"],
   "trillion3d-pathTracingCode-X.js": ["pathTracing"],
   "trillion3d-session-X.js": ["physics"], "trillion3d-terrainCode-X.js": ["terrain"],
-  "trillion3d-transformCode-X.js": ["guides"] }
+  "trillion3d-transformCode-X.js": ["guides"], "trillion3d-volumesCode-X.js": ["volumes"] }
 ```
 
 A page that turns on a module whose files were left out gets what an absent file gives: its code
@@ -89,7 +92,8 @@ does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `ragdoll.fitPart`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an
 emitter added to a world, a pass of the effect chain that can draw, a guide every view shows) stay
-held; a
+held; a world's volumes are drawn without it, the preparation that waited for it ended by the
+refusal; a
 transform control builds no handles; a module that
 cannot start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
 reads false, the stats' `ready` rejects. A worker or a resource left out fails as a file that does
@@ -115,3 +119,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `guides` | What a host draws over a world's image to work on it: the lines, dots and helpers of `world.guides` ([Guides](canvas-camera-and-teardown/guides-lines-points-and-helpers-over-the-image.md)) and, a part of its own, the transform controls' handles (`controls.transform`, [Transform handles](canvas-camera-and-teardown/picking-moving-and-saving.md#transform-handles)). Off, every guide stays as the page made it and none is drawn — no pass, no target, no pipeline, no code fetched, no frame asked —, `world.raycast` meets none, and what the GPU held of them is given back; back on, they are drawn as they stand then. No call is refused: `world.guides.add`, `lines`, `points`, the handles' calls and `controls.transform` are synchronous declarations, taken as when it runs. The part `transform` off lets each control's body go — its handles off the image and the pointer, a drag under way ended with `dragEnd` — and fetches none, the control still made and set; back on, its handles are built again as the control stands. An editor keeps its viewport's guides with `world.modules.editor.set('guides', true)`. | `transform` | on |
 | `pathTracing` | The path tracer: a world's views drawn by tracing the scene's triangles bounce after bounce, the samples added while the view stands still, and its denoiser ([Path tracer](path-tracer-and-its-denoiser.md)). The `pathTracing` setting the page writes (`createWorld`'s `pathTracing`, `world.pathTracing`) is the page's word on it, as `world.modules.set('pathTracing', on)` is. Off, no view is traced and nothing is fetched or made; the other `pathTracing…` settings stay as written. Switched off, every view lets go of its accumulation, targets and tables; back on, it traces from nothing. `world.pathTracing.pathTracing` reads the setting as written, `world.modules.state('pathTracing').enabled` whether the views are traced. Its settings family is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | off |
 | `compiler` | The model compiler run in the page — the native compiler in WebAssembly, its threads in workers, its GPU steps on a device of its own — behind `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`, `ragdoll.fitPart`) ([In a browser](../compiler/in-a-browser.md)), its code, about 17.6 MB, fetched by the first of them. A world holds none of it: switched on or off, nothing is made, fetched or let go. Off, a ragdoll's fit on a root under that world's scene is refused (`MODULE_OFF`) before anything is fetched, and again as its code arrives, the module switched off meanwhile; a fit under no world's scene is not. `prepareInBrowser` and `listNodesInBrowser` name no world, so no world's switch refuses them: where a host left the module's files out, they reject with `FAMILY_LOAD_FAILED`. | none | on |
+| `volumes` | The heterogeneous volumes a world's session declares — smoke, fire, a medium a sparse volume texture holds —, the shadows they cast and their composition over the image ([Heterogeneous volumes](lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)). Their code is fetched only by an image whose session holds a volume. The word governs a world's own sessions; a measured world opened alone has none and draws them. Off, the volumes stay declared and none is drawn — no pass, no program, no per-view state, no file read, no code fetched —, the lit passes read none of their shadows, and what the GPU held of them is given back; back on, they are drawn as they stand, their file read again. No call is refused: a volume's add, set and remove are synchronous declarations. Their settings family (`heterogeneousVolumeRendering`) is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | on |

@@ -40,6 +40,7 @@ import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
 import type { EffectsGate } from '../../modules/effects/world/engine.ts'
 import type { PathTracingGate } from '../../modules/pathTracing/world/engine.ts'
+import type { VolumesGate } from '../../modules/volumes/world/engine.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -414,6 +415,9 @@ export interface EngineContext extends SettingOptions {
   /** The path tracing module's word on the views (`PathTracingGate`): whether they are drawn by the
    *  path tracer, read live; absent, the context's own `pathTracing` setting decides. */
   pathTracingGate?: PathTracingGate
+  /** The volumes module's word on the heterogeneous volumes (`VolumesGate`): whether they draw,
+   *  read live; absent, they do. */
+  volumesGate?: VolumesGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
