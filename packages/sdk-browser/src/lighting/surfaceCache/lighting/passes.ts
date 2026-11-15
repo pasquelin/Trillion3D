@@ -193,7 +193,7 @@ const encoding = frameRecord({ e: undefined as Encoding | undefined })
 const encoded = () => encoding.e!
 
 /** The list of what a group names, `length` long, written in place at each image: its kernel copies it as it is asked. */
-const named = (length: number): unknown[] => frameRecord(Array.from({ length }, () => undefined))
+const slots = (length: number): unknown[] => Array.from({ length }, () => undefined)
 
 /** The traces' buffer the context binds: the image's shadows', the stand-in where they have none. */
 const tracesOf = (e: Encoding) => shadowBuffers(e)?.traces ?? e.resources.standIn
@@ -276,7 +276,7 @@ const SPLICES = [
   { entry: 'spliceIndirect', update: LIGHTING_CONTEXTS.indirect },
 ] as const
 
-const CONTEXT_NAMES = named(6)
+const CONTEXT_NAMES = frameRecord(slots(6))
 const contextEntries = () => {
   const e = encoded()
   const { params, context, pageArgs } = e.resources
@@ -290,7 +290,7 @@ const contextEntries = () => {
   ]
 }
 
-const SPLICE_NAMES = named(3)
+const SPLICE_NAMES = frameRecord(slots(3))
 const spliceEntries = () => {
   const e = encoded()
   const { params, context } = e.resources
@@ -415,7 +415,7 @@ function standaloneMaskPasses(
   }
 }
 
-const MASK_NAMES = named(18)
+const MASK_NAMES = frameRecord(slots(18))
 const maskEntries = () => {
   const e = encoded()
   const { params, compactedLightTiles } = e.resources
@@ -476,7 +476,7 @@ function shadowMaskPass(e: Encoding, { kernels, buffers }: ShadowSet) {
   }
 }
 
-const ARGS_NAMES = named(4)
+const ARGS_NAMES = frameRecord(slots(4))
 const argsEntries = () => {
   const e = encoded()
   const { params, context } = e.resources
@@ -500,7 +500,7 @@ function shadowArgsPass(e: Encoding, { kernels, buffers }: TracedShadows) {
   single(e, kernels.shadowArgs.pipeline(SHADOW_ARGS_ENTRY), args)
 }
 
-const TRACE_NAMES = named(12)
+const TRACE_NAMES = frameRecord(slots(12))
 const traceEntries = () => {
   const e = encoded()
   const { buffers, views } = e.traced!
@@ -560,7 +560,7 @@ function nameFieldTiles(names: unknown[], e: Encoding, masks: GPUBuffer) {
   names[7] = e.inputs.lights
 }
 
-const FIELD_TILE_NAMES = named(8)
+const FIELD_TILE_NAMES = frameRecord(slots(8))
 const fieldTileEntries = () => {
   const e = encoded()
   const { params, compactedLightTiles } = e.resources
@@ -578,7 +578,7 @@ const fieldTileEntries = () => {
   ]
 }
 
-const FIELD_MARCH_NAMES = named(9)
+const FIELD_MARCH_NAMES = frameRecord(slots(9))
 const fieldMarchEntries = () => [
   ...fieldTileEntries(),
   ...encoded().inputs.field.readEntries(FIELD_SHADOW_FIRST),
@@ -609,7 +609,7 @@ function fieldShadowPasses(e: Encoding, { kernels, buffers, mesh }: FieldShadows
 /** The stochastic light of the image where it is asked for and its shadows are traced. */
 const stochasticOf = (e: Encoding) => (e.traced ? e.stochastic : undefined)
 
-const GENERATE_NAMES = named(16)
+const GENERATE_NAMES = frameRecord(slots(16))
 const generateEntries = () => {
   const e = encoded()
   const { params, context, culledLightTiles, cardTileOffsets } = e.resources
@@ -668,7 +668,7 @@ function stochasticGeneratePass(
   )
 }
 
-const COMPACT_NAMES = named(10)
+const COMPACT_NAMES = frameRecord(slots(10))
 const compactEntries = () => {
   const e = encoded()
   const { params, context, cardTileLights, cardTileOffsets } = e.resources
@@ -721,7 +721,7 @@ function stochasticCompactPass(
 const lastOf = (history: StochasticBuffers['history'], read: number) => history[read]
 const nextOf = (history: StochasticBuffers['history'], read: number) => history[read === 0 ? 1 : 0]
 
-const TEMPORAL_NAMES = named(12)
+const TEMPORAL_NAMES = frameRecord(slots(12))
 const temporalEntries = () => {
   const e = encoded()
   const { params, context } = e.resources
@@ -780,7 +780,7 @@ function stochasticTemporalPass(
   )
 }
 
-const SHADE_NAMES = named(11)
+const SHADE_NAMES = frameRecord(slots(11))
 const shadeEntries = () => {
   const e = encoded()
   const { params, context, cardTileLights, cardTileOffsets } = e.resources
@@ -843,7 +843,7 @@ export function shadowPasses(e: Encoding) {
   shadowTracePass(e, traced)
 }
 
-const RANGE_NAMES = named(6)
+const RANGE_NAMES = frameRecord(slots(6))
 const rangeEntries = () => {
   const e = encoded()
   const { params, context, depthRanges } = e.resources
@@ -874,7 +874,7 @@ function tileDepthRangePass(e: Encoding) {
   fromContext(e, kernel.pipeline(TILE_DEPTH_RANGE_ENTRY), ranges, CONTEXT_ARGS.directTiles)
 }
 
-const CULL_NAMES = named(9)
+const CULL_NAMES = frameRecord(slots(9))
 const cullEntries = () => {
   const e = encoded()
   const { params, context, culledLightTiles, cardTileOffsets, depthRanges } = e.resources
@@ -909,7 +909,7 @@ function lightTileCullPass(e: Encoding) {
   fromContext(e, cull.pipeline(CULL_ENTRY), culling, CONTEXT_ARGS.directTiles)
 }
 
-const PLACE_NAMES = named(8)
+const PLACE_NAMES = frameRecord(slots(8))
 const placeEntries = () => {
   const e = encoded()
   const { params, context, culledLightTiles, compactedLightTiles, cardTileLights } = e.resources
@@ -947,7 +947,7 @@ function lightTileCompactPass(e: Encoding) {
   )
 }
 
-const TALLY_NAMES = named(3)
+const TALLY_NAMES = frameRecord(slots(3))
 const tallyEntries = () => {
   const e = encoded()
   const { counts, args } = e.lightSlots
@@ -978,7 +978,7 @@ function lightTilePasses(e: Encoding) {
   lightTileCompactPass(e)
 }
 
-const DIRECT_NAMES = named(11)
+const DIRECT_NAMES = frameRecord(slots(11))
 const directEntries = () => {
   const e = encoded()
   const { params, context, cardTileLights, cardTileOffsets } = e.resources
@@ -1035,7 +1035,7 @@ export function directPasses(e: Encoding) {
   combine(e, 'combineDirect', CONTEXT_ARGS.directTiles)
 }
 
-const COMBINE_NAMES = named(8)
+const COMBINE_NAMES = frameRecord(slots(8))
 const combineEntries = () => {
   const e = encoded()
   const { params, context } = e.resources
@@ -1070,7 +1070,7 @@ function combine(e: Encoding, entry: 'combineDirect' | 'combineIndirect', slot: 
   fromContext(e, kernel.pipeline(entry), group, slot)
 }
 
-const BUILD_NAMES = named(5)
+const BUILD_NAMES = frameRecord(slots(5))
 const buildEntries = () => {
   const e = encoded()
   const { physical } = e.atlases
@@ -1099,7 +1099,7 @@ function radiosityTiles(e: Encoding) {
   single(e, build.pipeline('radiosityArgs'), tiles)
 }
 
-const FILTER_NAMES = named(10)
+const FILTER_NAMES = frameRecord(slots(10))
 const filterEntries = () => {
   const e = encoded()
   const { params, context, trace, filtered, harmonics, hits } = e.resources
@@ -1140,7 +1140,7 @@ function radiosityFilter(e: Encoding) {
   fromContext(e, filter.pipeline('radiosityToSh'), probes, CONTEXT_ARGS.probes)
 }
 
-const INTEGRATE_NAMES = named(9)
+const INTEGRATE_NAMES = frameRecord(slots(9))
 const integrateEntries = () => {
   const e = encoded()
   const { params, context, harmonics, hits } = e.resources
@@ -1241,7 +1241,7 @@ function rayTraceShared(
   ]
 }
 
-const TRACED_RAY_NAMES = named(RAY_SHARED + 5)
+const TRACED_RAY_NAMES = frameRecord(slots(RAY_SHARED + 5))
 const tracedRayEntries = () => {
   const e = encoded()
   return [
@@ -1266,7 +1266,7 @@ function traceRaysThroughScene(e: Encoding, { kernels, sceneTrace, views }: Trac
   fromContext(e, kernel.pipeline(RADIOSITY_TRACE_ENTRY), group, CONTEXT_ARGS.traces, scene)
 }
 
-const FIELD_RAY_NAMES = named(RAY_SHARED + 2)
+const FIELD_RAY_NAMES = frameRecord(slots(RAY_SHARED + 2))
 const fieldRayEntries = () => {
   const e = encoded()
   const T = RADIOSITY_TRACE_BINDINGS
