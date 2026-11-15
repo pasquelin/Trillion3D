@@ -131,16 +131,27 @@ test('pre-commit formats a commit by path in the index git hands it, its files s
   commit(work, 'one')
   mkdirSync(join(work, 'scripts/lint'), { recursive: true })
   writeFileSync(join(work, 'scripts/lint/format-staged.ts'), UPPER_CASING)
+  // The tracked files: the formatted ones neither staged older than their commit nor changed.
+  const tracked = () => ok(work, 'status', '--short', '--untracked-files=no').stdout
   // Named by path alone: the commit's own index holds it, the real one does not.
   writeFileSync(join(work, 'path.txt'), 'by path\n')
   ok(work, 'add', '-N', '--', 'path.txt')
   ok(work, 'commit', '-q', '-m', 'by path', '--', 'path.txt')
   assert.equal(ok(work, 'show', 'HEAD:path.txt').stdout, 'BY PATH\n')
+  assert.equal(tracked(), '', 'the real index holds the commit’s path.txt')
   // Staged before, then named by path: the real index is locked while the commit runs.
   writeFileSync(join(work, 'staged.txt'), 'staged before\n')
   ok(work, 'add', '--', 'staged.txt')
   ok(work, 'commit', '-q', '-m', 'staged before', '--', 'staged.txt')
   assert.equal(ok(work, 'show', 'HEAD:staged.txt').stdout, 'STAGED BEFORE\n')
+  assert.equal(tracked(), '', 'and the commit’s staged.txt')
+  // A file staged again by hand since a commit whose record its hook left (one that failed past
+  // it, or a commit with no pre-commit) keeps its staging: its blob is not the one recorded.
+  writeFileSync(join(work, 'path.txt'), 'kept\n')
+  ok(work, 'add', '--', 'path.txt')
+  writeFileSync(join(work, '.git/trillion3d-restaged'), `${'0'.repeat(40)}\tpath.txt\n`)
+  ok(work, 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'none', '--', 'staged.txt')
+  assert.equal(ok(work, 'diff', '--cached', '--name-only').stdout, 'path.txt\n')
 })
 
 test('the tool-installed hook of the same name still runs behind core.hooksPath', () => {
