@@ -180,6 +180,7 @@ test('a view that asks to load only tells the cut its cells are not activated, a
       solo: () => false,
       blockingLoad() {},
       fileShown: () => false,
+      fileHeld: () => false,
     } as never
     port.streaming = resolveWorldStreaming({ worldStreamingTargetState: state })
     ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))

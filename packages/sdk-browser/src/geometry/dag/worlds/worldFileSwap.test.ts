@@ -117,6 +117,27 @@ test('a cell file under a cell only loaded, whose own actor stands for nothing, 
   assert.equal(follower.fileShown(0, 0), true, 'its file loaded draws its sources')
 })
 
+// A load blocking on slow streaming shows the files it waits for, but never one under an actor: its
+// cell, which no block lets turn visible, would hold the images back for good, and the file and
+// that actor would draw together once the load ends (`worldHeld.ts`,
+// `../../partition/slowStreaming.ts`).
+test('a load blocking on slow streaming shows no file held under an actor, and waits for none', () => {
+  const { follower, drawn } = followed()
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  // The load waits for file 0, near the eye.
+  follower.blockingLoad(0, new Set([0]))
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], "held under its cell's actor while the load blocks")
+  assert.equal(follower.fileHeld(0, 0), true, 'its area drawn: the load waits for it no more')
+  // The load over and the cell placed whole: the cell shows, its file with it.
+  follower.blockingLoad(0, new Set())
+  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[true, false]])
+  assert.equal(follower.fileHeld(0, 0), false, 'shown')
+})
+
 test('a cell file under an actor whose hold failed for good shows once loaded: that actor never draws', () => {
   // Cell 0, a top, its actor's hold failed and its root page never resident.
   const { follower, world, away, reach } = followed()
