@@ -31,7 +31,8 @@ import type { GrassField } from './grassPieces.ts'
  * child of the terrain the terrain carries: drawn, culled and faded per copy on the GPU, decoration
  * (no collision), passed by a pick and a query (`world.raycast`, `world.raycastNow`; `helpers` meets
  * it), as the reference's grass is neither selectable nor collides, never saved — the page grows its
- * grass again.
+ * grass again. The terrain module's part `grass` switched off — or the module — lets every copy go
+ * and stops it growing, its handle and its node kept; switched on again, it grows anew.
  */
 export class TerrainGrass {
   /** The node its copies hang under: a child of its terrain, its pieces' instances its children. */
@@ -86,9 +87,8 @@ export class TerrainGrass {
  */
 export function createGrass(world: World, land: Terrain, options: TerrainGrassOptions) {
   // The terrain's family arrived with the terrain: the state of a terrain it made, none else.
-  const state = families.terrain.get()?.heldStateOf(land),
-    clock = state?.clock
-  if (!state?.detach || !clock)
+  const state = families.terrain.get()?.heldStateOf(land)
+  if (!state?.detach || !state.clock)
     throw new EngineError('INVALID_GRASS', 'Terrain grass: a terrain standing in a world', {})
   const grass = checkedGrass(options, state.data.layers)
   const parts = worldPartsOf(world)
@@ -97,7 +97,7 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   // grass is neither selectable nor collides.
   const node = markHelper(markInternal(new Group()))
   node.name = `terrain grass ${grass.name}`
-  const density = settings?.get('grassDensityScale') ?? 1
+  let density = settings?.get('grassDensityScale') ?? 1
   const field = createField(state, grass, density, node, {
     drawn: (copies) => !!parts?.runtime.modelDrawn(copies),
     // Told once a variety, on the world's notices: what cannot grow is left out, the rest grows.
@@ -109,18 +109,47 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
         { kind: 'warning', grass: grass.name, variety, reason },
       ),
   })
-  const stops = [
-    world.beforeFrame(() => {
-      // Its terrain disposed or destroyed, or its node destroyed, lets it go.
-      if (!state.detach || !node._alive) handle.dispose()
-      else if (fieldFrame(field, clock)) world.invalidate()
-    }),
-    settings?.watch('grassDensityScale', (density) => {
-      fieldDensity(field, density)
+  let stops: ((() => void) | undefined)[] = []
+  /** Grows it: its frames followed in its terrain's budget, which its terrain's module may have
+   *  made anew, and the density heard — a density written while it did not grow laid out first. */
+  const grow = () => {
+    const now = settings?.get('grassDensityScale') ?? 1
+    if (now !== density) fieldDensity(field, (density = now))
+    stops = [
+      world.beforeFrame(() => {
+        // Its terrain disposed or destroyed, or its node destroyed, lets it go.
+        if (!state.detach || !node._alive) handle.dispose()
+        else if (fieldFrame(field, state.clock!)) world.invalidate()
+      }),
+      settings?.watch('grassDensityScale', (written) => {
+        fieldDensity(field, (density = written))
+        world.invalidate()
+      }),
+    ]
+  }
+  /** Stops growing: its frames and its density no longer followed. */
+  const stop = () => {
+    stops.forEach((end) => end?.())
+    stops = []
+  }
+  // Held among the world's terrains, the module's grass part grows and releases it; a world with no
+  // modules (a stand-in) grows it for good.
+  const terrains = parts?.modules?.terrains
+  const forget = terrains?.holdGrass({
+    grow() {
+      grow()
       world.invalidate()
-    }),
-  ]
-  const handle = new TerrainGrass(field, () => stops.forEach((stop) => stop?.()))
+    },
+    release() {
+      stop()
+      dropField(field)
+    },
+  })
+  if (!terrains || terrains.grass) grow()
+  const handle = new TerrainGrass(field, () => {
+    stop()
+    forget?.()
+  })
   land.add(node)
   world.invalidate()
   return handle

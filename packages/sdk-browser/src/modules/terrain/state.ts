@@ -59,8 +59,12 @@ export type TerrainState = {
    *  resource that level's keeper is drawn from. */
   readonly drawnFrom: (mesh: Mesh) => object | undefined
   readonly streaming: ReturnType<typeof createListeners<[event: TerrainStreamingEvent]>>
-  /** What lets go of the world it is bound to (`createTerrain`), none while unbound. */
+  /** What lets go of the world it is bound to (`createTerrain`), none while unbound — its module
+   *  off included. */
   detach: (() => void) | null
+  /** What takes it out of its world's terrains, which its module builds and releases
+   *  (`WorldTerrains`, `createTerrain`), once it leaves its world; none where no world holds it. */
+  forget: (() => void) | null
   /** The budget its world's terrains build in, and what grows on them (`grass/grassCode.ts`):
    *  none while unbound. */
   clock: FrameClock | null
@@ -92,6 +96,7 @@ export function terrainState(
     drawnFrom,
     streaming: createListeners<[event: TerrainStreamingEvent]>(),
     detach: null,
+    forget: null,
     clock: null,
   }
 }

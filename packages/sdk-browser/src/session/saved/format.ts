@@ -68,9 +68,12 @@ export interface SavedTerrain {
   material: number
 }
 
-/** What a save reads of a terrain (`Terrain._saved`): its saved form, its material itself. */
+/** What a save reads of a terrain (`Terrain._saved`), or of one a saved scene declared while its
+ *  module was off (`DeclaredTerrain._saved`, written back as read): its saved form, its material
+ *  itself. */
 export type SavedTerrainSource = Object3D & {
   readonly isTerrain?: true
+  readonly isDeclaredTerrain?: true
   _saved(): Omit<SavedTerrain, 'material'> & { material: Material }
 }
 
