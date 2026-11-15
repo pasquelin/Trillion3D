@@ -109,8 +109,8 @@ export function moduleRoots(entry: string, names: BuildNames): FileRoots {
  * (`roots.always`) do not reach, the modules whose roots reach it, sorted, by file in order. A
  * file reaches the files it imports statically, and those it imports dynamically but a root — a
  * family, a worker or a resource is asked by its own module's code alone, and counts for its
- * owner only; an external import is no file of the build. A root absent from `outputs` (a resource, a worker
- * built apart) reaches itself alone.
+ * owner only; an external import is no file of the build. A root absent from `outputs` (a
+ * resource, a worker built apart) reaches itself alone.
  *
  * A host leaves a file out exactly when every module listed for it is off: a chunk two modules
  * share alone lists both, and stays while either runs. A module runs while a module that runs
