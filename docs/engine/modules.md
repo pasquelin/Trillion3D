@@ -54,6 +54,38 @@ stays on; switched on again, it starts again. `dispose()` ends the session direc
 stop that follows with the world's modules is harmless. A headless world's physics starts no
 session, its module on or off.
 
+**Files.** A module that is off asks for none of its files, so a host may leave them out — an
+editor's export of a project that switched it off, a site that never turns it on.
+`scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
+`MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
+(`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
+name them. The physics: the `physics` family, `physicsWorker.js`, `joltPhysics.wasm` and
+`joltPhysicsThreads.wasm`; the stats: the `statsPanel` family; the sky: `cloudPattern.bin` and
+`cloudNoise.bin`. A file is declared only when a world whose module is off never asks for it, and
+a test says so (the physics' `physicsModule.test.ts` and the installed package's browser proof,
+the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`); the ragdolls' families
+are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
+and the sky's code sits in the renderer's family. A module without a row, or a family the build
+does not list, fails the type check; a worker or a resource it does not list, or a name two modules
+declare, fails `module-files.test.ts`. `moduleRoots` names a build's roots from it — always asked:
+the page's entry and every family and worker no module declares; each module's: its own — and
+`filesOfModules`, over the outputs of an esbuild metafile, lists every file the always-asked roots
+do not reach with the modules whose roots reach it: a host leaves a file out when every module
+listed for it is off (and required by no module on), and a source map with its file. The file
+imports only `node:` modules, the build's lists and product types, so another repository's build
+script imports it under Node's type stripping and runs both on its own build. This repository's
+build writes the result for its `dist/` (`trillion3d.module.js.modules.json`,
+[sdk/modules.md](../sdk/modules.md)).
+
+**Settings families.** A family of `SETTING_FAMILIES` that acts through one module alone is that
+module's in `sdk-core/modules/settingFamilies.ts` (`MODULE_SETTING_FAMILIES`), which no bundle
+holds: while the module is off nothing the family holds changes an image or a frame, and an
+editor may hide it. The sky's quality settings (`skyQuality`) are the sky's. The volumetric fog's
+are no module's, though the sky's descriptor calls the volumetric fog a setting of its height fog:
+a session reads `localFogVolumeSupport` at its opening and the local fog volumes, objects of the
+scene, read the family whatever the sky says. The LLM kit publishes it as each setting's `module`
+(`WORLD_SETTINGS_SCHEMA`).
+
 **Doors.** A module is a work border too: code outside reaches it through its doors alone, each
 a file of a fixed name at the root of one of the module's folders or of one of their direct
 sub-folders. A sub-folder is a part of the module (the physics' `soft/`, `ragdoll/`, `cooked/`,
@@ -98,5 +130,8 @@ these doors (the stats, the physics and the terrain); a crossing fails it.
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its
 hooks in `session/world/worldModules.ts` (a context field bound once what it starts exists), and
-make its existing switch, if any, write the page's word on it. A row in the table of
-[sdk/modules.md](../sdk/modules.md) follows.
+make its existing switch, if any, write the page's word on it. Write its row of `MODULE_FILES`
+(`scripts/build/module-files.ts`: the families, workers and resources it alone asks, each with a
+test that a world whose module is off never asks for it; empty lists where it has none), and tag
+in `MODULE_SETTING_FAMILIES` the settings families that act through it alone. A row in the table
+of [sdk/modules.md](../sdk/modules.md) follows.
