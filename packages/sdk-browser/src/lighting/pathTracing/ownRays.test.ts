@@ -138,15 +138,18 @@ test("the tracer's own trace cuts by the graph masks the world's materials hold"
   assert.deepEqual(world.said.failed, [])
 })
 
+// A device's limits are its own for its life: a trace it holds passed them as it was made, and is
+// never measured again (`makeTraceSet`). The device here binds 64 bytes of storage at most from
+// before the trace is asked, which every trace's buffers pass.
 test('a trace the device refuses leaves the view to the lighting and is said once, why with it', async (t) => {
   const told: string[] = []
   const world = await litFloor(t, undefined, ({ phase, context }) => {
     if (phase === 'path-tracing-refused') told.push(String(context.why))
   })
-  world.runtime.explorer!.setPathTracing('pathTracing', true)
-  await running(world, () => passes(world).includes('Trillion3D path tracer sample'))
+  await running(world, () => true)
   const limits = world.gpu.device.limits as { maxStorageBufferBindingSize: number }
   limits.maxStorageBufferBindingSize = 64
+  world.runtime.explorer!.setPathTracing('pathTracing', true)
   const from = world.gpu.computePasses.length
   for (let frame = 0; frame < 4; frame++) await running(world, () => true)
   assert.ok(!passes(world, from).includes('Trillion3D path tracer sample'), 'nothing traced')
