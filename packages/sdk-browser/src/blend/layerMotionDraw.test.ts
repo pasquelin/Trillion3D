@@ -7,6 +7,10 @@ import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { pipelinesCompiling, pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { LAYER_MOTION_TARGET, LAYER_MOTION_VERTEX } from './layerMotionWgsl.ts'
 import { startedRanked } from './stagePipelines.ts'
+import { noLayerMotion } from './layerMotionHeld.ts'
+import { disposeViewStates } from '../frame/backend/state/viewState.ts'
+import { destroyAllRetired } from '../gpu/core/frameRetire.ts'
+import { holdDeviceTenure } from '../gpu/core/deviceTenure.ts'
 
 /** The motion's three culls as a program makes them (`startedRanked`), on the stand-in device. */
 const compiledOn = (device: GPUDevice) => {
@@ -107,4 +111,20 @@ test('an image whose frame targets hold no motion target draws no pass, makes no
   Object.assign(rt.gpu, { temporalLevel: 'off' })
   image()
   assert.equal(rt.gpu.layerMotion, held, 'the temporal pass off: kept till the set is made again')
+})
+
+// What the pass holds goes with what holds it, as a session's close gives it back: the view's
+// uniform with the view's passes (`disposeViewStates`), the stand-in the reflections bind where the
+// set holds no target with the device's tenure (`holdDeviceTenure`), which no session's close keeps.
+test("the view's layers' motion uniform is given back with the view's passes, and the stand-in with the device's tenure", () => {
+  const { image, rt, kit } = layerMotionScene([layerAt(0)])
+  assert.deepEqual(image().written, [192], 'the view made and written')
+  const destroyed = (label: string) => kit.destroyed.filter((made) => made.label === label).length
+  disposeViewStates(rt.gpu)
+  destroyAllRetired(kit.device)
+  assert.equal(destroyed('Trillion3D layers motion view'), 1, 'the uniform given back, once')
+  const release = holdDeviceTenure(kit.device)
+  noLayerMotion(kit.device)
+  release()
+  assert.equal(destroyed('Trillion3D no layers motion'), 1, 'the stand-in, with the tenure')
 })
