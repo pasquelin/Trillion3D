@@ -112,6 +112,9 @@ export class WorldListener {
   private held: PageContextHold | null = null
   private asked: Task[] | null = null
   private disposed = false
+  /** Where the world's sound clock stood when its sound was last let go: its next one goes on
+   *  from there (`AudioNeeds.since`). */
+  private clockStood = 0
   /** Whether the world plays nothing: a headless one always (`ListenerNeeds.silent`), any other
    *  while its audio module is off (`_life`). */
   private silent: boolean
@@ -186,10 +189,11 @@ export class WorldListener {
   }
   /** The world's sound clock, in seconds: the audio hardware's time since the world's first sound,
    *  times `timeScale` and the world's clock's dilation, still while `paused` or the world's clock
-   *  is. A sequence's head may run on it. Read only; 0 before any sound. @defaultValue 0
-   *  @unit seconds */
+   *  is. A sequence's head may run on it. Read only; 0 before any sound; while the audio module is
+   *  off, where it stood when it stopped, and it goes on from there when the module starts again.
+   *  @defaultValue 0 @unit seconds */
   get time() {
-    return this.audio?.time() ?? 0
+    return this.audio?.time() ?? this.clockStood
   }
   /**
    * Mixes a class of sounds (`sound.soundClass`): every sound of the class at `volume`, eased over
@@ -248,7 +252,8 @@ export class WorldListener {
   private needsOf(context: BaseAudioContext): AudioNeeds {
     const { camera, frames, clock } = this.needs,
       { state, volumes, tracer } = this
-    return { camera, frames, clock, context, state, volumes, tracer, player: this._player }
+    const since = this.clockStood
+    return { camera, frames, clock, context, state, volumes, tracer, player: this._player, since }
   }
   /** The family arrived: the world's sound made on the page's context it holds, the classes mixed,
    *  the asks `ask` replayed. */
@@ -264,6 +269,7 @@ export class WorldListener {
    *  go: closing it, once what was stopped faded out, where no other world's sound holds it when
    *  the audio module stopped (`closing`), leaving it open as ever when the world is disposed. */
   private release(closing: boolean) {
+    if (this.audio) this.clockStood = this.audio.time()
     const faded = this.audio?.dispose() ?? 0
     this.audio = null
     this.held?.letGo(closing ? faded : null)

@@ -111,7 +111,9 @@ The audio keeps it so (`modules/audio/listener.ts`, `WorldListener._life`): off 
 headless world always keeps (`ListenerNeeds.silent`), one path for both. Off, the world's sounds,
 audio volumes, listener's fields and classes' mixes are held as written; a sound asked to play
 holds its start (`playing` reads true, `time` its offset, a seek moves it) and
-`world.listener.time` reads 0; no family is fetched, no context made, no frame hooked. No call is
+`world.listener.time` reads where the sound clock stood at the stop (0 before any sound), the next
+world's sound going on from there (`AudioNeeds.since`), never back; no family is fetched, no
+context made, no frame hooked. No call is
 refused: none needs the audio's code or a world's running sound — `loader.sound` decodes for the
 page whatever its worlds say, through the page's audio (`api/pageAudioCode.ts`, the `pageAudio`
 family, no module's: the page's one context and the decoding on it, which the audio's code reads

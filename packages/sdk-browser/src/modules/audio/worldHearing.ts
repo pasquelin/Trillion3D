@@ -38,6 +38,9 @@ export type AudioNeeds = {
   clock: Pick<WorldClock, 'paused' | 'timeDilation' | 'onChange'>
   tracer: Tracer
   player: SoundPlayer
+  /** Seconds the world's sound clock starts at: where it stood when the world's audio module
+   *  stopped, 0 for its first sound. */
+  since: number
 }
 
 /** Seconds after a frame with a Doppler shift that a still world takes every voice back to its
@@ -83,7 +86,7 @@ export class WorldHearing {
     this.mix.setVolume(this.state.volume)
     this.rooms = new Rooms(this.context, this.mix.master, this.mix.reverb)
     this.tracer = needs.tracer
-    this.clock = createClock(this.context)
+    this.clock = createClock(this.context, needs.since)
     // A pause or a pace the page set before the world's first sound holds from its start.
     this.clock.set(this.held(), this.pace())
     const stopFrames = needs.frames.add((frame) => this.heardFrame(frame))
