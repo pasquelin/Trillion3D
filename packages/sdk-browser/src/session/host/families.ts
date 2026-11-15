@@ -18,7 +18,9 @@ const family = <M>(name: string, load: () => Promise<M>) =>
  * reads its objects and materials, or the public call that enables it — and what uses it waits
  * for it as for any other resource of the scene (`familiesArriving`): the session opens once
  * they have arrived, and a frame that would draw one still on its way is not drawn. A family that
- * could not load keeps the frames that draw with it waiting, and is asked again (`onDemand.ts`).
+ * could not load keeps the frames that draw with it waiting, and is asked again (`onDemand.ts`) —
+ * but a pass slot's code (`../../frame/slots/run.ts`): waited for by the preparation alone, after
+ * it the frames draw on without its passes and take them in once it arrives.
  */
 export const families = {
   /** The engine's renderer: the page raster and every pass it draws with (`../engine/factory.ts`).
