@@ -262,3 +262,30 @@ test('a runtime that asked a code is told of its arrival whichever round brings 
     served.restore()
   }
 })
+
+test('a capture waits for no code refused within its pause, and leaves its wait when its session closes', async () => {
+  const served = servedOcclusion(async () => ({ passSlot: recordingCode([]) }), 2)
+  served.open()
+  const before = stillClock(1000)
+  try {
+    // A round refused whole (`HTTP_ATTEMPTS`) a moment ago: its pause runs.
+    served.demand.get()
+    await served.demand.settled()
+    assert.equal(served.demand.resting(), true)
+    assert.equal(passSlotsArrived(runtime()), undefined, 'drawn without it, at once')
+    assert.equal(served.tries(), 2, 'no round asked')
+  } finally {
+    before()
+    served.restore()
+  }
+  const waiting = servedOcclusion(async () => ({ passSlot: recordingCode([]) }))
+  const closing = new AbortController()
+  try {
+    const capture = passSlotsArrived(runtime(true, { signal: closing.signal }))
+    assert.ok(capture, 'the code on its way: the capture waits')
+    closing.abort(new Error('SESSION_CLOSED'))
+    await assert.rejects(capture, /SESSION_CLOSED/)
+  } finally {
+    waiting.restore()
+  }
+})
