@@ -3,6 +3,7 @@
 // its images and tile lists ask of the budget (`denoiseGrowth`). Its tile list is `denoiseTiles.test.ts`'s.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { installGpuGlobals } from '../../../../../../../tests/kit/fakeDevice/globals.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { VSM_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { TILE_STAT_WORDS } from './denoiseTilesWgsl.ts'
@@ -195,6 +196,8 @@ test('the interior of a small block is filtered, a region two steps from any cha
 })
 
 test('the suns going from one to three ask their images made again over three layers, at the same size', () => {
+  // Their bytes are counted from the images' descriptors, whose usage reads WebGPU's flags.
+  installGpuGlobals()
   const sun = { width: SIZE, height: SIZE, layers: 1 }
   const held = {
     denoise: { scratch: new Map([['sun', sun]]), tiles: { capacity: 1024 } },
