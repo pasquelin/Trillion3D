@@ -6,6 +6,9 @@ import { families } from '../../session/host/families.ts'
 import { onDemand } from '../../session/host/onDemand.ts'
 import type { PassSlotCode } from './passSlot.ts'
 
+/** One turn of the event loop. */
+export const turn = () => new Promise<void>((done) => setImmediate(done))
+
 /** The occlusion's family as the test serves it: what `load` resolves to once the gate is open,
  *  `refusals` loads refused first; `open` opens the gate, `restore` puts the engine's family back. */
 export function servedOcclusion(
