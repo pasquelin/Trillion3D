@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { STRUCTURED_FIELDS_SCHEMA } from './structuredFieldsSchema.ts'
-import { ObjectPhysics } from '../physics/objectPhysics.ts'
+import { ObjectPhysics } from '../physics/index.ts'
 import { Group } from '../world/object/object3d.ts'
 import { isCustomDepthStencilWriteMask } from '../contracts/customDepthAbi.ts'
 import type { JsonSchemaProperty } from './types.ts'

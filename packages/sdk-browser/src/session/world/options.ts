@@ -1,7 +1,7 @@
 import type { SettingOptions } from '../settingOptions.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { WorldControls } from './camera.ts'
-import type { WorldPhysicsOptions } from '../../physics/worldPhysicsOptions.ts'
+import type { WorldPhysicsOptions } from '../../physics/index.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { WorldQualityOptions } from './quality.ts'
 import { EXPLORER_ONLY_OPTIONS } from '../../../../sdk-core/src/runtime/explorerSwitches.ts'

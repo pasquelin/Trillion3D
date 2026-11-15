@@ -8,7 +8,7 @@ import type { WorldCells } from '../geometry/dag/worlds/worldCells.ts'
 import type { TextureCache } from '../materials/texture/textureCaches.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import type { PageMaterials } from '../geometry/pages/pageMesh.ts'
-import type { ViewOriginCast } from '../physics/viewOriginCast.ts'
+import type { ViewOriginCast } from '../physics/engine.ts'
 
 /** A range of one vertex list a dynamic geometry rewrote (#573): vertices `from` to
  *  `from + count - 1` of the host geometry's list `name`. */

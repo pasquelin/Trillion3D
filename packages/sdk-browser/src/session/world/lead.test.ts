@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { fakePhysicsWorld, idleTick, poseRecord } from '../../physics/worker.fixture.ts'
+import { fakePhysicsWorld, idleTick, poseRecord } from '../../physics/kit.fixture.ts'
 import { createWorldFrames } from './frames/frames.ts'
 
 // A world whose host leads (`interactive: false`) runs the physics in `world.render()`

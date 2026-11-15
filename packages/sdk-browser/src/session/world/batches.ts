@@ -20,7 +20,7 @@ import {
 } from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
-import { drawnTwoSided } from '../../../../sdk-core/src/physics/soft/soft.ts'
+import { drawnTwoSided } from '../../../../sdk-core/src/physics/soft/engine.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { WorldRanks } from './ranks.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'

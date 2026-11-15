@@ -7,9 +7,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FLOAT32_MAX } from '../../../math/src/constants.ts'
-import { resolveShape } from '../../../sdk-core/src/physics/shape.ts'
+import { resolveShape } from '../../../sdk-core/src/physics/kit.fixture.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
-import { fieldModule, fieldOf, shape } from '../physics/heightField.fixture.ts'
+import { fieldModule, fieldOf, shape } from '../physics/kit.fixture.ts'
 
 /** Asserts the ground at each of `points` stands at `height(x, z)`, within `within` metres. */
 function standsAt(

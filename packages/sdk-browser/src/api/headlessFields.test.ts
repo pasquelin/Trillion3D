@@ -6,7 +6,7 @@
 import test, { before } from 'node:test'
 import assert from 'node:assert/strict'
 import { settingFits, type SettingRule } from '../../../sdk-core/src/contracts/settingRules.ts'
-import { GRAVITY_PRESETS } from '../../../sdk-core/src/physics/options.ts'
+import { GRAVITY_PRESETS } from '../../../sdk-core/src/physics/index.ts'
 import { QUALITY_GROUPS } from '../../../sdk-core/src/runtime/renderSettings.ts'
 import {
   memberOf,

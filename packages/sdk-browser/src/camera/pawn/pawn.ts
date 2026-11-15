@@ -1,5 +1,5 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { VehicleDriver } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import type { VehicleDriver } from '../../../../sdk-core/src/physics/index.ts'
 import type { SpringArmSettings } from '../../../../sdk-core/src/collision/springArmSettings.ts'
 
 /** The player's move a pawn the page drives hears (`Pawn.drive`): the keys — W/S or the up and down

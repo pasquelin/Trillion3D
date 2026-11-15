@@ -11,10 +11,8 @@ import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDe
 import { SKY_SCHEMA } from '../../packages/sdk-core/src/llm/skySchema.ts'
 import { STRUCTURED_FIELDS_SCHEMA } from '../../packages/sdk-core/src/llm/structuredFieldsSchema.ts'
 import type { JsonSchemaProperty } from '../../packages/sdk-core/src/llm/types.ts'
-import {
-  resolveCollision,
-  type CollisionEnabled,
-} from '../../packages/sdk-core/src/physics/collisionChannels.ts'
+import { resolveCollision } from '../../packages/sdk-core/src/physics/index.ts'
+import type { CollisionEnabled } from '../../packages/sdk-core/src/physics/body/engine.ts'
 import { validateSceneAtmosphere } from '../../packages/sdk-core/src/scene/core/atmosphere.ts'
 import { MATERIAL_BOOKKEEPING } from '../../packages/sdk-core/src/world/material/material.ts'
 import { FIELD_KINDS, UNSET_FIELDS } from '../../packages/sdk-core/src/world/fields/fieldTables.ts'
