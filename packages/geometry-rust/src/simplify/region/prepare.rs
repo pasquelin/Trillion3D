@@ -9,6 +9,13 @@ pub const MATERIAL_MASK: u32 = 0x00ff_ffff;
 const MIRROR_SHIFT: u32 = 24;
 
 impl Region {
+    /// Holds drawn the locked positions of the compact vertices `held` marks, one flag a vertex:
+    /// every solve after it leaves one drawn by none of its triangles only where nothing else
+    /// reaches its target, or with the whole piece around it (`collapse/held.rs`).
+    pub fn hold(&mut self, held: Vec<bool>) {
+        self.held = held;
+    }
+
     /// The simplifier of the region in its frame.
     pub fn build(&self) -> Simplifier {
         Simplifier::new(&Input {
@@ -17,6 +24,7 @@ impl Region {
             weights: &self.weights,
             corrected: self.corrected,
             locked: &self.locked,
+            held: &self.held,
             triangles: &self.compact,
             materials: &self.materials,
             edge_length_bound: self.rules.edge_length_bound,

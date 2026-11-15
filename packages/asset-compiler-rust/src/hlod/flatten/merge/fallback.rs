@@ -18,10 +18,10 @@
 //!    (`dag::attributes::group_weighted`) and every rule of the build kept (`SolveRules`): the
 //!    collapses go on past the triangles until one costs the error, and stop at `LIMIT` triangles,
 //!    or at the triangles the cut asks when they are fewer — never under those that hold the
-//!    border a cut made (`HeldCut::triangles`). A solve that moved one of its positions, or left
-//!    it drawn by none of its triangles while it drew what they joined it to (`HeldCut::holds`),
-//!    is not taken: the region stays as the DAG's cut made it, which holds that border, as each
-//!    neighbour's does.
+//!    border a cut made (`HeldCut::triangles`), whose positions it holds drawn as a group's solve
+//!    does (`HeldCut::of`). A solve that moved one of them, or left it drawn by none of its
+//!    triangles while it drew what they joined it to (`HeldCut::holds`), is not taken: the region
+//!    stays as the DAG's cut made it, which holds that border, as each neighbour's does.
 //! 4. What remains is the fallback: its vertices compacted, each carrying every attribute the
 //!    source carries, those the simplifier weighs as it solved them.
 use super::Geometry;
@@ -81,10 +81,10 @@ pub(super) fn of(
     let source: Vec<u32> = level0().flat_map(|c| c.indices.iter().copied()).collect();
     let border = cut_border(pos, &source, (&[], None));
     let locked = |v: u32| border.contains(&position_key(pos, v));
-    let region = Region::of(pos, &weighted, &locked, &welded, area, rules)?;
+    let mut region = Region::of(pos, &weighted, &locked, &welded, area, rules)?;
     // Past the locks, the simplifier merges the border's positions to reach its limit: each source
     // would thin the row it shares with its neighbour its own way, a crack between them.
-    let cut_held = HeldCut::of(&border, &region);
+    let cut_held = HeldCut::of(&border, &mut region);
     let limit = triangles.min(LIMIT).max(cut_held.triangles());
     let solved = match region.solve_to((triangles, error), limit) {
         solved if cut_held.holds(&solved) => solved,

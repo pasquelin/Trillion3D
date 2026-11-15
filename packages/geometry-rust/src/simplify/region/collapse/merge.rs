@@ -2,7 +2,7 @@
 //! there, and the edges it makes under the edge length bound; made, it moves every vertex there
 //! (`moves.rs`).
 use super::{
-    about, attributes, Simplifier, ADJ_TRI, DEGREE_LIMIT, DEGREE_PENALTY, INVERSION_PENALTY,
+    about, attributes, Simplifier, ADJ_TRI, DEGREE_LIMIT, DEGREE_PENALTY, HELD, INVERSION_PENALTY,
     LOCKED, LOCK_PENALTY, MERGE_MASK, P,
 };
 use crate::simplify::region::quadric::{self, Optimizer, PositionQuadric};
@@ -87,9 +87,14 @@ impl Simplifier {
             return 0.0;
         }
         let locked = [flags_union[0] & LOCKED != 0, flags_union[1] & LOCKED != 0];
+        // The lock and the hold the merged position keeps, either end's.
+        let lock = (flags_union[0] | flags_union[1]) & (LOCKED | HELD);
         let mut penalty = 0.0_f32;
         if degree > DEGREE_LIMIT {
             penalty += DEGREE_PENALTY * (degree - DEGREE_LIMIT) as f32;
+        }
+        if !move_verts && locked != [true, true] && self.strands_held(&s.adj_tris, lock) {
+            penalty += LOCK_PENALTY;
         }
         // Per wedge, its quadric: its triangles' summed about `p0`.
         let m = self.m;
@@ -244,7 +249,7 @@ impl Simplifier {
             error = error.max(self.longest_edge_made(&s.moved, new_position));
         }
         if move_verts {
-            self.move_to(s, ([p0, p1], new_position), locked[0] || locked[1]);
+            self.move_to(s, ([p0, p1], new_position), lock);
         } else {
             error += penalty;
         }
