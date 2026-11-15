@@ -22,6 +22,5 @@ export { physicsMatterOf } from '../matter.ts'
 export {
   channelIndex,
   type CollisionChannel,
-  type CollisionEnabled,
   type CollisionOptions,
 } from '../collisionChannels.ts'
