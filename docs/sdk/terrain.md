@@ -12,7 +12,9 @@ with its heights and what was written into it, and built again as it was when th
 on. While it is off, `terrain.create` and `terrain.grass` are refused before any code is fetched
 (`MODULE_OFF`), as `terrain.grass` alone is while its part is off
 (`world.modules.set('terrain', { grass: false })`); a saved scene read meanwhile keeps its terrains
-as read, and builds them when the module starts.
+as read, and builds them when the module starts. Until then each is a placeholder node, which the
+terrain replaces at the start: a page that holds it looks the terrain up again after the start
+(by its name, `getObjectByName`).
 
 ```ts
 import { createWorld, terrain } from 'trillion3d'
