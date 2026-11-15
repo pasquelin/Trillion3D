@@ -67,8 +67,7 @@ export type Left = { at: string; reach: number } & ReturnType<typeof leftOver>
 export type Apart = { image: number } & ReturnType<typeof apartByRegion>
 
 /** The sum of a record's counts. */
-export const count = (counts: Readonly<Record<string | number, number>>) =>
-  sum(Object.values(counts))
+const count = (counts: Readonly<Record<string | number, number>>) => sum(Object.values(counts))
 
 /** A play's name in a reading's words. */
 export const playName = ({ name, speed, cadence }: PlayAsk) => `${name} ${speed} ${cadence}/s`

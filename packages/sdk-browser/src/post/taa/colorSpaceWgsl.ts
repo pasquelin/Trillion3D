@@ -35,8 +35,10 @@ const MANTISSA_BITS: Partial<Record<GPUTextureFormat, readonly [number, number, 
   rgba16float: [10, 10, 10],
   rg11b10ufloat: [6, 6, 5],
 }
-/** The mantissa bits each colour channel of `format` keeps (`MANTISSA_BITS`): what a stochastic
- *  rounding into it moves a channel by, `2^-bits` of its value for a float. */
+/** @internal The mantissa bits each colour channel of `format` keeps (`MANTISSA_BITS`): what a
+ *  stochastic rounding into it moves a channel by, `2^-bits` of its value for a float. Read by the
+ *  ghost proofs' kit (`tests/gpu/ghost/ghostPasses.ts`, `storeBits`), the store a history rounds
+ *  into. */
 export const mantissaBitsOf = (format: GPUTextureFormat) => MANTISSA_BITS[format] ?? [23, 23, 23]
 /** The rounding step of the coarsest channel of `format`, `2^-bits`: relative to its value for a
  *  float, what a stochastic rounding into it moves a channel by (`ditherFloat`); absolute for a
