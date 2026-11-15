@@ -102,10 +102,11 @@ test('the program assembles: the composite’s rays, read again', () => {
 })
 
 test('a still surface’s ray that met a mover is no moving hit; one that met none, and a mover’s own rays, keep their words', () => {
+  // The third goes up into the room and crosses no box: what moves there moves outside every box (a surface moving by its vectors alone).
   const rays = [
     { ...AT_COLUMN, moving: true },
     { ...AT_COLUMN, moving: false },
-    { ...AT_COLUMN, distance: 3, moving: true },
+    { ...AT_COLUMN, d: [0, 1, 0], distance: 3, moving: true },
   ]
   // Only the first: met the column, and moved — its bit cleared, its distance kept.
   assert.deepEqual(probeRays(rays).stored, [[0, hitWord(0.5)]])
