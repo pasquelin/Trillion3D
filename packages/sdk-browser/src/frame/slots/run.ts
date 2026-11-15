@@ -208,6 +208,14 @@ export function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) 
   return true
 }
 
+/** The session closing (`disposeWebgpuPages`): what each arrived code holds of the session itself
+ *  given back (`PassSlotCode.release`) — the path tracer's own scene trace, the volumes' scene, the
+ *  decals' store, the programs —, once its views let theirs go, retired and destroyed with the rest
+ *  the close retired. One step of the close for every row: no module adds one of its own. */
+export function releaseSlotsHeld(rt: WebgpuPagesRuntime) {
+  for (const slot of PASS_SLOTS) slotCode(slot)?.release?.(rt)
+}
+
 /** The module behind a row of the pass slots started (`Engine.passSlotStarted`): every view drawn
  *  again once, as after a write of the context its `wanted` reads (`settingsWritten`), so a view at
  *  rest — whose revisions a module's gate does not move — shows the row's image again, its code
