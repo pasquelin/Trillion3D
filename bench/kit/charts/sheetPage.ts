@@ -12,7 +12,15 @@
  */
 import type { ChartBox, ChartMotion, ChartPose, ChartWorld, ShownCapture } from './chart.ts'
 import { cover, coverOf, type Screen } from './screen.ts'
-import { composeSheet, cropOf, cropped, sheetFit, type Rect, type Tile } from './sheet.ts'
+import {
+  composeSheet,
+  cropOf,
+  cropped,
+  sheetFit,
+  type Rect,
+  type Sheet,
+  type Tile,
+} from './sheet.ts'
 
 /** The images of the motion a page keeps before its stop. */
 const BEFORE = 8
@@ -53,6 +61,17 @@ function swept(screen: Screen, { motion, boxes }: SheetAsk) {
     cover(screen, pose, boxes(pose).slice(0, 1), mover)
   }
   return { all, mover }
+}
+
+/** A canvas painted with `sheet`, which it keeps nothing of. */
+function canvasOf({ width, height, rgba }: Sheet) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  canvas
+    .getContext('2d')!
+    .putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), width, height), 0, 0)
+  return canvas
 }
 
 /** The `contactSheet` button's work on a page: `world` its engine draws, `shown` its call. */
@@ -104,23 +123,7 @@ export async function showContactSheet(
     return t < ask.motion.seconds + ask.hold && before.length + after.length < most
   })
   before.forEach((tile, k) => (tile.place = k - before.length))
-  let sheet: ReturnType<typeof composeSheet> | null = composeSheet(
-    crop!,
-    [...before, ...after],
-    1,
-    was!,
-  )
-  const canvas = document.createElement('canvas')
-  canvas.width = sheet.width
-  canvas.height = sheet.height
-  canvas
-    .getContext('2d')!
-    .putImageData(
-      new ImageData(new Uint8ClampedArray(sheet.rgba.buffer), sheet.width, sheet.height),
-      0,
-      0,
-    )
-  sheet = null
+  const canvas = canvasOf(composeSheet(crop!, [...before, ...after], 1, was!))
   const save = document.createElement('button')
   save.textContent = 'Save as PNG'
   save.addEventListener('click', (event) => {

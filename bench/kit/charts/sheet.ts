@@ -12,6 +12,7 @@
  * thinned to their first ones and the five from the one a check reads (`keptImages`).
  */
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 const TILES_A_ROW = 12
 const MOST_TILES = 36
@@ -46,11 +47,11 @@ export interface Tile {
   now: Uint8Array
 }
 
-/** An image: its size and its pixels, RGBA, top row first. */
+/** An image: its size and its pixels, RGBA, top row first, in a buffer of their own. */
 export interface Sheet {
   width: number
   height: number
-  rgba: Uint8Array
+  rgba: Uint8Array<ArrayBuffer>
 }
 
 /** The zoom of a crop and the tiles a sheet of `layers` layers holds at most. */
@@ -80,8 +81,8 @@ export function keptImages(motion: number, forget: number, most: number) {
  *  sheet's size, a layer's top-left corner, the label's. */
 export function sheetLayout(crop: Pick<Rect, 'width' | 'height'>, count: number, layers: number) {
   const { zoom, columns: most, cellWidth, cellHeight } = sheetFit(crop, layers)
-  const columns = Math.min(most, Math.max(1, count))
-  const rows = Math.ceil(count / columns)
+  const columns = clamp(count, 1, most)
+  const rows = ceilDiv(count, columns)
   const corner = (i: number) => [
     GAP + (i % columns) * cellWidth,
     GAP + Math.floor(i / columns) * cellHeight,
