@@ -21,7 +21,7 @@ export const vsmDistantOf = (mode: number, finestMip: number) =>
   mode === 2 || (mode === 1 && finestMip === VSM_MIPS - 1)
 
 // The turns' picks and their ages, a handful at most, rewritten by index by each plan: the first
-// `pickedCount`.
+// `pickedCount`, every pick let go once the plan gave its turns.
 const picked: (VsmLightCache | undefined)[] = frameRecord([])
 const ages: number[] = []
 let pickedCount = 0
@@ -71,7 +71,7 @@ export function giveDistantTurns(
     entry.invalidate()
     for (let m = 0; m < entry.mapCaches.length; m++) entry.mapCaches[m].update(entry)
   }
-  // The slots past the plan's picks name no entry, kept for their storage: a light that left is
-  // held by none.
-  for (let k = pickedCount; k < picked.length; k++) picked[k] = undefined
+  // The slots name no entry past the plan, its own picks among them, kept for their storage: a light
+  // removed after its turn is held by none while no later plan gives turns.
+  for (let k = 0; k < picked.length; k++) picked[k] = undefined
 }
