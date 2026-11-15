@@ -111,8 +111,7 @@ fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
     let reach = length(offset);
     let ray = offset / reach;
     var out = Pixel(vec3f(0.0), vec3f(0.0), vec2f(0.0), vec3f(0.0), 0.0);
-    var last = Shade(vec3f(0.0), vec3f(0.0), vec2f(0.0), 1.0, 1.0, vec3f(0.0), 0.0, 1.0, 1.0,
-        vec3f(1.0));
+    var last = opaque_shade(vec3f(0.0), vec3f(0.0), vec2f(0.0), vec3f(0.0), 0.0);
     var layers = no_layers();
     var past = 0.0;
     var met = false;
@@ -235,8 +234,7 @@ fn capture(@builtin(global_invocation_id) id: vec3u) {
         }
     }
     let normal = normalized_or((sum.normal - 0.5) * 2.0, vec3f(0.0));
-    let read = Shade(sum.colour, normal, sum.rough_metal, 1.0, 1.0, sum.emission, sum.specular,
-        1.0, 1.0, vec3f(1.0));
+    let read = opaque_shade(sum.colour, normal, sum.rough_metal, sum.emission, sum.specular);
     let words = texel_words(read, x.n, x.frame);
     results[i] = vec4u(words.x, words.y, words.z | u32(chosen != NONE), words.w);
 }
