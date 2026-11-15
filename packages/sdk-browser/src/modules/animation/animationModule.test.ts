@@ -170,7 +170,10 @@ test('back on, what was asked is fetched, a frame asked, and each goes on from w
   assert.deepEqual([world.fetched(), world.waits()], [1, true], 'the owed fetch asked now')
   assert.equal(world.told.frames, 1, 'what stood still plays: one frame asked')
   world.step()
-  assert.ok(near(world.arm.position.x, 2), `its clip one step on, no jump (${world.arm.position.x})`)
+  assert.ok(
+    near(world.arm.position.x, 2),
+    `its clip one step on, no jump (${world.arm.position.x})`,
+  )
   assert.ok(near(sequence.time, 0.2), `its sequence one step on, no jump (${sequence.time})`)
 })
 
