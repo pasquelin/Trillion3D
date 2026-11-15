@@ -28,6 +28,7 @@ import { createParticleSet } from '../../modules/particles/engine.ts'
 import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
 import { createEffectsLife } from '../../modules/effects/world/engine.ts'
+import { createGuidesLife } from '../../modules/guides/engine.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
@@ -220,6 +221,17 @@ const worldEffectsOf = (
     if (session?.engine.releaseEffects(off)) session.invalidate()
   })
 
+/** The life of the world's guides (`createGuidesLife`) over its guide set: drawn no more, they give
+ *  back what its open session holds of them on the GPU, the turn of the set asking the image after.
+ *  A world being disposed releases nothing here: its session's close gives them back. */
+const worldGuidesOf = (
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) =>
+  createGuidesLife(switches.held.guides, () => {
+    if (!state.disposed) runtime().explorer?.engine.releaseGuides()
+  })
+
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
  *  line-of-sight queries asking its physics and its session once they exist; made idle — nothing
  *  of the sound runs before a sound plays —, ahead of the world's modules, whose audio module starts
@@ -244,7 +256,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 }
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
- *  made with their lives — its benchmark's, made with its device (`worldDrawing`), among them —: a
+ *  made with their lives — its benchmark's, made with its device (`worldDrawing`), and its guides'
+ *  (`worldGuidesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -266,6 +279,7 @@ function modulesWithLives(
     animation: createWorldAnimation(pictured, parts.scene),
     effects: worldEffectsOf(parts, runtime),
     benchmark: parts.benchmark?.life,
+    guides: worldGuidesOf(parts, runtime),
   })
   return { particles, listener, modules }
 }

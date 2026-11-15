@@ -78,6 +78,16 @@ export interface EffectsLife {
   switch(parts: ModuleState['parts'] | undefined): void
 }
 
+/** What the guides module switches: the life of the world's guides (`createGuidesLife`), drawn and
+ *  their transform controls' bodies made as the module's parts leave them. Declared here, beside the
+ *  hooks that call it, as the physics' is. */
+export interface GuidesLife {
+  /** Draws the world's guides while `parts` is present — the module on —, the transform controls'
+   *  bodies while its part `transform` is on, and gives back what the open session holds of them
+   *  once they are drawn no more. */
+  switch(parts: ModuleState['parts'] | undefined): void
+}
+
 /** What the benchmark module stops: the life of the world's hardware benchmark (`benchmarkLife`),
  *  whose runs read the module's state as they are asked, so its start starts nothing. Declared here,
  *  beside the hooks that call it, as the physics' is. */
@@ -107,6 +117,7 @@ type Run =
   | WorldAnimation
   | EffectsLife
   | BenchmarkLife
+  | GuidesLife
   | undefined
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
@@ -127,6 +138,8 @@ type Context = {
   /** The life of the world's hardware benchmark (`BenchmarkLife`), given with the world's modules;
    *  none for a world that runs no benchmark (a headless one). */
   benchmark: BenchmarkLife | undefined
+  /** The life of the world's guides (`GuidesLife`), given with the world's modules. */
+  guides: GuidesLife | undefined
 }
 
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
@@ -155,16 +168,18 @@ const lifeHooks = (life: 'physics' | 'particles' | 'audio'): ModuleHooks<Context
   stop: (run) => (run as PhysicsLife | ParticlesLife | AudioLife | undefined)?.stop(),
 })
 
-/** The effects module's start, update and stop: the world's chain's life (`EffectsLife`), each kind
- *  drawn as its part is switched, every kind off once the module stops. */
-const EFFECTS_HOOKS: ModuleHooks<Context, Run> = {
-  start({ effects }, parts) {
-    effects?.switch(parts)
-    return effects
+/** The start, update and stop of a module that is a life switched by its parts, held in the
+ *  context: the effects' (`EffectsLife`), each kind drawn as its part is switched, every kind off
+ *  once the module stops, and the guides' (`GuidesLife`), drawn and their transform controls made as
+ *  the module and its part `transform` run. */
+const switchHooks = (life: 'effects' | 'guides'): ModuleHooks<Context, Run> => ({
+  start(context, parts) {
+    context[life]?.switch(parts)
+    return context[life]
   },
-  stop: (run) => (run as EffectsLife | undefined)?.switch(undefined),
-  update: (run, parts) => (run as EffectsLife | undefined)?.switch(parts),
-}
+  stop: (run) => (run as EffectsLife | GuidesLife | undefined)?.switch(undefined),
+  update: (run, parts) => (run as EffectsLife | GuidesLife | undefined)?.switch(parts),
+})
 
 /** The benchmark module's start and stop: the world's benchmark's life (`BenchmarkLife`), which a
  *  start leaves as it stands — a run is asked, never resumed — and a stop ends the runs of. */
@@ -270,6 +285,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   effects: false,
   // It measures the machine before a world's first image, never in a frame.
   benchmark: false,
+  // A turn of its word asks its own frame (`GuidesGate.switch`).
+  guides: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -367,6 +384,9 @@ interface ModulesHost {
   /** The life of the world's hardware benchmark (`benchmarkLife`), which the benchmark module
    *  stops, given here for the same reason; none for a world that runs no benchmark. */
   benchmark?: BenchmarkLife
+  /** The life of the world's guides (`createGuidesLife`), which the guides module switches, given
+   *  here for the same reason. */
+  guides?: GuidesLife
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
@@ -381,19 +401,23 @@ const contextOf = (host: ModulesHost): Context => ({
   animation: host.animation,
   effects: host.effects,
   benchmark: host.benchmark,
+  guides: host.guides,
 })
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
- * physics, the terrain, the particles, the audio, the animation, the effects and the benchmark —, their layered
+ * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark and the
+ * guides —, their layered
  * options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
- * theirs on the GPU, the benchmark no run, no worker nor code fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
+ * picked nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
- * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark) start as
+ * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
+ * the guides) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */
@@ -409,8 +433,9 @@ export function createWorldModules(host: ModulesHost) {
     particles: lifeHooks('particles'),
     audio: lifeHooks('audio'),
     animation: ANIMATION_HOOKS,
-    effects: EFFECTS_HOOKS,
+    effects: switchHooks('effects'),
     benchmark: BENCHMARK_HOOKS,
+    guides: switchHooks('guides'),
   })
   manager.apply(context)
   const write: Write = (source, name, value) => {
