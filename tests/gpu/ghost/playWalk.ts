@@ -53,9 +53,10 @@ export type Worst = {
   of: Against
 }
 
-/** A reading at the instant `at` of the pixels the mover left (`leftOver`): those read, those that
- *  differ from what they are read against past what their age allows, the span of their ages. */
-export type Left = { at: string } & ReturnType<typeof leftOver>
+/** A reading at the instant `at` of the pixels the mover left (`leftOver`), off its edges `reach`
+ *  pixels wide there (`Bounds.reach`): those read and skipped, those that differ from what they are
+ *  read against past what their age allows, the span of their ages. */
+export type Left = { at: string; reach: number } & ReturnType<typeof leftOver>
 
 /** The image after the stop the most pixels stood apart on, and their counts by region. */
 export type Apart = { image: number } & ReturnType<typeof apartByRegion>
@@ -110,9 +111,13 @@ export function stepScale(
 }
 
 /** What a play is held to, read of its moved world once it held: the images its pass takes to
- *  forget a change and to follow a mover (`PassLaw`), how far past the mover's silhouette it is
- *  drawn (`edgeReach`), how many images back the motion blur streaks it (`streakImages`), and the
- *  scale it drew the held view at — below 1, the temporal chain upscales. */
+ *  forget a change and to follow a mover (`PassLaw`), how many images back the motion blur streaks
+ *  it (`streakImages`), and the scale it drew the held view at — below 1, the temporal chain
+ *  upscales. And how far past the mover's silhouette the image it drew last draws it (`edgeReach`,
+ *  of the size that image was drawn at, `rt.gpu.targetSize`), read right after each image is drawn:
+ *  an image drawn at a stepped scale reaches further than one at the whole — on a page's canvas, 5
+ *  display pixels where the whole scale's reach is 4 —, so a reach read once at the whole scale
+ *  read the ring between at no level, where the bound is the edge. */
 export function boundsOf(
   { law, cadence }: Pick<PlayAsk, 'law' | 'cadence'>,
   rt: WebgpuPagesRuntime,
@@ -121,12 +126,16 @@ export function boundsOf(
   return {
     forget: law.forgets(rt, world),
     follows: law.follows(rt, world),
-    reach: edgeReach(rt, world),
+    reach: () => edgeReach(rt, world),
     streak: streakImages(world, cadence),
     scale: world.renderScale,
   }
 }
 export type Bounds = ReturnType<typeof boundsOf>
+
+/** Where a motion stopped: the screen the mover's boxes cover there, and the reach of the stop's
+ *  image (`Bounds.reach`), the scale every image after it is drawn at. */
+export type Stop = { covered: Uint8Array; reach: number }
 
 /** The motion's walk as a play reads it on `screen`, its pass forgetting in `forget` images: its
  *  images, those read at its instants, the pose it stops at, the ages of the screen its boxes swept
