@@ -5,7 +5,7 @@
 // engine without its words (a label and a hint in `words.ts`) or its group fails here, so nothing
 // new slips into the instruments silently. The labels the sources give a family's passes — read
 // from the sources, not declared — are worded and checked where the sources are read, once a test
-// run (`../../../diagnostic/time/stage/passFamilies.test.ts`).
+// run (`../passFamilies.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DIAGNOSTICS } from '../../../../../sdk-core/src/diagnostic/views.ts'
