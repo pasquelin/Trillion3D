@@ -884,9 +884,11 @@ export function playingOn(root: Object3D, other: Mixer | null = null): Mixer | n
   return null
 }
 
-/** Whether a mixer plays, in any world: a world whose animation module starts again asks a frame
- *  then, its mixers going on from where they stood (`modules/animation/worldAnimation.ts`). */
-export const mixersPlay = () => playing.size > 0
+/** Whether a mixer whose root hangs under `scene` plays: a world whose animation module starts
+ *  again asks a frame then, its mixers going on from where they stood
+ *  (`modules/animation/worldAnimation.ts`). Read at a switch, never per frame. */
+export const mixersPlayUnder = (scene: Object3D) =>
+  playing.some((mixer) => hangsUnder(mixer.root, scene))
 
 /** Advances the mixers whose root hangs under `scene`, and the clocks of the animation banks one of
  *  whose owners it holds (`advanceBankClocks`); true while one of their clocks still moves. */

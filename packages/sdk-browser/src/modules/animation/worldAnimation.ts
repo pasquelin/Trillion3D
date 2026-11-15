@@ -10,13 +10,14 @@ import { advanceBankClocks } from '../../../../sdk-core/src/world/animation/bank
 import {
   advanceMixers,
   askRich,
-  mixersPlay,
+  mixersPlayUnder,
   richUpdate,
   type Mixer,
 } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import {
   advanceSequences,
   playingSequences,
+  type SequenceStep,
 } from '../../../../sdk-core/src/world/animation/sequenceSteps.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
@@ -94,6 +95,7 @@ export function createWorldAnimation(ask: () => void, scene: Object3D) {
   const held = new Set<Mixer>()
   let started = false,
     alive = true
+  const under = (sequence: SequenceStep) => hangsUnder(sequence.root, scene)
   ofScene.set(scene, { runs, held })
   richUpdate.held = holdsRich
   const stop = () => {
@@ -106,10 +108,11 @@ export function createWorldAnimation(ask: () => void, scene: Object3D) {
      *  asked where what had stood still plays — none at the world's first start. */
     run(cinematics: boolean) {
       if (!alive) return
+      // What plays under its scene alone: another world's loop is that world's to draw.
       const resumed =
         started &&
-        ((!runs.clips && mixersPlay()) ||
-          (cinematics && !runs.sequences && playingSequences.size > 0))
+        ((!runs.clips && mixersPlayUnder(scene)) ||
+          (cinematics && !runs.sequences && playingSequences.some(under)))
       runs.clips = true
       runs.sequences = cinematics
       started = true
