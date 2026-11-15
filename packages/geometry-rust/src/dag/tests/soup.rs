@@ -12,13 +12,18 @@ fn soup(n: usize) -> (Vec<f32>, Vec<u32>) {
     (soup_positions, (0..indices.len() as u32).collect())
 }
 
-// Behavior: vertex soup ascends to single root — the simplifier merges the copies of each position,
-// which no weld joins any more.
+// Behavior: vertex soup ascends to the roots of its sheet — the simplifier merges the copies of
+// each position, which no weld joins any more: as many as the sheet welded, the clusters that hold
+// the border a cut made of it (`border::cut_border`).
 #[test]
-fn a_vertex_soup_still_climbs_to_a_single_root() {
-    let (positions, indices) = soup(64);
-    let (dag, ..) = build_of(&positions, &indices);
-    let depth = dag.iter().map(|c| c.level).max().unwrap_or(0);
-    assert!(depth > 0, "soup must have coarse levels");
-    assert_eq!(dag.iter().filter(|c| c.is_root()).count(), 1, "single root");
+fn a_vertex_soup_still_climbs_to_the_roots_of_its_sheet() {
+    let roots = |(positions, indices): (Vec<f32>, Vec<u32>)| {
+        let (dag, ..) = build_of(&positions, &indices);
+        let depth = dag.iter().map(|c| c.level).max().unwrap_or(0);
+        assert!(depth > 0, "must have coarse levels");
+        dag.iter().filter(|c| c.is_root()).count()
+    };
+    let sheet = roots(grid(64));
+    assert!((1..=3).contains(&sheet), "{sheet} roots");
+    assert_eq!(roots(soup(64)), sheet, "the soup's roots are the sheet's");
 }

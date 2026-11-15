@@ -1,6 +1,6 @@
 // "This display holds an image" is a fact of the display — what was last submitted into it
 // (`displaySubmitted`) —, never of the frame being encoded: a frame dropped leaves it as it was,
-// whether it was dropped before it composed (its cut not run, its selection released or dead,
+// whether it was dropped before it composed (its cut held while the cluster tables are made again,
 // targets not made, a selection that failed) or after (the translucent-shadow table awaited, a
 // throw in the encode, a submit refused). A capture then answers the pixels the last flush read at
 // the image in place before it looks at anything else, and a flush reads the display. Before, a
@@ -18,7 +18,7 @@ import type { TestContext } from 'node:test'
 import type { ViewCamera } from '../../camera/world.ts'
 
 /** The quad drawn and read back, a draw for a capture counted, and its cut made to answer as one
- *  released: none dispatched. */
+ *  whose tables are being made again: none dispatched (`tablesHeld`). */
 async function heldCut(t: TestContext) {
   const { rt } = await drawnQuad()
   const draw = t.mock.fn((seen: ViewCamera) => renderWebgpuPages(rt, seen))

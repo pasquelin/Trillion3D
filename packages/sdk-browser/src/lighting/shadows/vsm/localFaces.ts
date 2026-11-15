@@ -5,7 +5,10 @@
  */
 import { QUARTER_PI } from '../../../../../math/src/constants.ts'
 import { focalScale } from '../../../../../math/src/projection/camera.ts'
-import { forwardPerspectiveProjection } from '../../../../../math/src/projection/forwardZ.ts'
+import {
+  forwardPerspectiveProjection,
+  ForwardPerspectiveTerms,
+} from '../../../../../math/src/projection/forwardZ.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import {
   normalizeVector3OrZero,
@@ -111,31 +114,37 @@ export function localWorldToLight(
     : vsmWorldToLightRotation(out, axis)
 }
 
+/** A cube face's perspective, a quarter turn wide from the near plane, as deep as the light it is
+ *  written for (`far`). */
+const cubeFace = new ForwardPerspectiveTerms()
+cubeFace.scale = focalScale(Math.fround(QUARTER_PI))
+cubeFace.near = VSM_LOCAL_NEAR_PLANE
+/** A spot's perspective, written at each spot (`spotMapProjection`). */
+const spotFrustum = new ForwardPerspectiveTerms()
+
 /** The projection of the six faces of a point light's or a rectangle's cube, a quarter turn wide
- *  and as deep as its `range`, into `viewToClip`. */
-export function cubeFaceProjection(viewToClip: Float64Array, range: number) {
-  forwardPerspectiveProjection(
-    viewToClip,
-    focalScale(Math.fround(QUARTER_PI)),
-    VSM_LOCAL_NEAR_PLANE,
-    range,
-  )
+ *  and as deep as its `range`, into `viewToClip`: the light handed, its range read here — a double
+ *  handed to a call the optimiser leaves in place is boxed. */
+export function cubeFaceProjection(viewToClip: Float64Array, light: { readonly range: number }) {
+  cubeFace.far = light.range
+  forwardPerspectiveProjection(viewToClip, cubeFace)
 }
 
 /**
  * A spot's one map: its view into `spotView` (the face matrix over the world-to-light rotation
- * `worldToLight`) and its projection into `viewToClip`, as wide as the outer cone `outerCone` and
- * between the nearest and farthest depths the cone's bounding sphere holds, never past `range`
- * (the outer scale: no border at 16384²). `axis` is the spot's unit direction.
+ * `worldToLight`) and its projection into `viewToClip`, as wide as its outer cone `outerCone` and
+ * between the nearest and farthest depths the cone's bounding sphere holds, never past its `range`
+ * (the outer scale: no border at 16384²). `axis` is the spot's unit direction. The spot handed, its
+ * cone and range read here, as the cube's.
  */
 export function spotMapProjection(
   spotView: Float64Array,
   viewToClip: Float64Array,
   worldToLight: Float64Array,
   axis: readonly number[],
-  range: number,
-  outerCone: number,
+  spot: { readonly range: number; readonly outerCone: number },
 ) {
+  const { range, outerCone } = spot
   const cosOuter = Math.fround(Math.cos(outerCone)),
     invTanOuter = Math.fround(focalScale(outerCone))
   // The bounding sphere of the cone, relative to the light: past a half angle of 45° (cos² = 1/2)
@@ -151,8 +160,10 @@ export function spotMapProjection(
     axis[1] * sphereOffset,
     axis[2] * sphereOffset,
   )
-  let depthFar = Math.fround(c[2] + sphereRadius)
+  const depthFar = Math.fround(c[2] + sphereRadius)
   const depthNear = Math.fround(Math.max(depthFar - sphereRadius * 2, VSM_LOCAL_MIN_LIGHT_W))
-  depthFar = Math.fround(Math.min(depthFar, range))
-  forwardPerspectiveProjection(viewToClip, invTanOuter, depthNear, depthFar)
+  spotFrustum.scale = invTanOuter
+  spotFrustum.near = depthNear
+  spotFrustum.far = Math.fround(Math.min(depthFar, range))
+  forwardPerspectiveProjection(viewToClip, spotFrustum)
 }

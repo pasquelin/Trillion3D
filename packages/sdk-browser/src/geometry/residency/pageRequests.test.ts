@@ -236,7 +236,7 @@ test('a streaming page a source numbers after the table holds its arrays is requ
   const requests = createPageRequests({
     ...{ packedPages: packed, keyOf: tracking.keyOf, units: tracking.units },
     ...{ parents: () => [], covers: () => false, coverHolders: new Uint8Array(8) },
-    keyCount: () => tracking.keyCount,
+    filed: () => tracking.filed,
     ...{ followCover() {}, roots: [], placement, rankOf: () => -1 },
     closure: createGroupClosure([], placement, packed),
   })
@@ -274,7 +274,7 @@ test('a page a source files into a requested streaming page brings what it depen
   const requests = createPageRequests({
     ...{ packedPages: packed, keyOf: tracking.keyOf, units: tracking.units },
     parents: createUnitParents((page) => (page === b ? [c] : []), tracking),
-    ...{ covers: () => false, coverHolders: new Uint8Array(8), keyCount: () => tracking.keyCount },
+    ...{ covers: () => false, coverHolders: new Uint8Array(8), filed: () => tracking.filed },
     ...{ followCover() {}, roots: [], placement, rankOf: () => -1 },
     closure: createGroupClosure([], placement, packed),
   })

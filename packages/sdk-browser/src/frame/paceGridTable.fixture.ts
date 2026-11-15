@@ -4,7 +4,6 @@
 // table the pace's author works from.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { traceNamed, traceRow, traceTail } from './paceGridTrace.fixture.ts'
 
 /** How long a rise of cost, or a display's change, is given to be followed: "about one second",
  *  ms. */
@@ -33,22 +32,14 @@ const linesOf = (rows: readonly Row[]) => rows.map(({ line }) => line).join('\n'
 
 /** One test named `name` playing `rows` in turn — a row that throws is a row that breaks —,
  *  printing every row and those under (c), and failing once, with the line of each row that breaks
- *  the rule, the frames its pace drew about its last turns under it (`traceTail`), and of each
- *  listed; the row `PACE_TRACE` names printed frame by frame about its turns (`traceNamed`). */
+ *  the rule and of each listed. */
 export function table(name: string, rows: () => (readonly [string, () => Promise<Row>])[]) {
   test(name, async (t) => {
-    const played: Row[] = [],
-      told = new Map<Row, string>()
-    for (const [head, next] of rows()) {
-      traceRow(head)
-      const done = await next().catch((error: unknown) =>
-        row(head, `threw ${String(error)}`, ['threw']),
+    const played: Row[] = []
+    for (const [head, next] of rows())
+      played.push(
+        await next().catch((error: unknown) => row(head, `threw ${String(error)}`, ['threw'])),
       )
-      played.push(done)
-      if (done.breaks.length) told.set(done, [done.line, traceTail()].filter(Boolean).join('\n'))
-      const named = traceNamed()
-      if (named !== null) t.diagnostic(`${head}, frame by frame — ${named}`)
-    }
     t.diagnostic(linesOf(played))
     const red = played.filter(({ breaks }) => breaks.length > 0),
       listed = played.filter(({ breaks, listed }) => breaks.length === 0 && listed.length > 0),
@@ -57,7 +48,7 @@ export function table(name: string, rows: () => (readonly [string, () => Promise
     assert.equal(
       red.length,
       0,
-      `${red.length} of ${played.length} rows break the rule:\n${red.map((r) => told.get(r)).join('\n')}${under}`,
+      `${red.length} of ${played.length} rows break the rule:\n${linesOf(red)}${under}`,
     )
   })
 }

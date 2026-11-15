@@ -209,6 +209,22 @@ function failed(
   }
 }
 
+/** What the answer to `request` hands over across the thread: `transfer`, and every buffer of the
+ *  request — its `source`, and those of the records it carries, a field's voxels and doubtful ones
+ *  —, each once — moved back to the thread that asked, never copied, they are its collector's to
+ *  free. Kept by the worker that ran the task, they stayed till its own collection, which a worker
+ *  waiting between tasks seldom runs: each task's bytes held meanwhile, whatever the asking thread
+ *  collected — those the request was copied with as those it was transferred with. */
+export function handedOver(request: PageTaskRequest, transfer: ArrayBuffer[]) {
+  const handed = new Set(transfer)
+  const walk = (held: unknown): void => {
+    if (held instanceof ArrayBuffer) handed.add(held)
+    else if (held && typeof held === 'object') Object.values(held).forEach(walk)
+  }
+  walk(request)
+  return [...handed]
+}
+
 /**
  * The work itself, written once. The worker runs it, and the synchronous fallback runs exactly
  * the same function on the main thread: that sharing — and not a re-read of both codes — is what

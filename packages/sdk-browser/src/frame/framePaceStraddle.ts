@@ -10,21 +10,18 @@ import { holds } from './framePaceLaw.ts'
 import { clearRing, measure, spansSample } from './framePaceWindow.ts'
 import type { FramePace } from './framePace.ts'
 
-/** The loop on time at every refresh, slotted and alone, shown a refresh later (`late`) where its
- *  images straddle the refresh the law's `period` holds: its costs as read on their own ring once
- *  they span the sample time (`even`), beside what the device runs each frame as the pace reads it
- *  (`Reading.untimed`, `Reading.between`), hold no image at delay 1 read high, all of them read on
- *  average (`holds`, no margin). The refresh read in place: a frame passes no fraction. */
-export function straddles(p: FramePace) {
-  const { steady, even, reading, law: l } = p
+/** The loop on time at every refresh of `period` ms, slotted and alone, shown a refresh later
+ *  (`late`) where its images straddle the refresh: its costs as read on their own ring once they
+ *  span the sample time (`even`) hold no image at delay 1 read high, all of them read on average
+ *  (`holds`, no margin), each shown at the display's refresh after its tick (`vsync`). */
+export function straddles(p: FramePace, period: number, vsync: number) {
+  const { steady, even } = p
   if (!(p.slotted && p.alone) || !steady.count || !spansSample(steady)) return
   measure(steady, 0, even)
-  even.untimed = reading.untimed
-  even.between = reading.between
-  if (holds(p, even, l, true, true)) return
+  if (holds(p, even, period, true, true, vsync)) return
   even.gpu = even.gpuMean
   even.cpu = even.cpuMean
-  if (!holds(p, even, l, true, true)) return
+  if (!holds(p, even, period, true, true, vsync)) return
   p.late = true
   // The costs it was judged on are the pace's from now: none its earlier paced frames left is read.
   const { costs } = p

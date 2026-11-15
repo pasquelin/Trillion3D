@@ -4,10 +4,7 @@
 // again within about a second of the change: from then on one delay, the two whole intervals about
 // the spacing and (c) at the ticks the page is given (listed under it down to (d)'s floor), the pace
 // never turning again (no cycle), never slotting a frame on a refresh it has not measured nor on one
-// the display no longer refreshes at. A page given every other refresh is judged in its ticks, as
-// the display's masks say (`paceGridRule.fixture.ts` `onTicks`): one delay where the display shows
-// it at those ticks alone, two a refresh apart that follow the gaps where it shows it between them.
-import { isDeepStrictEqual } from 'node:util'
+// the display no longer refreshes at.
 import { createStage, play } from './paceGrid.fixture.ts'
 import { display, type Events } from './paceGridQueue.fixture.ts'
 import { broken, floors, judge, shows, underC } from './paceGridRule.fixture.ts'
@@ -62,20 +59,9 @@ const CHANGES: Change[] = [
     events: { cap: { at: 6000, every: 2 } },
     costs: [5, 14, 25, 40],
   },
-  {
-    name: 'a browser giving the page every other refresh of 60 Hz from 6 s, shown at those alone',
-    ...{ hz: 60, seconds: 12, from: 6000, rate: 30 },
-    events: { cap: { at: 6000, every: 2, onTicks: true } },
-    costs: [40],
-  },
   ...ticksAt(60, [8, 17.5, 25]),
   ...ticksAt(120, [5, 14]),
 ]
-
-/** The row of `change` at `cost` ms behind `lead` ms, as the table prints it and `PACE_TRACE` names
- *  it (`paceGridTrace.fixture.ts`). */
-const headOf = (change: Change, cost: number, lead: number) =>
-  `${change.name}, ${change.hz} Hz ${cost} ms lead ${lead}`
 
 /** `change` played at a cost of `cost` ms behind a lead of `lead` ms, judged from `FOLLOW_MS`
  *  after it. */
@@ -87,12 +73,10 @@ async function changeRow(change: Change, cost: number, lead: number) {
     gpu: () => cost,
     lead: () => lead,
   })
-  const j = judge(shots, vsyncs, from, end, shown),
+  // A browser that gives every other refresh: the page's refresh is two of the display's.
+  const j = judge(shots, vsyncs, from, end, change.events.cap?.every),
     breaks = broken(j, change.rate, cost)
   if (j.turns > 0) breaks.push('f cycles')
-  // A page given every refresh of the window is judged with the display's masks as without them.
-  if (!j.ticks && !isDeepStrictEqual(j, judge(shots, vsyncs, from, end)))
-    breaks.push('masks moved a page given every refresh')
   if (judge(shots, vsyncs, 0, end).unmeasured > 0) breaks.push('f unmeasured before')
   const { refresh } = change,
     stale = shots.filter(
@@ -105,8 +89,9 @@ async function changeRow(change: Change, cost: number, lead: number) {
     ).length
   if (stale > 0) breaks.push(`f ${stale} frames on a refresh the display no longer has`)
   if (failures.length) breaks.push(`engine said ${failures.join(' ')}`)
+  const head = `${change.name}, ${change.hz} Hz ${cost} ms lead ${lead}`
   return row(
-    headOf(change, cost, lead),
+    head,
     `from ${FOLLOW_MS} ms after it ${shows(j)}; ${floors(change.rate, cost)}`,
     breaks,
     underC(j, change.rate, cost),
@@ -119,7 +104,11 @@ for (const change of CHANGES)
     () =>
       change.costs.flatMap((cost) =>
         LEADS.map(
-          (lead) => [headOf(change, cost, lead), () => changeRow(change, cost, lead)] as const,
+          (lead) =>
+            [
+              `${change.name} ${cost} ms lead ${lead}`,
+              () => changeRow(change, cost, lead),
+            ] as const,
         ),
       ),
   )

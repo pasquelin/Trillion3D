@@ -256,7 +256,8 @@ const MASS_RATIO = [0.8, 1.2] as const
 /** @internal Each part's mass as the module runs `asset`'s, kg — evened along the chain from its root
  *  (`RagdollSettings::Stabilize`): its ratio to the root's the product of each part-to-parent
  *  ratio along its chain, each held within `MASS_RATIO`, the total mass kept. What a body's centre
- *  of mass is weighed by, as the simulation weighs it. */
+ *  of mass is weighed by, as the simulation weighs it.
+ *  @internal */
 export function evenedMasses(asset: RagdollAsset) {
   const { parts } = asset
   const ratios = parts.map(() => 1)

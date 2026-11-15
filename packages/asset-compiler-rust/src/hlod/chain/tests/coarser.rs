@@ -1,6 +1,7 @@
-//! The simple form's merged levels on a world of many small repeated objects: each coarser level,
-//! first drawn twice as far, draws fewer triangles where it is first drawn — its actor's cluster
-//! DAG (`clusterDag`) cut at the error a pixel of the reference view spans there.
+//! A chain's merged levels on a world of many small repeated objects, the simple form's or a host's
+//! own: each coarser level, first drawn twice as far, draws fewer triangles where it is first drawn
+//! — its actor's cluster DAG (`clusterDag`, a merged layer's default) cut at the error a pixel of
+//! the reference view spans there.
 use super::super::builds::world_dag;
 use super::*;
 use crate::hlod::flatten::pixel_at;
@@ -59,17 +60,12 @@ fn bushes(cover: &SourceCover) -> Vec<Instance<'_>> {
         .collect()
 }
 
-// Behaviour: under the simple form, every merged level merges every bush under its cell — the same
-// triangles at each level —, and each coarser level, its cut at the error a pixel spans where it
-// is first drawn, twice the one below's, draws fewer: the cards that share no edge go, the small
-// first, the DAG climbing over them. Drawn whole, as a merged mesh without a cluster DAG is, every
-// level would draw them all.
-#[test]
-fn each_coarser_merged_level_draws_fewer_triangles_where_it_is_first_drawn() {
+/// That the actors of the bushes' chain under `hlod` draw, where they are first drawn, fewer
+/// triangles level after level, and some at the coarsest.
+fn draws_fewer_level_after_level(hlod: crate::Hlod) {
     let cover = merged_cover(bush());
     let instances = bushes(&cover);
     let chain = tree(TILES * TILES);
-    let hlod = crate::Hlod::read(Some(&json!({"levels": 4}))).expect("the simple form reads");
     let (world, _, _, failures, _) = built_with(&instances, hlod, |builder| {
         let jobs = prepared(&instances, &chain, builder);
         world_dag(&instances, &chain, builder, jobs)
@@ -86,4 +82,26 @@ fn each_coarser_merged_level_draws_fewer_triangles_where_it_is_first_drawn() {
     }
     assert!(drawn[3] > 0, "{drawn:?}");
     assert!(drawn[1] > drawn[2] && drawn[2] > drawn[3], "{drawn:?}");
+}
+
+// Behaviour: under the simple form, every merged level merges every bush under its cell — the same
+// triangles at each level —, and each coarser level, its cut at the error a pixel spans where it
+// is first drawn, twice the one below's, draws fewer: the cards that share no edge go, the small
+// first, the DAG climbing over them. Drawn whole, as a merged mesh without a cluster DAG is, every
+// level would draw them all.
+#[test]
+fn each_coarser_merged_level_draws_fewer_triangles_where_it_is_first_drawn() {
+    let hlod = crate::Hlod::read(Some(&json!({"levels": 4}))).expect("the simple form reads");
+    draws_fewer_level_after_level(hlod);
+}
+
+// Behaviour: a host's own chain of merged layers naming no cluster DAG draws fewer triangles level
+// after level as the simple form's does: a merged layer's mesh gets one unless the layer refuses
+// it (`clusterDag: false`), where the full form's merged layers were drawn whole, every level the
+// same triangles.
+#[test]
+fn a_full_form_chain_of_merged_layers_draws_fewer_triangles_level_after_level() {
+    draws_fewer_level_after_level(merged_levels(
+        |level| json!({"name": format!("hlod{level}"), "builder": "merge", "lodSelection": "lowest"}),
+    ));
 }

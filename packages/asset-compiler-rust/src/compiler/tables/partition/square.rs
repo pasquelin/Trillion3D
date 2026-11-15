@@ -14,7 +14,7 @@
 //! loaded, and no HLOD is built of it (`place`). A cell streams by its square on the plane, its
 //! content's up axis kept (`streamed`): it loads while the view lies within its grid's range of
 //! that square.
-use super::grid::{ground, level_side, Coord, PLANE};
+use super::grid::{ground, level_side, Coord, PLANE, UNBOUNDED};
 use super::Box6;
 use crate::compiler::args::SquareSettings;
 
@@ -146,5 +146,10 @@ impl SquareGrid {
             bounds[axis + 3] = bounds[axis] + side;
         }
         bounds
+    }
+
+    /// The box of cell `coord`: its square on the plane, unbounded up and down.
+    pub(crate) fn cell_box(&self, coord: Coord) -> Box6 {
+        self.streamed(coord, &UNBOUNDED)
     }
 }

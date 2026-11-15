@@ -20,9 +20,11 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
 export const vsmDistantOf = (mode: number, finestMip: number) =>
   mode === 2 || (mode === 1 && finestMip === VSM_MIPS - 1)
 
-// The turns' picks and their ages, a handful at most, rewritten by each plan.
-const picked: VsmLightCache[] = frameRecord([])
+// The turns' picks and their ages, a handful at most, rewritten by index by each plan: the first
+// `pickedCount`, every pick let go once the plan gave its turns.
+const picked: (VsmLightCache | undefined)[] = frameRecord([])
 const ages: number[] = []
+let pickedCount = 0
 
 /**
  * The distant lights' turns of the plan of `view`, once its local lights are set up (`setups`, each
@@ -45,26 +47,31 @@ export function giveDistantTurns(
 ) {
   const most = maxPerFrame < 0 ? Infinity : maxPerFrame
   if (most === 0 || !cache.cacheEnabled || !cache.takeTurns(view, sceneFrame)) return
-  picked.length = ages.length = 0
-  for (const { cacheEntry: entry } of setups) {
+  pickedCount = 0
+  for (let k = 0; k < setups.length; k++) {
+    const entry = setups[k].cacheEntry
     if (!entry.owesTurn(cache.world.changedAt)) continue
     const age = sceneFrame - entry.scheduledFrame
-    if (picked.length < most) {
-      picked.push(entry)
-      ages.push(age)
+    if (pickedCount < most) {
+      picked[pickedCount] = entry
+      ages[pickedCount++] = age
       continue
     }
     // Full: a light left longer than the least of the picks takes its place.
     let least = 0
-    for (let at = 1; at < ages.length; at++) if (ages[at] < ages[least]) least = at
+    for (let at = 1; at < pickedCount; at++) if (ages[at] < ages[least]) least = at
     if (ages[least] < age) {
       picked[least] = entry
       ages[least] = age
     }
   }
-  for (const entry of picked) {
+  for (let k = 0; k < pickedCount; k++) {
+    const entry = picked[k]!
     entry.markScheduled(sceneFrame)
     entry.invalidate()
-    for (const map of entry.mapCaches) map.update(entry)
+    for (let m = 0; m < entry.mapCaches.length; m++) entry.mapCaches[m].update(entry)
   }
+  // The slots name no entry past the plan, its own picks among them, kept for their storage: a light
+  // removed after its turn is held by none while no later plan gives turns.
+  for (let k = 0; k < picked.length; k++) picked[k] = undefined
 }

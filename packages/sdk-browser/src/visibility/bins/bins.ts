@@ -103,6 +103,9 @@ export type GpuBins = {
   /** Corners each instance launches, and instances a cluster takes at most (`drawBatches`). */
   corners: number
   perRow: number
+  /** The widest page they batch: the one they were made for, or a wider one found since to take the
+   *  same batches (`../../frame/render/visibleTables.ts`). */
+  maxCorners: number
   /** The image's options, sent when they changed. */
   write(options: BinOptions): void
   /** What a pass counts in zeroed, before its compute pass. */
@@ -259,6 +262,7 @@ export function createGpuBins(
     slots,
     corners,
     perRow,
+    maxCorners,
     write(options) {
       words[at.softwareSlots] = options.softwareSlots ? 1 : 0
       for (let k = 0; k < words.length; k++)

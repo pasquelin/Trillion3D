@@ -13,8 +13,9 @@ import { vsmShadowMatrices } from './projection/projectionData.ts'
 import {
   VSM_DEFAULT_MAPS,
   vsmLightPose,
-  vsmMobilityAt,
-  vsmLocalBias,
+  writeLocalBias,
+  writeMobility,
+  type VsmBiasTerms,
   type VsmMapSettings,
 } from './mapSettings.ts'
 import { vsmMapsOf } from './mapViews.ts'
@@ -49,7 +50,7 @@ interface VsmLocalLightCommon {
    *  The maps are cut by neither, and a change of either remakes the light's entry all the same. */
   softSourceRadius?: number
   sourceLength?: number
-  /** Whether the light is `movable`: only a movable light takes the moving bias (`vsmMobilityAt`);
+  /** Whether the light is `movable`: only a movable light takes the moving bias (`writeMobility`);
    *  a static or stationary light never moves, so its maps rest at the still bias from its first frame. */
   movable?: boolean
 }
@@ -83,16 +84,19 @@ interface VsmLocalViewData {
 }
 
 /** The per-view footprint factors, from our projection (w = −p[11]·depth + p[15]). */
-export function vsmLocalViewData(camera: VsmCameraInput, viewport: VsmViewport): VsmLocalViewData {
+export function vsmLocalViewData(
+  camera: VsmCameraInput,
+  viewport: VsmViewport,
+  into: VsmLocalViewData = { view: camera.view, clipToSizeScale: 0, clipToSizeBias: 0 },
+): VsmLocalViewData {
   const p = camera.projection
   const radiusX = Math.fround(Math.fround(2 / viewport.width) / Math.fround(p[0])),
     radiusY = Math.fround(Math.fround(2 / viewport.height) / Math.fround(p[5]))
   const minRadiusClip = Math.min(radiusX, radiusY)
-  return {
-    view: camera.view,
-    clipToSizeScale: Math.fround(-p[11] * minRadiusClip),
-    clipToSizeBias: Math.fround(p[15] * minRadiusClip),
-  }
+  into.view = camera.view
+  into.clipToSizeScale = Math.fround(-p[11] * minRadiusClip)
+  into.clipToSizeBias = Math.fround(p[15] * minRadiusClip)
+  return into
 }
 
 /** What a local light's frame set up: kept by its cache entry, rewritten each frame. */
@@ -122,21 +126,22 @@ function coarsestMipNeeded(
   return vsmLocalMipLevel(shadowFootprint, levelBias, pressureBias, 0, mipMode)
 }
 
-/** The finest mip level any of `views` needs of the light, conservatively. */
+/** The finest mip level any of `views` needs of the light being set up, conservatively: its range
+ *  the one its shape words hold (`writeLocalShape`), its projection's scale the scratch's, its bias
+ *  its maps' (`mapFields`) — no double handed in, as a call the optimiser leaves in place boxes it. */
 function finestMipNeeded(
   views: readonly VsmLocalViewData[],
   origin: ArrayLike<number>,
-  radius: number,
-  projectionScale: number,
-  levelBias: number,
   cache: VsmCacheManager,
   mipMode: number,
 ) {
-  const footprintPerDistance = Math.fround(Math.fround(projectionScale) * VSM_LEVEL0_TEXELS)
+  const radius = shape[LOCAL_SHAPE_AT.range],
+    levelBias = mapFields.levelBias
+  const footprintPerDistance = Math.fround(Math.fround(viewToClip[0]) * VSM_LEVEL0_TEXELS)
   let finestMip = VSM_MIPS
-  for (const view of views) {
+  for (let k = 0; k < views.length; k++) {
     const needed = coarsestMipNeeded(
-      view,
+      views[k],
       origin,
       radius,
       footprintPerDistance,
@@ -162,16 +167,12 @@ const worldToLight = pose.subarray(0, 16),
   preShadow = pose.subarray(16, 19),
   shape: VsmLocalShape = pose.subarray(19)
 
-/** The light's rotation and its maps' projection into the scratch, and the outer cone of a spot's
- *  map (0 for the cube of a point light or a rectangle). */
+/** The light's rotation and its maps' projection into the scratch: a spot's one map as wide as its
+ *  outer cone, the cube of a point light or a rectangle. */
 function localProjection(light: VsmLocalLightInput) {
   localWorldToLight(worldToLight, direction, light)
-  if (light.kind !== 'spot') {
-    cubeFaceProjection(viewToClip, light.range)
-    return 0
-  }
-  spotMapProjection(spotView, viewToClip, worldToLight, direction, light.range, light.outerCone)
-  return light.outerCone
+  if (light.kind !== 'spot') cubeFaceProjection(viewToClip, light)
+  else spotMapProjection(spotView, viewToClip, worldToLight, direction, light)
 }
 
 /** The flags of a local light's maps: uncached, covered, its last mip's page marked unless the view
@@ -193,11 +194,13 @@ interface MapFields {
   finestMip: number
 }
 
-/** The fields of the light being set up, rewritten by each. */
-const mapFields: MapFields = { radius: 0, levelBias: 0, flags: 0, finestMip: 0 }
+/** The fields of the light being set up, rewritten by each, and its bias's terms. */
+const mapFields: MapFields = { radius: 0, levelBias: 0, flags: 0, finestMip: 0 },
+  localBias: VsmBiasTerms = { mobility: 0, screen: 0, bias: 0 }
 
 /** Each map's record of a light: its projection matrices, rewritten only when something
- *  invalidated the light, then the fields of the light. */
+ *  invalidated the light, then the fields of the light, its source's size the one its shape words
+ *  hold (`writeLocalShape`): read off the light once, not once a map. */
 function writeMapRecords(entry: VsmLightCache, light: VsmLocalLightInput, fields: MapFields) {
   const updateMatrices = entry.isInvalidated()
   for (let index = 0; index < entry.mapCaches.length; index++) {
@@ -217,7 +220,7 @@ function writeMapRecords(entry: VsmLightCache, light: VsmLocalLightInput, fields
       data.levelsLeft = -1
     }
     data.lightKind = LIGHT_KIND[light.kind]
-    data.emitterSize = light.sourceRadius ?? 0
+    data.emitterSize = shape[LOCAL_SHAPE_AT.sourceRadius]
     data.lightRange = fields.radius
     data.ditherTexels = VSM_LIGHT_SHADOW.ditherTexels
     data.levelBias = fields.levelBias
@@ -226,11 +229,12 @@ function writeMapRecords(entry: VsmLightCache, light: VsmLocalLightInput, fields
   }
 }
 
-/** The light's shape words: its kind, range, cones and source. */
-function writeLocalShape(light: VsmLocalLightInput, radius: number, outerCone: number) {
+/** The light's shape words: its kind, range, cones (none but a spot's) and source, read off the
+ *  light here — a double a call the optimiser leaves in place is handed is boxed. */
+function writeLocalShape(light: VsmLocalLightInput) {
   shape[LOCAL_SHAPE_AT.type] = light.kind === 'spot' ? 1 : 0
-  shape[LOCAL_SHAPE_AT.range] = radius
-  shape[LOCAL_SHAPE_AT.outerCone] = outerCone
+  shape[LOCAL_SHAPE_AT.range] = light.range
+  shape[LOCAL_SHAPE_AT.outerCone] = light.kind === 'spot' ? light.outerCone : 0
   shape[LOCAL_SHAPE_AT.innerCone] = light.kind === 'spot' ? (light.innerCone ?? 0) : 0
   shape[LOCAL_SHAPE_AT.sourceRadius] = light.sourceRadius ?? 0
   shape[LOCAL_SHAPE_AT.softSourceRadius] = light.softSourceRadius ?? 0
@@ -252,34 +256,25 @@ export function addVsmLocalLightShadow(
   views: readonly VsmLocalViewData[],
   maps: VsmMapSettings = VSM_DEFAULT_MAPS,
 ): VsmLocalLightSetup {
-  const radius = light.range
   const origin = light.position
   for (let k = 0; k < 3; k++) preShadow[k] = -origin[k]
-  const outerCone = localProjection(light)
+  localProjection(light)
   const numMaps = vsmMapsOf(light.kind)
   const cacheEntry = cache.lightEntryFor(light.id, numMaps)
 
-  writeLocalShape(light, radius, outerCone)
-  // The light's bias: the view's, coarser while the light moves (`vsmMobilityAt`), its own added.
+  writeLocalShape(light)
+  // The light's bias: the view's, coarser while the light moves (`writeMobility`), its own added.
   const { shadows } = maps
   const frame = maps.frame
   // Moving: the light's pose or shape changed since it was last asked, as an updated light is
   // marked moving, whether or not its cache entry stood in between. The same ask says whether the
   // entry's pages are stale.
   const move = vsmLightPose(cache.lightMoves, light.id, pose, frame)
-  const mobility = light.movable
-    ? vsmMobilityAt(move, frame, shadows.shadowLightActiveFrameCount)
-    : 0
-  const localLevelBias = vsmLocalBias(shadows, mobility, VSM_LIGHT_SHADOW.levelBias)
-  const needed = finestMipNeeded(
-    views,
-    origin,
-    radius,
-    viewToClip[0],
-    localLevelBias,
-    cache,
-    shadows.shadowMarkPixelPagesMipModeLocal,
-  )
+  if (light.movable) writeMobility(localBias, move, frame, shadows.shadowLightActiveFrameCount)
+  else localBias.mobility = 0
+  writeLocalBias(localBias, shadows, VSM_LIGHT_SHADOW.levelBias)
+  mapFields.levelBias = localBias.bias
+  const needed = finestMipNeeded(views, origin, cache, shadows.shadowMarkPixelPagesMipModeLocal)
   const distant = vsmDistantOf(shadows.shadowDistantLightMode, needed)
   const finestMip = distant ? VSM_MIPS - 1 : needed
   // Drawn uncached each frame: with the cache off, or as `shadowForceInvalidateLocal` names the light
@@ -292,11 +287,9 @@ export function addVsmLocalLightShadow(
     uncached,
     shadows.shadowUseReceiverMaskLocal,
   )
-  const flags = localFlags(cacheEntry, shadows.shadowMarkCoarsePagesLocal, distant)
-  cacheEntry.noteRecord(localLevelBias, flags, cache.frameStamp)
-  mapFields.radius = radius
-  mapFields.levelBias = localLevelBias
-  mapFields.flags = flags
+  mapFields.flags = localFlags(cacheEntry, shadows.shadowMarkCoarsePagesLocal, distant)
+  cacheEntry.noteRecord(mapFields, cache.frameStamp)
+  mapFields.radius = light.range
   mapFields.finestMip = finestMip
   writeMapRecords(cacheEntry, light, mapFields)
 

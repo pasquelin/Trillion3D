@@ -99,7 +99,7 @@ test('with the previous frame kept, the post pass of the descent follows the pyr
     encodeVsmRender(
       fake.device.createCommandEncoder(),
       res,
-      { device: fake.device, lights },
+      { device: fake.device, lights, lightCount: lights.length },
       raster.scene,
     ),
   )

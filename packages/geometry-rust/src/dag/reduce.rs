@@ -44,9 +44,6 @@ pub(super) fn reduce_group(
         source_rank = source_rank.min(child.source_rank);
         child_triangles += child.triangles();
     }
-    // A level halves its triangles: the parents are the children's triangles over two full
-    // clusters, rounded up.
-    let parents = child_triangles.div_ceil(DAG_CLUSTER_TRIANGLES * 2);
     let mut own: WordMap<u32, u32> = WordMap::default();
     let corners: Vec<u32> = (children.iter().flat_map(|c| c.indices.iter()))
         .map(|&v| *own.entry(input.exact[v as usize]).or_insert(v))
@@ -55,8 +52,15 @@ pub(super) fn reduce_group(
     let area = clusters_area(input.positions, children.iter().copied());
     let border = {
         let _t = Timer::new(Phase::Locks);
-        Border::of(input.positions, input.weld, &corners, outer)
+        Border::of(input.positions, (input.weld, input.cut), &corners, outer)
     };
+    // A level halves its triangles: the parents are the children's triangles over two full
+    // clusters, rounded up. A group makes as many as the border a cut made of the mesh fills in it
+    // where it fills more (`Border::holding`), one fewer than its children at most, so it still
+    // reduces: no two of that border's positions merge while the group can hold them; one whose
+    // solve merges them (`HeldCut::holds`) passes its children up as they are (`levels.rs`).
+    let halved = child_triangles.div_ceil(DAG_CLUSTER_TRIANGLES * 2);
+    let parents = halved.max(border.holding.min(children.len().saturating_sub(1)));
     let solved = attempt(
         input,
         (&corners, &border),

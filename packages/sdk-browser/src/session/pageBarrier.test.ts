@@ -86,9 +86,9 @@ function loop(
     canvas: { clientWidth: 4, clientHeight: 4, ownerDocument: { defaultView: view } },
     options: { width: 4, height: 4, pixelRatio: 1 },
     ownedControls: [],
-    state: { disposed: false },
+    state: { disposed: false, drawing: true },
     frameWaits: waits,
-    engine: { holdsFrame: () => false, skipsFrame: () => false, drawsAfterUpdate: () => false },
+    engine: { holdsFrame: () => false, skipsFrame: () => false, drawsApart: () => false },
     pendingFrame: async () => true,
   }
   const explorer = { render: () => (draw(), {}), resize() {} }

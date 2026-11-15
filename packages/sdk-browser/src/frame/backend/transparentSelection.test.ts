@@ -1,11 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
-import {
-  installGpuGlobals,
-  layerMotionDraws,
-  transparentDraws,
-} from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { installGpuGlobals, transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, quadScene, camera, quadBackend } from './testScenes.fixture.ts'
@@ -107,16 +103,12 @@ test('transparent selection follows each camera without retaining an old rejecte
     ...fixture,
     gpuDevice: device,
   })
-  // Triangles the last image actually drew, by the transparent passes and by the layers' motion pass,
-  // which draws them once more where the image moves: the plan is the same from one image to the
-  // next, only the instance count the cut writes changes.
-  const triangles = (list: typeof draws) =>
-    list.reduce((sum, draw) => sum + ((draw.instanceCount ?? 0) * draw.vertexCount) / 3, 0)
-  const drawnBoth = () => {
-    const image = draws.splice(0, draws.length)
-    return [triangles(transparentDraws(image)), triangles(layerMotionDraws(image))]
+  // Triangles the last image actually drew: the plan is the same from one image to the next,
+  // only the instance count the cut writes changes.
+  const dessines = () => {
+    const image = transparentDraws(draws.splice(0, draws.length))
+    return image.reduce((sum, draw) => sum + ((draw.instanceCount ?? 0) * draw.vertexCount) / 3, 0)
   }
-  const dessines = () => drawnBoth()[0]
   try {
     await backend.prepare()
     const cam = camera()
@@ -139,8 +131,7 @@ test('transparent selection follows each camera without retaining an old rejecte
     cam.updateMatrixWorld()
     await image()
     assert.equal(backend.metrics().transparentFrustumRejected, 0, 'no leftover reject list')
-    // The camera turned back: the layers' motion pass draws the item once more, as the blend did.
-    assert.deepEqual(drawnBoth(), [2, 2], 'the item comes back having lost nothing')
+    assert.equal(dessines(), 2, 'the item comes back having lost nothing')
   } finally {
     backend.dispose()
     fixture.geometry.dispose()

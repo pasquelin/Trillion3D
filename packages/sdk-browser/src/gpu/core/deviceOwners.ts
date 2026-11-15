@@ -1,6 +1,7 @@
 import { sessionHandle, sessionTag, tagsIn } from './sessionHandle.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
+import { holdDeviceTenure } from './deviceTenure.ts'
 
 /**
  * Who owns an error on a device that outlives its sessions.
@@ -34,8 +35,15 @@ type GpuDeviceOwner = {
 type GpuErrorReason = 'uncaptured-error' | 'out-of-memory'
 type GpuDeviceLoss = { reason: string; message: string }
 
-/** What an owner holds: its handle on the device, and `release` once its session is closed. */
-export type GpuDeviceClaim = { readonly tag: string; readonly device: GPUDevice; release(): void }
+/** What an owner holds: its handle on the device; `close` once its session is closed — its errors
+ *  no longer reach it, its handle is inert —, and `release` once nothing of the session runs any
+ *  more, which closes it too and lets go the device's tenure (`deviceTenure.ts`). */
+export type GpuDeviceClaim = {
+  readonly tag: string
+  readonly device: GPUDevice
+  close(): void
+  release(): void
+}
 
 type Registry = { owners: Map<number, GpuDeviceOwner>; loss?: GpuDeviceLoss; pending?: string }
 /** The devices that were lost, by their `lost` promise: a session's handle (`sessionHandle.ts`) shares its device's, so the handle and the device answer alike. */
@@ -86,8 +94,10 @@ const registryOf = oncePerDevice((device: GPUDevice) => {
   return entry
 })
 
-/** Claims `device` for one session: its errors and the device's loss reach `owner` until
- *  `release`, and the session creates through `claim.device`. A first claim on a device already
+/** Claims `device` for one session: its errors and the device's loss reach `owner` until `close`
+ *  (or `release`), and the session creates through `claim.device`; the device's tenure is held
+ *  until `release`, so a stand-in a closed session's work still asks — a preparation running on —
+ *  is made in a tenure held and ended, never in one nobody holds. A first claim on a device already
  *  lost hears of it when `device.lost` settles, a microtask later; a later one before this returns. */
 export function claimGpuDevice(device: GPUDevice, owner: GpuDeviceOwner): GpuDeviceClaim {
   const registry = registryOf(device)
@@ -96,15 +106,23 @@ export function claimGpuDevice(device: GPUDevice, owner: GpuDeviceOwner): GpuDev
     handle = sessionHandle(device, tag),
     { owners } = registry
   owners.set(id, owner)
+  // The session holds the device's tenure: the stand-ins its passes bind outlive it while another
+  // holds it (`deviceTenure.ts`).
+  const tenure = holdDeviceTenure(device)
   if (registry.loss) owner.lost(registry.loss)
   if (registry.pending !== undefined) owner.closedError(registry.pending)
   registry.pending = undefined
+  const close = () => {
+    owners.delete(id)
+    handle.release()
+  }
   return {
     tag,
     device: handle.device,
+    close,
     release() {
-      owners.delete(id)
-      handle.release()
+      close()
+      tenure()
     },
   }
 }

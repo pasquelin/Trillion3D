@@ -28,6 +28,9 @@ export type RankClosures = {
   /** Advanced each time a rank held loses its entry: the pages of that rank, closed from their
    *  own bundles from then on, are laid out again (`./hostRanks.ts`). */
   untabled: number
+  /** Ranks held that no record names any more, given back by a compaction (`vacateRanks`): the
+   *  first records a growth ranks at one table it again, as a rank past the table. */
+  vacant: Set<number>
 }
 
 /** Whether `rank` is a request rank: a whole number from 0 up — not a missing, negative, fractional
@@ -68,73 +71,122 @@ export const createRankClosures = (lists: () => Ints): RankClosures => ({
   tabled: lists(),
   count: 0,
   untabled: 0,
+  vacant: new Set(),
 })
 
 /**
- * `records`' ranks into `c`, up to rank `count`: a rank past those it holds takes the bundles of
- * its first record, and loses its entry as soon as another record of it names others; a rank it
- * holds keeps its entry while the records added name the same. Walks the records handed, and the
- * bundles of a rank's first record and of those that differ from it.
+ * `ranks` vacant: a compaction gave them back, no record names them any more, and the next requests
+ * take them again (`../../placement/ranks/compactKeys.ts`). The first records a growth ranks at one
+ * table it again, where a held entry would meet another request's bundles and lose its entry for
+ * good — that rank's pages closed from their own lists every frame, and every packed page laid out
+ * again at that growth (`./hostRanks.ts`).
+ */
+export function vacateRanks(c: RankClosures, ranks: readonly number[]) {
+  for (let i = 0; i < ranks.length; i++) c.vacant.add(ranks[i])
+}
+
+/**
+ * `records`' ranks into `c`, up to rank `count`: a rank past those it holds, or a vacant one
+ * (`vacateRanks`), takes the bundles of its first record, and loses its entry as soon as another
+ * record of it names others; a rank it holds keeps its entry while the records added name the same.
+ * Walks the records handed, the bundles of a rank's first record and of those that differ from it,
+ * and the entries from the lowest vacant rank taken, which make room for its own.
  *
  * Every record of a rank the table adds is among the `records` that add it: a record ranked at
  * `count` or past it is left out, and no later growth checks it (`growCatalogue` hands a growth
- * the records it brings, ranked below the request count).
+ * the records it brings, ranked below the request count) — a vacant rank is taken by the growth
+ * that ranks a request at it.
  */
 export function tableClosures(c: RankClosures, records: readonly Ranked[], count: number) {
-  const held = c.count
-  checkHeld(c, records)
-  if (count <= held) return
-  const lists: (readonly Ranked[] | undefined)[] = new Array(count - held)
-  const disagree = new Uint8Array(count - held)
+  const held = c.count,
+    from = checkHeld(c, records),
+    to = Math.max(count, held)
+  if (from === to) return
+  const lists: (readonly Ranked[] | undefined)[] = new Array(to - from)
+  const disagree = new Uint8Array(to - from)
   for (let i = 0; i < records.length; i++) {
     const rank = records[i].requestIndex
-    if (!isRank(rank) || rank < held || rank >= count) continue
-    const at = rank - held,
+    if (!isRank(rank) || rank < from || rank >= to) continue
+    if (rank < held && !c.vacant.has(rank)) continue
+    const at = rank - from,
       dependencies = records[i].dependencies ?? []
     if (lists[at] === undefined) lists[at] = dependencies
     else if (!disagree[at] && !agree(lists[at], dependencies)) disagree[at] = 1
   }
-  appendRanks(c, lists, disagree, count)
+  for (let rank = from; rank < held; rank++) if (lists[rank - from]) c.vacant.delete(rank)
+  writeRanks(c, from, lists, disagree, to)
 }
 
-/** A held rank whose record among `records` names other bundles than its entry loses the entry. */
+/** A held rank whose record among `records` names other bundles than its entry loses the entry; a
+ *  vacant one is left to the growth that takes it. Returns the lowest vacant rank `records` name,
+ *  the count held when they name none. */
 function checkHeld(c: RankClosures, records: readonly Ranked[]) {
   const starts = c.starts.view,
     ranks = c.ranks.view,
     tabled = c.tabled.view
+  let from = c.count
   for (let i = 0; i < records.length; i++) {
     const rank = records[i].requestIndex
-    if (!isRank(rank) || rank >= c.count || !tabled[rank]) continue
-    if (namesSame(records[i], ranks, starts[rank], starts[rank + 1])) continue
-    tabled[rank] = 0
-    c.untabled++
+    if (!isRank(rank) || rank >= c.count) continue
+    if (c.vacant.has(rank)) from = Math.min(from, rank)
+    else if (tabled[rank] && !namesSame(records[i], ranks, starts[rank], starts[rank + 1])) {
+      tabled[rank] = 0
+      c.untabled++
+    }
+  }
+  return from
+}
+
+/** The entries of the ranks held from `from`, copied: the room they take moves when a vacant rank
+ *  among them is given an entry. */
+function heldEntries(c: RankClosures, from: number) {
+  const starts = c.starts.view.slice(from, c.count + 1)
+  return {
+    starts,
+    ranks: c.ranks.view.slice(starts[0], starts[starts.length - 1]),
+    tabled: c.tabled.view.slice(from, c.count),
   }
 }
 
-/** The entries of the ranks from `c.count` to `count`, `lists` their records' bundles. */
-function appendRanks(
+/** The entries of the ranks from `from` to `count`, `lists` their records' bundles: a rank held
+ *  that `lists` names not keeps its entry. */
+function writeRanks(
   c: RankClosures,
+  from: number,
   lists: readonly (readonly Ranked[] | undefined)[],
   disagree: Uint8Array,
   count: number,
 ) {
   const held = c.count,
-    base = held ? c.starts.view[held] : 0
+    base = from ? c.starts.view[from] : 0,
+    kept = from < held ? heldEntries(c, from) : undefined
+  const keeps = (at: number) => lists[at] === undefined && from + at < held
   let total = base
-  for (let at = 0; at < lists.length; at++) if (!disagree[at]) total += lists[at]?.length ?? 0
-  c.starts.fit(count + 1, held + 1)
+  for (let at = 0; at < lists.length; at++)
+    if (keeps(at)) total += kept!.starts[at + 1] - kept!.starts[at]
+    else if (!disagree[at]) total += lists[at]?.length ?? 0
+  c.starts.fit(count + 1, from + 1)
   c.ranks.fit(total, base)
-  c.tabled.fit(count, held)
+  c.tabled.fit(count, from)
   // Read once every list holds its room: a list given room in the arena may move the others' views.
   const starts = c.starts.view,
     ranks = c.ranks.view,
     tabled = c.tabled.view
-  let end = (starts[held] = base)
+  let end = (starts[from] = base)
   for (let at = 0; at < lists.length; at++) {
     const list = lists[at]
-    tabled[held + at] = list !== undefined && !disagree[at] ? 1 : 0
-    if (tabled[held + at]) for (let k = 0; k < list!.length; k++) ranks[end++] = rankWord(list![k])
-    starts[held + at + 1] = end
+    if (keeps(at)) {
+      const first = kept!.starts[at] - kept!.starts[0],
+        last = kept!.starts[at + 1] - kept!.starts[0]
+      ranks.set(kept!.ranks.subarray(first, last), end)
+      end += last - first
+      tabled[from + at] = kept!.tabled[at]
+    } else {
+      tabled[from + at] = list !== undefined && !disagree[at] ? 1 : 0
+      if (tabled[from + at])
+        for (let k = 0; k < list!.length; k++) ranks[end++] = rankWord(list![k])
+    }
+    starts[from + at + 1] = end
   }
   c.count = count
 }

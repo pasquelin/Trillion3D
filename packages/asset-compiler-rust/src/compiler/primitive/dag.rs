@@ -131,10 +131,10 @@ pub(crate) fn build_dag_primitive(
     };
     let shaping = &inputs.shaping;
     let settings = crate::dag::DagSettings {
-        strategy,
         rules: shaping.rules(),
         drop_near_collapsed: shaping.drop_near_collapsed,
         input: shaping.input,
+        ..crate::dag::DagSettings::from(strategy)
     };
     let attributes = crate::dag::DagAttributes { carried };
     let mut laps = crate::support::perf::Laps::start();

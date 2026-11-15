@@ -1,13 +1,7 @@
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { TimeImage } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { WhyImage } from '../../../diagnostic/why/types.ts'
-import {
-  pictureOfCanvas,
-  type Captured,
-  type Definition,
-  type KeptImage,
-  type Stamp,
-} from './capture.ts'
+import { pictureOfCanvas, type Captured, type Definition, type KeptImage } from './capture.ts'
 import { clockOf, clockText } from './dom.ts'
 import { zip } from './zip.ts'
 
@@ -17,10 +11,10 @@ import { zip } from './zip.ts'
  */
 
 /** The picture of `canvas` at `definition`: its `size` as the canvas stands, and its PNG (`png`),
- *  read now — in the task that put the image on the canvas, which holds it then (`capture.ts`
- *  `followImages`) —, handed to an encoder whole (no copy) — `null` when it could not be made (the
- *  canvas lost meanwhile: why in `error`), what the capture holds of it left whole. The image
- *  presented, not `capture.surface`'s: that one draws the view again offscreen, a new image. */
+ *  read now (the frame's own task), handed to an encoder whole (no copy) — `null` when it could
+ *  not be made (the canvas lost meanwhile: why in `error`), what the capture holds of it left
+ *  whole. The image presented, not `capture.surface`'s: that one draws the view again offscreen,
+ *  a new image. */
 export function pictureOf(canvas: HTMLCanvasElement, definition: Definition) {
   const size = pictureOfCanvas(definition, canvas)
   const options = { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: 'high' }
@@ -70,9 +64,10 @@ export const pictured = (
     png,
   }
 
-/** The stamp of the image `stamp` describes, as the panel's clock and a video's frame show it:
+/** The stamp of the image `metrics` describe, as the panel's clock and a video's frame show it:
  *  `#image · mm:ss.mmm`. */
-export const stampOf = ({ image, imageAtMs }: Stamp) => clockText(image ?? null, imageAtMs ?? null)
+export const stampOf = (metrics: FrameMetrics) =>
+  clockText(metrics.image ?? null, metrics.imageAtMs ?? null)
 
 /** An image's record: its stamp (its number, time and clock), the canvas's size at it, its
  *  metrics, its time and why, and its picture (`null`: none saved). */

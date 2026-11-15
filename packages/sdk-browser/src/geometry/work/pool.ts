@@ -26,6 +26,9 @@ export function createPageWorkPool(size: number) {
     get alive() {
       return pool.alive
     },
+    get owed() {
+      return pool.owed
+    },
     get workers() {
       return pool.workers
     },

@@ -65,11 +65,10 @@ export function streamCutResidency(rt: WebgpuPagesRuntime, _gpuDevice: GPUDevice
 
 /**
  * The cut of the drawn view into the frame's `encoder`: the main cut, or the view's own beside it
- * (`../../geometry/dag/aside.ts`), made at its first image. Returns false when no cut ran — its
- * selection released or dead; tables made again hold none (`tablesRemade`) —: the list of visible
- * clusters is the cut's own output, so an image with no cut would draw a list left empty by a
- * growth or the last cut's main pass alone: the view keeps the image it has. A scene without a
- * cluster has nothing to cut.
+ * (`../../geometry/dag/aside.ts`), made at its first image. Returns false when no cut ran — the
+ * cut's tables being made again —: the list of visible clusters is the cut's own output, so an image
+ * with no cut would draw a list left empty by the growth or the last cut's main pass alone: the view
+ * keeps the image it has. A scene without a cluster has nothing to cut.
  */
 export function dispatchCut(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const { run, timing } = rt,

@@ -6,7 +6,7 @@ import { PAUSE_MS } from './refreshClock.ts'
 import { NO_TIMING } from './scale/dynamicResolution.ts'
 
 /** Images whose work the device runs at most: a frame is drawn once one of them is done, as the
- *  loop admits its frames (`loop/deviceAccount.ts` `saturated`). */
+ *  loop admits its frames (`loop/interactiveFrame.ts` `deviceSaturated`). */
 const QUEUED = 2
 /** Images a GPU time arrives late. */
 export const LAG = 2
@@ -47,14 +47,17 @@ type Page = {
  * (`skips`) or the device still runs `QUEUED` images sent at an earlier tick (counted in
  * `saturated` where the pace would have drawn); the image costs `gpu(k, s)` ms of GPU time drawn
  * at scale `s` — the controller's where `steer`, else 1 —, begun once the main thread is done with
- * it and the images before it are. Each image goes on the canvas with its own submit, or
- * `presentsAfter` ticks later — before any frame drawn at that tick —, the device running that copy
- * after all the work submitted before it, and it is shown at the first refresh after its copy ends
- * and after its tick; a frame drawn while an image is owed past its tick sends its work at that
+ * it and the images before it are. Each image goes on the canvas with its own submit, or at its
+ * slot as the engine dates it (`render/encoder.ts` `waitsForSlot`): `presentsAfter` of the
+ * refreshes the pace measured on, half a refresh early, at the first tick the browser gives from
+ * there (`slotTick`) — before any frame drawn at that tick —, the device running that copy after
+ * all the work submitted before it, and it is shown at the first refresh after its copy ends and
+ * after its tick; a frame drawn while an image is owed past its tick sends its work at that
  * image's tick, right after its copy (`loop/slot.ts`) — but beside a view, where the image owed
  * goes on the canvas first; a copy put on at its tick costs the device `present` ms. Returns when
  * each image was begun — the world's time it draws — and shown, and the pace's `presentsAfter` as
- * each frame was drawn (`afters`).
+ * each frame was drawn (`afters`) and whether it read its costs rising (`risings`,
+ * `ScaleControl.rising`).
  */
 export function run(
   control: Control,
@@ -68,6 +71,7 @@ export function run(
   const shown: number[] = [],
     begun: number[] = [],
     afters: number[] = [],
+    risings: boolean[] = [],
     sends: { sent: number; end: number; late: number }[] = [],
     late: [number, number, number, boolean][] = [],
     owed: { image: number; due: number }[] = [],
@@ -106,7 +110,7 @@ export function run(
       continue
     }
     // An image still owed is put on the canvas at its tick, this frame's work sent behind it.
-    const due = owed.length && alone ? owed[0].due : k
+    const due = owed.length && alone ? slotTick(owed[0].due, end, given) : k
     while (owed.length) put(due)
     control.tick(t, true, withheld)
     const s = steer ? control.wanted() : 1,
@@ -124,9 +128,12 @@ export function run(
     sends.push({ sent, end: at.free, late: after > 0 ? t + (after + 1.5) * refresh : Number.NaN })
     begun.push(t)
     afters.push(after)
-    // Shown as its work ends where its own submit takes the canvas; else rewritten at its tick (`put`).
-    if (slotted && control.presentsAfter > 0)
-      owed.push({ image: shown.length, due: k + control.presentsAfter })
+    risings.push(control.rising)
+    // Shown as its work ends where its own submit takes the canvas; else rewritten at its tick
+    // (`put`), from the refresh its slot falls on — none without a measured refresh.
+    const slot = k + Math.ceil(((after - 0.5) * refresh) / period - 1e-9)
+    if (slotted && after > 0 && Number.isFinite(refresh))
+      owed.push({ image: shown.length, due: slot })
     shown.push(Math.max(Math.ceil(at.free / period - 1e-9), k + 1) * period)
     control.drew(s, steer)
     const image = begun.length - 1,
@@ -140,7 +147,13 @@ export function run(
   // The images still owed go on the canvas at their tick, no work after them.
   while (owed.length) put(owed[0].due, false)
   at.refresh = end
-  return { shown, begun, at, saturated, afters }
+  return { shown, begun, at, saturated, afters, risings }
+}
+
+/** The first refresh from `due` the browser gives a tick at (`given`), before `end`. */
+function slotTick(due: number, end: number, given: (k: number) => boolean) {
+  while (due < end && !given(due)) due++
+  return due
 }
 
 /** The turns of the pace's delay over a run: its `presentsAfter` changing from frame to frame. */

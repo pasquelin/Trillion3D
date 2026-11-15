@@ -188,6 +188,11 @@ belongs in `beforeFrame` (in `onFrame` it is a frame late). `delta` is the world
 last frame and `time` its seconds since it began: both on the world's clock. `realDelta` is the real
 seconds since the last frame whatever that clock (Unreal's `FApp::GetDeltaTime`): what a page's own
 camera or interface steps by while the world is paused or dilated.
+While `world.drawing` is `false` — a loading screen over the canvas
+([Render scale, dynamic resolution and frame rate](canvas-camera-and-teardown/render-scale-and-frame-rate.md))
+— each frame, its loop's or a `render()`, is still lived: the controller, the clips, the physics
+and the `beforeFrame` hooks step, and no frame is drawn, so no `onFrame` hook runs; the first one
+after is handed the seconds lived since the last.
 
 ```js
 world.beforeFrame(() => {

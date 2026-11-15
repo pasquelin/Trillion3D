@@ -36,7 +36,7 @@ function sources(device: GPUDevice) {
 test('the view holds a buffer for the lit pass, two words a cell of the grid, and the uniform that describes it', () => {
   const { device } = fakeDevice()
   const extent: [number, number] = [64, 48]
-  const { view } = ensureDfaoView(undefined, device, { extent, objects: 1, perTile: 4 })
+  const view = ensureDfaoView({}, device, { extent, objects: 1, perTile: 4 })
   assert.ok(view)
   const grid = [extent[0] / AO_DOWNSAMPLE, extent[1] / AO_DOWNSAMPLE]
   assert.equal((view.packed as unknown as { size: number }).size, grid[0] * grid[1] * 8)
@@ -49,7 +49,7 @@ test('the view holds a buffer for the lit pass, two words a cell of the grid, an
 
 test('a pass packs the image from whichever texture of the history it ended in', () => {
   const { device } = fakeDevice()
-  const { view } = ensureDfaoView(undefined, device, { extent: [64, 48], objects: 1, perTile: 4 })
+  const view = ensureDfaoView({}, device, { extent: [64, 48], objects: 1, perTile: 4 })
   assert.ok(view)
   const groups = dfaoGroups(device, dfaoPrograms(device), view, sources(device), 0)
   const bound = (name: string) =>

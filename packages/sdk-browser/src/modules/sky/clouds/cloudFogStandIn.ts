@@ -1,4 +1,4 @@
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { standInBuffer, standInTexture } from '../../../gpu/core/standIns.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { CLOUD_FORMAT } from './reconstructLayout.ts'
@@ -11,7 +11,7 @@ import { CLOUD_FOG_BLOCK, type CloudFogSet } from './translucentRead.ts'
  * and kept as long as it lives: every program that reads the cloud image is given it where the
  * clouds left none, and a device that never asks makes none.
  */
-export const cloudFogStandIn = oncePerDevice((device: GPUDevice): CloudFogSet => ({
+export const cloudFogStandIn = oncePerSharedDevice((device: GPUDevice): CloudFogSet => ({
   // A buffer starts as zeros: the block of no image.
   block: standInBuffer(
     device,

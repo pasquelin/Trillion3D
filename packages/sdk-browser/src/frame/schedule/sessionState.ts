@@ -30,11 +30,18 @@ export type SessionState = {
   hlodCell: HlodCellView | null
   /** Frames drawn since the session opened: the frame number its diagnostics carry. */
   frame: number
+  /** Whether its frames draw their image (`MeasuredWorldOptions.drawing`): false, each is lived
+   *  without one (`MeasuredWorld.live`), and counts no frame. */
+  drawing: boolean
   loaded: number
   pageBytesRead: number
 }
 
-export function createSessionState(prepared: PreparedExplorer, signal?: AbortSignal) {
+export function createSessionState(
+  prepared: PreparedExplorer,
+  drawing: boolean,
+  signal?: AbortSignal,
+) {
   const { camera, center } = prepared
   // What the session read before its first frame — the pages it preloads among them — its queue
   // counted.
@@ -44,6 +51,7 @@ export function createSessionState(prepared: PreparedExplorer, signal?: AbortSig
     diagnostic: 'beauty',
     hlodCell: null,
     frame: 0,
+    drawing,
     loaded,
     pageBytesRead: bytesRead,
   }

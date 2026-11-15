@@ -25,8 +25,11 @@ export type WorldRuntimeInputs = {
   /** Before each frame, once the canvas is followed: the main view placed where its picture is
    *  drawn now (`views.ts`, `follow`). */
   placeMain?: () => void
-  /** The session options of the moment: pools, loop and hooks. */
+  /** The session options of the moment: pools, loop and hooks — built anew at each read, a
+   *  session's to open with (`../world/budget.ts`, `sessionPools`). */
   options: () => MeasuredWorldOptions
+  /** Whether the world draws its frames (`world.drawing`): its held switch, read in place. */
+  drawing: () => boolean
   /** Runs on every new session, before its first frame: diagnostic mode, pools, the switches
    *  changed since it was `given` its options. */
   opened: (explorer: MeasuredWorld, given: MeasuredWorldOptions) => void

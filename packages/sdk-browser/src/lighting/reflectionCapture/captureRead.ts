@@ -1,4 +1,4 @@
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
 import type { ReflectionCaptureReadSet } from './compositeWgsl.ts'
@@ -12,7 +12,7 @@ import { CAPTURE_BLOCK_WORDS } from './layout.ts'
 const held = new WeakMap<GPUDevice, ReflectionCaptureReadSet>()
 
 /** The stand-in set of a device: no capture. */
-const standIn = oncePerDevice((device: GPUDevice): ReflectionCaptureReadSet => {
+const standIn = oncePerSharedDevice((device: GPUDevice): ReflectionCaptureReadSet => {
   const texture = device.createTexture({
     label: 'Trillion3D reflection captures stand-in',
     size: { width: 1, height: 1, depthOrArrayLayers: CUBE_FACES },

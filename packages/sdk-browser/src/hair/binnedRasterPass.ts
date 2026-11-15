@@ -1,6 +1,14 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
-import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
+import {
+  askedKey,
+  ensureSet,
+  heldAnswer,
+  heldFor,
+  keyCopy,
+  type HeldSet,
+} from '../gpu/core/heldTextures.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { dispatchRows } from '../gpu/dispatch/grid.ts'
 import { boundGroups, type DrawnInstance } from './ribbonBinds.ts'
 import {
@@ -47,7 +55,7 @@ export interface HairBinned {
 }
 
 /** The buffers of the compute raster for `geometry`; the compacted tiles' segments only where the plan compacts. */
-export const allocateBinned = (
+const allocateBinned = (
   allocator: ResourceAllocator,
   geometry: HairRasterGeometry,
   plan: HairRasterPlan,
@@ -69,19 +77,43 @@ export const allocateBinned = (
   ),
 })
 
-/** The resources of the compute raster for `geometry`, kept while what sizes them stays, or made; none where the device's budget refuses them. */
+/** The resources of the compute raster for `geometry`, kept while what sizes them stays — compared in place, their making not
+ *  asked (`makeHairBinned`) —, or made; none where the device's budget refuses them. */
 export function ensureHairBinned(
   held: (HairBinned & HeldSet) | undefined,
   device: GPUDevice,
   geometry: HairRasterGeometry,
   plan: HairRasterPlan,
 ) {
-  const { gridWords, tileWords, primWords, listWords } = geometry
+  const asked = BINNED_KEY
+  asked[0] = geometry.gridWords
+  asked[1] = geometry.tileWords
+  asked[2] = geometry.primWords
+  asked[3] = geometry.listWords
+  asked[4] = plan.compaction
+  return heldFor(held, asked)
+    ? heldAnswer(held)
+    : makeHairBinned(held, device, geometry, plan, asked)
+}
+
+/** The key the compute raster's resources are asked for: the words of the grid, of the tiles, of their segments and of the list,
+ *  then whether the tiles are compacted. */
+const BINNED_KEY = frameRecord(askedKey(5))
+
+/** The resources `ensureHairBinned` makes. A function of its own: the closures that make them read the arguments, which would put
+ *  them in a context every call made, the call that finds them held too. */
+function makeHairBinned(
+  held: (HairBinned & HeldSet) | undefined,
+  device: GPUDevice,
+  geometry: HairRasterGeometry,
+  plan: HairRasterPlan,
+  asked: readonly unknown[],
+) {
   return ensureSet<ReturnType<typeof allocateBinned>, Pick<HairBinned, 'geometry' | 'binds'>>(
     held,
     device,
     {
-      key: [gridWords, tileWords, primWords, listWords, plan.compaction],
+      key: keyCopy(asked),
       what: 'the tiles of the hair strands raster',
       label: 'hair strands raster',
     },
@@ -90,6 +122,10 @@ export function ensureHairBinned(
   )
 }
 
+/** The words of the parameters block an image writes (`sendHairBinnedParams`), written in place: the queue copies them as it is
+ *  given them, and they name nothing. */
+const paramWords = new Uint32Array(HAIR_RASTER_PARAM_WORDS)
+
 /** Writes the parameters block of the raster for an image of `size`. */
 export function sendHairBinnedParams(
   device: GPUDevice,
@@ -97,9 +133,8 @@ export function sendHairBinnedParams(
   plan: HairRasterPlan,
   size: readonly [number, number],
 ) {
-  const words = new Uint32Array(HAIR_RASTER_PARAM_WORDS)
-  writeHairRasterParams(words, binned.geometry, plan, size)
-  device.queue.writeBuffer(binned.params, 0, words)
+  writeHairRasterParams(paramWords, binned.geometry, plan, size)
+  device.queue.writeBuffer(binned.params, 0, paramWords)
 }
 
 /** What a bind group of the raster names beside the held resources: the band, the opaque depth and the frame (the view block, the large ribbons). */

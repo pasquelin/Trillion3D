@@ -8,6 +8,8 @@ use crate::hlod::chain::{Instance, SourceCover};
 use crate::hlod::flatten::merge::{merged, Taken};
 use crate::simplify::SolveRules;
 use crate::HlodLodSelection;
+use std::collections::BTreeSet;
+use trillion3d_geometry::testing::{on_line, tile};
 use trillion3d_math::matrix::translation;
 use trillion3d_math::vector::vecn::length;
 use trillion3d_page_codec::encode::Attribute;
@@ -97,4 +99,65 @@ fn a_fallback_carries_every_attribute_of_its_source_on_each_vertex() {
     for normal in normals.values.as_chunks::<3>().0 {
         assert!((length(*normal) - 1.0).abs() < 1e-3, "{normal:?}");
     }
+}
+
+// Behaviour: two tiles side by side, as the city's far field lays its terrain — 2048 triangles,
+// 128 border edges each —, each simplified apart into its fallback, keep the row of vertices they
+// meet along — every one of their source's, at its position bit for bit, the heights equal on both
+// sides —, so no crack opens between them; inside, each is simplified. Mutant: the fallback's
+// region locking nothing (`&|_| false`, as it did) moves and thins the row on each side alone, and
+// this fails; so does its DAG's levels leaving it free (`dag::cut_border` finding none), the cut
+// the fallback starts from already thinned.
+#[test]
+fn two_tiles_simplified_apart_keep_the_border_they_meet_along() {
+    let (n, size) = (32, 12.0);
+    let (west, east) = (tile(n, size, 0.0), tile(n, size, size));
+    let row = on_line(&west.0, &west.1, size);
+    assert_eq!(row.len(), n + 1, "the source's row");
+    assert_eq!(
+        on_line(&east.0, &east.1, size),
+        row,
+        "the sources meet along one row"
+    );
+    let (west_placed, _, west_taken) = lowest(&cover(&west.0, &west.1, &[]));
+    let (east_placed, _, east_taken) = lowest(&cover(&east.0, &east.1, &[]));
+    assert!(west_taken.len() < west.1.len(), "the west tile simplified");
+    assert!(east_taken.len() < east.1.len(), "the east tile simplified");
+    assert_eq!(
+        on_line(&west_placed, &west_taken, size),
+        row,
+        "the west tile's border"
+    );
+    assert_eq!(
+        on_line(&east_placed, &east_taken, size),
+        row,
+        "the east tile's border"
+    );
+}
+
+// Behaviour: a tile of 80 quads a side lying flat — 320 positions on its rim, the border a cut
+// made, more than the 256 triangles the fallback's simplification stops at can draw, and every
+// collapse inside it costing nothing — keeps its whole rim in its fallback: the simplification
+// stops at the triangles that hold it (`HeldCut::triangles`), and one that thinned it is not
+// taken. Mutant: the fallback as it was — stopped at `LIMIT` alone, its solve taken unchecked —
+// merges the rim's locked positions down to 256 triangles, each tile's fallback thinning the row
+// it shares its own way, and this fails.
+#[test]
+fn a_flat_tile_of_80_quads_a_side_keeps_its_whole_rim_in_its_fallback() {
+    let (n, size) = (80, 12.0);
+    let (mut positions, indices) = tile(n, size, 0.0);
+    for p in positions.as_chunks_mut::<3>().0 {
+        p[1] = 0.0;
+    }
+    let bits = |p: &[f32; 3]| p.map(f32::to_bits);
+    let on_rim = |p: &&[f32; 3]| [p[0], p[2]].iter().any(|&at| at == 0.0 || at == size);
+    let source = positions.as_chunks::<3>().0;
+    let rim: BTreeSet<[u32; 3]> = source.iter().filter(on_rim).map(bits).collect();
+    assert_eq!(rim.len(), 4 * n, "the source's rim");
+    let (placed, _, taken) = lowest(&cover(&positions, &indices, &[]));
+    assert!(taken.len() < indices.len(), "the tile simplified");
+    let corners = placed.as_chunks::<3>().0;
+    let drawn: BTreeSet<[u32; 3]> = taken.iter().map(|&v| bits(&corners[v as usize])).collect();
+    let missing = rim.difference(&drawn).count();
+    assert_eq!(missing, 0, "positions of the rim its fallback draws not");
 }

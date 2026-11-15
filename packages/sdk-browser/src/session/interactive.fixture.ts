@@ -10,9 +10,9 @@ export const queued = (frames: ReturnType<typeof frameQueue>) => ({
   cancelAnimationFrame: frames.cancel,
 })
 
-/** The runtime the loop runs on, over a stub window whose frames are `schedule` and a canvas of `width` × `height` CSS pixels:
- *  a loop that waits for nothing, which `rest` overrides (its engine, what its frames wait for). */
-export function runtimeOn(
+/** Starts the loop on a stub window and a canvas of `width` × `height` CSS pixels. */
+export function start(
+  explorer: object,
   schedule: {
     requestAnimationFrame: (callback: () => void) => unknown
     cancelAnimationFrame: (id: number) => void
@@ -22,43 +22,9 @@ export function runtimeOn(
     width = 4,
     height = 4,
     pixelRatio = 1,
-    reference,
-  }: {
-    width?: number
-    height?: number
-    pixelRatio?: number
-    reference?: MeasuredWorldOptions['reference']
-  } = {},
-  rest: object = {},
-) {
-  const view = {
-    ...schedule,
-    ...listeners,
-    matchMedia: () => listeners,
-    devicePixelRatio: pixelRatio,
-  }
-  const canvas = { clientWidth: width, clientHeight: height, ownerDocument: { defaultView: view } }
-  return {
-    canvas,
-    options: { width, height, pixelRatio, reference },
-    ownedControls: [],
-    state: { disposed: false },
-    pendingFrame: async () => false,
-    frameWaits: () => undefined,
-    ...rest,
-  }
-}
-
-/** Starts the loop on a stub window and a canvas of `width` × `height` CSS pixels. */
-export function start(
-  explorer: object,
-  schedule: Parameters<typeof runtimeOn>[0],
-  {
-    width = 4,
-    height = 4,
-    pixelRatio = 1,
     config = { pixelRatio: 1 },
     holds = () => false,
+    drawing = true,
     reference,
   }: {
     width?: number
@@ -69,10 +35,30 @@ export function start(
     config?: Partial<MeasuredWorldOptions>
     /** Whether the engine holds the frame that began (`Engine.holdsFrame`). */
     holds?: () => boolean
+    /** Whether the session draws its frames (`SessionState.drawing`). */
+    drawing?: boolean
   } = {},
 ) {
-  const engine = { holdsFrame: holds, skipsFrame: () => false, drawsAfterUpdate: () => false }
-  const runtime = runtimeOn(schedule, { width, height, pixelRatio, reference }, { engine })
+  const view = {
+    ...schedule,
+    ...listeners,
+    matchMedia: () => listeners,
+    devicePixelRatio: pixelRatio,
+  }
+  const canvas = { clientWidth: width, clientHeight: height, ownerDocument: { defaultView: view } }
+  const runtime = {
+    canvas,
+    options: { width, height, pixelRatio, reference },
+    ownedControls: [],
+    state: { disposed: false, drawing },
+    pendingFrame: async () => false,
+    frameWaits: () => undefined,
+    engine: {
+      holdsFrame: holds,
+      skipsFrame: () => false,
+      drawsApart: () => false,
+    },
+  }
   const invalidate = startInteractiveExplorer(
     explorer as never,
     runtime as never,
@@ -82,5 +68,5 @@ export function start(
       diagnose() {},
     },
   )
-  return { canvas: runtime.canvas, invalidate }
+  return { canvas, invalidate, runtime }
 }

@@ -177,8 +177,8 @@ mark or a rule assigns a layer.
   object's LOD as its layer selects (`lodSelection`) and never simplifies the merged mesh.
 - Each shell: volume-preserving quadric simplification, unique texture coordinates, baked from those
   objects' materials; each actor is its own mesh with its flattened material.
-- A layer asking for a cluster DAG (`clusterDag`) builds the actor into its own DAG. By default the
-  actor is its level 0 alone: exact clusters, every one a root, every page a root page held with its
+- A layer asking for a cluster DAG (`clusterDag`, a `merge` layer's default) builds the actor into
+  its own DAG. Otherwise the actor is its level 0 alone: exact clusters, every one a root, every page a root page held with its
   cell; drawn whole at every distance (`browser/geometry/hlod/worldHlod.ts`,
   `rust/hlod/chain/builds.rs:build`).
 

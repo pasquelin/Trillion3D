@@ -2,7 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { bufferEntries, computeBufferEntries } from '../../gpu/core/computeBindings.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
-import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
+import { forgetGroup, heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { compiledOrSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { RASTER_PASSES, type RasterPass } from '../raster/contract.ts'
 import { decodeArgsAt } from './contract.ts'
@@ -128,7 +128,11 @@ function createDecodeGroups(
       })
     return heldPlan.group!
   }
-  return { group, planGroup }
+  const forget = () => {
+    forgetGroup(held)
+    forgetGroup(heldPlan)
+  }
+  return { group, planGroup, forget }
 }
 
 /**
@@ -151,7 +155,7 @@ export function createGpuDecode(device: GPUDevice, copies = false) {
   const { stages, chains, all } = createDecodeStages(device, layout, planLayout, copies)
   // A compiled pipeline stays compiled (`PreparedPipeline.ready`): once all are, that is kept.
   let compiledAll = false
-  const { group, planGroup } = createDecodeGroups(device, layout, planLayout, kinds.length)
+  const { group, planGroup, forget } = createDecodeGroups(device, layout, planLayout, kinds.length)
   return joined({
     /** Whether every stage is compiled: a pure read, it starts nothing, makes nothing — the binning
      *  and the shadow casters ask it at each frame (`decodeOf`, `vsmProject.ts`). */
@@ -175,6 +179,9 @@ export function createGpuDecode(device: GPUDevice, copies = false) {
     chain: (pass: RasterPass) => chains[pass]!,
     /** Settles once every stage is compiled; rejects when the device refuses one. */
     prepare: () => Promise.all(all.map((stage) => stage.prepare())),
+    /** Its groups and what they name let go — a buffer they name replaced while it does not run —:
+     *  made again at its next encode. */
+    forget,
     /** The plan and the decode of `pass` over `inputs`, then the plan of its deformation, in `compute`. */
     encode(compute: GPUComputePassEncoder, pass: RasterPass, inputs: DecodeInputs) {
       const s = stages[pass]!

@@ -1,24 +1,14 @@
-import {
-  VSM_UNIT_PER_CM,
-  VSM_CM_PER_UNIT,
-  VSM_LEVEL0_TEXELS,
-  VSM_PAGE_TEXELS,
-} from '../vsm/constants.ts'
+import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
 import {
   DEFAULT_SUN_CASCADES,
-  cascadeCount,
-  cascadeSphereOf,
   type SunCascadeSettings,
   type ViewCascadeSettings,
+  type Written,
 } from './cascadeSplits.ts'
-import { localMip, sunLevelIndex } from './denseLevels.ts'
-import { localTileSide, tileSide, type AtlasMap } from './atlas/atlasPlan.ts'
-import {
-  cascadeDrawBias,
-  spotDrawBias,
-  type DrawBiasSettings,
-  type UserBias,
-} from './atlas/drawBias.ts'
+import { localMip } from './denseLevels.ts'
+import { localTileSide, type AtlasMap, type DrawBias } from './atlas/atlasPlan.ts'
+import { spotDrawBias, type DrawBiasSettings, type UserBias } from './atlas/drawBias.ts'
+import { heldSunCascades } from './denseCascades.ts'
 
 /**
  * THE PAGES A CLASSIC SHADOW MAP DRAWS (`shadowVirtualEnable` off), as the entries the dense marking asks for (`vsmMarkDense`, `markingPass.ts`): a map of fixed resolution
@@ -66,83 +56,122 @@ export interface DenseCamera {
   readonly tanY: number
 }
 
-type PutEntry = (
-  kind: number,
+/** The tiles a frame's maps ask of the atlas (`atlas/atlasPlan.ts`): the first `count` of `maps`, each record, and the bias it carries (`biases`, of the same rank), held from
+ *  frame to frame and written again in place. */
+export interface DenseTiles {
+  readonly maps: Written<AtlasMap>[]
+  readonly biases: Written<DrawBias>[]
+  count: number
+}
+
+/** Tiles to write a frame's into (`writeDenseEntries`). */
+export const createDenseTiles = (): DenseTiles => ({ maps: [], biases: [], count: 0 })
+
+/** Takes the next tile of `tiles` for the map `mapId`, at `mip`, `side` texels a side, with no bias yet, and returns its rank. */
+function takeTile(
+  tiles: DenseTiles,
   mapId: number,
   mip: number,
-  x: number,
-  y: number,
-  z: number,
-  radius: number,
-) => void
+  side: number,
+  noDynamic: boolean | undefined,
+) {
+  const at = tiles.count++
+  const tile = (tiles.maps[at] ??= {
+    mapId: 0,
+    mip: 0,
+    side: 0,
+    noDynamic: undefined,
+    bias: undefined,
+  })
+  tile.mapId = mapId
+  tile.mip = mip
+  tile.side = side
+  tile.noDynamic = noDynamic
+  tile.bias = undefined
+  return at
+}
 
-/** The entries of a sun's cascades: each a sphere at its depth along the view's axis, in the cascade's own map, which has the geometry of the clipmap level its texels fit. */
+/** The bias record of the tile of rank `at` (`takeTile`). */
+const tileBias = (tiles: DenseTiles, at: number) =>
+  (tiles.biases[at] ??= { constant: 0, slope: 0, maxSlope: 0 })
+
+/** The words of the entry of rank `count` of `words`, of `kind`, in map `mapId` at `mip`, and its first word; -1 past `DENSE_MAX_ENTRIES`, where none is written. Its
+ *  sphere's floats are written by the caller where they are worked out: a double handed to a call the optimiser leaves in place is boxed. */
+function entryWords(words: Uint32Array, count: number, kind: number, mapId: number, mip: number) {
+  if (count >= DENSE_MAX_ENTRIES) return -1
+  const at = count * DENSE_ENTRY_WORDS
+  words[at + 4] = mapId
+  words[at + 5] = mip
+  words[at + 6] = kind
+  words[at + 7] = 0
+  return at
+}
+
+/** The entries of a sun's cascades from rank `count`, and the count past them: each a sphere at its depth along the view's axis, in the cascade's own map, which has the
+ *  geometry of the clipmap level its texels fit. The cascades are worked out again only once what they are worked from moves (`heldSunCascades`). */
 function putSunCascades(
-  put: PutEntry,
+  words: Uint32Array,
+  floats: Float32Array,
+  count: number,
   sun: DenseSun,
   camera: DenseCamera,
   view: ViewCascadeSettings,
   biases: DrawBiasSettings,
-  tiles: Map<number, AtlasMap>,
+  tiles: DenseTiles,
   maxCascadeResolution: number,
 ) {
   const settings = sun.settings ?? DEFAULT_SUN_CASCADES
-  for (let k = 0, n = cascadeCount(settings, view); k < n; k++) {
-    const sphere = cascadeSphereOf(settings, view, k, camera.tanX, camera.tanY)
-    const level = sunLevelIndex(sphere.radius, maxCascadeResolution, sun.firstLevel, sun.levelCount)
-    const along = sphere.depth * VSM_UNIT_PER_CM
-    // A texel of the level spans 2^(absolute level + 2) centimetres over the map's texels; the tile holds the sphere's square and a page more for the page grid.
-    const texelCm = 2 ** (sun.firstLevel + level + 2) / VSM_LEVEL0_TEXELS
+  const held = heldSunCascades(sun, settings, camera, view, biases, maxCascadeResolution)
+  const forward = camera.forward
+  for (let k = 0; k < held.count; k++) {
     const mapId = sun.firstId + sun.levelCount + k
-    tiles.set(mapId, {
-      mapId,
-      mip: 0,
-      // The tile holds the sphere's square and a page more, at most the map.
-      side: Math.min(tileSide((2 * sphere.radius) / texelCm + VSM_PAGE_TEXELS), VSM_LEVEL0_TEXELS),
-      bias: cascadeDrawBias(
-        sphere.radius * VSM_UNIT_PER_CM,
-        biases,
-        sun.user,
-        maxCascadeResolution,
-      ),
-    })
-    put(
-      KIND_SPHERE,
-      mapId,
-      0,
-      camera.forward[0]! * along,
-      camera.forward[1]! * along,
-      camera.forward[2]! * along,
-      sphere.radius * VSM_UNIT_PER_CM,
-    )
+    const at = takeTile(tiles, mapId, 0, held.side[k]!, undefined)
+    const bias = tileBias(tiles, at)
+    bias.constant = held.constant[k]!
+    bias.slope = held.slope[k]!
+    bias.maxSlope = held.maxSlope[k]!
+    tiles.maps[at]!.bias = bias
+    const entry = entryWords(words, count, KIND_SPHERE, mapId, 0)
+    if (entry < 0) continue
+    count++
+    const along = held.depth[k]! * VSM_UNIT_PER_CM
+    floats[entry] = forward[0]! * along
+    floats[entry + 1] = forward[1]! * along
+    floats[entry + 2] = forward[2]! * along
+    floats[entry + 3] = held.radius[k]! * VSM_UNIT_PER_CM
   }
+  return count
 }
 
-/** The entries of a local light's maps, each whole at the mip its resolution fits. */
+/** The entries of a local light's maps from rank `count`, and the count past them: each whole at the mip its resolution fits. */
 function putLocalMaps(
-  put: PutEntry,
+  words: Uint32Array,
+  floats: Float32Array,
+  count: number,
   light: DenseLocal,
   biases: DrawBiasSettings,
-  tiles: Map<number, AtlasMap>,
+  tiles: DenseTiles,
 ) {
-  if (!(light.resolution >= 1)) return
+  if (!(light.resolution >= 1)) return count
   const mip = localMip(light.resolution)
   for (let face = 0; face < light.mapCount; face++) {
-    tiles.set(light.firstId + face, {
-      mapId: light.firstId + face,
-      mip,
-      side: localTileSide(mip),
-      noDynamic: light.noDynamic,
-      // A spot light's map is biased at the draw, a point light's cube by its receivers.
-      bias: light.spot ? spotDrawBias(mip, biases, light.user) : undefined,
-    })
-    put(KIND_WHOLE, light.firstId + face, mip, 0, 0, 0, 0)
+    const mapId = light.firstId + face
+    const at = takeTile(tiles, mapId, mip, localTileSide(mip), light.noDynamic)
+    // A spot light's map is biased at the draw, a point light's cube by its receivers.
+    if (light.spot)
+      tiles.maps[at]!.bias = spotDrawBias(mip, biases, light.user, tileBias(tiles, at))
+    const entry = entryWords(words, count, KIND_WHOLE, mapId, mip)
+    if (entry < 0) continue
+    count++
+    floats[entry] = floats[entry + 1] = floats[entry + 2] = floats[entry + 3] = 0
   }
+  return count
 }
 
 /**
  * Writes the entries of the frame's classic maps into `words` (and `floats`, its view as floats) and returns their count: for each sun the cascades the view and the sun's
- * settings give, for each local light its maps. An orthographic view draws no cascade. `tiles` takes the tile each map needs in the atlas (`atlas/atlasPlan.ts`), `biases` the settings the casters' depth biases are made from, `cascadeResolution` the resolution the cascades are drawn at (`cascadeResolutionIn`; the setting's by default).
+ * settings give, for each local light its maps. An orthographic view draws no cascade. `tiles` takes the tile each map needs in the atlas (`atlas/atlasPlan.ts`), written from its
+ * first; `biases` the settings the casters' depth biases are made from, `cascadeResolution` the resolution the cascades are drawn at (`cascadeResolutionIn`; the setting's by default).
  */
 export function writeDenseEntries(
   words: Uint32Array,
@@ -152,35 +181,25 @@ export function writeDenseEntries(
   camera: DenseCamera,
   view: ViewCascadeSettings,
   biases: DrawBiasSettings,
-  tiles: Map<number, AtlasMap> = new Map(),
+  tiles: DenseTiles = createDenseTiles(),
   cascadeResolution = biases.shadowMaxCsmResolution,
 ) {
   let count = 0
-  const put = (
-    kind: number,
-    mapId: number,
-    mip: number,
-    x: number,
-    y: number,
-    z: number,
-    radius: number,
-  ) => {
-    if (count >= DENSE_MAX_ENTRIES) return
-    const at = count++ * DENSE_ENTRY_WORDS
-    floats[at] = x
-    floats[at + 1] = y
-    floats[at + 2] = z
-    floats[at + 3] = radius
-    words[at + 4] = mapId
-    words[at + 5] = mip
-    words[at + 6] = kind
-    words[at + 7] = 0
-  }
-  for (const sun of camera.perspective ? suns : [])
-    putSunCascades(put, sun, camera, view, biases, tiles, cascadeResolution)
-  for (const light of locals) putLocalMaps(put, light, biases, tiles)
+  tiles.count = 0
+  if (camera.perspective)
+    for (let i = 0; i < suns.length; i++)
+      count = putSunCascades(
+        words,
+        floats,
+        count,
+        suns[i]!,
+        camera,
+        view,
+        biases,
+        tiles,
+        cascadeResolution,
+      )
+  for (let i = 0; i < locals.length; i++)
+    count = putLocalMaps(words, floats, count, locals[i]!, biases, tiles)
   return count
 }
-
-/** The view's near plane in the shadow settings' centimetres, from the engine's in the world's units. */
-export const nearInCentimetres = (near: number) => near * VSM_CM_PER_UNIT

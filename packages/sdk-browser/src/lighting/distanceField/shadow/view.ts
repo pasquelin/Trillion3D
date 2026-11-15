@@ -1,7 +1,9 @@
-import { shapeView } from '../../../gpu/core/shapeView.ts'
+import { shapeView, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { viewResources, type ViewTexture } from '../viewResources.ts'
 import { DFSH_PARAMS_STRIDE, DFSH_STAND_IN_FORMAT } from './layout.ts'
+import type { DfshState } from './frame.ts'
+import { releaseDfshGroups } from './groups.ts'
 
 const LABEL = 'Trillion3D sun distance-field shadow'
 
@@ -35,8 +37,9 @@ export interface DfshView {
   dispose(): void
 }
 
-/** The key two shapes that agree on agree on. */
-const dfshShapeKey = (s: DfshShape) => `${s.objects}|${s.tiles}|${s.perTile}`
+/** Whether `held` and `shape` agree. */
+const sameShape = (held: DfshShape, shape: DfshShape) =>
+  held.objects === shape.objects && held.tiles === shape.tiles && held.perTile === shape.perTile
 
 /** The sizes in bytes of the buffers of a shape, by name. */
 function bufferSizes(shape: DfshShape) {
@@ -87,20 +90,27 @@ function makeView(device: GPUDevice, shape: DfshShape, bytes: number): DfshView 
   }
 }
 
+/** The suns' mesh lists' views: a view keeps a copy of the shape it is made of. */
+const DFSH_VIEWS: ShapeMaker<DfshShape, DfshView> = {
+  what: 'the suns’ mesh lists',
+  bytes: dfshViewBytes,
+  make: (device, shape, asked) => makeView(device, { ...shape }, asked),
+}
+
 /**
- * The view of `shape`: the one `held` while it is that, else made, the old one given back — made
- * where the device's budget leaves room (`ledgerAdmitted`, the bytes the old one gives back
- * credited); none where it does not, and the reason: the cards are then lit through the global field.
+ * The view of `shape`, held by `state` (`shapeView`): the one it holds while it is that — asked at each image, it makes nothing —,
+ * else made where the device's budget leaves room; none where it does not, and the reason in `state.why`: the cards are then lit
+ * through the global field. Refused, the held view was given back, and the passes' groups over it go with it (`releaseDfshGroups`):
+ * kept, they named the view given back and its buffers until a view was admitted again.
  */
-export function ensureDfshView(
-  held: DfshView | undefined,
-  device: GPUDevice,
-  shape: DfshShape,
-): { view?: DfshView; why?: string } {
-  return shapeView(held, device, {
-    same: held !== undefined && dfshShapeKey(held.shape) === dfshShapeKey(shape),
-    what: 'the suns’ mesh lists',
-    bytes: () => dfshViewBytes(shape),
-    make: (asked) => makeView(device, shape, asked),
-  })
+export function ensureDfshView(state: DfshState, device: GPUDevice, shape: DfshShape) {
+  const view = shapeView(
+    state,
+    device,
+    !!state.view && sameShape(state.view.shape, shape),
+    shape,
+    DFSH_VIEWS,
+  )
+  if (!view) releaseDfshGroups(state.groups)
+  return view
 }

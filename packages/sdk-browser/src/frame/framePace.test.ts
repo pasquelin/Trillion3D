@@ -75,16 +75,13 @@ test('a scene drawn within a refresh is drawn on every refresh', () => {
   assert.deepEqual(cadence(run(control, 2, () => 5, settled.at).shown), new Set([1]))
 })
 
-// A whole spacing is weighed on what it gives back (`framePaceLaw.ts` `wholeHolds`): three refreshes
-// of 120 Hz, 25 ms, leave 25 − 24.5 − 0.25 (its present) = 0.25 ms a frame, and steady costs owe
-// their runs nothing — every image three refreshes apart, 40 a second. The 1 ms a fraction's frame
-// is given asked 25.5 ms a frame, three and four refreshes, 39.2 a second.
-test('a frame a hair under three refreshes is begun three refreshes apart where they give back what its runs owe', () => {
+test('a frame a hair under three refreshes keeps its margin: begun three refreshes apart, four now and then', () => {
   const control = createScaleControl(undefined)
   const settled = run(control, 3, () => 24.5)
   const steady = run(control, 2, () => 24.5, settled.at)
-  assert.deepEqual(cadence(steady.begun), new Set([3]))
-  assert.ok(Math.abs(imagesPerSecond(steady.begun) - 40) < 0.5)
+  assert.deepEqual(cadence(steady.begun), new Set([3, 4]))
+  // 25.5 ms a frame: 39.2 a second, where every fourth refresh showed 30.
+  assert.ok(Math.abs(imagesPerSecond(steady.begun) - 1000 / 25.5) < 0.5)
   assert.deepEqual(intervals(steady.shown), intervals(steady.begun), 'shown as begun')
 })
 
@@ -120,18 +117,18 @@ test("a page's frame cap stays the floor: frames on time under it leave the pace
   assert.deepEqual(cadence(run(over, 2, () => 40, slowed.at).begun), new Set([5]))
 })
 
-// 10 ms at the scale's least was spaced by 11 ms at the least, one refresh or two in turn: the
-// refresh out of the floor's reach, the controller now aims at the best whole divisor of it the
-// floor holds (`scale/scaleAim.ts`) and the image takes that room.
-test('a scale the dynamic resolution can still lower is fitted to the refresh, never paced; past the floor’s reach, to two refreshes, paced there', () => {
+test('a scale the dynamic resolution can still lower is fitted to the refresh, never paced', () => {
   const control = createScaleControl('auto')
-  // 10 ms at the scale's least: two refreshes, their target 15 ms of 16.7 at √(15/40) of the
-  // display, each image shown two on. Then a scene the floor holds the refresh at: back to every
-  // refresh, fitted to it above its least — a cost the pace, judging it alone, would space.
-  const heavy = run(control, 6, (_, s) => 40 * s * s, undefined, { steer: true })
-  assert.ok(Math.abs(control.wanted() - Math.sqrt(3 / 8)) < 1e-9, `${control.wanted()}`)
-  assert.equal(control.presentsAfter, 1, 'paced at the aim: shown two refreshes on')
-  assert.deepEqual(cadence(heavy.begun.slice(-30)), new Set([2]))
+  // 10 ms at the scale's least: spaced by 11 ms, one or two refreshes. Then a scene the resolution
+  // fits above its least, a little under a refresh — a cost the pace, judging it alone, would space.
+  const heavy = run(control, 4, (_, s) => 40 * s * s, undefined, { steer: true })
+  assert.equal(control.wanted(), control.bounds.min)
+  assert.equal(control.presentsAfter, 1, 'paced at the least scale')
+  const last = [...cadence(heavy.begun.slice(-30))]
+  assert.ok(
+    last.every((n) => n === 1 || n === 2),
+    last.join(' '),
+  )
   const later = run(control, 4, (_, s) => 20 * s * s, heavy.at, { steer: true })
   const steady = run(control, 2, (_, s) => 20 * s * s, later.at, { steer: true })
   assert.ok(control.wanted() > control.bounds.min, `${control.wanted()}`)
@@ -209,15 +206,16 @@ test('images of 3.8 to 4.1 refreshes in turn are each shown the refreshes after 
 test('costs that sway from frame to frame are spaced by their spread, never by their mean alone', () => {
   const control = createScaleControl(undefined)
   // 12 and 23 ms in turn, 17.5 on average: spaced 2.22 refreshes as their mean is, a 23-ms image
-  // two after another would end 26.3 ms on, past three refreshes. Read at their spread: 2.67
-  // refreshes, each image four on, a frame after a short interval holding its submit — 45 a second,
-  // where whole three showed 40.
+  // two after another would end 26.3 ms on, past three refreshes. Read at their spread, a run's
+  // summed once (`framePaceLaw.ts` `chained`): 2.5 refreshes, each image four on, a frame after a
+  // short interval holding its submit — 48 a second, where whole three showed 40; the closest of
+  // its frames ends 1.75 ms before its slot.
   let images = 0
   const cost = () => (images++ % 2 ? 23 : 12)
   const settled = run(control, 5, cost)
   const steady = run(control, 2, cost, settled.at)
   assert.deepEqual(cadence(steady.begun), new Set([2, 3]))
-  assert.ok(Math.abs(imagesPerSecond(steady.begun) - 45) < 0.7, `${imagesPerSecond(steady.begun)}`)
+  assert.ok(Math.abs(imagesPerSecond(steady.begun) - 48) < 0.7, `${imagesPerSecond(steady.begun)}`)
   assert.deepEqual(new Set(delaysOf(steady)), new Set([4]), 'each shown four on')
   assert.deepEqual(intervals(steady.shown), intervals(steady.begun), 'shown as begun')
 })

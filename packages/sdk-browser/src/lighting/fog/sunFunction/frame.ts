@@ -8,7 +8,8 @@ import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { keyedValues, oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { keyedValues } from '../../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import {
   fullscreenDescriptor,
@@ -109,7 +110,7 @@ const states = viewState<SunFog>((state) => {
 })
 
 /** What the volume reads where a view draws none, shared by every view of a device: the stand-in texture and a block of zeros, which says nothing is drawn. */
-const nothingDrawn = oncePerDevice((device) => ({
+const nothingDrawn = oncePerSharedDevice((device) => ({
   view: standInTexture(
     device,
     'Trillion3D fog sun light function stand-in',

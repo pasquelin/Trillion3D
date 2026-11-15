@@ -4,7 +4,13 @@ import type { EngineDiagnostic } from '../../../diagnostic/events/types.ts'
 import { createGpuPageReader } from './reader.ts'
 import { createGpuPageLoader } from './load.ts'
 import { createGpuPagePins } from './gpuPagePins.ts'
-import { createPageBuffer, pageBufferBytes, type GrownPages } from './resize.ts'
+import {
+  createPageBuffer,
+  joinedHomeBytes,
+  pageBufferBytes,
+  resizedBytes,
+  type GrownPages,
+} from './resize.ts'
 import { disposePageCache, pageCacheStats, resizeBehind, unloadPage } from './cacheOps.ts'
 import type { PageHomes, PageUnitsOf } from './homes.ts'
 import { createEviction } from './eviction.ts'
@@ -54,23 +60,61 @@ export function createGpuPageCache(
   const context = pageContext(device, source, options)
   const pinning = createGpuPagePins(context)
   const load = createGpuPageLoader(context, pinning.pin)
-  const { resident, state } = context
-  return joined({
-    /** The pool buffer: a new identity after `resize`. */
-    get buffer() {
-      return context.buffer
+  return joined(
+    {
+      /** The pool buffer: a new identity after `resize`. */
+      get buffer() {
+        return context.buffer
+      },
+      /** Settles once the install passes are compiled; rejects when the device refuses one. */
+      prepare: () => context.install.prepare(),
+      load,
     },
-    /** Settles once the install passes are compiled; rejects when the device refuses one. */
-    prepare: () => context.install.prepare(),
-    load,
+    layoutCalls(context),
+    residencyCalls(context),
+    pinning,
+    {
+      unload: (key: string) => unloadPage(context, key),
+      stats: () => pageCacheStats(context),
+      dispose: () => disposePageCache(context),
+    },
+  )
+}
+
+/** The calls that lay the pool out: its size changed while its pages are kept, and the bytes a
+ *  layout would take. */
+function layoutCalls(context: GpuPageContext) {
+  return {
     /**
      * Changes the pool size while keeping its pages, behind in-flight loads: nothing is written
      * into a buffer while it is being copied. The cache keeps held pins before ordinary pins.
      * Returns keys evicted for lack of room. `roots`, the new root region, keeps the one in place
-     * when absent.
+     * when absent; `most`, the room the pool's budget gives it, the room its buffer grows into
+     * (`resize.ts`, `bufferBytes`).
      */
-    resize: (slots: number, grown?: GrownPages, roots?: RootSlots) =>
-      resizeBehind(context, slots, grown, roots),
+    resize: (slots: number, grown?: GrownPages, roots?: RootSlots, most?: number) =>
+      resizeBehind(context, slots, grown, roots, most),
+    /** The bytes of the buffer `resize` would lay the pool out in for the same arguments, as the
+     *  pool stands now: its own buffer's where the layout fits it. */
+    resizedBytes: (slots: number, grown?: GrownPages, roots?: RootSlots, most?: number) =>
+      resizedBytes(context, slots, grown, roots ?? context.roots, most),
+    /** The streaming pages `units` names, which the catalogue let go — their pages unloaded —,
+     *  leave the homes at the next layout: holes the pages joining after them take
+     *  (`resize.ts`, `joinedHomes`). */
+    letGo(units: Iterable<string>) {
+      for (const unit of units) context.released.add(unit)
+    },
+    /** The bytes the homes would span with the streaming pages `widths` names joined, those let go
+     *  freed first (`joinedHomeBytes`). */
+    joinedHomeBytes: (widths: ReadonlyMap<string, number>) => joinedHomeBytes(context, widths),
+  }
+}
+
+/** What the cache answers of the pages it holds, and the changes of its residency told since the
+ *  last call. */
+function residencyCalls(context: GpuPageContext) {
+  const { resident, state } = context
+  return {
     get(key: string) {
       return resident.get(key)
     },
@@ -97,11 +141,7 @@ export function createGpuPageCache(
     /** Moves the pending residency changes into the caller's arrays, then empties the log: one
      *  entry a key, its last place (`residencyLog.ts`). */
     drainResidencyChanges: (keys: string[], slots: number[]) => context.changes.drain(keys, slots),
-    ...pinning,
-    unload: (key: string) => unloadPage(context, key),
-    stats: () => pageCacheStats(context),
-    dispose: () => disposePageCache(context),
-  })
+  }
 }
 
 /** The cache is still open, else the refusal said and thrown; `signal` not aborted. */
@@ -126,7 +166,7 @@ function pageContext(device: GPUDevice, source: PageSource, options: GpuPageCach
   const roots = options.roots ?? NO_ROOT_SLOTS,
     cover = options.cover ?? new Set<string>(),
     rootUrls = options.rootUrls ?? new Set<string>()
-  const allocatedBytes = pageBufferBytes(device, pageBytes, slots, homes, roots)
+  const allocatedBytes = pageBufferBytes(device, pageBytes, slots, homes?.bytes, roots)
   const buffer = createPageBuffer(device, allocatedBytes)
   const state = {
     pending: Promise.resolve() as Promise<unknown>,
@@ -161,6 +201,7 @@ function pageContext(device: GPUDevice, source: PageSource, options: GpuPageCach
     slots,
     roots,
     homes,
+    released: new Set<string>(),
     units,
     buffer,
     install: lazyInstaller(device, () => context.buffer),

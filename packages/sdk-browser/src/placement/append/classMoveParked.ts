@@ -13,7 +13,8 @@
  * rows, with an item per blended root: rows grown since have roots it lacks, and one none can take
  * back any more — parked before they grew, or left without the items the pass refused — is let go
  * for good at its source's next park (`keep`, `letGoForGood`): its pages' bytes, its cluster
- * records and the classes they wore, its surfaces out of the census. The source let go
+ * records and the classes they wore, its surfaces out of the census, its roots' local box and the
+ * cards the surface cache made of it. The source let go
  * (`webgpuRelease.ts`), its parked generations go with it.
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -128,18 +129,31 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
  *  cluster residency, which lets their cluster records go and the classes they wore with them
  *  (`../../geometry/clusters/clusterResidency.ts`), and the census counts out the surfaces they
  *  wore, once each — the pages themselves stay where another source reads them
- *  (`webgpuRelease.ts`). */
+ *  (`webgpuRelease.ts`). Each root lets go of its local box, which every reader of a root let go
+ *  skips — parked for good, read by no follow, cloned for no row — or reads as none, and so does
+ *  each blended root's item, through it (`pageBox`) and its copy (`BlendCopy.localBox`), with its
+ *  world box: an item let go is walked by no pose (`refreshBlendWorlds`), drawn by no pass, and its
+ *  key record reads its origin. The box, its primitive's, goes with the last placement that holds
+ *  it, and the cards the surface cache made of it for a primitive cut at run time with it
+ *  (`fromBounds`), where they stayed till the next compaction. */
 function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'roots' | 'items'>) {
   const { clusters, placement } = rt.layout,
     records: PageRec[] = []
   // Its items are drawn never again either: the next cut made beside drops them with its roots.
-  for (const rank of items) rt.blendState.blendGpu[rank].left = true
+  // Each lets go of its world box and of its root's local box, held by it and by its copy.
+  for (const rank of items) {
+    const item = rt.blendState.blendGpu[rank]
+    item.left = true
+    item.pageBox = item.worldBox = item.bounds = undefined
+    if (item.copy) item.copy.localBox = undefined
+  }
   for (const { root, rank } of roots) {
     const base = placement.baseOfRoot[rank]
-    // Never drawn again: the surface its cards were captured with goes (`ClusterRoot.worn`), as
-    // its records' do — its rank stays until the next cut made beside packs the roots without it,
-    // counted till then (`rootsLeft`).
+    // Never drawn again: the surface its cards were captured with goes (`ClusterRoot.worn`), and
+    // the box a run-time primitive's cards are made of, as its records' do — its rank stays until
+    // the next cut made beside packs the roots without it, counted till then (`rootsLeft`).
     root.worn = undefined
+    root.localBox = undefined
     if (!root.left) rt.layout.rootsLeft++
     root.left = true
     for (let offset = 0; offset < root.pages.length; offset++) {

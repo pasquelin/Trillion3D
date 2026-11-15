@@ -29,7 +29,9 @@ export function vsmCastMaps(
 ): Uint32Array | null {
   if (!cache.acceptsInvalidations() || !(boxes || casts?.appended)) return null
   let count = 0
-  for (const entry of cache.entries.values()) {
+  const entries = cache.entryList
+  for (let e = 0; e < entries.length; e++) {
+    const entry = entries[e]
     if (!entry.mayHoldCachedPages()) continue
     mapWords = resized(mapWords, count + entry.mapCaches.length)
     for (let i = 0; i < entry.mapCaches.length; i++) mapWords[count++] = entry.mapId + i

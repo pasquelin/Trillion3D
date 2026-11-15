@@ -8,7 +8,12 @@ import type { SceneLight } from './contracts.ts'
  * engines read the held record and the packed buffer, and copy nothing.
  */
 export function cloneSceneLight(light: SceneLight): SceneLight {
-  const copy: SceneLight = { ...light, color: [...light.color] }
+  // The fields the light names: the store holds every light in one shape, those it names none
+  // undefined (`lightRecordOf`).
+  const named: Partial<Record<keyof SceneLight, unknown>> = {}
+  for (const [field, value] of Object.entries(light))
+    if (value !== undefined) named[field as keyof SceneLight] = value
+  const copy: SceneLight = { ...(named as SceneLight), color: [...light.color] }
   if (light.position) copy.position = [...light.position]
   if (light.direction) copy.direction = [...light.direction]
   if (light.right) copy.right = [...light.right]

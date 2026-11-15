@@ -25,34 +25,33 @@ import { NEVER } from './cadence.ts'
 
 /**
  * THE WORK OUTSIDE THE IMAGES: the command buffers a session submits beside its images — a geometry
- * page installed, a tree refit, a sky captured, a kernel of the distance fields — timed from the
- * session's first frame at the engine's cadence or its readers' (`frame/prepare/timing.ts`
- * `followTime`): what the device runs each frame beside the image, which the frame pace and the
- * render scale weigh a frame on, and, while a reader of its world's frame time is open
- * (`world.diagnostic.time`), each pass under its encoder's label (`outsideEncoder`) on the `outside`
- * stage, so the image's GPU time and this work are what the device did. WebGPU times passes,
- * nothing else: a buffer of copies alone reads no time, the previous poses for one. One door per
- * session: its handle's hook (`../../../gpu/core/sessionHandle.ts`), set for the session's life,
- * makes every encoder the session asks for; the image path and the timers make theirs through the
- * raw door and are never timed as outside work. A round not admitted runs nothing: the device's own
- * encoder, no pair, no query set made before the first round admitted.
+ * page installed, a tree refit, a sky captured, a kernel of the distance fields — timed while a
+ * reader of its world's frame time is open (`world.diagnostic.time`), each pass under its encoder's
+ * label (`outsideEncoder`), on the `outside` stage, so the image's GPU time and this work are what
+ * the device did. WebGPU times passes, nothing else: a buffer of copies alone reads no time, the
+ * previous poses for one. One door per session: its handle's hook
+ * (`../../../gpu/core/sessionHandle.ts`), set while such a reader is open, makes every encoder the
+ * session asks for; the image path and the timers make theirs through the raw door and are never
+ * timed as outside work. Closed, the hook is `null`: one test,
+ * the device's own encoder, and no round runs. The timer is made at the first reader, never
+ * before, and kept dormant between two.
  *
  * A round is one main frame, held or drawn: the session's frame counter moves on at each and the
  * round under way closes (`nextOutsideRound`). It is admitted at its opening alone, whatever work it
- * then brings: the cadence counted in main frames, held ones included, and a readback of this
- * timer's own free; refused, it refuses nothing else — the images are sampled at their own cadence.
- * While it
+ * then brings: the session's cadence counted in main frames, held ones included, and a readback of
+ * this timer's own free; refused, it refuses nothing else — the images are sampled at their own
+ * cadence, and no sample the engine needs is ever this timer's. While it
  * is, each pass of an encoder the hook makes takes a pair of timestamps from a ring (`takePair`) and
  * holds it till its buffer is submitted; a round counts the passes SUBMITTED in it, whenever made,
  * resolves their pairs at once and reads them back, then frees them. An admitted round that
  * submitted none is a 0 sample with no readback, and one of copies alone no sample at all, as a
  * round not sampled, never a measured 0; one in which a pass found no free pair is given up (a
- * failed sample: `droppedSamples`), the ring let go and another made for the next (`letGo`). A pair
+ * failed sample: `droppedSamples`), the rounds before it still read back given up too (`failPending`),
+ * the ring let go and another made for the next (`letGo`). A pair
  * whose buffer never submits, or is submitted in a round not sampled, stays held, and the ring skips it. An encoder made while its round is
  * not admitted is the device's own, untimed wherever it is submitted; a pass opened then is untimed
- * too, and gives up the admitted round its buffer is submitted in. The last reader closed where
- * the engine asks no round, the round under way is dropped unread and the ring let go
- * (`releaseOutside`).
+ * too, and gives up the admitted round its buffer is submitted in. The last
+ * reader closed, the round under way is dropped unread and the ring let go (`releaseOutside`).
  */
 
 /** Timestamp pairs the timer holds: one query set. */
@@ -112,7 +111,7 @@ export function createOutsideTimer(
   options: Pick<TimingOptions, 'onSample' | 'grid' | 'timeline'>,
 ): OutsideTimer {
   const timer: OutsideTimer = {
-    state: createTimingState(device, { ...options, between: true, outside: true }),
+    state: createTimingState(device, { ...options, between: true }),
     round: Number.NaN,
     admitted: false,
     whole: true,
@@ -193,6 +192,7 @@ function timedPass<D extends GPURenderPassDescriptor | GPUComputePassDescriptor>
   if (pair < 0) {
     keys.push(NO_PAIR)
     timer.whole = false
+    failPending(state)
     letGo(timer)
     return descriptor
   }
@@ -225,14 +225,28 @@ function heardSubmit(timer: OutsideTimer, buffers: Iterable<GPUCommandBuffer>) {
   }
 }
 
+/** The rounds admitted before, whose readbacks are still in flight as a pass finds no pair free mid-session: each given up by
+ *  a failed sample of its own (`GPU_TIMING_RING_LET_GO`) before the ring is let go (`letGo`), whose readbacks it destroys —
+ *  their reads land nowhere, a read its ring's `destroy` cut short being no sample of anyone's —, where they vanished with no
+ *  sample and their rounds went unreported. The last reader's close lets them go unread, as it drops the round under way. */
+function failPending(state: TimingState) {
+  const { pending } = state
+  for (let k = 0; k < pending.length; k++) {
+    state.emit(failedSample(pending[k]!, 'GPU_TIMING_RING_LET_GO'))
+    state.tally.completedSamples++
+  }
+}
+
 /**
- * The ring let go, never destroyed: a buffer not yet submitted may still name its query set, and a
- * submit naming a destroyed one fails, its work dropped — the image would change. The GC takes it,
- * its resolve buffer and readbacks once nothing names them; the next round that may be sampled
- * makes others (`nextOutsideRound`). Its pairs, held or submitted, go with it.
+ * The ring let go, what it made given back by its timer (`destroyTimingResources`): its query set
+ * and resolve buffer handed to the engine's retire list — a buffer not yet submitted may still
+ * name the set, and a submit naming a destroyed one fails, its work dropped: the image would
+ * change —, its readbacks destroyed, a read in flight landing nowhere, its rounds no more pending.
+ * The next round that may be sampled makes others (`admits`). Its pairs, held or submitted, go
+ * with it.
  */
 function letGo({ state, pairs }: OutsideTimer) {
-  state.resources = undefined
+  destroyTimingResources(state, (resource) => retire(state.device, resource))
   pairs.held.fill(0)
   pairs.next = pairs.count = 0
   pairs.ring++
@@ -267,7 +281,6 @@ function resolveRound(timer: OutsideTimer) {
     entries: [],
     used: 0,
     metadata: NO_METADATA,
-    submittedAt: Number.NaN,
   }
   const read = resources.readbacks.take(tag, resources.capacity * 8)
   if (!read) return false
@@ -342,19 +355,17 @@ function admits(state: TimingState, round: number, every: number) {
   return true
 }
 
-/** The last reader closed and the engine asks no round: the round under way is dropped unread —
- *  nothing resolved, read back nor sampled — and the ring let go, its pairs, held or submitted,
- *  with it (`letGo`); the next round admitted makes another. */
+/** The last reader closed: the round under way is dropped unread — nothing resolved, read back
+ *  nor sampled — and the ring let go, its pairs, held or submitted, and what it made with it
+ *  (`letGo`). */
 export function releaseOutside(timer: OutsideTimer) {
   timer.admitted = false
   letGo(timer)
 }
 
-/** The timer given up: its round unread, its query set and resolve buffer handed to the engine's
- *  retire list (an encoder not yet submitted may still name them), its readbacks destroyed. */
+/** The timer given up: its round unread, its ring let go (`releaseOutside`), no round admitted
+ *  again. */
 export function disposeOutside(timer: OutsideTimer) {
-  timer.admitted = false
-  const { state } = timer
-  state.disposed = true
-  destroyTimingResources(state, (resource) => retire(state.device, resource))
+  timer.state.disposed = true
+  releaseOutside(timer)
 }

@@ -6,9 +6,14 @@
  * (`geometry/dag/shader/rootParentWgsl.ts`). A cell quiet for `QUIET_MS` is merged in a page worker,
  * `BUILDS` at once, into a resource drawn by a mesh no scene holds (`Merged.owner`); its placements
  * give way only once that mesh draws with all its pages resident (`PlacementGrowth.sourceResident`),
- * so no image loses one. A placement that comes, goes, moves, hides or changes what it draws undoes
- * its cell at once; the cell is merged anew once quiet. Each frame's step visits only the cells
- * something waits on.
+ * so no image loses one. A placement that goes, moves or changes the resource it draws undoes its
+ * cell at once; the cell is merged anew once quiet, and once the view sees it or its streaming
+ * reaches it (`ahead.ts`), nearer first — its placements draw themselves meanwhile, culled. One its
+ * merged mesh never held draws itself beside it until the cell changes. One that keeps changing —
+ * once its cell merged, it hides, shows, or changes its material, switches or casting in place —
+ * is left out of the cell's merges from then on, volatile: undone once, the cell is merged again
+ * without it, it draws itself beside the rest merged as one, and its switches change no cell again
+ * (`leftAside`, `placedAside`). Each frame's step visits only the cells something waits on.
  */
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -19,23 +24,29 @@ import { Waiting } from './waiting.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites, nodesWrittenSince } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import {
+  awaitSteps,
   changed,
   goLive,
+  leftAside,
   newAssemblyState,
+  standsAsPlaced,
+  worldNow,
   type AssemblyState,
   type Parts,
 } from './assemblyState.ts'
 import { later, quietNow } from '../quietWindow.ts'
-import { place, quietRun, stepCell } from './stepping.ts'
+import { mergeReady, place, quietRun, setView, stepCell } from './stepping.ts'
 import { stepSpan } from '../residentWait.ts'
 
-/** `mesh` joins the group `key` its batch, casting and switches name, to be placed once quiet;
- *  none for a mesh that joins no assembly, or that is hidden: a merged cell shows whatever it holds. */
+/** `mesh` joins the group `key` its batch, casting and switches name, to be placed once quiet —
+ *  `changing`: by a change in place (`Joined.changing`) —; none for a mesh that joins no assembly,
+ *  or that is hidden: a merged cell shows whatever it holds. */
 function join(
   state: AssemblyState,
   mesh: Mesh,
   batch: Batch,
   key = assemblyGroup(mesh, batch, state.apart),
+  changing = false,
 ) {
   if (!key || !state.parts.shown(mesh)) return
   let group = state.groups.get(key)
@@ -58,6 +69,8 @@ function join(
     batch,
     at: quietNow(state),
     moved: false,
+    changing,
+    world: worldNow(mesh),
     cell: undefined,
     before: null,
     after: null,
@@ -67,8 +80,12 @@ function join(
   state.unplaced.add(group)
   later(state)
 }
-/** `mesh` leaves its group and the cell it was placed in, which changes; a group left empty goes. */
-function leave(state: AssemblyState, mesh: Mesh) {
+/** `mesh` leaves its group and the cell it was placed in, which changes — but for a placement
+ *  volatile in it (`leftAside`); one that leaves it in place once a merge of it landed, still in the
+ *  world (`inPlace`) — hidden, given another material, switches or casting —, turns volatile in it.
+ *  A merged cell stays for its placements to come back to; a group left with no placement and no
+ *  cell goes. */
+function leave(state: AssemblyState, mesh: Mesh, inPlace = true) {
   const joined = state.joined.get(mesh)
   if (!joined) return
   state.joined.delete(mesh)
@@ -76,22 +93,27 @@ function leave(state: AssemblyState, mesh: Mesh) {
   group.count--
   if (!cell) group.unplaced.remove(joined)
   else if (cell.members.delete(mesh)) {
-    changed(state, cell)
-    if (!cell.members.size) group.cells.delete(cell.key)
+    if (!leftAside(state, cell, joined, inPlace)) changed(state, cell)
+    if (!cell.members.size && !cell.merged) {
+      group.cells.delete(cell.key)
+      state.far.delete(cell)
+    }
   }
-  if (group.count) return
+  if (group.count || group.cells.size) return
   state.groups.delete(group.key)
   state.unplaced.delete(group)
 }
 
 /** `mesh`, seated in `batch`, joins the group they name now — or none —, leaving the one it was
- *  in: the same batch may name another (a switch written, a body the simulation now moves). */
+ *  in: the same batch may name another (a switch written, a body the simulation now moves), and one
+ *  standing where it stood is a change in place (`standsAsPlaced`). */
 function regroupMesh(state: AssemblyState, mesh: Mesh, batch: Batch) {
   const joined = state.joined.get(mesh),
     key = assemblyGroup(mesh, batch, state.apart)
   if (joined ? joined.batch === batch && joined.group.key === key : !key) return
+  const changing = !!joined && standsAsPlaced(state, joined)
   leave(state, mesh)
-  join(state, mesh, batch, key)
+  join(state, mesh, batch, key, changing)
 }
 
 /** Each merged cell waits again on its mesh, resident in it, its placements drawing themselves; a
@@ -105,7 +127,7 @@ function reopen(state: AssemblyState) {
       // A merge refused is refused again, whatever the session; a merged mesh that never drew may draw.
       else if (cell.given === undefined || cell.given === cell.refused) continue
       cell.given = undefined
-      state.pending.add(cell)
+      awaitSteps(state, cell)
     }
 }
 
@@ -115,11 +137,12 @@ function rejoin(state: AssemblyState, node: Object3D) {
   node.traverse((child) => reseat(state, child as Mesh))
 }
 
-/** `mesh` leaves its cell and joins its group again, placed once quiet. */
-function reseat(state: AssemblyState, mesh: Mesh) {
+/** `mesh` leaves its cell and joins its group again, placed once quiet — `changing`: by a change
+ *  in place (`Joined.changing`). */
+function reseat(state: AssemblyState, mesh: Mesh, changing = false) {
   const seat = state.parts.batches.seats.get(mesh)
   leave(state, mesh)
-  if (seat) join(state, mesh, seat.batch)
+  if (seat) join(state, mesh, seat.batch, undefined, changing)
 }
 
 /** `node` moved, hid, showed or changed how it casts: every placement under it leaves its cell and
@@ -134,8 +157,9 @@ function moved(state: AssemblyState, node: Object3D) {
     const joined = state.joined.get(mesh)
     // A hidden placement joins no group, whichever it would name.
     if (!joined && !state.parts.shown(mesh)) return
+    // Shown, or placed and standing where it stood: a change in place.
     if (!joined || joined.cell) {
-      reseat(state, mesh)
+      reseat(state, mesh, !joined || standsAsPlaced(state, joined))
       return
     }
     joined.at = t
@@ -201,17 +225,18 @@ function dispose(state: AssemblyState) {
   state.disposed = true
   clearTimeout(state.timer)
   state.timer = undefined
-  // Each merged resource is let go: a cell's, and one a session still held when its cell undid it.
-  const cells = [...state.owners.values()].map(({ cut }) => cut)
-  for (const cut of [...cells, ...[...state.orphans].filter((orphan) => orphan.held)]) {
+  // Each merged cell's resource is let go; one a session still held when its cell undid it goes
+  // with the world's table (`../cuts.ts`, `dispose`).
+  for (const { cut } of state.owners.values()) {
     cut.users.clear()
     state.parts.hold(cut, false)
   }
   // What a resolve still in flight forgets afterwards finds nothing to undo or to join.
-  for (const held of [state.groups, state.joined, state.owners, state.bySlot, state.orphans])
-    held.clear()
+  for (const held of [state.groups, state.joined, state.owners, state.bySlot]) held.clear()
+  state.volatile.clear()
   state.unplaced.clear()
   state.pending.clear()
+  state.far.clear()
 }
 
 /** Quiet placements placed in their cells, quiet cells merged, merged cells resident given way to.
@@ -230,8 +255,10 @@ function stepAll(state: AssemblyState, session: ModelSession | undefined) {
   // A session that cannot tell when a merged mesh is resident merges nothing.
   const resident = session?.sourceResident
   if (!resident) return false
+  setView(state)
   let waiting = false
   for (const cell of state.pending) waiting = stepCell(state, cell, resident, t, dt) || waiting
+  mergeReady(state)
   return waiting
 }
 
@@ -256,7 +283,9 @@ export function createWorldAssemblies(parts: Parts) {
     /** `mesh` no longer draws. */
     left(mesh: Mesh) {
       if (state.bySlot.get(mesh.index) === mesh) state.bySlot.delete(mesh.index)
-      leave(state, mesh)
+      leave(state, mesh, false)
+      // Hidden, it held no cell, but stays volatile in the one it left till it is gone.
+      state.volatile.delete(mesh)
     },
     /** A session opened: each merged cell waits again on its mesh, resident in it, its placements
      *  drawing themselves meanwhile. */

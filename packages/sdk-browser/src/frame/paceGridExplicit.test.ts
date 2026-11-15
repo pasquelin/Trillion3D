@@ -3,14 +3,14 @@
 // (`backend/drawnQuad.fixture.ts`), through the engine's own entries: a page's render
 // (`renderWebgpuPages`, the path of `world.render()`, of a wait for pages and of a flush's redraw),
 // a page's exact read (`io/hostApi.ts` `captureImage`) and a capture drawn aside
-// (`io/colorCapture.ts` `captureColorView`). The loop's ticks are the scheduler's, in the browser's
-// order (`paceGridQueue.fixture.ts` `tickInOrder`: the slot, the update, the frame's task), then
-// its `pendingWebgpuFrame` answered before the next tick, paced by a fixed schedule at the spacing
-// the rule asks of a cost (`1000 / (cost + 1 ms)` images a second): its images composed for their
-// slot `ceil(spacing) − 1` refreshes on (the fraction) or `ceil(spacing)` (the frames after a short
-// interval holding their submit). Each canvas texture taken is named by the engine's slot record as
-// it is taken: the owed image its release just cleared (`OwedImage.due`), the image whose slot is
-// due (`presentDue`), else the image of the render under way — the kit's device shows no pixels.
+// (`io/colorCapture.ts` `captureColorView`). The loop's ticks are the scheduler's
+// (`loop/interactiveFrame.ts` `skipsWebgpuFrame`, the render, then its `pendingWebgpuFrame`
+// answered before the next tick), paced by a fixed schedule at the spacing the rule asks of a cost
+// (`1000 / (cost + 1 ms)` images a second): its images composed for their slot `ceil(spacing) − 1`
+// refreshes on (the fraction) or `ceil(spacing)` (the frames after a short interval holding their
+// submit). Each canvas texture taken is named by the engine's slot record as it is taken: the owed
+// image its release just cleared (`OwedImage.due`), the image whose slot is due (`presentDue`), else
+// the image of the render under way — the kit's device shows no pixels.
 //
 // (i) A page's render the still view's hold holds puts no image on the canvas before its slot.
 // (ii) A page's render drawn between two ticks may show its image at once, the image waiting then
@@ -22,10 +22,9 @@ import { camera } from './backend/testScenes.fixture.ts'
 import type { WebgpuPagesRuntime } from './backend/runtime.ts'
 import { captureColorView } from './io/colorCapture.ts'
 import { captureImage } from './io/hostApi.ts'
-import { pendingWebgpuFrame } from './loop/interactiveFrame.ts'
+import { pendingWebgpuFrame, skipsWebgpuFrame } from './loop/interactiveFrame.ts'
 import { holdsImage } from './loop/slot.ts'
 import { scheduled } from './paceGridOracle.fixture.ts'
-import { tickInOrder } from './paceGridQueue.fixture.ts'
 import { MARGIN_MS } from './paceGridRule.fixture.ts'
 import { row, table } from './paceGridTable.fixture.ts'
 import { renderWebgpuPages } from './render/render.ts'
@@ -154,36 +153,26 @@ function laid(
 const cameraOf = (q: Quad, still: boolean) =>
   still || q.renders++ % 2 === 0 ? camera() : awayCamera()
 
-/** The loop's tick `k` in the browser's order: its skip and slot; its frame — in a task of its own
- *  where its image waits for a later tick's slot, what the tick put on the canvas laid at the update
- *  before it, what that task puts laid between two ticks —, whose image — the device ran its work
- *  or holds it — waits for its slot where one is due, else takes the canvas with its submit; then
- *  its answer (`pendingWebgpuFrame`) before the next tick. Whether it drew an image. */
+/** The loop's tick `k`, one task: its skip and slot, its frame, whose image — the device ran its
+ *  work or holds it — waits for its slot where one is due, else takes the canvas with its submit;
+ *  then its answer (`pendingWebgpuFrame`) before the next tick. Whether it drew an image. */
 async function loopTick(q: Quad, log: Log, k: number, still: boolean) {
   q.rt.run.gpuFramesInFlight = 0
   q.takes.length = 0
   phase(q, false)
-  const frame = { at: k, sent: 0 }
-  const update = () => {
+  if (skipsWebgpuFrame(q.rt)) {
     laid(log, q, k)
-    q.takes.length = 0
-    frame.at = k + 0.5
-  }
-  const render = () => {
-    frame.sent = q.rt.run.gpuFramesInFlight
-    phase(q, true)
-    renderWebgpuPages(q.rt, cameraOf(q, still))
-  }
-  if (!tickInOrder(q.rt, update, render)) {
-    laid(log, q, frame.at)
     return false
   }
-  const drawn = q.rt.run.gpuFramesInFlight > frame.sent || holdsImage(q.rt),
+  const sent = q.rt.run.gpuFramesInFlight
+  phase(q, true)
+  renderWebgpuPages(q.rt, cameraOf(q, still))
+  const drawn = q.rt.run.gpuFramesInFlight > sent || holdsImage(q.rt),
     waits = Number.isFinite(q.rt.run.presentDue) || holdsImage(q.rt),
     image: Image = { tick: k, due: NaN, puts: [], dropped: false, forced: false }
   if (drawn && waits) image.due = q.rt.run.presentDue
   // A held frame's own take is the hold putting the image on the slot's record on again.
-  laid(log, q, frame.at, { own: !drawn ? waitingOn(q, log) : waits ? undefined : image })
+  laid(log, q, k, { own: !drawn ? waitingOn(q, log) : waits ? undefined : image })
   if (drawn) log.images.push(image)
   if (drawn) await pendingWebgpuFrame(q.rt)
   return drawn

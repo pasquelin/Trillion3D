@@ -1,6 +1,5 @@
 import type { CullView } from '../../render/cutFreeze.ts'
 import type { OwedImage } from '../../loop/slot.ts'
-import type { DeviceAccount } from '../../loop/deviceAccount.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import type { MeshEdges } from '../../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
@@ -193,30 +192,17 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  was drawn, half a refresh early, where the frame pace spaces the frames
    *  (`../../render/encoder.ts` `waitsForSlot`); NaN where none waits. */
   presentDue: number
-  /** That image's number in the world (`ImageClock`), kept with its due: told to what reads the
-   *  canvas as it goes there (`../../loop/imageShown.ts`), whatever frame began since — a page's
-   *  render held between two ticks numbers one; -1 where none waits. */
-  presentImage: number
+  /** Whether the loop's last tick put a paced image on the canvas (`../../loop/slot.ts`
+   *  `presentAtSlot`): the frame it draws then goes in a task of its own
+   *  (`../../loop/interactiveFrame.ts` `drawsApartWebgpuFrame`). */
+  slotPut: boolean
   /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
    *  held for it (`../../loop/slot.ts`): made at the first image owed so, where the pace puts its
    *  images a refresh later; none on a page that never does, one compare a frame. */
   owed?: OwedImage
-  /** Main images submitted whose GPU work the device has not answered done: the loop's account of
-   *  the device reads it at each tick (`deviceAccount`). */
+  /** Images submitted whose GPU work the device has not finished: the loop draws no further one
+   *  past `DAG_READBACK_SLOTS` of them (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`). */
   gpuFramesInFlight: number
-  /** The loop's own account of the device's main images — when each ends by the pace's costs, how
-   *  late the answers come past that (`../../loop/deviceAccount.ts`) —, which admits the loop's
-   *  frames (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`): made at the first image the
-   *  device takes. */
-  deviceAccount?: DeviceAccount
-  /** While the slot sends a frame's part held for it (`../../loop/slot.ts` `sendPart`): its script
-   *  ran when the frame was drawn, so the device account begins its work at the tick that sends it
-   *  (`deviceTook`'s `sent`). */
-  sendingHeld?: boolean
-  /** The tick of the loop's frame drawn after that tick's rendering update, its image dated there
-   *  for its slot once the frame begins (`../../loop/interactiveFrame.ts` `drawsAfterUpdate`);
-   *  NaN, none owed. Set at the first such frame. */
-  frameAfterUpdate?: number
   /** The device's answer for the main view's last submit, until the loop's feedback wait takes it. */
   submittedDone: Promise<void> | undefined
   /** The queue's submit count when `submittedDone` was asked: a later submit (a view drawn beside,

@@ -23,7 +23,6 @@ const WINDOW: TimeWindow = {
   quantumNs: 100_000,
   cpuClockMs: 0.1,
   refreshMs: HZ120,
-  budgetMs: HZ120,
   frame: {
     intervalMs: stat(22.2, 24.56),
     rate: 45,
@@ -53,7 +52,6 @@ const WINDOW: TimeWindow = {
     sampledFrames: 3,
     droppedSamples: 0,
   },
-  cadence: null,
 }
 
 test('the stats report reads the frame time of the engine, its rate beside its mean frame', async (t) => {
