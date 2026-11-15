@@ -84,6 +84,7 @@ export const built = (land: Terrain) =>
 export const familyLoads = (t: TestContext) => ({
   terrain: t.mock.method(families.terrain, 'load'),
   grass: t.mock.method(families.terrainGrass, 'load'),
+})
 
 /** A saved scene of one terrain of `OPTIONS` and a group named `model` after it, its own world
  *  let go. */
