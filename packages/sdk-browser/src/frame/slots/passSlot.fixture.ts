@@ -18,11 +18,13 @@ export function servedOcclusion(
   let open = () => {}
   const opened = new Promise<void>((resolve) => (open = resolve))
   let tries = 0,
+    asked = 0,
     told = 0
   const kept = families.ambientOcclusion
   const demand = onDemand(
     'ambient occlusion',
     async () => {
+      asked++
       await opened
       if (tries++ < refusals) throw new Error('the code was not served')
       return code()
@@ -35,6 +37,8 @@ export function servedOcclusion(
     open,
     /** The loads asked so far, refused ones included. */
     tries: () => tries,
+    /** The loads begun, those still behind the gate included. */
+    asked: () => asked,
     /** The rounds refused so far, each told once (`onDemand`'s `refused`). */
     refusals: () => told,
     restore: () => void (families.ambientOcclusion = kept),

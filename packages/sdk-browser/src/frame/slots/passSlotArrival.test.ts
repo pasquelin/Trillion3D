@@ -51,10 +51,14 @@ function litSession() {
   const waitedFor = () => heldCompiles(rt.gpu.device)
   // The images composed: one an image drawn (`Trillion3D HDR composition`).
   const drawnImages = () => gpu.commands.filter((command) => command.includes('composition')).length
+  // The images rastered, a capture's included: one a visibility pass.
+  const rastered = () =>
+    gpu.commands.filter((command) => command.includes('visibility primary')).length
   return {
     backend,
     occlusionPasses,
     drawnImages,
+    rastered,
     waitedFor,
     close: () => disposeQuadRun(backend, fixture),
   }
@@ -160,6 +164,30 @@ test('a view that never wants the occlusion runs its frames and never loads its 
     assert.equal(served.tries(), 0, 'its family never loaded')
     assert.equal(served.demand.arrived, false)
     assert.equal(session.occlusionPasses(), 0)
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a capture of a view that wants the occlusion waits for its code, and its images are drawn with it', async () => {
+  const served = servedOcclusion(loadOcclusionCode)
+  const session = litSession()
+  try {
+    // The page's own view is raw: it wants none, and nothing has fetched the code.
+    session.backend.setDiagnostic('clusters')
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    const rastered = session.rastered()
+    // A surface capture draws the lit image: its view wants the occlusion.
+    const capturing = session.backend.captureSurfaceView(cameraAt(0, 5), { width: 16, height: 16 })
+    for (let waited = 0; waited < 2000 && !served.asked(); waited++) await turn()
+    assert.ok(served.asked() > 0, 'the capture asks the code')
+    for (let waited = 0; waited < 50; waited++) await turn()
+    assert.equal(session.rastered(), rastered, 'no image of the capture drawn while it is on its way')
+    served.open()
+    await capturing
+    assert.ok(session.occlusionPasses() > 0, "the capture's images are drawn with the occlusion")
   } finally {
     session.close()
     served.restore()
