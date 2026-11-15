@@ -41,6 +41,19 @@ function forgotten(pixel: number[], start: number, light: number, count: number,
   return held
 }
 
+test('what is stored is finite, never below zero and within a step of a half of the light, from none to past the halves’ range', () => {
+  for (const light of [0, 1e-7, 6.1e-5, 0.3, 1, 1000, 65504, 70000])
+    for (let k = 0; k < 16; k++) {
+      temporal[2] = k
+      const stored = temporalStored([light, light / 2, 0], [k, 3])
+      for (const [c, value] of stored.entries()) {
+        const asked = [light, light / 2, 0][c]!
+        assert.ok(Number.isFinite(value) && value >= 0, `${value} for ${asked}`)
+        assert.ok(Math.abs(value - asked) <= asked * 2 ** -9, `${value} for ${asked}`)
+      }
+    }
+})
+
 test('a leftover of any size is under one display step within the images the law takes to forget a change, at the setting’s count and a settled mirror’s', () => {
   for (const count of [12, 96]) {
     const images = imagesToForget(count)
