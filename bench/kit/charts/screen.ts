@@ -11,6 +11,7 @@ import {
   normalizeVector3,
   subVector3,
 } from '../../../packages/math/src/vector/vector.ts'
+import { convexHull } from '../../../packages/math/src/geometry/convexHull.ts'
 import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
@@ -47,22 +48,6 @@ function projector({ width, height, fov }: Screen, { eye, target }: ChartPose) {
   }
 }
 
-/** The convex hull of `points`, counter-clockwise (the monotone chain). */
-function hull(points: [number, number][]) {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  const turn = (o: number[], a: number[], b: number[]) =>
-    (a[0]! - o[0]!) * (b[1]! - o[1]!) - (a[1]! - o[1]!) * (b[0]! - o[0]!)
-  const chain = (list: [number, number][]) => {
-    const kept: [number, number][] = []
-    for (const p of list) {
-      while (kept.length >= 2 && turn(kept.at(-2)!, kept.at(-1)!, p) <= 0) kept.pop()
-      kept.push(p)
-    }
-    return kept.slice(0, -1)
-  }
-  return [...chain(sorted), ...chain(sorted.reverse())]
-}
-
 /** The span of pixels `values` reach, held to the image's `size`. */
 const span = (values: number[], size: number): [number, number] => [
   clamp(Math.floor(minOf(values)), 0, size - 1),
@@ -87,7 +72,7 @@ export function cover(
       if (at) corners.push(at)
     }
     if (corners.length < 8) continue
-    const polygon = hull(corners)
+    const polygon = convexHull(corners)
     const [x0, x1] = span(
       polygon.map(([x]) => x),
       width,
