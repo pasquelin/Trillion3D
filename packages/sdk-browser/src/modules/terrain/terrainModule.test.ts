@@ -413,6 +413,31 @@ test('a terrain declared while it is off leaves with a read that fails and with 
   ;(reader.scene.children[0] as Terrain).dispose()
 })
 
+test('a terrain declared by a read still under way as its module starts is built once the read adds it', async (t) => {
+  const saved = savedLand()
+  // The group a model the test lets arrive: the read adds its nodes once it has.
+  Object.assign(saved.children[1], { kind: 'model', model: { url: 'late.json' } })
+  const reader = moduleWorld()
+  reader.modules.page.set('terrain', false)
+  let arrive = () => {}
+  const late = () => new Promise((wake) => (arrive = () => wake(new Group())))
+  const asked = t.mock.method(reader.scene, 'load', late as never)
+  const reading = reader.scene.fromJSON(saved)
+  // The terrain declared before the model is asked.
+  for (let k = 0; k < 100 && !asked.mock.callCount(); k++)
+    await new Promise((wake) => setImmediate(wake))
+  assert.equal(asked.mock.callCount(), 1, 'the read under way')
+  reader.modules.page.set('terrain', true)
+  // The family arrives before the read adds the terrain.
+  for (let k = 0; k < 4; k++) await new Promise((wake) => setImmediate(wake))
+  arrive()
+  await reading
+  await new Promise((wake) => setImmediate(wake))
+  const land = reader.scene.children[0] as Partial<Terrain>
+  assert.equal(land.isTerrain, true, 'built once added')
+  ;(land as Terrain).dispose()
+})
+
 test('a terrain declared while it is off and destroyed is forgotten: its start asks no family', async (t) => {
   const reader = moduleWorld()
   reader.modules.page.set('terrain', false)

@@ -19,9 +19,10 @@ function inScene(node: Object3D, scene: Object3D) {
  * component, mesh or collision made, its family not fetched. It holds itself among its world's
  * terrains: at the module's next start its family is fetched and the terrain built as a saved scene
  * read while the module runs builds it (`readTerrain`), standing in for it (`standIn`); the module
- * stopped again before its family arrived, it stays declared until the next start; taken out of the
- * world's scene by then, it is let go, never built. A family that does not load is told on the
- * world's error channel (`familyRefusals`) and asked again at the next start. It leaves its world
+ * stopped again before its family arrived, it stays declared until the next start; not in the
+ * world's scene yet — a read still under way adds its nodes once all are made —, it stays held, and
+ * is built once it is (`_build`, which the read asks once it added it). A family that does not
+ * load is told on the world's error channel (`familyRefusals`) and asked again at the next start. It leaves its world
  * as a terrain does, disposed or destroyed: its world's terrains forget it, and what it holds goes
  * with it. A save writes it back as it was read (`_saved`).
  */
@@ -31,30 +32,31 @@ class DeclaredTerrain extends Group {
   readonly #saved: SavedTerrain
   readonly #material: Material
   readonly #forget: () => void
+  /** @internal Its terrain built in its place if the module runs, its family fetched first: once it
+   *  stands in the world's scene, else when it is added. What its module's start runs, and what the
+   *  read that made it asks once it added it to the scene (`../../session/saved/read.ts`). */
+  readonly _build: () => void
   /** @internal Made by a saved scene's read (`declareTerrain`): `saved`, plain data already. */
   constructor(world: World, terrains: WorldTerrains, saved: SavedTerrain, material: Material) {
     super()
     this.#saved = saved
     this.#material = material
     let asked = false
-    this.#forget = terrains.hold({
-      build: () => {
-        if (asked) return
-        asked = true
-        families.terrain.load().then(
-          (code) => {
-            asked = false
-            if (!terrains.on) return
-            if (!inScene(this, world.scene)) return this.#forget()
-            // Checked as it was read: its terrain refuses nothing of it.
-            standIn(this, code.readTerrain(world, saved, material))
-          },
-          () => void (asked = false),
-        )
-      },
-      // Declared, it holds nothing to let go.
-      release() {},
-    })
+    this._build = () => {
+      if (asked || !terrains.on) return
+      asked = true
+      families.terrain.load().then(
+        (code) => {
+          asked = false
+          if (!terrains.on || !inScene(this, world.scene)) return
+          // Checked as it was read: its terrain refuses nothing of it.
+          standIn(this, code.readTerrain(world, saved, material))
+        },
+        () => void (asked = false),
+      )
+    }
+    // Declared, it holds nothing to let go.
+    this.#forget = terrains.hold({ build: this._build, release() {} })
   }
   /** @internal What a saved scene writes of it: a copy of the saved form it was read from, plain
    *  data already (`declareTerrain`), its material itself (`../../session/saved/write.ts`). */
