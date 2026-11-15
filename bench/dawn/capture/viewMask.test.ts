@@ -1,15 +1,14 @@
-// The pixels each instanced mesh drew, by the geometry alone (#1598): a box's silhouette is the
-// hull of its corners, the nearer box wins a sample, a box enclosing another at its centre wins it,
-// a box behind the eye is none, and each mesh's colours are summed apart from the rest's.
+// The pixels each instanced mesh drew, by the geometry alone (#1598): the nearer box wins a sample,
+// a box enclosing another at its centre wins it, a box behind the eye is none, and each mesh's
+// colours are summed apart from the rest's. A box's silhouette is the hull of its corners, the
+// maths package's (`convexHull.test.ts`).
 // Mutants, each red here: the first box to fill a sample keeps it (`fillHull` without its depth
 // test); a box behind the eye still filled (`boxSilhouette` without its `w` refusal); the rest
-// counted as the first mesh (`ownedColours`); the hull's end points kept twice (`convexHull`
-// without its `pop`).
+// counted as the first mesh (`ownedColours`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   boxSilhouette,
-  convexHull,
   ownedColours,
   ownerGrid,
   type InstancedShot,
@@ -29,18 +28,6 @@ const boxes = (half: number, centres: [number, number, number][]): InstancedShot
   count: centres.length,
   min: [-half, -half, -half],
   max: [half, half, half],
-})
-
-test("a box's silhouette is the hull of its corners; an inner point is none of it", () => {
-  const square: [number, number][] = [
-    [0, 0],
-    [4, 0],
-    [4, 4],
-    [0, 4],
-  ]
-  const hull = convexHull([...square, [2, 2], [1, 3]])
-  assert.equal(hull.length, 4)
-  assert.deepEqual(hull.map((p) => p.join(',')).sort(), square.map((p) => p.join(',')).sort())
 })
 
 test('the nearer box wins a sample: one enclosing another at its centre, never the ground', () => {
