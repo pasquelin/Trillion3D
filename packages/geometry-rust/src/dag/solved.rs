@@ -37,8 +37,10 @@ pub(super) struct Solved {
 /// more triangles than its parents can hold is not split at all. When the re-split needs more
 /// clusters than `parents`, the target cluster size drops by two triangles and the group is
 /// simplified afresh, down to just above half a cluster; past it, the reduction keeps the last
-/// solve's error and makes no cluster. A re-split of at most one cluster's triangles is that one
-/// cluster, of the group's identity; any other gives each cluster its range (`identity::of_parts`).
+/// solve's error and makes no cluster. So does a solve that moved a position of the border a cut
+/// made of the mesh (`Border::holds_cut`): every lower target goes on from it, that border
+/// thinned. A re-split of at most one cluster's triangles is that one cluster, of the group's
+/// identity; any other gives each cluster its range (`identity::of_parts`).
 pub(super) fn attempt(
     input: &GroupReductionInput,
     (corners, border): (&[u32], &Border),
@@ -69,6 +71,12 @@ pub(super) fn attempt(
             region.solve_from(&mut run, target)
         };
         let error = solved.error_object.max(child_error);
+        // Two positions of the border a cut made merge where nothing else reaches the target: the
+        // group cannot hold that border, and stalls.
+        let moved = (&region.source[..], &solved.positions[..]);
+        if !border.holds_cut(input.cut, moved, &solved.indices) {
+            return Ok(Solved::none(error));
+        }
         let triangles = solved.indices.len() / 3;
         if triangles <= parents * DAG_CLUSTER_TRIANGLES {
             let local = Local::of(solved, &region_weld);
@@ -101,13 +109,20 @@ pub(super) fn attempt(
         }
         cluster_size -= 2;
         if cluster_size <= DAG_CLUSTER_TRIANGLES / 2 {
-            return Ok(Solved {
-                error,
-                clusters: Vec::new(),
-                outer: Vec::new(),
-                identities: Vec::new(),
-                placed: Placed::default(),
-            });
+            return Ok(Solved::none(error));
+        }
+    }
+}
+
+impl Solved {
+    /// A reduction that made no cluster, at its last solve's `error`.
+    fn none(error: f64) -> Self {
+        Self {
+            error,
+            clusters: Vec::new(),
+            outer: Vec::new(),
+            identities: Vec::new(),
+            placed: Placed::default(),
         }
     }
 }

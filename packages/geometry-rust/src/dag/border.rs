@@ -86,6 +86,23 @@ impl Border {
         self.locked.binary_search(&canonical).is_ok()
     }
 
+    /// Whether a solve's triangles `indices` over `positions`, its region's vertices at `source`
+    /// before it, leave every position of the border a cut made of the mesh, `cut`, where it was:
+    /// a lock holds a position only while the solve's target leaves it room, the simplifier merging
+    /// two locked positions where nothing else reaches it (`simplify::region::collapse`).
+    pub fn holds_cut(
+        &self,
+        cut: &WordSet<[u32; 3]>,
+        (source, positions): (&[f32], &[f32]),
+        indices: &[u32],
+    ) -> bool {
+        self.holding == 0
+            || indices.iter().all(|&v| {
+                let from = position_key(source, v);
+                from == position_key(positions, v) || !cut.contains(&from)
+            })
+    }
+
     /// The external edges of a solve's triangles `indices` over `positions`: an edge still one of
     /// the border's, end to end, takes its count back; any other counts none.
     pub fn kept(&self, positions: &[f32], indices: &[u32]) -> Vec<u8> {
