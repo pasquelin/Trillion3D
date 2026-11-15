@@ -48,9 +48,11 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // Re-pinned 15/11 at be6fc28ced, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` unmoved): the seven REFLECTION_TRACE_* and
 // no other — the far screen trace reads the screen only on an image whose screen is traced (8ea0aad18f) and is a ray's own, cast unless the
 // ray reads the radiance cache or the screen walked it as far as the trace looks (be6fc28ced, `lighting/reflections/seen.ts`).
+// Re-pinned again at d4e25c7570, the same seven and no other: a hit no card lights takes the lit image or the sky's light (7d27e659bd,
+// `rayLightWgsl.ts`), and a mirror's screen hit is the screen's (2bfbbb0334, `reflectionSceneAnswers`).
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: '46ae0d43b02f3a4c',
-  REFLECTION_TRACE_STATISTICS_SHADER: 'a19d826b5009a110',
+  REFLECTION_TRACE_SHADER: 'f4ab2fb2047da19d',
+  REFLECTION_TRACE_STATISTICS_SHADER: '034e00603b830a23',
   SURFACE_CACHE_RESOLVE_WGSL: '5eb7647790a0b781',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -91,11 +93,11 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
   TRANSLUCENCY_GI_TRACE: '86f225a7c3ba5565',
   TRANSLUCENCY_GI_TRACE_PACKED: 'eda8662380fe8361',
-  REFLECTION_TRACE_HARDWARE_SHADER: '1f174087dc7f2eeb',
-  REFLECTION_TRACE_NATIVE_SHADER: '6a37a7deaffd395c',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '571e84b0ddd89b6e',
-  REFLECTION_TRACE_POLYFILL_SHADER: 'cebe57e960e1d603',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '465d8f8c8c2ca129',
+  REFLECTION_TRACE_HARDWARE_SHADER: '19795457ee5a7990',
+  REFLECTION_TRACE_NATIVE_SHADER: '2ab1585df10cab69',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '7793d0e194f43fd5',
+  REFLECTION_TRACE_POLYFILL_SHADER: '7ab5790dec1fa695',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '4b7932991da4c831',
   CACHE_TRACED_PROGRAM: '44f9fbac9c45daaf',
   CACHE_TRACE_PROGRAM: '6930cbdc7fe04ef4',
 }
