@@ -29,7 +29,9 @@ for (const [name, shape] of Object.entries(SCENE_SHAPES))
     const census = await censusScene(shape)
     assertCensus('scenes', name, census)
     // The census sees what it pins: the occlusion's passes where it draws, none where it does not.
-    const done = [...commandsOf(census), ...census.frames.flatMap((frame) => frame.draws)].join('\n')
+    const done = [...commandsOf(census), ...census.frames.flatMap((frame) => frame.draws)].join(
+      '\n',
+    )
     for (const reached of shape.reaches ?? [])
       assert.match(done, reached, `${name}: no command nor draw of the frames matches ${reached}`)
     for (const lacked of shape.lacks ?? [])
@@ -64,6 +66,10 @@ const RUNS = [
   'occlusionOracle: combinations',
 ].sort()
 
-test('the golden holds every run the census makes, and no other', { skip: CENSUS_RECORDING }, () => {
-  assert.deepEqual(recordedRuns(), RUNS)
-})
+test(
+  'the golden holds every run the census makes, and no other',
+  { skip: CENSUS_RECORDING },
+  () => {
+    assert.deepEqual(recordedRuns(), RUNS)
+  },
+)

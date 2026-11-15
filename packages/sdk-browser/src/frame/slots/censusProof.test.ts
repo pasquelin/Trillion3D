@@ -146,7 +146,10 @@ const moved = (change: (device: HandMade) => void, metrics: object = METRICS) =>
 
 test('two devices that did the same hold the same census: no address, no order of making in it', () => {
   assert.deepEqual(censusDifferences(censusOf(handMade()), censusOf(handMade())), [])
-  assert.equal(moved(() => {}), '')
+  assert.equal(
+    moved(() => {}),
+    '',
+  )
 })
 
 test('the census names the order of the passes', () => {
@@ -237,7 +240,10 @@ test('the census names a metric, and leaves the times out', () => {
     moved(() => {}, { ...METRICS, gpuFrameTargetBytes: 8192 }),
     /^census\.metrics: \S+ 3 recorded, \S+ 3 now$/,
   )
-  assert.equal(moved(() => {}, { ...METRICS, gpuFrameMs: 9, gpuPassMs: { totalMs: 7 } }), '')
+  assert.equal(
+    moved(() => {}, { ...METRICS, gpuFrameMs: 9, gpuPassMs: { totalMs: 7 } }),
+    '',
+  )
   assert.match(
     differs(() => {}, { ...METRICS, gpuFrameTargetBytes: 8192 }),
     /census\.metrics\.gpuFrameTargetBytes: 4096 recorded, 8192 now/,
@@ -277,7 +283,8 @@ const DIGEST_LINE =
 const DETAILED = /The facts that moved, from the detail of this golden:/
 
 /** What a comparison says where no detail of its golden is there. */
-const NO_DETAIL = /No detail of this golden is here to name the facts that moved: on the commit that last wrote census\.golden\.json/
+const NO_DETAIL =
+  /No detail of this golden is here to name the facts that moved: on the commit that last wrote census\.golden\.json/
 
 test('a census recorded writes its digest into the golden, and its record into the detail', () => {
   const { files, release } = censusFolder()
@@ -370,7 +377,11 @@ test('the detail of another golden is never read to name the facts', () => {
 test('the detail holds a frame equal to the one before by its name alone, and gives it back whole', () => {
   const frame = (name: string, commands: string[]) => ({ name, verdict: 'drawn', commands })
   const record = {
-    frames: [frame('drawn', ['render lit']), frame('still', ['render lit']), frame('moved', ['copy'])],
+    frames: [
+      frame('drawn', ['render lit']),
+      frame('still', ['render lit']),
+      frame('moved', ['copy']),
+    ],
     live: ['texture occlusion'],
   }
   const folded = foldRecord(record)
