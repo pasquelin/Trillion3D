@@ -6,7 +6,7 @@ import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { transformHalfExtent } from '../../../../../math/src/wgsl/geometry.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { markReachWgsl, reachUnboundedWgsl } from '../../../deformation/halfFloat.ts'
+import { markReachWgsl, reachUnboundedWgsl } from '../../../geometry/dag/placement/rootReach.ts'
 import {
   DRAW_SPHERE_RADIUS_WGSL,
   OUTSIDE_DRAW_DISTANCES_WGSL,

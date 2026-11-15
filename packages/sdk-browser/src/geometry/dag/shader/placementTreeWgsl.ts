@@ -5,7 +5,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { boxBehindPlane } from '../../../../../math/src/wgsl/geometry.ts'
 import { outsidePlanesFn } from './outsidePlanesWgsl.ts'
-import { reachUnboundedWgsl } from '../../../deformation/halfFloat.ts'
+import { reachUnboundedWgsl } from '../placement/rootReach.ts'
 import { CAMERA_DESCENT, type DescentShape } from './descentShape.ts'
 
 /**
