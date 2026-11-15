@@ -66,8 +66,10 @@ export function settledRt() {
     blendFrustumRejected: 0,
   }
   // One packed page, opaque, its cluster record written: what `sampleWebgpuFrame` and the mask of
-  // what a still view owes read of the layout.
-  const clusters = { infoEpoch: 1, touchRevision: () => 0 }
+  // what a still view owes read of the layout. No surface of a resident cluster: none asks the
+  // subsurface target, which a row of the pass slots reads (`wantsSubsurface`).
+  const surfaces: never[] = []
+  const clusters = { infoEpoch: 1, touchRevision: () => 0, surfaces: { list: () => surfaces } }
   // The main view alone, drawn, its scale the world's controller.
   const scale = createScaleControl(undefined),
     main = { scale, overrides: NO_OVERRIDES, role: VIEW_ROLE.main, index: 0 }
