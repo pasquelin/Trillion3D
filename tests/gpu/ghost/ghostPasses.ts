@@ -51,4 +51,7 @@ export const PASSES: Readonly<Record<string, PassForgets>> = {
     // (`SP_TEMPORAL_HELD`, `lighting/bounce/screen/temporalWgsl.ts`), by no stated count.
     moving: null,
   },
+  // The contact shadow keeps no history (`lighting/contactShadow/contactShadowWgsl.ts`, a ray
+  // through this image's depth): what holds it over the images is the resolve's history.
+  'contact-shadow': TEMPORAL,
 }
