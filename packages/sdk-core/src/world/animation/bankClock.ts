@@ -17,6 +17,7 @@
 import type { DecodedBanks } from '../../scene/core/animationBanks.ts'
 import type { Object3D } from '../object/object3d.ts'
 import { hangsUnder } from '../object/hangsUnder.ts'
+import { rootHeldList } from './rootHeld.ts'
 
 /** The clock of one scene's banks (`createBankClock`). */
 export type BankClock = {
@@ -36,14 +37,15 @@ type Held = {
   readonly owners: WeakRef<Object3D>[]
   /** Advances every track by `seconds`; whether one still moves. */
   step(seconds: number): boolean
-  /** Whether it is in `clocks`. */ listed: boolean
 }
 
-/** Every clock with an owner, in the order they were first owned, by weak reference: a clock is
- *  held by what holds its scene's banks (a loaded model's record), never by the registry, and its
- *  reference leaves at the first advance after it is collected. A list walked by its index, as a
+/** Every clock with an owner, in the order they were first owned, each held by its clock
+ *  (`rootHeldList`): a clock is held by what holds its scene's banks (a loaded model's record),
+ *  never by the registry, which drops it at the first advance after it is collected. */
+const clocks = rootHeldList((held: Held) => held.clock)
+/** The clocks an advance steps, copied first and let go after: a list walked by its index, as a
  *  frame walks nothing that makes an iterator. */
-const clocks: WeakRef<Held>[] = []
+const stepping: (Held | undefined)[] = []
 
 /** `times[i]` brought into its track, `lengths[i]` long, in place (`handOver.ts`): wrapped when it
  *  loops — into `[0, length)`, 0 for a track of no length —, held at its ends otherwise (`clamp`'s
@@ -75,15 +77,12 @@ export function createBankClock(banks: DecodedBanks): BankClock {
     timeScale: 1,
     own(owner) {
       held.owners.push(new WeakRef(owner))
-      if (held.listed) return
-      held.listed = true
-      clocks.push(listed)
+      clocks.add(held)
     },
   }
   const held: Held = {
     clock,
     owners: [],
-    listed: false,
     step(seconds) {
       let moving = false
       for (let i = 0; i < count; i++) {
@@ -97,7 +96,6 @@ export function createBankClock(banks: DecodedBanks): BankClock {
       return moving
     },
   }
-  const listed = new WeakRef(held)
   return clock
 }
 
@@ -107,34 +105,27 @@ export function createBankClock(banks: DecodedBanks): BankClock {
  */
 export function advanceBankClocks(scene: Object3D, seconds: number) {
   // None registered: no walk — an iterator made a frame for a world with no bank.
-  if (clocks.length === 0) return false
+  if (clocks.size === 0) return false
   let moving = false
-  for (let c = 0; c < clocks.length; c++) {
-    const held = clocks[c].deref()
-    if (held) {
-      const owners = held.owners
-      let shown = false,
-        live = 0
-      for (let k = 0; k < owners.length; k++) {
-        const ref = owners[k],
-          owner = ref.deref()
-        // An owner destroyed is gone as one collected is.
-        if (!owner || owner._alive === false) continue
-        owners[live++] = ref
-        shown ||= hangsUnder(owner, scene)
-      }
-      if (live !== owners.length) owners.length = live
-      if (live) {
-        if (shown) moving = held.step(seconds) || moving
-        continue
-      }
-      held.listed = false
+  const count = clocks.copyInto(stepping, 0)
+  for (let c = 0; c < count; c++) {
+    const held = stepping[c]!,
+      owners = held.owners
+    let shown = false,
+      live = 0
+    for (let k = 0; k < owners.length; k++) {
+      const ref = owners[k],
+        owner = ref.deref()
+      // An owner destroyed is gone as one collected is.
+      if (!owner || owner._alive === false) continue
+      owners[live++] = ref
+      shown ||= hangsUnder(owner, scene)
     }
-    // Out of the registry — its clock collected, or its owners all gone —, the clocks after it
-    // moved down, walked from where it stood.
-    clocks.copyWithin(c, c + 1)
-    clocks.pop()
-    c--
+    if (live !== owners.length) owners.length = live
+    // Its owners all gone, out of the registry until it is owned again.
+    if (!live) clocks.delete(held)
+    else if (shown) moving = held.step(seconds) || moving
   }
+  stepping.fill(undefined, 0, count)
   return moving
 }
