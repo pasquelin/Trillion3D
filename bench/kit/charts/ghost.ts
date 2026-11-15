@@ -8,7 +8,15 @@
  * holds its stop for a person to watch the wake, and plays again (`ghostPlayer`); a proof walks it
  * once, on the world's fixed time step.
  */
-import type { ChartMotion, ChartPose, ChartWorld, Vec3 } from './chart.ts'
+import type {
+  ChartBox,
+  ChartMotion,
+  ChartNode,
+  ChartPose,
+  ChartWorld,
+  GhostDressed,
+  Vec3,
+} from './chart.ts'
 import type { Value } from '../controls.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 
@@ -122,5 +130,48 @@ export function ghostPlayer(
       start ??= time
       place(motion.at((time - start) % (motion.seconds + hold)))
     })
+  }
+}
+
+/** What a ghost chart walks: its rest, where its mover starts, how far off its rest the strafing
+ *  camera starts, the motion's seconds at the normal speed, the camera's field, the mover's
+ *  signature, the boxes its image moves (`GhostDressed.boxes`), and how long a page holds the stop. */
+interface GhostWalk {
+  rest: ChartPose
+  from: Vec3
+  strafe: Vec3
+  seconds: number
+  fov: number
+  signature: Vec3
+  boxes(pose: ChartPose): readonly ChartBox[]
+  hold?: number
+}
+
+/** A ghost chart's `dress` hands back, `mover` its moving node: the motions (`ghostMotions`), the
+ *  pose written — the mover's place, the camera's eye and aim, its field — and set at rest, the
+ *  page's player (`ghostPlayer`). */
+export function ghostDressed(
+  world: Pick<ChartWorld, 'beforeFrame' | 'camera' | 'clock' | 'maxFrameRate'>,
+  mover: ChartNode,
+  walk: GhostWalk,
+): GhostDressed {
+  const { camera } = world
+  const place = (pose: ChartPose) => {
+    mover.position.set(...pose.mover)
+    camera.fov = walk.fov
+    camera.position.set(...pose.eye)
+    camera.lookAt(...pose.target)
+    camera.updateMatrixWorld(true)
+  }
+  const motions = ghostMotions(walk.rest, walk.from, walk.strafe, walk.seconds)
+  place(walk.rest)
+  const { fov, signature, boxes } = walk
+  return {
+    motions,
+    fov,
+    signature,
+    place,
+    boxes,
+    onChange: ghostPlayer(world, motions, place, walk.hold),
   }
 }

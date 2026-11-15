@@ -24,8 +24,9 @@ export interface ChartEngine {
   readonly object: Pick<typeof Engine.object, 'mesh'>
 }
 
-/** The world a chart dresses. */
+/** The world a chart dresses, and a node a chart makes in it. */
 export type ChartWorld = Engine.World
+export type ChartNode = ReturnType<ChartEngine['object']['mesh']>
 
 /** A chart's world at one instant: where its mover stands, where its camera stands and looks at. */
 export interface ChartPose {

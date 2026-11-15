@@ -17,8 +17,8 @@
  * at fixed loads, read by `bench/runner/charts/cadenceCheck.ts`: a beat exists only there.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { GHOST_CONTROLS, ghostMotions, ghostPlayer } from './ghost.ts'
-import { room } from './room.ts'
+import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
+import { keepFrom, room } from './room.ts'
 import type { Value } from '../controls.ts'
 
 const FOV = 40
@@ -77,13 +77,13 @@ export const cadence: Chart<GhostDressed> = {
       geometry.box(2 * BAR[0], 2 * BAR[1], 2 * BAR[2]),
       material.meshStandard({ color: '#000000', emissive: '#ff8a1e', emissiveIntensity: 2 }),
     )
-    bar.castShadow = false
+    keepFrom(bar, { shadow: true })
     const glow = material.meshStandard({ color: '#000000', emissive: '#ffffff' })
     const [short, tall] = [geometry.box(0.03, 0.2, 0.02), geometry.box(0.03, 0.45, 0.02)]
     for (let x = RULER[0]; x <= RULER[1] + 1e-9; x += TICK) {
       const tick = object.mesh(Number.isInteger(x) ? tall : short, glow)
       tick.position.set(x, 1.3, WALL_Z + 0.02)
-      tick.castShadow = false
+      keepFrom(tick, { shadow: true })
       world.scene.add(tick)
     }
     world.scene.add(bar)
@@ -102,7 +102,7 @@ export const cadence: Chart<GhostDressed> = {
         const made = object.mesh(pane, frosted)
         const depth = ALCOVE.from + (panes.length / (MOST_PANES - 1)) * (ALCOVE.to - ALCOVE.from)
         made.position.set(ALCOVE.x, ALCOVE.height / 2, depth)
-        made.castShadow = false
+        keepFrom(made, { shadow: true })
         panes.push(made)
       }
       for (; shown < count; shown++) world.scene.add(panes[shown]!)
@@ -112,26 +112,22 @@ export const cadence: Chart<GhostDressed> = {
     world.beforeFrame(() => {
       if (cpuMs > 0) spend(cpuMs)
     })
-    const place = (pose: ChartPose) => {
-      bar.position.set(...pose.mover)
-      world.camera.fov = FOV
-      world.camera.position.set(...pose.eye)
-      world.camera.lookAt(...pose.target)
-      world.camera.updateMatrixWorld(true)
-    }
-    const motions = ghostMotions(REST, BAR_FROM, STRAFE, SECONDS)
-    // Crossing after crossing, no stop held: a still view is held by the engine, and a held image
-    // is no beat.
-    const play = ghostPlayer(world, motions, place, 0)
-    place(REST)
-    return {
-      motions,
+    const crossing = ghostDressed(world, bar, {
+      rest: REST,
+      from: BAR_FROM,
+      strafe: STRAFE,
+      seconds: SECONDS,
       fov: FOV,
       signature: [1, 0.35, -1.35],
-      place,
       boxes: (pose) => [{ centre: pose.mover, half: BAR }],
+      // Crossing after crossing, no stop held: a still view is held by the engine, and a held
+      // image is no beat.
+      hold: 0,
+    })
+    return {
+      ...crossing,
       onChange(values: Readonly<Record<string, Value>>, key?: string) {
-        play(values, key)
+        crossing.onChange(values, key)
         if (key === undefined || key === 'gpuLoad') stack(Number(values.gpuLoad))
         if (key === undefined || key === 'cpuLoad') cpuMs = Number(values.cpuLoad)
       },
