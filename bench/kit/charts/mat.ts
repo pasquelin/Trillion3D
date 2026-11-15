@@ -7,12 +7,14 @@
  * chart names where the block rests and starts, its size, the eye, and what it darkens on the mat.
  */
 import type {
+  Carrier,
   ChartBox,
   ChartEngine,
   ChartNode,
   ChartPose,
   ChartWorld,
   GhostDressed,
+  History,
   Vec3,
 } from './chart.ts'
 import { ghostDressed } from './ghost.ts'
@@ -23,13 +25,16 @@ export const MAT: Vec3 = [7, 0.02, 4]
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.2]
 const PILLAR: Vec3 = [0.2, 1.5, 0.2]
 
-/** What a chart of the mat names: where all rests, where the block starts, its half sizes, and the
- *  boxes of the mat it darkens with the block at `mover`. */
+/** What a chart of the mat names: where all rests, where the block starts, its half sizes, the
+ *  boxes of the mat it darkens with the block at `mover`, the history it judges and the shadow that
+ *  darkens the mat — the block's mark (`Isolation`), hidden by its switch. */
 interface MatWalk {
   rest: ChartPose
   from: Vec3
   half: Vec3
   marks(mover: Vec3): readonly ChartBox[]
+  history: History
+  carrier: Exclude<Carrier, 'colour'>
 }
 
 /** The mat, the block and the pillar made in `world`; the block's walk (`ghostDressed`), its
@@ -38,7 +43,7 @@ interface MatWalk {
 export function matChart(
   world: ChartWorld,
   { geometry, material, object, capture }: ChartEngine,
-  { rest, from, half, marks }: MatWalk,
+  { rest, from, half, marks, history, carrier }: MatWalk,
 ): { dressed: GhostDressed; block: ChartNode; pillar: ChartNode } {
   const mat = object.mesh(
     geometry.box(...MAT),
@@ -69,6 +74,12 @@ export function matChart(
       { centre: PILLAR_AT, half: PILLAR },
     ],
     capture,
+    isolates: {
+      history,
+      carrier,
+      mark: (shown) =>
+        carrier === 'shadow' ? (block.castShadow = shown) : (block.castContactShadow = shown),
+    },
   })
   return { dressed, block, pillar }
 }

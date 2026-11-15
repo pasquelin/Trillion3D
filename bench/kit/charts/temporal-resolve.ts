@@ -20,9 +20,11 @@
  * the pillar none (the shadow maps' cache), gives the surface cache no card and stands in no
  * distance field, and no reflection sees it; the room's indirect light is off — its screen traces
  * would see the bar on the screen and bounce its green, with their own history —, and so are its
- * reflections and its short-range occlusion, two more histories. That hides no interaction this
- * chart judges: the temporal pass resolves the image whatever lit it; the shadows, the bounce and
- * the reflections have their charts, and the chart of them all at once holds their meeting.
+ * reflections and its short-range occlusion, two more histories; and the bloom, which keeps no
+ * history but spreads the bar's green round where it is now. That hides no interaction this chart
+ * judges: the temporal pass resolves the image whatever lit it; the shadows, the bounce and the
+ * reflections have their charts, and the chart of them all at once holds their meeting. The bar's
+ * mark is its green: hidden, a grey (`colourMark`).
  *
  * What the bar crosses an image on a 1080-row view (6 m away under 40°: 247 pixels a metre; at
  * `normal` 1.4 m a second), against its own width of 59 pixels:
@@ -36,7 +38,7 @@
  * The strafe moves the wall 7.5 m away 290 pixels a second at `normal`, the pillar 4 m away 545.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
+import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
 import { keepFrom, keepOut, room } from './room.ts'
 
 /** The camera's vertical field, degrees. */
@@ -68,11 +70,13 @@ export const temporalResolve: Chart<GhostDressed> = {
   dress(world, engine) {
     const { geometry, material, object } = engine
     room(world, engine, { wallZ: -1.5 })
-    keepOut(world, { indirect: true, reflections: true, occlusion: true })
-    const bar = object.mesh(
-      geometry.box(2 * BAR[0], 2 * BAR[1], 2 * BAR[2]),
-      material.meshStandard({ color: '#000000', emissive: GREEN, emissiveIntensity: 1.5 }),
-    )
+    keepOut(world, { indirect: true, reflections: true, occlusion: true, bloom: true })
+    const glow = material.meshStandard({
+      color: '#000000',
+      emissive: GREEN,
+      emissiveIntensity: 1.5,
+    })
+    const bar = object.mesh(geometry.box(2 * BAR[0], 2 * BAR[1], 2 * BAR[2]), glow)
     keepFrom(bar, { shadow: true, cards: true, fields: true, reflections: true })
     const pillar = object.mesh(
       geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
@@ -93,6 +97,11 @@ export const temporalResolve: Chart<GhostDressed> = {
         { centre: PILLAR_AT, half: PILLAR },
       ],
       capture: engine.capture,
+      isolates: {
+        history: 'temporal',
+        carrier: 'colour',
+        mark: colourMark(glow, 'emissive', GREEN),
+      },
     })
   },
 }

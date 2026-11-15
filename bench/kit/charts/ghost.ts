@@ -16,6 +16,7 @@ import type {
   ChartPose,
   ChartWorld,
   GhostDressed,
+  Isolation,
   Vec3,
 } from './chart.ts'
 import { showContactSheet } from './sheetPage.ts'
@@ -152,10 +153,27 @@ function ghostPlayer(
   }
 }
 
+/** A material a chart makes (`ChartEngine.material`). */
+type ChartMaterial = ReturnType<ChartEngine['material']['meshStandard']>
+
+/** The grey of a colour, linear: the mean of its channels. Any grey carries no hue — a hue
+ *  signature's weights sum to zero —; the mean keeps the colour's brightness near. */
+const greyOf = ({ r, g, b }: { r: number; g: number; b: number }) => (r + g + b) / 3
+
+/** The mark (`Isolation.mark`) of a mover whose `colour`, the `field` of `material`, carries its
+ *  signature: shown, that colour; hidden, its grey (`greyOf`). */
+export function colourMark(material: ChartMaterial, field: 'color' | 'emissive', colour: string) {
+  return (shown: boolean) => {
+    const held = material[field].set(colour)
+    if (!shown) held.setScalar(greyOf(held))
+  }
+}
+
 /** What a ghost chart walks: its rest, where its mover starts, how far off its rest the strafing
  *  camera starts, the motion's seconds at the normal speed, the camera's field, the mover's
- *  signature, the boxes its image moves (`GhostDressed.boxes`), how long a page holds the stop, and
- *  the page's engine's captures (`ChartEngine.capture`), which its contact sheet takes. */
+ *  signature, the boxes its image moves (`GhostDressed.boxes`), how long a page holds the stop, the
+ *  page's engine's captures (`ChartEngine.capture`), which its contact sheet takes, and what it
+ *  isolates where a ghost proof holds it (`Isolation`). */
 interface GhostWalk {
   rest: ChartPose
   from: Vec3
@@ -166,6 +184,7 @@ interface GhostWalk {
   boxes(pose: ChartPose): readonly ChartBox[]
   hold?: number
   capture: ChartEngine['capture']
+  isolates?: Isolation
 }
 
 /** A ghost chart's `dress` hands back, `mover` its moving node: the motions (`ghostMotions`), the
@@ -182,7 +201,7 @@ export function ghostDressed(world: ChartWorld, mover: ChartNode, walk: GhostWal
   }
   const motions = ghostMotions(walk.rest, walk.from, walk.strafe, walk.seconds)
   place(walk.rest)
-  const { fov, signature, boxes, hold = HOLD_SECONDS } = walk
+  const { fov, signature, boxes, isolates, hold = HOLD_SECONDS } = walk
   const sheet = (player: Player) =>
     void showContactSheet(world, walk.capture?.shown, {
       motion: player.motion,
@@ -193,6 +212,8 @@ export function ghostDressed(world: ChartWorld, mover: ChartNode, walk: GhostWal
       boxes,
     })
   return {
+    mover,
+    ...(isolates ? { isolates } : {}),
     motions,
     fov,
     signature,

@@ -20,7 +20,8 @@
  * its own light white, so its own image holds no darkness; the pillar casts no shadow, the block's
  * are the ones read; no light casts a contact shadow. That hides no interaction this chart judges:
  * the maps are drawn whatever the image keeps; the resolve, the bounce and the occlusion have their
- * charts, and the chart of them all at once holds their meeting.
+ * charts, and the chart of them all at once holds their meeting. The block's mark is its two
+ * shadows: hidden, the block casts none.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS } from './ghost.ts'
@@ -81,6 +82,8 @@ export const shadowCache: Chart<GhostDressed> = {
         footprint(shadowOn(mover, SUN_AT, true)),
         footprint(shadowOn(mover, LAMP, false)),
       ],
+      history: 'shadowMaps',
+      carrier: 'shadow',
     }).dressed
   },
 }

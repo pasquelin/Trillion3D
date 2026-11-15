@@ -18,15 +18,15 @@
  *
  * Kept out, so that the probes' history alone can leave a red trail: the box and the pillar cast no
  * shadow (the shadow maps' cache); the temporal antialiasing is off — it would keep the box's own
- * red where it passed —, and so are the reflections and the short-range occlusion. Those are
- * passes; the scene is never kept from the pass under test: the box gives the surface cache its
+ * red where it passed —, and so are the reflections and the short-range occlusion; and the bloom,
+ * which keeps no history but spreads a red round where it is now. Those are passes; the scene is never kept from the pass under test: the box gives the surface cache its
  * cards and stands in the distance fields as any surface does, because a probe's ray the screen
  * cannot answer — the box's sides the eye does not see, what lies past the screen's edge — goes on
  * into the fields and the cards, and the box kept out of them was a red light the probes could not
- * find there.
+ * find there. The box's mark is its red: hidden, a grey (`colourMark`).
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
+import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
 import { keepFrom, keepOut, room } from './room.ts'
 
 const FOV = 40
@@ -38,6 +38,8 @@ const SECONDS = 1.5
 /** The box's half sizes; how far beyond it its bounce tints the mat, metres. */
 const BOX: Vec3 = [0.3, 0.3, 0.3]
 const TINT_REACH = 0.9
+/** The box's colour. */
+const RED = '#e01010'
 /** The mat's size, and the pillar's place and half sizes. */
 const MAT: Vec3 = [7, 0.02, 4]
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.4]
@@ -55,16 +57,14 @@ export const indirectLight: Chart<GhostDressed> = {
   dress(world, engine) {
     const { geometry, material, object } = engine
     room(world, engine, { wallZ: -2.5 })
-    keepOut(world, { temporal: true, reflections: true, occlusion: true })
+    keepOut(world, { temporal: true, reflections: true, occlusion: true, bloom: true })
     const mat = object.mesh(
       geometry.box(...MAT),
       material.meshStandard({ color: '#f2f2f2', roughness: 0.95 }),
     )
     mat.position.y = MAT[1] / 2
-    const box = object.mesh(
-      geometry.box(2 * BOX[0], 2 * BOX[1], 2 * BOX[2]),
-      material.meshStandard({ color: '#e01010', roughness: 0.9 }),
-    )
+    const paint = material.meshStandard({ color: RED, roughness: 0.9 })
+    const box = object.mesh(geometry.box(2 * BOX[0], 2 * BOX[1], 2 * BOX[2]), paint)
     keepFrom(box, { shadow: true })
     const pillar = object.mesh(
       geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
@@ -89,6 +89,7 @@ export const indirectLight: Chart<GhostDressed> = {
         { centre: PILLAR_AT, half: PILLAR },
       ],
       capture: engine.capture,
+      isolates: { history: 'bounce', carrier: 'colour', mark: colourMark(paint, 'color', RED) },
     })
   },
 }

@@ -75,16 +75,39 @@ export interface Dressed {
   onChange(values: Readonly<Record<string, Value>>, key?: string): void
 }
 
+/** The histories a ghost chart's world may keep, of which it leaves one on: the temporal resolve's,
+ *  the screen probes', the reflections', the shadow maps' cache of pages (`room.ts`, `keepOut`). */
+export type History = 'temporal' | 'bounce' | 'reflections' | 'shadowMaps'
+
+/** What carries the mover's signature, which its mark switches: its own colour — seen, bounced or
+ *  reflected —, its shadow in the maps, its contact shadow. */
+export type Carrier = 'colour' | 'shadow' | 'contactShadow'
+
+/** What a chart a ghost proof holds isolates: the one history that can trail, what carries the
+ *  mover's signature into it, and the switch of that signature. */
+export interface Isolation {
+  readonly history: History
+  readonly carrier: Carrier
+  /** Shows or hides the mover's signature and nothing else of it — its colour made a grey, which
+   *  carries no hue (`greyOf`), or its shadow not cast —, from the next frame. A proof's twin walks
+   *  the motion with it hidden and shows it at the stop (`tests/gpu/ghost/ghostPlay.ts`). */
+  mark(shown: boolean): void
+}
+
 /** What a ghost chart's `dress` hands back beside it: what a page and a proof both need to replay
  *  its motions. */
 export interface GhostDressed extends Dressed {
+  /** The node that moves. */
+  readonly mover: ChartNode
+  /** What it isolates, where a ghost proof holds it; none for a chart judged otherwise. */
+  readonly isolates?: Isolation
   /** The motions, by the name the `motion` control gives; all end on one pose. */
   readonly motions: Readonly<Record<string, ChartMotion>>
   /** The camera's vertical field, in degrees, `place` sets. */
   readonly fov: number
   /** The mover's signature, a weight per display channel (red, green, blue): the measure
    *  `dot(rgb, signature)` is what the pass under test would smear of the mover and noise would
-   *  not — its hue, or its darkness —, zero on the room's neutral grey. */
+   *  not — its hue, its weights summing to zero, so zero on any grey; or its darkness. */
   readonly signature: Vec3
   /** Writes `pose` into the world: the mover's place, the camera's eye and aim. */
   place(pose: ChartPose): void

@@ -19,7 +19,9 @@
  *
  * Kept out, so that the reflections' history alone can leave a blue trail: the temporal
  * antialiasing is off — its history would keep the reflected block where it passed —, and so are
- * the indirect light and the short-range occlusion; the block and the pillar cast no shadow. Those
+ * the indirect light and the short-range occlusion; the bloom, which keeps no history but spreads
+ * the block's blue round where it and its reflection are now; the block and the pillar cast no
+ * shadow. Those
  * are passes; the scene is never kept from the pass under test: the block gives the surface cache
  * its cards and stands in the distance fields as any surface does, because a mirror's ray the
  * screen cannot answer — the block's underside, which the eye above never sees, what lies past the
@@ -27,10 +29,11 @@
  * sky comes back black (`reflectionEnvironment`, `lighting/reflections/field.ts`). The chart shows
  * what a page gets by default and sets no switch of the engine beyond the passes it keeps out: the
  * black patches a mirror shows where its rays leave the screen are the engine's, and its proof reads
- * them (`tests/gpu/ghost/mirrorBlack.ts`).
+ * them (`tests/gpu/ghost/mirrorBlack.ts`). The block's mark is its blue: hidden, a grey
+ * (`colourMark`).
  */
 import type { Chart, ChartBox, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
+import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
 import { keepFrom, keepOut, room } from './room.ts'
 
 const FOV = 40
@@ -40,6 +43,8 @@ const BLOCK_FROM: Vec3 = [2.2, 0.6, 0]
 const STRAFE: Vec3 = [-2.2, 0, 0]
 const SECONDS = 1.5
 const BLOCK: Vec3 = [0.25, 0.25, 0.25]
+/** The block's light. */
+const BLUE = '#2050ff'
 /** The metal floor, its top at `FLOOR[1]`; the pillar's place and half sizes. */
 const FLOOR: Vec3 = [7, 0.02, 4]
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.2]
@@ -91,16 +96,18 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
     dress(world, engine) {
       const { geometry, material, object } = engine
       room(world, engine, { wallZ: -2.5 })
-      keepOut(world, { temporal: true, indirect: true, occlusion: true })
+      keepOut(world, { temporal: true, indirect: true, occlusion: true, bloom: true })
       const metal = object.mesh(
         geometry.box(...FLOOR),
         material.meshStandard({ color: '#d4d4d4', metalness: 1, roughness }),
       )
       metal.position.y = FLOOR[1] / 2
-      const block = object.mesh(
-        geometry.box(2 * BLOCK[0], 2 * BLOCK[1], 2 * BLOCK[2]),
-        material.meshStandard({ color: '#000000', emissive: '#2050ff', emissiveIntensity: 1.5 }),
-      )
+      const glow = material.meshStandard({
+        color: '#000000',
+        emissive: BLUE,
+        emissiveIntensity: 1.5,
+      })
+      const block = object.mesh(geometry.box(2 * BLOCK[0], 2 * BLOCK[1], 2 * BLOCK[2]), glow)
       keepFrom(block, { shadow: true })
       const pillar = object.mesh(
         geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
@@ -122,6 +129,11 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
           return [moving, mirrored(moving, blur), standing, mirrored(standing, blur)]
         },
         capture: engine.capture,
+        isolates: {
+          history: 'reflections',
+          carrier: 'colour',
+          mark: colourMark(glow, 'emissive', BLUE),
+        },
       })
     },
   }
