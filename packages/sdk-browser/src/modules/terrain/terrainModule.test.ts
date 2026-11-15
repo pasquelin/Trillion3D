@@ -429,7 +429,7 @@ test('a terrain declared while it is off leaves with a read that fails and with 
   reader.modules.page.set('terrain', true)
   await new Promise((wake) => setImmediate(wake))
   assert.equal(loads.terrain.mock.callCount(), 1, 'the family asked for the terrain held alone')
-  assert.equal((reader.scene.children[0] as Partial<Terrain>).isTerrain, true, 'and it built')
+  assert.equal((reader.scene.children[0] as Terrain).isTerrain, true, 'and it built')
   ;(reader.scene.children[0] as Terrain).dispose()
 })
 
@@ -453,9 +453,9 @@ test('a terrain declared by a read still under way as its module starts is built
   arrive()
   await reading
   await new Promise((wake) => setImmediate(wake))
-  const land = reader.scene.children[0] as Partial<Terrain>
+  const land = reader.scene.children[0] as Terrain
   assert.equal(land.isTerrain, true, 'built once added')
-  ;(land as Terrain).dispose()
+  land.dispose()
 })
 
 test('a terrain built from one declared while it is off takes its body, and the read’s volumes name it', async (t) => {

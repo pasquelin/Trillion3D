@@ -84,7 +84,7 @@ class DeclaredTerrain extends Group {
  *  body — the very one, its handlers with it —, its children moved under it; `node`, childless and
  *  bodiless, taken out and destroyed — its world's terrains forget it, and its saved form goes with
  *  it. */
-function standIn(node: DeclaredTerrain, land: Object3D) {
+function standIn(node: DeclaredTerrain, land: Group) {
   const parent = node.parent!
   land.removeFromParent()
   land.copy(node, false)
