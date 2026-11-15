@@ -18,8 +18,8 @@
 // hands its passes the state's record of the lists and their program, both written in place —
 // where each image made the volume and the record, 48 bytes; the record of the shadows through the
 // distance fields it is part of (`fieldShadowsOf`) is held the same way, but is not measured here:
-// the masks it names are asked of the held sets (`ensureFieldShadowMasks`, `ensureSet`), whose ask
-// makes its key and options at each call. Measured as the optimiser compiles it, escape analysis
+// the masks it names are asked of the held sets (`ensureFieldShadowMasks`), measured on their own
+// (`resourcesAlloc.test.ts`). Measured as the optimiser compiles it, escape analysis
 // off, on a process of its own (`heapGrowth.fixture.ts`, imported first): the image's writes and
 // commands dropped, an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'

@@ -1,4 +1,4 @@
-import { ensureSet, type HeldSet } from '../../../gpu/core/heldTextures.ts'
+import { ensureSet, heldAnswer, type HeldSet } from '../../../gpu/core/heldTextures.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import { SURFACE_CACHE_ATLAS_LABEL } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { AtlasFormat } from '../../lightFunction/renderWgsl.ts'
@@ -30,6 +30,10 @@ import { STOCHASTIC_FRAMES_FORMAT, STOCHASTIC_RESOLVED_FORMAT } from './stochast
  * traces they list. They are made when the shadows are traced, keyed by the
  * light tiles and the format of the masks (`tracedShadowWords`), and given back when they are not traced: turning the traced path on or off remakes
  * none of the lighting's memory, and the radiosity keeps its history.
+ *
+ * Each set is asked at every image: found held — the parts of its key compared in place —, it is answered by the record held
+ * for it (`heldAnswer`) and its ask is not made. The ask is a function of its own (`makeLighting`, `makeTracedShadows`, …): its
+ * closures read its arguments, which would put them in a context every call made, the call that finds its set held too.
  */
 
 /** The lighting's resources of one shape. */
@@ -102,11 +106,21 @@ export function ensureLighting(
   device: GPUDevice,
   shape: LightingShape,
 ) {
+  const key = shapeKey(shape)
+  return held && held.key[0] === key ? heldAnswer(held) : makeLighting(held, device, shape, key)
+}
+
+function makeLighting(
+  held: LightingResources | undefined,
+  device: GPUDevice,
+  shape: LightingShape,
+  key: string,
+) {
   return ensureSet(
     held,
     device,
     {
-      key: [shapeKey(shape)],
+      key: [key],
       what: 'the surface cache lighting',
       label: `${SURFACE_CACHE_ATLAS_LABEL} lighting`,
     },
@@ -132,6 +146,17 @@ export type TracedShadowBuffers = ReturnType<typeof allocateTraced> & HeldSet
  * where the device's budget leaves room; none where it does not, with the reason.
  */
 export function ensureTracedShadows(
+  held: TracedShadowBuffers | undefined,
+  device: GPUDevice,
+  lightTiles: number,
+  format: AtlasFormat,
+) {
+  return held && held.key[0] === lightTiles && held.key[1] === format
+    ? heldAnswer(held)
+    : makeTracedShadows(held, device, lightTiles, format)
+}
+
+function makeTracedShadows(
   held: TracedShadowBuffers | undefined,
   device: GPUDevice,
   lightTiles: number,
@@ -168,6 +193,17 @@ export function ensureFieldShadowMasks(
   lightTiles: number,
   format: AtlasFormat,
 ) {
+  return held && held.key[0] === lightTiles && held.key[1] === format
+    ? heldAnswer(held)
+    : makeFieldShadowMasks(held, device, lightTiles, format)
+}
+
+function makeFieldShadowMasks(
+  held: FieldShadowMasks | undefined,
+  device: GPUDevice,
+  lightTiles: number,
+  format: AtlasFormat,
+) {
   return ensureSet(
     held,
     device,
@@ -191,6 +227,10 @@ export type LightSlots = ReturnType<typeof allocateLightSlots> & HeldSet
 
 /** The counters of `slots` slots (`lightSlotsOf`): `held` where it is for that many, else made, `held` given back. */
 export function ensureLightSlots(held: LightSlots | undefined, device: GPUDevice, slots: number) {
+  return held && held.key[0] === slots ? heldAnswer(held) : makeLightSlots(held, device, slots)
+}
+
+function makeLightSlots(held: LightSlots | undefined, device: GPUDevice, slots: number) {
   return ensureSet(
     held,
     device,
@@ -242,8 +282,26 @@ function allocateStochastic(
 /** The stochastic direct light's memory. */
 export type StochasticBuffers = ReturnType<typeof allocateStochastic> & HeldSet
 
-/** The stochastic direct light's memory for the shape: `held` where it is for it, else made, `held` given back — where the budget leaves room; none where it does not, with the reason. */
+/** The stochastic direct light's memory for `tiles` tiles of the direct list, `samples` lights picked a texel, an atlas of `side` texels and the blend (`temporal`):
+ *  `held` where it is for that, else made, `held` given back — where the budget leaves room; none where it does not, with the reason. */
 export function ensureStochastic(
+  held: StochasticBuffers | undefined,
+  device: GPUDevice,
+  tiles: number,
+  samples: number,
+  side: number,
+  temporal: boolean,
+) {
+  return held &&
+    held.key[0] === tiles &&
+    held.key[1] === samples &&
+    held.key[2] === side &&
+    held.key[3] === temporal
+    ? heldAnswer(held)
+    : makeStochastic(held, device, { tiles, samples, side, temporal })
+}
+
+function makeStochastic(
   held: StochasticBuffers | undefined,
   device: GPUDevice,
   shape: { tiles: number; samples: number; side: number; temporal: boolean },
