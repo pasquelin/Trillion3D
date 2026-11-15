@@ -19,7 +19,10 @@
  * than the reads last (`hlodCells.ts`), rows placed or not. The rows of the actors read are counted
  * per mesh (`loaded`), what the rows are sized by beside what the cells' view asks
  * (`../partition/sizing.ts`): a mesh short of rows keeps an actor's waiting, the rows grown for it
- * (`shortage`), and they are placed at a next frame.
+ * (`shortage`), and they are placed at a next frame. Short still past that growth — refused, or
+ * none to ask —, they wait for room the session refused (`roomless`): the cut is told that actor
+ * does not come (`CELL_TOLD.failed`, `hlodCells.ts`) till they are placed, so no switch waits on it
+ * for good.
  *
  * Cost: per actor held, read or let go, O(its rows); per frame, O(actors read and not placed).
  */
@@ -63,16 +66,19 @@ interface Actors {
   table: Pick<WorldRoots, 'rows' | 'chain' | 'version'> | undefined
   placer: ActorPlacer
   /** Per cell whose actor is held, what lets its read go; its rows once read; the cells read and
-   *  not placed, those a mesh short of rows keeps waiting, and those placed. */
+   *  not placed, those a mesh short of rows keeps waiting — with the frame's try they were found
+   *  short at —, those waiting for room the session refused, and those placed. */
   holding: Map<number, AbortController>
   landed: Map<number, CellRows>
   unplaced: Set<number>
-  short: Set<number>
+  short: Map<number, number>
+  roomless: Set<number>
   seated: Set<number>
-  /** The rows of the actors read, per mesh rank; how many actors found a mesh short of rows, and
-   *  whether the cut follows the world. */
+  /** The rows of the actors read, per mesh rank; how many actors found a mesh short of rows; the
+   *  frame's try (`place`) under way, and whether the cut follows the world. */
   loaded: Map<number, number>
   shortage: number
+  tries: number
   on: boolean
 }
 
@@ -82,18 +88,32 @@ const countRows = (a: Actors, decoded: CellRows, by: number) => {
   for (let node = 0; node < nodes; node++) countBy(a.loaded, ranks[2 * node + 1], by)
 }
 
+/** Cell `cell`'s rows found a mesh short of rows: counted at the first try, the rows grown for
+ *  them before the next frame's (`shortage`, `../partition/sizing.ts`); short still at a later
+ *  frame's try, past that growth, they wait for room the session refused (`roomless`), `moved`
+ *  told of it once. */
+const shortOf = (a: Actors, cell: number, moved?: (cell: number) => void) => {
+  const since = a.short.get(cell)
+  if (since === undefined) {
+    a.short.set(cell, a.tries)
+    a.shortage++
+  } else if (since < a.tries && !a.roomless.has(cell)) {
+    a.roomless.add(cell)
+    moved?.(cell)
+  }
+}
+
 /** Places cell `cell`'s rows read, once, while the cut follows the world; a mesh short of rows
- *  keeps them waiting. `moved` told of a cell placed. */
+ *  keeps them waiting (`shortOf`). `moved` told of a cell placed. */
 const placeRows = (a: Actors, cell: number, moved?: (cell: number) => void) => {
   const decoded = a.landed.get(cell)
   if (!a.on || !decoded || a.seated.has(cell)) return
-  if (!a.placer.placeActor(cell, a.table!.chain.actorLevel[cell], decoded)) {
-    if (!a.short.has(cell)) a.shortage++
-    return void a.short.add(cell)
-  }
+  if (!a.placer.placeActor(cell, a.table!.chain.actorLevel[cell], decoded))
+    return shortOf(a, cell, moved)
   a.seated.add(cell)
   a.unplaced.delete(cell)
   a.short.delete(cell)
+  a.roomless.delete(cell)
   moved?.(cell)
 }
 
@@ -132,6 +152,7 @@ const releaseRows = (a: Actors, cell: number) => {
   parkRows(a, cell)
   a.unplaced.delete(cell)
   a.short.delete(cell)
+  a.roomless.delete(cell)
   const decoded = a.landed.get(cell)
   if (decoded) countRows(a, decoded, -1)
   a.landed.delete(cell)
@@ -149,10 +170,12 @@ export function createActorRows(
     holding: new Map<number, AbortController>(),
     landed: new Map<number, CellRows>(),
     unplaced: new Set<number>(),
-    short: new Set<number>(),
+    short: new Map<number, number>(),
+    roomless: new Set<number>(),
     seated: new Set<number>(),
     loaded: new Map<number, number>(),
     shortage: 0,
+    tries: 0,
     on: false,
   }
   return {
@@ -172,13 +195,17 @@ export function createActorRows(
       if (a.on) for (const cell of a.unplaced) placeRows(a, cell, moved)
       else for (const cell of a.seated) parkRows(a, cell, moved)
     },
-    /** The rows read and not placed yet placed where their meshes have rows, each cell placed
-     *  told to `moved`. */
+    /** The frame's try: the rows read and not placed yet placed where their meshes have rows, each
+     *  cell placed, or found waiting for room the session refused, told to `moved`. */
     place(moved: (cell: number) => void) {
       for (const cell of a.unplaced) placeRows(a, cell, moved)
+      a.tries++
     },
     /** Whether cell `cell`'s actor's rows are placed. */
     seated: (cell: number) => a.seated.has(cell),
+    /** Whether cell `cell`'s actor's rows wait for room the session refused: short of rows still
+     *  past the growth asked for them (`shortOf`). */
+    roomless: (cell: number) => a.roomless.has(cell),
   }
 }
 

@@ -53,10 +53,13 @@ while its cell is visible and the cell it stands for is not.
   it shows once loaded. Its `shown` event (`partition().onCell`) and `isStreamingComplete` come
   then, with its cell's swap, not as its own placements land. A file shown before such an actor
   came (its roots landing after the file's, `hlodEnabled` turned on again) is hidden again as it
-  comes (`hidden` event) and shows with its cell. While held, its placements in view
-  ask their geometry as a warming actor does (`frame/prepare/heldWarm.ts`: nearest first, a
-  primitive once, pages of its first 16 bundles past the root cover, coarsest first, 16 bundles an
-  image at most), so the swap draws them finer than their roots.
+  comes (`hidden` event) and shows with its cell. No hold outlasts what can come: a cell waiting
+  on an actor that does not come (its hold failed for good, or its rows waiting for room the
+  session refused, `geometry/hlod/hlodRows.ts`) or on a file refused for good waits for nothing,
+  and its files show at once, their events and `isStreamingComplete` with them. While held, its
+  placements in view ask their geometry as a warming actor does (`frame/prepare/heldWarm.ts`:
+  nearest first, a primitive once, pages of its first 16 bundles past the root cover, coarsest
+  first, 16 bundles an image at most), so the swap draws them finer than their roots.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
 - Actor whose layer asks no cluster DAG (`clusterDag`, on by default for a merged mesh, off for an
   approximated or simplified one) = level 0 alone, drawn whole, no error cut
