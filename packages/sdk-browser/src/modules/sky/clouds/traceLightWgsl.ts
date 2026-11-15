@@ -12,7 +12,7 @@ import { CLOUD_MATERIAL_WGSL } from './materialWgsl.ts'
  * A march reads a point in two steps, as the material's conservative density asks: `cloudProbeAt`
  * gives its altitude in the layer and its layout, `cloudProbeDense` tells whether the density bound
  * is above 0, and only then `cloudPointOf` reads the rest of the material. A point whose bound is
- * zero costs the layout's four reads alone.
+ * zero costs the layout's reads and the distortion's (`cloudSiteAt`), which the rest waits on.
  */
 export const CLOUD_POINT_WGSL = wgslBlock(
   'CLOUD_POINT_WGSL',

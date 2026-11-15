@@ -2,7 +2,8 @@
 // profile only under a storm, the mask only where it weighs a type. Run as shipped (`shaderRun`, in
 // doubles, finite inputs), against the same text with its conditions forced on, every value is the
 // same where a condition is off — nothing weighed what it skipped — and the reads are the ones the
-// conditions leave; where it is on, the read changes the result.
+// conditions leave; where it is on, the read changes the result. The distortion, which asks the
+// point's place alone and which the erosion's read waits on, is read by the site with the pattern.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
@@ -134,6 +135,64 @@ test('types read at one scale take one read of the pattern, and the same values 
     assert.equal(apart.reads.pattern, storm ? 4 : 3)
     assert.deepEqual(shipped.density, apart.density)
     assert.deepEqual(shipped.sample, apart.sample)
+  }
+})
+
+test('the site reads the distortion with the pattern, and the material reads the erosion where it bends it', () => {
+  const noise: number[][] = []
+  const scope = {
+    // No wind, no third noise: the noise volume is read for the distortion and the erosion alone.
+    cloudMaterial: { ...block(0.6, [0, 0, 0]), wind: [0.1, 0.2, 0, 0], storm: [0.6, 4, 0, 0] },
+    noiseVolume: { k: 0 },
+    layoutPattern: { k: 1 },
+    heightProfile: { k: 2 },
+    globalMask: { k: 3 },
+    lightningVolume: { k: 4 },
+    cloudSampler: {},
+    cloudDdx: [120, 30, 5],
+    cloudDdy: [-20, 90, 8],
+    cloudLayoutTileCm: 0,
+    cloudTurn: [1, 0],
+    cloudDrift: [0, 0, 0],
+    textureDimensions: () => [64, 64],
+    textureSampleGrad: (t: { k: number }, _s: unknown, uv: number[]) =>
+      [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c)),
+    textureSampleLevel: (t: { k: number }, _s: unknown, uv: number[]) => {
+      if (t.k === 0) noise.push(uv)
+      return [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c))
+    },
+  }
+  const { cloudMaterialStart, cloudSiteAt, cloudMaterialAt } = shaderRun<{
+    cloudMaterialStart: (time: number) => void
+    cloudSiteAt: (world: number[]) => { place: number[]; distortion: number }
+    cloudMaterialAt: (a: number, rel: number[], time: number, l: object) => object
+  }>(SOURCE, ['cloudMaterialStart', 'cloudSiteAt', 'cloudMaterialAt'], scope)
+  const m = scope.cloudMaterial
+  cloudMaterialStart(3)
+  const site = cloudSiteAt([1234, 5678, 90])
+  const near = (a: number[], b: number[]) =>
+    a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-12)
+  // The site: one read of the noise volume, at the distortion's coordinates, kept biased and scaled.
+  const distortionAt = site.place.map((p, i) => m.distortionNoise[i] * p)
+  assert.equal(noise.length, 1, 'the site reads the distortion')
+  assert.ok(near(noise[0], distortionAt), `at ${noise[0]}, not ${distortionAt}`)
+  const strength =
+    m.noiseStrength[1] + (m.noiseStrength[1] * m.noiseStrength[3] - m.noiseStrength[1]) * 0.6
+  assert.ok(
+    Math.abs(site.distortion - (channel(distortionAt, 0) - m.noiseBias[1]) * strength) < 1e-12,
+  )
+  // The material: one read of the noise volume, the erosion, bent by the site's distortion.
+  const erosionAt = (distortion: number) => {
+    const lifted = 0.4 * (1 - 0.05) + 0.05
+    const edge = 2 * Math.abs(lifted - 0.5)
+    const bend = [lifted, lifted, edge * edge]
+    return site.place.map((p, i) => m.erosionNoise[i] * p + bend[i] * distortion)
+  }
+  for (const distortion of [site.distortion, 0.25]) {
+    noise.length = 0
+    cloudMaterialAt(0.4, [20000, 10000, 5000], 3, { ...site, distortion })
+    assert.equal(noise.length, 1, 'the material reads the erosion alone')
+    assert.ok(near(noise[0], erosionAt(distortion)), 'where the site’s distortion bends it')
   }
 })
 
