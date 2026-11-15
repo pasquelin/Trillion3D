@@ -3,6 +3,8 @@
 //! it as they reduce, or pass their clusters up as they are — never its surface left drawn by
 //! nothing at a distance.
 use super::*;
+use crate::dag::border::HeldCut;
+use crate::simplify::region::{surface_area, Region};
 use crate::testing::grid;
 use std::collections::BTreeSet;
 use trillion3d_page_codec::edges::position_key;
@@ -81,4 +83,37 @@ fn a_cut_too_long_for_one_group_is_held_at_every_level() {
         .collect();
     let missing = cut.iter().filter(|key| !roots.contains(*key)).count();
     assert_eq!(missing, 0, "positions of the cut no root draws");
+}
+
+// Behaviour: a solve that leaves a position of the border a cut made drawn by none of its triangles
+// does not hold that border, though it moved none of its vertices: two of the rim's locked
+// positions merged at the second, the corners at the first pointed at the second's vertex and the
+// triangle that ran both gone, as the simplifier makes them one (`collapse/fixup.rs`) where every
+// optimiser fails and the merge lands on an end; the neighbour that keeps the first position
+// cracks from it. Mutant: `HeldCut::holds` reading only the vertices a solve moved, as
+// `Border::holds_cut` did, answers that it holds, and this fails.
+#[test]
+fn a_solve_merging_two_positions_of_the_cut_at_one_of_them_does_not_hold_it() {
+    let (positions, indices) = grid(4);
+    let cut = cut_border(&positions, &indices, &[]);
+    let area = surface_area(&positions, &indices);
+    let rules = Default::default();
+    let region = Region::of(&positions, &[], &|_| true, &indices, area, rules).expect("region");
+    let held = HeldCut::of(&cut, &region);
+    assert_eq!(held.positions(), 4 * 4, "the sheet's rim");
+    let mut solved = region.unsimplified();
+    assert!(held.holds(&solved), "the region as it was");
+    // The rim's corner (0, 0) merged at its neighbour (1, 0), both on it.
+    let local = |v: u32| region.remap.iter().position(|&r| r == v).expect("used") as u32;
+    let (gone, kept) = (local(0), local(1));
+    let triangles = solved.indices.as_chunks::<3>().0.iter();
+    solved.indices = (triangles.map(|t| t.map(|v| if v == gone { kept } else { v })))
+        .filter(|[a, b, c]| a != b && b != c && c != a)
+        .flatten()
+        .collect();
+    assert_eq!(solved.indices.len(), indices.len() - 3, "one triangle gone");
+    assert!(
+        !held.holds(&solved),
+        "a position of the cut drawn by nothing"
+    );
 }
