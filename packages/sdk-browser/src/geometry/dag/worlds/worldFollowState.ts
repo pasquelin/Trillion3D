@@ -148,6 +148,7 @@ export function createFollowState(packed: PackedDag, world: PackedWorld): Follow
       told,
       visible,
       missing: placed.missing,
+      refused: placed.refused,
       unready: placed.unready,
       warmth,
       bits: CELL_TOLD,

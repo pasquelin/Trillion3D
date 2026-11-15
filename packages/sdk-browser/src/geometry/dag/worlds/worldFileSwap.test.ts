@@ -3,36 +3,14 @@
 // shows. Flown into fast, a file near the eye was loaded while another file of its cell was not
 // placed yet, or a placement of it not resident: the file showed and the actor drew over its
 // sources — simplified window panes through the facades, painted yellow in the HLOD view. On the
-// world the gate's proofs cut (`worldScene`), read through the gate's host twin
-// (`placementDraws`): no placement drawn by itself and by an actor standing over its cell at once,
-// the swap one sync; under no actor, a file loaded shows at once (`worldFiles.ts`,
-// `worldFollow.ts`).
+// world the gate's proofs cut, followed (`worldFileSwap.fixture.ts`): no placement drawn by itself
+// and by an actor standing over its cell at once, the swap one sync; under no actor, a file loaded
+// shows at once (`worldFiles.ts`, `worldFollow.ts`). What ends a hold that cannot end:
+// `worldFileEnds.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { worldScene } from './worldScene.fixture.ts'
-import { placementDraws, type PackedWorld } from './worldLinks.ts'
-import { CELL_TOLD, createLinkFollower } from './worldFollow.ts'
-
-/** The world of `worldScene`, its chain as `shape` leaves it — every HLOD 0 cell a top whose actor,
- *  always loaded, is built, as made —, followed: no placement linked yet, every page resident but
- *  those `away` holds. */
-function followed(shape: (world: PackedWorld) => void = () => {}) {
-  const s = worldScene()
-  const world = s.packed.world!
-  world.links.fill(0xffffffff)
-  shape(world)
-  const follower = createLinkFollower({ packed: s.packed, cold: () => {} })!
-  const away = new Set<number>()
-  /** The pages as `away` leaves them, told to the cut. */
-  const reach = () =>
-    follower.residency({ length: s.packed.pageCount, flag: (page) => +!away.has(page) })
-  reach()
-  /** Per placement of `placements`, whether it draws itself, and whether the actor of `cell`
-   *  draws. */
-  const drawn = (placements: readonly number[], cell = 0) =>
-    placements.map((w) => [placementDraws(world, w), follower.draws(0, cell)])
-  return { follower, world, away, reach, drawn }
-}
+import { followed } from './worldFileSwap.fixture.ts'
+import { CELL_TOLD } from './worldFollow.ts'
 
 test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: never both drawn, the swap one sync", () => {
   const { follower, away, reach, drawn } = followed()
@@ -205,80 +183,4 @@ test('a load blocking on slow streaming waits for a held file, its cell swapping
   follower.blockingLoad(0, new Set())
   follower.sync()
   assert.deepEqual(drawn([0]), [[true, false]], 'the first image after the block: its sources')
-})
-
-// A hold lasts only while its cell is waited for: a cell that can never show — a file of it
-// refused for good, or held back by a child whose actor failed and cannot show along — waits for
-// nothing (`worldUnshown.ts`), and its files show their sources, there, rather than a coarser actor
-// alone for good.
-test('a cell file whose cell can never show draws its sources: no hold that cannot end', () => {
-  // A file of cell 0 refused for good.
-  const lost = followed()
-  lost.follower.placeInCell(0, 0, 0, 0, true)
-  lost.follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.lost)
-  lost.follower.sync()
-  assert.equal(lost.follower.fileShown(0, 0), true, 'a file of its cell refused for good')
-  // Cell 0 and cell 2 lie in cell 1, a top; cell 2's actor failed for good, and cell 2, wished no
-  // more, cannot show along: cell 1 stays on its own actor, and cell 0 under it waits for nothing.
-  const failed = followed((world) => {
-    world.parent[0] = world.parent[2] = 1
-  })
-  failed.away.add(failed.follower.pageBase(0) + failed.world.rootsOf[2][0])
-  failed.reach()
-  failed.follower.placeInCell(0, 0, 0, 0, true)
-  failed.follower.show(0, 2, CELL_TOLD.failed)
-  failed.follower.show(0, 1, CELL_TOLD.wished)
-  failed.follower.show(0, 0, CELL_TOLD.wished)
-  failed.follower.sync()
-  assert.equal(failed.follower.visible(0, 1), false, 'cell 1 held back for good')
-  assert.equal(failed.follower.fileShown(0, 0), true, 'a cell above it held back for good')
-})
-
-// A sibling's actor whose rows wait for room the session refused is told failed while it lasts
-// (`roomless`, `../../hlod/hlodRows.ts`): the cell above stops waiting for it, the file held under
-// that cell's actor shows and everything wished shows its own content; the room come and the rows
-// placed, the cell above swaps in and the file waits again, under its own cell's actor.
-test('a file held while a sibling actor waits for refused room shows, and is held again once room comes', () => {
-  // Cell 0 and cell 2 lie in cell 1, of HLOD 1; cell 2's actor places rows.
-  const { follower, drawn } = followed((world) => {
-    world.parent[0] = world.parent[2] = 1
-    world.layer[1] = 1
-    world.rowsOf[2] = 1
-  })
-  follower.placeInCell(0, 0, 0, 0, true)
-  follower.show(0, 1, CELL_TOLD.wished)
-  follower.show(0, 0, CELL_TOLD.wished)
-  follower.sync()
-  assert.deepEqual(
-    drawn([0], 1),
-    [[false, true]],
-    "cell 2's rows on their way: held under cell 1's actor",
-  )
-  follower.show(0, 2, CELL_TOLD.failed)
-  follower.sync()
-  assert.deepEqual(
-    drawn([0], 1),
-    [[true, true]],
-    'room refused: the file shows, cell 1 waiting for nothing',
-  )
-  assert.equal(follower.shown, true, 'everything wished shows its own content')
-  follower.show(0, 2, CELL_TOLD.rows)
-  follower.sync()
-  assert.deepEqual(
-    [follower.visible(0, 1), ...drawn([0])],
-    [true, [false, true]],
-    "room come: cell 1 shown, the file held under its own cell's actor",
-  )
-})
-
-test('a cell file under an actor whose hold failed for good shows once loaded: that actor never draws', () => {
-  // Cell 0, a top, its actor's hold failed and its root page never resident.
-  const { follower, world, away, reach } = followed()
-  away.add(follower.pageBase(0) + world.rootsOf[0][0])
-  reach()
-  follower.placeInCell(0, 0, 0, 0, true)
-  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.failed)
-  follower.sync()
-  assert.equal(follower.visible(0, 0), false, 'the cell waits for its other file')
-  assert.equal(follower.fileShown(0, 0), true, 'its file loaded draws its sources')
 })

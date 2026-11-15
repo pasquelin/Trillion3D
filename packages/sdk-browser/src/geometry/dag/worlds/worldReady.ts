@@ -30,16 +30,18 @@ import type { PackedWorld } from './worldLinks.ts'
 import type { createSwitchWarmth } from './worldWarm.ts'
 
 /** What the readiness reads of the follower, per cell and instance: the words the partition told,
- *  what is visible, the actors' and the placements' residency counts; `below`, each cell's
- *  children; the warm-ups, and whether the HLOD actors are on and the cells activated (`warmth`);
- *  `bits`, the told bits it reads (`CELL_TOLD`): wished, its cell files placed, one of them refused
- *  for good, its actor's hold failed, only loaded. */
+ *  what is visible, the actors' and the placements' residency counts — an actor's roots given up
+ *  for good apart (`refused`) —; `below`, each cell's children; the warm-ups, and whether the HLOD
+ *  actors are on and the cells activated (`warmth`); `bits`, the told bits it reads (`CELL_TOLD`):
+ *  wished, its cell files placed, one of them refused for good, its actor's hold failed, only
+ *  loaded. */
 type ReadyState = {
   world: Pick<PackedWorld, 'actor' | 'layer' | 'parent' | 'rootsOf' | 'rowsOf'>
   below: readonly (readonly number[])[]
   told: Uint8Array
   visible: Uint8Array
   missing: Int32Array
+  refused: Int32Array
   unready: Int32Array
   warmth: Pick<ReturnType<typeof createSwitchWarmth>, 'ready' | 'hlodOn' | 'drawn'>
   bits: {
@@ -134,12 +136,16 @@ function actorDrawn(r: Ready, base: number, cell: number) {
 }
 
 /** Whether an actor draws over cell `cell` at `base`, not shown: the first up the chain — its own,
- *  or the actor of a cell over it — the distance rule draws (`actorDrawn`), there to be seen: built
- *  (`stands`) and resident, which an actor whose hold failed for good never is. None drawn, or one
- *  drawn that is not there, no actor draws over the cell. */
+ *  or the actor of a cell over it — the distance rule draws (`actorDrawn`), there to be seen whole:
+ *  built (`stands`) and every root of it resident — which an actor whose hold failed for good never
+ *  is, nor one with a root given up for good, a hole where it lies. None drawn, or one drawn that
+ *  is not there whole, no actor draws over the cell. */
 function actorOver(r: Ready, base: number, cell: number) {
-  for (let over = cell; over >= 0; over = r.parent[over])
-    if (actorDrawn(r, base, over)) return stands(r, over) && r.missing[base + over] === 0
+  for (let over = cell; over >= 0; over = r.parent[over]) {
+    if (!actorDrawn(r, base, over)) continue
+    const at = base + over
+    return stands(r, over) && r.missing[at] === 0 && r.refused[at] === 0
+  }
   return false
 }
 
@@ -157,22 +163,9 @@ function warmedOut(r: Ready, base: number, cell: number) {
 
 /** The readiness of the cells of `state`. */
 export function createCellReadiness(state: ReadyState) {
-  const { world, below, told, visible, missing, unready, warmth, bits } = state
+  const { world, ...follower } = state
   const { actor, layer, parent, rootsOf, rowsOf } = world
-  const r: Ready = {
-    actor,
-    layer,
-    parent,
-    rootsOf,
-    rowsOf,
-    below,
-    told,
-    visible,
-    missing,
-    unready,
-    warmth,
-    bits,
-  }
+  const r: Ready = { actor, layer, parent, rootsOf, rowsOf, ...follower }
   return {
     /** Whether cell `cell` at `base` is loaded (`loaded`). */
     loaded: (base: number, cell: number) => loaded(r, base, cell),
