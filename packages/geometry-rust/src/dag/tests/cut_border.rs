@@ -2,7 +2,7 @@
 //! of one surface, each built apart, meet along one row of vertices whatever level each draws; and
 //! an open sheet keeping it, level by level, printed.
 use super::*;
-use crate::testing::{grid, on_line, sphere, two_tiles};
+use crate::testing::{grid, on_line, sphere, tile, two_tiles};
 use std::collections::BTreeSet;
 use trillion3d_page_codec::edges::position_key;
 
