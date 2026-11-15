@@ -129,8 +129,9 @@ export function modulationAttachments(rt: WebgpuPagesRuntime, feedback: boolean)
   return modulationMarked
 }
 
-/** The clearing pass that opens a target, held: its one attachment rewritten in place. */
-const openTargets: GPURenderPassColorAttachment[] = []
+/** The clearing pass that opens a target, held: its one attachment rewritten in place, a frame
+ *  record emptied at every session's close (`frameRecord`). */
+const openTargets = frameRecord<GPURenderPassColorAttachment[]>([])
 const OPEN: GPURenderPassDescriptor = { label: TRANSPARENTS_PASS, colorAttachments: openTargets }
 
 /** The translucency target, which the layers drawn without a blend pass of this image (the particles)
