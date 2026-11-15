@@ -61,8 +61,10 @@ const PLANES = new Float64Array(4 * 18)
 // products and the lengths by the shared helpers (`subVector3`, `crossVector3`, `length3`), which write into the caller's vector or
 // hand back a number and make nothing; the dot products worked here, in the shared terms and order (`dotVector3`).
 
-/** `v` scaled to unit length in place (its `length3`); unchanged in direction where it has no length. */
-function normalise(v: Float64Array) {
+/** @internal `v` scaled to unit length in place: `1 / (length3 || 1)` times each component, `normalizeVector3`'s bits for every
+ *  vector at least 2^-1024 long (`boundsNormalise.test.ts`); unchanged in direction where it has no length. Kept beside the shared
+ *  rule, which first scales up a vector shorter than that: a hull's normals are crosses of edges a centimetre long at least. */
+export function normalise(v: Float64Array) {
   const x = v[0],
     y = v[1],
     z = v[2]
