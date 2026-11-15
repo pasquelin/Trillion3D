@@ -8,6 +8,7 @@
 import { families, familiesArriving } from '../../session/host/families.ts'
 import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
@@ -15,7 +16,14 @@ import type { EveryImageTerm, UnsettledReason } from '../../diagnostic/why/names
 import { frameRecord } from '../frameRecord.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { PASS_SLOTS } from './table.ts'
-import type { PassFrame, PassPoint, PassSlot, PassSlotCode, SlotMetricKey } from './passSlot.ts'
+import type {
+  PassFrame,
+  PassPoint,
+  PassSlot,
+  PassSlotCode,
+  PassSlotFamily,
+  SlotMetricKey,
+} from './passSlot.ts'
 
 /** The code of `slot` once its family arrived; none before. Read by what the family holds
  *  (`held`), never by an ask: a read starts no fetch. */
@@ -161,6 +169,23 @@ export function slotDrawsAgain(rt: WebgpuPagesRuntime, term: EveryImageTerm) {
  *  (`PassSlotCode.prune`), beside the classes' own prune (`../loop/framePipelines.ts`). */
 export function pruneSlots(device: GPUDevice) {
   for (const slot of PASS_SLOTS) slotCode(slot)?.prune?.(device)
+}
+
+/**
+ * The module behind the row of `family` stopped (`Engine.releasePassSlot`): all its code holds of
+ * the session `rt` — every view's — given back (`PassSlotCode.release`), and, where it held any,
+ * every view drawn again once, as after a write of the context its `wanted` reads
+ * (`settingsWritten`), so a view at rest shows its image without the row. None where the code never
+ * arrived: no view holds anything of it. Whether it held any.
+ */
+export function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) {
+  for (const slot of PASS_SLOTS) {
+    if (slot.family !== family) continue
+    const held = !!slotCode(slot)?.release?.(rt)
+    if (held) settingsWritten(rt.context)
+    return held
+  }
+  return false
 }
 
 /** The metric `key` of the row that publishes it: its code's reading where the code holds one;

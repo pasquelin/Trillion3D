@@ -9,9 +9,10 @@ import { canvasOf } from './engineWorld.fixture.ts'
 import { createWorld } from './world.ts'
 import { worldPartsOf } from './session.ts'
 
-/** A world whose open session is a stand-in: its engine's releases of the effects, the particles
- *  and the guides answer whether it held some (`held`), each counted (`released`) and named
- *  (`said`, the effects' with the number of kinds given back), and every image asked of it
+/** A world whose open session is a stand-in: its engine's releases of the effects, the particles,
+ *  the guides and a pass slot's row answer whether it held some (`held`), each counted
+ *  (`released`) and named (`said`, the effects' with the number of kinds given back, a row's by its
+ *  family), and every image asked of it
  *  counted (`frames`); what else the world asks of it does nothing, and it is no promise. `open`
  *  false: no session is open — an opening under way — until `opened` puts the stand-in in and
  *  tells the world's modules, as a session the world opened does (`WorldModules.opened`). */
@@ -32,6 +33,7 @@ export function standInWorld(t: TestContext, { open = true } = {}) {
     releaseEffects: release('effects'),
     releaseParticles: release('particles'),
     releaseGuides: release('guides'),
+    releasePassSlot: (family: string) => release(family)(),
   }
   const answers: Record<string | symbol, unknown> = {
     engine,

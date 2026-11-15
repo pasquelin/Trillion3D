@@ -13,6 +13,7 @@ import type { EngineDiagnostic, DiagnosticDetail } from '../diagnostic/events/ty
 import type { EngineFactory } from './engine/factory.ts'
 import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import type { EffectsGate } from '../modules/effects/world/engine.ts'
+import type { PathTracingGate } from '../modules/pathTracing/world/engine.ts'
 
 /** A named view of a scene a page can jump to. */
 export type PointOfInterest = {
@@ -164,6 +165,9 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  the families it waits for: absent, every kind draws and a chain with a pass asks the effects'
    *  code. */
   effectsGate?: EffectsGate
+  /** The path tracing module's word on the world's views (`PathTracingGate`), read live: absent,
+   *  the session's own `pathTracing` setting decides (a measurement's session). */
+  pathTracingGate?: PathTracingGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: import('../modules/guides/engine.ts').GuideSet
   /** Particle pools, held by the world (`world.particles`). */

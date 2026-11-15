@@ -4,6 +4,7 @@ import { BENCHMARK_MODULE } from './benchmark/engine.ts'
 import { EFFECTS_MODULE } from './effects/engine.ts'
 import { GUIDES_MODULE } from './guides/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
+import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
 import { SKY_MODULE } from './sky/descriptor.ts'
 import { STATS_MODULE } from './stats/engine.ts'
@@ -27,6 +28,7 @@ export const ENGINE_MODULES = Object.freeze([
   EFFECTS_MODULE,
   BENCHMARK_MODULE,
   GUIDES_MODULE,
+  PATH_TRACING_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

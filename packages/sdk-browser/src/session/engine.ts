@@ -137,6 +137,7 @@ function optionContext(session: ExplorerSession) {
     maxFrameRate: options.maxFrameRate,
     effects: options.effects,
     effectsGate: options.effectsGate,
+    pathTracingGate: options.pathTracingGate,
     geometryPoolBytes: options.geometryPoolBytes,
     // The settings declared by rule (`SETTING_FAMILIES`), each refused at the opening when of
     // another kind or out of range, as the world refuses them.
