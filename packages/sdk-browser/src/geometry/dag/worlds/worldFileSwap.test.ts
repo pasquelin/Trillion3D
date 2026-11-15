@@ -138,6 +138,33 @@ test('a load blocking on slow streaming shows no file held under an actor, and w
   assert.equal(follower.fileHeld(0, 0), false, 'shown')
 })
 
+// A hold lasts only while its cell is waited for: a cell that can never show — a file of it
+// refused for good, or held back by a child whose actor failed and cannot show along — waits for
+// nothing (`worldUnshown.ts`), and its files show their sources, there, rather than a coarser actor
+// alone for good.
+test('a cell file whose cell can never show draws its sources: no hold that cannot end', () => {
+  // A file of cell 0 refused for good.
+  const lost = followed()
+  lost.follower.placeInCell(0, 0, 0, 0, true)
+  lost.follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.lost)
+  lost.follower.sync()
+  assert.equal(lost.follower.fileShown(0, 0), true, 'a file of its cell refused for good')
+  // Cell 0 and cell 2 lie in cell 1, a top; cell 2's actor failed for good, and cell 2, wished no
+  // more, cannot show along: cell 1 stays on its own actor, and cell 0 under it waits for nothing.
+  const failed = followed((world) => {
+    world.parent[0] = world.parent[2] = 1
+  })
+  failed.away.add(failed.follower.pageBase(0) + failed.world.rootsOf[2][0])
+  failed.reach()
+  failed.follower.placeInCell(0, 0, 0, 0, true)
+  failed.follower.show(0, 2, CELL_TOLD.failed)
+  failed.follower.show(0, 1, CELL_TOLD.wished)
+  failed.follower.show(0, 0, CELL_TOLD.wished)
+  failed.follower.sync()
+  assert.equal(failed.follower.visible(0, 1), false, 'cell 1 held back for good')
+  assert.equal(failed.follower.fileShown(0, 0), true, 'a cell above it held back for good')
+})
+
 test('a cell file under an actor whose hold failed for good shows once loaded: that actor never draws', () => {
   // Cell 0, a top, its actor's hold failed and its root page never resident.
   const { follower, world, away, reach } = followed()
