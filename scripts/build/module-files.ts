@@ -66,6 +66,9 @@ export const MODULE_FILES = {
     workers: ['sdk-browser/src/modules/benchmark/benchmarkWorker.js'],
     resources: [],
   },
+  // A world whose guides are off asks neither: no guide is drawn nor picked, and no transform
+  // control's body is made; its part `transform` off, the controls' family alone is never asked.
+  guides: { families: ['guides', 'transformControls'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
