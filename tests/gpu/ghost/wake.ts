@@ -1,5 +1,5 @@
 // Where a chart's motion moved its image (#1598), known exactly from the motion: the pixels its boxes
-// (`Dressed.boxes`) cover at a pose — each box's corners projected through the camera of that pose,
+// (`GhostDressed.boxes`) cover at a pose — each box's corners projected through the camera of that pose,
 // their convex hull filled —, how many images ago a pixel was last covered, and the regions a
 // ghost proof reads: the wake (swept and left), the mover where it is, the rest of the room. Masks
 // are in the capture's order, the bottom row first, a byte a pixel.

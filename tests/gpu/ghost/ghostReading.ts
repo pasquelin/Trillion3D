@@ -1,6 +1,6 @@
 // What a ghost proof reads of its images (#1598). At rest, the pixels a moved world's image differs on
 // from a fresh world's — by more than two fresh worlds differ by, the floor —, by region (`wake.ts`),
-// and the mover's signature (`Dressed.signature`) found in the wake past the brightest the room
+// and the mover's signature (`GhostDressed.signature`) found in the wake past the brightest the room
 // holds. In motion, that signature against a reference of the same instant in each band of pixels
 // the mover left 1, 2, 4 and 8 images before, against the same measure in the room off the sweep.
 import type { Vec3 } from '../../../bench/kit/charts/chart.ts'
