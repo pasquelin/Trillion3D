@@ -12,7 +12,7 @@ import { PREFETCH_BUNDLES } from './hlodWarmBundles.ts'
 
 const IDENTITY = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 /** A frustum that keeps what lies ahead of the eye, along -z: five planes that reject nothing. */
-const AHEAD = Float64Array.of(0, 0, -1, 0, ...[1, 2, 3, 4, 5].flatMap(() => [0, 0, 0, 1]))
+const AHEAD = Float64Array.from([0, 0, -1, 0, ...[1, 2, 3, 4, 5].flatMap(() => [0, 0, 0, 1])])
 
 /** A placement of a primitive of `pages`, its pages packed from `packedBase`, a 2 m box whose far
  *  side lies at `z` along the view axis. */
