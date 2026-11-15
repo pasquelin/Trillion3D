@@ -38,9 +38,11 @@
  *   wall's view at the body's height, 0.69 × 1.6 × 0.2 ≈ 0.22 over ~0.7, +30 % red over about the
  *   car's length; the parked blue car's alike in blue.
  *
- * A ghost proof walks each situation (`situate`, `bounceWalks.ts`): its mover from its way's start
- * to its middle at the speed by default, the camera strafed, both; it dresses the room's walk at
- * first, the situation the page shows first. The page drives the movers itself, from its first
+ * A ghost proof walks each situation (`situate`, `bounceWalks.ts`,
+ * `tests/gpu/ghost/colour-bounce.gpu.ts`): its mover from its way's start to its middle at the speed
+ * by default, the camera strafed, both; it dresses the room's walk at first, the situation the page
+ * shows first. That proof holds no trail; the chart's own, the tint against the reference, is still
+ * owed (`proof`, `owed`). The page drives the movers itself, from its first
  * change on (`wayRun`): a proof that never calls it places them.
  */
 import { turned, type Chart, type GhostDressed } from './chart.ts'
@@ -70,7 +72,8 @@ export const colourBounce: Chart<GhostDressed> = {
     'Coloured walls, panels, lamps and cars light the white surfaces near them, one thing still and one moving in each situation. Indirect light off takes the tints away.',
   right:
     'A white surface takes the hue of what faces it, steady by the still thing. By the mover the tint follows it as a rough shape of it, never coming and going, and nothing stays where it was.',
-  proof: 'tests/gpu/ghost/colour-bounce.gpu.ts',
+  proof: 'tests/gpu/bounce/colour-bounce.gpu.ts',
+  owed: 'the lead of #1598: the tint of each situation’s receiver against the engine’s reference render',
   controls: {
     situation: SITUATIONS,
     speed: [0, 10, SPEED, 0.1],
