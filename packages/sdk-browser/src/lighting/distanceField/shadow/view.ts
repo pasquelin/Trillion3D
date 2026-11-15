@@ -3,6 +3,7 @@ import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { viewResources, type ViewTexture } from '../viewResources.ts'
 import { DFSH_PARAMS_STRIDE, DFSH_STAND_IN_FORMAT } from './layout.ts'
 import type { DfshState } from './frame.ts'
+import { releaseDfshGroups } from './groups.ts'
 
 const LABEL = 'Trillion3D sun distance-field shadow'
 
@@ -99,7 +100,17 @@ const DFSH_VIEWS: ShapeMaker<DfshShape, DfshView> = {
 /**
  * The view of `shape`, held by `state` (`shapeView`): the one it holds while it is that — asked at each image, it makes nothing —,
  * else made where the device's budget leaves room; none where it does not, and the reason in `state.why`: the cards are then lit
- * through the global field.
+ * through the global field. Refused, the held view was given back, and the passes' groups over it go with it (`releaseDfshGroups`):
+ * kept, they named the view given back and its buffers until a view was admitted again.
  */
-export const ensureDfshView = (state: DfshState, device: GPUDevice, shape: DfshShape) =>
-  shapeView(state, device, !!state.view && sameShape(state.view.shape, shape), shape, DFSH_VIEWS)
+export function ensureDfshView(state: DfshState, device: GPUDevice, shape: DfshShape) {
+  const view = shapeView(
+    state,
+    device,
+    !!state.view && sameShape(state.view.shape, shape),
+    shape,
+    DFSH_VIEWS,
+  )
+  if (!view) releaseDfshGroups(state.groups)
+  return view
+}
