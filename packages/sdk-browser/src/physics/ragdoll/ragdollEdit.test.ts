@@ -7,7 +7,8 @@ import {
   RAGDOLL_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import { gap, localOf, ragdollPage, ragdollWorld, withoutPart } from './ragdoll.fixture.ts'
+import { gap, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { withoutPart } from './ragdollHumanoid.fixture.ts'
 import { block } from './ragdollBehaviour.fixture.ts'
 import { madeIn, ofOp, taken } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'

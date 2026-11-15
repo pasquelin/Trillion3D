@@ -8,7 +8,8 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import { armAlone, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { armAlone } from './ragdollHumanoid.fixture.ts'
 import { block, lowestOf, made } from './ragdollBehaviour.fixture.ts'
 import { reader, turnBetween } from './ragdollBehaviourBody.fixture.ts'
 import {
