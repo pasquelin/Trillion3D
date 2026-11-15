@@ -23,7 +23,7 @@ export const FAMILY_MODULES = {
   terrainGrass: ['sdk-browser/src/modules/terrain/grass/grassCode.js'],
   transmission: ['sdk-browser/src/blend/transmission/family.js'],
   deformation: ['sdk-browser/src/deformation/deformationCode.js'],
-  effects: ['sdk-browser/src/post/effects/effectCode.js'],
+  effects: ['sdk-browser/src/modules/effects/effectCode.js'],
   guides: ['sdk-browser/src/guides/guideCode.js'],
   transformControls: ['sdk-browser/src/guides/transform/transformCode.js'],
   diagnostics: ['sdk-browser/src/diagnostic/see/viewCode.js'],

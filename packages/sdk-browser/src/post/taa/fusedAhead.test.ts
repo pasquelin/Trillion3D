@@ -15,10 +15,10 @@ import {
   FLAT_FORMS,
   TILE_FORMAT,
   type FusedFlatten,
-} from '../effects/motionBlur/motionBlurLayout.ts'
-import { askFusedVelocity } from '../effects/motionBlur/fusedAsk.ts'
+} from '../../modules/effects/motionBlur/motionBlurLayout.ts'
+import { askFusedVelocity } from '../../modules/effects/motionBlur/fusedAsk.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
-import { createKindSettings } from '../effects/kindSettings.ts'
+import { createKindSettings } from '../../modules/effects/kindSettings.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { startTaaReach } from './velocityFrame.ts'

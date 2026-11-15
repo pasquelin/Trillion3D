@@ -6,7 +6,7 @@ import { worldBudget, worldPools } from './budget.ts'
 import { noticeEffectBudget } from '../../diagnostic/world/worldNotices.ts'
 import { DEFAULT_GEOMETRY_POOL_BUDGET } from '../../../../sdk-core/src/contracts/poolBudgets.ts'
 import { DEFAULT_BUDGET_CANVAS } from '../memory/memoryBudget.ts'
-import { effectChainBytesAt } from '../../post/effects/effectChainBytes.ts'
+import { effectChainBytesAt } from '../../modules/effects/effectChainBytes.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/index.ts'
 import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from '../memory/budget.fixture.ts'
 

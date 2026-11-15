@@ -235,17 +235,17 @@ export const LOCAL_EXPOSURE_PASS = 'Trillion3D local exposure'
  *  composition reads (`../../../lighting/toneLut.ts`). */
 export const TONE_TABLE_PASS = 'Trillion3D tone table'
 /** Every pass of the motion blur: the flattening of the motion, the spread of its tiles, the
- *  classifying of the filter tiles and the filter itself (`../../../post/effects/webgpuMotionBlur.ts`). */
+ *  classifying of the filter tiles and the filter itself (`../../../modules/effects/webgpuMotionBlur.ts`). */
 export const MOTION_BLUR_PASS = 'Trillion3D motion blur'
 /** Every pass of the depth of field: the setup of the circles of confusion, their tiles, the reduction of
  *  the setup, the bokeh tables, the gather of each layer and its post-filter, the scattered sprites, the
- *  recombine (`../../../post/effects/webgpuDepthOfField.ts`). */
+ *  recombine (`../../../modules/effects/webgpuDepthOfField.ts`). */
 export const DEPTH_OF_FIELD_PASS = 'Trillion3D depth of field'
 /** Every pass of the bloom: the threshold and local exposure setup, the levels' downsample and
- *  blur, their sum (`../../../post/effects/webgpuBloom.ts`). */
+ *  blur, their sum (`../../../modules/effects/webgpuBloom.ts`). */
 export const BLOOM_PASS = 'Trillion3D bloom'
 /** Both passes of every outline, its scan and its line over the display image
- *  (`../../../post/effects/webgpuOutline.ts`). */
+ *  (`../../../modules/effects/webgpuOutline.ts`). */
 export const OUTLINE_PASS = 'Trillion3D outline'
 /** Each post-process material's full-screen pass, and the copy of its result onto the display image
  *  (`../../../post/materials/postMaterials.ts`). */

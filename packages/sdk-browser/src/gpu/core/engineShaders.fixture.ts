@@ -90,7 +90,7 @@ import {
   DIAGNOSTIC_SHADE_WGSL,
   diagnosticVisWgsl,
 } from '../../diagnostic/experiments/gpuGeometry.ts'
-import { OUTLINE_WGSL } from '../../post/effects/outline/outlineWgsl.ts'
+import { OUTLINE_WGSL } from '../../modules/effects/outline/outlineWgsl.ts'
 import { FRAME_DIFFERENCE_WGSL } from '../../diagnostic/see/frameDifferenceWgsl.ts'
 import { GUIDE_WGSL } from '../../guides/guideShaders.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'

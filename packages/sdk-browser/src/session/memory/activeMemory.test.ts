@@ -10,7 +10,7 @@ import { laneCounts, poolEncoding } from '../../materials/texture/blockFormats.t
 import { TILES_PER_LAYER } from '../../materials/texture/tiles.ts'
 import { texturePoolFor } from '../../geometry/residency/memoryBudgets.ts'
 import { defaultGpuBudget, splitMemoryBudget } from './memoryBudget.ts'
-import { effectChainBytesAt } from '../../post/effects/effectChainBytes.ts'
+import { effectChainBytesAt } from '../../modules/effects/effectChainBytes.ts'
 import type { ActiveGpuMemory } from './activeMemory.ts'
 import { worldRootsFixture } from '../../geometry/hlod/worldRootsPages.fixture.ts'
 import { SHADOW_POOL_BYTES, BOUNCE_PROBE_BYTES } from './shadowBudgetBytes.ts'

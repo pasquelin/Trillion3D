@@ -31,8 +31,8 @@ Metal's, and lasts seconds for the large programs. So:
   it lands, as a texture streams in.
 - **After the first image, a change swaps in, never holds**: the programs a run-time change needs
   are started, the images going on without it, and the first image after they landed draws it — an
-  effect pass added (a depth of field's plan, `post/effects/webgpuDepthOfField.ts`; a bloom's
-  convolution, `post/effects/bloom/convolution/convolutionPrograms.ts`), a surface that came to
+  effect pass added (a depth of field's plan, `modules/effects/webgpuDepthOfField.ts`; a bloom's
+  convolution, `modules/effects/bloom/convolution/convolutionPrograms.ts`), a surface that came to
   emit (the classes writing the emission layer, `frame/loop/framePipelines.ts`). A pipeline the
   device refuses leaves the image without that change, said once (`pipeline-refused`), never asked
   again by an image. What still holds a frame after the first image is listed below the steps.

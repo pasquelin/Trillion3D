@@ -55,7 +55,7 @@ export const movedPagesBox = (pages: readonly PageRec[]) =>
 
 /** The local box every row of `root` lies in, into `out` (six bounds): its local box united with
  *  its pages' own (`movedPagesBox`), grown by its reach. False for a root with no local box: its
- *  rows may lie anywhere. The bound its screen rectangle (`../../post/effects/rootsRect.ts`) reads. */
+ *  rows may lie anywhere. The bound its screen rectangle (`../../modules/effects/rootsRect.ts`) reads. */
 export function rootLocalBound(out: Float64Array, root: ClusterRoot<PageRec>) {
   const local = root.localBox
   if (!local || !(local[3] >= local[0])) return false

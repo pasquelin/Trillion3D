@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askMeter } from '../../post/exposure/frame.ts'
 import { askLocalExposure } from '../../post/finish/frame.ts'
-import { askChainPrograms } from '../../post/effects/stagePlan.ts'
+import { askChainPrograms } from '../../modules/effects/stagePlan.ts'
 import { askToneBake } from '../../lighting/toneLut.ts'
 import { askDeviceNoise } from './blueNoiseAsk.ts'
 import { prepareReserveVsmPipelines } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
