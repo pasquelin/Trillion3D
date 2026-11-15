@@ -187,6 +187,38 @@ function givenRunHeld(
   return !(now - browser.from < GIVEN_MS)
 }
 
+/** The run of gaps off the refresh the browser held `GIVEN_MS` made the page's refresh (`given`):
+ *  the display's own kept beside it where the run is longer, the run's cadence its refresh, the
+ *  frames' window restarted (the caller's count of it set to none). */
+function takeGiven(
+  browser: { sum: number; count: number },
+  clock: { display: number; cadence: number; vsync: number },
+  at: { seen: boolean },
+) {
+  const given = browser.sum / browser.count
+  // Longer than the refresh: the display's own kept beside it, the shortest seen.
+  clock.vsync =
+    given > clock.display ? Math.min(clock.display, clock.vsync || Infinity) : Number.NaN
+  clock.display = given
+  clock.cadence = Number.NaN
+  at.seen = false
+  browser.count = 0
+}
+
+/** Another display (`reset`): the frames' window restarted (the caller's count of it set to none),
+ *  the refresh held until a new one is found. */
+function restart(
+  at: { last: number; seen: boolean },
+  browser: { last: number; count: number },
+  clock: { cadence: number; vsync: number; settled: boolean },
+) {
+  at.last = browser.last = Number.NaN
+  at.seen = false
+  browser.count = 0
+  clock.cadence = clock.vsync = Number.NaN
+  clock.settled = false
+}
+
 /**
  * The display's refresh interval, measured on the vsync grid rAF timestamps land on: the
  * longest period nine in ten of the last second's frame intervals are a whole number of, from a
@@ -249,25 +281,16 @@ export function createRefreshClock(fallback: number) {
     settled: false,
     /** Another display: the window restarts, the refresh held until a new one is found. */
     reset() {
-      at.last = browser.last = Number.NaN
-      at.seen = false
-      count = browser.count = 0
-      clock.cadence = clock.vsync = Number.NaN
-      clock.settled = false
+      restart(at, browser, clock)
+      count = 0
     },
     /** A display frame the browser gave the page at `now`, ms, drawn or not, the last frame's
      *  script `cpu` ms: a gap off the refresh joins the run of them — another run where it strays
      *  from theirs —, and a run held `GIVEN_MS` is the refresh, the frames' window restarted. */
     given(now: number, cpu: number) {
       if (!givenRunHeld(browser, clock, now, cpu)) return
-      const given = browser.sum / browser.count
-      // Longer than the refresh: the display's own kept beside it, the shortest seen.
-      clock.vsync =
-        given > clock.display ? Math.min(clock.display, clock.vsync || Infinity) : Number.NaN
-      clock.display = given
-      clock.cadence = Number.NaN
-      at.seen = false
-      count = browser.count = 0
+      takeGiven(browser, clock, at)
+      count = 0
     },
     /** A frame began at `now`, ms (the rAF timestamp); `gap` the interval since the last. */
     tick(now: number) {
