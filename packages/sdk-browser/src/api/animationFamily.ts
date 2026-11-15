@@ -1,9 +1,12 @@
-import { animation as clips } from '../../../sdk-core/src/world/animation/family.ts'
-import { richUpdate, type Mixer } from '../../../sdk-core/src/world/animation/mixer.ts'
+import {
+  animation as clips,
+  richUpdate,
+  type Mixer,
+} from '../../../sdk-core/src/world/animation/engine.ts'
 import type {
   AnimationGraph,
   GraphDefinition,
-} from '../../../sdk-core/src/world/animation/graph/graphTypes.ts'
+} from '../../../sdk-core/src/world/animation/graph/engine.ts'
 import type { SequenceCalls } from './cinematicsFamily.ts'
 import { families } from '../session/host/families.ts'
 import { throughWorlds } from '../modules/animation/engine.ts'

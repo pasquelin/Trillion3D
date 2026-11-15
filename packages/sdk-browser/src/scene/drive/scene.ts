@@ -26,7 +26,7 @@ import {
   decodeAnimationBanks,
   type AnimationBanks,
 } from '../../../../sdk-core/src/scene/core/animationBanks.ts'
-import { createBankClock } from '../../../../sdk-core/src/world/animation/bankClock.ts'
+import { createBankClock } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { ownBuffer } from '../../../../sdk-core/src/runtime/ownBuffer.ts'
 import { readWhole } from '../../geometry/hlod/worldRuns.ts'
 /** The cells' row machinery and decoder, lent to the copies of a model's one cell

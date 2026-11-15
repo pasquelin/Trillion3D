@@ -1,4 +1,4 @@
-import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/engine.ts'
 import { FLAG_SKIN, FLAG_SOFT_SOURCE } from '../../../sdk-core/src/page/format.ts'
 import { FLAG_VOXEL } from '../visibility/types.ts'
 import { VOXEL_BRICK_CORNERS } from '../../../sdk-core/src/page/voxelPage.ts'

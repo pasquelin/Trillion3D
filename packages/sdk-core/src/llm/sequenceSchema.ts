@@ -13,10 +13,12 @@ import {
   KEY_INTERPOLATIONS,
   KEY_TANGENT_MODES,
   KEY_WEIGHT_MODES,
-} from '../world/sequence/keys.ts'
-import { MAX_DESYNC, SEQUENCE_LAYER } from '../world/sequence/trackDefaults.ts'
-import { PARTICLES_AGE_UPDATES, PARTICLES_END_BEHAVIORS } from '../world/sequence/particlesTrack.ts'
-import { CINE_CAMERA_FIELDS, FOCUS_METHODS } from '../world/camera/cine/lensFields.ts'
+  MAX_DESYNC,
+  PARTICLES_AGE_UPDATES,
+  PARTICLES_END_BEHAVIORS,
+  SEQUENCE_LAYER,
+} from '../world/sequence/llm.ts'
+import { CINE_CAMERA_FIELDS, FOCUS_METHODS } from '../world/camera/cine/llm.ts'
 
 /** A number meaning `description`, with its default where it has one. */
 const number = (description: string, defaultValue?: number): JsonSchemaProperty =>

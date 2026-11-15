@@ -20,9 +20,8 @@ import {
   bankTrack,
   type AnimationBanks,
 } from '../../../../../sdk-core/src/scene/core/animationBanks.ts'
-import type { Clip, Track } from '../../../../../sdk-core/src/world/animation/clip.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
-import { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import { Skeleton, type Clip, type Track } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { RowLink, StreamedMeshes } from '../../../geometry/partition/rows.ts'

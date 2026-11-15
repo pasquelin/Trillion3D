@@ -3,7 +3,7 @@ import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import type { GltfAnimation, GltfDocument, GltfPrimitive } from './document.ts'
 import type { GltfSkipped } from './context.ts'
-import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import type { Clip } from '../../../../../sdk-core/src/world/animation/engine.ts'
 
 /** A quad of two triangles, its vertices given as each list holds them. */
 export function quad() {

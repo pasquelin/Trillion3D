@@ -23,8 +23,8 @@ import { object } from '../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../packages/sdk-core/src/world/geometry/index.ts'
 import { Geometry } from '../../packages/sdk-core/src/world/geometry/geometry.ts'
 import { material } from '../../packages/sdk-core/src/world/material/index.ts'
-import { animation } from '../../packages/sdk-core/src/world/animation/family.ts'
-import { installRich } from '../../packages/sdk-core/src/world/animation/mixerRich.ts'
+import { animation } from '../../packages/sdk-core/src/world/animation/engine.ts'
+import { installRich } from '../../packages/sdk-core/src/world/animation/kit.fixture.ts'
 
 test(
   'the events the export writes are those of the clip the compiled model plays, told as it plays',

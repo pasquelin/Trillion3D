@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { Scene } from '../../world/scene.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { light } from '../../../../../sdk-core/src/world/light/light.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import { accessorValues, asFloats, readGlb, told } from './glb.fixture.ts'
 

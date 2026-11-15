@@ -8,7 +8,7 @@ import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import { Box3 } from '../../../../../sdk-core/src/world/math/box3.ts'
-import { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { LoadedModel, type ModelRecord } from './loadedModel.ts'
 
 /** A model whose file holds a skinned two-metre box over a hip bone. */

@@ -2,9 +2,8 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
-import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import type { Clip, Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import type { skinStreams } from '../../../../../sdk-core/src/world/geometry/skin.ts'
-import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
 import type { GltfNode, GltfWriter } from './document.ts'
 
 /** A clip and the node whose mixer plays it (`GltfExportOptions.animations`): its tracks bind under

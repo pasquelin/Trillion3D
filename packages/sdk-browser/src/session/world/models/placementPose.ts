@@ -17,7 +17,7 @@
  * the first read after the writes — none for a placement that wrote nothing.
  */
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { updateTransformTree } from '../../../../../sdk-core/src/world/transform/pass.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'

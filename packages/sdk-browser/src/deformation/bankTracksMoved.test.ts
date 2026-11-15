@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import {
   advanceBankClocks,
   createBankClock,
-} from '../../../sdk-core/src/world/animation/bankClock.ts'
+} from '../../../sdk-core/src/world/animation/kit.fixture.ts'
 import {
   bankTrack,
   type AnimationBanks,

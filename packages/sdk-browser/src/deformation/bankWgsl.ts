@@ -29,7 +29,7 @@ import {
   ANIMATION_BANK_INVERSE_FLOATS,
   ANIMATION_BANK_KEY_FLOATS,
 } from '../../../sdk-core/src/contracts/writtenFormats.ts'
-import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/engine.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../gpu/dispatch/grid.ts'
 import { computeBufferEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
 
