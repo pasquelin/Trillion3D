@@ -6,8 +6,8 @@ import {
 
 /**
  * THE MARK'S BITS, each named once: a root's mark (`ClusterRoot.mark`) holds the bits below, and,
- * above the 16th bit, the half-float reach (`../../deformation/halfFloat.ts`). Every home of a bit
- * takes its value from this table — the sprite's (`spriteWgsl.ts`), the casting bits here, the draw
+ * above the 16th bit, the half-float reach (`../../geometry/dag/placement/rootReach.ts`). Every
+ * home of a bit takes its value from this table — the sprite's (`spriteWgsl.ts`), the casting bits here, the draw
  * distance's (`DRAW_DISTANCE_MARK`, `DRAW_INSTANCE_MARK`) and the assembly parent's (`ROOT_PARENT_MARK`,
  * `../../geometry/dag/frameTable.ts`), the world DAG's (`WORLD_ROOT_MARK`,
  * `../../geometry/dag/worlds/worldLinks.ts`) — and a test holds that no two are alike.

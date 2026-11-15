@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { FLOAT32_MAX } from '../../../../../math/src/wgsl/constants.ts'
-import { casterReachWgsl } from '../../../deformation/halfFloat.ts'
+import { casterReachWgsl } from '../../../geometry/dag/placement/rootReach.ts'
 import { LIGHTING_CHANNELS_WGSL } from '../../lightingChannelsWgsl.ts'
 import { MOBILITY_CHANNELS_SHIFT } from '../mobilityBits.ts'
 

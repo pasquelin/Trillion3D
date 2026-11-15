@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { rootMark } from './halfFloat.ts'
+import { rootMark } from '../geometry/dag/placement/rootReach.ts'
 import { fromHalf } from '../../../math/src/float/half.ts'
 import { lcgRandom } from '../../../math/src/sequence/random.ts'
 

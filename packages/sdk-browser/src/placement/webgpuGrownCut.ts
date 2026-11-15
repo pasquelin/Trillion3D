@@ -9,7 +9,7 @@
  */
 import { blendedPageCountOf } from '../frame/prepare/layout.ts'
 import { postPackedBases } from '../geometry/selection/placements.ts'
-import { rootMark } from '../deformation/halfFloat.ts'
+import { rootMark } from '../geometry/dag/placement/rootReach.ts'
 import type { GpuSelection } from '../gpu/core/selection.ts'
 import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'

@@ -93,7 +93,7 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatc
 import { CLUSTER_LAYOUT } from '../../../../geometry/dag/layout.ts'
 import { CLUSTER_INFO } from '../../../../geometry/dag/info/clusterInfoLayout.ts'
 import { VIEW_UNIFORM_STRUCT } from '../../../../geometry/dag/viewLayout.ts'
-import { markReachWgsl } from '../../../../deformation/halfFloat.ts'
+import { markReachWgsl } from '../../../../geometry/dag/placement/rootReach.ts'
 import { DAG_ACCESS_WGSL } from '../../../../geometry/dag/shader/bindings.ts'
 import { DAG_RECORD_WGSL } from '../../../../geometry/dag/shader/recordWgsl.ts'
 import { DAG_WORLD_GATE_WGSL } from '../../../../geometry/dag/shader/worldGateWgsl.ts'
