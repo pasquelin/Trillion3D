@@ -103,7 +103,9 @@ export function trendOf(costs: Ring, trend: Trend) {
   // Costs that held at one level, then at another: a step, no drift — they hold at the new level,
   // the reading taken from the rise on (`framePace.ts` `sinceRise`), never carried past it. Only
   // where they jump from one to the other: a sway's halves stand apart as two levels would.
-  const apart = held && jumps(costs, stepAt, top, bottom) ? levelDrop(stepAt, step, m) : 0
+  const drop = held ? dropAt(stepAt) : 0
+  const apart =
+    held && jumps(costs, stepAt, top, bottom, drop) ? levelDrop(stepAt, step, m, drop) : 0
   trend.slope = rise > SURE * error && !(apart < -SURE) ? rise : 0
   trend.falls = rise < -SURE * error
   trend.stepped = apart > SURE
@@ -198,13 +200,14 @@ function level(k: number) {
   return about(sums[s + COUNT], sums[s + Y], sums[s + YY])
 }
 
-/** The drop from the mean of the costs before the `k`-th oldest to the mean of those from it on, in
- *  standard errors of it — their spread about the two levels `step` over `m` costs —: past `SURE` a
- *  step down, under `−SURE` a step up; the best of the steps a sway could be cut at reads neither. */
-function levelDrop(k: number, step: number, m: number) {
+/** The drop from the mean of the costs before the `k`-th oldest to the mean of those from it on
+ *  (`drop`, `dropAt`), in standard errors of it — their spread about the two levels `step` over `m`
+ *  costs —: past `SURE` a step down, under `−SURE` a step up; the best of the steps a sway could be
+ *  cut at reads neither. */
+function levelDrop(k: number, step: number, m: number, drop: number) {
   const after = sums[k * MOMENTS + COUNT],
     before = sums[COUNT] - after
-  return dropAt(k) / Math.sqrt((step / (m - 2)) * (1 / before + 1 / after))
+  return drop / Math.sqrt((step / (m - 2)) * (1 / before + 1 / after))
 }
 
 /** The drop from the mean of the costs before the `k`-th oldest to the mean of those from it on. */
@@ -216,14 +219,13 @@ function dropAt(k: number) {
 
 /** Whether the ring's costs jump at its `k`-th oldest from the level before to the level after: the
  *  last cost before it and the first from it on — the `top`-th and the `bottom`-th left out — apart
- *  by half the drop between the levels at least, the way it goes. A step jumps so; a sway whose
- *  halves stand apart, two levels to their means, moves a hair from cost to cost. */
-function jumps(costs: Ring, k: number, top: number, bottom: number) {
+ *  by half the `drop` between the levels at least (`dropAt`), the way it goes. A step jumps so; a
+ *  sway whose halves stand apart, two levels to their means, moves a hair from cost to cost. */
+function jumps(costs: Ring, k: number, top: number, bottom: number, drop: number) {
   let last = k - 1,
     next = k
   while (last === top || last === bottom) last--
   while (next === top || next === bottom) next++
-  const drop = dropAt(k)
   return (gpuOf(costs, last) - gpuOf(costs, next)) * drop >= (drop * drop) / 2
 }
 
