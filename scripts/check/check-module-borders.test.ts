@@ -5,7 +5,7 @@ import { moduleBorders } from './check-module-borders.ts'
 const BROWSER = 'packages/sdk-browser/src/physics/'
 const CORE = 'packages/sdk-core/src/physics/'
 const FAMILIES = 'packages/sdk-browser/src/session/host/families.ts'
-const PHYSICS = [{ name: 'physics', folders: [BROWSER, CORE] }]
+const PHYSICS = [{ name: 'physics', folders: [BROWSER, CORE], held: true }]
 
 /** The module's own files, which the importers below name: its two doors and two inside files. */
 const INSIDE: [string, string][] = [
@@ -54,6 +54,23 @@ test('a type-only crossing is refused, in each of its forms', () => {
     ['a', 'b', 'c', 'd'].map(
       (name) => `packages/sdk-core/src/world/${name}.ts:1 ${CORE}options.ts`,
     ),
+  )
+})
+
+// Behaviour: every way a file names a module crosses as an import does — a side-effect import, a
+// whole re-export, `import x = require(…)`, a reference path —, and a file beside it loads code.
+test('every other way of naming an inside file crosses as an import does', () => {
+  const options = `${CORE}options.ts`
+  assert.deepEqual(
+    crossingsOf({
+      'packages/sdk-core/src/world/a.ts': "import '../physics/options.ts'\n",
+      'packages/sdk-core/src/world/b.ts': "export * from '../physics/options.ts'\n",
+      'packages/sdk-core/src/world/c.ts': "import o = require('../physics/options.ts')\n",
+      'packages/sdk-core/src/world/d.ts': '/// <reference path="../physics/options.ts" />\n',
+      'packages/sdk-core/src/world/e.ts':
+        "export const url = new URL('../physics/options.ts', import.meta.url)\n",
+    }),
+    ['a', 'b', 'c', 'd', 'e'].map((name) => `packages/sdk-core/src/world/${name}.ts:1 ${options}`),
   )
 })
 

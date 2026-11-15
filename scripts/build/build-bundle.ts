@@ -10,19 +10,11 @@ import { build, type BuildOptions } from 'esbuild'
 import { CHUNK_PREFIX, CORE_ENTRY, foldPlugin } from './bundle-fold.ts'
 import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
+import { WORKERS } from './workers.ts'
 
 /** The core module a page imports. */
 export const BUNDLE_ENTRY = 'trillion3d.module.js'
 
-/** The workers, each bundled standalone from its entry module, as `dist/` names it. */
-export const WORKERS = [
-  'sdk-browser/src/geometry/work/pageWorker.js',
-  'sdk-browser/src/geometry/integration/pageIntegrationWorker.js',
-  'sdk-browser/src/physics/physicsWorker.js',
-  'sdk-browser/src/session/world/benchmarkWorker.js',
-  'sdk-browser/src/compiler/compilerHostWorker.js',
-  'sdk-browser/src/compiler/compilerThreadWorker.js',
-]
 const MODULES = [
   'sdk-browser/src/wasm/kernels.wasm',
   'sdk-browser/src/gpu/noise/blueNoise.bin',

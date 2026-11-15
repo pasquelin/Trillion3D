@@ -43,15 +43,6 @@ function importNames(clause: ts.ImportClause): readonly string[] | '*' | undefin
   return names.length ? names : undefined
 }
 
-/** The literal a dynamic `import()` call names its module by; a computed one names no file a reader
- *  can resolve ahead of time, and is none. */
-function dynamicSpecifier(node: ts.Node): ts.StringLiteralLike | undefined {
-  if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword)
-    return undefined
-  const [argument] = node.arguments
-  return argument && ts.isStringLiteralLike(argument) ? argument : undefined
-}
-
 /** The value imports and the exports of `content`, parsed without a type checker. */
 export function importFacts(file: string, content: string): ImportFacts {
   const facts: ImportFacts = { imports: [], reExports: [], stars: [], locals: new Set() }
@@ -59,8 +50,11 @@ export function importFacts(file: string, content: string): ImportFacts {
   // Only a file that writes `import(` can hold a dynamic import: the others skip the walk.
   const dynamic = content.includes('import(')
   const visit = (node: ts.Node): void => {
-    const argument = dynamicSpecifier(node)
-    if (argument) facts.imports.push({ specifier: argument.text, names: '*' })
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [argument] = node.arguments
+      if (argument && ts.isStringLiteralLike(argument))
+        facts.imports.push({ specifier: argument.text, names: '*' })
+    }
     ts.forEachChild(node, visit)
   }
   for (const statement of source.statements) {
@@ -94,48 +88,79 @@ export function importFacts(file: string, content: string): ImportFacts {
   return facts
 }
 
-/** A module a file names, at the line (from 1) its specifier is written on: by a dynamic `import()`
- *  call, or statically — an import or a re-export, type-only ones included, or an `import("…")`
- *  type, which compile against the module as surely as a value does. */
+/** How a file names a module: an import or a re-export, type-only ones included, an
+ *  `import("…")` type or a reference path, which compile against it as surely as a value does
+ *  (`static`); `import x = require(…)`; or what loads a file as the program runs — an `import()`
+ *  call, a file beside it by `new URL(…, import.meta.url)`, `import.meta.resolve(…)`. */
+type ReferenceForm = 'static' | 'require()' | 'import()' | 'new URL()' | 'import.meta.resolve()'
+
+/** A module a file names (`ReferenceForm`), at the line (from 1) it is named on: by its literal,
+ *  or `null` where it is no plain string a reader resolves ahead of time — `import(name)`, and
+ *  `import.meta.resolve(…)` whatever it is given. */
 interface ModuleReference {
-  specifier: string
+  specifier: string | null
+  form: ReferenceForm
   line: number
-  dynamic: boolean
 }
 
-/** Every module `content` names by a literal (`ModuleReference`), in the order written. */
+const literalText = (node: ts.Node | undefined): string | null =>
+  node && ts.isStringLiteralLike(node) ? node.text : null
+
+/** The form of the reference `node` writes and the node that names its module, if it writes one. */
+function referenceOf(
+  node: ts.Node,
+  source: ts.SourceFile,
+): readonly [ReferenceForm, ts.Node | undefined] | undefined {
+  if (
+    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+    node.moduleSpecifier &&
+    ts.isStringLiteral(node.moduleSpecifier)
+  )
+    return ['static', node.moduleSpecifier]
+  if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword)
+    return ['import()', node.arguments[0]]
+  if (ts.isCallExpression(node) && node.expression.getText(source) === 'import.meta.resolve')
+    return ['import.meta.resolve()', undefined]
+  if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference))
+    return ['require()', node.moduleReference.expression]
+  if (ts.isImportTypeNode(node))
+    return ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)
+      ? ['static', node.argument.literal]
+      : undefined
+  if (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'URL' &&
+    node.arguments?.[1]?.getText(source) === 'import.meta.url'
+  )
+    return ['new URL()', node.arguments[0]]
+  return undefined
+}
+
+/** Every module `content` names (`ModuleReference`), in the order written, its reference paths
+ *  last: the one reading of a file's module graph the gates share (`check-math-layering.ts`,
+ *  `check-module-borders.ts`). */
 export function moduleReferences(file: string, content: string): ModuleReference[] {
-  const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, false)
+  const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true)
+  const lineOf = (node: ts.Node) =>
+    source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
   const references: ModuleReference[] = []
-  const add = (literal: ts.StringLiteralLike, dynamic: boolean) =>
-    references.push({
-      specifier: literal.text,
-      line: source.getLineAndCharacterOfPosition(literal.getStart(source)).line + 1,
-      dynamic,
-    })
   const visit = (node: ts.Node): void => {
-    const argument = dynamicSpecifier(node)
-    if (argument) add(argument, true)
-    else if (
-      ts.isImportTypeNode(node) &&
-      ts.isLiteralTypeNode(node.argument) &&
-      ts.isStringLiteral(node.argument.literal)
-    )
-      add(node.argument.literal, false)
+    const reference = referenceOf(node, source)
+    if (reference) {
+      const [form, named] = reference
+      const specifier = literalText(named)
+      references.push({ specifier, form, line: lineOf(specifier === null ? node : named!) })
+    }
     ts.forEachChild(node, visit)
   }
-  // Both an `import()` call and an `import("…")` type write `import(`: a file without it holds
-  // declarations alone, and skips the walk.
-  const nested = content.includes('import(')
-  for (const statement of source.statements) {
-    if (
-      (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) &&
-      statement.moduleSpecifier &&
-      ts.isStringLiteral(statement.moduleSpecifier)
-    )
-      add(statement.moduleSpecifier, false)
-    else if (nested) visit(statement)
-  }
+  visit(source)
+  for (const { fileName, pos } of source.referencedFiles)
+    references.push({
+      specifier: fileName,
+      form: 'static',
+      line: source.getLineAndCharacterOfPosition(pos).line + 1,
+    })
   return references
 }
 
