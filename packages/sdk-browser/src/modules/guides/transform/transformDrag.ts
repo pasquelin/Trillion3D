@@ -265,13 +265,14 @@ export function trackTransformDrag(
     if (!drag || !object || event.pointerId !== drag.pointer) return
     moveDrag(control, drag, object, rayAt(pointOf(host, event)))
   })
-  /** Ends the drag under way, if any: the pointer let go, `dragEnd`. */
-  const end = () => {
+  /** Ends the drag under way, if any: the pointer let go, `dragEnd` told through `told` — the
+   *  control's own emit, or the engine's telling where its own work ends the drag. */
+  const end = (told: (type: TransformEvent) => void = control.emit) => {
     if (!drag) return
     host.canvas.releasePointerCapture?.(drag.pointer)
     drag = null
     highlight.set(null)
-    control.emit('dragEnd')
+    told('dragEnd')
   }
   const release = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointer) return
