@@ -107,7 +107,11 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
     `…MaxDistanceFromFrustumToPrioritize` (500 cm) of the frustum; never lit counts as 2048 images.
     Buckets fill the budget (`surfaceCacheDirectLightingUpdateFactor` 32 and
     `…RadiosityUpdateFactor` 64: atlas texels over the factor, 530 000 texels of direct light an image
-    at 4096). Page state is in the records (`pageRecords.ts`, words 16 to 19).
+    at 4096). Page state is in the records (`pageRecords.ts`, words 16 to 19). A page whose card moved
+    since its last update (the clock of the move in the card's record, word 28) is in a queue of its
+    own, chosen first within half the budget, or what the still pages leave where that is more; the
+    still pages take the rest, so a mover is relit the image it moves and still pages cycle at most
+    twice as slowly however many move.
   - _Direct light_. Each tile keeps the `…MaxLightsPerTile` (8) lights of most luminance times what
     reaches its centre (`cullWgsl.ts`, `lightTilesWgsl.ts`; a sun and a light apart from the atlas by
     rank: `…DirectLightingBatchShadows` 2). Each texel adds its tile's lights' irradiance

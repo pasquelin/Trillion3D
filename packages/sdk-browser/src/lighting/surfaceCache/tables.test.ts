@@ -15,6 +15,17 @@ import {
   openEncoder,
   submitCommands,
 } from '../../gpu/core/frameRetire.ts'
+import { SURFACE_CACHE_RULES } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
+import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { meshCardsFromBounds } from '../../../../sdk-core/src/lighting/surfaceCache/boundsCards.ts'
+import {
+  CARD_MOVED_WORD,
+  CARD_WORDS,
+} from '../../../../sdk-core/src/lighting/surfaceCache/cardRecords.ts'
+import {
+  addMeshCards,
+  setPlacement,
+} from '../../../../sdk-core/src/lighting/surfaceCache/placements.ts'
 import { NO_MESH_CARDS, TABLE_AT } from './layout.ts'
 import { createSurfaceTables } from './tables.ts'
 
@@ -133,4 +144,41 @@ test('the updates of an image past the tables’ own size have their own buffer,
   // Six of the whole table (64 KB) an image, the tables 96 KB: two fit the 128 KB of their power
   // of two, the last four have theirs.
   assert.equal(uploads(gpu) - made, 4, 'their own buffers, the others none')
+})
+
+test('a card’s record carries the clock its mesh cards last moved at: a move sends it with the cards it lists, a placement told again at the very matrix keeps it', () => {
+  const settings = {} as SurfaceCacheSettings
+  resolveSettingsInto(SURFACE_CACHE_RULES, {}, settings)
+  const gpu = fakeDevice({ deferred: true })
+  const cache = createSurfaceCache(settings)
+  const tables = createSurfaceTables(gpu.device)
+  const cards = meshCardsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
+  // A box of 4 metres, `x` metres along.
+  const at = (x: number) => [4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 4, 0, x, 0, 0, 1]
+  assert.ok(setPlacement(cache, 0, { world: at(2), cards }))
+  addMeshCards(cache, cache.placements.get(0)!)
+  const instance = cache.meshCards.at(cache.placements.get(0)!.meshCards)
+  assert.ok(instance.numCards > 0)
+  /** The clock each card's record holds once an image sent what the cache changed. */
+  const sent = () => {
+    const image = imageOf(gpu, tables, cache)
+    image.update()
+    image.submit()
+    const all = words((tables.buffer as unknown as { data: Uint8Array }).data)
+    const first = all[TABLE_AT.cardsAt] + instance.firstCard * CARD_WORDS
+    return Array.from(
+      { length: instance.numCards },
+      (_, k) => all[first + k * CARD_WORDS + CARD_MOVED_WORD],
+    )
+  }
+  const clock = (value: number) => new Array<number>(instance.numCards).fill(value)
+  assert.deepEqual(sent(), clock(0), 'cards that never moved')
+  cache.frame = 7
+  setPlacement(cache, 0, { world: at(2), cards, lightingChannels: 2 })
+  assert.deepEqual(sent(), clock(0), 'told again at its matrix, its channels changed: no move')
+  setPlacement(cache, 0, { world: at(3), cards })
+  assert.deepEqual(sent(), clock(7), 'moved by the update of clock 7')
+  cache.frame = 9
+  setPlacement(cache, 0, { world: at(3), cards })
+  assert.deepEqual(sent(), clock(7), 'told again where it stands at clock 9')
 })

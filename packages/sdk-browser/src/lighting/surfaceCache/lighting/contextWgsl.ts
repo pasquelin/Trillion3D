@@ -2,6 +2,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { WORKGROUP_THREADS, GROUP_GRID_WGSL, indirectArgsWgsl } from '../../../gpu/dispatch/grid.ts'
 import { PRIORITY_HISTOGRAM_SIZE } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
+import { CARD_MOVED_WORD } from '../../../../../sdk-core/src/lighting/surfaceCache/cardRecords.ts'
 import { zOrderDecode } from '../../../../../math/src/wgsl/integer.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { FEEDBACK_AT } from '../feedbackLayout.ts'
@@ -9,6 +10,7 @@ import { lightingCommonWgsl } from './commonWgsl.ts'
 import { LANE_SCAN_WGSL, laneRunOffsets } from '../../../gpu/core/laneScanWgsl.ts'
 import {
   CONTEXT_HEADER_WORDS,
+  CONTEXT_LISTS,
   CUT_BLOCKS,
   CUT_CHUNK,
   CUT_NONE,
@@ -22,7 +24,13 @@ import {
  *
  * - `contextClear` empties the header and the count that opens the shadow traces' buffer (`shadowTraceWgsl.ts`);
  * - `contextHistogram`, a thread a page, puts the page's tiles in the bucket its priority gives it, for each of the two
- *   updates: a page's bucket is 15 less the log2 of four times the images since it was lit times its speed — one over
+ *   updates, in one of the update's two queues (`CONTEXT_QUEUES`): the moved queue where the page's card moved since the page's
+ *   last update of it (`listedAt`, the clock its card's record holds), the still queue otherwise — a world that never moved
+ *   holds every page in its still queues, and lists what it listed before the queues were. The moved queue is served first, within
+ *   half the update's budget or what the still pages leave of it where that is more, and the still queue takes the rest
+ *   (`listBudget`): a mover's pages are lit the image it moves while its tiles fit that share, the ones past it the images after,
+ *   the longest unlit first, and the still pages keep at least half the budget, their cycle at most twice as long, however
+ *   many move. Each queue's bucket is the page's priority: 15 less the log2 of four times the images since it was lit times its speed — one over
  *   one plus its distance from the eye over the first clipmap's half side, doubled within the prioritised distance of
  *   the frustum's planes, or four where the rays read the page at its finest level within the last two images (the
  *   feedback, `FLAG_FEEDBACK`), whatever the rest gave —, a page never lit having waited 2048 images;
@@ -30,12 +38,12 @@ import {
  *   as the reference's (`LUMEN_MAX_VIEWS`) — and a page is near the frustum of either (`pageView`). A page whose radiosity history was lost is put in the bucket of
  *   a page never lit in the histogram as well as in the listing: the reference's histogram (`LumenSceneLighting.usf:190-205`) reads the last update as stored
  *   while its listing (:326-329) forgets it first, so that the budget it selects is not the pages' it lists, bug of the reference corrected;
- * - `contextSelect` takes the bucket whose tiles bring the sum to the update's budget, and the tiles of it that fit;
- * - `contextCut`, one workgroup, finds the cut among the pages of the bucket the budget ends in: those pages are taken in the order of their index, as many as the
+ * - `contextSelect`, a thread a list, takes the bucket whose tiles bring the sum to the list's budget, and the tiles of it that fit;
+ * - `contextCut`, one workgroup, finds the cut of each list among the pages of the bucket the budget ends in: those pages are taken in the order of their index, as many as the
  *   tiles left allow (the reference gives them out in the order the threads arrive in, which no two runs share: bug of the reference corrected, its lighting
  *   shader's lines 271-277). `contextHistogram` counts the tiles by block of indices and bucket; the cut reads the blocks, keeps the one the tiles left run out in and
  *   walks its pages, which it works the priority of out again, to name the first that does not fit;
- * - `contextList`, a thread a page, lists the page where its bucket is under the cut, or in it while its
+ * - `contextList`, a thread a page, lists the page where its bucket is under its list's cut, or in it while its
  *   bucket's tiles fit, and the list keeps to the budget — the page's tiles are added to the update's count, so every
  *   page that did not fit leaves the budget closed to the pages after it —; a page listed is lit this
  *   image (its last update is the image's, its temporal index one more), unless the update frame is frozen
@@ -68,6 +76,8 @@ const PAGE_STATE = wgslConsts({
   CUT_BLOCKS,
   CUT_CHUNK,
   CUT_NONE,
+  CONTEXT_LISTS,
+  CARD_MOVED: CARD_MOVED_WORD,
 })
 
 /** The writer of a slot of dispatch arguments in the context's header, for a program that holds the context as atomics. */
@@ -164,11 +174,16 @@ fn priorityBucket(last:u32,speed:f32)->u32{
  let waited=select(lp.frame-last,NEVER_LIT_FRAMES,last==0u);
  return u32(f32(BUCKETS-1u)-clamp(log2(max(4.0*f32(waited)*speed,1.0)),0.0,f32(BUCKETS-1u)));
 }
-/** The bucket \`page\` is listed at in update \`c\`: its priority, a page taken as never lit where the indirect update has no valid history. */
-fn listedBucket(page:u32,c:u32,speed:f32)->u32{
- var last=scPageW(page,PAGE_LAST_UPDATE+c);
- if(c==1u&&!lgFlag(FLAG_HISTORY_VALID)){last=0u;}
- return priorityBucket(last,speed);
+/** The update clock the mesh cards of \`card\` last moved at, 0 where they never did (\`CARD_MOVED_WORD\` of its record). */
+fn cardMovedAt(card:u32)->u32{return scW(scW(SC_AT_CARDS_AT)+card*SC_CARD_WORDS+CARD_MOVED);}
+/** The last update of \`page\` in update \`c\` as its list and bucket take it: none, a page never lit, where the indirect update has no valid history. */
+fn lastUpdateOf(page:u32,c:u32)->u32{return select(scPageW(page,PAGE_LAST_UPDATE+c),0u,c==1u&&!lgFlag(FLAG_HISTORY_VALID));}
+/** Where \`page\`, last updated at \`last\`, is listed in update \`c\`: its list — the update's moved queue (\`c+2\`) where its card moved at the clock of that update or
+ *  after (the move is told before the lighting that follows it, which runs a tick later: \`MeshCardsInstance.movedAt\`), its still queue (\`c\`) otherwise — and the bucket
+ *  of its priority. A world that never moved lists every page in the still queues. */
+fn listedAt(page:u32,c:u32,last:u32,speed:f32)->vec2u{
+ let moved=cardMovedAt(scPageW(page,0u));
+ return vec2u(c+select(0u,2u,moved!=0u&&moved>=last),priorityBucket(last,speed));
 }
 /** The bits a page index is shifted right by to give its block: the least that makes \`CUT_BLOCKS\` blocks hold every page. */
 fn cutShift()->u32{
@@ -186,50 +201,66 @@ fn contextHistogram(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgro
  let speed=updateSpeed(page,pageView(page));
  let block=page>>cutShift();
  for(var c=0u;c<2u;c++){
-  // One rule of bucket for the histogram, the cut and the listing: the bucket the page is listed at.
-  let bucket=listedBucket(page,c,speed);
-  atomicAdd(&ctx[CTX_HISTOGRAM+c*BUCKETS+bucket],tiles);
+  // One rule of list and bucket for the histogram, the cut and the listing: where the page is listed.
+  let at=listedAt(page,c,lastUpdateOf(page,c),speed);
+  atomicAdd(&ctx[CTX_HISTOGRAM+at.x*BUCKETS+at.y],tiles);
   // The tiles by block of indices as well, for the cut (\`contextCut\`).
-  atomicAdd(&ctx[CTX_BLOCK_HISTOGRAM+(c*CUT_BLOCKS+block)*BUCKETS+bucket],tiles);
+  atomicAdd(&ctx[CTX_BLOCK_HISTOGRAM+(at.x*CUT_BLOCKS+block)*BUCKETS+at.y],tiles);
  }
 }
-@compute @workgroup_size(2)
-fn contextSelect(@builtin(local_invocation_index) c:u32){
+/** The tiles list \`q\` may give out: a moved queue (\`q>=2\`) half its update's budget, or what the still pages leave of it where that is more; a still queue
+ *  the budget past what the moved queue takes, the whole budget where no card moved. A still queue is so never left less than half the budget it would fill:
+ *  its pages cycle in at most twice their images, whatever moves. */
+fn listBudget(q:u32)->u32{
+ let c=q&1u;
  let maxTiles=select(lp.indirectTiles,lp.directTiles,c==LG_LIST_DIRECT);
- var sum=0u;var bucket=0u;var inBucket=maxTiles;
- for(;bucket<BUCKETS;bucket++){
-  let here=atomicLoad(&ctx[CTX_HISTOGRAM+c*BUCKETS+bucket]);
-  if(sum+here>=maxTiles){inBucket=maxTiles-sum;break;}
+ var still=0u;var moved=0u;
+ for(var b=0u;b<BUCKETS;b++){
+  still+=atomicLoad(&ctx[CTX_HISTOGRAM+c*BUCKETS+b]);
+  moved+=atomicLoad(&ctx[CTX_HISTOGRAM+(c+2u)*BUCKETS+b]);
+ }
+ let movedTiles=max(maxTiles>>1u,maxTiles-min(still,maxTiles));
+ return select(maxTiles-min(moved,movedTiles),movedTiles,q>=2u);
+}
+@compute @workgroup_size(CONTEXT_LISTS)
+fn contextSelect(@builtin(local_invocation_index) q:u32){
+ let maxTiles=listBudget(q);
+ var sum=0u;var bucket=BUCKETS;var inBucket=maxTiles;
+ for(var b=0u;b<BUCKETS;b++){
+  let here=atomicLoad(&ctx[CTX_HISTOGRAM+q*BUCKETS+b]);
+  if(sum+here>=maxTiles){bucket=b;inBucket=maxTiles-sum;break;}
   sum+=here;
  }
- atomicStore(&ctx[CTX_MAX_BUCKET+c*2u],bucket);
- atomicStore(&ctx[CTX_MAX_BUCKET+c*2u+1u],inBucket);
+ atomicStore(&ctx[CTX_MAX_BUCKET+q*2u],bucket);
+ atomicStore(&ctx[CTX_MAX_BUCKET+q*2u+1u],inBucket);
 }
 var<workgroup> cutAt:atomic<u32>;
 var<workgroup> cutBlock:u32;
 var<workgroup> cutBase:u32;
 var<workgroup> chunkTiles:array<u32,CUT_CHUNK>;
-/** The tiles \`page\` has in the bucket \`limit\` of update \`c\`, none for a page that is not mapped, has no tile or is listed at another bucket. */
-fn limitTiles(page:u32,c:u32,limit:u32)->u32{
+/** The tiles \`page\` has in the bucket \`limit\` of list \`q\`, none for a page that is not mapped, has no tile or is listed elsewhere. */
+fn limitTiles(page:u32,q:u32,limit:u32)->u32{
  if(page>=lp.pages||!pageMapped(page)){return 0u;}
  let tiles=pageTilesOf(page);
  if(tiles==0u){return 0u;}
- return select(0u,tiles,listedBucket(page,c,updateSpeed(page,pageView(page)))==limit);
+ let c=q&1u;
+ let at=listedAt(page,c,lastUpdateOf(page,c),updateSpeed(page,pageView(page)));
+ return select(0u,tiles,all(at==vec2u(q,limit)));
 }
 @compute @workgroup_size(${WORKGROUP_THREADS})
 fn contextCut(@builtin(local_invocation_index) lane:u32){
  let shift=cutShift();
  let chunks=ceilDiv(1u<<shift,CUT_CHUNK);
- for(var c=0u;c<2u;c++){
-  let limit=atomicLoad(&ctx[CTX_MAX_BUCKET+c*2u]);
-  let left=atomicLoad(&ctx[CTX_MAX_BUCKET+c*2u+1u]);
+ for(var q=0u;q<CONTEXT_LISTS;q++){
+  let limit=atomicLoad(&ctx[CTX_MAX_BUCKET+q*2u]);
+  let left=atomicLoad(&ctx[CTX_MAX_BUCKET+q*2u+1u]);
   if(lane==0u){
    atomicStore(&cutAt,CUT_NONE);
    cutBlock=CUT_BLOCKS;
    cutBase=0u;
    var before=0u;
    for(var b=0u;b<CUT_BLOCKS&&limit<BUCKETS;b++){
-    let here=atomicLoad(&ctx[CTX_BLOCK_HISTOGRAM+(c*CUT_BLOCKS+b)*BUCKETS+limit]);
+    let here=atomicLoad(&ctx[CTX_BLOCK_HISTOGRAM+(q*CUT_BLOCKS+b)*BUCKETS+limit]);
     if(before+here>left){cutBlock=b;cutBase=before;break;}
     before+=here;
    }
@@ -242,22 +273,24 @@ fn contextCut(@builtin(local_invocation_index) lane:u32){
   for(var chunk=0u;chunk<chunks;chunk++){
    let start=chunk*CUT_CHUNK;
    let span=laneRun(lane,select(0u,min(CUT_CHUNK,size-min(start,size)),start<size));
-   for(var g=span.x;g<span.y;g++){chunkTiles[g]=limitTiles(first+start+g,c,limit);}
+   for(var g=span.x;g<span.y;g++){chunkTiles[g]=limitTiles(first+start+g,q,limit);}
    ${laneRunOffsets('g', 'span', 'lane', 'cutBase+', 'chunkTiles[g]', CUT_AT_PAGE)}
    workgroupBarrier();
    if(lane==0u){cutBase+=laneSums[WORKGROUP_THREADS-1u];}
    workgroupBarrier();
   }
-  if(lane==0u){atomicStore(&ctx[CTX_CUT+c],atomicLoad(&cutAt));}
+  if(lane==0u){atomicStore(&ctx[CTX_CUT+q],atomicLoad(&cutAt));}
   workgroupBarrier();
  }
 }
-/** Lists \`page\` in the pages of update \`c\` where its bucket and the budgets allow it. */
-fn tryList(page:u32,c:u32,bucket:u32,tiles:u32)->bool{
+/** Lists \`page\` in the pages of update \`c\` where its list and bucket (\`at\`, \`listedAt\`) and the budgets allow it: both queues of the update list into its pages
+ *  and give its tiles out. */
+fn tryList(page:u32,c:u32,at:vec2u,tiles:u32)->bool{
  let maxTiles=select(lp.indirectTiles,lp.directTiles,c==LG_LIST_DIRECT);
  // The pages of the bucket the budget ends in are taken in the order of their index, up to the cut (\`contextCut\`), never in the order the threads arrive in.
- let limit=atomicLoad(&ctx[CTX_MAX_BUCKET+c*2u]);
- let update=bucket<limit||(bucket==limit&&page<atomicLoad(&ctx[CTX_CUT+c]));
+ let q=at.x;
+ let limit=atomicLoad(&ctx[CTX_MAX_BUCKET+q*2u]);
+ let update=at.y<limit||(at.y==limit&&page<atomicLoad(&ctx[CTX_CUT+q]));
  if(!update){return false;}
  let base=atomicAdd(&ctx[CTX_ALLOCATED+c*2u],tiles);
  if(base+tiles>maxTiles){return false;}
@@ -281,7 +314,7 @@ fn contextList(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) 
    last=0u;
    if(record){surfaceTables[state+PAGE_LAST_UPDATE+c]=0u;}
   }
-  if(tryList(page,c,priorityBucket(last,speed),tiles)&&record){
+  if(tryList(page,c,listedAt(page,c,last,speed),tiles)&&record){
    surfaceTables[state+PAGE_LAST_UPDATE+c]=lp.frame;
    surfaceTables[state+PAGE_TEMPORAL+c]=scPageW(page,PAGE_TEMPORAL+c)+1u;
   }
