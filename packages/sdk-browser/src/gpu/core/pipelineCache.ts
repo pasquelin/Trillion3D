@@ -311,8 +311,7 @@ export function releasePipelines(owner: object) {
 }
 
 /** `owner` lets go of the pipelines it asked, as `releasePipelines` does, each that nothing holds
- *  any more kept a while first (`lingerOn`): an owner whose object was collected (`collected`).
- *  @internal */
+ *  any more kept a while first (`lingerOn`): an owner whose object was collected (`collected`). */
 export function lingerPipelines(owner: object) {
   letGo(owner, lingerOn)
 }

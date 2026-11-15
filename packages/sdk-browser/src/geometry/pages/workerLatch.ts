@@ -2,7 +2,8 @@ import { holdIdle } from '../../frame/scheduling.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 
 /** How long a worker no task asked is kept: the tasks of a camera's moves and of its pauses share
- *  one; a page at rest gives its threads back, and its next task makes them again. */
+ *  one; a page at rest gives its threads back, and its next task makes them again.
+ *  @internal */
 export const WORKER_IDLE_MS = 10_000
 
 /** What a latch holds: a worker that says whether it lives and what it owes, and retires. */

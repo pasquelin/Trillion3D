@@ -141,7 +141,7 @@ export function crossingsOf(costs: readonly { gpu: number; lead: number }[], per
 /** The images a drift may show a refresh late before its rise is read, rule (e)'s and
  *  framePaceDwell's drift test's alike: those begun before the trend holds the `LINE_COSTS` costs it
  *  reads a line through (`framePaceTrend.ts`), the first of them the drift's own. */
-export const UNREAD_RISE_IMAGES = LINE_COSTS - 1
+const UNREAD_RISE_IMAGES = LINE_COSTS - 1
 
 /** Whether `shot` is shown a refresh past its schedule's delay, or later. */
 export const shownLate = (shot: Shot) =>

@@ -21,7 +21,7 @@ export interface FlatFaces {
 }
 
 /** Groups a table keeps at most, the largest by area. */
-export const FLAT_FACES_MAX = 64
+const FLAT_FACES_MAX = 64
 /** Cells of a mask's side, and its words. */
 export const MASK_SIDE = 16,
   MASK_WORDS = (MASK_SIDE * MASK_SIDE) / 32
@@ -198,7 +198,7 @@ function cover(p: readonly (readonly [number, number])[], masks: Uint32Array, ba
     }
 }
 
-/** The flat faces of the triangles of `points` by `index` (none: a list, three vertices a triangle). */
+/** @internal The flat faces of the triangles of `points` by `index` (none: a list, three vertices a triangle). */
 export function flatFaces(points: ArrayLike<number>, index: ArrayLike<number> | null): FlatFaces {
   const triangles = Math.floor((index ? index.length : points.length / 3) / 3)
   const groups = gather(points, index, triangles)

@@ -27,7 +27,8 @@ const LEFT_ROOTS_MIN = 64
  *  lets them go (`makeCut`) — the tables a rank names hold at most twice the roots that stay and
  *  `LEFT_ROOTS_MIN` more, however many joined and left. Once the device refused such a cut, not
  *  before `LEFT_ROOTS_MIN` more are let go than it was asked at (`GrowthInFlight.refusedLeft`): a
- *  root let go one at a time asks no whole cut each. */
+ *  root let go one at a time asks no whole cut each.
+ *  @internal */
 export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layout' | 'growth'>) {
   const left = layout.rootsLeft,
     refused = growth?.refusedLeft

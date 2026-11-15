@@ -3,7 +3,7 @@ import { localMip } from '../denseLevels.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** A light's identity: the scene's id of it. */
-export type LightKey = string | number
+type LightKey = string | number
 
 /** A local light a frame draws in its classic shadow: its identity (stable from frame to frame, unlike its map ids), whether it is a spot light (else a point light) and the resolution it asks. */
 export interface BudgetedLight {

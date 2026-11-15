@@ -236,7 +236,8 @@ export const innerConeAngleOf = (light: Pick<SceneLight, 'innerConeAngle'>) =>
   light.innerConeAngle ?? DEFAULT_INNER_CONE_ANGLE
 
 /** A spot's cone half-angles as it is lit: its inner and outer cones held apart by a gap
- *  (`spotAnglesOf`). */
+ *  (`spotAnglesOf`).
+ *  @internal */
 export const spotConesOf = (light: SceneLight) =>
   spotAnglesOf(innerConeAngleOf(light), light.outerConeAngle!)
 

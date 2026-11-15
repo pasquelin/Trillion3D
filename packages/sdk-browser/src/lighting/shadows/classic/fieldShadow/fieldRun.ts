@@ -50,7 +50,7 @@ const volume = frameRecord({
   count: 0,
 })
 
-/** @internal The frame's suns that have the cascade, written into the run's records, and the stamp of the lists: how many. Asked at each
+/** The frame's suns that have the cascade, written into the run's records, and the stamp of the lists: how many. Asked at each
  *  image, it makes nothing. */
 export function cascadeRun(
   frame: VsmFrame,
@@ -71,7 +71,7 @@ export function cascadeRun(
   return count
 }
 
-/** @internal The first `count` suns of the run as the lists are made for them: each one's direction and the bounds of the slice of `cam`'s
+/** The first `count` suns of the run as the lists are made for them: each one's direction and the bounds of the slice of `cam`'s
  *  frustum its cascade spans (`sliceBounds`), into `listed`, written in place. */
 export function listRun(cam: EngineCamera, count: number) {
   const world = cam.world

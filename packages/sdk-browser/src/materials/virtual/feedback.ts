@@ -105,6 +105,7 @@ type Staged = {
  * later took the earlier's place, the earlier image's pixels went unheard while the pass that took the later counted as a quiet hearing, and a
  * still view, one of its two images that hear every pixel (`hearsEveryPixel`) lost, held without the tiles its pixels named. The records of
  * a generation's `capacity` are reused from one landing to the next: nothing allocated per image.
+ *  @internal
  */
 export function createHeardLists(capacity: number) {
   type Slot = { read: Uint32Array; hits: MutableHits }
