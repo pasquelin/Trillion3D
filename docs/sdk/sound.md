@@ -26,8 +26,9 @@ volumes and listener's fields stay as written, and a sound asked to play holds i
 entered the world then: what played at the switch goes on from where it stood — an `autoplay`
 sound too, not from its beginning —, one asked to play while off starts where it was asked, one
 to autoplay that never played starts; what had ended stays ended. A sequence's audio section
-playing across the switch is heard again where its head stands. A world disposed leaves the
-page's context open.
+playing across the switch is heard again where its head stands. The sound clock
+(`world.listener.time`, `sound.clock`) reads where it stood while off and goes on from there,
+never back to 0. A world disposed leaves the page's context open.
 
 ```js
 const hum = await loader.sound('generator-hum.ogg');
