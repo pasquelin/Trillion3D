@@ -191,9 +191,10 @@ export class VsmCacheManager {
     return key
   }
 
-  /** `entry` gone from the map, by its key; its walk drops it from the list, the others kept in their order. */
+  /** `entry` gone from the map, by the key it holds (`VsmLightCache.key`, the one it was set under); its walk drops it from the list,
+   *  the others kept in their order. */
   private dropEntry(entry: VsmLightCache) {
-    this.byKey.delete(this.keyOf(entry.lightId, entry.view, entry.typeTag))
+    this.byKey.delete(entry.key)
   }
 
   /** The views of `views` that ask the pool nothing for now: parked (`WebgpuView.parked`: a planar
