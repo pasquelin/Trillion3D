@@ -12,10 +12,8 @@ import { families } from '../session/host/families.ts'
 import { createWorldSettings } from '../session/world/settings.ts'
 import { registerWorld } from '../session/world/session.ts'
 import type { WorldParts } from '../session/world/worldParts.ts'
-import { raycastNow } from './surfaceQueries.ts'
-import { overlapNow } from './surfaceOverlap.ts'
 import { floorAt } from './surface.fixture.ts'
-import { boxAt, copiesOf, down } from './surfaceCopies.fixture.ts'
+import { boxAt, cast, copiesOf, down, meet } from './surfaceCopies.fixture.ts'
 
 await families.modelCopies.load()
 
@@ -23,13 +21,13 @@ test('a model’s instances are met at each copy drawn, the copy named, though t
   const { copies } = await copiesOf(t, 3)
   assert.equal(copies.collision, false, 'decoration to the physics')
   copies.count = 2
-  const at = (x: number) => raycastNow([copies], down(x))
+  const at = (x: number) => cast([copies], down(x))
   const hit = at(20.5)!
   assert.deepEqual([hit.object, hit.instanceId, hit.distance], [copies, 1, 6], 'copy 1, 20 along x')
   assert.equal(at(40.5), null, 'copy 2, past the count')
   copies.count = 3
   assert.equal(at(40.5)?.instanceId, 2)
-  assert.equal(overlapNow([copies], boxAt(40.5, 4))?.instanceId, 2)
+  assert.equal(meet([copies], boxAt(40.5, 4))?.instanceId, 2)
   copies.visible = false
   assert.equal(at(20.5), null, 'hidden, none of them')
 })
@@ -42,18 +40,18 @@ test('a copy the foliage density leaves out is not met, as it is not drawn', asy
   registerWorld({ scene }, access, { particles: [] })
   copies.enableDensityScaling = true
   settings.set('foliageDensityScale', 0, 'quality')
-  assert.equal(raycastNow([copies], down(20.5)), null, 'none kept at a density of 0')
+  assert.equal(cast([copies], down(20.5)), null, 'none kept at a density of 0')
   settings.set('foliageDensityScale', 1, 'quality')
-  assert.equal(raycastNow([copies], down(20.5))?.instanceId, 1)
+  assert.equal(cast([copies], down(20.5))?.instanceId, 1)
 })
 
 test('a copy of a scale of 0 has no surface: a box or a ray at its place meets none of it', async (t) => {
   // The floor through the model's origin, the point a copy scaled to nothing brings every point to.
   const { copies } = await copiesOf(t, 3, [floorAt(3, 0, 1)])
   copies.setMatrices([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 1], 1)
-  assert.equal(overlapNow([copies], boxAt(20, 0)), null, 'copy 1, scaled to nothing')
-  assert.equal(raycastNow([copies], down(20)), null)
-  assert.equal(overlapNow([copies], boxAt(40.5, 0))?.instanceId, 2, 'copy 2 beside it')
+  assert.equal(meet([copies], boxAt(20, 0)), null, 'copy 1, scaled to nothing')
+  assert.equal(cast([copies], down(20)), null)
+  assert.equal(meet([copies], boxAt(40.5, 0))?.instanceId, 2, 'copy 2 beside it')
 })
 
 test('a query reads the matrices of the copies whose boxes it meets alone, however many they are', async (t) => {
@@ -68,19 +66,19 @@ test('a query reads the matrices of the copies whose boxes it meets alone, howev
       return typeof value === 'function' ? value.bind(target) : value
     },
   })
-  assert.equal(raycastNow([copies], down(10_000.5))?.instanceId, 500, 'its index built')
+  assert.equal(cast([copies], down(10_000.5))?.instanceId, 500, 'its index built')
   read.clear()
-  assert.equal(raycastNow([copies], down(10_000.5))?.instanceId, 500)
+  assert.equal(cast([copies], down(10_000.5))?.instanceId, 500)
   assert.deepEqual([...read], [500], 'copy 500 alone')
   read.clear()
   // A box over copies 499 to 501: the walk stops at the first it meets.
-  assert.notEqual(overlapNow([copies], boxAt(10_000.5, 4, 120)), null)
+  assert.notEqual(meet([copies], boxAt(10_000.5, 4, 120)), null)
   assert.equal(read.size, 1, 'no copy more looked at once one met it')
 })
 
 test('a copy written since the index was built is met where it stands now, and every copy written at once too', async (t) => {
   const { copies } = await copiesOf(t, 100)
-  const at = (x: number) => raycastNow([copies], down(x))?.instanceId
+  const at = (x: number) => cast([copies], down(x))?.instanceId
   assert.equal(at(0.5), 0, 'the index built')
   copies.setMatrixAt(0, new Matrix4().makeTranslation(5000, 0, 0))
   assert.deepEqual([at(0.5), at(5000.5)], [undefined, 0], 'moved: met where it stands now')
@@ -94,7 +92,7 @@ test('a copy written since the index was built is met where it stands now, and e
 test('a run written again and again is listed once: the index is not built again for it', async (t) => {
   // 1000 copies: a list of 128 copies written since the build before the tree is built again.
   const { copies } = await copiesOf(t, 1000)
-  const at = (x: number) => raycastNow([copies], down(x))?.instanceId
+  const at = (x: number) => cast([copies], down(x))?.instanceId
   assert.equal(at(20.5), 1, 'the index built')
   // A new build hears the writes by a function of its own (`ModelInstances._copiesMoved`).
   const built = copies._copiesMoved
