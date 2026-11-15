@@ -16,6 +16,7 @@ import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { ACCUMULATION_WGSL } from '../../post/taa/accumulationWgsl.ts'
 import { YCOCG_WGSL } from '../../post/taa/ycocgWgsl.ts'
+import { DITHER_INTO_FLOAT_WGSL, ditherIntoFloat } from '../../post/taa/colorSpaceWgsl.ts'
 import {
   SCREEN_PAST_WGSL,
   STILL_PAST_WGSL,
@@ -109,7 +110,8 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   spread, which a leftover it carries swells — holds the setting's images at most. Any clamp, any motion, cuts the count to the
  *   setting's before its trust, then to the law, as before. The resolved value taken at one over that count, in
  *   light tonemapped by the denoiser's scale times the roughness over a mirror's: linear for a mirror, which keeps a highlight's energy,
- *   the denoiser's space for a rough lobe (`temporalBlend`). What is stored is made finite and held above zero.
+ *   the denoiser's space for a rough lobe (`temporalBlend`). What is stored is made finite, held above zero and rounded into its
+ *   halves by chance (`temporalStored`).
  *
  * A RECONSTRUCTED SAMPLE is a pixel that is not its 2 × 2 block's jitter pixel
  * (`reflectionJitter`): its resolved value was interpolated from its neighbours' rays, so its window,
@@ -139,6 +141,7 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     weightedTonemap,
     weightedUntonemap,
     surfaceReflects,
+    DITHER_INTO_FLOAT_WGSL,
   ],
   `@group(0) @binding(${B.temporalIn}) var temporalIn:texture_2d<u32>;
 @group(0) @binding(${B.layerMotion}) var frontMotion:texture_2d<f32>;
@@ -536,6 +539,14 @@ fn temporalHeld(coord:vec2i,layer:u32)->vec4u{
  if(any(abs(at-vec2f(coord))>=vec2f(REFLECTION_STILL_READ))){return none;}
  return textureLoad(historyIn,coord,0);
 }
+/** The light \`light\` the history of the pixel \`coord\` stores, rounded into its halves (\`historyPack\`) up or down with the odds that
+ *  make it right on average (\`ditherIntoFloat\`), by a draw of the pixel at the image's index, which runs on: no cycle of draws biases a
+ *  pixel's mean. Rounded by the device, to the nearest half or toward zero, a history blended at one over 96 moved by nothing where the
+ *  blend moved it by less than half a step of its halves, and kept for ever a leftover under 48 steps, 2.4 to 4.9 % of its light. The
+ *  noise it adds is about √(count / 12) steps of a half: at 96 images, about a fifth of an 8-bit display's step. */
+fn temporalStored(light:vec3f,coord:vec2i)->vec3f{
+ return ${ditherIntoFloat('light', 'frameRandom(coord,reflectionView.temporal.z).x', 'rgba16float')};
+}
 /** The history pixel \`coord\` writes, thread \`local\` of its tile, on the surface \`layer\`. */
 fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let mine=temporalShare(vec2i(local)+vec2i(${BORDER}));
@@ -672,7 +683,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   }
  }
  // Neither an infinity nor a NaN reaches the history: the radiance and its moment are made finite, then held above zero.
- return historyPack(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),surfaceLinearDepth(P),max(makeFinite(moment),0.0),count,moverHit);
+ return historyPack(temporalStored(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),coord),surfaceLinearDepth(P),max(makeFinite(moment),0.0),count,moverHit);
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn temporalSurface(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
