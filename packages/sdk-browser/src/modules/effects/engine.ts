@@ -16,6 +16,11 @@ export {
   type PlanStage,
 } from './stagePlan.ts'
 export { createKindSettings, type KindSettings } from './kindSettings.ts'
-export type { WebgpuEffects } from './webgpuEffects.ts'
-export type { FusedBlend, OverlayFrame, ResolveFrame, ResolveTemporal } from './webgpuKinds.ts'
+export type {
+  FusedBlend,
+  OverlayFrame,
+  ResolveFrame,
+  ResolveTemporal,
+  WebgpuEffects,
+} from './webgpuKinds.ts'
 export { releaseEffects } from './release.ts'

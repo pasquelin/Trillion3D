@@ -5,10 +5,7 @@ import type { RootsOwner } from '../../frame/render/movedNode.ts'
 import type { PlacedTargets } from '../../api/query/types.ts'
 import type { FrameRevisions } from '../../frame/revisions.ts'
 import type { PostFrame } from '../../post/finish/finish.ts'
-import { createWebgpuBloom } from './webgpuBloom.ts'
-import { createWebgpuDepthOfField } from './webgpuDepthOfField.ts'
-import { createWebgpuMotionBlur } from './webgpuMotionBlur.ts'
-import { createWebgpuOutline } from './webgpuOutline.ts'
+import type { createWebgpuEffects } from './webgpuEffects.ts'
 import type { FusedFlatten } from './motionBlur/motionBlurLayout.ts'
 import type { UpsampleHost } from '../../blend/translucencyCompose.ts'
 import type { TranslucencyTargets } from '../../blend/translucency.ts'
@@ -217,15 +214,7 @@ type KindOf<P, V> = P extends { stage: 'before-resolve' | 'after-resolve' }
 
 export type Kinds = { [K in EffectKind]: KindOf<EffectPassOf<K>, ValuesOf<K>> }
 
-/** Each kind's WebGPU implementation: the one place a new built-in or a custom pass plugs in its code
- *  (its stage, bytes and settings are in `KIND_RULES`, which the frame's entry reads before it arrives). */
-export const WEBGPU_KINDS: {
-  [K in EffectKind]: {
-    create: (device: GPUDevice, fail: (error: unknown) => void) => Promise<Kinds[K]>
-  }
-} = {
-  depthOfField: { create: createWebgpuDepthOfField },
-  motionBlur: { create: createWebgpuMotionBlur },
-  bloom: { create: createWebgpuBloom },
-  outline: { create: createWebgpuOutline },
-}
+/** The chain on the GPU (`createWebgpuEffects`). Declared beside the kinds' types, which this file
+ *  holds alone, so the renderer reads them through the module's door with no edge to the kinds'
+ *  code (`../engine.ts`). */
+export type WebgpuEffects = ReturnType<typeof createWebgpuEffects>
