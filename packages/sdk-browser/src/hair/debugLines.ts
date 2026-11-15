@@ -1,6 +1,6 @@
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { transformPointRow } from '../../../math/src/vector/vector.ts'
-import { textSegments } from './debugFont.ts'
+import { textSegments } from '../diagnostic/see/debugFont.ts'
 
 /** The floats of a line (`DEBUG_LINES_WGSL`): the first end and its colour (the bytes r, g, b, a of a word), the second end and the space the ends are in. */
 export const DEBUG_LINE_FLOATS = 8
@@ -69,7 +69,7 @@ function fillCorners(
 
 /**
  * THE LINES A VIEW DRAWS ITSELF, kept for an image: segments between two points of the world (relative to the eye
- * `begin` was given) or of the display's pixels, each a colour, and the text written as segments (`debugFont.ts`).
+ * `begin` was given) or of the display's pixels, each a colour, and the text written as segments (`../diagnostic/see/debugFont.ts`).
  * `data` holds `count` lines of `DEBUG_LINE_FLOATS`; the lines past `DEBUG_CPU_LINES` are dropped.
  */
 export class DebugLines {
