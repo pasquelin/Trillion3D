@@ -8,6 +8,7 @@ import type { CastKernels, ScreenProbeKernels } from './kernels.ts'
 import type { ScreenProbeResources } from './resources.ts'
 import type { ScreenProbeGeometry } from './screenProbeLayout.ts'
 import { CLASSIFIED_POINTS } from './integratePassWgsl.ts'
+import { LEVEL_TEXEL, SPREAD_LEVEL } from './probeFilterWgsl.ts'
 import {
   INTEGRATE_TILE_SIDE,
   PIXEL_TILE_SIDE,
@@ -201,6 +202,22 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
   )
 }
 
+/** The mover's level, at an image it is measured, once the temporal filter of the probes wrote their texels: what the movers' boxes cover of
+ *  each texel of the probes that measure, then each uniform probe's level spread over the probes round it (`moverLevelWgsl.ts`). */
+function measureLevel(pass: GPUComputePassEncoder, run: CastRun) {
+  const { groups, kernels, resources } = run
+  const { tilesX, tilesY } = resources.geometry
+  const { pipelines } = kernels.probeFilter
+  dispatchOver(pass, pipelines[LEVEL_TEXEL], groups.probeFilter, resources.args, TEXELS_AT)
+  dispatch(
+    pass,
+    pipelines[SPREAD_LEVEL],
+    groups.probeFilter,
+    ceilDiv(tilesX, 8),
+    ceilDiv(tilesY, 8),
+  )
+}
+
 /** The trace of the rays — the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the radiance
  *  cache for the share of a ray it leaves —, then, where the mover's level is measured, what the rays found on the movers' clusters
  *  (`moverRays`), then the filter: the composite into the octahedron, the temporal filter of the probes, the spatial passes, the
@@ -214,6 +231,7 @@ function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
     dispatchOver(pass, kernels.moverRays.pipelines.moverRays, groups.moverRays, args, PROBES_AT)
   dispatchOver(pass, kernels.composite.pipelines.composite, groups.composite, args, PROBES_AT)
   dispatchOver(pass, kernels.probeFilter.pipelines.probeFilter, groups.probeFilter, args, TEXELS_AT)
+  if (run.moverLevel) measureLevel(pass, run)
   for (let k = 0; k < settings.spatialFilterPasses; k++)
     dispatchOver(pass, kernels.spatial.pipelines.spatialFilter, groups.spatial[k], args, TEXELS_AT)
   dispatchOver(pass, kernels.convert.pipelines.convert, groups.convert, args, PROBES_AT)
