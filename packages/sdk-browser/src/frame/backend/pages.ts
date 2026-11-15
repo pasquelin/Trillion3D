@@ -14,6 +14,7 @@ import { followFrameDifference } from '../../diagnostic/see/frameDifference.ts'
 import { applySkyToRuntime } from '../render/encodeCloudsSky.ts'
 import { releaseParticles } from '../../modules/particles/gpu/engine.ts'
 import { releaseEffects } from '../../modules/effects/engine.ts'
+import { releaseGuidePass } from '../render/encodeGuides.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { recaptureReflections } from '../render/encodeReflectionCapture.ts'
 import { renderPlanarReflections } from '../render/encodePlanarReflection.ts'
@@ -108,6 +109,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     applySky: (sky) => applySkyToRuntime(rt, sky, backend),
     releaseParticles: () => releaseParticles(rt.gpu),
     releaseEffects: (off) => releaseEffects(rt, off, viewGpu),
+    releaseGuides: () => releaseGuidePass(rt.gpu),
     captureDrawing: () => captureDrawing(rt.capture),
     /** The only engine that carries the contract's shadow atlas: everything else is read in its methods. */
     lighting: { shadows: true },
