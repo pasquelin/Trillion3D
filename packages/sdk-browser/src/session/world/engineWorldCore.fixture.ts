@@ -20,13 +20,16 @@ import { Scene } from './scene.ts'
 
 /** A canvas whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or a pawn listens
- *  on it for the keys and the pointer lock —, nothing sending it any. */
+ *  on it for the keys and the pointer lock —, nothing sending it any. Its textures are made as a
+ *  page's are, by the device's own `createTexture` taken before any session opens on it: never
+ *  through the one the session's ledger follows, which counted each frame's as made and never
+ *  destroyed. */
 export function canvasOf(device: GPUDevice) {
+  const make = device.createTexture.bind(device)
   const context = {
     configure() {},
     unconfigure() {},
-    getCurrentTexture: () =>
-      device.createTexture({ size: [64, 64], format: 'bgra8unorm', usage: 16 }),
+    getCurrentTexture: () => make({ size: [64, 64], format: 'bgra8unorm', usage: 16 }),
   }
   return {
     ...{ nodeName: 'CANVAS', width: 64, height: 64, clientWidth: 64, clientHeight: 64 },
