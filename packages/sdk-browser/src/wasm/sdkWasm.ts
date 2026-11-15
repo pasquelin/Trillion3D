@@ -100,9 +100,9 @@ export type SdkWasm = {
   ): number
 }
 
-/** The instantiation: the module, the browser's refusal of its memory, or none where the module
- *  cannot run here. */
-let pending: Promise<SdkWasm | EngineError | null> | null = null
+/** The instantiation: the module, or none where it cannot run here; rejected with the engine's
+ *  error (`instantiate`). */
+let pending: Promise<SdkWasm | null> | null = null
 let ready: SdkWasm | null = null
 /** The module's bytes, read once from the source the first ask names — what it is instantiated
  *  from —, and their digest once asked (`sdkWasmIdentity`). */
@@ -125,10 +125,10 @@ const bytesOf = (source: BufferSource) =>
 /** The module instantiated from `source`'s bytes, through the engine's door to its stores
  *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
  *  WebAssembly memory reserves its address space, which a renderer runs out of — is
- *  `MEMORY_REFUSED`, asked again by the next caller, as the memory a page holds changes; a start
- *  no store may ask is the engine's defect, said at every ask; a module that cannot run here never
- *  can. */
-async function instantiate(source: ByteSource): Promise<SdkWasm | EngineError | null> {
+ *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`), as the memory a page holds
+ *  changes; a start no store may ask is the engine's defect, said at every ask; a module that
+ *  cannot run here never can. */
+async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
   try {
     if (typeof WebAssembly === 'undefined') return null
     const bytes = await moduleBytes(source)
@@ -138,9 +138,8 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | EngineError | 
     )
     return (ready = instance.exports as unknown as SdkWasm)
   } catch (error) {
-    if (!(error instanceof EngineError)) return null
-    if (error.code === 'MEMORY_REFUSED') pending = null
-    return error
+    if (error instanceof EngineError) throw error
+    return null
   }
 }
 
@@ -152,8 +151,10 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | EngineError | 
  *   said, asked again at the next call; `INTERNAL` when the module asks a start no store may.
  */
 export async function requireSdkWasm(source: ByteSource = resource): Promise<SdkWasm> {
-  const module = await (pending ??= instantiate(source))
-  if (module instanceof EngineError) throw module
+  const module = await (pending ??= instantiate(source).catch((error: unknown) => {
+    if (error instanceof EngineError && error.code === 'MEMORY_REFUSED') pending = null
+    throw error
+  }))
   if (!module || typeof module.encode_page !== 'function') throw new Error('SDK_WASM_UNAVAILABLE')
   return module
 }
