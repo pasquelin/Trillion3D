@@ -14,16 +14,36 @@ import { createVsmViewSettles } from '../../../../frame/backend/state/vsmSettle.
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { createVsmEngineStats } from './vsmStats.ts'
 import type { EngineVsm } from './engineVsm.ts'
-import { finishVsmFrame } from './vsmFrameEnd.ts'
+import { finishVsmFrame, vsmImageDropped } from './vsmFrameEnd.ts'
 
 /** The views the feedback copies of the frame ends were tagged with, in turn. */
 const tagged: string[] = []
 
+/** A set's frame scratch as an image that drew into `encoder` leaves it (`vsmFrameOf`,
+ *  `encodeVsmFrame`): its frame naming the encoder, a camera and the plan, its projection held. */
+function drawnScratch(encoder: GPUCommandEncoder) {
+  const frame = { encoder, cam: {}, plan: {} }
+  const holding = { frame, views: [{}] }
+  return { projecting: true, frame, holding, held: holding as typeof holding | undefined }
+}
+
+/** What `scratch` still names of the frame that drew, and whether it is still projecting. */
+const namedBy = (scratch: ReturnType<typeof drawnScratch>) => [
+  ...[scratch.frame.encoder, scratch.frame.cam, scratch.frame.plan],
+  ...[scratch.held, scratch.holding.frame, scratch.holding.views, scratch.projecting],
+]
+
 /** A set that kept a frame of its sun's maps and projected its mask from it, then planned another
  *  frame of the view named `active`, of stamp 2, whose raster drew the plan of stamp `drawn`, and
  *  recorded its end into `encoder` — `throws`: the end's own encode threw midway (its stats'
- *  accumulation) —; what the next frame finds of the cache. */
-function endedFrame(encoder: GPUCommandEncoder, throws = false, active = '', drawn = 2) {
+ *  accumulation) —, its frame scratch `scratch`; what the next frame finds of the cache. */
+function endedFrame(
+  encoder: GPUCommandEncoder,
+  throws = false,
+  active = '',
+  drawn = 2,
+  scratch?: ReturnType<typeof drawnScratch>,
+) {
   const cache = new VsmCacheManager()
   const sun = cache.lightEntryFor('sun', 1)
   sun.markRendered(1)
@@ -58,6 +78,7 @@ function endedFrame(encoder: GPUCommandEncoder, throws = false, active = '', dra
     stats: createVsmEngineStats(),
     overflow: { drain() {} },
     projectionHold: hold,
+    frameScratch: scratch,
   } as unknown as EngineVsm
   const views = { main: { id: '' }, active: { id: active }, persistent: [] }
   const rt = { lights: { vsm }, run: { frame: 2 }, views, diag: { engineDiagnostic() {} } }
@@ -99,6 +120,35 @@ test("a frame end reads the plan drawn by its stamp: a stamp a frame before left
   })
 })
 
+test("a frame end lets go of what its frame named, written again by the next that draws: the encoder, the camera and the plan of the scratch's frame, and a projection it held, never encoded", () => {
+  const encoder = {} as GPUCommandEncoder
+  const scratch = drawnScratch(encoder)
+  endedFrame(encoder, false, '', 2, scratch)
+  commitSubmitted(encoder)
+  assert.deepEqual(namedBy(scratch), [
+    ...[undefined, undefined, undefined],
+    ...[undefined, undefined, undefined, false],
+  ])
+})
+
+test('an image dropped between its shadow plan and its frame end lets go of what its frame named, as a frame end does', () => {
+  const encoder = {} as GPUCommandEncoder
+  const scratch = drawnScratch(encoder)
+  const vsm = {
+    plan: {},
+    renderedStamp: 2,
+    state: { cache: new VsmCacheManager() },
+    projectionHold: createVsmProjectionHold(),
+    res: { layout: { cacheEnabled: true }, prevFrameKept: true },
+    frameScratch: scratch,
+  } as unknown as EngineVsm
+  vsmImageDropped({ lights: { vsm } })
+  assert.deepEqual(namedBy(scratch), [
+    ...[undefined, undefined, undefined],
+    ...[undefined, undefined, undefined, false],
+  ])
+})
+
 test("a frame end tags its pool feedback with the view whose plan it measures: a page view's frame, its own name", () => {
   tagged.length = 0
   const encoder = {} as GPUCommandEncoder
@@ -135,7 +185,7 @@ function mirrorDropped(planned: boolean) {
     state: { cache },
     projectionHold: hold,
     res: { layout: { cacheEnabled: true }, prevFrameKept: true },
-    frameScratch: { projecting: planned },
+    frameScratch: { projecting: planned, holding: {}, frame: {} },
   } as unknown as EngineVsm
   const device = makerDevice('takes'),
     rt = submitting(device)
