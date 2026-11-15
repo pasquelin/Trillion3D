@@ -1,7 +1,8 @@
 // THE RENDERER'S ONE READER OF THE PASS SLOTS (`./table.ts`): a row's code once its family arrived,
 // encoded at its points; the fetch of the code an image wants — waited for by the preparation and by
-// a capture, which know it ahead; never by a frame after the preparation, which draws on without the
-// row and takes it the frame after it arrived —; and what the frame reads of a row — its lit
+// a capture, which know it ahead, and by a page's read; never by a frame after the preparation, which
+// draws on without the row and takes it the frame after it arrived; by none while a refusal's pause
+// runs —; and what the frame reads of a row — its lit
 // program's resources, its history's convergence, its metric — as its code gives it, or as an image
 // that drew none while it is absent.
 import { families, familiesArriving } from '../../session/host/families.ts'
