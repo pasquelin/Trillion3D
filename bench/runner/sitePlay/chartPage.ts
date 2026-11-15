@@ -4,7 +4,7 @@
 // families and its controls handed to the kit's panel —, the charts' index of the chosen engine
 // bundled beside it. No file of the site is needed or written; the panel opens on `?workbench` as
 // on an example.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
@@ -45,9 +45,13 @@ export function chartPageHtml(id: string) {
 `
 }
 
-/** The ids of the charts `engine`'s sources list, in their order. */
+/** The ids of the charts `engine`'s sources list, in their order; an engine whose sources hold no
+ *  charts' index — a commit before the charts — refused by name before any import. */
 export async function chartIds(engine: string) {
-  const { CHARTS } = (await import(pathToFileURL(join(engine, INDEX)).href)) as {
+  const index = join(engine, INDEX)
+  if (!existsSync(index))
+    throw new Error(`SITE_PLAY_CHART: the engine at ${engine} holds no charts' index (${INDEX})`)
+  const { CHARTS } = (await import(pathToFileURL(index).href)) as {
     CHARTS: readonly { id: string }[]
   }
   return CHARTS.map(({ id }) => id)
