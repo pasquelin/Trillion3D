@@ -3,6 +3,7 @@
 // pixels, of how many read, over which ages, at which image —, and never more than `MOST_LINES`
 // lines, the count of those left out said. Bounded by construction, whatever the images hold: a red
 // run prints its report whole and asserts it, as it prints its reading.
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { GhostReading } from './ghostPage.ts'
 
 /** The most lines a report holds: a plan's cases — 21 at most —, the run's own and a mirror's
@@ -63,7 +64,7 @@ function twinParts(played: Twin) {
     parts.push(
       `at ${left.at}, ${left.over} of the ${left.left} pixels left carry the mover, ${agesOf(left.ages)}`,
     )
-  parts.push(...afterPart(played, 'pixels left carry the mover'))
+  appendAll(parts, afterPart(played, 'pixels left carry the mover'))
   if (apart)
     parts.push(
       `${apart.image} images after the stop (forgotten in ${forget}), apart from the twin past ${restLevels} levels ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
@@ -90,7 +91,7 @@ function presenceParts(played: Presence) {
     parts.push(
       `at ${room.at}, ${room.room.over} of the ${room.room.read} smooth pixels of the room it never covered differ ${always}, in ${JSON.stringify(room.room.box)}: smoke, or light lagging far from the mover`,
     )
-  parts.push(...afterPart(played, `smooth pixels left differ ${always}`))
+  appendAll(parts, afterPart(played, `smooth pixels left differ ${always}`))
   if (apart)
     parts.push(
       `${apart.image} images after the stop (its passes forget in ${forget}), smooth pixels differ ${always} ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
