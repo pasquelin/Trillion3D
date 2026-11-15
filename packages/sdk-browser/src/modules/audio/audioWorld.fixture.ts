@@ -82,9 +82,10 @@ export function audioWorld(given: WorldGiven = {}) {
       const context = contexts.at(-1)
       if (context && context.state !== 'closed') context.currentTime += delta
     },
-    /** Every ask made so far answered: the family arrived and its promises settled. */
+    /** Every ask made so far answered: the audio's family and the page's audio arrived — the
+     *  world's sound is made once both did — and their promises settled. */
     async settled() {
-      await families.audio.load()
+      await Promise.all([families.audio.load(), families.pageAudio.load()])
       for (let turn = 0; turn < 4; turn++) await Promise.resolve()
     },
     /** How many frame hooks the world runs: the audio's own once it was made. */
