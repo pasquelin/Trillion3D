@@ -6,6 +6,7 @@ import { clipmapExtent } from '../../../../sdk-core/src/lighting/globalDistanceF
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { MAX_STREAMING_REQUESTS } from './atlasRequests.ts'
@@ -57,6 +58,11 @@ function createStreamingStages(device: GPUDevice, sceneLayout: GPUBindGroupLayou
   )
   return { layouts, stages }
 }
+
+/** The streaming passes' layouts and stages on `device` over the scene's group `sceneLayout`, made once a device and layout
+ *  (`oncePerDeviceKey`): started with what no frame waits for where the session's scene will be one of fields
+ *  (`./frame.ts` `startDistanceFieldPrograms`), else by its scene's making. */
+export const streamingStagesOf = oncePerDeviceKey(createStreamingStages)
 
 /** The block written for a frame into `words`: the view and the boxes that decide a mesh's mips. */
 function fillBlock(
@@ -135,7 +141,7 @@ const createStreamingGroup = (
 
 /** The streaming passes' pipelines, buffers and ring. */
 export function createStreaming(device: GPUDevice, sceneLayout: GPUBindGroupLayout) {
-  const { layouts, stages } = createStreamingStages(device, sceneLayout)
+  const { layouts, stages } = streamingStagesOf(device, sceneLayout)
   const { params, requests } = createStreamingBuffers(device)
   let wanted: GPUBuffer | undefined
   let group: GPUBindGroup | undefined

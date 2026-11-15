@@ -28,7 +28,14 @@ import {
 } from './scene.ts'
 import { disposePageStats, pageStatsSubmitted } from './debug/pageStats.ts'
 import { createRuntimeFields, type RuntimeFields } from './runtime/runtimeFields.ts'
-import { createImagePace, createVoxelKernel, imageShareMs } from './runtime/voxelKernel.ts'
+import {
+  createImagePace,
+  createVoxelKernel,
+  imageShareMs,
+  startVoxelKernel,
+} from './runtime/voxelKernel.ts'
+import { globalPipelinesOf } from './globalPipelines.ts'
+import { streamingStagesOf } from './streaming.ts'
 import { fieldTasks } from '../../geometry/work/host.ts'
 import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
 
@@ -99,6 +106,24 @@ function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) {
 export const hasDistanceFields = (
   rt: Pick<WebgpuPagesRuntime, 'context' | 'layout' | 'distanceFields'>,
 ) => !!rt.context.distanceFields?.length || !!rt.distanceFields || asksRuntimeFields(rt)
+
+/**
+ * The distance fields' programs started on `device` with what no frame waits for (`startProgramsAhead`), where the session's scene
+ * will be one of fields: its cache carries the meshes' fields (`EngineContext.distanceFields`), or a mesh made at run time gets one
+ * built (`buildsRuntimeFields`) — the options say it, whatever the cut holds now: a world given its first mesh after its first image
+ * makes its scene then. The global field's passes and the meshes' streaming over the scene's group (`globalPipelinesOf`,
+ * `streamingStagesOf`), and the kernel that builds a run-time mesh's field (`startVoxelKernel`), each once a device: the image that
+ * makes the scene finds them made, none asked after the first image. A call that finds them made allocates nothing.
+ */
+export function startDistanceFieldPrograms(
+  rt: Pick<WebgpuPagesRuntime, 'context'>,
+  device: GPUDevice,
+) {
+  const runtime = buildsRuntimeFields(rt)
+  if (!runtime && !rt.context.distanceFields?.length) return
+  streamingStagesOf(device, globalPipelinesOf(device).layouts.scene)
+  if (runtime) startVoxelKernel(device)
+}
 
 /** The state of `rt`, made at the first image of a session whose cache has distance fields, or that holds a mesh cut at run time that asks for one. */
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
