@@ -62,8 +62,8 @@ than that is no door.
 | Door | What it holds | Who may import it |
 | - | - | - |
 | `index.ts` | The public face: what a page gets (the public indexes re-export it). | Any file. |
-| `engine.ts` | What the rest of the engine reads of the module or the part. | Any file. |
-| `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), layouts, digests. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`. |
+| `engine.ts` | What the rest of the engine, and the build's generators, read of the module or the part. | Any file. |
+| `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), the layouts' words a test writes. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`; a build generator (`scripts/build/`) for the fixtures it re-exports alone. |
 | `llm.ts` | The module's face to the LLM kit. | Files under `sdk-core/src/llm/`. |
 
 `index.ts` and `engine.ts` are light: neither reaches by a static value import, through the
@@ -71,11 +71,15 @@ module's files, its code — a file the code families or a worker load on demand
 a `*Code.ts` file; a type-only import or re-export reaches nothing. Each holds what is read through
 it, no more (`check:unused`), and only files the importer's bundle already reaches, so a door moves
 no weight: the physics' root `sdk-core/src/physics/engine.ts` holds only the gravity, the water's
-density and the layouts' words the physics worker already reads, and the body's declarations,
+density, the step, a shape's density and the layouts' words, by name and whole, which the physics
+worker already reads, and their digest, a pure declaration a bundle that reads none drops; the
+body's declarations,
 which stand at the core root until the tree move, have their part's door
 (`sdk-core/src/physics/body/engine.ts`). The kit is named as a fixture because it is test code: the
 build's `tsconfig*.json`, `knip.production.config.ts`, `check:cycles` and `isTestModule` already
-leave `*.fixture.ts` out, so no build, bundle or production gate reads it. The module's code goes
+leave `*.fixture.ts` out, so no bundle and no production gate reads it. A build generator writes
+product files, which the production gates read: it takes a product value through an `engine.ts`
+door, and of a kit the fixtures alone (`check:module-borders`). The module's code goes
 through its code doors: a file `session/host/families.ts` or a worker's entry loads with an
 `import()` (or a file beside it), and a `*Code.ts` file — code another family composes, which only a
 file the code families load (`api/fieldsCode.ts`) may import statically. Inside, files import each

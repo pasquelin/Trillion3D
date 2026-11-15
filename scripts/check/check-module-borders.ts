@@ -6,9 +6,11 @@
 //   `index.ts`        its public face, what a page gets: any file may import it;
 //   `engine.ts`       what the rest of the engine reads of it: any file;
 //   `kit.fixture.ts`  what tests and tools read beyond those: a test or a fixture, and a file
-//                     under `bench/`, `scripts/` or `tests/`. Named as a fixture, the tree's mark
-//                     of test code, so no build, bundle or production gate reads it
-//                     (`tsconfig*.json`, `knip.production.config.ts`, `check:cycles`);
+//                     under `bench/`, `scripts/` or `tests/` — a build generator
+//                     (`scripts/build/`), which writes product files, for the kit's fixtures
+//                     alone, as it reads a product value through an `engine.ts` door. Named as a
+//                     fixture, the tree's mark of test code, so no bundle or production gate
+//                     reads it (`tsconfig*.json`, `knip.production.config.ts`, `check:cycles`);
 //   `llm.ts`          its face to the LLM kit: a file under `packages/sdk-core/src/llm/`.
 // `index.ts` and `engine.ts` are light: neither reaches by a static value import, through the
 // module's files, its code — a file loaded on demand (below), a worker's entry or a `*Code.ts`
@@ -76,6 +78,10 @@ const DOORS: Readonly<Record<string, (importer: string) => boolean>> = {
     isTestModule(importer) || /^(?:bench|scripts|tests)\//.test(importer),
   'llm.ts': (importer) => importer.startsWith('packages/sdk-core/src/llm/'),
 }
+
+/** A build generator writes the product files the production gates read
+ *  (`knip.production.config.ts`, which reads no kit): it reads a kit for its fixtures alone. */
+const GENERATOR = /^scripts\/build\//
 
 /** The doors that stay light: no module code loaded on demand behind them. */
 const LIGHT = new Set(['index.ts', 'engine.ts'])
@@ -183,18 +189,48 @@ function heavyBehindDoors(
   return crossings
 }
 
+/** Whether `importer` reads through `kit` a name the kit re-exports from no fixture: a product
+ *  value, which a build generator reads through an `engine.ts` door. */
+function readsProduct(files: ReadonlyMap<string, string>, importer: string, kit: string) {
+  const fixtures = new Set(
+    importFacts(kit, files.get(kit)!)
+      .reExports.filter(({ specifier }) => isTestModule(specifier))
+      .map(({ alias }) => alias),
+  )
+  const { imports, reExports, stars } = importFacts(importer, files.get(importer)!)
+  const reads = [
+    ...imports,
+    ...reExports.map(({ specifier, name }) => ({ specifier, names: [name] })),
+    ...stars.map((specifier) => ({ specifier, names: '*' as const })),
+  ]
+  return reads.some(
+    ({ specifier, names }) =>
+      named(files, importer, specifier) === kit &&
+      (names === '*' || names.some((name) => !fixtures.has(name))),
+  )
+}
+
+/** What a crossing is read against: the files, path to text, and those the code families load. */
+interface Tree {
+  readonly files: ReadonlyMap<string, string>
+  readonly families: ReadonlySet<string>
+}
+
 /** Whether `importer`'s reference of `form` to `imported`, a file of `module` it stands outside of,
  *  crosses its border: a dynamic load from no code loader, or a static one through no door its
- *  importer may use — a `*Code.ts` file statically from no file the code families load. */
+ *  importer may use — a build generator's read of a kit's product value, a `*Code.ts` file
+ *  statically from no file the code families load. */
 function crossesFromOutside(
   module: BorderedModule,
   importer: string,
   imported: string,
   form: string,
-  families: ReadonlySet<string>,
+  { files, families }: Tree,
 ): boolean {
   if (form === 'import()' || form === 'new URL()') return !CODE_LOADERS.has(importer)
   const door = doorOf(module, imported)
+  if (door === 'kit.fixture.ts' && GENERATOR.test(importer) && !isTestModule(importer))
+    return readsProduct(files, importer, imported)
   if (door !== undefined) return !DOORS[door]!(importer)
   return !(imported.endsWith('Code.ts') && families.has(importer))
 }
@@ -210,7 +246,7 @@ export function moduleBorders(
   // A file outside every module can only name one by a path that holds a folder's name.
   const names = modules.flatMap(({ folders }) => folders.map((folder) => posix.basename(folder)))
   const onDemand = loadedBy(files, CODE_LOADERS)
-  const families = loadedBy(files, [FAMILIES])
+  const tree: Tree = { files, families: loadedBy(files, [FAMILIES]) }
   const reach = modules.map(({ name, held }) => ({
     name,
     held,
@@ -233,7 +269,7 @@ export function moduleBorders(
       else {
         border.importers.add(file)
         border.reached.add(imported)
-        crosses = crossesFromOutside(module, file, imported, form, families)
+        crosses = crossesFromOutside(module, file, imported, form, tree)
       }
       if (crosses) border.crossings.push({ importer: file, line, imported })
     }

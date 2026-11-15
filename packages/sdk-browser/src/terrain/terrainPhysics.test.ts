@@ -10,12 +10,8 @@ import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { jointRig, type Rig } from '../physics/joints/kit.fixture.ts'
 import { createSessionHost } from '../physics/session/kit.fixture.ts'
 import { standCharacter, startModule, body } from '../physics/kit.fixture.ts'
-import {
-  CommandWriter,
-  PHYSICS_STEP,
-  resolveShape,
-} from '../../../sdk-core/src/physics/kit.fixture.ts'
-import { HEIGHT_FIELD_HOLE } from '../../../sdk-core/src/physics/engine.ts'
+import { CommandWriter, resolveShape } from '../../../sdk-core/src/physics/kit.fixture.ts'
+import { HEIGHT_FIELD_HOLE, PHYSICS_STEP } from '../../../sdk-core/src/physics/engine.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { stateOf, type Terrain } from './terrain.ts'

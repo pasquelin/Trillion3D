@@ -15,19 +15,21 @@ import * as soft from './soft/softLayout.ts'
 import * as vehicle from './vehicle/vehicleLayout.ts'
 
 /** The layouts' digest: every value they export, each module's exports in their sorted order,
- *  hashed by FNV-1a (`fnv1a`). */
-export const PHYSICS_LAYOUT_DIGEST = fnv1a(
-  JSON.stringify([
-    layout,
-    soft,
-    vehicle,
-    ragdoll,
-    GRAVITY_PRESETS,
-    SHAPE_DENSITY,
-    RAGDOLL_TUNING,
-    RAGDOLL_REFERENCE_BODY,
-  ]),
-)
+ *  hashed by FNV-1a (`fnv1a`). A pure declaration: a bundle that reads none drops it, and the
+ *  layouts' namespaces with it. */
+export const PHYSICS_LAYOUT_DIGEST = /* @__PURE__ */ (() =>
+  fnv1a(
+    JSON.stringify([
+      layout,
+      soft,
+      vehicle,
+      ragdoll,
+      GRAVITY_PRESETS,
+      SHAPE_DENSITY,
+      RAGDOLL_TUNING,
+      RAGDOLL_REFERENCE_BODY,
+    ]),
+  ))()
 
 /** Whether a module's answer to `jolt_layout_digest` is the layout `digest` (the page's by default):
  *  the module's `uint32_t` comes back as a signed 32-bit number, negative past 2³¹, read here as

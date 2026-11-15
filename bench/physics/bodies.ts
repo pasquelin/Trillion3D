@@ -15,9 +15,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Worker, isMainThread, workerData } from 'node:worker_threads'
+import { PHYSICS_STEP } from '../../packages/sdk-core/src/physics/engine.ts'
 import {
   DEFAULT_RESTITUTION_THRESHOLD,
-  PHYSICS_STEP,
   CommandWriter,
   BUILT_IN_FILTER,
   MOTION,

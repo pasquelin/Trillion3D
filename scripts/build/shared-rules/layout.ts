@@ -12,16 +12,16 @@ import {
   PHYSICS_LAYOUT_DIGEST,
   physicsLayout as layout,
   SHAPE_DENSITY,
-} from '../../../packages/sdk-core/src/physics/kit.fixture.ts'
+} from '../../../packages/sdk-core/src/physics/engine.ts'
 import {
   SOFT_MAX_SWELL,
   SOFT_STATE_WORDS,
   SOFT_SUBSTEPS,
   SOFT_VERTEX_WORDS,
   SOFT_WORDS,
-} from '../../../packages/sdk-core/src/physics/soft/kit.fixture.ts'
-import { vehicleLayout as vehicle } from '../../../packages/sdk-core/src/physics/vehicle/kit.fixture.ts'
-import { ragdollLayout as ragdoll } from '../../../packages/sdk-core/src/physics/ragdoll/kit.fixture.ts'
+} from '../../../packages/sdk-core/src/physics/soft/engine.ts'
+import { vehicleLayout as vehicle } from '../../../packages/sdk-core/src/physics/vehicle/engine.ts'
+import { ragdollLayout as ragdoll } from '../../../packages/sdk-core/src/physics/ragdoll/engine.ts'
 import { upper } from './printer.ts'
 import { float, header } from './statements.ts'
 
