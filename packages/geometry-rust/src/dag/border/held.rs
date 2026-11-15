@@ -1,6 +1,7 @@
 //! The positions of the border a cut made of a mesh (`cut_border`) that a region of it uses, and
 //! whether a solve of that region holds them (`HeldCut::holds`), as a group of every level of its
-//! DAG keeps them (`solved::attempt`), and a source's fallback, which the merged layers take.
+//! DAG keeps them (`solved::attempt`), and a source's fallback, which the merged layers take; its
+//! solves hold them drawn where they can (`Region::hold`).
 use crate::simplify::region::{Region, SolvedRegion};
 use trillion3d_page_codec::edges::position_key;
 use trillion3d_page_codec::hash::{word_map, WordMap, WordSet};
@@ -16,8 +17,9 @@ pub struct HeldCut {
 }
 
 impl HeldCut {
-    /// The positions of `cut` that the vertices of `region` lie at, as it was given.
-    pub fn of(cut: &WordSet<[u32; 3]>, region: &Region) -> Self {
+    /// The positions of `cut` that the vertices of `region` lie at, as it was given, each held
+    /// drawn by the region's solves (`Region::hold`): the simplifier keeps what this judges.
+    pub fn of(cut: &WordSet<[u32; 3]>, region: &mut Region) -> Self {
         let mut ranks: WordMap<[u32; 3], u32> = word_map(0);
         if cut.is_empty() {
             return Self {
@@ -25,7 +27,7 @@ impl HeldCut {
                 ranks,
             };
         }
-        let at = (0..region.remap.len() as u32)
+        let at: Vec<u32> = (0..region.remap.len() as u32)
             .map(|v| {
                 let key = position_key(&region.source, v);
                 match cut.contains(&key) {
@@ -37,6 +39,9 @@ impl HeldCut {
                 }
             })
             .collect();
+        if !ranks.is_empty() {
+            region.hold(at.iter().map(|&rank| rank != OFF).collect());
+        }
         Self { at, ranks }
     }
 
@@ -55,13 +60,15 @@ impl HeldCut {
     /// and drawn, or takes it away with the surface around it: no vertex lying at one moved off
     /// it, and each one drawn by one of the solve's triangles — by a vertex left there or one
     /// moved onto it — unless the solve drew nothing its triangles joined it to (`taken_whole`). A
-    /// lock holds a position only while the solve's target leaves it room: the simplifier merges
+    /// hold keeps a position only while the solve's target leaves it room: the simplifier merges
     /// two locked positions where nothing else reaches it, at a third point (that vertex moved) or
     /// at one of the two, the vertices at the other made one with those kept and the position
-    /// drawn no more, nothing moved (`simplify::region::collapse`), the surface around it kept; and
-    /// the triangles it takes away in order once the collapses run out take their positions with
-    /// them, the triangles beside kept. A card the solve takes whole leaves nothing to meet a
-    /// neighbour, as a bush's on the face of its mesh's box: its positions go free.
+    /// drawn no more, nothing moved (`simplify::region::collapse`), the surface around it kept; so
+    /// too it takes away the last triangles at a held position, a free neighbour collapsed onto
+    /// the next one along the row (`collapse/held.rs`); and the triangles it takes away in order
+    /// once the collapses run out take their positions with them, the triangles beside kept. A
+    /// card the solve takes whole leaves nothing to meet a neighbour, as a bush's on the face of
+    /// its mesh's box: its positions go free.
     pub fn holds(&self, solved: &SolvedRegion) -> bool {
         if self.ranks.is_empty() {
             return true;
