@@ -65,10 +65,14 @@ const SHOWN_FRAMES = 60
 const RELEASE_GRACE_MS = 1000
 /** The boxes of the cell the edits phase merges and edits, one geometry, one material
  *  (`furnish`); the frames each of its edits draws, past the quiet window a cell merges after
- *  (`QUIET_MS`) and its merge landed; its cycles read, after one that warms them. */
+ *  (`QUIET_MS`) and its merge landed; the meshes of their own a cycle adds and removes, their roots
+ *  let go past the count that compacts the catalogue (`compactionDue`: as many as stay and 64) in
+ *  a few cycles; its cycles read, after those that warm them past a first compaction. */
 const MEMBERS = 6
 const EDIT_FRAMES = 60
-const EDITS = 6
+const ADDED = 4
+const EDITS = 12
+const EDITS_WARM = 6
 /** The mutant the proof runs with, none by default (`mutate`). */
 const MUTANT = process.env.TRILLION3D_SOAK_MUTANT ?? null
 /** What the page reads: the phases, the 95th percentile of the play's first and last turns'
@@ -204,8 +208,8 @@ function furnish(world: World) {
 
 /** One cycle of edits, each drawn for `EDIT_FRAMES` from the loop's first pose: a box of the cell
  *  moved a hair and back, the cell merged again each time; another hidden and shown, volatile in
- *  its cell from then on, drawn beside its merged mesh; and a mesh of a geometry and a material of
- *  its own added and removed, its pages joined to the catalogue then let go. */
+ *  its cell from then on, drawn beside its merged mesh; and `ADDED` meshes of a geometry and a
+ *  material of their own added and removed, their pages joined to the catalogue then let go. */
 async function editCycle(soaked: Soaked, members: Mesh[]) {
   const settle = async () => {
     for (let at = 0; at < EDIT_FRAMES; at++) await frameAt(soaked, 0)
@@ -220,14 +224,15 @@ async function editCycle(soaked: Soaked, members: Mesh[]) {
   await settle()
   members[0].visible = true
   await settle()
-  const added = object.mesh(
-    geometry.sphere(0.2, 16, 8),
-    material.meshStandard({ color: '#40a0c0' }),
-  )
-  added.position.set(0, 0.2, -1.2)
-  soaked.world.scene.add(added)
+  const added = Array.from({ length: ADDED }, (_, k) => {
+    const shape = geometry.sphere(0.2, 16, 8)
+    const mesh = object.mesh(shape, material.meshStandard({ color: '#40a0c0' }))
+    mesh.position.set(-0.75 + 0.5 * k, 0.2, -1.2)
+    return mesh
+  })
+  soaked.world.scene.add(...added)
   await settle()
-  soaked.world.scene.remove(added)
+  soaked.world.scene.remove(...added)
   await settle()
 }
 
@@ -243,7 +248,7 @@ async function soak(soaked: Soaked, members: Mesh[], result: Partial<Soak>) {
     quantileOf(times.frame.subarray(from, from + LOOP_FRAMES), 0.95) ?? NaN
   result.p95 = { first: p95(0), last: p95(PLAY_FRAMES - LOOP_FRAMES) }
   result.turns = turnsOf(times, LOOP_FRAMES)
-  await editCycle(soaked, members)
+  for (let at = 0; at < EDITS_WARM; at++) await editCycle(soaked, members)
   const edits = { cycles: EDITS, cycle: () => editCycle(soaked, members), snapshots: true }
   phases.push(await phase('edits', soaked, edits))
   const widths: number[] = (result.widths = [])
