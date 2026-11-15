@@ -12,8 +12,7 @@ import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { camera } from '../../../packages/sdk-core/src/world/camera/index.ts'
 import { Mesh, type Primitive } from '../../../packages/sdk-core/src/world/object/mesh.ts'
 import { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
-import { Sound } from '../../../packages/sdk-core/src/modules/audio/sound.ts'
-import { AudioVolume } from '../../../packages/sdk-core/src/modules/audio/audioVolume.ts'
+import { AudioVolume, Sound } from '../../../packages/sdk-core/src/modules/audio/engine.ts'
 import { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { SplineMesh } from '../../../packages/sdk-core/src/world/spline/splineMesh.ts'
@@ -30,17 +29,19 @@ import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
 import {
   LISTENER_RULES,
-  MIX_RULES,
   WorldListener,
-} from '../../../packages/sdk-browser/src/modules/audio/listener.ts'
+} from '../../../packages/sdk-browser/src/modules/audio/engine.ts'
+import {
+  audioDefaults as audio,
+  MIX_RULES,
+  reverbDistances,
+} from '../../../packages/sdk-browser/src/modules/audio/generators.ts'
 import {
   WORLD_CLOCK_RULES,
   WorldClock,
 } from '../../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
-import { reverbDistances } from '../../../packages/sdk-browser/src/modules/audio/attenuation.ts'
 import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
 import { nodeCasting } from '../../../packages/sdk-browser/src/visibility/shader/castingMark.ts'
-import * as audio from '../../../packages/sdk-browser/src/modules/audio/defaults.ts'
 import { SUN_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/sunPart.ts'
 import { LIGHT_SHAFT_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/lightShafts.ts'
 import { CLOUD_SHADOW_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/cloudShadow.ts'

@@ -242,4 +242,19 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-core/src/modules/terrain/descriptor.js',
     ],
   },
+  {
+    // The audio, fetched with its family by the first sound a world plays or the first file
+    // `loader.sound` decodes.
+    name: 'the audio',
+    under: ['sdk-browser/src/modules/audio/', 'sdk-core/src/modules/audio/'],
+    // The module's price, which the core reads through its light doors (`modules/audio/engine.ts`
+    // in both packages): the world's listener and its line-of-sight queries, and the sound's two
+    // nodes the page's `object` makes.
+    held: [
+      'sdk-browser/src/modules/audio/listener.js',
+      'sdk-browser/src/modules/audio/trace.js',
+      'sdk-core/src/modules/audio/sound.js',
+      'sdk-core/src/modules/audio/audioVolume.js',
+    ],
+  },
 ]

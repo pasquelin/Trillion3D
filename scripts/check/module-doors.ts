@@ -79,6 +79,11 @@ export const MODULES = [
     ],
     held: true,
   },
+  {
+    name: 'audio',
+    folders: ['packages/sdk-browser/src/modules/audio/', 'packages/sdk-core/src/modules/audio/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's

@@ -7,8 +7,14 @@ import { Sprite } from './sprite.ts'
 import { WaterExclusionVolume } from './waterExclusionVolume.ts'
 import { cloneObject } from './clone.ts'
 import { instancesOf } from './instances.ts'
-import { Sound, type SoundBuffer, type SoundOptions } from '../../modules/audio/sound.ts'
-import { AudioVolume } from '../../modules/audio/audioVolume.ts'
+import {
+  AudioVolume,
+  Sound,
+  type SoundAmbientZone,
+  type SoundBuffer,
+  type SoundOptions,
+  type SoundReverb,
+} from '../../modules/audio/engine.ts'
 import {
   LocalFogVolume,
   PlanarReflection,
@@ -17,7 +23,6 @@ import {
   type PlanarReflectionSettings,
   type ReflectionCaptureSettings,
 } from './placedObjects.ts'
-import type { SoundAmbientZone, SoundReverb } from '../../modules/audio/soundSettings.ts'
 
 /** A mesh reading its geometry as `primitive`, in the material kind a page gets by default. */
 const reading =
