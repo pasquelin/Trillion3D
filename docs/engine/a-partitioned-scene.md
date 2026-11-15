@@ -45,7 +45,10 @@ A cell is visible once wished and loaded (`geometry/dag/worlds/worldFollow.ts`);
 while its cell is visible and the cell it stands for is not.
 
 - Cell file = a main grid cell's part of an HLOD 0 cell: rows draw while its main cell is visible
-  (`geometry/dag/worlds/worldFiles.ts`) or while its HLOD 0 cell is, all its files loaded.
+  (`geometry/dag/worlds/worldFiles.ts`) or while its HLOD 0 cell is, all its files loaded. A file
+  loaded while an actor stands over its HLOD 0 cell (the cell's own or one above it, the cell wished
+  and not yet visible) waits for that cell and shows in the image the cell does: its sources never
+  draw under an actor that stands for the whole cell. Under no actor, it shows once loaded.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
 - Actor whose layer asks no cluster DAG (`clusterDag`, on by default for a merged mesh, off for an
   approximated or simplified one) = level 0 alone, drawn whole, no error cut

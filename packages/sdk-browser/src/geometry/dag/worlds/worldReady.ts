@@ -1,7 +1,8 @@
 /**
  * WHEN A CELL OF THE WORLD IS LOADED AND MAY SWITCH (`worldFollow.ts`): whether an actor is one to
- * wait for, whether a cell is loaded, and whether its switch to visible or to invisible may go on
- * once the actors in it, or its own, have had their warm-up.
+ * wait for, whether a cell is loaded, whether its switch to visible or to invisible may go on
+ * once the actors in it, or its own, have had their warm-up, and whether an actor stands over a
+ * cell not visible — what a cell file of it waits under (`worldFiles.ts`).
  *
  * An actor stands for its cell while it is built and wears a page or a row; one not built stands
  * for nothing. An HLOD 0 cell is loaded once every cell file of it is placed and its placements
@@ -19,7 +20,8 @@
  * with its parent's actors. A top whose actor failed stays shown, its children's actors drawn, never
  * its own unread one over the world.
  *
- * Cost: O(children of the cell) per question, and of each child shown along.
+ * Cost: O(children of the cell) per question, and of each child shown along; O(levels of the
+ * chain) for the actor over a cell.
  */
 import { CHAIN_ACTOR } from '../../../../../sdk-core/src/manifest/worldRoots.ts'
 import type { PackedWorld } from './worldLinks.ts'
@@ -108,6 +110,16 @@ function warm(r: Ready, base: number, cell: number, asker: number): boolean {
   return ready
 }
 
+/** Whether an actor stands over cell `cell` at `base`, not visible: its own, while the cell it
+ *  lies in — its parent — is visible, or always, a top's; its parent not visible either, the one
+ *  over its parent, up the chain to the first cell whose parent is visible or that has none. An
+ *  actor not built stands for nothing (`stands`): no actor stands over the cell then. */
+function actorOver(r: Ready, base: number, cell: number) {
+  let over = cell
+  for (let up = r.parent[over]; up >= 0 && !r.visible[base + up]; up = r.parent[over]) over = up
+  return stands(r, over)
+}
+
 /** Whether cell `cell` at `base` may turn invisible: its own actor, drawn once it hides — its
  *  parent visible, or none, the actor always loaded —, resident and warmed up. One that stands
  *  for nothing waits for nothing; one not resident — on its way, or its hold failed for good —
@@ -150,5 +162,7 @@ export function createCellReadiness(state: ReadyState) {
     warmedIn: (base: number, cell: number) => warm(r, base, cell, base + cell),
     /** Whether cell `cell` at `base` may turn invisible (`warmedOut`). */
     warmedOut: (base: number, cell: number) => warmedOut(r, base, cell),
+    /** Whether an actor stands over cell `cell` at `base`, not visible (`actorOver`). */
+    actorOver: (base: number, cell: number) => actorOver(r, base, cell),
   }
 }

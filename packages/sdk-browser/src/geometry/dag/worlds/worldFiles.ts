@@ -14,7 +14,13 @@
  * switch waits on a warm-up: the actor a main cell hides or shows is its HLOD 0 actor, the same
  * rows instanced, which asks none. Its word draws its placements while it is shown
  * (`CELL_DRAW.placements`), whatever their HLOD 0 cell draws: that cell's visibility — every file
- * of it loaded — gates the HLOD 0 actor alone (`worldFollow.ts`).
+ * of it loaded — gates the HLOD 0 actor (`worldFollow.ts`). A file is shown under no actor: the
+ * actor drawn over its HLOD 0 cell while that cell waits to show — its own, or one above it —
+ * stands for every file of the cell, loaded or not, so a file loaded under it stays hidden, held
+ * back, and shows in the sync its cell turns visible — one image, its sources never drawn with that
+ * actor, nor the rest of its cell left a hole. A file whose cell no actor stands over shows once
+ * loaded: nothing stands there to swap with (`settle`, `worldFollow.ts`). A file lies in one HLOD 0
+ * cell, the one each of its rows names (`join`), or in none, its objects in no HLOD layer.
  *
  * The cells may be loaded and not activated: every file stays placed and counted as before, its
  * word zero while the follower says nothing draws (`drawn`, `worldFollow.ts`) — so while one HLOD
@@ -22,7 +28,8 @@
  * stay drawn.
  *
  * While a load blocks on slow streaming, a file it does not block on stays hidden, wished and
- * loaded, asked again at each sync till the load ends (`settle`). The files wished and not shown are
+ * loaded; a file it blocks on shows once loaded, whatever stands over its cell. A file held back is
+ * asked again at each sync, till what held it ends (`settle`). The files wished and not shown are
  * counted: none left, every main cell within range is visible (`shown`).
  *
  * A file takes a word slot while a placement of the cut lies in it, given back with its last: the
@@ -35,18 +42,19 @@ import { CELL_DRAW } from './worldLinks.ts'
 import { createMarkStack } from './worldMarks.ts'
 import { createUnshown } from './worldUnshown.ts'
 
-/** What the files hold, per slot: its file's key (`key`), its placements, those whose main cell is
- *  wished, those not resident, and whether it is shown; those wished and not shown
- *  (`worldUnshown.ts`), and the slots waiting to be switched again (`worldMarks.ts`). Then the slot
- *  of each file, its rows waiting for a root, the slots given back, those held back; the first slot
- *  never taken, and how many times a slot was taken or given back; the files `settle` keeps hidden
- *  while a load blocks (`holding`), and whether a word moved meanwhile (`changed`); `visit`
- *  switches a slot marked. */
+/** What the files hold, per slot: its file's key (`key`), the HLOD 0 cell slot it lies in (-1 for
+ *  none), its placements, those whose main cell is wished, those not resident, and whether it is
+ *  shown; those wished and not shown (`worldUnshown.ts`), and the slots waiting to be switched again
+ *  (`worldMarks.ts`). Then the slot of each file, its rows waiting for a root, the slots given back,
+ *  those held back; the first slot never taken, and how many times a slot was taken or given back;
+ *  the slots `settle` keeps hidden this sync (`holding`), and whether a word moved meanwhile
+ *  (`changed`); `visit` switches a slot marked. */
 type Files = {
   words: Uint32Array
   instances: number
   drawn: () => boolean
   keyOf: Float64Array
+  cellOf: Int32Array
   members: Int32Array
   mains: Int32Array
   uncovered: Int32Array
@@ -60,7 +68,7 @@ type Files = {
   heldBack: number[]
   next: number
   slotRevision: number
-  holding: ((key: number) => boolean) | undefined
+  holding: ((g: number) => boolean) | undefined
   changed: boolean
   visit: (g: number) => void
 }
@@ -77,7 +85,7 @@ function settleSlot(f: Files, g: number) {
     loaded = f.uncovered[g] === 0 && !f.waitingOf.get(f.keyOf[g])
   if (shown[g] && !wished) shown[g] = 0
   else if (!shown[g] && wished && loaded) {
-    if (f.holding?.(f.keyOf[g])) f.heldBack.push(g)
+    if (f.holding?.(g)) f.heldBack.push(g)
     else shown[g] = 1
   }
   f.unshown.set(g, wished && !shown[g])
@@ -95,10 +103,20 @@ function openSlot(f: Files, key: number) {
   const g = f.free.pop() ?? f.next++
   f.slotOf.set(key, g)
   f.keyOf[g] = key
+  f.cellOf[g] = -1
   f.members[g] = f.mains[g] = f.uncovered[g] = f.shown[g] = 0
   f.slotRevision++
   f.marks.mark(g)
   return g
+}
+
+/** Slot `g`'s counts moved by `placements` placements, `wished` of them saying their main cell is
+ *  wished, `missing` without their roots resident: it is switched again. */
+function countSlot(f: Files, g: number, placements: number, wished: number, missing: number) {
+  f.members[g] += placements
+  f.mains[g] += wished
+  f.uncovered[g] += missing
+  f.marks.mark(g)
 }
 
 /** Slot `g` given back once no placement lies in its file. */
@@ -111,9 +129,9 @@ function closeSlot(f: Files, g: number) {
   f.free.push(g)
 }
 
-/** Every slot waiting switched — those held back asked again, a file `holds` keeps hidden held
- *  back while a load blocks, every one when `all` —; whether a word moved. */
-function settleFiles(f: Files, holds: ((key: number) => boolean) | undefined, all: boolean) {
+/** Every slot waiting switched — those held back asked again, a slot `holds` keeps hidden held
+ *  back, every one when `all` —; whether a word moved. */
+function settleFiles(f: Files, holds: (g: number) => boolean, all: boolean) {
   for (let g = f.heldBack.pop(); g !== undefined; g = f.heldBack.pop()) f.marks.mark(g)
   if (all) for (const g of f.slotOf.values()) f.marks.mark(g)
   f.holding = holds
@@ -130,6 +148,7 @@ function createFiles(words: Uint32Array, instances: number, drawn: () => boolean
     instances,
     drawn,
     keyOf: new Float64Array(slots),
+    cellOf: new Int32Array(slots).fill(-1),
     members: new Int32Array(slots),
     mains: new Int32Array(slots),
     uncovered: new Int32Array(slots),
@@ -159,6 +178,8 @@ export function createWorldFiles(words: Uint32Array, instances: number, drawn: (
     key: (file: number, instance: number) => file * instances + instance,
     /** The key of the file whose slot is `g`. */
     keyOf: (g: number) => f.keyOf[g],
+    /** The HLOD 0 cell slot the file whose slot is `g` lies in, -1 for none. */
+    cellOf: (g: number) => f.cellOf[g],
     /** The slot of file `file` of instance `instance`, -1 while no placement lies in it. */
     slotIn: (instance: number, file: number) => slotAt(f, instance, file) ?? -1,
     /** Whether file `file` of instance `instance` is shown as its main cell. */
@@ -173,11 +194,15 @@ export function createWorldFiles(words: Uint32Array, instances: number, drawn: (
     open: (key: number) => openSlot(f, key),
     /** Slot `g`'s counts moved by `placements` placements, `wished` of them saying their main cell
      *  is wished, `missing` without their roots resident. */
-    count(g: number, placements: number, wished: number, missing: number) {
-      f.members[g] += placements
-      f.mains[g] += wished
-      f.uncovered[g] += missing
-      f.marks.mark(g)
+    count: (g: number, placements: number, wished: number, missing: number) =>
+      countSlot(f, g, placements, wished, missing),
+    /** A placement lying in HLOD 0 cell slot `at` (-1 for none) joins slot `g`'s file, saying its
+     *  main cell is wished (`wished`, 1) or not, its roots not resident (`missing`, 1) or resident:
+     *  the file lies in that cell, which every row of a cell file names, its one HLOD 0 cell
+     *  (`../../partition/placements.ts`). */
+    join(g: number, at: number, wished: number, missing: number) {
+      f.cellOf[g] = at
+      countSlot(f, g, 1, wished, missing)
     },
     close: (g: number) => closeSlot(f, g),
     /** `by` rows of the file `key` names wait for their root, or no more. */
@@ -188,7 +213,9 @@ export function createWorldFiles(words: Uint32Array, instances: number, drawn: (
       const g = f.slotOf.get(key)
       if (g !== undefined) f.marks.mark(g)
     },
-    settle: (holds?: (key: number) => boolean, all = false) => settleFiles(f, holds, all),
+    /** Every slot waiting switched, a slot `holds` names held back this sync — asked again at the
+     *  next —, every slot when `all`; whether a word moved. */
+    settle: (holds: (g: number) => boolean, all = false) => settleFiles(f, holds, all),
     /** Whether every file wished is shown as its main cell. */
     get shown() {
       return f.unshown.none
@@ -199,6 +226,7 @@ export function createWorldFiles(words: Uint32Array, instances: number, drawn: (
     get hostBytes() {
       return byteLengths(
         f.keyOf,
+        f.cellOf,
         f.members,
         f.mains,
         f.uncovered,

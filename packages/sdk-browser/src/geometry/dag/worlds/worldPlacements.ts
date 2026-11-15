@@ -3,9 +3,9 @@
  *
  * A placement row that takes a cell's node — a cell placed — or gives it back — a cell left — tells
  * the cut which HLOD 0 cell and which cell file it lies in, and whether its file's main cell is
- * wished (`place`): its link (`setLink`, `worldLinks.ts`) and its file's counts (`worldFiles.ts`)
- * follow. A row whose root the cut does not hold yet counts in its cell and its file as a placement
- * not resident (`waitRow`). A row of an HLOD cell's instanced actor (`ACTOR_ROW`,
+ * wished (`place`): its link (`setLink`, `worldLinks.ts`) and its file's counts — the HLOD 0 cell
+ * its file lies in with them (`worldFiles.ts`) — follow. A row whose root the cut does not hold
+ * yet counts in its cell and its file as a placement not resident (`waitRow`). A row of an HLOD cell's instanced actor (`ACTOR_ROW`,
  * `../../hlod/hlodRows.ts`) lies in that cell, in no file, and counts in its actor's readiness.
  *
  * Readiness is counted by difference, moved by the residency changes the cut receives
@@ -233,7 +233,7 @@ function place(
   const at = linkedAt(t, w)
   covered[w] = (at >= 0 || g >= 0) && coverResident(t, w) ? 1 : 0
   if (at >= 0 && !covered[w]) notResident(t, at, actor, 1)
-  if (g >= 0) files.count(g, 1, mainOf[w], 1 - covered[w])
+  if (g >= 0) files.join(g, at, mainOf[w], 1 - covered[w])
 }
 
 /** What a row counted before in its cell (or actor) and its file, taken off. */
