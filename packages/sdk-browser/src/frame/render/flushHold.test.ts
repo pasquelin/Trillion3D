@@ -11,6 +11,9 @@ import { preparedAhead } from '../loop/framePipelines.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
+/** The surfaces of resident clusters, none: one list, as a real layout answers the same one. */
+const NO_SURFACES: never[] = []
+
 /** A minimal flush state: no GPU, no texture, no in-flight residency. */
 function flushState(adopts?: () => boolean, armed = true) {
   const gate = createFrameGateCore(HOLD_SIGNATURE_VALUES)
@@ -51,8 +54,14 @@ function flushState(adopts?: () => boolean, armed = true) {
     // No displaced surface: the frame entry asks no tessellated program of the velocity stage
     // (`askVelocity`).
     vis: { textureJobs: [], materialTable: { displaced: { count: 0 } } },
-    // No root and no caster row: the frame entry asks no roots' or rows' pass.
-    layout: { rows: {}, selectionRoots: [], rootIndex: { revision: 0 } },
+    // No root and no caster row: the frame entry asks no roots' or rows' pass. No surface of a
+    // resident cluster: no row of the pass slots wants the subsurface target (`wantsSubsurface`).
+    layout: {
+      rows: {},
+      selectionRoots: [],
+      rootIndex: { revision: 0 },
+      clusters: { infoEpoch: 0, surfaces: { list: () => NO_SURFACES } },
+    },
     capture: { capturing: false, capturePending: undefined },
     timing: { gpuTiming: undefined },
     diag: { engineDiagnostic: () => {}, diagnosticFailure: () => {} },
