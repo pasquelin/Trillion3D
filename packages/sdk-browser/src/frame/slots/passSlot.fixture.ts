@@ -1,25 +1,43 @@
-// The ambient occlusion's family swapped for a test's own (`families.ambientOcclusion`, which the pass
-// slots read by name, `./run.ts`): its code given at once, behind a gate the test opens, refused a
-// number of times first, or never. For the pass slots' tests (`passSlotRun.test.ts`,
-// `passSlotArrival.test.ts`).
+// A pass slot's family swapped for a test's own (`families[name]`, which the pass slots read by
+// name, `./run.ts`): its code given at once, behind a gate the test opens, refused a number of times
+// first, or never; and the session of the lit quad the slots' tests draw it in. For the pass slots'
+// tests (`passSlotRun.test.ts`, `passSlotArrival.test.ts`) and each slot module's.
+import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
+import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { families } from '../../session/host/families.ts'
 import { onDemand } from '../../session/host/onDemand.ts'
-import type { PassSlotCode } from './passSlot.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
+import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
+import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
+import { createPageCache } from '../../geometry/streaming/pageCache.ts'
+import { SHADOW_LIMITS, disposeQuadRun, quadScene } from '../backend/testScenes.fixture.ts'
+import { cameraAt } from '../backend/twoPlaces.fixture.ts'
+import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
+import { webgpuPagesEngine } from '../backend/pages.ts'
+import type { PassSlotCode, PassSlotFamily } from './passSlot.ts'
 
 /** One turn of the event loop. */
 export const turn = () => new Promise<void>((done) => setImmediate(done))
 
-/** The occlusion's family as the test serves it: what `load` resolves to once the gate is open,
+/** The family `name` as the test serves it: what `load` resolves to once the gate is open,
  *  `refusals` loads refused first; `open` opens the gate, `restore` puts the engine's family back. */
-export function servedOcclusion(code: () => Promise<{ passSlot: PassSlotCode }>, refusals = 0) {
+export function servedFamily(
+  name: PassSlotFamily,
+  code: () => Promise<{ passSlot: PassSlotCode }>,
+  refusals = 0,
+) {
   let open = () => {}
   const opened = new Promise<void>((resolve) => (open = resolve))
   let tries = 0,
     asked = 0,
     told = 0
-  const kept = families.ambientOcclusion
+  const table = families as Record<PassSlotFamily, unknown>
+  const kept = table[name]
   const demand = onDemand(
-    'ambient occlusion',
+    name,
     async () => {
       asked++
       await opened
@@ -28,7 +46,7 @@ export function servedOcclusion(code: () => Promise<{ passSlot: PassSlotCode }>,
     },
     () => void told++,
   )
-  families.ambientOcclusion = demand as unknown as typeof kept
+  table[name] = demand
   return {
     demand,
     open,
@@ -38,6 +56,53 @@ export function servedOcclusion(code: () => Promise<{ passSlot: PassSlotCode }>,
     asked: () => asked,
     /** The rounds refused so far, each told once (`onDemand`'s `refused`). */
     refusals: () => told,
-    restore: () => void (families.ambientOcclusion = kept),
+    restore: () => void (table[name] = kept),
+  }
+}
+
+/** The occlusion's family as the test serves it (`servedFamily`). */
+export const servedOcclusion = (code: () => Promise<{ passSlot: PassSlotCode }>, refusals = 0) =>
+  servedFamily('ambientOcclusion', code, refusals)
+
+/** A session of the lit quad under the sun, the bounce off, on a device roomy enough for its
+ *  shadows: the commands its device recorded whose label holds `label`, the images it composed and
+ *  rastered, and the compiles its frames wait for on its own handle of the device (`rt.gpu.device`,
+ *  made at its preparation). */
+export function litSession() {
+  installGpuGlobals()
+  const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
+  const sceneLights = createSceneLightStore()
+  sceneLights.add(SUN)
+  const fixture = quadScene()
+  const context = {
+    textureCaches: createTextureCaches(createPageCache()),
+    maxResidentPages: 2,
+    viewport: [32, 32],
+    ...fixture,
+    gpuDevice: gpu.device,
+    sceneLights,
+    bounce: false,
+  } as EngineContext
+  const rt = createWebgpuPagesRuntime(context)
+  const backend = webgpuPagesEngine(context, rt)
+  const passes = (label: string) =>
+    gpu.commands.filter((command) => command.includes(label)).length
+  return {
+    backend,
+    passes,
+    /** The images composed: one an image drawn (`Trillion3D HDR composition`). */
+    drawnImages: () => passes('composition'),
+    /** The images rastered, a capture's included: one a visibility pass. */
+    rastered: () => passes('visibility primary'),
+    waitedFor: () => heldCompiles(rt.gpu.device),
+    close: () => disposeQuadRun(backend, fixture),
+  }
+}
+
+/** `count` images drawn and flushed, the camera sliding along X: none of them a still view's. */
+export async function draw(backend: ReturnType<typeof litSession>['backend'], count: number) {
+  for (let image = 0; image < count; image++) {
+    backend.render(cameraAt(image * 0.02, 5))
+    await backend.flush()
   }
 }

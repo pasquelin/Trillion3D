@@ -1,5 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
+import { viewGpu } from '../../frame/backend/state/view.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import type { PathTracingBlocks } from './blocks.ts'
 import type { CloudMapRefusal } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
@@ -51,10 +53,17 @@ export interface PathTracingState {
  * view and its denoiser's history follow the camera and the size of the view that traced them, as the other histories do. One kept for
  * the runtime was the run of every view drawn: a view beside the main one, another camera and another size, started it over at each of
  * its images, and the main one's at each of its own — no view's samples ever reached their count, each drawn at every image for good.
+ * A state let go is retired with the image that may still name it (`retire`), whoever lets it go: the view released, the tracer off,
+ * its module stopped.
  */
 const states = viewState<PathTracingState>((state) => {
-  state.gpu?.destroy()
-  releaseDenoise(state.denoise)
+  const release = () => {
+    state.gpu?.destroy()
+    releaseDenoise(state.denoise)
+  }
+  const device = state.gpu?.device ?? state.denoise.gpu?.device
+  if (device) retire(device, { destroy: release })
+  else release()
 })
 
 /** The state of the view `rt` draws, made at its first image. */
@@ -109,4 +118,21 @@ export function pathTracingAccumulating(rt: WebgpuPagesRuntime) {
 export function releasePathTracing(rt: WebgpuPagesRuntime) {
   states.release(rt.gpu)
   releasePathTracingRays(rt)
+}
+
+/** The path tracing module stopped (`passSlot.release`, `./pathTracingCode.ts`): every view's tracer
+ *  of the session `rt` let go — the main view's and each drawn beside it (`viewGpu`) —, and its own
+ *  scene trace. Whether a view held one. */
+export function releaseSessionPathTracing(rt: WebgpuPagesRuntime) {
+  let held = releaseView(viewGpu(rt, rt.views.main))
+  for (const view of rt.views.persistent) held = releaseView(viewGpu(rt, view)) || held
+  releasePathTracingRays(rt)
+  return held
+}
+
+/** The tracer's state of the view whose GPU group is `gpu` let go: whether it held one. */
+function releaseView(gpu: WebgpuPagesRuntime['gpu']) {
+  const held = states.get(gpu) !== undefined
+  states.release(gpu)
+  return held
 }

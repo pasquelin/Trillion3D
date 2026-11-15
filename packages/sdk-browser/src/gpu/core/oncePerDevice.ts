@@ -16,8 +16,12 @@ export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
     dropFailed(made, device, value)
     return value
   }
-  /** What was made for `device`, asking nothing. */
-  return Object.assign(once, { known: (device: GPUDevice) => made.get(device) })
+  return Object.assign(once, {
+    /** What was made for `device`, asking nothing. */
+    known: (device: GPUDevice) => made.get(device),
+    /** Drops what was made for `device`: its next call makes it again. */
+    forget: (device: GPUDevice) => void made.delete(device),
+  })
 }
 
 /**
