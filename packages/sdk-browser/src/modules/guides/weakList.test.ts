@@ -18,5 +18,5 @@ test('a collected value’s reference goes as others are added, before any walk'
   assert.ok(await collectUntil(() => seen.ref.deref() === undefined), 'its reference let go')
   const met: object[] = []
   list.each((value) => void met.push(value))
-  assert.deepEqual(met.length, 2, 'the walk meets the living alone')
+  assert.deepEqual(met, living, 'the walk meets the living alone')
 })
