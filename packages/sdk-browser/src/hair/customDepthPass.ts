@@ -7,7 +7,7 @@ import { uniformBlock, type UniformBlock } from '../gpu/core/uniformBlock.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
 import { HAIR_CUSTOM_DEPTH_WGSL } from './customDepthWgsl.ts'
-import { boundGroups } from './ribbonBinds.ts'
+import { boundGroups } from '../gpu/bind/boundGroups.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
 

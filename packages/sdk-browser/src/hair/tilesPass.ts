@@ -2,7 +2,7 @@ import { autoKernel } from '../gpu/core/computeStages.ts'
 import { bufferEntries, sequentialEntries } from '../gpu/core/computeBindings.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
 import { uniformSubgroupLanes } from '../gpu/core/subgroups.ts'
-import { boundGroups } from './ribbonBinds.ts'
+import { boundGroups } from '../gpu/bind/boundGroups.ts'
 import { ARGS_WGSL, SUBGROUP_TILES_WGSL, WORKGROUP_TILES_WGSL } from './tilesWgsl.ts'
 import {
   HAIR_DISPATCH_ARGS_WORDS,
