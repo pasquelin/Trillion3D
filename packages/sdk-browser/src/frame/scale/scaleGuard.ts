@@ -6,15 +6,18 @@
 // image that holds that aim with a sway of its times — under the fraction, or above it up to the
 // display's own size where the fraction leaves its slot spare —, so that no slot is left idle. A
 // rung under the rate's floor is taken only to hold 30 a second, never for a faster rate, the floor
-// of `'auto'` its least (`autoFloor`). A step down is taken as soon as the middle of the newest
-// times passes the aim's target, in whole sixteenths; a step up four seconds at the soonest after
-// the cost left room for it, a second sway free (`aimGuard`, `judgeGuard`), above the fraction once
-// its render targets are made (`ceiling`, `held`). A step is seldom and whole, never a drift: the
-// histories kept at the drawn size — the screen probes', the translucent reflections' — start over
-// at each one, the indirect light gathering again from its first image, while the temporal
-// antialiasing's, kept at the display's size, reprojects through it. It acts on the session's main
-// view alone, and never where the world's clock is its own (`governs`: a fixed time step, a
-// reference — the bench's deterministic mode), nor on a scale the page names.
+// of `'auto'` its least (`autoFloor`). A time is brought to another scale by the power the guard's
+// own steps taught it, else never to a saving larger than it may be (`powerTo`); a faster aim the
+// rung it stepped to does not hold is refused at that cost (`tried`). A step down is taken as soon
+// as the middle of the newest times passes the aim's target, in whole sixteenths; a step up four
+// seconds at the soonest after the cost left room for it, a second sway free (`aimGuard`,
+// `judgeGuard`), above the fraction once its render targets are made (`ceiling`, `held`). A step
+// is seldom and whole, never a drift: the histories kept at the drawn size — the screen probes',
+// the translucent reflections' — start over at each one, the indirect light gathering again from
+// its first image, while the temporal antialiasing's, kept at the display's size, reprojects
+// through it. It acts on the session's main view alone, and never where the world's clock is its
+// own (`governs`: a fixed time step, a reference — the bench's deterministic mode), nor on a scale
+// the page names.
 import {
   asksDefault,
   autoFloor,
@@ -34,6 +37,16 @@ const RUNGS = 64,
   DOWN = 4
 /** The largest scale the guard steps up to: the display's own size. */
 const TOP = 1
+/** The powers of the scale a time is brought by where the guard's steps taught it none
+ *  (`powerTo`): its side to a smaller scale, its area to a larger one — the boss's frame drew 27 ms
+ *  at 0.540 of the display and 25.3 at 0.506, its side, its geometry, shadows and probes no pixel's.
+ *  Those it learns are kept within `LEAST_POWER` and the area, from a step past `LEARN_SPREAD` in
+ *  the logarithm of the scale — a sixteenth's 6.5 %, never a sixty-fourth's 1.6 %, within a
+ *  frame's noise. */
+const SIDE = 1,
+  AREA = 2,
+  LEAST_POWER = 0.5,
+  LEARN_SPREAD = 0.05
 /** The most of a middle time its sway is read as (`aimGuard`): a rung's step of a cost that goes as
  *  the area, an eighth. A sway past it is a hitch no rung follows — 100 ms one image in eight among
  *  15 — and moves nothing, as it moves no middle. */
@@ -56,13 +69,17 @@ const UP_MS = 4000
  * (`bottom`: the rate's floor, the floor for the slowest aim), and the rung of the display's own
  * size (`first`); the rung in force — under the fraction where positive, above it where negative —,
  * its scale, and the rung the last step down left (`left`, NaN none); the scale the render targets
- * are asked at (`ceiling`) and the one those in place hold (`held`); whether the reading asks a
- * higher rung (−1, 0 none: a lower one is taken at once) and since when, ms; the time the reading
- * is judged at (`now`), the most its middle time may be ere a step down (`target`) and the most a
- * higher rung's may be for a step up (`room`), and the guard's aim, whole refreshes (`aim`, unread
- * infinite), written by the frame (`aimGuard`) beside the script's lead the pace reads high
- * (`lead`, ms); whether the session withholds its image while its view loads (`withheld`), whose
- * frames it does not read; what it read (`newestCosts`).
+ * are asked at (`ceiling`) and the one those in place hold (`held`); the power its steps taught it
+ * (`learnt`, NaN none) and the settled middle before the last step it learns from, at the scale it
+ * left (`before`, NaN none; `from`); the faster aim a step down was taken for, on trial
+ * (`trial`, NaN none), and the aim refused and the cost at the rate's floor that refused it
+ * (`refused`, NaN none; `refusedAt`); whether the reading asks a higher rung (−1, 0 none: a lower
+ * one is taken at once) and since when, ms; the time the reading is judged at (`now`), the most its
+ * middle time may be ere a step down (`target`) and the most a higher rung's may be for a step up
+ * (`room`), the guard's aim and the slowest, whole refreshes (`aim`, unread infinite; `slowest`),
+ * written by the frame (`aimGuard`) beside the script's lead the pace reads high (`lead`, ms);
+ * whether the session withholds its image while its view loads (`withheld`), whose frames it does
+ * not read; what it read (`newestCosts`).
  */
 export const createScaleGuard = (governs: boolean) => ({
   governs,
@@ -77,12 +94,19 @@ export const createScaleGuard = (governs: boolean) => ({
   left: Number.NaN,
   ceiling: 1,
   held: 1,
+  learnt: Number.NaN,
+  before: Number.NaN,
+  from: 1,
+  trial: Number.NaN,
+  refused: Number.NaN,
+  refusedAt: Number.NaN,
   asks: 0,
   since: Number.NaN,
   now: Number.NaN,
   target: Number.NaN,
   room: Number.NaN,
   aim: Number.POSITIVE_INFINITY,
+  slowest: 1,
   lead: 0,
   withheld: false,
   reading: {
@@ -108,10 +132,19 @@ const scaleAt = (g: ScaleGuard, rung: number) =>
 const rungUnder = (g: ScaleGuard, scale: number) =>
   scale >= TOP ? g.first : Math.ceil((1 - scale / g.max) * RUNGS - 1e-9) + 0
 
-/** The middle time `ms`, read at the guard's scale, brought to `rung` by the power its times go as
- *  (`newestCosts`). */
-const costAt = (g: ScaleGuard, ms: number, rung: number) =>
-  ms * Math.pow(scaleAt(g, rung) / g.scale, g.reading.exponent)
+/** The power a time at the guard's scale is brought to `scale` by: the one its steps taught it,
+ *  else the side to a smaller scale and the area to a larger — a saving or a cost never read
+ *  kinder than it may be (`SIDE`, `AREA`). Where the guard knows none, 27 ms read at half the
+ *  display as the area, 23.1, took a step for 40 a second that drew 25.3 and held 30. */
+const powerTo = (g: ScaleGuard, scale: number) =>
+  g.learnt === g.learnt ? g.learnt : scale < g.scale ? SIDE : AREA
+
+/** The time `ms`, read at the guard's scale, brought to `scale` (`powerTo`). */
+const costTo = (g: ScaleGuard, ms: number, scale: number) =>
+  ms * Math.pow(scale / g.scale, powerTo(g, scale))
+
+/** The middle time `ms` brought to `rung`. */
+const costAt = (g: ScaleGuard, ms: number, rung: number) => costTo(g, ms, scaleAt(g, rung))
 
 /**
  * The guard at `rung`, its scale with it; its window begun again (`reading.fresh`): the times of the
@@ -126,18 +159,18 @@ function stepGuard(g: ScaleGuard, rung: number) {
   g.reading.fresh = 0
 }
 
-/** The guard back at the default fraction, its reading's ask dropped: other bounds, or a timer
- *  fallen silent, which leaves it no cost to step on. */
+/** The guard back at the default fraction, its reading's ask dropped, its trials and refusals with
+ *  it: other bounds, or a timer fallen silent, which leaves it no cost to step on. */
 export function resetGuard(g: ScaleGuard) {
   g.bottom = g.floor
   stepGuard(g, 0)
-  g.left = g.since = Number.NaN
+  g.left = g.since = g.before = g.trial = g.refused = Number.NaN
   g.aim = Number.POSITIVE_INFINITY
 }
 
 /** The guard of the `bounds` a page's `option` gives: on where it asks the display's default
  *  fraction and that fraction is below the display's own size, at that fraction, its targets asked
- *  at it. */
+ *  at it, no power learnt. */
 export function armGuard(
   g: ScaleGuard,
   option: RenderScale | undefined,
@@ -149,16 +182,19 @@ export function armGuard(
   g.rate = Math.min(g.max, Math.max(g.floor, ENGINE_LEAST))
   g.first = g.on ? Math.floor((1 - TOP / g.max) * RUNGS + 1e-9) : 0
   g.ceiling = g.held = g.max
+  g.learnt = Number.NaN
   resetGuard(g)
 }
 
 /** The scale the render targets in place hold, `made` (`ScaleControl.drew`), the ceiling at the
  *  most — larger ones are made again at it: a guard above the fraction and above them — made
  *  smaller since, a memory cap (`scaleMemory.ts`) — steps down to them at once, the fraction at the
- *  lowest, as no image is drawn past them (`renderedSize`). */
+ *  lowest, as no image is drawn past them (`renderedSize`): no step it learns from or tries. */
 export function holdGuard(g: ScaleGuard, made: number) {
   g.held = Math.min(made, g.ceiling)
-  if (g.rung < 0 && g.scale > g.held + 1e-9) stepGuard(g, Math.min(0, rungUnder(g, g.held)))
+  if (!(g.rung < 0 && g.scale > g.held + 1e-9)) return
+  g.before = g.trial = Number.NaN
+  stepGuard(g, Math.min(0, rungUnder(g, g.held)))
 }
 
 /** The most the middle time may be for the guard's aim to hold, before the share: the aim's
@@ -175,6 +211,45 @@ function slotOf(g: ScaleGuard, r: AimReading, sway: number) {
   return Math.min(gpu, serial) - sway
 }
 
+/** The power the guard's times go as (`learnt`), read off the two settled middles around its last
+ *  step it learns from — `before` at the scale it left (`from`), `middle` at its own, nine times
+ *  since —: the logarithm of their ratio over that of their scales', within `LEAST_POWER` and the
+ *  area, from a step past `LEARN_SPREAD` alone. The pair is read once. */
+function learn(g: ScaleGuard, middle: number) {
+  const spread = Math.log(g.scale / g.from),
+    power = Math.log(middle / g.before) / spread
+  if (Math.abs(spread) >= LEARN_SPREAD && Number.isFinite(power))
+    g.learnt = Math.min(AREA, Math.max(LEAST_POWER, power))
+  g.before = Number.NaN
+}
+
+/** The faster aim a step down was taken for (`trial`), judged on the middle time `ms` of its new
+ *  rung by the pace's own whole schedule — its mean and the work beside it within the aim's
+ *  interval, the script's lead, its high time and the margin within the aim's and one
+ *  (`../framePaceLaw.ts` `wholeHolds`, `leastIn`): held, the trial ends once nine times read it;
+ *  not, the aim is refused at the cost at the rate's floor `atRate`, the slower one taken at once
+ *  — 27 ms at 0.540 that drew 25.3 at 0.506 beside 0.6 never held three refreshes. */
+function tried(g: ScaleGuard, r: AimReading, ms: number, sway: number, atRate: number) {
+  const aim = g.trial,
+    { period } = r
+  if (ms + r.beside < aim * period && g.lead + ms + sway + FRAME_MARGIN_MS <= (aim + 1) * period) {
+    if (g.reading.count >= GUARD_SAMPLES) g.trial = Number.NaN
+    return
+  }
+  g.refused = aim
+  g.refusedAt = atRate
+  g.aim = aim + 1
+  g.trial = Number.NaN
+}
+
+/** The aim refused (`refused`) kept off while the cost at the rate's floor, `atRate`, is not a sway
+ *  under the one that refused it: the next slower aim in its place; past that, forgotten. */
+function keepRefusal(g: ScaleGuard, atRate: number, sway: number) {
+  if (!(g.aim <= g.refused)) return
+  if (atRate < g.refusedAt - sway) g.refused = Number.NaN
+  else g.aim = g.refused + 1
+}
+
 /**
  * The guard's aim and the bounds its reading is judged against (`judgeGuard`), after that reading
  * and the reading `r` of the refresh (`period`) and of what the device runs beside each image
@@ -182,33 +257,37 @@ function slotOf(g: ScaleGuard, r: AimReading, sway: number) {
  * none before `LEAST_SAMPLES` times since the last step, the aim and the bounds kept:
  *
  * - the aim, the rate first: the fewest whole refreshes the image at the rate's floor holds — its
- *   middle time brought there by the power its times go as, as `weighCosts` brings one to the
- *   bounds' floor —, with the work beside it and its sway, and the pace's serial bound with the
- *   script's lead (`slotOf`); faster with a second sway free, slower at once, the slowest, 30 a
- *   second, at most (`aimAfter`). An aim faster than the slowest keeps the rungs at the rate's floor
- *   at the least (`bottom`): no image under it for rate. 27 ms at the 0.54 of a 2840×2020 buffer
- *   beside 0.6 is 23.1 at half the display: three refreshes of 120 Hz, 40 a second;
+ *   middle time brought there (`powerTo`) —, with the work beside it and its sway, and the pace's
+ *   serial bound with the script's lead (`slotOf`); faster with a second sway free, slower at once,
+ *   the slowest, 30 a second, at most (`aimAfter`); never one a step was refused at this cost
+ *   (`tried`, `keepRefusal`). An aim faster than the slowest keeps the rungs at the rate's floor at
+ *   the least (`bottom`): no image under it for rate. 27 ms at the 0.54 of a 2840×2020 buffer
+ *   beside 0.6, going as the area, is 23.1 at half the display: three refreshes of 120 Hz;
  * - the target, the most the middle time may be for the image to hold that aim (`slotOf`): past it,
  *   a step down; the room, a sway under it: a higher rung's time under it steps up. The slot's spare
  *   goes to the image, under the fraction or past it, and the second sway keeps a rung taken at the
  *   target's edge from coming down for its middle's own noise — its high one is the steadier.
  *
- * The sway is the newest times' (`newestCosts`), `SWAY_CAP` of the middle time at most. Fields
- * only: a frame boxes no number.
+ * The sway is the newest times' (`newestCosts`), `SWAY_CAP` of the middle time at most; the power,
+ * learnt once nine times read the step it follows (`learn`). Fields only: a frame boxes no number.
  */
 export function aimGuard(g: ScaleGuard, r: AimReading, share: number) {
   const { reading } = g,
     n = reading.count
   if (n < LEAST_SAMPLES) return
   const middle = reading.costs[n >> 1]
+  if (n >= GUARD_SAMPLES && g.before === g.before) learn(g, middle)
   r.swayMs = Math.min(reading.swayMs, SWAY_CAP * middle) / share
   r.count = n
   const sway = aimSway(r),
-    atRate = (middle * Math.pow(g.rate / g.scale, reading.exponent)) / share
+    atRate = costTo(g, middle, g.rate) / share
+  if (g.trial === g.trial) tried(g, r, middle, sway, atRate)
   r.needMs = atRate + Math.max(r.beside, g.lead + FRAME_MARGIN_MS + sway - r.period)
   r.aim = g.aim
   g.aim = aimAfter(r)
-  g.bottom = g.aim < slowestOf(r) ? g.rate : g.floor
+  keepRefusal(g, atRate, sway)
+  g.slowest = slowestOf(r)
+  g.bottom = g.aim < g.slowest ? g.rate : g.floor
   g.target = slotOf(g, r, sway) * share
   g.room = g.target - sway * share
 }
@@ -246,6 +325,22 @@ function heldUp(g: ScaleGuard, rung: number) {
   return Math.max(rung, Math.min(g.rung, rungUnder(g, g.held)))
 }
 
+/** The guard's step to `to` from the middle time `ms` that asked it: a step up, after the reading
+ *  asked it four seconds, or down for a faster aim than the slowest — on trial (`trial`) — is taken
+ *  on a settled cost, which the power is learnt from (`before`, `from`); a step down on a cost that
+ *  rose is not, the cost moving under it. The rung a step down left is kept (`left`), forgotten once
+ *  a step up reaches it. */
+function stepTo(g: ScaleGuard, to: number, ms: number) {
+  const down = to > g.rung
+  g.trial = down && g.aim < g.slowest ? g.aim : Number.NaN
+  g.before = down && g.trial !== g.trial ? Number.NaN : ms
+  g.from = g.scale
+  if (down) g.left = g.rung
+  else if (to <= g.left) g.left = Number.NaN
+  stepGuard(g, to)
+  g.since = g.now
+}
+
 /**
  * The rung after the guard's reading — the middle of its newest times since its last step, brought
  * to its scale (`reading`), against its bounds (`aimGuard`), at `now`: where the middle time passes
@@ -268,9 +363,5 @@ export function judgeGuard(g: ScaleGuard) {
   }
   if (asks === 0 || (asks < 0 && g.now - g.since < UP_MS)) return
   const to = asks < 0 ? heldUp(g, rung) : rung
-  if (to === g.rung) return
-  if (to > g.rung) g.left = g.rung
-  else if (to <= g.left) g.left = Number.NaN
-  stepGuard(g, to)
-  g.since = g.now
+  if (to !== g.rung) stepTo(g, to, ms)
 }
