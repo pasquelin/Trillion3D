@@ -1,7 +1,8 @@
 /**
  * THE SCROLL OF A CLASSIC CASCADE'S CACHED MAP (`shadowVirtualEnable` off): when a sun's cascade slides with the view, the part of its cached static depth that the new
- * map still covers is copied over displaced instead of drawn again. This file holds the arithmetic of that choice and of the copy: the cache mode of a cascade (drawn whole, copied
- * as it is, scrolled, or drawn again to refresh the cache) and the rectangles the overlap takes in the two maps. Lengths are in the units of the light's space, any one unit; depths are device depths of the map (reversed).
+ * map still covers is kept instead of drawn again. This file holds the arithmetic of that choice: the cache mode of a cascade (drawn whole, copied as it is, scrolled, or drawn
+ * again to refresh the cache) and the rectangle the overlap takes in the current map, past which a static caster is drawn again (`csmCache.ts`). Lengths are in the units of
+ * the light's space, any one unit.
  */
 
 /** What a cascade's map draws this frame. */
@@ -54,15 +55,15 @@ const beforeSquare = heldRect()
 const shared = heldRect()
 
 /**
- * The squares of `current` and `cached`, each its sphere's grown by `border`, the cached one at its displacement from the current one, and
- * their overlap, into `nowSquare`, `beforeSquare` and `shared`. Worked in this one function and written in place: a rectangle or a number
+ * The squares of `current` and `cached`, those of their spheres, the cached one at its displacement from the current one, and their
+ * overlap, into `nowSquare`, `beforeSquare` and `shared`. Worked in this one function and written in place: a rectangle or a number
  * handed across a call the optimiser leaves in place is made, or boxed.
  */
-function writeOverlap(current: CascadeBounds, cached: CascadeBounds, border: number) {
+function writeOverlap(current: CascadeBounds, cached: CascadeBounds) {
   const dx = cached.centre[0] - current.centre[0]
   const dy = cached.centre[1] - current.centre[1]
-  const r = current.radius * border
-  const rc = cached.radius * border
+  const r = current.radius
+  const rc = cached.radius
   nowSquare.minX = 0 - r
   nowSquare.minY = 0 - r
   nowSquare.maxX = 0 + r
@@ -88,7 +89,7 @@ const overlapRatio = new Float64Array(1)
 
 /** The share of the cached map's area that the current map still covers, 0 to 1, into `overlapRatio[0]`. */
 function writeOverlapAreaRatio(current: CascadeBounds, cached: CascadeBounds) {
-  writeOverlap(current, cached, 1)
+  writeOverlap(current, cached)
   overlapRatio[0] =
     ((shared.maxX - shared.minX) * (shared.maxY - shared.minY)) /
     (cached.radius * cached.radius * 4)
@@ -131,37 +132,24 @@ export function cascadeCacheMode(
   return overlapRatio[0]! > settings.overlapAreaThrottle ? 'scrolling' : 'refresh'
 }
 
-/** What a scroll copies, written in place (`writeScrollOverlap`): the part of the cached map to read and the part of the current map to
- *  write, each a rectangle as fractions of a map (u0, v0, u1, v1, v down), and the displacement in depth. */
-export interface HeldScrollOverlap {
-  readonly onCached: [number, number, number, number]
-  readonly onCurrent: [number, number, number, number]
-  zOffset: number
-}
+/** A rectangle as fractions of a map's square: u0, v0, u1, v1, v running down. */
+export type ScrollRect = [u0: number, v0: number, u1: number, v1: number]
 
-/** The shared part's uv rectangle in `view`, into `out`: its corners over the view's sides, v running down. */
-function writeUv(view: HeldRect, out: [number, number, number, number]) {
-  const w = view.maxX - view.minX
-  const h = view.maxY - view.minY
-  out[0] = (shared.minX - view.minX) / w
-  out[1] = (view.maxY - shared.maxY) / h
-  out[2] = (shared.maxX - view.minX) / w
-  out[3] = (view.maxY - shared.minY) / h
-}
-
-/**
- * The rectangles of a scroll, into `into`. `border` is the share of a side that the map's border adds (`(resolution + 2 border) / resolution`, 1 for none): the viewports are
- * the spheres' squares grown by it, as the maps are.
- */
+/** The part of the current map a scroll keeps from the cached one, into `into`: the uv rectangle of the squares' overlap in the current
+ *  square, its corners over the square's sides, v running down — what a scrolled frame reads to find the static casters it draws
+ *  again (`csmCache.ts`). */
 export function writeScrollOverlap(
   current: CascadeBounds,
   cached: CascadeBounds,
-  border: number,
-  into: HeldScrollOverlap,
+  into: ScrollRect,
 ) {
-  writeOverlap(current, cached, border)
-  writeUv(beforeSquare, into.onCached)
-  writeUv(nowSquare, into.onCurrent)
-  into.zOffset = cached.centre[2] - current.centre[2]
+  writeOverlap(current, cached)
+  const view = nowSquare
+  const w = view.maxX - view.minX
+  const h = view.maxY - view.minY
+  into[0] = (shared.minX - view.minX) / w
+  into[1] = (view.maxY - shared.maxY) / h
+  into[2] = (shared.maxX - view.minX) / w
+  into[3] = (view.maxY - shared.minY) / h
   return into
 }
