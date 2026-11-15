@@ -90,7 +90,8 @@ export function startGrownCut(rt: WebgpuPagesRuntime) {
  * a join that lands while one is made waits for it, and that frame's entry takes its roots into
  * its room. One whose roots the running cut's room holds while its lists grow waits for their
  * growth (`GpuSelection.growing`), which takes no root (`startGrownCut`): the entry after it takes
- * them. Returns what it waits for — the cut in the making, the lists' growth —, if any.
+ * them. Returns what it waits for — the cut in the making, the lists' growth, which never rejects:
+ * its failure is not the join's —, if any.
  */
 export function cutAhead(rt: WebgpuPagesRuntime) {
   const growth = rt.growth,

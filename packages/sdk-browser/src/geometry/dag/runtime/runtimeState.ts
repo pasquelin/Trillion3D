@@ -24,7 +24,8 @@ export type DagRuntimeState = {
   /** Serial of the main cut whose lists `out` holds and no readback copied yet; -1 none
    *  (`../dispatch.ts`, `copyOwed`). */
   owed: number
-  /** Tables being made, settled once they are in place or refused: no frame cuts until then. */
+  /** Tables being made, settled once they are in place or refused — never rejected: a failure is
+   *  the owner's work's (`pending`) —: no frame cuts until then. */
   growing: Promise<void> | undefined
   /** The lists' caps the session asked since the flags were laid out, and the shape they lay them
    *  out in, taken once no readback is in flight (`../queueGrowth.ts`); none asked. */
