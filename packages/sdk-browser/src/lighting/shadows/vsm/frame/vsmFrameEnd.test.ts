@@ -3,7 +3,10 @@
 // the frame, so the cache keeps no frame of it, its pages forgotten and every light drawn uncached
 // at the next frame; one the queue took is kept as it always was. An image dropped between its plan
 // and its frame end — a mirrored view's encode that threw, caught — forgets them as it is dropped
-// (`vsmImageDropped`): red at the base, where its marks stood for pages the GPU never drew.
+// (`vsmImageDropped`): red at the base, where its marks stood for pages the GPU never drew. Either
+// lets go of what the frame named: red where the projection context kept the device, the depth
+// pyramid and the camera's view, the raster's list its lights, or the raster's frame its device,
+// lights, throttle and atlas past the frame — the list keeping its length, its store reused.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { commitSubmitted, dropSubmitted } from '../../../../gpu/core/frameRetire.ts'
@@ -20,17 +23,48 @@ import { finishVsmFrame, vsmImageDropped } from './vsmFrameEnd.ts'
 const tagged: string[] = []
 
 /** A set's frame scratch as an image that drew into `encoder` leaves it (`vsmFrameOf`,
- *  `encodeVsmFrame`): its frame naming the encoder, a camera and the plan, its projection held. */
+ *  `encodeVsmFrame`, `projectionContext`): its frame naming the encoder, a camera and the plan, its
+ *  projection held, its context the device, the depth pyramid and the camera's view, its raster's
+ *  list the lights drawn. */
 function drawnScratch(encoder: GPUCommandEncoder) {
   const frame = { encoder, cam: {}, plan: {} }
   const holding = { frame, views: [{}] }
-  return { projecting: true, frame, holding, held: holding as typeof holding | undefined }
+  const context = { device: {}, hizDepth: {}, camera: { view: [1] as number[] | undefined } }
+  const raster: ({ id: string } | undefined)[] = [{ id: 'sun' }, { id: 'lamp' }]
+  return {
+    ...{ projecting: true, frame, holding, held: holding as typeof holding | undefined },
+    ...{ context, raster },
+  }
 }
 
-/** What `scratch` still names of the frame that drew, and whether it is still projecting. */
-const namedBy = (scratch: ReturnType<typeof drawnScratch>) => [
+/** The raster's frame of the image that drew `scratch`'s lights (`encodeVsmRaster`). */
+const drawnRaster = (scratch: ReturnType<typeof drawnScratch>) => ({
+  frame: {
+    ...{ device: {} as object | undefined, lights: scratch.raster as unknown },
+    ...{ throttle: {} as object | undefined, atlas: {} as object | undefined },
+  },
+})
+
+/** What `scratch` and the raster's frame `raster` still name of the frame that drew, whether it is
+ *  still projecting, and the length of the raster's list. */
+const namedBy = (
+  scratch: ReturnType<typeof drawnScratch>,
+  raster: ReturnType<typeof drawnRaster>,
+) => [
   ...[scratch.frame.encoder, scratch.frame.cam, scratch.frame.plan],
   ...[scratch.held, scratch.holding.frame, scratch.holding.views, scratch.projecting],
+  ...[scratch.context.device, scratch.context.hizDepth, scratch.context.camera.view],
+  ...[...scratch.raster, scratch.raster.length],
+  ...[raster.frame.device, raster.frame.lights, raster.frame.throttle, raster.frame.atlas],
+]
+
+/** What `namedBy` reads once the frame let go: nothing, the raster's list two entries long still. */
+const LET_GO = [
+  ...[undefined, undefined, undefined],
+  ...[undefined, undefined, undefined, false],
+  ...[undefined, undefined, undefined],
+  ...[undefined, undefined, 2],
+  ...[undefined, undefined, undefined, undefined],
 ]
 
 /** A set that kept a frame of its sun's maps and projected its mask from it, then planned another
@@ -43,6 +77,7 @@ function endedFrame(
   active = '',
   drawn = 2,
   scratch?: ReturnType<typeof drawnScratch>,
+  raster?: ReturnType<typeof drawnRaster>,
 ) {
   const cache = new VsmCacheManager()
   const sun = cache.lightEntryFor('sun', 1)
@@ -79,6 +114,7 @@ function endedFrame(
     overflow: { drain() {} },
     projectionHold: hold,
     frameScratch: scratch,
+    rasterScene: raster,
   } as unknown as EngineVsm
   const views = { main: { id: '' }, active: { id: active }, persistent: [] }
   const rt = { lights: { vsm }, run: { frame: 2 }, views, diag: { engineDiagnostic() {} } }
@@ -120,20 +156,19 @@ test("a frame end reads the plan drawn by its stamp: a stamp a frame before left
   })
 })
 
-test("a frame end lets go of what its frame named, written again by the next that draws: the encoder, the camera and the plan of the scratch's frame, and a projection it held, never encoded", () => {
+test("a frame end lets go of what its frame named, written again by the next that draws: the encoder, the camera and the plan of the scratch's frame, a projection it held, never encoded, the device, the depth pyramid and the camera's view its projection context read, and the lights its raster drew", () => {
   const encoder = {} as GPUCommandEncoder
-  const scratch = drawnScratch(encoder)
-  endedFrame(encoder, false, '', 2, scratch)
+  const scratch = drawnScratch(encoder),
+    raster = drawnRaster(scratch)
+  endedFrame(encoder, false, '', 2, scratch, raster)
   commitSubmitted(encoder)
-  assert.deepEqual(namedBy(scratch), [
-    ...[undefined, undefined, undefined],
-    ...[undefined, undefined, undefined, false],
-  ])
+  assert.deepEqual(namedBy(scratch, raster), LET_GO)
 })
 
 test('an image dropped between its shadow plan and its frame end lets go of what its frame named, as a frame end does', () => {
   const encoder = {} as GPUCommandEncoder
-  const scratch = drawnScratch(encoder)
+  const scratch = drawnScratch(encoder),
+    raster = drawnRaster(scratch)
   const vsm = {
     plan: {},
     renderedStamp: 2,
@@ -141,12 +176,10 @@ test('an image dropped between its shadow plan and its frame end lets go of what
     projectionHold: createVsmProjectionHold(),
     res: { layout: { cacheEnabled: true }, prevFrameKept: true },
     frameScratch: scratch,
+    rasterScene: raster,
   } as unknown as EngineVsm
   vsmImageDropped({ lights: { vsm } })
-  assert.deepEqual(namedBy(scratch), [
-    ...[undefined, undefined, undefined],
-    ...[undefined, undefined, undefined, false],
-  ])
+  assert.deepEqual(namedBy(scratch, raster), LET_GO)
 })
 
 test("a frame end tags its pool feedback with the view whose plan it measures: a page view's frame, its own name", () => {
@@ -185,7 +218,10 @@ function mirrorDropped(planned: boolean) {
     state: { cache },
     projectionHold: hold,
     res: { layout: { cacheEnabled: true }, prevFrameKept: true },
-    frameScratch: { projecting: planned, holding: {}, frame: {} },
+    frameScratch: {
+      ...{ projecting: planned, holding: {}, frame: {} },
+      ...{ context: { camera: {} }, raster: [] },
+    },
   } as unknown as EngineVsm
   const device = makerDevice('takes'),
     rt = submitting(device)
