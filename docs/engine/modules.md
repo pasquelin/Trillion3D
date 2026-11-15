@@ -529,9 +529,39 @@ behind them too —, the decals — `modules/decals/`, behind them too —, the 
 browser, named in place, where the native build writes its WebAssembly —, the deformation —
 `deformation/` in the browser, named in place ahead of its descriptor, its doors the renderer's
 `engine.ts`, the core's pass labels `labels/engine.ts` and the soft bodies' source
-`soft/engine.ts` ([GPU deformation](gpu-deformation.md)) — and the animation, whose
+`soft/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `hair/` in the
+browser and in the core, named in place ahead of their descriptor (below) — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
+
+**The hair strands' border.** The grooms drawn strand by strand are two folders held to a module's
+doors ahead of their descriptor: their passes, `sdk-browser/src/hair/`, and their file's reader,
+`sdk-core/src/hair/` (`hairStrandsFile.ts`, which the passes read inside the module). Their doors
+follow the bundles that read them, so that no door moves a file into a bundle that did not hold it
+and none closes a ring: the renderer's, `engine.ts` — their passes, lighting and composition
+(`encodeHairStrands`, `encodeHairLighting`, `composeHairStrands`), their shadow over the surfaces
+(`encodeHairSurfaceShadow`), their debug view and what a view parked and a session closed give
+back —; the passes' that read a drawn view of them — the shadow maps' marking and projection, the
+light that bounces, the sky light's trace, the sampled lighting —, `view/engine.ts`: their tiles,
+samples, view block, nodes' bindings, voxels' resources and texts, and the types of a view; the
+words of their visibility, `visibility/engine.ts`, which the temporal pass's velocity reads too; a
+session's reader of their file, `file/engine.ts`; the ambient occlusion's pass over them,
+`skyAo/engine.ts`, which the ambient occlusion's family alone holds; and the debug lines pass every
+instrument draws its text with, `debugLines/engine.ts`, which stays the strands' while it draws in
+its buffer the boxes their GPU writes (the deep shadows' frusta, the macro groups' and the voxel
+nodes' boxes, laid by the strands' own limits). A part's files stand at the module's root until the
+tree move joins them to its folder. The tests, the engine's shader texts and the strands' GPU
+proofs read the rest through the kits (`hair/kit.fixture.ts`, and the file's in the core). What
+other features read beside the strands lives with them: the debug views' list of lines and mini
+font (`diagnostic/see/debugLines.ts`, `debugFont.ts`), the hair shading model's text every lit
+program carries (`lighting/direct/hairBsdfWgsl.ts`), the bind groups kept while their pipeline and
+resources stay the same (`gpu/bind/boundGroups.ts`) and the Morton code the volumes' voxel grid
+orders its bricks by (`gpu/shader/mortonWgsl.ts`). The read sides of other owners stay theirs: the
+shadow maps' passes over the strands (`lighting/shadows/vsm/markingPass.ts`,
+`projection/hairProjectionPass.ts`), the bounce's marker (`lighting/bounce/pool/hairMarker.ts`), the
+sky light's trace (`lighting/skyLightTraced/`), the sampled lighting's (`modules/sampledLights/hair*.ts`),
+the temporal pass's velocity of the strands (`post/taa/velocity.ts`, `surfaceVelocityWgsl.ts`) and
+the settings' contracts (`sdk-core/src/contracts/hairStrands*.ts`).
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its
