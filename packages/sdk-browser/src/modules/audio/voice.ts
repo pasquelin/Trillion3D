@@ -140,6 +140,10 @@ export class Voice {
     const run = this.holds & FROZEN ? 0 : (this.now - this.since) * this.rate
     return this.wrap(this.offset + run)
   }
+  /** Whether it played its buffer through: no loop, its time at the buffer's end. */
+  ranOut() {
+    return !this.loop && this.time() >= this.buffer.duration
+  }
   private wrap(seconds: number) {
     const duration = this.buffer.duration
     if (this.loop && duration > 0) return seconds % duration
