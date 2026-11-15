@@ -90,6 +90,10 @@ export function ensureHairBinned(
   )
 }
 
+/** The words of the parameters block an image writes (`sendHairBinnedParams`), written in place: the queue copies them as it is
+ *  given them, and they name nothing. */
+const paramWords = new Uint32Array(HAIR_RASTER_PARAM_WORDS)
+
 /** Writes the parameters block of the raster for an image of `size`. */
 export function sendHairBinnedParams(
   device: GPUDevice,
@@ -97,9 +101,8 @@ export function sendHairBinnedParams(
   plan: HairRasterPlan,
   size: readonly [number, number],
 ) {
-  const words = new Uint32Array(HAIR_RASTER_PARAM_WORDS)
-  writeHairRasterParams(words, binned.geometry, plan, size)
-  device.queue.writeBuffer(binned.params, 0, words)
+  writeHairRasterParams(paramWords, binned.geometry, plan, size)
+  device.queue.writeBuffer(binned.params, 0, paramWords)
 }
 
 /** What a bind group of the raster names beside the held resources: the band, the opaque depth and the frame (the view block, the large ribbons). */
