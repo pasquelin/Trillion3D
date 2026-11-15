@@ -18,6 +18,7 @@ import { PARTICLES_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { STEP } from './stepLayout.ts'
 import { CURVE_ROWS } from './curveTable.ts'
 import { lastEntries } from './batchedWorld.fixture.ts'
+import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const TRIANGLE = [0, 0, 0, 1, 0, 0, 0, 1, 0]
@@ -72,7 +73,8 @@ test('a pool the view culls from its birth holds no state; culled to clear, it g
   const made = states()[1]
   assert.ok(made && far.pool.liveFor > 0, 'woken, it steps')
   frame([near, far.pool], seen)
-  assert.ok(gpu.destroyed.includes(made), 'its state given back')
+  destroyRetired(gpu.device)
+  assert.ok(gpu.destroyed.includes(made), 'its state given back, retired with the image')
   assert.deepEqual([far.pool.alive, far.pool.moving], [0, false])
   // Culled asleep, it keeps its state: its particles live out.
   const asleep = emitterOf({ origin: [0, 0, -50], cull: { distance: 60, reaction: 'asleep' } })
@@ -99,6 +101,7 @@ test('one empty word for the draw, given back with it', async () => {
   const empty = gpu.buffers.filter(({ label }) => label?.endsWith(' empty'))
   assert.equal(empty.length, 1)
   particles.dispose()
+  destroyRetired(gpu.device)
   assert.ok(gpu.destroyed.includes(empty[0]))
 })
 
