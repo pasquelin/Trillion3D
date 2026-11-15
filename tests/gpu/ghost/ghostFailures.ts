@@ -154,7 +154,7 @@ export function failuresOf(
       )
   if (read.signature.carried === 0) lines.push("the mover's mark shows nowhere where it rests")
   for (const played of read.cases) {
-    const parts = played.instants.length ? [] : ['read at no instant of its motion']
+    const parts: string[] = played.instants.length ? [] : ['read at no instant of its motion']
     appendAll(parts, played.law === 'twin' ? twinParts(played) : presenceParts(played))
     if (parts.length)
       lines.push(`${played.motion} ${played.speed} at ${played.cadence}/s: ${parts.join('; ')}`)
