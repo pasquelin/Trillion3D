@@ -805,12 +805,13 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   `act('rise', { side })`, an `'active'` body's: over onto its front toward `side` (the right with
   none) — its trunk turned `tuning.rise.twist`, the other knee and arm across —, till its front is
   within `prone` of straight down; up on its arms, its hands `hand` ahead of its shoulders, till they
-  stand `arms` up; its knees under it (`kneel`) till its pelvis stands `hips` up; its leading foot
-  forward (`lunge`) till it is down `foot` ahead of its hip; its trunk up till it stands within
-  `upright` of upright: then its balance takes it the rest of the way up, as out of a trained
-  landing's roll (`tuning.roll.rise`). Each move eases in over `pace` — a whole rise some 2 to 4 s —,
-  each limb's joints bearing `strength` of its weight; a move not through within `give` lays it
-  back, too weak — weakened (`'health'`, `'fatigue'`), it rises slower, or not. Face down it skips
+  stand `arms` up; its knees under it (`kneel`) till its pelvis stands `hips` up; its trunk up on
+  its knees till it stands within `upright` of upright; its leading foot drawn up (`lunge`) and set
+  down (`kneel`) till it is down `foot` ahead of its hip — on its hands, a hip that folds as far
+  as a person's never brings it ahead —: then its balance takes it the rest of the way up, as out
+  of a trained landing's roll (`tuning.roll.rise`). Each move eases in over `pace` — a whole rise
+  some 2 to 4 s —, each limb's joints bearing `strength` of its weight; a move not through within
+  `give` lays it back, too weak — weakened (`'health'`, `'fatigue'`), it rises slower, or not. Face down it skips
   the turn. On a slope its moves are about the world's up, its hands and knees holding what their
   friction holds; against a wall, a limb the wall stops comes no further and it lies back. It is
   what `getUp` does with no clip for the side it lies on — and asked by the page, what it does

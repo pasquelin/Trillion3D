@@ -318,11 +318,14 @@
 //     a pace — from wherever they lie, never pressed stretched out ahead, at their whole length's
 //     lever —, then pressed straight down from its shoulders over another, its legs straight, till
 //     its shoulders stand `rise.arms` over the ground; KNEES, its hips
-//     and knees folded `rise.kneel` under it, till its pelvis stands `rise.hips` up; FOOT, the
-//     leading leg's hip and knee `rise.lunge`, till that sole is down `rise.foot` ahead of its hip;
-//     UP, its hands off the ground, that hip and knee `rise.kneel`, the other hip straight, till its
-//     trunk stands within `rise.upright` of upright, that foot down: then it stands (`standUp`), its
-//     stance coming up from where its pelvis is over `roll.rise`, as out of a roll. A stage not
+//     and knees folded `rise.kneel` under it, till its pelvis stands `rise.hips` up; UP, its hips
+//     straight on its knees, its hands pressing till they hang off the ground, till its trunk
+//     stands within `rise.upright` of upright; FOOT, its hands off the ground, the leading leg's hip
+//     and knee drawn up `rise.lunge` over a pace, then set down at `rise.kneel` — its shin upright
+//     under its knee —, the other knee down, till that sole is down `rise.foot` ahead of its hip, its
+//     trunk upright: then it stands (`standUp`), its stance coming up from where its pelvis is over
+//     `roll.rise`, as out of a roll. Its trunk comes up before its foot comes forward: leaning on
+//     its hands, a hip that folds as far as a person's never brings that foot ahead of it. A stage not
 //     through within `rise.give` of moving — its clock waits while nothing moves it: at no weight,
 //     limp, just landed — lies it back (lain), relaxed, while it lies — it comes to rest, and
 //     the get-up asks again after `getUp.wait`, doubled for each try lain back in a row, or once
