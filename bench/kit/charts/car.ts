@@ -15,7 +15,8 @@
  * is its red, which the bounce carries to the light wall where it stops (`showsAt`): the bounce
  * exists, and its tint follows the car.
  *
- * Its page drives the car to and fro at the speed chosen, a turn at each end; the pause stands it,
+ * Its page drives the car to and fro at the speed chosen, a turn at each end, its way run summed
+ * from the frames' seconds, so a new speed goes on from where the car stands; the pause stands it,
  * the freeze stands it and draws no image, keeping the last on screen (`stand`). A proof walks its
  * motions (`ghostDressed`): the car from the shaded end of its way to the sunlit one at the default
  * speed, stopping by the light wall, the camera strafed, both.
@@ -29,6 +30,7 @@ import {
   type Vec3,
 } from './chart.ts'
 import { blockCar, carBox, TOP } from './blockCar.ts'
+import { toAndFro, wayRun } from './drive.ts'
 import { ghostDressed, stand } from './ghost.ts'
 import { keepOut, LIGHTING_SWITCHES, room, SKY } from './room.ts'
 
@@ -127,9 +129,7 @@ export const car: Chart<GhostDressed> = {
       },
     })
     drive(-REACH)
-
-    let speed = SPEED
-    let hooked = false
+    const way = wayRun(world, (run) => drive(toAndFro(run, REACH)))
     return {
       ...walked,
       showsAt: [
@@ -139,7 +139,7 @@ export const car: Chart<GhostDressed> = {
         },
       ],
       onChange(values, key) {
-        if (turned(key, 'speed')) speed = Number(values.speed)
+        if (turned(key, 'speed')) way.speed = Number(values.speed)
         if (turned(key, 'pause', 'freeze')) stand(world, values)
         if (turned(key, 'shadows')) sun.castShadow = values.shadows !== false
         // A pass switched off is kept out, switched on given back to the world's preset.
@@ -149,15 +149,10 @@ export const car: Chart<GhostDressed> = {
         if (turned(key, 'reflections'))
           keepOut(world, { reflections: values.reflections === false })
         if (turned(key, 'smoothing')) keepOut(world, { temporal: values.smoothing === false })
-        // The page drives the car from its first change on, to and fro at the speed chosen — a
-        // triangle wave of the way run, a turn at each end; a proof that never calls this walks
+        // The page drives the car from its first change on, to and fro at the speed chosen, its
+        // way run summed from the frames' seconds (`wayRun`); a proof that never calls this walks
         // the motions itself.
-        if (hooked) return
-        hooked = true
-        world.beforeFrame(({ time }) => {
-          const run = (time * speed) % (4 * REACH)
-          drive(run < 2 * REACH ? run - REACH : 3 * REACH - run)
-        })
+        way.start()
       },
     }
   },
