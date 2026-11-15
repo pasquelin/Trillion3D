@@ -17,8 +17,15 @@ import { AudioVolume } from '../../../packages/sdk-core/src/world/object/audioVo
 import { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { SplineMesh } from '../../../packages/sdk-core/src/world/spline/splineMesh.ts'
-import { ObjectPhysics, PHYSICS_BUDGET_RULES } from '../../../packages/sdk-core/src/physics/index.ts'
-import { physicsState, worldPhysicsAlone, WORLD_PHYSICS_RULES } from '../../../packages/sdk-browser/src/physics/kit.fixture.ts'
+import {
+  ObjectPhysics,
+  PHYSICS_BUDGET_RULES,
+} from '../../../packages/sdk-core/src/physics/index.ts'
+import {
+  physicsState,
+  worldPhysicsAlone,
+  WORLD_PHYSICS_RULES,
+} from '../../../packages/sdk-browser/src/physics/kit.fixture.ts'
 import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
 import {

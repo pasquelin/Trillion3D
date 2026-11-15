@@ -1,5 +1,9 @@
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/body/engine.ts'
-import type { PhysicsBodyOptions, PhysicsOption, SoftBodyOptions } from '../../../../sdk-core/src/physics/index.ts'
+import type {
+  PhysicsBodyOptions,
+  PhysicsOption,
+  SoftBodyOptions,
+} from '../../../../sdk-core/src/physics/index.ts'
 import { notSavable } from './format.ts'
 
 /** `value`, or `undefined` where it is `fallback`: a default is left out. */

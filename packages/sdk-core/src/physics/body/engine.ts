@@ -9,8 +9,4 @@
  */
 export { groupBodyOf } from '../groupBody.ts'
 export { ObjectPhysics } from '../objectPhysics.ts'
-export {
-  channelIndex,
-  type CollisionEnabled,
-  type CollisionOptions,
-} from '../collisionChannels.ts'
+export { channelIndex, type CollisionEnabled, type CollisionOptions } from '../collisionChannels.ts'

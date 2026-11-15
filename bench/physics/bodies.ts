@@ -15,11 +15,26 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Worker, isMainThread, workerData } from 'node:worker_threads'
-import { DEFAULT_RESTITUTION_THRESHOLD, PHYSICS_STEP, CommandWriter, BUILT_IN_FILTER, MOTION, SHAPE } from '../../packages/sdk-core/src/physics/kit.fixture.ts'
-import { DEFAULT_PHYSICS_BUDGET, PHYSICS_MATERIALS } from '../../packages/sdk-core/src/physics/index.ts'
+import {
+  DEFAULT_RESTITUTION_THRESHOLD,
+  PHYSICS_STEP,
+  CommandWriter,
+  BUILT_IN_FILTER,
+  MOTION,
+  SHAPE,
+} from '../../packages/sdk-core/src/physics/kit.fixture.ts'
+import {
+  DEFAULT_PHYSICS_BUDGET,
+  PHYSICS_MATERIALS,
+} from '../../packages/sdk-core/src/physics/index.ts'
 import { summaryOf } from '../../packages/math/src/scalar/quantile.ts'
 import { Quaternion } from '../../packages/sdk-core/src/world/math/quaternion.ts'
-import { openJolt, startJolt, runJoltThread, type JoltThreadStart } from '../../packages/sdk-browser/src/physics/kit.fixture.ts'
+import {
+  openJolt,
+  startJolt,
+  runJoltThread,
+  type JoltThreadStart,
+} from '../../packages/sdk-browser/src/physics/kit.fixture.ts'
 import { lcgRandom } from '../../packages/math/src/sequence/random.ts'
 
 const PHYSICS = join(
