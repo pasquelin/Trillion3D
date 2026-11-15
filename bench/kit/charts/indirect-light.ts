@@ -17,13 +17,13 @@
  * strafing camera.
  *
  * Kept out, so that the probes' history alone can leave a red trail: the box and the pillar cast no
- * shadow (the shadow maps' cache); the box gives the surface cache no card and stands in no
- * distance field, so its bounce reaches the mat through the probes' screen traces alone — the
- * surface cache's radiosity, a history of its own, never holds it —; the temporal antialiasing is
- * off — it would keep the box's own red where it passed —, and so are the reflections and the
- * short-range occlusion. That hides no interaction this chart judges: the probes trace the screen
- * whatever drew it; the surface cache's history, the resolve and the reflections have their charts,
- * and the chart of them all at once holds their meeting.
+ * shadow (the shadow maps' cache); the temporal antialiasing is off — it would keep the box's own
+ * red where it passed —, and so are the reflections and the short-range occlusion. Those are
+ * passes; the scene is never kept from the pass under test: the box gives the surface cache its
+ * cards and stands in the distance fields as any surface does, because a probe's ray the screen
+ * cannot answer — the box's sides the eye does not see, what lies past the screen's edge — goes on
+ * into the fields and the cards, and the box kept out of them was a red light the probes could not
+ * find there.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
@@ -65,7 +65,7 @@ export const indirectLight: Chart<GhostDressed> = {
       geometry.box(2 * BOX[0], 2 * BOX[1], 2 * BOX[2]),
       material.meshStandard({ color: '#e01010', roughness: 0.9 }),
     )
-    keepFrom(box, { shadow: true, cards: true, fields: true })
+    keepFrom(box, { shadow: true })
     const pillar = object.mesh(
       geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
       material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
