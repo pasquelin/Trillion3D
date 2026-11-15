@@ -13,20 +13,11 @@ import { AUDIO_MODULE } from '../../../../sdk-core/src/modules/audio/descriptor.
 import { families } from '../../session/host/families.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { loader } from '../../api/loaderFamily.ts'
-import { audioWorld, pageContext } from './audioWorld.fixture.ts'
+import { audioWorld, contexts as made, pageContext } from './audioWorld.fixture.ts'
 import { asContext, FakeContext, seconds } from './fakeAudio.fixture.ts'
 import { tailOf } from './reverbTail.ts'
 import { sequenceOf } from '../../../../sdk-core/src/world/sequence/kit.fixture.ts'
 
-/** Every context the page made, in the order made. */
-const made: FakeContext[] = []
-// The page's one context is made by `new AudioContext`: a fake one, counted.
-;(globalThis as { AudioContext?: unknown }).AudioContext = class extends FakeContext {
-  constructor() {
-    super()
-    made.push(this)
-  }
-}
 
 /** A world's sound under its own modules, the audio module's life given to them as a world's
  *  parts give it (`worldParts.ts`); `drawn` counts the times its lights were asked again. */
@@ -53,6 +44,13 @@ function handTimers(t: TestContext) {
   return (ms: number) => t.mock.timers.tick(ms)
 }
 
+/** The page left with no context open: whatever it held closed, as a stop closes it. */
+async function noContext() {
+  const { heldPageContext } = await families.pageAudio.load()
+  heldPageContext().letGo(0)
+  await new Promise((settle) => setTimeout(settle, 1))
+}
+
 const looped = () => object.sound(seconds(4), { loop: true })
 const played = () => object.sound(seconds(4), { loop: true, autoplay: false })
 
@@ -72,7 +70,8 @@ test('no word: a sound plays as it always did, on the page’s one context', asy
   assert.equal(world.hooks(), 1, 'its frame hook')
 })
 
-test('off: the world plays nothing and asks nothing; its sounds, fields and starts are held', (t) => {
+test('off: the world plays nothing and asks nothing; its sounds, fields and starts are held', async (t) => {
+  await noContext()
   const world = worldOf(t)
   world.modules.page.set('audio', false)
   const loads = t.mock.method(families.audio, 'load')
@@ -83,6 +82,7 @@ test('off: the world plays nothing and asks nothing; its sounds, fields and star
   bell.play(1)
   world.listener.volume = 0.5
   world.listener.mixClass('music', { volume: 0.25 })
+  world.frame()
   assert.deepEqual([loads.mock.callCount(), made.length - contexts, world.hooks()], [0, 0, 0])
   assert.deepEqual([hum.playing, bell.playing, bell.time], [false, true, 1], 'a start asked held')
   assert.deepEqual([world.listener.volume, world.listener.time], [0.5, 0])
@@ -252,13 +252,15 @@ test('a listener disposed before the family arrived makes nothing for it, by its
   assert.equal(world.hooks(), 0)
 })
 
-test('a world that plays no sound starts and stops making nothing', (t) => {
+test('a world that plays no sound starts and stops making nothing', async (t) => {
+  await noContext()
   const world = worldOf(t)
   const loads = t.mock.method(families.audio, 'load')
   const contexts = made.length
   world.add(played(), object.audioVolume())
   world.modules.page.set('audio', false)
   world.modules.page.set('audio', true)
+  world.frame()
   assert.deepEqual([loads.mock.callCount(), made.length - contexts, world.hooks()], [0, 0, 0])
 })
 

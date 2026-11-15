@@ -10,12 +10,18 @@ import { families } from '../../session/host/families.ts'
 import type { PhysicsSession } from '../../physics/session/engine.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { WorldClock } from '../../session/world/frames/worldClock.ts'
-import { pageAudioContext } from '../../api/pageAudioCode.ts'
 import { WorldListener } from './listener.ts'
 import { FakeContext } from './fakeAudio.fixture.ts'
 
-// The page's one context is made by `new AudioContext`: the fake one stands in for it.
-;(globalThis as { AudioContext?: unknown }).AudioContext = FakeContext
+/** Every context the page made, in the order made: the page's one is the last, while open. */
+export const contexts: FakeContext[] = []
+// The page's one context is made by `new AudioContext`: a fake one stands in for it, recorded.
+;(globalThis as { AudioContext?: unknown }).AudioContext = class extends FakeContext {
+  constructor() {
+    super()
+    contexts.push(this)
+  }
+}
 
 /** The page's one context, once the page's audio made it. */
 export const pageContext = async () =>
@@ -72,7 +78,9 @@ export function audioWorld(given: WorldGiven = {}) {
       info.delta = step[0]
       info.time = clock.time
       for (const hook of [...hooks]) hook(info)
-      if (families.audio.get()) (pageAudioContext() as unknown as FakeContext).currentTime += delta
+      // The hardware's clock runs only where a context is open: none is made here.
+      const context = contexts.at(-1)
+      if (context && context.state !== 'closed') context.currentTime += delta
     },
     /** Every ask made so far answered: the family arrived and its promises settled. */
     async settled() {
