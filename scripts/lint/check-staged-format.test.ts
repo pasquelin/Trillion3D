@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { rustFormat, rustOf } from './check-staged-format.ts'
+import { formatCheck, rustFormat, rustOf } from './check-staged-format.ts'
 
 /** Why the formatter's tests cannot run here: no `rustfmt` to start (a toolchain installed without
  *  its `rustfmt` component). */
@@ -52,3 +52,29 @@ test('a staged Rust file is formatted alone, in its crate edition', { skip: NO_F
   assert.equal(child.formatted, 'fn apart() {}\n')
   assert.notEqual(child.formatted, child.text)
 })
+
+// A formatter's check ends three ways: clean, at its exit that says a file is not formatted, or
+// failed — a file it cannot parse (Prettier's exit 2), a tool that does not start, the Rust
+// formatter's refusal of a file —, said as its failure with its words, never as files to format.
+test("a formatter's failure is its own, never a file to format", () => {
+  const ends = (code: string) => formatCheck(process.execPath, ['-e', code], 1)
+  assert.equal(ends(''), true)
+  assert.equal(ends('process.exit(1)'), false)
+  assert.throws(() => ends('process.exit(2)'), /failed \(2, null\)/)
+  assert.throws(() => formatCheck('trillion3d-no-such-formatter', [], 1), /ENOENT/)
+})
+
+test(
+  "the Rust formatter's refusal of a file it cannot parse is said in its words",
+  { skip: NO_FORMATTER },
+  (t) => {
+    const crate = planted(t, {
+      'Cargo.toml': '[package]\nname = "planted"\nversion = "0.1.0"\nedition = "2021"\n',
+      'src/lib.rs': 'fn broken( {\n',
+    })
+    assert.throws(
+      () => rustFormat('src/lib.rs', '.', crate),
+      /rustfmt failed on src\/lib\.rs[\s\S]*unclosed delimiter/,
+    )
+  },
+)
