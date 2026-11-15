@@ -24,7 +24,6 @@ import { servedOcclusion, turn } from './passSlot.fixture.ts'
 import { loadOcclusionCode } from '../../lighting/ao/kit.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
-import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 
 /** A session of the lit quad under the sun, the bounce off, on a device roomy enough for its shadows;
  *  the commands its device recorded of the occlusion's passes, and the compiles its frames wait for
@@ -117,10 +116,9 @@ test('a view that comes to want the occlusion draws on without it, never held, a
   }
 })
 
-test('a code refused keeps the view drawing without it, the refusal told once', async () => {
-  // Every load of the first round refused (`HTTP_ATTEMPTS`), and the round after it never served: the
-  // clock held, then moved past the family's pause (`RETRY_AFTER_CAP_MS`), so the next round starts at
-  // the next ask with no real wait, and stays on its way through the frames below.
+test('a code refused keeps the view drawing without it, the refusal told once per round, no round asked in its pause', async () => {
+  // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
+  // pause (`RETRY_AFTER_CAP_MS`): the frames below ask no new round, and nothing waits for one.
   const served = servedOcclusion(() => new Promise(() => {}), HTTP_ATTEMPTS)
   served.open()
   const session = litSession()
@@ -133,19 +131,14 @@ test('a code refused keeps the view drawing without it, the refusal told once', 
     session.backend.render(cameraAt(0.1, 5))
     await served.demand.settled()
     assert.equal(served.refusals(), 1)
-    const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
-    try {
-      const drawn = session.drawnImages()
-      await draw(session.backend, 3)
-      assert.equal(served.demand.arrived, false)
-      assert.equal(served.tries(), HTTP_ATTEMPTS + 1, 'the next round asked, on its way')
-      assert.equal(served.refusals(), 1, 'told once, not at each frame')
-      assert.equal(session.waitedFor().includes('ambientOcclusion code'), false, 'no frame waits')
-      assert.equal(session.occlusionPasses(), 0)
-      assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
-    } finally {
-      after()
-    }
+    const drawn = session.drawnImages()
+    await draw(session.backend, 3)
+    assert.equal(served.demand.arrived, false)
+    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
+    assert.equal(session.waitedFor().includes('ambientOcclusion code'), false, 'no frame waits')
+    assert.equal(session.occlusionPasses(), 0)
+    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
   } finally {
     before()
     session.close()
