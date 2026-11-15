@@ -4,7 +4,7 @@ import type {
   RagdollProblem,
 } from '../../../sdk-core/src/physics/ragdoll/engine.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import type { BrowserListOptions, BrowserSource } from '../compiler/browserCompile.ts'
+import type { BrowserListOptions, BrowserSource } from '../compiler/engine.ts'
 import type { Ragdoll, RagdollOptions } from '../physics/ragdoll/engine.ts'
 import { families } from '../session/host/families.ts'
 
