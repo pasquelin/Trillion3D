@@ -78,10 +78,14 @@ export function slotsSettling(rt: WebgpuPagesRuntime, bits: Record<UnsettledReas
   return mask
 }
 
-/** The metric `key` of the row that publishes it, as its code says; `null` while the code is
- *  absent, as for a view that holds none. */
+/** The metric `key` of the row that publishes it, as its code says once it arrived; while the code
+ *  is absent, as the row reads it for a view that draws none (`PassSlot.idleMetric`): a page reads
+ *  the same metric whether the code was fetched or not. */
 export function slotMetric(rt: WebgpuPagesRuntime, key: SlotMetricKey) {
-  for (const slot of PASS_SLOTS)
-    if (slot.metric === key) return slotCode(slot)?.metrics?.(rt) ?? null
+  for (const slot of PASS_SLOTS) {
+    if (slot.metric !== key) continue
+    const code = slotCode(slot)
+    return (code ? code.metrics?.(rt) : slot.idleMetric?.(rt)) ?? null
+  }
   return null
 }

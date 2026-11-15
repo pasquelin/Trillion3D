@@ -142,10 +142,11 @@ A value the page writes holds over the level. Not offered: the reference's fallo
 switch, deprecated distance, depth-bounds test, framebuffer compression.
 
 Frame metrics publish `ambientOcclusion: { method, drawn, bytes, why }`: method run, whether
-drawn, texture bytes, and the reason when the memory budget kept the view from being made; `null`
-until an image wants the occlusion, whose code the engine fetches then, the image held until it
-arrived — a world whose images never want it (its switch off, or the bounce on with the probes' own occlusion) fetches none. Agents
-use `trillion3d_set_ambient_occlusion`.
+drawn, texture bytes, and the reason when the memory budget kept the view from being made. The
+occlusion's code is fetched by the first image that wants it, held until it arrived; a world whose
+images never want it (its switch off, or the bounce on with the probes' own occlusion) fetches
+none, and its metric reads the same all along: not drawn, no byte. Agents use
+`trillion3d_set_ambient_occlusion`.
 
 ```js
 const world = createWorld({

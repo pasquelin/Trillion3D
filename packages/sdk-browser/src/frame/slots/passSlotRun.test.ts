@@ -1,6 +1,6 @@
 // The pass slots' runner (`./run.ts`) over the occlusion's row, its family served by the test: while
-// the code is absent a frame reads what an image that drew none leaves — no resource, no settling, a
-// null metric, no pass —; once it arrived every read is its code's; and an image that wants the code
+// the code is absent a frame reads what an image that drew none leaves — no resource, no settling, the
+// metric of a view that draws none, no pass —; once it arrived every read is its code's; and an image that wants the code
 // asks it, its frames held on the compile ledger until it arrives, a refused round asked again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,14 +24,15 @@ const BITS = { occlusion: 1 << 5 } as Record<UnsettledReason, number>
 const view = {} as GPUTextureView
 const encoder = {} as GPUCommandEncoder
 
-/** A runtime the occlusion's row reads (`lighting/ao/wanted.ts`): its settings' defaults, the bounce
- *  off, a lit store, and its view lit or raw (`clusters`). */
-const runtime = (lit = true) =>
+/** A runtime the occlusion's row reads (`lighting/ao/wanted.ts`): its settings — the defaults, or
+ *  `context` —, the bounce off, a lit store, its view lit or raw (`clusters`), and its lighting made. */
+const runtime = (lit = true, context: Record<string, unknown> = {}) =>
   ({
-    context: {},
+    context,
     bounce: { wanted: false },
     run: { diagnostic: lit ? 'beauty' : 'clusters' },
     lights: { store: { unlit: false } },
+    gpu: { deferred: {} },
   }) as unknown as WebgpuPagesRuntime
 
 /** A code that records its calls, settling as `settles` says. */
@@ -46,14 +47,24 @@ function recordingCode(calls: string[], settles = true): PassSlotCode {
   }
 }
 
-test('while the code is absent, a frame reads no resource, no settling, a null metric and encodes nothing', () => {
+test('while the code is absent, a frame reads no resource, no settling, the idle metric and encodes nothing', () => {
   const served = servedOcclusion(() => new Promise(() => {}))
   try {
     const into = { ambientOcclusion: view } as DirectLightResources
     fillSlotResources(runtime(), into, true)
     assert.equal(into.ambientOcclusion, undefined, 'the last texture let go: the stand-in is bound')
     assert.equal(slotsSettling(runtime(), BITS), 0)
-    assert.equal(slotMetric(runtime(), 'ambientOcclusion'), null)
+    // The metric keeps its shape: what the code reads for a view that draws none, by the method set.
+    assert.deepEqual(slotMetric(runtime(), 'ambientOcclusion'), {
+      method: 'disc',
+      drawn: false,
+      bytes: 0,
+      why: null,
+    })
+    const horizon = runtime(true, { ambientOcclusionMethod: 'horizon' })
+    assert.equal(slotMetric(horizon, 'ambientOcclusion')?.method, 'horizon')
+    const unmade = Object.assign(runtime(), { gpu: {} })
+    assert.equal(slotMetric(unmade, 'ambientOcclusion'), null, 'no lighting yet: no image read it')
     encodePoint(runtime(), 'occlusion', {} as GPUDevice, encoder, {} as EngineCamera)
     assert.equal(served.tries(), 0, 'a read starts no fetch')
   } finally {
