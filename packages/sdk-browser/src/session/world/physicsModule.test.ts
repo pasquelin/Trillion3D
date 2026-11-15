@@ -136,6 +136,11 @@ test('createWorld with physics writes the page’s word on its module', (t) => {
   assert.equal(world.modules.list().at(-1)!.state.by, 'page')
 })
 
+/** The fatal failure of the physics' load, which stops the simulation, its module on. */
+const REFUSED = new EngineError('FAMILY_LOAD_FAILED', 'the physics family did not load', {
+  family: 'physics',
+})
+
 /** The word that switches the physics on, by who says it: the page's, or the editor's over it. */
 const SWITCHED_ON = {
   page: (world: ReturnType<typeof createWorld>) => void (world.physics.enabled = true),
@@ -144,14 +149,11 @@ const SWITCHED_ON = {
 
 for (const [by, switchOn] of Object.entries(SWITCHED_ON))
   test(`a simulation a fatal failure ended starts again when the ${by} switches it on, its module on all along`, async (t) => {
-    const refused = new EngineError('FAMILY_LOAD_FAILED', 'the physics family did not load', {
-      family: 'physics',
-    })
     let asked = 0
-    const load = () => (++asked === 1 ? Promise.reject(refused) : new Promise(() => {}))
+    const load = () => (++asked === 1 ? Promise.reject(REFUSED) : new Promise(() => {}))
     const { world } = worldOf(t, { physics: true }, load)
     await turn()
-    assert.equal(world.physics.error, refused)
+    assert.equal(world.physics.error, REFUSED)
     assert.deepEqual(
       [world.physics.enabled, said(world)],
       [false, { enabled: true, by: 'page' }],
@@ -164,6 +166,28 @@ for (const [by, switchOn] of Object.entries(SWITCHED_ON))
       'asked again, whoever said the word',
     )
   })
+
+// Behaviour: a clear is a word too — the editor's "on" cleared, the page's "on" beneath it leaves
+// the module on, and a simulation a fatal failure ended starts again.
+test('a clear that leaves the physics on starts again a simulation a fatal failure ended', async (t) => {
+  let asked = 0
+  const load = () => (++asked <= 2 ? Promise.reject(REFUSED) : new Promise(() => {}))
+  const { world } = worldOf(t, { physics: true }, load)
+  await turn()
+  world.modules.editor.set('physics', true)
+  await turn()
+  assert.deepEqual(
+    [world.physics.enabled, said(world), asked],
+    [false, { enabled: true, by: 'editor' }, 2],
+    'the page and the editor say on, and the simulation failed twice',
+  )
+  world.modules.editor.clear('physics')
+  assert.deepEqual(
+    [world.physics.enabled, said(world), asked],
+    [true, { enabled: true, by: 'page' }, 3],
+    'the page’s word holds: asked again',
+  )
+})
 
 // Behaviour: the editor's word holds over the page's — a game's `world.physics.enabled = true` and
 // `world.modules.set` kept beneath it, reading off and fetching nothing —, and cleared, gives the
