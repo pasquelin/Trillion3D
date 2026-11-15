@@ -19,6 +19,10 @@ export type SoundStart = {
   /** The level the fade starts from, silence when left out: where a fade under way stood when its
    *  world's audio module stopped, the fade's rest carried on at the module's start. */
   from?: number
+  /** Whether its world's audio module's stop kept it from a voice playing: at the module's start it
+   *  goes on, no new start of its concurrency group — no retrigger time read, the group's last
+   *  start left where it was —, its count still kept. */
+  kept?: boolean
 }
 
 /** A sound's playback as the world plays it (the audio family's voice): its time read on the clock. */
@@ -265,7 +269,7 @@ export class Sound extends Object3D {
       start = this._start
     if (this._player?.fade(this, fade, level, false) || !start) return
     const from = start.fade > 0 ? (start.from ?? 0) : start.level
-    this._start = { offset: start.offset, fade, level, from }
+    this._start = { ...start, fade, level, from }
   }
   /**
    * Jumps to `offset` seconds into its buffer, playing on, exactly on the audio clock: a sequence's

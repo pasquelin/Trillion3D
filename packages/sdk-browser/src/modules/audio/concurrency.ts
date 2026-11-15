@@ -63,15 +63,22 @@ function startsOn(context: BaseAudioContext) {
  * Whether `newcomer` starts in its concurrency group among `voices` (every voice still playing) on
  * `context`, at its audio time now: the rival its rule names stopped to make room, or the newcomer
  * refused — too soon after the group's last start on that context, or the rule keeping it out. A
- * sound in no group starts.
+ * sound in no group starts. One the audio module's stop `kept` goes on: no new start of its
+ * group, it reads no retrigger time and leaves the group's last start, but counts as a rival.
  */
-export function admitted(voices: readonly Voice[], newcomer: Voice, context: BaseAudioContext) {
+export function admitted(
+  voices: readonly Voice[],
+  newcomer: Voice,
+  context: BaseAudioContext,
+  kept = false,
+) {
   const group = newcomer.sound.concurrency
   if (!group) return true
   const now = context.currentTime,
     starts = startsOn(context)
   const last = starts.get(group)
-  if (last !== undefined && now - last < read(group, CONCURRENCY, 'retriggerTime')) return false
+  if (!kept && last !== undefined && now - last < read(group, CONCURRENCY, 'retriggerTime'))
+    return false
   const owner = read(group, CONCURRENCY, 'limitToOwner') ? newcomer.sound.parent : undefined
   const rivals = voices.filter(
     (voice) =>
@@ -85,7 +92,7 @@ export function admitted(voices: readonly Voice[], newcomer: Voice, context: Bas
     if (gone === 'newcomer') return false
     gone.finish()
   }
-  starts.set(group, now)
+  if (!kept) starts.set(group, now)
   return true
 }
 

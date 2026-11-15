@@ -36,7 +36,7 @@ export class WorldAudio extends WorldHearing {
     this.bySound.get(sound)?.finish()
     if (!start || !buffer) return
     const voice = this.voiceFor(sound, buffer, this.order++)
-    if (!admitted(this.voices, voice, this.context)) return voice.finish()
+    if (!admitted(this.voices, voice, this.context, start.kept)) return voice.finish()
     voice.fader.begin(this.context.currentTime, start.fade, start.level, start.from)
     this.launch(voice, start.offset)
   }
@@ -169,7 +169,7 @@ export class WorldAudio extends WorldHearing {
     const now = this.context.currentTime
     for (const [sound, voice] of this.bySound) {
       if (voice.ranOut() || voice.fader.stopAt !== Infinity) continue
-      sound._start = { offset: voice.time(), ...voice.fader.rest(now) }
+      sound._start = { offset: voice.time(), ...voice.fader.rest(now), kept: true }
     }
   }
   /** Every voice stopped, the world's mix taken off the speakers and its hold on the page's context
