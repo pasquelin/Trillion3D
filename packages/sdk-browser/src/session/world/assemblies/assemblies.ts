@@ -225,15 +225,14 @@ function dispose(state: AssemblyState) {
   state.disposed = true
   clearTimeout(state.timer)
   state.timer = undefined
-  // Each merged resource is let go: a cell's, and one a session still held when its cell undid it.
-  const cells = [...state.owners.values()].map(({ cut }) => cut)
-  for (const cut of [...cells, ...[...state.orphans].filter((orphan) => orphan.held)]) {
+  // Each merged cell's resource is let go; one a session still held when its cell undid it goes
+  // with the world's table (`../cuts.ts`, `dispose`).
+  for (const { cut } of state.owners.values()) {
     cut.users.clear()
     state.parts.hold(cut, false)
   }
   // What a resolve still in flight forgets afterwards finds nothing to undo or to join.
-  for (const held of [state.groups, state.joined, state.owners, state.bySlot, state.orphans])
-    held.clear()
+  for (const held of [state.groups, state.joined, state.owners, state.bySlot]) held.clear()
   state.volatile.clear()
   state.unplaced.clear()
   state.pending.clear()
