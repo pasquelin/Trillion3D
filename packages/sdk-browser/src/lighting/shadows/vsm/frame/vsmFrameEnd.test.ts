@@ -6,7 +6,9 @@
 // (`vsmImageDropped`): red at the base, where its marks stood for pages the GPU never drew. Either
 // lets go of what the frame named: red where the projection context kept the device, the depth
 // pyramid and the camera's view, the raster's list its lights, or the raster's frame its device,
-// lights, throttle and atlas past the frame — the list keeping its length, its store reused.
+// lights, throttle and atlas past the frame — the list keeping its length, its store reused —, or
+// where the projection's source and target and the marking's view kept the image's targets, light
+// lists, grid and masks, the strands', the water's, the front layer's and the samples' inputs.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { commitSubmitted, dropSubmitted } from '../../../../gpu/core/frameRetire.ts'
@@ -22,10 +24,34 @@ import { finishVsmFrame, vsmImageDropped } from './vsmFrameEnd.ts'
 /** The views the feedback copies of the frame ends were tagged with, in turn. */
 const tagged: string[] = []
 
+/** What the projection's source and target and the marking's view of an image that drew name
+ *  (`fillOpaqueSource`, `fillTarget`, `fillMarkingView`): an object a field. */
+const imageInputs = () => {
+  const named = (fields: readonly string[]) =>
+    Object.fromEntries(fields.map((field) => [field, {} as object | undefined]))
+  const view = named(OF_MARKING_VIEW)
+  return {
+    opaque: named(OF_OPAQUE),
+    target: named(OF_TARGET),
+    markingView: view,
+    marking: { view: view as object | undefined },
+  }
+}
+const OF_OPAQUE = [
+  ...['depth', 'normalRough', 'flags', 'subsurface', 'lobes'],
+  ...['deferredView', 'directLights', 'tileLights'],
+]
+const OF_TARGET = ['suns', 'locals', 'lightGrid', 'capsule', 'hairShadow']
+const OF_MARKING_VIEW = [
+  ...['depth', 'normalRough', 'flags', 'view', 'directLights', 'tileLights', 'lightGrid'],
+  ...['lightVsmIds', 'sunMapIds', 'front', 'water', 'hair', 'samples', 'frontSamples'],
+]
+
 /** A set's frame scratch as an image that drew into `encoder` leaves it (`vsmFrameOf`,
  *  `encodeVsmFrame`, `projectionContext`): its frame naming the encoder, a camera and the plan, its
  *  projection held, its context the device, the depth pyramid and the camera's view, its raster's
- *  list the lights drawn. */
+ *  list the lights drawn, its projection's source and target and its marking's view the image's
+ *  inputs. */
 function drawnScratch(encoder: GPUCommandEncoder) {
   const frame = { encoder, cam: {}, plan: {} }
   const holding = { frame, views: [{}] }
@@ -34,6 +60,7 @@ function drawnScratch(encoder: GPUCommandEncoder) {
   return {
     ...{ projecting: true, frame, holding, held: holding as typeof holding | undefined },
     ...{ context, raster },
+    ...imageInputs(),
   }
 }
 
@@ -56,6 +83,10 @@ const namedBy = (
   ...[scratch.context.device, scratch.context.hizDepth, scratch.context.camera.view],
   ...[...scratch.raster, scratch.raster.length],
   ...[raster.frame.device, raster.frame.lights, raster.frame.throttle, raster.frame.atlas],
+  ...OF_OPAQUE.map((field) => scratch.opaque[field]),
+  ...OF_TARGET.map((field) => scratch.target[field]),
+  ...OF_MARKING_VIEW.map((field) => scratch.markingView[field]),
+  scratch.marking.view,
 ]
 
 /** What `namedBy` reads once the frame let go: nothing, the raster's list two entries long still. */
@@ -65,6 +96,8 @@ const LET_GO = [
   ...[undefined, undefined, undefined],
   ...[undefined, undefined, 2],
   ...[undefined, undefined, undefined, undefined],
+  ...[...OF_OPAQUE, ...OF_TARGET, ...OF_MARKING_VIEW].map(() => undefined),
+  undefined,
 ]
 
 /** A set that kept a frame of its sun's maps and projected its mask from it, then planned another
@@ -221,6 +254,7 @@ function mirrorDropped(planned: boolean) {
     frameScratch: {
       ...{ projecting: planned, holding: {}, frame: {} },
       ...{ context: { camera: {} }, raster: [] },
+      ...imageInputs(),
     },
   } as unknown as EngineVsm
   const device = makerDevice('takes'),
