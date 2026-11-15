@@ -22,7 +22,7 @@ import { alignUp } from '../../../../math/src/scalar/integers.ts'
  * (`vsmRecordCapacity`, `../../lighting/shadows/vsm/constants.ts`): the cut's cap of visible clusters
  * times the raster's indirection multiplier, both at their defaults.
  * The projection's mask, sized by the canvas, is a frame target. Only the shadows' size modules,
- * never a pass: the core holds this budget, and no shadow pass (`scripts/build/core-sources.ts`).
+ * never a pass: the core holds this budget, and no shadow pass (`scripts/build/not-in-core.ts`).
  */
 function oneSunShadowMaps() {
   const coverMode = vsmCoverModeOfSettings((key) => readSetting(SHADOW_RULES, {}, key))

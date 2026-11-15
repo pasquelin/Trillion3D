@@ -1,6 +1,6 @@
 // An installer fetches its code, the page install family (`installCode.ts`), itself: a page staged
 // before the family arrives is refused, one staged after it is installed. That the CDN core holds
-// none of that code is the bundle gate's to prove (`scripts/build/core-sources.ts`, "the page
+// none of that code is the bundle gate's to prove (`scripts/build/not-in-core.ts`, "the page
 // install"). This file imports no module that fetches the family first.
 import test from 'node:test'
 import assert from 'node:assert/strict'
