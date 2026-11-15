@@ -1,15 +1,19 @@
 // The shadow mask denoise (`denoisePass.ts`, `denoiseWgsl.ts`): its programs and its passes' count, that it
-// opens no pass when off, and its filter run in JavaScript on a tiny mask (`shaderRun.fixture.ts`).
+// opens no pass when off, its filter run in JavaScript on a tiny mask (`shaderRun.fixture.ts`), and what
+// its images ask of the budget when the suns' layers change (`denoiseGrowth`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { VSM_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { denoiseTileReach, vsmDenoiseMarkWgsl, vsmDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
 import {
+  denoiseGrowth,
   denoisePasses,
   denoiseProjected,
   PENUMBRA_SUN_WORDS,
   writeDenoiseParams,
+  type DenoiseHolder,
+  type DenoiseKinds,
 } from './denoisePass.ts'
 import { PN_REACH } from './penumbraWgsl.ts'
 import { vsmDenoiseWgsl, DENOISE_PARAM_WORDS, type DenoiseKind } from './denoiseWgsl.ts'
@@ -273,4 +277,18 @@ test('a penumbra pixel marks its tile and the tiles within the reach', () => {
     markedTiles((x, y, l) => (l === 1 && x === 3 && y === 3 ? 0.5 : 1), 2, 0),
     ['0,0'],
   )
+})
+
+test('the suns going from one to three ask their images made again over three layers, at the same size', () => {
+  const sun = { width: SIZE, height: SIZE, layers: 1 }
+  const held = {
+    denoise: { scratch: new Map([['sun', sun]]), tiles: { capacity: 1024 } },
+  } as unknown as DenoiseHolder
+  const limits = {} as GPUSupportedLimits
+  const suns = (sunLayers: number): DenoiseKinds => ({ suns: 'sun', sunLayers, locals: undefined })
+  const asked = (sunLayers: number) =>
+    denoiseGrowth(held, limits, suns(sunLayers), SIZE, SIZE, SIZE, SIZE)
+  assert.equal(asked(1), 0, 'one sun, as held')
+  // Two images of four bytes a texel (`r32float`), two layers more.
+  assert.equal(asked(3), 2 * SIZE * SIZE * 4 * 2)
 })
