@@ -8,49 +8,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { directPasses, endLightingPasses, type Encoding } from './passes.ts'
-
-/** Whatever a pass reads of the image that is not followed here: a value of its own at each read. */
-const anything = (label: string): unknown =>
-  new Proxy(function () {}, {
-    get: (_, key) => (key === 'then' ? undefined : anything(`${label}.${String(key)}`)),
-    apply: () => anything(label),
-  })
-
-/** A program that answers every group, read or not, by a group of its own and keeps nothing. */
-const program = () => ({ group: () => ({}), pipeline: (entry: string) => ({ entry }) })
+import { directPasses, endLightingPasses } from './passes.ts'
+import { encodingOf, program } from './encoding.fixture.ts'
 
 /** An image's encoding whose shadows are traced through the scene's triangles, with one light apart
  *  from the atlas: its scene trace holds a file of its own, as the scene's rays do. */
 function tracedEncoding() {
-  const kernel = program()
-  const kernels = new Proxy({}, { get: () => kernel })
   const sceneTrace = {
     ...{ params: {}, geometry: {}, table: {}, file: new ArrayBuffer(1 << 10) },
     maskReads: { sampler: {}, table: {}, frame: {}, color: { views: [], pages: { buffer: {} } } },
   }
   const apart = { slot: 0, kernel: program(), offset: 0, bytes: 16, maps: [] }
-  return {
-    pass: {
-      setPipeline: () => undefined,
-      setBindGroup: () => undefined,
-      dispatchWorkgroups: () => undefined,
-      dispatchWorkgroupsIndirect: () => undefined,
-    },
-    resources: anything('resources'),
-    lightSlots: anything('slots'),
-    atlases: anything('atlases'),
-    inputs: anything('inputs'),
-    fixed: kernels,
-    shaped: kernels,
-    tables: {},
-    noise: {},
-    width: 1,
-    pages: 1,
-    cullToTileDepthRange: true,
+  return encodingOf((kernels) => ({
     standalone: { passes: [apart], flags: {}, given: {} },
     traced: { kernels, buffers: { masks: {}, traces: {} }, sceneTrace, views: {} },
-  } as unknown as Encoding
+  }))
 }
 
 /** An image's direct light encoded over its own encoding, its passes then ended as an image ends
