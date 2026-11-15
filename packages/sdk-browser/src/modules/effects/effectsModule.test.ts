@@ -174,6 +174,21 @@ test('a part off gives back what its kind holds; on again, it draws the same pas
   assert.equal(await drawnOnce(made), before, 'made again: the same passes')
 })
 
+test("the chain's pass targets go once no kind before tone mapping is left", async () => {
+  const { gpu, effects, frame } = await loaded()
+  const { encoder } = recorder(gpu)
+  const chain = [effect.bloom(), effect.bloom()]
+  const draw = () => effects.encode(encoder, chain, input, 64, 32, frame(encoder, 64, 32))
+  draw()
+  await effects.settled()
+  draw()
+  const held = effects.bytes
+  assert.equal(effects.release(['outline']), false, 'a kind it holds none of')
+  assert.equal(effects.bytes, held, 'the first bloom’s target kept for the second')
+  assert.equal(effects.release(['bloom']), true)
+  assert.equal(effects.bytes, 0, 'the target the first bloom wrote given back too')
+})
+
 test('the module off gives back the whole chain of each view', async () => {
   const made = await bloomOf()
   await drawnOnce(made)
