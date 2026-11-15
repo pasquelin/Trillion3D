@@ -10,6 +10,7 @@
  */
 import type { ChartMotion, ChartPose, ChartWorld, Vec3 } from './chart.ts'
 import type { Value } from '../controls.ts'
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 
 /** The motions a ghost chart offers, by the name its `motion` control gives. */
 export const MOTIONS = ['object', 'camera', 'both'] as const
@@ -54,7 +55,7 @@ const offset = (a: Vec3, d: Vec3): Vec3 => [a[0] + d[0], a[1] + d[1], a[2] + d[2
 
 /** The share of a motion of `seconds` lived at `t`: 0 before it, 1 from its end on. A constant
  *  speed to the stop: the stop is where a history has the most to forget. */
-const share = (t: number, seconds: number) => Math.min(Math.max(t / seconds, 0), 1)
+const share = (t: number, seconds: number) => clamp(t / seconds, 0, 1)
 
 /**
  * The three ghost motions over `seconds`, each ending on `rest`: `object`, the mover from `from`
