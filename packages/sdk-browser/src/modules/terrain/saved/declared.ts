@@ -58,6 +58,8 @@ class DeclaredTerrain extends Group {
           standIn(this, land)
           this._builtAs = land
           this._stood?.(land)
+          // Told once: the volumes it holds are let go with it, whoever keeps this node.
+          this._stood = null
         },
         () => void (asked = false),
       )
