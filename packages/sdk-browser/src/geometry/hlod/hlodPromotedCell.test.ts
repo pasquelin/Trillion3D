@@ -7,13 +7,12 @@ import assert from 'node:assert/strict'
 import {
   ABOVE,
   HINTERLAND,
-  LEGS,
   SETTLE,
   drawers,
   followed,
   miscovered,
-  settled,
 } from './hlodPromotedCell.fixture.ts'
+import { walkedAway } from './hlodPromotedWalk.fixture.ts'
 
 // Behaviour: from above the city, then from the hinterland view, every point of the tile is drawn
 // by one actor carrying its ground and one carrying its trees, at every frame of the move — the
@@ -52,16 +51,7 @@ test('a tile promoted up its grid seen first from afar is drawn by the actor of 
 test('a promoted tile keeps its ground drawn once while the pages of the actor taking over are on their way', async () => {
   for (const lag of [1, 4])
     for (const loadingCells of [undefined, 1, 4]) {
-      const { frame, covers, follower } = followed({ lag, loadingCells })
       const what = `pages ${lag} frames late, ${loadingCells ?? 'all'} loading at once`
-      for (let k = 0; k < settled(lag); k++) await frame(ABOVE)
-      assert.deepEqual(miscovered(covers()), [], `${what}: above the city`)
-      follower.firstImageShown()
-      for (const [name, eye] of LEGS)
-        for (let k = 0; k < settled(lag); k++) {
-          await frame(eye(k))
-          assert.deepEqual(miscovered(covers()), [], `${what}: ${name}, frame ${k}`)
-        }
-      assert.deepEqual(drawers(covers()), ['HLOD 2 actor'], what)
+      await walkedAway(followed({ lag, loadingCells }), lag, what)
     }
 })
