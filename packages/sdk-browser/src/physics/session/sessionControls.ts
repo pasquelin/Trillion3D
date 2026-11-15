@@ -175,7 +175,7 @@ export function createSessionControls(c: SessionParts) {
     },
     /** A mesh's geometry, material or `physics` changed: not a soft body drawn where it is. */
     content(node: Object3D) {
-      if (drawnBySoft(node)) return
+      if (drawnBySoft()) return
       if (hasBody(node)) c.stale.add(node)
       s.dirty = true
     },
