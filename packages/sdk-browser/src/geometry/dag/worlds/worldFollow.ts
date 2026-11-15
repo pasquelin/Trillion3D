@@ -65,6 +65,7 @@ import { writeRanges, type RangeSource, type RangeTarget } from '../runWrites.ts
 import { CELL_DRAW } from './worldLinks.ts'
 import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
 import { NO_SOLO } from '../../hlod/hlodSolo.ts'
+import { heldBack } from './worldHeld.ts'
 import {
   CELL_TOLD,
   createFollowState,
@@ -196,19 +197,9 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
   if (!packed.world) return undefined
   const s = createFollowState(packed, packed.world)
   const words = followWords(packed.world)
-  const { instances, files, placed, marks, unshown } = s
-  const { cells } = s.world
-  /** Whether the file in slot `g`, wished and loaded, stays hidden: while a load blocks, one it
-   *  does not wait for; else one whose HLOD 0 cell, wished and waited for, is not visible and has
-   *  an actor standing over it (`worldReady.ts`), which stands for every file of the cell. */
-  const held = (g: number) => {
-    if (s.warmth.blocking) {
-      const key = files.keyOf(g)
-      return !s.blockOn[key % instances]?.has(Math.floor(key / instances))
-    }
-    const at = files.cellOf(g)
-    return at >= 0 && unshown.has(at) && s.ready.actorOver(at - (at % cells), at % cells)
-  }
+  const { files, placed, marks, unshown } = s
+  /** Whether a file, wished and loaded, stays hidden this sync (`worldHeld.ts`). */
+  const held = (g: number) => heldBack(s, g)
   return {
     ...followerInputs(s),
     ...followerSwitches(s),

@@ -5,8 +5,9 @@
  * the cut which HLOD 0 cell and which cell file it lies in, and whether its file's main cell is
  * wished (`place`): its link (`setLink`, `worldLinks.ts`) and its file's counts — the HLOD 0 cell
  * its file lies in with them (`worldFiles.ts`) — follow. A row whose root the cut does not hold
- * yet counts in its cell and its file as a placement not resident (`waitRow`). A row of an HLOD cell's instanced actor (`ACTOR_ROW`,
- * `../../hlod/hlodRows.ts`) lies in that cell, in no file, and counts in its actor's readiness.
+ * yet counts in its cell and its file as a placement not resident (`waitRow`). A row of an HLOD
+ * cell's instanced actor (`ACTOR_ROW`, `../../hlod/hlodRows.ts`) lies in that cell, in no file,
+ * and counts in its actor's readiness.
  *
  * Readiness is counted by difference, moved by the residency changes the cut receives
  * (`residency`): per HLOD cell and instance, its actor's roots not resident and its actor's rows
