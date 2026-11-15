@@ -95,9 +95,11 @@ const ruled = <T>(name: keyof typeof LISTENER_RULES, value: T) =>
  * the sound runs before a world plays a sound. Its audio module off (`world.modules.set('audio',
  * false)`), the world plays nothing, as a headless one: its fields, classes, sounds and volumes are
  * held, a sound asked to play holds its start, and no family is fetched and no context made; the
- * stop that switched it off stopped every voice and let go of the world's sound, and its start
- * plays the scene's sounds again as if each entered the world then. A field written a value its
- * rule does not take (`LISTENER_RULES`), typed or by name, is refused with a `TypeError` naming it.
+ * stop that switched it off kept each sound playing as a start where it stood, stopped every voice
+ * and let go of the world's sound, and its start plays the scene's sounds again as if each entered
+ * the world then, a sound that was playing going on from where it stood. A field written a value
+ * its rule does not take (`LISTENER_RULES`), typed or by name, is refused with a `TypeError` naming
+ * it.
  */
 export class WorldListener {
   /** Its fields: no node — the camera's ears —, the others at their rules' defaults
@@ -269,12 +271,14 @@ export class WorldListener {
   }
   /**
    * The audio module's start and stop on the world (`AudioLife`), each harmless where the world
-   * already plays so. The stop silences the world: every voice stopped, its sound let go (its mix,
-   * rooms, frame hook, clock and timers) and the page's context closed where no other world's sound
-   * holds it, an ask on its way left; the sounds, volumes and fields stay declared. The start plays
-   * the scene's sounds again as if each entered the world then — one to autoplay or asked to play
-   * meanwhile starts, the family and the context made by the first —; a headless world's plays
-   * nothing.
+   * already plays so. The stop silences the world: each sound playing kept declared as a start
+   * where it stands (`WorldAudio.keepStarts`: `playing` stays true, `time` reads where it stood),
+   * every voice stopped, its sound let go (its mix, rooms, frame hook, clock and timers) and the
+   * page's context closed where no other world's sound holds it, an ask on its way left; the
+   * sounds, volumes and fields stay declared. The start plays the scene's sounds again as if each
+   * entered the world then — one holding a start goes on from it, one to autoplay starts, the
+   * family and the context made by the first —; what had ended stays ended; a headless world's
+   * plays nothing.
    */
   readonly _life: AudioLife = {
     start: () => {
@@ -286,6 +290,7 @@ export class WorldListener {
       if (this.silent) return
       this.silent = true
       this.asked = null
+      this.audio?.keepStarts()
       this.release(true)
     },
   }
