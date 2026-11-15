@@ -18,6 +18,7 @@ import {
 import { bindingsOf } from './copyWords.fixture.ts'
 import { lightWordsOf, lightWordsWgsl } from './lightWords.ts'
 import { indirectWordsWgsl } from '../../lighting/surfaceCache/indirectWords.ts'
+import { radianceRawFormat } from '../../lighting/bounce/cache/cacheLayout.ts'
 import { ensureSurfaceAtlases } from '../../lighting/surfaceCache/atlases.ts'
 import { createCaptureKernels } from '../../lighting/surfaceCache/copy.ts'
 import {
@@ -85,10 +86,14 @@ const WORD_PROGRAMS = [
   'CACHE_TRACE_PROGRAM',
 ]
 
-/** The types an atlas of light of `format` is declared with (`lightAtlasScalar`), sampled or stored. */
+/** The types an atlas of light of `format` is declared with, as the format table gives them: sampled
+ *  (`lightAtlasScalar`), stored in the format, or stored as the radiance cache's raw words
+ *  (`radianceRawFormat`). */
 const atlasTypes = (format: LightAtlasFormat) => [
   `texture_2d<${lightAtlasScalar(format)}>`,
   `texture_storage_2d<${format},`,
+  // The radiance cache's raw atlas, the light's words and the ray's distance word in one texel.
+  `texture_storage_2d<${radianceRawFormat(format)},`,
 ]
 const isAtlasOf = (declaration: string, format: LightAtlasFormat) =>
   atlasTypes(format).some((type) => declaration.startsWith(type))
