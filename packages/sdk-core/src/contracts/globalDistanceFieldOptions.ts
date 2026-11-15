@@ -292,9 +292,10 @@ export const GLOBAL_DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
      *  default. @defaultValue false */
     meshDistanceFieldReverseAllocation: flagSetting('meshDistanceFieldReverseAllocation', false),
     /** Whether a mesh made at run time, which no compiler gave a distance field, gets one built on
-     *  the page's GPU, by the compiler's own program, where a pass traces the scene: the rays
-     *  marched through the field meet it once its build ends; true by default, false opts out.
-     *  @defaultValue true */
+     *  the page's GPU, by the compiler's own program, where a pass traces the scene
+     *  (screenProbeSceneTraces on): the rays marched through the field meet it once its build ends,
+     *  a chunk an image within the share of the frame the render scale leaves free. @defaultValue
+     *  true */
     runtimeMeshDistanceFields: flagSetting('runtimeMeshDistanceFields', true),
   }))()
 
