@@ -4,6 +4,14 @@ import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { FAMILY_LOAD_FAILED_ID } from './familyLoadFailedId.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 
+/** The refusal of a family's round: every attempt failed, the last `cause` kept. */
+const loadRefused = (family: string, cause: unknown) =>
+  new EngineError(
+    'FAMILY_LOAD_FAILED',
+    `${FAMILY_LOAD_FAILED_ID} FAMILY_LOAD_FAILED: the ${family} family did not load after ${HTTP_ATTEMPTS} attempts: ${String(cause)}`,
+    { id: FAMILY_LOAD_FAILED_ID, family, attempts: HTTP_ATTEMPTS, cause },
+  )
+
 /**
  * The engine's one on-demand loader: a module imported on its first use, which the
  * CDN bundle makes a chunk of its own (`scripts/build/bundle-fold.ts`) that a page without that family
@@ -51,11 +59,7 @@ export function onDemand<M>(
       }
     }
     refusedAt = cpuNow()
-    refusal = new EngineError(
-      'FAMILY_LOAD_FAILED',
-      `${FAMILY_LOAD_FAILED_ID} FAMILY_LOAD_FAILED: the ${family} family did not load after ${HTTP_ATTEMPTS} attempts: ${String(cause)}`,
-      { id: FAMILY_LOAD_FAILED_ID, family, attempts: HTTP_ATTEMPTS, cause },
-    )
+    refusal = loadRefused(family, cause)
     loading = undefined // the next ask tries again
     refused(refusal)
   }
