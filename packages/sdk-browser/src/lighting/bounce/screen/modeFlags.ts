@@ -37,6 +37,9 @@ export interface ScreenProbeImage {
   roughSpecularFoliage: number
   /** A placement's pose moved since the poses the last drawn frame drew were kept (`GpuSelection.posesMoving`): the placement a ray's hit met has a speed to measure; else it has none. */
   posesMoving: boolean
+  /** The movers' clusters were listed this image (`movers.ts`: the rays cast through the scene's triangles, a pose moved, the listing's kernels made): what the
+   *  mover's level is measured by (`moverLevelMeasured`). */
+  movers?: boolean
   /** The eye the poses of a hit's placement are taken at, three doubles (`stHitVelocity`): the camera's. */
   eye: ArrayLike<number>
   /** The light is kept unrounded to the 11-11-10 floats' precision (`lightingDataFormat` is not `r11g11b10`): the filtered radiance keeps what the half floats of its texture hold. */
@@ -54,6 +57,23 @@ export interface ScreenProbeImage {
   /** The young history's filtered words are held (`admitYoungWords`): the temporal pass sets young pixels aside for its filter; none while
    *  the budget refuses them, and the probes are then drawn without the young history's filter (the occlusion keeps its own count). */
   youngHistory?: boolean
+}
+
+/** Whether the mover's level is measured at an image (`SP_FLAG_MOVER_LEVEL`, `moverLevelWgsl.ts`): a pose moved and the movers' clusters were listed this
+ *  image, the history is read — the level is carried into it —, and neither the history of every probe (`screenProbeTemporalFilterProbes`, which blends the
+ *  movers' directions as any) nor every trace forced to move (`screenProbeDebugForceTracesMoving`, every probe the fast update's) is asked. Its passes
+ *  (`moverRays`, `levelTexel`, `spreadLevel`) are dispatched then alone. */
+export function moverLevelMeasured(
+  settings: ScreenProbeSettings,
+  image: Pick<ScreenProbeImage, 'posesMoving' | 'movers' | 'history'>,
+) {
+  return (
+    image.posesMoving &&
+    !!image.movers &&
+    image.history &&
+    !settings.temporalFilterProbes &&
+    !settings.values.screenProbeDebugForceTracesMoving
+  )
 }
 
 /** The mode word's flags of an image at `settings`: each bit its meaning (`SCREEN_PROBE_FLAGS`). */
@@ -88,6 +108,7 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(values.screenProbeDebugForceTracesMoving, F.forceMoving) |
     flagIf(!!image.historyView, F.historyView) |
     flagIf(!!image.youngHistory, F.youngHistory) |
-    flagIf(image.history, F.movingHistory)
+    flagIf(image.history, F.movingHistory) |
+    flagIf(moverLevelMeasured(settings, image), F.moverLevel)
   )
 }

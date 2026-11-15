@@ -22,6 +22,7 @@ import {
 } from './integratePassWgsl.ts'
 import { occlusionEntries, occlusionShader, type OcclusionShape } from './occlusionWgsl.ts'
 import { placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
+import { MOVER_RAYS_BINDINGS, moverRaysShader } from './moverRaysWgsl.ts'
 import { PROBE_FILTER_BINDINGS, probeFilterShader } from './probeFilterWgsl.ts'
 import { screenDataShader, SCREEN_DATA_BINDINGS } from './screenDataWgsl.ts'
 import { adaptiveSamples } from './screenProbeLayout.ts'
@@ -247,13 +248,20 @@ const castHeadSources = (shape: KernelShape) => {
   }
 }
 
-/** The sources of the filter of the radiance the trace left: the composite, the temporal filter of the probes, the spatial filter, the conversion, the border and the coarser levels. */
+/** The sources of the filter of the radiance the trace left: what the rays found on the movers' clusters, the composite, the temporal filter of the probes, the spatial filter, the conversion, the border and the coarser levels. */
 const castFilterSources = (shape: KernelShape, waves: number) => {
   const { side, gather, samples, extraAo, gatherMips } = shape
   const probes = probesKey(shape)
   const leveled = `${gather}|${samples}|${gatherMips}`
   const levels = Array.from({ length: gatherMips - 1 }, (_, at) => at + 1)
   return {
+    // What the rays found on the movers' clusters, at an image the mover's level is measured (`moverRaysWgsl.ts`).
+    moverRays: sourceOf(
+      probes,
+      moverRaysShader(side, samples),
+      MOVER_RAYS_BINDINGS.entries,
+      'moverRays',
+    ),
     composite: sourceOf(
       `${probes}|${extraAo}`,
       compositeShader(side, gather, samples, extraAo),
@@ -470,6 +478,8 @@ export interface CastKernels {
   rays: Kernel<'genRays' | 'scatterLobes'>
   traceScreen: Kernel<'traceScreen'>
   traceScene: Kernel<'traceScene' | 'traceFar'>
+  /** What the rays found on the movers' clusters, dispatched at an image the mover's level is measured (`moverRaysWgsl.ts`). */
+  moverRays: Kernel<'moverRays'>
   composite: Kernel<'composite'>
   spatial: Kernel<'spatialFilter'>
   convert: Kernel<'convert'>

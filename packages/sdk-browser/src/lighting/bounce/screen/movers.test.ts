@@ -13,6 +13,7 @@ import { SCREEN_PROBE_FLAGS } from './screenProbeLayout.ts'
 import {
   CLEAR_MOVERS,
   LIST_MOVERS,
+  MOVER_LIGHT_WORDS,
   MOVERS_BINDING,
   MOVERS_WGSL,
   MOVERS_WORDS,
@@ -44,19 +45,28 @@ interface Placed {
   box?: [number[], number[]]
 }
 
-/** The list the shipped kernels write over the culling's words of `placements`: cleared over what a list held before, then listed. */
-function listed(placements: Placed[]) {
+/** The list the shipped kernels write over the culling's words of `placements`: cleared over what a list held before — the movers' light
+ *  with it, kept in `light` —, then listed. */
+function listed(placements: Placed[], light: number[] = []) {
   const stTable = placements.flatMap(({ word, box }) => [
     word,
     ...(box ? [...box[0], ...box[1]] : [0, 0, 0, 0, 0, 0]).map(f32Bits),
   ])
   const movers = new Array<number>(MOVERS_WORDS).fill(0xdead)
+  light.length = MOVER_LIGHT_WORDS
+  light.fill(0xdead)
   const kernels = shaderRun<Record<string, (id: number[], n: number[]) => void>>(
     MOVERS_WGSL,
     [CLEAR_MOVERS, LIST_MOVERS],
-    { movers, stTable, stParams: { placements: placements.length, cullWord: 0 } },
+    {
+      movers,
+      moverLight: light,
+      stTable,
+      stParams: { placements: placements.length, cullWord: 0 },
+    },
   )
-  for (let word = 0; word < MOVERS_WORDS; word++) kernels[CLEAR_MOVERS]([word, 0, 0], [1, 1, 1])
+  const words = Math.max(MOVERS_WORDS, MOVER_LIGHT_WORDS)
+  for (let word = 0; word < words; word++) kernels[CLEAR_MOVERS]([word, 0, 0], [1, 1, 1])
   const n = [placements.length, 1, 1]
   for (let w = 0; w < placements.length; w++) kernels[LIST_MOVERS]([w, 0, 0], n)
   return movers
@@ -139,6 +149,12 @@ test('a placement the culling told moved, that a ray may meet and whose box is k
   assert.equal(count, 2, `clusters held: ${movers[0].toString(2)}`)
   assert.deepEqual(movers.slice(1, 4), [0, 0, 0], 'the head’s spare words cleared')
   assert.equal(listed([WORLD[0], WORLD[4], WORLD[5], WORLD[6]])[0], 0, 'a still world lists none')
+  const light: number[] = []
+  listed(WORLD, light)
+  assert.ok(
+    light.every((word) => word === 0),
+    'the movers’ light of the last image cleared with the list',
+  )
 })
 
 test('a ray that crosses a cluster past its end is traced on to where it leaves the cluster’s box — both movers of the cell held —, no further than the furthest a ray looks', () => {

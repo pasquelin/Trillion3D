@@ -8,6 +8,7 @@ import type { SceneTrace } from '../../rays/sceneTrace/sceneTraceResources.ts'
 import {
   CLEAR_MOVERS,
   LIST_MOVERS,
+  MOVER_LIGHT_WORDS,
   MOVERS_BINDING as B,
   MOVERS_WGSL,
   MOVERS_WORDS,
@@ -16,11 +17,12 @@ import {
 /** The listing's label: its kernels, its layout, its groups. */
 const MOVERS_LABEL = 'Trillion3D screen probe movers'
 
-/** The listing's one group: the list it writes, the scene trace's parameters and table it reads. */
+/** The listing's one group: the list it writes, the scene trace's parameters and table it reads, the movers' light it clears. */
 const moversLayoutEntries = () => [
   computeBufferEntry(B.movers, 'storage'),
   computeUniformEntry(B.params),
   computeBufferEntry(B.table, 'read-only-storage'),
+  computeBufferEntry(B.light, 'storage'),
 ]
 
 /** The listing's layout and its two kernels on a device, compiled off the frame from the first ask (`startedComputeStages`). */
@@ -48,8 +50,8 @@ export interface MoversRun {
   width: number
 }
 
-/** The binder of a view's listing: `(device, movers, sceneTrace, posesMoving)` the run of the image — its group over the view's list `movers` and
- *  the scene trace of the image, made again only where one of them moved; one record the binder keeps, written over each image —, none where no
+/** The binder of a view's listing: `(device, movers, light, sceneTrace, posesMoving)` the run of the image — its group over the view's list `movers`,
+ *  its movers' light `light` and the scene trace of the image, made again only where one of them moved; one record the binder keeps, written over each image —, none where no
  *  pose moved since the last drawn frame (the scene stage then reads no list) or while the kernels compile (no pose has been listed yet: the
  *  list holds none). The kernels are asked by the first image the scene stage casts through the triangles, moving or not, so the first move
  *  finds them made. */
@@ -59,6 +61,7 @@ export function moversBinder() {
   return (
     device: GPUDevice,
     movers: GPUBuffer,
+    light: GPUBuffer,
     sceneTrace: Pick<SceneTrace, 'params' | 'table' | 'capacity'>,
     posesMoving: boolean,
   ): MoversRun | undefined => {
@@ -68,6 +71,7 @@ export function moversBinder() {
     next[0] = movers
     next[1] = sceneTrace.params
     next[2] = sceneTrace.table
+    next[3] = light
     if (identity.moved() || !run)
       run = {
         clear: kernels.stages.pipelineOf(CLEAR_MOVERS),
@@ -79,6 +83,7 @@ export function moversBinder() {
             { binding: B.movers, resource: { buffer: movers } },
             { binding: B.params, resource: { buffer: sceneTrace.params } },
             { binding: B.table, resource: { buffer: sceneTrace.table } },
+            { binding: B.light, resource: { buffer: light } },
           ],
         }),
         placements: 0,
@@ -89,11 +94,11 @@ export function moversBinder() {
   }
 }
 
-/** The listing of `run` in `pass`, before the scene stage that reads it: the list cleared, then a thread a placement the table has room for. */
+/** The listing of `run` in `pass`, before the scene stage that reads it: the list and the movers' light cleared, then a thread a placement the table has room for. */
 export function encodeMovers(pass: GPUComputePassEncoder, run: MoversRun) {
   pass.setBindGroup(0, run.group)
   pass.setPipeline(run.clear)
-  pass.dispatchWorkgroups(ceilDiv(MOVERS_WORDS, WORKGROUP_THREADS))
+  pass.dispatchWorkgroups(ceilDiv(Math.max(MOVERS_WORDS, MOVER_LIGHT_WORDS), WORKGROUP_THREADS))
   if (!run.placements) return
   pass.setPipeline(run.list)
   dispatchRows(pass, ceilDiv(run.placements, WORKGROUP_THREADS), 1, run.width)
