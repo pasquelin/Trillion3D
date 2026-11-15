@@ -64,17 +64,17 @@ export function encodePoint(
  *  runtime, whatever asks it after. */
 const awaiting = PASS_SLOTS.map(() => new WeakSet<WebgpuPagesRuntime>())
 
+/** What tells a runtime its row's code arrived: its resources move, so a view at rest draws again,
+ *  the row taken in (`CAUSE.programLanded`). Captures nothing: the family holds the runtime weakly. */
+const tellLanded = (rt: WebgpuPagesRuntime) => rt.run.gate.resourcesChanged(CAUSE.programLanded)
+
 /** `rt` told once the code of the row of rank `at` arrives, whichever round brings it — its own, a
- *  capture's, another runtime's (`onDemand`'s `arrival`) —: its resources move, so a view at rest
- *  draws again, the row taken in (`CAUSE.programLanded`). Held weakly: a session closed before the
- *  code arrives is let go. */
+ *  capture's, another runtime's —: the family keeps it among those waiting, weakly, so a session
+ *  closed before the code arrives leaves nothing (`onDemand`'s `waitArrival`). */
 function tellArrival(rt: WebgpuPagesRuntime, at: number) {
   if (awaiting[at].has(rt)) return
   awaiting[at].add(rt)
-  const runtime = new WeakRef(rt)
-  void families[PASS_SLOTS[at].family]
-    .arrival()
-    .then(() => runtime.deref()?.run.gate.resourcesChanged(CAUSE.programLanded))
+  families[PASS_SLOTS[at].family].waitArrival(rt, tellLanded)
 }
 
 /**

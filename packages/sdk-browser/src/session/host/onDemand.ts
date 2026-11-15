@@ -12,6 +12,30 @@ const loadRefused = (family: string, cause: unknown) =>
     { id: FAMILY_LOAD_FAILED_ID, family, attempts: HTTP_ATTEMPTS, cause },
   )
 
+/** Who waits for a family's module (`waitArrival`): each holder held weakly, with what tells it — a
+ *  function of the holder that captures none of it —, so a holder let go leaves a dead reference
+ *  alone, dropped as another is added and at each round; told, then forgotten, at the round that
+ *  brings the module. */
+function arrivalWaiters<M>() {
+  let waiting: { holder: WeakRef<object>; tell(holder: object, module: M): void }[] = []
+  const prune = () => void (waiting = waiting.filter(({ holder }) => holder.deref()))
+  return {
+    prune,
+    add<H extends object>(holder: H, tell: (holder: H, module: M) => void) {
+      prune()
+      waiting.push({ holder: new WeakRef(holder), tell: tell as (held: object, module: M) => void })
+    },
+    tell(module: M) {
+      const told = waiting
+      waiting = []
+      for (const { holder, tell } of told) {
+        const held = holder.deref()
+        if (held) tell(held, module)
+      }
+    },
+  }
+}
+
 /**
  * The engine's one on-demand loader: a module imported on its first use, which the
  * CDN bundle makes a chunk of its own (`scripts/build/bundle-fold.ts`) that a page without that family
@@ -23,8 +47,8 @@ const loadRefused = (family: string, cause: unknown) =>
  * of the HTTP loader (`RETRY_AFTER_CAP_MS`) has passed since it on the engine's one CPU clock
  * (`../../diagnostic/time/stopwatch.ts`). `get` starts the import and
  * answers the module once it has arrived, `undefined` until then; `held` answers it the same and
- * starts nothing, for a reader that must never fetch it; `arrival` settles once it has, whichever
- * round brings it, and starts nothing either; `arrived` says it has;
+ * starts nothing, for a reader that must never fetch it; `waitArrival` tells a holder once it has,
+ * whichever round brings it, and starts nothing either; `arrived` says it has;
  * `settled` answers the round in flight — one promise for the whole round, never rejected — and
  * `load` waits for the module itself, refused as the round was. A frame never reads a module that
  * has not arrived: what uses it waits for it first (`families.ts`).
@@ -40,10 +64,10 @@ export function onDemand<M>(
   let module: M | undefined,
     refusal: EngineError | undefined,
     loading: Promise<void> | undefined,
-    arriving: Promise<M> | undefined,
-    arrive: ((module: M) => void) | undefined,
     refusedAt = -Infinity
+  const waiters = arrivalWaiters<M>()
   const round = async () => {
+    waiters.prune()
     const wait = RETRY_AFTER_CAP_MS - msSince(refusedAt)
     if (wait > 0) await pause(wait)
     let cause: unknown
@@ -52,7 +76,7 @@ export function onDemand<M>(
         module = await load()
         demand.arrived = true
         refusal = undefined
-        arrive?.(module)
+        waiters.tell(module)
         return
       } catch (error) {
         cause = error
@@ -73,12 +97,12 @@ export function onDemand<M>(
     },
     /** The module once it arrived, `undefined` before: no import started. */
     held: (): M | undefined => module,
-    /** Settles with the module once it arrived, whichever round brings it — one promise, never
-     *  rejected, a refused round leaving it on its way —; starts no import. */
-    arrival: (): Promise<M> =>
-      module !== undefined
-        ? Promise.resolve(module)
-        : (arriving ??= new Promise<M>((resolve) => (arrive = resolve))),
+    /** `tell(holder, module)` once the module arrives, whichever round brings it — at once where it
+     *  has —, `holder` held weakly (`arrivalWaiters`); starts no import. */
+    waitArrival<H extends object>(holder: H, tell: (holder: H, module: M) => void) {
+      if (module === undefined) waiters.add(holder, tell)
+      else tell(holder, module)
+    },
     /** Whether the module is here. */
     arrived: false,
     settled: () => loading ?? Promise.resolve(),
