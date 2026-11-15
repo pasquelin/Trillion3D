@@ -6,6 +6,8 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { heldBuffers } from './heldBuffers.ts'
 import { destroyRetired } from './frameRetire.ts'
+import { gpuDeviceLedgerOf, installGpuDeviceLedger } from './deviceLedger.ts'
+import { namesNoSession, sessionHandle } from './sessionHandle.ts'
 
 test('a grown buffer is made at the size asked, then at twice the held size at least', () => {
   const { device } = fakeDevice()
@@ -42,4 +44,24 @@ test('an outgrown buffer lives until the frame is submitted, and a refused growt
   assert.equal(fences(), 0, 'no promise per buffer')
   destroyRetired(device)
   assert.ok(destroyed.includes(first), 'destroyed once the frame is submitted')
+})
+
+// A buffer is held by design only while it sits in the hold: one taken out and never given back is
+// its taker's, which a session's sweep names forgotten.
+test('a buffer taken out of the hold and never given back is named forgotten by the sweep', () => {
+  const gpu = fakeDevice()
+  installGpuDeviceLedger(gpu.device, { counts: namesNoSession })
+  const handle = sessionHandle(gpu.device, '@t3d:4')
+  const session = installGpuDeviceLedger(handle.device, { base: gpuDeviceLedgerOf(gpu.device)! })
+  const { device } = handle,
+    hold = heldBuffers(),
+    usage = GPUBufferUsage.COPY_DST
+  hold.give(device, 'lent', hold.take(device, 'lent', 8, usage))
+  const lent = hold.take(device, 'lent', 8, usage)
+  hold.take(device, 'made', 16, usage)
+  hold.give(device, 'kept', hold.take(device, 'kept', 32, usage))
+  assert.equal(hold.take(device, 'lent', 8, usage) === lent, false, 'lent once, out of the hold')
+  handle.release()
+  const forgotten = session.sweep().map(({ label }) => label)
+  assert.deepEqual(forgotten.sort(), ['lent', 'lent', 'made'], 'the kept one is no leak')
 })
