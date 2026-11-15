@@ -12,9 +12,11 @@ lets through. A baked texel is one opaque surface, so the bake adds up what each
 where it draws, at the share of the light the layers before it let through, its roughness weighed
 by that reflectance — front to back
 until an opaque surface (eight layers at most), then solves for the one base colour and metallic
-that send back as much: the diffuse albedo per channel, the reflectance at its luminance. Where
-nothing opaque lies behind, the last layer met stands for what no layer covered, so a pane against
-the sky keeps its own colour. The normal is the outermost surface's. An `approximate` layer's views
+that send back as much: the diffuse albedo per channel, the reflectance at its luminance, at the
+outermost surface's specular, which the texel keeps; its emission is what each layer emits where
+its layer covers, through the layers before it, as the engine adds it. Where nothing opaque lies
+behind, the last layer met stands for what no layer covered, so a pane against the sky keeps its
+own colour. The normal is the outermost surface's. An `approximate` layer's views
 compose the layers along each pixel's ray; a `merge` layer's atlas bakes a translucent material on
 its mesh and composes each texel over what the ray from it inward along its normal meets among the
 merged objects. For the curtain wall of a tower — base colour 0.35/0.45/0.55, metallic 0.3,

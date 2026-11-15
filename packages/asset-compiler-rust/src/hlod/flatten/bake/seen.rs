@@ -21,8 +21,10 @@
 //! layer met stands for the shares of the pixel no layer and no lobe covered: a pane against the
 //! sky keeps its own colour. Then it solves for the
 //! one base colour and metallic that send back as much: the diffuse albedo per channel, the
-//! reflectance at its luminance (`resolved`). The normal is the outermost surface's: the shape the
-//! eye meets first. An opaque surface is baked as it is.
+//! reflectance at its luminance (`resolved`), at the specular of the outermost surface, which the
+//! texel keeps; its emission is what each layer emits where its layer covers, through the layers
+//! before it, as the engine adds it (`thinAdd`: `(diffuse + emissive)·top`). The normal is the
+//! outermost surface's: the shape the eye meets first. An opaque surface is baked as it is.
 //!
 //! Why this rule: from far, the eye sees the reflection of the outermost glossy layer and, through
 //! it, what lies behind as the glass darkens it. Mixing each channel at the layers' shares — as the
