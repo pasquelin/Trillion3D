@@ -70,16 +70,20 @@ export async function heapNoise(first: number) {
   return maxOf(heaps) - minOf(heaps)
 }
 
-/** How much what the program keeps grew by the cycle over `reads`, one after each cycle: the least
- *  read after its last third of cycles over the least after its first third. A leak grows it cycle
- *  after cycle; what grows once to a steady size, or comes and goes within a few cycles — a table's
- *  room following the most resources held at once, a ring's turn —, is left out by the least. */
-export function grownByCycle(reads: readonly { kept: number }[]) {
+/** How much `of` of `reads`, one read after each cycle, grew by the cycle — what the program keeps
+ *  by default: the least read after its last third of cycles over the least after its first third.
+ *  A leak grows it cycle after cycle; what grows once to a steady size, or comes and goes within a
+ *  few cycles — a table's room following the most resources held at once, a ring's turn, what a
+ *  compaction gives back —, is left out by the least. */
+export function grownByCycle<R extends { kept: number }>(
+  reads: readonly R[],
+  of: (read: R) => number = (read) => read.kept,
+) {
   const third = Math.max(1, Math.floor(reads.length / 3))
   let first = Infinity,
     last = Infinity
-  for (let at = 0; at < third; at++) first = Math.min(first, reads[at].kept)
-  for (let at = reads.length - third; at < reads.length; at++) last = Math.min(last, reads[at].kept)
+  for (let at = 0; at < third; at++) first = Math.min(first, of(reads[at]))
+  for (let at = reads.length - third; at < reads.length; at++) last = Math.min(last, of(reads[at]))
   return last - first
 }
 
