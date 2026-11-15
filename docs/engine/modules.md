@@ -126,9 +126,13 @@ an ask on its way leaves the family to arrive unused. The last hold a stop lets 
 context once what the stop stopped faded out (`EDGE_END`, the seconds `WorldAudio.dispose`
 returns: closed at once, the fades would never be heard, a click) — unless a world's sound held it
 again meanwhile, and after the decodes under way (`decodeSound`), which hold it too —, stops
-listening for the gestures that wake it and lets the reverb tails go: a page whose
-every world's audio is off holds no `AudioContext`, and its next sound or file decoded makes a
-new one. A world disposed lets go of its hold and leaves the context open, as it always did. The
+listening for the gestures that wake it and lets the reverb tails go; the next sound or file
+decoded makes a new one. The context is closed by that alone: the stop of the last world's sound
+that held it. A world disposed lets go of its hold and leaves the context open, as it always did,
+and `loader.sound` makes one when none is open; so a page whose every world's audio is off holds
+no `AudioContext` only where the last world's sound to let go of it was stopped, not disposed, and
+no file was decoded since. A context made when the audio comes back outside a person's gesture
+may start suspended, as the page's first one does, until the next gesture wakes it. The
 start walks the world's scene, each sound filed with the world entering it again: one holding a
 start — kept by the stop, or asked while off — plays from it, so what played goes on from where
 it stood, an `autoplay` sound too; one to autoplay that holds none starts from its beginning;

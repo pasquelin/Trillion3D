@@ -20,7 +20,8 @@ A world whose sounds do not play runs no hook at its frames.
 default. `world.modules.set('audio', false)` silences the world as a headless world is silent:
 each sound playing is kept as a start where it stands (`playing` stays true, `time` reads where
 it stood), every voice stops, the world lets go of its sound, and the page's `AudioContext` is
-closed once no other world's sound holds it; while off nothing is fetched or made, the sounds,
+closed once what stopped faded out, where no other world's sound holds it and no file is being
+decoded on it; while off nothing is fetched or made, the sounds,
 volumes and listener's fields stay as written, and a sound asked to play holds its start
 (`playing` reads true, `time` its offset). Back on, the scene's sounds are heard as if each
 entered the world then: what played at the switch goes on from where it stood — an `autoplay`
@@ -28,7 +29,10 @@ sound too, not from its beginning —, one asked to play while off starts where 
 to autoplay that never played starts; what had ended stays ended. A sequence's audio section
 playing across the switch is heard again where its head stands. The sound clock
 (`world.listener.time`, `sound.clock`) reads where it stood while off and goes on from there,
-never back to 0. A world disposed leaves the page's context open.
+never back to 0. A world disposed leaves the page's context open, and `loader.sound` makes one
+where none is open. A context made when the audio comes back outside a person's gesture — a word
+written from a timer, a network answer — may start suspended, as the page's first one does: it
+is heard from the next gesture, the sounds asked meanwhile starting from where they were asked.
 
 ```js
 const hum = await loader.sound('generator-hum.ogg');
