@@ -27,7 +27,7 @@ export type GuidePickAsk = {
 /** What a pick met: the guide, its piece and the triangle, dot or segment of that piece
  *  (`index`), the world point of it nearest the ray — where the ray meets a face —, how far along
  *  the ray, in its units, and whether the guide is of the foreground. */
-export type GuidePicked = {
+type GuidePicked = {
   entry: HeldEntry
   piece: GuidePiece
   index: number
