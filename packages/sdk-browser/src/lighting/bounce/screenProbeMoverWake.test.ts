@@ -64,6 +64,8 @@ function slide(step: number) {
       spHistoryTile: () => [0.5, 0.5, 1],
       spHistoryNeighbour: () => [0, 0],
       spHistoryOnPlane: () => true,
+      // The probes' radiance history the track reads (`historyRadiance`), its texels the last image's written ones.
+      historyRadiance: {},
       textureLoad: (_texture: object, at: number[]) => history[at[1]! * 8 + at[0]!],
     })
     const near = (t: number) => run.spCoverCandidates(WALL.P, [t % 8, t >> 3], [0, 0, 0])
