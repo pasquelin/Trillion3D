@@ -137,8 +137,9 @@ test('no word: auto with nothing kept measures once before its decision, as it a
     [1, 1, 20, true],
     'its code asked once, one worker running ten runs of each test, given back',
   )
-  assert.ok(q.hardware?.cpuIndex, 'what it found is drawn')
-  assert.equal((await source.saved())?.cpuIndex, q.hardware.cpuIndex, 'kept for the adapter')
+  const found = q.hardware
+  assert.ok(found?.cpuIndex, 'what it found is drawn')
+  assert.equal((await source.saved())?.cpuIndex, found.cpuIndex, 'kept for the adapter')
 })
 
 test('a world that never asks: its start and its stop fetch nothing', async (t) => {
