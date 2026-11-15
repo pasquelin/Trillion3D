@@ -456,7 +456,7 @@ const FIELD_TRACE_AND_MESH_MEANINGS = /* @__PURE__ */ (() =>
     meshDistanceFieldReverseAllocation:
       "Whether the mips added in a frame take the atlas's space in the reverse order; false by default.",
     runtimeMeshDistanceFields:
-      "Whether a mesh made at run time, which no compiler gave a distance field, gets one built on the page's GPU, by the compiler's own program, a few frames after it appears: the rays marched through the field then meet it. A mesh that deforms, or has no ray-tracing tree, gets none. false by default; it costs the build, once for each distinct mesh.",
+      "Whether a mesh made at run time, which no compiler gave a distance field, gets one built on the page's GPU, by the compiler's own program, where a pass traces the scene (screenProbeSceneTraces on): the rays marched through the field meet it once its build ends, a chunk an image within the share of the frame the render scale leaves free. A mesh that deforms, or has no ray-tracing tree, gets none. true by default, false opts out; it costs the build, once for each distinct mesh.",
   }) satisfies Partial<Record<GlobalDistanceFieldField, string>>)()
 
 /** What each setting of the global distance field means (`../contracts/globalDistanceFieldOptions.ts`). */
