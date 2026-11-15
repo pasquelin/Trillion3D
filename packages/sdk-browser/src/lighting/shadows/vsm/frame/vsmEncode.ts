@@ -96,12 +96,13 @@ export interface VsmFrameScratch {
   /** The records the context's lights are written into, one a rank, kept once made (`writeProjectionLight`). */
   readonly lightRecords: ProjectionLightRecord[]
   projecting: boolean
-  /** The opaque source and where its projection stores, their fields set each frame. */
+  /** The opaque source and where its projection stores, their fields set each frame and let go at its end
+   *  (`endFrameScratch`). */
   opaque: VsmProjectionSource
   target: VsmProjectionTarget
   /** The one pass the last projection would bind (`projectsOnePass`), which the frame entries start ahead (`startOnePassVariants`). */
   variant: OnePassVariant
-  /** The marking's frame and its view of the engine's frame, their fields set each frame. */
+  /** The marking's frame and its view of the engine's frame, their fields set each frame, the view's let go at its end. */
   marking: VsmMarkingFrame
   markingView: VsmMarkingView
   /** The translucent front layer the marking reads (`markingFrontLayer`) and the image it last ran for. */
@@ -146,6 +147,8 @@ const restingMarkingView = (): VsmFrameScratch['markingView'] => ({
   front: undefined,
   water: undefined,
   hair: undefined,
+  samples: undefined,
+  frontSamples: undefined,
 })
 
 const frameScratch = (vsm: EngineVsm) =>
@@ -161,8 +164,20 @@ const frameScratch = (vsm: EngineVsm) =>
       flags: undefined as never,
       subsurface: undefined as never,
       lobes: undefined as never,
+      deferredView: undefined,
+      directLights: undefined,
+      tileLights: undefined,
+      gridCells: undefined,
     },
-    target: { suns: undefined as never, locals: undefined as never, localFormat: 'r32uint' },
+    target: {
+      suns: undefined as never,
+      locals: undefined,
+      localFormat: 'r32uint',
+      lightGrid: undefined,
+      onePass: undefined,
+      hairShadow: undefined,
+      capsule: undefined,
+    },
     variant: { format: 'r32uint', capsule: false, hair: false, suns: false },
     marking: {
       mapCount: 0,
