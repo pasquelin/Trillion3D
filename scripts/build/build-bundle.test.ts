@@ -187,6 +187,12 @@ import('${specifier(CORE_ENTRY, material)}')];`,
       assert.match(text('animationGraph', entries)[0]!, /the animation graph/, by)
       assert.match(text('materialGraph', entries)[0]!, /the material graph/, by)
     }
+    // One chunk of that name alone, the other family's module folded into the core: the chunk is
+    // its own family's, never the folded one's.
+    const [{ chunk: gone }] = familyChunks(root, 'animationGraph')
+    for (const file of [gone!, `${gone!}.map`]) rmSync(join(root, file))
+    assert.deepEqual(text('animationGraph'), ['no chunk'])
+    assert.match(text('materialGraph')[0]!, /the material graph/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
