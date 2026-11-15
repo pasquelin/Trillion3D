@@ -8,7 +8,8 @@
 // format (`DISPLAY_FORMAT`), is made at the first such door and drawn into by every later one while
 // frames hold their submits; it is retired — an encoder not yet submitted may still name it — once
 // no door drew into it for `ASIDE_TICKS` ticks, once frames hold their submits no more, once it is
-// not the display's size (`followAside`), or with the session or its device (`letAsideGo`).
+// not the display's size (`followAside`), at a frame lived without its image (`letWaitingGo`), or
+// with the session or its device (`letAsideGo`).
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import {
   releaseSized,
@@ -100,8 +101,8 @@ export function followAside(rt: WebgpuPagesRuntime, owed: OwedImage) {
 }
 
 /** The texture let go, retired, and the owed image in it if any: frames hold their submits no more
- *  (`followAside`), the session goes or its device is lost (`dropOwed`). With no device, nothing
- *  can name it any more: it is dropped. */
+ *  (`followAside`), a frame is lived without its image (`letWaitingGo`), the session goes or its
+ *  device is lost (`dropOwed`). With no device, nothing can name it any more: it is dropped. */
 export function letAsideGo(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { device } = rt.gpu
   owed.aside = device ? releaseSized(device, owed.aside) : undefined

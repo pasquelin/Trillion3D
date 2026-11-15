@@ -45,9 +45,10 @@ type ExplorerRenderSession = Pick<ExplorerSession, 'scope' | 'diagnosticChannel'
  * pose, the guides that follow a node, the frame's streaming, the engine's draw — main view and the
  * views beside it —, its metrics and its diagnostic. `live`, a frame of a session that does not draw
  * (`SessionState.drawing`): the frame's streaming as `render` runs it, the pages the engine still
- * lacks asked, the programs its next image binds asked (`Engine.foreseeImage`): no image, no view,
- * no image's work submitted — the pages that land are installed, as ever —, no frame counted, no
- * metrics; what the loop's frame is while its page covers the canvas.
+ * lacks asked, the image still waiting for its slot put on the canvas and the programs its next
+ * image binds asked (`Engine.foreseeImage`): no image drawn, no view — the pages that land are
+ * installed, as ever —, no frame counted, no metrics; what the loop's frame is while its page covers
+ * the canvas.
  */
 export function createExplorerRender(session: ExplorerRenderSession, inputs: Inputs) {
   const { scope, diagnosticChannel, diagnose } = session
