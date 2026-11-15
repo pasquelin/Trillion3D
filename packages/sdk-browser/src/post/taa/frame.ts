@@ -14,6 +14,7 @@ import {
 } from '../../blend/translucency.ts'
 import {
   drawFrameAt,
+  imageIntervalMs,
   renderedSize,
   scaleOfImage,
   taaRuns,
@@ -327,7 +328,7 @@ function writeImageUniform(
   cam: EngineCamera,
   { shape, slices, knobs, work, viewCode, pre, moved }: ImageTerms,
 ) {
-  const { gpu, vis, views } = rt
+  const { gpu, vis } = rt
   const { inputs, frame, filterHistory } = temporal
   historyTerms.width = shape.width
   historyTerms.height = shape.height
@@ -347,8 +348,8 @@ function writeImageUniform(
     moved,
     !!inputs.filter && filterHistory.written,
     !!vis.deformationCompute || vis.rasters.offsets.length > 0,
-    // The interval between the two last images drawn, the world's controller's (`rt.views.main`), whichever view is drawn.
-    views.main.scale.frameIntervalMs,
+    // The interval between the main view's two last images on the clock the world lives by, whichever view is drawn.
+    imageIntervalMs(rt),
     viewCode,
     knobs,
     work,
