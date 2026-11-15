@@ -175,14 +175,19 @@ test('a factory a module calls keeps its writes as the module state it made', ()
 })
 
 // A value that holds numbers alone — a typed array, an array buffer — keeps no object of a session:
-// a binding made one again, a record's part, a list of them and a table of them pass; the same
-// binding holding objects is reported, and so is a type an engine source declares by a typed
-// array's name, which the language's own is not.
+// a binding made one again, a record's part, a list of them and a table of them pass, and so do a
+// list, a tuple and a table whose type holds no object either; a record of numbers is reported —
+// a richer value may stand in for its type —, the same binding holding objects too, and a type an
+// engine source declares by a typed array's name, which the language's own is not.
 const numeric = `let words = new Uint32Array(0)
 let bytes: ArrayBuffer | undefined
 const scratch = { pairs: new Int32Array(4), count: 0 }
 const views: Float32Array<ArrayBuffer>[] = []
 const boxes = new Map<number, Float64Array>()
+let names: readonly string[] = []
+let pairs: [number, number][] = []
+const lists = new Map<string, readonly number[]>()
+let record = { at: 0 } // held binding
 const objects: object[] = [] // held record
 export function frame(made: object, size: number) {
   words = new Uint32Array(size)
@@ -190,6 +195,10 @@ export function frame(made: object, size: number) {
   scratch.pairs = new Int32Array(size)
   views.push(new Float32Array(size))
   boxes.set(size, new Float64Array(6))
+  names = Object.keys(made)
+  pairs = [[size, size]]
+  lists.set('a', [size])
+  record = { at: size }
   objects.push(made)
 }
 `
@@ -206,7 +215,7 @@ export function frame() {
 }
 `
 
-test("a typed array or its buffer keeps nothing, the same binding of objects does, and so does an engine's type by that name", () => {
+test("a typed array, its buffer, a list or a table of no object keep nothing; a record, the same binding of objects and an engine's type by that name do", () => {
   assert.deepEqual(reported(numeric), marked(numeric))
   assert.deepEqual(reported(wordsOfObjects), marked(wordsOfObjects))
   assert.ok(marked(wordsOfObjects).includes('words binding'))

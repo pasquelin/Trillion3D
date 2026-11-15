@@ -75,21 +75,48 @@ function holdsNumbersOnly(type: ts.Type) {
   )
 }
 
+/** The language's tables, read by what their type says they hold: their keys and values. */
+const TABLES_OF = new Set(['Map', 'ReadonlyMap', 'Set', 'ReadonlySet'])
+
+/** What a value of `type` holds, where the checker proves it holds those alone: a list's or a
+ *  tuple's elements, a table's keys and values — the default library's own types, generic in
+ *  them —; none for any other type. A record is never read so: a value of a richer type may stand
+ *  in for it, its fields more than its type names. */
+function contentsOf(checker: ts.TypeChecker, type: ts.Type) {
+  if (checker.isArrayType(type) || checker.isTupleType(type))
+    return checker.getTypeArguments(type as ts.TypeReference)
+  const symbol = type.getSymbol()
+  const reference = (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference
+  if (!symbol || !reference || !TABLES_OF.has(symbol.getName())) return undefined
+  if (!symbol.declarations?.some((declaration) => declaration.getSourceFile().hasNoDefaultLib))
+    return undefined
+  return checker.getTypeArguments(type as ts.TypeReference)
+}
+
+/** The depth a type's contents are read to: a list of lists of lists, past it, is read as naming
+ *  objects. */
+const CONTENTS_DEPTH = 4
+
 /** Whether a value of `type` can name what a session made: an object or a function, alone or in a
- *  union, but one that holds numbers alone (`holdsNumbersOnly`), which keeps nothing alive; `any`
- *  and `unknown` too, which say nothing. */
-export function namesObjects(checker: ts.TypeChecker, type: ts.Type): boolean {
-  if (type.isUnion()) return type.types.some((member) => namesObjects(checker, member))
+ *  union, but one that holds numbers alone (`holdsNumbersOnly`), or a list or a table whose type
+ *  proves it holds none (`contentsOf`): neither keeps anything alive; `any` and `unknown` too, which
+ *  say nothing. */
+export function namesObjects(checker: ts.TypeChecker, type: ts.Type, depth = 0): boolean {
+  if (type.isUnion()) return type.types.some((member) => namesObjects(checker, member, depth))
   // A weak reference keeps nothing alive.
   if (type.getSymbol()?.getName() === 'WeakRef') return false
   if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return true
   // A type parameter names what its constraint lets it be: anything, unconstrained.
   if (type.flags & ts.TypeFlags.TypeParameter) {
     const constraint = checker.getBaseConstraintOfType(type)
-    return !constraint || constraint === type || namesObjects(checker, constraint)
+    return !constraint || constraint === type || namesObjects(checker, constraint, depth)
   }
   if (holdsNumbersOnly(type)) return false
-  return !!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.NonPrimitive)) || type.isIntersection()
+  if (!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.NonPrimitive)) && !type.isIntersection())
+    return false
+  const contents = depth < CONTENTS_DEPTH && contentsOf(checker, type)
+  if (contents) return contents.some((member) => namesObjects(checker, member, depth + 1))
+  return true
 }
 
 /** The type of `node`'s value past `undefined`, and its name: `Map`, `WeakMap`, a class's. */
