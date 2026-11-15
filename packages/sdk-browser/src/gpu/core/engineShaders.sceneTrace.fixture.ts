@@ -3,7 +3,7 @@
 // that cast through the scene's triangles: the reflections' scene stage (`reflectionHardwareKernels`)
 // and the radiance cache's traced rays, and the pass that culls the placements for the image.
 import { cacheTracedProgramOf } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
-import { MOVERS_WGSL } from '../../lighting/bounce/screen/moversWgsl.ts'
+import { MOVER_LIST_WGSL } from '../../lighting/movers/moverListWgsl.ts'
 import { reflectionTraceShader } from '../../lighting/reflections/trace/trace.ts'
 import {
   MESH_GRID_COMPACT_WGSL,
@@ -57,8 +57,8 @@ export const SCENE_TRACE_SHADERS: Record<string, string> = {
   SCENE_CULL_WGSL,
   // The culling of a session that draws copies of models' instances, from their words (`copies`).
   SCENE_CULL_COPIES_WGSL: sceneCullWgsl(true),
-  // The movers' clusters the screen probes' far rays are traced on through, listed from the culling's words (`lighting/bounce/screen/movers.ts`).
-  MOVERS_WGSL,
+  // The movers' list every reader shares — the screen probes, the reflections —, listed from the cut's tables (`lighting/movers/moverList.ts`).
+  MOVER_LIST_WGSL,
   // The scene view traced through the triangles (`lighting/surfaceCache/sceneDebug/hardware/`): the lists of tiles and rays, the trace, the shading of the scene and of the coverage, and the dedicated reflection rays view.
   SCENE_VIEW_RAY_LIST: rayListWgsl,
   SCENE_VIEW_TRACE: hardwareTraceWgsl(),

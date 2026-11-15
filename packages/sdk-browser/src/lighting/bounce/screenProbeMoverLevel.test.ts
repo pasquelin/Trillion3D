@@ -51,7 +51,7 @@ function measured(behind: number[], faces: Record<number, number[]>, stamp = STA
       ...moverBits,
     },
     view: { display: [0, 0, 0, 0] },
-    spMovers: clusters([COLUMN]),
+    moverList: clusters([COLUMN]),
     moverLightIn: lightOf(faces),
     probeLevels,
     probePixels: new Array<number>(16).fill(0),

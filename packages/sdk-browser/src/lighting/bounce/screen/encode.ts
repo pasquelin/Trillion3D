@@ -9,6 +9,8 @@ import type { ScreenProbeResources } from './resources.ts'
 import type { ScreenProbeGeometry } from './screenProbeLayout.ts'
 import { CLASSIFIED_POINTS } from './integratePassWgsl.ts'
 import { LEVEL_TEXEL, SPREAD_LEVEL } from './probeFilterWgsl.ts'
+import { CLEAR_MOVER_LIGHT } from './moverRaysWgsl.ts'
+import { MOVER_LIGHT_WORDS } from './moversWgsl.ts'
 import {
   INTEGRATE_TILE_SIDE,
   PIXEL_TILE_SIDE,
@@ -27,7 +29,7 @@ import type { LitListRun } from '../../reflections/hitLighting/listPasses.ts'
 import type { ProbeLitKernels } from './hitLitKernels.ts'
 import { encodeLitList } from '../../reflections/hitLighting/listPasses.ts'
 import { TRACE_TRACED_SCENE } from './traceTracedWgsl.ts'
-import { encodeMovers } from './movers.ts'
+import { encodeMoverList, type MoverListRun } from '../../movers/moverList.ts'
 import type { OcclusionTrianglesStage } from './occlusionTriangles.ts'
 import { OCCLUSION_TRIANGLES_SCENE } from './occlusionTrianglesWgsl.ts'
 
@@ -59,6 +61,9 @@ export interface ScreenProbeRun {
   stage?: { pipeline: GPUComputePipeline; encode(pass: GPUComputePassEncoder): void }
   /** The mover's level is measured this image (`moverLevelMeasured`, `SP_FLAG_MOVER_LEVEL`): its passes are dispatched, none else. */
   moverLevel: boolean
+  /** The movers' listing of the image (`../../movers/moverList.ts`), where a pose moved: encoded before the scene stage that reads it, unless a
+   *  reader before the probes encoded it this image. */
+  movers?: MoverListRun
 }
 
 /** What the passes over the probes are made of: the run, its kernels and groups over the probes. */
@@ -155,17 +160,18 @@ function dispatchMeshStage(
   pass.dispatchWorkgroupsIndirect(rays, 0)
 }
 
-/** The scene's stage over the list of the rays the screen left: the march through the global distance field, the radiance cache answering
- *  the rays it leaves; or, where the image casts them through the scene's triangles (`run.traced`), the listing of the movers' clusters it traces
- *  them through past their reach where a pose moved (`movers.ts`), that trace — group 2 the scene trace — and
+/** The scene's stage over the list of the rays the screen left, after the movers' listing where a pose moved (`../../movers/moverList.ts`, every
+ *  path's): the march through the global distance field, the radiance cache answering the rays it leaves; or, where the image casts them through
+ *  the scene's triangles (`run.traced`), that trace — group 2 the scene trace, the rays traced through the movers' clusters past their reach — and
  *  then the radiance cache's answer to the rays it left (`traceFar`, over the march's group). The scene stages read the part of the reflection group
  *  that is theirs (`run.sceneReflection`), set before them and the whole group set back after, for the kernels that follow. */
 function traceScene(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, resources, traced, meshes } = run
   const { sceneRays } = resources
+  // The movers' list, whatever path the rays take: the traced stage, the movers' rays and the level read it.
+  if (run.movers) encodeMoverList(pass, run.movers)
   pass.setBindGroup(REFLECTION_GROUP, run.sceneReflection)
   if (traced) {
-    if (traced.movers) encodeMovers(pass, traced.movers)
     pass.setPipeline(traced.pipeline)
     pass.setBindGroup(0, traced.groups[0])
     pass.setBindGroup(TRACE_TRACED_SCENE.group, traced.groups[1])
@@ -202,6 +208,20 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
   )
 }
 
+/** What the probes' rays found on the movers' clusters, at an image the mover's level is measured: the faces' sums of the last image cleared,
+ *  then a group a probe (`moverRaysWgsl.ts`). */
+function moverRays(pass: GPUComputePassEncoder, run: CastRun) {
+  const { pipelines } = run.kernels.moverRays
+  dispatch(
+    pass,
+    pipelines[CLEAR_MOVER_LIGHT],
+    run.groups.moverRays,
+    ceilDiv(MOVER_LIGHT_WORDS, 64),
+    1,
+  )
+  dispatchOver(pass, pipelines.moverRays, run.groups.moverRays, run.resources.args, PROBES_AT)
+}
+
 /** The mover's level, at an image it is measured, once the temporal filter of the probes wrote their texels: what the movers' boxes cover of
  *  each texel of the probes that measure, then each uniform probe's level spread over the probes round it (`moverLevelWgsl.ts`). */
 function measureLevel(pass: GPUComputePassEncoder, run: CastRun) {
@@ -227,8 +247,7 @@ function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   const { args } = resources
   dispatchOver(pass, kernels.traceScreen.pipelines.traceScreen, groups.traceScreen, args, PROBES_AT)
   traceScene(pass, run)
-  if (run.moverLevel)
-    dispatchOver(pass, kernels.moverRays.pipelines.moverRays, groups.moverRays, args, PROBES_AT)
+  if (run.moverLevel) moverRays(pass, run)
   dispatchOver(pass, kernels.composite.pipelines.composite, groups.composite, args, PROBES_AT)
   dispatchOver(pass, kernels.probeFilter.pipelines.probeFilter, groups.probeFilter, args, TEXELS_AT)
   if (run.moverLevel) measureLevel(pass, run)

@@ -22,7 +22,7 @@ import {
 } from './integratePassWgsl.ts'
 import { occlusionEntries, occlusionShader, type OcclusionShape } from './occlusionWgsl.ts'
 import { placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
-import { MOVER_RAYS_BINDINGS, moverRaysShader } from './moverRaysWgsl.ts'
+import { CLEAR_MOVER_LIGHT, MOVER_RAYS_BINDINGS, moverRaysShader } from './moverRaysWgsl.ts'
 import {
   LEVEL_TEXEL,
   PROBE_FILTER_BINDINGS,
@@ -266,6 +266,7 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
       moverRaysShader(side, samples),
       MOVER_RAYS_BINDINGS.entries,
       'moverRays',
+      CLEAR_MOVER_LIGHT,
     ),
     composite: sourceOf(
       `${probes}|${extraAo}`,
@@ -486,7 +487,7 @@ export interface CastKernels {
   traceScreen: Kernel<'traceScreen'>
   traceScene: Kernel<'traceScene' | 'traceFar'>
   /** What the rays found on the movers' clusters, dispatched at an image the mover's level is measured (`moverRaysWgsl.ts`). */
-  moverRays: Kernel<'moverRays'>
+  moverRays: Kernel<'moverRays' | typeof CLEAR_MOVER_LIGHT>
   composite: Kernel<'composite'>
   spatial: Kernel<'spatialFilter'>
   convert: Kernel<'convert'>

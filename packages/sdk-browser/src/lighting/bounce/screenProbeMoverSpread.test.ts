@@ -158,7 +158,7 @@ test('as the column slides by three centimetres an image, the spread level of th
     }>(filter, ['spLevelTexel'], {
       sp: { size: [112, 112, 16, FRAME], mode: [0, 0, F.moverLevel, 0], ...moverBits },
       view: { display: [0, 0, 0, 0] },
-      spMovers: clusters([box]),
+      moverList: clusters([box]),
       moverLightIn: light,
       probeLevels,
       spMaxRay: () => 1,
