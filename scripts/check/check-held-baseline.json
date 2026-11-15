@@ -31,7 +31,7 @@
   "packages/sdk-browser/src/foliage/surfaceWalk.ts:visiting": "A query's visit, a module function made once (`rayWorld`, `boxWorld`).",
   "packages/sdk-browser/src/frame/backend/state/lightBuffer.ts:sunWords": "A typed scratch of numbers the module makes and grows itself.",
   "packages/sdk-browser/src/frame/backend/state/viewRenderer.ts:registered": "The persistent view's module functions, registered once as `persistentView.ts` loads.",
-  "packages/sdk-browser/src/frame/backend/state/viewState.ts:releasers": "One release per stage module, made as it loads: each reaches its views' states through a `WeakMap` only.",
+  "packages/sdk-browser/src/frame/backend/state/viewState.ts:stages": "One entry per stage module, made as it loads: its release and its bytes each reach its views' states through a `WeakMap` only.",
   "packages/sdk-browser/src/frame/frameRecord.ts:rests": "One rest per frame record or part, made as its module loads: each names its module's record and first values, never a session's.",
   "packages/sdk-browser/src/frame/io/displayRead.ts:heldSent": "`releaseHeld` of `frame/loop/slot.ts`, a module function registered once as that module loads.",
   "packages/sdk-browser/src/frame/loop/owedAside.ts:from": "The display colour a door copies from, written and cleared within `copyDisplay`: it names no texture between two doors.",
