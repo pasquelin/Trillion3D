@@ -3,7 +3,7 @@
 // position, the time and a parameter, and wires every output a decal writes.
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { decalProgramOf, type DecalProgram } from '../../modules/decals/decalProgram.ts'
+import { decalProgramOf, type DecalProgram } from '../../modules/decals/kit.fixture.ts'
 
 function graphModule() {
   const g = material.graph('deferredDecal')
