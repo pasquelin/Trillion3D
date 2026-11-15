@@ -23,8 +23,8 @@ import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../direct/environmentBrdfWgsl.ts'
 import { LIT_VIEW_WGSL } from '../direct/litViewWgsl.ts'
 import { CLOSURE_READ_WGSL, VIEW_BINDING_WGSL } from '../deferred/litSurfaceWgsl.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
-import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
+import { SAMPLED_PARAMS_WGSL } from '../lightSampling/paramsWgsl.ts'
 
 /** @internal The word of the uniform (`denoiseU.y`) that says the sampled lighting picks one closure a pixel. */
 export const STOCHASTIC_CLOSURES_WORD = 65

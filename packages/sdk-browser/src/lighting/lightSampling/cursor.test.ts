@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { debugCursor } from './cursor.ts'
 
 /** A runtime whose context sets the cursor at `x` and `y` (-1: none). */

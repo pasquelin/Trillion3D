@@ -9,8 +9,8 @@
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
-import { SAMPLED_GROUP } from './layout.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
+import { SAMPLED_GROUP } from '../lightSampling/layout.ts'
 import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts'
 import { LIGHTS_BINDING_WGSL } from '../deferred/lightPassWgsl.ts'
 import {
@@ -19,8 +19,8 @@ import {
   lightSampleIndex,
   lightSampleRayCompleted,
   lightSampleRayType,
-} from './lightSamplerWgsl.ts'
-import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
+} from '../lightSampling/lightSamplerWgsl.ts'
+import { SAMPLED_PARAMS_WGSL } from '../lightSampling/paramsWgsl.ts'
 
 const B = SAMPLED_BINDINGS
 

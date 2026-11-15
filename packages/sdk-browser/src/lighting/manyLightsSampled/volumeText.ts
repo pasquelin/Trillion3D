@@ -9,13 +9,13 @@ import { TILE_SLICE_WGSL } from '../direct/lightingWgsl.ts'
 import { FOG_FURTHEST_READ_WGSL } from '../fog/integrateWgsl.ts'
 import { cloudShadowReadWgsl } from '../atmosphere/cloudShadowRead.ts'
 import { lightFunctionReadWgsl } from '../lightFunction/readWgsl.ts'
-import { ML_BINDING as B, ML_CLOUD_SHADOW } from './volumeBindings.ts'
+import { ML_BINDING as B, ML_CLOUD_SHADOW } from '../lightSampling/volumeBindings.ts'
 import {
   ML_HASH_WGSL,
   ML_NO_PYRAMID_WGSL,
   ML_SAMPLE_WGSL,
   ML_WORLD_BLOCKED_WGSL,
-} from './volumeWgsl.ts'
+} from '../lightSampling/volumeWgsl.ts'
 import { ML_TRACE_WGSL, VOLUME_TRACE_BINDINGS } from './volumeTraceWgsl.ts'
 
 /** The text of the sampling program, with or without the depth pyramid. */

@@ -6,7 +6,7 @@ import { closureOffsetsOf } from '../../materials/surface/closureOffsets.ts'
 import { FULL_CONTRACT } from '../deferred/contractCuts.ts'
 import { TILE_CLASSES } from '../deferred/tileClass.ts'
 import { STOCHASTIC_CLOSURES_WORD, closureStatements } from './closurePickWgsl.ts'
-import { SAMPLED_PARAMS_WORDS, writeSampledParams } from './paramsWgsl.ts'
+import { SAMPLED_PARAMS_WORDS, writeSampledParams } from '../lightSampling/paramsWgsl.ts'
 import { samplingWgsl } from './samplingWgsl.ts'
 import { shadingWgsl } from './shadingWgsl.ts'
 import { spatialWgsl } from './spatialWgsl.ts'
@@ -14,7 +14,7 @@ import { litPixelStatements, CLASS_CUTS } from '../deferred/litSurfaceWgsl.ts'
 import { TILE_CLASS } from '../deferred/tileClass.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
-import { sampledGeometry } from './layout.ts'
+import { sampledGeometry } from '../lightSampling/layout.ts'
 
 const WITH = { ...FULL_CONTRACT, closures: true }
 

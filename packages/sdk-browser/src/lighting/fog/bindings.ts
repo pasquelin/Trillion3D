@@ -1,4 +1,4 @@
-import { ML_BINDING } from '../manyLightsSampled/volumeBindings.ts'
+import { ML_BINDING } from '../lightSampling/volumeBindings.ts'
 
 /**
  * WHERE THE VOLUME'S PROGRAMS BIND what they read and write, in group 0: one table of numbers, so the
@@ -97,7 +97,7 @@ export const FOG_BINDING = {
   tracedIn: 121,
   /** The lights of the light buffer whose ray traced shadow the volume holds: a bit a rank, 32 ranks a word. */
   tracedHeld: 122,
-  /** The sampled lighting's volume (`manyLightsSampled/volumeBindings.ts`), read by the scatter: its uniform and its samples. */
+  /** The sampled lighting's volume (`lightSampling/volumeBindings.ts`), read by the scatter: its uniform and its samples. */
   mlParams: ML_BINDING.params,
   mlSamplesIn: ML_BINDING.samplesIn,
 } as const

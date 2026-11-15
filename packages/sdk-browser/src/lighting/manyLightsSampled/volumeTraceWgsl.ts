@@ -9,9 +9,9 @@
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { COMPACT_THREADS } from './compactWgsl.ts'
-import { LIGHT_TRACE_WGSL } from './lightTraceWgsl.ts'
-import { ML_BINDING as B } from './volumeBindings.ts'
-import { ML_GRID_WGSL } from './volumeWgsl.ts'
+import { LIGHT_TRACE_WGSL } from '../lightSampling/lightTraceWgsl.ts'
+import { ML_BINDING as B } from '../lightSampling/volumeBindings.ts'
+import { ML_GRID_WGSL } from '../lightSampling/volumeWgsl.ts'
 
 /** The bindings the trace program declares, before the field's trace: the lights, the samples it reads and writes, the list and its length. */
 export const VOLUME_TRACE_BINDINGS = `@group(0) @binding(${B.lights}) var<storage,read> directLights:DirectLights;

@@ -52,8 +52,8 @@ import {
   VSM_SAMPLE_MARKING_BINDING,
   VSM_SAMPLE_MARKING_ENTRY,
   vsmSampleMarkingWgsl,
-} from '../../manyLightsSampled/vsmSampleMarkingWgsl.ts'
-import { SAMPLED_BINDINGS } from '../../manyLightsSampled/bindings.ts'
+} from '../../lightSampling/vsmSampleMarkingWgsl.ts'
+import { SAMPLED_BINDINGS } from '../../lightSampling/bindings.ts'
 import {
   VSM_LIGHT_GRID_GROUP,
   VSM_PRUNE_BINDING,

@@ -1,8 +1,8 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { SAMPLED_BINDINGS } from './bindings.ts'
-import { SAMPLED_GROUP } from './layout.ts'
-import { unpackTile } from './lightSamplerWgsl.ts'
-import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
+import { SAMPLED_BINDINGS } from '../lightSampling/bindings.ts'
+import { SAMPLED_GROUP } from '../lightSampling/layout.ts'
+import { unpackTile } from '../lightSampling/lightSamplerWgsl.ts'
+import { SAMPLED_PARAMS_WGSL } from '../lightSampling/paramsWgsl.ts'
 
 const B = SAMPLED_BINDINGS
 

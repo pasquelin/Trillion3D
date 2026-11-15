@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { VISUALIZE_ENTRY, VISUALIZE_WGSL } from './visualizeWgsl.ts'
 import { VISUALIZE } from './modes.ts'
 import { tileColor, tileClassificationOf, TILE_NAMES } from './tileOverlay.ts'
-import { SAMPLED_TILE, SAMPLED_TILE_MODES } from '../parameters.ts'
+import { SAMPLED_TILE, SAMPLED_TILE_MODES } from '../../lightSampling/parameters.ts'
 
 test('the visualize program has its fragment and vertex entries and each denoiser view', () => {
   assert.ok(VISUALIZE_WGSL.includes(`fn ${VISUALIZE_ENTRY}(`))
