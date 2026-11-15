@@ -78,12 +78,12 @@ test('WebGPU: one timed pass; the processor writes the step’s words, never a p
   const own = gpu.buffers.filter(({ label }) => !label?.endsWith('empty'))
   assert.equal(own.length, 8, made)
   particles.run([], encoder)
-  assert.equal(gpu.destroyed.length, 1, 'a pool the world let go of gives its draw words back')
+  assert.equal(gpu.destroyed.length, 0, 'a pool let go destroys nothing an open image may name')
   destroyRetired(gpu.device)
   assert.equal(
     gpu.destroyed.length,
     6,
-    'and its arena, left by its last pool, once the image is submitted',
+    'its draw words and its arena, left by its last pool, given back once the image is submitted',
   )
 })
 
