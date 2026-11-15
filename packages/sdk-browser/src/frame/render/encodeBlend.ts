@@ -34,7 +34,7 @@ import { directLightResources, heldDirectLightResources } from '../prepare/contr
 import { holdoutOn } from '../prepare/alphaHoldout.ts'
 import { voidStaleBlendGroups } from '../../blend/identity.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { composeHairStrands } from '../../hair/lighting.ts'
+import { composeHairStrands } from '../../hair/engine.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
 import { frameRecord } from '../frameRecord.ts'

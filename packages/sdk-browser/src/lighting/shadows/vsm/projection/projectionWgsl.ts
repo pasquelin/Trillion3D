@@ -46,7 +46,7 @@ import {
 } from './projectionEntryWgsl.ts'
 import type { VsmInputType } from '../inputType.ts'
 import { FLAT_INDEX_WGSL } from '../../../../gpu/dispatch/grid.ts'
-import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../../hair/visibilityMath.ts'
+import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../../hair/visibility/engine.ts'
 import { VSM_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
 import { vsmProjectionPrefilteredWgsl } from './projectionPrefilteredWgsl.ts'
 import { VSM_SHADOW_FILTER_WGSL } from '../trace/shadowFilterWgsl.ts'

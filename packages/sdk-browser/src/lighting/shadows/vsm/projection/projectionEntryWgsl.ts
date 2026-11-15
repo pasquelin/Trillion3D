@@ -10,8 +10,8 @@
 import { VSM_PROJECTION_GROUP_SIZE } from '../constants.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { zOrderDecode } from '../../../../../../math/src/wgsl/integer.ts'
-import { hairTilePixel } from '../../../../hair/tilesWgsl.ts'
-import { HAIR_TILE_ALL } from '../../../../hair/visibilityMath.ts'
+import { hairTilePixel } from '../../../../hair/view/engine.ts'
+import { HAIR_TILE_ALL } from '../../../../hair/visibility/engine.ts'
 import type { VsmInputType } from '../inputType.ts'
 
 /** The tail of every kernel's pixel, valid at the depth `deviceZ`: its view depth, its point, its screen

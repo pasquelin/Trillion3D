@@ -22,7 +22,7 @@ import {
   VSM_PROJECTION_VIEW_WORD,
   type VsmTraceCounts,
 } from './projectionView.ts'
-import type { HairShadowSource } from '../../../../hair/viewGpu.ts'
+import type { HairShadowSource } from '../../../../hair/view/engine.ts'
 import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'
 import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
 import type { ClassicViewInputs } from '../../classic/classicView.ts'

@@ -14,26 +14,26 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { pixelToNdc, transformHomogeneousPoint } from '../../../../math/src/wgsl/projection.ts'
 import { rand4dPcg32 } from '../../../../math/src/wgsl/sampling.ts'
 import { FLAT_INDEX_WGSL } from '../../gpu/dispatch/grid.ts'
-import { HAIR_MACRO_GROUP_SHIFT } from '../../hair/materialMath.ts'
-import { HAIR_VIEW_WGSL } from '../../hair/ribbonWgsl.ts'
 import {
+  HAIR_MACRO_GROUP_SHIFT,
   HAIR_PACK_MASK_WGSL,
+  HAIR_SAMPLE_WGSL,
   HAIR_TRAVERSAL_MAX_DISTANCE,
+  HAIR_VIEW_WGSL,
+  VOXEL_PARAMS_WGSL,
   voxelTraversalWgsl,
-} from '../../hair/voxelTraversalWgsl.ts'
-import { VOXEL_PARAMS_WGSL } from '../../hair/voxelWgsl.ts'
+} from '../../hair/view/engine.ts'
 import {
   HAIR_COORD_BITS,
   HAIR_COORD_MASK,
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_GROUP_SIZE,
-} from '../../hair/visibilityMath.ts'
+} from '../../hair/visibility/engine.ts'
 import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
 import { lightChannelsOf } from '../../lighting/direct/lightReachWgsl.ts'
 import { TILE_SLICE_WGSL } from '../../lighting/direct/lightingWgsl.ts'
-import { HAIR_SAMPLE_WGSL } from '../../hair/sampleWgsl.ts'
 import { hairScatteringWgsl } from '../../lighting/direct/hairBsdfWgsl.ts'
 import { VOLUME_LAMP_WGSL } from '../../lighting/direct/lampSeenWgsl.ts'
 import { SIMPLE_HEADER } from '../../../../sdk-core/src/scene/light/fields.ts'

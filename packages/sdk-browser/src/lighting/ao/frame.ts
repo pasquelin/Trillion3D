@@ -21,7 +21,7 @@ import { viewState } from '../../frame/backend/state/viewState.ts'
 import { lightingPhase } from '../surfaceCache/lighting/phase.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import { encodeHairSkyAo } from '../../hair/skyAoPass.ts'
+import { encodeHairSkyAo } from '../../hair/skyAo/engine.ts'
 import { occlusionMode } from './wanted.ts'
 import { discMethod } from './discFrame.ts'
 import {

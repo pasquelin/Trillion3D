@@ -1,8 +1,11 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel, dispatchOn } from '../../../gpu/core/computeStages.ts'
-import { DEBUG_LINE_SPACE, DEBUG_LINE_STRUCT } from '../../../hair/debugLinesWgsl.ts'
-import type { DebugAppendedLines } from '../../../hair/debugLinesPass.ts'
+import {
+  DEBUG_LINE_SPACE,
+  DEBUG_LINE_STRUCT,
+  type DebugAppendedLines,
+} from '../../../hair/debugLines/engine.ts'
 import { debugColor } from '../../../diagnostic/see/debugLines.ts'
 
 /**

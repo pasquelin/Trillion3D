@@ -42,7 +42,7 @@ import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
 import { viewStateBytes } from './viewState.ts'
 import type { LightShaftsGpu } from '../../../modules/sky/lightShafts/frame.ts'
 import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
-import type { HairViewGpu } from '../../../hair/viewGpu.ts'
+import type { HairViewGpu } from '../../../hair/view/engine.ts'
 
 /** What an image composed onto the canvas alone keeps to be composed again into the display colour
  *  (`KeptComposition`: its background, its finishing, its composer and the lit image and surfaces

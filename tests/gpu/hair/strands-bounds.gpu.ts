@@ -12,8 +12,10 @@ import { resolve } from 'node:path'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { sceneCacheFiles } from '../../kit/scenes/caches.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { parseHairStrands } from '../../../packages/sdk-core/src/hair/hairStrandsFile.ts'
-import { hairStrandsFixture } from '../../../packages/sdk-core/src/hair/hairStrandsFile.fixture.ts'
+import {
+  hairStrandsFixture,
+  parseHairStrands,
+} from '../../../packages/sdk-core/src/hair/kit.fixture.ts'
 import { runHairStrands } from './strandsRun.ts'
 
 /** What a run must hold: no GPU error, something compared, every gap within its step. */

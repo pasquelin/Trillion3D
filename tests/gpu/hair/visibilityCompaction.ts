@@ -7,23 +7,21 @@ import { saturate } from '../../../packages/math/src/scalar/reals.ts'
 import { dispatchGrid } from '../../../packages/sdk-browser/src/gpu/dispatch/grid.ts'
 import {
   HAIR_COORD_BITS,
-  HAIR_COVERAGE_BITS,
-  HAIR_COVERAGE_STEPS,
-  HAIR_DEPTH_SCALE,
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_GROUP_SIZE,
   HAIR_TILE_ALL,
-} from '../../../packages/sdk-browser/src/hair/visibilityMath.ts'
+} from '../../../packages/sdk-browser/src/hair/visibility/engine.ts'
 import {
+  HAIR_COVERAGE_BITS,
+  HAIR_COVERAGE_STEPS,
   HAIR_DEFAULT_MATERIAL,
+  HAIR_DEPTH_BIAS,
+  HAIR_DEPTH_SCALE,
   HAIR_FLAG,
-} from '../../../packages/sdk-browser/src/hair/materialMath.ts'
-import {
   hairUnitByte,
   unpackHairDepth,
   unpackHairSample,
-} from '../../../packages/sdk-browser/src/hair/materialMath.fixture.ts'
-import { HAIR_DEPTH_BIAS } from '../../../packages/sdk-browser/src/hair/depthBias.ts'
+} from '../../../packages/sdk-browser/src/hair/kit.fixture.ts'
 import { UNLIT_FLAG } from '../../../packages/sdk-browser/src/materials/surface/surfaceModelWord.ts'
 import {
   inTiles,

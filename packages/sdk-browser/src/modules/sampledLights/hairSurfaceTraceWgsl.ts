@@ -7,8 +7,11 @@
  */
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { HAIR_TRAVERSAL_MAX_DISTANCE, voxelTraversalWgsl } from '../../hair/voxelTraversalWgsl.ts'
-import { VOXEL_PARAMS_WGSL } from '../../hair/voxelWgsl.ts'
+import {
+  HAIR_TRAVERSAL_MAX_DISTANCE,
+  VOXEL_PARAMS_WGSL,
+  voxelTraversalWgsl,
+} from '../../hair/view/engine.ts'
 import { rand4dPcg32 } from '../../../../math/src/wgsl/sampling.ts'
 import { WORLD_AT_WGSL } from '../../lighting/deferred/worldAtWgsl.ts'
 import { LIGHTS_BINDING_WGSL } from '../../lighting/deferred/lightPassWgsl.ts'
