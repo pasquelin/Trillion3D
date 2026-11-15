@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Compiles `packages/page-codec-wasm` for `wasm32-unknown-unknown` and deposits the module next to its
-// loader, in `packages/sdk-browser/src/wasm/`. Outside of `pnpm run validate`: the target and LLVM archiver
+// Compiles `packages/geometry-rust` (`WASM_CRATE`), which links the page codec and the Rust maths,
+// for `wasm32-unknown-unknown` and deposits the module next to its loader, in
+// `packages/sdk-browser/src/wasm/`. Outside of `pnpm run validate`: the target and LLVM archiver
 // are a local setup (`rustup target add wasm32-unknown-unknown`, `rustup component add
-// llvm-tools`), and a machine without them must still be able to validate the repo. The page decoder's
-// golden test runs natively in `pnpm run test:native`.
+// llvm-tools`), and a machine without them must still be able to validate the repo. The page
+// decoder's golden test runs natively in `pnpm run test:native`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { homedir } from 'node:os'
