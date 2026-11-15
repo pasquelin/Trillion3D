@@ -12,7 +12,7 @@ import { engineWorld } from '../../session/world/engineWorld.fixture.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 
 /** The tracer's pass of an image: one an image it traced. */
-export const SAMPLE = 'Trillion3D path tracer sample'
+const SAMPLE = 'Trillion3D path tracer sample'
 
 /** A world drawing a floor under a sun, its session opened with `given`: the labels of the compute
  *  passes it encoded from `from` on, whether one of them is the tracer's (`traced`), and frames led,
