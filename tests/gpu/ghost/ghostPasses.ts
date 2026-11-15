@@ -54,4 +54,9 @@ export const PASSES: Readonly<Record<string, PassForgets>> = {
   // The contact shadow keeps no history (`lighting/contactShadow/contactShadowWgsl.ts`, a ray
   // through this image's depth): what holds it over the images is the resolve's history.
   'contact-shadow': TEMPORAL,
+  // A placement that moved has the pages of its old box and of its new one staled the image it
+  // moves (`lighting/shadows/casters/castDiffWgsl.ts`, `if(moved)`), and staled pages are drawn
+  // again in that image: none waits (`tests/gpu/vsm/camera-stop.gpu.ts`). So the image after the
+  // stop holds no page of a place the caster left, and in motion no pixel it left one image before.
+  'shadow-cache': { atRest: () => 1, moving: 1 },
 }
