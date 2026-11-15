@@ -93,7 +93,7 @@ export const regime = (rt: WebgpuPagesRuntime, holds: boolean) =>
 /** The textures the owed image is drawn aside into on `rt`'s device from now on (`owedAside.ts`),
  *  each with whether it was destroyed: one let go is retired, destroyed once what was retired is
  *  (`settled`). */
-function asidesOf(rt: WebgpuPagesRuntime) {
+export function asidesOf(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device!,
     create = device.createTexture.bind(device),
     made: { destroyed: boolean }[] = []

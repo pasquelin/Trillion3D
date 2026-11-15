@@ -31,17 +31,6 @@ test('a read of the display colour while a frame holds its submit sends it first
   assert.deepEqual(settled(rt, asides), [{ destroyed: true }], 'let go once they hold them no more')
 })
 
-test('a texture no door drew into for two ticks is let go while frames still hold their submits: one read leaves none held for as long as they do', async () => {
-  const { rt, tick, asides } = await holding()
-  freshDisplay(rt)
-  assert.equal(tick(2, true).length, 1, 'the owed image on the canvas at its slot, refresh 2')
-  assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
-  assert.deepEqual(settled(rt, asides), [{ destroyed: false }], 'kept two ticks past its present')
-  assert.deepEqual(tick(4, true), [])
-  assert.ok(rt.views.main.scale.holdsSubmits, 'frames still hold their submits')
-  assert.deepEqual(settled(rt, asides), [{ destroyed: true }], 'let go the third')
-})
-
 test('every door of a holding regime draws its owed image into one texture, let go once frames hold their submits no more', async () => {
   const { rt, tick, asides } = await holding()
   freshDisplay(rt)
