@@ -31,8 +31,8 @@
  * stay drawn.
  *
  * While a load blocks on slow streaming, a file it does not block on stays hidden too, wished and
- * loaded; one it blocks on shows once loaded, but under an actor, held as ever — the load waits for
- * no such file (`worldHeld.ts`). A file held back, or shown in an HLOD 0 cell that waits for its
+ * loaded; one it blocks on shows once loaded, but under an actor, held as ever, the load waiting
+ * for it till its cell swaps in — the cells swap during a block (`worldHeld.ts`). A file held back, or shown in an HLOD 0 cell that waits for its
  * swap, is asked again at each sync while it is (`watched`); a cell that starts or stops waiting
  * asks its files again (`markCell`). The files wished and not shown are counted: none left, every
  * main cell within range is visible (`shown`).

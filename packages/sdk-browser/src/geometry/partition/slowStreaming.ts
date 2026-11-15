@@ -6,11 +6,10 @@
  * while the setting is on (`worldStreamingBlockOnSlowStreaming`) and the camera streams
  * (`worldStreamingCameraSource`) — the one source that blocks: a page's own blocks no load, as
  * the reference's streaming source component asks none (`sourceSet.ts`) —, each cell file whose main grid
- * cell is wished and not yet shown (`WorldCells.fileShown`; placed, without a world DAG), nor held
- * back under the actor drawn over its HLOD 0 cell — its area drawn, its cell no block lets turn
- * visible (`WorldCells.fileHeld`) —, not refused for good, on a main grid that blocks, is weighed by
- * a ratio over the view's radius for
- * the grid its cell lies on (`TableCell.main`)
+ * cell is wished and not yet shown (`WorldCells.fileShown`; placed, without a world DAG) — one held
+ * back under the actor drawn over its HLOD 0 cell too: it shows with its cell, which may swap
+ * during the block —, not refused for good, on a main grid that blocks, is weighed by a ratio over
+ * the view's radius for the grid its cell lies on (`TableCell.main`)
  * (`StreamingSource.radius`: the grid's loading range scaled, or the one radius): on a loose grid
  * (`hashSet`) the distance from the eye to the bounds it streams by, in 3D; on a square grid
  * (`spatialHash`) the distance on the ground from the eye to the centre of its square. A radius of
@@ -19,8 +18,9 @@
  * that block are the load's (`waits`): the images are withheld till each is shown
  * (`Engine.streamingBlocks`, `../../frame/loop/firstImage.ts`); meanwhile every cell wished
  * loads at once, the cap on cells loading at once (`worldStreamingMaxLoadingCells`) lifted as in
- * the initial load, and the cut turns no HLOD cell visible, shows no other file and asks no
- * warm-up (`WorldCells.blockingLoad`). The HLOD grids never block.
+ * the initial load, and the cut swaps its HLOD cells as they load, shows no other file and asks no
+ * warm-up (`WorldCells.blockingLoad`): the first image after the block draws the sources of the
+ * files it waited for. The HLOD grids never block.
  *
  * Cost: O(1) per cell file wished on a main grid, each frame.
  */
@@ -32,9 +32,8 @@ import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStr
 import type { StreamingSource } from './source.ts'
 import { NEARLY_ZERO_RADIUS } from './sourceShape.ts'
 
-/** What the weighing reads of a cell file: whether it blocks no more — shown, held back under the
- *  actor drawn over its HLOD 0 cell, or refused for good — and the rank of the main grid its cell
- *  lies on. */
+/** What the weighing reads of a cell file: whether it blocks no more — shown, or refused for good
+ *  — and the rank of the main grid its cell lies on. */
 export type SlowStreamingFiles = {
   shown(cell: number): boolean
   mainOf(cell: number): number
