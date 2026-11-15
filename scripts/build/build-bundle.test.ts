@@ -119,8 +119,14 @@ import('${specifier(CORE_ENTRY, panel)}')];`,
     const listed = bundleModules(metafile, out)
     const chunks = (name: string) =>
       Object.keys(listed).filter((file) => file.startsWith(`${CHUNK_PREFIX}${name}-`))
-    assert.deepEqual(chunks('session').map((file) => listed[file]), [['physics']])
-    assert.deepEqual(chunks('panel').map((file) => listed[file]), [['stats']])
+    assert.deepEqual(
+      chunks('session').map((file) => listed[file]),
+      [['physics']],
+    )
+    assert.deepEqual(
+      chunks('panel').map((file) => listed[file]),
+      [['stats']],
+    )
     assert.deepEqual(
       chunks('chunk').map((file) => listed[file]),
       [['physics', 'stats']],
