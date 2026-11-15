@@ -19,13 +19,18 @@ const bits = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]!
 /** The record's flags: a ray met what moves this image; the probe's moved light is measured. */
 const NOW = 1,
   GATED = 2
-/** A record's words (`PROBE_MOVED_WORDS`): its flags, its point and depth, its light along its normal, the light that came and went. */
+/** A record's words (`PROBE_MOVED_WORDS`): its flags, its point and depth, its light along its normal, the light that came and went, and
+ *  the spread of a probe that stands alone among the measured ones round it (`spMovedSpread`): its own change and light, where it is measured. */
 const record = (flags: number, P: number[], light = 0, came = 0, went = 0) => {
   const words = new Array<number>(PROBE_MOVED_WORDS).fill(0)
   words[0] = flags
   P.forEach((x, k) => (words[1 + k] = bits(x)))
   words[4] = bits(1)
   for (let k = 0; k < 3; k++) [words[5 + k], words[8 + k], words[11 + k]] = [light, came, went]
+  const measured = (flags & GATED) !== 0
+  words[15] = measured ? 1 : 0
+  for (let k = 0; k < 3; k++)
+    [words[16 + k], words[19 + k]] = measured ? [bits(came - went), bits(light)] : [0, 0]
   return words
 }
 

@@ -22,7 +22,7 @@ import {
 } from './integratePassWgsl.ts'
 import { occlusionEntries, occlusionShader, type OcclusionShape } from './occlusionWgsl.ts'
 import { placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
-import { PROBE_FILTER_BINDINGS, probeFilterShader } from './probeFilterWgsl.ts'
+import { PROBE_FILTER_BINDINGS, SPREAD_MOVED, probeFilterShader } from './probeFilterWgsl.ts'
 import { screenDataShader, SCREEN_DATA_BINDINGS } from './screenDataWgsl.ts'
 import { adaptiveSamples } from './screenProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
@@ -266,6 +266,7 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
       probeFilterShader(gather, samples),
       PROBE_FILTER_BINDINGS.entries,
       'probeFilter',
+      SPREAD_MOVED,
     ),
     spatial: sourceOf(
       `${probes}|${extraAo}`,
@@ -475,7 +476,7 @@ export interface CastKernels {
   convert: Kernel<'convert'>
   /** The temporal filter of the probes: every probe's history where `screenProbeTemporalFilterProbes` asks it, else the moving probes' own
    *  (`spMovingHistory`). */
-  probeFilter: Kernel<'probeFilter'>
+  probeFilter: Kernel<'probeFilter' | typeof SPREAD_MOVED>
   /** The border of the filtered radiance's finest level. */
   fixup: Kernel<'fixup'>
   /** The coarser levels of the filtered radiance, the first level first: none where the gather holds one level. */
