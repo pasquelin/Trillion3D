@@ -50,7 +50,7 @@ export const tileSide = (texels: number) =>
 export const localTileSide = (mip: number) =>
   Math.max(VSM_LEVEL0_TEXELS >> Math.min(mip, VSM_MIPS - 1), VSM_PAGE_TEXELS)
 
-/** What `planAtlas` made: the tiles placed, those left out (a tile larger than an atlas can be), the atlases there are (pages) and the extent every one is drawn in. */
+/** What `planAtlasIn` made: the tiles placed, those left out (a tile larger than an atlas can be), the atlases there are (pages) and the extent every one is drawn in. */
 export interface AtlasPlan {
   readonly words: Uint32Array<ArrayBuffer>
   readonly placed: number
@@ -60,7 +60,7 @@ export interface AtlasPlan {
   readonly height: number
 }
 
-/** A plan `planAtlas` writes again in place, with what it was planned from: a frame that asks the same tiles under the same limits reads it as it stands. */
+/** A plan `planAtlasIn` writes again in place, with what it was planned from: a frame that asks the same tiles under the same limits reads it as it stands. */
 export interface HeldAtlasPlan {
   words: Uint32Array<ArrayBuffer>
   /** `words` read as floats (the tiles' biases). */
@@ -78,7 +78,7 @@ export interface HeldAtlasPlan {
   readonly order: AtlasMap[]
 }
 
-/** A plan to write `planAtlas`'s into. */
+/** A plan to write `planAtlasIn`'s into. */
 export const createAtlasPlan = (): HeldAtlasPlan => ({
   words: new Uint32Array(0),
   floats: new Float32Array(0),
@@ -163,23 +163,6 @@ function placingOrder(order: AtlasMap[], maps: readonly AtlasMap[], count: numbe
     order[j + 1] = map
   }
   if (order.length !== count) order.length = count
-}
-
-/** The limits `planAtlas` hands `planAtlasIn`, written at each call. */
-const limitsAsked = { side: 0, pages: 0 }
-
-/** `planAtlasIn` of the first `count` of `maps` in at most `maxPages` atlases of at most `limit` texels a side. */
-export function planAtlas(
-  maps: readonly AtlasMap[],
-  mapCount: number,
-  limit: number,
-  maxPages = Infinity,
-  count = maps.length,
-  into: HeldAtlasPlan = createAtlasPlan(),
-): AtlasPlan {
-  limitsAsked.side = limit
-  limitsAsked.pages = maxPages
-  return planAtlasIn(maps, count, mapCount, limitsAsked, into)
 }
 
 /**

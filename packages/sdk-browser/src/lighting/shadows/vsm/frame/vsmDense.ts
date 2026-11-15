@@ -104,7 +104,7 @@ const localRecords: HeldDenseLocal[] = frameRecord([])
 /**
  * What each runtime's classic frame holds from frame to frame: the mip each local light drew in last frame and how long it waited (`capResolutionChanges`), the frame the cap last
  * ran for and the resolution it gave each light (`keys`, `resolutions`, of the rank of `locals`) for a second call of that frame, the atlas's tiles and the plan made of them
- * (`planAtlas`, made again only once they change), and the record `denseOf` hands out.
+ * (`planAtlasIn`, made again only once they change), and the record `denseOf` hands out.
  */
 interface DenseHeld {
   readonly mips: HeldMips

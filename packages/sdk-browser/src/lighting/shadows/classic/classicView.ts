@@ -124,7 +124,7 @@ const sunReach = { reach: 0 }
 const fade: [near: number, far: number] = [0, 0]
 
 /** Writes the block of `classic` into `out` from word `at`. Handed the record, no near plane, and worked over records written in place, the
- *  cascades' distance and the transition's clamp worked here (`cascadeDistance`'s and `clamp`'s terms): a number handed to or back from a
+ *  cascades' distance and the transition's clamp worked here (`cascadeCount`'s rule and `clamp`'s terms): a number handed to or back from a
  *  call the optimiser leaves in place is boxed, and a fade handed back as a new pair and read apart made a pair and its iterator. */
 export function writeClassicView(out: Float32Array, at: number, classic: ClassicViewInputs) {
   const { suns, settings: shadows } = classic
