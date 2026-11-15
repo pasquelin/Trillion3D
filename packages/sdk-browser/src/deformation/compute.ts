@@ -5,7 +5,7 @@ import { DEFORMATION_BINDING } from './computeWgsl.ts'
 /** A binding of the stage: a buffer, or the normal atlas's view (`DEFORMATION_BINDING.normals`). */
 type DeformationResource = GPUBuffer | GPUTextureView
 import { dispatchRows } from '../gpu/dispatch/grid.ts'
-import { ANIMATION_BANK_PASS, DEFORMATION_PASS } from './pass.ts'
+import { ANIMATION_BANK_PASS, DEFORMATION_PASS } from './labels/pass.ts'
 
 const BANK_PASS: GPUComputePassDescriptor = { label: ANIMATION_BANK_PASS }
 const DEFORM_PASS: GPUComputePassDescriptor = { label: DEFORMATION_PASS }
