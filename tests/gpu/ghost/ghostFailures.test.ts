@@ -14,6 +14,7 @@ const HELD = {
   motion: 'object',
   speed: 'slow',
   cadence: 12,
+  instants: [0.667],
   frames: 18,
   scale: 1,
   forget: 10,
@@ -129,5 +130,12 @@ test('a twin play that parted before the motion says so alone, nothing the parti
   const parted = twin({ parted: where, holds: false, heldAfter: 0, wakePixels: 0, moving: [] })
   assert.deepEqual(failuresOf(reading(parted), []), [
     `object slow at 12/s: the moved world and its twin parted ${where}`,
+  ])
+})
+
+// Mutant: a case read at no instant let through (`played.instants.length ?` made `true ?`), red.
+test('a case its plan reads at no instant of its motion fails by name', () => {
+  assert.deepEqual(failuresOf(reading(twin({ instants: [], moving: [] })), []), [
+    'object slow at 12/s: read at no instant of its motion',
   ])
 })
