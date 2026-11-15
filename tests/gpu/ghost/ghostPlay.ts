@@ -1,7 +1,9 @@
 // One moved world of a chart and its twin (#1598): the same chart walking the same motion on the same
 // fixed step, image for image, its mover's mark hidden (`Isolation.mark`) till the stop's image,
-// where it shows. Both held at the motion's start, both drawn each image, the poses placed ahead of
-// each frame at the world's time since it began, as the page's player places them (`ghostPlayer`);
+// where it shows. Both held at the motion's start on one sequence — each came to rest by its own
+// loading, the twin's another by the mark, and the two were then set in step (`restInStep`) —,
+// both drawn each image, the poses placed ahead of each frame at the world's time since it began,
+// as the page's player places them (`ghostPlayer`);
 // before each image both draw from the same sequences — the image's number, the noise clock's
 // index, the jitter's rank, the history's images (`world.diagnostic.sequences`) —, or the play
 // stops there and says where they parted. So the two images differ only by what the past holds of
@@ -19,9 +21,9 @@ import {
   capture,
   drawFrame,
   openChart,
+  restInStep,
   sequencesApart,
   sequencesOf,
-  settle,
   type Size,
 } from './ghostWorld.ts'
 import { edgeReach, streakImages, type PassLaw } from './ghostPasses.ts'
@@ -96,7 +98,9 @@ export async function play(ask: PlayAsk) {
   const captureBoth = async () => [await capture(live), await capture(twin)] as const
   try {
     const { screen } = live
-    const startHeld = (await settle(live)) && (await settle(twin))
+    const rest = await restInStep(live, twin, ['moved world', 'twin'])
+    const startHeld = rest.holds
+    if (rest.parted) parted = `before the motion, ${rest.parted}`
     const forget = law.forgets(rt, live.world)
     const reach = edgeReach(rt, live.world)
     const streak = streakImages(live.world, cadence)
