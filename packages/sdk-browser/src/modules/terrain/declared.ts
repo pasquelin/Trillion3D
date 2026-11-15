@@ -24,10 +24,10 @@ class DeclaredTerrain extends Group {
     this.#saved = saved
     this.#material = material
   }
-  /** @internal What a saved scene writes of it: the saved form it was read from, its material
-   *  itself (`../../session/saved/write.ts`). */
+  /** @internal What a saved scene writes of it: a copy of the saved form it was read from, plain
+   *  data already (`declareTerrain`), its material itself (`../../session/saved/write.ts`). */
   _saved() {
-    return { ...jsonCopy(this.#saved), material: this.#material }
+    return { ...structuredClone(this.#saved), material: this.#material }
   }
 }
 
@@ -44,12 +44,11 @@ function standIn(node: DeclaredTerrain, land: Object3D) {
   const parent = node.parent!
   land.removeFromParent()
   land.copy(node, false)
-  for (const child of [...node.children]) land.add(child)
+  land.add(...node.children)
   const after = parent.children.slice(parent.children.indexOf(node) + 1)
   parent.remove(node)
-  parent.add(land)
-  // Each sibling after it added again, in its order: after the terrain.
-  for (const sibling of after) parent.add(sibling)
+  // The terrain, then each sibling after it added again in its order: its world hears it once.
+  parent.add(land, ...after)
 }
 
 /**

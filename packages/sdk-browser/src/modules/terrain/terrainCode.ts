@@ -19,7 +19,7 @@ import type { SourceRecord } from '../../geometry/partition/sourceFeed.ts'
 import { shapePose } from '../../geometry/partition/sourcePose.ts'
 import type { StreamingSourceShapeValues } from '../../../../sdk-core/src/contracts/streamingSourceOptions.ts'
 import { Terrain, releaseTerrain, stateOf, type TerrainOptions } from './terrain.ts'
-import type { TerrainView } from './state.ts'
+import type { TerrainState, TerrainView } from './state.ts'
 import { writeSaved } from './saved.ts'
 import type { SavedTerrain } from '../../session/saved/format.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -145,16 +145,15 @@ function dropClock(world: World, held: TerrainBudget) {
   clocks.delete(world)
 }
 
-/** `terrain` bound to `world`: its levels and its streaming followed at each frame the world
+/** The terrain `state` holds bound to `world`: its levels and its streaming followed at each frame the world
  *  draws — before the frame, its levels from every view it draws, its components streamed by the
  *  world's streaming sources (`readSources`, `frame.ts`), its builds in the world's terrain budget
  *  (`terrainBudget`); still views and sources cost a comparison each. Its components are chosen
  *  again at the next frame; `detach` lets the world go (`releaseTerrain`). */
-function bind(world: World, terrain: Terrain) {
+function bind(world: World, state: TerrainState) {
   const views: HeldView[] = []
   const sources = { views: true, points: new Float64Array(0), count: 0 }
   const held = terrainBudget(world)
-  const state = stateOf(terrain)
   const stop = world.beforeFrame(() => {
     held.clock.resume()
     terrainFrame(state, readViews(world, views), readSources(world, sources), held.clock)
@@ -181,16 +180,17 @@ function bind(world: World, terrain: Terrain) {
  */
 export function createTerrain(world: World, options: TerrainOptions) {
   const terrain = new Terrain(options, (mesh) => drawnFromIn(world, mesh))
+  const state = stateOf(terrain)
   const terrains = worldPartsOf(world)?.modules?.terrains
   if (terrains)
-    stateOf(terrain).forget = terrains.hold({
+    state.forget = terrains.hold({
       build() {
-        bind(world, terrain)
+        bind(world, state)
         world.invalidate()
       },
-      release: () => releaseTerrain(stateOf(terrain)),
+      release: () => releaseTerrain(state),
     })
-  if (!terrains || terrains.on) bind(world, terrain)
+  if (!terrains || terrains.on) bind(world, state)
   world.scene.add(terrain)
   world.invalidate()
   return terrain
