@@ -1,6 +1,6 @@
 //! The positions of the border a cut made of a mesh (`cut_border`) that a region of it uses, and
 //! whether a solve of that region holds them (`HeldCut::holds`), as a group of every level of its
-//! DAG keeps them (`solved::attempt`).
+//! DAG keeps them (`solved::attempt`), and a source's fallback, which the merged layers take.
 use crate::simplify::region::{Region, SolvedRegion};
 use trillion3d_page_codec::edges::position_key;
 use trillion3d_page_codec::hash::{word_map, WordMap, WordSet};
@@ -43,6 +43,12 @@ impl HeldCut {
     /// How many positions the region holds of the border a cut made.
     pub fn positions(&self) -> usize {
         self.ranks.len()
+    }
+
+    /// The fewest triangles a solve keeping every one of these positions leaves: a triangulation of
+    /// a border's `b` positions alone holds `b - 2`.
+    pub fn triangles(&self) -> usize {
+        self.positions().saturating_sub(2)
     }
 
     /// Whether the solve `solved` of the region leaves every one of these positions where it was
