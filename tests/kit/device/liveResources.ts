@@ -27,7 +27,7 @@ type Kind = (typeof CREATORS)[keyof typeof CREATORS]
  *  destroys; and those destroyed, held weakly: one still reachable once the collector ran is named
  *  by something that outlived it — a dead world's, kept by the engine. */
 export function countLive(device: GPUDevice) {
-  const live = new Map<object, { label: string; kind: Kind }>()
+  let live = new Map<object, { label: string; kind: Kind }>()
   let destroyed: { resource: WeakRef<object>; label: string }[] = []
   for (const [name, kind] of Object.entries(CREATORS))
     hookAfter(device as unknown as Proto, name, (_device, [descriptor], made) => {
@@ -59,9 +59,13 @@ export function countLive(device: GPUDevice) {
       return counts
     },
     /** How many destroyed resources something still reaches: none once the collector took them
-     *  all — read it in a turn after a collection (`collectUntil`). */
+     *  all — read it in a turn after a collection (`collectUntil`). The count's own tables are laid
+     *  out again over what they hold now: the live ones' room follows what lives, never the
+     *  resources made and destroyed since, which double it once at a steady count — a growth of
+     *  the proof's instrument in the heap it reads. */
     reachable() {
       destroyed = destroyed.filter(({ resource }) => resource.deref())
+      live = new Map(live)
       return destroyed.length
     },
     /** The destroyed resources something still reaches, by label (`reachable`). */
