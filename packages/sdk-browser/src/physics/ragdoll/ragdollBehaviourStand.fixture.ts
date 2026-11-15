@@ -17,7 +17,8 @@ import {
 import { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { humanoid, ragdollWorld } from './ragdoll.fixture.ts'
+import { ragdollWorld } from './ragdoll.fixture.ts'
+import { humanoid } from './ragdollHumanoid.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
 import {
   block,
