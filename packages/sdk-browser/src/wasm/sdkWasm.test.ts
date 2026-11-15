@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
+import { ownMemoryPages, PAGE_BYTES } from '../compiler/wasmLimits.ts'
 
 const MODULE = readFileSync(join(import.meta.dirname, 'kernels.wasm'))
 
@@ -79,17 +80,30 @@ test("the module's digest is taken of its bytes, never by instantiating it", asy
 test('a memory the browser refuses is MEMORY_REFUSED, and the next ask instantiates again', async (t) => {
   const original = WebAssembly.instantiate
   let refusals = 1
+  // Refused with words no browser says: the door decides by where it asked, never by words.
   t.mock.method(WebAssembly, 'instantiate', (...args: Parameters<typeof original>) => {
-    if (refusals-- > 0)
-      throw new RangeError(
-        'WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance',
-      )
+    if (refusals-- > 0) return Promise.reject(new RangeError('any words'))
     return original(...args)
   })
   const { requireSdkWasm } = await fresh()
+  const bytes = ownMemoryPages(MODULE) * PAGE_BYTES
+  assert.ok(bytes > 0, 'the module defines its memory')
   await assert.rejects(
     requireSdkWasm(MODULE),
-    (error: EngineError) => error.code === 'MEMORY_REFUSED' && /reload/.test(error.message),
+    (error: EngineError) =>
+      error.code === 'MEMORY_REFUSED' &&
+      error.details.bytes === bytes &&
+      error.message.startsWith(
+        `The memory of the SDK module (kernels.wasm): the browser refused its ${bytes} bytes;`,
+      ),
   )
   assert.equal(typeof (await requireSdkWasm(MODULE)).arena_alloc, 'function')
+})
+
+test('a module that cannot run here is no refusal of memory', async (t) => {
+  t.mock.method(WebAssembly, 'instantiate', () =>
+    Promise.reject(new WebAssembly.CompileError('not a module')),
+  )
+  const { requireSdkWasm } = await fresh()
+  await assert.rejects(requireSdkWasm(MODULE), /SDK_WASM_UNAVAILABLE/)
 })

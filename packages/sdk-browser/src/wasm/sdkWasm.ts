@@ -1,7 +1,8 @@
 import { shippedBytes, type ByteSource } from '../geometry/cluster/shippedBytes.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
-import { memoryRefusal, refusedMemory } from '../../../sdk-core/src/contracts/errorCodes.ts'
+import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
+import { ownMemoryPages, PAGE_BYTES } from '../compiler/wasmLimits.ts'
 
 /**
  * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,
@@ -115,19 +116,31 @@ const resource = () => shippedBytes(new URL('./kernels.wasm', import.meta.url).h
 const moduleBytes = (source: ByteSource) =>
   (bytes ??= typeof source === 'function' ? source() : Promise.resolve(source))
 
-/** The module instantiated from `source`'s bytes. A browser that refuses it its memory — each
- *  WebAssembly memory reserves its address space, which a renderer runs out of — is told by name
- *  (`memoryRefusal`) and asked again by the next caller, as the memory a page holds changes; a
- *  module that cannot run here never can. */
+/** `source` as the bytes it holds. */
+const bytesOf = (source: BufferSource) =>
+  ArrayBuffer.isView(source)
+    ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
+    : new Uint8Array(source)
+
+/** The module instantiated from `source`'s bytes, through the engine's door to its stores
+ *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
+ *  WebAssembly memory reserves its address space, which a renderer runs out of — is
+ *  `MEMORY_REFUSED`, asked again by the next caller, as the memory a page holds changes; a start
+ *  no store may ask is the engine's defect, said at every ask; a module that cannot run here never
+ *  can. */
 async function instantiate(source: ByteSource): Promise<SdkWasm | EngineError | null> {
   try {
     if (typeof WebAssembly === 'undefined') return null
-    const { instance } = await WebAssembly.instantiate(await moduleBytes(source), {})
+    const bytes = await moduleBytes(source)
+    const door = 'The memory of the SDK module (kernels.wasm)'
+    const { instance } = await madeAt(door, ownMemoryPages(bytesOf(bytes)), PAGE_BYTES, () =>
+      WebAssembly.instantiate(bytes, {}),
+    )
     return (ready = instance.exports as unknown as SdkWasm)
   } catch (error) {
-    if (!refusedMemory(error)) return null
-    pending = null
-    return memoryRefusal('The SDK module (kernels.wasm)', error)
+    if (!(error instanceof EngineError)) return null
+    if (error.code === 'MEMORY_REFUSED') pending = null
+    return error
   }
 }
 
@@ -135,8 +148,8 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | EngineError | 
  * The module, instantiated once and for all, or an error naming that the page encoder has nowhere
  * to run: the run-time cut writes its pages with it and has no second encoder. The host may supply
  * the bytes — that is what Node does, which cannot follow a file URL with `fetch`.
- * @throws EngineError `MEMORY_REFUSED` when the browser refused the module its memory, asked again
- *   at the next call.
+ * @throws EngineError `MEMORY_REFUSED` when the browser refused the module its memory, its bytes
+ *   said, asked again at the next call; `INTERNAL` when the module asks a start no store may.
  */
 export async function requireSdkWasm(source: ByteSource = resource): Promise<SdkWasm> {
   const module = await (pending ??= instantiate(source))

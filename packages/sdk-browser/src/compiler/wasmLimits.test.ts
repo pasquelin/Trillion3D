@@ -23,8 +23,10 @@ test("a job's memory ends at its budget and the room no budget counts, within th
 test('a trap for want of memory is its budget spent or the browser refusing; another is none', () => {
   const maximum = 16
   const said = 'memory allocation of 4096 bytes failed'
-  assert.equal(wantOfMemory(said, 2 ** 20 - 1024, maximum), 'budget', 'the allocation past its end')
-  assert.equal(wantOfMemory(said, 2 ** 19, maximum), 'browser', 'the allocation within its end')
+  const past = wantOfMemory(said, 2 ** 20 - 1024, maximum)
+  assert.deepEqual(past, { asked: 4096, by: 'budget' }, 'the allocation past its end')
+  const within = wantOfMemory(said, 2 ** 19, maximum)
+  assert.deepEqual(within, { asked: 4096, by: 'browser' }, 'the allocation within its end')
   assert.equal(wantOfMemory('RuntimeError: unreachable', 2 ** 20, maximum), null)
   assert.equal(wantOfMemory(undefined, 2 ** 20, maximum), null)
 })

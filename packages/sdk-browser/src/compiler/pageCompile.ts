@@ -12,7 +12,7 @@ import {
   MAX_THREADS,
   MAX_WASM_RAM_BUDGET_MB,
 } from '../../../sdk-core/src/contracts/compilerAbi.ts'
-import { memoryRefusal } from '../../../sdk-core/src/contracts/errorCodes.ts'
+import { memoryRefusal } from '../../../sdk-core/src/contracts/allocation.ts'
 import type {
   CompilationPointer,
   CompilationResult,
@@ -178,11 +178,11 @@ function runHost(
  */
 function memoryStop(end: HostEnd, memory: HostJob['memory'], ramBudgetMb: number, said?: string) {
   const what = `The compilation's memory of ${megabytesOf(memory.maximum)} MB`
-  if (end.memoryRefused !== undefined) return memoryRefusal(what, new RangeError(end.memoryRefused))
+  if (end.memoryRefused !== undefined) return memoryRefusal(what, end.memoryRefused)
   if (end.trap === undefined) return null
   const want = wantOfMemory(said, end.memoryBytes ?? 0, memory.maximum)
-  if (want === 'browser') return memoryRefusal(what, new RangeError(said))
-  if (want !== 'budget') return null
+  if (want?.by === 'browser') return memoryRefusal(`${what}, growing`, want.asked)
+  if (want?.by !== 'budget') return null
   const raise = `raise ramBudgetMb (${ramBudgetMb}), at most ${MAX_WASM_RAM_BUDGET_MB}`
   return engineError(
     'COMPILER_MEMORY',
