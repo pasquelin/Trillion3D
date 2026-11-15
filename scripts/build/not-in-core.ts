@@ -244,17 +244,18 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
   },
   {
     // The audio, fetched with its family by the first sound a world plays or the first file
-    // `loader.sound` decodes.
+    // `loader.sound` decodes; a world whose audio module is off fetches none of it.
     name: 'the audio',
     under: ['sdk-browser/src/modules/audio/', 'sdk-core/src/modules/audio/'],
     // The module's price, which the core reads through its light doors (`modules/audio/engine.ts`
-    // in both packages): the world's listener and its line-of-sight queries, and the sound's two
-    // nodes the page's `object` makes.
+    // in both packages): the world's listener and its line-of-sight queries, the sound's two
+    // nodes the page's `object` makes, and the descriptor the table lists.
     held: [
       'sdk-browser/src/modules/audio/listener.js',
       'sdk-browser/src/modules/audio/trace.js',
       'sdk-core/src/modules/audio/sound.js',
       'sdk-core/src/modules/audio/audioVolume.js',
+      'sdk-core/src/modules/audio/descriptor.js',
     ],
   },
 ]
