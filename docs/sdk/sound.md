@@ -15,6 +15,15 @@ at the first gesture the browser counts — a key, a mouse press, a touch's rele
 it really runs, and the sounds asked before then start from where they were asked.
 A world whose sounds do not play runs no hook at its frames.
 
+**The `audio` module.** A world's sound is its `audio` module ([Modules](modules.md)), on by
+default. `world.modules.set('audio', false)` silences the world as a headless world is silent:
+every voice stops, the world lets go of its sound, and the page's `AudioContext` is closed once
+no other world's sound holds it; while off nothing is fetched or made, the sounds, volumes and
+listener's fields stay as written, and a sound asked to play holds its start (`playing` reads
+true, `time` its offset). Back on, the scene's sounds are heard as if each entered the world then:
+one to autoplay, or asked to play while off, starts; one the page played before the switch stays
+stopped. A world disposed leaves the page's context open.
+
 ```js
 const hum = await loader.sound('generator-hum.ogg');
 const generator = object.sound(hum, { loop: true, attenuation: { radius: 2, falloffDistance: 30 } });

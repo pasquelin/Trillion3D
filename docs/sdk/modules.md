@@ -1,7 +1,8 @@
 # Modules
 
 The engine's whole features are modules, each off until a source switches it on — but a feature a
-page used before it was one, on by default (the terrain, the particles) —, and free while off.
+page used before it was one, on by default (the terrain, the particles, the audio) —, and free
+while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -41,16 +42,18 @@ serving the engine leaves a file out when every module listed for it is off in E
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
 with it. A module off by default (the sky, the stats, the physics) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
-terrain, the particles) is off only where a word switches it off, world by world: an editor's
-export of a project that switched it off, a page that writes `world.modules.set('terrain', false)`
-for each world it makes — a site that says nothing of it keeps its files. A chunk two modules
+terrain, the particles, the audio) is off only where a word switches it off, world by world: an
+editor's export of a project that switched it off, a page that writes
+`world.modules.set('terrain', false)` for each world it makes — a site that says nothing of it
+keeps its files. The audio's family is fetched by `loader.sound` too, which names no world: a page
+that decodes sound files keeps it, whatever its worlds say. A chunk two modules
 share alone lists both, and stays while either may run.
 
 ```js
 // trillion3d.module.js.modules.json (chunk hashes shortened)
 { "cloudNoise.bin": ["sky"], "cloudPattern.bin": ["sky"], "joltPhysics.wasm": ["physics"],
   "joltPhysicsThreads.wasm": ["physics"], "physicsWorker.js": ["physics"],
-  "trillion3d-grassCode-X.js": ["terrain"], "trillion3d-panel-X.js": ["stats"],
+  "trillion3d-audioCode-X.js": ["audio"], "trillion3d-grassCode-X.js": ["terrain"], "trillion3d-panel-X.js": ["stats"],
   "trillion3d-particleCode-X.js": ["particles"], "trillion3d-session-X.js": ["physics"],
   "trillion3d-terrainCode-X.js": ["terrain"] }
 ```
@@ -58,8 +61,8 @@ share alone lists both, and stays while either may run.
 A page that turns on a module whose files were left out gets what an absent file gives: its code
 family is asked twice, then refused with `FAMILY_LOAD_FAILED` (`T3D-E090`, naming the family) on
 `world.diagnostic.error`, and the next ask tries again. What asked for it gets what a family that
-does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`) rejects with that
-refusal; the frames that wait for it (an emitter added to a world) stay held; a module that cannot
+does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`, `loader.sound`)
+rejects with that refusal; a sound plays nothing; the frames that wait for it (an emitter added to a world) stay held; a module that cannot
 start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
 reads false, the stats' `ready` rejects. A worker or a resource left out fails as a file that does
 not answer does: the physics' worker or its WebAssembly fails the session's start; a cloud table
@@ -75,3 +78,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `physics` | The simulation of bodies, joints, vehicles, ragdolls and water, in a worker ([PHYSICS.md](../PHYSICS.md)). `world.physics.enabled` is the page's word on it; `createWorld`'s `physics` writes it at creation. Off, nothing is fetched and nothing runs; what was declared stays and is simulated again when it is back on. After a fatal error `enabled` reads false while the module stays on: written `true` again, it starts again. | none | off |
 | `terrain` | The height-field landscapes `terrain.create` makes, their levels, painted layers and collision, and the grass `terrain.grass` grows on them ([Terrain](terrain.md)). Off, `terrain.create` and `terrain.grass` are refused (`MODULE_OFF`) and nothing is fetched; every terrain made lets go of all it built and stays in the scene, built again as it was when the module is back on; a saved scene's terrain is kept as read. The part `grass` off refuses `terrain.grass` and lets the grass alone go. | `grass` | on |
 | `particles` | The particle emitters `world.particles.add` makes, their pools stepped and drawn on the GPU ([Particles](canvas-camera-and-teardown/particles-emitters-spawning-with-the-worlds-frames.md)). Off, `world.particles.add` still checks its spec and returns a handle, held declared: no pool steps or draws, no frame is asked and nothing is fetched; a handle takes its updates and `alive` reads 0. While the particles module is off, a `burst`, an `advance` or a `restart` is checked and dropped: its start begins the effect from 0. Switched off, every emitter lets go of its particles and of all the GPU held for them; back on, each starts again from its beginning — its warm-up asked —, in the order added. | none | on |
+| `audio` | The sounds `object.sound` places, the audio volumes, the world's listener and their mix on the page's one audio context ([Sound](sound.md)). Off, the world plays nothing, as a headless world: nothing is fetched, no context is made and nothing runs at its frames; its sounds, volumes and `world.listener`'s fields stay as written, and a sound asked to play holds its start (`playing` reads true). No call is refused. Switched off, every voice stops and the world lets go of its sound, the page's context closed once no world's sound holds it; back on, the scene's sounds are heard as if each entered the world then: one to autoplay, or asked to play meanwhile, starts. | none | on |
