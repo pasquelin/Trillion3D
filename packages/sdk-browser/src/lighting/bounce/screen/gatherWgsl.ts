@@ -153,7 +153,8 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  * ambient occlusion, a texel keeps beside them how near its nearest hit lies, as an eight-bit number (`spExtraAoStored`): the distance over the furthest that counts
  * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it and on a probe on no surface. A texel some ray of which met what moves
  * keeps its code negative, which the temporal filter of the probes reads whole and keeps the sign of for the image after; the probe's record of
- * the light that moved is written, with the light its texels show along its normal where the record is measured (`spMovedRecord`, `movedLightWgsl.ts`).
+ * the light that moved is written, with the light its texels show along its normal where the record is measured and the nearest hit of those
+ * texels (`spMovedRecord`, `spMovedNearest`, `movedLightWgsl.ts`).
  */
 const spComposite = (extraAo: boolean) =>
   wgslBlock(
@@ -195,6 +196,7 @@ ${extraAo ? '  var ao=1.0;\n' : ''}  if(valid){
 ${extraAo ? '   ao=select(1.0,pow(saturate(nearest/sp.screen.z),sp.screen.w),nearest>=0.0);\n' : ''}   let moving=round(saturate(f32(atomicLoad(&accumulated[base+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
    out=vec4f(spQuantize(light,e),select(1.0,-1.0,moving>0.0)*spHitCode(nearest));
    atomicAdd(&movingBytes,u32(moving));
+   if(moving>0.0){spMovedNearest(nearest);}
   }
   textureStore(gatherOut,vec2i(texel),out);
 ${extraAo ? '  textureStore(aoOut,vec2i(texel),vec4f(spExtraAoStored(ao),0.0,0.0,0.0));\n' : ''} }
