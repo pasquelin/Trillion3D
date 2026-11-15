@@ -14,6 +14,7 @@ import { waitOutCaptures } from '../io/captureSlot.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
 import { sendCoverageBudget } from '../../diagnostic/events/engineDiagnostic.ts'
+import { distanceFieldsSettled } from '../../lighting/distanceField/frame.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 function reportProgress(rt: WebgpuPagesRuntime) {
@@ -173,6 +174,9 @@ async function settleFlushed(
   await settlePose(rt, gpuDevice, pictured, redraw)
   await services.bootstrapState.ensure()
   await services.residency.pending
+  // The step of a runtime field's build the images let go — its plan, its chunk, its assembly —
+  // lands before the next image, which a build waits for (`distanceFieldsSettled`).
+  await distanceFieldsSettled(rt)
   if (run.coverageBudgetEvent) {
     sendCoverageBudget(rt.context.onDiagnostic, run.coverageBudgetEvent)
     run.coverageBudgetEvent = undefined
