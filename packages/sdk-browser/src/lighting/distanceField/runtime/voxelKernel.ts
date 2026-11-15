@@ -100,12 +100,20 @@ export function createImagePace(shareMs: () => number) {
 
 /** The share of an image a build may take of the device, ms: what the render scale leaves free of the display's frame, `headroomPercent`
  *  (`dynamicResolutionHeadroomPercent`, 10 by default) of its `refreshMs` — 1.7 ms at 60 Hz, 0.8 at 120 —, the frame's own budget
- *  the build spends and no number of its own; none while the refresh is not measured (the least chunk then). */
-export const imageShareMs = (refreshMs: number | null, headroomPercent: number) =>
-  ((refreshMs ?? 0) * headroomPercent) / 100
+ *  the build spends and no number of its own; none while the refresh is not measured (the least chunk then). A session whose image
+ *  clock is the world's (`standing`: a fixed time step, a reference; `EngineContext.worldImageClock`) has no clock decide its chunks,
+ *  neither the refresh nor the time a chunk took: its share stands unbounded, every chunk after the first the most a batch holds
+ *  (`pacedChunk`), so two runs of one sequence of images build a field in the same images, as its frame budget stands
+ *  (`sessionFrameBudget`, #1598). */
+export const imageShareMs = (
+  refreshMs: number | null,
+  headroomPercent: number,
+  standing: boolean,
+) => (standing ? Infinity : ((refreshMs ?? 0) * headroomPercent) / 100)
 
 /** @internal The next chunk's size, in invocations: what the `count` the last held, which took `took` milliseconds, would hold in
- *  `shareMs`, whole workgroups, from sixteen of them to `most`. Read by name by `voxelKernel.test.ts`. */
+ *  `shareMs`, whole workgroups, from sixteen of them to `most` — `most` whatever it took where the share is unbounded
+ *  (`imageShareMs`). Read by name by `voxelKernel.test.ts`. */
 export const pacedChunk = (count: number, took: number, shareMs: number, most: number) =>
   clamp(
     Math.floor(((count / Math.max(took, 0.1)) * shareMs) / WORKGROUP) * WORKGROUP,
