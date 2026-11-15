@@ -96,8 +96,9 @@ function sessionDisposal(session: ExplorerSession, inputs: Inputs) {
 /**
  * THE ONE RELEASE OF WHAT A SESSION HOLDS — by its disposal, or by an opening that failed with what
  * it had made: its reads, the page workers and integration lane the opening configured, its
- * engine, what it owns, then its channel, `done` heard just before it closes. It returns the
- * engine's release.
+ * engine, what it owns, then its channel, `done` heard before it closes. The channel closes once
+ * the engine's release settled, so what the engine's close says — what its teardown forgot
+ * (`../frame/io/sessionSweep.ts`) — still reaches the listener. It returns the engine's release.
  */
 export function releaseHeld(
   session: ExplorerSession,
@@ -115,8 +116,12 @@ export function releaseHeld(
   const released = held.engine?.dispose()
   releaseOwned(session, held)
   done?.()
-  session.diagnosticChannel.flushSync()
-  session.diagnosticChannel.close()
+  const close = () => {
+    session.diagnosticChannel.flushSync()
+    session.diagnosticChannel.close()
+  }
+  if (released instanceof Promise) return released.finally(close)
+  close()
   return released
 }
 
