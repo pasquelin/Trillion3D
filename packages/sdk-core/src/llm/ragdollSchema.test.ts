@@ -19,9 +19,9 @@ import {
   tuningSpec,
   type RagdollTuningSpec,
   DEFAULT_PHYSICS_BUDGET,
+  type RagdollPart,
 } from '../physics/index.ts'
 import { ragdollOption } from './ragdollOptionSchema.ts'
-import type { RagdollPart } from '../physics/index.ts'
 import type { JsonSchemaProperty } from './types.ts'
 import { boundedReflex, part } from '../physics/ragdoll/kit.fixture.ts'
 import {
