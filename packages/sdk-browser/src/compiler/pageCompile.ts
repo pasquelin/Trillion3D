@@ -191,8 +191,8 @@ function memoryStop(
   if (end.memoryRefused !== undefined) return memoryRefusal(what, end.memoryRefused)
   if (end.trap === undefined) return null
   const want = wantOfMemory(allocationRefused, memory.maximum)
-  if (want?.by === 'browser') return memoryRefusal(`${what}, growing`, want.asked)
-  if (want?.by !== 'budget') return null
+  if (!want) return null
+  if (want.by === 'browser') return memoryRefusal(`${what}, growing`, want.asked)
   const raise = `raise ramBudgetMb (${ramBudgetMb}), at most ${MAX_WASM_RAM_BUDGET_MB}`
   return engineError(
     'COMPILER_MEMORY',
