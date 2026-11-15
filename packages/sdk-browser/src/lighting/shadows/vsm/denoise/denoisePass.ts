@@ -455,11 +455,11 @@ function scratchGrowth(
 }
 
 /**
- * Bytes the denoise `held` keeps asks beyond what it holds to filter the masks `kinds` names, of `width` × `height`, over a
- * render of `renderWidth` × `renderHeight` (its rect), each as its filters make it: its uniform ring where it holds none
- * yet (`stateOf`), its tile buffers (`tileGrowth`) and each kind's two images (`scratchGrowth`) — its first filter's
- * included, made at the first lit image, after a set is made again, or when the denoise is switched on. None where no
- * kind is filtered.
+ * Bytes the denoise `held` keeps asks beyond what it holds to filter the masks `kinds` names, of `width` × `height` — the
+ * size every view's masks share (`sharedMaskSize`), so every view's rect lies within it —, each as its filters make it: its
+ * uniform ring where it holds none yet (`stateOf`), its tile buffers (`tileGrowth`) for the tiles of that span, the most a
+ * view's rect lists (`dispatchPasses`), and each kind's two images (`scratchGrowth`) — its first filter's included, made at
+ * the first lit image, after a set is made again, or when the denoise is switched on. None where no kind is filtered.
  */
 export function denoiseGrowth(
   held: DenoiseHolder | undefined,
@@ -467,12 +467,10 @@ export function denoiseGrowth(
   kinds: DenoiseKinds,
   width: number,
   height: number,
-  renderWidth: number,
-  renderHeight: number,
 ) {
   if (!kinds.suns && !kinds.locals) return 0
   const state = held?.denoise
-  const tiles = tilesAcross(renderWidth) * tilesAcross(renderHeight)
+  const tiles = tilesAcross(width) * tilesAcross(height)
   let bytes = (state ? 0 : RING_SLOTS * ringStride(limits)) + tileGrowth(state?.tiles, tiles)
   if (kinds.suns) bytes += scratchGrowth(state, kinds.suns, width, height, kinds.sunLayers)
   if (kinds.locals) bytes += scratchGrowth(state, kinds.locals, width, height, 1)

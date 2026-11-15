@@ -65,11 +65,12 @@ function denoisedMasks(
  * WHAT THE VIRTUAL SHADOW MAPS ASK OF THE GPU BUDGET beside what they hold (`shadowHeldBytes`), at
  * a frame of `width` × `height`: their mask, made at that frame's size — a frame target, sized by
  * the frame —, or its growth to it, and what the mask's denoise makes at that size beyond what it
- * holds (`denoiseGrowth`: its ring, its images at the mask's, its tile lists at the frame's — its
- * first filter's too, before any set holds it), funded with the frame targets before the geometry
- * and texture pools (`fundFrameTargets`), the shadows first as the budget's split declares
- * (`splitMemoryBudget`). The set itself is drawn within the room at the first lit frame
- * (`vsmReserveBytes`) and grows back within it (`vsmRegrow.ts`); the lists grow within it too.
+ * holds (`denoiseGrowth`: its ring, its images and its tile lists over the mask, which every
+ * view's rect lies within — its first filter's too, before any set holds it), funded with the
+ * frame targets before the geometry and texture pools (`fundFrameTargets`), the shadows first as
+ * the budget's split declares (`splitMemoryBudget`). The set itself is drawn within the room at
+ * the first lit frame (`vsmReserveBytes`) and grows back within it (`vsmRegrow.ts`); the lists
+ * grow within it too.
  * While no light casts, nothing.
  */
 export function vsmAskedBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
@@ -84,7 +85,7 @@ export function vsmAskedBytes(rt: WebgpuPagesRuntime, width: number, height: num
   const kinds = denoisedMasks(rt, lights, needs)
   return (
     masksGrowth(vsm, maskWidth, maskHeight, needs) +
-    denoiseGrowth(vsm, device.limits, kinds, maskWidth, maskHeight, width, height)
+    denoiseGrowth(vsm, device.limits, kinds, maskWidth, maskHeight)
   )
 }
 

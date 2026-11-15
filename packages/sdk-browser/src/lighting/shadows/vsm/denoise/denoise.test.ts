@@ -1,11 +1,16 @@
 // The shadow mask denoise (`denoisePass.ts`, `denoiseWgsl.ts`): its programs and its passes' count, that it
 // opens no pass when off, its filter run in JavaScript on a tiny mask (`shaderRun.fixture.ts`), and what
-// its images ask of the budget when the suns' layers change (`denoiseGrowth`).
+// its images and tile lists ask of the budget (`denoiseGrowth`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { VSM_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { denoiseTileReach, vsmDenoiseMarkWgsl, vsmDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
+import {
+  denoiseTileReach,
+  TILE_STAT_WORDS,
+  vsmDenoiseMarkWgsl,
+  vsmDenoiseTilesWgsl,
+} from './denoiseTilesWgsl.ts'
 import {
   denoiseGrowth,
   denoisePasses,
@@ -286,9 +291,25 @@ test('the suns going from one to three ask their images made again over three la
   } as unknown as DenoiseHolder
   const limits = {} as GPUSupportedLimits
   const suns = (sunLayers: number): DenoiseKinds => ({ suns: 'sun', sunLayers, locals: undefined })
-  const asked = (sunLayers: number) =>
-    denoiseGrowth(held, limits, suns(sunLayers), SIZE, SIZE, SIZE, SIZE)
+  const asked = (sunLayers: number) => denoiseGrowth(held, limits, suns(sunLayers), SIZE, SIZE)
   assert.equal(asked(1), 0, 'one sun, as held')
   // Two images of four bytes a texel (`r32float`), two layers more.
   assert.equal(asked(3), 2 * SIZE * SIZE * 4 * 2)
+})
+
+// The masks are made at the size every view shares (`sharedMaskSize`), and each view's filters list the tiles of its own
+// rect within them: a view larger than the frame funded lists its tiles too.
+test('the tile lists are asked over the mask every view shares, the most tiles a view’s rect lists', () => {
+  const LARGE = 264
+  const light = { width: LARGE, height: LARGE, layers: 1 }
+  const held = {
+    denoise: { scratch: new Map([['light', light]]), tiles: { capacity: 1024 } },
+  } as unknown as DenoiseHolder
+  const kinds: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
+  // Its images held at the mask's size: the lists alone grow, from 1024 tiles to 33 × 33.
+  const perTile = TILE_STAT_WORDS * 4 + 4 + 4
+  assert.equal(
+    denoiseGrowth(held, {} as GPUSupportedLimits, kinds, LARGE, LARGE),
+    (33 * 33 - 1024) * perTile,
+  )
 })

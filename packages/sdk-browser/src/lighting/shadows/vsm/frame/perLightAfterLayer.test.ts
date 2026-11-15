@@ -78,16 +78,16 @@ test('what the denoise made for its set — its ring, its tile buffers, its scra
 test('the denoise holds what it made, the set counts it, and a frame asks what filtering there adds, its first filter’s too, to the byte', async () => {
   const f = fakeDevice()
   const { limits } = f.device
-  const first = denoiseGrowth({}, limits, LAYERS, SIZE, SIZE, SIZE, SIZE)
+  const first = denoiseGrowth({}, limits, LAYERS, SIZE, SIZE)
   const { held, made } = await filteredLayer(SIZE, f)
   const before = denoiseHeldBytes(held)
   assert.equal(before, madeBytesOf(made()), 'what it made, as the ledger counts it')
   assert.equal(first, before, 'its first filter made what was asked of the budget')
   const set = { res: { bytes: 0 }, denoise: held.denoise } as unknown as EngineVsm
   assert.equal(engineVsmBytes(set), before, "the set's count reads it")
-  assert.equal(denoiseGrowth(held, limits, LAYERS, SIZE, SIZE, SIZE, SIZE), 0, 'at its own size')
+  assert.equal(denoiseGrowth(held, limits, LAYERS, SIZE, SIZE), 0, 'at its own size')
   const LARGE = 264
-  const asked = denoiseGrowth(held, limits, LAYERS, LARGE, LARGE, LARGE, LARGE)
+  const asked = denoiseGrowth(held, limits, LAYERS, LARGE, LARGE)
   await filteredLayer(LARGE, f, held)
   assert.ok(asked > 0)
   assert.equal(denoiseHeldBytes(held) - before, asked, 'what filtering there added')
