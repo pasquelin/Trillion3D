@@ -91,7 +91,8 @@ module was off dropped too —; destroyed, it lets everything go.
 
 A number that is not finite, or out of its field's range (`volume`, `pitch`, `doppler` and
 `occlusionInterval` 0 or more, `priority` 0 to 100), is refused by its name, at the write or in the
-options: the voice never reads it.
+options: the voice never reads it. So is the `level` `fadeIn` and `adjustVolume` take (0 or more,
+`sound.level`), at the call, a start held for later included.
 
 `play(offset = 0)`, `stop()`, `seek(offset)`, `fadeIn(seconds, level = 1, offset = 0)`,
 `fadeOut(seconds, level = 0)` (then stopped), `adjustVolume(seconds, level)` (playing on);

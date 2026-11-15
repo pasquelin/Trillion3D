@@ -126,6 +126,11 @@ test('a number a sound reads that is not finite, or out of its range, is refused
   assert.throws(() => (sound.doppler = -0.5), /sound\.doppler/)
   assert.throws(() => (sound.occlusionInterval = Number.NaN), /sound\.occlusionInterval/)
   assert.throws(() => object.sound(BUFFER, { volume: Number.NaN }), /sound\.volume/)
+  sound.play(1)
+  assert.throws(() => sound.adjustVolume(1, Number.NaN), /sound\.level/)
+  assert.throws(() => sound.adjustVolume(1, Infinity), /sound\.level/)
+  assert.throws(() => sound.fadeIn(1, -0.5), /sound\.level/)
+  assert.deepEqual(sound._start, { offset: 1, fade: 0, level: 1 }, 'the start held as it was')
   assert.deepEqual([sound.pitch, sound.volume, sound.priority], [1, 1, 1], 'kept as they were')
   sound.pitch = 8
   sound.volume = 0
