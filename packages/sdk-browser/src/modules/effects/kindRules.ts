@@ -35,7 +35,7 @@ interface KindRules<K extends EffectKind> extends KindSwitch<K> {
  * code has arrived (`WEBGPU_KINDS` holds the code): its stage, the bytes it holds, what decides
  * whether a pass of it draws (`KIND_SWITCHES`, which the families a frame waits for read too),
  * whether it reads the motion. A kind adds its entry here and in `KIND_SWITCHES`, its values to
- * `ValuesOf` and its code to `WEBGPU_KINDS`, and no site of its own.
+ * `KindValues` and its code to `WEBGPU_KINDS`, and no site of its own.
  */
 export const KIND_RULES: { readonly [K in EffectKind]: KindRules<K> } = {
   depthOfField: {
