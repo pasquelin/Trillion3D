@@ -3,7 +3,7 @@ import {
   DEFAULT_TERRAIN_QUAD,
 } from '../../../../sdk-core/src/modules/terrain/terrainOptions.ts'
 import type { SavedTerrain } from '../../session/saved/format.ts'
-import { checkedFinite, terrainGrid, terrainRefusal } from './grid.ts'
+import { checkedFinite, terrainGrid, terrainRefusal, type TerrainGrid } from './grid.ts'
 import {
   checkedLayers,
   checkedPhysicalMaterial,
@@ -60,20 +60,16 @@ function checkSized(list: readonly number[] | undefined, length: number, what: s
 }
 
 /**
- * Refuses the saved form of a terrain (`SavedTerrain`) its terrain would refuse: its shape
- * (`checkedShape`) and its loading range, then what was written into it — offsets, holes and
- * weights each of the terrain's own length, each absent component one of its grid, one physical
- * material or none a component —, by name (`INVALID_TERRAIN`, `TERRAIN_GRAIN`).
+ * Refuses what was written into a saved terrain (`SavedTerrain`) of `grid` painting `layers` layers
+ * that its terrain would refuse — offsets, holes and weights each of the terrain's own length, each
+ * absent component one of its grid, one physical material or none a component —, by name
+ * (`INVALID_TERRAIN`): what the terrain's constructor does not check (`readTerrain`).
  */
-export function checkSavedTerrain(saved: SavedTerrain) {
-  const { grid, layers } = checkedShape(saved)
-  // A range of `Infinity` JSON wrote as `null` before saves left it out: no range, as the terrain
-  // takes it (`?? Infinity`).
-  if (saved.loadingRange != null) checkedRange(saved.loadingRange)
+export function checkSavedWrites(saved: SavedTerrain, grid: TerrainGrid, layers: number) {
   const { samplesX, samplesZ, componentsX, componentsZ } = grid
   checkSized(saved.offsets, 2 * samplesX * samplesZ, 'offsets')
   checkSized(saved.holes, (samplesX - 1) * (samplesZ - 1), 'holes')
-  checkSized(saved.weights, samplesX * samplesZ * layers.length, 'weights')
+  checkSized(saved.weights, samplesX * samplesZ * layers, 'weights')
   for (const rank of saved.absent ?? [])
     if (!(Number.isInteger(rank) && rank >= 0 && rank < componentsX * componentsZ))
       throw terrainRefusal(`a saved terrain has no component of rank ${rank}`, { rank })
@@ -81,4 +77,18 @@ export function checkSavedTerrain(saved: SavedTerrain) {
   if (own && own.length !== componentsX * componentsZ)
     throw terrainRefusal("a saved terrain's componentMaterials: one a component expected")
   for (const material of own ?? []) checkedPhysicalMaterial(material ?? undefined)
+}
+
+/**
+ * Refuses the saved form of a terrain (`SavedTerrain`) its terrain would refuse, in the order its
+ * terrain refuses it: its shape (`checkedShape`) and its loading range, then what was written into
+ * it (`checkSavedWrites`), by name (`INVALID_TERRAIN`, `TERRAIN_GRAIN`): a saved terrain declared
+ * while its module is off is checked by it (`saved/declared.ts`).
+ */
+export function checkSavedTerrain(saved: SavedTerrain) {
+  const { grid, layers } = checkedShape(saved)
+  // A range of `Infinity` JSON wrote as `null` before saves left it out: no range, as the terrain
+  // takes it (`?? Infinity`).
+  if (saved.loadingRange != null) checkedRange(saved.loadingRange)
+  checkSavedWrites(saved, grid, layers.length)
 }
