@@ -41,7 +41,8 @@ const LIT_WORK =
   BIT.translucencyVolume |
   BIT.translucencyGi |
   BIT.screenProbes |
-  BIT.occlusion
+  BIT.occlusion |
+  BIT.fieldsBuilding
 
 /** The run's own state: loss, capture, frame, cut and budget flags. */
 function runMask(rt: WebgpuPagesRuntime) {
@@ -66,7 +67,7 @@ function runMask(rt: WebgpuPagesRuntime) {
   if (run.deferredDrops.size) mask |= BIT.deferredDrops
   return mask
 }
-/** The clusters' records, the pages and the shadows still on their way. */
+/** The clusters' records, the pages, the shadows and the run-time meshes' fields still on their way. */
 function loadMask(rt: WebgpuPagesRuntime) {
   const { run, vis, lights, services } = rt
   let mask = 0
@@ -98,6 +99,10 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
+  // A mesh made at run time has its distance field built a chunk an image the page submits
+  // (`VoxelPace.turn`): a view held before the build ends would stall it, and hold an image whose
+  // traces never meet the mesh.
+  if (rt.distanceFields?.runtime?.building) mask |= BIT.fieldsBuilding
   return mask | exposureMask(rt)
 }
 /** The automatic exposure still adapting toward what the image asks (`exposureAdapting`) or its

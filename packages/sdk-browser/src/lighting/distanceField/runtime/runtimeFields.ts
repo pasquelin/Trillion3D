@@ -27,7 +27,7 @@ export interface RuntimeFields {
   fieldOf(root: TrackedRoot): MeshDistanceField | undefined
   /** A number that moves each time a build ends. */
   readonly version: number
-  /** Whether a build is queued or under way. */
+  /** Whether a build is queued or under way: a view is drawn till none is (`fieldsBuilding`, `../../../frame/loop/unsettled.ts`). */
   readonly building: boolean
   /** Held once every build queued so far has ended: built, failed or let go. */
   idle(): Promise<void>
