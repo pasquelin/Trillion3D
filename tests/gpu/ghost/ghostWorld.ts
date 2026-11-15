@@ -8,6 +8,7 @@
 // its twin, the mark hidden, come to rest by loadings of other lengths, and are set on one sequence
 // before they are read against each other (`restInStep`).
 import { createWorld, type World } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import { headless } from '../../../packages/sdk-browser/src/api/headlessFamily.ts'
@@ -34,9 +35,39 @@ export type Size = { readonly width: number; readonly height: number }
  *  holds in seconds — and 180 tall, which the engine draws at scale 1, no upscale. */
 export const SIZE: Size = { width: 320, height: 180 }
 
-const ENGINE: ChartEngine = { geometry, light, material, math, object }
+/** The engine's families a chart dresses with. */
+export const ENGINE: ChartEngine = { geometry, light, material, math, object }
 
 type OpenChart = Awaited<ReturnType<typeof openChart>>
+
+/** A world on a canvas of `size` on Dawn, a device pixel a CSS pixel, living `stepMs` a frame, with
+ *  `options` beside: ready, set up by `setUp`, its pages resident, no frame drawn. It, what `setUp`
+ *  made, and its close, which disposes it and removes its canvas. */
+export async function openOnCanvas<T>(
+  size: Size,
+  stepMs: number,
+  setUp: (world: World) => T,
+  options: WorldOptions = {},
+) {
+  const canvas = new FakeCanvas(document, size, 1) as unknown as HTMLCanvasElement
+  document.body.append(canvas)
+  const world = createWorld(canvas, {
+    interactive: false,
+    pixelRatio: 1,
+    fixedTimeStep: stepMs,
+    ...options,
+  })
+  const close = () => (world.dispose(), canvas.remove())
+  try {
+    await world.ready
+    const made = setUp(world)
+    await world.awaitPages()
+    return { world, made, close }
+  } catch (error) {
+    close()
+    throw error
+  }
+}
 
 /** `chart` dressed in `world`, a ghost chart's that isolates the history a ghost proof judges
  *  (`isGhost`, `Isolation`): refused by name for another. */
@@ -91,32 +122,23 @@ export async function openChart(
   size: Size,
   { reference = false, marked = true }: Opening = {},
 ) {
-  const canvas = new FakeCanvas(document, size, 1) as unknown as HTMLCanvasElement
-  document.body.append(canvas)
   const { factor, holdFrames, holdSeconds, samplesSeconds } = GHOST_SETTINGS
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    fixedTimeStep: stepMs,
-    ...(reference ? { reference: { factor, holdFrames, holdSeconds, samplesSeconds } } : {}),
-  })
-  const close = () => (world.dispose(), canvas.remove())
-  try {
-    await world.ready
+  const options = reference
+    ? { reference: { factor, holdFrames, holdSeconds, samplesSeconds } }
+    : {}
+  const dress = (world: World) => {
     const dressed = ghostDress(chart, world)
     if (!marked) dressed.isolates.mark(false)
     dressed.place(pose)
-    await world.awaitPages()
-    const screen: Screen = { ...size, fov: dressed.fov }
-    return { world, dressed, screen, stepMs, close }
-  } catch (error) {
-    close()
-    throw error
+    return dressed
   }
+  const { world, made: dressed, close } = await openOnCanvas(size, stepMs, dress, options)
+  const screen: Screen = { ...size, fov: dressed.fov }
+  return { world, dressed, screen, stepMs, close }
 }
 
 /** One frame of `world`, drawn as `held` draws one; its metrics. */
-export async function drawFrame({ world }: OpenChart) {
+export async function drawFrame({ world }: { world: World }) {
   await compiledFrame(sessionOf(world).gpuDevice)
   world.render()
   await sessionOf(world).engine.flush({ image: false })

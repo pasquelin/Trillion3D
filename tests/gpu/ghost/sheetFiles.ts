@@ -7,6 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
+import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import type { Sheet } from '../../../bench/kit/charts/sheet.ts'
 import type { Sheets } from './ghostSheet.ts'
 
@@ -26,7 +27,7 @@ export function sheetFiles(word: string | undefined, dir: string) {
       writeFileSync(join(dir, `${name}.sheet.png`), png)
       sizes.set(name, png.length)
     },
-    written: () => ({ files: sizes.size, bytes: [...sizes.values()].reduce((a, b) => a + b, 0) }),
+    written: () => ({ files: sizes.size, bytes: sum([...sizes.values()]) }),
   }
   return files
 }
