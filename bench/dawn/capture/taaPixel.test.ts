@@ -4,7 +4,8 @@
 // stores, the lane or the tile the pixel's — and recognised by what their text holds; the words
 // decoded, and the lines telling why a grid texel stands still or not and what the update weighed.
 // Mutants, each red here: a note written after its cut where it goes before; the entry left at its
-// lanes or its tile (`wg`) unchanged; the stop put after the stores; a word read from another slot;
+// lanes or its tile (`wg`) unchanged; the update's span left the workgroup's (`spanOf`), which one
+// lane loads a third of; the stop put after the stores; a word read from another slot;
 // a texel standing still under a layer whose motion is not drawn.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -58,6 +59,9 @@ test('the update runs one lane for the display pixel, every cut noted before its
     assert.equal(lines[at - 1], '@compute @workgroup_size(1)')
     assert.equal(lineOf(code, 'fn resolve('), -1)
     assert.ok(lineOf(code, 'let hp=taaHistoryPixel();') > at)
+    // One lane loads no workgroup's span: the span is empty, every kernel texel read from the buffer.
+    assert.ok(lineOf(code, 'let span=TaaSpan(vec2i(1),vec2i(0));') > at)
+    assert.equal(lineOf(code, 'let span=spanOf('), -1)
     // A note before its cut: the weights' before `// @cut weights`, the head's before `// @cut head`.
     assert.equal(
       lineOf(code, `taaF(${U.hysteresis}u,f32(hysteresis))`),
