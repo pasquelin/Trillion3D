@@ -123,6 +123,20 @@ fn reflectionSeenAt(radiance:vec3f,at:vec3f,N:vec3f,coord:vec2u)->vec3f{
  let held=reflectionHeld(at,N,noise);
  return reflectionSeenFrom(radiance,held,reflectionHeldWins(held,noise),at,N);
 }
+/** The light a surface no card lights is taken to give, its face N: the sky light's diffuse light there, reflected by a surface of the average albedo
+ *  (ReflectionView.leak.w, the one the leaking sky light is reflected by); none without a sky light. */
+fn reflectionUncardedLight(N:vec3f)->vec3f{
+ if(!skyLit()){return vec3f(0.0);}
+ return skyLightDiffuse(N)*reflectionView.leak.w;
+}
+/** What a surface no card lights shows, at at, its face N, for the pixel coord: the lit image where it holds the point and wins the noise, the screen traced,
+ *  whatever the setting of a hit's lit image; else its light taken (reflectionUncardedLight), seen as a card's is (reflectionSeenFrom). Never black where a sky shines. */
+fn reflectionUncarded(at:vec3f,N:vec3f,coord:vec2u)->vec3f{
+ let noise=reflectionEdgeNoise(coord);
+ var held=vec4f(0.0);
+ if(reflectionDone(REFLECTION_SCREEN_TRACES)){held=reflectionLitHolds(at,N,noise);}
+ return reflectionSeenFrom(reflectionUncardedLight(N),held,reflectionHeldWins(held,noise),at,N);
+}
 fn reflectionHitSpread(cone:f32)->f32{
  // A cone at or past a right angle spreads over the whole hemisphere: its tangent is held at the greatest f32 angle below a
  // right angle (a footprint far wider than any page, the coarsest read), never let to wrap negative or to infinity.
@@ -145,7 +159,11 @@ fn reflectionHitSpread(cone:f32)->f32{
  * the march met shows — the light the surface cache's final lighting gives it at `at`, its face `N`, and the leaking, fogged along the
  * ray from the surface it left (`reflectionOrigin`) — or the lit image where it agrees (`reflectionHeld`) when its weight beats the noise
  * of the pixel the ray is cast from (the weight is the chance it replaces the cache's light), which the screen already fogged and is
- * not fogged again; the leaking is added to either, and the sum held to the ceiling of a ray. The lit image is read where the surface the hit lands
+ * not fogged again; the leaking is added to either, and the sum held to the ceiling of a ray. `reflectionUncarded`: what a surface no card lights
+ * shows, never black where a sky shines — the lit image where it holds the point, whatever the setting of a hit's lit image, else the sky light's
+ * diffuse light at its face reflected by the average albedo (`reflectionUncardedLight`, the leaking's albedo), seen as a card's light is: the
+ * cheapest light the trace already binds that follows the surface's face, where the card-less hit was black, a hole in the reflection of every
+ * mesh no card covers there. The lit image is read where the surface the hit lands
  * on stood in the last image (`reflectionPast`, `past.ts`), and only where the depth the last image kept there is the depth that surface is
  * expected at, within `light.y` of it — there, or at the nearest pixel beside it that does (`reflectionPastShown`). `reflectionHitSpread`: the tangent of the half angle of the cone a hit is read with, the
  * pixel's angle at the eye (none under an orthographic projection) and the ray's cone angle `cone`, in radians. `stored`: how the depth the last image kept is

@@ -81,7 +81,7 @@ import {
  * (`reflectionHiResSurface`, on; off, the coarsest)
  * of the objects near it (`./surfaceCacheOptions.ts`), the page the ray's cone would have read finer being asked
  * of the cache by the feedback (`surfaceCacheFeedback`), or is the lit image where it agrees with the depth
- * (`reflectionSampleSceneColor`, 0; DEVIATION, declared, for the same reason: the reference's is 1); a hit no card gave any light of is black, but where the screen met that surface. A march that meets nothing goes
+ * (`reflectionSampleSceneColor`, 0; DEVIATION, declared, for the same reason: the reference's is 1); a hit no card gave any light of takes the lit image where it holds the point, else the sky light's diffuse light at its face by `reflectionSkylightLeakingAverageAlbedo`, never black (the reference's is). A march that meets nothing goes
  * on to the screen's far trace where the screen is looked at, then to the environment. The scene trace has one switch, the screen probes'
  * (`screenProbeSceneTraces`, `../bounce/screenProbeOptions.ts`): off, a ray goes from the screen to the sky, in
  * the reflections as in the probes. The lighting of every trace is fogged along the ray
@@ -120,7 +120,7 @@ import {
  * stopped knowing it less `hardwareRayTracingPullbackBias` (the screen probes' shared one, 8 cm), off the surface by `reflectionHardwareRayTracingNormalBias`
  * (0.1 cm) along its normal as far as the ray leans on it, to the longest ray, culling the back faces of the primitives that are not
  * two-sided and passing the translucent ones but the panes the cards hold (`ST_MEET_CARDED`); the surface cache is read at the triangle it meets, with the cone of the ray, the
- * hit bringing no light where no card gives any, and a trace that stopped after `surfaceCacheHardwareRayTracingMaxIterations`
+ * hit lit as the field's is where no card gives any light, and a trace that stopped after `surfaceCacheHardwareRayTracingMaxIterations`
  * triangles having met nothing keeping the field's answer (one that met a triangle keeps its hit's light). A ray that meets nothing goes on as a march's would: to the screen's far trace, which
  * begins where the ray leaves the scene trace's culling radius, then to the environment. Off, or where the scene has
  * no acceleration structures, the rays are marched through the global distance field.
@@ -562,8 +562,9 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  reflected hits. Takes a finite number of at least 0. @defaultValue 1 */
     reflectionSkylightLeakingTintBlue: nonNegative('reflectionSkylightLeakingTintBlue', 1),
     /** The albedo, from 0 up (0.25 by default), a hit surface is taken to have when it reflects the
-     *  leaking sky light: it scales reflectionSkylightLeaking. Takes a finite number of at least 0.
-     *  @defaultValue 0.25 */
+     *  leaking sky light: it scales reflectionSkylightLeaking. A hit no card lights, and the lit image
+     *  does not show, reflects the sky light's diffuse light at its face by it, never black. Takes a
+     *  finite number of at least 0. @defaultValue 0.25 */
     reflectionSkylightLeakingAverageAlbedo: nonNegative(
       'reflectionSkylightLeakingAverageAlbedo',
       0.25,

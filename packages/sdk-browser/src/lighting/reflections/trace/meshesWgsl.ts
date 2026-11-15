@@ -141,7 +141,9 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
   fade=max(fade,saturate((hit.distance-reach*0.7)/(reach*0.3)));
   if(fade<interleavedGradientNoise(vec2f(g)+vec2f(0.5),0.0)){
    let surface=scMeshHit(start+R*hit.distance,face,derived.instance,reflectionHitSpread(stored.cone)*hit.distance,MESH_CARD_RADIUS,reflectionDone(REFLECTION_HI_RES_SURFACE),g);
-   let lit=select(vec3f(0.0),surface.radiance,surface.valid);
+   // A surface no card lights takes the light such a surface is taken to give (\`reflectionUncardedLight\`), never black.
+   var lit=surface.radiance;
+   if(!surface.valid){lit=reflectionUncardedLight(face);}
    let radiance=reflectionClampRay(reflectionFogged(lit,own.P,R*(bias+left))+reflectionSkylightLeak(vec3f(0.0)));
    textureStore(traceOut,vec2i(g),freshPack(radiance,bias+left));
    pendingMesh.entries[slot]=vec2u(entry.x,${REFLECTION_MESH_ANSWERED});

@@ -39,8 +39,8 @@ fn reflectionMarch(P:vec3f,R:vec3f,begin:f32,reach:f32,coord:vec2u,cone:f32)->Gd
 
 /** The answer of a march that met a surface, and where the screen's far trace begins. */
 const HIT_WGSL = `/** The answer of a march that met a surface at \`marched\`: the cache's light there, fogged along the ray or the lit
- *  image where it agrees (\`reflectionSeenAt\`), read with the ray's cone angle \`cone\` — a black hit at the march's distance where no card gave any light. \`bias\` is the metres the march began
- *  from \`P\` along \`R\`. */
+ *  image where it agrees (\`reflectionSeenAt\`), read with the ray's cone angle \`cone\` — where no card gave any light, a hit at the march's distance lit all
+ *  the same (\`reflectionUncarded\`, at the field's face). \`bias\` is the metres the march began from \`P\` along \`R\`. */
 var<private> reflectionHitCarded:bool;
 fn reflectionHitAnswer(P:vec3f,lobe:ReflectionLobe,marched:GdfTraceResult,bias:f32,coord:vec2u,cone:f32)->RadianceAnswer{
  let spread=reflectionHitSpread(cone);
@@ -49,7 +49,7 @@ fn reflectionHitAnswer(P:vec3f,lobe:ReflectionLobe,marched:GdfTraceResult,bias:f
  let at=(origin+lobe.R*marched.hitTime)/REFLECTION_CENTIMETRES;
  let distanceOf=bias+marched.hitTime/REFLECTION_CENTIMETRES;
  reflectionHitCarded=surface.valid;
- if(!surface.valid){return RadianceAnswer(vec3f(0.0),true,distanceOf);}
+ if(!surface.valid){return RadianceAnswer(reflectionUncarded(at,surface.face,coord),true,distanceOf);}
  return RadianceAnswer(reflectionSeenAt(surface.radiance,at,surface.face,coord),true,distanceOf);
 }
 /** The screen's answer to a ray the screen stage left here having met a surface \`begin\` metres along it (\`reflectionScreenMet\`), where the march did not vouch for that surface: it met nothing there, nothing within two voxels of it (a mesh too small for its clipmap,
@@ -112,7 +112,7 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
   reflectionNearAt=select(-1.0,bias+nearest/REFLECTION_CENTIMETRES,nearest>=0.0);
   // @cut march -> ReflectionSceneTrace(answer,open) keep: if(f32(marched.hitTime)+f32(marched.steps)+f32(marched.clipmap)+f32(start)+f32(bias)+f32(P.x)+f32(lobe.R.x)+f32(begin)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
   if(marched.hitTime>=0.0){
-   // The march met a surface: the cache gives its light; one it holds none of is black.
+   // The march met a surface: the cache gives its light; one it holds none of is lit all the same (reflectionUncarded).
    answer=reflectionHitAnswer(P,lobe,marched,bias,coord,cone);
    open=false;
   }
@@ -141,7 +141,9 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
  *
  * THE HIT is the first surface the march meets, opaque: the ray stops there whole. Its light is the cache's, read at
  * the point with the cone's footprint (the lobe's, and the pixel's at the eye) for the radius: where no card of
- * the placements near the hit gave any weight, the hit is black, at the march's distance.
+ * the placements near the hit gave any weight, the hit, at the march's distance, is lit all the same (`reflectionUncarded`,
+ * `rayLightWgsl.ts`: the lit image where it holds the point, else the sky light's diffuse light at the field's face by the
+ * average albedo), never the black that drew every mesh no card covers there as a hole.
  *
  * What a ray answers is its surface's radiance, whether it hit one, and the distance of the
  * first from `P`; nothing where it hits nothing, or where the scene has no field. `open`: whether the
