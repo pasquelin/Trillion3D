@@ -46,9 +46,11 @@ export const fakeBatch = (
     rows: {},
   }) as unknown as Batch
 
-/** A placement that casts, standing at `x` along the first axis, with `fields` over it. */
+/** A placement that casts, standing at `x` along the first axis, with `fields` over it: its world
+ *  composed, never moved by a pose. */
 export const fakeMesh = (x = 0, fields: Record<string, unknown> = {}) => {
   const elements = new Array(16).fill(0)
   elements[12] = x
-  return { castShadow: true, _alive: true, matrixWorld: { elements }, ...fields } as unknown as Mesh
+  const world = { matrixWorld: { elements }, updateWorldMatrix() {} }
+  return { castShadow: true, _alive: true, ...world, ...fields } as unknown as Mesh
 }

@@ -114,10 +114,19 @@ function undo(state: AssemblyState, cell: Cell) {
   state.orphans.add(merged.cut)
 }
 
+/** `mesh`'s world as it stands now: its version once the matrices a pose written since left to
+ *  compose are composed. Read as a move is told, the version alone is the world the last frame
+ *  composed, and a placement moved stood where it was placed. */
+export function worldNow(mesh: Mesh) {
+  mesh.updateWorldMatrix(true, false)
+  return mesh._worldVersion
+}
+
 /** Whether `joined`'s placement stands as it was placed: drawing the resource it drew, at the world
- *  it stood at — hidden, in another material, with other switches or casting, still in place. */
+ *  it stood at (`worldNow`) — hidden, in another material, with other switches or casting, still in
+ *  place. */
 export const standsAsPlaced = ({ parts }: AssemblyState, { mesh, batch, world }: Joined) =>
-  parts.batches.seats.get(mesh)?.batch.cut === batch.cut && mesh._worldVersion === world
+  parts.batches.seats.get(mesh)?.batch.cut === batch.cut && worldNow(mesh) === world
 
 /** Whether `cell` stays as it is as `joined`'s placement leaves it: one volatile in it, drawn by
  *  itself, or one its merged mesh does not hold (`Merged.holds`), which leaves nothing of its own in

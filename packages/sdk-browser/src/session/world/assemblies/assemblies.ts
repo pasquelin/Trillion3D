@@ -29,6 +29,7 @@ import {
   leftAside,
   newAssemblyState,
   standsAsPlaced,
+  worldNow,
   type AssemblyState,
   type Parts,
 } from './assemblyState.ts'
@@ -68,7 +69,7 @@ function join(
     at: quietNow(state),
     moved: false,
     changing,
-    world: mesh._worldVersion,
+    world: worldNow(mesh),
     cell: undefined,
     before: null,
     after: null,
