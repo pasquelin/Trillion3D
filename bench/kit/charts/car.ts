@@ -22,6 +22,7 @@
  */
 import type { Chart, ChartBox, ChartNode, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { ghostMotions, stand } from './ghost.ts'
+import { keepOut } from './room.ts'
 
 /** The ground's size, its top at 0, and how far the car drives each way from the middle, metres. */
 const GROUND: Vec3 = [60, 0.2, 30]
@@ -186,13 +187,6 @@ export const car: Chart<GhostDressed> = {
     place(REST)
     drive(-REACH)
 
-    // The settings a switch puts back: what the world opened with.
-    const opened = {
-      indirect: world.indirectLight.screenProbes,
-      occlusion: world.ambientOcclusion.ambientOcclusion,
-      reflections: world.reflections.reflectionQuality,
-      smoothing: world.temporalAntialiasing,
-    }
     let speed = SPEED
     let hooked = false
     return {
@@ -221,20 +215,11 @@ export const car: Chart<GhostDressed> = {
         if (turned('speed')) speed = Number(values.speed)
         if (turned('pause') || turned('freeze')) stand(world, values)
         if (turned('shadows')) sun.castShadow = values.shadows !== false
-        if (turned('indirectLight'))
-          world.indirectLight = {
-            screenProbes: values.indirectLight === false ? 'off' : opened.indirect,
-          }
-        if (turned('occlusion'))
-          world.ambientOcclusion = {
-            ambientOcclusion: values.occlusion === false ? false : opened.occlusion,
-          }
-        if (turned('reflections'))
-          world.reflections = {
-            reflectionQuality: values.reflections === false ? 'off' : opened.reflections,
-          }
-        if (turned('smoothing'))
-          world.temporalAntialiasing = values.smoothing === false ? 'off' : opened.smoothing
+        // A pass switched off is kept out, switched on given back to the world's preset.
+        if (turned('indirectLight')) keepOut(world, { indirect: values.indirectLight === false })
+        if (turned('occlusion')) keepOut(world, { occlusion: values.occlusion === false })
+        if (turned('reflections')) keepOut(world, { reflections: values.reflections === false })
+        if (turned('smoothing')) keepOut(world, { temporal: values.smoothing === false })
         // The page drives the car from its first change on, to and fro at the speed chosen — a
         // triangle wave of the way run, a turn at each end; a proof that never calls this walks
         // the motions itself.
