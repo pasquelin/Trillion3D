@@ -70,12 +70,18 @@ export interface SavedTerrain {
 
 /** What a save reads of a terrain (`Terrain._saved`), or of one a saved scene declared while its
  *  module was off (`DeclaredTerrain._saved`, written back as read): its saved form, its material
- *  itself. */
+ *  itself; and how it leaves its world (`dispose`). */
 export type SavedTerrainSource = Object3D & {
   readonly isTerrain?: true
   readonly isDeclaredTerrain?: true
   _saved(): Omit<SavedTerrain, 'material'> & { material: Material }
+  dispose(): void
 }
+
+/** Whether `o` is a terrain, built (`Terrain`) or declared while its module was off
+ *  (`DeclaredTerrain`): saved as one, and ended as one. */
+export const isSavedTerrain = (o: Object3D): o is SavedTerrainSource =>
+  !!((o as SavedTerrainSource).isTerrain || (o as SavedTerrainSource).isDeclaredTerrain)
 
 /** A geometry: the family call that built it, or its vertices when no call can build it again. */
 export interface SavedGeometry {
