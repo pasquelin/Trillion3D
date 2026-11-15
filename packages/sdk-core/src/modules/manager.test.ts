@@ -173,3 +173,32 @@ test('a running module that has no update hook is stopped and started again on t
   manager.dispose()
   assert.deepEqual(ran.at(-1), ['stop', 3], 'the stop is handed what the last start returned')
 })
+
+// A stop that throws as its module starts again takes it out, as any stop does (`stopModules`):
+// what it stopped is never stopped twice, and the module starts afresh at the next apply.
+test('a module whose stop throws as it starts again is stopped once, and starts afresh at the next apply', () => {
+  const ran: unknown[] = []
+  let fails = true
+  const manager = createModuleManager([PICTURED], {
+    pictured: {
+      start: (_, parts) => ran.push(['start', parts.backdrop]),
+      stop(run) {
+        ran.push(['stop', run])
+        if (!fails) return
+        fails = false
+        throw new Error('stop')
+      },
+    },
+  })
+  manager.apply(undefined)
+  manager.set('page', 'pictured', { backdrop: { intensity: 2 } })
+  assert.throws(() => manager.apply(undefined), /stop/)
+  assert.deepEqual(manager.apply(undefined), ['pictured'], 'started afresh')
+  manager.dispose()
+  assert.deepEqual(ran, [
+    ['start', {}],
+    ['stop', 1],
+    ['start', { intensity: 2 }],
+    ['stop', 3],
+  ])
+})
