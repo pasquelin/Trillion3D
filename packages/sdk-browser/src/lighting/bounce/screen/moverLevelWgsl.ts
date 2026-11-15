@@ -1,5 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
+import { SP_HISTORY_TILE } from './historyTileWgsl.ts'
+import { spMoverCover } from './moverCoverWgsl.ts'
 
 /**
  * THE MOVER'S LEVEL (#1598): the light a mover gives or hides at a probe of a still surface, over what the probe's directions held before
@@ -52,3 +54,81 @@ fn spLevelOf(stamp:u32,frame:u32)->bool{return (stamp>>1u)==(spLevelStampOf(fram
 fn spLevelHeld(probe:SpProbe)->bool{return spFlag(SP_FLAG_MOVER_LEVEL)&&probe.depth>0.0&&probe.speed==0.0;}
 fn spLevelMeasures(probe:SpProbe,index:u32)->bool{return index<sp.counts.y&&spLevelHeld(probe);}`,
 )
+
+/** This turn's records as the temporal filter of the probes reads and adds to them (`levels`), and whether probe `index` measures this image
+ *  (`spLevelMeasured`: its record this image's). */
+export const spLevelRecords = (levels: number) =>
+  wgslBlock(
+    `spLevelRecords(${levels})`,
+    [SP_LEVEL_WORDS],
+    `@group(0) @binding(${levels}) var<storage,read_write> probeLevels:array<atomic<u32>>;
+fn spLevelMeasured(index:u32)->bool{
+ return index<sp.counts.y&&spLevelOf(atomicLoad(&probeLevels[index*SP_LEVEL_WORDS]),sp.size.w);
+}`,
+  )
+
+/**
+ * THE LEVEL A PROBE MEASURES, a texel at a time (`spLevelTexel`, the temporal filter of the probes' entry `levelTexel`, once the filter wrote
+ * its texels; `levels` this turn's records, `movers` the clusters, `light` the movers' light). Of a texel some box covers (`spMoverCover`), the
+ * share it covers is the closed form of the box and the texel's fixed sub-directions — the same every image, whatever few rays met the
+ * mover —; the mover's light is what its face shows every probe that met it this image; the background is the probe history's:
+ * `spLevelBackground`, the mean of the last image's probes on its plane round where it stood whose texel's hit lay outside the boxes' span
+ * there (what stood behind or before the mover: `spCoverSpan`, a step of the code and a twentieth either side), with the farthest of their
+ * codes; where none did — no history, or every one saw the mover itself, as at the image it starts — the probe's light of its rays that met
+ * no mover (its record's `still`), the code 255. A sub-direction counts where its box lies before the background's hit (a still wall before
+ * the mover hides it). What the texel shows less that background, along the normal, is added to the probe's light gained or lost
+ * (`spLevelAdd`, `spLevelFixed`: a texel's share of the sphere, in `SP_LEVEL_ONE`-ths of the brightest ray). The program that names it
+ * declares the probes' history (`historyRadiance`), its plane test (`spHistoryOnPlane`) and the probes' records (`spProbeOrDead`).
+ */
+export const spLevelMeasure = (levels: number, movers: number, light: number) =>
+  wgslBlock(
+    `spLevelMeasure(${levels}, ${movers}, ${light})`,
+    [spLevelRecords(levels), spMoverCover(movers, light), SP_HISTORY_TILE],
+    `fn spLevelBackground(probe:SpProbe,pixel:vec2u,t:vec2u,span:vec2f,index:u32)->vec4f{
+ var sum=vec3f(0.0);
+ var total=0.0;
+ var farthest=0.0;
+ let mover=vec2f(spHitCode(span.x*(1.0-SP_MOVER_SLACK))-1.0,spHitCode(span.y*(1.0+SP_MOVER_SLACK))+1.0);
+ let tile=spHistoryTile(probe,pixel);
+ for(var i=0u;i<4u&&tile.z>0.0;i++){
+  let neighbour=spHistoryNeighbour(tile.xy,i);
+  if(!spHistoryOnPlane(probe,neighbour)){continue;}
+  let texel=textureLoad(historyRadiance,vec2i(neighbour*SP_GATHER+t),0);
+  let word=u32(max(texel.w,0.0));
+  let was=f32(word>>3u);
+  if((word&7u)>0u&&was>0.0&&(was<mover.x||was>mover.y)){
+   sum+=texel.rgb;
+   total+=1.0;
+   farthest=max(farthest,was);
+  }
+ }
+ if(total>0.0){return vec4f(sum/total,farthest);}
+ let at=index*SP_LEVEL_WORDS+SP_LEVEL_AT_STILL;
+ let still=vec3u(atomicLoad(&probeLevels[at]),atomicLoad(&probeLevels[at+1u]),atomicLoad(&probeLevels[at+2u]));
+ return vec4f(bitcast<vec3f>(still),255.0);
+}
+fn spLevelFixed(light:vec3f)->vec3u{
+ return vec3u(round(max(light,vec3f(0.0))/spMaxRay()*(SP_LEVEL_ONE/f32(SP_GATHER*SP_GATHER))));
+}
+fn spLevelAdd(index:u32,shown:vec3f){
+ let at=index*SP_LEVEL_WORDS;
+ let gained=spLevelFixed(shown);
+ let lost=spLevelFixed(-shown);
+ for(var k=0u;k<3u;k++){
+  if(gained[k]>0u){atomicAdd(&probeLevels[at+SP_LEVEL_AT_GAINED+k],gained[k]);}
+  if(lost[k]>0u){atomicAdd(&probeLevels[at+SP_LEVEL_AT_LOST+k],lost[k]);}
+ }
+}
+fn spLevelTexel(probe:SpProbe,pixel:vec2u,t:vec2u,index:u32)->vec4f{
+ let none=vec4f(0.0,0.0,0.0,-1.0);
+ let shift=spMoverShift();
+ let mask=spCoverCandidates(probe.P,t,shift);
+ if(mask==0u){return none;}
+ let span=spCoverSpan(probe.P,t,mask,shift);
+ if(!(span.x<=span.y)){return none;}
+ let behind=spLevelBackground(probe,pixel,t,span,index);
+ let shown=spCoverLight(probe,t,mask,shift,behind);
+ spLevelAdd(index,shown.xyz);
+ return select(none,behind,shown.w>0.0);
+}`,
+  )

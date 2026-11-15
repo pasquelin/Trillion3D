@@ -23,7 +23,12 @@ import {
 import { occlusionEntries, occlusionShader, type OcclusionShape } from './occlusionWgsl.ts'
 import { placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
 import { MOVER_RAYS_BINDINGS, moverRaysShader } from './moverRaysWgsl.ts'
-import { PROBE_FILTER_BINDINGS, probeFilterShader } from './probeFilterWgsl.ts'
+import {
+  LEVEL_TEXEL,
+  PROBE_FILTER_BINDINGS,
+  probeFilterShader,
+  SPREAD_LEVEL,
+} from './probeFilterWgsl.ts'
 import { screenDataShader, SCREEN_DATA_BINDINGS } from './screenDataWgsl.ts'
 import { adaptiveSamples } from './screenProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
@@ -268,12 +273,14 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
       compositeEntries(extraAo),
       'composite',
     ),
-    // The temporal filter of the probes: the setting's history of every probe, else the moving probes' own (`spMovingHistory`).
+    // The temporal filter of the probes: the setting's history of every probe, else the moving probes' own (`spMovingHistory`); and the mover's level its texels measure and its spread.
     probeFilter: sourceOf(
       `${gather}|${samples}`,
       probeFilterShader(gather, samples),
       PROBE_FILTER_BINDINGS.entries,
       'probeFilter',
+      LEVEL_TEXEL,
+      SPREAD_LEVEL,
     ),
     spatial: sourceOf(
       `${probes}|${extraAo}`,
@@ -484,8 +491,8 @@ export interface CastKernels {
   spatial: Kernel<'spatialFilter'>
   convert: Kernel<'convert'>
   /** The temporal filter of the probes: every probe's history where `screenProbeTemporalFilterProbes` asks it, else the moving probes' own
-   *  (`spMovingHistory`). */
-  probeFilter: Kernel<'probeFilter'>
+   *  (`spMovingHistory`); then, at an image the mover's level is measured, the level its texels measure and its spread. */
+  probeFilter: Kernel<'probeFilter' | typeof LEVEL_TEXEL | typeof SPREAD_LEVEL>
   /** The border of the filtered radiance's finest level. */
   fixup: Kernel<'fixup'>
   /** The coarser levels of the filtered radiance, the first level first: none where the gather holds one level. */
