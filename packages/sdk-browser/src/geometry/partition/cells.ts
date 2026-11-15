@@ -564,14 +564,56 @@ const poser =
     s.instance = placed
   }
 
+/** What the cells of `s` answer of what they hold and stream: the node a row hangs under, the
+ *  source nodes drawn, their counts, what a frame waits on, whether the last frame streamed what
+ *  the sources wish, and what they told, said again. */
+const cellsReads = (s: CellsState) => ({
+  /** The node a row of its cells hangs under (`parentOf`): what a node of its scene places. */
+  parentOf: s.rows.parentOf,
+  /** The source nodes the cells placed now draw as themselves: what the physics makes a body or a
+   *  collider with and lets go of with (`cellDraws.ts`). */
+  draws: s.rows.draws,
+  /** The pages of the index opened and the cells they list, the cells placed now, those a mesh
+   *  short of rows keeps waiting, and the rows sized. */
+  stats: () => ({
+    ...s.index.stats(),
+    held: s.rows.held.size,
+    waiting: s.waiting,
+    rows: [...s.inputs.meshes.values()].reduce((sum, mesh) => sum + capacityOf(mesh), 0),
+  }),
+  /** What a frame waits on: the next HLOD hold to land or fail, while one reads. */
+  reads: s.holds.reads,
+  /** The decodes asked since the last call: a still camera is drawn again once one lands. */
+  decodes: () => decodesAsked(s),
+  /** Whether its last frame streamed what the page's sources `records` wish — every source the
+   *  frame read, the camera's among them standing at `view`, when none are given —, the world's
+   *  sources standing at `revision` and the session's settings at `settings` — none, as the
+   *  last frame read them — then, a file whose read is refused for good (`failed`) waiting for
+   *  nothing (`cellsStreamed.ts`). */
+  streamed: (
+    revision: number,
+    records: readonly SourceRecord[] | undefined,
+    failed: (url: string) => boolean,
+    view?: SourceView,
+    settings?: WorldStreaming,
+  ) => {
+    const now = frameSettings(Object.assign(s.queried, s.streaming), settings, s.blockedIn?.deref())
+    return cellsStreamed(s, revision, records, failed, view, now)
+  },
+  /** What it told of its cells, said again to `tell` alone: each cell loaded, and shown if it is
+   *  — a listener added hears the cells as they stand (`cellEvents.ts`, `replay`). */
+  replay: (tell: CellTold) => s.events.replay(tell),
+})
+
 export function createPartitionCells(
   inputs: Inputs,
   share: PartitionShare = { needs: new Map(), copies: new Map(), admitted: new Map() },
 ) {
-  const { world, meshes } = inputs
+  const { world } = inputs
   const s = createState(inputs, share, {})
-  const { frame, rows, index } = s
+  const { frame, index } = s
   const partitionCells = {
+    ...cellsReads(s),
     pose: poser(s),
     /** The placement is shown or hidden — its model and every node above it visible or not, as
      *  its world writes the model's own rows (`session/world/models/models.ts`): hidden, every
@@ -582,8 +624,6 @@ export function createPartitionCells(
       s.shown = shown
       if (hides) frame.hides = hides
     },
-    /** The node a row of its cells hangs under (`parentOf`): what a node of its scene places. */
-    parentOf: rows.parentOf,
     /** The world roots its HLOD cells are drawn from: the cut's world cells serve those of the
      *  world DAG it packs, whose instance at this placement's pose draws them. */
     world: world as object | undefined,
@@ -601,48 +641,11 @@ export function createPartitionCells(
     get pages() {
       return index.named()
     },
-    /** The source nodes the cells placed now draw as themselves: what the physics makes a body or a
-     *  collider with and lets go of with (`cellDraws.ts`). */
-    draws: rows.draws,
-    /** The pages of the index opened and the cells they list, the cells placed now, those a mesh
-     *  short of rows keeps waiting, and the rows sized. */
-    stats: () => ({
-      ...index.stats(),
-      held: rows.held.size,
-      waiting: s.waiting,
-      rows: [...meshes.values()].reduce((sum, mesh) => sum + capacityOf(mesh), 0),
-    }),
     /** Whether its load blocks on slow streaming, as the last frame weighed it: the images are
      *  withheld meanwhile (`Engine.streamingBlocks`). */
     get blocking() {
       return s.slow.waits.size > 0
     },
-    /** What a frame waits on: the next HLOD hold to land or fail, while one reads. */
-    reads: s.holds.reads,
-    /** The decodes asked since the last call: a still camera is drawn again once one lands. */
-    decodes: () => decodesAsked(s),
-    /** Whether its last frame streamed what the page's sources `records` wish — every source the
-     *  frame read, the camera's among them standing at `view`, when none are given —, the world's
-     *  sources standing at `revision` and the session's settings at `settings` — none, as the
-     *  last frame read them — then, a file whose read is refused for good (`failed`) waiting for
-     *  nothing (`cellsStreamed.ts`). */
-    streamed: (
-      revision: number,
-      records: readonly SourceRecord[] | undefined,
-      failed: (url: string) => boolean,
-      view?: SourceView,
-      settings?: WorldStreaming,
-    ) => {
-      const now = frameSettings(
-        Object.assign(s.queried, s.streaming),
-        settings,
-        s.blockedIn?.deref(),
-      )
-      return cellsStreamed(s, revision, records, failed, view, now)
-    },
-    /** What it told of its cells, said again to `tell` alone: each cell loaded, and shown if it is
-     *  — a listener added hears the cells as they stand (`cellEvents.ts`, `replay`). */
-    replay: (tell: CellTold) => s.events.replay(tell),
   }
   s.events = createCellEvents(partitionCells)
   // The copies of its one cell, if a model's instances make any, place it on the same meshes and
