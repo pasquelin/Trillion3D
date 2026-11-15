@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { CHARTS } from './index.ts'
 import { isGhost, type Carrier, type ChartWorld, type History } from './chart.ts'
 import { dressed } from './charts.fixture.ts'
+import { LIGHTING_SWITCHES } from './room.ts'
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
 // from the cards or the fields is what a ray of the reflections or of the screen probes leaving
@@ -54,16 +55,6 @@ function lightsOf(world: ChartWorld) {
   })
   return lights
 }
-
-/** The switches by which a node takes part in the passes that light the room. */
-const LIGHTING_SWITCHES = [
-  'castShadow',
-  'castContactShadow',
-  'affectIndirectLighting',
-  'affectDistanceFieldLighting',
-  'visibleInReflections',
-  'visibleInRayTracing',
-] as const
 
 /** Each switch of `LIGHTING_SWITCHES` of every node of `mover`'s tree. */
 function presenceOf(mover: ChartNodeOf) {
