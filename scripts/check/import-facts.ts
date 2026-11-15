@@ -97,7 +97,7 @@ export function importFacts(file: string, content: string): ImportFacts {
 /** A module a file names, at the line (from 1) its specifier is written on: by a dynamic `import()`
  *  call, or statically — an import or a re-export, type-only ones included, or an `import("…")`
  *  type, which compile against the module as surely as a value does. */
-export interface ModuleReference {
+interface ModuleReference {
   specifier: string
   line: number
   dynamic: boolean
