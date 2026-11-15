@@ -9,10 +9,11 @@ import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileS
 import { basename, join, resolve } from 'node:path'
 import { build, type BuildOptions, type Metafile } from 'esbuild'
 import { CHUNK_PREFIX, CORE_ENTRY, familyChunks, foldPlugin, type Family } from './bundle-fold.ts'
-import { BUNDLE_SOURCES, bundleSources, underFolder } from './core-sources.ts'
+import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
 import { filesOfModules, moduleRoots } from './module-files.ts'
 import { WORKERS } from './workers.ts'
+import { underFolder } from '../git/repository-files.ts'
 
 /** The core module a page imports. */
 export const BUNDLE_ENTRY = 'trillion3d.module.js'

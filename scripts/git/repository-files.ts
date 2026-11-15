@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, type PathLike } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { git, gitPaths, gitPathsSync } from './git-paths.ts'
 import { localPaths } from './local-files.ts'
 
@@ -146,3 +146,7 @@ export function filesUnder(
 
 /** `path` with forward slashes, the spelling of the repository's relative paths on every platform. */
 export const posixPath = (path: string) => path.replaceAll('\\', '/')
+
+/** `path`, named from the working directory as a build's metafile names a file, under `folder`. */
+export const underFolder = (folder: string, path: string) =>
+  posixPath(relative(folder, resolve(path)))
