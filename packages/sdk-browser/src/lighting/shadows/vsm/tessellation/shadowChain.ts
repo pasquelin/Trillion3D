@@ -337,13 +337,13 @@ const chains = new WeakMap<VsmRenderContext, ReturnType<typeof createShadowChain
 /**
  * The shadow maps' tessellation of this frame over the maps of `vsm` (see `VsmShadowTessellation`),
  * none where nothing asks it. While its pipelines compile the casters draw the flat triangles they
- * are made of, and the frame is not drawn as far as the cache is concerned (`vsm.renderedPlan`
+ * are made of, and the frame is not drawn as far as the cache is concerned (`vsm.renderedStamp`
  * cleared): its pages are not kept as cached, the next image draws them again.
  */
 export function vsmShadowTessellation(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  vsm: { res: VsmResources; renderedPlan: unknown },
+  vsm: { res: VsmResources; renderedStamp: number },
   pageLayout: GPUBindGroupLayout,
 ): VsmShadowTessellation | undefined {
   const kinds = tessellationWanted(rt) ? kindsOf(rt) : 0
@@ -354,7 +354,7 @@ export function vsmShadowTessellation(
   let chain = chains.get(ctx)
   if (!chain) chains.set(ctx, (chain = createShadowChain(ctx)))
   if (!chain.programs.ask()) {
-    vsm.renderedPlan = undefined
+    vsm.renderedStamp = 0
     return undefined
   }
   const { shadow } = tessellation
