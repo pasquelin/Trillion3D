@@ -57,8 +57,10 @@ import { sheetFiles } from './sheetFiles.ts'
  *  to 30 minutes, not measured.
  *
  *  A chart of the presence law plays no twin: a moved world a case, and a fresh world a pose it is
- *  read at in motion — two a case, one where two cases read one pose —, the rest's the soundness
- *  pair's, drawn once (`references.ts`). */
+ *  read at in motion — two a case, one where two cases read one pose —; at the rest, for the cases
+ *  of the plan's first cadence, the step the soundness pair lived, that pair's image, drawn
+ *  already, and for another cadence's a fresh world of its step, one for all its cases
+ *  (`references.ts`). */
 const PLANS: Plans = {
   plain: [
     { cadence: 12, speeds: pick('slow', 'normal', 'veryFast') },
