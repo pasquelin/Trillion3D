@@ -1,5 +1,5 @@
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
-import { NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
+import { crossVector3, NORMAL_SQUARES, subVector3 } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import { DFSH_PLANES } from './layout.ts'
 
@@ -53,32 +53,9 @@ const AXIS_Y = new Float64Array([0, 1, 0])
 const AXIS_X = new Float64Array([1, 0, 0])
 const PLANES = new Float64Array(4 * 18)
 
-// The vector arithmetic of the hull, worked here on this file's own vectors and handed back in place or as a boolean: the shared vector
-// helpers read and write any caller's arrays, each double read or written so boxed, and a length or a dot handed back from a call the
-// optimiser leaves in place is boxed too. Each reads and writes these vectors alone, never the caller's arrays: a read of one site that
-// meets both kinds hands its doubles back boxed. Their terms and orders are the shared ones (`subVector3`, `writeCrossVector3`,
-// `dotVector3`, `length3`).
-
-/** `out = a - b`. */
-function sub(out: Float64Array, a: Float64Array, b: Float64Array) {
-  out[0] = a[0] - b[0]
-  out[1] = a[1] - b[1]
-  out[2] = a[2] - b[2]
-  return out
-}
-
-/** `out = a × b`, the six read before the first write. */
-function cross(out: Float64Array, a: Float64Array, b: Float64Array) {
-  const ax = a[0],
-    ay = a[1],
-    az = a[2],
-    bx = b[0],
-    by = b[1],
-    bz = b[2]
-  out[0] = ay * bz - az * by
-  out[1] = az * bx - ax * bz
-  out[2] = ax * by - ay * bx
-}
+// The vector arithmetic of the hull, on this file's own vectors, handed back in place or as a boolean: the differences and the cross
+// products by the shared helpers (`subVector3`, `crossVector3`), which write into the caller's vector and make nothing; the rest worked
+// here, in the shared terms and orders (`dotVector3`, `length3`).
 
 /** `v` scaled to unit length in place; unchanged in direction where it has no length. */
 function normalise(v: Float64Array) {
@@ -106,9 +83,9 @@ function silhouette(a: Float64Array, b: Float64Array) {
 /** The unit normal of the plane of the edges `u` and `v` written into `out`, turned to face away from
  *  the cube's middle as seen from the point `through`. */
 function facingAway(out: Float64Array, u: Float64Array, v: Float64Array, through: Float64Array) {
-  cross(N, u, v)
+  crossVector3(N, u, v)
   normalise(N)
-  sub(W, MIDDLE, through)
+  subVector3(W, MIDDLE, through)
   const s = N[0] * W[0] + N[1] * W[1] + N[2] * W[2] > 0 ? -1 : 1
   out[0] = N[0] * s
   out[1] = N[1] * s
@@ -221,7 +198,7 @@ function orientFaces() {
     const a = CORNERS[FACE_CORNERS[3 * face]]
     const b = CORNERS[FACE_CORNERS[3 * face + 1]]
     const c = CORNERS[FACE_CORNERS[3 * face + 2]]
-    facingAway(FACES[face], sub(U, b, a), sub(V, c, a), a)
+    facingAway(FACES[face], subVector3(U, b, a), subVector3(V, c, a), a)
   }
 }
 
@@ -234,14 +211,14 @@ function extrudeSilhouette(planes: number) {
     if (!silhouette(FACES[a], FACES[b])) continue
     const first = CORNERS[EDGE_CORNERS[2 * edge]],
       second = CORNERS[EDGE_CORNERS[2 * edge + 1]]
-    sub(U, first, second)
+    subVector3(U, first, second)
     const ux = U[0],
       uy = U[1],
       uz = U[2]
     const sq = ux * ux + uy * uy + uz * uz
     const reach = sq < NORMAL_SQUARES || sq === Infinity ? +hypot3(ux, uy, uz) : Math.sqrt(sq)
     for (let k = 0; k < 3; k++) EDGE[k] = first[k] + LIGHT[k] * reach
-    facingAway(RIGHT, sub(U, second, first), sub(V, EDGE, first), first)
+    facingAway(RIGHT, subVector3(U, second, first), subVector3(V, EDGE, first), first)
     putPlane(planes++, RIGHT, first)
   }
   return planes
@@ -262,9 +239,9 @@ function writeHull(out: Written, planes: number) {
   for (let k = 0; k < 3; k++) out.centre[k] = SPHERE[k] * CM
   out.roundedRadius = Math.ceil(out.radius)
   // The light's right and up: any pair across it, stable while the light is.
-  cross(RIGHT, Math.abs(LIGHT[1]) < 0.999 ? AXIS_Y : AXIS_X, LIGHT)
+  crossVector3(RIGHT, Math.abs(LIGHT[1]) < 0.999 ? AXIS_Y : AXIS_X, LIGHT)
   normalise(RIGHT)
-  cross(UP, LIGHT, RIGHT)
+  crossVector3(UP, LIGHT, RIGHT)
   for (let k = 0; k < 3; k++) {
     out.right[k] = RIGHT[k]
     out.up[k] = UP[k]
