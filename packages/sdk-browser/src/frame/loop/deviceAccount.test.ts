@@ -1,13 +1,15 @@
 // The loop's own account of the device (`deviceAccount.ts`): when each image ends by the pace's
 // costs, how late the device's answers come past that end — seen at ticks the browser gave on
 // time —, and the images the device runs at a tick — those whose end is to come, or every one
-// awaited where the oldest is awaited past its end by more than answers come.
+// awaited where the oldest, its GPU time not read, is awaited past its end by more than answers
+// come; and whether a frame begun at a tick would wait behind them and be late (`drains`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createDeviceAccount,
   deviceTimed,
   deviceTook,
+  drains,
   readDevice,
   saturated,
   type DeviceAccount,
@@ -189,6 +191,29 @@ test('a part held for its slot and sent at a later tick is on the device from th
   deviceTook(a, 22 * P, UNTIMED, false, false)
   readDevice(a, 1, 23 * P, P, true, costs)
   assert.equal(a.running, 1, 'its script read high, then its GPU time: still on the device')
+})
+
+test('an image the GPU timer read is on its way once its end passed, however late its answer, and no frame waits for it; one it did not read, awaited past its end by more than answers come, begins a spell its reading ends', () => {
+  const a = sevenLate()
+  // Read as placed, 16.3 ms: awaited 15.3 ms past its end at tick 24, its answer late.
+  deviceTook(a, 20 * P, 7, false, false)
+  readDevice(a, 1, 21 * P, P, true, COSTS)
+  deviceTimed(a, 7, 16.3)
+  for (let t = 22; t <= 24; t++) readDevice(a, 1, t * P, P, true, COSTS)
+  assert.equal(a.running, 0, 'on its way')
+  assert.equal(drains(a, 24 * P, 27 * P), false, 'a frame begun now ends 7 ms before its due')
+  readDevice(a, 0, 25 * P, P, true, COSTS)
+  // Not read: on the device, the answers alone say when it ran out.
+  deviceTook(a, 30 * P, 8, false, false)
+  for (let t = 31; t <= 34; t++) readDevice(a, 1, t * P, P, true, COSTS)
+  assert.equal(a.running, 1, 'on the device')
+  assert.equal(drains(a, 34 * P, 37 * P), true, 'the spell holds')
+  // Its reading lands, 30 ms: it ended 31.7 ms past its tick, and the spell with the reading.
+  deviceTimed(a, 8, 30)
+  readDevice(a, 1, 35 * P, P, true, COSTS)
+  assert.equal(a.running, 0, 'ended by the reading, its answer on its way')
+  assert.equal(drains(a, 35 * P, 38 * P), false, 'a frame begun now is due at its slot')
+  assert.equal(drains(a, 35 * P, 35 * P + 17), true, 'one due before its work ends is late')
 })
 
 test('images the account never took, or more than it keeps, are on the device till their answers', () => {
