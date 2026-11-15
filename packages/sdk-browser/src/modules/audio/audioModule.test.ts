@@ -244,6 +244,14 @@ test('a world disposed lets its sound go and leaves the page’s context open, a
   assert.deepEqual([context.playing().length, context.state, world.hooks()], [0, 'running', 0])
 })
 
+test('a listener disposed before the family arrived makes nothing for it, by itself', async (t) => {
+  const world = worldOf(t)
+  world.add(looped())
+  world.listener._dispose() // its ask left by the disposal alone, no module's stop after it
+  await world.settled()
+  assert.equal(world.hooks(), 0)
+})
+
 test('a world that plays no sound starts and stops making nothing', (t) => {
   const world = worldOf(t)
   const loads = t.mock.method(families.audio, 'load')
