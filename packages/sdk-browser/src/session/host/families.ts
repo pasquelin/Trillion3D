@@ -162,6 +162,11 @@ export const families = {
    *  denoiser, its tables and the views' accumulations, behind its row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
   pathTracing: family('path tracing', () => import('../../modules/pathTracing/pathTracingCode.ts')),
+  /** The heterogeneous volumes' passes (`../../modules/volumes/volumesCode.ts`): their shadows, the
+   *  volumes laid over the lit image, their programs, tables and per-view state, behind their row of
+   *  the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of a
+   *  session that holds a volume its module draws. */
+  volumes: family('heterogeneous volumes', () => import('../../modules/volumes/volumesCode.ts')),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),

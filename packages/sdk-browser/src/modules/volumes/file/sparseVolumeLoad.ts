@@ -6,6 +6,7 @@ import {
   parseSparseVolumeFrame,
   type SparseVolumeEntry,
   type SparseVolumeFrame,
+  type SparseVolumesSection,
 } from './sparseVolumeFile.ts'
 
 /** The volumes of a cache: each entry of the manifest's section with its frames, read when asked. */
@@ -17,14 +18,35 @@ export interface SparseVolumes {
   frame(volume: SparseVolumeEntry, frame: number): SparseVolumeFrame
 }
 
-/** The volumes of a cache, read the first time it is called and kept, a rejection too. */
-export type SparseVolumesReader = () => Promise<SparseVolumes>
+/** The volumes of a cache, read the first time it is called and kept, a rejection too, until
+ *  `forget` lets that read go — the volumes module stopped —: the next call reads the file again. */
+export type SparseVolumesReader = (() => Promise<SparseVolumes>) & { forget(): void }
+
+/** The volumes of the file `bytes`, as its section names them: each frame parsed at its first ask
+ *  and kept. */
+function parsedVolumes(bytes: Uint8Array, { volumes }: SparseVolumesSection): SparseVolumes {
+  const parsed = new Map<string, SparseVolumeFrame>()
+  return {
+    volumes,
+    volumeOfNode: (node) => volumes.find((volume) => volume.node === node),
+    frame(volume, frame) {
+      const where = volume.frames[frame]
+      const key = `${volume.node}:${frame}`
+      let found = parsed.get(key)
+      if (!found) {
+        found = parseSparseVolumeFrame(bytes.subarray(where.offset, where.offset + where.bytes))
+        parsed.set(key, found)
+      }
+      return found
+    },
+  }
+}
 
 /**
  * THE VOLUMES OF A CACHE (`sparseVolumes.bin`, the manifest's `sparseVolumes` section): the file read
  * once beside the manifest (`readSidecar`) at the first call of the reader, which the frame makes
- * only while a heterogeneous volume is declared. A cache whose scene cites no volume has neither the
- * section nor the file: no reader, and nothing is read.
+ * only while a heterogeneous volume its module draws is declared, and again after `forget`. A cache
+ * whose scene cites no volume has neither the section nor the file: no reader, and nothing is read.
  */
 export function sparseVolumesReader(
   metadata: ClusterManifest,
@@ -32,29 +54,19 @@ export function sparseVolumesReader(
   signal: AbortSignal | undefined,
   meter: ByteMeter,
 ): SparseVolumesReader | undefined {
-  return sidecarReader(
-    metadata,
-    'sparseVolumes',
-    assertSparseVolumesSection,
-    (bytes, { volumes }): SparseVolumes => {
-      const parsed = new Map<string, SparseVolumeFrame>()
-      return {
-        volumes,
-        volumeOfNode: (node) => volumes.find((volume) => volume.node === node),
-        frame(volume, frame) {
-          const where = volume.frames[frame]
-          const key = `${volume.node}:${frame}`
-          let found = parsed.get(key)
-          if (!found) {
-            found = parseSparseVolumeFrame(bytes.subarray(where.offset, where.offset + where.bytes))
-            parsed.set(key, found)
-          }
-          return found
-        },
-      }
-    },
-    base,
-    signal,
-    meter,
-  )
+  const reader = () =>
+    sidecarReader(
+      metadata,
+      'sparseVolumes',
+      assertSparseVolumesSection,
+      parsedVolumes,
+      base,
+      signal,
+      meter,
+    )
+  const first = reader()
+  if (!first) return undefined
+  let read = first
+  // The manifest that announced the file still does: a read let go is made again.
+  return Object.assign(() => read(), { forget: () => void (read = reader()!) })
 }
