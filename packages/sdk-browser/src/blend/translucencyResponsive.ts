@@ -93,7 +93,9 @@ const responsiveOver: GPURenderPassColorAttachment = frameRecord({
   loadOp: 'load',
   storeOp: 'store',
 })
-const overTarget: GPURenderPassColorAttachment[] = [responsiveOver]
+/** The marks' pass's one attachment, rewritten in place: a frame record, its first slot back at
+ *  every session's close (`frameRecord`). */
+const overTarget = frameRecord<GPURenderPassColorAttachment[]>([responsiveOver])
 const DESCRIPTOR: GPURenderPassDescriptor = {
   label: TRANSPARENTS_PASS,
   colorAttachments: overTarget,

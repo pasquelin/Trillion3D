@@ -3,8 +3,6 @@
   "packages/sdk-browser/src/audio/reverbTail.ts:tails": "Reverb tails keyed by sample rate and settings, at most `KEPT` (8), the one asked longest ago let go first: sample buffers that name no world.",
   "packages/sdk-browser/src/blend/cloudVertexText.ts:texts": "One WGSL text record per pair of reads (four keys at most), made from module constants.",
   "packages/sdk-browser/src/blend/drawColour.ts:modulationMarked": "Holds only the module's own attachments (`modulationColour`, `reducedFeedback`, the feedback attachment of `frame/prepare/attachments.ts`), frame records whose views a session's close lets go.",
-  "packages/sdk-browser/src/blend/drawColour.ts:openTargets": "Holds only the module's own attachments (`translucencyColour`, `modulationColour`), frame records whose views a session's close lets go.",
-  "packages/sdk-browser/src/blend/translucencyResponsive.ts:overTarget": "Holds only module attachments (`responsiveOver`, the feedback attachment of `frame/prepare/attachments.ts`), frame records whose views a session's close lets go.",
   "packages/sdk-browser/src/camera/engineCamera.ts:defaultEngine": "An engine camera made once from constants (`DEFAULT_OPTICS`), the oracles' fallback before a first frame.",
   "packages/sdk-browser/src/compiler/compilerHostWorker.ts:running": "The host worker's own run: its state dies with the worker, never the page's.",
   "packages/sdk-browser/src/compiler/pageCompile.ts:modules": "The compiler's compiled module per address (a page names one), a failed fetch taken out: it names no session.",
