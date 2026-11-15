@@ -257,14 +257,12 @@ type Declared = ReturnType<typeof declareTerrain>
  *  `material`: its family fetched by the first (`../../modules/terrain/terrainCode.ts`,
  *  `readTerrain`). The world's terrain module off, it is declared, its family not fetched
  *  (`declareTerrain`), and filed in `declared`: built at the module's start, or once the read added
- *  it if the module started meanwhile, `stood` told then of the terrain that stands in for it. A
- *  scene of no world holds none: refused by name. */
+ *  it if the module started meanwhile. A scene of no world holds none: refused by name. */
 async function readTerrainOf(
   scene: Target,
   saved: SavedTerrain,
   material: Material,
   declared: Declared[],
-  stood: (node: Object3D, land: Object3D) => void,
 ) {
   const world = worldOfScene(scene)
   if (!world)
@@ -274,7 +272,7 @@ async function readTerrainOf(
     )
   const terrains = worldPartsOf(world)?.modules?.terrains
   if (terrains && !terrains.on) {
-    const land = declareTerrain(world as World, terrains, saved, material, stood)
+    const land = declareTerrain(world as World, terrains, saved, material)
     declared.push(land)
     return land
   }
@@ -307,6 +305,25 @@ function nameBodies(tops: readonly SavedNode[], built: ReadonlyMap<SavedNode, Ob
   return volumes
 }
 
+/** Each terrain of `declared` a volume of `volumes` names made to follow the terrain built in its
+ *  place (`_stood`): those volumes name the terrain once it stands in. What the read resolved, the
+ *  read follows; a page's own references to the declared node do not. Made of the volumes alone,
+ *  never of the read's state: a terrain declared for a project's whole life keeps no saved scene
+ *  alive. */
+export function followVolumes(
+  declared: readonly Declared[],
+  volumes: readonly WaterExclusionVolume[],
+) {
+  for (const land of declared) {
+    const naming = volumes.filter((volume) => volume.bodies.includes(land))
+    if (naming.length)
+      land._stood = (built) => {
+        for (const volume of naming)
+          volume.bodies = volume.bodies.map((body) => (body === land ? built : body))
+      }
+  }
+}
+
 /**
  * Fills `scene` with a saved scene (`format.ts`) in place of what it held, its `helper` marks
  * excepted: every node, shape, material and light built again through the families, each loaded
@@ -327,15 +344,6 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
   const built = new Map<SavedNode, Object3D>()
   /** Every terrain declared, its world's terrain module off (`readTerrainOf`). */
   const declared: Declared[] = []
-  /** The water exclusion volumes of the read, once their bodies are named (`nameBodies`). */
-  let volumes: readonly WaterExclusionVolume[] = []
-  /** A terrain declared here and built later named in place of its declared node by the volumes
-   *  the read named it in: what the read resolved, the read follows; a page's own references to
-   *  the declared node do not. */
-  const stood = (node: Object3D, land: Object3D) => {
-    for (const volume of volumes)
-      volume.bodies = volume.bodies.map((body) => (body === node ? land : body))
-  }
   const node = async (saved: SavedNode): Promise<Object3D> => {
     let o: Object3D
     if (saved.mesh) {
@@ -356,7 +364,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
       ;(o as WaterExclusionVolume).mode = saved.waterExclusion.mode
     } else if (saved.terrain) {
       const material = materials[saved.terrain.material]
-      const load = readTerrainOf(scene, saved.terrain, material, declared, stood)
+      const load = readTerrainOf(scene, saved.terrain, material, declared)
       loads.push(load)
       o = await load
     } else o = saved.kind === 'group' ? new Group() : new Object3D()
@@ -376,7 +384,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     await dropLoads(loads)
     throw error
   }
-  volumes = nameBodies(json.children, built)
+  followVolumes(declared, nameBodies(json.children, built))
   for (const child of before) leave(child)
   for (const child of children) scene.add(child)
   // Its terrain module started while the read was under way: a terrain declared is built now that

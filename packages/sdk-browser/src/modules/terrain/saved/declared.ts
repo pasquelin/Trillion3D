@@ -1,4 +1,4 @@
-import { Group, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { hangsUnder } from '../../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import { jsonCopy } from '../../../../../sdk-core/src/runtime/jsonCopy.ts'
@@ -30,19 +30,16 @@ class DeclaredTerrain extends Group {
   /** @internal The terrain built in its place (`standIn`), none before: what a read that takes it
    *  out of the scene ends in its stead, it being destroyed (`../../../session/saved/read.ts`). */
   _builtAs: Group | null = null
+  /** @internal What it tells the terrain built in its place: the volumes of the read that made it,
+   *  which named it, name the terrain (`followVolumes`, `../../../session/saved/read.ts`); none
+   *  where no volume names it. It holds those volumes alone, nothing else of the read. */
+  _stood: ((land: Group) => void) | null = null
   /** @internal Its terrain built in its place if the module runs, its family fetched first: once it
    *  stands in the world's scene, else when it is added. What its module's start runs, and what the
    *  read that made it asks once it added it to the scene (`../../../session/saved/read.ts`). */
   readonly _build: () => void
-  /** @internal Made by a saved scene's read (`declareTerrain`): `saved`, plain data already;
-   *  `stood` told of the terrain that stands in for it once built. */
-  constructor(
-    world: World,
-    terrains: WorldTerrains,
-    saved: SavedTerrain,
-    material: Material,
-    stood: (node: Object3D, land: Object3D) => void,
-  ) {
+  /** @internal Made by a saved scene's read (`declareTerrain`): `saved`, plain data already. */
+  constructor(world: World, terrains: WorldTerrains, saved: SavedTerrain, material: Material) {
     super()
     this.#saved = saved
     this.#material = material
@@ -58,7 +55,7 @@ class DeclaredTerrain extends Group {
           const land = code.readTerrain(world, saved, material)
           standIn(this, land)
           this._builtAs = land
-          stood(this, land)
+          this._stood?.(land)
         },
         () => void (asked = false),
       )
@@ -107,17 +104,15 @@ function standIn(node: DeclaredTerrain, land: Group) {
 /**
  * The terrain `saved` describes, wearing `material`, read into `world` while its module is off
  * (`terrains.on`): declared, never built (`DeclaredTerrain`), held among the world's terrains and
- * built at the module's start, `stood` told then of the terrain that stands in for it. A saved form
- * the terrain refuses is refused at once, as one read while the module runs is
- * (`checkSavedTerrain`).
+ * built at the module's start. A saved form the terrain refuses is refused at once, as one read
+ * while the module runs is (`checkSavedTerrain`).
  */
 export function declareTerrain(
   world: World,
   terrains: WorldTerrains,
   saved: SavedTerrain,
   material: Material,
-  stood: (node: Object3D, land: Object3D) => void,
 ) {
   checkSavedTerrain(saved)
-  return new DeclaredTerrain(world, terrains, jsonCopy(saved), material, stood)
+  return new DeclaredTerrain(world, terrains, jsonCopy(saved), material)
 }
