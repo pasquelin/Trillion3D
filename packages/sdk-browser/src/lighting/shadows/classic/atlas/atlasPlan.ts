@@ -49,11 +49,13 @@ export const tileSide = (texels: number) =>
 export const localTileSide = (mip: number) =>
   Math.max(VSM_LEVEL0_TEXELS >> Math.min(mip, VSM_MIPS - 1), VSM_PAGE_TEXELS)
 
-/** What `planAtlasIn` made: the tiles placed, those left out (a tile larger than an atlas can be), the atlases there are (pages) and the extent every one is drawn in. */
+/** What `planAtlasIn` made: the tiles placed, those left out (a tile larger than an atlas can be: their ids from the first entry of `left`, `leftCount` of them), the
+ *  atlases there are (pages) and the extent every one is drawn in. */
 export interface AtlasPlan {
   readonly words: Uint32Array<ArrayBuffer>
   readonly placed: number
   readonly left: readonly number[]
+  readonly leftCount: number
   readonly pages: number
   readonly width: number
   readonly height: number
@@ -65,7 +67,10 @@ export interface HeldAtlasPlan {
   /** `words` read as floats (the tiles' biases). */
   floats: Float32Array<ArrayBuffer>
   placed: number
+  /** The ids of the tiles left out, written from the first entry by index and never shortened — a list emptied by `length = 0` gives its store back —, read to
+   *  `leftCount`. */
   readonly left: number[]
+  leftCount: number
   pages: number
   width: number
   height: number
@@ -73,7 +78,8 @@ export interface HeldAtlasPlan {
    *  words a tile, `askedAgain`). */
   asked: Float64Array
   askedLength: number
-  /** The tiles in the order they are placed in, the tallest first. */
+  /** The tiles in the order they are placed in, the tallest first, from the first entry: written by index and never shortened — a list cut to a count it drops by
+   *  half gives its store back —, read to the count asked; past it, tiles of past plans, records their asker holds as well, as `sorting` holds. */
   readonly order: AtlasMap[]
   /** What that order is merged through (`sortStable`): grown to the most tiles a plan was asked, never shrunk, so a plan makes
    *  nothing to sort; it holds the tiles of past plans, records their asker holds as well (`DenseTiles.maps`). */
@@ -86,6 +92,7 @@ export const createAtlasPlan = (): HeldAtlasPlan => ({
   floats: new Float32Array(0),
   placed: 0,
   left: [],
+  leftCount: 0,
   pages: 0,
   width: 0,
   height: 0,
@@ -161,7 +168,7 @@ const placedAfter = (a: AtlasMap, b: AtlasMap) =>
 const placingCompare = (a: AtlasMap, b: AtlasMap) =>
   placedAfter(b, a) ? -1 : placedAfter(a, b) ? 1 : 0
 
-/** The first `count` of `maps` into `order`, sorted as they are placed (`placedAfter`), two placed alike in their order in `maps`:
+/** The first `count` of `maps` into the first `count` entries of `order`, sorted as they are placed (`placedAfter`), two placed alike in their order in `maps`:
  *  merged through `sorting` (`sortStable`), n log n comparisons and nothing made once `sorting` has grown — where an insertion sort
  *  made nothing but compared n² / 4 pairs, some 360,000 for the 1,200 tiles of 200 shadowed point lights, at every frame the plan
  *  changes, which is every frame the camera moves. */
@@ -172,7 +179,6 @@ function placingOrder(
   count: number,
 ) {
   for (let i = 0; i < count; i++) order[i] = maps[i]!
-  if (order.length !== count) order.length = count
   sortStable(order, count, placingCompare, sorting)
 }
 
@@ -194,13 +200,13 @@ export function planAtlasIn(
   clearWords(into, mapCount)
   const { words, floats, order, sorting, left } = into
   placingOrder(order, sorting, maps, count)
-  if (left.length) left.length = 0
   cursor.page = cursor.x = cursor.y = cursor.rowHeight = cursor.width = cursor.height = 0
-  let placed = 0
+  let placed = 0,
+    leftCount = 0
   for (let i = 0; i < count; i++) {
     const map = order[i]!
     if (map.side > limits.side || map.mapId >= mapCount || !roomFor(map, limits)) {
-      left.push(map.mapId)
+      left[leftCount++] = map.mapId
       continue
     }
     writeTile(words, floats, map)
@@ -215,6 +221,7 @@ export function planAtlasIn(
     }
   }
   into.placed = placed
+  into.leftCount = leftCount
   into.pages = placed ? cursor.page + 1 : 0
   into.width = cursor.width
   into.height = cursor.height

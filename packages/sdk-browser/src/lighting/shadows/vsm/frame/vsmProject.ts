@@ -231,7 +231,7 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[], c
   }
   casters.pageCompute = computeGroup ? held.compute : undefined
   const scene = vsmRasterScene(rt, held, cam, plan, tessellation)
-  if (atlas?.plan.left.length) sayAtlasTooSmall(rt, vsm, atlas.plan.left.length)
+  if (atlas?.plan.leftCount) sayAtlasTooSmall(rt, vsm, atlas.plan.leftCount)
   const { frame } = held
   frame.device = device
   frame.lights = lights
