@@ -10,7 +10,7 @@ import type {
   RagdollPart,
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { Skeleton } from '../../../../sdk-core/src/world/animation/skeleton.ts'
+import { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'

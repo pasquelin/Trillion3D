@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
-import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
+import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/index.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf, lineOf, lowestOf } from './ragdollBehaviour.fixture.ts'
 import { flatGap } from './ragdollBehaviourStand.fixture.ts'

@@ -8,7 +8,7 @@
 import type { TestContext } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { animation } from '../../../../sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'

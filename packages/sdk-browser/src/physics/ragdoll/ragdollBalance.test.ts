@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { advanceMixers } from '../../../../sdk-core/src/world/animation/mixer.ts'
+import { advanceMixers } from '../../../../sdk-core/src/world/animation/index.ts'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
 import { FRONT, lowestOf, made, statusOf } from './ragdollBehaviour.fixture.ts'
 import {
