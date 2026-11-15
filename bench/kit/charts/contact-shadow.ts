@@ -22,23 +22,18 @@
  * chart of them all at once holds their meeting.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
-import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
+import { GHOST_CONTROLS } from './ghost.ts'
+import { MAT, matChart } from './mat.ts'
 import { keepFrom, keepOut, room } from './room.ts'
 
-const FOV = 40
 /** Where everything stands once the motion stops: the block on the mat, the eye above, its aim. */
 const REST: ChartPose = { mover: [0, 0.27, 0], eye: [0.5, 2, 5], target: [0.5, 0.2, 0] }
 const BLOCK_FROM: Vec3 = [2.4, 0.27, 0]
-const STRAFE: Vec3 = [-2.2, 0, 0]
-const SECONDS = 1.5
 /** The block's half sizes; how far beyond its foot its contact shadow may reach, metres. */
 const BLOCK: Vec3 = [0.25, 0.25, 0.25]
 const SHADOW_REACH = 0.4
 /** The sun's contact shadow, a share of the screen's height at the pixel's depth. */
 const CONTACT = 0.1
-const MAT: Vec3 = [7, 0.02, 4]
-const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.2]
-const PILLAR: Vec3 = [0.2, 1.5, 0.2]
 
 export const contactShadow: Chart<GhostDressed> = {
   id: 'contact-shadow',
@@ -50,39 +45,19 @@ export const contactShadow: Chart<GhostDressed> = {
   proof: 'tests/gpu/ghost/contact-shadow.gpu.ts',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
-    const { geometry, material, object } = engine
     room(world, engine, { wallZ: -2.5, sunContact: CONTACT })
     keepOut(world, { indirect: true, reflections: true, occlusion: true })
-    const mat = object.mesh(
-      geometry.box(...MAT),
-      material.meshStandard({ color: '#f2f2f2', roughness: 0.95 }),
-    )
-    mat.position.y = MAT[1] / 2
-    const block = object.mesh(
-      geometry.box(2 * BLOCK[0], 2 * BLOCK[1], 2 * BLOCK[2]),
-      material.meshStandard({ color: '#000000', emissive: '#e8e8e8', emissiveIntensity: 1 }),
-    )
-    keepFrom(block, { shadow: true })
-    const pillar = object.mesh(
-      geometry.box(2 * PILLAR[0], 2 * PILLAR[1], 2 * PILLAR[2]),
-      material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
-    )
-    keepFrom(pillar, { shadow: true, contact: true })
-    pillar.position.set(...PILLAR_AT)
-    world.scene.add(mat, block, pillar)
     const reach = (half: number) => half + SHADOW_REACH
-    return ghostDressed(world, block, {
+    const { dressed, block, pillar } = matChart(world, engine, {
       rest: REST,
       from: BLOCK_FROM,
-      strafe: STRAFE,
-      seconds: SECONDS,
-      fov: FOV,
-      signature: [-1 / 3, -1 / 3, -1 / 3],
-      boxes: ({ mover }) => [
-        { centre: mover, half: BLOCK },
+      half: BLOCK,
+      marks: (mover) => [
         { centre: [mover[0], MAT[1], mover[2]], half: [reach(BLOCK[0]), MAT[1], reach(BLOCK[2])] },
-        { centre: PILLAR_AT, half: PILLAR },
       ],
     })
+    keepFrom(block, { shadow: true })
+    keepFrom(pillar, { contact: true })
+    return dressed
   },
 }
