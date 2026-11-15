@@ -1,6 +1,5 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
-import { hypot3 } from '../../../../../math/src/float/hypot.ts'
-import { NORMAL_SQUARES } from '../../../../../math/src/vector/vector.ts'
+import { largestAxisScale } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import type { VolumeBounds } from './bounds.ts'
 import {
@@ -107,25 +106,6 @@ function putToShadow(
   out[at + 15] = 1
 }
 
-/**
- * Writes at `out` of `m` the radius the cones are widened by, `DFSH_MAX_CONE_RADIUS` times the longest of the three rows of the matrix at
- * `at` (`largestAxisScale`'s rule: each row's length by `length3`'s, the largest by `Math.max`), worked in this one function and written
- * here: a length a call returns is boxed where the optimiser leaves the call in place; the far branch of `length3` alone goes through a
- * call, `hypot3`'s.
- */
-function writeConeRadius(m: Float32Array, out: number, at: number) {
-  let most = 0
-  for (let row = at; row < at + 12; row += 4) {
-    const x = m[row]!,
-      y = m[row + 1]!,
-      z = m[row + 2]!
-    const sq = x * x + y * y + z * z
-    const length = sq < NORMAL_SQUARES || sq === Infinity ? +hypot3(x, y, z) : Math.sqrt(sq)
-    most = Math.max(most, length)
-  }
-  m[out] = DFSH_MAX_CONE_RADIUS * most
-}
-
 /** The words of a sun's uniform, its stride over four. */
 const STRIDE_WORDS = DFSH_PARAMS_STRIDE / 4
 
@@ -133,9 +113,9 @@ const STRIDE_WORDS = DFSH_PARAMS_STRIDE / 4
  * Writes the uniform of sun number `index` of the frame (`DFSH_PARAMS`) into `floats` and `words`,
  * two views of the same buffer, at its stride: everything the passes of its lists read of the
  * settings, the eye, the scene and the sun's direction. `bounds` are the volume's (`boxBounds`).
- * Every word is written here, where it is worked out or read: a number handed to a call the
- * optimiser leaves in place is boxed, a whole one too; the calls are handed records and word
- * indices alone.
+ * Every word is written here, where it is worked out or read, the radius the cones are widened by
+ * `DFSH_MAX_CONE_RADIUS` times the longest axis of the shadow space's matrix (`largestAxisScale`, a
+ * number back).
  */
 export function writeDfshParams(
   floats: Float32Array,
@@ -173,8 +153,8 @@ export function writeDfshParams(
   const side = tilesOf(bounds, settings)
   const expand = base + at.expand
   floats[expand] = (1.414 * bounds.radius) / side
+  floats[expand + 1] = DFSH_MAX_CONE_RADIUS * largestAxisScale(floats, base + at.toShadow)
   floats[expand + 2] = floats[expand + 3] = 0
-  writeConeRadius(floats, expand + 1, base + at.toShadow)
   const lists = base + at.lists
   words[lists] = words[lists + 1] = words[lists + 2] = words[lists + 3] = 0
   const tiles = base + at.tiles
