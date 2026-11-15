@@ -70,6 +70,9 @@ type MarchInput = {
   expandByTime: boolean
 }
 
+/** The light the stage answers a surface no card lights with (`reflectionUncarded`, its own proof `sceneStage.test.ts`'s). */
+export const UNCARDED: Vec3 = [0.1, 0.2, 0.3]
+
 /** What the read of the cache was asked: the ray's origin and direction (centimetres), the march's hit, the cone's
  *  tangent and the pixel the feedback is for. */
 type SurfaceRead = {
@@ -88,7 +91,8 @@ type SurfaceRead = {
  * which the screen stopped knowing at `left`, answered, with how it ended (`fate`) and the steps its march took (`work`).
  * The march itself (`gdfTrace`) is the stage's `hit` and `steps`, the field's own proof being `globalTraceWgsl.test.ts`'s,
  * and the light of the hit (`scGlobalHit`) is the stage's `light`, its own proof being `hitWgsl.test.ts`'s;
- * `marches` lists the rays the march was given, `reads` the hits the cache was asked about.
+ * `marches` lists the rays the march was given, `reads` the hits the cache was asked about, `uncarded` the point and
+ * face of each hit no card lit, which answers `UNCARDED`.
  */
 export function sceneStage(stage: SceneStage = {}) {
   const {
@@ -113,6 +117,7 @@ fn testMet(met:bool){reflectionScreenMet=met;}`
     (hiRes ? REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE : 0)
   const marches: MarchInput[] = []
   const reads: SurfaceRead[] = []
+  const uncarded: { at: Vec3; face: Vec3 }[] = []
   const run = shaderRun<{
     reflectionSceneTrace: (
       P: Vec3,
@@ -174,6 +179,7 @@ fn testMet(met:bool){reflectionScreenMet=met;}`
       return { radiance: light ?? [0, 0, 0], face: [0, 1, 0], valid: light !== null }
     },
     reflectionSeenAt: (radiance: Vec3) => radiance,
+    reflectionUncarded: (at: Vec3, face: Vec3) => (uncarded.push({ at, face }), UNCARDED),
     reflectionLitHolds: () => litHolds,
     reflectionHeldWins: (held: number[]) => held[3]! > 0,
     reflectionClampRay: (color: Vec3) => color,
@@ -187,5 +193,5 @@ fn testMet(met:bool){reflectionScreenMet=met;}`
     const out = run.reflectionSceneTrace(origin, [0, 1, 0], lobe, begin, pixel, cone, false)
     return { ...out, fate: REFLECTION_FATES[run.testFate()], work: run.testWork() }
   }
-  return Object.assign(walk, { marches, reads })
+  return Object.assign(walk, { marches, reads, uncarded })
 }

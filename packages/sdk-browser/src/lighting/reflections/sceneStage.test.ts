@@ -7,7 +7,8 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
 import { WORLD_AT_WGSL } from '../deferred/worldAtWgsl.ts'
 import { reflectionRayLightWgsl } from './rayLightWgsl.ts'
-import { sceneStage } from './sceneTrace.fixture.ts'
+import { REFLECTION_COUNTS } from './constants.ts'
+import { sceneStage, UNCARDED } from './sceneTrace.fixture.ts'
 import { origin, ahead } from './rayPoints.fixture.ts'
 
 test('a march that meets a surface answers the light the surface cache gives it, the ray stopped whole, its steps counted', () => {
@@ -55,11 +56,43 @@ test('the cone of a hit’s read is the ray’s cone angle through the pixel’s
   }
 })
 
-test('a surface no card of the cache gives any light of is a black hit at the march’s distance', () => {
-  const dark = sceneStage({ hit: 0.5, light: null })(origin, ahead)
+test('a surface no card of the cache gives any light of is a hit at the march’s distance, lit all the same at its point and the field’s face, never black (kills: reflectionHitAnswer answering black)', () => {
+  const walk = sceneStage({ hit: 0.5, light: null })
+  const dark = walk(origin, ahead)
   assert.equal(dark.fate, 'hit')
-  assert.deepEqual([dark.answer.hit, dark.open, dark.answer.color], [true, false, [0, 0, 0]])
+  assert.deepEqual([dark.answer.hit, dark.open, dark.answer.color], [true, false, UNCARDED])
   assert.ok(Math.abs(dark.answer.distance - 0.5) < 1e-6, `${dark.answer.distance}`)
+  // Metres: the hit 0.5 m along +x, the face the field gave it.
+  assert.deepEqual(walk.uncarded, [{ at: [0.5, 0, 0], face: [0, 1, 0] }])
+  assert.deepEqual(sceneStage({ hit: 0.5 })(origin, ahead).answer.color, [1, 0.5, 0.25], 'a card’s')
+})
+
+test('a surface no card lights shows the lit image where it holds the point, the screen traced, else the sky light’s diffuse light at its face by the average albedo; none without a sky light (kills: reflectionUncarded black, the lit image read with the screen off, the albedo left out)', () => {
+  const shown = (options: { holds?: number[]; screen?: boolean; sky?: boolean } = {}) => {
+    const { holds = [0, 0, 0, 0], screen = true, sky = true } = options
+    return shaderRun<{ reflectionUncarded: (at: Vec3, N: Vec3, coord: number[]) => Vec3 }>(
+      wgslModule(reflectionRayLightWgsl(1)),
+      ['reflectionUncarded'],
+      {
+        reflectionView: { leak: [0, 0, 0, 0.25] },
+        reflectionDone: (bit: number) =>
+          screen || bit !== REFLECTION_COUNTS.REFLECTION_SCREEN_TRACES,
+        reflectionEdgeNoise: () => 0.5,
+        reflectionLitHolds: () => holds,
+        skyLit: () => sky,
+        // The sky light's diffuse light at the face: what a white surface reflects of it.
+        skyLightDiffuse: () => [0.4, 0.8, 1.2],
+        // What a card's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, or the lit image where it wins.
+        reflectionSeenFrom: (light: Vec3, held: number[], screened: boolean) =>
+          screened ? held.slice(0, 3) : light,
+      },
+    ).reflectionUncarded([1, 2, 3], [0, 1, 0], [0, 0])
+  }
+  // The sky's diffuse light reflected by an albedo of 0.25 (`reflectionSkylightLeakingAverageAlbedo`).
+  assert.deepEqual(shown(), [0.1, 0.2, 0.3])
+  assert.deepEqual(shown({ holds: [0.5, 0.6, 0.7, 1] }), [0.5, 0.6, 0.7], 'the lit image holds it')
+  assert.deepEqual(shown({ holds: [0.5, 0.6, 0.7, 1], screen: false }), [0.1, 0.2, 0.3])
+  assert.deepEqual(shown({ sky: false }), [0, 0, 0], 'no sky light: nothing lights it')
 })
 
 test('what the screen met stays what the screen shows where the field does not hold it or no card lights it', () => {
