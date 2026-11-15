@@ -502,11 +502,12 @@ const resurrectText = (rows: LaneRows, { F, V3, cast }: RejectionTypes) => ` if(
   if(anyThread(worth)){
    var exposedOther:PxW3;
    for(var r=0;r<${rows};r++){exposedOther[r]=${cast(V3, 'other[r].rgb*other[r].rgb')};}
-   let otherBoxes=minMaxPairW3(exposedOther,heldInW3(exposedOther,inputBox));
-   let otherInput=heldInW3(exposedInput,otherBoxes.second);
-   let otherHistory=annihilateToGuideW3(exposedOther,exposedInput,otherBoxes.first);
+   // The resurrected frame measured as it is against the image's own 3×3, neither held onto the
+   // other: its 3×3 is of another time, and held onto the image within it — the image's value inside
+   // the range of the old frame's neighbours, a kerb's lines, an old shadow's edge — it measured the
+   // image wherever its neighbours spanned it, whatever the texel held (#1598).
    var none:array<${F},${rows}>;
-   let fromOther=measureRejection(exposedInput,otherInput,otherHistory,none,none,false,flickerOn);
+   let fromOther=measureRejection(exposedInput,exposedInput,exposedOther,none,none,false,flickerOn);
    // A quad whose texels restart apart is not resurrected: the update sends each texel of a
    // resurrected quad to that frame, and a texel that keeps the last image's history must keep the
    // last image's rejection.
@@ -620,7 +621,9 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
  *   channels' differences to the last image's history less those to the resurrected one's sum past
  *   `CLOSER_SUM`, more than `CLOSER_MORE_THAN` texels of the 3×3 hold so, the texel is not off its screen
  *   and its material asks no restart; where some written texel of the workgroup is closer and
- *   rejected below `NOT_GOOD_ENOUGH`, the resurrected frame's rejection is measured too, and a texel
+ *   rejected below `NOT_GOOD_ENOUGH`, the resurrected frame's rejection is measured too — of its
+ *   history as it stands against the image's own 3×3, neither held onto the other, the frame's 3×3
+ *   being of another time (#1598) —, and a texel
  *   closer to it whose rejection it betters by `BETTER_BY` is resurrected — on the grid of 2×2
  *   only a quad whose four texels restart alike, all or none (`quadRestartsAlike`) —: its
  *   rejection, clamp's lift, history and the reprojection of each of its render texels — the
