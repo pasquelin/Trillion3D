@@ -18,7 +18,8 @@ import {
   type ForwardResources,
   type Sources,
 } from './forwardPass.ts'
-import { forwardLayout, type ForwardLayout } from './forwardMath.ts'
+import { blankForwardLayout, forwardLayout, type ForwardLayout } from './forwardMath.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The strands' targets and buffers the forward raster reads and writes. */
 const sourcesOf = (gpu: HairViewGpu, { targets, nodes }: HairViewRecord): Sources => ({
@@ -70,6 +71,10 @@ function makeForward(gpu: HairViewGpu, device: GPUDevice, layout: ForwardLayout,
   )
 }
 
+/** The forward raster's layout an image writes in place (`forwardLayout`), which the resources made for it read (`ForwardResources.layout`):
+ *  numbers alone, the image's own once it wrote them. */
+const imageLayout = frameRecord(blankForwardLayout())
+
 /** The forward raster's resources for this image, kept or made, with its layout and parameters of the image; none (said once) where the device refuses them. */
 function ensureForwardResources(
   device: GPUDevice,
@@ -82,6 +87,7 @@ function ensureForwardResources(
     inputs.size,
     inputs.raster ?? HAIR_RASTER_DEFAULTS,
     storageBufferCap(device.limits),
+    imageLayout,
   )
   if (!layout) {
     tellHairOnce(
