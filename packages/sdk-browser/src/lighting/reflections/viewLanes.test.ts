@@ -20,7 +20,7 @@ const DONE =
 const SCENE = REFLECTION_COUNTS.REFLECTION_SCENE_TRACES
 const DISTANT = REFLECTION_COUNTS.REFLECTION_DISTANT_TRACES
 
-test('a ray’s budget and stages travel with the view: the cache’s by default (no far trace), the reference’s with the cache off, the settings’ otherwise', () => {
+test('a ray’s budget and stages travel with the view: the far trace on with the cache on or off, the settings’ otherwise', () => {
   const lanes = (extra: object) => {
     const { words, floats } = lanesOf(extra)
     return [[...words('scene')], floats('reach')]
@@ -31,9 +31,10 @@ test('a ray’s budget and stages travel with the view: the cache’s by default
   const opaque = (extra: object) => lanes(extra)[scene].slice(0, 3)
   // 50 iterations of the screen and 16 steps of the far trace; the scene trace on; 5 cm a ray leaves a surface by,
   // and 2 km the far trace's length. The radiance cache is on by default (a declared deviation from the reference's
-  // off), and it replaces the far trace of the opaque rays: its flag is off. The reference's, the cache off, keeps it.
+  // off), and the far trace's flag stays on with it: the rays that read the cache cast none, which the trace tells ray
+  // by ray (`distantTrace.test.ts`), not the view.
   const every = lanes({})
-  assert.deepEqual(opaque({}), [50, 16, SCENE | DONE])
+  assert.deepEqual(opaque({}), [50, 16, SCENE | DISTANT | DONE])
   const cacheOff = { reflectionRadianceCache: false }
   assert.deepEqual(opaque(asked(cacheOff)), [50, 16, SCENE | DISTANT | DONE])
   assert.equal(
