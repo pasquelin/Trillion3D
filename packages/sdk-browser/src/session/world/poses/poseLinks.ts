@@ -153,11 +153,10 @@ const cellMove = new Int32Array(2)
 /** Row `row` of `owner`'s rows, of a copy's cell, holds the instance row `was` held — -1, one new
  *  to it —: told alone. */
 function followCellRow(owner: RowsOwner, row: number, was: number) {
-  const { send } = cellFollow
-  if (!owner.rows || !send) return
+  if (!owner.rows) return
   cellMove[0] = row
   cellMove[1] = was
-  send(owner.rows, cellMove, 1)
+  cellFollow.send!(owner.rows, cellMove, 1)
 }
 
 /**
