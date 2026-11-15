@@ -1,9 +1,19 @@
-// What a ghost proof reads of a moved world against its twin (`ghostReading.ts`), with no GPU: a
-// left pixel counts where a channel passes what its age allows; at rest, a pixel counts in its
-// region where a channel passes the levels allowed, and the box holds them.
+// What a ghost proof reads of a moved world against its twin or its reference (`ghostReading.ts`),
+// with no GPU: a left pixel counts where a channel passes what its age allows; at rest, a pixel
+// counts in its region where a channel passes the levels allowed, and the box holds them, a pixel
+// the reading leaves out in neither; a pixel is smooth where no channel spreads past the levels over
+// its 3 × 3 neighbourhood.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apartByRegion, excess, leftOver, levelsHeld } from './ghostReading.ts'
+import {
+  apartByRegion,
+  excess,
+  foldAfter,
+  leftOver,
+  levelsHeld,
+  smoothOf,
+  type AfterFold,
+} from './ghostReading.ts'
 import { coverAges, MOVER, ROOM, WAKE } from './wake.ts'
 
 /** Pixels, RGBA, each `[r, g, b]`. */
@@ -25,24 +35,53 @@ test('the signature a pixel holds over the twin’s is its measure of the differ
   assert.deepEqual([...excess(live, twin, GREEN)], [20, 255])
 })
 
-// Mutant: `leftOver` reading pixels covered now, red on the count of the left.
+// Mutants: `leftOver` reading pixels covered now, red on the count of the left; the youngest age
+// taken as the greater (`Math.max(youngest, age)`), red on the span.
 test('a left pixel counts where a channel passes what its age allows, covered and near ones aside', () => {
   const ages = coverAges(4)
-  ages.cover(Uint8Array.of(1, 1, 1, 0), 0)
+  ages.cover(Uint8Array.of(1, 0, 1, 0), 0)
+  ages.cover(Uint8Array.of(0, 1, 1, 0), 1)
   ages.cover(Uint8Array.of(0, 0, 1, 0), 3)
   const live = image([100, 120, 100], [100, 101, 100], [0, 255, 0], [100, 140, 100])
   const twin = image([100, 100, 100], [100, 100, 100], [90, 90, 90], [100, 100, 100])
   const near = Uint8Array.of(0, 0, 0, 0)
-  // The third pixel is covered now, the fourth never was: two left, the first past its bound.
+  // The third pixel is covered now, the fourth never was: two left, of ages 3 and 2.
   const read = leftOver(live, twin, ages, 3, near, (age) => (age === 3 ? 1 : Infinity))
-  assert.deepEqual(read, { left: 2, over: { 3: 1 } })
+  assert.deepEqual(read, { left: 2, over: 1, ages: [3, 3] })
   assert.deepEqual(
     leftOver(live, twin, ages, 3, Uint8Array.of(1, 0, 0, 0), () => 0),
     {
       left: 1,
-      over: { 3: 1 },
+      over: 1,
+      ages: [2, 2],
     },
   )
+  assert.deepEqual(
+    leftOver(live, twin, ages, 3, near, () => 0),
+    { left: 2, over: 2, ages: [2, 3] },
+  )
+  assert.deepEqual(
+    leftOver(twin, twin, ages, 3, near, () => 0),
+    { left: 2, over: 0, ages: null },
+  )
+})
+
+// Mutant: the fold keeping the image with fewer pixels over as the worst (`over < fold.worst.over`),
+// red on it.
+test('the left pixels after the stop fold into the images over, their span, their ages, the worst', () => {
+  let fold: AfterFold = foldAfter(null, 1, { left: 10, over: 0, ages: null })
+  assert.equal(fold, null, 'none over, nothing folded')
+  fold = foldAfter(fold, 2, { left: 10, over: 3, ages: [2, 4] })
+  fold = foldAfter(fold, 3, { left: 10, over: 5, ages: [1, 3] })
+  fold = foldAfter(fold, 4, { left: 10, over: 0, ages: null })
+  fold = foldAfter(fold, 5, { left: 9, over: 1, ages: [6, 6] })
+  assert.deepEqual(fold, {
+    images: 3,
+    first: 2,
+    last: 5,
+    ages: [1, 6],
+    worst: { image: 3, left: 10, over: 5 },
+  })
 })
 
 // Mutant: `apartByRegion` counting a pixel at the allowed levels, red on the room.
@@ -58,4 +97,28 @@ test('at rest a pixel counts in its region past the levels allowed, the box hold
     counts: { room: 0, wake: 0, mover: 0, rim: 0 },
     box: null,
   })
+})
+
+// Mutant: `apartByRegion` reading a pixel its mask leaves out, red on the room and the box.
+test('a pixel the reading leaves out counts in no region and lies outside the box', () => {
+  const against = image([100, 100, 100], [100, 100, 100], [100, 100, 100], [100, 100, 100])
+  const live = image([110, 100, 100], [100, 100, 100], [100, 100, 100], [120, 100, 100])
+  const regions = Uint8Array.from([ROOM, ROOM, ROOM, ROOM])
+  assert.deepEqual(apartByRegion(live, against, regions, 2, 2, Uint8Array.of(1, 1, 1, 0)), {
+    counts: { room: 1, wake: 0, mover: 0, rim: 0 },
+    box: [0, 0, 0, 0],
+  })
+})
+
+// Mutant: a spread one level past the bound taken as smooth (`levels + 1`), red on the column by
+// the step.
+test('a pixel is smooth where no channel spreads past the levels round it, never on the border', () => {
+  // 5 × 3 pixels of grey 100, the last column's green 104: a spread of 4 round the fourth column.
+  const width = 5
+  const pixels = Array.from({ length: 15 }, (_, p): [number, number, number] =>
+    p % width === 4 ? [100, 104, 100] : [100, 100, 100],
+  )
+  const flat = image(...pixels)
+  assert.deepEqual([...smoothOf(flat, width, 4)], [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0])
+  assert.deepEqual([...smoothOf(flat, width, 3)], [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0])
 })

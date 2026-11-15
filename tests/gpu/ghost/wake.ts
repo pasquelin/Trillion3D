@@ -1,8 +1,10 @@
-// Where a chart's motion moved its image (#1598), known exactly from the motion: the pixels its boxes
-// (`GhostDressed.boxes`) cover at a pose (`coverOf`, `bench/kit/charts/screen.ts`, which a contact
-// sheet's page reads too), how many images ago a pixel was last covered, and the regions a
-// ghost proof reads: the wake (swept and left), the mover where it is, the rest of the room. Masks
-// are in the capture's order, the bottom row first, a byte a pixel.
+// Where a chart's motion moved its image (#1598), known exactly from the motion: its images and the
+// share of its scale each is drawn at, the pixels its boxes (`GhostDressed.boxes`) cover at a pose
+// (`coverOf`, `bench/kit/charts/screen.ts`, which a contact sheet's page reads too), how many images
+// ago a pixel was last covered, and the regions a ghost proof reads: the wake (swept and left), the
+// mover where it is, the rest of the room. Masks are in the capture's order, the bottom row first, a
+// byte a pixel.
+import type { ChartMotion } from '../../../bench/kit/charts/chart.ts'
 import type { Screen } from '../../../bench/kit/charts/screen.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 
@@ -29,6 +31,20 @@ export function grown({ width, height }: Screen, mask: Uint8Array, reach: number
         }
   return out
 }
+
+/** The images of `motion` at `cadence`: image `j` at `j / cadence` seconds, the last — its stop —
+ *  the first at or past its end. */
+export const framesOf = (motion: ChartMotion, cadence: number) =>
+  Math.ceil(motion.seconds * cadence - 1e-6)
+
+/** The image of the motion `t` seconds in at `cadence`. */
+export const imageAt = (t: number, cadence: number) => Math.round(t * cadence)
+
+/** The share of its scale image `j` of a motion of `frames` images is drawn at: `scaleStep` from
+ *  the motion's middle to its stop — a page's automatic resolution moving while the mover does —,
+ *  the whole elsewhere and for a fixed scale (none). */
+export const shareAt = (j: number, frames: number, scaleStep: number | null) =>
+  scaleStep !== null && j >= Math.floor(frames / 2) && j < frames ? scaleStep : 1
 
 /** A pixel's age never covered: no image of the motion covered it. */
 export const NEVER = -1

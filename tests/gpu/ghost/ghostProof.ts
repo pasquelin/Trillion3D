@@ -1,21 +1,31 @@
 // What every ghost proof asserts of its chart (#1598), its page's numbers printed first as one JSON
-// line, every failure listed at once. Its plan, unless the chart's proof names its own: every
-// motion at 12 and at 120 images a second (the reached), slow, normal and very fast — under a pixel
-// an image to past the mover's width —, and at 30 at the normal speed. Each moved world is played
-// beside its twin, the same chart walking the same motion on the same sequences, its mover's mark
-// hidden till the stop (`ghostPlay.ts`), the temporal sequences running as a page's run them. In
-// motion, at its instants, and after the stop, each image till both hold: every pixel the mover
-// left is the twin's to the bit past the images its pass takes to follow a mover (`ghostPasses.ts`:
-// none stated, none) and, in motion, the motion blur's streak. From the pass's forgetting images
-// after the stop on: every pixel, every channel, the twin's, to the two histories' residue under
-// one display step each — to the bit for a pass that keeps no history. The two worlds draw each
-// image from the same sequences, or the proof fails where they part. The chart is sound: its mark's
-// signature shows where it rests (`signatureShown`, `showsAt`); its motion sweeps a wake; every
-// world holds, and not before its pass forgot the motion: a view held sooner keeps what it held.
-// No picture reaches the disk unless asked: on failure, the worst image, its twin's and their
-// difference eight times over; the contact sheets of the cases `TRILLION3D_GHOST_SHEETS` names
-// (`sheetFiles.ts`), and the run's last line their count and bytes — both in
-// `.mesure/out/ghost/<id>/<regime>/`.
+// line — the pixels over as a total and a span of ages, the images after the stop folded —, then
+// its failures, one line a case, bounded (`ghostFailures.ts`). Its plan, unless the chart's proof
+// names its own: every motion at 12 and at 120 images a second (the reached), slow, normal and very
+// fast — under a pixel an image to past the mover's width —, and at 30 at the normal speed, the
+// temporal sequences running as a page's run them. A chart is read by one of two laws, by what
+// carries its mover's mark (`Isolation.carrier`):
+//
+// - THE TWIN LAW, a colour, a shadow, a contact shadow: each moved world beside its twin, the same
+//   chart walking the same motion on the same sequences, its mover's mark hidden till the stop
+//   (`ghostPlay.ts`). In motion, at its instants, and after the stop, each image till both hold:
+//   every pixel the mover left is the twin's to the bit past the images its pass takes to follow a
+//   mover (`ghostPasses.ts`: none stated, none) and, in motion, the motion blur's streak. From the
+//   pass's forgetting images after the stop on: every pixel, every channel, the twin's, to the two
+//   histories' residue under one display step each — to the bit for a pass that keeps no history.
+//   The two worlds draw each image from the same sequences, or the proof fails where they part.
+// - THE PRESENCE LAW, the mover's presence in every pass that lights the room (the car's): no twin,
+//   one moved world against worlds that always stood at the poses it shows (`presencePlay.ts`,
+//   `references.ts`), on the pixels round which they are smooth, to two histories' residue: in
+//   motion the pixels it left past the same images and the room it never covered; after the stop
+//   the pixels it left, and from the forgetting images on every pixel, against the rest's.
+//
+// The chart is sound: its mark's signature shows where it rests (`signatureShown`, `showsAt`); its
+// motion sweeps a wake; every world holds, and not before its pass forgot the motion: a view held
+// sooner keeps what it held. No picture reaches the disk unless asked: on failure, the worst image,
+// the one it was read against and their difference eight times over; the contact sheets of the
+// cases `TRILLION3D_GHOST_SHEETS` names (`sheetFiles.ts`), and the run's last line their count and
+// bytes — both in `.mesure/out/ghost/<id>/<regime>/`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -24,6 +34,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { differenceImage } from './ghostReading.ts'
+import { bounded, failuresOf, MOST_LINES } from './ghostFailures.ts'
 import type { GhostReading, Plan, Regime } from './ghostPage.ts'
 import { SPEEDS, type Speed } from '../../../bench/kit/charts/ghost.ts'
 import { SIZE } from './ghostWorld.ts'
@@ -43,7 +54,11 @@ import { sheetFiles } from './sheetFiles.ts'
  *  middle and back at its stop, as the page's automatic resolution moves while the mover does; at
  *  60 images a second, slow — the owner's setting where he saw the trail — and very fast. 6 moved
  *  worlds and their twins, two fresh, a mirror's reference, of 6.6 million pixels; by estimate 10
- *  to 30 minutes, not measured. */
+ *  to 30 minutes, not measured.
+ *
+ *  A chart of the presence law plays no twin: a moved world a case, and a fresh world a pose it is
+ *  read at in motion — two a case, one where two cases read one pose —, the rest's the soundness
+ *  pair's, drawn once (`references.ts`). */
 const PLANS: Plans = {
   plain: [
     { cadence: 12, speeds: pick('slow', 'normal', 'veryFast') },
@@ -74,47 +89,13 @@ const ONLY = process.env.TRILLION3D_GHOST_REGIME
 /** The longest a regime's proof may take: its worlds (`PLANS`), the slowest walk 720 images. */
 const WITHIN_MS = 3_600_000
 
-/** Every failure of `read`, in words. */
-function failuresOf(read: GhostReading) {
-  const failures: string[] = []
-  const { signature, black } = read
-  for (const [place, pixels] of Object.entries(black ?? {}))
-    if (pixels > 0)
-      failures.push(
-        `at rest, ${pixels} pixels of the mirror's ${place} black where the reference is not`,
-      )
-  if (signature.carried === 0) failures.push("the mover's mark shows nowhere where it rests")
-  for (const played of read.cases) {
-    const name = `${played.motion} ${played.speed} at ${played.cadence}/s`
-    if (played.parted)
-      failures.push(`${name}: the moved world and its twin parted at ${played.parted}`)
-    if (!played.startHeld || !played.holds) failures.push(`${name}: the view never held`)
-    // A view held before its pass forgot the motion shows what it held then for good.
-    else if (played.heldAfter < played.forget)
-      failures.push(
-        `${name}: the view held ${played.heldAfter} images after the stop, before its pass forgets in ${played.forget}`,
-      )
-    if (played.wakePixels === 0) failures.push(`${name}: the motion swept no wake`)
-    for (const { at, left, over } of [...played.moving, ...played.after])
-      for (const [age, pixels] of Object.entries(over))
-        failures.push(
-          `${name}, at ${at}: ${pixels} of the ${left} pixels left carry the mover ${age} images after it left`,
-        )
-    const { apart, restLevels, forget } = played
-    if (apart)
-      failures.push(
-        `${name}, ${apart.image} images after the stop (forgotten in ${forget}): apart from the twin past ${restLevels} levels ${JSON.stringify(apart.counts)} in ${JSON.stringify(apart.box)}`,
-      )
-  }
-  return failures
-}
-
 /** Where a proof of chart `id` in a regime, by its `name`, writes its pictures, when it writes
  *  any. */
 const picturesOf = (id: string, { name }: Pick<Regime, 'name'>) =>
   join(REPOSITORY_ROOT, '.mesure', 'out', 'ghost', id, name)
 
-/** The worst image, its twin's and their difference as PNGs (`picturesOf`). */
+/** The worst image, the image it was read against — its twin's, or a reference's — and their
+ *  difference as PNGs (`picturesOf`). */
 function writeWorst(read: GhostReading) {
   const { worst, regime, id } = read
   const { size } = regime
@@ -123,12 +104,12 @@ function writeWorst(read: GhostReading) {
   mkdirSync(dir, { recursive: true })
   const images = {
     live: worst.live,
-    twin: worst.twin,
-    difference: differenceImage(worst.live, worst.twin),
+    [worst.of]: worst.against,
+    difference: differenceImage(worst.live, worst.against),
   }
   for (const [kind, image] of Object.entries(images))
     writeFileSync(join(dir, `${kind}.png`), encodePng(size.width, size.height, image, true))
-  console.log(`the worst image, ${worst.where}, and its twin's are in ${dir}`)
+  console.log(`the worst image, ${worst.where}, and its ${worst.of}'s are in ${dir}`)
 }
 
 /** The ghost proof of the chart `id`, as `title`, in each regime (`regimesOf`) or the one asked, on
@@ -154,7 +135,8 @@ async function proveIn(id: string, regime: Regime) {
     const { worst, ...numbers } = read
     const where = worst && { score: worst.score, where: worst.where }
     console.log(JSON.stringify({ ...numbers, worst: where }))
-    assert.deepEqual([...read.errors, ...pageErrors], [])
+    // An error a frame throws may be thrown at every frame: its report is bounded as the reading's.
+    assert.deepEqual(bounded([...read.errors, ...pageErrors], MOST_LINES), [])
     const failures = failuresOf(read)
     if (failures.length) writeWorst(read)
     assert.deepEqual(failures, [])

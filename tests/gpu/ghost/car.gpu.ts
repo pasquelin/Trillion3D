@@ -1,15 +1,21 @@
 // A car leaves nothing of itself where it no longer is (#1598), on its chart (`bench/kit/charts/car.ts`):
 // a car of blocks driven along a grey ground before a grey wall, from the shade of a building into
 // the sun, stopping by a light low wall, every pass a page leaves on — the street the owner saw a
-// car smoke in. Beside it its twin, whose car is drawn but kept from every pass that lights the
-// room till the stop (`Isolation`, `presence`), on the same sequences (`ghostPlay.ts`): the wall and
-// the ground hold nothing of the car — its shadow, its bounced red, its reflection — where it was,
-// in motion and after the stop, past the images any of the passes takes to follow a mover (none
-// stated: none), and from the slowest pass's forgetting images after the stop on the image is the
-// twin's to two histories' residue (`ghostPasses.ts`, `lawOf('every')`). At rest the light wall
-// takes some of the car's red: the bounce exists (`showsAt`). At 60 images a second, the car at its
-// default speed and twice it, in both regimes. Red today on the screen probes' lag, which the owner
-// saw as smoke round the car (`lighting/bounce/screen/temporalWgsl.ts`, `SP_TEMPORAL_HELD`).
+// car smoke in. Its mark is the car's presence in every pass that lights the room (`Isolation`,
+// `presence`), which rightly reaches the room far past the car — its bounce, the sky it hides —: it
+// is held by the presence law (`presencePlay.ts`), not by a twin. Its light and shade follow it as a
+// rough shape of it, nothing stays where it was, nothing comes and goes like smoke: at each instant
+// read in motion, the image is that of a world that always stood at the pose it shows
+// (`references.ts`), on every smooth surface, to two histories' residue — the pixels the car left,
+// past the images any of the passes takes to follow a mover (none stated: none), and the room it
+// never covered —; after the stop, against the world that always stood at the rest, the pixels it
+// left, and from the slowest pass's forgetting images on every pixel (`ghostPasses.ts`,
+// `lawOf('every')`). At rest the light wall takes some of the car's red: the bounce exists
+// (`showsAt`). At 60 images a second, the car at its default speed and twice it, in both regimes:
+// 6 cases a regime, 6 moved worlds and 12 fresh worlds at the instants read — no two cases read one
+// pose —, the rest's the soundness pair's (where the twin law opened 12 worlds a regime). Red today
+// on the screen probes' lag, which the owner saw as smoke round the car
+// (`lighting/bounce/screen/temporalWgsl.ts`, `SP_TEMPORAL_HELD`).
 //
 //   TRILLION3D_GHOST_REGIME=plain node bench/dawn/proofs.ts tests/gpu/ghost/car.gpu.ts
 //   TRILLION3D_GHOST_REGIME=page node bench/dawn/proofs.ts tests/gpu/ghost/car.gpu.ts

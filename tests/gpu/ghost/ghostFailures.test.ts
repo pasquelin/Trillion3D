@@ -1,0 +1,97 @@
+// The failure words of a ghost proof (`ghostFailures.ts`), with no GPU: a reading that holds says
+// nothing; a failing case is one line, the worst of what was seen in it — its worst instant, the
+// images after the stop folded —; a report never passes its cap, the lines left out counted.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { bounded, failuresOf, MOST_LINES } from './ghostFailures.ts'
+import type { GhostReading } from './ghostPage.ts'
+
+type Played = GhostReading['cases'][number]
+
+/** What both laws read of a case that holds. */
+const HELD = {
+  motion: 'object',
+  speed: 'slow',
+  cadence: 12,
+  frames: 18,
+  scale: 1,
+  forget: 10,
+  reach: 1,
+  streak: 0,
+  restLevels: 2,
+  startHeld: true,
+  holds: true,
+  heldAfter: 12,
+  wakePixels: 40,
+  after: null,
+  apart: null,
+} as const
+/** An instant at which no pixel left stood over. */
+const NONE_OVER = { left: 100, over: 0, ages: null }
+
+const twin = (more: Partial<Extract<Played, { law: 'twin' }>> = {}): Played => ({
+  law: 'twin',
+  ...HELD,
+  parted: null,
+  moving: [{ at: '0.667 s', ...NONE_OVER }],
+  ...more,
+})
+
+const presence = (more: Partial<Extract<Played, { law: 'presence' }>> = {}): Played => ({
+  law: 'presence',
+  ...HELD,
+  smoothLevels: 6,
+  restSmooth: 5000,
+  unheld: [],
+  moving: [{ at: '0.417 s', ...NONE_OVER, smooth: 5000, room: { read: 3000, over: 0, box: null } }],
+  ...more,
+})
+
+const reading = (...cases: Played[]) => ({ black: null, signature: { carried: 10 }, cases })
+
+test('a reading that holds says nothing', () => {
+  assert.deepEqual(failuresOf(reading(twin(), presence())), [])
+})
+
+// Mutant: the worst instant taken as the one with fewer pixels over (`over(b) < over(a)`), red on
+// the line.
+test('a failing case is one line: its worst instants, the images after the stop folded', () => {
+  const room = { read: 3000, over: 0, box: null }
+  const failing = presence({
+    heldAfter: 5,
+    unheld: ['at 0.417 s'],
+    moving: [
+      { at: '0.417 s', left: 100, over: 3, ages: [4, 9], smooth: 5000, room },
+      {
+        at: '0.750 s',
+        left: 120,
+        over: 7,
+        ages: [2, 30],
+        smooth: 5000,
+        room: { read: 2800, over: 12, box: [3, 4, 50, 60] },
+      },
+    ],
+    after: { images: 4, first: 1, last: 9, ages: [1, 9], worst: { image: 2, left: 90, over: 11 } },
+  })
+  const always = 'past 2 levels from a world that always stood there'
+  assert.deepEqual(failuresOf(reading(failing)), [
+    [
+      'object slow at 12/s: the view held 5 images after the stop, before its pass forgets in 10',
+      'the world that always stood there never held at 0.417 s',
+      `at 0.750 s, 7 of the 120 smooth pixels left differ ${always}, 2 to 30 images after it left: its light or shade stayed`,
+      `at 0.750 s, 12 of the 2800 smooth pixels of the room it never covered differ ${always}, in [3,4,50,60]: smoke, or light lagging far from the mover`,
+      `after the stop, on 4 images (images 1 to 9 after it) smooth pixels left differ ${always}, 1 to 9 images after it left; the worst, image 2: 11 of the 90 read`,
+    ].join('; '),
+  ])
+})
+
+// Mutant: a report of exactly the cap cut (`lines.length < most`), red on the first.
+test('a report never passes its cap, the lines left out counted', () => {
+  const lines = (n: number) => Array.from({ length: n }, (_, k) => `line ${k}`)
+  assert.deepEqual(bounded(lines(MOST_LINES), MOST_LINES), lines(MOST_LINES))
+  const cases = Array.from({ length: 40 }, () => twin({ wakePixels: 0 }))
+  const cut = failuresOf(reading(...cases))
+  assert.equal(cut.length, MOST_LINES)
+  assert.equal(cut.at(-1), `and ${40 - MOST_LINES + 1} more lines left out`)
+  assert.equal(cut[0], 'object slow at 12/s: the motion swept no wake')
+})
