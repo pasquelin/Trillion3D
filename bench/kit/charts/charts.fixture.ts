@@ -13,6 +13,14 @@ const ENGINE: ChartEngine = { geometry, light, material, math, object }
 /** The step a headless world ticks by, ms: 12 images a second. */
 export const STEP_MS = 1000 / 12
 
+/** The page's panels (`benchControls`, `../controls.ts`) emptied for the test, given back after it. */
+export function freshPanels(t: TestContext) {
+  const page = globalThis as { benchControls?: unknown }
+  const kept = page.benchControls
+  delete page.benchControls
+  t.after(() => (page.benchControls = kept))
+}
+
 /** A headless world dressed by `chart` (`Dressed`), let go after the test. */
 export async function dressed(t: TestContext, chart: Chart) {
   const world = (await headless()).createWorld(null, {

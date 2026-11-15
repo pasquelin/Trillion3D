@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CHARTS } from './index.ts'
-import { isGhost, type Carrier, type History } from './chart.ts'
+import { isGhost, type Carrier, type ChartWorld, type History } from './chart.ts'
 import { dressed } from './charts.fixture.ts'
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
@@ -32,24 +32,22 @@ test('a chart keeps no node from the scene a pass it leaves on traces', async (t
   }
 })
 
-type ChartWorldOf = Awaited<ReturnType<typeof dressed>>['world']
-type ChartNodeOf = Parameters<Parameters<ChartWorldOf['scene']['traverse']>[0]>[0]
+type ChartNodeOf = Parameters<Parameters<ChartWorld['scene']['traverse']>[0]>[0]
 
 /** Whether each history a ghost chart's world may keep runs, by the world's own switch: the shadow
  *  maps' cache is every world's, judged by what its mover casts (`CARRIES`). */
-const RUNS: Record<Exclude<History, 'shadowMaps'> | 'occlusion', (world: ChartWorldOf) => boolean> =
-  {
-    temporal: (world) => world.temporalAntialiasing !== 'off',
-    bounce: (world) => world.indirectLight.screenProbes !== 'off',
-    reflections: (world) => world.reflections.reflectionQuality !== 'off',
-    occlusion: (world) => world.ambientOcclusion.ambientOcclusion !== false,
-  }
+const RUNS: Record<Exclude<History, 'shadowMaps'> | 'occlusion', (world: ChartWorld) => boolean> = {
+  temporal: (world) => world.temporalAntialiasing !== 'off',
+  bounce: (world) => world.indirectLight.screenProbes !== 'off',
+  reflections: (world) => world.reflections.reflectionQuality !== 'off',
+  occlusion: (world) => world.ambientOcclusion.ambientOcclusion !== false,
+}
 
 /** What the guard reads of a light. */
 type LightRead = { castShadow: boolean; contactShadowLength: number }
 
 /** The lights of `world`'s scene. */
-function lightsOf(world: ChartWorldOf) {
+function lightsOf(world: ChartWorld) {
   const lights: LightRead[] = []
   world.scene.traverse((node) => {
     if ('isLight' in node && node.isLight === true) lights.push(node as unknown as LightRead)
@@ -81,7 +79,7 @@ function presenceOf(mover: ChartNodeOf) {
  *  into the maps, its contact shadow cast, or itself, in every pass that lights the room. */
 const CARRIES: Record<
   Carrier,
-  (mover: ChartNodeOf, history: History | 'every', world: ChartWorldOf) => boolean
+  (mover: ChartNodeOf, history: History | 'every', world: ChartWorld) => boolean
 > = {
   colour: (mover, history) =>
     history === 'bounce'
