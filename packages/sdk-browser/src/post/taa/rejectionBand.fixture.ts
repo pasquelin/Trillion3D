@@ -84,7 +84,7 @@ type SettledRun = {
   ) => { blend: number[]; clampBlend: number[] }
 }
 /** What a column of the band measures: the rejection's blend and the clamp's lift. */
-export type BandColumn = { blend: number; lift: number }
+type BandColumn = { blend: number; lift: number }
 
 /** The rejection's blend and the clamp's lift at each column `x` of a band of the tile, alike down
  *  it, through `program` (`settledMeasureProgram`, its types `scope`): the input and the history a
