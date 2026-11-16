@@ -15,7 +15,7 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
 import { word } from '../../frame/render/skyFollow.fixture.ts'
-import { SKY_SLOT } from './engine.ts'
+import { SKY_SLOT, skyAhead } from './engine.ts'
 import { skyGiven } from './given.ts'
 import { createSkyGate } from './world/engine.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
@@ -32,17 +32,32 @@ const skyLive = (gpu: Parameters<typeof liveOf>[0]) =>
 /** The sky's family served by the test, behind its gate: the engine's own code. */
 const servedSky = () => servedFamily('sky', () => import('./skyCode.ts'))
 
+/** A runtime as the row and the preparation's fetch read it: `context`, its view's mode. */
+const runtimeOf = (context: object, diagnostic = 'beauty') =>
+  ({ context, run: { diagnostic } }) as unknown as WebgpuPagesRuntime
+
 test("the row wants a lit view's image where the module runs: off by default in a world, on where no world opened the session; a raw view's never", () => {
   const gate = createSkyGate()
-  const of = (context: object, diagnostic = 'beauty') =>
-    ({ context, run: { diagnostic } }) as unknown as WebgpuPagesRuntime
-  assert.equal(SKY_SLOT.wanted(of({ skyGate: gate })), false, 'a world whose sky is off')
+  assert.equal(SKY_SLOT.wanted(runtimeOf({ skyGate: gate })), false, 'a world whose sky is off')
   gate.drawn = true
-  assert.equal(SKY_SLOT.wanted(of({ skyGate: gate })), true, 'a world whose sky runs')
-  assert.equal(SKY_SLOT.wanted(of({})), true, 'no world')
+  assert.equal(SKY_SLOT.wanted(runtimeOf({ skyGate: gate })), true, 'a world whose sky runs')
+  assert.equal(SKY_SLOT.wanted(runtimeOf({})), true, 'no world')
   // A raw view draws none of the sky: its code is not fetched for it.
-  assert.equal(SKY_SLOT.wanted(of({ skyGate: gate }, 'clusters')), false, 'a raw view')
-  assert.equal(SKY_SLOT.wanted(of({}, 'clusters')), false, 'a raw view, no world')
+  assert.equal(SKY_SLOT.wanted(runtimeOf({ skyGate: gate }, 'clusters')), false, 'a raw view')
+  assert.equal(SKY_SLOT.wanted(runtimeOf({}, 'clusters')), false, 'a raw view, no world')
+})
+
+test('the preparation fetches the code as it starts for a lit view whose module runs, never for a raw one', () => {
+  const served = servedSky()
+  try {
+    skyAhead(runtimeOf({ skyGate: createSkyGate() }))
+    skyAhead(runtimeOf({}, 'clusters'))
+    assert.equal(served.asked(), 0)
+    skyAhead(runtimeOf({}))
+    assert.equal(served.asked(), 1)
+  } finally {
+    served.restore()
+  }
 })
 
 test('a world whose sky is off fetches none of its code and makes nothing of the sky', async () => {
