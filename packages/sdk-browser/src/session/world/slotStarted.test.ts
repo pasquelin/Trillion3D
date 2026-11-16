@@ -15,6 +15,7 @@ const SLOT_MODULES = [
   ['subsurface', true],
   ['sampledLights', false],
   ['water', true],
+  ['ambientOcclusion', true],
 ] as const
 
 for (const [name, onByDefault] of SLOT_MODULES)

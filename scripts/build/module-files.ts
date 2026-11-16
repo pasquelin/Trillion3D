@@ -105,6 +105,9 @@ export const MODULE_FILES = {
   // A world whose water is off asks it not, nor one whose scene holds no water surface: its row
   // wants no image.
   water: { families: ['water'], workers: [], resources: [] },
+  // A world whose ambient occlusion is off asks it not, nor one whose settings, bounce and views
+  // draw none: its row wants no image, the lighting applying none.
+  ambientOcclusion: { families: ['ambientOcclusion'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

@@ -4,8 +4,9 @@
  * draws as asked, the effect chain and the effects module's word on it, the path tracing module's
  * word on the views, the volumes module's word on the heterogeneous volumes, the decals module's word
  * on the scenes' decals, the subsurface module's word on the images, the water module's word on
- * their single-layer water, the deformation module's word on the sessions, the guides, the ambient
- * cubemap's cube and the particle pools;
+ * their single-layer water, the ambient occlusion module's word on their occlusion, the
+ * deformation module's word on the sessions, the guides, the ambient cubemap's cube and the
+ * particle pools;
  * the switches with a setting of the registry of their own, the render scale the world's quality
  * writes, the ambient cubemap, and the switches the open session answers.
  */
@@ -21,6 +22,7 @@ import { createSubsurfaceGate } from '../../modules/subsurface/world/engine.ts'
 import { createDeformationGate } from '../../modules/deformation/world/engine.ts'
 import { createSampledLightsGate } from '../../modules/sampledLights/world/engine.ts'
 import { createWaterGate } from '../../modules/water/world/engine.ts'
+import { createAmbientOcclusionGate } from '../../modules/ambientOcclusion/world/engine.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
@@ -101,6 +103,7 @@ export function heldSwitches(
     // The water module's word on the world's images, every session reading it live: whether their
     // views shade their single-layer water, which its life turns; on until the module stops.
     waterGate: createWaterGate(),
+    ambientOcclusionGate: createAmbientOcclusionGate(),
     guides: createGuideSet(invalidate),
     // The ambient cubemap's cube as the page last gave it, at creation or since
     // (`ambientCubemapAccessors`): what every session opens with.

@@ -29,7 +29,10 @@ import type { EngineModuleName } from './table.ts'
  * keys' blend by the bank pass that poses the tracks, and the time scale is written into the banks'
  * clocks by the session's deformation alone — the clocks advance by the scale it last wrote —; while
  * the deformation is off no track is played nor posed and every model is drawn at rest, whatever the
- * animation module says. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
+ * animation module says. The ambient occlusion's (`ambientOcclusion`, its ray-traced method's
+ * settings with it) are the ambient occlusion module's: only its passes read them, and the
+ * lighting's keep of the scene trace for its rays reads them through the module's word; while it
+ * is off the lighting applies none. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
 export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, EngineModuleName>>> = {
@@ -40,4 +43,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   pathTracing: 'pathTracing',
   heterogeneousVolumeRendering: 'volumes',
   animation: 'deformation',
+  ambientOcclusion: 'ambientOcclusion',
 }

@@ -442,6 +442,10 @@ export interface EngineContext extends SettingOptions {
    *  water, read live: off, none whatever the settings say; on or absent, the session's own
    *  `singleLayerWater` setting says. */
   waterGate?: SlotGate
+  /** The ambient occlusion module's word on the images (`SlotGate`): whether they may draw the
+   *  screen-space occlusion, read live: off, none whatever the settings say, its ray-traced method's
+   *  included; on or absent, the session's own `ambientOcclusion…` settings say. */
+  ambientOcclusionGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]

@@ -91,10 +91,14 @@ export const MODULES = [
     held: true,
   },
   // The ambient occlusion, a drawing module behind the renderer's pass slots (`frame/slots/`): its
-  // code the `ambientOcclusion` family, its door the slots' row.
+  // code the `ambientOcclusion` family, its doors the slots' row and the world's word on its images
+  // (`world/`).
   {
     name: 'ambientOcclusion',
-    folders: ['packages/sdk-browser/src/modules/ambientOcclusion/'],
+    folders: [
+      'packages/sdk-browser/src/modules/ambientOcclusion/',
+      'packages/sdk-core/src/modules/ambientOcclusion/',
+    ],
     held: true,
   },
   // The single-layer water, a drawing module behind the renderer's pass slots too: its code the

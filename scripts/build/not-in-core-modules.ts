@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water —, each with its
+ *  lighting, the single-layer water, the ambient occlusion —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -247,6 +247,23 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/water/world/gate.js',
       'sdk-core/src/modules/water/descriptor.js',
+    ],
+  },
+  {
+    // The ambient occlusion: its row, its passes, their programs and the views' state, fetched
+    // with the renderer and its family by the first image that may draw it while its module runs.
+    name: 'the ambient occlusion',
+    under: [
+      'sdk-browser/src/modules/ambientOcclusion/',
+      'sdk-core/src/modules/ambientOcclusion/',
+    ],
+    // The module's price, which the core reads through its light doors
+    // (`modules/ambientOcclusion/world/engine.ts`,
+    // `sdk-core/src/modules/ambientOcclusion/engine.ts`): the world's gate on its images, which its
+    // life (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/ambientOcclusion/world/gate.js',
+      'sdk-core/src/modules/ambientOcclusion/descriptor.js',
     ],
   },
 ]
