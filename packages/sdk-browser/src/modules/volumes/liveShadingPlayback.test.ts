@@ -2,7 +2,7 @@
 // world's delta: none at the first image, none while the world is paused, a dilated second's worth
 // under a dilation, never back; the real time, which runs on, read never. A volume plays on while
 // its frame would move with the world's time — looping, or short of its end —: what the hold draws
-// the view again for (`placeVolumes`, `State.animated`), known without copying the volume again.
+// the view again for (`placeVolumes`, `State.animated`), known without copying the volume.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placeVolumes, placementOf, playbackSeconds, type State } from './liveShadingState.ts'
@@ -54,7 +54,7 @@ const smoke = (frame: number, more: Partial<ResolvedHeterogeneousVolume> = {}) =
   }) as ResolvedHeterogeneousVolume
 
 /** A view's state whose volumes show no frame yet. */
-const heldNone = () => ({ scene: { frames: new Map() }, animated: 0 }) as unknown as State
+const heldNone = () => ({ scene: { frames: new Map() }, animated: 0, placed: [] }) as unknown as State
 
 test('a volume plays on while its frame moves with the world’s time: looping, or short of its end', () => {
   /** Whether a volume that starts where `frame` is, none shown yet, plays on. */
@@ -81,9 +81,9 @@ test('the volumes a view places tell it the world’s time while one plays on, n
   assert.equal(held.animated, 0, 'none placed')
 })
 
-test('a placement copies a volume once, never again to know whether it plays on', () => {
+test('a placement never copies a volume, to carry on from the frame it showed nor to know whether it plays on', () => {
   let copies = 0
-  // A copy lists the volume's own fields (`ownKeys`): one, to carry on from the frame it showed.
+  // A copy lists the volume's own fields (`ownKeys`): the frame it showed is handed apart.
   const volume = new Proxy(smoke(1), {
     ownKeys(target) {
       copies++
@@ -91,5 +91,5 @@ test('a placement copies a volume once, never again to know whether it plays on'
     },
   })
   assert.equal(placementOf(heldNone(), sparse, volume, 0.05).moving, true)
-  assert.equal(copies, 1)
+  assert.equal(copies, 0)
 })

@@ -1,6 +1,5 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE CONTINUOUS LEVEL OF DETAIL OF A VOLUME (`CalcLOD`, `HeterogeneousVolumes.cpp:801-871`): how many times coarser than its own resolution a
@@ -32,6 +31,16 @@ export interface LodBounds {
   readonly radius: number
 }
 
+/** World bounds a frame holds and writes again (`worldBoundsOf`'s `out`). */
+export interface HeldBounds {
+  readonly origin: [number, number, number]
+  readonly extent: [number, number, number]
+  radius: number
+}
+
+/** World bounds of nothing, to be written (`worldBoundsOf`). */
+export const newBounds = (): HeldBounds => ({ origin: [0, 0, 0], extent: [0, 0, 0], radius: 0 })
+
 /** The level and the bias a volume is given. */
 export interface LodValue {
   readonly lod: number
@@ -47,72 +56,77 @@ export const lodFactor = (value: LodValue) => 2 ** (value.lod + value.bias)
 /** The factor for the level alone, the bias left out (the lighting cache's and the occlusion's resolution, `:892`). */
 export const lodFactorOfLevel = (value: LodValue) => 2 ** value.lod
 
-/** The world bounds of a box (centre and half extents in the volume's local space) carried by `toWorld`, column-major. */
+/** The world bounds of a box (centre and half extents in the volume's local space) carried by `toWorld`, column-major, written into
+ *  `out`, which a frame holds, making nothing. */
 export function worldBoundsOf(
   toWorld: ArrayLike<number>,
   centre: readonly number[],
   extent: readonly number[],
+  out: HeldBounds = newBounds(),
 ): LodBounds {
-  const origin = [0, 1, 2].map(
-    (r) =>
+  let scale = 0
+  for (let r = 0; r < 3; r++) {
+    out.origin[r] =
       toWorld[r] * centre[0] +
       toWorld[4 + r] * centre[1] +
       toWorld[8 + r] * centre[2] +
-      toWorld[12 + r],
-  )
-  const half = [0, 1, 2].map(
-    (r) =>
+      toWorld[12 + r]
+    out.extent[r] =
       Math.abs(toWorld[r]) * extent[0] +
       Math.abs(toWorld[4 + r]) * extent[1] +
-      Math.abs(toWorld[8 + r]) * extent[2],
-  )
-  const scale = Math.sqrt(
-    maxOf([0, 4, 8].map((c) => toWorld[c] ** 2 + toWorld[c + 1] ** 2 + toWorld[c + 2] ** 2)),
-  )
-  return {
-    origin: origin as [number, number, number],
-    extent: half as [number, number, number],
-    radius: hypot3(extent[0], extent[1], extent[2]) * scale,
+      Math.abs(toWorld[8 + r]) * extent[2]
+    const c = 4 * r
+    scale = Math.max(scale, toWorld[c] ** 2 + toWorld[c + 1] ** 2 + toWorld[c + 2] ** 2)
   }
+  out.radius = hypot3(extent[0], extent[1], extent[2]) * Math.sqrt(scale)
+  return out
+}
+
+/** Whether the box is on the inner side of the frustum's plane `w ± axis` of the view-projection matrix `m`: `axis` its row (0 or 1),
+ *  `sign` +1 or -1. */
+function insidePlane(m: ArrayLike<number>, bounds: LodBounds, axis: number, sign: number) {
+  const p0 = m[3] + sign * m[axis],
+    p1 = m[7] + sign * m[4 + axis],
+    p2 = m[11] + sign * m[8 + axis],
+    p3 = m[15] + sign * m[12 + axis]
+  const reach =
+    Math.abs(p0) * bounds.extent[0] +
+    Math.abs(p1) * bounds.extent[1] +
+    Math.abs(p2) * bounds.extent[2]
+  return p0 * bounds.origin[0] + p1 * bounds.origin[1] + p2 * bounds.origin[2] + p3 + reach >= 0
 }
 
 /** Whether the box meets the view's frustum: against the four sides taken from the view-projection matrix (the depth planes are left out: the far plane is
  *  at infinity and the volume is drawn from the near one). */
-function inFrustum(m: ArrayLike<number>, bounds: LodBounds) {
-  const rows = [3, 0, 1].map((r) => [m[r], m[4 + r], m[8 + r], m[12 + r]])
-  const planes = [
-    rows[0].map((v, i) => v + rows[1][i]),
-    rows[0].map((v, i) => v - rows[1][i]),
-    rows[0].map((v, i) => v + rows[2][i]),
-    rows[0].map((v, i) => v - rows[2][i]),
-  ]
-  return planes.every((p) => {
-    const reach =
-      Math.abs(p[0]) * bounds.extent[0] +
-      Math.abs(p[1]) * bounds.extent[1] +
-      Math.abs(p[2]) * bounds.extent[2]
-    return (
-      p[0] * bounds.origin[0] + p[1] * bounds.origin[1] + p[2] * bounds.origin[2] + p[3] + reach >=
-      0
-    )
-  })
-}
+const inFrustum = (m: ArrayLike<number>, bounds: LodBounds) =>
+  insidePlane(m, bounds, 0, 1) &&
+  insidePlane(m, bounds, 0, -1) &&
+  insidePlane(m, bounds, 1, 1) &&
+  insidePlane(m, bounds, 1, -1)
 
 /**
  * The level of detail of a volume seen by `view`: none (`NO_LOD`) where the continuous level of detail is off; else the level the pixels its
- * bounds cover give, and the bias, the volume's streaming bias and `bias` held below the coarsest level.
+ * bounds cover give, and the bias, the volume's streaming bias and `bias` held below the coarsest level. Written into `out`, which a frame
+ * holds, making nothing.
  */
-export function calcLod(c: {
-  view: LodView
-  bounds: LodBounds
-  /** The smallest side of the volume, in voxels. */
-  voxelsMin: number
-  /** The volume's mip bias (`streamingMipBias`) and the setting's bias. */
-  mipBias: number
-  bias: number
-  enabled: boolean
-}): LodValue {
-  if (!c.enabled) return NO_LOD
+export function calcLod(
+  c: {
+    view: LodView
+    bounds: LodBounds
+    /** The smallest side of the volume, in voxels. */
+    voxelsMin: number
+    /** The volume's mip bias (`streamingMipBias`) and the setting's bias. */
+    mipBias: number
+    bias: number
+    enabled: boolean
+  },
+  out: { lod: number; bias: number } = { lod: 0, bias: 0 },
+): LodValue {
+  if (!c.enabled) {
+    out.lod = NO_LOD.lod
+    out.bias = NO_LOD.bias
+    return out
+  }
   const { view, bounds } = c
   const maxLod = Math.floor(Math.log2(c.voxelsMin))
   let lod = maxLod
@@ -129,8 +143,11 @@ export function calcLod(c: {
           ) - bounds.radius,
           view.near,
         )
-    const coverage = (2 * maxOf(bounds.extent)) / (distance * pixelWidth)
+    const widest = Math.max(bounds.extent[0], bounds.extent[1], bounds.extent[2])
+    const coverage = (2 * widest) / (distance * pixelWidth)
     lod = clamp(Math.log2(c.voxelsMin / coverage), 0, maxLod)
   }
-  return { lod, bias: Math.min(c.mipBias + c.bias, maxLod - lod) }
+  out.lod = lod
+  out.bias = Math.min(c.mipBias + c.bias, maxLod - lod)
+  return out
 }
