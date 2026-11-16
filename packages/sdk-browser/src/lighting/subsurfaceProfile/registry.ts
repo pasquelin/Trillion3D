@@ -40,9 +40,20 @@ export function holdSubsurfaceProfile(
   return row
 }
 
-/** The profiles held, in the order of their rows (row 1 the first; a free row reads the default
- *  skin's), and the number of the collection (it moves with each row taken or freed). */
-export const registeredSubsurfaceProfiles = () => ({
+/** What `registeredSubsurfaceProfiles` answers: one record, its revision written again at each
+ *  ask — read every image by the lights' rows and each view's profiles, it is made once. */
+const registered: { readonly profiles: typeof table.rows; revision: number } = {
   profiles: table.rows,
   revision: table.revision,
-})
+}
+
+/** The profiles held, in the order of their rows (row 1 the first; a free row reads the default
+ *  skin's), and the number of the collection (it moves with each row taken or freed): one record,
+ *  read before the next ask. */
+export function registeredSubsurfaceProfiles(): {
+  readonly profiles: typeof table.rows
+  readonly revision: number
+} {
+  registered.revision = table.revision
+  return registered
+}
