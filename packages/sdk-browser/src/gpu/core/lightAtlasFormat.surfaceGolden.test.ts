@@ -222,16 +222,17 @@ test('the word format names, in the surface cache’s programs and those of the 
 test('the word format makes the layouts and the atlases’ textures the surface cache held before the setting existed (golden digests)', () => {
   // The direct mesh pass's layout lost the view cascade's subsurface colour, which only its transmission read, never on for the cards, then gave
   // way to the passes' of `fieldShadowWgsl.ts` (`layoutsField`, 30/10); the traced shadows' layouts (`layoutsShadow`) and the traced radiosity's
-  // bind the distance field's control block, one word longer (30/10).
+  // bind the distance field's control block, one word longer (30/10). The shaped lights' layouts and the capture's (`layoutsShaped`,
+  // `layoutsCapture`) bind the capture atlas's normal and the lights' block: a card's texel sends back the environment's light (16/11).
   assert.deepEqual(recorded(), {
     layoutsFixedGrey: 'e4010dec0611a24a',
     layoutsFixedColour: 'e4010dec0611a24a',
     layoutsField: 'c8a19d87e4b66a9d',
     layoutsShadow: 'ef257a0b5bbe8268',
     layoutsRadiosityTraced: '04e144a3739a50ce',
-    layoutsShaped: 'b6ac6fd920be7f38',
+    layoutsShaped: 'bf3803f32988f395',
     layoutsStochastic: '1896c80f0db5a6a6',
-    layoutsCapture: '6f12f59be6e73943',
+    layoutsCapture: '48d0e72b170ce83a',
     atlasesfalse: '258f71d26e8c25c8',
     atlasestrue: 'f402ebe2d203e0d1',
   })
