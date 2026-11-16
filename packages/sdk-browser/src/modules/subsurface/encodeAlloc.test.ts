@@ -68,6 +68,10 @@ test("the scattering's kernels and tile draws of an image allocate nothing", () 
   encodeImage()
   const perImage = commands
   assert.ok(perImage > 10, `every kernel dispatched and every draw drawn: ${perImage}`)
-  const bytes = grown(encodeImage, [encodeImage, encodeKernels, drawRecombine])
+  // No function marked for the optimiser (`grown`'s `hot`): the kernels' encode, too long to be
+  // inlined into the image's, would be compiled again at its first call within each measured round,
+  // its code — some 13 kB, made once a round — counted as the images' bytes. The warm-up has it
+  // compiled, as an engine that ran for a while does.
+  const bytes = grown(encodeImage)
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
 })
