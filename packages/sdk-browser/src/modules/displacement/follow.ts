@@ -1,12 +1,12 @@
 import { createTessellation, type Tessellation } from './tessellation.ts'
 import { NO_RASTERS, type GraphRasters } from '../../materials/graph/graphRasters.ts'
-import type { TessellationCapacity } from './uniform.ts'
+import type { TessellationCapacity } from '../../visibility/tessellation/uniform.ts'
 
-/** What a raster keeps of the tessellation: the instance (`../raster/raster.ts`). */
+/** What a raster keeps of the tessellation: the instance (`../../visibility/raster/raster.ts`). */
 type Held = { tessellation: Tessellation | undefined }
 
 /**
- * Keeps the tessellation `held` has as the settings ask (`wanted.ts`): made — its pipelines asked
+ * Keeps the tessellation `held` has as the settings ask (`../../visibility/tessellation/wanted.ts`): made — its pipelines asked
  * off the frame, which waits on them — the
  * first time `asked` names a capacity, made again when the capacity moved — the patches the queue
  * and the lists hold, or the room of the displaced surfaces' records —, given back when none is

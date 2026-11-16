@@ -1,15 +1,15 @@
-import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { vsmBufferGroup } from '../passKit.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { vsmBufferGroup } from '../../../lighting/shadows/vsm/passKit.ts'
 import {
   vsmBindGroupEntries,
   vsmFrameSetHeld,
   vsmPerFrameSet,
   type VsmResources,
-} from '../resources.ts'
+} from '../../../lighting/shadows/vsm/resources.ts'
 import {
   createTessellationGroups,
   type TessInput,
-} from '../../../../visibility/tessellation/groups.ts'
+} from '../groups.ts'
 import {
   DISPATCH_RESUME,
   DISPATCH_SEED,
@@ -17,29 +17,29 @@ import {
   DISPATCH_WINDOWS,
   MAX_SPLIT_LEVELS,
   dispatchOffset,
-} from '../../../../visibility/tessellation/contract.ts'
+} from '../../../visibility/tessellation/contract.ts'
 import {
   TESS_CHAIN_SHADOW,
   TESS_CHAIN_SHADOW_POST,
-} from '../../../../visibility/tessellation/uniform.ts'
-import { readTessellationSetting } from '../../../../../../sdk-core/src/contracts/tessellationOptions.ts'
-import { shadowLodScale } from '../frame/shadowLodScale.ts'
-import { tessellationWanted } from '../../../../visibility/tessellation/wanted.ts'
+} from '../../../visibility/tessellation/uniform.ts'
+import { readTessellationSetting } from '../../../../../sdk-core/src/contracts/tessellationOptions.ts'
+import { shadowLodScale } from '../../../lighting/shadows/vsm/frame/shadowLodScale.ts'
+import { tessellationWanted } from '../../../visibility/tessellation/wanted.ts'
 import {
   VSM_RENDER_TESSELLATE_DIRECTIONAL,
   VSM_RENDER_TESSELLATE_LOCAL,
-} from '../render/renderParamsWgsl.ts'
-import { vsmRenderContext, type VsmRenderContext } from '../render/renderPipes.ts'
-import type { Tessellation } from '../../../../visibility/tessellation/tessellation.ts'
+} from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { vsmRenderContext, type VsmRenderContext } from '../../../lighting/shadows/vsm/render/renderPipes.ts'
+import type { Tessellation } from '../tessellation.ts'
 import { createShadowPrograms, type ShadowPrograms } from './shadowPrograms.ts'
 import { VSM_TESS_PROJECTION_SPECS } from './shadowKernelsWgsl.ts'
 import { DICE_LAYERS, VSM_TESS_DICE_POOL_BINDING, VSM_TESS_DICE_SPECS } from './shadowDiceWgsl.ts'
 import { VSM_WINDOW_BIAS_BINDING, VSM_WINDOW_SPECS } from './shadowWindowWgsl.ts'
-import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
  * THE SHADOW MAPS' TESSELLATION OF A FRAME (`VsmShadowTessellation`), as the view passes of the
- * raster (`../render/renderEncode.ts`) drive it: a displaced surface's records are cut into patches, which
+ * raster (`../../../lighting/shadows/vsm/render/renderEncode.ts`) drive it: a displaced surface's records are cut into patches, which
  * are diced and rastered in software, in place of its triangles. It exists while the image tessellates
  * (`tessellationWanted`), a kind of light asks it (`tessellationShadowsDirectional`,
  * `tessellationShadowsLocal`) and every pipeline is compiled; otherwise the surface casts as the flat
@@ -89,7 +89,7 @@ const geometry = frameRecord({} as TessInput)
 function frameGeometry(rt: WebgpuPagesRuntime) {
   const { vis, gpu } = rt
   const { concatPos, concatUv, concatNrm, textures, mapsSampler } = vis
-  // The decoded clusters of the casters the raster draws (`../../casters/casterFeed.ts`).
+  // The decoded clusters of the casters the raster draws (`../../../lighting/shadows/casters/casterFeed.ts`).
   const pageTable = rt.lights.casters?.pages
   const material = vis.materialTable.view
   if (

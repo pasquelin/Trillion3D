@@ -1,5 +1,5 @@
 import { saturate } from '../../../../../math/src/scalar/reals.ts'
-import { BARYCENTRIC_ONE } from '../contract.ts'
+import { BARYCENTRIC_ONE } from '../../../visibility/tessellation/contract.ts'
 import { PatchMesh } from './patchMesh.ts'
 import { collapseEdge } from './patchCollapse.ts'
 import { compact } from './patchCompact.ts'

@@ -1,7 +1,7 @@
 import { pendingBuffers, type PendingGrowth } from '../../gpu/core/tableGrowth.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
-import { followTessellation } from '../tessellation/follow.ts'
-import type { Tessellation } from '../tessellation/tessellation.ts'
+import { followTessellation } from '../../modules/displacement/follow.ts'
+import type { Tessellation } from '../../modules/displacement/tessellation.ts'
 import type { TessellationCapacity } from '../tessellation/uniform.ts'
 import { rasterListWords } from './contract.ts'
 

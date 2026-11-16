@@ -6,7 +6,7 @@ import {
   type TessellationSettings,
   type TessellationSight,
   type TessellationView,
-} from './uniform.ts'
+} from '../../visibility/tessellation/uniform.ts'
 
 /** What a test gives the uniform besides the view: the settings, the capacity, the regions and the
  *  occlusion test's views, each a plain value where unset. */

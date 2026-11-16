@@ -37,7 +37,7 @@ fn fillNudge(e:vec2f)->f32{return saturate(e.y+saturate(1.0-e.x));}
 /**
  * The software raster's triangle setup, and the only writing of it: the cluster raster sets each
  * of its triangles up from the corners it holds (`clusterWgsl.ts`), the tessellation each of its
- * micro-triangles (`../tessellation/diceWgsl.ts`).
+ * micro-triangles (`../../modules/displacement/diceWgsl.ts`).
  *
  * The setup is the hardware rasterizers' own rule, step for step:
  * - **The vertices are snapped** to a grid of `SUBPIXEL_SAMPLES` samples a pixel side, rounded to

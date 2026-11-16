@@ -1,8 +1,8 @@
-import { wgslBlock, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts'
-import { OCCLUSION_MAIN, OCCLUSION_NONE } from '../../../../visibility/tessellation/contract.ts'
-import { vsmOcclusionHiddenWgsl } from '../occlusion/occlusionTestWgsl.ts'
-import { VSM_RENDER_RECORD_WGSL } from '../render/renderParamsWgsl.ts'
-import { binMarksWgsl } from '../render/renderBinWgsl.ts'
+import { wgslBlock, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
+import { OCCLUSION_MAIN, OCCLUSION_NONE } from '../../../visibility/tessellation/contract.ts'
+import { vsmOcclusionHiddenWgsl } from '../../../lighting/shadows/vsm/occlusion/occlusionTestWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL } from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { binMarksWgsl } from '../../../lighting/shadows/vsm/render/renderBinWgsl.ts'
 import { VSM_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
 
 /** The group the occlusion's textures are bound at in the tessellation's programs: the pyramid, the kept page table, the marks and the stale rects. */
@@ -10,7 +10,7 @@ const VSM_TESS_OCCLUSION_GROUP = 3
 
 /**
  * THE SIGHT OF A SHADOW PATCH (`vsmPatchHidden`, over what its record gives all its patches, `vsmPatchSightOf`), the occlusion test of a patch by its map's pyramid, the render cull's own test of a
- * caster (`../occlusion/occlusionTestWgsl.ts`) on the patch's box (`vsmPatchBox`, `shadowViewWgsl.ts`): the main pass (`OCCLUSION_MAIN`)
+ * caster (`../../../lighting/shadows/vsm/occlusion/occlusionTestWgsl.ts`) on the patch's box (`vsmPatchBox`, `shadowViewWgsl.ts`): the main pass (`OCCLUSION_MAIN`)
  * tests the box, at the placement's pose now, under the map's previous view against the previous frame's pyramid (`vsmHiddenBefore`),
  * where the map has one for the mip, and hides what it hides — the pass keeps those patches for the post pass (`occludePatch`) —; the post
  * pass (`OCCLUSION_POST`) tests it against this frame's, built from what the main pass drew (`vsmHiddenNow`), on every page the record's

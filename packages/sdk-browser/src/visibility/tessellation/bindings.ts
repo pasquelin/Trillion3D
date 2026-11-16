@@ -72,7 +72,7 @@ export const TESS_DECLARATIONS = {
 }
 
 /** The tessellation's programs: each its own module, bind group layout and pipelines — the cut's four,
- *  then the shadow maps' (`../../lighting/shadows/vsm/tessellation/`): the seeding over the pairs of
+ *  then the shadow maps' (`../../modules/displacement/shadows/`): the seeding over the pairs of
  *  a chunk, its splitting, and the software raster that dices the visible patches. */
 export type TessProgram =
   'seed' | 'plan' | 'split' | 'dice' | 'shadowSplit' | 'shadowDice' | 'shadowWindow'

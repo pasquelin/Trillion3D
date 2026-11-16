@@ -52,7 +52,7 @@ function fillShared(
   shared.set(viewProj, U.viewProj)
   shared[U.viewport] = width
   shared[U.viewport + 1] = height
-  // The tessellation's camera (`../tessellation/viewWgsl.ts`): its eye and forward axis in the world
+  // The tessellation's camera (`../../modules/displacement/viewWgsl.ts`): its eye and forward axis in the world
   // the clusters' matrices place pages in, the view's -z, its near plane and projection weight.
   shared[U.near] = cam.near
   shared[U.perspective] = cam.perspective
