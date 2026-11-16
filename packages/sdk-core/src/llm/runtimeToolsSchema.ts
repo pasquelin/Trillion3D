@@ -548,7 +548,7 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_subsurface_scattering',
-    "Changes from the next frame how the diffuse light of the surfaces that use the subsurface-profile shading model is spread over their neighbours in the lit image: whether it is, the scale of every profile's radius, whether it runs at half the image's size (and then with the separable passes), the sampled scattering's count of samples, its profile cache, its weighing of a sample by depth or by depth and normal, the separable passes' samples, the quality of the recombine and the checkerboard the lit image holds the light in. Each setting's default is the reference's fourth level; the quality presets write the lower ones.",
+    "Changes from the next frame how the diffuse light of the surfaces that use the subsurface-profile shading model is spread over their neighbours in the lit image: whether it is, the scale of every profile's radius, whether it runs at half the image's size (and then with the separable passes), the sampled scattering's count of samples, its profile cache, its weighing of a sample by depth or by depth and normal, the separable passes' samples, the quality of the recombine and the checkerboard the lit image holds the light in.",
     SUBSURFACE_SCATTERING_RULES,
   ),
   /* @__PURE__ */ settingTool(
@@ -578,7 +578,7 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_sky_quality',
-    "Changes from the next frame how the sky is drawn: the atmosphere's switches, its samples and their caps, the sizes of its tables and of the haze volume it hazes the distance with, whether a light's shadow shades the air, the clouds' tracing and shadows, the light shafts and the sky light's capture. Each setting's default is the reference's fourth level; the quality presets write the lower ones, and 'cinematic' the fifth.",
+    "Changes from the next frame how the sky is drawn: the atmosphere's switches, its samples and their caps, the sizes of its tables and of the haze volume it hazes the distance with, whether a light's shadow shades the air, the clouds' tracing and shadows, the light shafts and the sky light's capture.",
     SKY_QUALITY_RULES,
   ),
   /* @__PURE__ */ settingTool(

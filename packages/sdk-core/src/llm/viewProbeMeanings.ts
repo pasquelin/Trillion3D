@@ -35,7 +35,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeSpatialFilterKernel:
       'The half size of the spatial filter kernel: any value above 0 runs the filter, 0 turns it off (the filter itself is the fixed neighbourhood of four probes, eight more where a probe moves).',
     viewProbeMaxRayIntensity:
-      "The most radiance a ray adds to its probe: a brighter ray is scaled down to it, so that a lit pixel's glare does not flicker in the probes. A number of the pre-exposed light (the light as the camera's exposure scales it, the reference's own unit), so a darker exposure holds a brighter scene radiance to it. Held to 100000 at most.",
+      "The most radiance a ray adds to its probe: a brighter ray is scaled down to it, so that a lit pixel's glare does not flicker in the probes. A number of the pre-exposed light (the light as the camera's exposure scales it), so a darker exposure holds a brighter scene radiance to it. Held to 100000 at most.",
     viewProbeTemporal:
       "Whether a pixel's indirect light is blended with its history, reprojected through the last image's view; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
     viewProbeDownsampleFactor:
@@ -69,7 +69,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeGatherVisualizeTracesFreeze:
       'Keeps the rays the traces view draws as they were at the image it was last updated at, so the camera can move round them, for debugging (off by default).',
     visualizeUseShaderPrintForTraces:
-      'Whether the traces views draw their lines over everything (true, the default), or against the depth, a ray behind a surface hidden by it, as the pass of the reference that draws them with the triangle pipeline does.',
+      'Whether the traces views draw their lines over everything (true, the default), or against the depth, a ray behind a surface hidden by it.',
     visualizeToneMap:
       "Whether the debug views that colour a light (the traces views, drawn over everything) show it through the table the image is composed with, the colour grade and the display curve at the image's exposure (true, the default), or through the display's transfer alone. The traces views drawn against the depth always use the table.",
     reflectionVisualizeTraces:
@@ -113,7 +113,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeScreenTracesHZBTraversal:
       "Whether a probe's ray walks the depth pyramid hierarchically, which finds thin features, or casts a ray of 16 fixed steps over the furthest depth, limited to a fifth of the screen's width, which is quicker and misses thin features and ends at the first sample behind a surface.",
     viewProbeProbeCacheSortTraceTiles:
-      "Whether the trace tiles of the world's probes are ordered by the direction they trace, in groups of 64 tiles, before they are traced, so that the rays of a subgroup point the same way (false by default, as the reference).",
+      "Whether the trace tiles of the world's probes are ordered by the direction they trace, in groups of 64 tiles, before they are traced, so that the rays of a subgroup point the same way (false by default).",
     viewProbeOcclusionVisibilityBitmask:
       "Whether the near occlusion keeps, for each slice, a bitmask of 32 sectors the samples occlude (a sample's surface given a thickness of half the foreground fraction of the pixel's depth), instead of the highest horizon of each side: a thin occluder then leaves the sectors beside it open. The direction of the open sky is not found in this mode (the normal stands in for it).",
     viewProbeOcclusionHorizonSearch:
@@ -121,7 +121,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeOcclusionSlopeCompareToleranceScale:
       'Scales the slope tolerance of the rays the stochastic hemisphere casts to tell a hit (0.5 by default); read only where the horizon search is off.',
     viewProbeNearBounce:
-      "Whether the near occlusion also gathers the light the near surfaces of the last image give a pixel (experimental in the reference): along its slices, past the occlusion's reach to a fraction of the screen, the horizon's new surfaces add their lit colour, weighed by the share of the horizon they raise, the cosines of the two normals and a fade at the edge of the search. Only the horizon search finds it (not the visibility bitmask nor the stochastic hemisphere).",
+      "Whether the near occlusion also gathers the light the near surfaces of the last image give a pixel: along its slices, past the occlusion's reach to a fraction of the screen, the horizon's new surfaces add their lit colour, weighed by the share of the horizon they raise, the cosines of the two normals and a fade at the edge of the search. Only the horizon search finds it (not the visibility bitmask nor the stochastic hemisphere).",
     viewProbeNearBounceMaxScreenFraction:
       "The furthest the short-range global illumination reaches, as a fraction of the screen's width (0.1 by default), held between the occlusion's reach and one.",
     viewProbeNearBounceMaxRayIntensity:
@@ -168,7 +168,7 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
     diffuseGridAdaptivePlacementFeedbackTileSize:
       'One pixel in every tile of this many pixels a side reports the interpolation failures of the adaptive placement, 1 to 256 (8 by default).',
     probeCacheIrradianceProbeOffsetMode:
-      "How the diffuse grid's probes are moved off the surfaces they stand too near before they are traced: gbuffer (the default), toward the ideal place the image's pixels near the probe show (a fifth along their normal, four fifths toward the eye, a quarter of a cell off the surface), averaged, within a quarter of a cell of the cell's centre; worldField, to the best of 64 places within a quarter of a cell round a probe that stands within a twentieth of a cell of a surface of the world field; none, probes stay on their cell's centre. Adaptive probes are moved like the others. With worldField the place found is added to the probe's offset (the reference stores it alone) and the sum is held within a quarter of a cell of the cell's centre.",
+      "How the diffuse grid's probes are moved off the surfaces they stand too near before they are traced: gbuffer (the default), toward the ideal place the image's pixels near the probe show (a fifth along their normal, four fifths toward the eye, a quarter of a cell off the surface), averaged, within a quarter of a cell of the cell's centre; worldField, to the best of 64 places within a quarter of a cell round a probe that stands within a twentieth of a cell of a surface of the world field; none, probes stay on their cell's centre. Adaptive probes are moved like the others. With worldField the place found is added to the probe's offset and the sum is held within a quarter of a cell of the cell's centre.",
     diffuseGridMaxRoughnessToEvaluateRoughSpecular:
       'The roughness past which a pixel of the diffuse grid takes its diffuse light as its rough specular (0.8 by default).',
     viewProbeClearHistoryEveryFrame:
@@ -223,7 +223,7 @@ const OCCLUSION_AND_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeIntegrationTileClassification:
       "Whether the integration of the probes is dispatched over lists of tiles of eight by eight pixels, one list for each of its three modes (true, the default): the simple mode takes the diffuse light over pi for the rough specular and samples nothing, the sampled mode samples the pixel's BRDF over the probes' radiance for its diffuse light where viewProbeDiffuseIntegralMethod asks it and samples the lobe of the rough specular, and the complete mode (any tile with a hair pixel) samples the whole sphere for hair; a tile with no lit pixel is cleared and integrated by none. A tile takes the most complete mode of its pixels. false, one dispatch over every pixel runs every branch for each of them (slower), and the integration is not downsampled (viewProbeIntegrateDownsampleFactor is then 1).",
     viewProbeDiffuseIntegralMethod:
-      "How the diffuse light of a pixel is integrated from the probes it reads, 0 (the default), 1 or 2: 0 evaluates their preintegrated irradiance at the pixel's normal (the harmonics or the octahedral map their format keeps); 1 samples the pixel's diffuse BRDF eight times over the probes' coarsest filtered radiance (noisy and slower, but the same for any shading model; hair always takes it); 2 integrates numerically over every texel of the probes (the slow reference), which has no tile classification and so runs every branch for every pixel. The light is put under the occlusion of the probes and the near occlusion as the multiple bounces of the albedo make it.",
+      "How the diffuse light of a pixel is integrated from the probes it reads, 0 (the default), 1 or 2: 0 evaluates their preintegrated irradiance at the pixel's normal (the harmonics or the octahedral map their format keeps); 1 samples the pixel's diffuse BRDF eight times over the probes' coarsest filtered radiance (noisy and slower, but the same for any shading model; hair always takes it); 2 integrates numerically over every texel of the probes, which has no tile classification and so runs every branch for every pixel. The light is put under the occlusion of the probes and the near occlusion as the multiple bounces of the albedo make it.",
     viewProbeSceneTraces:
       "Whether a probe's ray the screen left is marched through the world field, from where the screen lost it to the reach of the probe's cell (as far as the probe cache is asked to be traced before it is read), and, where it meets a surface, takes the light the surface atlas holds there (its final lighting) — before the probe cache answers what the march leaves; false, the screen then the probe cache alone. The switch is shared with the reflections' march through the field.",
     viewProbeMaxTraceDistance:

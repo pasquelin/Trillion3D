@@ -40,5 +40,5 @@ export const WORLD_SOURCE_MEANINGS: Readonly<Record<WorldSourceField, string>> =
   worldStreamingUseVelocity:
     "Whether the view's average velocity — over its last frames, none after a jump of more than 100 m or an idle of more than 5 s — is added to the axis a loose grid's cells are sorted along: a cell ahead of where the view is going loads before one ahead of where it looks; false by default.",
   worldStreamingCameraSource:
-    "Whether the camera is a streaming source, as the reference's player controller is by default: true, the cells within each grid's range of the view load; false, the cells stream around the page's own sources alone (world.partition(), addSource) — none at all while it adds none —, and so do a terrain's components.",
+    "Whether the camera is a streaming source: true, the cells within each grid's range of the view load; false, the cells stream around the page's own sources alone (world.partition(), addSource) — none at all while it adds none —, and so do a terrain's components.",
 }

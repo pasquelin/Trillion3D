@@ -25,8 +25,6 @@ const number = (description: string, defaultValue?: number): JsonSchemaProperty 
   defaultValue === undefined
     ? { type: 'number', description }
     : { type: 'number', default: defaultValue, description }
-/** A number of seconds meaning `description` (Unreal's `meta=(Units=s)`), with its default where it
- *  has one. */
 const seconds = (description: string, defaultValue?: number): JsonSchemaProperty => ({
   ...number(description, defaultValue),
   unit: 'seconds',
@@ -39,7 +37,7 @@ const held = (description: string): JsonSchemaProperty => ({ type: 'object', des
 const completion = named(
   ['keep', 'restore'],
   'restore',
-  "What is left once the sequence stops or ends: 'restore' gives back the values found before its first write (Unreal's Restore State), 'keep' the last frame's (Keep State).",
+  "What is left once the sequence stops or ends: 'restore' gives back the values found before its first write, 'keep' the last frame's (Keep State).",
 )
 /** A section's span and eases. */
 const SPAN = {
@@ -47,11 +45,11 @@ const SPAN = {
   end: seconds('Its last second, not before its start.'),
 }
 const EASES = {
-  easeIn: seconds('Seconds it rises over from its start, linearly (Unreal ease in).', 0),
+  easeIn: seconds('Seconds it rises over from its start, linearly.', 0),
   easeOut: seconds('Seconds it falls over to its end, linearly.', 0),
 }
 
-/** One key of a curve (`CurveKey`, Unreal's). */
+/** One key of a curve. */
 const CURVE_KEY: Record<string, JsonSchemaProperty> = {
   time: seconds('When, in seconds of the sequence.'),
   value: number('The value there.'),
@@ -90,7 +88,7 @@ const EXTRAPOLATION = {
   ),
   postInfinity: named(EXTRAPOLATIONS, 'constant', 'After the last key, the same names.'),
 }
-/** A curve (`CurveSpec`, Unreal's). */
+/** A curve. */
 const CURVE: JsonSchemaProperty = {
   type: 'object',
   description: 'A channel of numbers.',
@@ -107,7 +105,7 @@ const CURVE: JsonSchemaProperty = {
 /** A channel of steps of values of kind `type`. */
 const steps = (type: 'boolean' | 'string'): JsonSchemaProperty => ({
   type: 'object',
-  description: 'A channel of values held from key to key (Unreal Bool and Byte channels).',
+  description: 'A channel of values held from key to key.',
   properties: {
     keys: {
       type: 'array',
@@ -339,9 +337,6 @@ const LENS_MEANINGS: Record<keyof typeof FILM_CAMERA_FIELDS, string> = {
   cropAspectRatio: 'The aspect ratio the film is cropped to, 0 for none.',
 }
 
-/** The unit each lens field that counts in one is counted in, as Unreal's
- *  declares it (`meta=(Units=mm)`): the focal lengths, the film and the nearest focus in
- *  millimetres, the manual focus in metres; an f-stop, a squeeze, a count and a ratio in none. */
 const LENS_UNITS: Partial<Record<keyof typeof FILM_CAMERA_FIELDS, SettingUnit>> = {
   focalLength: 'millimetres',
   focusDistance: 'metres',

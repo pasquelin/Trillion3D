@@ -1,8 +1,5 @@
 /**
- * The unit each field of the sky module that counts in one is counted in (`SettingUnit`), part by
- * part, an object's fields by a table of their own, as Unreal's `meta=(Units=…)` beside a property:
- * published inside its property (`SKY_SCHEMA`, `withUnits`), never in the rules the parts check a
- * value by. A field absent counts in none: a factor, a share, a coefficient per kilometre or per
+ * A field absent counts in none: a factor, a share, a coefficient per kilometre or per
  * metre. Held beside the meanings: a bundle that never reads the schema drops it.
  */
 import type { UnitTable } from './fieldUnits.ts'

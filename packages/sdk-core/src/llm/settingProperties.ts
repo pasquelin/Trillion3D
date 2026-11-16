@@ -238,7 +238,7 @@ const SHADING_MEANINGS: Readonly<Record<ShadingField, string>> = /* @__PURE__ */
   shadeBinningMode:
     "How the material pass bins each material's pixels before shading them: 'auto' as the material's shading asks (by pixel for every material of the engine, whose gradients are its triangles' own), 'pixel' every pixel alone, 'quad' every pixel with its 2 × 2 quad. The image is the same in each mode; only the shading's cost moves.",
   clearCoatNormal:
-    "Whether the clear coat shading model keeps a base normal beside the coat's: true, a graph that wires the clearCoatBottomNormal output (a float3 in tangent space, like normal) gives the base this normal and the normal output is the coat's, the difference between the two kept in 8 bits as the reference's surface buffer keeps it, and the coat's highlight moves its half vector without the Newton step; false (the default), the coat and its base share the one normal.",
+    "Whether the clear coat shading model keeps a base normal beside the coat's: true, a graph that wires the clearCoatBottomNormal output (a float3 in tangent space, like normal) gives the base this normal and the normal output is the coat's, and the coat's highlight moves its half vector without the Newton step; false (the default), the coat and its base share the one normal.",
   gpuTimingDetail:
     "Whether the GPU timing goes inside the material pass: true, a frame sampled for the timing encodes the shading bins and each material class's shading as passes of their own ('Trillion3D material bins', 'Trillion3D material shading <class key>'), each with its own duration in the pass profile; false (the default), one pass for all, as cheap as can be. The image is the same either way.",
   gpuShadeStage:
@@ -512,7 +512,7 @@ const ORDER_INDEPENDENT_TRANSLUCENCY_MEANINGS: Readonly<
   oitMaxSampleCount:
     'The fragments a pixel keeps, from 1 to 16, rounded down to a square (4 by default): 8 keeps 4, 16 keeps 16.',
   oitMethod:
-    'The name the debug text gives the method, 1 by default the multi-layer alpha blending, 0 the k-buffer. The fragments are kept in depth order and those past the room merged into the last one whichever it is, as the reference does.',
+    'The name the debug text gives the method, 1 by default the multi-layer alpha blending, 0 the k-buffer. The fragments are kept in depth order and those past the room merged into the last one whichever it is.',
   oitTransmittanceThreshold:
     'From 0 to 1, 0.05 by default: a fragment behind the last one stored, whose merged transmittance is under it in every channel, adds nothing.',
   oitDebug:

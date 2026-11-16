@@ -48,7 +48,7 @@ const FEEDBACK_MEANINGS = /* @__PURE__ */ (() => ({
   surfaceAtlasFeedbackTileSize: `The rays tell one page in each tile of this many pixels a side (${R.surfaceAtlasFeedbackTileSize.default} by default, from 1 to 256, raised to a power of two); a finer page is not given up for room until no ray read it for as many images as a tile has pixels.`,
   surfaceAtlasFeedbackMinPageHits: `The reports a page must exceed in an image to be requested (${R.surfaceAtlasFeedbackMinPageHits.default} by default).`,
   surfaceAtlasFeedbackUniqueElements: `The pages the rays tell at most in an image (${R.surfaceAtlasFeedbackUniqueElements.default} by default, from 1 to 16384, raised to a power of two).`,
-  surfaceAtlasFeedbackHiResLevelBias: `Levels added in its place for a ray that reads the finest pages, a reflected ray (${R.surfaceAtlasFeedbackHiResLevelBias.default} by default, a declared deviation from the reference, so what a pane mirrors keeps its thin bars).`,
+  surfaceAtlasFeedbackHiResLevelBias: `Levels added in its place for a ray that reads the finest pages, a reflected ray (${R.surfaceAtlasFeedbackHiResLevelBias.default} by default, so what a pane mirrors keeps its thin bars).`,
   surfaceAtlasFeedbackResLevelBias: `Levels added to the one a ray's cone calls for when it tells which finer page it would have read (${R.surfaceAtlasFeedbackResLevelBias.default} by default); lower asks coarser pages, higher finer ones.`,
 }))()
 

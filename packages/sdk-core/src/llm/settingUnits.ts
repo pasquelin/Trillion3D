@@ -1,8 +1,5 @@
 /**
- * The unit each world setting that counts in one is counted in (`SettingUnit`), by its name in the
- * registry, as Unreal's `meta=(Units=…)` beside a property: published inside its property in the
- * schemas a form reads (`WORLD_SETTINGS_SCHEMA`, `CAMERA_POST_PROCESS_SCHEMA`), never in a tool's
- * parameters (`EXPLORER_OPTIONS_SCHEMA`) nor in the rules the engine checks a value by. A setting
+ * A setting
  * absent counts in none: a count, a factor, a share, a level. Held beside the meanings: a bundle
  * that never reads the schema drops it.
  */

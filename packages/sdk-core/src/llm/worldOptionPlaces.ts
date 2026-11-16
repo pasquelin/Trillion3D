@@ -1,10 +1,5 @@
 /**
- * Where each option of a world (`EXPLORER_OPTIONS_SCHEMA`) lives once the world is made, as Unreal's
- * reflection marks a property editable on an instance or on its defaults alone: in a family of the
- * world's settings by name (`Fields.settings`) — its rules' fields, and the registry's settings it
- * places there (`WORLD_SETTING_PLACES`, by their option: `pixelError`, `temporalAntialiasing`,
- * `bounce`) —, written live; through a member of the world, live too
- * (`world.budget.geometryPool`); or read once, by `createWorld`. `Fields.settings` refuses by name,
+ * `Fields.settings` refuses by name,
  * naming its place, an option a member writes and one read once. Read off the engine's own tables:
  * an option is read once where neither a family nor a member takes it.
  */
