@@ -6,7 +6,7 @@ import type {
   VoxelKernel,
 } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import {
-  treeTriangles,
+  treePositions,
   type RayTracingTree,
 } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { TrackedRoot } from '../objectTable.ts'
@@ -65,7 +65,7 @@ function planOf(fields: Fields, build: Build) {
   if (fields.abort.signal.aborted) return (build.plan = Promise.resolve(undefined))
   const { clock } = build
   const asked = (async () => {
-    build.positions = treeTriangles(build.tree).positions
+    build.positions = treePositions(build.tree)
     clock.record.triangles = build.positions.length / 9
     clock.record.queued = fields.tasks.waiting?.() ?? NaN
     const run: FieldTaskRun = {}

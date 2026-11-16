@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RAY_TRACING_NODE_BYTES, RAY_TRACING_STACK } from '../contracts/rayTracingAbi.ts'
-import { rayTracingTreeOf, treeTriangles, type RayTracingTree } from './rayTracingTree.ts'
+import {
+  RAY_TRACING_NODE_BYTES,
+  RAY_TRACING_STACK,
+  RAY_TRACING_TRIANGLE_BYTES,
+} from '../contracts/rayTracingAbi.ts'
+import {
+  rayTracingTreeOf,
+  treePositions,
+  treeTriangles,
+  type RayTracingTree,
+} from './rayTracingTree.ts'
 import { appendAll, maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 /** A grid of `n × n` quads in the plane z = height, two triangles each, one metre a side. */
@@ -257,4 +266,14 @@ test('the triangles of a tree are its mesh as a soup, each corner once, in the o
     Array.from(soup.positions.subarray(9 * triangle, 9 * triangle + 9))
   const given = [positions.slice(0, 9), positions.slice(9, 18)]
   assert.deepEqual([corners(0), corners(1)].sort(), given.sort())
+})
+
+// A run-time field's build reads them on the page's thread (`runtimeFields.ts`): no index made, nothing a triangle. Mutants, each red:
+// `k < 9` as `k < 8`; `triangles[words * t + k]` as `triangles[9 * t + k]`.
+test('the positions of a tree are the first nine words of each triangle record, bit for bit', () => {
+  const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1]
+  const tree = rayTracingTreeOf(positions, [0, 1, 2, 3, 4, 5])!
+  const words = RAY_TRACING_TRIANGLE_BYTES / 4
+  const corners = Array.from(tree.triangles).filter((_, k) => k % words < 9)
+  assert.deepEqual(Array.from(new Uint32Array(treePositions(tree).buffer)), corners)
 })
