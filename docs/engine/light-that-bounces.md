@@ -202,7 +202,7 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   (`spCacheDither`: its tile's blue noise, under 0.99), one for the reach, the read, the lobes it
   leaves in the cache and its marks (made at nothing and at 0.99, so both levels are marked where a
   level's edge fades). Where two levels share the answer each image's probes take one or the other
-  by its share and the probes' memory by direction averages them. Drawn at nothing, a probe took the finer
+  by its share and the pixels' history averages them. Drawn at nothing, a probe took the finer
   level to its very edge: there its rays traced twice as far and read cells twice as wide, a line of
   light round the eye at each level's edge that moved with it.
 - `screenProbeSceneTraces` turns march off: screen, then radiance cache alone. Stage asks for surface
@@ -214,70 +214,35 @@ a thin double-sided transmitting sheet; open-sky direction short-range occlusion
 amount. Lighting's one binding (`screenIndirect`) reads it, the young history's filter's words laid
 over it where the temporal pass set a pixel aside.
 
-The memory of the light, in ten lines (#1598):
+The memory of the light, as the reference keeps it:
 
-1. The light keeps its memory in the probes, by direction; a pixel keeps none of its light.
-2. Each texel of a probe's octahedron blends this image's rays with what the last image's probes
-   held in that direction where the probe stood (`probeFilterWgsl.ts`).
-3. A direction drops its history the image its fresh ray meets a mover and the image its history had
-   met one (a mark in its word); never by its hit's distance.
-4. A direction no mover touches accumulates up to `screenProbeMaxFramesAccumulated` images (10).
-5. A direction whose history is a mover's gets a ray first, whatever the sampling's odds.
-6. A pixel's light is this image's read of the filtered probes: the four round it, as they stand.
-7. No probe of the four drawn, no jitter of the place, no turn of the tiles: nothing a history
-   averaged.
-8. The read is continuous: whole at a probe's pixel, none at its neighbours', handed over softly.
-9. A pixel keeps a history of its short-range occlusion alone: the per-pixel search no probe holds.
-10. A pixel that read nothing shows the last image's light, set aside for its neighbours' read.
+1. The light keeps its memory in one place, each pixel's history (`temporalWgsl.ts`); the probes
+   keep none of theirs (the reference's temporal filter of the probes is off by default).
+2. A pixel blends this image's read of the probes with its history at `1 / (1 + N)`, `N` the images
+   its history holds and this one, `screenProbeMaxFramesAccumulated` at most (10); at `1 / (1 + 4N)`
+   where it read no probe. The light, the rough specular and the back alike.
+3. The share of its light that moves — its probes' rays that met what moves against them, the mean
+   over a probe's texels, the pixel's probes by their weights — cuts `N` to `(1 − fast) · longest`
+   (`spFastAmount`: past a fifth over `screenProbeFastUpdateFraction`, `screenProbeMaxFastUpdate` at
+   most; the history's own share where it is more). The cut count is the one kept.
+4. A ray moves by one test (`spHitMoving`): what it met and its probe differ in speed by more than
+   `screenProbeRelativeSpeedThreshold` of the probe's depth, a metre at least.
+5. A pixel keeps a history of its short-range occlusion beside its light, with a count of its own.
+6. A pixel that read no probe and holds no history keeps nothing; its neighbours' read fills it.
 
-- The memory by direction, no setting but `screenProbeTemporal` (`spDirectionHistory`,
-  `SP_DIRECTION_WORD` in `probeFilterWgsl.ts`). A texel's history word, in the alpha of the probes'
-  history radiance, holds its hit's code times 16 plus its images in four bits (each image up to
-  14, the code 15 the longest once it holds that many or 15: a history climbs an image at a time
-  whatever the longest), negative where a mover's ray made it. The history keeps the light
-  unrounded; the filtered radiance alone is rounded as an 11-11-10 target. The
-  composite writes a texel's hit code negative where some ray of it met what moves (`compositeWgsl.ts`;
-  a marched hit and a hit of the meshes' fields by their placement's speed, `spHitPlacementMoving`;
-  a traced one by its velocity, `spPoseHitMoving`). The meshes' fields answer what the screen cannot
-  see of a mover within 1.8 m (its back, its far side): unmarked before #1598, the wall and floor
-  near a moving block kept the light it hid for ten images, a soft shadow trailing it and settling
-  8 to 16 images after it stopped. A hit on a still surface whose direct light may have changed
-  since the last image is marked so too, by every stage (`spLightChanged`, `lightChangesWgsl.ts`):
-  the image's light changes, built once an image in one workgroup before the trace, are the
-  shadow of each mover's cluster (its box now and before) from each light that casts shadows and
-  reaches it — a point whose segment to the lamp, or ray toward the sun, crosses the box — and the
-  reach now and before of each light the host found changed since the last image (moved, turned,
-  recoloured, switched; `lightChanges.ts`, by the light store's epoch and records; a sun that
-  changed marks every point). Unmarked before, the floor and the wall a moving column's shadow
-  crossed took the light it hid at a tenth an image (the lead's +4 of 3.9-5.3 k pixels in the
-  colour-bounce room, 0.5-1.6 k with the lamp's shadows off). A ray that crossed the place a
-  mover left is marked so too, from its probe to where its light came from (`spCrossesLeft`: the
-  list keeps each cluster's box before, at the cluster's rank): what stood there hid or lit what
-  the ray now reaches. Unmarked, the floor before the place a red box jumped from kept its glow a
-  second (the pixels' history, a tenth an image), where the place it arrived took it in one image.
-  Where nothing moved and no light changed the list is empty: every hit as before, bit for bit,
-  a ray reading the list's head alone. A texel reads
-  the last image's four probes round where its probe stood, bilinear, each on its plane, and passes
-  one with no images or a mover's word. No hit is weighed against the history's: a texel's nearest
-  hit is one image's least of the one to four rays its noise lands in it, and on a wall seen aslant
-  it ranged past a quarter of its distance from image to image, which dropped a still direction's
-  history every few images. A probe on a mover itself (its own speed) reads its history whatever
-  the marks, each direction held to the images over which the probe moves across its hit by half
-  a texel at most (`spMovingImages`: half a texel's breadth times the hit's distance over the
-  probe's speed, one image at least): what it keeps was seen from places whose view of the hit
-  differs by less than the texel's own breadth. It writes its directions still, so the image it
-  stops it reads them on (#1598: held to seven images whatever its hits, a block stopped at 6 m/s
-  took 7 to 10 images to settle; every direction dropped where it stopped, its faces showed one
-  image of rays). A texel no ray fell
-  in keeps its history's light and hit; one with neither knows nothing; one beside a texel a
-  mover's ray met this image reads none, a ray in it or not (the composite's `SP_BESIDE_MOVER` on
-  its code, `spBesideMover`): a ray lands in one of the four texels round its point, so a texel's
-  history holds the light of the directions up to a texel from its centre — a quarter of the
-  directions a mover newly covers had no ray the image it came, and where a box left, the texels
-  round the directions it filled kept its red at a tenth an image. The importance sampling
-  reads the same word (`spHistoryLighting`): a direction whose history is a mover's takes the
-  largest pdf (`SP_MOVER_FIRST`) and is traced first. Cost: one pass over the probes' texels, four
-  history reads a texel, at every level that casts; four reads more a texel in the rays' pass.
+- The moving bit (`spHitWord`, the distance in every bit but the lowest): the screen's hit by the
+  vectors' speed, a marched hit and a hit of the meshes' fields by their placement's speed
+  (`spHitPlacementMoving`), a traced one by its velocity, the radiance cache's answer never. The
+  composite keeps a texel's moving weight as a byte and a probe the mean of its texels' bytes
+  (`probeMoving`), which the spatial filter reads (a probe over a hundredth: eight neighbours more,
+  no angle test) and the integration hands each pixel by its probes' weights, a four-thousandth at
+  least where it read the probes. The meshes' fields answer what the screen cannot see of a mover
+  within 1.8 m (its back, its far side), so the rays of the wall and the floor near a moving block
+  are told moving too.
+- The importance sampling reads the last image's light where `screenProbeProbeRadianceHistory` asks
+  it (`spHistoryLighting`): the final filtered radiance of that image (the spatial filter's last
+  pass) of the four uniform probes round where the probe stood, in that image's jitter, each on its
+  plane, at the same direction; the share they do not give from the radiance cache.
 - The pixel's read (`spPickProbes`, `spInterpolation` in `probesWgsl.ts`). The probes stand where
   the tile's jitter at its first index puts them, held (`params.ts`); the rays' directions still
   turn. The place weights are bilinear between the four probes' pixels: whole at a probe's pixel,
@@ -293,10 +258,10 @@ The memory of the light, in ten lines (#1598):
   continuity and the probes' spatial filter, which makes neighbours on a surface agree. Steps left:
   a geometric edge, where the surface itself breaks; the lone probe behind a step (its way is a
   per-pixel test); two adaptive probes of one tile on the same plane, the first taken.
-- Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10). The light's counts
-  the images its surface was seen in a row, which tells the young history's filter a surface newly
-  seen, whose probes are newly placed there too. The occlusion's own takes a new sample at the
-  engine's accumulation share (`accumulationShare`). Where the occlusion's 3 × 3 clamp holds its
+- Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10). The light's is the
+  one its light, rough specular and back blend by, cut where the light moves; a young count tells
+  the young history's filter a surface newly seen or a light that moves. The occlusion's own takes a
+  new sample at the engine's accumulation share (`accumulationShare`). Where the occlusion's 3 × 3 clamp holds its
   history (`screenProbeOcclusionClampScale` above zero: a moved occluder is followed by the clamp,
   not by a cut history) its count is its own, cut by how far the clamp moved the history past a dead
   zone of the box's deviation and a step of the word, which a still view's noise stays under; where
@@ -314,9 +279,8 @@ The memory of the light, in ten lines (#1598):
   3 × 3 spread over the whole range (0.41 ± 0.42), and a pixel whose count was cut showed its own
   draw (0.43 where its neighbourhood held 0.18 ± 0.12), a speckle its neighbours did not share; a
   settled history kept a fifth of one draw's deviation.
-- A pixel that read no probe shows the last image's light where it holds a history, its count none,
-  so the young history's filter gives it its neighbours' read over its own: never black, never a
-  frozen image. One that read none and holds none keeps nothing, and the filter fills it. The
+- A pixel that read no probe leans on its history (`1 / (1 + 4N)`); one that read none and holds none
+  keeps nothing, and the young history's filter fills it. The
   integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell, sky tiles
   only), which a downsampled integration's pixel may read.
 - The integration leaves its light (its 11-11-10 word), the moving share and, below zero, that the
@@ -585,7 +549,7 @@ is read where its image stood, and a history written from a hit followed moving 
 sign bit, `historyMover`): the surface's history, which follows the road and not the car, never stands
 for it, the hit's only where this image's hit is followed too; where a car's reflection left the pixel
 neither is kept, and no dark smear trails each wheel's reflection on the road. Where it left is told by the
-rays, as the screen probes tell theirs (`spCrossesLeft`): a ray that entered a box a mover stood in at the
+rays: a ray that entered a box a mover stood in at the
 last image and left it before what answered it (`reflectionThroughLeft`) tells the pixel that weighed it,
 and a pixel reads its whole window of such pixels (`temporalLeftAround`), so a rough lobe's tail, which its
 own few rays cross by chance, is told as its axis is. A pixel whose light is a mover's holds one image on a
