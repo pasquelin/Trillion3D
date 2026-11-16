@@ -2,6 +2,12 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { PLACEMENT_FADE_SHIFT, PLACEMENT_INFO } from '../info/placementInfoLayout.ts'
 
 /**
+ * THE POINT A COPY IS CULLED AT: a copy of a model's instances that fades (`perInstanceFadeAmount`,
+ * its fade group in its placement's record, `PlacementInfo.markedDepth` from `PLACEMENT_FADE_SHIFT`)
+ * is drawn within its draw distance measured to the centre of the whole copy — every mesh of it, a
+ * tree's trunk and crown, at one point (`PlacementInfo.wpoCentre`, `PlacementRows.instanceData`) —,
+ * the point its fade is measured to.
+ *
  * Fade and cull share one point and one band (`instanceStartCullDistance` to `maxDrawDistance`, both
  * at the view distance's scale), so no mesh of a copy goes before another, nor before it faded.
  *

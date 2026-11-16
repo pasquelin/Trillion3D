@@ -19,7 +19,7 @@
  */
 /** The category of the camera's requests: the priority word's top two bits, the highest. */
 export const REQUEST_CATEGORY = 3
-/** The category of the views the camera does not look through. */
+/** The category of the views the camera does not look through, a shadow map's and an imprint's alike. */
 export const ASIDE_REQUEST_CATEGORY = 0
 /** The priority words a request takes: never zero — the host's heap reads zero as no request —,
  *  and room above the highest for the parents the host raises one above their children. */

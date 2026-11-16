@@ -69,6 +69,10 @@ export function createSourceRank(
 ) {
   const { eye } = pose
   const rankAxis = [0, 0, 0]
+  /** The axis the loose cells are sorted by, kept for `loose`: the view's unit `axis`, its average
+   *  `velocity` — metres per second, in the cells' frame — added when the settings ask
+   *  (`useVelocity`), in centimetres per second, then made unit again, zero
+   *  when nearly so. */
   const axisFor = (axis: ArrayLike<number>, velocity: ArrayLike<number>) => {
     const push = streaming.useVelocity ? CENTIMETRES_PER_METRE : 0
     let size = 0

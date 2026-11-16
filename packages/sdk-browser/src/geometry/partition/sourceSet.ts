@@ -1,8 +1,14 @@
 /**
  * EVERY STREAMING SOURCE OF A PARTITION AT ONCE: the camera (`source.ts`), on while the settings
- * say so, and the page's own, each of their shapes a
+ * say so (`worldStreamingCameraSource`), and the page's own (`world.partition()`, `addSource`), each of their shapes a
  * source of `source.ts`'s own over the settings as they stand, its shape's written over them
- * (`settingsOf`): a page's source asks no velocity and blocks no load. The distinct
+ * (`settingsOf`): a page's source asks no velocity and blocks no load. The set answers as one source does (`StreamingSource`): a cell is wished while any
+ * of them that targets its grid meets it — a source names the grids it streams by their names,
+ * told apart without regard to case (`targetGrids`, `targetBehavior`); a grid a root compiled before grids were named names none of them —,
+ * a grid reaches as far as the farthest of them, the shape turns while one turns, and a cell
+ * several wish ranks by the highest priority among those that meet it (`LoadingCell.source`),
+ * then, on a loose grid, the least distance ratio, on a square one the least of the highest
+ * priority's least modulated distance and the priority-weighted mean of them all. The distinct
  * eyes of the page's sources — a source's shapes standing at one place share one — are walked
  * beside the camera's (`others`, `cellIndex.ts`, `../hlod/hlodBuckets.ts`).
  *
@@ -162,6 +168,9 @@ const keeps = (key: Float64Array) => {
   return true
 }
 
+/** The cell `out` ranks by, of the bounds `bounds` at `at` of `grid`, merged over the sources of
+ *  `ranks` that meet it, else over every one of them: their highest priority, and their least
+ *  distance — on a square grid the merge of priority-weighted distances. */
 function merge(
   loose: boolean,
   ranks: readonly Rank[],

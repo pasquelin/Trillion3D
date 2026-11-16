@@ -17,8 +17,24 @@ import { MAX_DEPTH_LAYER } from '../../../../../sdk-core/src/lod/depthLayer.ts'
  * in doubles and the decode turns to single precision. The decode reads this and the cluster's
  * record and writes the drawn cluster's words (`../../../visibility/decode/decodeWgsl.ts`).
  *
- * `random` is the random number of a
- * copy of a model's instances, 0 for
+ * `deform` is the float-pool record of the placement's deformation plus one (`PageInfo.deform`);
+ * `switches` the object's offset switches (`PLACEMENT_EVALUATE`, `PLACEMENT_VELOCITY`, its marks and
+ * light groups), from `PLACEMENT_LAYER_SHIFT` the placement's coplanar layer among the placed
+ * objects it shares a plane with (`../../../placement/coplanar/`), which the decode adds to its
+ * clusters' own (`placementLayer`), and, from
+ * `PLACEMENT_HLOD_SHIFT`, the HLOD index the placement draws as (`drawnAsHlod`); `wpoDisableSq`,
+ * `wpoCentre` and `wpoMost` the words of the object's offset (`../../rows/page/offsetRow.ts`), the centre
+ * — of the whole copy's bounds, in its primitive's space (`PlacementRows.instanceData`) — written for
+ * a copy that fades, which the fade of each of its meshes is measured to;
+ * `outputs` the first of the placement's deformed results in the outputs' buffer (two words a page
+ * of the placement, `NO_OUTPUTS` for a placement that deforms none of its pages); `infoShift` what
+ * a page's index adds to reach its cluster record, `pageBase` the packed rank of the placement's
+ * first page (`DagCutLinks.pageBase`); `markedDepth` the object's marked depth word (`markedDepthWord`,
+ * `../../../../../sdk-core/src/contracts/markedDepthAbi.ts`): its request, stencil value and write mask, which the marked depth's emission reads
+ * through the `placement` of a drawn cluster, and above them, from `PLACEMENT_FADE_SHIFT`, a copy's
+ * fade group (`perInstanceFadeAmount`): its object's fade parameters, in the table the decode reads (`fades`,
+ * `../../../session/world/models/copyFades.ts`), 0 for none. `random` is the random number of a
+ * copy of a model's instances (`perInstanceRandom`), 0 for
  * every other placement. Both sit in what the record held free: it does not grow.
  */
 const PLACEMENT_FIELDS = [

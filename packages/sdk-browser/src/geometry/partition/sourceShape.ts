@@ -27,6 +27,8 @@ export type ViewPose = {
   headed: boolean
 }
 
+/** The tolerance for a radius taken as zero, 1e-8 centimetres in metres: the one
+ *  tolerance the shape's validity and the blocking ratio (`slowStreaming.ts`) share. */
 export const NEARLY_ZERO_RADIUS = 1e-10
 /** The same tolerance on a squared length, in m²: 1e-8 cm² (a squared radius, a squared distance). */
 export const NEARLY_ZERO_SQUARED_LENGTH = 1e-12
