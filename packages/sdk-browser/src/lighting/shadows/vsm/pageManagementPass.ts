@@ -109,15 +109,6 @@ export const vsmPmContextBytes = (
   vsmPerPageDispatcherBytes(limits, directional) +
   ARGS_INIT_BYTES
 
-/** Frees the page management context of `res`, with the set (`destroyEngineVsm`). */
-export function releaseVsmPageManagement(res: VsmResources) {
-  const ctx = res.pageManagement
-  if (!ctx) return
-  ctx.params.destroy()
-  ctx.argsInit.destroy()
-  ctx.dispatcher.destroy()
-  res.pageManagement = undefined
-}
 /** The tables of `res` grew (`growVsmTables`): its groups bind them again, its pipelines, state
  *  and parameters kept. */
 export function rebindVsmPageManagement(res: VsmResources) {

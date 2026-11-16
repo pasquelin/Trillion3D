@@ -107,21 +107,6 @@ export const vsmLightGridFor = (device: GPUDevice, state: VsmProjectionState, wo
  *  the stand-in until its file lands). */
 export const projectionReady = (state: VsmProjectionState) => !!state.blueNoiseView
 
-/** Frees what the projection of `res` holds, with the set (`destroyEngineVsm`). */
-export function releaseVsmProjection(res: VsmResources) {
-  const state = res.projection
-  if (!state) return
-  res.projection = undefined
-  state.uniform?.destroy()
-  state.lightGrid?.destroy()
-  releasePerLight(state.perLight)
-  state.water?.mask?.destroy()
-  state.water = undefined
-  state.visualize?.suns?.destroy()
-  state.visualize?.locals?.destroy()
-  state.visualize?.params.destroy()
-}
-
 /** The water's sun projection state of `state`, made at its first ask. */
 export const vsmWaterState = (state: VsmProjectionState) => (state.water ??= { group: heldGroup() })
 
@@ -149,8 +134,3 @@ export const vsmPerLightState = (state: VsmProjectionState) =>
     offsets: new Uint32Array(0),
     projection: heldGroup(),
   })
-
-/** Frees what the per-light path holds. */
-function releasePerLight(held: VsmPerLightState | undefined) {
-  held?.records?.destroy()
-}

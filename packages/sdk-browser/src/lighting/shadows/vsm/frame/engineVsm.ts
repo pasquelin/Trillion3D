@@ -20,21 +20,15 @@ import { createStatsAccumulator, type VsmStatsAccumulator } from '../statsAccumu
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createVsmResources, type VsmResources, vsmNinthStorage } from '../resources.ts'
 import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
-import { releaseVsmInvalidation } from '../invalidation/castStale.ts'
 import type { VsmCastBoxes } from '../invalidation/castBoxes.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
-import { releaseVsmPageManagement } from '../pageManagementPass.ts'
 import { forgetVsmPages, type VsmFrameEnd } from './vsmFrameEnd.ts'
-import { releaseVsmOcclusion } from '../occlusion/occlusionPass.ts'
 import { createVsmFrameState, type VsmFrameState } from '../frameState.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { VsmFeedbackReadback, vsmFeedbackReadbackBytes } from '../feedbackReadback.ts'
 import { VsmOverflowLog } from '../overflowLog.ts'
 import { createVsmMarking, vsmMarkingBytes, type VsmMarking } from '../markingPass.ts'
-import { releaseVsmRender } from '../render/renderPass.ts'
-import { releaseVsmHairProjection } from '../projection/hairProjectionPass.ts'
-import { releaseVsmProjection } from '../projection/projectionStore.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import {
   createVsmViewSettles,
@@ -55,8 +49,7 @@ import {
 import type { VsmResourceOptions } from '../layout.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmRasterHeld } from './vsmRasterScene.ts'
-import { destroyMask, type VsmMask } from './vsmMask.ts'
-import { releaseVsmThrottle } from '../throttle.ts'
+import type { VsmMask } from './vsmMask.ts'
 import { sunMapsOf } from './vsmLightMaps.ts'
 import { createVsmEngineStats, resetVsmEngineStats, type VsmEngineStats } from './vsmStats.ts'
 
@@ -223,31 +216,6 @@ export function createEngineVsm(
       stats,
     }
   })
-}
-
-export function destroyEngineVsm(vsm: EngineVsm) {
-  vsm.marking.destroy()
-  vsm.feedback.destroy()
-  releaseVsmRender(vsm.res)
-  releaseVsmPageManagement(vsm.res)
-  releaseVsmOcclusion(vsm.res)
-  releaseVsmInvalidation(vsm.res)
-  releaseVsmProjection(vsm.res)
-  releaseVsmHairProjection(vsm.res)
-  releaseVsmThrottle(vsm.res)
-  vsm.res.destroy()
-  vsm.lightIds.destroy()
-  vsm.directionalIds.destroy()
-  destroyMask(vsm.mask)
-  vsm.statsReadback.destroy()
-  vsm.accumulate.destroy()
-}
-
-/** Frees the maps `lights` hold and forgets them: the next frame that shadows makes them anew,
- *  their cache restarted. */
-export function releaseEngineVsm(lights: WebgpuPagesRuntime['lights']) {
-  if (lights.vsm) destroyEngineVsm(lights.vsm)
-  lights.vsm = undefined
 }
 
 /** The maps `vsm` holds are kept while no light reads a shadow, their cache dropped: the pages in

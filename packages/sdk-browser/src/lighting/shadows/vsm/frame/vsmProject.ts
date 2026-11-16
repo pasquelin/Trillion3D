@@ -10,11 +10,8 @@ import {
   projectsLocals,
   writeVsmProjectionFrame,
 } from '../projection/projectionPass.ts'
-import {
-  encodeVsmHairProjection,
-  releaseVsmHairProjection,
-  vsmHairMasks,
-} from '../projection/hairProjectionPass.ts'
+import { encodeVsmHairProjection, vsmHairMasks } from '../projection/hairProjectionPass.ts'
+import { releaseVsmHairProjection } from '../setHeld.ts'
 import { PER_LIGHT_MASK_LAYERS, onePassMaskFormat } from '../projection/maskFormat.ts'
 import { beginDenoiseFrame, denoiseProjected, releaseDenoise } from '../denoise/denoisePass.ts'
 import { encodeVsmVisualize, vsmVisualizeRequest } from '../projection/visualizePass.ts'
