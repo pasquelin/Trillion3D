@@ -82,13 +82,14 @@ export interface WebgpuBounceState {
    *  `encodeBounce`, `encodeQueuedBounce`); none once encoded, or where the image casts no screen probe. */
   queued?: QueuedBounce
   firstFrameLogged: boolean
-  /** What the frame's metrics publish of the bounce, made by the first read and refilled at each
-   *  (`bounceState`). */
+  /** What the frame's metrics last published of the bounce (`bounceState`): made anew only where a
+   *  value moved, never rewritten, so a result a caller holds stays its own. */
   metrics?: BounceFrameMetrics
 }
 
-/** A record of the bounce's metrics with nothing read yet, every field laid at once. */
-const noBounceMetrics = (): BounceFrameMetrics => ({
+/** What a read of the bounce's metrics takes in, written in place: compared with the record last
+ *  published, and copied into a new one only where a value moved. */
+const read: BounceFrameMetrics = {
   rigged: false,
   loading: false,
   unavailable: null,
@@ -103,34 +104,52 @@ const noBounceMetrics = (): BounceFrameMetrics => ({
   converged: null,
   placements: null,
   screen: undefined,
-})
+}
+
+/** Whether the bounce's metrics `a` and `b` say the same. */
+const sameBounce = (a: BounceFrameMetrics, b: BounceFrameMetrics) =>
+  a.rigged === b.rigged &&
+  a.loading === b.loading &&
+  a.unavailable === b.unavailable &&
+  a.probes === b.probes &&
+  a.liveProbes === b.liveProbes &&
+  a.unfilledProbes === b.unfilledProbes &&
+  a.refusedMarks === b.refusedMarks &&
+  a.marksRead === b.marksRead &&
+  a.cellsMarked === b.cellsMarked &&
+  a.probesUpdated === b.probesUpdated &&
+  a.passMs === b.passMs &&
+  a.converged === b.converged &&
+  a.placements === b.placements &&
+  a.screen === b.screen
 
 /**
  * Bounce state, as the image diagnostics, the frame's metrics and the per-stage profile publish it:
  * the CPU's counts of the image just drawn — the probes alive and the marks, the probes queued,
- * whether the series is closed, the screen probes'. Written into the record the state keeps
- * (`WebgpuBounceState.metrics`), the same one at each read, so a read makes none.
+ * whether the series is closed, the screen probes'. The record last published
+ * (`WebgpuBounceState.metrics`) while nothing moved, so a read at rest makes none; a new one where a
+ * value did, the one a caller holds never rewritten.
  */
 export function bounceState(bounce: WebgpuBounceState): BounceFrameMetrics {
   const probes = bounce.probes
-  const out = (bounce.metrics ??= noBounceMetrics())
-  out.rigged = !!probes
-  out.loading = !probes && !!bounce.pending && !bounce.reason
-  out.unavailable = bounce.reason
-  out.probes = probes?.cascades.probes ?? null
-  out.liveProbes = probes ? probes.stats.live : null
+  read.rigged = !!probes
+  read.loading = !probes && !!bounce.pending && !bounce.reason
+  read.unavailable = bounce.reason
+  read.probes = probes?.cascades.probes ?? null
+  read.liveProbes = probes ? probes.stats.live : null
   // Probes alive that still hold nothing: zero says the light the image reads is filled.
-  out.unfilledProbes = probes ? probes.stats.unfilled : null
-  out.refusedMarks = probes ? probes.stats.refused : null
-  out.marksRead = probes ? probes.stats.reads : null
-  out.cellsMarked = probes ? probes.stats.marked : null
-  out.probesUpdated = bounce.probesUpdated
-  out.passMs = probes ? bounce.passMs : null
-  out.converged = probes ? !probes.working : null
+  read.unfilledProbes = probes ? probes.stats.unfilled : null
+  read.refusedMarks = probes ? probes.stats.refused : null
+  read.marksRead = probes ? probes.stats.reads : null
+  read.cellsMarked = probes ? probes.stats.marked : null
+  read.probesUpdated = bounce.probesUpdated
+  read.passMs = probes ? bounce.passMs : null
+  read.converged = probes ? !probes.working : null
   // What the placements held at the last sync of the probes with them.
-  out.placements = probes?.placements() ?? null
-  out.screen = bounce.screen?.metrics
-  return out
+  read.placements = probes?.placements() ?? null
+  read.screen = bounce.screen?.metrics
+  const last = bounce.metrics
+  return last && sameBounce(last, read) ? last : (bounce.metrics = { ...read })
 }
 
 /** The bounce as the host and the bounce module's word ask it of the session of `rt`, its code's
