@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
@@ -84,6 +85,12 @@ export function createDenoiseSignal(
     /** The image the history was last accumulated in, and the count of accumulations (which history is read, which written). */
     lastFrame: -2,
     turn: 0,
+    /** The bytes its sets' textures and its parameters hold: what a retire of it declares. */
+    get bytes() {
+      let bytes = params.size
+      for (const made of Object.values(sets)) if (made) bytes += madeBytesOf(made.textures)
+      return bytes
+    },
     destroy() {
       for (const made of Object.values(sets)) for (const t of made?.textures ?? []) t.destroy()
       params.destroy()
@@ -118,6 +125,8 @@ export function createDenoiseMeta(device: GPUDevice, width: number, height: numb
     /** The keep encoded and not submitted yet (`encodeDenoiseKeep`): it becomes the kept surface once its image is submitted, and an image dropped leaves the kept one as it was (the encoder is held weakly, so a dropped one is not kept alive). */
     staged: undefined as
       { frame: number; slot: number; encoder: WeakRef<GPUCommandEncoder> } | undefined,
+    /** The bytes its kept surfaces hold: what a retire of it declares. */
+    bytes: madeBytesOf([...depth, ...normals]),
     destroy() {
       for (const t of [...depth, ...normals]) t.destroy()
     },

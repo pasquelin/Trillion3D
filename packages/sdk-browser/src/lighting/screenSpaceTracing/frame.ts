@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { madeBytesOf } from '../../gpu/core/textureBytes.ts'
 import { dispatchOn } from '../../gpu/core/computeStages.ts'
 import { groupFor, type GroupCache } from '../../gpu/bind/cachedGroup.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
@@ -220,6 +221,16 @@ export function createScreenSpaceTargets(
     tilesAcross,
     tilesDown,
     ...tiles,
+    /** The bytes its textures and tile buffers hold, the indirect light's and the confusion's as made:
+     *  what a retire of them declares. */
+    get bytes() {
+      const made: (GPUTexture | GPUBuffer)[] = [reflection, halfRes, ...history]
+      if (stencil) made.push(stencil)
+      if (confusion) made.push(confusion.texture)
+      if (indirect) made.push(indirect.reduced, indirect.diffuse, indirect.occlusion)
+      made.push(tiles.tileMask, tiles.tileArguments, tiles.tileList)
+      return madeBytesOf(made)
+    },
     destroy() {
       for (const t of [reflection, halfRes, stencil, ...history]) t?.destroy()
       confusion?.texture.destroy()
