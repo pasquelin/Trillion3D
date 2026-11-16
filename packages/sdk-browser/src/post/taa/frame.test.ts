@@ -5,6 +5,7 @@ import { historySampleLaws } from './historyWgsl.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { taaRenderJitter, taaRenderMatrix } from './frame.ts'
 import { askVelocity } from './velocityFrame.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import {
   noteTessellating,
   tessellationDrawable,
@@ -182,6 +183,22 @@ test('an image that draws displaced surfaces asks the velocity program that solv
   noteTessellating(rt, tessellationDrawable(rt))
   askVelocity(rt, device)
   assert.deepEqual(stages(), [undefined, { DISPLACED: 1 }], 'the same module, the displaced stage')
+})
+
+test('an image that may tessellate but draws flat while its displaced programs are swapped in swaps the flat velocity program in, no frame held', () => {
+  const { rt, device, computePipelines } = runtime()
+  const stages = () =>
+    computePipelines
+      .filter(({ compute }) => compute.entryPoint === 'surfaceVelocity')
+      .map(({ compute }) => compute.constants)
+  // After the session's first image, a displaced surface joined: the image's word off while its
+  // set compiles (`followTessellationReady`).
+  noteFirstImage(device)
+  Object.assign(rt.vis.materialTable.displaced, { count: 1 })
+  noteTessellating(rt, false)
+  askVelocity(rt, device)
+  assert.deepEqual(stages(), [undefined], 'the flat program compiles')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
 })
 
 test('where an offset moves vertices, the velocity places a pixel on them now and before, over the records and the frame it reads', () => {
