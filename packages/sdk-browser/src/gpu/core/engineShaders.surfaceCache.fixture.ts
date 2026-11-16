@@ -11,8 +11,8 @@ import {
   cardRasterSource,
   cardRowsSource,
 } from '../../lighting/surfaceCache/capture/cardRasterWgsl.ts'
-import { LINES_FINISH_WGSL } from '../../lighting/surfaceCache/sceneDebug/gpuLines.ts'
-import { TARGET_BLIT_WGSL } from '../../lighting/surfaceCache/sceneDebug/hardware/target.ts'
+import { LINES_FINISH_WGSL } from '../../lighting/surfaceCache/sceneDebug/gpuLinesFinishWgsl.ts'
+import { TARGET_BLIT_WGSL } from '../../lighting/surfaceCache/sceneDebug/hardware/targetBlitWgsl.ts'
 import { probePlacementWgsl } from '../../lighting/surfaceCache/sceneDebug/probePlacement.ts'
 import { tileQuadsWgsl } from '../../lighting/surfaceCache/sceneDebug/tileQuads.ts'
 import {

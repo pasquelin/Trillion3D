@@ -1,9 +1,9 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel, dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { DEBUG_LINE_SPACE, DEBUG_LINE_STRUCT } from '../../../hair/debugLinesWgsl.ts'
 import type { DebugAppendedLines } from '../../../hair/debugLinesPass.ts'
 import { debugColor } from '../../../hair/debugLines.ts'
+import { LINES_FINISH_WGSL } from './gpuLinesFinishWgsl.ts'
 
 /**
  * THE LINES THE GPU APPENDS, one mechanism for every view that draws what a kernel finds: the kernel appends lines (`gpuLineSink`) to a buffer of its own with one atomic count, a
@@ -55,21 +55,6 @@ fn gpuLineCross(p:vec3f,size:f32,color:u32){
  gpuLineWorld(p-vec3f(0.0,0.0,size),p+vec3f(0.0,0.0,size),color);
 }`,
   )
-
-/** The kernel that turns the count into the arguments of the draw: six vertices, a quad, for each line held. */
-export const LINES_FINISH_WGSL = wgslProgram(
-  `${DEBUG_LINE_STRUCT}
-@group(0) @binding(0) var<storage,read_write> sinkCount:atomic<u32>;
-@group(0) @binding(1) var<storage,read_write> drawArgs:array<u32>;
-@group(0) @binding(2) var<storage,read_write> sinkLines:array<DebugLine>;
-@compute @workgroup_size(1) fn gpuLinesFinish(){
- drawArgs[0]=6u;
- drawArgs[1]=min(atomicLoad(&sinkCount),arrayLength(&sinkLines));
- drawArgs[2]=0u;
- drawArgs[3]=0u;
-}`,
-  [],
-)
 
 const finish = autoKernel(`${LABEL} finish`, LINES_FINISH_WGSL, 'gpuLinesFinish')
 
