@@ -74,8 +74,8 @@ import {
   type AtlasFrame,
   type AtlasCall,
   type AtlasPasses,
-} from '../../classic/atlas/atlasRaster.ts'
-import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
+} from '../../../../modules/shadows/classic/atlas/atlasRaster.ts'
+import { ATLAS_RASTER_BINDING } from '../../../../modules/shadows/classic/atlas/atlasTileWgsl.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {

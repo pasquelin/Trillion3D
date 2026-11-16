@@ -9,7 +9,7 @@ import { lightDirectionShader } from '../../lighting/shadows/capsuleShadows/ligh
 import {
   fieldShadowTraceProgram,
   fieldShadowUpsampleProgram,
-} from '../../lighting/shadows/classic/fieldShadow/fieldShadowWgsl.ts'
+} from '../../modules/shadows/classic/fieldShadow/fieldShadowWgsl.ts'
 import {
   occlusionFinalWgsl,
   occlusionInjestWgsl,

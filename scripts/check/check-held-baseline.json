@@ -85,7 +85,7 @@
   "packages/sdk-browser/src/modules/reflections/reflectionPipelines.ts:hardwareKeys": "A pair of kernel key strings for each format of the cache's light: text only.",
   "packages/sdk-browser/src/lighting/shadows/casters/followChanges.ts:perRoot": "A scratch of boxes the module makes (Float64Arrays) by root rank, emptied at the start and the end of each call.",
   "packages/sdk-browser/src/lighting/shadows/classic/atlas/atlasPlan.ts:asking": "The atlas's ask of the last plan as numbers (`Float64Array`), grown to the most tiles asked: words that name no light nor session.",
-  "packages/sdk-browser/src/lighting/shadows/classic/atlas/csmCache.ts:rectScratch": "The module's own Float64Array of the casters' light-plane rectangles, grown to the largest scene and rewritten each frame: numbers only.",
+  "packages/sdk-browser/src/modules/shadows/classic/atlas/csmCache.ts:rectScratch": "The module's own Float64Array of the casters' light-plane rectangles, grown to the largest scene and rewritten each frame: numbers only.",
   "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmCascadeCache.ts:nowPool": "A pool of number records (centre, radius, a flag) the module makes, one a cascade slot, rewritten in place.",
   "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmDense.ts:locals": "Dense local entries the module makes each frame of numbers, the light's key (a string or a number) and fresh bias numbers: no session object.",
   "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmDense.ts:suns": "Dense sun entries the module makes each frame of numbers, their cascade settings and biases copied as fresh number records (`sunCascadesOf`).",

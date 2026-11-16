@@ -83,7 +83,7 @@ import {
   vsmMarkingClears,
   type VsmClearStep,
 } from './markingWgsl.ts'
-import { DENSE_MAX_ENTRIES } from '../classic/denseEntries.ts'
+import { DENSE_MAX_ENTRIES } from '../../../modules/shadows/classic/denseEntries.ts'
 import type { AtlasPlan } from '../classic/atlas/atlasPlan.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'

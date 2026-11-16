@@ -179,7 +179,7 @@ The same levels shape the cascade after them, from the near levels'
 end to `distanceFieldShadowDistance` (`sunCascades`). With virtual shadow maps it only moves the
 far-shadow test's edge; nothing is traced on the view (no such pass, mask or setting:
 `vsmCastingLights.ts`; reference `DistanceFieldShadowing.cpp` 654-655 leaves Nanite out). With classic
-shadow maps (`shadowVirtualEnable` off) it is traced (`lighting/shadows/classic/fieldShadow/`):
+shadow maps (`shadowVirtualEnable` off) it is traced (`modules/shadows/classic/fieldShadow/`):
 meshes culled to the frustum slice from the last cascade's end to the distance, listed by tile across
 the sun, a ray per pixel (half the image, `distanceFieldShadowFullResolution`) walked through its
 tile's meshes' fields, upsampled by depth, faded in over the last cascade's fade and out over its

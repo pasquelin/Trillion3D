@@ -4,7 +4,7 @@ import { PAGE_BINDING, PAGE_INFO_WGSL } from '../../../../visibility/shader/page
 import { VIS_BINDINGS } from '../../../../gpu/bind/bindLayout.ts'
 import { VOXEL_HIT_WGSL } from '../../../../visibility/shader/voxelHitWgsl.ts'
 import { VOXEL_BRICK_CORNERS } from '../../../../../../sdk-core/src/page/voxelPage.ts'
-import { DRAW_BIAS_WGSL } from '../../classic/atlas/atlasTileWgsl.ts'
+import { DRAW_BIAS_WGSL } from '../../../../modules/shadows/classic/atlas/atlasTileWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../constants.ts'
 import { VSM_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
 import { vsmBindingsWgsl } from '../resources.ts'

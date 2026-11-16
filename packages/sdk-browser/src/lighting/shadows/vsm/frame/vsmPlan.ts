@@ -64,7 +64,7 @@ import { vsmFirstSetLayout, vsmReserveSetLayout } from './vsmBeside.ts'
 import { castDiffStages, followRoots, prepareCastDiff } from '../../casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
 import { prepareCasterDecode } from '../../casters/casterFeed.ts'
-import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
+import { atlasStages, atlasTiers } from '../../../../modules/shadows/classic/atlas/atlasRaster.ts'
 import { compiledOrSwapped } from '../../../deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
