@@ -13,7 +13,7 @@ import { eyeAsSingle } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { lightTraits, lightUndrawn, localLightReaches } from '../../direct/lightReachWgsl.ts'
 import { moverListRead } from '../../movers/moverListWgsl.ts'
-import { CHANGED_REGIONS, LIGHT_CHANGES } from './lightChanges.ts'
+import { CHANGED_REGIONS, LEFT_BOXES, LIGHT_CHANGES } from './lightChanges.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { bindingTable } from './screenProbeLayout.ts'
 
@@ -28,9 +28,10 @@ export const LIGHT_CHANGES_BINDINGS = bindingTable({
 
 const B = LIGHT_CHANGES_BINDINGS.at
 
-/** The list's struct of the name `name`: its head (the entries held, and whether every point is marked), then `LIGHT_CHANGES` entries of three `vec4f`. */
+/** The list's struct of the name `name`: its head (the entries held, whether every point is marked, the clusters whose box left is kept, a bit
+ *  each), then `LIGHT_CHANGES` entries of three `vec4f`, then the boxes the movers left, low and high, at their cluster's rank. */
 const changesStruct = (name: string) =>
-  `struct ${name}{head:vec4u,entries:array<vec4f,${3 * LIGHT_CHANGES}>,}`
+  `struct ${name}{head:vec4u,entries:array<vec4f,${3 * LIGHT_CHANGES}>,left:array<vec4f,${2 * LEFT_BOXES}>,}`
 
 /**
  * THE LIGHT'S CHANGES OF AN IMAGE AS A STAGE READS THEM (`spLightChanged`, the uniform at `binding` of group 0): whether the direct light of the
@@ -43,6 +44,11 @@ const changesStruct = (name: string) =>
  * - below zero, the reach of a light that changed, now or before: `p` within the range `-w` of its point and, for a spot, within its cone (the
  *   second: its direction and the cosine of its edge, under -1 for none; `localLightReaches`, the lighting's own test).
  * Cost a hit: a uniform word and its compare where nothing changed (a still world: every hit as before, bit for bit); a slab test an entry.
+ *
+ * `spCrossesLeft(a, b)`: whether the segment from `a` to `b` — a ray from its probe to where its light came from — crosses a box a mover left
+ * this image (its box at the last drawn image, `head.z` the clusters held): what stood there hid or lit what the ray now reaches, so its
+ * light changed though nothing it met moves — the floor's rays toward the place a box left kept its glow and its shadow ten images. Cost a
+ * ray: the head's word and its compare where no pose moved; a slab test a cluster held.
  */
 export const spLightChangesRead = (binding: number) =>
   wgslBlock(
@@ -69,6 +75,16 @@ fn spLightChanged(p:vec3f)->bool{
   }
  }
  return false;
+}
+fn spCrossesLeft(a:vec3f,b:vec3f)->bool{
+ var held=spChanges.head.z;
+ for(var k=0u;k<${LEFT_BOXES}u&&held!=0u;k++){
+  let c=firstTrailingBit(held);
+  held^=1u<<c;
+  let span=segmentBoxSpan(a,b,spChanges.left[2u*c].xyz,spChanges.left[2u*c+1u].xyz);
+  if(span.x<span.y){return true;}
+ }
+ return false;
 }`,
   )
 
@@ -80,6 +96,8 @@ fn spLightChanged(p:vec3f)->bool{
  * lighting's (`view.display.yzw` the eye there) and grown past that rounding as the list grows its boxes (`MARGIN`) and by the light's
  * source (a lamp's radius, tube and soft radius; a rectangle's half axes: what its penumbra reaches past the hard shadow of its centre); a
  * sun's always, a lamp's where its range meets the box. Past `LIGHT_CHANGES` entries, or a sun changed, every point is marked (`head.y`).
+ * With them, a thread a cluster, the box each held cluster left (its box before, taken and grown alike) at its rank, the clusters held in
+ * `head.z`; none where no pose moved.
  */
 const SP_LIST_LIGHT_CHANGES = wgslBlock(
   'SP_LIST_LIGHT_CHANGES',
@@ -125,6 +143,14 @@ fn spListMoverShadows(light:DirectLight,offset:vec3f,grow:f32){
   }
  }
 }
+/** The box the mover's cluster \`c\` left, where the list holds it: its box before, taken to the lighting's frame by \`offset\` and grown by \`grow\`. */
+fn spListLeft(c:u32,offset:vec3f,grow:f32){
+ if(c>=${LEFT_BOXES}u||((moverList.held.x>>c)&1u)==0u){return;}
+ spChangesOut.left[2u*c]=vec4f(moverLowBefore(c)+offset-vec3f(grow),0.0);
+ spChangesOut.left[2u*c+1u]=vec4f(moverHighBefore(c)+offset+vec3f(grow),0.0);
+}
+/** The clusters whose box left the list holds: those the movers' list holds where it was listed this image, none else. */
+fn spLeftHeld()->u32{return select(0u,moverList.held.x,spFlag(SP_FLAG_MOVERS));}
 @compute @workgroup_size(64)
 fn listLightChanges(@builtin(local_invocation_index) lane:u32){
  if(lane==0u){atomicStore(&spChangeSlots,0u);}
@@ -137,11 +163,12 @@ fn listLightChanges(@builtin(local_invocation_index) lane:u32){
   let far=max(abs(eye),abs(view.display.yzw));
   let grow=max(max(far.x,far.y),far.z)*${wgslF32(MARGIN)};
   for(var i=lane;i<directLights.count;i+=64u){spListMoverShadows(directLights.items[i],view.display.yzw-eye,grow);}
+  spListLeft(lane,view.display.yzw-eye,grow);
  }
  workgroupBarrier();
  if(lane==0u){
   let total=atomicLoad(&spChangeSlots);
-  spChangesOut.head=vec4u(min(total,SP_LIGHT_CHANGES),select(0u,1u,total>SP_LIGHT_CHANGES||spChanged.head.y!=0u),0u,0u);
+  spChangesOut.head=vec4u(min(total,SP_LIGHT_CHANGES),select(0u,1u,total>SP_LIGHT_CHANGES||spChanged.head.y!=0u),spLeftHeld(),0u);
  }
 }`,
 )

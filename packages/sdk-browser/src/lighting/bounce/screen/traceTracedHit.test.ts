@@ -84,7 +84,7 @@ test('a hit writes its light dithered by the tile’s blue noise and its distanc
   assert.match(entry, /let moving=spTracedMoving\(probe,ray,direction\);/)
   assert.match(
     PROGRAM,
-    /return spPoseHitMoving\(probe,ray\.speed\)\|\|spLightChanged\(spTracedStart\(probe,d\)\+d\*ray\.distance\);/,
+    /let start=spTracedStart\(probe,d\);\n let hit=start\+d\*ray\.distance;\n return spPoseHitMoving\(probe,ray\.speed\)\|\|spLightChanged\(hit\)\|\|spCrossesLeft\(start,hit\);/,
   )
   assert.match(
     PROGRAM,

@@ -225,8 +225,9 @@ fn spScreenHit(probe:SpProbe,H:vec3f,hitPoint:vec3f,d:vec3f,noise:f32,seen0:SpSe
  seen.hit=true;
  // The last image holds its light multiplied by the pre-exposure it was lit with: taken out; the sky light that leaks onto the hit joins it.
  seen.radiance=max(makeFinite3(textureLoad(reflectionImage,previous.texel,0).rgb),vec3f(0.0))*reflectionView.radiance.w+spSkyLeak(d,seen.distance);
- // A still surface whose direct light changed since the last image (a mover's shadow, a light moved or switched) is a mover's hit too.
- seen.moving=spHitMoving(probe,previous.speed)||spLightChanged(hitPoint);
+ // A still surface whose direct light changed since the last image (a mover's shadow, a light moved or switched) is a mover's hit too, and so
+ // is a ray that crossed the place a mover left on its way (\`spCrossesLeft\`).
+ seen.moving=spHitMoving(probe,previous.speed)||spLightChanged(hitPoint)||spCrossesLeft(probe.P,hitPoint);
  return seen;
 }
 /** The end of the screen stage: what the screen answers of a live ray (\`aimed\`), \`marched\` its march. */
