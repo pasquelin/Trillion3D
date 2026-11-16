@@ -15,7 +15,9 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { occlusionTrianglesStageOf } from './occlusionTriangles.ts'
 
 test('an image of the occlusion through the triangles, the overflow tiles with it, creates nothing', () => {
-  const kernel = { ready: true, pipeline: () => ({}), layouts: [] }
+  // The kernel hands its one pipeline, as a compiled kernel does (`startedTracedKernel`).
+  const pipeline = {}
+  const kernel = { ready: true, pipeline: () => pipeline, layouts: [] }
   const used = { kernel }
   const rt = {
     run: { frame: 3 },
