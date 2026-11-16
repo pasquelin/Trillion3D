@@ -2,7 +2,7 @@ import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { layoutsOf } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { standInTexture } from '../../../gpu/core/standIns.ts'
+import { zeroImage } from '../../../gpu/core/standIns.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { compiledOrSwapped, type LandingGate } from '../../deferred/compileLedger.ts'
@@ -13,7 +13,7 @@ import { dfaoLayoutsOf, type DfaoProgram } from './layouts.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 import { coneObjectsKey, DFAO_SHADERS, dfaoShadersOf } from './shaders.ts'
 import { tileScatterPipeline } from '../tileScatter.ts'
-import { sphereBuffers } from './sphere.ts'
+import { boundingSphere } from './sphere.ts'
 
 const LABEL = 'Trillion3D distance-field occlusion'
 
@@ -86,16 +86,16 @@ export const dfaoPrograms = oncePerDevice((device: GPUDevice) => {
     coneObjectsKey,
   )
   const scatter = scatterPipeline(device, pipelineLayout('scatter'))
-  const sphere = sphereBuffers(device, LABEL)
   return {
     layouts,
-    noVectors: standInTexture(device, `${LABEL} no vectors`, 'r32uint').createView(),
+    // The engine's zero image, the device's tenure's: made on the session's handle, its close named it forgotten.
+    noVectors: zeroImage(device, 'r32uint').createView(),
     single,
     coneGlobal: (objects: boolean) => coneGlobal.of(objects),
     coneObjects: (shape: ConeObjectsShape) => coneObjects.of(shape),
     countTiles: scatter('dfaoObjectCullCount'),
     writeTiles: scatter('dfaoObjectCullWrite'),
-    sphere,
+    sphere: boundingSphere(device),
     sampler: postSamplers(device).clamped,
   }
 })

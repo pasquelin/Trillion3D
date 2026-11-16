@@ -74,6 +74,9 @@ export type ReflectionFrame = {
   stageView?: boolean
   /** Whether the hit lighting does not run in this image although its settings ask for it (its kernels are still compiling): the view then tells the scene stage so, and it meets the translucent surfaces no more than it lights. */
   hitUnlit?: boolean
+  /** Whether this image's scene stage goes on through the scene's triangles (`reflectionSceneRays`; the opaque layer's
+   *  `REFLECTION_SCENE_TRIANGLES`): the screen then hands them the silhouettes of what the fields hold. Not when absent. */
+  sceneTriangles?: boolean
   /** The sphere that holds the stand-ins of the first-person objects (`ReflectionView.firstPerson`, `firstPersonBounds.ts`): its centre in the world, then its radius; none
    *  when absent or its radius is 0. */
   firstPerson?: ArrayLike<number>
@@ -331,6 +334,9 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
       scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
       scene[3] = scene[3]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
     }
+    // The opaque layer's alone: it is the one whose rays the scene stage lists for the triangles (`reflectionAskTriangles`).
+    if (frame.sceneTriangles)
+      scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_SCENE_TRIANGLES
     stageTraceDepths(staged, m, trace, frame)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }

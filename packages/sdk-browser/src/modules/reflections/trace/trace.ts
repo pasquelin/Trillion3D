@@ -249,16 +249,6 @@ ${lanes === 'polyfill' ? ' screenMarchLane=lane;\n' : ''} // The march of the sc
 const traceScreenWgsl = (statistics: boolean, lanes: MarchLanes) =>
   [SCREEN_BEGIN_WGSL, screenEndWgsl(statistics), screenKernelWgsl(statistics, lanes)].join('\n')
 
-/** The roughness under which every ray goes on through the triangles, and past which none does, drawn by the noise between them so that no seam follows a roughness map: a
- *  mirror shows the shape of what it meets, a rough lobe its light. */
-const TRIANGLE_RAYS_SMOOTH = '0.1'
-const TRIANGLE_RAYS_ROUGHEST = '0.15'
-
-/** The metres from the eye over which a surface goes from every ray to none through the triangles, drawn by the noise: a mirror
- *  further off covers a few pixels, which the field's answer fills as well. The reflections' level of detail. */
-const TRIANGLE_RAYS_SHARP = '50.0'
-const TRIANGLE_RAYS_NONE = '150.0'
-
 /** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
  *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
 const TRIANGLE_HIT_REACH = '0.001'
@@ -267,13 +257,8 @@ const TRIANGLE_HIT_REACH = '0.001'
 const traceSceneWgsl = (statistics: boolean, hardware: boolean) => `${
   hardware
     ? ''
-    : `/** Whether the surface point P of top roughness rough, whose ray lies at grid texel g, is smooth and near enough the eye for the triangles to show. */
-fn reflectionShownSharp(P:vec3f,rough:f32,g:vec2u)->bool{
- let far=(viewEyeDistance(P)-${TRIANGLE_RAYS_SHARP})/(${TRIANGLE_RAYS_NONE}-${TRIANGLE_RAYS_SHARP});
- let dull=(rough-${TRIANGLE_RAYS_SMOOTH})/(${TRIANGLE_RAYS_ROUGHEST}-${TRIANGLE_RAYS_SMOOTH});
- return max(far,dull)<reflectionEdgeNoise(g);
-}
-/** Lists the ray of grid texel g, its list word x, for the scene's triangles from the distance begin, where its surface shows a shape: the opaque layer's, a mirror, near the eye. */
+    : `/** Lists the ray of grid texel g, its list word x, for the scene's triangles from the distance begin, where its surface shows a shape: the opaque layer's, a mirror, near the eye
+ *  (\`reflectionShownSharp\`, \`lighting/reflections/seen.ts\`, the rule the screen hands its silhouettes on by). */
 fn reflectionAskTriangles(x:u32,begin:f32,own:ReflectingPoint,g:vec2u){
  if(REFLECTION_LAYER!=0u||!reflectionShownSharp(own.P,own.topRough,g)){return;}
  let slot=refinedOutAppend(1u,${REFLECTION_SIDE * REFLECTION_SIDE}u);
