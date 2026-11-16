@@ -5,17 +5,26 @@ import { BEND_WAVE } from './bendDispatches.ts'
 import { BEND_WGSL } from './bendWgsl.ts'
 
 export type Vec = number[]
-type Point = { surface: number; pixel: number }
+type Point = { surface: number; pixel: number; edge: number }
 export type Kernel = {
   bendWave: (group: Vec, lane: number) => { xy: Vec }
   bendLightPixelOf: (wave: object) => Vec
   bendPointAt: (xy: Vec, xMajor: boolean) => Point
-  bendBound: (e: number, ahead: number, along: number, direction: number) => void
+  bendHold: (slot: number, point: Point) => void
+  bendBound: (
+    e: number,
+    ahead: number,
+    along: number,
+    direction: number,
+    xy: Vec,
+    stride: Vec,
+    xMajor: boolean,
+  ) => void
   bendBlock: (block: number) => void
   bendMeet: (lane: number, chunk: number, ray: number, last: number) => number
   bendReach: (xy: Vec, z: number, along: number) => number
 }
-const NAMES = ['bendPointAt', 'bendBound', 'bendBlock', 'bendMeet', 'bendReach']
+const NAMES = ['bendPointAt', 'bendHold', 'bendBound', 'bendBlock', 'bendMeet', 'bendReach']
 
 /** The entries a workgroup holds, two wavefronts, and the blocks of eight they make. */
 export const HELD = 2 * BEND_WAVE
@@ -32,6 +41,7 @@ export const G = 1e-4
 export function kernel(depth: (x: number, y: number) => number, bend: object = {}) {
   const held = {
     bendSurface: new Array<number>(HELD).fill(0),
+    bendEdge: new Array<number>(HELD).fill(0),
     bendEnds: [0, 0],
     bendRange: Array.from({ length: HELD }, () => [0, 0]),
     bendBlockRange: Array.from({ length: BLOCKS }, () => [0, 0]),
@@ -61,10 +71,10 @@ export function meets(
   last = 64,
 ) {
   const at = (j: number) => [start[0]! + stride[0]! * j, start[1]! + stride[1]! * j]
-  for (let j = 0; j < HELD; j++) k.bendSurface[j] = k.bendPointAt(at(j), xMajor).surface
+  for (let j = 0; j < HELD; j++) k.bendHold(j, k.bendPointAt(at(j), xMajor))
   k.bendEnds[0] = k.bendPointAt(at(-1), xMajor).surface
   k.bendEnds[1] = k.bendPointAt(at(HELD), xMajor).surface
-  for (let j = 0; j < HELD; j++) k.bendBound(j, HELD, ALONG + j, 1)
+  for (let j = 0; j < HELD; j++) k.bendBound(j, HELD, ALONG + j, 1, at(j), stride, xMajor)
   for (let b = 0; b < BLOCKS; b++) k.bendBlock(b)
   return lanes.map((lane) => k.bendMeet(lane, 0, k.bendSurface[lane]! / (ALONG + lane), last))
 }

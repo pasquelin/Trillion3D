@@ -54,23 +54,19 @@ export const BEND_OUTPUT_FORMAT: GPUTextureFormat = 'r32float'
  * (`bendWave`, the reference's layout, `bendDispatches.ts`), each lane a pixel of it, and every pixel's ray along the line reads the
  * depth of every pixel it passes, shared: none is stepped over.
  *
- * A point of the line takes the depth under it (`bendPointAt`): the line runs through pixel centres along its major axis, and across it
- * the pixel's depth is carried toward the point along the plane its two neighbours across the line lie on with it — a plane's depth is
- * affine on the screen, so the depth under the line is exact on one, and no answer turns on where in a pixel the line passes; where the
- * three are not of one plane (an object's side against what lies behind, however near), the pixel's own, the depth image's. Divided by
- * its distance to the light's pixel (less the light's depth), a depth is a constant of the rays: each pixel's ray toward the light is
- * one number (`ray`), the same at every point of its line, and an entry stops the rays between two numbers (`bendBound`): those that
- * pass behind its surface by less than twice the thickness (a share of that surface's depth); and where the line's surface runs on
- * from the entry before (`bendRunsOn`: a plane or a crease, never an edge), every ray that was in front of it there and is behind it
- * here — it went through the surface between the two, however steeply. A pixel's answer is its ray's first entry so met (`bendMeet`):
- * one answer, no average of a few, so that a ray that passes behind an object is met or not by what lies behind, never by where the
- * samples fall. A ray tests the range of a block of `BLOCK` entries (`bendBlock`) before its entries and passes over whole the blocks
- * that stop nothing of it — on open ground, every block past its own: the answer is the whole list's.
+ * A point of the line takes the depth under it (`bendPointAt`): pixel centres along the major axis, and across it the pixel's depth
+ * carried toward the point along the plane it lies on with its neighbours — exact on a plane, whatever the line's phase; at an edge
+ * (an object's side against what lies behind, however near), the pixel's own. Divided by its distance to the light's pixel (less the
+ * light's depth), a depth is a constant of the rays: each pixel's ray is one number (`ray`), and an entry stops the rays between two
+ * numbers (`bendBound`): those behind its surface by less than twice the thickness (a share of that depth), the caster's pixel's own
+ * where the line comes onto it over its edge across its side; and where the line's surface runs on from the entry before (`bendRunsOn`:
+ * a plane or a crease, never an edge), every ray in front of it there and behind it here, gone through it however steeply. A pixel's
+ * answer is its ray's first entry so met (`bendMeet`): one answer, never a pattern of where the samples fall. A ray tests a block of
+ * `BLOCK` entries' range (`bendBlock`) before its entries and passes over whole the blocks that stop nothing of it.
  *
- * The ray reaches as far as the light's own (`bendReach`: its length as the lit passes take it, toward the light's centre, projected),
- * a sixteenth past it, its occlusion fading from fifteen sixteenths (`contactFade`, the march's law), `BEND_MOST_STEPS` at most; the
- * workgroup reads one wavefront more of its line for each 64 steps its farthest ray needs, two at the least, none past one where
- * no ray of it needs a step (sky, or a pixel off the image).
+ * The ray reaches as far as the light's own (`bendReach`: its length as the lit passes take it, projected), a sixteenth past it, fading
+ * from fifteen sixteenths (`contactFade`, the march's law), `BEND_MOST_STEPS` at most; the workgroup reads one wavefront more for each
+ * 64 steps its farthest ray needs, two at the least, none past one where no ray of it needs a step (sky, or a pixel off the image).
  */
 const SHADOW_BLOCK = wgslBlock(
   'BEND_SHADOW_WGSL',
@@ -83,6 +79,7 @@ ${BEND_PARAMS.wgsl}
 @group(0) @binding(${BEND_BINDING.flags}) var bendFlags:texture_2d<u32>;
 @group(0) @binding(${BEND_BINDING.output}) var bendOut:texture_storage_2d<${BEND_OUTPUT_FORMAT},write>;
 var<workgroup> bendSurface:array<f32,${HELD}>;
+var<workgroup> bendEdge:array<f32,${HELD}>;
 var<workgroup> bendEnds:array<f32,2>;
 var<workgroup> bendRange:array<vec2f,${HELD}>;
 var<workgroup> bendBlockRange:array<vec2f,${BLOCKS}>;
@@ -118,22 +115,25 @@ fn bendWave(group:vec3u,lane:u32)->BendWave{
  let stepIndex=f32(lane^select(${BEND_WAVE - 1}u,0u,reverse));
  return BendWave(startXY-endXY,mix(startXY,endXY,stepIndex/${BEND_WAVE}.0),start-stepIndex+fractionMajor,xMajor);
 }
-/** A point of a line: the device depth under it (\`surface\`) and its pixel's own (\`pixel\`). */
-struct BendPoint{surface:f32,pixel:f32}
-/** The point \`xy\` of a line whose major axis is x where \`xMajor\`: its pixel's depth carried toward the point along the plane through it
- *  and its neighbour across the line on the point's side, by how far the point is off the centre — where its neighbours on both sides
- *  lie on one plane with it (their second difference within \`PLANE_SLACK\` of their span); else the pixel's own, the depth image's: an
- *  edge (an object's side against what lies behind it, however near), whose depth no mix may move with where the line passes. */
+/** A point of a line: the depth under it, its pixel's own, and a caster's where the line came onto it from behind (its own off-plane). */
+struct BendPoint{surface:f32,pixel:f32,edge:f32}
+/** The point \`xy\` of a line whose major axis is x where \`xMajor\`: its pixel's depth mixed with its neighbour's across the line on the
+ *  point's side by the offset, where the two lie on one plane with the pixel behind the one or past the other (a second difference within
+ *  \`PLANE_SLACK\` of its span); else the pixel's own: an edge however small, whose depth no mix may move with where the line passes. */
 fn bendPointAt(xy:vec2f,xMajor:bool)->BendPoint{
  let read=vec2i(floor(xy));
  let off=fract(select(xy.x,xy.y,xMajor))-0.5;
- let side=select(vec2i(1,0),vec2i(0,1),xMajor);
+ let side=select(vec2i(1,0),vec2i(0,1),xMajor)*select(-1,1,off>0.0);
  let near=bendDepthAt(read);
- let lower=bendDepthAt(read-side);
- let upper=bendDepthAt(read+side);
- let plane=abs(lower+upper-2.0*near)<=${wgslF32(PLANE_SLACK)}*abs(upper-lower);
- return BendPoint(select(near,mix(near,select(lower,upper,off>0.0),abs(off)),plane),near);
+ let across=bendDepthAt(read+side);
+ let behind=bendDepthAt(read-side);
+ let beyond=bendDepthAt(read+2*side);
+ let both=abs(behind+across-2.0*near)<=${wgslF32(PLANE_SLACK)}*abs(across-behind);
+ let surface=select(near,mix(near,across,abs(off)),both||abs(near+beyond-2.0*across)<=${wgslF32(PLANE_SLACK)}*abs(beyond-near));
+ return BendPoint(surface,near,select(near,surface,both));
 }
+/** Entry \`slot\` of the two wavefronts held: the point of the line there. */
+fn bendHold(slot:u32,point:BendPoint){bendSurface[slot]=point.surface;bendEdge[slot]=point.edge;}
 /** The depth held for entry \`e\` of the line: the one before the line (−1) and the one after those held (\`ahead\`) apart, \`bendEnds\`. */
 fn bendHeldAt(e:i32,ahead:i32)->f32{
  if(e<0){return bendEnds[0];}
@@ -145,28 +145,30 @@ fn bendHeldAt(e:i32,ahead:i32)->f32{
  *  (one plane, a crease, a curve). A step past both is an edge however small, an object's side against what lies behind it: a ray in
  *  front of the one and behind the other passed behind the object, and went through nothing. */
 fn bendRunsOn(z0:f32,z1:f32,z2:f32,z3:f32)->bool{
- let rise=z2-z1;
- let before=z1-z0;
- let after=z3-z2;
+ let rise=z2-z1;let before=z1-z0;let after=z3-z2;
  let slack=${wgslF32(PLANE_SLACK)}*abs(rise);
  return rise>=min(before,after)-slack&&rise<=max(before,after)+slack;
 }
-/** The rays entry \`e\` of the line stops (\`ahead\` the first entry not held), \`along\` pixels from the light's along a line marched in
- *  \`direction\`: as ray constants, those from \`bendRange.x\` to below \`bendRange.y\` of its slot — none for the line's first entry (no ray
- *  comes to it) nor for one within a pixel and a half of the light's, or past it. */
-fn bendBound(e:i32,ahead:i32,along:f32,direction:f32){
+/** The rays entry \`e\` (\`ahead\` the first not held; \`xy\` its point, \`stride\` the step to it) stops, \`along\` pixels from the light's in
+ *  \`direction\`: ray constants from \`bendRange.x\` to below \`.y\` — none for the first entry, nor within a pixel and a half of the light's. */
+fn bendBound(e:i32,ahead:i32,along:f32,direction:f32,xy:vec2f,stride:vec2f,xMajor:bool){
  let slot=u32(e)&${HELD - 1}u;
  var least=${wgslF32(NONE)};
  var most=-${wgslF32(NONE)};
  if(e>0&&along>=1.5){
   let z=bendSurface[slot];
-  // Behind its surface by less than twice the thickness, a share of its depth.
-  least=(z*(1.0-2.0*bend.tune.x)-bend.light.z)/along;
-  most=(z-bend.light.z)/along;
-  // In front of the surface at the entry before, behind it here, where it runs on between the two: through it.
   let zPrev=bendHeldAt(e-1,ahead);
+  let runsOn=bendRunsOn(bendHeldAt(e-2,ahead),zPrev,z,bendHeldAt(e+1,ahead));
+  // Onto a caster over its edge (toward the eye, not running on) from across its side behind the point: \`BendPoint.edge\`.
+  let minor=select(xy.x,xy.y,xMajor);
+  let back=floor(minor-select(stride.x,stride.y,xMajor))-floor(minor);
+  let caster=select(z,bendEdge[slot],!runsOn&&z>zPrev&&select(back>0.0,back<0.0,fract(minor)>0.5));
+  // Behind it by less than twice the thickness, a share of its depth; and behind the surface under the point, whichever is nearer.
+  least=(caster*(1.0-2.0*bend.tune.x)-bend.light.z)/along;
+  most=(max(caster,z)-bend.light.z)/along;
+  // In front of the surface at the entry before, behind it here, where it runs on between the two: through it.
   let before=(zPrev-bend.light.z)/(along-direction);
-  if(before<most&&bendRunsOn(bendHeldAt(e-2,ahead),zPrev,z,bendHeldAt(e+1,ahead))){least=min(least,before);}
+  if(before<most&&runsOn){least=min(least,before);}
  }
  bendRange[slot]=vec2f(least,most);
 }
@@ -174,11 +176,7 @@ fn bendBound(e:i32,ahead:i32,along:f32,direction:f32){
  *  below the greatest of their \`bendRange.y\` — a ray outside it is stopped by none of them. */
 fn bendBlock(block:u32){
  var least=${wgslF32(NONE)};var most=-${wgslF32(NONE)};
- for(var i=0u;i<${BLOCK}u;i++){
-  let range=bendRange[block*${BLOCK}u+i];
-  least=min(least,range.x);
-  most=max(most,range.y);
- }
+ for(var i=0u;i<${BLOCK}u;i++){let range=bendRange[block*${BLOCK}u+i];least=min(least,range.x);most=max(most,range.y);}
  bendBlockRange[block]=vec2f(least,most);
 }
 /** The nearest entry the ray \`ray\` of lane \`lane\` meets among steps 64·\`chunk\` + 1 to 64·\`chunk\` + 64 of its line, up to \`last\`: its
@@ -232,7 +230,7 @@ fn ${BEND_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_in
  let writeXY=vec2i(floor(wave.xy));
  let shown=all(writeXY>=vec2i(0))&&all(writeXY<bend.wave.zw);
  let own=bendPointAt(wave.xy,wave.xMajor);
- bendSurface[lane]=own.surface;
+ bendHold(lane,own);
  // Every point of the line at the depth of this pixel's ray there divides to this one number.
  let ray=(own.surface-bend.light.z)/wave.along;
  var reach=0.0;
@@ -247,13 +245,14 @@ fn ${BEND_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_in
  if(chunks>0u){
   // A wavefront on (each lane's next entry, a wave further), and the entries about the two: before the line, and after them.
   let wavefront=wave.delta*direction;
-  bendSurface[${BEND_WAVE}u+lane]=bendPointAt(wave.xy+wavefront,wave.xMajor).surface;
+  let stride=wavefront/${BEND_WAVE}.0;
+  bendHold(${BEND_WAVE}u+lane,bendPointAt(wave.xy+wavefront,wave.xMajor));
   if(lane==${BEND_WAVE - 1}u){bendEnds[0]=bendPointAt(wave.xy-wavefront,wave.xMajor).surface;}
   if(lane==0u){bendEnds[1]=bendPointAt(wave.xy+2.0*wavefront,wave.xMajor).surface;}
   workgroupBarrier();
   let entry=i32(lane);
-  bendBound(entry,${HELD},wave.along,direction);
-  bendBound(entry+${BEND_WAVE},${HELD},wave.along+${BEND_WAVE}.0*direction,direction);
+  bendBound(entry,${HELD},wave.along,direction,wave.xy,stride,wave.xMajor);
+  bendBound(entry+${BEND_WAVE},${HELD},wave.along+${BEND_WAVE}.0*direction,direction,wave.xy+wavefront,stride,wave.xMajor);
   workgroupBarrier();
   if(lane<${BLOCKS}u){bendBlock(lane);}
   workgroupBarrier();
@@ -264,10 +263,11 @@ fn ${BEND_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_in
     // ray reads depths (the bounds were drawn from them a phase before); every ray's steps of this chunk end before the next barrier.
     let k=f32(chunk+2u);
     let next=entry+${BEND_WAVE}*i32(chunk+2u);
-    bendSurface[u32(next)&${HELD - 1}u]=bendPointAt(wave.xy+wavefront*k,wave.xMajor).surface;
+    let xy=wave.xy+wavefront*k;
+    bendHold(u32(next)&${HELD - 1}u,bendPointAt(xy,wave.xMajor));
     if(lane==0u){bendEnds[1]=bendPointAt(wave.xy+wavefront*(k+1.0),wave.xMajor).surface;}
     workgroupBarrier();
-    bendBound(next,${BEND_WAVE}*i32(chunk+3u),wave.along+${BEND_WAVE}.0*k*direction,direction);
+    bendBound(next,${BEND_WAVE}*i32(chunk+3u),wave.along+${BEND_WAVE}.0*k*direction,direction,xy,stride,wave.xMajor);
     workgroupBarrier();
     if(lane<${BEND_WAVE / BLOCK}u){bendBlock(((${BEND_WAVE}u*(chunk+2u))/${BLOCK}u+lane)&${BLOCKS - 1}u);}
     workgroupBarrier();

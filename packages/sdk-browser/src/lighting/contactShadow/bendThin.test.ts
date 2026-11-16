@@ -10,7 +10,7 @@
 //
 // Mutants (not run), each red here, in packages/sdk-browser/src/lighting/contactShadow/bendWgsl.ts:
 //   one surface across by the 2 % edge (the comb, the dots):
-//     sed -E -i '' 's/let plane=abs\(lower\+upper-2\.0\*near\)<=\$\{wgslF32\(PLANE_SLACK\)\}\*abs\(upper-lower\);/let plane=abs(select(lower,upper,off>0.0)-near)<=abs(near)*0.02;/' <file>
+//     sed -E -i '' 's/let surface=select\(near,mix\(near,across,abs\(off\)\),.*\);$/let surface=select(near,mix(near,across,abs(off)),abs(across-near)<=abs(near)*0.02);/' <file>
 //   piercing by the 2 % edge along (the block and its ear):
 //     sed -E -i '' 's/return rise>=min\(before,after\)-slack&&rise<=max\(before,after\)\+slack;/return abs(rise)<=abs(z1)*0.02;/' <file>
 //   piercing at every step: sed -E -i '' 's/return rise>=min\(before,after\)-slack&&rise<=max\(before,after\)\+slack;/return true;/' <file>
