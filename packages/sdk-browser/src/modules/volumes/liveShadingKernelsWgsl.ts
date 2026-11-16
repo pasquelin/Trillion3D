@@ -8,8 +8,7 @@ import { BEER_DATA_WGSL } from './beerShadowMapWgsl.ts'
  *
  * - `dvInscatteringAt(world, bias)->vec3f`: the light every light of the scene gives the point
  *   (colour times attenuation times the scene's shadow of the light, shadowed by the volume with
- *   dvShadowedInscattering), plus, in the indirect mode 1, the indirect in-scattering times 4 pi
- *   (ComputeInscattering, DensityVolumesRayMarchingUtils.ush);
+ *   dvShadowedInscattering), plus, in the indirect mode 1, the indirect in-scattering times 4 pi;
  * - dvStoreCache(voxel, value): a write of the lighting cache.
  */
 export const DENSITY_VOLUME_KERNELS_WGSL = wgslBlock(
@@ -59,7 +58,7 @@ fn dvDilateMain(@builtin(global_invocation_id) voxel:vec3u){
  textureStore(dvCacheOut,vec3i(voxel),vec4f(select(0.0,1.0,seen>0.0),0.0,0.0,1.0));
 }
 /** The march of the ray of each pixel of the downsampled image through the volume: added to the
- *  radiance image, its alpha the transmittance left (RenderSingleScatteringWithLiveShading). */
+ *  radiance image, its alpha the transmittance left. */
 @compute @workgroup_size(8,8,1)
 fn dvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
  dvInit();
@@ -69,8 +68,8 @@ fn dvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
  let viewPixel=id.xy*dvDownsample()+dvViewMin();
  let previous=dvLoadLighting(pixel);
  let previousTransmittance=previous.a;
- // The beer map of the camera (composited with the translucency): this volume's data, what the volumes before it left, combined by expansion
- // (InitializeBeerShadowMapData, CombineBeerShadowMapData); the first volume starts from a map that holds nothing.
+ // The beer map of the camera (composited with the translucency): this volume's data, what the volumes before it left, combined by expansion;
+ // the first volume starts from a map that holds nothing.
  let cameraMap=dvCameraBeer();
  var beerData=vec4f(dv.limits.x,0.0,previousTransmittance,previousTransmittance);
  var beerBefore=vec4f(dv.limits.x,0.0,1.0,1.0);
@@ -138,7 +137,7 @@ fn dvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * THE COMPOSITION (DensityVolumesComposite.usf): the volume's image upsampled to the view (nearest or bilinear), then
+ * THE COMPOSITION: the volume's image upsampled to the view (nearest or bilinear), then
  * filtered (bilateral, 3x3 or 5x5 Gaussian); the pass blends the result over the lit image, the volume's radiance
  * added and the image times the transmittance the volume left. The program declares dvDownsampled(pixel)->vec4f (the
  * volume's image, at its own pixel), dvDownsampledAt(uv)->vec4f (bilinear), the view's rectangle, the downsample and

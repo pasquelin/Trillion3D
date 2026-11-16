@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { DENSITY_VOLUME_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 
 /**
- * THE VOLUME'S AMBIENT OCCLUSION (RenderAmbientOcclusionWithLiveShadingCS, DensityVolumesAmbientOcclusionPipeline.usf:313-366):
+ * THE VOLUME'S AMBIENT OCCLUSION:
  * a voxel of a coarser grid over the volume's bounds holds the mean transmittance of the rays that leave its centre over the whole
  * sphere (the equal-area mapping of a square of rays), each marched through the volume as a shadow ray. The indirect
  * light is multiplied by it where it is read (`dvAmbientOcclusion`).

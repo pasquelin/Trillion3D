@@ -20,8 +20,7 @@ import { wordViews } from '../../gpu/core/wordViews.ts'
 /**
  * The uniforms of a frame in the two words of four that `svtUnpack` reads: the volume's size in
  * pages (floats), the lowest page of its page table packed 11, 11 and 10 bits; the atlas's texel
- * (floats), the frame's rank and the coarsest level below the count (`FTextureRenderResources::
- * GetPackedUniforms`, `SparseVolumeTexture.cpp:870-891`). `volumeResolution` is the voxels of the
+ * (floats), the frame's rank and the coarsest level below the count. `volumeResolution` is the voxels of the
  * volume as a whole (every frame of an animation), `atlasTiles` the atlas's size in tiles. Written
  * at word `at` of `out`, which a frame holds, making nothing.
  */
