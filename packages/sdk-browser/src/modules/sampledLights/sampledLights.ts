@@ -75,12 +75,8 @@ import {
   tileListWords,
   type SampledGeometry,
 } from '../../lighting/lightSampling/layout.ts'
-import {
-  FRONT_LIGHT_BINDINGS,
-  FRONT_LIGHT_ENTRY,
-  FRONT_MARK,
-  frontLightWgsl,
-} from './frontLightWgsl.ts'
+import { FRONT_LIGHT_BINDINGS, FRONT_LIGHT_ENTRY, frontLightWgsl } from './frontLightWgsl.ts'
+import { FRONT_MARK } from '../../lighting/lightSampling/frontMark.ts'
 import { SAMPLED_PARAMS_WORDS, writeSampledParams } from '../../lighting/lightSampling/paramsWgsl.ts'
 import {
   HAIR_SURFACE_OCCLUSION,
