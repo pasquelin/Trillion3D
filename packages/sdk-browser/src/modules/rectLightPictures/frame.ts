@@ -225,6 +225,7 @@ function stopRectLightPictures(rt: Rt) {
       store.assignRectAtlasSlot(at, NO_RECT_ATLAS_SLOT)
   releaseRectLightAtlas(rt)
   if (rt.gpu.device) destroyRetired(rt.gpu.device)
+  // The atlas's programs (`gpu.ts`, `pictures.ts`), made once a device, stay: the device's own cache of pipelines holds them anyway.
   return true
 }
 
