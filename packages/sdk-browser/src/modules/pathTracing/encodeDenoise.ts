@@ -88,21 +88,20 @@ export function denoiseGpuOf(
 ) {
   // Resources of another device were let go with the view's state (`stateOn`): those held are this device's. The needs asked
   // again of the same settings are the same record (`needsOf`): no key is made while neither they nor the size moved.
-  const held = state.gpu
-  if (held && held.needs === needs && held.size[0] === size[0] && held.size[1] === size[1])
-    return held
+  const kept = state.gpu
+  if (kept && kept.needs === needs && kept.size[0] === size[0] && kept.size[1] === size[1])
+    return kept
   const key = denoiseKey(size, needs)
-  if (held?.key === key) {
-    held.needs = needs
-    return held
+  if (kept?.key === key) {
+    kept.needs = needs
+    return kept
   }
   if (state.refused?.key === key && state.refused.room === ledgerRoom(device)) return undefined
-  const old = state.gpu
   // Given back with the image that may still name it (`retireDisposable`), its bytes counted as the new one's room.
   const bytes = state.bytes
-  const held = old && {
+  const held = kept && {
     bytes,
-    dispose: () => retireDisposable(device, { bytes, dispose: () => old.destroy() }),
+    dispose: () => retireDisposable(device, { bytes, dispose: () => kept.destroy() }),
   }
   state.gpu = undefined
   forgetDenoiseHistory(state)
