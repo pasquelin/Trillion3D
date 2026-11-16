@@ -1,6 +1,7 @@
 # Sampled lighting: debug views
 Sampled lighting (`sampledLights`) and subsurface scattering have views drawn over the image. Choose
-one by `world.diagnostic.mode` or a setting; the effect shown must be on. Every `virtual-shadow-map-*`
+one by `world.diagnostic.mode` or a setting; the effect shown must be on — the sampled lighting's
+views draw while its module lights the view ([Modules](modules.md)). Every `virtual-shadow-map-*`
 mode needs shadows and virtual shadow maps; set it with `await engine.setDiagnostic('<mode>')`.
 
 | Mode | What it shows |
