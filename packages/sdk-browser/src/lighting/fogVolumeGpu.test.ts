@@ -241,9 +241,11 @@ test('the volume’s memory is the ledger’s to admit: no room, no volume and n
   assert.equal(volume.encode(steps, volumeInput(gpu)), undefined)
   assert.equal(gpu.dispatches.length, 0)
   assert.equal(ledger.refusal, undefined, 'the volume is an optional allocation')
-  assert.equal(volume.bytes, 0)
+  // What the volume holds whatever it builds — its frame's buffer, the traced lights' — is counted
+  // too (`bytes`): the grid's textures are what the room admits, the bytes built past those.
+  const refused = volume.bytes
   box.limit = 1e9
   assert.ok(volume.encode(steps, volumeInput(gpu)), 'built once the room is there')
-  assert.ok(volume.bytes > 700_000)
+  assert.ok(volume.bytes - refused > 700_000, 'the grid made only once admitted')
   volume.dispose()
 })
