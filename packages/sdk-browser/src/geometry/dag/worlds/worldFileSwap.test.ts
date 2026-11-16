@@ -13,7 +13,7 @@ import { followed } from './worldFileSwap.fixture.ts'
 import { CELL_TOLD } from './worldFollow.ts'
 
 test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: never both drawn, the swap one sync", () => {
-  const { follower, away, reach, drawn } = followed()
+  const { follower, away, reach, drawn, held } = followed()
   // Objects 0 and 1 lie in cell 0, in files 0 and 1, their main cell wished. File 0 placed, its
   // page resident; file 1 not placed yet: the cell wished, not placed whole.
   follower.placeInCell(0, 0, 0, 0, true)
@@ -37,11 +37,6 @@ test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: neve
   assert.equal(follower.fileShown(0, 0), false, 'the file loaded waits for its cell')
   // The placements of the file held ask their pages meanwhile (`heldWarm.ts`); file 1's are not
   // resident: not loaded, it is not held.
-  const held = () => {
-    const placements: number[] = []
-    follower.heldPlacements((w) => placements.push(w))
-    return placements
-  }
   assert.deepEqual(held(), [0], 'the placements of the file held')
   // Its page resident: the cell shows, its actor hidden and both files shown, in one sync.
   away.clear()
@@ -67,9 +62,9 @@ test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: neve
 // cell — that actor's roots landing after the file's, the HLOD actors on again — is hidden again in
 // the sync the actor comes, never drawn with it.
 test("a cell file shown before its cell's actor landed is hidden again as it lands, and shows with its cell", () => {
-  const { follower, world, away, reach, drawn } = followed()
+  const { follower, away, reach, drawn, rootOf } = followed()
   // Cell 0's actor's root on its way; file 0 placed and resident, file 1 of the cell not yet.
-  away.add(follower.pageBase(0) + world.rootsOf[0][0])
+  away.add(rootOf(0))
   reach()
   follower.placeInCell(0, 0, 0, 0, true)
   follower.show(0, 0, CELL_TOLD.wished)
@@ -104,12 +99,7 @@ test('a cell file shown while the HLOD actors were off is hidden again under its
 // What the held files' warm-up reads (`heldPlacements`) is what is held as it stands: a slot the
 // last sync held, given back and taken by another file since, lists none of that file's placements.
 test('the placements of a held file are read as the slot stands: a slot taken by another file lists none', () => {
-  const { follower } = followed()
-  const held = () => {
-    const placements: number[] = []
-    follower.heldPlacements((w) => placements.push(w))
-    return placements
-  }
+  const { follower, held } = followed()
   follower.placeInCell(0, 0, 0, 0, true)
   follower.show(0, 0, CELL_TOLD.wished)
   follower.sync()

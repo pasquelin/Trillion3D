@@ -161,21 +161,16 @@ function createPrefetchOf(dag: Dag, cells: number) {
     bundleOf.forEach((bundle, rank) => {
       if (bundle >= 0 && pages[rank].holder === undefined) streamed[cellOf[rank]].push(rank)
     })
-    const bundle = (rank: number) => bundleOf[rank]
-    prefetchRanks = streamed.map((ranks) =>
-      firstBundles(
-        ranks.sort((a, b) => bundle(a) - bundle(b)),
-        bundle,
-      ),
-    )
+    const bundle = (rank: number) => bundleOf[rank],
+      byBundle = (a: number, b: number) => bundle(a) - bundle(b)
+    prefetchRanks = streamed.map((ranks) => firstBundles(ranks.sort(byBundle), bundle))
     return prefetchRanks[cell]
   }
 }
 
-/** The actor of cell slot `slot`, in view, warming as `state` stands, asks its geometry
- *  (`HlodWarmup.geometry`) once no ask of its own runs: for as many updates as its count has left,
- *  one while it stands at zero — a count past the updates an ask lasts at most asked again as each
- *  is spent. */
+/** The actor of cell slot `slot`, in view, warming as `state` stands, asks its geometry once no
+ *  ask of its own runs: for as many updates as its count has left, one while it stands at zero — a
+ *  count past the updates an ask lasts at most asked again as each is spent. */
 function createPrefetch(
   rt: WebgpuPagesRuntime,
   cells: number,
@@ -183,7 +178,7 @@ function createPrefetch(
 ) {
   return (slot: number, state: Warming) => {
     const world = rt.run.gpuSelection?.world
-    if (!settingsOf(rt).geometry || !world || (state.ask?.left ?? 0) > 0) return
+    if (!world || (state.ask?.left ?? 0) > 0) return
     const actor = slot % cells,
       ranks = prefetchOf(actor)
     if (!ranks.length) return
@@ -218,12 +213,13 @@ function createWarmUp(rt: WebgpuPagesRuntime): WarmUp {
     const frame = rt.run.frame,
       streamer = rt.vis.textures,
       settings = settingsOf(rt)
-    sizes.clear()
+    if (sizes.size) sizes.clear()
     if (actors.size) seeView()
     for (const [slot, state] of actors) {
       const seen = pixelsOf(state.bounds)
       if (!(seen > 0)) continue
-      prefetch(slot, state)
+      // Its geometry, when the warm-up asks it (`HlodWarmup.geometry`).
+      if (settings.geometry) prefetch(slot, state)
       const own = materials.get(slot % cells)
       if (!settings.textures || !own) continue
       const pixels = Math.min(seen * settings.textureScale, settings.textureClamp)

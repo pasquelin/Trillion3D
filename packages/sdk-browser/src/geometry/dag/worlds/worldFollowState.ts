@@ -8,6 +8,7 @@ import { createChangedRuns } from '../../residency/ranges.ts'
 import { CELL_DRAW, LINK_WORDS, cellChildren, type PackedWorld } from './worldLinks.ts'
 import { createMarkStack } from './worldMarks.ts'
 import { createWorldFiles } from './worldFiles.ts'
+import { heldBack } from './worldHeld.ts'
 import { createWorldPlacements } from './worldPlacements.ts'
 import { createCellReadiness, toldAt } from './worldReady.ts'
 import { createSwitchedPages } from './worldSwitched.ts'
@@ -111,12 +112,13 @@ export function createFollowState(packed: PackedDag, world: PackedWorld): Follow
   const warmth = createSwitchWarmth(actor, cells)
   const marks = createMarkStack(slots)
   markAll(marks, slots)
-  // A cell shown alone draws no file (`alongside`).
+  // A cell shown alone draws no file (`alongside`); a file wished is held as `heldBack` says.
   const files = createWorldFiles(
     world.files,
     instances,
     slots,
     () => warmth.drawn && alongside(s.solo),
+    (g, shown) => heldBack(s, g, shown),
   )
   const placed = createWorldPlacements(packed, world, files, {
     mark: marks.mark,
@@ -264,15 +266,15 @@ function settle(s: Follow, at: number) {
   if (up >= 0) s.marks.mark(base + up)
 }
 
-/** The cells and files waiting switched — the cells first, then each file wished as `held` says
+/** The cells and files waiting switched — the cells first, then each file wished as its hold says
  *  (`FILE_HOLD`, `worldHeld.ts`), the cells as they stand —, the links and words that moved ready
  *  to go up: whether any moved. */
-export function settleAll(s: Follow, held: (g: number, shown: boolean) => number) {
+export function settleAll(s: Follow) {
   s.warmth.again(s.marks.mark)
   s.marks.drain(s.visit)
   const redo = s.refile
   s.refile = false
-  if (s.files.settle(held, redo)) {
+  if (s.files.settle(redo)) {
     s.switchedPages.fileMoved()
     s.revision++
   }

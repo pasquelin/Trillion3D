@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { actorMaps, warmWorldActors } from './hlodWarm.ts'
-import { viewAhead } from './hlodWarmView.fixture.ts'
+import { prefetchLog, viewAhead } from './hlodWarmView.fixture.ts'
 import type { ActorWarmth } from '../../geometry/dag/worlds/worldWarm.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
@@ -50,14 +50,7 @@ test('a warming actor asks its geometry again once its ask is spent, for the fra
   // Its cell's content, 2 m to 3 m ahead of the eye.
   const content = Float64Array.of(-1, -1, -3, 1, 1, -2)
   const worldRoots = { dag, surfaces: [], table: { chain: { content } } }
-  const asked: [number[], number][] = [],
-    asks: { left: number }[] = []
-  const prefetch = (pages: number[], updates: number) => {
-    const ask = { left: Math.min(updates, 30) }
-    asked.push([pages, updates])
-    asks.push(ask)
-    return ask
-  }
+  const { asked, asks, prefetch } = prefetchLog()
   let warmth: ActorWarmth | undefined
   const { setup, selectionUniforms, gate } = viewAhead()
   const world = { warmWith: (given?: ActorWarmth) => void (warmth = given), pageBase: () => 100 }

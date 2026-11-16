@@ -7,12 +7,19 @@ import assert from 'node:assert/strict'
 import { followedScene, worldScene } from './worldScene.fixture.ts'
 import { createWorldPlacements } from './worldPlacements.ts'
 import { createWorldFiles } from './worldFiles.ts'
+import { FILE_HOLD } from './worldFileState.ts'
 
 test('a root given up for good is no root its cell waits for: its actor and its placement count as loaded; taken back, waited for again', () => {
   const s = worldScene()
   const world = s.packed.world!
   world.links.fill(0xffffffff)
-  const files = createWorldFiles(world.files, 1, world.cells, () => true)
+  const files = createWorldFiles(
+    world.files,
+    1,
+    world.cells,
+    () => true,
+    () => FILE_HOLD.shows,
+  )
   const placed = createWorldPlacements(s.packed, world, files, { mark() {}, markWithParent() {} })
   const h = world.rootsOf.findIndex((list) => list.length > 0)
   assert.ok(h >= 0, 'an actor with a root')
