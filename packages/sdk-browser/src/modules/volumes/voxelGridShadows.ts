@@ -1,5 +1,6 @@
 import { baseOf, LIGHT_FIELD } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import { boundingSphere, type ShadowLight } from './beerShadowMapGpu.ts'
 import type { FrameContext } from './liveShadingContext.ts'
@@ -107,7 +108,8 @@ function debugStripOf(c: FrameContext, resolution: number) {
   if (!texture) {
     for (const [other, old] of c.held.caches) {
       if (!other.startsWith('grid shadow debug ')) continue
-      old.destroy()
+      // The image being encoded may still name it.
+      retire(c.device, old)
       c.held.caches.delete(other)
     }
     texture = c.device.createTexture({

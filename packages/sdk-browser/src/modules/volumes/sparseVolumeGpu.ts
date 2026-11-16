@@ -52,7 +52,6 @@ export interface SparseVolumeFrameGpu {
   readonly tiles: readonly [GPUTexture | undefined, GPUTexture | undefined]
   /** The atlas's size in tiles. */
   readonly atlasTiles: readonly [number, number, number]
-  destroy(): void
 }
 
 type Xyz = [number, number, number]
@@ -164,10 +163,6 @@ export function uploadSparseVolumeFrame(
     pageTable,
     tiles: atlas,
     atlasTiles,
-    destroy() {
-      pageTable.destroy()
-      atlas.forEach((texture) => texture?.destroy())
-    },
   }
 }
 
