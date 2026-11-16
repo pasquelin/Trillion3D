@@ -203,8 +203,8 @@ const passOver = (encoder: GPUCommandEncoder, label: string, targets: GPUTexture
 
 /** The uniforms of the decals on `device`, by decal id: `given` the one of a decal of `bytes` bytes,
  *  made, or made again where its bytes moved — the old one let go with its group —; `keep` lets go
- *  of those of the decals no longer held (`alive`); `bytes` counts them. Each let go is retired with
- *  the image that may still name it. */
+ *  of those of the decals no longer held (`alive`). Each let go is retired with the image that may
+ *  still name it. */
 function decalUniforms(device: GPUDevice, groups: ReturnType<typeof decalGroups>) {
   const states = new Map<string, { given: UniformBlock; bytes: number }>()
   /** Lets go of a uniform and of its group. */
@@ -227,11 +227,6 @@ function decalUniforms(device: GPUDevice, groups: ReturnType<typeof decalGroups>
           drop(state.given)
           states.delete(id)
         }
-    },
-    get bytes() {
-      let bytes = 0
-      for (const { bytes: given } of states.values()) bytes += given
-      return bytes
     },
   }
 }
@@ -293,10 +288,6 @@ export function createDecalGpu(device: GPUDevice) {
     ) {
       const pass = passOver(encoder, `${LABEL} emission`, [lit])
       return drawAll(pass, scene, draws, ['emit'], pipelines, groups)
-    },
-    /** Bytes of the uniforms held. */
-    get bytes() {
-      return DECAL_VIEW.words * 4 + uniforms.bytes
     },
   }
 }
