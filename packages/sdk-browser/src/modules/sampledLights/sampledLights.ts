@@ -19,12 +19,12 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import { PHYSICAL_LOBES_TARGET } from '../../materials/surface/physicalLobes.ts'
 import { SUBSURFACE_TARGET } from '../../materials/surface/subsurface.ts'
-import { chainReady, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { DEFERRED_BINDINGS } from '../../lighting/deferred/bindings.ts'
-import { variantLabel, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
+import { cutsIn, variantLabel, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { createPassGroup } from '../../lighting/deferred/passGroup.ts'
 import { CLASS_CUTS } from '../../lighting/deferred/litSurfaceWgsl.ts'
-import { TILE_CLASS, type TileClass } from '../../lighting/deferred/tileClass.ts'
+import { TILE_CLASS, TILE_CLASSES, type TileClass } from '../../lighting/deferred/tileClass.ts'
 import { lightFunctionLayoutEntry } from '../../lighting/lightFunction/bindings.ts'
 import {
   lightProfileLayoutEntries,
@@ -69,11 +69,13 @@ import {
   guideRatiosAt,
   ranksAt,
   guideWords,
-  sampledGeometry,
+  createSampledGeometry,
+  writeSampledGeometry,
   tileArgsAt,
   tileArgsBytes,
   tileListWords,
   type SampledGeometry,
+  type SampledGeometryRecord,
 } from '../../lighting/lightSampling/layout.ts'
 import { FRONT_LIGHT_BINDINGS, FRONT_LIGHT_ENTRY, frontLightWgsl } from './frontLightWgsl.ts'
 import { FRONT_MARK } from '../../lighting/lightSampling/frontMark.ts'
@@ -81,6 +83,7 @@ import {
   SAMPLED_PARAMS_WORDS,
   sampledParamsWords,
   writeSampledParams,
+  type SampledImage,
   type SampledParamsWords,
 } from '../../lighting/lightSampling/paramsWgsl.ts'
 import {
@@ -99,6 +102,7 @@ import {
   sampledSoftShadows,
   type SampledInput,
   type SampledLightsSettings,
+  type WrittenSampledSettings,
 } from '../../lighting/lightSampling/parameters.ts'
 import { CLEAR_ENTRY, SAMPLE_ENTRY, clearSamplesWgsl, samplingWgsl } from './samplingWgsl.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
@@ -886,6 +890,8 @@ function createTraceStages(
     softwareStage,
     hairTrace,
     hairTraceSettings,
+    /** The strands' march's settings, written at each image that marches them. */
+    hairTraceWords: new Float32Array(4),
   }
 }
 
@@ -1002,8 +1008,15 @@ function createGroups(device: GPUDevice, layouts: Layouts) {
   }
 }
 
+/** The number a family is found by: the key's width and cuts (`cutsIn`) — the toon data left out, the
+ *  sampling ramping light by light under either key — and whether the rectangles are textured: what
+ *  its label says, compared as a number. */
+const familyIdOf = (key: ContractKey, textured: boolean) =>
+  (cutsIn(key) * 2 + (key.narrow ? 1 : 0)) * 2 + (textured ? 1 : 0)
+
 /** The sampling's pipelines of a key, a stage a mode, and a group a class. */
 interface SamplingFamily {
+  id: number
   label: string
   stages: Map<number, Stage>
   shading: Map<number, Stage>
@@ -1017,26 +1030,30 @@ interface SamplingFamily {
  * of images, so a hidden tab or a slow device frees nothing early, and a sampled lighting turned off frees its families.
  */
 function createSamplingCache(device: GPUDevice, stage: StageMaker, front: boolean) {
-  const families = new Map<string, { family: SamplingFamily; askedAt: number }>()
+  // By number (`familyIdOf`): a key is found again with no label written.
+  const families = new Map<number, { family: SamplingFamily; askedAt: number }>()
   let ticks = 0
+  // Made once: the walk of the families an image's tick makes nothing.
+  const prune = (entry: { askedAt: number }, id: number) => {
+    if (idleTooLong(ticks, entry.askedAt)) families.delete(id)
+  }
   return {
     /** Counts one lit image (the caller counts an image once) and lets go of the families nobody asked for during `IDLE_KEEP_IMAGES` of them. */
     tick() {
       ticks++
-      for (const [held, { askedAt }] of families)
-        if (idleTooLong(ticks, askedAt)) families.delete(held)
+      families.forEach(prune)
     },
     /** `held` is the family the asking view still holds: a pruned family it still reads is registered again, never rebuilt beside it. */
     samplingFor(key: ContractKey, textured: boolean, held?: SamplingFamily): SamplingFamily {
-      // The toon data is left out of the label: the sampling is ramped light by light under either key, its code and layouts the same.
-      const label = `${variantLabel({ ...key, toonData: false })}${textured ? '' : ' plain rectangles'}`
-      const made =
-        families.get(label) ?? (held?.label === label ? { family: held, askedAt: 0 } : undefined)
+      const id = familyIdOf(key, textured)
+      const made = families.get(id) ?? (held?.id === id ? { family: held, askedAt: 0 } : undefined)
       if (made) {
         made.askedAt = ticks
-        families.set(label, made)
+        if (families.get(id) !== made) families.set(id, made)
         return made.family
       }
+      // The toon data is left out of the label: the sampling is ramped light by light under either key, its code and layouts the same.
+      const label = `${variantLabel({ ...key, toonData: false })}${textured ? '' : ' plain rectangles'}`
       const classLayouts = new Map<TileClass, GPUBindGroupLayout>()
       const stages = new Map<number, Stage>()
       const shading = new Map<number, Stage>()
@@ -1074,8 +1091,8 @@ function createSamplingCache(device: GPUDevice, stage: StageMaker, front: boolea
           }),
         )
       }
-      const family = { label, stages, shading, layouts: classLayouts, shadingLayouts }
-      families.set(label, { family, askedAt: ticks })
+      const family = { id, label, stages, shading, layouts: classLayouts, shadingLayouts }
+      families.set(id, { family, askedAt: ticks })
       return family
     },
   }
@@ -1117,28 +1134,56 @@ interface SamplingGroups {
   shade: Map<TileClass, ReturnType<typeof createPassGroup>>
 }
 
-/** What a view keeps of its sampled lighting (held by the view's record, `release.ts`): the guide and the hash sets live in its resources, and the bind groups over them are its own (two views alternating would remake the groups of a shared one every image). */
+/** What a view keeps of its sampled lighting (held by the view's record, `release.ts`): the guide and the hash sets live in its resources, and the bind groups over them are its own (two views alternating would remake the groups of a shared one every image).
+ *  What an image writes is written over in place: its geometry, the settings of its input, the uniform's words and image, what its samples phase left its traces phase, what the next passes read, and the passes' context with each group's names. */
 export interface SampledKitState {
   groups: ReturnType<typeof createGroups>
   sampling?: SamplingGroups
   frontLight?: ReturnType<typeof createPassGroup>
-  /** What the samples phase of this image left for its traces phase. */
+  /** What the samples phase of this image left for its traces phase (none before a first image, `frame` -1 once let go). */
   held?: { r: Resources; current: GPUBuffer; history: GPUBuffer; frame: number }
   resources?: Resources
   turn: number
   lastImage: number
-  lastGeometryKey: string
-  /** The uniform's words, written in place at each image (`prepareImage`). */
+  /** What the resources were made for: the view's size, its downsample and samples along x and y, and the lights (`fitsResources`). */
+  readonly madeFor: number[]
+  /** The image's geometry, written at each image (`writeSampledGeometry`). */
+  readonly geometry: SampledGeometryRecord
+  /** The nearest translucent layer's settings, written from the view's at each image (`sampledSettingsOf`). */
+  readonly frontSettings: WrittenSampledSettings
+  /** The uniform's words and what the image gives it besides its geometry and settings, written at each image (`prepareImage`). */
   readonly paramWords: SampledParamsWords
+  readonly image: SampledImage
+  /** What the next passes read of the image, written at each image (`samplesOf`). */
+  samples?: SampledSamples
+  /** The passes' context, made at the first image (`contextOf`). */
+  context?: EncodeContext
 }
+
+/** The view-projection of no image before, the record's own until an image writes one. */
+const NO_PREVIOUS: readonly number[] = new Array<number>(16).fill(0)
 
 /** The state of a view, made at its first image. */
 const newState = (k: Kit): SampledKitState => ({
   groups: createGroups(k.device, k.layouts),
   turn: 0,
   lastImage: -2,
-  lastGeometryKey: '',
+  madeFor: [-1, -1, -1, -1, -1, -1, -1],
+  geometry: createSampledGeometry(),
+  frontSettings: {} as WrittenSampledSettings,
   paramWords: sampledParamsWords(),
+  image: {
+    frame: 0,
+    history: false,
+    historyTiles: [0, 0],
+    textured: false,
+    previousViewProjection: NO_PREVIOUS,
+    fastClear: false,
+    soft: false,
+    specularOnly: false,
+    lightCount: 0,
+    stochasticClosures: false,
+  },
 })
 
 /** The view's groups over the family, made again (the old ones let go) when the family changed. */
@@ -1161,11 +1206,24 @@ function releaseSamplingGroups({ sampling }: SampledKitState) {
   sampling?.shade.forEach((group) => group.release())
 }
 
-/** What the passes of an image share: the pass, what the image reads and the kit's pipelines and groups. */
+/** A group's names, written in place at each image, and its entries, made from the view's context
+ *  when a group is to be made: nothing made an image once the group stands. */
+interface Bound {
+  readonly named: unknown[]
+  readonly entries: () => GPUBindGroupEntry[]
+}
+const bound = (size: number, entries: () => GPUBindGroupEntry[]): Bound => ({
+  named: Array.from({ length: size }),
+  entries,
+})
+
+/** What the passes of an image share, one record a view written over at each image (`contextOf`): the pass, what the image reads, the kit's
+ *  pipelines and groups, and each group's names and entries (`Bound`). */
 interface EncodeContext {
   device: GPUDevice
   pass: GPUComputePassEncoder
-  run: (made: Stage, group: GPUBindGroup, x: number, y?: number) => void
+  /** A kernel over its group dispatched on the image's pass: made with the record. */
+  readonly run: (made: Stage, group: GPUBindGroup, x: number, y?: number) => void
   inputs: SampledLightsInputs
   key: ContractKey
   g: SampledGeometry
@@ -1174,8 +1232,12 @@ interface EncodeContext {
   history: GPUBuffer
   /** Whether the tiles' hashes are joined with their neighbours' (`hashFilterOn`): the hash pass then writes the raw hash, else the guide itself. */
   hashFilter: boolean
+  /** The buffer the hash pass writes: the raw hash, or the guide. */
+  hashTarget: GPUBuffer
   colours: GPUTextureView
   words: GPUTextureView
+  /** The emission and occlusion's layer of the surfaces (`SampledSurface.views`, 2). */
+  emissiveAo: GPUTextureView
   vectors: GPUTextureView
   family: SamplingFamily
   /** The view's groups over the family. */
@@ -1185,20 +1247,70 @@ interface EncodeContext {
   spatialDebug: Stage
   /** The spatial filter the image runs: the plain one, or the one of a view of several closures (`spatialWgsl`). */
   spatialPlain: Stage
-  stages: Kit['stages']
-  groups: SampledKitState['groups']
+  /** The tiles the nearest translucent layer marked, the distance field the rays go on through and the strands' voxels, where the image has them. */
+  frontTiles: FrontTiles
+  field: GlobalFieldRead
+  hair: NonNullable<SampledLightsInputs['hairVoxels']>
+  /** The histories the temporal filter reads and writes this image. */
+  read: HistorySet
+  written: HistorySet
+  /** The compaction of the rays by kind, shared by the traces: its group, its arguments' groups a slot, and the lists' width. */
+  compactGroup: GPUBindGroup
+  readonly argsOver: GPUBindGroup[]
+  lists: number
+  readonly stages: Kit['stages']
+  readonly groups: SampledKitState['groups']
+  readonly b: Binds
 }
 
-/** The pixel's layers and the lights, as the groups of the sampling, the shading and the spatial filter name them. */
-const pixelKeys = (c: EncodeContext) => {
-  const { inputs, colours, words } = c
-  return [colours, inputs.surface.views()[2], words, inputs.depth, inputs.view, inputs.lights]
+/** The groups whose names and entries the context holds (`bindsOf`). */
+type BoundName =
+  | 'bitmask'
+  | 'frontList'
+  | 'frontArgs'
+  | 'bitmaskListed'
+  | 'listView'
+  | 'listDown'
+  | 'argsView'
+  | 'argsDown'
+  | 'clear'
+  | 'compact'
+  | 'compactArgs'
+  | 'vsm'
+  | 'trace'
+  | 'software'
+  | 'hairTrace'
+  | 'hash'
+  | 'filterHash'
+  | 'clearResolved'
+  | 'temporal'
+  | 'spatial'
+
+/** Each group's names and entries; the sampling's and the shading's names one list every tile class
+ *  reads, and their entries by class (`TILE_CLASS`). */
+type Binds = Record<BoundName, Bound> & {
+  readonly sample: unknown[]
+  readonly sampleBy: readonly (() => GPUBindGroupEntry[])[]
+  readonly shade: unknown[]
+  readonly shadeBy: readonly (() => GPUBindGroupEntry[])[]
+}
+
+/** The pixel's layers and the lights, as the groups of the sampling, the shading and the spatial filter name them, written into `n` from `at`; the place past them. */
+function putPixelKeys(n: unknown[], at: number, c: EncodeContext) {
+  const { inputs } = c
+  n[at] = c.colours
+  n[at + 1] = c.emissiveAo
+  n[at + 2] = c.words
+  n[at + 3] = inputs.depth
+  n[at + 4] = inputs.view
+  n[at + 5] = inputs.lights
+  return at + 6
 }
 const pixelEntries = (c: EncodeContext): GPUBindGroupEntry[] => {
   const { inputs, colours, words } = c
   return [
     { binding: D.colours, resource: colours },
-    { binding: D.emissiveAo, resource: inputs.surface.views()[2] },
+    { binding: D.emissiveAo, resource: c.emissiveAo },
     { binding: D.words, resource: words },
     { binding: D.depth, resource: inputs.depth },
     { binding: D.view, resource: { buffer: inputs.view } },
@@ -1206,17 +1318,16 @@ const pixelEntries = (c: EncodeContext): GPUBindGroupEntry[] => {
   ]
 }
 
-/** The light grid, the suns' ranks, the light functions and, where the key has them, the light profiles: what the sampling and the shading read. */
-const lightGridKeys = (c: EncodeContext) => {
+/** The light grid, the suns' ranks, the light functions and, where the key has them, the light profiles: what the sampling and the shading read, written into `n` from `at`; the place past them. */
+function putLightGridKeys(n: unknown[], at: number, c: EncodeContext) {
   const { inputs } = c
-  return [
-    inputs.tiles,
-    inputs.sunRanks,
-    inputs.toonTables,
-    inputs.lightFunction,
-    inputs.lightProfile?.view,
-    inputs.lightProfile?.rectView,
-  ]
+  n[at] = inputs.tiles
+  n[at + 1] = inputs.sunRanks
+  n[at + 2] = inputs.toonTables
+  n[at + 3] = inputs.lightFunction
+  n[at + 4] = inputs.lightProfile?.view
+  n[at + 5] = inputs.lightProfile?.rectView
+  return at + 6
 }
 const lightGridEntries = (c: EncodeContext): GPUBindGroupEntry[] => {
   const { inputs, key } = c
@@ -1247,14 +1358,15 @@ const classTargetEntries = (c: EncodeContext, tileClass: TileClass): GPUBindGrou
   ]
 }
 
-/** The parameters, the samples and rays, and the compaction by kind: what every trace reads of the rays. */
-const rayKeys = (r: Resources) => [
-  r.params,
-  r.samplesView,
-  r.raysView,
-  r.compactData,
-  r.compactCount,
-]
+/** The parameters, the samples and rays, and the compaction by kind: what every trace reads of the rays, written into `n` from `at`; the place past them. */
+function putRayKeys(n: unknown[], at: number, r: Resources) {
+  n[at] = r.params
+  n[at + 1] = r.samplesView
+  n[at + 2] = r.raysView
+  n[at + 3] = r.compactData
+  n[at + 4] = r.compactCount
+  return at + 5
+}
 const rayEntries = (r: Resources): GPUBindGroupEntry[] => [
   { binding: B.params, resource: { buffer: r.params } },
   { binding: B.samples, resource: r.samplesView },
@@ -1262,34 +1374,6 @@ const rayEntries = (r: Resources): GPUBindGroupEntry[] => [
   { binding: B.compactData, resource: { buffer: r.compactData } },
   { binding: B.compactCount, resource: { buffer: r.compactCount } },
 ]
-
-/** The compaction of the rays by their kind, shared by the traces. */
-type Compaction = ReturnType<typeof compactionOf>
-
-/** The compaction of the rays by their kind: the groups, and the lists' width. */
-function compactionOf(c: EncodeContext) {
-  const { inputs, g, r } = c
-  const { groups } = c
-  const compactGroup = groups.compact.get(
-    [r.params, r.raysView, r.samplesView, inputs.lights, r.compactData, r.compactCount],
-    () => [
-      { binding: B.params, resource: { buffer: r.params } },
-      { binding: B.rays, resource: r.raysView },
-      { binding: B.samples, resource: r.samplesView },
-      { binding: D.lights, resource: { buffer: inputs.lights } },
-      { binding: B.compactData, resource: { buffer: r.compactData } },
-      { binding: B.compactCount, resource: { buffer: r.compactCount } },
-    ],
-  )
-  const argsOver = [0, 1, 2].map((slot) =>
-    groups.compactArgs[slot]!.get([r.compactCount, r.compactArgs], () => [
-      { binding: B.compactCount, resource: { buffer: r.compactCount } },
-      { binding: B.compactArgs, resource: { buffer: r.compactArgs } },
-    ]),
-  )
-  const lists = ceilDiv(g.sampleView[0], SAMPLED_GROUP)
-  return { lists, compactGroup, argsOver }
-}
 
 /** The bindings the bitmask pass reads the draw's depth, view, lights and tiles through, and the bits it writes. */
 function bitmaskEntries(c: EncodeContext): GPUBindGroupEntry[] {
@@ -1302,103 +1386,6 @@ function bitmaskEntries(c: EncodeContext): GPUBindGroupEntry[] {
     { binding: D.tiles, resource: { buffer: inputs.tiles } },
     { binding: B.tileBitmask, resource: r.bitmaskView },
   ]
-}
-
-/** The tiles of the surfaces by mode, their lists and arguments, and the samples cleared where no light is drawn. */
-function encodeTiles(c: EncodeContext) {
-  const { pass, run, inputs, g, r, words } = c
-  const { fixed, clears } = c.stages
-  const { groups } = c
-  const bitmaskGroup = groups.bitmask.get(
-    [words, inputs.depth, inputs.view, inputs.lights, inputs.tiles, r.bitmaskView],
-    () => bitmaskEntries(c),
-  )
-  const listed = inputs.frontTiles && c.stages.frontTiles
-  if (listed) encodeFrontTiles(c, inputs.frontTiles!, listed)
-  else run(fixed.bitmask, bitmaskGroup, g.tiles[0], g.tiles[1])
-  const listGroup = (kind: 'listView' | 'listDown', allocator: GPUBuffer, data: GPUBuffer) =>
-    groups[kind].get([r.params, r.bitmaskView, allocator, data], () => [
-      { binding: B.params, resource: { buffer: r.params } },
-      { binding: B.tileBitmask, resource: r.bitmaskView },
-      { binding: B.tileAllocator, resource: { buffer: allocator } },
-      { binding: B.tileData, resource: { buffer: data } },
-    ])
-  run(
-    fixed.listView,
-    listGroup('listView', r.allocator, r.data),
-    ceilDiv(g.tiles[0], SAMPLED_GROUP),
-    ceilDiv(g.tiles[1], SAMPLED_GROUP),
-  )
-  run(
-    fixed.listDown,
-    listGroup('listDown', r.downAllocator, r.downData),
-    ceilDiv(g.downsampledTiles[0], SAMPLED_GROUP),
-    ceilDiv(g.downsampledTiles[1], SAMPLED_GROUP),
-  )
-  const argsGroup = (kind: 'argsView' | 'argsDown', allocator: GPUBuffer, args: GPUBuffer) =>
-    groups[kind].get([allocator, args], () => [
-      { binding: B.tileAllocator, resource: { buffer: allocator } },
-      { binding: B.tileArgs, resource: { buffer: args } },
-    ])
-  run(fixed.args, argsGroup('argsView', r.allocator, r.args), 1)
-  run(fixed.args, argsGroup('argsDown', r.downAllocator, r.downArgs), 1)
-  const clearGroup = groups.clear.get(
-    [r.params, r.downAllocator, r.downData, r.samplesView, r.raysView],
-    () => downSampleEntries(r),
-  )
-  pass.setPipeline(clears.get()!)
-  pass.setBindGroup(0, clearGroup)
-  pass.dispatchWorkgroupsIndirect(r.downArgs, tileArgsAt(SAMPLED_TILE.empty))
-}
-
-/** The bits of the tiles the front layer's pass marked (`FrontTiles`), the others read as empty: the list of the marked tiles is built (the bits cleared), then the dispatch of the bits is indirect over it. */
-function encodeFrontTiles(
-  c: EncodeContext,
-  tiles: FrontTiles,
-  stages: NonNullable<EncodeContext['stages']['frontTiles']>,
-) {
-  const { pass, run, inputs, g, r, words, groups } = c
-  const listGroup = groups.frontList.get(
-    [r.params, tiles.maskView, r.bitmaskView, tiles.allocator, tiles.data],
-    () => [
-      { binding: B.params, resource: { buffer: r.params } },
-      { binding: B.frontMask, resource: tiles.maskView },
-      { binding: B.tileBitmask, resource: r.bitmaskView },
-      { binding: B.tileAllocator, resource: { buffer: tiles.allocator } },
-      { binding: B.tileData, resource: { buffer: tiles.data } },
-    ],
-  )
-  run(
-    stages.list,
-    listGroup,
-    ceilDiv(g.tiles[0], SAMPLED_GROUP),
-    ceilDiv(g.tiles[1], SAMPLED_GROUP),
-  )
-  const argsGroup = groups.frontArgs.get([tiles.allocator, tiles.args], () => [
-    { binding: B.tileAllocator, resource: { buffer: tiles.allocator } },
-    { binding: B.tileArgs, resource: { buffer: tiles.args } },
-  ])
-  run(stages.args, argsGroup, 1)
-  const bitsGroup = groups.bitmaskListed.get(
-    [
-      words,
-      inputs.depth,
-      inputs.view,
-      inputs.lights,
-      inputs.tiles,
-      r.bitmaskView,
-      tiles.allocator,
-      tiles.data,
-    ],
-    () => [
-      ...bitmaskEntries(c),
-      { binding: B.tileAllocator, resource: { buffer: tiles.allocator } },
-      { binding: B.tileData, resource: { buffer: tiles.data } },
-    ],
-  )
-  pass.setPipeline(stages.bitmask.get()!)
-  pass.setBindGroup(0, bitsGroup)
-  pass.dispatchWorkgroupsIndirect(tiles.args, 0)
 }
 
 /** The bindings of the uniform and the draw's lists of tiles, then the samples and rays it writes. */
@@ -1427,79 +1414,420 @@ function filteredEntries(views: {
   ]
 }
 
+/** Each group's names and entries over the view's context `c`, made once with it: the entries read `c` when a group is made. */
+function bindsOf(c: EncodeContext): Binds {
+  /** The list and the arguments of the view's tiles, or of the downsampled view's. */
+  const listEntries =
+    (allocator: () => GPUBuffer, data: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
+      { binding: B.params, resource: { buffer: c.r.params } },
+      { binding: B.tileBitmask, resource: c.r.bitmaskView },
+      { binding: B.tileAllocator, resource: { buffer: allocator() } },
+      { binding: B.tileData, resource: { buffer: data() } },
+    ]
+  const argsEntries =
+    (allocator: () => GPUBuffer, args: () => GPUBuffer) => (): GPUBindGroupEntry[] => [
+      { binding: B.tileAllocator, resource: { buffer: allocator() } },
+      { binding: B.tileArgs, resource: { buffer: args() } },
+    ]
+  /** A tile class's sampling and shading entries, a class a closure. */
+  const sampleEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
+    ...pixelEntries(c),
+    ...lightGridEntries(c),
+    ...downSampleEntries(c.r),
+    { binding: B.guideHistory, resource: { buffer: c.history } },
+    { binding: B.blue, resource: c.inputs.noise },
+    { binding: B.vectors, resource: c.vectors },
+    ...classTargetEntries(c, tileClass),
+  ]
+  const shadeEntries = (tileClass: TileClass) => (): GPUBindGroupEntry[] => [
+    ...pixelEntries(c),
+    ...lightGridEntries(c),
+    { binding: B.params, resource: { buffer: c.r.params } },
+    { binding: B.tileAllocator, resource: { buffer: c.r.allocator } },
+    { binding: B.tileData, resource: { buffer: c.r.data } },
+    { binding: B.samples, resource: c.r.samplesView },
+    { binding: B.resolvedDiffuse, resource: c.r.resolvedDiffuseView },
+    { binding: B.resolvedSpecular, resource: c.r.resolvedSpecularView },
+    { binding: B.blue, resource: c.inputs.noise },
+    ...classTargetEntries(c, tileClass),
+  ]
+  return {
+    bitmask: bound(6, () => bitmaskEntries(c)),
+    frontList: bound(5, () => [
+      { binding: B.params, resource: { buffer: c.r.params } },
+      { binding: B.frontMask, resource: c.frontTiles.maskView },
+      { binding: B.tileBitmask, resource: c.r.bitmaskView },
+      { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
+      { binding: B.tileData, resource: { buffer: c.frontTiles.data } },
+    ]),
+    frontArgs: bound(2, () => [
+      { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
+      { binding: B.tileArgs, resource: { buffer: c.frontTiles.args } },
+    ]),
+    bitmaskListed: bound(8, () => [
+      ...bitmaskEntries(c),
+      { binding: B.tileAllocator, resource: { buffer: c.frontTiles.allocator } },
+      { binding: B.tileData, resource: { buffer: c.frontTiles.data } },
+    ]),
+    listView: bound(
+      4,
+      listEntries(
+        () => c.r.allocator,
+        () => c.r.data,
+      ),
+    ),
+    listDown: bound(
+      4,
+      listEntries(
+        () => c.r.downAllocator,
+        () => c.r.downData,
+      ),
+    ),
+    argsView: bound(
+      2,
+      argsEntries(
+        () => c.r.allocator,
+        () => c.r.args,
+      ),
+    ),
+    argsDown: bound(
+      2,
+      argsEntries(
+        () => c.r.downAllocator,
+        () => c.r.downArgs,
+      ),
+    ),
+    clear: bound(5, () => downSampleEntries(c.r)),
+    sample: Array.from({ length: 22 }),
+    sampleBy: TILE_CLASSES.map(sampleEntries),
+    compact: bound(6, () => [
+      { binding: B.params, resource: { buffer: c.r.params } },
+      { binding: B.rays, resource: c.r.raysView },
+      { binding: B.samples, resource: c.r.samplesView },
+      { binding: D.lights, resource: { buffer: c.inputs.lights } },
+      { binding: B.compactData, resource: { buffer: c.r.compactData } },
+      { binding: B.compactCount, resource: { buffer: c.r.compactCount } },
+    ]),
+    compactArgs: bound(2, () => [
+      { binding: B.compactCount, resource: { buffer: c.r.compactCount } },
+      { binding: B.compactArgs, resource: { buffer: c.r.compactArgs } },
+    ]),
+    vsm: bound(14, () => {
+      const m = c.inputs.vsm!
+      return [
+        { binding: D.colours, resource: c.colours },
+        { binding: D.words, resource: c.words },
+        { binding: D.lights, resource: { buffer: c.inputs.lights } },
+        { binding: VSM_TRACE_BINDING.uniforms, resource: { buffer: m.uniforms } },
+        { binding: VSM_TRACE_BINDING.pageTable, resource: { buffer: m.pageTable } },
+        { binding: VSM_TRACE_BINDING.projectionData, resource: { buffer: m.projectionData } },
+        { binding: VSM_TRACE_BINDING.pool, resource: { buffer: m.pool } },
+        { binding: VSM_TRACE_BINDING.view, resource: { buffer: m.view } },
+        { binding: VSM_TRACE_BINDING.noise, resource: c.inputs.noise },
+        ...rayEntries(c.r),
+      ]
+    }),
+    trace: bound(9, () => [
+      { binding: D.colours, resource: c.colours },
+      { binding: D.words, resource: c.words },
+      { binding: D.lights, resource: { buffer: c.inputs.lights } },
+      { binding: B.blue, resource: c.inputs.noise },
+      ...rayEntries(c.r),
+    ]),
+    software: bound(7, () => [
+      { binding: D.lights, resource: { buffer: c.inputs.lights } },
+      ...rayEntries(c.r),
+      ...c.field.readEntries(SOFTWARE_FIELD_BINDING),
+    ]),
+    hairTrace: bound(11, () => {
+      const { set } = c.hair
+      return [
+        { binding: D.lights, resource: { buffer: c.inputs.lights } },
+        { binding: 0, resource: { buffer: set.paramsBuffer } },
+        { binding: 1, resource: { buffer: set.nodes } },
+        { binding: 2, resource: { buffer: set.pageIndex } },
+        { binding: 3, resource: { buffer: set.voxels } },
+        {
+          binding: HAIR_SURFACE_TRACE_SETTINGS,
+          resource: { buffer: c.stages.hairTraceSettings },
+        },
+        ...rayEntries(c.r),
+      ]
+    }),
+    hash: bound(3, () => [
+      { binding: B.params, resource: { buffer: c.r.params } },
+      { binding: B.samples, resource: c.r.samplesView },
+      { binding: B.hashRaw, resource: { buffer: c.hashTarget } },
+    ]),
+    filterHash: bound(3, () => [
+      { binding: B.params, resource: { buffer: c.r.params } },
+      { binding: B.hashRaw, resource: { buffer: c.r.hashRaw } },
+      { binding: B.guideCurrent, resource: { buffer: c.current } },
+    ]),
+    clearResolved: bound(5, () => [
+      { binding: B.params, resource: { buffer: c.r.params } },
+      { binding: B.tileAllocator, resource: { buffer: c.r.allocator } },
+      { binding: B.tileData, resource: { buffer: c.r.data } },
+      { binding: B.resolvedDiffuse, resource: c.r.resolvedDiffuseView },
+      { binding: B.resolvedSpecular, resource: c.r.resolvedSpecularView },
+    ]),
+    shade: Array.from({ length: 21 }),
+    shadeBy: TILE_CLASSES.map(shadeEntries),
+    temporal: bound(16, () => {
+      const { read, written, r } = c
+      return [
+        { binding: D.colours, resource: c.colours },
+        { binding: D.words, resource: c.words },
+        { binding: B.params, resource: { buffer: r.params } },
+        { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
+        { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
+        { binding: B.historyDiffuse, resource: read.views.diffuse },
+        { binding: B.historySpecular, resource: read.views.specular },
+        { binding: B.historyMoments, resource: read.views.moments },
+        { binding: B.historyFrames, resource: read.views.frames },
+        ...filteredEntries(written.views),
+        { binding: B.historySampler, resource: c.stages.historySampler },
+        { binding: B.exposureBefore, resource: { buffer: read.exposure } },
+        { binding: B.exposureNow, resource: { buffer: written.exposure } },
+        { binding: B.vectors, resource: c.vectors },
+      ]
+    }),
+    spatial: bound(18, () => {
+      const { inputs, r, written } = c
+      const debugPixels = inputs.debugPixels
+      return [
+        ...pixelEntries(c),
+        { binding: D.lightFunctionAtlas, resource: inputs.lightFunction },
+        { binding: B.params, resource: { buffer: r.params } },
+        { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
+        ...filteredEntries(written.views),
+        { binding: B.composite, resource: r.compositeView },
+        { binding: B.blue, resource: inputs.noise },
+        { binding: D.subsurface, resource: inputs.surface.subsurfaceView },
+        { binding: D.lobes, resource: inputs.surface.lobesView },
+        ...(debugPixels ? [{ binding: B.debugPixels, resource: debugPixels }] : []),
+      ]
+    }),
+  }
+}
+
+/** The view's context of `state`, made at its first image: the record the image writes over (`encodeImage`). */
+function contextOf(k: Kit, state: SampledKitState) {
+  if (state.context) return state.context
+  const none = undefined as never
+  const c: EncodeContext = {
+    device: k.device,
+    pass: none,
+    run: (made, group, x, y = 1) => {
+      const { pass } = c
+      pass.setPipeline(made.get()!)
+      pass.setBindGroup(0, group)
+      pass.dispatchWorkgroups(Math.max(1, x), Math.max(1, y))
+    },
+    inputs: none,
+    key: none,
+    g: none,
+    r: none,
+    current: none,
+    history: none,
+    hashFilter: false,
+    hashTarget: none,
+    colours: none,
+    words: none,
+    emissiveAo: none,
+    vectors: none,
+    family: none,
+    sampling: none,
+    mapTrace: false,
+    spatialDebug: none,
+    spatialPlain: none,
+    frontTiles: none,
+    field: none,
+    hair: none,
+    read: none,
+    written: none,
+    compactGroup: none,
+    argsOver: [none, none, none],
+    lists: 0,
+    stages: k.stages,
+    groups: state.groups,
+    b: none,
+  }
+  ;(c as { b: EncodeContext['b'] }).b = bindsOf(c)
+  return (state.context = c)
+}
+
+/** What the image's context names of it let go, once its passes are encoded: no record of the view names the image's inputs, pass and
+ *  resources past it. */
+function letGoContext(c: EncodeContext) {
+  const none = undefined as never
+  c.pass = c.inputs = c.key = c.r = c.current = c.history = c.hashTarget = none
+  c.colours = c.words = c.emissiveAo = c.vectors = c.frontTiles = c.field = c.hair = none
+  c.read = c.written = c.compactGroup = none
+  c.argsOver[0] = c.argsOver[1] = c.argsOver[2] = none
+}
+
+/** The tiles of the surfaces by mode, their lists and arguments, and the samples cleared where no light is drawn. */
+function encodeTiles(c: EncodeContext) {
+  const { pass, run, inputs, g, r, words, b, groups } = c
+  const { fixed, clears } = c.stages
+  let n = b.bitmask.named
+  n[0] = words
+  n[1] = inputs.depth
+  n[2] = inputs.view
+  n[3] = inputs.lights
+  n[4] = inputs.tiles
+  n[5] = r.bitmaskView
+  const bitmaskGroup = groups.bitmask.get(n, b.bitmask.entries)
+  const listed = inputs.frontTiles && c.stages.frontTiles
+  if (listed) {
+    c.frontTiles = inputs.frontTiles!
+    encodeFrontTiles(c, c.frontTiles, listed)
+  } else run(fixed.bitmask, bitmaskGroup, g.tiles[0], g.tiles[1])
+  n = b.listView.named
+  n[0] = r.params
+  n[1] = r.bitmaskView
+  n[2] = r.allocator
+  n[3] = r.data
+  run(
+    fixed.listView,
+    groups.listView.get(n, b.listView.entries),
+    ceilDiv(g.tiles[0], SAMPLED_GROUP),
+    ceilDiv(g.tiles[1], SAMPLED_GROUP),
+  )
+  n = b.listDown.named
+  n[0] = r.params
+  n[1] = r.bitmaskView
+  n[2] = r.downAllocator
+  n[3] = r.downData
+  run(
+    fixed.listDown,
+    groups.listDown.get(n, b.listDown.entries),
+    ceilDiv(g.downsampledTiles[0], SAMPLED_GROUP),
+    ceilDiv(g.downsampledTiles[1], SAMPLED_GROUP),
+  )
+  n = b.argsView.named
+  n[0] = r.allocator
+  n[1] = r.args
+  run(fixed.args, groups.argsView.get(n, b.argsView.entries), 1)
+  n = b.argsDown.named
+  n[0] = r.downAllocator
+  n[1] = r.downArgs
+  run(fixed.args, groups.argsDown.get(n, b.argsDown.entries), 1)
+  n = b.clear.named
+  n[0] = r.params
+  n[1] = r.downAllocator
+  n[2] = r.downData
+  n[3] = r.samplesView
+  n[4] = r.raysView
+  const clearGroup = groups.clear.get(n, b.clear.entries)
+  pass.setPipeline(clears.get()!)
+  pass.setBindGroup(0, clearGroup)
+  pass.dispatchWorkgroupsIndirect(r.downArgs, tileArgsAt(SAMPLED_TILE.empty))
+}
+
+/** The bits of the tiles the front layer's pass marked (`FrontTiles`), the others read as empty: the list of the marked tiles is built (the bits cleared), then the dispatch of the bits is indirect over it. */
+function encodeFrontTiles(
+  c: EncodeContext,
+  tiles: FrontTiles,
+  stages: NonNullable<EncodeContext['stages']['frontTiles']>,
+) {
+  const { pass, run, inputs, g, r, words, groups, b } = c
+  let n = b.frontList.named
+  n[0] = r.params
+  n[1] = tiles.maskView
+  n[2] = r.bitmaskView
+  n[3] = tiles.allocator
+  n[4] = tiles.data
+  run(
+    stages.list,
+    groups.frontList.get(n, b.frontList.entries),
+    ceilDiv(g.tiles[0], SAMPLED_GROUP),
+    ceilDiv(g.tiles[1], SAMPLED_GROUP),
+  )
+  n = b.frontArgs.named
+  n[0] = tiles.allocator
+  n[1] = tiles.args
+  run(stages.args, groups.frontArgs.get(n, b.frontArgs.entries), 1)
+  n = b.bitmaskListed.named
+  n[0] = words
+  n[1] = inputs.depth
+  n[2] = inputs.view
+  n[3] = inputs.lights
+  n[4] = inputs.tiles
+  n[5] = r.bitmaskView
+  n[6] = tiles.allocator
+  n[7] = tiles.data
+  const bitsGroup = groups.bitmaskListed.get(n, b.bitmaskListed.entries)
+  pass.setPipeline(stages.bitmask.get()!)
+  pass.setBindGroup(0, bitsGroup)
+  pass.dispatchWorkgroupsIndirect(tiles.args, 0)
+}
+
 /** The draw of the lights of each tile, by mode. */
 function encodeDraws(c: EncodeContext) {
-  const { pass, inputs, r, history, vectors, family, sampling } = c
-  for (const { mode, tileClass } of SAMPLING_MODES) {
-    const sampleGroup = sampling.sample
-      .get(tileClass)!
-      .get(
-        [
-          ...pixelKeys(c),
-          ...lightGridKeys(c),
-          r.params,
-          r.downAllocator,
-          r.downData,
-          r.samplesView,
-          r.raysView,
-          history,
-          inputs.noise,
-          vectors,
-          inputs.surface.subsurfaceView,
-          inputs.surface.lobesView,
-        ],
-        () => [
-          ...pixelEntries(c),
-          ...lightGridEntries(c),
-          ...downSampleEntries(r),
-          { binding: B.guideHistory, resource: { buffer: history } },
-          { binding: B.blue, resource: inputs.noise },
-          { binding: B.vectors, resource: vectors },
-          ...classTargetEntries(c, tileClass),
-        ],
-      )
+  const { pass, inputs, r, history, vectors, family, sampling, b } = c
+  const n = b.sample
+  let at = putPixelKeys(n, 0, c)
+  at = putLightGridKeys(n, at, c)
+  n[at] = r.params
+  n[at + 1] = r.downAllocator
+  n[at + 2] = r.downData
+  n[at + 3] = r.samplesView
+  n[at + 4] = r.raysView
+  n[at + 5] = history
+  n[at + 6] = inputs.noise
+  n[at + 7] = vectors
+  n[at + 8] = inputs.surface.subsurfaceView
+  n[at + 9] = inputs.surface.lobesView
+  for (let k = 0; k < SAMPLING_MODES.length; k++) {
+    const { mode, tileClass } = SAMPLING_MODES[k]!
+    const sampleGroup = sampling.sample.get(tileClass)!.get(n, b.sampleBy[tileClass]!)
     pass.setPipeline(family.stages.get(mode)!.get()!)
     pass.setBindGroup(0, sampleGroup)
     pass.dispatchWorkgroupsIndirect(r.downArgs, tileArgsAt(mode))
   }
 }
 
+/** The compaction of the rays by their kind, shared by the traces, written into the context: the groups, and the lists' width. */
+function compactionOf(c: EncodeContext) {
+  const { inputs, g, r, groups, b } = c
+  let n = b.compact.named
+  n[0] = r.params
+  n[1] = r.raysView
+  n[2] = r.samplesView
+  n[3] = inputs.lights
+  n[4] = r.compactData
+  n[5] = r.compactCount
+  c.compactGroup = groups.compact.get(n, b.compact.entries)
+  n = b.compactArgs.named
+  n[0] = r.compactCount
+  n[1] = r.compactArgs
+  for (let slot = 0; slot < 3; slot++)
+    c.argsOver[slot] = groups.compactArgs[slot]!.get(n, b.compactArgs.entries)
+  c.lists = ceilDiv(g.sampleView[0], SAMPLED_GROUP)
+}
+
 /** The lights the maps shadow, traced through them before the screen's trace takes the rays that remain. */
-function traceMaps(c: EncodeContext, t: Compaction) {
-  const { pass, run, inputs, g, r, colours, words } = c
+function traceMaps(c: EncodeContext) {
+  const { pass, run, inputs, g, r, colours, words, groups, b } = c
   const { vsmStages, vsmClosures, compacts } = c.stages
-  const { groups } = c
-  const { lists, compactGroup, argsOver } = t
   // The lights the maps shadow are traced through them, before the screen's trace takes the rays that remain.
   const m = inputs.vsm!
-  run(compacts[2]!.list, compactGroup, lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
-  run(compacts[2]!.args, argsOver[2]!, 1)
-  const mapGroup = groups.vsm.get(
-    [
-      colours,
-      words,
-      inputs.lights,
-      m.uniforms,
-      m.pageTable,
-      m.projectionData,
-      m.pool,
-      m.view,
-      inputs.noise,
-      ...rayKeys(r),
-    ],
-    () => [
-      { binding: D.colours, resource: colours },
-      { binding: D.words, resource: words },
-      { binding: D.lights, resource: { buffer: inputs.lights } },
-      { binding: VSM_TRACE_BINDING.uniforms, resource: { buffer: m.uniforms } },
-      { binding: VSM_TRACE_BINDING.pageTable, resource: { buffer: m.pageTable } },
-      { binding: VSM_TRACE_BINDING.projectionData, resource: { buffer: m.projectionData } },
-      { binding: VSM_TRACE_BINDING.pool, resource: { buffer: m.pool } },
-      { binding: VSM_TRACE_BINDING.view, resource: { buffer: m.view } },
-      { binding: VSM_TRACE_BINDING.noise, resource: inputs.noise },
-      ...rayEntries(r),
-    ],
-  )
+  run(compacts[2]!.list, c.compactGroup, c.lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
+  run(compacts[2]!.args, c.argsOver[2]!, 1)
+  const n = b.vsm.named
+  n[0] = colours
+  n[1] = words
+  n[2] = inputs.lights
+  n[3] = m.uniforms
+  n[4] = m.pageTable
+  n[5] = m.projectionData
+  n[6] = m.pool
+  n[7] = m.view
+  n[8] = inputs.noise
+  putRayKeys(n, 9, r)
+  const mapGroup = groups.vsm.get(n, b.vsm.entries)
   const classic = inputs.classicShadows ? 1 : 0
   pass.setPipeline((inputs.key.closures ? vsmClosures[classic]!() : vsmStages[classic]!).get()!)
   pass.setBindGroup(0, mapGroup)
@@ -1508,23 +1836,18 @@ function traceMaps(c: EncodeContext, t: Compaction) {
 }
 
 /** The rays of the surfaces traced through the screen. */
-function traceScreen(c: EncodeContext, t: Compaction) {
-  const { pass, run, inputs, g, r, colours, words } = c
+function traceScreen(c: EncodeContext) {
+  const { pass, run, inputs, g, r, colours, words, groups, b } = c
   const { traceStage, traceClosures, compacts } = c.stages
-  const { groups } = c
-  const { lists, compactGroup, argsOver } = t
-  run(compacts[0]!.list, compactGroup, lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
-  run(compacts[0]!.args, argsOver[0]!, 1)
-  const traceGroup = groups.trace.get(
-    [colours, words, inputs.lights, inputs.noise, ...rayKeys(r)],
-    () => [
-      { binding: D.colours, resource: colours },
-      { binding: D.words, resource: words },
-      { binding: D.lights, resource: { buffer: inputs.lights } },
-      { binding: B.blue, resource: inputs.noise },
-      ...rayEntries(r),
-    ],
-  )
+  run(compacts[0]!.list, c.compactGroup, c.lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
+  run(compacts[0]!.args, c.argsOver[0]!, 1)
+  const n = b.trace.named
+  n[0] = colours
+  n[1] = words
+  n[2] = inputs.lights
+  n[3] = inputs.noise
+  putRayKeys(n, 4, r)
+  const traceGroup = groups.trace.get(n, b.trace.entries)
   pass.setPipeline((inputs.key.closures ? traceClosures() : traceStage).get()!)
   pass.setBindGroup(0, traceGroup)
   pass.setBindGroup(1, inputs.reflection)
@@ -1532,136 +1855,93 @@ function traceScreen(c: EncodeContext, t: Compaction) {
 }
 
 /** What the screen left goes on through the distance field, and what that left visible through the strands' voxels. */
-function traceField(c: EncodeContext, t: Compaction, field: GlobalFieldRead) {
-  const { pass, run, inputs, g, r, device } = c
-  const { softwareStage, hairTrace, compacts, hairTraceSettings } = c.stages
-  const { groups } = c
-  const { lists, compactGroup, argsOver } = t
+function traceField(c: EncodeContext, field: GlobalFieldRead) {
+  const { pass, run, inputs, g, r, device, groups, b } = c
+  const { softwareStage, hairTrace, compacts, hairTraceSettings, hairTraceWords } = c.stages
   // What the screen left goes on through the distance field.
-  run(compacts[1]!.list, compactGroup, lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
-  run(compacts[1]!.args, argsOver[1]!, 1)
-  const softwareGroup = groups.software.get(
-    [inputs.lights, ...rayKeys(r), field.readGeneration],
-    () => [
-      { binding: D.lights, resource: { buffer: inputs.lights } },
-      ...rayEntries(r),
-      ...field.readEntries(SOFTWARE_FIELD_BINDING),
-    ],
-  )
+  run(compacts[1]!.list, c.compactGroup, c.lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
+  run(compacts[1]!.args, c.argsOver[1]!, 1)
+  c.field = field
+  let n = b.software.named
+  n[0] = inputs.lights
+  n[putRayKeys(n, 1, r)] = field.readGeneration
+  const softwareGroup = groups.software.get(n, b.software.entries)
   pass.setPipeline(softwareStage.get()!)
   pass.setBindGroup(0, softwareGroup)
   pass.setBindGroup(1, inputs.reflection)
   pass.dispatchWorkgroupsIndirect(r.compactArgs, compactArgsAt(1))
-  if (inputs.hairVoxels) {
-    // What the distance field left visible is marched through the strands' voxels.
-    const { set, settings: voxel } = inputs.hairVoxels
-    device.queue.writeBuffer(
-      hairTraceSettings,
-      0,
-      new Float32Array([
-        voxel.densityScaleShadow,
-        0,
-        voxel.steppingScaleShadow,
-        HAIR_SURFACE_OCCLUSION,
-      ]),
-    )
-    const hairGroup = groups.hairTrace.get(
-      [
-        inputs.lights,
-        set.paramsBuffer,
-        set.nodes,
-        set.pageIndex,
-        set.voxels,
-        hairTraceSettings,
-        ...rayKeys(r),
-      ],
-      () => [
-        { binding: D.lights, resource: { buffer: inputs.lights } },
-        { binding: 0, resource: { buffer: set.paramsBuffer } },
-        { binding: 1, resource: { buffer: set.nodes } },
-        { binding: 2, resource: { buffer: set.pageIndex } },
-        { binding: 3, resource: { buffer: set.voxels } },
-        { binding: HAIR_SURFACE_TRACE_SETTINGS, resource: { buffer: hairTraceSettings } },
-        ...rayEntries(r),
-      ],
-    )
-    pass.setPipeline(hairTrace().get()!)
-    pass.setBindGroup(0, hairGroup)
-    pass.setBindGroup(1, inputs.reflection)
-    pass.dispatchWorkgroupsIndirect(r.compactArgs, compactArgsAt(1))
-  }
+  if (!inputs.hairVoxels) return
+  // What the distance field left visible is marched through the strands' voxels.
+  const { set, settings: voxel } = (c.hair = inputs.hairVoxels)
+  hairTraceWords[0] = voxel.densityScaleShadow
+  hairTraceWords[1] = 0
+  hairTraceWords[2] = voxel.steppingScaleShadow
+  hairTraceWords[3] = HAIR_SURFACE_OCCLUSION
+  device.queue.writeBuffer(hairTraceSettings, 0, hairTraceWords)
+  n = b.hairTrace.named
+  n[0] = inputs.lights
+  n[1] = set.paramsBuffer
+  n[2] = set.nodes
+  n[3] = set.pageIndex
+  n[4] = set.voxels
+  n[5] = hairTraceSettings
+  putRayKeys(n, 6, r)
+  const hairGroup = groups.hairTrace.get(n, b.hairTrace.entries)
+  pass.setPipeline(hairTrace().get()!)
+  pass.setBindGroup(0, hairGroup)
+  pass.setBindGroup(1, inputs.reflection)
+  pass.dispatchWorkgroupsIndirect(r.compactArgs, compactArgsAt(1))
 }
 
 /** The hash of what each tile saw, then every pixel of the tiles of each mode lit by the lights its samples drew, resolved for the filters. */
 function encodeShading(c: EncodeContext) {
-  const { pass, run, inputs, g, r, current, family, hashFilter } = c
+  const { pass, run, inputs, g, r, current, family, hashFilter, groups, b } = c
   const { fixed, clearResolved } = c.stages
-  const { groups } = c
-  const hashTarget = hashFilter ? r.hashRaw : current
-  const hashGroup = groups.hash.get([r.params, r.samplesView, hashTarget], () => [
-    { binding: B.params, resource: { buffer: r.params } },
-    { binding: B.samples, resource: r.samplesView },
-    { binding: B.hashRaw, resource: { buffer: hashTarget } },
-  ])
-  run(fixed.hash, hashGroup, g.tiles[0], g.tiles[1])
+  c.hashTarget = hashFilter ? r.hashRaw : current
+  let n = b.hash.named
+  n[0] = r.params
+  n[1] = r.samplesView
+  n[2] = c.hashTarget
+  run(fixed.hash, groups.hash.get(n, b.hash.entries), g.tiles[0], g.tiles[1])
   if (hashFilter) {
-    const filterGroup = groups.filterHash.get([r.params, r.hashRaw, current], () => [
-      { binding: B.params, resource: { buffer: r.params } },
-      { binding: B.hashRaw, resource: { buffer: r.hashRaw } },
-      { binding: B.guideCurrent, resource: { buffer: current } },
-    ])
+    n = b.filterHash.named
+    n[0] = r.params
+    n[1] = r.hashRaw
+    n[2] = current
     run(
       fixed.filterHash,
-      filterGroup,
+      groups.filterHash.get(n, b.filterHash.entries),
       ceilDiv(g.tiles[0], SAMPLED_GROUP),
       ceilDiv(g.tiles[1], SAMPLED_GROUP),
     )
   }
   // The empty tiles, which the shading below never visits, are marked invalid so they do not keep the last image's light.
-  const clearResolvedGroup = groups.clearResolved.get(
-    [r.params, r.allocator, r.data, r.resolvedDiffuseView, r.resolvedSpecularView],
-    () => [
-      { binding: B.params, resource: { buffer: r.params } },
-      { binding: B.tileAllocator, resource: { buffer: r.allocator } },
-      { binding: B.tileData, resource: { buffer: r.data } },
-      { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
-      { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
-    ],
-  )
+  n = b.clearResolved.named
+  n[0] = r.params
+  n[1] = r.allocator
+  n[2] = r.data
+  n[3] = r.resolvedDiffuseView
+  n[4] = r.resolvedSpecularView
+  const clearResolvedGroup = groups.clearResolved.get(n, b.clearResolved.entries)
   pass.setPipeline(clearResolved.get()!)
   pass.setBindGroup(0, clearResolvedGroup)
   pass.dispatchWorkgroupsIndirect(r.args, tileArgsAt(SAMPLED_TILE.empty))
   // Every pixel of the tiles of each mode, lit by the lights its samples drew, resolved for the filters.
-  for (const { mode, tileClass } of SAMPLING_MODES) {
-    const shadeGroup = c.sampling.shade
-      .get(tileClass)!
-      .get(
-        [
-          ...pixelKeys(c),
-          ...lightGridKeys(c),
-          r.params,
-          r.allocator,
-          r.data,
-          r.samplesView,
-          r.resolvedDiffuseView,
-          r.resolvedSpecularView,
-          inputs.noise,
-          inputs.surface.subsurfaceView,
-          inputs.surface.lobesView,
-        ],
-        () => [
-          ...pixelEntries(c),
-          ...lightGridEntries(c),
-          { binding: B.params, resource: { buffer: r.params } },
-          { binding: B.tileAllocator, resource: { buffer: r.allocator } },
-          { binding: B.tileData, resource: { buffer: r.data } },
-          { binding: B.samples, resource: r.samplesView },
-          { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
-          { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
-          { binding: B.blue, resource: inputs.noise },
-          ...classTargetEntries(c, tileClass),
-        ],
-      )
+  n = b.shade
+  let at = putPixelKeys(n, 0, c)
+  at = putLightGridKeys(n, at, c)
+  n[at] = r.params
+  n[at + 1] = r.allocator
+  n[at + 2] = r.data
+  n[at + 3] = r.samplesView
+  n[at + 4] = r.resolvedDiffuseView
+  n[at + 5] = r.resolvedSpecularView
+  n[at + 6] = inputs.noise
+  n[at + 7] = inputs.surface.subsurfaceView
+  n[at + 8] = inputs.surface.lobesView
+  for (let k = 0; k < SAMPLING_MODES.length; k++) {
+    const { mode, tileClass } = SAMPLING_MODES[k]!
+    const shadeGroup = c.sampling.shade.get(tileClass)!.get(n, b.shadeBy[tileClass]!)
     pass.setPipeline(family.shading.get(mode)!.get()!)
     pass.setBindGroup(0, shadeGroup)
     pass.dispatchWorkgroupsIndirect(r.args, tileArgsAt(mode))
@@ -1673,119 +1953,118 @@ type HistorySet = ReturnType<typeof historySet>
 
 /** The resolved light blended with the history of the image before, then filtered over the neighbours. */
 function encodeDenoise(c: EncodeContext) {
-  const turnOf = c.r.guides.indexOf(c.current)
-  const written = c.r.histories[turnOf]!
-  encodeTemporal(c, c.r.histories[turnOf ^ 1]!, written)
-  encodeSpatial(c, written)
+  const turnOf = c.current === c.r.guides[0] ? 0 : 1
+  c.written = c.r.histories[turnOf]
+  c.read = c.r.histories[turnOf ^ 1]
+  encodeTemporal(c)
+  encodeSpatial(c)
 }
 
-/** The resolved light blended with the history `read` of the image before, into `written`. */
-function encodeTemporal(c: EncodeContext, read: HistorySet, written: HistorySet) {
-  const { pass, inputs, g, r, colours, words, vectors } = c
-  const { temporalStage, historySampler } = c.stages
-  const temporalGroup = c.groups.temporal.get(
-    [
-      colours,
-      words,
-      r.params,
-      r.resolvedDiffuseView,
-      r.resolvedSpecularView,
-      read.views.diffuse,
-      read.views.specular,
-      read.views.moments,
-      read.views.frames,
-      written.views.diffuse,
-      written.views.specular,
-      written.views.moments,
-      written.views.frames,
-      read.exposure,
-      written.exposure,
-      vectors,
-    ],
-    () => [
-      { binding: D.colours, resource: colours },
-      { binding: D.words, resource: words },
-      { binding: B.params, resource: { buffer: r.params } },
-      { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
-      { binding: B.resolvedSpecular, resource: r.resolvedSpecularView },
-      { binding: B.historyDiffuse, resource: read.views.diffuse },
-      { binding: B.historySpecular, resource: read.views.specular },
-      { binding: B.historyMoments, resource: read.views.moments },
-      { binding: B.historyFrames, resource: read.views.frames },
-      ...filteredEntries(written.views),
-      { binding: B.historySampler, resource: historySampler },
-      { binding: B.exposureBefore, resource: { buffer: read.exposure } },
-      { binding: B.exposureNow, resource: { buffer: written.exposure } },
-      { binding: B.vectors, resource: vectors },
-    ],
-  )
-  pass.setPipeline(temporalStage.get()!)
+/** The resolved light blended with the history of the image before (`read`), into `written`. */
+function encodeTemporal(c: EncodeContext) {
+  const { pass, inputs, g, r, colours, words, vectors, read, written, b } = c
+  const n = b.temporal.named
+  n[0] = colours
+  n[1] = words
+  n[2] = r.params
+  n[3] = r.resolvedDiffuseView
+  n[4] = r.resolvedSpecularView
+  n[5] = read.views.diffuse
+  n[6] = read.views.specular
+  n[7] = read.views.moments
+  n[8] = read.views.frames
+  n[9] = written.views.diffuse
+  n[10] = written.views.specular
+  n[11] = written.views.moments
+  n[12] = written.views.frames
+  n[13] = read.exposure
+  n[14] = written.exposure
+  n[15] = vectors
+  const temporalGroup = c.groups.temporal.get(n, b.temporal.entries)
+  pass.setPipeline(c.stages.temporalStage.get()!)
   pass.setBindGroup(0, temporalGroup)
   pass.setBindGroup(1, inputs.reflection)
   pass.dispatchWorkgroups(ceilDiv(g.view[0], SAMPLED_GROUP), ceilDiv(g.view[1], SAMPLED_GROUP))
 }
 
 /** The light `written` by the temporal pass filtered over the neighbours, its detail put back: the light to add to the lit image. */
-function encodeSpatial(c: EncodeContext, written: HistorySet) {
-  const { pass, inputs, g, r, groups } = c
+function encodeSpatial(c: EncodeContext) {
+  const { pass, inputs, g, r, groups, written, b } = c
   const debugPixels = inputs.debugPixels
+  const n = b.spatial.named
+  const at = putPixelKeys(n, 0, c)
+  n[at] = inputs.lightFunction
+  n[at + 1] = r.params
+  n[at + 2] = r.resolvedDiffuseView
+  n[at + 3] = written.views.diffuse
+  n[at + 4] = written.views.specular
+  n[at + 5] = written.views.moments
+  n[at + 6] = written.views.frames
+  n[at + 7] = r.compositeView
+  n[at + 8] = inputs.noise
+  n[at + 9] = inputs.surface.subsurfaceView
+  n[at + 10] = inputs.surface.lobesView
+  n[at + 11] = debugPixels
   const spatialGroup = (debugPixels ? groups.spatialDebug : groups.spatial).get(
-    [
-      ...pixelKeys(c),
-      inputs.lightFunction,
-      r.params,
-      r.resolvedDiffuseView,
-      written.views.diffuse,
-      written.views.specular,
-      written.views.moments,
-      written.views.frames,
-      r.compositeView,
-      inputs.noise,
-      inputs.surface.subsurfaceView,
-      inputs.surface.lobesView,
-      debugPixels,
-    ],
-    () => [
-      ...pixelEntries(c),
-      { binding: D.lightFunctionAtlas, resource: inputs.lightFunction },
-      { binding: B.params, resource: { buffer: r.params } },
-      { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
-      ...filteredEntries(written.views),
-      { binding: B.composite, resource: r.compositeView },
-      { binding: B.blue, resource: inputs.noise },
-      { binding: D.subsurface, resource: inputs.surface.subsurfaceView },
-      { binding: D.lobes, resource: inputs.surface.lobesView },
-      ...(debugPixels ? [{ binding: B.debugPixels, resource: debugPixels }] : []),
-    ],
+    n,
+    b.spatial.entries,
   )
   pass.setPipeline((debugPixels ? c.spatialDebug : c.spatialPlain).get()!)
   pass.setBindGroup(0, spatialGroup)
   pass.dispatchWorkgroups(ceilDiv(g.view[0], SAMPLED_GROUP), ceilDiv(g.view[1], SAMPLED_GROUP))
 }
 
-/** What the next passes read of the image. */
-const samplesOf = (g: SampledGeometry, r: Resources, current: GPUBuffer): SampledSamples => ({
-  geometry: g,
-  samples: r.samplesView,
-  rays: r.raysView,
-  tileBitmask: r.bitmaskView,
-  downAllocator: r.downAllocator,
-  downData: r.downData,
-  downArgs: r.downArgs,
-  guide: current,
-  params: r.params,
-  resolvedDiffuse: r.resolvedDiffuseView,
-  filtered: r.histories[r.guides.indexOf(current)]!.views,
-  composite: r.compositeView,
-  debug: {
-    compactCount: r.compactCount,
-    allocator: r.allocator,
-    data: r.data,
+/** What the next passes read of the image, written into the view's record (made at its first image). */
+function samplesOf(
+  state: SampledKitState,
+  g: SampledGeometry,
+  r: Resources,
+  current: GPUBuffer,
+): SampledSamples {
+  const filtered = r.histories[current === r.guides[0] ? 0 : 1].views
+  const out = (state.samples ??= {
+    geometry: g,
+    samples: r.samplesView,
+    rays: r.raysView,
+    tileBitmask: r.bitmaskView,
     downAllocator: r.downAllocator,
     downData: r.downData,
-  },
-  resolvedSpecular: r.resolvedSpecularView,
-})
+    downArgs: r.downArgs,
+    guide: current,
+    params: r.params,
+    resolvedDiffuse: r.resolvedDiffuseView,
+    filtered,
+    composite: r.compositeView,
+    debug: {
+      compactCount: r.compactCount,
+      allocator: r.allocator,
+      data: r.data,
+      downAllocator: r.downAllocator,
+      downData: r.downData,
+    },
+    resolvedSpecular: r.resolvedSpecularView,
+  })
+  out.geometry = g
+  out.samples = r.samplesView
+  out.rays = r.raysView
+  out.tileBitmask = r.bitmaskView
+  out.downAllocator = r.downAllocator
+  out.downData = r.downData
+  out.downArgs = r.downArgs
+  out.guide = current
+  out.params = r.params
+  out.resolvedDiffuse = r.resolvedDiffuseView
+  out.filtered = filtered
+  out.composite = r.compositeView
+  out.resolvedSpecular = r.resolvedSpecularView
+  const { debug } = out
+  debug.compactCount = r.compactCount
+  debug.allocator = r.allocator
+  debug.data = r.data
+  debug.downAllocator = r.downAllocator
+  debug.downData = r.downData
+  return out
+}
 
 /** A view's bind groups let go, the next image making them again. */
 function releaseGroups(state: SampledKitState) {
@@ -1794,12 +2073,15 @@ function releaseGroups(state: SampledKitState) {
   state.frontLight?.release()
 }
 
-/** A view's groups let go and its resources retired one by one (never destroyed at once), the next image making them again. */
+/** A view's groups let go and its resources retired one by one (never destroyed at once), the next image making them again; what its records
+ *  named of them let go. */
 function releaseKit(k: Kit, state: SampledKitState) {
   releaseGroups(state)
   if (state.resources) state.resources.release((held) => retire(k.device, held))
   state.resources = undefined
   state.held = undefined
+  state.samples = undefined
+  state.madeFor[0] = -1
 }
 
 /** The one-texel stand-in for the motion vectors of an input that has none. */
@@ -1813,116 +2095,142 @@ function noVectorsOf(device: GPUDevice) {
   return { texture, view: texture.createView() }
 }
 
+/** Whether the resources `state` holds were made for an image of geometry `g` and `lights` lights: compared number by number. */
+function fitsResources(state: SampledKitState, g: SampledGeometry, lights: number) {
+  const m = state.madeFor
+  return (
+    !!state.resources &&
+    m[0] === g.view[0] &&
+    m[1] === g.view[1] &&
+    m[2] === g.downsample[0] &&
+    m[3] === g.downsample[1] &&
+    m[4] === g.samplesPerPixel[0] &&
+    m[5] === g.samplesPerPixel[1] &&
+    m[6] === lights
+  )
+}
+
 /** The resources of the image's size and the uniform of the image written, the allocators cleared: the guide of the image before taken for the history only if that was the last one encoded. */
 function prepareImage(
   k: Kit,
   state: SampledKitState,
   encoder: GPUCommandEncoder,
   inputs: SampledLightsInputs,
+  settings: SampledLightsSettings,
   g: SampledGeometry,
-  geometryKey: string,
 ) {
   const { device } = k
   const input = inputs.input
-  const settings = sampledSettingsOf(inputs.settings, input)
   // The guide holds the image before only if that was the last one encoded: after a pause, a cut or a skipped image it holds nothing to guide by.
   let historyValid = state.lastImage === inputs.image - 1
   state.lastImage = inputs.image
-  if (!state.resources || geometryKey !== state.lastGeometryKey) {
+  if (!fitsResources(state, g, inputs.lightCount)) {
     releaseKit(k, state)
     state.resources = makeResources(device, g, inputs.lightCount)
-    state.lastGeometryKey = geometryKey
+    const m = state.madeFor
+    m[0] = g.view[0]
+    m[1] = g.view[1]
+    m[2] = g.downsample[0]
+    m[3] = g.downsample[1]
+    m[4] = g.samplesPerPixel[0]
+    m[5] = g.samplesPerPixel[1]
+    m[6] = inputs.lightCount
     historyValid = false
   }
-  const { resources } = state
+  const resources = state.resources!
   state.turn ^= 1
-  const held = {
+  const held = (state.held ??= {
     r: resources,
     current: resources.guides[state.turn]!,
     history: resources.guides[state.turn ^ 1]!,
     frame: inputs.frame,
-  }
-  state.held = held
+  })
+  held.r = resources
+  held.current = resources.guides[state.turn]!
+  held.history = resources.guides[state.turn ^ 1]!
+  held.frame = inputs.frame
+  const image = state.image
+  image.frame = inputs.frame
+  image.history = historyValid
+  image.historyTiles = g.tiles
+  image.textured = false
+  image.previousViewProjection = inputs.previousViewProjection
+  image.fastClear = settings.sampledLightsFastClear
+  image.soft = sampledSoftShadows(inputs.settings, input)
+  image.specularOnly =
+    input === 'frontTranslucency' && inputs.settings.sampledLightsFrontLayerSpecularOnly
+  image.lightCount = inputs.lightCount
+  image.stochasticClosures = inputs.stochasticClosures
   device.queue.writeBuffer(
     held.r.params,
     0,
-    writeSampledParams(state.paramWords, g, settings, {
-      frame: inputs.frame,
-      history: historyValid,
-      historyTiles: g.tiles,
-      textured: false,
-      previousViewProjection: inputs.previousViewProjection,
-      fastClear: settings.sampledLightsFastClear,
-      soft: sampledSoftShadows(inputs.settings, input),
-      specularOnly:
-        input === 'frontTranslucency' && inputs.settings.sampledLightsFrontLayerSpecularOnly,
-      lightCount: inputs.lightCount,
-      stochasticClosures: inputs.stochasticClosures,
-    }).buffer,
+    writeSampledParams(state.paramWords, g, settings, image).buffer,
   )
   encoder.clearBuffer(held.r.allocator)
   encoder.clearBuffer(held.r.downAllocator)
   encoder.clearBuffer(held.r.compactCount)
 }
 
-/** Whether the pipelines the image asks for are compiled. */
+/** 1 where `stage` is not compiled yet, its compile asked; 0 where it is: summed, nothing made. */
+const missing = (stage: PreparedPipeline<unknown> | undefined) => {
+  if (!stage || stage.ready) return 0
+  stage.get()
+  return 1
+}
+
+/** Whether the pipelines the image asks for are compiled, every one not compiled asked: stage by stage, nothing made. */
 function imageReady(
   k: Kit,
   inputs: SampledLightsInputs,
   family: SamplingFamily,
-  settings: SampledLightsSettings,
   tracing: boolean,
   mapTrace: boolean,
 ) {
-  const {
-    fixed,
-    clears,
-    traceStage,
-    traceClosures,
-    compacts,
-    softwareStage,
-    hairTrace,
-    vsmStages,
-    vsmClosures,
-    temporalStage,
-    spatialStage,
-  } = k.stages
-  const modeStages = SAMPLING_MODES.flatMap(({ mode }) => [
-    family.stages.get(mode)!,
-    family.shading.get(mode)!,
-  ])
-  return chainReady(
-    ...Object.values(fixed),
-    ...(inputs.frontTiles && k.stages.frontTiles ? Object.values(k.stages.frontTiles) : []),
-    clears,
-    ...modeStages,
-    ...(tracing
-      ? [
-          inputs.key.closures ? traceClosures() : traceStage,
-          ...compacts
-            .filter((_, slot) => slot === 0 || (slot === 1 ? !!inputs.field : mapTrace))
-            .flatMap((c) => [c.list, c.args]),
-          ...(inputs.field ? [softwareStage, ...(inputs.hairVoxels ? [hairTrace()] : [])] : []),
-          ...(mapTrace
-            ? [
-                inputs.key.closures
-                  ? vsmClosures[inputs.classicShadows ? 1 : 0]!()
-                  : vsmStages[inputs.classicShadows ? 1 : 0]!,
-              ]
-            : []),
-          temporalStage,
-          spatialStage,
-          ...(inputs.key.closures ? [k.spatialClosures()] : []),
-          ...(inputs.debugPixels ? [k.spatialDebug(inputs.key.closures)] : []),
-        ]
-      : []),
-  )
+  const { fixed, clears, compacts } = k.stages
+  let wanting =
+    missing(fixed.bitmask) +
+    missing(fixed.listView) +
+    missing(fixed.listDown) +
+    missing(fixed.args) +
+    missing(fixed.hash) +
+    missing(fixed.filterHash) +
+    missing(clears)
+  const front = inputs.frontTiles && k.stages.frontTiles
+  if (front) wanting += missing(front.list) + missing(front.args) + missing(front.bitmask)
+  for (let at = 0; at < SAMPLING_MODES.length; at++) {
+    const { mode } = SAMPLING_MODES[at]!
+    wanting += missing(family.stages.get(mode)) + missing(family.shading.get(mode))
+  }
+  if (tracing) {
+    const { traceStage, traceClosures, softwareStage, hairTrace, vsmStages, vsmClosures } =
+      k.stages
+    const closures = !!inputs.key.closures
+    wanting += missing(closures ? traceClosures() : traceStage)
+    wanting += missing(compacts[0]!.list) + missing(compacts[0]!.args)
+    if (inputs.field) {
+      wanting += missing(compacts[1]!.list) + missing(compacts[1]!.args) + missing(softwareStage)
+      if (inputs.hairVoxels) wanting += missing(hairTrace())
+    }
+    if (mapTrace) {
+      const classic = inputs.classicShadows ? 1 : 0
+      wanting += missing(compacts[2]!.list) + missing(compacts[2]!.args)
+      wanting += missing(closures ? vsmClosures[classic]!() : vsmStages[classic]!)
+    }
+    wanting += missing(k.stages.temporalStage) + missing(k.stages.spatialStage)
+    if (closures) wanting += missing(k.spatialClosures())
+    if (inputs.debugPixels) wanting += missing(k.spatialDebug(closures))
+  }
+  return wanting === 0
 }
 
 /** What the light complexity view reads of the image: the sampling's own weighing layout, the guide, the noise and the vectors, and the pixel's layers and the light grid the cost reads. */
 function complexityImage(c: EncodeContext): ComplexityImage {
   const { inputs, key, r, history, vectors, words } = c
   const surface = inputs.surface
+  const groupKeys: unknown[] = []
+  putLightGridKeys(groupKeys, putPixelKeys(groupKeys, 0, c), c)
+  groupKeys.push(r.params, history, inputs.noise, vectors)
+  groupKeys.push(surface.subsurfaceView, surface.lobesView)
   return {
     key,
     front: inputs.input === 'frontTranslucency',
@@ -1932,16 +2240,7 @@ function complexityImage(c: EncodeContext): ComplexityImage {
       ...guideLayoutEntries(),
       ...classTargetLayoutEntries(TILE_CLASS.complex),
     ],
-    groupKeys: [
-      ...pixelKeys(c),
-      ...lightGridKeys(c),
-      r.params,
-      history,
-      inputs.noise,
-      vectors,
-      surface.subsurfaceView,
-      surface.lobesView,
-    ],
+    groupKeys,
     groupEntries: () => [
       ...pixelEntries(c),
       ...lightGridEntries(c),
@@ -1966,7 +2265,8 @@ function complexityImage(c: EncodeContext): ComplexityImage {
 
 /**
  * Encodes the first lot of passes of an image (`SampledLightsInputs`) into `encoder`, or nothing while a pipeline compiles.
- * Returns what the next passes read.
+ * Returns what the next passes read. Everything an image writes is the view's own, written over in place (`SampledKitState`): an image
+ * makes nothing once its groups stand.
  */
 function encodeImage(
   k: Kit,
@@ -1977,26 +2277,26 @@ function encodeImage(
 ): SampledSamples | undefined {
   const { device } = k
   const input = inputs.input
-  const settings = sampledSettingsOf(inputs.settings, input)
+  const settings = sampledSettingsOf(inputs.settings, input, state.frontSettings)
   const { key } = inputs
   if (!key.profileless && !inputs.lightProfile) throw new Error('SAMPLED_LIGHT_PROFILE_MISSING')
-  const g = sampledGeometry(
+  const g = writeSampledGeometry(
+    state.geometry,
     inputs.width,
     inputs.height,
     sampledDownsampleFactor(settings, input),
     sampledSamplesForInput(settings, input),
   )
-  const geometryKey = `${g.view}|${g.downsample}|${g.samplesPerPixel}|${inputs.lightCount}`
   const family = k.cache.samplingFor(key, inputs.texturedRects, state.sampling?.family)
   // The screen trace gates itself on its setting (the uniform); the software trace needs the field.
   const tracing = !!inputs.reflection
   const mapTrace =
     tracing && !!inputs.vsm && settings.sampledLightsShadowMethod === 'virtualShadowMap'
-  if (!imageReady(k, inputs, family, settings, tracing, mapTrace)) return undefined
-  if (phase === 'traces' && (!state.held || state.held.frame !== inputs.frame)) return undefined
-  if (phase !== 'traces') prepareImage(k, state, encoder, inputs, g, geometryKey)
+  if (!imageReady(k, inputs, family, tracing, mapTrace)) return undefined
+  if (phase === 'traces' && state.held?.frame !== inputs.frame) return undefined
+  if (phase !== 'traces') prepareImage(k, state, encoder, inputs, settings, g)
   const { r, current, history } = state.held!
-  const [colours, words] = inputs.surface.stores()
+  const stores = inputs.surface.stores()
   const vectors = inputs.vectors ?? (k.noVectors ??= noVectorsOf(device)).view
   // The change of each light's power (`lightPower.ts`), into the ratios the draw reads in the guide of the image before, and the ranks the lights had in the image before, the second half of the same buffer: the live lights' words only.
   if (phase !== 'traces') {
@@ -2010,51 +2310,42 @@ function encodeImage(
       live,
     )
   }
-  const pass = encoder.beginComputePass(PASS)
-  const run = (made: Stage, group: GPUBindGroup, x: number, y = 1) => {
-    pass.setPipeline(made.get()!)
-    pass.setBindGroup(0, group)
-    pass.dispatchWorkgroups(Math.max(1, x), Math.max(1, y))
-  }
-  const c: EncodeContext = {
-    device,
-    pass,
-    run,
-    inputs,
-    key,
-    g,
-    r,
-    current,
-    history,
-    hashFilter: hashFilterOn(settings),
-    colours,
-    words,
-    vectors,
-    family,
-    sampling: samplingGroupsOf(k, state, family),
-    mapTrace,
-    spatialDebug: inputs.debugPixels ? k.spatialDebug(key.closures) : k.stages.spatialStage,
-    spatialPlain: key.closures ? k.spatialClosures() : k.stages.spatialStage,
-    stages: k.stages,
-    groups: state.groups,
-  }
+  const c = contextOf(k, state)
+  c.pass = encoder.beginComputePass(PASS)
+  c.inputs = inputs
+  c.key = key
+  c.g = g
+  c.r = r
+  c.current = current
+  c.history = history
+  c.hashFilter = hashFilterOn(settings)
+  c.colours = stores[0]
+  c.words = stores[1]
+  c.emissiveAo = inputs.surface.views()[2]!
+  c.vectors = vectors
+  c.family = family
+  c.sampling = samplingGroupsOf(k, state, family)
+  c.mapTrace = mapTrace
+  c.spatialDebug = inputs.debugPixels ? k.spatialDebug(key.closures) : k.stages.spatialStage
+  c.spatialPlain = key.closures ? k.spatialClosures() : k.stages.spatialStage
   if (phase !== 'traces') {
     encodeTiles(c)
     encodeDraws(c)
-    if (inputs.complexity) k.complexity().encode(pass, complexityImage(c), inputs.complexity)
+    if (inputs.complexity) k.complexity().encode(c.pass, complexityImage(c), inputs.complexity)
   }
   if (phase !== 'samples') {
     if (tracing) {
-      const t = compactionOf(c)
-      if (mapTrace) traceMaps(c, t)
-      traceScreen(c, t)
-      if (inputs.field) traceField(c, t, inputs.field)
+      compactionOf(c)
+      if (mapTrace) traceMaps(c)
+      traceScreen(c)
+      if (inputs.field) traceField(c, inputs.field)
     }
     encodeShading(c)
     if (inputs.reflection) encodeDenoise(c)
   }
-  pass.end()
-  return samplesOf(g, r, current)
+  c.pass.end()
+  letGoContext(c)
+  return samplesOf(state, g, r, current)
 }
 
 /** The maker of a device's stages over one group each: asked at once, prepared off the frame,

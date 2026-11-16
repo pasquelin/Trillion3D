@@ -7,23 +7,27 @@ export type SampledLightsSettings = SettingValues<typeof SAMPLED_LIGHTS_RULES>
 /** What the sampled lighting lights: the opaque surfaces, the hair strands, the nearest translucent layer. */
 export type SampledInput = 'surface' | 'hair' | 'frontTranslucency'
 
+/** Settings a caller keeps to have an input's written into (`sampledSettingsOf`). */
+export type WrittenSampledSettings = { -readonly [K in keyof SampledLightsSettings]: SampledLightsSettings[K] }
+
 /**
- * The settings an input is processed with: the nearest translucent layer takes its own filters, screen traces and fast clear; the surfaces' stand as they are.
+ * The settings an input is processed with: the nearest translucent layer takes its own filters, screen traces and fast clear, written into `into`
+ * (the caller's, kept from image to image: nothing made); the surfaces' stand as they are.
  * (The hair strands' downsample, samples and fast clear are read where they are used: `sampledDownsampleFactor`, `sampledSamplesForInput`.)
  */
-export const sampledSettingsOf = (
+export function sampledSettingsOf(
   settings: SampledLightsSettings,
   input: SampledInput,
-): SampledLightsSettings =>
-  input === 'frontTranslucency'
-    ? {
-        ...settings,
-        sampledLightsTemporal: settings.sampledLightsFrontLayerTemporal,
-        sampledLightsSpatial: settings.sampledLightsFrontLayerSpatial,
-        sampledLightsScreenTraces: settings.sampledLightsFrontLayerScreenTraces,
-        sampledLightsFastClear: settings.sampledLightsFrontLayerFastClear,
-      }
-    : settings
+  into: WrittenSampledSettings,
+): SampledLightsSettings {
+  if (input !== 'frontTranslucency') return settings
+  Object.assign(into, settings)
+  into.sampledLightsTemporal = settings.sampledLightsFrontLayerTemporal
+  into.sampledLightsSpatial = settings.sampledLightsFrontLayerSpatial
+  into.sampledLightsScreenTraces = settings.sampledLightsFrontLayerScreenTraces
+  into.sampledLightsFastClear = settings.sampledLightsFrontLayerFastClear
+  return into
+}
 
 /** Whether an area light's penumbra is sampled for `input`. */
 export const sampledSoftShadows = (settings: SampledLightsSettings, input: SampledInput) =>
