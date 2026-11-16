@@ -64,13 +64,15 @@ type HeldDraw = { -readonly [K in keyof DecalDraw]: DecalDraw[K] }
 
 /** What an image of the decals writes in place (`frameRecord`), so it makes no garbage: the scene
  *  every draw reads, the colour atlas's resources a textured graph binds, the colour atlas's slots
- *  its graphs' textures are read at, one draw a decal, the draws laid and those that add an
- *  emission — kept for `encodeDecalEmission` of the session `emitter`, both points of one image's
- *  encode (`surfaceLighting.ts`). */
+ *  its graphs' textures are read at, the textures the graph of the decal under way reads
+ *  (`Slots.current`), one draw a decal, the draws laid and those that add an emission — kept for
+ *  `encodeDecalEmission` of the session `emitter`, both points of one image's encode
+ *  (`surfaceLighting.ts`). */
 const image = frameRecord({
   scene: { depth: undefined as unknown as GPUTextureView, size: [0, 0] as [number, number] },
   maps: [] as DecalMap[],
   layers: undefined as ReadonlyMap<Texture, number> | undefined,
+  textures: [] as Texture[],
   draws: [] as HeldDraw[],
   laid: [] as DecalDraw[],
   lit: [] as DecalDraw[],
@@ -158,7 +160,8 @@ function writeView(rt: WebgpuPagesRuntime, gpu: DecalGpu, cam: EngineCamera) {
  *  the screen show of them: each joins the atlas at its first ask, its tiles asked beside. */
 function texturesWarm(rt: WebgpuPagesRuntime, textures: readonly Texture[], pixels: number) {
   let warm = true
-  for (const texture of textures) {
+  for (let at = 0; at < textures.length; at++) {
+    const texture = textures[at]
     const place = rt.vis.mapLayer.get(texture)
     if (place === undefined) {
       joinTexture(rt, texture, DECAL_TEXTURE_REFUSAL)
@@ -345,7 +348,9 @@ function drawOf(
   last.animated |= program.animated
   if (!gpu.ready(program, stagesOf(program, decal))) return wait(last)
   const graph = program.graph
-  const textures = graph ? graph.slots.current(decal.graph as MaterialGraph) : NO_TEXTURE
+  const textures = graph
+    ? graph.slots.current(decal.graph as MaterialGraph, image.textures)
+    : NO_TEXTURE
   if (!texturesWarm(rt, textures, pixels)) wait(last)
   if (program.textured && !maps) return wait(last)
   const given = gpu.given(decal.id, program.bytes)
@@ -400,6 +405,8 @@ export function encodeDecals(
     if (lays(draw.program)) laid.push(draw)
     if (emits(draw.program, decal)) lit.push(draw)
   }
+  // The last graph's textures, held no longer than the image.
+  image.textures.length = 0
   if (lit.length) image.emitter = rt
   if (!laid.length) return 0
   const [base, normal] = layersOf(surfaces.colours)
@@ -433,6 +440,7 @@ export function encodeDecalEmission(
 export function releaseDecals(rt: WebgpuPagesRuntime) {
   image.emitter = image.layers = undefined
   image.lit.length = image.laid.length = image.draws.length = image.maps.length = 0
+  image.textures.length = 0
   image.scene.depth = undefined as unknown as GPUTextureView
   releaseEveryView(rt, left.release)
   const byStore = rt.gpu.device ? states.get(rt.gpu.device) : undefined
