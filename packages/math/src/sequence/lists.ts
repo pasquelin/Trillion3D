@@ -19,6 +19,13 @@ export function appendAll<T>(target: T[], source: ListSource<T>) {
   return target.length
 }
 
+/** Every item of `list` let go — written `undefined` —, its length and store kept: an array
+ *  emptied by `length = 0` gives its store back, which the next write makes again. For a list a
+ *  frame refills in place by index, its items not held past their use. */
+export function letGoAll<T>(list: T[]) {
+  for (let k = 0; k < list.length; k++) list[k] = undefined as T
+}
+
 /** `target.splice(start, removed, ...items)` for `items` of any length: the same start and count
  *  (a negative start counts from the end, each clamped as `splice` clamps), the removed items. */
 export function spliceAll<T>(target: T[], start: number, removed: number, items: ListSource<T>) {
