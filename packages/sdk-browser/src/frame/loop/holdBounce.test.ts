@@ -45,7 +45,7 @@ test('probes still converging keep the frame drawn, a closed series lets it hold
   const rt = settledRt()
   type Probes = NonNullable<typeof rt.bounce.probes>
   // A bounce is wanted unless the host switched it off (`setWebgpuBounce`): the fixture's state names no such switch.
-  rt.bounce.wanted = true
+  rt.bounce.asked = true
   rt.bounce.probes = { working: true } as unknown as Probes
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
   rt.bounce.probes = { working: false } as unknown as Probes
@@ -55,7 +55,7 @@ test('probes still converging keep the frame drawn, a closed series lets it hold
 test('probes a view does not work keep no frame drawn: no image of it would close their series', () => {
   const rt = settledRt()
   type Probes = NonNullable<typeof rt.bounce.probes>
-  rt.bounce.wanted = true
+  rt.bounce.asked = true
   rt.bounce.probes = { working: true } as unknown as Probes
   ;(rt.bounce as { translucency?: unknown }).translucency = { probes: { working: true } }
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
@@ -69,9 +69,9 @@ test('probes a view does not work keep no frame drawn: no image of it would clos
   assert.equal(unsettledMask(rt), 0, 'a view of no light')
   lighting(true)
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
-  rt.bounce.wanted = false
+  rt.bounce.asked = false
   assert.equal(unsettledMask(rt), 0, 'the bounce switched off')
-  rt.bounce.wanted = true
+  rt.bounce.asked = true
   ;(rt.lights.store as { unlit: boolean }).unlit = true
   assert.equal(unsettledMask(rt), 0, 'the unlit view')
 })
@@ -81,11 +81,11 @@ test('probes still being built keep the frame drawn, a refused bounce does not',
   rt.bounce.probes = undefined
   rt.bounce.pending = Promise.resolve()
   // A bounce is wanted unless the host switched it off (`setWebgpuBounce`): the fixture's state names no such switch.
-  rt.bounce.wanted = true
+  rt.bounce.asked = true
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
-  rt.bounce.wanted = false
+  rt.bounce.asked = false
   assert.equal(unsettledMask(rt), 0, 'a bounce switched off while rigging is waited for no longer')
-  rt.bounce.wanted = true
+  rt.bounce.asked = true
   rt.bounce.reason = 'bounce unavailable'
   assert.equal(unsettledMask(rt), 0, 'a bounce that will never come is a steady state')
 })
