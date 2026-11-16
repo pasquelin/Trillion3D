@@ -3,7 +3,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
-import { compileHeld } from '../../materials/graph/graphCompiler.ts'
+import { compileHeld, compilerAbsent } from '../../materials/graph/graphCompiler.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { GRAPH_CONTEXT, outputCall } from '../../materials/graph/programText.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
@@ -101,8 +101,11 @@ export function postProgramOf(material: Material): PostProgram | GraphRefusal {
   return graph ? compileKept(graph, 'postProcess', () => programOfGraph(graph)) : PLAIN
 }
 
-/** The program of `material` where it is drawable, else none. */
+/** The program of `material` where it is drawable, else none: none either while the material graph's
+ *  compiler its graph is compiled by is on its way (`compilerAbsent`), the material left out until it
+ *  arrived, as until its pipeline lands. */
 export function usablePostProgram(material: Material) {
+  if (material.graph && compilerAbsent()) return undefined
   const made = postProgramOf(material)
   return isRefusal(made) ? undefined : made
 }

@@ -30,6 +30,7 @@ import { displacedKeys, startDisplacedClasses } from '../../visibility/tessellat
 import { followTessellationReady } from '../../visibility/tessellation/ready.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
+import { askGraphCompiler } from '../../materials/graph/graphCompiler.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
@@ -292,6 +293,9 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   // The code of the pass slots' rows the image wants, fetched: waited for at the preparation, swapped
   // in after it; and the programs of the rows whose code arrived, asked (`askPassSlots`).
   askPassSlots(rt, device, preparing)
+  // The material graph's compiler, once a pass asked it before it arrived: waited for at the
+  // preparation, swapped in after it (`askGraphCompiler`).
+  askGraphCompiler(rt, device, preparing)
   if (!preparing) startProgramsAhead(rt)
 }
 

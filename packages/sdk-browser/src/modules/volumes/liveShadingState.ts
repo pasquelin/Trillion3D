@@ -13,7 +13,7 @@ import {
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
-import { compileHeld } from '../../materials/graph/graphCompiler.ts'
+import { compileHeld, compilerAbsent } from '../../materials/graph/graphCompiler.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { compileKept, isRefusal } from '../../materials/graph/kept.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
@@ -313,9 +313,10 @@ export function dropHeld(held: State, drops: (key: string) => boolean) {
       }
 }
 
-/** The volume's graph compiled for this pass, kept: none where it does not compile or reads what the pass cannot bind. */
+/** The volume's graph compiled for this pass, kept: none where it does not compile or reads what the pass cannot bind, nor while
+ *  the material graph's compiler is on its way (`compilerAbsent`): the volume is drawn once it arrived. */
 export function compiledOf(volume: ResolvedHeterogeneousVolume): CompiledGraph | undefined {
-  if (!volume.graph) return undefined
+  if (!volume.graph || compilerAbsent()) return undefined
   const made = compileKept(volume.graph, 'heterogeneous', () => {
     const compiled = compileHeld(volume.graph!, {
       sample: SHADOW_COLOR_SAMPLE_WGSL,

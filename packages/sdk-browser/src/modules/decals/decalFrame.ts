@@ -21,6 +21,7 @@ import {
   type DecalStage,
 } from './decalGpu.ts'
 import { decalMasks, usableDecalProgram, type DecalProgram } from './decalProgram.ts'
+import { compilerAbsent } from '../../materials/graph/graphCompiler.ts'
 import { DECAL_GIVEN, DECAL_VIEW } from './decalWgsl.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
@@ -179,11 +180,15 @@ export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!store?.count || !drawsLit(rt.run.diagnostic)) return
   const gpu = gpuOf(device, store)
   if (askedAt.get(gpu) === store.revision) return
-  askedAt.set(gpu, store.revision)
+  let waits = false
   for (const decal of store.values) {
     const program = usableDecalProgram(decal)
     if (program) gpu.ready(program, stagesOf(program, decal))
+    // A graph waiting for the material graph's compiler (`usableDecalProgram`) is asked again at
+    // the entry after it arrived: the revision is not marked asked meanwhile.
+    else waits ||= !!decal.graph && compilerAbsent()
   }
+  if (!waits) askedAt.set(gpu, store.revision)
 }
 
 /** The uniform of `decal`, written: its box, its plain values and its graph's. False while a
