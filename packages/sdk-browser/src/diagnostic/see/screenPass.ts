@@ -1,5 +1,5 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
@@ -11,7 +11,8 @@ export const SCREEN_PASS_VERTEX = `@vertex fn screenPassVs(@builtin(vertex_index
 
 /**
  * THE ONE SCREEN PASS OF THE DIAGNOSTIC VIEWS: a fragment stage `entry` of `code` (which includes `SCREEN_PASS_VERTEX`) over the display image, painting only the
- * pixels it does not discard. Compiled off the frame.
+ * pixels it does not discard. Compiled off the frame, no image waiting for it: the view shows from the image its program landed
+ * (`screenPassReady`), the image drawn on without it meanwhile.
  */
 export function screenPassPipeline(
   device: GPUDevice,
@@ -27,8 +28,13 @@ export function screenPassPipeline(
     vertex: { module, entryPoint: 'screenPassVs' },
     fragment: { module, entryPoint: entry, targets: [{ format: DISPLAY_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
-  }).ask()
+  }).start()
 }
+
+/** The compiled program of a screen pass, none while it compiles: a pure read that asks nothing, so no image waits for a
+ *  diagnostic view — it is swapped in at the image its program landed. A refused one is tried again by its own timer. */
+export const screenPassReady = (pipeline: PreparedPipeline<GPURenderPipeline>) =>
+  pipeline.ready ? pipeline.get() : undefined
 
 /** The bind group of a pass whose layout the pipeline derives — a screen pass's, or any render or compute pass's —: `resources`
  *  at the bindings 0, 1, 2... of `pipeline`'s group `index`. */

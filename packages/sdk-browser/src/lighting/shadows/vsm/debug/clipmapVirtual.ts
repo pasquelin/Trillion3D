@@ -2,11 +2,11 @@ import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { retire, retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
-import { chainReady } from '../../../deferred/fullscreen.ts'
 import {
   SCREEN_PASS_VERTEX,
   drawScreenPass,
   screenPassPipeline,
+  screenPassReady,
 } from '../../../../diagnostic/see/screenPass.ts'
 import { VSM_CONSTANTS_WGSL } from '../constants.ts'
 import type { VsmLayout } from '../layout.ts'
@@ -185,7 +185,9 @@ export function encodeClipmapVirtualSpace(
   const sun = vsm?.plan?.projected.find((lane) => lane.clipmap && !lane.firstPerson)
   if (!vsm || !sun?.clipmap) return
   const state = stateOf(rt, device, vsm.res.layout)
-  if (!chainReady(state.desaturate, state.clipmap)) return
+  const desaturate = screenPassReady(state.desaturate)
+  const clipmap = screenPassReady(state.clipmap)
+  if (!desaturate || !clipmap) return
   const [width, height] = gpu.displaySize
   if (state.copy?.width !== width || state.copy.height !== height) {
     if (state.copy) retire(device, state.copy)
@@ -223,6 +225,6 @@ export function encodeClipmapVirtualSpace(
       ],
     }),
   ]
-  drawScreenPass(encoder, PASS_DESATURATE, state.desaturate.get()!, gpu.displayView, groups)
-  drawScreenPass(encoder, PASS_CLIPMAP, state.clipmap.get()!, gpu.displayView, groups)
+  drawScreenPass(encoder, PASS_DESATURATE, desaturate, gpu.displayView, groups)
+  drawScreenPass(encoder, PASS_CLIPMAP, clipmap, gpu.displayView, groups)
 }

@@ -4,7 +4,7 @@
  */
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { drawScreenPass, screenPassPipeline } from '../../diagnostic/see/screenPass.ts'
+import { drawScreenPass, screenPassPipeline, screenPassReady } from '../../diagnostic/see/screenPass.ts'
 import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -144,7 +144,7 @@ export function encodeSubsurfaceDebug(
   text.begin(cam)
   if (map) {
     const made = visualizePrograms(device)
-    const pipeline = made.pipeline.get()
+    const pipeline = screenPassReady(made.pipeline)
     if (pipeline) {
       mapWords[0] = gpu.displaySize[0]
       mapWords[1] = gpu.displaySize[1]

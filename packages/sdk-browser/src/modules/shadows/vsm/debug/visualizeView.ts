@@ -11,9 +11,9 @@ import {
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
+  screenPassReady,
 } from '../../../../diagnostic/see/screenPass.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
-import { chainReady } from '../../../../lighting/deferred/fullscreen.ts'
 import { modeConstant, VSM_VISUALIZE_RAY_COLOR_WGSL } from '../projection/visualizeWgsl.ts'
 import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { vsmGrayscale } from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
@@ -133,7 +133,8 @@ export function encodeVsmVisualizeView(
     return disposeVsmVisualizeView(rt)
   if (!shown) return
   const state = viewStateOf(rt, device)
-  if (!chainReady(state.pipeline)) return
+  const pipeline = screenPassReady(state.pipeline)
+  if (!pipeline) return
   // Read by index: a destructured pair walks an iterator, which the image would make.
   const width = gpu.displaySize[0],
     height = gpu.displaySize[1]
@@ -157,7 +158,6 @@ export function encodeVsmVisualizeView(
   copySize[1] = height
   encoder.copyTextureToTexture(copySource, copyTarget, copySize)
   copySource.texture = copyTarget.texture = undefined as never
-  const pipeline = state.pipeline.get()!
   viewGroups[0] = viewGroup(state, device, pipeline, shown.view)
   drawScreenPass(encoder, PASS, pipeline, gpu.displayView, viewGroups)
   viewGroups[0] = undefined as never
