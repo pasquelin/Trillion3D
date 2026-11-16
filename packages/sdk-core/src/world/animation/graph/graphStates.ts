@@ -1,3 +1,5 @@
+// A GRAPH'S STATES at play: each a clip or a blend grid, its actions on the graph's mixer, its
+// weight given by the machine (`graphMachine.ts`) and its clocks moved by the graph.
 // A blend grid's pace is its clips' paces
 // blended by their weights; the clip that counts most
 // leads, the others follow it on their shared sync markers (`syncMarkers.ts`), else on the same

@@ -1,3 +1,4 @@
+// A GRAPH'S MACHINE: which state plays and how much each counts.
 // The ways out of the current state are weighed in priority order and the first whose rule holds
 // is taken, up to three a frame; each taken way pushes a cross-fade on a
 // stack, and a state's weight is read off the stack: an interrupted fade keeps
@@ -10,6 +11,7 @@ import type { StateRun } from './graphStates.ts'
 /** The comparisons of a condition, by code. */
 const OPS = ['>', '>=', '<', '<=', '==', '!='] as const
 
+/** The default cross-fade, in seconds, and the most ways a frame takes. */
 const BLEND = 0.2,
   MOST_A_FRAME = 3
 
@@ -121,6 +123,8 @@ export class Machine {
     this.weigh(rank)
     return this.weighed
   }
+  /** How much state `rank` counts, into `weighed`: read off the fades, at most all of it
+   *  (`saturate`'s expression). */
   private weigh(rank: number) {
     if (this.count === 0) {
       this.weighed = rank === this.current ? 1 : 0
@@ -181,6 +185,9 @@ export class Machine {
   get fading() {
     return this.count > 0
   }
+  /** Fades into state `to` over `blending` seconds: pushed on the stack, shortened by the weight the
+   *  state already holds — the fraction of the fade it stands for, eased back —; the state entered
+   *  when it held none. */
   take(to: number, smooth: boolean, enter: (to: number, from: number) => void) {
     // The weight it holds read from the machine (`weighed`), never one a call returns.
     const from = this.current
@@ -215,6 +222,7 @@ export class Machine {
       const fade = this.fades[i]
       fade.elapsed += seconds
       const t = fade.duration > 0 ? Math.min(1, fade.elapsed / fade.duration) : 1
+      // Eased by a Hermite cubic, or as it is.
       fade.alpha = fade.smooth ? t * t * (3 - 2 * t) : t
       if (t >= 1) done = i
     }

@@ -24,8 +24,10 @@ export interface ClipMoment {
   /** Its name. */ readonly name: string
 }
 
-/**
- *  A
+/** An event of a clip: a named instant its actions tell
+ *  (`Action.onEvent`), or, with a `duration`, a window from its time,
+ *  opened as a move of the clock overlaps it and closed once one leaves the clock outside it
+ *  (`Action.onEventEnd`); one past the clip's end stands at that end, as the compiler moves it. A
  *  glTF file carries them in its animation's `extras.events`, read by the compiler and written by
  *  `scene.exportGlb` (docs/compiler/clip-events.md). */
 export interface ClipEvent extends ClipMoment {

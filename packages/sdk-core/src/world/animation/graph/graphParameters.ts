@@ -1,4 +1,5 @@
-// A
+// A GRAPH'S PARAMETERS: numbers by rank, which the conditions, the blend grids and the speeds read
+// with no lookup — the variables the graph reads each update. A
 // parameter is a value the page sets (`AnimationGraph.set`), a function read once an update, or one
 // of the five a body gives (`GraphDefinition.body`). A boolean counts 1 or 0.
 import type { Object3D } from '../../object/object3d.ts'

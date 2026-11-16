@@ -1,8 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 // The edges of a clock's walk: a seek closes no window of another action paused — its mixer's next
-// update does (`ordered`)
-// a world's walk of its mixers one frame however many it updates, a
+// update does (`ordered`) —; a once action played backward tells the event at its start as its
+// clock arrives there, as one played forward tells the one at its end; one update's move past a
+// thousand laps tells its first 999 and the one it lands in, made live or while the rich update
+// was on its way, a stretch the
+// log joined bounded to a thousand laps for each update it holds (`mixerLogCap` tells every lap of
+// updates of a frame each); an infinite one walks none; the room the listeners' calls took is kept
+// while the frames hold as much — a world's walk of its mixers one frame however many it updates, a
 // page's own update one —, and given back once they hold a quarter of it no more.
 import { Mixer, advanceMixers } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'

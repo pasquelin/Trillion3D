@@ -1,4 +1,5 @@
-// Read
+// ROOT TAKE: which tracks of an action's clip move its mixer's root bone (`Action.rootMotion`),
+// found once a bone name: the tracks its pose holds at their first key, its root lock. Read
 // by the pose, the core's write while the mixers' rich update is on its way (`mixer.ts`) as that
 // update's (`mixerRich.ts`); the bone's move over the stretches a clock passes is
 // `rootMotion.ts`'s, which keeps its state on the take: the CDN core holds the tracks alone.

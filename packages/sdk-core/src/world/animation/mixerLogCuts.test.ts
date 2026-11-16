@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// A mixer that asks none of it reads none of it.
+// While the mixers' update of layers, masks and root motion is on its way (`mixerRich.ts`), the
+// clocks move and each update logs what they passed for it (`Mixer._log`, `mixerLog.ts`): once it
+// arrived it walks them update by update — events, root motion, then the ends —, so a cut of the
+// clock — a write of an action's time, a seek, a stop — drops none of it. A mixer that asks none of
+// it reads none of it.
 import { animation } from './family.ts'
 import { advanceMixers, richUpdate, type Action } from './mixer.ts'
 import { installRich } from './mixerRich.ts'
