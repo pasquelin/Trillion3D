@@ -32,13 +32,12 @@ import { spCommon, spParams } from './commonWgsl.ts'
 import { rayFogWgsl } from './rayFogWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { spProbeRecords } from './probesWgsl.ts'
+import { SP_LIT_MARK, SP_TRACED_START } from './traceTracedWgsl.ts'
 import {
-  SP_LIT_MARK,
-  SP_TRACED_START,
   TRACE_TRACED_FOG,
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
-} from './traceTracedWgsl.ts'
+} from '../../rays/sceneTrace/tracedBindings.ts'
 import { spRays } from './traceWgsl.ts'
 
 /** The bindings the hit lighting's passes share with the stage that marks the hits (`traceTracedWgsl.ts`), and its own: the lists, the lights, the light functions' atlas and the light profiles'. */

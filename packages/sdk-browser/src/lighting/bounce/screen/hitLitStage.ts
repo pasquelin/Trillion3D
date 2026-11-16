@@ -39,7 +39,7 @@ import {
   probeLitSceneLayout,
   type ProbeLitKernels,
 } from './hitLitKernels.ts'
-import { TRACE_TRACED_FOG, TRACE_TRACED_SCENE } from './traceTracedWgsl.ts'
+import { TRACE_TRACED_FOG, TRACE_TRACED_SCENE } from '../../rays/sceneTrace/tracedBindings.ts'
 
 /** Whether the buffers for `rays` rays fit one storage binding of the device. */
 const probeLitFits = (device: GPUDevice, rays: number) => rays <= litMostRays(device)

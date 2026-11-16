@@ -31,7 +31,7 @@ import { REFLECTION_CLASSIFY_WGSL, REFLECTION_EMPTY_TILES_WGSL } from '../tiles.
 import { reflectionStagesWgsl } from '../wgsl.ts'
 import { reflectionSceneTraceWgsl } from '../sceneTrace.ts'
 import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
-import type { SceneCompaction } from '../../bounce/screen/traceWgsl.ts'
+import type { SceneCompaction } from '../../rays/compactWgsl.ts'
 import { REFLECTION_MESH_ANSWERED, reflectionMeshesWgsl } from './meshesWgsl.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'

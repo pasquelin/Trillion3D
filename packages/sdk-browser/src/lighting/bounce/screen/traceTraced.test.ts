@@ -15,13 +15,15 @@ import { SCREEN_PROBE_FLAGS } from './screenProbeLayout.ts'
 import { traceSceneShader } from './traceSceneWgsl.ts'
 import {
   TRACE_TRACED_BINDINGS,
-  TRACE_TRACED_FOG,
-  TRACE_TRACED_HIT,
-  TRACE_TRACED_SCENE,
   traceTracedEntries,
   traceTracedSceneEntries,
   traceTracedShader,
 } from './traceTracedWgsl.ts'
+import {
+  TRACE_TRACED_FOG,
+  TRACE_TRACED_HIT,
+  TRACE_TRACED_SCENE,
+} from '../../rays/sceneTrace/tracedBindings.ts'
 import { reflectionSceneLayout } from '../../rays/view/layouts.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 

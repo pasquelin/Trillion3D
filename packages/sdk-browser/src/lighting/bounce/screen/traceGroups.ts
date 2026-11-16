@@ -25,12 +25,12 @@ import {
   TRACE_SCENE_PROBES,
   traceMeshSceneLayout,
 } from './traceSceneWgsl.ts'
+import { TRACE_TRACED_BINDINGS } from './traceTracedWgsl.ts'
 import {
-  TRACE_TRACED_BINDINGS,
   TRACE_TRACED_FOG,
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
-} from './traceTracedWgsl.ts'
+} from '../../rays/sceneTrace/tracedBindings.ts'
 import { TRACE_SCREEN_BINDINGS } from './traceWgsl.ts'
 
 /** The groups of the scene stage that casts its rays through the scene's triangles (`traceTracedWgsl.ts`): its own over a view's resources and
