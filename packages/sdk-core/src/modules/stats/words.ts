@@ -79,8 +79,8 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Mean main-thread time of a frame over the last second; rises with the work sent to the GPU.',
   ),
   'summary.wait': word(
-    'Wait',
-    'The mean frame less the busier processor: time spent waiting for the next refresh, the two processors running side by side.',
+    'Beyond',
+    "The mean frame less the busier processor's mean, the two processors running side by side: a difference, never a measured wait — it holds the wait for the next refresh and any device work between images.",
   ),
   'summary.toNext': word(
     'One refresh sooner',
@@ -309,8 +309,8 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'The GPU passes submitted beside the image in its frame; copies alone read nothing.',
   ),
   'image.waitMs': word(
-    'Wait',
-    'The interval less the busier processor: time waiting for a refresh.',
+    'Beyond',
+    'The interval less the busier processor: a difference, never a measured wait — it holds the wait for a refresh and any device work between images.',
   ),
   'image.toNextRefreshMs': word(
     'One refresh sooner',
@@ -2115,20 +2115,20 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'GPU work outside the image, the instruments’ own, and passes no stage declares.',
   ),
   'overview.said': word(
-    'The image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
-    "The frame in one sentence while nothing tells what holds it yet: the processors' times and the wait for the display.",
+    'The image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; {wait} ms beyond the busier processor, on a {budget} ms refresh.',
+    "The frame in one sentence while nothing tells what holds it yet: the processors' times and the interval beyond the busier one, which holds the wait for the display and any device work between images.",
   ),
   'overview.said.gpu': word(
-    'Limited by the GPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
-    "The frame in one sentence: the GPU's time set how many refreshes an image stays on screen; then the processors' times and the wait for the display.",
+    'Limited by the GPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; {wait} ms beyond the busier processor, on a {budget} ms refresh.',
+    "The frame in one sentence: the GPU's time set how many refreshes an image stays on screen; then the processors' times and the interval beyond the busier one.",
   ),
   'overview.said.cpu': word(
-    'Limited by the CPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
-    "The frame in one sentence: the main thread's time set how many refreshes an image stays on screen; then the processors' times and the wait for the display.",
+    'Limited by the CPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; {wait} ms beyond the busier processor, on a {budget} ms refresh.',
+    "The frame in one sentence: the main thread's time set how many refreshes an image stays on screen; then the processors' times and the interval beyond the busier one.",
   ),
   'overview.said.pacing': word(
-    "Limited by the display's pacing — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.",
-    "The frame in one sentence: neither processor set how many refreshes an image stays on screen, the display's refresh, the page or a frame cap did; then the processors' times and the wait for the display.",
+    "Limited by the display's pacing — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; {wait} ms beyond the busier processor, on a {budget} ms refresh.",
+    "The frame in one sentence: neither processor set how many refreshes an image stays on screen, the display's refresh, the page or a frame cap did; then the processors' times and the interval beyond the busier one.",
   ),
   'overview.unread': word(
     'No time read yet',
