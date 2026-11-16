@@ -170,7 +170,7 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
  * layer's, then every transparent run of the image — the blends and the transmissive layers — drawn
  * through the front stage, on the items group, which names no light (`blendItemsGroup`). It writes
  * the covering depth into the Hi-Z front layer, and, where a transparent of the scene reflects (`blendState.frontOutputs`) and the settings trace the front layer
- * (`reflectionFrontLayer`, off by default: `reflectionOptions.ts`), the reflecting surface
+ * (`reflectionFrontLayer`, on by default: `reflectionOptions.ts`), the reflecting surface
  * too — with its lobes where one carries them —, the store's front cells held from then on
  * (`holdFront`). None without transparents or a depth pyramid, and none unless a feature reads the layer it
  * writes: the front layer's reflections (`reflectionFrontLayer`), the depth pyramid's fold of the transparents
