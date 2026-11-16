@@ -1,35 +1,103 @@
-// What a chart keeps of its world for the passes it judges (`Isolation`): no node kept from the
-// scene a pass it leaves on traces; a ghost chart isolating the one history it judges, its mover
-// carrying its mark into it — or every history at once, its mover present in each —; and its mark
-// hiding its signature and showing it again.
-import test from 'node:test'
+// What a chart keeps of its world for the passes it judges (`Isolation`): dressed, the page's view —
+// every pass at its quality preset's value, every node in each —; its isolation on (the `isolated`
+// control on a page; a proof sets it on where it dresses it), the proof's view. No node kept from
+// the scene a pass it leaves on traces, in either; isolated, a ghost chart isolating the one history
+// it judges, its mover carrying its mark into it — or every history at once, its mover present in
+// each —; its isolation turned on and off any number of times, the page's view given back; and its
+// mark hiding its signature and showing it again.
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { CHARTS } from './index.ts'
-import { isGhost, type Carrier, type ChartWorld, type History } from './chart.ts'
-import { dressed } from './charts.fixture.ts'
+import { isGhost, type Carrier, type Chart, type ChartWorld, type History } from './chart.ts'
+import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
+import { controls, pressControl } from '../controls.ts'
 import { LIGHTING_SWITCHES } from './room.ts'
+
+/** The charts whose isolation is a control of their page (`GHOST_CONTROLS`, `isolated`). */
+const ISOLABLE = CHARTS.filter(({ controls }) => controls?.isolated !== undefined)
+
+/** `chart` dressed, and, where its isolation is a control, its panel laid as a page lays it and
+ *  the control turned on: the proof's view. Its panels emptied by the test (`freshPanels`). */
+async function isolated(t: TestContext, chart: Chart) {
+  const opened = await dressed(t, chart)
+  if (!ISOLABLE.includes(chart)) return opened
+  controls(chart.controls ?? {}, opened.dressed.onChange)
+  pressControl('isolated', true)
+  return opened
+}
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
 // from the cards or the fields is what a ray of the reflections or of the screen probes leaving
 // the screen meets nothing at — in a room with no sky, black (`reflection.ts`) —, one kept from
 // the reflections what their captures and rays never see. Mutants: the reflections' block, or the
-// indirect light's box, kept from its cards and fields again (`keepFrom(…, { shadow: true,
-// cards: true, fields: true })`), each red; the reflections' block kept from their rays alone
-// (`block.visibleInRayTracing = false`), red.
-test('a chart keeps no node from the scene a pass it leaves on traces', async (t) => {
+// indirect light's box, kept from its cards and fields again by its isolation (`[box, { shadow:
+// true, cards: true, fields: true }]`), each red isolated; the reflections' block kept from their
+// rays alone (`block.visibleInRayTracing = false`), red.
+test('a chart keeps no node from the scene a pass it leaves on traces, by default and isolated', async (t) => {
+  freshPanels(t)
   for (const chart of CHARTS) {
-    const { world } = await dressed(t, chart)
-    const reflected = world.reflections.reflectionQuality !== 'off'
-    const traced = reflected || world.indirectLight.screenProbes !== 'off'
-    world.scene.traverse((node) => {
-      const { affectIndirectLighting, affectDistanceFieldLighting } = node
-      const { visibleInReflections, visibleInRayTracing } = node
-      const kept = [
-        ...(traced ? [affectIndirectLighting, affectDistanceFieldLighting] : []),
-        ...(reflected ? [visibleInReflections, visibleInRayTracing] : []),
-      ]
-      assert.ok(!kept.includes(false), `${chart.id}: ${node.name || node.type} is kept from them`)
-    })
+    const views = { dressed: await dressed(t, chart), isolated: await isolated(t, chart) }
+    for (const [view, { world }] of Object.entries(views)) {
+      const reflected = world.reflections.reflectionQuality !== 'off'
+      const traced = reflected || world.indirectLight.screenProbes !== 'off'
+      world.scene.traverse((node) => {
+        const { affectIndirectLighting, affectDistanceFieldLighting } = node
+        const { visibleInReflections, visibleInRayTracing } = node
+        const kept = [
+          ...(traced ? [affectIndirectLighting, affectDistanceFieldLighting] : []),
+          ...(reflected ? [visibleInReflections, visibleInRayTracing] : []),
+        ]
+        const what = `${chart.id}, ${view}: ${node.name || node.type}`
+        assert.ok(!kept.includes(false), `${what} is kept from them`)
+      })
+    }
+  }
+})
+
+/** Each pass a chart may keep out of `world` (`keepOut`): its level or its switch, as it reads. */
+const passesOf = (world: ChartWorld) => ({
+  temporal: world.temporalAntialiasing,
+  indirect: world.indirectLight.screenProbes,
+  reflections: world.reflections.reflectionQuality,
+  occlusion: world.ambientOcclusion.ambientOcclusion,
+  bloom: world.bloom.bloomQuality,
+})
+
+/** What a chart's isolation sets, as `world` reads it: each pass it may keep out (`passesOf`), and
+ *  each switch of `LIGHTING_SWITCHES` of every mesh of its scene, in the scene's order. */
+function viewOf(world: ChartWorld) {
+  const meshes: boolean[][] = []
+  world.scene.traverse((node) => {
+    if ('isMesh' in node && node.isMesh === true)
+      meshes.push(LIGHTING_SWITCHES.map((name) => node[name]))
+  })
+  return { passes: passesOf(world), meshes }
+}
+
+/** That `world` shows the whole engine, as `what` says: every pass at the quality preset's value
+ *  (`preset`, a bare world's) and none of them off, every switch of every mesh on. */
+function wholeEngine(world: ChartWorld, preset: ReturnType<typeof passesOf>, what: string) {
+  const { passes, meshes } = viewOf(world)
+  assert.deepEqual(passes, preset, `${what}: every pass at the preset's value`)
+  for (const [name, value] of Object.entries(passes))
+    assert.ok(value !== 'off' && value !== false, `${what}: ${name} runs`)
+  assert.ok(meshes.length > 0 && meshes.flat().every(Boolean), `${what}: every mesh in every pass`)
+}
+
+// A ghost chart's page shows the whole engine, dressed and its panel laid at its controls' start.
+// Mutants: a chart keeping a pass out as it dresses (`world.bloom = { bloomQuality: 'off' }` after
+// its `room`), red dressed; `isolation` keeping its passes out whatever it is told (`set[pass] =
+// on` as `= true`), or its nodes (`giveBack = on ?` as `true ?`), red with the panel laid; the
+// pillar made casting no shadow (`node.castShadow = false` in `pillar`), red.
+test('a ghost chart shows every pass by default, every node in each', async (t) => {
+  freshPanels(t)
+  assert.ok(ISOLABLE.length > 0, 'ghost charts isolate')
+  const preset = passesOf(await headlessWorld(t))
+  for (const chart of ISOLABLE) {
+    const { world, dressed: chartWorld } = await dressed(t, chart)
+    wholeEngine(world, preset, `${chart.id}, dressed`)
+    controls(chart.controls ?? {}, chartWorld.onChange)
+    wholeEngine(world, preset, `${chart.id}, its panel laid`)
   }
 })
 
@@ -85,25 +153,30 @@ const CARRIES: Record<
     presenceOf(mover).every(Boolean) && lightsOf(world).some((l) => l.castShadow),
 }
 
-// A ghost chart isolates the one history it judges (`Isolation`): every other its world could keep
-// is off; its mover carries its mark into it, and casts no shadow into the maps, nor any light a
-// contact shadow, unless that is the mark; a mark of colour has no bloom spread its hue round it.
-// A chart of every pass at once (`'every'`, a street's case) isolates none: it leaves every history
-// on, its mover present in each. Mutants: the temporal resolve's chart leaving the reflections on
-// (`keepOut` without `reflections`), the shadow cache's block kept from casting (`keepFrom(block,
-// { shadow: true })`), the contact chart's sun casting no contact shadow (`sunContact: 0`), the
-// bloom left on the temporal resolve's chart (`bloom: true` left out), the car's cabin kept from the
-// reflections (`cabin.visibleInReflections = false`), each red.
-test('a chart a ghost proof holds isolates one history, its mover carrying its mark into it', async (t) => {
+// A ghost chart isolated isolates the one history it judges (`Isolation`): every other its world
+// could keep is off; its mover carries its mark into it, and casts no shadow into the maps, nor any
+// light a contact shadow, unless that is the mark; a mark of colour has no bloom spread its hue
+// round it. A chart of every pass at once (`'every'`, a street's case) isolates none and has no
+// isolation to turn: it leaves every history on, its mover present in each. Mutants: the temporal
+// resolve's chart leaving the reflections on (`'reflections'` out of its isolation's passes), the
+// shadow cache's block kept from casting (`block: { shadow: true }` in its `keeps`), the contact
+// chart's sun casting no contact shadow (`sunContact: 0`), the bloom left on the temporal resolve's
+// chart (`'bloom'` out of its passes), the car's cabin kept from the reflections
+// (`cabin.visibleInReflections = false`), each red.
+test('a chart a ghost proof holds, isolated, isolates one history, its mover carrying its mark into it', async (t) => {
+  freshPanels(t)
   const held = CHARTS.filter(({ proof }) => proof.startsWith('tests/gpu/ghost/'))
   assert.ok(held.length > 0, 'ghost proofs hold charts')
   for (const chart of held) {
-    const { world, dressed: chartWorld } = await dressed(t, chart)
+    const { world, dressed: chartWorld } = await isolated(t, chart)
     assert.ok(isGhost(chartWorld) && chartWorld.isolates, `${chart.id} isolates a history`)
-    const { history, carrier } = chartWorld.isolates
+    const { history, carrier, isolate } = chartWorld.isolates
+    const one = history !== 'every'
+    assert.equal(ISOLABLE.includes(chart), one, `${chart.id}: an isolated control if one history`)
+    assert.equal(isolate !== undefined, one, `${chart.id}: an isolation if one history`)
     const { mover } = chartWorld
     assert.ok(CARRIES[carrier](mover, history, world), `${chart.id}: its mover carries its mark`)
-    if (history === 'every') {
+    if (!one) {
       for (const [name, runs] of Object.entries(RUNS))
         assert.ok(runs(world), `${chart.id}: ${name}`)
       continue
@@ -117,10 +190,42 @@ test('a chart a ghost proof holds isolates one history, its mover carrying its m
   }
 })
 
+// The control switches live, both ways, any number of times: on, the proof's view, the very one a
+// proof sets (`Isolation.isolate`); off, the page's again, every pass and every switch as dressed;
+// no node made again. Mutants: `keepFrom`'s inverse giving nothing back (`node[name] = held[k]!`
+// as `= false`), red off; the player not telling the isolation the control (`turned(key,
+// 'isolated')` as `false`), red on.
+test('the isolated control keeps the other passes out and gives them back, any number of times', async (t) => {
+  freshPanels(t)
+  for (const chart of ISOLABLE) {
+    const proof = await dressed(t, chart)
+    const isolate = isGhost(proof.dressed) ? proof.dressed.isolates?.isolate : undefined
+    assert.ok(isolate, `${chart.id} isolates`)
+    isolate(true)
+    const proofView = viewOf(proof.world)
+    const { world, dressed: chartWorld } = await dressed(t, chart)
+    const nodes = [...world.scene.children]
+    const page = viewOf(world)
+    controls(chart.controls ?? {}, chartWorld.onChange)
+    for (const round of [1, 2, 3]) {
+      pressControl('isolated', true)
+      assert.deepEqual(viewOf(world), proofView, `${chart.id}, on ${round}: the proof's view`)
+      pressControl('isolated', false)
+      assert.deepEqual(viewOf(world), page, `${chart.id}, off ${round}: the page's view`)
+    }
+    const now = world.scene.children
+    assert.ok(
+      now.length === nodes.length && now.every((node, k) => node === nodes[k]),
+      `${chart.id}: no node made again`,
+    )
+  }
+})
+
 // Mutant: the mark that hides nothing (`colourMark` setting the colour whatever `shown`), red.
-test('a ghost chart’s mark hides its signature and shows it again', async (t) => {
+test('a ghost chart’s mark hides its signature and shows it again, isolated', async (t) => {
+  freshPanels(t)
   for (const chart of CHARTS) {
-    const { dressed: chartWorld } = await dressed(t, chart)
+    const { dressed: chartWorld } = await isolated(t, chart)
     if (!isGhost(chartWorld) || !chartWorld.isolates) continue
     const { mover, isolates } = chartWorld
     const { carrier } = isolates

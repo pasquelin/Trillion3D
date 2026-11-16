@@ -16,15 +16,17 @@
  * bar, which it hides and uncovers. A green left on the wall where the bar no longer is, or the
  * bar seen through where the pillar was, is a history the pass kept: a trail.
  *
- * Kept out, so that the temporal history alone can leave a green trail: the bar casts no shadow and
- * the pillar none (the shadow maps' cache), gives the surface cache no card and stands in no
- * distance field, and no reflection sees it; the room's indirect light is off — its screen traces
- * would see the bar on the screen and bounce its green, with their own history —, and so are its
- * reflections and its short-range occlusion, two more histories; and the bloom, which keeps no
- * history but spreads the bar's green round where it is now. That hides no interaction this chart
- * judges: the temporal pass resolves the image whatever lit it; the shadows, the bounce and the
- * reflections have their charts, and the chart of them all at once holds their meeting. The bar's
- * mark is its green: hidden, a grey (`colourMark`).
+ * Its page shows the whole engine: every pass at the quality preset's value, the bar and the pillar
+ * in each — their shadows cast, the bar's green bounced and reflected. Its `isolated` control — on
+ * in its proof — keeps out, so that the temporal history alone can leave a green trail: the bar
+ * casts no shadow and the pillar none (the shadow maps' cache), the bar gives the surface cache no
+ * card and stands in no distance field, and no reflection sees it; the room's indirect light is
+ * off — its screen traces would see the bar on the screen and bounce its green, with their own
+ * history —, and so are its reflections and its short-range occlusion, two more histories; and the
+ * bloom, which keeps no history but spreads the bar's green round where it is now. That hides no
+ * interaction this chart judges: the temporal pass resolves the image whatever lit it; the shadows,
+ * the bounce and the reflections have their charts, and the chart of them all at once holds their
+ * meeting. The bar's mark is its green: hidden, a grey (`colourMark`).
  *
  * What the bar crosses an image on a 1080-row view (6 m away under 40°: 247 pixels a metre; at
  * `normal` 1.4 m a second), against its own width of 59 pixels:
@@ -39,7 +41,7 @@
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { boxOfHalf, keepFrom, keepOut, pillar, room } from './room.ts'
+import { boxOfHalf, isolation, pillar, room } from './room.ts'
 
 /** Where everything stands once the motion stops: the bar, the eye, its aim. */
 const REST: ChartPose = { mover: [0, 1.3, 0], eye: [0.5, 1.5, 6], target: [0.5, 1.2, 0] }
@@ -58,7 +60,7 @@ export const temporalResolve: Chart<GhostDressed> = {
   id: 'temporal-resolve',
   title: 'Temporal resolve: a bar that moves and stops',
   shows:
-    'A green bar slides and stops before a grey wall, or the camera slides past a pillar; images per second at most only lowers the rate, to make a trail easier to see. The bar casts no shadow and the room is lit without bounce light or reflections: those have their own charts.',
+    'A green bar slides and stops before a grey wall, or the camera slides past a pillar; images per second at most only lowers the rate, to make a trail easier to see. Every pass is on, as on a page; the isolated switch keeps the others out, so only the smoothing can trail.',
   right:
     'Once all stops, the wall where the bar passed is plain grey. While it moves, no green streak trails behind the bar.',
   proof: 'tests/gpu/ghost/temporal-resolve.gpu.ts',
@@ -66,14 +68,12 @@ export const temporalResolve: Chart<GhostDressed> = {
   dress(world, engine) {
     const { geometry, material, object } = engine
     room(world, engine, { wallZ: -1.5 })
-    keepOut(world, { indirect: true, reflections: true, occlusion: true, bloom: true })
     const glow = material.meshStandard({
       color: '#000000',
       emissive: GREEN,
       emissiveIntensity: 1.5,
     })
     const bar = object.mesh(boxOfHalf(geometry, BAR), glow)
-    keepFrom(bar, { shadow: true, cards: true, fields: true, reflections: true })
     const standing = pillar(engine, PILLAR_AT, PILLAR)
     world.scene.add(bar, standing.node)
     return ghostDressed(world, bar, {
@@ -85,6 +85,13 @@ export const temporalResolve: Chart<GhostDressed> = {
         history: 'temporal',
         carrier: 'colour',
         mark: colourMark(glow, 'emissive', GREEN),
+        isolate: isolation(world, {
+          passes: ['indirect', 'reflections', 'occlusion', 'bloom'],
+          nodes: [
+            [bar, { shadow: true, cards: true, fields: true, reflections: true }],
+            [standing.node, { shadow: true }],
+          ],
+        }),
       },
     })
   },

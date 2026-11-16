@@ -14,19 +14,21 @@
  * mat. A darkness left on the mat where a shadow no longer falls is a page the cache kept: a trail.
  * A grey pillar in the foreground hides and uncovers the mat under the strafing camera.
  *
- * Kept out, so that the shadow cache alone can leave a dark trail: the temporal antialiasing is off —
- * its history would hold the shadow's darkness where it passed —, and so are the indirect light,
- * the reflections and the short-range occlusion, three histories more; the block is lit by nothing,
- * its own light white, so its own image holds no darkness; the pillar casts no shadow, the block's
- * are the ones read; no light casts a contact shadow. That hides no interaction this chart judges:
- * the maps are drawn whatever the image keeps; the resolve, the bounce and the occlusion have their
- * charts, and the chart of them all at once holds their meeting. The block's mark is its two
- * shadows: hidden, the block casts none.
+ * Its page shows the whole engine: every pass at the quality preset's value, the pillar casting its
+ * shadows too. Its `isolated` control — on in its proof — keeps out, so that the shadow cache alone
+ * can leave a dark trail: the temporal antialiasing is off — its history would hold the shadow's
+ * darkness where it passed —, and so are the indirect light, the reflections and the short-range
+ * occlusion, three histories more; the pillar casts no shadow, the block's are the ones read.
+ * Either way the block is lit by nothing, its own light white, so its own image holds no darkness,
+ * and no light casts a contact shadow, which a light casts only when asked. That hides no
+ * interaction this chart judges: the maps are drawn whatever the image keeps; the resolve, the
+ * bounce and the occlusion have their charts, and the chart of them all at once holds their
+ * meeting. The block's mark is its two shadows: hidden, the block casts none.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS } from './ghost.ts'
 import { MAT, matChart } from './mat.ts'
-import { keepOut, room, SUN_AT } from './room.ts'
+import { room, SUN_AT } from './room.ts'
 
 /** Where everything stands once the motion stops: the block above the mat, the eye, its aim. */
 const REST: ChartPose = { mover: [0, 0.9, 0], eye: [0.5, 2.6, 5.5], target: [0.5, 0.3, 0] }
@@ -51,14 +53,13 @@ export const shadowCache: Chart<GhostDressed> = {
   id: 'shadow-cache',
   title: 'Shadow cache: a block above a white mat',
   shows:
-    'A white block glides and stops above a white mat, its shadows from the sun and from a lamp on the mat, or the camera slides past a pillar. The image keeps no memory and nothing bounces, so only the cached shadow maps can trail.',
+    'A white block glides and stops above a white mat, its shadows from the sun and from a lamp on the mat, or the camera slides past a pillar. Every pass is on, as on a page; the isolated switch keeps the others out, so only the cached shadow maps can trail.',
   right:
     'Once all stops, the mat where the shadows passed is as bright as around them. While it moves, each shadow follows the block and none is left behind.',
   proof: 'tests/gpu/ghost/shadow-cache.gpu.ts',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
     room(world, engine, { wallZ: -2.5 })
-    keepOut(world, { temporal: true, indirect: true, reflections: true, occlusion: true })
     const lamp = engine.light.spot({
       color: '#ffffff',
       intensity: 40,
@@ -84,6 +85,10 @@ export const shadowCache: Chart<GhostDressed> = {
       ],
       history: 'shadowMaps',
       carrier: 'shadow',
-    }).dressed
+      keeps: {
+        passes: ['temporal', 'indirect', 'reflections', 'occlusion'],
+        pillar: { shadow: true },
+      },
+    })
   },
 }

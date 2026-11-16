@@ -46,16 +46,21 @@ export const atSpeed = (motion: ChartMotion, factor: number): ChartMotion => ({
  *  ceiling only lowers the rate: one above what the frame holds changes nothing. */
 const AT_MOST = ['display', '60', '30', '12'] as const
 
-/** The controls every ghost chart offers: the motion, its speed, the ceiling on the images a
- *  second, the pause, the freeze (`stand`). The key says what the control does, the panel's label
- *  is made of it. */
-export const GHOST_CONTROLS = {
+/** The controls of a chart that walks the ghost motions: the motion, its speed, the ceiling on the
+ *  images a second, the pause, the freeze (`stand`). The key says what the control does, the
+ *  panel's label is made of it. */
+export const WALK_CONTROLS = {
   motion: MOTIONS,
   speed: Object.keys(SPEEDS) as readonly Speed[],
   imagesPerSecondAtMost: AT_MOST,
   pause: false,
   freeze: false,
 } as const
+
+/** The controls of a ghost chart of one history: its walk's, and its isolation (`isolated`), off
+ *  at first — every pass on, as in a page's world —, on the proof's view, the passes not under test
+ *  kept out (`Isolation.isolate`). */
+export const GHOST_CONTROLS = { ...WALK_CONTROLS, isolated: false } as const
 
 /**
  * The pause and the freeze of a page's panel, told its values: the pause stands the world's clock,
@@ -126,14 +131,16 @@ export function ghostMotions(
  * (`world.beforeFrame`) —, holds its stop for `hold` seconds (`HOLD_SECONDS`; none, the motion
  * played again at once, the view never still), and plays again; the ceiling caps the world's
  * images a second (`world.maxFrameRate`, none for `display`); the pause and the freeze stand the
- * world's clock, the motion with it, the freeze its drawing too (`stand`). The frame hook is added
- * at the first call: a proof that never calls it walks the motions itself.
+ * world's clock, the motion with it, the freeze its drawing too (`stand`); the isolation, where the
+ * chart has one, is told the `isolated` control (`isolate`). The frame hook is added at the first
+ * call: a proof that never calls it walks the motions itself.
  */
 function ghostPlayer(
   world: Pick<ChartWorld, 'beforeFrame' | 'clock' | 'maxFrameRate' | 'drawing'>,
   motions: Readonly<Record<Motion, ChartMotion>>,
   place: (pose: ChartPose) => void,
   hold: number,
+  isolate: Isolation['isolate'],
 ) {
   // The motion played as chosen, and when it started at the world's time: null till its next frame.
   let motion = motions.object,
@@ -150,6 +157,7 @@ function ghostPlayer(
       world.maxFrameRate = most === 'display' ? Infinity : Number(most)
     }
     if (turned(key, 'pause', 'freeze')) stand(world, values)
+    if (isolate && turned(key, 'isolated')) isolate(values.isolated === true)
     if (hooked) return
     hooked = true
     world.beforeFrame(({ time }) => {
@@ -187,8 +195,8 @@ export const colourMark = (material: ChartMaterial, field: 'color' | 'emissive',
  *  camera starts, the motion's seconds at the normal speed, the camera's field — the three the
  *  shared walk's (`WALK`) where left out —, the mover's signature, the boxes its image moves
  *  (`GhostDressed.boxes`), how long a page holds the stop, what it isolates where a ghost proof
- *  holds it (`Isolation`), and how its mover is set at a pose's place where more than its position
- *  moves (the car's wheels turn). */
+ *  holds it and the switch of that isolation (`Isolation`), and how its mover is set at a pose's
+ *  place where more than its position moves (the car's wheels turn). */
 interface GhostWalk {
   rest: ChartPose
   from: Vec3
@@ -224,9 +232,10 @@ export function ghostWalk(world: Pick<ChartWorld, 'camera'>, mover: ChartMover, 
 }
 
 /** A ghost chart's `dress` hands back, `mover` its moving node: its walk (`ghostWalk`) and the
- *  page's player (`ghostPlayer`). */
+ *  page's player (`ghostPlayer`), which tells its isolation the `isolated` control. */
 export function ghostDressed(world: ChartWorld, mover: ChartMover, walk: GhostWalk): GhostDressed {
   const walked = ghostWalk(world, mover, walk)
-  const { hold = HOLD_SECONDS } = walk
-  return { ...walked, onChange: ghostPlayer(world, walked.motions, walked.place, hold) }
+  const { hold = HOLD_SECONDS, isolates } = walk
+  const play = ghostPlayer(world, walked.motions, walked.place, hold, isolates?.isolate)
+  return { ...walked, onChange: play }
 }
