@@ -240,7 +240,7 @@ export interface BlendModePipelines extends RankedPipelines {
   front(outputs: FrontOutputs, cut?: boolean): FrontStagePipelines
   /** The radiance mark stage's, every program's the same (`radianceMark.ts`). */
   readonly radianceMark: FrontStagePipelines
-  /** The translucent object shadows' depth stage's, every program's the same (`objectShadow/objectShadowDraw.ts`). */
+  /** The translucent object shadows' depth stage's, every program's the same (`../modules/shadows/perObject/objectShadowDepths.ts`). */
   readonly objectShadow: FrontStagePipelines
   /** Whether that stage is the variant that does not draw the water's surface inside an exclusion volume (its pass binds the volumes' table in the water group). */
   readonly objectShadowCut: boolean
