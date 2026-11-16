@@ -161,16 +161,17 @@ export interface ReadyMaterial {
 /**
  * The material of a light function, ready for the programs that evaluate it apart from the atlas, or none yet: `programReady` says whether
  * the compiled program of the material is, and its textures are asked to join the colour atlas of the maps (and, once all are in, to be
- * read at the detail a slot of `slotSize` texels shows, which `warm` reports). None either while its graph waits for the material graph's
- * compiler (`graphWaits`): it is drawn once it arrived, never as its parameters are meanwhile.
+ * read at the detail a slot of `slotSize` texels shows, which `warm` reports). `'waits'` while its graph waits for the material graph's
+ * compiler (`graphWaits`): not drawn — never as its parameters are — yet not pending either, so a view at rest is not drawn again each
+ * image meanwhile; the compiler's arrival draws it again once (`askGraphCompiler`: the frame's runtime asked it).
  */
 export function readyMaterial(
   rt: WebgpuPagesRuntime,
   material: Material,
   programReady: (program: StandaloneMaskProgram) => boolean,
   slotSize: number,
-): ReadyMaterial | undefined {
-  if (graphWaits(material)) return undefined
+): ReadyMaterial | 'waits' | undefined {
+  if (graphWaits(material)) return 'waits'
   const maps = mapsOf(rt)
   const graph = usableGraphStandalone(material)
   const program: StandaloneMaskProgram = { graph, mapped: !graph && !!material.emissiveMap }
@@ -214,7 +215,8 @@ export interface StandalonePrepared {
 }
 
 /**
- * The lights apart from the atlas that are ready this image, and whether one is not (`pending`). Each light's material is
+ * The lights apart from the atlas that are ready this image, and whether one is not (`pending`) — one whose graph waits for the
+ * material graph's compiler is left out and not pending (`readyMaterial`). Each light's material is
  * compiled for the kernel (`graphStandaloneOf`) and its kernel started; its textures are asked to join the colour atlas of the maps
  * and to be read at the detail a slot of `slotSize` texels shows.
  */
@@ -233,6 +235,7 @@ export function readyStandalone(
       (p) => kernelOf(device, format, p).ready,
       slotSize,
     )
+    if (material === 'waits') continue
     if (!material) {
       pending = true
       continue

@@ -100,12 +100,10 @@ function dueSlots(
   // The material graph's compiler asked once an image, where a slot's material wears a graph.
   let absent: boolean | undefined
   plan.slots.forEach(({ material }, index) => {
-    // A graph waiting for the compiler is drawn once it arrived, as a texture not read yet: nothing
-    // of it is read meanwhile.
-    if (material.graph && (absent ??= compilerAbsent())) {
-      atlas.waiting = true
-      return
-    }
+    // A graph waiting for the compiler is drawn once it arrived, nothing of it read meanwhile; the
+    // image is not left waiting for it — a view at rest is not drawn again each image —: its arrival
+    // draws the view again (the frame's runtime asked it).
+    if (material.graph && (absent ??= compilerAbsent())) return
     const places = lightFunctionTextures(material).map((texture) => maps.slotOf(texture))
     const missing = places.includes(undefined)
     const key = places.join(',')
