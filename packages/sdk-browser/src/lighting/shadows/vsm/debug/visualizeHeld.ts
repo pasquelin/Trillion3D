@@ -7,11 +7,20 @@ import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import type { createTextOverlay } from '../../../../diagnostic/see/textOverlay.ts'
 import type { screenPassPipeline } from '../../../../diagnostic/see/screenPass.ts'
 
-/** What a runtime keeps of the screen pass. */
+/** What a runtime keeps of the screen pass: its pipeline, uniform, copy of the image and the copy's
+ *  view, its bind group with the pipeline and views it was made over (made again where one moved),
+ *  and its text overlay. */
 export interface ViewState {
   pipeline: ReturnType<typeof screenPassPipeline>
   params: GPUBuffer
   copy?: GPUTexture
+  copyView?: GPUTextureView
+  bound?: {
+    readonly pipeline: GPURenderPipeline
+    readonly copy: GPUTextureView
+    readonly shown: GPUTextureView
+    readonly group: GPUBindGroup
+  }
   overlay: ReturnType<typeof createTextOverlay>
 }
 export const visualizeViewStates = new WeakMap<object, ViewState>()
