@@ -107,8 +107,9 @@ test('a session drawn then torn down leaves nothing its teardown forgot', async 
   const tenure = holdDeviceTenure(gpu.device)
   const { rt, scene } = await drawnSession(gpu.device, 3)
   const made = Object.keys(ledger.snapshot().byLabel)
-  for (const label of ['Trillion3D TAA measures view', 'Trillion3D hair velocity rule'])
-    assert.ok(made.includes(label), `${label} made`)
+  // The strands' velocity rule is made by an image that patches strands alone, and given back with
+  // its stage there (`post/taa/hairVelocityPatch.test.ts`).
+  assert.ok(made.includes('Trillion3D TAA measures view'), 'Trillion3D TAA measures view made')
   await disposeWebgpuPages(rt)
   tenure()
   const forgotten = ledger.sweep()

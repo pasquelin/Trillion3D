@@ -14,7 +14,7 @@ import {
 import { cameraStood, dropTaaHistory, followViewCut, standCamera } from './landing.ts'
 import type { TaaFrameState } from './frameState.ts'
 import type { VelocityInputs } from './inputs.ts'
-import { askVelocityProgram, createVelocity } from './velocity.ts'
+import { askHairVelocityProgram, askVelocityProgram, createVelocity } from './velocity.ts'
 import { executionOf } from './waveOps.ts'
 import { reducedResurrects } from './reducedReach.ts'
 import { writeTaaView } from './view.ts'
@@ -49,6 +49,16 @@ export const velocityOf = (
 export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.gpu.temporal || readsVelocity(rt))
     askVelocityProgram(device, tessellationWanted(rt), velocityWpo(rt.vis.rasters.offsets))
+}
+
+/** Asks the hair strands' patch of the stage's program (`askHairVelocityProgram`) where the
+ *  stage's own is asked (`askVelocity`), off the frame: called by the strands' code at each frame's
+ *  entry where the image may draw strands (`PassSlotCode.ask`, `hair/hairCode.ts`), so a page that
+ *  draws none compiles none of it, and one that draws them has it made for the image that patches
+ *  them. */
+export function askStrandsVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (rt.gpu.temporal || readsVelocity(rt))
+    askHairVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))
 }
 
 /**

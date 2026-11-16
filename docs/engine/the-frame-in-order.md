@@ -51,7 +51,8 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   transparents (`encodeVolumeAndScattering`), the view's subsurface settings read once at the head
   of the lit image whether a code arrived or not; `overImage` over the composed image, among the debug views
   (`encodeOverImage`), the hair strands' under the sampled lighting's and the sampled lighting's
-  under the subsurface scattering's by the table's order; `markedLayers` among the transparents' layers the sun's page marking reads, their groups
+  under the subsurface scattering's by the table's order; `markedLayers` among the transparents'
+  layers the sun's page marking reads, their groups
   bound over the lights resolved ahead of it, before their front pass (`encodeMarkedLayers`), and
   `inTransparents` within the transparents, after the layers drawn under the water and before those
   drawn over it (`encodeBlend`) — at both the lights' key the transparents are lit with resolved
@@ -136,9 +137,10 @@ the nearest translucent layer, its debug views), the subsurface scattering
 blend program's water stage, every predicate the frame reads of it and the camera's place against
 it stay in the renderer, `modules/water/engine.ts`), the hair strands (`hair/`: their visibility,
 lighting, composition, shadow over the surfaces and debug views; the words, tiles, voxels' texts
-and debug lines the renderer's own passes bind stay in it, behind their part doors, and the
-temporal pass compiles its three programs of the strands' velocity on every page, as it did, the
-frame census pinning them).
+and debug lines the renderer's own passes bind stay in it, behind their part doors; the temporal
+pass's patch of the strands' velocity — its three programs, the layout of the strands' group and
+its rule — stays the temporal pass's, made only where the strands' code asks it, at the frame's
+entry of an image that may draw them, `askStrandsVelocity`, or where an image patches them).
 
 ## An image that fills, cut at its fills
 
