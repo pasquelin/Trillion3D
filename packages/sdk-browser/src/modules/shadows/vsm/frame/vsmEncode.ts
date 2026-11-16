@@ -53,7 +53,6 @@ import {
 import { waterDepthMarked } from '../../../water/engine.ts'
 import type { OnePassVariant } from './vsmAskProjection.ts'
 import type { ProjectionLightRecord } from './vsmPlan.ts'
-import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   markingFrontLayer,
   newFrontSeen,
@@ -272,7 +271,7 @@ export function vsmFrameOf(
 
 /** The raster of the first `count` lights of `drawn`, with the tables kept for the occlusion and the pyramid built over what the view passes drew; the pyramid, none where every light was fully cached. */
 function encodeRasterWork(frame: VsmFrame, drawn: readonly VsmLightAllocation[], count: number) {
-  const { rt, device, encoder, vsm, plan } = frame
+  const { device, encoder, vsm, plan } = frame
   const { res } = vsm
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
   // with no previous tables kept, culls once a view pass.
@@ -285,10 +284,11 @@ function encodeRasterWork(frame: VsmFrame, drawn: readonly VsmLightAllocation[],
   markVirtualShadowRendered(plan, drawn, count)
   encodeVsmRaster(frame, drawn, count)
   // The pyramid's last build of the frame, over what the view passes drew since their own build
-  // between the two culls.
+  // between the two culls; over every held page where the settings the maps are planned with ask it
+  // (`planMapSettings`: a set held for a move builds as its last plan, as its raster does).
   const pyramid = vsmOcclusionContext(res, device)
   if (pyramid)
-    prepareVsmPyramid(encoder, res, pyramid, readShadowSetting(rt, 'shadowOcclusionFullUpdate'))
+    prepareVsmPyramid(encoder, res, pyramid, vsm.state.maps.shadows.shadowOcclusionFullUpdate)
   return pyramid
 }
 
