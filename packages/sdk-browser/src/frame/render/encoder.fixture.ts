@@ -1,5 +1,6 @@
 // Runtimes, devices and timers shared by the encoder submit tests.
 import { destroyRetired, retire } from '../../gpu/core/frameRetire.ts'
+import { createImageDelay } from '../loop/imageDelay.ts'
 import { submitColorCopy } from './encoder.ts'
 
 /** A runtime that holds only what `submitColorCopy` reads for an image of a view drawn beside the main one. */
@@ -11,6 +12,7 @@ export function submitting(device: GPUDevice) {
       timedSamples: 0,
       frame: 0,
       gate: {},
+      delay: createImageDelay(),
       gpuDrawCalls: 0,
       imagesCut: 0,
       imageCutParts: 0,
