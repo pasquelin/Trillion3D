@@ -94,6 +94,11 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   get rising() {
     return cap.pace.trend.slope > 0
   },
+  /** The whole refreshes the loop begins its frames apart: the pace's cadence, the page cap's at
+   *  least (`FrameMetrics.cadenceTicks`). */
+  get cadence() {
+    return Math.max(cap.floor, cap.pace.spacing)
+  },
 })
 
 /**

@@ -109,6 +109,21 @@ test('the display cadence and the GPU idle are published as the scale clock and 
   assert.equal(metrics.gpuIdleMs, 1.25)
 })
 
+test('the cadence the frame pace holds and the refreshes the main images missed are published, the cadence null before the refresh is measured', () => {
+  const rt = runtimeOver(createWebgpuRunState())
+  // A page capped at 30 images a second: every fourth refresh at 120 Hz, once it is measured.
+  rt.views.main.scale = createScaleControl(undefined, 30)
+  const before = metricsOf(rt)
+  assert.equal(before.cadenceTicks, null, 'no cadence before the clock finds the refresh')
+  assert.equal(before.missedRefreshes, 0, 'none missed')
+  for (let frame = 0; frame < 4; frame++) rt.views.main.scale.tick((frame * 1000) / 120)
+  rt.views.main.scale.tick((5 * 1000) / 120)
+  rt.views.main.scale.flight.missed = 3
+  const metrics = metricsOf(rt)
+  assert.equal(metrics.cadenceTicks, 4, 'every fourth refresh')
+  assert.equal(metrics.missedRefreshes, 3)
+})
+
 test('the size the image was drawn at is the one every pass up to the resolve drew at', () => {
   const gpu = { targetSize: [1728, 1112] }
   const metrics = metricsOf(runtimeOver(createWebgpuRunState(), gpu))
