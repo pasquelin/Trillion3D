@@ -17,6 +17,7 @@ import {
 } from '../markingPass.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
+import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { taaRenderProjection } from '../../../../post/taa/frame.ts'
 import {
   encodeVsmPageMapping,
@@ -401,15 +402,19 @@ function pageManagementFrameOf(
   }
 }
 
-/** The suns' ids and the light ids, up where they changed; the suns `suns` holds this frame. */
-function uploadLightIds({ device, vsm, plan }: VsmFrame, suns: Uint32Array<ArrayBuffer>) {
+/** @internal The suns' ids and the light ids, up where they changed; the suns `suns` holds this frame. A light ids buffer
+ *  outgrown is retired (`retire`), never destroyed while the image's encoder, still open, may name it. */
+export function uploadLightIds(
+  { device, vsm, plan }: Pick<VsmFrame, 'device' | 'vsm' | 'plan'>,
+  suns: Uint32Array<ArrayBuffer>,
+) {
   let directional = 0
   for (const light of plan.lights)
     if (light.kind === 'directional') suns[directional++] = light.firstId
   if (directional === 0) suns[0] = 0
   writeChanged(device, vsm.directionalIds, suns, 0, Math.max(directional, 1))
   if (vsm.lightIds.size < vsm.lightIdsData.byteLength) {
-    vsm.lightIds.destroy()
+    retire(device, vsm.lightIds)
     vsm.lightIds = lightIdsBuffer(device, vsm.lightIdsData.byteLength)
   }
   writeChanged(device, vsm.lightIds, vsm.lightIdsData, 0, vsm.lightIdsData.length)
