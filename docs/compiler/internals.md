@@ -45,8 +45,7 @@ Primitive collider: DAG cut within the object's tolerance, tiled on the culling 
 height fields, declared matter, rigid bodies, breakable pieces (`physics_cook.rs`). Fields:
 [FORMAT.md](../format/physicsjson-cooked-colliders.md#physicsjson--cooked-colliders).
 
-A skinned model's collision is its ragdoll (`compiler/tables/ragdoll.rs`), as an Unreal skeletal
-mesh's is its physics asset: a node drawing its mesh through a skin places no static instance, and a
+A skinned model's collision is its ragdoll (`compiler/tables/ragdoll.rs`): a node drawing its mesh through a skin places no static instance, and a
 mesh only such nodes draw cooks no collider, its cook skipped (`physics_cook/skinned.rs`). A mesh
 another node draws as it stands keeps its collider, placed by that node alone.
 

@@ -107,7 +107,7 @@ rest under the bench's hooks and Node's WebGPU binding. They are not taken as th
 
 ## Audit (step 2)
 
-Found by reading our code, Unreal 5.8 (`~/Unreal/unreal/UE_5.8`) and the history of the engine; the reference's numbers
+Found by reading our code and the history of the engine; the reference's numbers
 only point where to read. Sorted by gain over risk. "Sans perte": the image cannot change (same arithmetic, or work
 whose result nothing reads); "compromis visuel": the image changes, listed, never applied.
 
@@ -121,17 +121,15 @@ whose result nothing reads); "compromis visuel": the image changes, listed, neve
 | L3  | Programs compiled while the scene plays: 37 (still) and 74 (move) on Emerald, 111 (move) on Bistro over three plays                                                                                                                    | probe `pipelinesMadeInSegment`; one hitch carried 3 of them (Bistro frame 305, 161 ms, with the ray file's 381 MiB upload)                                                                                                                                                                                                                                                                                                   | measured bound: every hitch of the reference together is ≤ 2.1 % of the frame time (step 3) | low                                                                                                                                                                                                 | medium                               | rejected (< 3 %)         |
 | L4  | The engine's own JS allocations, 0.40–0.56 MiB an image on the light scene                                                                                                                                                             | heap sampling of `move`: `resolveSettingsInto` (`sdk-core/src/contracts/settingRules.ts:397`) 24 KiB, `encodeReflectionTrace` (`modules/reflections/trace/traceEncode.ts:318`) 19, the full-screen draw's closure (`post/filters/fullscreenDraw.ts:14`) 16, the surface atlas's `bindAll` (`lighting/surfaceAtlas/lighting/passes.ts:198`) 15, the view probes' `dispatchOver` (`modules/bounce/viewProbes/encode.ts:83`) 13 | measured bound: all GC pauses, the bench's included, are ≤ 1.7 % of the frame (step 3)      | low                                                                                                                                                                                                 | medium                               | rejected (< 3 %)         |
 
-### Read and found at Unreal's parity (no lossless lead)
+### Read, no lossless lead found
 
-- **Temporal resolve (TSR), 5.5–6.2 ms in every scene**: the same passes and constants as Unreal's TSR — shading
-  rejection tiles of 32 with an overscan of 3 (`post/taa/rejectionNetworkWgsl.ts:10`, Unreal
-clamped at 2763), the update and
+- **Temporal resolve (TSR), 5.5–6.2 ms in every scene**: shading
+  rejection tiles of 32 with an overscan of 3 (`post/taa/rejectionNetworkWgsl.ts:10`), the update and
   resolve at display resolution. A wider tile would raise the useful lanes from 66 to 74 % but no longer fits the
   32 KiB of workgroup memory (measured in an earlier mission). Uniform branches already pipeline constants
   (`RESURRECTION`, `HALF`); the quality flags are all taken at `fine`.
-- **Material shading** (0.6–7.7 ms): one pipeline per material class (`materials/classes/materialPasses.ts`), Nanite's
-  shading bins; no untaken branch held in registers found.
-- **Bloom** (0.82 ms everywhere): Unreal's Gaussian glow over six levels (`modules/effects/bloom/bloomGaussian.ts`); a
+- **Material shading** (0.6–7.7 ms): one pipeline per material class (`materials/classes/materialPasses.ts`); no untaken branch held in registers found.
+- **Bloom** (0.82 ms everywhere): a Gaussian glow over six levels (`modules/effects/bloom/bloomGaussian.ts`); a
   linear-sampling blur halves the taps but changes the rounding: a compromise (P4).
 - **Two-phase software raster** (`raster occluder depth` + `raster identifiers`, 10 ms on Emerald): Chrome grants no
   64-bit atomic (`atomic-vec2u-min-max`), so depth then identifiers; no exact single pass with 32-bit atomics.
@@ -327,7 +325,7 @@ longer of the two: the gain is the CPU's headroom, and the frame's on CPU-bound 
 | Poll of the placements wearing a written surface | built, measured: no reference scene writes a surface while it plays      | the poll 0.57 → 0.001 ms with one surface of 10 000; the bench within noise                                      |
 | Slack past the law's reach                       | built, measured                                                          | the update −2.5 to −7.1 % of 0.3 ms; the bench within noise                                                      |
 | Poll of the written ranks alone (`writtenRank`)  | built, measured: no reference scene has few movers among many placements | the poll 0.55 → 0.001 ms with one mover of 10 000; the bench within noise on the dense scene and `long-district` |
-| TSR, material shading, bloom, two-phase raster   | at Unreal's parity, no exact saving found                                | step 2                                                                                                           |
+| TSR, material shading, bloom, two-phase raster   | no exact saving found                                                    | step 2                                                                                                           |
 
 **Leads the kept change opened, each built, measured, and under 3 % on the reference scenes:**
 
@@ -370,10 +368,10 @@ longer of the two: the gain is the CPU's headroom, and the frame's on CPU-bound 
 | #   | proposal                                                                                       | gain expected (M2 Max, Retina)                                                   | expected impact                                      |
 | --- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | P1  | Render scale floor in motion back to 0.25 (`e61665844c`, reverted by the boss in `81e86aec39`) | Chrome then: a-first-world 56.7 → 70.6 FPS, long-district 27.9 → 36.5            | coarser contact shadows and reflections while moving |
-| P2 | TSR history below display resolution (Unreal's < 100) | the update and resolve scale with it: ~1.5–2.5 ms of the 5.5–6.2 | softer still image |
+| P2 | TSR history below display resolution | the update and resolve scale with it: ~1.5–2.5 ms of the 5.5–6.2 | softer still image |
 | P3  | Quality `balanced` or `smooth` instead of `fine`                                               | earlier Chrome measure, a-first-world: fine 57.3, balanced 66.8, smooth 99.8 FPS | fewer rays, coarser shadows and GI                   |
 | P4  | Bloom blurred by linear sampling (half the taps) or one level fewer                            | ~0.3–0.4 ms                                                                      | glow's shape and rounding                            |
-| P5 | View probes: fewer probes or rays (Unreal's) | 1–2.5 ms of 2.3–5.2 | noisier indirect light |
+| P5 | View probes: fewer probes or rays | 1–2.5 ms of 2.3–5.2 | noisier indirect light |
 | P6  | paged shadow map soft filter 2×2 instead of 4×4 texels                                                      | ~0.5 ms of `pagedShadow.projection` 1.2–1.5                                              | grazing teeth back at shadow edges                   |
 | P7  | The ray file's upload spread over frames                                                       | the 161 ms hitch on Bistro gone                                                  | mirror reflections take the file a few frames later  |
 | P8  | Motion blur off                                                                                | 0.47 ms in motion                                                                | no blur                                              |

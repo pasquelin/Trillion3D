@@ -1,13 +1,12 @@
 # Ragdoll
 
-A skinned model gets the ragdoll fitted to its skin at compile time: Unreal's Create Physics Asset
- run by the compiler. It is written into
+A skinned model gets the ragdoll fitted to its skin at compile time, run by the compiler. It is written into
 [`scene-tables.json`](../format/prepared-scene-tables.md#prepared-scene-tables) as `ragdoll` and read
 as `model.skeleton.ragdoll` (`RagdollAsset`, `core/physics/ragdoll/ragdollAsset.ts`): a capsule for
 each bone that counts, the swing-twist joint to its parent part, its mass and its role in the body.
 `null` for a model with no skin, no body worth one (fewer than two parts), or a job naming
 `ragdoll: false` (`rust/compiler/tables/ragdoll.rs`). Each part names its bone by its node's rank
-(`bone`) and its name (`boneName`, none for an unnamed node), as Unreal's body names its bone; the
+(`bone`) and its name (`boneName`, none for an unnamed node); the
 page binds and refits it ([Ragdolls](../PHYSICS.md#ragdolls)). Every cost is paid at compile
 time: one pass over the skinned vertices, then a few over the bones; the runtime reads it once,
 O(parts). Every number the fit reads a body by is a setting of the job's `ragdoll` (the table
@@ -15,11 +14,10 @@ below), its default the law's own value.
 
 1. **The skin at rest.** One skeleton is fitted: the joints of the published skins make trees, each
    joint under the nearest joint above it, and the tree whose skinned meshes hold the most vertices
-   is read (the first by depth, then node, of those holding as many), as Unreal fits a skeletal
-   mesh's one reference skeleton; each mesh is read once by each skin bending it, however many nodes
+   is read (the first by depth, then node, of those holding as many); each mesh is read once by each skin bending it, however many nodes
    place it, so a crowd costs one model. Each vertex is skinned by the joints' rest poses
    (`Σ wᵢ · world(jointᵢ) · inverseBindᵢ · v`) and counts for the bone of its largest weight
-   (`vertexWeight: "any"`: every bone weighting it), as Unreal's `CalcBoneVertInfos`. No published
+   (`vertexWeight: "any"`: every bone weighting it). No published
    node skinned: nothing is read or walked.
    A joint whose rest pose is its bind pose but for the rounding of the file's `f32` numbers
    leaves its vertices exactly where the file has them: its skinning matrix is taken for the
@@ -35,16 +33,15 @@ below), its default the law's own value.
    - By its name, a finger, a thumb, a toe, an eye, the jaw, a clavicle or shoulder, a helper (IK,
      pole, end, socket, weapon) gives its vertices to the nearest part above that is no neck; a
      bone below a head, a hand or a foot named so (a visor, a prop) too.
-   - Then Unreal's merge, from the leaves up: a bone whose size — the half diagonal of the box
+   - Then the merge, from the leaves up: a bone whose size — the half diagonal of the box
      around its vertices in its frame, its merged children's sizes added — is under `minBoneSize`,
      or that holds fewer than `minVertices` vertices, joins its parent; one under `minWeldSize` is
-     passed over. When no bone is large enough, the merge is tried again at `retryBoneSize`, as
-     Unreal does.
+     passed over. When no bone is large enough, the merge is tried again at `retryBoneSize`.
      A part named as its parent part is, on its side (a twist bone, a second neck bone), joins it;
      of hands or of feet of one side hanging from one part (a foot and an ankle helper), the one
      holding the most vertices stays, the others give it theirs — a creature's legs side by side
      all stay. `bodyForAll` keeps every bone with a vertex.
-   - Several roots are held by the bone above them all, as Unreal forces the root body, its body
+   - Several roots are held by the bone above them all, its body
      built from its own vertices and those that joined it, even where it had joined its parent.
 3. **Roles and sides** (`rust/compiler/tables/ragdoll/roles.rs`). By the names first
    (`mixamorig:LeftForeArm`, the mannequin's `lowerarm_l`, `forearm.L`, `CC_Base_L_Upperarm`,
@@ -108,7 +105,7 @@ below), its default the law's own value.
    it, their extent along two directions across it trimmed to `axialPercentile` at either end,
    never through their mean, which a pad or a cuff on one side draws off the limb; the radius is
    the `radiusPercentile` share of the vertices' distances to it (the skin held but a few stray
-   vertices, as Unreal's box extent holds all of it, so a limb lying on the ground sinks none of
+   vertices, so a limb lying on the ground sinks none of
    its skin), never under `minRadius`; centred on their extent along it (from
    `1 − axialPercentile` to `axialPercentile`); its cylinder as long as the `lengthPercentile`
    share of the vertices within the radius needs to lie in it, so a rounded head or a tapered end
@@ -119,8 +116,7 @@ below), its default the law's own value.
    radius `emptyRadius` of its narrowest child's.
 5. **Joints** at the bone's origin (`rust/compiler/tables/ragdoll/joints.rs`), twisting along the
    bone (toward its child's joint; at a chain's end toward the mean of its vertices, the bone's
-   direction as its skin gives it, where Unreal twists about the bone's own axis, which a glTF bone's
-   frame does not give). Their limits are a human's ranges of motion (AAOS, Kapandji;
+   direction as its skin gives it). Their limits are a human's ranges of motion (AAOS, Kapandji;
    `anatomy.rs`), in degrees, measured from the joint's anatomical neutral — standing straight, arms
    along the body —, never from the pose the model rests in, so a T-pose, an A-pose or a model drawn
    with its knees bent gets the same joints; each row is a setting of six degrees — the bend, the
@@ -208,14 +204,13 @@ below), its default the law's own value.
    into its forearm or shank gives that part its share. Its `other` parts — a tail's and a wing's
    too — weigh their capsules' volume at the body's mean density. Any other body — none of its
    parts a human segment's: a dog, a bird, a snake — weighs its capsules' volume at a human's
-   density (`mass` per `humanVolume`), as Unreal weighs a body by its volume at its material's
-   density. A capsule's size thus sets how a segment's share splits between its
+   density (`mass` per `humanVolume`). A capsule's size thus sets how a segment's share splits between its
    parts and what an `other` part or a creature weighs, never a human body's total nor a
    segment's share.
 
 | Setting | Meaning | Default |
 | - | - | - |
-| `minBoneSize` | 0 to 10: the size, metres, under which a bone joins its parent (Unreal's `MinBoneSize`, 20 cm) | `0.07` |
+| `minBoneSize` | 0 to 10: the size, metres, under which a bone joins its parent (20 cm) | `0.07` |
 | `minWeldSize` | 0 to 10: the size, metres, under which a bone is passed over (`MinWeldSize`) | `0.000001` |
 | `minVertices` | Whole 1 to 1000000: the fewest vertices a part holds | `8` |
 | `vertexWeight` | `dominant` or `any`: the bones a vertex counts for (`VertWeight`) | `dominant` |
@@ -260,7 +255,6 @@ this very fit, never a second: `--fit-ragdoll` ([Invocation](invocation.md#invoc
 `rust/compiler/build/fitting.rs`) opens and picks the source as a compile does and answers its
 `ragdoll`, compiling nothing else; `--fit-ragdoll=[ranks]` makes the bones of those node ranks parts
 too (`forced`: never folded by their name, never joined to their parent, kept whatever their size
-while they hold a vertex — their own or the bones' that join them —, as Unreal's `MakeNewBody` with
-), the merge's retry asking about the other bones alone, in the compiler's
+while they hold a vertex — their own or the bones' that join them —), the merge's retry asking about the other bones alone, in the compiler's
 module in a page too ([In a browser](in-a-browser.md#in-a-browser)); the page binds and refits
 it: [Ragdolls](../PHYSICS.md#ragdolls).

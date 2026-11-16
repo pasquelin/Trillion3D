@@ -29,16 +29,14 @@ Scheme: `partitionScheme`, `--partition-scheme=`, `jobs[].partitionScheme`:
   - Cell loads while view is within its grid's range of its streamed bounds: finest level, job's
     `streamBounds`; coarser levels, content's box.
   - HLOD level `i`: loose grid, same origin and flatness, priority 0, each size from `hlodGrids`,
-    else the layer's own `cellSize`/`loadingRange` where the job's layers name it (as the
-    reference's HLOD layer names its grid; the simple form's levels name none), else `2 << i`
+    else the layer's own `cellSize`/`loadingRange` where the job's layers name it (the simple form's levels name none), else `2 << i`
     times main grid's. Layers of one level and sizes share a grid; a job whose layers name no size
     keeps the grids and the key it had.
   - Only the layers `hlodLayers` lists have grids (default every layer); another layer's actors are
     built, always loaded.
-  - A layer an `hlodLayerGrids` entry names streams on that entry's own grid at its level (Unreal's
-    HLOD setups of a partition): the entry's `cellSize`/`loadingRange`, each else as above. An
+  - A layer an `hlodLayerGrids` entry names streams on that entry's own grid at its level: the entry's `cellSize`/`loadingRange`, each else as above. An
     entry whose layers lie at two levels has one grid per level; one naming no size still has
-    cells of its own, as each of Unreal's setups has its own partition.
+    cells of its own.
 - `spatialHash` (older): square over the world centred on origin, `cellSize` cells a side, count =
   twice the farthest ground distance of object bounds from origin, rounded up to a power of two.
   - Each level doubles cell, halves cells per side, up to one cell over the square; each level below
@@ -146,7 +144,7 @@ Command line:
 
 | Entry field                   | Meaning                                                                                     | Default                                                                                                         |
 | ----------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `name`                        | Non-empty text, no `:` or `.`, case-insensitive; required except first grid                 | first grid: `"MainPartition"` under `hashSet`, `"MainGrid"` under `spatialHash` (the reference's default grids) |
+| `name`                        | Non-empty text, no `:` or `.`, case-insensitive; required except first grid                 | first grid: `"MainPartition"` under `hashSet`, `"MainGrid"` under `spatialHash` |
 | every `partitionGrid` setting | `cellSize`, `loadingRange`, `priority`, `origin`, `blockOnSlowStreaming`, each scheme's own | as `partitionGrid`                                                                                              |
 
 Each grid has own cells, range, priority, flatness and, under `hashSet`, own HLOD grid chain (level =

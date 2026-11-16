@@ -73,11 +73,7 @@ are held.
 
 A test that needs a world but no image — this repository's, or one of an application built on the
 engine — makes a headless one: `createWorld`'s own world, ticked by its page, drawing, sounding and
-simulating nothing. It stands where Unreal's test world stands (
-made by `UWorld::CreateWorld(Type, false)` and ticked by hand by `TickTestWorld`), with one
-difference that a GPU decides: Unreal's keeps its render scene, drawn on the null RHI where no GPU
-is, and a physics scene that does not simulate (`ShouldSimulatePhysics(false)`); this engine's
-render scene is a session on a WebGPU device, so a world holding none opens none, and its
+simulating nothing. Its render scene is a session on a WebGPU device, so a world holding none opens none, and its
 physics session is the simulation itself (Jolt in a worker), so it starts none. It is public, in
 the browser entry and the CDN bundle, its code a family fetched by the first `headless()`
 ([Entry points](sdk/entry-points.md)).
@@ -123,7 +119,7 @@ declarations — the same module an application's own build of the browser entry
   an exact ray or an overlap, which ask the physics' session, are refused by name
   (`HEADLESS_WORLD`).
   Its physics starts no session: `world.physics` holds its fields, on or off, loads no Jolt and
-  starts no worker. Its sound plays nothing, as Unreal's world that allows no audio playback: the
+  starts no worker. Its sound plays nothing: the
   listener and the sounds hold their settings, no audio family is fetched, no `AudioContext` made.
   A `device` option is refused.
 - **Its canvas.** The one given, whose size it reads and whose events its controls hear; none

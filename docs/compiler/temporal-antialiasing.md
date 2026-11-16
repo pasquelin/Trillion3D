@@ -24,8 +24,7 @@ At most 16 samples per display pixel, 4 per 200 % history pixel. Presets `smooth
   only. Level `low`, or an image with no frame to resurrect from, reads `'full'` as `'medium'`.
 
 A blended or transmissive layer carries its material's level onto the pixels it marks; a pixel takes
-the largest of its opaque surface's and its layers'. A layer marks (as UE's translucent
-clipped-depth pass) only if `translucencyPass: 'beforeDepthOfField'`, blended `normal`, `additive`
+the largest of its opaque surface's and its layers'. A layer marks only if `translucencyPass: 'beforeDepthOfField'`, blended `normal`, `additive`
 or `multiply`, where opacity is above 0 and under `opacityMaskClipValue` (default 0.3333) plus
 1/255, in front of the opaque scene. GPU particle systems name none. A material's level comes from
 the first source naming it:
