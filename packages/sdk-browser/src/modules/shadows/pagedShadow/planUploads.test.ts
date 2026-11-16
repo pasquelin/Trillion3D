@@ -85,8 +85,9 @@
 // projection buffers and `pagedShadow.render.params` move. Retaken when the full maps' ids began past the 8192 reserved for the maps of one
 // page (`mapIds.ts`) and the sets held 1024 more map slots (`PAGED_SHADOW_MAPS_PAST_BLOCKS`): the projection buffers are sized by the map
 // slots and a full map's record lies at its id, so the projection data, and every table addressed by a map id (the next-map data, the page
-// rects, the page-management lists), moved with them, while the maps, the pages and their order are the same. Nothing else moves them: the
-// throttle is off here.
+// rects, the page-management lists), moved with them, while the maps, the pages and their order are the same. Retaken when the buffers'
+// labels took the engine's own names (`pagedShadow.`, the digest hashing each label and ordering the buffers by it): the same bytes in
+// every buffer. Nothing else moves them: the throttle is off here.
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -94,14 +95,14 @@ import { planFrames, randomWorld } from './planFrames.fixture.ts'
 
 const DIGESTS: Record<number, string[]> = {
   1: [
-    '24e4bfb87f81073e0e9221ffa7125cb93a86ca0d51071778d786125c942c1599',
-    '56b2653a53d7643fe06b7de8f7eec82c38e9825cc33fae4fd723c6474c9bf903',
-    'ea69899e3cbc0cefcbf724af04fa8b690cf8dca07202eb06d5ec026330a868fc',
+    'fb9be5c09db3a6557499fc5651301bdd7308cbc76a91016d09682276fb93d485',
+    'c2d2e7c8ca1f832c378ed568ec7a184579a18fd39d0d9ea8863cd9850c5263af',
+    '567bb4b515c6f94c8f28bf7ad2553ecd84f1a6fd83a63a49ec47fe995a238a02',
   ],
   2: [
-    'e3255c5598c19d6d5800d8151aae73bb9d604ab3b068088eab69f993f4e1da8c',
-    '2d424295d82050b7c4aca2ac8327a1a38630234e3be586a85855d02312c99f46',
-    '67c5f8cfdd483aa972218631a44f90ae66583c747c3626c88d8429512d90043f',
+    'f0d733d871f05619d1558dac033d506bc2a63ae3ef8eba62928e59a57a5067f0',
+    '8fe9661aa0a6d3b56cb4114d95bc1275c80620644693490ec9220c3689121502',
+    '9103519ba21fe1e7ff1fd94646aea1d2cc9df7ea555dd992040274de26f76fb5',
   ],
 }
 
