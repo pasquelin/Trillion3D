@@ -71,9 +71,10 @@ export interface PassSlotCode {
   /** Whether its history still converges (`PassSlot.settles`). */
   settling?(rt: WebgpuPagesRuntime): boolean
   /** Asks the programs its next image binds, as a frame's entry asks the renderer's own
-   *  (`askPassSlots`, at each entry once its code arrived — the preparation's included): a code
-   *  that arrived by the preparation's end has them made for the first image, one after it holds
-   *  the frame that binds them on them, as any program a frame binds. */
+   *  (`askSlotPrograms`, at each entry once its code arrived — the preparation's included —, and
+   *  once more at the preparation's end for a code that arrived after its last ask): a code that
+   *  arrived by the preparation's end has them made for the first image, one after it holds the
+   *  frame that binds them on them, as any program a frame binds. */
   ask?(rt: WebgpuPagesRuntime, device: GPUDevice): void
   /** Whether the image it prepared at its `litImage` point stands in for the lit image
    *  (`slotsReplaceLighting`): the lighting is set up all the same, and not drawn. */
