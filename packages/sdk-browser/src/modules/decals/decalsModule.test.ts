@@ -2,8 +2,8 @@
 // did, their code fetched by the first image of a session whose scene holds one, never by one that
 // holds none. Off, every decal stays declared — the store as written — and none is laid nor adds its
 // emission, no program is asked and nothing is fetched; the stop gives back all the session's
-// decals hold, retired with the image that may still name it; back on, they are drawn again at both
-// their points. A turn of the word is told to the world (`turned`, which a world binds to its open
+// decals hold, destroyed at once where no open image may name it; back on, they are drawn again at
+// both their points. A turn of the word is told to the world (`turned`, which a world binds to its open
 // session's release and image, `slotTurned`), and a session opened while the module is off is told
 // so, as a stop is.
 import test, { type TestContext } from 'node:test'
@@ -11,7 +11,6 @@ import assert from 'node:assert/strict'
 import { DECALS_MODULE } from '../../../../sdk-core/src/modules/decals/descriptor.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
-import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { createDecalsGate } from './world/gate.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
@@ -72,7 +71,7 @@ test('no word: a decal is drawn at both its points, its code fetched by the firs
   assert.ok(decalPasses(session).emitted > 0, 'its emission added to the lit image')
 })
 
-test('off: no decal drawn, all they held given back after the image that may name it, the decal still declared; on again, drawn again', async (t) => {
+test('off: no decal drawn, all they held given back, destroyed at once outside any frame, the decal still declared; on again, drawn again', async (t) => {
   const { session, gate, decals } = decalSession(t, withSign())
   await session.backend.prepare()
   await drawnUntil(session, () => decalPasses(session).emitted > 0)
@@ -83,10 +82,10 @@ test('off: no decal drawn, all they held given back after the image that may nam
   assert.equal(DECALS_SLOT.wanted(session.rt), false, 'its code is asked no more')
   assert.equal(session.backend.releasePassSlot('decals'), true, 'what it held given back')
   assert.equal(session.backend.releasePassSlot('decals'), false, 'nothing left')
-  const destroyed = () => uniforms.filter((made) => session.gpu.destroyed.includes(made)).length
-  assert.equal(destroyed(), 0, 'not under an open image')
-  destroyRetired(session.gpu.device)
-  assert.equal(destroyed(), uniforms.length, 'gone once no image names them')
+  // Stopped outside any frame, no encoder open that may name them: destroyed at once, not left
+  // for a later submit (`releasePassSlot`'s `destroyRetired`).
+  const destroyed = uniforms.filter((made) => session.gpu.destroyed.includes(made)).length
+  assert.equal(destroyed, uniforms.length, 'gone at once, no image naming them')
   const before = decalPasses(session)
   await draw(session.backend, 3)
   assert.deepEqual(decalPasses(session), before, 'none drawn while off')
