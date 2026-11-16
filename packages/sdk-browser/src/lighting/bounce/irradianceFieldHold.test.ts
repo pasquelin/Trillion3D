@@ -43,10 +43,11 @@ test('with no device the field goes at once', () => {
   assert.deepEqual([bounce.irradianceField, given], [undefined, ['maps']])
 })
 
-test('what a kept hold lets go is retired, its making forgotten, and what it makes after is kept', () => {
+test('what a kept hold lets go is retired with its bytes, its making forgotten, and what it makes after is kept', () => {
   const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 1024 })
   const given: string[] = []
-  const part = (name: string) => ({ dispose: () => void given.push(name) })
+  const part = (name: string) => ({ bytes: 16, dispose: () => void given.push(name) })
   const hold = {
     probes: part('probes'),
     maps: part('maps'),
@@ -62,12 +63,14 @@ test('what a kept hold lets go is retired, its making forgotten, and what it mak
     [undefined, undefined, undefined, undefined, undefined, undefined],
     'let go now, the making forgotten',
   )
+  assert.equal(ledger.room, 1024 + 3 * 16, 'the bytes each declares given back at once')
   // The shape moved: the hold starts its probes again at once.
   hold.probes = part('next probes') as never
   destroyRetired(device)
   assert.deepEqual(given, [], 'the open image may bind them')
   destroyRetired(device, encoder)
   assert.deepEqual(given, ['probes', 'maps', 'pixels'], 'what the hold made after is kept')
+  assert.equal(ledger.room, 1024, 'counted once')
 })
 
 test('the pixels’ gather made again goes once the image encoded is submitted, its bytes given back at once', () => {

@@ -3,7 +3,7 @@
 // works no probe whatever the bounce does, the bounce's release at its stop and the session's close
 // (`releaseBounce`), both by one rule (`releaseIrradianceField`), and the probes' sync restarts it,
 // reading no kernel of it.
-import { retireDisposable, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
@@ -32,8 +32,9 @@ export interface IrradianceFieldHold extends ProbeHold {
 
 /** What `hold` keeps on the device — its probes, their maps and offsets, the pixels' gather — let
  *  go now, a making under way forgotten (it ends with `hold.making` changed), and retired on
- *  `device` (`retireOrDestroy`): an image held may still bind them, and what the hold makes next is
- *  never given back with them. Nothing made where it kept none. */
+ *  `device` (`retireDisposable`), their bytes given back at once: an image held may still bind
+ *  them, and what the hold makes next is never given back with them. Nothing made where it kept
+ *  none. */
 export function retireIrradianceField(hold: IrradianceFieldHold, device: GPUDevice | undefined) {
   const { probes, maps, offsets, pixels } = hold
   hold.probes =
@@ -44,15 +45,12 @@ export function retireIrradianceField(hold: IrradianceFieldHold, device: GPUDevi
     hold.key =
     hold.making =
       undefined
-  if (probes || maps || offsets || pixels)
-    retireOrDestroy(device, {
-      destroy() {
-        probes?.dispose()
-        maps?.dispose()
-        offsets?.dispose()
-        pixels?.dispose()
-      },
-    })
+  // Each retired whole with the bytes it declares (`retireDisposable`); the offsets hold no GPU
+  // resource, their dispose forgets the kernel they make.
+  retireDisposable(device, probes)
+  retireDisposable(device, maps)
+  retireDisposable(device, pixels)
+  offsets?.dispose()
 }
 
 /** The pixels' gather of `hold` let go now — made again at another size or reduction — and retired
