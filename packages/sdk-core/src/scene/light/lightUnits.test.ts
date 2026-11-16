@@ -1,3 +1,5 @@
+// A lamp's units: the conversion between them is fixed, a lamp naming no intensity holds the
+// light of 8 candelas in its unit, and the store packs the number the lighting reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT_FIELD, baseOf, brightnessOf, defaultIntensityOf } from './fields.ts'

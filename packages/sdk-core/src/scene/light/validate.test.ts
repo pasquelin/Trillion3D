@@ -234,6 +234,10 @@ test('a light kind is one of the contract’s own: a word that only an object in
     )
 })
 
+/** The brightness of a lamp in its centimetre units, from its intensity and unit, kept
+ *  out of the engine's code: a point or spot's 1/r² candelas times 100², a capsule's area in cm²
+ *  for a nit, the sphere's 4π or the cone's 2π (1 − cos) for a lumen, `2^ev` times 100², 16 a
+ *  unitless; a rect's lumen over π, its nit over its face, its radiance that over half the face. */
 function referenceBrightness(
   kind: 'point' | 'spot' | 'rect',
   units: LightUnits,
@@ -256,6 +260,8 @@ function referenceBrightness(
 }
 
 test('a lamp of each unit shines its unit’s light, and a sun its lux', () => {
+  // The GPU holds candelas for a point or spot, a radiance for a rect: the brightness
+  // of the same lamp, read back to metres (a spot's cone from its clamped outer half-angle).
   const cone = 0.6
   const cm = { radius: 20, length: 40, cos: Math.cos(cone), width: 200, height: 100 }
   const at = { position: [0, 0, 0], range: 10, color: [1, 1, 1], castsShadow: false }

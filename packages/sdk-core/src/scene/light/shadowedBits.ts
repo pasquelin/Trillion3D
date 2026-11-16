@@ -12,6 +12,11 @@ export const NO_LIGHT_SHADOW_VIEW: Readonly<LightShadowView> = /* @__PURE__ */ O
   dynamicShadows: true,
 })
 
+/**
+ * A light's shadowed value (`LIGHT_SHADOWED`): dynamic where the light
+ * casts and the view's dynamic shadows are on, static where it casts or wears a light pattern that holds no
+ * slot of the atlas (`slotted` is false), else none.
+ */
 export const shadowedBitsOf = (light: SceneLight, slotted: boolean, dynamicShadows: boolean) =>
   light.castsShadow
     ? dynamicShadows

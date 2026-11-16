@@ -1,3 +1,8 @@
+// A light's contact shadows and its indirect lighting factor, from the record to the GPU's seventh
+// `vec4`, folded on the CPU with the view's settings: the length
+// negative in metres and doubled in screen units, each override that is 0 or more in place of the
+// light's own, no ray with the switch off; the lanes are written again when the view moves; the store
+// counts the lights that cast a ray of their own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT_FIELD, baseOf } from './fields.ts'

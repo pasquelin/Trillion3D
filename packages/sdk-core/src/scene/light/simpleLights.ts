@@ -50,11 +50,14 @@ export interface BasicLightEntry {
   lightId?: { localId: number; sourcePrimitiveId: number }
 }
 
+/** What a light of no size and no range reaches: its smallest radius, 1e-6 m. */
 const SMALLEST_RADIUS = 1e-6
+/** A colour of 1 under the inverse square, in candelas. */
 const CANDELAS_PER_COLOUR = 1e-4
 
 /** The slot a light that holds no shadow map has (`storeTable.ts`). */
 const NO_SHADOW_SLICE = -1
+/** The setting `sampledSimpleLights` by default: the lights that allow it. */
 const DEFAULT_SAMPLED_MODE = 1
 /** The slots the first list of lights reserves. */
 const MIN_SLOTS = 8
@@ -157,6 +160,7 @@ function recordOf(entry: BasicLightEntry): SceneLight {
   }
 }
 
+/** Whether an entry can light anything: a light whose radius and colour are both nothing is left out. */
 const lights = (entry: BasicLightEntry) =>
   entry.radius > 1e-4 || Math.max(entry.color[0], entry.color[1], entry.color[2]) > 1e-4
 
