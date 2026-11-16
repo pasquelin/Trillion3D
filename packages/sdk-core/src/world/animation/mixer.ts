@@ -164,19 +164,16 @@ export class Action {
    *  `(t − startTime) · timeScale`. */
   startTime = 0
   /** Told each event of its clip (`Clip.events`) its time passes, forward or back, with its name;
-   *  a window (`ClipEvent.duration`, Unreal's notify state) as a move of its clock overlaps it
+   *  a window as a move of its clock overlaps it
    *  while it is not open — from either side, from inside after a seek, a play from its middle or
-   *  a fade in —, its close told to `onEventEnd`. An action counting for less than 1e-5 (its weight
-   *  by its fade, below Unreal's `ZERO_ANIMWEIGHT_THRESH`) tells none. What an update passes is
+   *  a fade in —, its close told to `onEventEnd`. An action counting for less than 1e-5
+   *  tells none. What an update passes is
    *  told once that update ended, its pose written: a listener that stops the action finds its
    *  move whole.
    *  @defaultValue null */
   onEvent: ((name: string, action: Action) => void) | null = null
-  /** Told each window of its clip as it closes, with its name — one a move of its clock opened, as
-   *  `onEvent` tells, whether one listens or not —: once a move or a seek leaves the clock outside
-   *  it, or as the action stops, fades out, is paused (`playingNow` false: by its mixer's next
-   *  update), is scrubbed (`Mixer.evaluate`), falls to a weight that counts for nothing — its clock
-   *  moving or held — or loses its listener in a graph: Unreal's `NotifyEnd`. A close an update
+  /**
+   *  A close an update
    *  makes is told once it ended, with its events and laps, before its ends (`onFinished`); one a
    *  page makes — a stop, a seek, a scrub, a stop of all — before that call returns, once the
    *  actions stand where it put them: a seek's or a scrub's pose written, all of them stopped.
@@ -238,10 +235,8 @@ export class Action {
     this.mixer = mixer
     this.clip = clip
   }
-  /** The layer it plays in: 0, the base pose; an action of a higher layer — a montage's slot —
-   *  replaces the layers under it by its weight, property by property: `under · (1 − W) + Σ wᵢ ·
-   *  poseᵢ`, `W` the layer's weights summed (their mean from 1 up), as Unreal's slot lays a montage
-   *  over its source pose. A number from 0 up (`RangeError` else). */
+  /**
+   *  A number from 0 up (`RangeError` else). */
   get layer() {
     return this._layer
   }
@@ -262,8 +257,8 @@ export class Action {
     this.#blendMode = mode
     this.mixer._wake()
   }
-  /** The nodes it moves, each by name with every node under it — Unreal's branch filter of a
-   *  layered blend per bone: the upper body from `'spine'`; `null`, all of them. Its tracks on any
+  /**
+   *  Its tracks on any
    *  other node count 0. Read again when another array is set, not when one is written in place. */
   get bones() {
     return this.#bones
@@ -341,8 +336,8 @@ export class Action {
     this.mixer._wake()
   }
   /** Fades in over `seconds`: its weight counts from its fade's factor now — 0 for a stopped
-   *  action, which starts playing — up to all of it, linearly (Unreal's montage blend in). Seconds
-   * below 0 or `NaN` are none, as Unreal's. */
+   *  action, which starts playing — up to all of it, linearly.
+   */
   fadeIn(seconds: number) {
     if (!this.playingNow) {
       this._fade = 0
@@ -352,8 +347,7 @@ export class Action {
     return this.#fadeTo(1)
   }
   /** Fades out over `seconds`, linearly, then stops (`onFinished`); a stopped action stays so.
-   *  A fade of no time — 0, below or `NaN` — is there at the next update, as Unreal's montage
-   *  stopped with no blend. */
+   */
   fadeOut(seconds: number) {
     handed[FADE] = seconds
     return this._fadeOut()
@@ -369,8 +363,8 @@ export class Action {
     other.fadeIn(seconds)
     return this
   }
-  /** Heads the fade to `to`, 0 or 1, over `handed[FADE]` seconds: none of them — 0, below or `NaN`,
-   * as Unreal's keeps no time below 0 —, a rate the next update ends
+  /** Heads the fade to `to`, 0 or 1, over `handed[FADE]` seconds: none of them
+   * a rate the next update ends
    *  the fade at (`stepFade`). */
   #fadeTo(to: number) {
     const seconds = handed[FADE]
@@ -455,8 +449,7 @@ export class Action {
   }
   /** Poses the clip at `time` seconds now, by its loop mode, playing or not: a playing action goes
    *  on from there, a stopped one keeps the pose until a playing action of its mixer writes over it.
-   *  Root motion's bone is held at its clip's first key and moves nothing (`rootMotion`), as
-   *  Unreal's `SetPosition`. Only while the update of layers and masks is on its way and a playing
+   *  Only while the update of layers and masks is on its way and a playing
    *  action of the mixer lays a layer above the base or a mask (`layer`, `bones`, `trackWeights`)
    *  is the pose written once it arrived, the world's next frame waiting for it. The windows of its
    *  clip it held open that do not hold `time` close (`onEventEnd`) once it stands there, its pose
@@ -487,13 +480,10 @@ export interface RootMotion {
   readonly quaternion: Quaternion
 }
 
-/** What `Mixer.playMontage` plays a clip with: Unreal's montage settings. */
 export interface MontageOptions {
   /** The layer it plays in over the base pose (`Action.layer`), its slot: 1. */ layer?: number
   /** The bones it moves (`Action.bones`): all of them. */ bones?: readonly string[] | null
-  /** Seconds it fades in over: 0.25, Unreal's; below 0 or `NaN`, none. */ blendIn?: number
-  /** Seconds before its end it fades out over: 0.25, Unreal's; below 0 or `NaN`, none: it counts
-   *  whole until its end. */
+  /** Seconds it fades in over: 0.25; below 0 or `NaN`, none. */ blendIn?: number
   blendOut?: number
   /** Its speed (`Action.timeScale`): 1. */ timeScale?: number
   /** Which action of the clip plays it (`Mixer.clipAction`). */ instance?: unknown
@@ -522,9 +512,8 @@ export class Mixer {
    *  update's group — its root bone, its fade outs' ends, then the stretch of each action whose
    *  clock it moved that listens or takes root motion, with its weight, its layer, its end and its
    *  loop, listeners and root motion as they stood —, and each seek's a layer or a mask waits on,
-   *  the actions it posed and their times. The first rich update walks them in order (`walkLog`):
-   *  each seek posed again, each update's events, ends and root motion, its moves summed, as Unreal
-   *  sums its ticks'. An update that moved nothing logs nothing, a seek of the actions the seek
+   *  the actions it posed and their times.
+   *  An update that moved nothing logs nothing, a seek of the actions the seek
    *  before posed replaces it, and every other keeps its group, up to 256 groups, walked exactly;
    *  past them each folds into the last that moved the root alike, its stretches joined to those
    *  they go on from — past 4096 records to any of their action's the same way, one stretch over
@@ -539,9 +528,8 @@ export class Mixer {
   _pending = false
   /** The node whose children it animates. */ readonly root: Object3D
   #rootBone: string | null = null
-  /** The name of the node whose motion an action's root motion takes (`Action.rootMotion`) —
-   *  Unreal's root bone: the one that carries the character's move, best at its feet; `null`,
-   *  none. A write that changes it asks a frame. */
+  /**
+   *  A write that changes it asks a frame. */
   get rootBone() {
     return this.#rootBone
   }
@@ -551,9 +539,8 @@ export class Mixer {
     this._wake()
   }
   /** The root motion its last update took (`Action.rootMotion`), still when none: what a page
-   *  gives its character. The first update once the update of layers, masks and root motion
-   *  arrived adds the moves of the updates it missed; a seek takes none and leaves it as it stands,
-   *  as Unreal's `SetPosition`. */
+   *  gives its character.
+   */
   readonly rootMotion: RootMotion = { position: new Vector3(), quaternion: new Quaternion() }
   /** Whether each update moves and turns `root` by the root motion it took. */
   applyRootMotion = false
@@ -579,12 +566,8 @@ export class Mixer {
     return this.clipAction(clip).play()
   }
   /**
-   * Plays `clip` once from its start as Unreal plays a montage: in a layer over the base pose
-   * (`layer`, its slot), on some bones only (`bones`), fading in (`blendIn`) and, `blendOut`
-   * seconds before its end, out again; then it stops (`onFinished`). `action.fadeOut` stops it
-   * early. As Unreal's `Montage_PlayInternal`, it is a new instance: the montages of its layer
-   * blend out over its blend in, one at a time a group (`StopAllMontagesByGroupName`), and what
-   * its action played goes on blending out in an action of its own (`#carryOn`).
+   * `action.fadeOut` stops it
+   * early.
    */
   playMontage(clip: Clip, options: MontageOptions = {}): Action {
     const action = this.clipAction(clip, options),
@@ -606,13 +589,10 @@ export class Mixer {
     action.timeScale = options.timeScale ?? 1
     // None below 0 or `NaN`: still a montage, which the next of its layer blends out.
     action._blendOut = blendOut > 0 ? blendOut : 0
-    // Blended in over no time, it counts whole at once, a seek of it too, as Unreal's montage.
     return blendIn > 0 ? action.fadeIn(blendIn) : action.play()
   }
   /**
-   * Hands what `action` plays — its clip at its time, its layer, mask, weight and fade — to an
-   * action of its own, which goes on with it as Unreal's earlier montage instance does while
-   * `action` starts anew: a stopped one made before for it, else a new one. The earlier instance
+   * The earlier instance
    * tells nothing: its listeners stay with `action`.
    */
   #carryOn(action: Action) {
@@ -766,11 +746,8 @@ export class Mixer {
    * would walk logged for it (`_log`), so that nothing is lost: an update's fades and clocks move as
    * that update moves them (`stepFades`, `moveHeld`), what they pass — events, root motion, ends to
    * tell — logged; a seek a layer or a mask waits on keeps the actions it posed and their times, one
-   * posed now too while one waits, to be posed again in order. While no playing action lays a layer
-   * or a mask (`#laysPlain`), the core writes now the pose that update would, by its sample
-   * (`sampleTracks`): each action at its clock, weighed by its fade, its root bone held at its
-   * clip's first key when it takes root motion (`rootTakeOf`) — Unreal's root lock, part of the pose
-   * (`ResetRootBoneForRootMotion`), whose move only a clock's advance takes. A seek is posed at
+   * posed now too while one waits, to be posed again in order.
+   * A seek is posed at
    * once, a stopped action keeps the pose it stood in.
    */
   #stepRich(seconds: number, seeking: boolean) {
@@ -884,9 +861,6 @@ export class Mixer {
   }
 }
 
-/** The first mixer playing on `root` itself but `other` — the one that animates a model, as
- *  Unreal's anim instance does its mesh: what a montage over the model's animation plays on (a
- *  ragdoll's get-up) —; `null` for none. */
 export function playingOn(root: Object3D, other: Mixer | null = null): Mixer | null {
   for (const mixer of playing.on(root) ?? []) if (mixer !== other) return mixer
   return null

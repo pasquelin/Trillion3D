@@ -17,21 +17,19 @@ export interface Track {
    *  or glTF's cubic spline, whose keys hold an in-tangent, the value and an out-tangent. */
   readonly interpolation?: 'linear' | 'step' | 'cubic'
 }
-/** A named instant of a clip: an event its actions tell (`Action.onEvent`, Unreal's notify), or a
- *  sync marker its blends line up on (a foot down: Unreal's sync marker). */
+/** A named instant of a clip: an event its actions tell, or a
+ *  sync marker its blends line up on. */
 export interface ClipMoment {
   /** When it happens, in seconds of the clip. */ readonly time: number
   /** Its name. */ readonly name: string
 }
 
-/** An event of a clip, Unreal's: a named instant its actions tell
- *  (`Action.onEvent`, a notify), or, with a `duration`, a window from its time (a notify state),
- *  opened as a move of the clock overlaps it and closed once one leaves the clock outside it
- *  (`Action.onEventEnd`); one past the clip's end stands at that end, as the compiler moves it. A
+/**
+ *  A
  *  glTF file carries them in its animation's `extras.events`, read by the compiler and written by
  *  `scene.exportGlb` (docs/compiler/clip-events.md). */
 export interface ClipEvent extends ClipMoment {
-  /** How long the window lasts, in seconds, above 0 (Unreal's notify state `Duration`); none for
+  /** How long the window lasts, in seconds, above 0; none for
    *  an instant. */
   readonly duration?: number
 }

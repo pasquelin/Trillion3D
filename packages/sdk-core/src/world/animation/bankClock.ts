@@ -7,10 +7,7 @@
  * it); a looping track wraps into its length, another holds at its ends. Its length is its bake's
  * frames less one over its rate: the last key is where it ends.
  *
- * The step order is the reference's: a frame draws the second the track held when the frame began,
- * then the track advances by that frame's seconds — so each step first takes the pending second
- * (`next`) as the one drawn (`time`), the one drawn before as the previous (`previous`, which the
- * temporal pass reprojects by), then advances the pending one. The clocks advance with the scene's
+ * The clocks advance with the scene's
  * clips (`advanceMixers`): once a world step for each clock one of whose owners — the roots it plays
  * under — the world's scene holds. A clock whose owners are all gone leaves the registry.
  */

@@ -1,11 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// A clip's window (`ClipEvent.duration`) entered mid-way opens as Unreal opens a notify state its
-// frame's range overlaps (`GetAnimNotifiesFromDeltaPositions`, then `TriggerAnimNotifies`' diff of
-// the states active): after a seek, a play or a fade in from inside it, a weight back above the
-// threshold, a blend's new leader, a listener back; a window a repeat's seam passes through, or a
-// seek lands in, stays open; a listener stopping or seeking its action, told once the update
-// ended, finds its move whole, then closes what it held open.
 import { Mixer, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
@@ -25,8 +19,6 @@ function heard(start: (action: Action) => void, steps: number[], events: ClipEve
 }
 
 test('a listener stopping its action finds its move told whole, then ends its windows', () => {
-  // Unreal dispatches a tick's notifies once the tick advanced: a stop from one of them leaves the
-  // others told, then ends the montage's notify states.
   const instant = heardOf([
     { name: 'stop', time: 0.1 },
     { name: 'w', time: 0.2, duration: 0.5 },
@@ -70,7 +62,7 @@ test('a listener stopping its action finds its move told whole, then ends its wi
   window.action.play()
   window.mixer.update(0.5)
   assert.deepEqual([window.told, window.action._opened], [['a', 'b', '/a', '/b'], 0], 'its opening')
-  // One its listener pauses (Unreal's `Pause` false) ends them by its mixer's next
+  // One its listener pauses ends them by its mixer's next
   // update.
   const paused = heardOf(SWING)
   paused.action.onEvent = (name) => {
@@ -135,8 +127,6 @@ test('a window the clock comes inside of opens on the next move, and closes as i
 })
 
 test('a seek landing in a window held open keeps it, told nothing, whichever way the action plays', () => {
-  // Onto its start from past it playing forward, onto its end from before it playing backward:
-  // Unreal's `SetPosition` sets the time alone, and the next frame's range still meets the window.
   for (const [scale, at] of [
     [1, 0.25],
     [-1, 0.75],
