@@ -2,10 +2,7 @@ import { PAGE_TASK_PROTOCOL, pageWorkerCount } from '../../../../sdk-core/src/pa
 import { createPageWorkPool } from './pool.ts'
 import { createWorkerLatch } from '../pages/workerLatch.ts'
 import { runPageTask } from './task.ts'
-import {
-  doubtfulArrays,
-  type Measured,
-} from '../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
+import type { Measured } from '../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import { ownBuffer } from '../../../../sdk-core/src/runtime/ownBuffer.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type {
@@ -147,22 +144,16 @@ async function planFieldOffThread(positions: Float32Array, doubleSided: boolean,
   return answer.fieldPlan ?? undefined
 }
 
-/** The second half (`finishDistanceField`), in a worker where one lives: the voxels the device `measured`, the triangles the plan was made of. */
+/** The second half (`finishDistanceField`), in a worker where one lives: the device's results `measured`, read there, the triangles the
+ *  plan was made of. */
 async function finishFieldOffThread(
   mesh: number,
   positions: Float32Array,
   doubleSided: boolean,
-  { voxels, doubtful }: Measured,
+  { results }: Measured,
   asked?: number,
 ) {
-  const { at, settled } = doubtfulArrays(doubtful)
-  const field = {
-    doubleSided,
-    mesh,
-    voxels: voxels.buffer,
-    doubtfulAt: at.buffer,
-    doubtfulSettled: settled.buffer,
-  }
+  const field = { doubleSided, mesh, results: results.buffer }
   const answer = await patientTask('fieldFinish', bytesOf(positions), { field }, asked)
   if (!answer.ok) throw taskFailure(answer)
   return answer.distanceField ?? undefined

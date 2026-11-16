@@ -4,10 +4,12 @@
 // 1.5 ms a chunk whatever its size: a chart's fields in after 33 s (#1598). The device's part is what its voxels cost past that part, on
 // its passes' own timestamps (`deviceVoxels`, `voxelKernelKnee.test.ts`); where it times none or wrote no pair, the thread's part sizes
 // the chunk alone; a chunk is twice the largest landed at most; on the world's clock, the most a batch holds whatever the reads and the
-// thread took. An aborted build ends with the abort's reason and frees what it made. Chunks in flight: `voxelKernelFlight.test.ts`.
+// thread took. A chunk's points are the job's own, made in the plan's worker, written from its first voxel. An aborted build ends with
+// the abort's reason and frees what it made. Chunks in flight: `voxelKernelFlight.test.ts`.
 // Mutants, each red: `standing ? Infinity :` dropped from `imageShareMs`, or `if (shareMs === Infinity) return most` from `pacedChunk`
 // (the world clock's build takes other images); the cap (`Math.min(held, 2 * count)` as `held`); the thread's part out of the size; the
-// time to the results read where no pair is; an unwritten or reversed pair read as a time; the query set left out of what a build frees.
+// time to the results read where no pair is; an unwritten or reversed pair read as a time; the query set left out of what a build frees;
+// `job.points, 4 * first,` as `job.points, 0,`.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createImagePace, createVoxelKernel, imageShareMs, pacedChunk } from './voxelKernel.ts'
@@ -24,14 +26,13 @@ import {
 } from './voxelKernel.fixture.ts'
 import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 
-test('a build sends one chunk an image the page submits, none before it, and lands each in order the image after', async () => {
+test('a build sends one chunk an image the page submits, none before it, its points the job’s as they are, and lands each in order the image after', async () => {
   const { gpu, seen } = device()
   // A share of none, a headroom of none: after its first chunk of 64 workgroups, the least, 16, an image.
   const pace = createImagePace(() => 0)
   const landed: number[] = []
-  const built = createVoxelKernel(gpu, pace)(job(WORKGROUP * (64 + 3 * 16)), (first) =>
-    landed.push(first),
-  )
+  const measured = job(WORKGROUP * (64 + 3 * 16))
+  const built = createVoxelKernel(gpu, pace)(measured, (first) => landed.push(first))
   await settle()
   assert.equal(seen.submits, 0, 'none before an image')
   for (let image = 1; image <= 5; image++) {
@@ -44,6 +45,16 @@ test('a build sends one chunk an image the page submits, none before it, and lan
   assert.deepEqual(
     landed,
     [0, 64, 80, 96].map((workgroups) => workgroups * WORKGROUP),
+  )
+  // Each chunk's points written from the job's own, at its first voxel, four floats a voxel: none made on the page's thread.
+  assert.deepEqual(
+    seen.points.map(([points, first, floats]) => [points === measured.points, first, floats]),
+    [
+      [0, 64],
+      [64, 16],
+      [80, 16],
+      [96, 16],
+    ].map(([first, count]) => [true, 4 * WORKGROUP * first, 4 * WORKGROUP * count]),
   )
 })
 

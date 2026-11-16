@@ -75,7 +75,8 @@ centimetres. Each setting is the reference console variable of that name, with i
     knee never lets a chunk past its share. Without timestamps the GPU's part is not read and the
     thread's sizes the chunk alone, the time to the results holding the read-back's latency. The
     GPU measures one mesh at a time; the next mesh's plan and the last one's assembly run in the
-    page's workers meanwhile. Marched rays meet the mesh once its build ends, the screen answering
+    page's workers meanwhile, the plan making the voxels' points and the assembly reading the GPU's
+    results, so the page's thread only copies them. Marched rays meet the mesh once its build ends, the screen answering
     for it until then.
   - Deforming meshes, meshes without ray-tracing tree, and meshes too deep for the program get none.
   - Reference builds fields at import only.
