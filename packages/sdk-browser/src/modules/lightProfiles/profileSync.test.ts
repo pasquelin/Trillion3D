@@ -51,6 +51,7 @@ function fakeStore() {
   }
 }
 
+/** The atlas's settings: 256 texels a slice, 32 profiles at most. */
 const SETTINGS = [256, 32] as const
 
 function rig() {
