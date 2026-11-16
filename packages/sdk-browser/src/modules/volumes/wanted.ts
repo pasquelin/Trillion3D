@@ -24,8 +24,8 @@ export const drawsVolumes = (context: VolumesContext) =>
 /** Whether the session draws its volumes as the module and the settings say: a volume its module
  *  lets it draw (`drawsVolumes`), the volumes switched on and allowed by the settings
  *  (`heterogeneousVolumes`, `heterogeneousVolumesAllowed`). The one test of the row
- *  (`volumesWanted`), of the code (`liveShadingContext.ts`, `drawnVolumes`) and of the lit passes'
- *  read of their shadows (`volumeShadowsOn`). */
+ *  (`volumesWanted`, which the lit passes' read of their shadows asks too, `volumeShadowsOn`) and of
+ *  the code (`liveShadingContext.ts`, `drawnVolumes`). */
 export const volumesDrawn = (rt: WebgpuPagesRuntime) =>
   drawsVolumes(rt.context) &&
   !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumes') &&
