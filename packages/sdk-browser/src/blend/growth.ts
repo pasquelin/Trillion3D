@@ -111,7 +111,8 @@ const followsWorld = (rt: WebgpuPagesRuntime) => {
 }
 
 /** The runtimes whose programs are being built again for the world, by the build in flight (what a barrier waits for, `blendWorldLanding`),
- *  and the variant a refused build was made for (not made again until the plan or the verdict changes). */
+ *  and the variant a refused build was made for (not made again until the plan or the verdict changes, or programs that no longer draw
+ *  the items as they are mark the runtime again, `followBlendGraphs`). */
 const following = new WeakMap<WebgpuPagesRuntime, Promise<void>>()
 const refusedFor = new WeakMap<WebgpuPagesRuntime, { asks: BlendVariant; plan: number }>()
 
@@ -149,6 +150,8 @@ export function followBlendGraphs(rt: WebgpuPagesRuntime, surfaces: ReadonlySet<
   for (let at = 0; at < items.length; at++)
     if (surfaces.has(items[at].surface)) {
       uncovered.add(rt)
+      // A build refused before is no answer for items that took new values since: built again over them.
+      refusedFor.delete(rt)
       return
     }
 }
@@ -166,11 +169,14 @@ export function followBlendGraphs(rt: WebgpuPagesRuntime, surfaces: ReadonlySet<
 export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis, blendState } = rt,
     before = vis.blendPipelines
-  if (!before || (followsWorld(rt) && covered(rt)) || following.has(rt) || vis.feedbackAside) return
-  const asks = worldVariant(rt),
-    plan = blendState.planPass,
+  // The cheap answers first — a build in flight, a feedback variant aside, a build refused at this plan for the variant the world asks —:
+  // the coverage, which reads every item's program (`covered`), is checked only where none answers.
+  if (!before || following.has(rt) || vis.feedbackAside) return
+  const plan = blendState.planPass,
     refused = refusedFor.get(rt)
-  if (refused && refused.plan === plan && sameVariant(refused.asks, asks)) return
+  if (refused && refused.plan === plan && sameVariant(refused.asks, worldVariant(rt))) return
+  if (followsWorld(rt) && covered(rt)) return
+  const asks = worldVariant(rt)
   const work = buildGranted(
     rt,
     device,
