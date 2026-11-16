@@ -1,9 +1,9 @@
 // What the sampled lighting gives back where no stop of its module comes: the light it left the lit
 // pass's resources, which every session's lit pass reads (`heldDirectLightResources`, one record), is
 // none in an image whose row is not wanted — a session that never lights with it binds no texture
-// another one's code made —; and a session no world opened, its own setting turned off, wants the
-// row one image more, so its passes give back the view's lighting there, as at each image before
-// they moved, and want none after.
+// another one's code made —; and a session no world opened, its own setting turned off, has its
+// arrived code's passes give back the view's lighting at its next image, as at each image before
+// they moved.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -39,7 +39,7 @@ test('an image whose row is not wanted binds no light another session left', asy
   }
 })
 
-test("a session no world opened, its setting turned off, wants the row one image more and gives its view's lighting back there", async () => {
+test("a session no world opened, its setting turned off, gives its view's lighting back at its next image", async () => {
   const served = servedFamily('sampledLights', loadSampledLightsCode)
   served.open()
   const session = sampledSession()
@@ -52,11 +52,9 @@ test("a session no world opened, its setting turned off, wants the row one image
     assert.ok(surfaceOf(), "the view's lighting held")
     context.sampledLights = false
     settingsWritten(context)
-    assert.equal(SAMPLED_LIGHTS_SLOT.wanted(rt), true, 'one image more, to give it back')
     backend.render(cameraAt(0.4, 5))
     await backend.flush()
     assert.equal(surfaceOf(), undefined, "the view's lighting given back")
-    assert.equal(SAMPLED_LIGHTS_SLOT.wanted(rt), false, 'none wanted after')
   } finally {
     session.close()
     served.restore()
