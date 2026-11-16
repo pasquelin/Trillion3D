@@ -7,7 +7,7 @@
 // next image's entry, a graph its rows took while it joined marking none (`growBlend`). A session
 // closed while a join waits for the round has the join answer it closed, never thrown, nothing of
 // its surface taken; so do a world DAG's roots whose actors wear a graph (`addWebgpuWorldRoots`),
-// which wait for it too.
+// which wait for it too, and a second DAG that asks to join meanwhile waits for the first's join.
 // No fixture holds the compiler here: the family is the test's own (`servedFamily`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -161,6 +161,46 @@ test('a world DAG’s roots whose actor wears a graph wait for the compiler befo
     closer.abort()
     served.open()
     assert.equal(await joining, SESSION_CLOSED, 'answered closed, nothing of it read')
+  } finally {
+    served.restore()
+  }
+})
+
+test('two world DAGs that join together: the second waits for the first’s join before it reads the place, never both joined', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  const closer = new AbortController()
+  const rt = {
+    context: {},
+    layout: { selectionRoots: [] },
+    gpu: { device: {}, cache: {} },
+    run: { lost: false },
+    signal: closer.signal,
+  } as unknown as WebgpuPagesRuntime
+  // The first's actor wears a graph: it waits for the compiler. The second's wears none and would
+  // answer at once (its DAG passes the pages a key names) were it not to wait for the first.
+  const first = {
+    dag: { pages: [] },
+    surfaces: [G.standardSurface({ graph: tinted() })],
+  } as unknown as WorldRootsHold
+  const second = {
+    dag: { pages: { length: Number.MAX_SAFE_INTEGER } },
+    surfaces: [],
+  } as unknown as WorldRootsHold
+  try {
+    let ended = false
+    const firstJoin = addWebgpuWorldRoots(rt, first)
+    const secondJoin = addWebgpuWorldRoots(rt, second).finally(() => void (ended = true))
+    for (let waited = 0; waited < 50; waited++) await turn()
+    assert.equal(served.asked(), 1, "the first's round started by its join")
+    assert.equal(ended, false, 'the second waits for the join in flight')
+    closer.abort()
+    served.open()
+    assert.equal(await firstJoin, SESSION_CLOSED)
+    assert.equal(
+      await secondJoin,
+      SESSION_CLOSED,
+      'the second, once the first settled, reads the session closed',
+    )
   } finally {
     served.restore()
   }
