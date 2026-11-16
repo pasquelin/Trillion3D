@@ -3,9 +3,10 @@
 // draws every model at its rest pose, a source that joins it joining at rest; a world's manifest
 // read meanwhile starts none of the code ahead. Told of the start, it deforms again: at once where
 // none of its roots deforms, else once the code and the compute stand, its deformation made anew
-// over its roots and the pool's tail laid out again for it. Told of the stop, it gives back all the stage holds of it — the compute retired with the image that may name
-// it — and holds its models at rest, the tail laid out again over none. The order of the tests is
-// the family's: the first asks none of it.
+// over its roots and the pool's tail laid out again for it. Told of the stop, it gives back all the
+// stage holds of it — the compute retired with the image that may name it — and holds its models
+// at rest, the tail laid out again over none. The order of the tests is the family's: the first
+// asks none of it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
