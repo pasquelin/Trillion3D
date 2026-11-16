@@ -4,7 +4,6 @@ import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/
 import {
   createViewCascades,
   type SunCascadeSettings,
-  type Written,
 } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import { viewCascadesAt } from '../../../../lighting/shadows/classic/classicView.ts'
 import { createSunCascades, sunCascadesOf } from './classicSunCascades.ts'
@@ -40,7 +39,7 @@ import {
   createGateView,
   writeLocalShadowResolution,
 } from '../../../../lighting/shadows/vsm/localGate.ts'
-import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../../../frame/frameRecord.ts'
 
 const data = new ArrayBuffer(DENSE_MAX_ENTRIES * DENSE_ENTRY_WORDS * 4)
 const words = new Uint32Array(data)

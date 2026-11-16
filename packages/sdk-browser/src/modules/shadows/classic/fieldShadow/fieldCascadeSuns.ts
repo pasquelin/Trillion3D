@@ -15,7 +15,6 @@ import {
 import {
   createViewCascades,
   shadowFadeoutOf,
-  type Written,
 } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import {
   createFieldCascade,
@@ -24,7 +23,7 @@ import {
   type FieldCascadeInput,
 } from './fieldCascade.ts'
 import type { FieldKit, PreparedField } from './fieldShadowKit.ts'
-import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../../../frame/frameRecord.ts'
 
 /**
  * THE SUNS OF A RUN OF THE DISTANCE-FIELD CASCADE (`fieldShadowKit.ts` runs it): each sun of the classic shadows whose distance-field

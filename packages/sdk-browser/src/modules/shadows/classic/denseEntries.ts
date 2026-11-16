@@ -1,9 +1,9 @@
 import { VSM_UNIT_PER_CM } from '../../../lighting/shadows/vsm/constants.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 import {
   DEFAULT_SUN_CASCADES,
   type SunCascadeSettings,
   type ViewCascadeSettings,
-  type Written,
 } from '../../../lighting/shadows/classic/cascadeSplits.ts'
 import { localMip } from './denseLevels.ts'
 import {

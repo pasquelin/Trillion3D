@@ -1,3 +1,4 @@
+import type { Written } from '../../../../frame/frameRecord.ts'
 import {
   CascadeSphere,
   cascadeCount,
@@ -7,7 +8,6 @@ import {
   createCascadeRange,
   type SunCascadeSettings,
   type ViewCascadeSettings,
-  type Written,
 } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 
 /**

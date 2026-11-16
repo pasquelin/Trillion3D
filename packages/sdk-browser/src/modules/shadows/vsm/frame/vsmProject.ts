@@ -107,7 +107,6 @@ import {
 } from '../../../../lighting/shadows/classic/classicView.ts'
 import type {
   SunCascadeSettings,
-  Written,
 } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
@@ -131,7 +130,7 @@ import {
   VSM_RENDER_RECORD_BYTES,
   vsmRecordCapacity,
 } from '../../../../lighting/shadows/vsm/constants.ts'
-import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../../../frame/frameRecord.ts'
 import { FLAGS_VIEW, viewOf } from '../../../../materials/surface/surfaceOutputs.ts'
 import {
   afterMasksOf,
