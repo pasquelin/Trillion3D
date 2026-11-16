@@ -239,8 +239,9 @@ export const families = {
   /** The traced reflections' trace — its kernels, encode, groups and stages, the hit lighting's own
    *  passes, the radiance cache's stage, the see-through surfaces drawn by rays —
    *  (`../../modules/reflections/reflectionsCode.ts`), behind their row of the renderer's pass slots
-   *  (`../../frame/slots/table.ts`), fetched by the first image of every session, whose first image
-   *  waits for the trace's kernels as when its preparation made them. */
+   *  (`../../frame/slots/table.ts`), fetched as the preparation of every session starts while its
+   *  module runs (`reflectionsAhead`), whose step that makes the depth pyramid makes the trace's
+   *  kernels with it, as before they moved. */
   reflections: family(
     'traced reflections',
     () => import('../../modules/reflections/reflectionsCode.ts'),
