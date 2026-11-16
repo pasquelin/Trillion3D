@@ -15,8 +15,11 @@ export const denoiseMips = (size: readonly [number, number]) =>
 /** @internal The error distance of a CIE 2000 difference. */
 export const errorDistanceOfDeltaE = (deltaE: number) => Math.log2(2 + deltaE * DN_DELTA_E_SCALE)
 
-/** The blending factors of the temporal stage: Eta at -1 is one just-noticeable difference, Kappa at -1 makes the weight reach zero at `DeltaE`. */
-export function blendingFactors(settings: PathTracingSettings) {
+/** The blending factors of the temporal stage, written into `out`: Eta at -1 is one just-noticeable difference, Kappa at -1 makes the weight reach zero at `DeltaE`. */
+export function blendingFactors(
+  settings: PathTracingSettings,
+  out = { kappa: 0, eta: 0, alpha: 0 },
+) {
   const eta =
     settings.pathTracingTemporalDenoiserEta === -1
       ? errorDistanceOfDeltaE(1)
@@ -26,7 +29,10 @@ export function blendingFactors(settings: PathTracingSettings) {
     const deltaE = Math.max(settings.pathTracingTemporalDenoiserDeltaE, 1 + 1e-6)
     kappa = 1 / (errorDistanceOfDeltaE(deltaE) - eta)
   }
-  return { kappa, eta, alpha: settings.pathTracingTemporalDenoiserAlpha }
+  out.kappa = kappa
+  out.eta = eta
+  out.alpha = settings.pathTracingTemporalDenoiserAlpha
+  return out
 }
 
 /** The passes of blur a level of the pyramid takes (each a horizontal and a vertical one). */
