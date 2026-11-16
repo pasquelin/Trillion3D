@@ -3,7 +3,7 @@
 The engine's whole features are modules, each off until a source switches it on — but a feature a
 page used before it was one, on by default (the terrain, the particles, the audio, the
 animation, the effects, the benchmark, the guides, the compiler, the volumes, the decals, the
-subsurface scattering, the water, the deformation) —, and free while off.
+subsurface scattering, the water, the deformation, the ambient occlusion) —, and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -44,8 +44,8 @@ serves and no module that is on requires it (`requires`), and the file's source 
 with it. A module off by default (the sky, the stats, the physics, the path tracing, the sampled lighting) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
 terrain, the particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes, the decals, the subsurface scattering, the water, the deformation) is off
-only where a
+volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion)
+is off only where a
 word switches it off, world by world: an editor's export of a project that switched it off, a page
 that writes
 `world.modules.set('terrain', false)` for each world it makes — a site that says nothing of it
@@ -74,7 +74,10 @@ whose worlds leave it off — every page that writes no `sampledLights` — neve
 family is asked only by an image whose scene holds a water surface while its module runs and its
 `singleLayerWater` is on: a page whose worlds hold none, or switch the water off, never asks it. The deformation's family is asked
 only by a world whose models deform — a skeleton, morph weights, waves, a soft body, a bank's
-track — while its module runs: a page whose worlds switch it off never asks it. A chunk two
+track — while its module runs: a page whose worlds switch it off never asks it. The ambient
+occlusion's family is asked only by an image whose module runs and whose settings draw it — no
+bounce, a lit view —: a page whose worlds switch it off, or whose settings turn it off, never asks
+it. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -85,6 +88,7 @@ share alone lists both, and stays while either may run.
   "joltPhysics.wasm": ["physics"], "joltPhysicsThreads.wasm": ["physics"],
   "physicsWorker.js": ["physics"], "trillion3d-audioCode-X.js": ["audio"],
   "trillion3d-compiler.wasm": ["compiler"], "trillion3d-decalCode-X.js": ["decals"],
+  "trillion3d-aoCode-X.js": ["ambientOcclusion"],
   "trillion3d-deformationCode-X.js": ["deformation"],
   "trillion3d-effectCode-X.js": ["effects"], "trillion3d-grassCode-X.js": ["terrain"],
   "trillion3d-guideCode-X.js": ["guides"], "trillion3d-hardwareBenchmark-X.js": ["benchmark"],
@@ -106,9 +110,9 @@ does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `ragdoll.fitPart`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an
 emitter added to a world, a pass of the effect chain that can draw, a guide every view shows) stay
-held; a world's volumes, its decals, its subsurface scattering, its sampled lighting and its water
-are drawn without it — a surface of a subsurface model lit as a plain one, the lights walked, a
-water surface shaded by no pass of its own —, the preparation that waited for it
+held; a world's volumes, its decals, its subsurface scattering, its sampled lighting, its water and
+its ambient occlusion are drawn without it — a surface of a subsurface model lit as a plain one,
+the lights walked, a water surface shaded by no pass of its own, no occlusion applied —, the preparation that waited for it
 ended by the refusal; a world's deformation turned on keeps its models at rest, and a session
 whose models deform fails its opening, as a family its preparation awaits does; a
 transform control builds no handles; a module that
@@ -142,3 +146,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `sampledLights` | The sampled lighting: for every pixel, a few lights among the many that reach it, a shadow ray for each and the result denoised, at a fixed cost however many lights cast shadows — over the surfaces, the nearest translucent layer, the fog, the translucency volume and the hair strands ([Debug views](sampled-lighting-debug-views.md), [Guide filter](sampled-lighting-guide-filter.md)). The `sampledLights` setting the page writes (`createWorld`'s options, `world.sampledLights`) is the page's word on it, as `world.modules.set('sampledLights', on)` is; no quality preset writes it. Off, the lights are walked by the lit passes and nothing is fetched or made; the other `sampledLights…` settings stay as written. Switched off, every view lets go of its histories, targets and samples; back on, the first image lights from nothing. `world.sampledLights.sampledLights` reads the setting as written, `world.modules.state('sampledLights').enabled` whether the views are lit by it. | none | off |
 | `deformation` | The skinned, morphed, wave-carried and soft geometry moved on the GPU — a skeleton's pose, morph weights, waves, a compiled model's soft body and the animation banks' tracks ([GPU deformation](gpu-deformation.md)). Its code is fetched only by a world whose models deform. Off, every deformed model is drawn at its rest pose: nothing is fetched, nothing is made, no pass runs; skeletons, morph weights, waves and soft bodies stay as the page writes them — a soft body is simulated all the same, a compiled model's drawn at rest, a page's own drawn as the physics writes its geometry —, and what the GPU held of them is given back; back on, the models are drawn deformed again from the image after their code arrived, the images meanwhile at rest. No call is refused. The animation is another module: its clips advance while the deformation is off, drawn at rest, and while the animation is off the pose a page writes by hand is drawn. The animation's run-time settings (`animationMinScreenSize`, `animationBankInterpolation`, `animationBankTimeScale`) are its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | on |
 | `water` | The single-layer water: the surfaces whose material wires a water output, shaded over the scene seen through them — volume, refraction, sun and reflection ([Single-layer water](lights/single-layer-water.md)). Its code is fetched only by an image whose scene holds a water surface. The module is a switch over the `singleLayerWater` setting, not the setting itself: while it runs, the setting decides as before — a saved scene, `createWorld`'s options, `world.singleLayerWater` or the explorer that writes it off draws no water. Off, a water surface is taken as declared and drawn by no pass of its own — the scene behind seen where it lies —, the front layer and the translucent shadows still draw and cast it, nothing is fetched or made; the other `singleLayerWater…` settings stay as written. Switched off, every view lets go of the water's targets, masks and programs; back on, the first image makes them again. | none | on |
+| `ambientOcclusion` | The screen-space ambient occlusion — the disc search, the horizon search and the ray-traced occlusion —, one byte a pixel the lighting multiplies the emission and the sky light's diffuse by ([Ambient occlusion](canvas-camera-and-teardown/ambient-occlusion.md)). Its code is fetched only by an image that may draw it. The module is a switch over its settings (`ambientOcclusion…`, `rayTracedAmbientOcclusion…`), not the settings themselves: while it runs they decide as before — a saved scene, a quality level or the page that turns the occlusion off draws none. Off, no view draws it, the ray-traced occlusion included: nothing is fetched or made, the lighting applies none — the image `ambientOcclusion: false` draws —, and its settings stay as written. Switched off, every view lets go of its occlusion's textures and history; back on, the next image draws it again, the horizon search's history from nothing. Its settings family is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | on |

@@ -4,7 +4,7 @@ A module is a whole feature a scene, a quality preset, the page or the editor sw
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
-single-layer water, the GPU deformation. Each
+single-layer water, the GPU deformation, the ambient occlusion. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -15,7 +15,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, water, deformation), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -39,22 +39,22 @@ life of the world's effect chain, `EffectsLife`, made with the world's parts ove
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of
-its subsurface scattering, the life of its sampled lighting and the life of its single-layer
-water, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
+its subsurface scattering, the life of its sampled lighting, the life of its single-layer
+water and the life of its ambient occlusion, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
 row of the pass slots), made
 with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
 (`createDeformationLife`), made with the world's parts over its gate; the stop of the world's
 ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes, the decals, the subsurface scattering, the water, the deformation) runs from the world's creation, its start building
+volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
 A stop written while a session opens is honoured as it opens: no session was open to give back
 through, and the session's preparation made what the module held then. The lives the hooks
 switch are held together in the context (`Lives`), and a session the world opened tells each that
 hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through `WorldModules.opened`,
 which walks them): the particles', the effects', the guides', the volumes', the decals', the
-subsurface scattering's, the sampled lighting's and the water's give back what that session holds
+subsurface scattering's, the sampled lighting's, the water's and the ambient occlusion's give back what that session holds
 of their module while it is off — every effect kind off —, through their own release, and do
 nothing while it runs. The deformation's is told only after a turn no session heard: a session
 reads its word as it is prepared, not at each frame, so the one the world opens next follows the
@@ -81,9 +81,10 @@ no uniform and no code fetched, the subsurface scattering no pass, nothing of it
 code fetched, the sampled lighting no pass, no history, no program and no code fetched, the lights
 walked by the lit passes, the water no pass, no target, mask nor program of its passes and no
 code fetched, the deformation no record, no result, no pass and no code fetched, every deformed model
-drawn at its rest pose. What a page declared for it stays declared (the physics' bodies,
+drawn at its rest pose, the ambient occlusion no pass, no target, no history and no code fetched, the
+lighting applying none. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
-asked of them, the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the skeletons, morph weights, waves and soft bodies the
+asked of them, the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the skeletons, morph weights, waves and soft bodies the
 deformation moves) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
@@ -494,6 +495,41 @@ animation is off, the pose a page writes into a skeleton by hand is drawn deform
 `labels/engine.ts` the core's pass table's, `soft/engine.ts` the physics' soft bodies',
 `kit.fixture.ts` the tests' and the GPU proofs'.
 
+The ambient occlusion keeps it so (`modules/ambientOcclusion/`, the world's `SlotGate` and its
+`createSlotLife`): the screen-space occlusion of the ambient light — the disc search, the horizon
+search and the ray-traced occlusion, one byte a pixel the lit passes multiply the emission, the sky
+light's diffuse and, where asked, the screen probes' light by ([Ambient occlusion](ambient-occlusion.md))
+—, drawn behind the first row of the renderer's pass slots (`AMBIENT_OCCLUSION_SLOT`: the
+`occlusion` point, the lighting's texture its to fill, the `occlusion` settling and its metric), on
+by default. The module is a switch over the occlusion's settings (`ambientOcclusion…`,
+`rayTracedAmbientOcclusion…`), not in their place: a world that says nothing draws exactly as
+before the module, and a saved scene, a quality level, the page or the editor that turns the
+occlusion off still turns it off while the module runs. The gate is one record for the world's
+life, handed by reference to every session it opens (`EngineContext.ambientOcclusionGate`); one
+reader the row, the code and the lighting's keep of the scene trace share (`occlusionRuns`) reads
+it — off, the mode is `none` whatever the settings say, the ray-traced method's included; on, or
+in a session no world opened, the settings decide. No call is refused: the settings are
+declarations, kept as written while it is off and read again at its start. Off (`drawn` false), the
+row wants no image (`occlusionWanted`), so its code is never fetched; a code that arrived before
+draws no pass and tells the lighting none (`setAmbientOcclusion(0, 0)`), its stand-in bound in
+place of the texture — the pixel lit as with `ambientOcclusion: false` —, and the surface cache's
+lighting keeps no scene trace for its rays (`rayTracedAoTraced`). What the lighting reads of it
+whatever the module says stays the lighting's: the texture's format and its stand-in, its read and
+its application in the lit passes (`lighting/deferred/ambientOcclusionWgsl.ts`, `setup.ts`). The
+stop gives back at once, through the open session (`Engine.releasePassSlot`, the code's
+`releaseOcclusion`), each view's state — its textures, uniforms and bind groups, the horizon
+search's history — and its ray-traced method's uniforms, groups and denoiser history, retired with
+the image that may still name them, asking an image where it held some; a view parked or let go
+gives back its own share (`PassSlotCode.releaseView`); a session opened after the stop is told so
+as it opens (`SlotLife.opened`); a world being disposed leaves it to its session's close. The
+programs made once on the session's handle of the device stay with it, as before the module, and
+so does the ray-traced method's kit, whose stage the scene trace's held programs keep under the
+pass's name. The start turns the gate on and has the open session draw its views again once
+(`Engine.passSlotStarted`). Its doors: `world/engine.ts` is the core's (the gate), `engine.ts` the
+renderer's (its row and whether an image casts its ray-traced rays), `kit.fixture.ts` the tests'
+and the shader texts' (its programs, its frame's state, its code as its family loads it),
+`device/kit.fixture.ts` the runtime its tests draw it in.
+
 The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff`, `compilerForFit` and
 `createCompilerLife`): the model compiler run in the page — the `browserCompiler` family, its host
 and thread workers, `trillion3d-compiler.wasm` —, fetched by the first `prepareInBrowser`,
@@ -528,13 +564,15 @@ session, its module on or off. The path tracer's `pathTracing` setting is the pa
 module the same way (`followSettingWord`, `session/world/settingWord.ts`), and so is the sampled
 lighting's `sampledLights`; the frame reads the module's word alone. The water module is a switch
 over its setting instead (`singleLayerWater`): a saved scene, the page and the explorer turned the
-water off by it before the module, and still do while the module runs.
+water off by it before the module, and still do while the module runs; so is the ambient occlusion
+module over its settings (`ambientOcclusion…`), which a saved scene, a quality level and the page
+wrote before the module.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
-water or the deformation, is off only where a
+water, the deformation or the ambient occlusion, is off only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -571,7 +609,10 @@ scene holds a water surface while its module runs and its `singleLayerWater` is 
 (`waterWanted`); the deformation: the `deformation` family — its stage, the
 bank pass, their records' encoding and its stop —, asked only by a session whose models deform
 while its module runs (`deformationOn`): as it is prepared, as a source joins it, as a world's
-manifest is read, and at the module's start.
+manifest is read, and at the module's start; the ambient occlusion: the `ambientOcclusion` family —
+its passes, their programs and the views' state, with the sky occlusion of the hair strands its
+passes alone draw —, asked only by an image whose module runs and whose settings, bounce and view
+draw it (`occlusionWanted`).
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -583,7 +624,8 @@ the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.t
 subsurface scattering's `subsurfaceArrival.test.ts`, the sampled lighting's
 `sampledLightsModule.test.ts` and `sampledLightsArrival.test.ts`, the water's `waterModule.test.ts`
 and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
-`deformationTurn.test.ts`);
+`deformationTurn.test.ts`, the ambient occlusion's `ambientOcclusionModule.test.ts` and
+`passSlotArrival.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -627,7 +669,10 @@ run-time settings (`animation`: `animationMinScreenSize`, `animationBankInterpol
 `animationBankTimeScale`) are the deformation's, the family whole: the banks' tracks read the
 screen size as they choose a root's state, the bank pass the keys' blend, and the session's
 deformation alone writes the time scale into the banks' clocks; while it is off no track is played
-nor posed. The physical camera's
+nor posed. The ambient occlusion's (`ambientOcclusion`, its ray-traced method's settings with it)
+are the ambient occlusion module's: only its passes read them, and the lighting's keep of the scene
+trace for its rays reads them through the module's word; while it is off the lighting applies none.
+The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
 LLM kit publishes it as each setting's `module`
@@ -673,7 +718,8 @@ test inside may test a door. The generated public facade (`packages/sdk/`, writt
 `scripts/sdkApi/generate-sdk-facade.ts`) is exempt: it re-exports each public name from the file
 that declares it, and no hand writes it. `check:module-borders` holds every module of its table to
 these doors (the stats, the physics, the terrain, the particles, the audio, the effects, the
-benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots —,
+benchmark, the guides, the ambient occlusion — `modules/ambientOcclusion/`, behind the renderer's
+pass slots —,
 the path tracing — `modules/pathTracing/`, behind them too —, the volumes — `modules/volumes/`,
 behind them too —, the decals — `modules/decals/`, behind them too —, the subsurface scattering —
 `modules/subsurface/`, behind them too —, the sampled lighting — `modules/sampledLights/`, behind
@@ -731,8 +777,11 @@ nor laid, and nothing of them is read: the image is the one drawn while their fi
 What the code holds is given back through the pass slots: a view parked or let go gives back its
 share (`releaseHairView`), and the stop (`Engine.releasePassSlot`) and a session's close give back
 every view's and the scene's (`releaseHairStrands`), retired with the image that may still name
-them. The temporal pass compiles its three programs of the strands' velocity on every page, as it
-did: the frame census pins them, so they are not moved behind the row.
+them. The temporal pass's patch of the strands' velocity — its three programs, the layout of the
+strands' group and its rule (`post/taa/velocity.ts`) — is made only where the code asks it, at the
+frame's entry of an image that may draw strands (`PassSlotCode.ask`, `askStrandsVelocity`), or
+where an image patches them: a page that draws none compiles none of it, and one that draws them
+has it made for their first image, as before.
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its
