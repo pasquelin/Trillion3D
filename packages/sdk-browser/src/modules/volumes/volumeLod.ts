@@ -1,4 +1,3 @@
-import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 
@@ -78,7 +77,9 @@ export function worldBoundsOf(
     const c = 4 * r
     scale = Math.max(scale, toWorld[c] ** 2 + toWorld[c + 1] ** 2 + toWorld[c + 2] ** 2)
   }
-  out.radius = hypot3(extent[0], extent[1], extent[2]) * Math.sqrt(scale)
+  // The radius by the engine's length rule (`length3`), which the optimiser inlines: `hypot3`, left
+  // a call, boxed its root at each volume of each image.
+  out.radius = length3(extent[0], extent[1], extent[2]) * Math.sqrt(scale)
   return out
 }
 
