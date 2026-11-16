@@ -2,7 +2,6 @@ import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shad
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { wantsContractLighting } from '../../../../frame/prepare/lit.ts'
 import { firstImageShown } from '../../../deferred/compileLedger.ts'
-import { families } from '../../../../session/host/families.ts'
 import { shadowsRun } from '../../../../modules/shadows/world/engine.ts'
 import { drawsLit } from '../../../../visibility/shader/shadeMode.ts'
 
@@ -22,7 +21,8 @@ export const shadowsAsked = (rt: Pick<WebgpuPagesRuntime, 'context' | 'run'>) =>
 
 /** The sessions, by their lights' state, whose shadows' code made the maps' programs they draw with
  *  (`landShadows`): at the preparation, which waits for them, or by the code's ask after the first
- *  image; none after the module's stop (`unlandShadows`). */
+ *  image; none after the module's stop (`unlandShadows`). Only the code lands a session, and a code
+ *  once arrived stays held: a session landed holds the code. */
 const landed = new WeakSet<object>()
 
 /** The session of `lights` holds the maps' programs its shadows draw with. */
@@ -42,15 +42,14 @@ const shown = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) =>
 /** Whether any light takes a shadow: the one gate of every light, the sun's included, the contact
  *  and capsule shadows with them. Before the first image, the word alone (`shadowsWanted`): the
  *  lit programs' key is chosen at the preparation's first step, and the preparation waits for the
- *  code and the maps' programs. After it, the word while the session is ready: the shadows' code
- *  held and the maps' programs it draws with landed (`shadowsLanded`) — a module turned on, a
- *  quality raised from 0 or a code refused at the preparation draws the image of
+ *  code and the maps' programs. After it, the word while the session is ready: the maps' programs
+ *  it draws with landed (`shadowsLanded`), which only the shadows' code lands — a module turned on,
+ *  a quality raised from 0 or a code refused at the preparation draws the image of
  *  `shadowQuality: 0`, no frame held, until the code's ask lands them, which tells it once. Off, the
  *  frame plans no map and the lit programs drop their shadow code (`planVsmFrame`,
  *  `directLightResources`). Allocation-free. */
 export const shadowsOn = (rt: Pick<WebgpuPagesRuntime, 'context' | 'gpu' | 'lights'>) =>
-  shadowsWanted(rt) &&
-  (!shown(rt) || (!!families.shadows.held() && shadowsLanded(rt.lights)))
+  shadowsWanted(rt) && (!shown(rt) || shadowsLanded(rt.lights))
 
 /** Whether the shadowed local lights are projected in one pass into the packed mask (`shadowOnePassProjection`); else each is projected
  *  alone into a layer of the per-light mask. */
