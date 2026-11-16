@@ -89,7 +89,7 @@ export type KeptFrom = { [What in keyof typeof SWITCHES]?: boolean }
 
 /** Keeps `node` from what `kept` names; hands back its inverse, which gives each switch it turned
  *  off what it held before. */
-export function keepFrom(node: ChartNode, kept: KeptFrom) {
+function keepFrom(node: ChartNode, kept: KeptFrom) {
   const names: (typeof LIGHTING_SWITCHES)[number][] = []
   for (const what of Object.keys(kept) as (keyof KeptFrom)[])
     if (kept[what]) appendAll(names, SWITCHES[what])
@@ -123,8 +123,7 @@ export function isolation(world: ChartWorld, { passes, nodes }: Kept) {
 }
 
 /** The nodes `make` makes, the first `count` of which stand in `world`'s scene (`show`): each made
- *  as a count first asks it, kept out of the scene when a lower count takes it away. A count's
- *  nodes go in or out in one call, which the world hears once, not once a node. */
+ *  as a count first asks it, kept out of the scene when a lower count takes it away. */
 export function shownNodes(world: Pick<ChartWorld, 'scene'>, make: (k: number) => ChartNode) {
   const nodes: ChartNode[] = []
   const shown = {
@@ -132,11 +131,8 @@ export function shownNodes(world: Pick<ChartWorld, 'scene'>, make: (k: number) =
     count: 0,
     show(count: number) {
       while (nodes.length < count) nodes.push(make(nodes.length))
-      const was = shown.count
-      if (count > was) world.scene.add(...nodes.slice(was, count))
-      // The last first: the scene seeks each from the end of its children, where it then stands.
-      if (count < was) world.scene.remove(...nodes.slice(count, was).reverse())
-      shown.count = count
+      for (; shown.count < count; shown.count++) world.scene.add(nodes[shown.count]!)
+      for (; shown.count > count; shown.count--) world.scene.remove(nodes[shown.count - 1]!)
     },
   }
   return shown
