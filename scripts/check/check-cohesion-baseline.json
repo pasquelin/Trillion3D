@@ -6,7 +6,7 @@
     "reason": "A shader assembled in one piece: the functions of the two kernels of the mirror rays through the scene's triangles (the trace that stores the hit, the answer that reads it back) in one program text, sharing the ray's setup and the hit's words; a piece apart would only cut one program's text in two."
   },
   {
-    "function": "packages/sdk-browser/src/lighting/reflections/hitLighting/pathWgsl.ts::litPathWgsl",
+    "function": "packages/sdk-browser/src/lighting/rays/hit/pathWgsl.ts::litPathWgsl",
     "lines": 186,
     "complexity": 1,
     "reason": "A shader assembled in one piece: the hit lighting's path in one program text (the vertices lit, the bounces and refractions walked, the fallback retrace) in the order the GPU runs them; a piece apart would only cut one program's text in two."

@@ -14,7 +14,7 @@ import {
   REFLECTION_TRACE_BINDINGS as B,
 } from './traceBindings.ts'
 import { LIT_DIRECT_WGSL, LIT_FINISH_WGSL } from '../hitLighting/litWgsl.ts'
-import type { HitLitMode } from '../hitLighting/constants.ts'
+import type { HitLitMode } from '../../rays/hit/constants.ts'
 import { REFLECTION_GRID_FORMAT } from '../grids.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'

@@ -10,7 +10,7 @@ import {
 import { screenTraceable, type HeldImage } from './litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { usedAxis } from './grids.ts'
-import { HIT_LIGHT, hitLightWord } from './hitLighting/constants.ts'
+import { HIT_LIGHT, hitLightWord } from '../rays/hit/constants.ts'
 import {
   defaultReflections,
   type ReflectionSettings,

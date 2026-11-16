@@ -22,7 +22,7 @@ import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { REFLECTION_PROBES_LEFT_WGSL, reflectionEnvironmentLobesWgsl } from './weight.ts'
 import { REFLECTION_GROUP, reflectionBindingsWgsl } from '../rays/view/viewLayout.ts'
-import { HIT_LIGHT_WGSL } from './hitLighting/constants.ts'
+import { HIT_LIGHT_WGSL } from '../rays/hit/constants.ts'
 
 /**
  * THE YOUNG HISTORY'S LAW of a last filter, the reflections' (\`bilateralTop\`) and the traced translucency's

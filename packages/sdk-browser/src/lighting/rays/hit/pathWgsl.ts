@@ -11,13 +11,12 @@ import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../../direct/environmentBrdfWgsl.ts'
 import { STANDARD_LIGHTING_WGSL } from '../../standardLighting.ts'
 import { lightFunctionReadWgsl, type LightFunctionBindings } from '../../lightFunction/readWgsl.ts'
-import { lightGridLookupWgsl } from '../../rays/lightGrid/lightGridWgsl.ts'
+import { lightGridLookupWgsl } from '../lightGrid/lightGridWgsl.ts'
 import { lightProfileOfWgsl } from '../../lightProfile/lightProfileWgsl.ts'
 import type { LightProfileBindings } from '../../lightProfile/lightProfileText.ts'
-import { TRACED_PATH_OFFSET } from '../translucency/pathWgsl.ts'
-import { TRACED_MATERIAL_WORD_WGSL } from '../translucency/materialWord.ts'
-import { TRACED_MATERIAL_AT, TRACED_MATERIAL_FLAGS } from '../../rays/sceneTrace/materialWords.ts'
-import { LIT_BOUNCE_VECS } from './constants.ts'
+import { TRACED_MATERIAL_WORD_WGSL } from '../sceneTrace/materialWord.ts'
+import { TRACED_MATERIAL_AT, TRACED_MATERIAL_FLAGS } from '../sceneTrace/materialWords.ts'
+import { LIT_BOUNCE_VECS, TRACED_PATH_OFFSET } from './constants.ts'
 
 /**
  * THE MATERIAL OF A HIT as the hit lighting reads it from the scene trace's table, by the one resolver of every per-hit material read (`stMaterialWordOf`: the placement's words, or an HLOD actor's own): the diffuse colour (the base colour less the metal's), the specular colour, the roughness, the emitted light and the coverage (the opacity of a translucent surface, one for the rest), black and opaque for an actor's record that names no material.
@@ -84,7 +83,7 @@ export interface LitPathHost {
   exposure: string
   /** The WGSL expression of the pre-exposure the host multiplies the light by when it writes it: the first pass holds the light multiplied by it, so that the half floats keep their range, and the second divides it out. */
   scale: string
-  /** The binding in group 0 of the light grid's texture (`../../rays/lightGrid/`): the lights a hit loops over are those of its cell. */
+  /** The binding in group 0 of the light grid's texture (`../lightGrid/`): the lights a hit loops over are those of its cell. */
   lightGrid: number
 }
 

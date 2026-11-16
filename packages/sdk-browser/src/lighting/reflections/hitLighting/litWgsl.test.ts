@@ -1,7 +1,7 @@
 // The hit lighting's programs (`litWgsl.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { REFLECTION_HIT_LIT, REFLECTION_HIT_MATERIAL_WORD } from './constants.ts'
+import { REFLECTION_HIT_LIT, REFLECTION_HIT_MATERIAL_WORD } from '../../rays/hit/constants.ts'
 import {
   LIT_DIRECT_HOST,
   LIT_DIRECT_WGSL,
@@ -9,7 +9,7 @@ import {
   LIT_PATH_HOST,
   litCompactProgram,
 } from './litWgsl.ts'
-import { LIT_MATERIAL_WGSL, LIT_RESOLVE_WGSL, litPathWgsl } from './pathWgsl.ts'
+import { LIT_MATERIAL_WGSL, LIT_RESOLVE_WGSL, litPathWgsl } from '../../rays/hit/pathWgsl.ts'
 import { reflectionTraceShader } from '../trace/trace.ts'
 import { reservedNames } from '../../../gpu/core/wgslNames.fixture.ts'
 

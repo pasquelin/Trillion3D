@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { LIT_MATERIAL_WGSL } from '../../reflections/hitLighting/pathWgsl.ts'
+import { LIT_MATERIAL_WGSL } from '../../rays/hit/pathWgsl.ts'
 
 /** The bit of a ray's mark word that says its hit is to be lit again where it stands (the radiance cache's hit lighting). */
 export const CACHE_LIT_MARK = 0x80000000
