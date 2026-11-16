@@ -177,6 +177,12 @@ export function createSubsurfaceDebugPixel(device: GPUDevice) {
       if (reader.due(frame) && reader.copy(encoder, buffer, 0, WORDS * 4)) reader.sampled(frame)
     },
     submitted: reader.submitted,
+    /** The bytes its buffer and its readback's staging hold: what a retire of it whole gives back
+     *  (`retireDisposable`). */
+    get bytes() {
+      return buffer.size + reader.bytes
+    },
+    /** Destroys them at once: given back through `retireDisposable`. */
     dispose() {
       buffer.destroy()
       reader.dispose()
