@@ -11,11 +11,14 @@
 // `s/\|select\(0u,\$\{RIDGE_MARK\}u,surface\.ridge\);/;/` (none marked); in `reprojectWgsl.ts`
 // `s/return dot\(slid,slid\)<\$\{wgslF32/return dot(slid,slid)<=4.0*${wgslF32/` (a slide carried); in
 // `analysisGridWgsl.ts` `s/let witness=max\(max\(w\.x,w\.y\),max\(w\.z,w\.w\)\)>>/let witness=w.w>>/`
-// (one texel's).
+// (one texel's); in `view.ts` `s/packedWords\[T\.draws \+ 3\] = state\.phases/packedWords[T.draws + 3] = 0/`
+// (no phases told).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
+import { TAA_VIEW } from './bindingsWgsl.ts'
+import { runtime } from './frame.fixture.ts'
 import { STILL_SLIDE } from './historyWgsl.ts'
 import { velocityShader } from './nearestVelocityWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
@@ -138,4 +141,12 @@ test("a quad's witness is the most of its four texels', its flags by OR and its 
     },
   )
   assert.equal(quadWord([1, 1]), 1 | 64 | (100 << 8) | (30 * top))
+})
+
+test("the pass tells the witness's length, the jitter's phases, in the draws' last word", () => {
+  const { temporal, frame } = runtime()
+  const uniform = frame(true)!
+  const words = new Uint32Array(uniform.buffer, uniform.byteOffset)
+  assert.ok(temporal.frame.phases > 1, `${temporal.frame.phases} phases`)
+  assert.equal(words[TAA_VIEW.at.draws + 3], temporal.frame.phases)
 })
