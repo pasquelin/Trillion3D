@@ -204,9 +204,8 @@ interface HairDeepShadowFrame {
 export interface HairDeepShadows {
   readonly set: HairDeepShadowSet
   /** One for each light that drew some, in the order of `frame.lights`: its place among them and its bytes into the set's slot
-   *  maps and light blocks (`deepShadowOffset`); the first `lightCount`. */
+   *  maps and light blocks (`deepShadowOffset`); the image's alone, none of an image before. */
   readonly lights: readonly { readonly light: number; readonly offset: number }[]
-  readonly lightCount: number
   /** The slots of the atlas this image drew. */
   readonly slotCount: number
 }
@@ -215,15 +214,17 @@ export interface HairDeepShadows {
  *  slot at least, so the lights that drew some are as many as the slots at most. */
 interface DrawnDeepShadows extends HairDeepShadows {
   readonly lights: { light: number; offset: number }[]
-  lightCount: number
+  /** The records `lights` lists, one a slot, kept past an image with fewer: `lights` is cut to the image's, these never. */
+  readonly records: readonly { light: number; offset: number }[]
   slotCount: number
 }
 
-const drawnOf = (set: HairDeepShadowSet): DrawnDeepShadows =>
+/** @internal The deep shadows `set`'s images draw, made at the first. */
+export const drawnOf = (set: HairDeepShadowSet): DrawnDeepShadows =>
   (set.drawn ??= {
     set,
-    lights: Array.from({ length: HAIR_DEEP_SHADOW_MAX_SLOTS }, () => ({ light: 0, offset: 0 })),
-    lightCount: 0,
+    lights: [],
+    records: Array.from({ length: HAIR_DEEP_SHADOW_MAX_SLOTS }, () => ({ light: 0, offset: 0 })),
     slotCount: 0,
   })
 
@@ -231,8 +232,8 @@ const drawnOf = (set: HairDeepShadowSet): DrawnDeepShadows =>
  *  none where it drew no deep shadow. */
 export function deepShadowOffset(shadows: HairDeepShadows | undefined, light: number) {
   if (!shadows) return undefined
-  for (let at = 0; at < shadows.lightCount; at++)
-    if (shadows.lights[at]!.light === light) return shadows.lights[at]!.offset
+  const { lights } = shadows
+  for (let at = 0; at < lights.length; at++) if (lights[at]!.light === light) return lights[at]!.offset
   return undefined
 }
 
@@ -329,9 +330,9 @@ function makeDeepShadow(
 type DeepSet = NonNullable<ReturnType<typeof ensureDeepShadow>>
 type DeepLights = HairDeepShadowFrame['lights']
 
-/** The slots, a light and a macro group that meet each, as many as the atlas holds, written into `slotLight` and `slotMacro`;
- *  their count. */
-function deepShadowSlots(macroGroups: HairDeepShadowFrame['macroGroups'], lights: DeepLights) {
+/** @internal The slots, a light and a macro group that meet each, as many as the atlas holds, written into `slotLight` and
+ *  `slotMacro`; their count. */
+export function deepShadowSlots(macroGroups: HairDeepShadowFrame['macroGroups'], lights: DeepLights) {
   let count = 0
   for (let macro = 0; macro < macroGroups.length; macro++) {
     const group = macroGroups[macro]!
@@ -351,9 +352,9 @@ function drawsSome(index: number, slots: number) {
   return false
 }
 
-/** The slot map and mask block of each light that drew some, in their order, written for it; those lights with where they were
- *  put, into `drawn`. */
-function writeDeepLightMaps(
+/** @internal The slot map and mask block of each light that drew some, in their order, written for it; those lights with where
+ *  they were put, into `drawn`. */
+export function writeDeepLightMaps(
   device: GPUDevice,
   set: DeepSet,
   { settings, lights }: HairDeepShadowFrame,
@@ -362,13 +363,13 @@ function writeDeepLightMaps(
 ) {
   const { stride } = set
   const { u, f } = maskBlock
-  drawn.lightCount = 0
+  let count = 0
   for (let index = 0; index < lights.length; index++) {
     if (!drawsSome(index, slots)) continue
     slotMap.fill(0xffffffff)
     for (let slot = 0; slot < slots; slot++)
       if (slotLight[slot] === index) slotMap[slotMacro[slot]!] = slot
-    const offset = drawn.lightCount * stride
+    const offset = count * stride
     device.queue.writeBuffer(set.slotMaps, offset, slotMap)
     f.fill(0)
     deepShadowLayerDepths(lights[index]!.layerDistribution, f)
@@ -379,10 +380,12 @@ function writeDeepLightMaps(
     f[9] = settings.depthBiasScale
     f[10] = settings.kernelAperture
     device.queue.writeBuffer(set.maskLights, offset, u)
-    const place = drawn.lights[drawn.lightCount++]!
+    const place = drawn.records[count]!
     place.light = index
     place.offset = offset
+    drawn.lights[count++] = place
   }
+  drawn.lights.length = count
 }
 
 /** The slots' lights, the parameters and the layers of each slot's light. */
