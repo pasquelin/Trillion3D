@@ -15,7 +15,7 @@ export function distanceFieldAbiRust() {
   const density = rules.distanceFieldDensity.range
   return `${header(['packages/sdk-core/src/contracts/distanceFieldAbi.ts'], '//!')}
 
-/// The mesh build settings of a distance field (\`meshBuild\`) and their defaults, the reference's.
+/// The mesh build settings of a distance field (\`meshBuild\`) and their defaults.
 pub const DISTANCE_FIELD_SETTING: &str = ${JSON.stringify(rules.distanceField.field)};
 pub const DISTANCE_FIELD_SCALE_SETTING: &str = ${JSON.stringify(rules.distanceFieldScale.field)};
 pub const DISTANCE_FIELD_TWO_SIDED_SETTING: &str = ${JSON.stringify(rules.distanceFieldTwoSided.field)};
@@ -28,7 +28,7 @@ pub const DEFAULT_DISTANCE_FIELD_DENSITY: f64 = ${rules.distanceFieldDensity.def
 pub const DEFAULT_DISTANCE_FIELD_MAX_RESOLUTION: u32 = ${rules.distanceFieldMaxResolution.default};
 /// The range of the density: any finite number.
 pub const DISTANCE_FIELD_DENSITY_RANGE: (f64, f64) = (${end(density[0])}, ${end(density[1])});
-/// The reference's length unit per metre, the brick, the band, the mips and the magic of
+/// The length unit per metre, the brick, the band, the mips and the magic of
 /// \`distanceFields.bin\`.
 ${rustConsts({
   DISTANCE_FIELD_UNITS_PER_METRE: [field.DISTANCE_FIELD_UNITS_PER_METRE, 'f64'],

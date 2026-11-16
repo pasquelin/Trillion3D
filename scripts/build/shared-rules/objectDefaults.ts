@@ -1,10 +1,10 @@
 // The defaults of the fields a form draws of the engine's objects (`../generate-shared-rules.ts`),
-// held as Unreal's class default objects hold them: each kind made fresh by the engine's own code
+// held as each kind made fresh by the engine's own code
 // (`objectMakers.ts`) — every member of `material` that makes a material, every member of `light`,
 // a camera of each projection, a mesh of each primitive, a spline mesh of a box, a sound, an audio
 // volume, a listener, a world's clock, a body of `{}`, the physics world's state of `{}` and a fresh world's running
 // physics (its fields by name, `PhysicsFields`), the sound settings as the audio reads `{}`, a
-// character's body, head and arm as its controller is made, an avatar's arm camera at Unreal's
+// character's body, head and arm as its controller is made, an avatar's arm camera at its
 // defaults, each effect pass of no option —, and
 // each field the declarations draw (`../../sdkApi/object-fields.ts`) read off it, printed into the LLM kit's
 // table (`packages/sdk-core/src/llm/objectDefaultsSchema.ts`) with each field's schema read from its
@@ -192,16 +192,16 @@ import { MATERIAL_READS } from './materialReads.ts'
  * (\`world.clock\`), a character's body,
  * head and arm camera (\`world.controls\` of kind \`character\`), a possessed avatar's arm camera
  * (\`Avatar.arm\`), each effect pass
- * (\`world.effects\`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
- * objects hold it, read off the objects the engine's own factories make (\`material[kind]()\`,
+ * (\`world.effects\`) —, per kind: what a fresh object of each kind holds, read off
+ * the objects the engine's own factories make (\`material[kind]()\`,
  * \`light[kind]()\`, a mesh of each primitive, \`effect[pass]()\`). A row without
  * a kind is the plain kind's (\`types\`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's \`ior\`) are rows of that kind alone. A colour is
  * its linear \`[r, g, b]\` (\`format\`); \`null\` is a field the fresh object leaves unset, whose
  * value the engine derives as its description says, and \`resolved\` is that value where the fresh
  * object alone determines it, read off the function the engine resolves it with. \`fields\` gives
- * each field's kind, names, bounds and meaning, read from its declaration as Unreal's reflection
- * reads a property's: what the fields by name read and write, loaded once (\`await fields()\`),
+ * each field's kind, names, bounds and meaning, read from its declaration:
+ * what the fields by name read and write, loaded once (\`await fields()\`),
  * then at the call (\`set(target, name, value)\`, \`get(target, name)\`), the last write winning.
  * \`reads\` gives what each kind of material reads of those fields and of its maps
  * (\`MATERIAL_READS\`).

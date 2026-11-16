@@ -10,7 +10,7 @@ export function displacementBakeAbiRust() {
   const rules = bake.DISPLACEMENT_BAKE_RULES
   return `${header(['packages/sdk-core/src/contracts/displacementBakeAbi.ts'], '//!')}
 
-/// The mesh build settings of a baked displacement (\`meshBuild\`) and their defaults, the reference's.
+/// The mesh build settings of a baked displacement (\`meshBuild\`) and their defaults.
 pub const DISPLACEMENT_MAPS_SETTING: &str = ${JSON.stringify(bake.DISPLACEMENT_MAPS_SETTING)};
 pub const DISPLACEMENT_UV_CHANNEL_SETTING: &str = ${JSON.stringify(rules.displacementUvChannel.field)};
 pub const DISPLACEMENT_EDGE_SPLIT_SETTING: &str = ${JSON.stringify(rules.displacementEdgeSplit.field)};

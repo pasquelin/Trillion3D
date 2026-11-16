@@ -127,7 +127,7 @@ const MAX_GATHER_MIPS = 12
  *  integral over every texel of the probes it reads (which has no tile classification). */
 export const DIFFUSE_INTEGRAL_METHOD = { preintegrated: 0, sampled: 1, numerical: 2 } as const
 
-/** What the reference mode (`viewProbeExactMode`) takes of the other settings, whatever they say: no importance sampling, no spatial filter, no
+/** What the exact mode (`viewProbeExactMode`) takes of the other settings, whatever they say: no importance sampling, no spatial filter, no
  *  probe filtering in time, no probe cache, no near occlusion, and every pixel integrated numerically. */
 const REFERENCE_MODE_VALUES = {
   viewProbeImportanceSampling: false,
@@ -139,7 +139,7 @@ const REFERENCE_MODE_VALUES = {
   viewProbeDiffuseIntegralMethod: 2 satisfies typeof DIFFUSE_INTEGRAL_METHOD.numerical,
 } as const
 
-/** The sides the reference mode fixes: the tile, the rays along a probe's side and the gather's texels. 32 rays along a side is a workgroup of 1024 threads a
+/** The sides the exact mode fixes: the tile, the rays along a probe's side and the gather's texels. 32 rays along a side is a workgroup of 1024 threads a
  *  probe: a device that grants that many invocations (`maxComputeInvocationsPerWorkgroup`, which the session asks for at the adapter's) runs it; on another the kernels do
  *  not compile and the probes are refused with the reason (`ViewProbeStore.reason`). */
 const REFERENCE_MODE_SIDES = { downsample: 16, tracing: 32, gather: 8 } as const
@@ -584,7 +584,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  octahedral map their format keeps); 1 samples the pixel's diffuse BRDF eight times over the
      *  probes' coarsest filtered radiance (noisy and slower, but the same for any shading model;
      *  hair always takes it); 2 integrates numerically over every texel of the probes (the slow
-     *  reference mode), which has no tile classification and so runs every branch for every pixel. Takes
+     *  exact mode), which has no tile classification and so runs every branch for every pixel. Takes
      *  a whole number from 0 to 2. @defaultValue 0 */
     viewProbeDiffuseIntegralMethod: integer('viewProbeDiffuseIntegralMethod', 0, [0, 2]),
   }))()
@@ -1332,7 +1332,7 @@ export const VIEW_PROBE_RULES = /* @__PURE__ */ (() =>
 /** The view probes setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readViewProbeSetting = /* @__PURE__ */ contextReader(VIEW_PROBE_RULES)
-/** Whether the near occlusion switch is on in a runtime's context, as the probes resolve it: the reference mode (`viewProbeExactMode`) turns it off. */
+/** Whether the near occlusion switch is on in a runtime's context, as the probes resolve it: the exact mode (`viewProbeExactMode`) turns it off. */
 export const readNearOcclusion = (context: Parameters<typeof readViewProbeSetting>[0]) =>
   readViewProbeSetting(context, 'viewProbeNearOcclusion') &&
   !readViewProbeSetting(context, 'viewProbeExactMode')

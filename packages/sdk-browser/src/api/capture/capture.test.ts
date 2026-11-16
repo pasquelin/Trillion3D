@@ -25,7 +25,8 @@ function worldOf(fails = false, reference = false) {
       Uint8Array.from({ length: width * height * 4 }, (_, i) => (i < width * 4 ? 1 : 2))
     ),
   })
-  // The reference of a 2 × 2 canvas, bottom row first, the size asked handed to it (`referenceCapture`).
+  // The supersampled capture of a 2 × 2 canvas, bottom row first, the size asked handed to it
+  // (`referenceCapture`).
   if (reference)
     Object.assign(session, {
       reference: { samples: 16 },

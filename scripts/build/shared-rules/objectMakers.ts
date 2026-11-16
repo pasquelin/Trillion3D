@@ -1,11 +1,11 @@
 // How each type of the objects' defaults table (`objectDefaults.ts`) is made fresh by the engine's
-// own code, as Unreal's class default objects are: its kinds, a fresh object of each, and how a field
+// own code: its kinds, a fresh object of each, and how a field
 // is read off it where the object names it its own way. A settings object no class holds — a
 // sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
 // (`modules/audio/defaults.ts`), the one its sounds go through; a character's body, head and arm
 // off the tables its controller is made of (`createCharacterCameraControls`); an avatar's arm camera
-// off Unreal's (`ARM_CAMERA_DEFAULTS`), which a possessed avatar's arm starts from; each effect pass
-// the fields by name take (`fieldPasses`) made of no option.
+// off its table (`ARM_CAMERA_DEFAULTS`), which a possessed avatar's arm starts from; each effect
+// pass the fields by name take (`fieldPasses`) made of no option.
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { heldParameters } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -293,7 +293,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   CharacterSettings: spread(HUMAN_BODY),
   HeadSettings: spread(HEAD_DEFAULTS),
   CharacterArmSettings: spread(ARM_DEFAULTS),
-  // Its numbers bounded as Unreal clamps them (`ARM_CAMERA_RULES`).
+  // Its numbers bounded (`ARM_CAMERA_RULES`).
   ArmCameraSettings: { ...spread(ARM_CAMERA_DEFAULTS), ranges: [ARM_CAMERA_RULES] },
   ...PASS_MAKERS,
 }

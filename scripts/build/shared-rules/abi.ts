@@ -173,7 +173,7 @@ pub const VOXELIZE_FIELD: &str = ${JSON.stringify(compiler.VOXELIZE_FIELD)};
 pub const VOXELIZE_OPTION: &str = ${JSON.stringify(compiler.VOXELIZE_OPTION)};
 pub const VOXELIZE_EXTRA: &str = ${JSON.stringify(compiler.VOXELIZE_EXTRA)};
 /// The key of a glTF material's \`extras\` naming its displacement, the keys it may hold and the
-/// keys of its fade range, and the defaults, the reference's: the magnitude, the centre and the
+/// keys of its fade range, and the defaults: the magnitude, the centre and the
 /// fade range's two ends.
 pub const DISPLACEMENT_EXTRA: &str = ${JSON.stringify(compiler.DISPLACEMENT_EXTRA)};
 pub const DISPLACEMENT_KEYS: ${rustStrings(compiler.DISPLACEMENT_KEYS)};
@@ -183,7 +183,7 @@ pub const DEFAULT_DISPLACEMENT_CENTER: f64 = ${compiler.DEFAULT_DISPLACEMENT_CEN
 pub const DEFAULT_DISPLACEMENT_FADE_START: f64 = ${compiler.DEFAULT_DISPLACEMENT_FADE_START.toFixed(1)};
 pub const DEFAULT_DISPLACEMENT_FADE_END: f64 = ${compiler.DEFAULT_DISPLACEMENT_FADE_END.toFixed(1)};
 /// The job field setting the partition's main grid, the command line's flag holding it as JSON,
-/// the settings it may name, their defaults — the reference's main grid's — and the most a grid's
+/// the settings it may name, their defaults and the most a grid's
 /// priority may be.
 pub const PARTITION_GRID_FIELD: &str = ${JSON.stringify(compiler.PARTITION_GRID_FIELD)};
 pub const PARTITION_GRID_OPTION: &str = ${JSON.stringify(compiler.PARTITION_GRID_OPTION)};
@@ -203,13 +203,13 @@ pub const PARTITION_GRID_NAME_FORBIDDEN: &str = ${JSON.stringify(compiler.PARTIT
 pub const DEFAULT_PARTITION_GRID_NAME: &str = ${JSON.stringify(compiler.DEFAULT_PARTITION_GRID_NAME)};
 pub const DEFAULT_SPATIAL_HASH_GRID_NAME: &str = ${JSON.stringify(compiler.DEFAULT_SPATIAL_HASH_GRID_NAME)};
 /// The job field naming the world partition's scheme, the command line's flag holding it, a bare
-/// name, the schemes and the default one, the reference's.
+/// name, the schemes and the default one.
 pub const PARTITION_SCHEME_FIELD: &str = ${JSON.stringify(partition.PARTITION_SCHEME_FIELD)};
 pub const PARTITION_SCHEME_OPTION: &str = ${JSON.stringify(partition.PARTITION_SCHEME_OPTION)};
 pub const PARTITION_SCHEMES: ${rustStrings(partition.PARTITION_SCHEMES)};
 pub const DEFAULT_PARTITION_SCHEME: &str = ${JSON.stringify(partition.DEFAULT_PARTITION_SCHEME)};
 /// Each scheme's own settings of the main grid, the bounds a loose cell may stream by, an HLOD
-/// level's grid settings, and the defaults of a world the reference creates.
+/// level's grid settings, and the defaults of a world it creates.
 pub const HASH_SET_GRID_SETTINGS: ${rustStrings(partition.HASH_SET_GRID_SETTINGS)};
 pub const SPATIAL_HASH_GRID_SETTINGS: ${rustStrings(partition.SPATIAL_HASH_GRID_SETTINGS)};
 pub const PARTITION_STREAM_BOUNDS: ${rustStrings(partition.PARTITION_STREAM_BOUNDS)};

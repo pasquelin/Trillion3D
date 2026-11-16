@@ -1,6 +1,6 @@
 // What each kind of material reads (`../generate-shared-rules.ts`), read off the engine's own
-// resolves as Unreal's material editor reads an input's activity off the domain, the blend and the
-// shading model (`IsPropertyActive`): a fresh material of each kind (`objectMakers.ts`) is written
+// resolves what the domain, the blend and the shading model leave in use: a fresh material of each
+// kind (`objectMakers.ts`) is written
 // every field it takes, in each of its states, and a field is read where one of its values changes
 // a word the passes read in that state (`materialReadWords.ts`) — of its material record, its lobe
 // extension, or the members a pass reads off its surface —, the triangles it draws or its body's

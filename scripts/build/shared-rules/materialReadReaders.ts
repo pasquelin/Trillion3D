@@ -1,8 +1,7 @@
-// What reads each word of a surface (`materialReadWords.ts`), as Unreal's material editor greys out
-// an input by the pass that samples it (`IsPropertyActive`): each word's reader in the opaque passes
-// that draw a surface — the rasters, their cutout and the resolve (`shadeWgsl.ts`) — and in the
-// transparent pass's fragment (`fragmentWgsl.ts`) that draws a blended or transmitting one, each
-// cited to the shader that reads it.
+// What reads each word of a surface (`materialReadWords.ts`): each word's reader in the opaque
+// passes that draw a surface — the rasters, their cutout and the resolve (`shadeWgsl.ts`) — and
+// in the transparent pass's fragment (`fragmentWgsl.ts`) that draws a blended or
+// transmitting one, each cited to the shader that reads it.
 import type { GraphOutput } from '../../../packages/sdk-core/src/world/material/graph/outputs.ts'
 import type { MaterialBlend } from '../../../packages/sdk-core/src/llm/materialBlend.ts'
 import type {
@@ -72,8 +71,8 @@ const heldBy =
   (...models: number[]): Rule =>
   (r) =>
     lighted(r) && !isModel(r, models)
-/** The models whose pixels read the thin subsurface's opacity of the model word, as Unreal's
- * `IsSubsurfaceShadingModel` reads it: the subsurface, the skin, the profile
+/** The models whose pixels read the thin subsurface's opacity of the model word:
+ * the subsurface, the skin, the profile
  *  (its threshold too) and the eye, whose byte is its iris (`materialModelStatements`). */
 const OPACITY_MODELS = [
   PIXEL_MODEL.subsurface,

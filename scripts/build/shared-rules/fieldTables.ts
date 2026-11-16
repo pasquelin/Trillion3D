@@ -1,5 +1,4 @@
-// The fields an object takes by name (`Fields.set` and `Fields.get`), as
-// Unreal's header tool writes a class's reflection from its declarations: each written field a form
+// The fields an object takes by name (`Fields.set` and `Fields.get`): each written field a form
 // draws, read from the declarations (`../../sdkApi/object-fields.ts`) with its kind — a colour, a
 // switch, a number, a word, the names it takes, so many numbers or a set's switches — and whether
 // the object may leave it unset, and the object a word names that its member takes too; a

@@ -18,7 +18,7 @@ export function meshAbiRust() {
 
 /// The job field setting how each mesh is built, the command line's flag holding it as JSON, the
 /// key of its rules by object, its settings — each also the key of a glTF mesh's \`extras\` naming
-/// it — and their defaults, the reference's.
+/// it — and their defaults.
 pub const MESH_BUILD_FIELD: &str = ${JSON.stringify(compiler.MESH_BUILD_FIELD)};
 pub const MESH_BUILD_OPTION: &str = ${JSON.stringify(compiler.MESH_BUILD_OPTION)};
 pub const MESH_BUILD_OBJECTS: &str = ${JSON.stringify(compiler.MESH_BUILD_OBJECTS)};
@@ -61,7 +61,7 @@ pub const DEFAULT_WEIGHTED_NORMALS: bool = ${mesh.computeWeightedNormals.default
 pub const DEFAULT_SKINNED_WELD_POSITION: f64 = ${mesh.skinnedWeldPosition.default};
 pub const DEFAULT_SKINNED_WELD_NORMAL: f64 = ${mesh.skinnedWeldNormal.default};
 pub const DEFAULT_SKINNED_WELD_TEXTURE: f64 = ${mesh.skinnedWeldTexture.default};
-/// How a voxelized mesh's voxels are sampled: the defaults, the reference's, and the rays a voxel
+/// How a voxelized mesh's voxels are sampled: the defaults, and the rays a voxel
 /// casts at most, the packet they are cast in, and the count below which a voxel no ray hit is
 /// sampled again a level up.
 pub const DEFAULT_VOXEL_RAYS: u32 = ${mesh.voxelRays.default};
@@ -71,7 +71,7 @@ pub const DEFAULT_VOXEL_SEPARABLE: bool = ${mesh.voxelSeparable.default};
 pub const DEFAULT_VOXEL_NDF: bool = ${mesh.voxelNdf.default};
 pub const DEFAULT_VOXEL_OPACITY: bool = ${mesh.voxelOpacity.default};
 pub const DEFAULT_ALLOW_ASSEMBLIES: bool = ${mesh.allowAssemblies.default};
-/// The cards of a mesh: the defaults, the reference's, and the most cards a mesh may keep.
+/// The cards of a mesh: the defaults, and the most cards a mesh may keep.
 pub const DEFAULT_MAX_MESH_CARDS: u32 = ${mesh.maxMeshCards.default};
 pub const DEFAULT_MESH_CARD_MIN_DENSITY: f64 = ${mesh.meshCardMinDensity.default};
 pub const DEFAULT_MESH_CARD_NORMAL_THRESHOLD: f64 = ${mesh.meshCardNormalThreshold.default};
@@ -80,7 +80,7 @@ pub const MAX_VOXEL_RAYS: u32 = ${compiler.MAX_VOXEL_RAYS};
 pub const VOXEL_RAY_PACKET: u32 = ${compiler.VOXEL_RAY_PACKET};
 pub const VOXEL_REMEMBER_BELOW_RAYS: u32 = ${compiler.VOXEL_REMEMBER_BELOW_RAYS};
 /// How a mesh keeps its shape as its DAG is built — the keys of a glTF mesh's \`extras\` bounding
-/// its edges and holding its texture coordinates, and their defaults, the reference's —, and the
+/// its edges and holding its texture coordinates, and their defaults —, and the
 /// settings a merged HLOD layer's \`meshBuild\` names for its actors' meshes, with the shapes it
 /// may keep.
 pub const EDGE_LENGTH_SETTING: &str = ${JSON.stringify(shape.edgeLengthBound.field)};
@@ -91,7 +91,7 @@ pub const HLOD_MESH_BUILD_SETTINGS: ${rustStrings(compiler.HLOD_MESH_BUILD_SETTI
 pub const HLOD_SHAPE_PRESERVATIONS: ${rustStrings(compiler.HLOD_SHAPE_PRESERVATIONS)};
 pub const DEFAULT_SHAPE_PRESERVATION: &str = ${JSON.stringify(shape.shapePreservation.default)};
 /// The object settings' job field, flag, rules key, settings (each a glTF node's \`extras\` key),
-/// skinned-instance settings, mobilities, defaults (the reference's) and bank frame rate.
+/// skinned-instance settings, mobilities, defaults and bank frame rate.
 pub const OBJECT_SETTINGS_FIELD: &str = ${JSON.stringify(compiler.OBJECT_SETTINGS_FIELD)};
 pub const OBJECT_SETTINGS_OPTION: &str = ${JSON.stringify(compiler.OBJECT_SETTINGS_OPTION)};
 pub const OBJECT_SETTINGS_OBJECTS: &str = ${JSON.stringify(compiler.OBJECT_SETTINGS_OBJECTS)};
