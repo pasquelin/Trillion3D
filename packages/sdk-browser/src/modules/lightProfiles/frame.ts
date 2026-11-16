@@ -6,7 +6,7 @@ import { createLightProfileAtlas, type LightProfileAtlas } from './profileAtlas.
 import type { LightProfileResources } from '../../lighting/lightProfile/profileBindings.ts'
 import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
 import { rectAtlasStandIn } from '../../lighting/rectLightAtlas/bindings.ts'
-import { rectAtlasResources } from '../rectLightPictures/frame.ts'
+import { rectAtlasResources } from '../rectLightPictures/engine.ts'
 import {
   createLightProfileRegistry,
   createLightProfileSync,

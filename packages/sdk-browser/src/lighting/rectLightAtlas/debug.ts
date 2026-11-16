@@ -16,7 +16,7 @@ import {
   type OverlayRow,
 } from '../debugOverlay.ts'
 import { DEBUG_WGSL, debugAtlasRect } from './debugWgsl.ts'
-import { slotWords } from '../../modules/rectLightPictures/slotData.ts'
+import { slotWords } from '../../modules/rectLightPictures/engine.ts'
 
 /** The compute pass that draws the atlas, once a device (the blit that lays it over the image is `../overlayBlit.ts`). */
 const program = autoKernel(RECT_ATLAS_DEBUG_PASS, DEBUG_WGSL, 'mainCs')
