@@ -73,3 +73,15 @@ test('the stop lets the stand-ins go, destroyed, each made anew at its next ask,
   assert.equal(screen.inputs, undefined)
   assert.notEqual(screen.noVectors(gpu.device), vectors, 'made anew at the next ask')
 })
+
+test("the stop gives back each view's translucency volume, the drawn one's and one drawn beside it", () => {
+  const { rt } = stoppedSession()
+  const destroyed: string[] = []
+  const volume = (name: string) => ({ resources: { destroy: () => void destroyed.push(name) } })
+  const beside = { gpu: { translucencyGi: volume('beside') } }
+  Object.assign(rt.gpu, { translucencyGi: volume('drawn') })
+  rt.views.persistent.push(beside as never)
+  assert.equal(releaseBounce(rt), true, 'it held some')
+  assert.deepEqual(destroyed, ['drawn', 'beside'], 'each destroyed once')
+  assert.deepEqual([rt.gpu.translucencyGi, beside.gpu.translucencyGi], [undefined, undefined])
+})
