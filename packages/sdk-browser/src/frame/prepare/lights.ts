@@ -5,6 +5,7 @@ import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import { shadowsArriving, shadowsCode } from '../../modules/shadows/engine.ts'
+import { landShadows, shadowsAsked } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 
 /** What the capability declares when the direct-lighting contract is not fitted on this device. */
 const DIRECT_LIGHT_CAPABILITY = 'contract scene lights with shadow atlas'
@@ -50,7 +51,8 @@ export async function prepareDirectLights(rt: WebgpuPagesRuntime, device: GPUDev
 /**
  * The shadow step's cold work, said apart from every frame: the shadow maps' pipelines for
  * the set its casting lights are first granted (`prepareVsmPipelines`), compiled now for a scene
- * with shadows. One that fails here is compiled again, and said, where it is first used.
+ * with shadows, and the session then holding them. One that fails here is compiled again, and said,
+ * where it is first used.
  */
 export async function prepareShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.lights.pageLayout) return
@@ -63,4 +65,8 @@ export async function prepareShadowPipelines(rt: WebgpuPagesRuntime, device: GPU
     // A device without compute pipelines makes none; the frame says it where it needs one.
   }
   await Promise.allSettled(shadowMaps)
+  // Made — or refused, asked again where first used — by a preparation whose view may draw a
+  // shadow: the session holds the programs its maps draw with (`shadowsLanded`). Any other asks
+  // them off the frame once the module runs (`askShadowPrograms`).
+  if (shadowsAsked(rt) && shadowsCode()) landShadows(rt.lights)
 }
