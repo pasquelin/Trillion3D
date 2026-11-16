@@ -9,6 +9,7 @@ import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import { releaseTracedTranslucency } from './translucency/stage.ts'
+import { forgetRefusedKernels } from './reflectionStages.ts'
 
 /** The trace's own state of the view of `gpu` given back: its grids — the tile lists, the rays, the
  *  history and the hit lighting's state —, retired on `device`, and the groups its kernels made over
@@ -26,6 +27,9 @@ function releaseView(device: GPUDevice | undefined, gpu: WebgpuView['gpu']) {
 
 /** The traced reflections' stop: all the session `rt` holds of the trace given back, each view's —
  *  the drawn one, the main one and those drawn beside it (`releaseEveryView`) —, each retired with
- *  the image that may still name it. Whether it held any: the image after is then drawn again. */
-export const releaseReflections = (rt: WebgpuPagesRuntime) =>
-  releaseEveryView(rt, (share) => releaseView(rt.gpu.device, share as WebgpuView['gpu']))
+ *  the image that may still name it, and the refusals of its kernels forgotten: the start asks them
+ *  again (`forgetRefusedKernels`). Whether it held any: the image after is then drawn again. */
+export function releaseReflections(rt: WebgpuPagesRuntime) {
+  forgetRefusedKernels(rt.vis)
+  return releaseEveryView(rt, (share) => releaseView(rt.gpu.device, share as WebgpuView['gpu']))
+}
