@@ -203,7 +203,8 @@ const image: SubsurfaceImage = frameRecord({
   historyValid: false,
 })
 
-/** The profile table, made again when the view's profiles or the sampling channel changed; the one held. */
+/** The profile table, made again when the view's profiles or the sampling channel changed; the one held, its bytes counted on the
+ *  view's from the image that made it — one that cannot scatter yet (no depth, programs compiling, the budget's refusal) holds it too. */
 function refreshProfileTable(
   device: GPUDevice,
   state: SubsurfaceScattering,
@@ -217,12 +218,11 @@ function refreshProfileTable(
   )
     return state.table
   state.table?.destroy()
-  return (state.table = createProfileTable(
-    device,
-    reading.profiles,
-    reading.profilesRevision,
-    samplingChannel,
-  ))
+  const { profiles, profilesRevision } = reading
+  const table = createProfileTable(device, profiles, profilesRevision, samplingChannel)
+  state.table = table
+  state.bytes = (state.view?.bytes ?? 0) + table.bytes
+  return table
 }
 
 /** Whether the image of `rt` scatters by the view's settings: the subsurface module runs (`subsurfaceRuns`), the settings' switch and
@@ -232,13 +232,13 @@ const scatters = (rt: WebgpuPagesRuntime, reading: SubsurfaceReading) =>
   subsurfaceRuns(rt) && reading.settings.enabled && !!rt.gpu.surfaces?.hasSubsurface
 
 /** The view's state where its image scatters (`scatters`), made on the session's device by its first such image; none where it does
- *  not, a view that held textures then giving them back. Either way it has drawn nothing yet this image. */
+ *  not, a view that held a profile table or textures then giving them back. Either way it has drawn nothing yet this image. */
 function scatteringState(rt: WebgpuPagesRuntime, reading: SubsurfaceReading) {
   const held = subsurfaceStates.get(rt.gpu)
   if (held) held.drawn = false
   const device = rt.gpu.device
   if (!device || !scatters(rt, reading)) {
-    if (held?.view) held.dispose()
+    if (held && (held.view || held.table)) held.dispose()
     return undefined
   }
   if (held) return held

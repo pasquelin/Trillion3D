@@ -13,6 +13,7 @@ import { createSlotLife } from '../../session/world/slotLife.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassFrame } from '../../frame/slots/passSlot.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { viewStateBytes } from '../../frame/backend/state/viewState.ts'
 import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
 import { followSubsurfaceSettings } from '../../lighting/subsurfaceProfile/viewProfiles.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -137,4 +138,19 @@ test('a view let go gives back its own share alone, made again by its next image
   assert.equal(kept().length, made.length - 1, "the view beside's table alone")
   draw(side)
   assert.equal(texturesOn(gpu).made.length, made.length + 1, 'its next image makes it again')
+})
+
+test('a profile table made by an image that cannot scatter yet is counted, and given back once the scattering goes off', () => {
+  const gpu = fakeDevice()
+  const { rt } = runtimeOf(gpu.device, createSubsurfaceGate())
+  // No depth pyramid drawn: the table is made, the passes not drawn.
+  draw(rt)
+  const tables = gpu.textures.filter((texture) => texture.label?.endsWith('profiles'))
+  assert.equal(tables.length, 1, 'the view made its table')
+  assert.ok(viewStateBytes(rt.gpu) > 0, "its bytes counted on the view's")
+  ;(rt.context as unknown as Record<string, unknown>).subsurfaceScattering = false
+  draw(rt)
+  destroyRetired(gpu.device)
+  assert.equal(gpu.destroyed.includes(tables[0]!), true, 'the settings off: the table given back')
+  assert.equal(viewStateBytes(rt.gpu), 0, 'and counted no more')
 })
