@@ -8,7 +8,7 @@
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
 /** The main images whose steps the device's answers are read against, the last sent: past the two
- *  the loop admits, the held one and an explicit render (`../framePace.ts` `createFlight`). */
+ *  the loop admits, the held one and an explicit render (`../framePaceFlight.ts` `createFlight`). */
 const SENT = 4
 
 /** The steps of a run's main images and the two delays last read (`STEP TO CANVAS`). */

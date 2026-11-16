@@ -1,4 +1,4 @@
-// The pace following a cost that steps or drifts (`framePace.ts` `turned`, `within`), on a fake
+// The pace following a cost that steps or drifts (`framePaceJudge.ts` `turned`, `within`), on a fake
 // display whose device runs each present at its slot (`cadence.fixture.ts`): a slower schedule taken
 // at once, a better one once the costlier costs left the window — one turn of the delay per bound a
 // cost crosses, none for a cost that sways about one, and the later delay where the one in force
