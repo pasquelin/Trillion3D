@@ -127,6 +127,7 @@ test('an unsubmitted part, a busy readback and a failed mapping each leave the t
   const stats = timer.stats()
   assert.equal(stats.droppedSamples, 1)
   assert.equal(stats.skippedFrames.busy, 1)
+  assert.equal(timer.stats(), stats, 'one record refilled at each read, none made')
   timer.dispose()
 })
 test('the sampling cadence bounds how many images are measured, each with its neighbour, and an observer failure never stops it', async () => {
