@@ -3,50 +3,12 @@ import assert from 'node:assert/strict'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { rayTracingTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
-import type { TrackedRoot } from '../objectTable.ts'
-import {
-  finishDistanceField,
-  prepareDistanceField,
-} from '../../../../../sdk-core/src/lighting/distanceFieldBuild.ts'
-import { soupIndices } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { distanceFieldsSettled } from '../frame.ts'
-import { createRuntimeFields, type RuntimeFieldTasks } from './runtimeFields.ts'
+import { createRuntimeFields } from './runtimeFields.ts'
+import type { RuntimeFieldTasks } from './fieldLine.ts'
+import { dropping, root, settle, tasksIn, tetrahedron, uncounted } from './runtimeFields.fixture.ts'
 import { createImagePace } from './voxelKernel.ts'
-
-/** A tetrahedron of `size` metres, four triangles wound outward. */
-function tetrahedron(size: number) {
-  const positions = [0, 0, 0, size, 0, 0, 0, size, 0, 0, 0, size]
-  return { positions, indices: [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3] }
-}
-
-const root = (rayTracing?: ReturnType<typeof rayTracingTreeOf>): TrackedRoot => ({
-  runtime: true,
-  rayTracing: rayTracing ?? undefined,
-  world: { elements: new Float64Array(16) },
-})
-
-/** The two CPU halves run here, as the workers run them; `sides` hears the two-sidedness each was asked for. */
-const tasksIn = (sides: boolean[] = []): RuntimeFieldTasks => ({
-  plan: async (positions, doubleSided) => {
-    sides.push(doubleSided)
-    return prepareDistanceField(positions, soupIndices(positions), { doubleSided })
-  },
-  finish: async (mesh, positions, doubleSided, measured) => {
-    sides.push(doubleSided)
-    return finishDistanceField(mesh, positions, soupIndices(positions), measured, { doubleSided })
-  },
-})
-
-/** A kernel that gives every voxel up as dropped, so the CPU measures them all. */
-const dropping: VoxelKernel = async (job, land) =>
-  land(0, new Uint32Array(2 * job.count).fill(0xffffffff))
-
-/** Lets the queued builds run. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
-
-/** Where a test does not count the fields built (`createRuntimeFields`'s `built`). */
-const uncounted = () => {}
 
 // A field built is told (`built`), the resources revision's move in a session (`frame.ts`): a held view is drawn again to place it
 // (#1598). Mutant: `built()` left out of the build's end, red on the count.

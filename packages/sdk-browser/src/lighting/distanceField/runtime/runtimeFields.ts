@@ -11,6 +11,20 @@ import {
 } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { TrackedRoot } from '../objectTable.ts'
 import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
+import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
+import { countedKernel, lap, newBuildClock, type FieldBuildRecord } from './buildClock.ts'
+import { cpuTakes, measureOnCpu } from './cpuMeasure.ts'
+import {
+  close,
+  finished,
+  inWorkers,
+  numberOf,
+  ready,
+  type Build,
+  type Fields,
+  type RuntimeFieldTasks,
+} from './fieldLine.ts'
+import type { KernelProgram } from './voxelKernel.ts'
 
 /**
  * THE DISTANCE FIELDS OF THE MESHES A WORLD CUT AT RUN TIME (`runtimeMeshDistanceFields`): a mesh no compiler saw has no field, so one is built
@@ -22,6 +36,8 @@ import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
  * at a time, in the order they were asked, and the workers' halves run beside it: the build behind plans while the one ahead measures — one
  * plan ahead, so a world of a thousand meshes holds two plans, not a thousand —, and a build is assembled while the one behind measures. Where
  * each build waited for the one ahead to end, every build's two trips to the workers stood one after the other, the device idle through them.
+ * While the kernel's program is not ready the device waits for nothing: the workers measure builds whole meanwhile, as many as they have
+ * room for, and the device races them once it is (`cpuMeasure.ts`). Each build's parts are timed and told once it ends (`FieldBuildRecord`).
  * A placement asks (`fieldOf`) and gets none until its field is built, when `version` moves and the scene reads its roots again. A build that
  * fails is said (`failed`) and not tried again.
  */
@@ -39,116 +55,109 @@ export interface RuntimeFields {
   dispose(): void
 }
 
-/** What a step's end is to whoever waits for it, whatever it was. */
-const ENDED = () => undefined
-
-/** The two halves of a build that run off the page's thread: the triangles are nine floats each. */
-export interface RuntimeFieldTasks {
-  plan(positions: Float32Array, doubleSided: boolean): Promise<PreparedField | undefined>
-  finish(
-    mesh: number,
-    positions: Float32Array,
-    doubleSided: boolean,
-    measured: Measured,
-  ): Promise<MeshDistanceField | undefined>
-}
-
-/** A build asked: its tree and the material's two-sidedness, where its field goes, its triangles and its plan once asked, and its end
- *  told. */
-interface Build {
-  readonly tree: RayTracingTree
-  readonly doubleSided: boolean
-  readonly into: { field?: MeshDistanceField }
-  positions?: Float32Array
-  plan?: Promise<PreparedField | undefined>
-  readonly end: () => void
-}
-
-/** What the builds of `createRuntimeFields` share. */
-interface Fields {
-  readonly abort: AbortController
-  readonly kernel: VoxelKernel
-  readonly tasks: RuntimeFieldTasks
-  readonly failed: (error: unknown) => void
-  readonly built: () => void
-  /** The builds asked and not measured yet, in order, and whether the device goes through them. */
-  readonly line: Build[]
-  measuring: boolean
-  /** Held once every build asked so far ended. */
-  ended: Promise<unknown>
-  /** The halves in the workers, each held till it lands, whatever it answers (`settled`). */
-  readonly working: Set<Promise<void>>
-  version: number
-  /** The builds asked and not ended (`building`). */
-  queued: number
-  /** The next field's number: below every compiled mesh's, which start at 0. */
-  mesh: number
-}
-
-/** `half`, held among the halves in the workers of `fields` till it lands. */
-function inWorkers<T>({ working }: Fields, half: Promise<T>) {
-  const landed = half.then(ENDED, ENDED)
-  working.add(landed)
-  void landed.then(() => working.delete(landed))
-  return half
-}
-
-/** The plan of `build`, asked of the workers the first time — at once: a barrier that follows finds it in flight —; none once the
- *  fields are let go. */
+/** The plan of `build`, asked of the workers the first time — at once: a barrier that follows finds it in flight —, timed on its clock;
+ *  none once the fields are let go. */
 function planOf(fields: Fields, build: Build) {
   if (build.plan) return build.plan
   if (fields.abort.signal.aborted) return (build.plan = Promise.resolve(undefined))
+  const { clock } = build
   const asked = (async () => {
     build.positions = treeTriangles(build.tree).positions
-    return fields.tasks.plan(build.positions, build.doubleSided)
+    clock.record.triangles = build.positions.length / 9
+    clock.record.queued = fields.tasks.waiting?.() ?? NaN
+    const run: FieldTaskRun = {}
+    lap(clock)
+    const prepared = await fields.tasks.plan(build.positions, build.doubleSided, run)
+    clock.record.planMs = lap(clock)
+    clock.record.planTaskMs = run.taskMs ?? NaN
+    clock.record.voxels = prepared ? prepared.points.length / 4 : 0
+    return prepared
   })()
   return (build.plan = inWorkers(fields, asked))
 }
 
-/** `build` ended with `field`, or none. */
-function close(fields: Fields, build: Build, field?: MeshDistanceField) {
-  try {
-    if (fields.abort.signal.aborted) return
-    build.into.field = field
-    fields.version++
-    if (field) fields.built()
-  } finally {
-    fields.queued--
-    build.end()
-  }
-}
-
-/** `build`, measured, assembled as the mesh `number` in the workers, beside the builds behind it on the device. */
-async function assemble(fields: Fields, build: Build, number: number, measured: Measured) {
+/** `build`, measured, assembled in the workers, beside the builds behind it on the device; a failure left to the workers' whole measure
+ *  where they have it. */
+async function assemble(fields: Fields, build: Build, measured: Measured) {
+  const run: FieldTaskRun = {}
+  const began = performance.now()
   let field: MeshDistanceField | undefined
   try {
     const { positions, doubleSided } = build
-    const finished = fields.tasks.finish(number, positions!, doubleSided, measured)
-    field = await inWorkers(fields, finished)
+    const asked = fields.tasks.finish(
+      numberOf(fields, build),
+      positions!,
+      doubleSided,
+      measured,
+      run,
+    )
+    field = await inWorkers(fields, asked)
+    if (field) finished(build, began, run, false)
   } catch (error) {
     if (!fields.abort.signal.aborted) fields.failed(error)
   }
-  close(fields, build, field)
+  if (field || !fields.cpu.has(build)) close(fields, build, field)
 }
 
-/** The device goes through the line of `fields`, a build at a time. */
-async function measureLine(fields: Fields) {
+/** `build` measured by the device: the builds ahead of it, the kernel's program and its chunks timed on its clock. */
+async function measureOnDevice(fields: Fields, build: Build, prepared: PreparedField) {
+  const { clock } = build
+  clock.record.lineMs = lap(clock)
+  if (!ready(fields)) await fields.kernel.program
+  clock.record.programMs = lap(clock)
+  return measureField(countedKernel(fields.kernel, clock), prepared)
+}
+
+/** `build` taken by the device: planned — the one behind it then planning, one plan ahead, never more —, handed to the workers whole
+ *  where they take it (`cpuTakes`), else measured, then assembled beside the builds behind it. */
+async function measureOne(fields: Fields, build: Build) {
   const { abort, line } = fields
-  fields.measuring = true
-  for (let build = line.shift(); build; build = line.shift()) {
-    let measured: Measured | undefined
-    try {
-      const prepared = await planOf(fields, build)
-      if (prepared && !abort.signal.aborted) {
-        // The build behind plans while this one measures: one plan ahead, never more.
-        if (line[0]) void planOf(fields, line[0])
-        measured = await measureField(fields.kernel, prepared)
-      }
-    } catch (error) {
-      if (!abort.signal.aborted) fields.failed(error)
+  let measured: Measured | undefined
+  try {
+    const prepared = await planOf(fields, build)
+    if (prepared && !abort.signal.aborted && !build.closed) {
+      if (line[0]) void planOf(fields, line[0])
+      if (await cpuTakes(fields, build)) return measureOnCpu(fields, build, prepared)
+      measured = await measureOnDevice(fields, build, prepared)
     }
-    if (measured && !abort.signal.aborted) void assemble(fields, build, fields.mesh--, measured)
-    else close(fields, build)
+  } catch (error) {
+    if (!abort.signal.aborted) fields.failed(error)
+  }
+  if (measured && !abort.signal.aborted && !build.closed) void assemble(fields, build, measured)
+  else if (!fields.cpu.has(build)) close(fields, build)
+}
+
+/** The next build the device takes: once its program is ready, one the workers measure whole and that has not ended — the device races
+ *  it —, else the line's head. */
+function nextOf(fields: Fields) {
+  for (;;) {
+    const raced = ready(fields) ? fields.raced.shift() : undefined
+    if (!raced?.closed) return raced ?? fields.line.shift()
+  }
+}
+
+/** With nothing to take, whether the device waits for more: while its program is not ready and the workers measure builds, held till the
+ *  first of the program, a build they measured, or one asked (`wake`). */
+function waitsFor(fields: Fields) {
+  if (ready(fields) || !fields.cpu.size || fields.abort.signal.aborted) return undefined
+  return new Promise<void>((wake) => {
+    fields.wake = wake
+    void fields.kernel.program?.then(wake)
+  })
+}
+
+/** The device goes through the line of `fields`, a build at a time — the first taken at once, its plan asked in the same turn. */
+async function measureLine(fields: Fields) {
+  fields.measuring = true
+  for (;;) {
+    const build = nextOf(fields)
+    if (build) await measureOne(fields, build)
+    else {
+      const more = waitsFor(fields)
+      if (!more) break
+      await more
+      fields.wake = undefined
+    }
   }
   fields.measuring = false
 }
@@ -159,8 +168,9 @@ function ask(fields: Fields, tree: RayTracingTree, doubleSided: boolean, into: B
   let end!: () => void
   const over = new Promise<void>((done) => (end = done))
   fields.ended = fields.ended.then(() => over)
-  fields.line.push({ tree, doubleSided, into, end })
-  if (!fields.measuring) void measureLine(fields)
+  fields.line.push({ tree, doubleSided, into, clock: newBuildClock(), end })
+  fields.wake?.()
+  fields.resume()
 }
 
 /** Held once no half is in the workers of `fields` and the device waits for an image's turn (`waiting`), or every build ended. A half
@@ -175,27 +185,24 @@ async function settledOf(fields: Fields, waiting: () => Promise<void>) {
 }
 
 /** The fields of the trees of the page, measured by the kernel `kernelOf` makes for the signal that stops it (`createVoxelKernel`); `failed`
- *  hears a build that did not end, `built` one that built a field: what the traces meet changed, a resource landed. */
+ *  hears a build that did not end, `built` one that built a field: what the traces meet changed, a resource landed; `timed` each build's
+ *  record once it ended. */
 export function createRuntimeFields(
-  kernelOf: (signal: AbortSignal) => VoxelKernel,
+  kernelOf: (signal: AbortSignal) => VoxelKernel & Partial<KernelProgram>,
   tasks: RuntimeFieldTasks,
   failed: (error: unknown) => void,
   built: () => void,
+  timed?: (record: FieldBuildRecord) => void,
 ): RuntimeFields {
   const abort = new AbortController()
   const fields: Fields = {
-    abort,
-    kernel: kernelOf(abort.signal),
-    tasks,
-    failed,
-    built,
-    line: [],
+    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, built, timed, line: [] },
     measuring: false,
-    ended: Promise.resolve(),
-    working: new Set(),
-    version: 0,
-    queued: 0,
-    mesh: -1,
+    resume() {
+      if (!fields.measuring) void measureLine(fields)
+    },
+    ...{ cpu: new Map(), raced: [], ended: Promise.resolve(), working: new Set() },
+    ...{ version: 0, queued: 0, mesh: -1 },
   }
   const held = new WeakMap<RayTracingTree, { field?: MeshDistanceField }>()
   return {
