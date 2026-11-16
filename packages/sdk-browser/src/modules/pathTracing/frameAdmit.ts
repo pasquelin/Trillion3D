@@ -110,7 +110,7 @@ export function admitResources(
     make: () =>
       new PathTracingGpu(
         device,
-        size,
+        [size[0], size[1]],
         room.tile,
         levels,
         blockCount,
