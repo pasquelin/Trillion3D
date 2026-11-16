@@ -57,7 +57,7 @@ test("the shadow counters of a frame are the paged shadow maps', under their pub
   assert.deepEqual(
     [
       metrics.shadowPagedMapLights,
-      metrics.shadowPagedMapMaps,
+      metrics.shadowPagedMapCount,
       metrics.shadowPagedMapPagesRequested,
       metrics.shadowPagedMapPagesAllocated,
       metrics.shadowPagedMapPagesCached,

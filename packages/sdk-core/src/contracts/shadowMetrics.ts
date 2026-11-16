@@ -124,7 +124,7 @@ export interface ShadowFrameMetrics {
   /** Paged shadow maps: lights shadowed this frame. */
   shadowPagedMapLights?: number | null
   /** Paged shadow maps this frame, full and single-page. */
-  shadowPagedMapMaps?: number | null
+  shadowPagedMapCount?: number | null
   /** Pages the frame marked as requested; read back a few frames late. */
   shadowPagedMapPagesRequested?: number | null
   /** Pages newly allocated this frame; read back a few frames late. */
