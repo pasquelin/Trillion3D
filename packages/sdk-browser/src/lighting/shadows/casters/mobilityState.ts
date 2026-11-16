@@ -117,6 +117,13 @@ const KEEPS_STATIC = MOBILITY_SHADOWLESS | MOBILITY_CACHE_STATIC
  *  that can be invalidated: neither shadowless nor pinned to its cached shadows. */
 const movesOften = (cast: number) => !(cast & KEEPS_STATIC) && !!(cast & MOBILITY_OFTEN_MOVING)
 
+/** Whether placement `rank` moves as the shadow pages see it: it is moving, and its word as last written holds neither flag of
+ *  `KEEPS_STATIC` — one that casts no shadow into the maps changes no page by moving or settling (every caster pass skips it),
+ *  one pinned to its cached shadows never moves for them (`rankBits`). Such a placement stays moving for the other readers
+ *  (`moves`, the distance fields). */
+export const movesPages = (s: MobilityState, rank: number) =>
+  s.moving[rank] === 1 && !(s.words[rank] & KEEPS_STATIC)
+
 /** Placement `rank`, whose word is `cast`, arrives in the scene — new in the layout, or taken from
  *  a parked row —: one that is often moving (`MOBILITY_OFTEN_MOVING`) is cached as dynamic from its
  *  first image, its first box in the dynamic layer alone, and settles to static after the frames
