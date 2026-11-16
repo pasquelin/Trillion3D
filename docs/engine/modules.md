@@ -1044,8 +1044,8 @@ of a session whose scene holds a planar reflection while their module runs
 pixel's layers are collected in, their grants, the combination and its programs, the frame's asks —,
 asked only by an image of a session whose blend programs collect the layers a pixel sorts while its
 module runs (`sortedTranslucencyWanted`); the traced reflections: the `reflections` family — the
-trace's kernels, encode, groups and stages, the see-through surfaces drawn by rays —, asked by the
-first image of every session while its module runs (`REFLECTIONS_SLOT`); the light
+trace's kernels, encode, groups and stages, the see-through surfaces drawn by rays —, asked as the
+preparation of every session starts while its module runs (`reflectionsAhead`, `REFLECTIONS_SLOT`); the light
 profiles: none, as the frame fills their atlas inside the renderer and the cache's profile files
 are no build's, the IES reader — the `lightProfile` family — fetched by the page's
 `loader.lightProfile`, which names no world, whatever the module says; the light functions: none,
@@ -1583,14 +1583,16 @@ none; the start turns the gate on and has the open session draw its views again 
 — the trace's kernels and their following of the surface cache's light format, its encode, groups
 and stages, the scene stage's hardware twin, the meshes' fields stage, the hit lighting's own
 passes, the radiance cache's stage, the accumulation, the last filter and the see-through surfaces
-drawn by rays —, fetched by the first image of every session while the module runs, so the
+drawn by rays —, fetched as the preparation of every session starts while the module runs
+(`reflectionsAhead`: the row's `wanted` is the module's word alone, known at once), so the
 renderer's chunk holds none of it (`scripts/build/not-in-renderer-lighting.ts`) but the row and the
 reading of its code, which the pre-light step (the trace and the grids' keeping windows), the
 transparents (the see-through surfaces drawn by rays) and the view's staging (the kernels following
 the light format) call where they called it before it moved. The row stands at no point of an
 image. The trace's kernels are made by the preparation where it made them before the module, beside
 the depth pyramid they march and the visibility programs (`prepareReflectionKernels`,
-`frame/prepare/visibility.ts`), by the code: a device that cannot make them
+`frame/prepare/visibility.ts`), by the code on its way since the preparation started, so they
+compile side by side with the visibility programs as they did: a device that cannot make them
 (`WEBGPU_REFLECTIONS_UNAVAILABLE`) refuses the scene as it always did — the device's verdict, read by
 the preparation; a session prepared while the module is off reads none. Where the preparation did not
 make them — the module turned on, or its code arrived, after the pyramid — they are the code's ask
