@@ -14,7 +14,7 @@ import { createDrawnLights, type DrawnLights } from '../../../lighting/lightDraw
 import type { LightFunctionFrame } from '../../../modules/lightFunctions/engine.ts'
 import type { LightProfileFrame } from '../../../modules/lightProfiles/engine.ts'
 import type { LightShapeFrame } from '../../../lighting/lightShape/frame.ts'
-import type { RectLightAtlasFrame } from '../../../modules/rectLightPictures/frame.ts'
+import type { RectLightAtlasFrame } from '../../../modules/rectLightPictures/engine.ts'
 import type { AmbientCubemapFrame } from '../../../lighting/deferred/ambientCubemapFrame.ts'
 import {
   createShadowMobility,
