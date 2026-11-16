@@ -1,4 +1,5 @@
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
+import type { GpuTimerStats } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { READBACKS } from './encoder.ts'
 import { QUERY_SET_SIZE } from './querySetSize.ts'
 import { createTimedEncoder, dropActive, readsInFlight } from './admission.ts'
@@ -12,29 +13,45 @@ import {
 } from './timingState.ts'
 import { NEVER } from './cadence.ts'
 
-/** What the timer counted since the device opened (`GpuTimerStats`). */
-function timingStats(state: TimingState) {
+/** A record of the timer's counts with nothing read yet, every field laid at once. */
+const noTimerStats = (): GpuTimerStats => ({
+  supported: false,
+  reason: null,
+  sampleEveryFrames: 0,
+  sampledFrames: 0,
+  completedSamples: 0,
+  droppedSamples: 0,
+  invalidSamples: 0,
+  unwrittenPairs: 0,
+  skippedFrames: { unsupported: 0, interval: 0, busy: 0, disposed: 0, answering: 0, overflow: 0 },
+  pending: 0,
+  maxPending: READBACKS,
+  queryCount: 0,
+})
+
+/** What the timer counted since the device opened (`GpuTimerStats`), written into `into` — the
+ *  record the timer keeps, the same at each read, so a read makes none — and returned. */
+function timingStats(state: TimingState, into: GpuTimerStats) {
   const { tally } = state
-  return {
-    supported: state.enabled && !state.disposed,
-    reason: state.disposed ? 'disposed' : state.enabled ? null : 'timestamp-query-unavailable',
-    sampleEveryFrames: state.every(),
-    sampledFrames: tally.sampledFrames,
-    completedSamples: tally.completedSamples,
-    droppedSamples: tally.droppedSamples,
-    invalidSamples: tally.invalidSamples,
-    unwrittenPairs: tally.unwrittenPairs,
-    skippedFrames: { ...state.skippedFrames },
-    pending: readsInFlight(state),
-    maxPending: READBACKS,
-    // The timer's resources are made at the first sampled image: before, the capacity it will be made with.
-    queryCount:
-      state.resources?.capacity ?? (state.enabled && !state.disposed ? QUERY_SET_SIZE : 0),
-  }
+  into.supported = state.enabled && !state.disposed
+  into.reason = state.disposed ? 'disposed' : state.enabled ? null : 'timestamp-query-unavailable'
+  into.sampleEveryFrames = state.every()
+  into.sampledFrames = tally.sampledFrames
+  into.completedSamples = tally.completedSamples
+  into.droppedSamples = tally.droppedSamples
+  into.invalidSamples = tally.invalidSamples
+  into.unwrittenPairs = tally.unwrittenPairs
+  Object.assign(into.skippedFrames, state.skippedFrames)
+  into.pending = readsInFlight(state)
+  // The timer's resources are made at the first sampled image: before, the capacity it will be made with.
+  into.queryCount =
+    state.resources?.capacity ?? (state.enabled && !state.disposed ? QUERY_SET_SIZE : 0)
+  return into
 }
 
 export function createGpuTiming(device: GPUDevice, options: TimingOptions) {
   const state = createTimingState(device, options)
+  const stats = noTimerStats()
   const timing = joined({
     get supported() {
       return state.enabled && !state.disposed
@@ -74,7 +91,7 @@ export function createGpuTiming(device: GPUDevice, options: TimingOptions) {
     async flush() {
       await state.reading
     },
-    stats: () => timingStats(state),
+    stats: () => timingStats(state, stats),
     /** The counts `stats` copies, read in place: what a frame's row takes with nothing made. */
     get tally(): Readonly<TimingState['tally']> {
       return state.tally
