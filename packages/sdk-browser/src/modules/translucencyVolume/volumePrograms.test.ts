@@ -59,6 +59,13 @@ test('a layer that is not lit from the volume, or a session with the volume off,
   assert.equal(prepareTranslucencyVolume(off.rt, layers(G.standardSurface())), undefined, 'off')
 })
 
+test('the translucency volume module switched off while its code was fetched compiles none of it', () => {
+  const { device, rt } = session({ translucencyVolumeGate: { drawn: false } })
+  assert.equal(prepareTranslucencyVolume(rt, layers(G.standardSurface())), undefined)
+  askVolumeStages(device, refused)
+  assert.equal(pipelinesCompiling(device), true, 'nothing compiled before: the stages asked held')
+})
+
 test('the injection lit from the sampled lighting’s samples is started at its first call, no frame held: the plain one serves until it lands', async () => {
   const { device } = session()
   const stages = askVolumeStages(device, refused)
