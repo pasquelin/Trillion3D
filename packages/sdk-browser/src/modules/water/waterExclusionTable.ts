@@ -228,8 +228,8 @@ export type HeldTable = { readonly records: RecordTexture; sent: Uint32Array }
 export interface WaterSessionTable {
   readonly table: WaterExclusionTable
   readonly held: HeldTable
-  view?: GPUTextureView
-  group?: GPUBindGroup
+  view: GPUTextureView
+  group: GPUBindGroup
 }
 
 /** The texture of `table`'s words, made on `device` for the texels they fill, nothing sent yet (`sendTable`). It grows on the GPU by copy
