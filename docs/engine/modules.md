@@ -3,7 +3,8 @@
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
-heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting. Each
+heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
+single-layer water, the GPU deformation. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -14,7 +15,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, water, deformation), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -38,22 +39,26 @@ life of the world's effect chain, `EffectsLife`, made with the world's parts ove
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of
-its subsurface scattering and the life of its sampled lighting, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
+its subsurface scattering, the life of its sampled lighting and the life of its single-layer
+water, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
 row of the pass slots), made
-with the world's parts over its gate; the stop of the world's ragdoll fits, `CompilerLife`
-(`createCompilerLife`), made with its modules). The
+with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
+(`createDeformationLife`), made with the world's parts over its gate; the stop of the world's
+ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes, the decals, the subsurface scattering) runs from the world's creation, its start building
+volumes, the decals, the subsurface scattering, the water, the deformation) runs from the world's creation, its start building
 and fetching nothing then, so a word that switches it off stops it.
 A stop written while a session opens is honoured as it opens: no session was open to give back
 through, and the session's preparation made what the module held then. The lives the hooks
 switch are held together in the context (`Lives`), and a session the world opened tells each that
 hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through `WorldModules.opened`,
 which walks them): the particles', the effects', the guides', the volumes', the decals', the
-subsurface scattering's and the sampled lighting's give back what that session holds
+subsurface scattering's, the sampled lighting's and the water's give back what that session holds
 of their module while it is off — every effect kind off —, through their own release, and do
-nothing while it runs.
+nothing while it runs. The deformation's is told only after a turn no session heard: a session
+reads its word as it is prepared, not at each frame, so the one the world opens next follows the
+word as it stands then (`Engine.followDeformation`), a start as a stop.
 
 **Layered sources.** A module's value is the strongest source's that holds one, `editor > page >
 quality > scene`, else its default; per part and per field the strongest word wins
@@ -74,9 +79,12 @@ tracing no view traced, no accumulation, target, table or pipeline of it and no 
 nor per-view state, no file read and no code fetched, the decals none laid nor added, no program,
 no uniform and no code fetched, the subsurface scattering no pass, nothing of it on the GPU and no
 code fetched, the sampled lighting no pass, no history, no program and no code fetched, the lights
-walked by the lit passes. What a page declared for it stays declared (the physics' bodies,
+walked by the lit passes, the water no pass, no target, mask nor program of its passes and no
+code fetched, the deformation no record, no result, no pass and no code fetched, every deformed model
+drawn at its rest pose. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
-asked of them, the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings) and is read again when it starts. The rule, the same for every module:
+asked of them, the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the skeletons, morph weights, waves and soft bodies the
+deformation moves) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
   synchronous add that returns a handle —: checked as when it runs, held declared, and built at its
@@ -412,6 +420,80 @@ shadow maps' marking reads, the fog's volume, and the translucency volume's cell
 strands' draws its code lends as it loads), `kit.fixture.ts` the tests' and the shader texts' (its
 passes' programs, its code as its family loads it).
 
+The water keeps it so (`modules/water/`, the world's `SlotGate` and its `createSlotLife`): the
+single-layer water's passes — its depth among the layers the sun's page marking reads, its copies,
+tiles, shading, sun and composite within the transparents — and their own programs, drawn behind a
+row of the renderer's pass slots (`WATER_SLOT`: `markedLayers`, `inTransparents`), on by default.
+The module is a switch over the setting `singleLayerWater`, not the setting itself: a world that
+says nothing draws exactly as before the module, and a saved scene, the page (`createWorld`'s
+options, `world.singleLayerWater`), the explorer (`setSingleLayerWater`) or the editor that writes
+the setting off still turns the water off while the module runs. The gate is one record for the
+world's life, handed by reference to every session it opens (`EngineContext.waterGate`); one reader
+the row, the code and the reflections' front layer share (`waterRuns`) reads the gate and the
+setting as every layer resolves it — the module off, nothing of the water is asked nor drawn; on,
+or in a session no world opened, the setting decides. A water surface is the page's declaration — a material whose graph wires a water output —, so no
+call is refused. Off (`drawn` false), the row wants no image (`waterWanted`), so its code is never
+fetched, and a code that arrived before draws nothing: a water surface is drawn by no pass of its
+own, the scene seen where it lies, the image the switch off drew before the module. What other
+owners hold of it whatever the module says stays theirs: the blend program compiles the water's
+stage and pipelines on the scene's materials (its key the scene's, not the word's: a turn of the word
+builds no program again), the front layer draws the surface and the translucent shadows cast it,
+both cutting it by the session's exclusion table (`blendState.waterTable`), which no target of the
+water holds. The stop gives back at once, through the open session (`Engine.releasePassSlot`, the
+code's `releaseWater`), each view's mask of the sun's distance-field shadow on the water, the water's
+targets, the mask of the sun projected onto the water, the separated sun's stand-in and the
+passes' own programs (made once on the session's handle of the device), retired with the image
+that may still name them, asking an image where it held some;
+a session opened after the stop is told so as it opens (`SlotLife.opened`); a world being disposed
+leaves it to its session's close (`releaseSlotsHeld`). The start turns the gate on and has the open
+session draw its views again once (`Engine.passSlotStarted`). Its doors: `world/engine.ts` is the
+core's (the gate), `engine.ts` the renderer's (its row and its read side: the predicates the frame
+decides by, the camera's place against the water, the surface it shaded, the blend program's water
+stage and pipelines, the exclusion volumes and their table, the bytes and close of its targets),
+`kit.fixture.ts` the tests' and the shader texts' (its passes' programs, its code as its family
+loads it).
+
+The deformation keeps it so (`modules/deformation/`, the world's gate and its
+`createDeformationLife`): the skinned, morphed, wave-carried and soft geometry moved on the GPU, its
+stage the `deformation` family ([GPU deformation](gpu-deformation.md)). What it moves is the page's
+declaration — a skeleton and the pose a page or a mixer writes into it, morph weights, waves, a
+soft body's source, a bank's track — and no call makes or awaits anything of it, so no call is
+refused. The gate is one record for the world's life, handed by reference to every session it
+opens (`EngineContext.deformationGate`); a session no world opened has none and deforms. A session
+reads it as it is prepared and as a source joins it (`deformationOn`), not at each frame: a
+deformation is laid out in the session's float pool — the records, the result blocks behind them,
+the rows and spans that name them —, so a turn is followed by the session as it is told
+(`Engine.followDeformation`, `followDeformationGate`), between two images. Off, the session's
+deformation is made at rest (`remakeDeformation`, `SessionDeformation.still`): every root joins it
+with no record, no track and no result, so its rows and its transparent items name none and its
+pages are read as they lie, at the rest pose the compiler wrote them in; the stage's pipelines are
+not asked ahead (`deformationAhead`), its code is not fetched at the preparation nor as a source
+joins, and a world's manifest read starts none of it ahead (`manifestFamilies`). A geometry the host
+or the physics rewrites on the processor — a page's own soft body — is drawn as written, which needs
+none of it; a compiled model's soft body, whose simulated vertices only the deformation's record
+carries to the GPU (`soft/engine.ts`), is drawn at rest, its simulation unchanged. The stop gives
+back at once, through the open session, all the stage holds of it (`restDeformation`, the code's):
+the compute — its dispatch record, the banks' table and buffers — and the transparent clusters'
+rows retired with the image that may still name them, every root's reach back to its rest box and
+its shadows staled where it moved, the deformation made at rest and the float pool's tail laid out
+again over none — the float-pool blocks' table freed, the placements' records, the transparent
+spans and items pointed at their pages' own vertices —, and the code dropped; a session whose code
+never arrived holds none of it and is only made at rest. The pool keeps the room its tail took: no
+record or result lies there. The start deforms the session's models again: at once where none of
+its roots deforms; else the frames draw on at rest while the code and the compute are made — its
+fetch held where a page's read waits for it (`trackSwapped`) —, and its deformation is then made
+anew over every root it holds, as its preparation makes it, the tail laid out again for it
+(`restartDeformation`): the next image deforms. A source that joins at rest while the module runs —
+its growth prepared while it was off — makes the session's deformation again the same way. A
+session opened while a turn reached none follows the word as it opens (`DeformationLife.opened`);
+a world being disposed leaves the rest to its session's close. The animation is another module:
+its clips advance on the processor whatever the deformation says and are drawn at rest while it
+is off, the banks' clocks advancing by the time scale the deformation last wrote; while the
+animation is off, the pose a page writes into a skeleton by hand is drawn deformed. Its doors:
+`world/engine.ts` is the core's (the gate and its life), `engine.ts` the renderer's,
+`labels/engine.ts` the core's pass table's, `soft/engine.ts` the physics' soft bodies',
+`kit.fixture.ts` the tests' and the GPU proofs'.
+
 The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff`, `compilerForFit` and
 `createCompilerLife`): the model compiler run in the page — the `browserCompiler` family, its host
 and thread workers, `trillion3d-compiler.wasm` —, fetched by the first `prepareInBrowser`,
@@ -444,13 +526,15 @@ stays on; switched on again, it starts again. `dispose()` ends the session direc
 stop that follows with the world's modules is harmless. A headless world's physics starts no
 session, its module on or off. The path tracer's `pathTracing` setting is the page's word on its
 module the same way (`followSettingWord`, `session/world/settingWord.ts`), and so is the sampled
-lighting's `sampledLights`; the frame reads the module's word alone.
+lighting's `sampledLights`; the frame reads the module's word alone. The water module is a switch
+over its setting instead (`singleLayerWater`): a saved scene, the page and the explorer turned the
+water off by it before the module, and still do while the module runs.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
-benchmark, the guides, the compiler, the volumes, the decals or the subsurface scattering, is off
-only where a
+benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
+water or the deformation, is off only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -481,7 +565,13 @@ subsurface scattering: the `subsurface` family — its passes, their programs an
 asked only by an image whose module runs, whose surfaces may carry a subsurface model and whose
 settings leave the pass on (`subsurfaceWanted`); the sampled lighting: the `sampledLights` family —
 its passes, their programs, the views' histories and debug views —, asked only by an image whose
-module, or whose session's own setting where no world opened it, lights it (`sampledLightsWanted`).
+module, or whose session's own setting where no world opened it, lights it (`sampledLightsWanted`);
+the water: the `water` family — its passes and their own programs —, asked only by an image whose
+scene holds a water surface while its module runs and its `singleLayerWater` is on
+(`waterWanted`); the deformation: the `deformation` family — its stage, the
+bank pass, their records' encoding and its stop —, asked only by a session whose models deform
+while its module runs (`deformationOn`): as it is prepared, as a source joins it, as a world's
+manifest is read, and at the module's start.
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -491,7 +581,9 @@ terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the
 the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`, the compiler's `compilerModule.test.ts`, the volumes' `volumesModule.test.ts` and
 `volumesArrival.test.ts`, the decals' `decalsModule.test.ts` and `decalsArrival.test.ts`, the
 subsurface scattering's `subsurfaceArrival.test.ts`, the sampled lighting's
-`sampledLightsModule.test.ts` and `sampledLightsArrival.test.ts`);
+`sampledLightsModule.test.ts` and `sampledLightsArrival.test.ts`, the water's `waterModule.test.ts`
+and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
+`deformationTurn.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -525,7 +617,17 @@ distance — the thin subsurface model's hue shift — and its sampling channel 
 the lights read — whatever the module says. The sampled lighting's (`sampledLights`) are no
 module's either: the subsurface scattering's debug views read its cursor (`sampledLightsDebugCursorX`,
 `sampledLightsDebugCursorY`, `lighting/lightSampling/cursor.ts`) whatever the module says; its
-switch is the module's word, and the rest only say how its passes draw. The physical camera's
+switch is the module's word, and the rest only say how its passes draw. The single-layer water's
+(`singleLayerWater`) are no module's either: its two switches read when a session opens
+(`singleLayerWaterShadersSupportDistanceFieldShadow`, `singleLayerWaterShadersSupportVsmFiltering`)
+shape the blend program's water stage — the sun kept apart, its full trace —, which the blend
+program compiles on the scene's materials whatever the water module says; the module is a switch
+over `singleLayerWater`, not that setting, and the rest say how its passes draw. The animation's
+run-time settings (`animation`: `animationMinScreenSize`, `animationBankInterpolation`,
+`animationBankTimeScale`) are the deformation's, the family whole: the banks' tracks read the
+screen size as they choose a root's state, the bank pass the keys' blend, and the session's
+deformation alone writes the time scale into the banks' clocks; while it is off no track is played
+nor posed. The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
 LLM kit publishes it as each setting's `module`
@@ -578,9 +680,9 @@ behind them too —, the decals — `modules/decals/`, behind them too —, the 
 them too —, the single-layer water — `modules/water/`, behind them too, its code under `passes/`,
 ahead of its descriptor —, the compiler — `compiler/` in the
 browser, named in place, where the native build writes its WebAssembly —, the deformation —
-`deformation/` in the browser, named in place ahead of its descriptor, its doors the renderer's
-`engine.ts`, the core's pass labels `labels/engine.ts` and the soft bodies' source
-`soft/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `hair/` in the
+`modules/deformation/`, its doors the renderer's `engine.ts`, the core's pass labels
+`labels/engine.ts`, the soft bodies' source `soft/engine.ts` and the world's word on its sessions
+`world/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `hair/` in the
 browser and in the core, named in place ahead of their descriptor (below) — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.

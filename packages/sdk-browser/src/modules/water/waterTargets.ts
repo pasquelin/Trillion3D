@@ -13,6 +13,7 @@ import { WATER_BINDINGS, WATER_PARAMS_WORDS, WATER_TILE_PIXELS } from './waterLa
 import { waterGroupLayout } from './waterPipelines.ts'
 import { WATER_EXCLUSION_BINDING, type WaterSessionTable } from './waterExclusionTable.ts'
 import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
+import { waterRuns } from './waterRuns.ts'
 
 /** The settings the water reads each image, as a snapshot: read into one object, which says whether any moved. */
 export type WaterSettings = SingleLayerWaterValues
@@ -200,10 +201,11 @@ export function disposeWaterTargets(blendState: {
   blendState.waterTable = undefined
 }
 
-/** Whether the image draws single-layer water as far as the scene and the settings go: the plan holds a
- *  water item and `singleLayerWater` is on. */
+/** Whether the image draws single-layer water as far as the scene, the module's word and the settings
+ *  go: the plan holds a water item, the water module runs and `singleLayerWater` is on
+ *  (`waterRuns`). */
 export const waterWanted = (rt: WebgpuPagesRuntime) =>
-  rt.blendState.waterItems.length > 0 && readSingleLayerWaterSetting(rt, 'singleLayerWater')
+  rt.blendState.waterItems.length > 0 && waterRuns(rt)
 
 /** Whether the water's depth is drawn ahead of the lights: the water is drawn (`waterWanted`) with its
  *  depth pass (`singleLayerWaterDepthPrepass`). */

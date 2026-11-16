@@ -20,14 +20,19 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { createExplorerRuleApi } from '../../api/ruleApi.ts'
+import type { SlotGate } from '../../session/world/worldModules.ts'
 
 /** A command of the water's passes as the kit's device records it (`render <label>`,
  *  `compute <label>`): every label of theirs begins with the shading's (`WATER_PASS`). */
 const WATER_COMMAND = /^(render|compute) Trillion3D water/
 
 /** The session of the grid's water scene (or of the same scene without its water, `water` false),
- *  opened with `settings`, not prepared. */
-export function waterSession(settings: Record<string, unknown> = {}, water = true) {
+ *  opened with `settings` and, where given, a world's word on its water (`gate`), not prepared. */
+export function waterSession(
+  settings: Record<string, unknown> = {},
+  water = true,
+  gate?: SlotGate,
+) {
   installGpuGlobals()
   const members = [MEMBERS.floor(), MEMBERS.caster()]
   if (water) members.push(MEMBERS.water())
@@ -44,6 +49,7 @@ export function waterSession(settings: Record<string, unknown> = {}, water = tru
     ...{ viewport: [32, 32] as [number, number], renderScale: 1 },
     sceneLights: lights,
     sceneReflectionCapture: createSceneReflectionCaptureStore(),
+    waterGate: gate,
   }) as EngineContext
   const rt = createWebgpuPagesRuntime(context)
   const backend = webgpuPagesEngine(context, rt)
@@ -54,6 +60,7 @@ export function waterSession(settings: Record<string, unknown> = {}, water = tru
   return {
     rt,
     backend,
+    gpu,
     /** The commands of the water's passes the device recorded so far. */
     waterCommands: () => gpu.commands.filter((command) => WATER_COMMAND.test(command)).length,
     /** The images composed: one an image drawn (`Trillion3D HDR composition`). */

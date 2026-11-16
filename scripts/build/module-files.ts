@@ -99,6 +99,12 @@ export const MODULE_FILES = {
   // A world whose sampled lighting is off asks it not: its row wants no image, its lights walked
   // by the lit passes.
   sampledLights: { families: ['sampledLights'], workers: [], resources: [] },
+  // A world whose deformation is off asks it not: its sessions are prepared, and its sources join,
+  // at rest, nothing of the stage asked; a turn on asks it only where a session's models deform.
+  deformation: { families: ['deformation'], workers: [], resources: [] },
+  // A world whose water is off asks it not, nor one whose scene holds no water surface: its row
+  // wants no image.
+  water: { families: ['water'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

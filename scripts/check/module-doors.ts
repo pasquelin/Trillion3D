@@ -128,11 +128,12 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/lighting/ao/'],
     held: true,
   },
-  // The single-layer water, a drawing module behind the renderer's pass slots too, its descriptor to
-  // come: its code the `water` family (`passes/`), its door what the renderer reads of it.
+  // The single-layer water, a drawing module behind the renderer's pass slots too: its code the
+  // `water` family (`passes/`), its doors what the renderer reads of it and the world's word on its
+  // images (`world/`).
   {
     name: 'water',
-    folders: ['packages/sdk-browser/src/modules/water/'],
+    folders: ['packages/sdk-browser/src/modules/water/', 'packages/sdk-core/src/modules/water/'],
     held: true,
   },
   // The path tracing, a drawing module behind the renderer's pass slots too: its code the
@@ -190,12 +191,15 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/compiler/', 'packages/sdk-core/src/modules/compiler/'],
     held: true,
   },
-  // The GPU deformation — skinned, morphed, wave-carried and soft geometry —, its folder named in
-  // place until its descriptor comes: its code the `deformation` family; its doors the renderer's
-  // (`engine.ts`), the core's pass labels (`labels/`) and the soft bodies' source (`soft/`).
+  // The GPU deformation — skinned, morphed, wave-carried and soft geometry —: its code the
+  // `deformation` family; its doors the renderer's (`engine.ts`), the core's pass labels
+  // (`labels/`), the soft bodies' source (`soft/`) and the world's word on its sessions (`world/`).
   {
     name: 'deformation',
-    folders: ['packages/sdk-browser/src/modules/deformation/'],
+    folders: [
+      'packages/sdk-browser/src/modules/deformation/',
+      'packages/sdk-core/src/modules/deformation/',
+    ],
     held: true,
   },
   // The hair strands — grooms drawn strand by strand —, their folders named in place until their
