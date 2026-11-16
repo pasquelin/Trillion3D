@@ -3,9 +3,7 @@
 A world hears its scene through its listener (`world.listener`): sounds placed on nodes
 (`object.sound`), placed by the engine at each drawn frame round the listener's camera or node, faded
 by their attenuation, muffled by what stands between them and the listener, mixed by their class and
-the audio volumes they stand in, and held, paced and sought on the world's sound clock. It is the
-reference editor's audio engine (
-) on the Web Audio API.
+the audio volumes they stand in, and held, paced and sought on the world's sound clock. It is an audio engine on the Web Audio API.
 
 **Nothing of it runs before a world plays a sound.** The listener and the two node classes are all
 the CDN core holds; the audio family (`modules/audio/audioCode.ts`) is a chunk of its own, fetched
@@ -110,7 +108,7 @@ page's one context.
 
 ## Attenuation
 
-`SoundAttenuation` holds the reference editor's attenuation settings in metres, degrees, seconds and
+`SoundAttenuation` holds the attenuation settings in metres, degrees, seconds and
 hertz, every field optional:
 
 - **Volume**: `attenuate`, `shape` (`sphere`, `capsule` along the node's `+y`, `box` along its axes,
@@ -121,7 +119,7 @@ hertz, every field optional:
   whatever its curve.
 - **Spatialization**: `spatialize`; a Web Audio panner places the sound in the listener's frame, its
   own distance model off (the level is worked out above). A sound not spatialized stands in the
-  listener's zone, as the reference's: no audio volume's walls muffle it.
+  listener's zone: no audio volume's walls muffle it.
 - **Air absorption**: `airAbsorption`, a low-pass closing from `lpfFrequencyAtMin` to
   `lpfFrequencyAtMax` between `lpfDistanceMin` and `lpfDistanceMax` past the shape's first extent, in
   a line or on the log scale (`logFrequencyScaling`).
@@ -133,7 +131,7 @@ hertz, every field optional:
   `focusPriorityScale`/`nonFocusPriorityScale`, each pair mixed by how far out of focus the sound
   stands (`GetFocusDistanceScale`), a sound in focus included.
 
-A sound with a Doppler intensity (`doppler`) takes the reference's Doppler node: its pitch times
+A sound with a Doppler intensity (`doppler`) takes a Doppler shift: its pitch times
 `1 / (1 - v / 330)`, `v` its speed toward the listener less the listener's away, both read from where
 they stood at the frame before — a field written between two frames leaves them to the next —; back
 at its own pitch once neither moves.
@@ -143,7 +141,7 @@ at its own pitch once neither moves.
 A sound's time is kept on the audio clock — its offset into the buffer, moving at its rate while it
 plays —, never on the frames: a pause, a seek, a voice given back resume it on the sample it left.
 No stop, pause, steal or seek steps the wave: a source let go is eased out over a few milliseconds
-before it stops (the reference's stop fade of 512 frames), one started inside its buffer eased in, a
+before it stops (a stop fade of 512 frames), one started inside its buffer eased in, a
 seek crossing from the one to the other. A fade asked during another starts where that one stands;
 a sound whose buffer or placing changes is made again in place, keeping its group's slot and its
 fade, and a loop switched off goes on from where it stands to its end.
@@ -168,8 +166,7 @@ binds (or on the scene with `attenuation: null` for a 2D sound):
 
 A `Sound` thus satisfies `{ play(offset): void; stop(): void; seek(offset): void; volume: number; pitch: number; readonly clock: number }`
 with no adapter. Its `time` runs at its pitch — the track's pitch curve, its class's, the pace and
-the Doppler shift all counted —, so the track measures the drift on the clock instead, as the
-reference does (`MovieSceneAudioSystem`): a pitch never reads as a drift, a stalled clock does.
+the Doppler shift all counted —, so the track measures the drift on the clock instead: a pitch never reads as a drift, a stalled clock does.
 
 ## Occlusion
 
@@ -241,7 +238,7 @@ the audio thread runs the reverb of the volume the listener stands in, and the o
 
 ## Left out
 
-The reference editor's sound cues and MetaSounds, its submixes and effect chains, its sound mixes beyond a
+Sound mixes beyond a
 class's level and pitch, the non-spatialized radius and stereo spread, the high-pass of the air
 absorption and its custom curves, the priority attenuation, the concurrency's volume scaling, a
 listener attenuation override, an occlusion amount from several hits, and sources other than decoded

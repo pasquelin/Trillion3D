@@ -1,6 +1,6 @@
 # Terrain
 
-`terrain.create(world, options)` makes the reference's landscape: a height field cut into
+`terrain.create(world, options)` makes a landscape: a height field cut into
 components, each drawn at the level of detail its screen size asks and stitched to its neighbours,
 written in place by region, loaded and let go by distance. Its code is a family of its own
 (`terrain`), fetched by the first `create`: a page that makes no terrain downloads none of it.
@@ -65,7 +65,7 @@ turn or scale it as any node.
 | `loadingRange`                                                        | Read and set, above 0 (`INVALID_TERRAIN` otherwise).                                                  |
 | `writeHeights(region, heights)`                                       | Heights over the samples of `region` (`{ x, z, width, depth }`), row by row along x.                  |
 | `readHeights(region, out?)`                                           | The heights of `region`, into `out` when given.                                                       |
-| `writeOffsets(region, offsets)`                                       | Each sample's horizontal offset, x then z, in metres (the reference's retopology).                    |
+| `writeOffsets(region, offsets)`                                       | Each sample's horizontal offset, x then z,  in metres.                    |
 | `writeHoles(region, holes)`                                           | One flag a quad over the quads of `region`: non-zero a hole, neither drawn nor hit; zero solid again. |
 | `setComponent(x, z, present)`                                         | A component absent (nothing drawn, nothing solid, nothing held) or present again.                     |
 | `hasComponent(x, z)`                                                  | Whether it is present.                                                                                |
@@ -89,9 +89,8 @@ the meshes it draws with — and `scene.fromJSON` makes it again in the scene's 
 ## Painted layers
 
 `layers` (at most 16) are painted a weight a sample, 0 to 1 (`writeWeights`, `readWeights`), taken
-as painted: a page painting weight-blended layers keeps a sample's weights summing to 1, as the
-reference's paint tool does. Each layer names how the surface mixes it (`blend`: `'weight'`,
-`'height'`, `'alpha'`, the reference's `LB_WeightBlend`, `LB_HeightBlend`, `LB_AlphaBlend`), what
+as painted: a page painting weight-blended layers keeps a sample's weights summing to 1. Each layer names how the surface mixes it (`blend`: `'weight'`,
+`'height'`, `'alpha'`), what
 its quads are made of where it dominates (`physicalMaterial`: `name`, `friction` 0 and up,
 `restitution` 0 to 1 — any other is refused, `INVALID_TERRAIN`, as it is for the terrain's and a
 component's) and the least weight that lets it dominate (`minimumWeight`).
@@ -120,7 +119,7 @@ instance of the terrain's material holding its own RGBA texture a four layers (`
 side), one program for all. Cost: per pixel one texture read a four layers, and each layer's own
 inputs; per component `4 · (grain + 1)²` bytes a four layers (264 KB at 256 quads); a write paints
 the texels of the components it covers again and uploads the rows of texels it crossed alone
-(`Texture.writeRows`), as the reference updates a weightmap's region.
+(`Texture.writeRows`).
 
 `surfaceAt(x, z)` (local metres) gives the quad under the point, the layer dominating it (most
 weight over its four samples, at least its `minimumWeight`; -1 none) and what it is made of: that
@@ -132,16 +131,14 @@ where a ray or a body meets nothing.
 
 Each loaded component is solid: a hidden static mesh under the terrain, at the component's corner,
 whose body is a height field of its `grain + 1` samples a side (`PhysicsHeightField`, Jolt's
-`HeightFieldShape`; the reference's). Each quad is of the
+`HeightFieldShape`). Each quad is of the
 friction and restitution of the layer dominating it, else of its component's, else of the
 terrain's physical material; one left out is the terrain material's matter. A hole is a quad of
-none: bodies fall through it, rays, vehicles' wheels and the character pass it (the reference's
-`LandscapeHolePhysicalMaterial`); shape casts and overlaps still meet it. A write sends the region
+none: bodies fall through it, rays, vehicles' wheels and the character pass it; shape casts and overlaps still meet it. A write sends the region
 it moved alone — heights, or the ranks of the quads a hole or a painted weight touches —, and the
 bodies over the ground it changed wake; ground it raises under a body or the character lifts it
 by what it rose there. A changed physical material makes the bodies of the components it names
-again. The samples' horizontal offsets stay out of the collision, as the reference's height field
-leaves them. A ray or a contact gives back the collider mesh; `surfaceAt` at its point names the
+again. The samples' horizontal offsets stay out of the collision. A ray or a contact gives back the collider mesh; `surfaceAt` at its point names the
 layer and material.
 
 Cost: per loaded component, at most `4 · (grain + 1)² + grain²` bytes of static collision (330 KB at
@@ -157,14 +154,12 @@ below a pixel. Level `L` keeps one sample in `2^L` of each axis, never resampled
 next to a coarser neighbour is drawn on that neighbour's grid, positions and normals the very floats
 it draws: no crack, whatever the two levels, and during a switch too. The level is chosen for every
 view the world draws — the main one and each `world.addView` —, at the zoom each is drawn with (its
-overscan included): one mesh draws a component in all of them, at the finest level any of them asks,
-as the reference picks a landscape's level in each view. Every view's eye is a streaming source too.
+overscan included): one mesh draws a component in all of them, at the finest level any of them asks. Every view's eye is a streaming source too.
 Still views and sources cost one comparison each a frame.
 
 ## Builds over frames
 
-What a component is made of is built over frames, as the reference registers a streamed level's
-components a few at a time: a loaded component's collision, box, level errors and weight textures
+What a component is made of is built over frames: a loaded component's collision, box, level errors and weight textures
 (its load), then the lists of each level it keeps, one row of samples a piece. A world's terrains
 spend the engine's main-thread share of a frame on them (2 ms, its first piece always admitted);
 before the world's first image, the whole frame. The components drawing nothing come first, then
@@ -176,8 +171,7 @@ in it.
 
 ## Grass
 
-`terrain.grass(world, land, options)` grows grass where a layer is painted, as the reference's
-landscape grass type (fed by the layer's weight). Its code is a family of
+`terrain.grass(world, land, options)` grows grass where a layer is painted, fed by the layer's weight. Its code is a family of
 its own (`terrainGrass`), fetched by the first call; a world without grass steps nothing more.
 
 ```ts
@@ -193,40 +187,37 @@ world.foliage = { grassDensityScale: 0.5 } // grown anew at half the density
 meadow.dispose()
 ```
 
-Each variety names a compiled model and the reference's fields, with its
-defaults: `density` copies per 100 m² where the layer weighs 1 (400, at most 1000), `useGrid` a
+Each variety names a compiled model and its fields, with their defaults: `density` copies per 100 m² where the layer weighs 1 (400, at most 1000), `useGrid` a
 jittered grid (`true`; `false`, a Halton sequence) and its `placementJitter` (1), the
 `startCullDistance` its copies' fade begins at and the `endCullDistance` past which they are not
 drawn (100 m each), the `allowedDensityRange` of weights it grows at (`[0, 1]`), its `scaling`
-(`'uniform'`, `'free'` or `'lockXZ'` — the reference's `LockXY`, its z up) and `scaleX`, `scaleY`
+(`'uniform'`, `'free'` or `'lockXZ'`) and `scaleX`, `scaleY`
 (up), `scaleZ` ranges, `randomRotation` and `alignToSurface` (`true`) and `castShadow` (`true`).
 Any other value — out of its range, or of another kind: a range that is no list of two numbers, a
 flag that is not `true` or `false`, a `name` that is no text — is refused by name with its option
 (`INVALID_GRASS`) before it is read; a model streamed by cells as `object.instances` refuses it
 (`INVALID_INSTANCES`). The grass keeps its own copy of each range: the page's list written later
 changes nothing. `enableDensityScaling` (`true`) makes the grass follow
-`world.foliage.grassDensityScale` (`grass.DensityScale`, the foliage quality group).
+`world.foliage.grassDensityScale` (the foliage quality group).
 
-Grown as the reference's builder grows a grass component: each variety over each component, cut
+Grown as follows: each variety over each component, cut
 into subsections a side past 65 536 copies, `⌈√(area · density / 100)⌉` cells a side; each cell's
 point jittered by two numbers of the piece's (its seed the grass's name, the
 component's place, its subsection's and its variety's rank), kept where the layer's weight —
 bilinear between the four samples about it — lies in the range and is not below the next number
 drawn, never over a hole; set on the triangle of its quad as drawn, then scaled, turned about its
-up and its up laid along the triangle's normal, in the reference's order of draws. On the grid: an
+up and its up laid along the triangle's normal. On the grid: an
 offset moves the drawn surface, not the grass, as it moves no collision. Each piece is one model's
 instances (`object.instances`) under `meadow.node`, a child of the terrain: drawn, culled and faded
 per copy on the GPU (`perInstanceRandom`, `perInstanceFadeAmount`), decoration, passed by a pick
-and a query (`world.raycast`, `world.raycastNow`; `helpers` meets it) as the reference's grass is
-neither selectable nor collides, never saved — a page grows its grass again.
+and a query (`world.raycast`, `world.raycastNow`; `helpers` meets it): neither selectable nor colliding, never saved — a page grows its grass again.
 
 A piece grows once a view's eye comes within 1.3 times its variety's end cull distance and its
 component is drawn, and is let go past 1.4 times (`grass.GuardBandMultiplier`,
 `grass.GuardBandDiscardMultiplier`). The nearest grows first: a search for it, then one column of
 its grid, each a step in the world's terrain budget ([Builds over frames](#builds-over-frames)),
 and it is placed once whole. A write of heights, weights or holes over a component grows its pieces
-again, written into the copies they had where those hold them, as the reference's instanced mesh
-updates its instances; outgrown, made anew with a quarter more room, the copies before drawn until
+again, written into the copies they had where those hold them; outgrown, made anew with a quarter more room, the copies before drawn until
 the new ones are: never an image without them.
 
 A frame the terrain works — an eye moved, a write — walks the components within the farthest grow

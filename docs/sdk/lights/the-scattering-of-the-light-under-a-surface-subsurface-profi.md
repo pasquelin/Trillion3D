@@ -7,9 +7,9 @@ colour. Runs after lights, indirect light and reflections, before sky, fog and t
 specular is not spread. A profile is a `SubsurfaceProfile` asset held in a table
 (`setSubsurfaceProfiles`), default skin being profile 0; the material parameter is
 `subsurfaceProfile`. Default scattering is importance sampling; `implementation: 'separable'` uses
-two separable passes. Defaults are the reference's fourth quality level.
+two separable passes. 
 
-`subsurfaceProfile` takes any field of the reference's asset, the others the default skin's
+`subsurfaceProfile` takes any field of a profile, the others the default skin's
 (`scatterRadius` 1.2, `subsurfaceColor`, `falloffColor`, `boundaryColorBleed`, `extinctionScale`,
 `scatteringDistribution` 0.93, `normalScale` 0.08, `ior` 1.55, `roughness0` 0.75, `roughness1` 1.3,
 `lobeMix` 0.85, `surfaceAlbedo`, `meanFreePathColor`, `meanFreePathDistance`, `worldUnitScale`,

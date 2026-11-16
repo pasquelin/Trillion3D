@@ -45,30 +45,28 @@ A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b,
   - `'fastGradient'`: repeats every 15 cells;
   - `'gradientAlu'`, `'valueAlu'`: repeat every `repeatSize` where `tiling`;
   - `'voronoi'`: `quality` 1 to 4 searches 8, 16, 27, 32 cells, repeats with `tiling`.
-- **Vector noise.** `vectorNoise` (Unreal's VectorNoise) of `position` (world position, repeated every
+- **Vector noise.** `vectorNoise` of `position` (world position, repeated every
   65536 m, unwired), its lattice repeated every `tileSize` cells where `tiling`: `'cellnoise'` gives each
   unit cell a random colour (rgb, 0 to 1); `'voronoi'` the nearest of the points jittered in the cells
   (rgb) and its distance (a), searched as `noise`'s `'voronoi'` searches them — every position of one
   Voronoi cell finds the same point, the cell's identifier (at `quality` 3, and for the half-cell
-  points at 2, its rgb is the point's position plus 0.5 on each axis, as the reference gives it):
+  points at 2, its rgb is the point's position plus 0.5 on each axis):
   `vectorNoise({ position: componentMask(vectorNoise({ noiseFunction: 'voronoi' }), 'rgb') })` colours
   each Voronoi cell at random.
 - **Fresnel.** `fresnel` is `pow(1 - max(0, n · v), exponent) × (1 - base) + base`, `n` the pixel normal (or wire
   `normal`), `v` = `cameraVector`; the power's base is at least 0.0001. `desaturation` moves a
   colour towards `dot(colour, luminance)`, sRGB weights (0.2126, 0.7152, 0.0722), by `fraction`.
-- **Copies of a model's instances.** `perInstanceRandom` is the reference's `PerInstanceRandom`:
-  copy `i` of `object.instances(model)` reads the `i`-th number of the sequence its
+- **Copies of a model's instances.** `perInstanceRandom`: copy `i` of `object.instances(model)` reads the `i`-th number of the sequence its
   `instancingRandomSeed` starts, the same at every image and in every view.
   `perInstanceFadeAmount` is its `PerInstanceFadeAmount`: `1 − saturate((d − start) / (end −
 start))`, `d` the eye's distance to the centre of the whole copy's bounds — one point for every
   mesh of the copy (`LocalBoundsCenter`) —, from
   `instanceStartCullDistance` to `maxDrawDistance`, both at the view distance's scale
   (`cutViewDistanceScale`); with no end, 1. The opaque resolve, the offset (`worldPositionOffset`,
-  its shadows and its velocity included), a raster's mask (`opacityMask`: masked foliage fades as the
-  reference's does), the transparent pass (the random number to a part in 16 383, the fade to a part
+  its shadows and its velocity included), a raster's mask (`opacityMask`: masked foliage fades), the transparent pass (the random number to a part in 16 383, the fade to a part
   in 511) and the path tracer read them; the traced rays' hits read 0 and 1, as for
   `objectPosition`. In a decal, post-process, volume or light pattern they are the constants 0 and 1,
-  and so in a graph's HLOD bake, as Unreal bakes a mesh that is no instance.
+  and so in a graph's HLOD bake.
 - **Not read.** Front material, surface thickness, customized texture coordinates `0` to `7`, packed material
   attributes (`displacement`, `pixelDepthOffset`, `shadingModel`: outputs,
   [Pixel depth offset and displacement](depth-and-displacement.md)). Translucent:
