@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
+import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -25,6 +26,14 @@ import type { PageSurface } from '../../geometry/pages/surface.ts'
 
 /** One turn of the event loop. */
 export const turn = () => new Promise<void>((done) => setImmediate(done))
+
+/** A store of the scene's lights: the sun the lit quad stands under, then `lights`, in that order. */
+export function sunAnd(...lights: SceneLight[]) {
+  const store = createSceneLightStore()
+  store.add(SUN)
+  for (const light of lights) store.add(light)
+  return store
+}
 
 /** The family `name` as the test serves it: what `load` resolves to once the gate is open,
  *  `refusals` loads refused first; `open` opens the gate, `restore` puts the engine's family back. */
@@ -82,8 +91,7 @@ export function litSession(
 ) {
   installGpuGlobals()
   const gpu = fakeDevice({ ...BACKEND, limits: { ...SHADOW_LIMITS, ...limits } })
-  const sceneLights = createSceneLightStore()
-  sceneLights.add(SUN)
+  const sceneLights = sunAnd()
   const fixture = quadScene(surface)
   const made = {
     textureCaches: createTextureCaches(createPageCache()),
@@ -118,6 +126,15 @@ export async function draw(backend: ReturnType<typeof litSession>['backend'], co
   for (let image = 0; image < count; image++) {
     backend.render(cameraAt(image * 0.02, 5))
     await backend.flush()
+  }
+}
+
+/** `count` images of `session` drawn, a turn of the event loop after each: what its reads and
+ *  compiles under way settle in. */
+export async function settleImages(session: Pick<ReturnType<typeof litSession>, 'backend'>, count = 4) {
+  for (let image = 0; image < count; image++) {
+    await draw(session.backend, 1)
+    await turn()
   }
 }
 

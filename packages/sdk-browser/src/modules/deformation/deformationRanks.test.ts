@@ -6,7 +6,6 @@
 // leave the float pool's list, and the block is sent at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import { createBankClock, Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
@@ -15,7 +14,6 @@ import {
   type AnimationBanks,
   type DecodedBanks,
 } from '../../../../sdk-core/src/scene/core/animationBanks.ts'
-import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { renumberHeld, renumberingOf } from '../../placement/ranks/rankMap.ts'
 import type { ClusterRoot, DeformationOutput, PageRec } from '../../geometry/selection/types.ts'
 import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
@@ -26,29 +24,12 @@ import { deformedOf } from './source.ts'
 import { counted } from './skinPalettes.fixture.ts'
 import { recordLayout, RECORD_HEAD } from './layout.ts'
 import { holdDeformationRanks } from './deformationRanks.ts'
+import { morphedRoots } from './deformationRuntime.fixture.ts'
 
 /** `count` roots on rows of their own, each morphed by one target at weight `(rank + 1) / 10` but
  *  those of `still` ranks, which take no record. */
-function rootsOf(count: number, still: readonly number[] = []) {
-  const rows = createPlacementRows(count)
-  const owners = Array.from({ length: count }, () => new Mesh())
-  rows.sources = owners
-  rows.sourceModels = new Set(owners)
-  return owners.map((mesh, index) => {
-    const moves = !still.includes(index)
-    if (moves)
-      (mesh as unknown as { morphTargetInfluences: number[] }).morphTargetInfluences = [
-        (index + 1) / 10,
-      ]
-    return {
-      pages: [{ drawSource: { node: mesh } }],
-      world: mesh.matrixWorld,
-      placement: { rows, index },
-      deformation: moves ? { joints: [], targets: [2] } : null,
-      localBox: Float64Array.of(-1, -1, -1, 1, 1, 1),
-    }
-  }) as unknown as ClusterRoot<PageRec>[]
-}
+const rootsOf = (count: number, still: readonly number[] = []) =>
+  morphedRoots(count, (rank) => (still.includes(rank) ? undefined : (rank + 1) / 10))
 
 /** A placement at `world` morphed by one target. */
 const morphedAt = (world: Matrix4) =>

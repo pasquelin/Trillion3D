@@ -19,3 +19,17 @@ export const LIGHT: SceneLight = {
   range: 10,
   castsShadow: true,
 }
+
+/** A rectangle light of 2 × 1 m 2 m up, facing down, which names no picture. */
+export const RECT: SceneLight = {
+  id: 'r0',
+  kind: 'rect',
+  color: [1, 1, 1],
+  castsShadow: false,
+  position: [0, 2, 0],
+  direction: [0, -1, 0],
+  right: [1, 0, 0],
+  size: [2, 1],
+  range: 10,
+  intensity: 5,
+}

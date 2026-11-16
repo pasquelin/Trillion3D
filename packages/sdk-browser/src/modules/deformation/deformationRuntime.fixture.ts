@@ -7,6 +7,8 @@ import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
 import { createRootOffsets } from '../../frame/render/rootOffsets.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { createPlacementRows } from '../../placement/rows/rows.ts'
 
 /**
  * The pages runtime `updateWebgpuDeformation` reads, around one deformation `frame`: placements
@@ -76,4 +78,25 @@ export function unitRoot(world: Matrix4, rec: PageRec) {
     worldBox: new Float64Array([-1, -1, -1, 1, 1, 1]),
   }
   return root
+}
+
+/** `count` roots on rows of their own, the root of each rank `weightOf` gives a weight morphed by
+ *  one target at that weight; the others take no record. */
+export function morphedRoots(count: number, weightOf: (rank: number) => number | undefined) {
+  const rows = createPlacementRows(count)
+  const owners = Array.from({ length: count }, () => new Mesh())
+  rows.sources = owners
+  rows.sourceModels = new Set(owners)
+  return owners.map((mesh, index) => {
+    const weight = weightOf(index)
+    if (weight !== undefined)
+      (mesh as unknown as { morphTargetInfluences: number[] }).morphTargetInfluences = [weight]
+    return {
+      pages: [{ drawSource: { node: mesh } }],
+      world: mesh.matrixWorld,
+      placement: { rows, index },
+      deformation: weight === undefined ? null : { joints: [], targets: [2] },
+      localBox: Float64Array.of(-1, -1, -1, 1, 1, 1),
+    }
+  }) as unknown as ClusterRoot<PageRec>[]
 }

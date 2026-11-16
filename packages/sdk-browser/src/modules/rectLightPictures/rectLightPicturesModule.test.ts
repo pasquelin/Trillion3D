@@ -10,13 +10,12 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { RECT_LIGHT_PICTURES_MODULE } from '../../../../sdk-core/src/modules/rectLightPictures/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
-import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
+import { RECT } from '../../../../sdk-core/src/scene/light/store.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { litSession, settleImages, sunAnd } from '../../frame/slots/passSlot.fixture.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
 import { createRectLightImages } from '../../lighting/rectLightAtlas/images.ts'
@@ -25,19 +24,7 @@ import { followRectLightPictures, picturedRectLights, rectAtlasResources } from 
 import { createRectLightPicturesGate } from './world/engine.ts'
 
 /** A rectangle that maps the picture `window` on its face. */
-const PICTURED: SceneLight = {
-  id: 'panel',
-  kind: 'rect',
-  color: [1, 1, 1],
-  castsShadow: false,
-  position: [0, 2, 0],
-  direction: [0, -1, 0],
-  right: [1, 0, 0],
-  size: [2, 1],
-  range: 10,
-  intensity: 5,
-  sourceTexture: 'window',
-}
+const PICTURED: SceneLight = { ...RECT, id: 'panel', sourceTexture: 'window' }
 
 type Session = ReturnType<typeof litSession>
 
@@ -79,9 +66,7 @@ function picturedWorld(t: TestContext) {
   })
   /** The session the world opens now, told it opened (`WorldModules.opened`). */
   const open = () => {
-    const sceneLights = createSceneLightStore()
-    sceneLights.add(SUN)
-    sceneLights.add(PICTURED)
+    const sceneLights = sunAnd(PICTURED)
     const rectLightImages = createRectLightImages()
     rectLightImages.set('window', { width: 8, height: 8 })
     session = litSession({ sceneLights, rectLightImages, rectLightPicturesGate: gate })
@@ -89,14 +74,6 @@ function picturedWorld(t: TestContext) {
     return session
   }
   return { gate, followed, modules, open }
-}
-
-/** `count` images drawn, the atlas's programs compiled between them. */
-async function settle(session: Session, count = 4) {
-  for (let image = 0; image < count; image++) {
-    await draw(session.backend, 1)
-    await turn()
-  }
 }
 
 test('the rect light pictures module is on by default, with no part; their settings are no module’s', () => {
@@ -165,7 +142,7 @@ test('on: the picture drawn and worn; off: the lanes and the atlas given back, n
   const world = picturedWorld(t)
   const session = world.open()
   await session.backend.prepare()
-  await settle(session)
+  await settleImages(session)
   assert.equal(held(session)[0], 1, 'its atlas made')
   assert.ok(placeOf(session) > 0, 'the rectangle wears its picture')
   assert.equal(pickKeyOf(session.rt).profileless, false, 'its lit program reads the pictures')
@@ -175,12 +152,12 @@ test('on: the picture drawn and worn; off: the lanes and the atlas given back, n
   assert.equal(placeOf(session), 0, 'the rectangle shines as one that names none')
   assert.equal(session.rt.lights.rectAtlas, undefined, 'the slots let go')
   assert.equal(pickKeyOf(session.rt).profileless, true, 'the lit program of a scene with none')
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual([...held(session), placeOf(session)], [0, 0, 0], 'off: none made')
   assert.equal(session.rt.lights.rectAtlas, undefined, 'off: no slot followed')
   assert.ok(session.rt.context.rectLightImages?.get('window'), 'the picture stays registered')
   world.modules.page.set('rectLightPictures', true)
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual(world.followed, [true, true], 'the start followed, its views drawn again')
   assert.equal(held(session)[0], 1, 'back on: an atlas made again')
   assert.ok(placeOf(session) > 0, 'back on: worn again')
@@ -193,7 +170,7 @@ test('a session opened after the stop honours it from its first image: nothing a
   const session = world.open()
   assert.deepEqual(world.followed, [false], 'told as it opened, holding nothing')
   await session.backend.prepare()
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual([...held(session), placeOf(session)], [0, 0, 0])
   assert.equal(session.rt.lights.rectAtlas, undefined, 'no slot followed')
   assert.equal(picturedRectLights(session.rt), 0, 'its programs asked as for a scene with none')

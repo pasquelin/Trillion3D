@@ -4,20 +4,7 @@ import assert from 'node:assert/strict'
 import { LIGHT_FIELD, NO_RECT_ATLAS_SLOT, baseOf } from './fields.ts'
 import { createSceneLightStore } from './store.ts'
 import type { SceneLight } from './contracts.ts'
-import { LIGHT } from './store.fixture.ts'
-
-const RECT: SceneLight = {
-  id: 'r0',
-  kind: 'rect',
-  color: [1, 1, 1],
-  castsShadow: false,
-  position: [0, 2, 0],
-  direction: [0, -1, 0],
-  right: [1, 0, 0],
-  size: [2, 1],
-  range: 10,
-  intensity: 5,
-}
+import { LIGHT, RECT } from './store.fixture.ts'
 
 const refused = (light: SceneLight, pattern: RegExp) => {
   const store = createSceneLightStore()

@@ -13,7 +13,7 @@ import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/v
 import type { EngineContext } from '../../session/engine/types.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { litSession, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -101,14 +101,6 @@ function bakedWorld(t: TestContext, context: Partial<EngineContext> = {}) {
   return { gate, followed, modules, open, counts: file.counts }
 }
 
-/** `count` images drawn, the lightmap's reads settled between them. */
-async function settle(session: Session, count = 4) {
-  for (let image = 0; image < count; image++) {
-    await draw(session.backend, 1)
-    await turn()
-  }
-}
-
 test('the baked light module is on by default, with no part; the lightmap settings are its own', () => {
   const { name, enabledByDefault, requires, parts } = BAKED_LIGHT_MODULE
   assert.deepEqual([name, enabledByDefault, requires, parts], ['bakedLight', true, [], []])
@@ -153,7 +145,7 @@ test('a session opens with the lightmap read while the module runs, and reads no
 test('on: the lightmap made; off: the read and every resource given back, none read nor made; on again: read and made again', async (t) => {
   const world = bakedWorld(t)
   const session = await world.open()
-  await settle(session)
+  await settleImages(session)
   assert.equal(world.counts.reads, 1, 'read beside the manifest')
   assert.ok(lightmapHeld(session) >= 10, 'its nine textures and view block made')
   assert.ok(lightmapRead(session)?.gpu, 'the lit image reads it')
@@ -163,10 +155,10 @@ test('on: the lightmap made; off: the read and every resource given back, none r
   assert.equal(lightmapRead(session), undefined)
   assert.equal(session.rt.context.volumetricLightmapData, undefined, 'the lightmap read let go')
   assert.equal(world.counts.forgets, 1, 'its reader forgotten')
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual([world.counts.reads, lightmapHeld(session)], [1, 0], 'off: none read nor made')
   world.modules.page.set('bakedLight', true)
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual(world.followed, [true, true], 'the start followed, its views drawn again')
   assert.equal(world.counts.reads, 2, 'back on: read again')
   assert.ok(lightmapHeld(session) >= 10, 'back on: made again')
@@ -178,7 +170,7 @@ test('a session opened after the stop honours it from its first image: nothing r
   world.modules.page.set('bakedLight', false)
   const session = await world.open()
   assert.deepEqual(world.followed, [false], 'told as it opened, holding nothing')
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual([world.counts.reads, lightmapHeld(session)], [0, 0])
   assert.equal(volumetricLightmapOf(session.rt, session.gpu.device), undefined)
 })
@@ -186,14 +178,14 @@ test('a session opened after the stop honours it from its first image: nothing r
 test('the setting off with the module on makes none, and asks no read after a stop', async (t) => {
   const world = bakedWorld(t, { volumetricLightmap: false })
   const session = await world.open()
-  await settle(session)
+  await settleImages(session)
   assert.equal(world.counts.reads, 1, 'the opening read alone, as before the module')
   assert.equal(lightmapHeld(session), 0, 'nothing made')
   world.modules.page.set('bakedLight', false)
   assert.deepEqual(world.followed, [false], 'the read let go, nothing made: no image asked')
   assert.equal(session.rt.context.volumetricLightmapData, undefined, 'the read let go all the same')
   world.modules.page.set('bakedLight', true)
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual([world.counts.reads, lightmapHeld(session)], [1, 0], 'nothing read nor made')
 })
 
@@ -201,7 +193,7 @@ test('on after the first image: its programs swapped in, no frame held, the ligh
   const world = bakedWorld(t)
   world.modules.page.set('bakedLight', false)
   const session = await world.open()
-  await settle(session)
+  await settleImages(session)
   const { rt } = session
   const device = rt.gpu.device!
   const told = t.mock.method(rt.run.gate, 'resourcesChanged')
@@ -226,7 +218,7 @@ test('on after the first image: its programs swapped in, no frame held, the ligh
 test('the start asks no image of a session whose scene baked no lightmap', async (t) => {
   const world = bakedWorld(t, { volumetricLightmapFile: undefined, volumetricLightmapData: undefined })
   const session = await world.open()
-  await settle(session)
+  await settleImages(session)
   world.modules.page.set('bakedLight', false)
   world.modules.page.set('bakedLight', true)
   assert.deepEqual(world.followed, [false, false], 'nothing held, nothing to draw again')

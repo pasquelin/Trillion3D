@@ -9,27 +9,19 @@ import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { families } from '../../session/host/families.ts'
-import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
+import { pageWorld, quietPage } from '../../session/world/drawingWorld.fixture.ts'
 import { controlsLoop } from '../../session/world/controls/controlsHandle.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
-import { createWorld } from '../../session/world/world.ts'
 import type { Pawn } from './engine.ts'
 
 test('off, a pawn is held as declared and nothing of its family is asked, no session waiting for it; on, the family comes and makes its controller', async (t) => {
-  t.mock.method(console, 'error', () => {})
-  t.mock.method(console, 'warn', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
+  const gpu = quietPage(t)
   assert.equal(families.pawn.arrived, false)
   // Every ask of the family counted, each going through as it would.
   const asked = t.mock.method(families.pawn, 'get')
   const rounds = t.mock.method(families.pawn, 'settled')
-  const gpu = fakeDevice(BACKEND)
-  const world = createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device })
+  const world = pageWorld(gpu)
   t.after(() => world.dispose())
   // Something to draw: a world with nothing in its scene opens no session at all.
   world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
