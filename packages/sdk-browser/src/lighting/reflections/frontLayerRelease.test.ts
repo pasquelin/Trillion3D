@@ -36,6 +36,32 @@ test("the front layer's doubled radiance is given back a texel, retired, its byt
   assert.notEqual(again, doubled)
 })
 
+test("the front layer's count comes back to the same bytes after each lit cycle, given back or not", () => {
+  const { layer, bytes, front } = frontLayerRig()
+  // A reflecting layer's pass (outputs 1), then the lit one's (outputs 3), the sampled lighting's stop
+  // (`releaseLit`), a reflecting pass again: the count each growth adds is the new texture's bytes
+  // past the old one's, never past a texel.
+  let stamp = 0
+  layer.begin(++stamp, front, 1, bytes)
+  layer.begin(++stamp, front, 3, bytes)
+  const lit = bytes.targetBytes
+  // The doubled radiance (8 × 8 of 16 bytes) is the view's (8 × 4) twice: half of it past the view's.
+  const doubled = 8 * 4 * 16
+  for (let cycle = 0; cycle < 3; cycle++) {
+    layer.releaseLit(bytes)
+    layer.begin(++stamp, front, 1, bytes)
+    // The lit layer's surface and lobes stay held: only the radiance went back to the view's size.
+    assert.equal(lit - bytes.targetBytes, doubled, `cycle ${cycle}: after the stop`)
+    layer.begin(++stamp, front, 3, bytes)
+    assert.equal(bytes.targetBytes, lit, `cycle ${cycle}: lit again`)
+    // A reflecting pass after a lit one with no stop between: the doubled radiance remade at the
+    // view's size, its bytes taken off.
+    layer.begin(++stamp, front, 1, bytes)
+    assert.equal(lit - bytes.targetBytes, doubled, `cycle ${cycle}: reflecting after lit`)
+    layer.begin(++stamp, front, 3, bytes)
+  }
+})
+
 test('a layer the sampled lighting never lit gives back nothing', () => {
   const { layer, bytes, front } = frontLayerRig()
   // A reflecting layer's pass (outputs 1): the radiance at the view's size.
