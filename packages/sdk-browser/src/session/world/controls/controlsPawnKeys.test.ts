@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import type { Pawn, PawnInput } from '../../../modules/pawn/engine.ts'
+import type { Pawn, PawnInput } from '../../../modules/pawn/index.ts'
 import { handWorld } from './controlsHand.fixture.ts'
 
 test('a vehicle pawn’s pedals: the keys as they change, the game’s input, the keys again once it is gone', () => {
