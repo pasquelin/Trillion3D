@@ -255,7 +255,7 @@ function referenceBrightness(
   return kind === 'rect' ? b / (0.5 * cm.width * cm.height) : b / (100 * 100)
 }
 
-test('a lamp of each unit shines its unit's light, and a sun its lux', () => {
+test('a lamp of each unit shines its unit’s light, and a sun its lux', () => {
   const cone = 0.6
   const cm = { radius: 20, length: 40, cos: Math.cos(cone), width: 200, height: 100 }
   const at = { position: [0, 0, 0], range: 10, color: [1, 1, 1], castsShadow: false }
