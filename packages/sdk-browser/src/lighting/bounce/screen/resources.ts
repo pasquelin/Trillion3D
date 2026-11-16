@@ -95,7 +95,7 @@ interface PixelHistory {
 /** The textures of the pixels: the history's words (what the lighting reads, the young history's filter's words laid over them where they are set aside), the
  *  young history's filtered words (`youngWords`, every closure's one texture: written at those pixels alone, and read by the copy that follows, before the next
  *  closure's filter writes it; a stand-in of one texel till the view admits them on their own, `admitYoungWords`) with the list of the tiles it runs over and their marks (`young`, `youngMarks`, a
- *  word a tile of `PIXEL_TILE_SIDE` pixels), the shading, the depth it was found at and its light's short memory (`short`), what the integration leaves for the temporal pass (the light, the
+ *  word a tile of `PIXEL_TILE_SIDE` pixels), the shading, the depth it was found at, what the integration leaves for the temporal pass (the light, the
  *  rough specular and the back in one texel, a texel for each pixel the integration runs at: one in `integrateDownsample` along each side), where the temporal pass reads them
  *  from (`offsets`, a pixel each, where the integration is downsampled), the occlusion (with the bent normal where the level keeps it). With `layers`, the history
  *  of the words and of the short-range illumination are those layers (the closure's own), not textures of their own; `tag` names the closure in the labels. */
@@ -124,7 +124,6 @@ function pixelTextures(
     keptDepth: pair((side) =>
       a.texture(`history depth ${side}${tag}`, [width, height], F.keptDepth),
     ),
-    short: pair((side) => a.texture(`history short ${side}${tag}`, [width, height], F.short)),
     integrated: a.texture(`integrated light${tag}`, cells, F.integrated),
     offsets: a.texture(
       `integration offsets${tag}`,

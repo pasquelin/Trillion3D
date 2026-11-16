@@ -83,8 +83,8 @@ const SIDE = INTEGRATE_TILE_SIDE
 /**
  * THE INTEGRATION'S CELLS: where the integration runs at a reduction (`SP_INTEGRATE_DOWNSAMPLE`, 1 or 2; the program names it) it lights a texel for each pixel in this
  * many along each side of the image (`spIntegrateSize` texels), a cell of the integration standing for the pixel of its block that the four-rooks pattern names
- * (`spIntegratePixel`: the cell's block of pixels, the pixel of it the probes' gather state frame turns, held in the image); at 1 a cell is its own pixel. The
- * stochastic pick of the cells reads the same pixels (`stochasticWgsl.ts`).
+ * (`spIntegratePixel`: the cell's block of pixels, the pixel of it the pattern's first turn names — no history of the pixel's light averages a turn —, held in the
+ * image); at 1 a cell is its own pixel. The pick of the cells reads the same pixels (`stochasticWgsl.ts`).
  */
 export const SP_INTEGRATE_CELLS = wgslBlock(
   'SP_INTEGRATE_CELLS',
@@ -92,7 +92,7 @@ export const SP_INTEGRATE_CELLS = wgslBlock(
   `fn spIntegrateSize()->vec2u{return (sp.size.xy+vec2u(SP_INTEGRATE_DOWNSAMPLE-1u))/vec2u(SP_INTEGRATE_DOWNSAMPLE);}
 fn spIntegratePixel(cell:vec2u)->vec2u{
  if(SP_INTEGRATE_DOWNSAMPLE==1u){return cell;}
- return min(cell*SP_INTEGRATE_DOWNSAMPLE+fourRooksJitter(cell,sp.frames.x),sp.size.xy-vec2u(1u));
+ return min(cell*SP_INTEGRATE_DOWNSAMPLE+fourRooksJitter(cell,0u),sp.size.xy-vec2u(1u));
 }`,
 )
 
@@ -159,9 +159,8 @@ ${
  workgroupBarrier();
  let modes=atomicLoad(&tileModes);
  if(modes==0u){
-  // The temporal pass reads the cells round a lit pixel in the images after its light moved (the
-  // light held to its fresh range), and where the integration is downsampled: the cells of an empty
-  // tile may be read, and are cleared.
+  // The temporal pass reads the cells round a lit pixel where the integration is downsampled: the
+  // cells of an empty tile may be read, and are cleared.
   if(inside){
    textureStore(integratedOut,vec2i(cell),vec4u(0u));
   }
@@ -192,7 +191,7 @@ fn tileFinish(){
  * all of them where the integration is downsampled, not only the ones it lights) with the bit of the mode it needs (`spTileBitOf`: the complete mode for hair; the sampled one for a pixel that samples its
  * BRDF or has a rough specular to sample, `spRoughLerp`; the simple one else), and lists the tile in the most complete mode its pixels need (`tiles`, a list of the tile count's size for each mode, the entry the tile's coordinates in
  * `x | y << 16`), counting the mode's tiles as it lists, which the integration reads to go no further than the tiles listed; a tile with no lit pixel is listed nowhere, the integration not reaching it, and its texels' light,
- * rough specular and back are cleared where a reader reaches them (the light held after what moved, a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
+ * rough specular and back are cleared where a reader reaches them (a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
  * where a mode holds more tiles than a dispatch's axis.
  */
 const tileClassification = (overflow: boolean) =>
@@ -316,9 +315,9 @@ fn ${EVERY_POINT}(@builtin(global_invocation_id) id:vec3u){
  * mode has every branch. A workgroup a tile (`INTEGRATE_TILE_SIDE` cells on a side), a thread a cell, which lights the pixel it stands for
  * (`spIntegratePixel`: the cell itself where the integration is not downsampled): the
  * probes it reads give its light with the share of it that moves, its rough specular and its back (`spIntegrate`, under the open sky of its occlusion where the
- * setting applies the occlusion during the integration), written for the temporal pass to blend in one texel of four words at the cell's
+ * setting applies the occlusion during the integration), written for the temporal pass in one texel of four words at the cell's
  * (`SCREEN_PROBE_FORMATS.integrated`): the light, under the probes' extra ambient occlusion and the material's, as its 11-11-10 word, the
- * share of it that moves and the relative deviation of its four probes as half floats, the rough specular and the back, each an 11-11-10 word. A cell whose pixel is no lit surface is cleared.
+ * share of it that moves and, below zero, that its probes only estimated it, as half floats, the rough specular and the back, each an 11-11-10 word. A cell whose pixel is no lit surface is cleared.
  * The classified integration reads its probes' coefficients from the workgroup's tile of them (`spCoefficientTile`, of the probes' `extraAo` layout), the same texels bit for bit.
  */
 const integrateKernel = (classified: boolean, overflow: boolean, extraAo: boolean) =>

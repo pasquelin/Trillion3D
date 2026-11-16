@@ -66,15 +66,10 @@ export const SCREEN_PROBE_FORMATS = {
   /** The device depth the pixel was found at, as the depth buffer held it (zero for none): what a history texel is told from another surface's by, and
    *  what the screen trace's hits are kept by (`spDeviceGap`); beside the shading, which only a texel of the depth's surface reads. */
   keptDepth: 'r32float',
-  /** The light's short memory beside its history (`spLightChanged`): the luminance of the light the integration left the pixel the image it
-   *  was written, and the noise its light shows from image to image (the mean of how far each image's lay from the history, over the
-   *  history), two half floats in a word (`pack2x16float`); none where the pixel held nothing. */
-  short: 'r32uint',
   /** What the integration of a pixel's probes leaves for the temporal pass, a texel a pixel each, four words: the light as an 11-11-10 word (`packLight`,
-   *  which it is already, `spStored`), the share of it that moves (an eight-bit number) and the relative deviation of the four probes it read (`noise`) as
+   *  which it is already, `spStored`), the share of it that moves (an eight-bit number) and, below zero, that its probes only estimated it (`noise`) as
    *  two half floats (`pack2x16float`), then the rough specular light and the light at the back, each an 11-11-10 word. One texel, one of the temporal
-   *  pass's sixteen sampled textures where they were three: the light's short memory and, where the integration is downsampled, the offsets read as a
-   *  sampled texture take the two left, the stage's storage textures held to WebGPU's four. */
+   *  pass's sampled textures where they were three; where the integration is downsampled, the offsets are read as a sampled texture. */
   integrated: 'rgba32uint',
   /** Where a pixel reads the integration's texels where it runs at a reduction (`screenProbeIntegrateDownsampleFactor`), a word a pixel: the stochastic offset in the
    *  four texels round the pixel (`x` in bit 0, `y` in bit 1) and, in bit 2, whether the four could stand for the pixel at all (`stochasticWgsl.ts`). */
@@ -258,7 +253,6 @@ export const SCREEN_PROBE_FLAGS = {
   importanceLighting: 1 << 2,
   radianceHistory: 1 << 3,
   temporal: 1 << 4,
-  stochastic: 1 << 5,
   cache: 1 << 6,
   octahedral: 1 << 7,
   occlusion: 1 << 8,
@@ -287,11 +281,10 @@ export const SCREEN_PROBE_FLAGS = {
  * are drawn from: `size`, the image's size in pixels, the tile's side and the view's frame index (the noise of the passes the view's own frame
  * draws); `grid`, the uniform
  * probes along and across, the atlas's rows, the most adaptive probes; `mode`, the tile's jitter this
- * image and the last, the flags (`SCREEN_PROBE_FLAGS`) and the ray directions' turn; `counts`, the frames the
- * history keeps at most, the uniform probes and the screen trace's iterations; `weights`, the depth weights of the interpolation (the plane's,
+ * image and the last (held), the flags (`SCREEN_PROBE_FLAGS`) and the ray directions' turn; `counts`, the images the
+ * histories keep at most, the uniform probes and the screen trace's iterations; `weights`, the depth weights of the interpolation (the plane's,
  * then the fallback's, as exponents), the probability under which a ray is not traced and the intensity a ray is
- * held to; `spatial`, the spatial filter's position scale and its angle, the width the probes a pixel reads are
- * jittered and the furthest a ray looks; `occlusion`, the horizon search's slices, steps and foreground fraction and the scale of
+ * held to; `spatial`, the spatial filter's position scale and its angle, none (`z`) and the furthest a ray looks; `occlusion`, the horizon search's slices, steps and foreground fraction and the scale of
  * the neighbourhood the history's occlusion is held to; `scene`, the bias off a surface a ray starts at, the history's relative
  * depth threshold, the cosine of the angle past which a history texel's normal is another surface's and the history's relative depth
  * threshold on the pixels that light their backface; `cache`, the radiance cache's radius scale (the
@@ -309,7 +302,7 @@ export const SCREEN_PROBE_FLAGS = {
  * (`screenProbeScreenTracesHairBias`, `x`), none (`y`), and the extra ambient
  * occlusion's furthest hit, metres, and exponent (`z`, `w`); `leak`, the sky light's share that leaks onto the surfaces the rays find, by channel (`xyz`), and the
  * roughness it is read at (`w`); `frames`, the frame indices the noise of three families of passes is drawn at, which a fixed index may move apart: the screen probes'
- * gather state (`x`: the probes' screen trace, the short-range occlusion and the light's last blend), the probes' jitter (`y`: the pixels' jitter and the probe they pick) and the stochastic
+ * gather state (`x`: the probes' screen trace, the short-range occlusion and the words' dither), none (`y`) and the stochastic
  * lighting's (`z`: the pixels' history test and the occlusion texel each reads) and, in `w`, the least lanes of a subgroup that must still be marching for the screen trace of a ray to go on (`screenProbeScreenTracesMinimumOccupancy`); `traced`, the numbers of the rays cast through the scene's triangles in
  * metres (`screenProbeHardwareRayTracingBias`, `…NormalBias`, `…HairBias`, then the pull-back bias); `tracedHit`, what a hit of
  * theirs is read with (the cards' depth bias and the nearest hit that lights anything, centimetres), the way a ray

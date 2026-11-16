@@ -191,7 +191,6 @@ test("a setting of the level's row replaces it where it is given, and a negative
     screenProbeDownsampleFactor: 32,
     screenProbeTracingResolution: 4,
     screenProbeNumAdaptiveProbes: 16,
-    screenProbeFullResolutionJitterWidth: 0.25,
     screenProbeOcclusionSlices: 1,
     screenProbeOcclusionForegroundPower: 0.05,
     screenProbeOcclusionPyramid: 1,
@@ -201,11 +200,7 @@ test("a setting of the level's row replaces it where it is given, and a negative
     [given.downsampleFactor, given.adaptiveProbes, given.occlusionSlices, given.occlusionPyramid],
     [32, 16, 1, true],
   )
-  assert.deepEqual(
-    [given.jitterWidth, given.occlusionForegroundPower],
-    [0.25, 0.1],
-    'the power is held to 0.1 at least',
-  )
+  assert.equal(given.occlusionForegroundPower, 0.1, 'the power is held to 0.1 at least')
   assert.equal(given.irradianceFormat, 'octahedral')
   assert.deepEqual(
     [level.downsampleFactor, level.adaptiveProbes, level.occlusionSlices, level.occlusionPyramid],

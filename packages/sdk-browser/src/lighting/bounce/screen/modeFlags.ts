@@ -6,11 +6,9 @@ import { SCREEN_PROBE_FLAGS as F } from './screenProbeLayout.ts'
 /** What an image tells its kernels beside its settings and its probes' shapes: its rank, and what
  *  this image has to read. */
 export interface ScreenProbeImage {
-  /** The view's frame index, the image's stochastic phase (`stochasticPhase`): its tile jitter, its ray directions' turn, its noise, which
-   *  a fixed index may move for some of the passes (`createScreenProbeParams`). It advances on every image drawn. */
+  /** The view's frame index, the image's stochastic phase (`stochasticPhase`): its ray directions' turn, its noise, which a fixed index
+   *  may move for some of the passes (`createScreenProbeParams`). It advances on every image drawn. */
   frame: number
-  /** The phase of the image the history holds: `frame` less one, none before the first. */
-  previousFrame: number
   /** The last image's history is there to read (its view-projection is the one the reflection's radiance holds). */
   history: boolean
   /** The screen is traced (the depth and the last lit image are there). */
@@ -69,7 +67,6 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(sampled && settings.importanceLighting, F.importanceLighting) |
     flagIf(sampled && image.history && values.screenProbeProbeRadianceHistory, F.radianceHistory) |
     flagIf(image.history && values.screenProbeTemporal, F.temporal) |
-    flagIf(settings.stochasticInterpolation, F.stochastic) |
     flagIf(image.cache, F.cache) |
     flagIf(settings.irradianceFormat === 'octahedral', F.octahedral) |
     flagIf(settings.occlusion, F.occlusion) |
