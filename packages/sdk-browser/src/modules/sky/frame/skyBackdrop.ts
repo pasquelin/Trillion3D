@@ -24,7 +24,7 @@ import {
 import type { SkyLightBackdrop } from '../skyLight/captureInputs.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import { litImageShown } from '../../../frame/prepare/contractLight.ts'
+import { litImageShown } from '../../../frame/prepare/lit.ts'
 import { hearPictureLoad, pictureState } from '../../../materials/texture/imageExtent.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { skyShown } from '../shown.ts'

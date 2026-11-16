@@ -16,7 +16,7 @@ import {
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { sceneBuildsFogVolume } from '../../frame/render/fogSettings.ts'
-import { litImageShown } from '../../frame/prepare/contractLight.ts'
+import { litImageShown } from '../../frame/prepare/lit.ts'
 import { bounceLitImage } from '../bounce/screen/cast.ts'
 import { drawsVolumes } from '../../modules/volumes/engine.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'

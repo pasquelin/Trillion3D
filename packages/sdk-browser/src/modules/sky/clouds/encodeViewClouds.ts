@@ -24,7 +24,7 @@ import {
 } from '../../../lighting/shadows/vsm/frame/vsmConsumers.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import { litImageShown } from '../../../frame/prepare/contractLight.ts'
+import { litImageShown } from '../../../frame/prepare/lit.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'

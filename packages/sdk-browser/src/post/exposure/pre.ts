@@ -1,5 +1,5 @@
 import { SRGB_LUMINANCE } from '../../../../math/src/color/color.ts'
-import { litImageShown } from '../../frame/prepare/contractLight.ts'
+import { litImageShown } from '../../frame/prepare/lit.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { filmSettings } from '../finish/settings.ts'
 import type { HeldExposure } from '../../../../sdk-core/src/contracts/exposureManual.ts'
