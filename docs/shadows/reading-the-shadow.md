@@ -50,7 +50,7 @@ grantsShadowEdges`, the bounds at `BLEND_SHADOW_EDGES_BINDING`): the bounds are 
 of a page's texels each, so they answer the window of a fragment in front of the opaque depth as
 they answer an opaque pixel's; elsewhere, and in the views of the maps, every tap is read. Whenever
 the test answers, its share is the taps', to the bit (`trace/edgeTest.test.ts`,
-`tests/gpu/lighting/shadow-edge.gpu.ts`, `tests/gpu/pagedShadow/blend-edge.gpu.ts`).
+`tests/gpu/lighting/shadow-edge.gpu.ts`, `tests/gpu/paged-shadow/blend-edge.gpu.ts`).
 
 A texel is a third to two thirds of a pixel (the clipmap's level follows the screen), so a sun of no
 ray draws an edge one to two pixels wide at every distance from its occluder; the sun's disk (its

@@ -20,7 +20,7 @@ import type { EngineContext } from '../../../packages/sdk-browser/src/session/en
 import { backdropScene, type Backdrop } from '../../kit/device/backdropScene.ts'
 import { sunlitEngine } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { openBenchWorld } from '../pagedShadow/shadowScene.ts'
+import { openBenchWorld } from '../paged-shadow/shadowScene.ts'
 import { settle } from './proofWorld.ts'
 import { countLive } from '../../kit/device/liveResources.ts'
 import { watchRuntimes } from '../../kit/device/pagesRuntime.ts'

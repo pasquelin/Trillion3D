@@ -9,7 +9,7 @@
 //      phase of the noise (`tessShadowPage.ts`, `open`): the shadow's path is a page's, and nothing whose history holds as many images
 //      as a world happened to draw parts them.
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/tess-shadow.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/tess-shadow.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'

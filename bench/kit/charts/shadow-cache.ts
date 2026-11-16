@@ -5,8 +5,8 @@
  * moved has the pages of its old box and of its new one staled the image it moves
  * (`lighting/shadows/casters/castDiffWgsl.ts`, `castDiff.ts`; `docs/shadows/metrics.md`, "Moving
  * objects"), a placement that settles has the places it passed staled whole, and the staled pages
- * are drawn again in that image: none waits (`tests/gpu/pagedShadow/camera-stop.gpu.ts`). The lamp proof
- * (`tests/gpu/pagedShadow/animated-caster-trails.gpu.ts`) holds a lamp reached four ways; this chart gives
+ * are drawn again in that image: none waits (`tests/gpu/paged-shadow/camera-stop.gpu.ts`). The lamp proof
+ * (`tests/gpu/paged-shadow/animated-caster-trails.gpu.ts`) holds a lamp reached four ways; this chart gives
  * the cache a world a person can look at.
  *
  * The chart: a block that gives off a white light of its own glides and stops 0.7 m above a white

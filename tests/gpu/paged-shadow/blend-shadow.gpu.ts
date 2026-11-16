@@ -8,7 +8,7 @@
 // before the verdict, what separates the causes of two receivers shaded apart
 // (`blendShadowReading.ts`).
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/blend-shadow.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/blend-shadow.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'

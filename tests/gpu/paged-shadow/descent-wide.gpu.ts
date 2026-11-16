@@ -9,7 +9,7 @@
 // stopped, the view held again — both pools hold the same words under every mapped page, both
 // layers, and both images are one; the engine as it ships saw boxes too wide.
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/descent-wide.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/descent-wide.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'

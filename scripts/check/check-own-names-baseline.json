@@ -1220,7 +1220,7 @@
   "tests/gpu/frame/referenceTruth.ts": {
     "the reference": 4
   },
-  "tests/gpu/pagedShadow/animatedCasterReading.ts": {
+  "tests/gpu/paged-shadow/animatedCasterReading.ts": {
     "the reference": 2
   },
   "tests/gpu/pages/materialEditPage.ts": {

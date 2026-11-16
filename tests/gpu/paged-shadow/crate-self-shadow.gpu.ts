@@ -10,7 +10,7 @@
 // seen (`crateSelfShadowPage.ts`); per pair of views, the points whose shadow differs by the levels
 // their distances fall in, and how many lie on a level's sphere — an arc.
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/crate-self-shadow.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/crate-self-shadow.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'

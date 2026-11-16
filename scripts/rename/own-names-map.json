@@ -214,7 +214,7 @@
     ["packages/sdk-core/src/scene/localFog", "packages/sdk-core/src/scene/fogSphere"],
     ["packages/sdk-core/src/scene/reflectionCapture", "packages/sdk-core/src/scene/cubeCapture"],
     ["packages/sdk-core/src/world/camera/cine", "packages/sdk-core/src/world/camera/film"],
-    ["tests/gpu/vsm", "tests/gpu/pagedShadow"]
+    ["tests/gpu/vsm", "tests/gpu/paged-shadow"]
   ],
   "files": [
     ["unrealRotator.fixture.ts", "zUpRotator.fixture.ts"],

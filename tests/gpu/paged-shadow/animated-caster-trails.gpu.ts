@@ -11,8 +11,8 @@
 // where any differ, where they lie and what drawing on past the hold and each cut of the engine leave
 // of them (`residue`, `animatedCasterResidue.ts`).
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/animated-caster-trails.gpu.ts
-//   node --experimental-strip-types --test tests/gpu/pagedShadow/animated-caster-trails.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/animated-caster-trails.gpu.ts
+//   node --experimental-strip-types --test tests/gpu/paged-shadow/animated-caster-trails.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
