@@ -56,7 +56,7 @@ test('the vertex stage carries the shading model to the fragments: the unlit one
       /fn blendUnreflecting\(flags:u32\)->bool\{return pixelModelOf\(flags\)==7u\|\|blendMedium\(flags\);\}/,
     )
     // The volume's single band is the non-directional mode's alone; every other mode, a medium included, reads the two bands with the normal.
-    assert.match(code, /translucentGiSingle=litFromCodeOf\(flags\)==TL_NON_DIRECTIONAL;/)
+    assert.match(code, /translucentGiSingle=litFromCodeOf\(flags\)==LIT_VOLUME_AMBIENT;/)
     assert.doesNotMatch(code, /translucentGiSingle=blendMedium/)
     assert.match(code, /forwardIndirect\([^\n]*,s\.ao,!blendUnreflecting\(flags\)\)/)
   }

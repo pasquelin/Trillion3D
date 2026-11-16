@@ -40,7 +40,7 @@ const VOLUME_SAMPLES_TEXT = ` if(uni.volumeRead.x==0.0){return vec3f(0.0);}
  // Both cascades are always read and blended, the outer one fading in as the point nears the inner one's edge.
  let ambient=mix(tvAmbient(1u,outer),tvAmbient(0u,inner),share);
  var directional=vec3f(0.0);
- if(mode!=TL_NON_DIRECTIONAL){directional=mix(tvDirectional(1u,outer),tvDirectional(0u,inner),share);}
+ if(mode!=LIT_VOLUME_AMBIENT){directional=mix(tvDirectional(1u,outer),tvDirectional(0u,inner),share);}
 `
 
 /** The light a surface gives back of the two cascades. */
@@ -49,7 +49,7 @@ const VOLUME_LIGHT_TEXT = `/** What a surface at \`P\`, of diffuse colour \`rgb\
 fn translucentLightVolumeLight(rgb:vec3f,metal:f32,N:vec3f,P:vec3f,mode:u32,pixel:vec2f)->vec3f{
 ${VOLUME_SAMPLES_TEXT} // The light is written multiplied by the image's pre-exposure; the surface's colour is multiplied by it again when written.
  let diffuse=rgb*(1.0-metal)/uni.preExposure;
- return diffuse*tvIrradiance(ambient.rgb,directional,N,mode==TL_NON_DIRECTIONAL);
+ return diffuse*tvIrradiance(ambient.rgb,directional,N,mode==LIT_VOLUME_AMBIENT);
 }`
 
 /**
@@ -98,7 +98,7 @@ const VOLUME_SELF_TEXT = `/** What a surface at \`P\`, of diffuse colour \`rgb\`
  *  scattered toward a viewer who looks at it, squared shadowing, a lobe of the material's exponent and the energy of a tighter lobe. */
 fn translucentLightVolumeLightSelf(rgb:vec3f,metal:f32,N:vec3f,P:vec3f,mode:u32,pixel:vec2f,V:vec3f,subsurface:vec3f,thin:bool,record:u32)->vec3f{
 ${VOLUME_SAMPLES_TEXT} let diffuse=rgb*(1.0-metal)/uni.preExposure;
- let volume=tvIrradiance(ambient.rgb,directional,N,mode==TL_NON_DIRECTIONAL);
+ let volume=tvIrradiance(ambient.rgb,directional,N,mode==LIT_VOLUME_AMBIENT);
  if(record==0u){return diffuse*volume;}
  let r=selfRecordAt(record-1u);
  // A shadow faded out completely leaves the light as the volume holds it.
