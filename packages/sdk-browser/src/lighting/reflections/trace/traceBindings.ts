@@ -338,7 +338,9 @@ function answerLayouts(layout: LayoutOf) {
   return {
     // The resolve decodes the pixel's lobes, a cloth's sheen read from the lights' tables (`setClothLobes`).
     resolve: layout([...field(), sampledEntry(B.freshIn), storageEntry(B.resolvedOut)]),
+    // The accumulation reads the rays round a pixel whose history restarts (`temporalRaysSpread`).
     temporal: layout([
+      sampledEntry(B.freshIn),
       sampledEntry(B.temporalIn),
       sampledEntry(B.historyIn),
       sampledEntry(B.vectors),
