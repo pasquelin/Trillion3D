@@ -1,28 +1,28 @@
-import { dagReadLayoutEntries } from '../../geometry/dag/shader/bindings.ts'
+import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import {
   COMPUTE,
   computeBufferEntry,
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
-} from '../../gpu/core/computeBindings.ts'
-import { startedComputeStage } from '../../gpu/core/computeStages.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
-import { SUBSURFACE_FORMAT } from '../../materials/surface/subsurface.ts'
-import { hizLevelZeroEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import { skyLightDiffuseLayoutEntries } from '../../modules/sky/read/engine.ts'
+} from '../../../gpu/core/computeBindings.ts'
+import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { SUBSURFACE_FORMAT } from '../../../materials/surface/subsurface.ts'
+import { hizLevelZeroEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { skyLightDiffuseLayoutEntries } from '../read/engine.ts'
 import {
   REFLECTION_DEPTH_BINDING,
   REFLECTION_LIGHT_VIEW_BINDING,
   REFLECTION_SKY_LIGHT,
   REFLECTION_VIEW_BINDING,
   REFLECTION_VIEW_BYTES,
-} from '../rays/view/viewLayout.ts'
-import { sceneMaskKey, type SceneMaskPrograms } from '../rays/sceneTrace/sceneMaskPrograms.ts'
-import { sceneMaskedLayoutEntries } from '../rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceGroupBinder } from '../rays/sceneTrace/sceneTraceGroup.ts'
+} from '../../../lighting/rays/view/viewLayout.ts'
+import { sceneMaskKey, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { SKY_MODEL_BINDINGS as M } from './skyLightTracedModelWgsl.ts'
 import {
   SKY_COMPOSITE_BINDINGS as C,

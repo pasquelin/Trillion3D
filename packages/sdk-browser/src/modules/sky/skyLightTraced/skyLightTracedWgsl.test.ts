@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
+import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import {
   SKY_COMPOSITE_ENTRY,
   SKY_RAYS_ENTRY,

@@ -1,33 +1,33 @@
-import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
-import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { PI } from '../../../../math/src/wgsl/constants.ts'
-import { frameAround, outOfFrame } from '../../../../math/src/wgsl/basis.ts'
+import { wgslBlock, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { PI } from '../../../../../math/src/wgsl/constants.ts'
+import { frameAround, outOfFrame } from '../../../../../math/src/wgsl/basis.ts'
 import {
   rand3dPcg16,
   sampleSphereEven,
   uniformDiskConcentric,
-} from '../../../../math/src/wgsl/sampling.ts'
+} from '../../../../../math/src/wgsl/sampling.ts'
 import {
   voxelNamesOf,
   voxelParamsWgsl,
   voxelTraversalWgsl,
-} from '../../modules/hair/view/engine.ts'
-import { UNLIT_FLAG, SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
-import { isFirstPerson } from '../../materials/surface/surfaceModel.ts'
-import { WORLD_AT_WGSL } from '../deferred/worldAtWgsl.ts'
-import { PT_RANDOM_WGSL } from '../randomWgsl.ts'
-import { PT_SKY_WGSL } from '../skyTable/skyTableWgsl.ts'
-import { RAY_ORIGIN_WGSL } from '../rays/rayOriginWgsl.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../rays/sceneTrace/sceneMaskPrograms.ts'
-import { sceneMaskWgsl } from '../rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceWgsl } from '../rays/sceneTrace/sceneTraceWgsl.ts'
+} from '../../hair/view/engine.ts'
+import { UNLIT_FLAG, SURFACE_MODEL_MASK } from '../../../materials/surface/surfaceModelWord.ts'
+import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'
+import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
+import { PT_RANDOM_WGSL } from '../../../lighting/randomWgsl.ts'
+import { PT_SKY_WGSL } from '../../../lighting/skyTable/skyTableWgsl.ts'
+import { RAY_ORIGIN_WGSL } from '../../../lighting/rays/rayOriginWgsl.ts'
+import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { SKY_ALBEDO_WGSL, SKY_MODEL_WGSL } from './skyLightTracedModelWgsl.ts'
-import { REFLECTION_CONSTANTS_WGSL } from '../reflections/constantsWgsl.ts'
+import { REFLECTION_CONSTANTS_WGSL } from '../../../lighting/reflections/constantsWgsl.ts'
 import {
   REFLECTION_GROUP,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../rays/view/viewLayout.ts'
+} from '../../../lighting/rays/view/viewLayout.ts'
 
 /** The side of a workgroup of the trace, in threads, and of the pass that draws the rays' directions. */
 export const SKY_TRACE_GROUP = 8
