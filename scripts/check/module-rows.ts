@@ -320,4 +320,28 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The pawn — the controllers of the character and of a possessed pawn, the spring arm they stand
+  // the camera on and the controls' part the family makes —: its code the `pawn` family. Its doors
+  // the core's (`engine.ts`: whether a kind is the family's, its round, the types the controls
+  // name), its life in a world (`life/`) and its public face (`index.ts`); tests read the rest
+  // through the kit. The controls' handle, the possession and the arm's checks
+  // (`session/world/controls/`) stand outside, the core's: they hold a pawn declared while the
+  // module is off.
+  {
+    name: 'pawn',
+    folders: ['packages/sdk-browser/src/modules/pawn/', 'packages/sdk-core/src/modules/pawn/'],
+    held: true,
+  },
+  // The world partition, the page's control of a partitioned scene's streaming and the HLOD
+  // actors' switch: its code the `partition` family. Its doors the world's word and the one reading
+  // of its part `hlod` (`world/`) and its life in a world (`life/`); tests and the LLM kit's maker
+  // read the rest through the kit. The streaming itself (`geometry/partition/`) stands outside.
+  {
+    name: 'worldPartition',
+    folders: [
+      'packages/sdk-browser/src/modules/worldPartition/',
+      'packages/sdk-core/src/modules/worldPartition/',
+    ],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]

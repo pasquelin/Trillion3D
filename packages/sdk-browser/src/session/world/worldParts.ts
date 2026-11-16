@@ -14,7 +14,11 @@ import { createWorldFrames } from './frames/frames.ts'
 import { Scene } from './scene.ts'
 import { worldModelLoader } from './loader.ts'
 import type { WorldOptions } from './options.ts'
-import { controlsLoop, worldControlsHandle } from './controls/controlsHandle.ts'
+import {
+  controlsLoop,
+  controlsPawnSwitch,
+  worldControlsHandle,
+} from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'
@@ -31,6 +35,7 @@ import { createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createGuidesLife } from '../../modules/guides/engine.ts'
 import { createDeformationLife } from '../../modules/deformation/world/engine.ts'
 import { createFoliageLife } from '../../modules/foliage/life/engine.ts'
+import { createPartitionLife } from '../../modules/worldPartition/life/engine.ts'
 import { followSettingWord } from './settingWord.ts'
 import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
@@ -410,7 +415,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
  *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
  *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
  *  occlusion's, its hair strands', its fog's, its light profiles', its rect light pictures', its virtual textures', its baked light's and its instruments' (`worldSlotLivesOf`), its foliage's
- *  (`createFoliageLife`) among them —: a
+ *  (`createFoliageLife`) and its partition's over the feed its sessions read (`createPartitionLife`,
+ *  `partition`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -422,6 +428,9 @@ function modulesWithLives(
   const particles = worldParticlesOf(parts, runtime)
   const listener = worldListenerOf(parts, runtime)
   const slots = worldSlotLivesOf(parts, runtime)
+  // What its sessions read of its streaming sources, filled by `world.partition()`, and of its
+  // partition module's word on the HLOD actors, which its life writes.
+  const partition: PartitionFeed = { revision: 0 }
   const modules = createWorldModules({
     canvas: parts.canvas,
     changed: () => runtime().displayChanged(),
@@ -459,8 +468,14 @@ function modulesWithLives(
       () => runtime().models,
       () => parts.state.disposed,
     ),
+    // The page's partition let go at its stop, the HLOD actors turned through the world's feed.
+    worldPartition: createPartitionLife(
+      partition,
+      () => runtime().invalidate(),
+      () => parts.state.disposed,
+    ),
   })
-  return { particles, listener, modules }
+  return { particles, listener, modules, partition }
 }
 
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
@@ -519,13 +534,11 @@ function builtParts(
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark?.quality)
   taken.push(switches)
-  const { particles, listener, modules } = modulesWithLives(
+  const { particles, listener, modules, partition } = modulesWithLives(
     { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },
     () => runtime,
     invalidate,
   )
-  // What its sessions read of its streaming sources, filled by `world.partition()`.
-  const partition: PartitionFeed = { revision: 0 }
   const runtime = worldRuntimeOf({
     ...{ canvas, options, device, scene, state, frames, switches, pools, diagnostic, invalidate },
     views,
@@ -545,6 +558,7 @@ function builtParts(
   worldMixerView(scene, canvas, () => state.camera)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
   const loop = controlsLoop(controls)
+  modules.bindPawn(controlsPawnSwitch(controls))
   const ahead = (by: typeof controls | null) =>
     (state.animating = frames.step(by && loop, scene, physics, modules.animation))
   const live = liveOf(state, runtime)
