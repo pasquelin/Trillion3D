@@ -13,6 +13,9 @@ import { PT_SCATTER_WGSL, PT_SURFACE_WGSL } from './surfaceWgsl.ts'
 import { PT_SHADING_ENERGY_WGSL, PT_THIN_GLASS_WGSL } from './thinGlassWgsl.ts'
 
 /**
+ * THE PATH TRACER'S BSDF OVER A HIT (`PtSurface`, `surfaceWgsl.ts`): one slab of the material model — a diffuse lobe and a GGX specular lobe under a cloth's fuzz (`fuzzWgsl.ts`) —, or a glass
+ * (`glassWgsl.ts`) where the hit's pick made it one, with the three things the integrator asks of it.
+ *
  * `ptPrepareBsdf(surface, v)` fixes the surface for a view direction `v` (pointing to the eye): the shading normal clipped in a view-dependent way so that the reflection
  * stays above the geometric normal (`ptAdjustNormal`), the frame about it, the view in it, the lobe's width (roughness squared, the roughness held over 0.01), the
  * specular lobe's grazing reflectance (`f0` times 50, held to 1: a surface of no reflectance has no specular), the energy the lobe keeps and the weight that restores
