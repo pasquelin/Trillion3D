@@ -17,7 +17,8 @@ import {
  * the cube array layer each was captured into.
  */
 
-/** The sky light takes what none covers. */
+/** The captures ordered the way they are composited: the smallest reach first, so that the small ones show over the large; two of a
+ *  reach by their name. The sky light takes what none covers. */
 export const cubeCaptureSorted = (captures: Iterable<ResolvedCubeCapture>) =>
   [...captures]
     .sort(
