@@ -1,7 +1,8 @@
 // The water's tile list as subgroups (`singleLayerWaterWaveOps`) is started ahead where the scene
 // holds water and the setting asks it (`startWaterWaved`), never by the water's held preparation, and
 // a frame that lists the tiles while it compiles lists them with the plain list, the same tiles: no
-// frame waits for it.
+// frame waits for it. The water's code asks its own programs for the image that binds them where the
+// scene may draw water, and starts the subgroup list once they landed (`passSlot.ask`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
@@ -9,6 +10,7 @@ import { pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { encodeTileList } from './waterPassPhases.ts'
 import { startWaterWaved, type WaterFrame } from './waterFrame.ts'
+import { passSlot } from './waterCode.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /** A runtime whose programs cut water, its scene holding `items` water items, its setting `waveOps`. */
@@ -73,4 +75,19 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
   set.length = 0
   encodeTileList(frame)
   assert.ok(set.includes(stages.waved()!.get()!), 'landed, the subgroup list takes over')
+})
+
+test("the water's code asks its own programs where the scene may draw water, the frames waiting for them, and starts the subgroup list once they landed", async () => {
+  const gpu = gatedDevice({ features: ['subgroups'] })
+  const stages = waterScenePipelines(gpu.device)
+  passSlot.ask?.(waterRt(true, 0), gpu.device)
+  assert.equal(pipelinesCompiling(gpu.device), false, 'a scene without water: none asked')
+  const rt = waterRt(true)
+  passSlot.ask?.(rt, gpu.device)
+  assert.equal(pipelinesCompiling(gpu.device), true, 'asked, the frames that bind them waiting')
+  assert.equal(stages.waved()!.pending, false, 'the subgroup list waits for them')
+  while (!stages.ask()) await gpu.land()
+  passSlot.ask?.(rt, gpu.device)
+  assert.equal(stages.waved()!.pending, true, 'started once they landed')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'held by none')
 })

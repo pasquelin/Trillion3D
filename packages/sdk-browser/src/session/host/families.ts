@@ -186,6 +186,10 @@ export const families = {
     'sampled lights',
     () => import('../../modules/sampledLights/sampledLightsCode.ts'),
   ),
+  /** The single-layer water's passes and their own programs
+   *  (`../../modules/water/passes/waterCode.ts`), behind its row of the renderer's pass slots
+   *  (`../../frame/slots/table.ts`), fetched by the first image that may draw water. */
+  water: family('single-layer water', () => import('../../modules/water/passes/waterCode.ts')),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),
