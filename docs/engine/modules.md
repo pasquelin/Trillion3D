@@ -79,8 +79,8 @@ tracing no view traced, no accumulation, target, table or pipeline of it and no 
 nor per-view state, no file read and no code fetched, the decals none laid nor added, no program,
 no uniform and no code fetched, the subsurface scattering no pass, nothing of it on the GPU and no
 code fetched, the sampled lighting no pass, no history, no program and no code fetched, the lights
-walked by the lit passes, the water no pass, no target, mask nor program of its passes and no
-code fetched, the deformation no record, no result, no pass and no code fetched, every deformed model
+walked by the lit passes, the water no pass, no target nor mask of its passes and no code
+fetched (its passes' programs, once made, kept for a start), the deformation no record, no result, no pass and no code fetched, every deformed model
 drawn at its rest pose, the ambient occlusion no pass, no target, no history and no code fetched, the
 lighting applying none. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
@@ -444,9 +444,10 @@ builds no program again), the front layer draws the surface and the translucent 
 both cutting it by the session's exclusion table (`blendState.waterTable`), which no target of the
 water holds. The stop gives back at once, through the open session (`Engine.releasePassSlot`, the
 code's `releaseWater`), each view's mask of the sun's distance-field shadow on the water, the water's
-targets, the mask of the sun projected onto the water, the separated sun's stand-in and the
-passes' own programs (made once on the session's handle of the device), retired with the image
-that may still name them, asking an image where it held some;
+targets, the mask of the sun projected onto the water and the separated sun's stand-in, retired
+with the image that may still name them, asking an image where it held some — the passes' own
+programs stay, which the device keeps for its life whatever drops them (`cachedBuild`), so a start
+draws with them at once —;
 a session opened after the stop is told so as it opens (`SlotLife.opened`); a world being disposed
 leaves it to its session's close (`releaseSlotsHeld`). The start turns the gate on and has the open
 session draw its views again once (`Engine.passSlotStarted`). Its doors: `world/engine.ts` is the
