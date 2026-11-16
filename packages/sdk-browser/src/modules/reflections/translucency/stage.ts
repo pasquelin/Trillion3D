@@ -47,7 +47,11 @@ import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.t
 import { surfaceCacheLightOf } from '../../../lighting/surfaceCache/light.ts'
 import { sceneRaysOf } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
-import { rayFogBindEntries } from '../../../lighting/rays/view/rayFog.ts'
+import {
+  rayFogBindEntries,
+  rayFogReadOf,
+  type RayFogRead,
+} from '../../../lighting/rays/view/rayFog.ts'
 import { frontStamp } from '../../../lighting/reflections/frontLayer.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -77,6 +81,7 @@ import {
 } from './traceWgsl.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
@@ -306,37 +311,13 @@ function writeParams(
   device.queue.writeBuffer(state.params, 0, words)
 }
 
-/**
- * THE SEE-THROUGH SURFACES DRAWN BY RAYS, in the image's colour: where the settings say so (`tracedTranslucencyOn`) and the image has what the rays need — the scene trace the lighting made for it, the
- * front pass's depth, the kernels compiled — the three passes run on `encoder` and the raster draws of the transparents are left out; false otherwise, and the raster draws them as before.
- * The trace (`traceWgsl.ts`) casts a ray for each pixel the front layer covers (a block of `tracedDownsampleOf` pixels a side casting one, a different pixel each image), the denoising
- * (`denoiseWgsl.ts`) resolves and accumulates them, and the composition multiplies the lit image by the throughput and lays the radiance over it.
- */
-export function encodeTracedTranslucency(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-): boolean {
-  const v = tracedTranslucencyValuesOf(rt)
-  const { gpu, vis, run } = rt
-  const reflection = gpu.reflection
-  const hiz = vis.gpuHiz
-  const depth = hiz?.depth()
-  const lightView = reflectionLightView(rt)
-  const rays = sceneRaysOf(rt.surfaceCache?.lighting, run.frame)
-  if (
-    !v ||
-    !reflection ||
-    !depth ||
-    !lightView ||
-    !rays ||
-    !gpu.hdrView ||
-    !vis.textures ||
-    !vis.mapsSampler ||
-    reflection.front.drawn !== frontStamp(run.frame)
-  )
-    return false
-  const light = surfaceCacheLightOf(rt, device)
+/** The scene trace of the image the see-through surfaces' rays are cast through (`sceneRaysOf`). */
+type SceneRays = NonNullable<ReturnType<typeof sceneRaysOf>>
+
+/** The trace's kernel over the graph masks the scene trace `rays` holds, for the surface cache's
+ *  final light in `light`, once it, the denoising's and the composition's are compiled — all three
+ *  asked of the device at each call —; none before, the raster drawing the surfaces meanwhile. */
+function readyTrace(rays: SceneRays, device: GPUDevice, light: LightAtlasFormat) {
   const trace = rays.sceneTrace.maskHold.use(
     'translucency reflections',
     light,
@@ -345,34 +326,43 @@ export function encodeTracedTranslucency(
     stagesPending,
   )?.kernel
   const denoise = denoiseKernels(device)
-  const compose = composePipelines(device)
-  if (
-    !trace?.stages.ready ||
-    !denoise.every(({ stages }) => stages.ready) ||
-    !chainReady(...compose)
-  )
-    return false
-  const state = stateOf(rt, device)
-  const block = tracedDownsampleOf(v)
-  const size = gpu.targetSize
-  if (
-    !state.textures ||
-    state.textures.size[0] !== size[0] ||
-    state.textures.size[1] !== size[1] ||
-    state.textures.block !== block
-  ) {
-    if (state.textures) destroyTextures(state.textures)
-    state.textures = createTextures(device, size, block)
-    state.resolveGroup = undefined
-    state.denoiseGroups = [undefined, undefined]
-    state.spatialGroups = [undefined, undefined]
-    state.lastFrame = -2
-  }
-  const textures = state.textures
-  const historyValid = state.lastFrame === run.frame - 1 && !reflection.frame.historyCut
-  writeParams(device, state, v, textures, rt, historyValid)
-  state.reads = surfaceHitReads(rt, device, state.reads, light)
-  const group1 = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))
+  const [scale, add] = composePipelines(device)
+  const ready =
+    trace?.stages.ready && denoise.every(({ stages }) => stages.ready) && chainReady(scale, add)
+  return ready ? trace : undefined
+}
+
+/** The textures `state` holds for a view of `size` traced in blocks of `block` pixels a side: made
+ *  again where either moved, the groups made over them forgotten and the history cut. */
+function texturesOf(
+  state: TracedTranslucencyState,
+  device: GPUDevice,
+  size: readonly [number, number],
+  block: number,
+) {
+  const held = state.textures
+  if (held?.size[0] === size[0] && held.size[1] === size[1] && held.block === block) return held
+  if (held) destroyTextures(held)
+  state.resolveGroup = undefined
+  state.denoiseGroups = [undefined, undefined]
+  state.spatialGroups = [undefined, undefined]
+  state.lastFrame = -2
+  return (state.textures = createTextures(device, size, block))
+}
+
+/** The trace's group 0 of `state` over its textures, its parameters and hit reads, the nodes of the
+ *  scene trace `rays` and the lights and the fog its rays read (`lights`, `fog`: the image's own,
+ *  whatever the opaque trace bound): made again where one of them moved. */
+function bindTrace(
+  device: GPUDevice,
+  state: TracedTranslucencyState,
+  trace: ReturnType<typeof traceKernel>,
+  rays: SceneRays,
+  lights: GPUBuffer,
+  fog: RayFogRead,
+) {
+  const textures = state.textures!,
+    reads = state.reads!.hit
   const { next } = state.identity
   next[0] = trace.layouts[0]
   next[1] = state.params
@@ -383,13 +373,13 @@ export function encodeTracedTranslucency(
   next[6] = rays.views.frames
   next[7] = rays.views.worlds
   next[8] = rays.views.tree
-  next[9] = state.reads.hit.tables
-  next[10] = state.reads.hit.depth
-  next[11] = state.reads.hit.final
-  next[12] = state.reads.hit.instances
-  next[13] = reflection.traced.inputs.lights
-  next[14] = reflection.traced.inputs.fog.cubemap
-  next[15] = reflection.traced.inputs.fog.sampler
+  next[9] = reads.tables
+  next[10] = reads.depth
+  next[11] = reads.final
+  next[12] = reads.instances
+  next[13] = lights
+  next[14] = fog.cubemap
+  next[15] = fog.sampler
   if (state.identity.moved())
     state.traceGroup = device.createBindGroup({
       label: 'Trillion3D traced translucency trace',
@@ -400,18 +390,25 @@ export function encodeTracedTranslucency(
         { binding: RTT_TRACE_BINDINGS.throughput, resource: textures.throughput.createView() },
         { binding: RTT_TRACE_BINDINGS.background, resource: textures.background.createView() },
         ...dagReadGroupEntries(rays.views),
-        ...surfaceHitCardsEntries(TRACE_TRACED_HIT, state.reads.hit),
-        { binding: TRACE_TRACED_FOG.lights, resource: { buffer: reflection.traced.inputs.lights } },
-        ...rayFogBindEntries(TRACE_TRACED_FOG, true, reflection.traced.inputs.fog),
+        ...surfaceHitCardsEntries(TRACE_TRACED_HIT, reads),
+        { binding: TRACE_TRACED_FOG.lights, resource: { buffer: lights } },
+        ...rayFogBindEntries(TRACE_TRACED_FOG, true, fog),
       ],
     })
-  const scene = state.sceneGroup(
-    trace.layouts[TRACE_TRACED_SCENE.group],
-    rays.sceneTrace,
-    TRACE_TRACED_SCENE.first,
-  )
-  const turn = state.turn
-  const normals = reflection.front.views.normals
+  return state.traceGroup!
+}
+
+/** The denoising's groups of `state` for its turn (`TracedTranslucencyState.turn`): the resolve's,
+ *  then the temporal and spatial ones of the turn, each made once, all made again where the front
+ *  layer's normals `normals` are another view. */
+function bindDenoise(
+  device: GPUDevice,
+  state: TracedTranslucencyState,
+  normals: GPUTextureView,
+  [resolveKernel, temporalKernel, spatialKernel]: ReturnType<typeof denoiseKernels>,
+) {
+  const textures = state.textures!,
+    turn = state.turn
   if (state.normals !== normals) {
     state.normals = normals
     state.denoiseGroups = [undefined, undefined]
@@ -419,7 +416,6 @@ export function encodeTracedTranslucency(
   }
   const D = RTT_DENOISE_BINDINGS
   const view = (texture: GPUTexture) => texture.createView()
-  const [resolveKernel, temporalKernel, spatialKernel] = denoise
   const params = { binding: D.params, resource: { buffer: state.params! } }
   state.resolveGroup ??= device.createBindGroup({
     label: 'Trillion3D traced translucency resolve',
@@ -457,22 +453,64 @@ export function encodeTracedTranslucency(
       { binding: D.finalRadiance, resource: view(textures.finalRadiance) },
     ],
   })
+}
+
+/** The groups each pass of the trace binds: its group 0, the reflection's group and the scene
+ *  trace's (`bindTrace`, `reflectionGroup`, `TracedTranslucencyState.sceneGroup`). */
+interface TraceGroups {
+  trace: GPUBindGroup
+  reflection: GPUBindGroup
+  scene: GPUBindGroup
+}
+
+/** The groups of the image's trace (`TraceGroups`), rewritten by each image — a frame allocates
+ *  none — and put back at a session's close (`frameRecord`). */
+const traceGroups = frameRecord({
+  trace: undefined,
+  reflection: undefined,
+  scene: undefined,
+} as unknown as TraceGroups)
+
+/** The trace's pass, then the denoising's three kernels in one pass, over `state`'s textures and
+ *  the groups of its turn (`bindDenoise`), for a view of `size`. */
+function encodeTraceAndDenoise(
+  encoder: GPUCommandEncoder,
+  state: TracedTranslucencyState,
+  trace: ReturnType<typeof traceKernel>,
+  denoise: ReturnType<typeof denoiseKernels>,
+  groups: TraceGroups,
+  size: readonly [number, number],
+) {
+  const textures = state.textures!,
+    turn = state.turn
   const traced = encoder.beginComputePass({ label: TRACED_TRANSLUCENCY_TRACE_PASS })
   traced.setPipeline(trace.stages.pipelineOf(RTT_TRACE_ENTRY))
-  traced.setBindGroup(0, state.traceGroup!)
-  traced.setBindGroup(1, group1)
-  traced.setBindGroup(TRACE_TRACED_SCENE.group, scene)
+  traced.setBindGroup(0, groups.trace)
+  traced.setBindGroup(1, groups.reflection)
+  traced.setBindGroup(TRACE_TRACED_SCENE.group, groups.scene)
   traced.dispatchWorkgroups(ceilDiv(textures.trace[0], SIDE), ceilDiv(textures.trace[1], SIDE))
   traced.end()
   const denoised = encoder.beginComputePass({ label: TRACED_TRANSLUCENCY_DENOISE_PASS })
-  const groups = [state.resolveGroup, state.denoiseGroups[turn]!, state.spatialGroups[turn]!]
+  const passGroups = [state.resolveGroup, state.denoiseGroups[turn]!, state.spatialGroups[turn]!]
   denoise.forEach(({ entry, stages }, pass) => {
     denoised.setPipeline(stages.pipelineOf(entry))
-    denoised.setBindGroup(0, groups[pass]!)
-    denoised.setBindGroup(1, group1)
+    denoised.setBindGroup(0, passGroups[pass]!)
+    denoised.setBindGroup(1, groups.reflection)
     denoised.dispatchWorkgroups(ceilDiv(size[0], SIDE), ceilDiv(size[1], SIDE))
   })
   denoised.end()
+}
+
+/** The composition into the image's colour `colour`: the image times the throughput, then the
+ *  radiance laid over it, over the final textures of `state`, for a view of `size`. */
+function encodeCompose(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  state: TracedTranslucencyState,
+  colour: GPUTextureView,
+  size: readonly [number, number],
+) {
+  const textures = state.textures!
   const { next: composeNext } = state.composeIdentity
   composeNext[0] = textures.finalRadiance
   composeNext[1] = textures.finalThroughput
@@ -486,17 +524,74 @@ export function encodeTracedTranslucency(
     })
   const pass = encoder.beginRenderPass({
     label: TRACED_TRANSLUCENCY_COMPOSE_PASS,
-    colorAttachments: [{ view: gpu.hdrView, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [{ view: colour, loadOp: 'load', storeOp: 'store' }],
   })
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
   pass.setBindGroup(0, state.composeGroup!)
-  for (const draw of compose) {
+  for (const draw of composePipelines(device)) {
     pass.setPipeline(draw.get()!)
     pass.draw(3)
   }
   pass.end()
+}
+
+/**
+ * THE SEE-THROUGH SURFACES DRAWN BY RAYS, in the image's colour: where the settings say so (`tracedTranslucencyOn`) and the image has what the rays need — the scene trace the lighting made for it, the
+ * front pass's depth, the lights' buffer, the kernels compiled — the three passes run on `encoder` and the raster draws of the transparents are left out; false otherwise, and the raster draws them as before.
+ * The trace (`traceWgsl.ts`) casts a ray for each pixel the front layer covers (a block of `tracedDownsampleOf` pixels a side casting one, a different pixel each image), the denoising
+ * (`denoiseWgsl.ts`) resolves and accumulates them, and the composition multiplies the lit image by the throughput and lays the radiance over it. The lights and the fog its rays read are
+ * the image's own (`rt.lights.buffer`, `rayFogReadOf`), never the opaque trace's record: they are traced whether the reflections are or not.
+ */
+export function encodeTracedTranslucency(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+): boolean {
+  const v = tracedTranslucencyValuesOf(rt)
+  const { gpu, vis, run } = rt
+  const reflection = gpu.reflection
+  const depth = vis.gpuHiz?.depth()
+  const lightView = reflectionLightView(rt)
+  const rays = sceneRaysOf(rt.surfaceCache?.lighting, run.frame)
+  const lights = rt.lights.buffer,
+    deferred = gpu.deferred
+  if (
+    !v ||
+    !reflection ||
+    !depth ||
+    !lightView ||
+    !rays ||
+    !lights ||
+    !deferred ||
+    !gpu.hdrView ||
+    !vis.textures ||
+    !vis.mapsSampler ||
+    reflection.front.drawn !== frontStamp(run.frame)
+  )
+    return false
+  const light = surfaceCacheLightOf(rt, device)
+  const trace = readyTrace(rays, device, light)
+  if (!trace) return false
+  const state = stateOf(rt, device)
+  const size = gpu.targetSize
+  const textures = texturesOf(state, device, size, tracedDownsampleOf(v))
+  const historyValid = state.lastFrame === run.frame - 1 && !reflection.frame.historyCut
+  writeParams(device, state, v, textures, rt, historyValid)
+  state.reads = surfaceHitReads(rt, device, state.reads, light)
+  traceGroups.reflection = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))
+  const fog = rayFogReadOf(gpu, deferred.placeholders)
+  traceGroups.trace = bindTrace(device, state, trace, rays, lights, fog)
+  traceGroups.scene = state.sceneGroup(
+    trace.layouts[TRACE_TRACED_SCENE.group],
+    rays.sceneTrace,
+    TRACE_TRACED_SCENE.first,
+  )
+  const denoise = denoiseKernels(device)
+  bindDenoise(device, state, reflection.front.views.normals, denoise)
+  encodeTraceAndDenoise(encoder, state, trace, denoise, traceGroups, size)
+  encodeCompose(device, encoder, state, gpu.hdrView, size)
   run.gpuDrawCalls += 2
-  state.turn = (1 - turn) as 0 | 1
+  state.turn = (1 - state.turn) as 0 | 1
   state.lastFrame = run.frame
   return true
 }
