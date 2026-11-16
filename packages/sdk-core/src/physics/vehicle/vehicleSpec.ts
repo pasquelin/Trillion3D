@@ -13,7 +13,9 @@ import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
  * motorcycle, a battle tank —, every number read from a production machine of its class or
  * declared as a game's choice, never tuned on a scene. The engine's torque is given per kilogram
  * of the body and the brakes' from its weight, so a body of any mass drives as the machine does.
- * The tyre slip curves and the wheels' inertia are the physics module's defaults.
+ * The tyre slip curves and the wheels' inertia are the physics module's defaults. A game that knows
+ * its engine in N·m gives `maxTorque` instead, the same at any mass; the wheels' radius and width
+ * are read from their bounds unless `wheelRadius` and `wheelWidth` give them.
  *
  * - CAR, a front-engined two-seat sports car, rear-wheel drive: a 5.7-litre V8 of 475 N·m peak
  *   at 4,400 rpm of a 6,000 rpm redline, peak power at 5,600 rpm, idling at 700 rpm; 1,470 kg at
@@ -30,7 +32,9 @@ import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
  *   from that tank.
  * - ENGINE inertia: the physics module's default engine is 0.5 kg·m² for 500 N·m; an engine's rotating mass, and
  *   the friction its damping stands for, grow with its size, so the inertia is scaled by the
- *   engine's torque. Left at 0.5, a motorcycle's damping alone ate half its torque.
+ *   engine's torque. Left at 0.5, a motorcycle's damping alone ate half its torque. It is never
+ *   below the least rev-up inertia, 0.01 kg·m²: the module
+ *   divides each step by it, and an engine of no torque (`maxTorque: 0`) still turns, idling.
  * - SHIFTS: an automatic gearbox at full throttle shifts up at the engine's peak power, or at 90 %
  *   of the redline when the power peaks there (the turbine), since the governor stops the engine
  *   at it; and down below the speed the largest ratio step lands at, less a tenth, so a shift

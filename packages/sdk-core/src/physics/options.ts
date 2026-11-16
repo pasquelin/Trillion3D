@@ -240,8 +240,10 @@ export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
   softVertices: 16384,
 })
 
-/**
- *  Read by
+/** The bounds of each envelope: a whole number — of at
+ *  least 1, or of at least 0 for the kinds a world may hold none of (decorative bodies, ragdolls,
+ *  soft vertices) —, the bodies under the slots an engine id names (`BODY_INDEX`), the memory's
+ *  bytes from the module's own (`PHYSICS_MODULE_BYTES`) within the 4 GiB it addresses. Read by
  *  every write (`physicsBudgetValue`) and published with the field
  *  (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields.budget`). */
 export const PHYSICS_BUDGET_RULES = /* @__PURE__ */ (() =>
