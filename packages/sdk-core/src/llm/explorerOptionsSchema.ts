@@ -17,7 +17,7 @@ import {
   streamingProperties,
 } from './settingProperties.ts'
 
-/** The reference mode: the image a rendering technique is held to. */
+/** The exact mode: the image a rendering technique is held to. */
 const REFERENCE_OPTION: JsonSchemaProperty = {
   description:
     'Reference mode: the image a rendering technique is held to. The render scale is 1 and the temporal antialiasing off, and a capture is the display, drawn once, of the mean light of factor² whole frames of the still view, each drawn with a sub-pixel jitter of a Hammersley set, the lighting histories and the exposure kept through them. It is refused by name while the view does not hold its image within holdFrames and holdSeconds, when its samples take more than samplesSeconds, while the shadows draw coarser than they ask, while a planar mirror is in view (REFERENCE_PLANAR_MIRROR), where the device cannot hold the sums of the samples (REFERENCE_TOO_LARGE), when the canvas changes size, and while another capture of the world runs. Off by default.',

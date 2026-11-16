@@ -51,9 +51,9 @@ pub const LIGHTMAP_BAKE_OPTION: &str = ${JSON.stringify(bake.LIGHTMAP_BAKE_OPTIO
 pub const LIGHTMAP_BAKE_VOLUMES: &str = ${JSON.stringify(bake.LIGHTMAP_BAKE_VOLUMES)};
 pub const LIGHTMAP_BAKE_SKY: &str = ${JSON.stringify(bake.LIGHTMAP_BAKE_SKY)};
 pub const LIGHTMAP_BAKE_FILE: &str = ${JSON.stringify(bake.LIGHTMAP_BAKE_FILE)};
-/// The reference's length unit per metre.
+/// The length unit per metre.
 pub const LIGHTMAP_BAKE_UNITS_PER_METRE: f64 = ${float(bake.LIGHTMAP_BAKE_UNITS_PER_METRE)};
-/// The settings' names, defaults and ranges, the reference's.
+/// The settings' names, defaults and ranges.
 pub const LIGHTMAP_BAKE_SETTINGS: ${rustStrings(bake.LIGHTMAP_BAKE_SETTINGS)};
 ${lines.join('\n')}
 /// The sky light the bake shines (\`skyLight\`): its settings' names and defaults, the sky light part's own.
