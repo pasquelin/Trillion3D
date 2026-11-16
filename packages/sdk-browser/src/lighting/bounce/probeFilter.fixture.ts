@@ -12,33 +12,43 @@ import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 export const GATHER = 8
 /** The temporal filter of the probes' program, over probes of `GATHER` texels a side. */
 export const PROBE_FILTER = probeFilterShader(GATHER, [4, 2])
-/** The composite's program over the same probes, one ray a texel, and what it adds to the code of a texel beside a mover's. */
+/** The composite's program over the same probes, one ray a texel; the span of a hit's codes it writes whole numbers of above a texel's code; the
+ *  words of a texel's accumulator and the one of the least images its moving rays allow, as the program reads them. */
 export const COMPOSITE = compositeShader(GATHER, GATHER, [4, 2])
-export const BESIDE_MOVER = Number(/const SP_BESIDE_MOVER:f32=(\d+)\.0;/.exec(COMPOSITE)![1])
+export const CODE_SPAN = Number(/const SP_CODE_SPAN:f32=(\d+)\.0;/.exec(COMPOSITE)![1])
+export const WORDS = Number(/SP_ACCUMULATED_WORDS:u32=SP_TEXELS\*(\d+)u;/.exec(COMPOSITE)![1])
+export const IMAGES = Number(
+  /atomicMin\(&accumulated\[base\+(\d+)u\],spHitImages/.exec(COMPOSITE)![1],
+)
 
-/** Whether a texel of a probe stands beside one a mover's ray fell in, `marked` saying which, by the shipped composite (`spBesideMover`: its
- *  eight neighbours across the octahedron's folds). */
-export function besideOf(marked: (t: number[]) => boolean) {
-  const { spBesideMover } = shaderRun<{ spBesideMover: (t: number[]) => boolean }>(
+/** The least images the texels beside a texel of a probe allow, by the shipped composite (`spBesideImages`: its eight neighbours across the
+ *  octahedron's folds), `moving` the images each texel's moving rays allow (none where none of them moves): past seven where none moves. */
+export function besideOf(moving: (t: number[]) => number | undefined) {
+  const at = (lane: number) => moving([lane % GATHER, Math.floor(lane / GATHER)])
+  const accumulated = new Array<number>(GATHER * GATHER * WORDS).fill(0)
+  for (let lane = 0; lane < GATHER * GATHER; lane++)
+    accumulated[lane * WORDS + IMAGES] = at(lane) ?? 7
+  const { spBesideImages } = shaderRun<{ spBesideImages: (t: number[]) => number }>(
     COMPOSITE,
-    ['spBesideMover'],
-    {
-      spTexelMoving: (lane: number) =>
-        marked([lane % GATHER, Math.floor(lane / GATHER)]) ? 255 : 0,
-    },
+    ['spBesideImages'],
+    { accumulated, spTexelMoving: (lane: number) => (at(lane) === undefined ? 0 : 255) },
   )
-  return spBesideMover
+  return spBesideImages
 }
 
-/** The composite's texels `fresh` as the filter reads them: the code of one beside a texel a mover's ray met (its code negative) with
- *  `BESIDE_MOVER` on it, its sign kept (`spCompositeTexel`). */
+/** The composite's texels `fresh` as the filter reads them (`spCompositeTexel`): one a mover's ray met — its code negative, the images its
+ *  light may be kept over above it, whole numbers of `CODE_SPAN` — as it is; one beside such texels with the least images they allow, six at
+ *  most, and one above its code. */
 function composited(fresh: (t: number[]) => Texel) {
-  const beside = besideOf((t) => fresh(t)[3]! < 0)
+  const beside = besideOf((t) => {
+    const w = fresh(t)[3]!
+    return w < 0 ? Math.floor(-w / CODE_SPAN) : undefined
+  })
   return (t: number[]): Texel => {
     const texel = fresh(t)
-    if (!beside(t)) return texel
-    const w = texel[3]!
-    return [...texel.slice(0, 3), w < 0 ? w - BESIDE_MOVER : w + BESIDE_MOVER]
+    const least = beside(t)
+    if (texel[3]! < 0 || least > 7) return texel
+    return [...texel.slice(0, 3), texel[3]! + (Math.min(least, 6) + 1) * CODE_SPAN]
   }
 }
 
@@ -118,7 +128,7 @@ export const LONGEST = 10
 export const MEMORY_PARAMS = {
   grid: [1, 1, 1, 0],
   mode: [0, 0, SCREEN_PROBE_FLAGS.temporal | SCREEN_PROBE_FLAGS.exactLight, 0],
-  counts: [LONGEST, 1, 0, 0],
+  counts: [LONGEST, 1, 0, GATHER],
 }
 
 export type Texel = number[]
@@ -130,7 +140,8 @@ export type Texels = Map<string, Texel>
 type MemoryDraw = { speed?: number; at?: number[]; longest?: number; grid?: number[] }
 
 /** One image of the shipped temporal filter of the probes over every texel of a wall probe drawn as `draw` says, `fresh` the texel its
- *  rays gave at each (its code negative where one met what moves; the composite's mark of the texels beside those, `composited`, laid on)
+ *  rays gave at each (its code negative where one met what moves, the images it may be kept over above it; the composite's mark of the
+ *  texels beside those, `composited`, laid on)
  *  and `history` the last image's words of the probe: what it writes for the spatial filter and for the next image. */
 export function memoryImage(fresh: (t: number[]) => Texel, history: Texels, draw: MemoryDraw = {}) {
   const { speed = 0, at = [0, 0], longest = LONGEST, grid = MEMORY_PARAMS.grid } = draw
@@ -148,7 +159,7 @@ export function memoryImage(fresh: (t: number[]) => Texel, history: Texels, draw
   ])
   runProbeFilter(
     {
-      sp: { ...MEMORY_PARAMS, grid, counts: [longest, 1, 0, 0] },
+      sp: { ...MEMORY_PARAMS, grid, counts: [longest, 1, 0, GATHER] },
       probePixels: [0],
       composite,
       historyRadiance,
