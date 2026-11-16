@@ -1596,10 +1596,12 @@ raster too, even where the settings ask them traced (`rayTracedTranslucency`, `t
 'rayTraced'`): the traced translucency is the module's, and its off image draws none — accepted. No
 call is refused: the settings are declarations, kept as written while it is off and
 read again at its start. The stop gives back at once, through the open session
-(`Engine.releasePassSlot`, the code's `releaseReflections`), every view's trace grids — the tile
-lists, the rays, the history and the hit lighting's state — and the see-through surfaces' images
-and parameters, retired with the image that may still name them, the groups made over them
-forgotten; a session opened after the stop is told so as it opens (`SlotLife.opened`) and traces
+(`Engine.releasePassSlot`, the code's `releaseReflections`), every view's trace grids — the opaque
+surface's, each closure's past the first and the front layer's past a texel (its bytes taken off
+the view's count): the tile lists, the rays, the history and the hit lighting's state —, the
+meshes' grid the trace's fields stage made of its own (never the one the screen probes lend it) and
+the see-through surfaces' images and parameters, retired with the image that may still name them,
+the groups made over them forgotten; a session opened after the stop is told so as it opens (`SlotLife.opened`) and traces
 none; the start turns the gate on and has the open session draw its views again once
 (`Engine.passSlotStarted`). Its code is the `reflections` family (`modules/reflections/reflectionsCode.ts`)
 — the trace's kernels and their following of the surface cache's light format, its encode, groups

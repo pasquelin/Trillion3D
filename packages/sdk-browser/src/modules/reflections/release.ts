@@ -2,26 +2,30 @@
 // back, every view's, retired with the image that may still name it — the module's stop
 // (`Engine.releasePassSlot`), and the session's close once its views let theirs go
 // (`releaseSlotsHeld`). What the lighting holds of a view's reflection whatever the trace does — the
-// view, its target, lit image, front layer and closures' sides, the opaque surface's resolved
-// pixels, the trace's records — stays; the kernels on the session's handle of the device stay with
-// it (`vis.reflectionPipelines`), found made by the next image that traces.
+// view, its target, lit image, front layer and closures' sides but for their grids, the opaque
+// surface's resolved pixels, the trace's records — stays; the kernels on the session's handle of
+// the device stay with it (`vis.reflectionPipelines`), found made by the next image that traces.
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import { releaseTracedTranslucency } from './translucency/stage.ts'
 import { forgetRefusedKernels } from './reflectionStages.ts'
 
-/** The trace's own state of the view of `gpu` given back: its grids — the tile lists, the rays, the
- *  history and the hit lighting's state —, retired on `device`, and the groups its kernels made over
- *  them forgotten, the next image that traces making both again; the see-through surfaces' images
- *  and parameters retired. Whether it held any. */
+/** What the trace holds of the view of `gpu` given back, each retired on `device`: the grids of its
+ *  surfaces — the opaque one's, each closure's past the first and the front layer's past a texel,
+ *  their tile lists, rays, history and hit lighting's state —, the meshes' grid its fields stage made
+ *  of its own, and the see-through surfaces' images and parameters; the groups its kernels made over
+ *  them forgotten, the next image that traces making all again. Whether it held any. */
 function releaseView(device: GPUDevice | undefined, gpu: WebgpuView['gpu']) {
-  const traced = gpu.reflection?.traced
-  let held = false
-  if (traced) {
-    held = traced.releaseGrids((grids) => retireOrDestroy(device, grids))
-    traced.trace.groups = traced.trace.hardware.groups = undefined
-  }
+  const reflection = gpu.reflection
+  if (!reflection) return releaseTracedTranslucency(gpu)
+  const { traced } = reflection
+  const give = (made: { destroy(): void }) => retireOrDestroy(device, made)
+  let held = traced.releaseGrids(give)
+  for (const side of traced.closureSides?.sides ?? []) held = side.releaseGrids(give) || held
+  held = traced.releaseMeshes((view) => give({ destroy: () => view.dispose() })) || held
+  held = reflection.front.releaseGrids(gpu) || held
+  traced.trace.groups = traced.trace.hardware.groups = undefined
   return releaseTracedTranslucency(gpu) || held
 }
 
