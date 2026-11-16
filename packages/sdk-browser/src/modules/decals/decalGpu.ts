@@ -169,7 +169,7 @@ function decalGroups(device: GPUDevice, kit: DecalLayouts, view: UniformBlock) {
       if (!identity) identities.set(draw.given, (identity = createWebgpuBindIdentity()))
       identity.next.length = 0
       identity.next.push(view.buffer, draw.given.buffer, scene.depth)
-      appendAll(identity.next, draw.maps ?? [])
+      if (draw.maps) appendAll(identity.next, draw.maps)
       let group = held.get(draw.given)
       if (identity.moved() || !group) held.set(draw.given, (group = made(draw, scene)))
       return group
@@ -189,7 +189,7 @@ function stagesReady(
   stages: readonly DecalStage[],
 ) {
   let ready = true
-  for (const stage of stages) ready = !!pipelines.of(program, stage) && ready
+  for (let at = 0; at < stages.length; at++) ready = !!pipelines.of(program, stages[at]) && ready
   return ready
 }
 
@@ -208,11 +208,12 @@ function drawAll(
   pass.setViewport(0, 0, width, height, 0, 1)
   pass.setScissorRect(0, 0, width, height)
   let drawn = 0
-  for (const draw of draws) {
+  for (let at = 0; at < draws.length; at++) {
+    const draw = draws[at]
     if (!stagesReady(pipelines, draw.program, stages)) continue
     pass.setBindGroup(0, groups.of(draw, scene))
-    for (const stage of stages) {
-      pass.setPipeline(pipelines.of(draw.program, stage)!)
+    for (let k = 0; k < stages.length; k++) {
+      pass.setPipeline(pipelines.of(draw.program, stages[k])!)
       pass.draw(BOX_VERTICES)
       drawn++
     }
