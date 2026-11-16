@@ -71,6 +71,7 @@ test("the module's stop sets every lamp's entry to none and gives the atlas back
   rt.gpu = { device: gpu.device }
   rt.lights.store = {
     count: entries.length,
+    lightFunctionCount: 2,
     assignLightFunction: (slot: number, entry: number) => void (entries[slot] = entry),
   }
   assert.equal(followLightFunctions(live), true, 'on: the image may change')
