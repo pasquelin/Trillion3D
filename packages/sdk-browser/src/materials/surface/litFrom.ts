@@ -1,26 +1,26 @@
 import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
-import { DEFAULT_TRANSLUCENCY_LIGHTING } from '../../../../sdk-core/src/world/constants/index.ts'
+import { DEFAULT_LIT_FROM } from '../../../../sdk-core/src/world/constants/index.ts'
 import { GRAPH_SHADING_MODELS } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { PIXEL_MODEL } from './pixelModel.ts'
 import { MODEL_SHIFT, SURFACE_MODEL_MASK } from './surfaceModelWord.ts'
 
-/** How the lights light a blended surface (`VisMaterial.translucencyLighting`), as a code: each light
+/** How the lights light a blended surface (`VisMaterial.litFrom`), as a code: each light
  *  read for the pixel, or the light read from the translucent light volume
  *  (`../../lighting/translucency/`) as a surface, as a medium, or as a medium with no direction.
- *  Forward, 0, is how a transmissive material is imported; the default is the last. */
-export const TRANSLUCENCY_LIGHTING_CODE = {
-  forward: 0,
-  volume: 1,
-  volumetric: 2,
-  volumetricNonDirectional: 3,
+ *  `lights`, 0, is how a transmissive material is imported; the default is the last. */
+export const LIT_FROM_CODE = {
+  lights: 0,
+  volumeSurface: 1,
+  volumeMedium: 2,
+  volumeAmbient: 3,
 } as const
-/** Whether the lighting mode `mode` lights a layer as a medium, which reflects nothing: the two volumetric modes. The CPU's twin of
+/** Whether the lighting mode `mode` lights a layer as a medium, which reflects nothing: the two medium modes. The CPU's twin of
  *  `translucencyMedium`. */
 export const lightsAsMedium = (mode: string | undefined) => {
-  const code = translucencyLightingCode(mode)
+  const code = litFromCode(mode)
   return (
-    code === TRANSLUCENCY_LIGHTING_CODE.volumetric ||
-    code === TRANSLUCENCY_LIGHTING_CODE.volumetricNonDirectional
+    code === LIT_FROM_CODE.volumeMedium ||
+    code === LIT_FROM_CODE.volumeAmbient
   )
 }
 /** The shading model numbers the translucent light volume lights (`volumeLightsShading`, `volumeLightsNumber`). */
@@ -46,12 +46,12 @@ export const lightlessLane = wgslFn(
   `fn lightlessLane(flags:u32)->bool{return ((flags>>${MODEL_SHIFT}u)&${SURFACE_MODEL_MASK}u)==${LIGHTLESS_MODEL}u;}`,
 )
 
-/** The code of a surface's lighting mode (`TRANSLUCENCY_LIGHTING_CODE`), the default's for none given; a mode
+/** The code of a surface's lighting mode (`LIT_FROM_CODE`), the default's for none given; a mode
  *  that is none of them is refused. */
-export const translucencyLightingCode = (mode: string | undefined) => {
-  const code = (TRANSLUCENCY_LIGHTING_CODE as Record<string, number | undefined>)[
-    mode ?? DEFAULT_TRANSLUCENCY_LIGHTING
+export const litFromCode = (mode: string | undefined) => {
+  const code = (LIT_FROM_CODE as Record<string, number | undefined>)[
+    mode ?? DEFAULT_LIT_FROM
   ]
-  if (code === undefined) throw new Error(`SURFACE_MODEL: no translucency lighting mode '${mode}'`)
+  if (code === undefined) throw new Error(`SURFACE_MODEL: no litFrom mode '${mode}'`)
   return code
 }

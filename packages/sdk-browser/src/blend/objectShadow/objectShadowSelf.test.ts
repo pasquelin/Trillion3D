@@ -164,7 +164,7 @@ async function build(limits: Record<string, number>, oit = false) {
   const { device, pipelineLayouts: layouts } = fakeDevice({ limits })
   const items = [...BLEND_MODES, 'normal' as const].map((blending) => {
     const surface = G.basicSurface()
-    Object.assign(surface, { blending, contactShadows: true, translucencyLighting: 'volume' })
+    Object.assign(surface, { blending, contactShadows: true, litFrom: 'volumeSurface' })
     return { surface: surfaceOf(surface), transmissive: false }
   }) as unknown as BlendGpuItem[]
   const lit = { precompile: true, key: FULL_CONTRACT, onFailure: assert.ifError }

@@ -3,7 +3,7 @@ import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
 import { BLEND_TRACE_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { TRANSLUCENCY_SLABS } from './layout.ts'
 import { STACKED_SAMPLE_WGSL, TV_SH_WGSL, TV_TEXEL_WGSL } from './frameWgsl.ts'
-import { TRANSLUCENCY_LIGHTING_CODES_WGSL, translucencyLightingOf } from './modeWgsl.ts'
+import { LIT_FROM_CODES_WGSL, litFromCodeOf } from './modeWgsl.ts'
 import { pixelModelOf } from '../../materials/surface/pixelModel.ts'
 
 /** The volume's light at a point of a cascade, sampled trilinearly. */
@@ -54,8 +54,8 @@ ${VOLUME_SAMPLES_TEXT} // The light is written multiplied by the image's pre-exp
 
 /**
  * THE LIGHT A SURFACE TAKES FROM THE VOLUME (`translucentLightVolumeLight`), in the fragment stage of a see-through
- * surface whose material is lit from it (`TRANSLUCENCY_LIGHTING_CODE`: `volume`, `volumetric` or
- * `volumetricNonDirectional`). The program names the volume's texture (`binding`, group 0: a sampled 3D
+ * surface whose material is lit from it (`LIT_FROM_CODE`: `volumeSurface`, `volumeMedium` or
+ * `volumeAmbient`). The program names the volume's texture (`binding`, group 0: a sampled 3D
  * texture of half floats, `layout.ts`) and the trilinear sampler it is read through (`sampler`, the name the program declares it by) and the view's fields that say where the cascades lie (`BlendView`: `volumeCorner`,
  * `volumeScale`, `volumeRead` — the cells a side, 0 where the volume is not made this image, the radius of the
  * noise on the point read and the image's number).
@@ -67,7 +67,7 @@ ${VOLUME_SAMPLES_TEXT} // The light is written multiplied by the image's pre-exp
  * inside it, going to zero at its edge over a sixth of its size, the rest the outer cascade's. That is two samples a pixel, four where the
  * light has a direction. The light the volume holds is the surface's normal times the harmonic: the ambient constant band
  * times its band's share, the three linear bands, their colour the constant band's, times those of the normal,
- * never negative (`TV_SH_WGSL`); `volumetricNonDirectional` takes the constant band alone, whatever the normal.
+ * never negative (`TV_SH_WGSL`); `volumeAmbient` takes the constant band alone, whatever the normal.
  * The surface's diffuse colour — its colour, none for a metal — times that light is what the surface gives back,
  * divided by the pre-exposure the volume was written multiplied by (the colour the fragment writes is multiplied
  * by it again, `preExposedClipped`).
@@ -79,8 +79,8 @@ export const translucentLightVolumeReadWgsl = (binding: number, sampler: string)
       TV_SH_WGSL,
       TV_TEXEL_WGSL,
       STACKED_SAMPLE_WGSL,
-      TRANSLUCENCY_LIGHTING_CODES_WGSL,
-      translucencyLightingOf,
+      LIT_FROM_CODES_WGSL,
+      litFromCodeOf,
       blueNoiseWgsl(0, BLEND_TRACE_BINDINGS.noise, BLEND_TRACE_BINDINGS.loadOnly),
     ],
     `@group(0) @binding(${binding}) var translucentLightVolume:texture_3d<f32>;

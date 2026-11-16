@@ -11,8 +11,8 @@ import {
 import {
   SHADING_MODEL_MODEL_SHIFT,
   SURFACE_MODEL,
-  TRANSLUCENCY_LIGHTING_FLAG_HIGH,
-  TRANSLUCENCY_LIGHTING_FLAG_LOW,
+  LIT_FROM_FLAG_HIGH,
+  LIT_FROM_FLAG_LOW,
 } from '../materials/surface/surfaceModelWord.ts'
 import { shadingModelCode } from '../materials/surface/shadingModelCode.ts'
 import { writeMaterialRecord, type MaterialSurface } from '../materials/table/materialRecord.ts'
@@ -56,7 +56,7 @@ test('the vertex stage carries the shading model to the fragments: the unlit one
       /fn blendUnreflecting\(flags:u32\)->bool\{return pixelModelOf\(flags\)==7u\|\|blendMedium\(flags\);\}/,
     )
     // The volume's single band is the non-directional mode's alone; every other mode, a medium included, reads the two bands with the normal.
-    assert.match(code, /translucentGiSingle=translucencyLightingOf\(flags\)==TL_NON_DIRECTIONAL;/)
+    assert.match(code, /translucentGiSingle=litFromCodeOf\(flags\)==TL_NON_DIRECTIONAL;/)
     assert.doesNotMatch(code, /translucentGiSingle=blendMedium/)
     assert.match(code, /forwardIndirect\([^\n]*,s\.ao,!blendUnreflecting\(flags\)\)/)
   }
@@ -73,7 +73,7 @@ test('the front pass writes a reflecting surface exactly where the blend fragmen
           shadingModel !== PIXEL_MODEL.hair &&
           shadingModel !== GRAPH_SHADING_MODELS.unlit
         assert.equal(
-          blendReflects({ lit, model, shadingModel, translucencyLighting: 'forward' }),
+          blendReflects({ lit, model, shadingModel, litFrom: 'lights' }),
           oracle,
           JSON.stringify({ lit, model, shadingModel }),
         )
@@ -83,14 +83,14 @@ test('the front pass writes a reflecting surface exactly where the blend fragmen
   const medium = {
     lit: true,
     model: SURFACE_MODEL.standard,
-    translucencyLighting: 'volumetric' as const,
+    litFrom: 'volumeMedium' as const,
   }
   assert.equal(blendReflects(medium), false)
   assert.equal(
-    blendReflects({ ...medium, translucencyLighting: 'volumetricNonDirectional' }),
+    blendReflects({ ...medium, litFrom: 'volumeAmbient' }),
     false,
   )
-  assert.equal(blendReflects({ ...medium, translucencyLighting: 'volume' }), true)
+  assert.equal(blendReflects({ ...medium, litFrom: 'volumeSurface' }), true)
   assert.match(blendFrontShader(1), /&&\(own\|\|!translucencyMedium\(flags\)\)/)
   // The WGSL twin reads the same three facts: the lit flag (unlit clears it), the model lane and the hair's pixel model.
   const front = blendFrontShader(1)
@@ -111,7 +111,7 @@ test('a layer its own stage lights — a transmissive one, the thin water — is
   const medium = {
     lit: true,
     model: SURFACE_MODEL.standard,
-    translucencyLighting: 'volumetricNonDirectional' as const,
+    litFrom: 'volumeAmbient' as const,
   }
   assert.equal(blendReflects(medium), false)
   assert.equal(blendFrontLit(medium), false)
@@ -121,7 +121,7 @@ test('a layer its own stage lights — a transmissive one, the thin water — is
   }
   // The WGSL twins, run on the flags of a lit item of the physical model in that mode: written where its own stage lights it alone.
   const flags =
-    (FLAG_LIT | (1 << TRANSLUCENCY_LIGHTING_FLAG_LOW) | (1 << TRANSLUCENCY_LIGHTING_FLAG_HIGH)) >>>
+    (FLAG_LIT | (1 << LIT_FROM_FLAG_LOW) | (1 << LIT_FROM_FLAG_HIGH)) >>>
     0
   const run = shaderRun<{
     frontReflects: (flags: number, own: boolean) => boolean

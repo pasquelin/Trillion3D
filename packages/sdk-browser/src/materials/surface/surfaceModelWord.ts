@@ -1,7 +1,7 @@
 /**
  * THE RECORD'S MODEL WORD AND THE MODEL LANE: where each field of a surface's model sits, the flags of the models (`SURFACE_MODEL`,
  * `MODEL_FLAG`) and the lane accessors every pass reads them by. The families' rules and the formulas of the models are in
- * `./surfaceModel.ts`, the lighting modes' in `./translucencyLighting.ts`, the shading models' codes in `./shadingModelCode.ts`.
+ * `./surfaceModel.ts`, the lighting modes' in `./litFrom.ts`, the shading models' codes in `./shadingModelCode.ts`.
  */
 import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
@@ -103,14 +103,14 @@ export const TRANSLUCENT_SHADOW_FLAG_SHIFT = 22
 export const TRANSLUCENT_SHADOW_MARK = { local: 1, localTrace: 2, directionalTrace: 4 } as const
 
 /** The record's model word holds, from here, two more bits: how a blended surface is lit
- *  (`TRANSLUCENCY_LIGHTING_CODE`). The blend vertex stage carries them to the item's flags, their low
- *  bit at `TRANSLUCENCY_LIGHTING_FLAG_LOW` and the high one at `TRANSLUCENCY_LIGHTING_FLAG_HIGH` (two
+ *  (`LIT_FROM_CODE`). The blend vertex stage carries them to the item's flags, their low
+ *  bit at `LIT_FROM_FLAG_LOW` and the high one at `LIT_FROM_FLAG_HIGH` (two
  *  bits of the blend item's flags word that no item flag — a row's flags above the sixteenth never reach it,
  *  `ITEM_FLAG_BITS` —, no model lane, shadow mark or frame flag holds), where its fragments read them
- *  (`translucencyLightingOf`, `../../lighting/translucency/readWgsl.ts`). */
-export const TRANSLUCENCY_LIGHTING_MODEL_SHIFT = MODEL_WORD.translucencyLighting.shift
-export const TRANSLUCENCY_LIGHTING_FLAG_LOW = 16
-export const TRANSLUCENCY_LIGHTING_FLAG_HIGH = 29
+ *  (`litFromCodeOf`, `../../lighting/translucency/readWgsl.ts`). */
+export const LIT_FROM_MODEL_SHIFT = MODEL_WORD.translucencyLighting.shift
+export const LIT_FROM_FLAG_LOW = 16
+export const LIT_FROM_FLAG_HIGH = 29
 
 /** The record's model word holds, at one bit, that the material reduces its roughness by the screen-space
  *  change of its vertex normal (`VisMaterial.normalCurvatureToRoughness`, off by default). The blend vertex

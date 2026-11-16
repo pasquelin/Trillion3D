@@ -7,7 +7,7 @@ import type { GraphData } from './graph/graph.ts'
 import type { PhysicsMaterialPreset } from '../../physics/body/engine.ts'
 import type { ColorInput } from '../math/color.ts'
 import type { XYLike } from '../math/likes.ts'
-import type { Blending, Side, TranslucencyLighting, TranslucencyPass } from '../constants/index.ts'
+import type { Blending, Side, LitFrom, TranslucencyPass } from '../constants/index.ts'
 import type { BlendableLocation, StencilCompare } from './postProcessMaterial.ts'
 
 /** What a page may pass to a material member; every field is optional. */
@@ -198,7 +198,7 @@ export interface MaterialParameters {
   displacementCenter?: number
   /** Where the displacement fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd`, which must be the smaller; both left out, it never fades. */ displacementFadeStart?: number
   /** See `displacementFadeStart`. */ displacementFadeEnd?: number
-  /** How the lights light a see-through surface: `'forward'`, each light evaluated for the pixel; `'volume'`, `'volumetric'` or `'volumetricNonDirectional'`, read from the translucent light volume (`translucentLightVolume`), as a surface, as a medium, or as a medium with no direction. @defaultValue "volumetricNonDirectional" */ translucencyLighting?: TranslucencyLighting
+  /** How the lights light a see-through surface: `'lights'`, each light evaluated for the pixel; `'volumeSurface'`, `'volumeMedium'` or `'volumeAmbient'`, read from the translucent light volume (`translucentLightVolume`), as a surface, as a medium, or as a medium with no direction. @defaultValue "volumeAmbient" */ litFrom?: LitFrom
   /** The pass of the image a see-through surface is drawn in: `'afterDepthOfField'`, apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it. @defaultValue "afterDepthOfField" */ translucencyPass?: TranslucencyPass
   /** Whether the shadow of a point, spot or rectangle light reaches a see-through surface even where the project switch `shadowTranslucentLocalLights` is off; it is read as `translucentLocalLightShadowQuality` says. @defaultValue false */ translucentLocalLightShadow?: boolean
   /** How a see-through surface reads the shadow of the local lights that reach it, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the light's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). The lights are shadowed at all where `translucentLocalLightShadow` or the project switch `shadowTranslucentLocalLights` says so. @defaultValue 0 */ translucentLocalLightShadowQuality?: number

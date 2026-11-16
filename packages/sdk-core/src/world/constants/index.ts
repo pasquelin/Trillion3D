@@ -62,34 +62,34 @@ export const blending = Object.freeze({
 export const composesWithBackground = (mode: Blending) =>
   mode === 'additive' || mode === 'subtractive' || mode === 'multiply' || mode === 'alphaHoldout'
 
-/** How a see-through surface is lit by the lights that reach it (`Material.translucencyLighting`). */
-export const translucencyLighting = Object.freeze({
+/** How a see-through surface is lit by the lights that reach it (`Material.litFrom`). */
+export const litFrom = Object.freeze({
   /** Every light is evaluated for the pixel, as it is for an opaque surface: the lights' highlights
    *  and the surface's reflection with them, each light's shadow read at the pixel. The most exact,
    *  and the most expensive; what a transmissive or thin see-through surface imported from a scene file is
    *  given. */
-  forward: 'forward',
+  lights: 'lights',
   /** The light is read from the translucent light volume, a blurred field of the light around
    *  the camera: the surface's normal weighs it, so a pane has a lit side and a dark one; the
    *  surface's reflection stays, the lights' highlights go. Cheap per pixel; the volume reaches a
    *  limited distance. What a blended surface imported from a scene file is given, unless it transmits. */
-  volume: 'volume',
+  volumeSurface: 'volumeSurface',
   /** The surface is a medium lit from the volume, its normal weighing the light (smoke, dust, a
    *  cloud of particles): no highlight, no reflection. */
-  volumetric: 'volumetric',
+  volumeMedium: 'volumeMedium',
   /** The surface is a medium lit from the volume with no direction: the ambient term of the
    *  light alone, whatever the normal. The cheapest; the default of a material made in code. */
-  volumetricNonDirectional: 'volumetricNonDirectional',
+  volumeAmbient: 'volumeAmbient',
 } as const)
 
 /** The lighting of a see-through surface of a material made in code, which names none. */
-export const DEFAULT_TRANSLUCENCY_LIGHTING = translucencyLighting.volumetricNonDirectional
+export const DEFAULT_LIT_FROM = litFrom.volumeAmbient
 
 /** The lighting a scene file's material is given: a surface that transmits (a transmission, a thin
  *  translucent one) is lit light by light in its own fragment, any other blended one is read, as a
  *  surface, from the translucent light volume. */
-export const importedTranslucencyLighting = (transmits: boolean) =>
-  transmits ? translucencyLighting.forward : translucencyLighting.volume
+export const importedLitFrom = (transmits: boolean) =>
+  transmits ? litFrom.lights : litFrom.volumeSurface
 
 /** Which pass of the image a see-through surface is drawn in (`Material.translucencyPass`,
  *  `ParticlePoolSpec.translucencyPass`). */
@@ -136,8 +136,8 @@ export type Wrap = (typeof wrap)[keyof typeof wrap]
 export type Filter = (typeof filter)[keyof typeof filter]
 /** How a surface mixes with what is behind it, by name. */
 export type Blending = (typeof blending)[keyof typeof blending]
-/** How a see-through surface is lit: `'forward'`, `'volume'`, `'volumetric'` or `'volumetricNonDirectional'`. */
-export type TranslucencyLighting = (typeof translucencyLighting)[keyof typeof translucencyLighting]
+/** How a see-through surface is lit: `'lights'`, `'volumeSurface'`, `'volumeMedium'` or `'volumeAmbient'`. */
+export type LitFrom = (typeof litFrom)[keyof typeof litFrom]
 /** Which pass of the image a see-through surface is drawn in: `'beforeDepthOfField'`, `'afterDepthOfField'` or `'afterMotionBlur'`. */
 export type TranslucencyPass = (typeof translucencyPass)[keyof typeof translucencyPass]
 /** How a texture's numbers are read: as colours with the sRGB curve, or plain. */

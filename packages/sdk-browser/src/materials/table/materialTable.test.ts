@@ -14,11 +14,11 @@ import { PIXEL_MODEL } from '../surface/pixelModel.ts'
 import {
   SURFACE_MODEL_MASK,
   SUBSURFACE_OPACITY_MODEL_SHIFT,
-  TRANSLUCENCY_LIGHTING_MODEL_SHIFT,
+  LIT_FROM_MODEL_SHIFT,
   TRANSLUCENT_SHADOW_MARK,
   TRANSLUCENT_SHADOW_MODEL_SHIFT,
 } from '../surface/surfaceModelWord.ts'
-import { LIGHTLESS_MODEL, TRANSLUCENCY_LIGHTING_CODE } from '../surface/translucencyLighting.ts'
+import { LIGHTLESS_MODEL, LIT_FROM_CODE } from '../surface/litFrom.ts'
 
 test('every surface takes a rank; a lobed one names its lobe extension, two to a place', () => {
   const { device, textureWrites } = fakeDevice()
@@ -95,7 +95,7 @@ test('a record holds the factors, the cut, both normal factors, the slots and th
     words[F.model],
     3 |
       8 |
-      (TRANSLUCENCY_LIGHTING_CODE.volumetricNonDirectional << TRANSLUCENCY_LIGHTING_MODEL_SHIFT) |
+      (LIT_FROM_CODE.volumeAmbient << LIT_FROM_MODEL_SHIFT) |
       (255 << SUBSURFACE_OPACITY_MODEL_SHIFT),
     'the model, the fog opt-out above it, the lighting of a material made in code, the subsurface opacity (one unsaid)',
   )
@@ -163,11 +163,11 @@ test('a record holds the lightless rank in its model lane for a standard surface
   }
   const hair = PIXEL_MODEL.hair
   assert.equal(lane({ shadingModel: hair }), LIGHTLESS_MODEL, 'hair in the default volume mode')
-  assert.equal(lane({ shadingModel: hair, translucencyLighting: 'volume' }), LIGHTLESS_MODEL)
+  assert.equal(lane({ shadingModel: hair, litFrom: 'volumeSurface' }), LIGHTLESS_MODEL)
   assert.equal(
-    lane({ shadingModel: hair, translucencyLighting: 'forward' }),
+    lane({ shadingModel: hair, litFrom: 'lights' }),
     0,
-    'forward lights it',
+    'the lights mode lights it',
   )
   assert.equal(
     lane({ shadingModel: PIXEL_MODEL.subsurface }),

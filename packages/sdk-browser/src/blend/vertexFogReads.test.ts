@@ -10,7 +10,7 @@ import { blendShader } from './shader.ts'
 
 const item = (surface: Record<string, unknown>, transmissive = false) =>
   ({
-    surface: { lit: true, translucencyLighting: 'volume', blending: 'normal', ...surface },
+    surface: { lit: true, litFrom: 'volumeSurface', blending: 'normal', ...surface },
     transmissive,
   }) as unknown as BlendedSurface
 
@@ -34,7 +34,7 @@ test('the volume is read only by a lit translucent or additive layer its mode an
     { water: true },
     { model: 6 },
     { lit: false },
-    { translucencyLighting: 'forward' },
+    { litFrom: 'lights' },
     { shadingModel: 4 },
   ])
     assert.equal(translucentLightVolumeOf([item(other)]), false, JSON.stringify(other))
@@ -60,7 +60,7 @@ test('a layer is lit by its material’s mode alone, whatever its blending mode:
   for (const text of [plain, volume]) {
     assert.match(
       text,
-      /if\(BLEND_LIGHTING==L_FORWARD&&\(translucencyLightingOf\(flags\)==TL_FORWARD\|\|modelFlag\(flags\)==6u\)\)\{return blendLights\(/,
+      /if\(BLEND_LIGHTING==L_FORWARD&&\(litFromCodeOf\(flags\)==TL_FORWARD\|\|modelFlag\(flags\)==6u\)\)\{return blendLights\(/,
     )
     assert.match(text, /blendLightsSet\(in,front,g,s,V\);/)
     assert.match(text, /return vec3f\(0\.0\);\n\}/)

@@ -14,7 +14,7 @@ shadows, its non-casting intensity where it meets an eye or a pixel of an object
 - The view's `contactShadows` takes the lights' rays away; the four `contactShadowOverride…` settings
   replace the lights' own ([SDK.md](../sdk/lights/contact-shadows.md#contact-shadows)).
 - A see-through surface whose material sets `contactShadows` and is lit with
-  `translucencyLighting: 'forward'` (or is transmissive) is shaded by a ray of a fifth of the half height
+  `litFrom: 'lights'` (or is transmissive) is shaded by a ray of a fifth of the half height
   of the screen, toward every light, through the opaque depth (level 0 of the depth pyramid), whatever
   the light and the view's switch say.
 
@@ -25,7 +25,7 @@ statue.castContactShadow = false // its pixels stop no ray
 const pane = material.meshStandard({
   transparent: true,
   opacity: 0.3,
-  translucencyLighting: 'forward',
+  litFrom: 'lights',
   contactShadows: true,
 })
 ```

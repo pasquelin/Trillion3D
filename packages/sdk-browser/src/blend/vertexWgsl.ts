@@ -51,7 +51,7 @@ import { cornerBarycentric } from '../../../math/src/wgsl/barycentric.ts'
 import { NO_VERTEX_WORDS, type CloudVertexText } from './cloudVertexText.ts'
 import { NO_WPO, wpoKey, type WpoSet } from '../materials/graph/wpoProgram.ts'
 import { wpoGraphWgsl } from '../visibility/shader/wpoGraphWgsl.ts'
-import { translucencyLightingFlags } from '../lighting/translucency/modeWgsl.ts'
+import { litFromFlags } from '../lighting/translucency/modeWgsl.ts'
 import { blendShadingFlags } from './shaderSurface.ts'
 import { BLEND_COPY_LANE_WGSL } from './copyLane.ts'
 
@@ -189,7 +189,7 @@ export const blendVertexWgsl = (
       FACING_WGSL,
       windingKept,
       worldMatrix3,
-      translucencyLightingFlags,
+      litFromFlags,
       blendShadingFlags,
       shadingUnlitOfModel,
       normalCurvatureFlag,
@@ -329,7 +329,7 @@ ${VERTEX_PAGE}
  let m=materialAt(it.material);
  // The unlit shading model shows its emission alone: no base colour, and the lit flag cleared (\`blendShadingFlags\`).${graphs ? ' A graph item carries its vertex colour alone (white where its row has none), which its graph reads (`blendTint`).' : ''}
  out.color=${graphs ? 'select(' : ''}vec4f(select(m.baseColor,vec3f(0.0),shadingUnlitOfModel(m.model)),m.opacity)${graphs ? ',vec4f(1.0),m.graph!=0u)' : ''};
- out.ids=${ids}(m.mapIndex,blendShadingFlags(flags,m.model)|((m.model&${MODEL_LANE_BITS}u)<<${MODEL_SHIFT}u)|(((m.model>>${TRANSLUCENT_SHADOW_MODEL_SHIFT}u)&7u)<<${TRANSLUCENT_SHADOW_FLAG_SHIFT}u)|translucencyLightingFlags(m.model)|normalCurvatureFlag(m.model),m.emissiveIndex${word});
+ out.ids=${ids}(m.mapIndex,blendShadingFlags(flags,m.model)|((m.model&${MODEL_LANE_BITS}u)<<${MODEL_SHIFT}u)|(((m.model>>${TRANSLUCENT_SHADOW_MODEL_SHIFT}u)&7u)<<${TRANSLUCENT_SHADOW_FLAG_SHIFT}u)|litFromFlags(m.model)|normalCurvatureFlag(m.model),m.emissiveIndex${word});
  out.maps=vec4u(m.roughnessIndex,m.metalnessIndex,m.normalIndex,m.aoIndex);
  out.alphaAo=vec4f(m.alphaTest,m.aoIntensity,m.dash);
  // The second normal factor of the frame the item's normal map is read in (\`frameNormalScaleY\`).

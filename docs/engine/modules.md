@@ -1477,9 +1477,9 @@ slot modules' words, `slotGates`, whose bound it holds, as its life is made besi
 it switches (`translucentLightVolumeOn`, the same file), by the row's `wanted`, the fetch for the
 layers that join and the sampled lighting's samples shared with the volume (`encodeSampledVolume`)
 — off, no volume is made whatever the setting says; on, or in a session no world opened, it
-decides. No call is refused: a material lit from the volume (`translucencyLighting`) is a
+decides. No call is refused: a material lit from the volume (`litFrom`) is a
 declaration, drawn while it is off as while the setting is off — the image `translucentLightVolume:
-false` draws: the surfaces lit from it reading black, those lit forward lit as before — and lit from
+false` draws: the surfaces lit from it reading black, those lit from `'lights'` lit as before — and lit from
 the volume again at its start. The stop gives back at once, through the open session
 (`Engine.releasePassSlot`, the code's `releaseTranslucentLightVolume`), every view's volume — its
 textures, buffers and history, the blends then binding the one-cell stand-in —, the buffer of its

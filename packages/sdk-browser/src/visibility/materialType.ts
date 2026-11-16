@@ -3,7 +3,7 @@ import type { Side } from '../../../sdk-core/src/contracts/material.ts'
 import type { Texture } from '../../../sdk-core/src/texture/contract.ts'
 import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
 import type {
-  TranslucencyLighting,
+  LitFrom,
   TranslucencyPass,
 } from '../../../sdk-core/src/world/constants/index.ts'
 
@@ -104,10 +104,10 @@ export type VisMaterial = {
    * sample of the sun's map.
    */
   translucentDirectionalLightShadowQuality?: number
-  /** How a blended surface is lit (`../materials/surface/surfaceModel.ts`, `TRANSLUCENCY_LIGHTING_CODE`):
-   *  each light read for the pixel (`'forward'`), or, in a translucent or additive layer, from the translucent light volume
-   *  as a surface, a medium or a medium with no direction (the default, `DEFAULT_TRANSLUCENCY_LIGHTING`, a medium with no direction). */
-  translucencyLighting?: TranslucencyLighting
+  /** How a blended surface is lit (`../materials/surface/surfaceModel.ts`, `LIT_FROM_CODE`):
+   *  each light read for the pixel (`'lights'`), or, in a translucent or additive layer, from the translucent light volume
+   *  as a surface, a medium or a medium with no direction (the default, `DEFAULT_LIT_FROM`, a medium with no direction). */
+  litFrom?: LitFrom
   /** The pass of the image a blended surface is drawn in (`../blend/translucencyPhase.ts`): after the
    *  depth of field by default. */
   translucencyPass?: TranslucencyPass

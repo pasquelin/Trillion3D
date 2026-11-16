@@ -15,8 +15,8 @@ const TRANSLUCENCY_CASCADE_LAST = 1
 /**
  * The run-time settings of the translucent light volume (`packages/sdk-browser/src/lighting/translucency/`):
  * a field of the direct light around the camera, in two nested cascades of cells, that the
- * see-through surfaces whose material says so (`Material.translucencyLighting`: `'volume'`,
- * `'volumetric'`, `'volumetricNonDirectional'`) read in place of lighting each pixel by every light. Each
+ * see-through surfaces whose material says so (`Material.litFrom`: `'volumeSurface'`,
+ * `'volumeMedium'`, `'volumeAmbient'`) read in place of lighting each pixel by every light. Each
  * image the lights are injected into the cells — the sun and every local light, each by its own
  * shadow map read at the cell —, the cells are blended with the image before where asked, then blurred, and
  * the surfaces read them by trilinear fetches; a surface past the outer cascade reads the sun's light unshadowed and no

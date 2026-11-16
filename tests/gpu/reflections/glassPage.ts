@@ -56,7 +56,7 @@ type Parts = { pane: boolean; base: boolean; a?: boolean; glow?: boolean; baseCo
  *  engine's water (a transmissive one that carries a volume). Each is a half-transparent polished
  *  surface that mirrors, so that what it reflects is what the proof reads: the blended one a metal at half
  *  opacity, the transmissive ones part metal (`TRANSMISSIVE_METAL`). A material made in code is lit as a
- *  medium by default, which reflects nothing (`DEFAULT_TRANSLUCENCY_LIGHTING`): the blended pane
+ *  medium by default, which reflects nothing (`DEFAULT_LIT_FROM`): the blended pane
  *  names the forward lighting, as a page's glass does; the transmissive ones keep the default, which
  *  their own stage does not read (`ownLayerText`). */
 export type GlassKind = 'blend' | 'transmission' | 'water'
@@ -70,7 +70,7 @@ const glass = (color: number, kind: GlassKind, glow: boolean) => {
   if (kind === 'blend')
     return G.standardSurface({
       ...surface,
-      ...{ metalness: 1, opacity: 0.5, translucencyLighting: 'forward' },
+      ...{ metalness: 1, opacity: 0.5, litFrom: 'lights' },
     })
   const water = kind === 'water'
   return G.physicalSurface({
