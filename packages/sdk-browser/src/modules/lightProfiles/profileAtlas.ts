@@ -1,3 +1,4 @@
+import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { textureLimits } from '../../gpu/core/textureLimits.ts'
@@ -62,10 +63,12 @@ function writeProfiles(
 
 /**
  * The light profiles on the GPU: a 2D array texture of `resolution` texels a side (`lightProfileAtlasResolution`), a slice
- * for each distinct profile the lights ask, up to `maxProfiles` (`lightProfileAtlasMaxProfiles`; `createProfileSlots`),
+ * for each distinct profile the lights ask, their count taken up to the next power of two, up to `maxProfiles`
+ * (`lightProfileAtlasMaxProfiles`; `createProfileSlots`),
  * and the bilinear, clamped sampler the profiles are read with. A light's profile is held by its id (`slots.add`,
  * `slots.remove`) and read at its slice (`slots.sliceOf`, −1 for none). The texture is made at the first sync with the slices
- * asked and made again, every profile written into it again, when more are asked than it was made with or a setting moved;
+ * asked and made again, every profile written into it again, when more are asked than it was made with or a setting moved — so
+ * that profiles arriving one by one make it again only when their count doubles, as the engine's other pools grow —;
  * profiles freed leave it as it is. A profile of another side than the atlas's is resampled when it is written
  * (`resampleProfile`). It is handed back when no light names a profile (`destroy`) and made again by the next sync.
  */
@@ -117,9 +120,9 @@ export function createLightProfileAtlas(device: GPUDevice) {
         if (wanted !== side) laid.reset()
         side = wanted
         allowed = maxProfiles
-        asked = requested
+        asked = Math.min(maxProfiles, nextPow2(requested))
         made()
-        slots.relayout(requested)
+        slots.relayout(asked)
       } else if (forceUpdate) slots.relayout(asked)
       const plan = slots.plan()
       writeProfiles(device, texture!, side, plan, laid)

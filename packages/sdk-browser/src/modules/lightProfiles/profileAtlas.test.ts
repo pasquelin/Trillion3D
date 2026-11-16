@@ -129,3 +129,20 @@ test('a forced update writes every profile again without making the texture agai
   assert.equal(gpu.textureWrites.length, written + 1, 'the profile held is written again')
   assert.deepEqual([...atlas.debugFigures()!.used], [1, 0], 'from the first slice')
 })
+
+test('profiles arriving one by one make the atlas again only when their count passes a power of two, the most allowed bounding it', () => {
+  const gpu = fakeDevice(BACKEND)
+  const atlas = createLightProfileAtlas(gpu.device)
+  const remade: number[] = []
+  for (let at = 1; at <= 9; at++) {
+    atlas.slots.add(`p${at}`, profile(0x3c00))
+    if (atlas.sync(256, 12)) remade.push(at)
+  }
+  assert.deepEqual(remade, [1, 2, 3, 5, 9], 'at 1, 2, 4 and 8 held, then past them')
+  assert.deepEqual(
+    gpu.textures.map((made) => made.depthOrArrayLayers),
+    [1, 2, 4, 8, 12],
+    'up to the next power of two, the most allowed past it',
+  )
+  for (let at = 1; at <= 9; at++) assert.ok(atlas.slots.sliceOf(`p${at}`) >= 0, `p${at} written`)
+})
