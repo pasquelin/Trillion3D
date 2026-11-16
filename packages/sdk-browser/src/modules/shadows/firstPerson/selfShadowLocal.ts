@@ -6,6 +6,7 @@ import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
 import { lightAffectsSphere } from './affects.ts'
 import { runSelfShadow, selfShadowRecords as records } from './selfShadowKit.ts'
 import type { SelfShadowRect } from './selfShadowWindow.ts'
+import { FLAGS_VIEW } from '../../../materials/surface/surfaceOutputs.ts'
 import {
   SELF_SHADOW_MAX_LIGHTS,
   SELF_SHADOW_MERGE_BINDINGS as M,
@@ -88,7 +89,7 @@ export function encodeLocalSelfShadows(
     if (!runSelfShadow(rt, encoder, settings, records, count, out.storage, 0, rect, views)) break
     for (let k = 0; k < count; k++) {
       const job = reached[first + k]!
-      merger.merge(device, encoder, job.format, job.target, out.layers[k]!, rect, views[3])
+      merger.merge(device, encoder, job.format, job.target, out.layers[k]!, rect, views[FLAGS_VIEW])
     }
   }
   // Emptied at once: the list never holds a job past its image.

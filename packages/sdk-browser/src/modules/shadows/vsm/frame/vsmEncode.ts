@@ -58,6 +58,7 @@ import {
   type VsmFrontSeen,
 } from './vsmFrontLayer.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { FLAGS_VIEW, viewOf } from '../../../../materials/surface/surfaceOutputs.ts'
 
 /** The page marking's one compute pass (`markingPass.ts`). */
 const MARKING_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}marking` }
@@ -66,6 +67,8 @@ const MARKING_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}marki
 const frontRun = new ComputeRun()
 const tailRun = new ComputeRun()
 const forwardZViewToClip = new Float32Array(16)
+/** The place of the normals in the surfaces' views; the flags' is `FLAGS_VIEW`. */
+const NORMALS_VIEW = viewOf('normalRough')
 /** This image's render projection, the TAA jitter in it (`taaRenderProjection`). */
 const renderProjection = new Float64Array(16)
 
@@ -438,8 +441,8 @@ function fillMarkingView(
     height = gpu.targetSize[1]
   const view = scratch.markingView
   view.depth = gpu.depthView!
-  view.normalRough = views[1]
-  view.flags = views[3]
+  view.normalRough = views[NORMALS_VIEW]
+  view.flags = views[FLAGS_VIEW]
   view.view = gpu.deferred!.uniform
   view.directLights = directLights
   view.tileLights = tileLights
