@@ -29,7 +29,6 @@ import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { SP_FAR_PENDING, SP_RAY_CONE, spListedRays } from './listedRaysWgsl.ts'
 import { spRays } from './traceWgsl.ts'
 import { spMoversWgsl } from './moversWgsl.ts'
-import { spLightChangesRead } from './lightChangesWgsl.ts'
 
 /**
  * THE SCENE STAGE'S RAYS CAST THROUGH THE SCENE'S TRIANGLES (`traceTriangles`): the stage that answers the rays the screen left when
@@ -69,7 +68,6 @@ export const TRACE_TRACED_BINDINGS = bindingTable({
   sceneRays: [12, 'buffer-read'],
   blue: [13, 'float'],
   movers: [30, 'uniform'],
-  changes: [31, 'uniform'],
 })
 /** The five top bits, all set, of a ray's word in the trace's radiance texture: they mark a hit to light again where it stands (the hit lighting's passes), the low fifteen bits holding the key of its material (`litMaterialKey`). A packed light never sets them all (the blue's exponent field tops at 11110), so a bright ray is never taken for a mark. */
 export const SP_LIT_MARK = 0xf8000000
@@ -188,19 +186,6 @@ const spTracedLit = (
 }`,
   )
 
-/** The mark of a hit of the stage (`spTracedMark`, `spRayMark`): what it met moves against the probe (`spPoseHitMoving`, its placement's speed:
- *  kept over the images it slides by half a texel at most), or the direct light of the surface it met may have changed since the last image
- *  (`spLightChanged`, at the point it hit: from where the ray started over the distance it hit at: kept over none). */
-const SP_TRACED_MARK = wgslBlock(
-  'SP_TRACED_MARK',
-  [SP_TRACED_START, spLightChangesRead(T.changes)],
-  `fn spTracedMark(probe:SpProbe,ray:SpTraced,d:vec3f)->u32{
- let start=spTracedStart(probe,d);
- let hit=start+d*ray.distance;
- return spRayMark(start,hit,hit,true,SpHitMotion(spPoseHitMoving(probe,ray.speed),probe.speed+ray.speed),ray.distance);
-}`,
-)
-
 /** The stage, a thread a listed ray: its texel and where the screen left it read, a hit's light and the ray's end written. */
 const traceTriangles = (
   fog: boolean,
@@ -218,7 +203,6 @@ const traceTriangles = (
       ditherLight,
       packLight,
       spTracedLit(fog, light, programs, hitLit),
-      SP_TRACED_MARK,
     ],
     `@group(0) @binding(${T.radiance}) var radianceOut:texture_storage_2d<${F.trace},write>;
 @group(0) @binding(${T.hit}) var hitIo:texture_storage_2d<${F.hit},read_write>;
@@ -251,12 +235,12 @@ ${
   let noise=blueNoiseVec2(spProbeTile(index,own),sp.mode.w).y;
   textureStore(radianceOut,texel,vec4u(packLight(ditherLight(spTracedLit(ray,probe,direction),noise)),0u,0u,0u));
  }
- textureStore(hitIo,texel,vec4u(spHitWord(end,spTracedMark(probe,ray,direction)),0u,0u,0u));`
+ textureStore(hitIo,texel,vec4u(spHitWord(end,spHitMoving(probe,ray.speed)),0u,0u,0u));`
     : ` let lit=spTracedLit(ray,probe,direction);
- let mark=spTracedMark(probe,ray,direction);
+ let moving=spHitMoving(probe,ray.speed);
  let noise=blueNoiseVec2(spProbeTile(index,own),sp.mode.w).y;
  textureStore(radianceOut,texel,vec4u(packLight(ditherLight(lit,noise)),0u,0u,0u));
- textureStore(hitIo,texel,vec4u(spHitWord(end,mark),0u,0u,0u));`
+ textureStore(hitIo,texel,vec4u(spHitWord(end,moving),0u,0u,0u));`
 }
 }`,
   )

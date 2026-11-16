@@ -1,7 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
-import { TAU } from '../../../../../math/src/constants.ts'
 import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import {
   equalAreaDecode,
@@ -169,37 +167,20 @@ const SP_SKY_LEAK = wgslBlock(
 )
 
 /**
- * A RAY'S END AS THE TRACE STORES IT (`spHitWord`), and the ray word. The end: the distance it reached in its bits but the four lowest, which
- * hold its mark (`spEndMark`): bit 0 whether its light moves — what it met moves against the probe, or the light there changed —, the three
- * above it the images its direction's history may keep that light over (`spHitImages`, `SP_MOST_IMAGES` at most): those over which a hit on a
- * mover slides across it by half a texel of the gathered octahedron at most (`spSlideImages`: a texel of `G` a side, `sp.counts.w`, spans
- * `√(4π) / G` of an angle, the root of its solid angle), none for a light that changed. The ray word: the texel of the octahedron a ray is
- * traced through and its level (`spPackRay`; 6, 6 and 4 bits; bit 16 a ray cast nowhere, `spRayNone`), the size of that level's grid (`spRayMip`).
+ * A RAY'S END AS THE TRACE STORES IT (`spHitWord`), and the ray word. The end: the distance it reached in its bits but the lowest, which
+ * says whether what it met moves against the probe (`spHitMoving`, the one test of a moving ray). The ray word: the texel of the octahedron a
+ * ray is traced through and its level (`spPackRay`; 6, 6 and 4 bits; bit 16 a ray cast nowhere, `spRayNone`), the size of that level's grid
+ * (`spRayMip`).
  */
 export const SP_HITS = wgslBlock(
   'SP_HITS',
   [],
   `${wgslConsts({ SP_IMPORTANCE_LEVELS: SCREEN_PROBE_CONSTANTS.importanceLevels })}
-const SP_MOST_IMAGES:u32=7u;
-const SP_SPHERE_ROOT:f32=${wgslF32(Math.sqrt(2 * TAU))};
-fn spHitWord(distance:f32,mark:u32)->u32{
- return (bitcast<u32>(max(distance,0.0))&0x7ffffff0u)|mark;
+fn spHitWord(distance:f32,moving:bool)->u32{
+ return (bitcast<u32>(max(distance,0.0))&0x7ffffffeu)|select(0u,1u,moving);
 }
-fn spHitDistance(word:u32)->f32{return bitcast<f32>(word&0x7ffffff0u);}
+fn spHitDistance(word:u32)->f32{return bitcast<f32>(word&0x7ffffffeu);}
 fn spHitMoves(word:u32)->bool{return (word&1u)!=0u;}
-fn spHitImages(word:u32)->u32{return (word>>1u)&SP_MOST_IMAGES;}
-/** The images over which a hit \`distance\` metres off, moving \`speed\` metres an image against the probe (above none), crosses half a texel of
- *  the gathered octahedron at most. */
-fn spSlideImages(distance:f32,speed:f32)->f32{return floor(0.5*SP_SPHERE_ROOT/f32(sp.counts.w)*distance/speed);}
-/** What a ray met moves by against its probe: whether it moves, and the most its speed against the probe may be, metres an image. */
-struct SpHitMotion{moving:bool,speed:f32,}
-/** The mark of a ray's end \`distance\` metres from the probe: moving and kept over none where the light it found changed (\`changed\`); else,
- *  on a mover (\`motion\`), moving and kept over the images it slides by half a texel at most; else none. */
-fn spEndMark(changed:bool,motion:SpHitMotion,distance:f32)->u32{
- if(changed){return 1u;}
- if(!motion.moving){return 0u;}
- return 1u|(u32(min(spSlideImages(distance,motion.speed),f32(SP_MOST_IMAGES)))<<1u);
-}
 fn spPackRay(coord:vec2u,level:u32)->u32{return (coord.x&63u)|((coord.y&63u)<<6u)|((level&15u)<<12u);}
 /** The bit of a ray word that casts no ray: a direction no pixel of the probe asks, left over by the importance's merges (\`genRays\`). */
 const SP_RAY_NONE:u32=0x10000u;
