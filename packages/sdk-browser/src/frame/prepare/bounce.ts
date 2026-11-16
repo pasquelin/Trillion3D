@@ -59,8 +59,7 @@ function missingInput(rt: WebgpuPagesRuntime) {
  */
 export function ensureBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce } = rt
-  // The bounce module off rigs nothing and records nothing: its start rigs them again.
-  if (bounce.probes || bounce.pending || bounce.reason || !bounceRuns(rt.context)) return
+  if (bounce.probes || bounce.pending || bounce.reason) return
   const missing = missingInput(rt)
   if (!missing) return rig(rt, device)
   bounce.reason = missing
