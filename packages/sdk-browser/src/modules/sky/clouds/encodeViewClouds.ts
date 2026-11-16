@@ -234,7 +234,7 @@ function programsOf(
 
 /** Whether the clouds this view would draw are ready, read while the sky is not shown
  *  (`skyShown`): none to draw, or the material's textures generated, the air built and every
- *  program they want compiled — asked now, off the frame, as an image would (`cloudProgramsReady`).
+ *  program they want compiled or refused — asked now, off the frame, as an image would (`cloudProgramsReady`).
  *  Nothing is drawn, nor any of the view's images made. */
 function cloudsReady(
   rt: WebgpuPagesRuntime,
@@ -248,7 +248,8 @@ function cloudsReady(
   if (!stands || !skyStateOf(rt)?.material?.entries || !gpu.deferred || !lights.buffer) return false
   if (stands === 'air' && !gpu.atmosphere?.ready) return false
   const w = wantedOf(rt, device, part, cam.perspective !== 0, stands === 'airless')
-  return cloudProgramsReady(w.programs, w.setup, w.key, w.hazed, w.corners, !!waterWanted(rt))
+  // A program refused counts as ended: the sky shows without the clouds until its retry lands.
+  return cloudProgramsReady(w.programs, w.setup, w.key, w.hazed, w.corners, !!waterWanted(rt), true)
 }
 
 /** The air an image of the clouds reads, over `stands` (`cloudAirOf`): the atmosphere's tables and

@@ -25,19 +25,25 @@ import { createSkyGate } from './world/engine.ts'
 
 type Session = ReturnType<typeof litSession>
 
-/** The asynchronous compiles of `session`'s device, compute and render, held from `hold` until
- *  `land`: given before its preparation makes its handle of the device, over its own compile. */
-function programsHeld({ gpu }: Session) {
+/** The asynchronous compiles of `session`'s device, compute and render: those whose label matches
+ *  `held` (every one by default) held from `hold` until `land`, those whose label matches `refused`
+ *  refused for good. Given before its preparation makes its handle of the device, over its own
+ *  compile. */
+function programsHeld({ gpu }: Session, held = /./, refused = /$^/) {
   const { device } = gpu
   let holding = false
   let land = () => {}
   const landed = new Promise<void>((resolve) => (land = resolve))
+  const wait = async (label = '') => {
+    if (holding && refused.test(label)) throw new Error(`refused: ${label}`)
+    if (holding && held.test(label)) await landed
+  }
   device.createComputePipelineAsync = async (descriptor) => {
-    if (holding) await landed
+    await wait(descriptor.label)
     return device.createComputePipeline(descriptor)
   }
   device.createRenderPipelineAsync = async (descriptor) => {
-    if (holding) await landed
+    await wait(descriptor.label)
     return device.createRenderPipeline(descriptor)
   }
   return { hold: () => void (holding = true), land }
@@ -131,6 +137,30 @@ test('stopped, the sky is not shown; started again, it lands again', async () =>
     await untilShown(session)
     assert.equal(skyShown(session.rt), true, 'landed again')
   } finally {
+    await session.close()
+    served.restore()
+  }
+})
+
+test('a program of the sky refused keeps it hidden no longer: the sky lands without that part, the rest drawn', async () => {
+  const served = servedFamily('sky', () => import('./skyCode.ts'))
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  const { hold, land } = programsHeld(session, /$^/, /cloud view tracing/)
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    hold()
+    start(session, gate)
+    await untilShown(session)
+    assert.equal(skyShown(session.rt), true, 'landed though the clouds\' tracing is refused')
+    await draw(session.backend, 1)
+    const parts = shownParts(session)
+    assert.equal(parts.clouds, false, 'no cloud drawn without its tracing')
+    assert.equal(parts.light && parts.held, true, 'the rest of the sky drawn')
+  } finally {
+    land()
     await session.close()
     served.restore()
   }

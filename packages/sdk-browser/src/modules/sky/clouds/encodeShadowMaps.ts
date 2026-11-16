@@ -93,11 +93,11 @@ const mapsAsked = (source: CloudShadowSource, asked: Pair) =>
   asked.some((input) => cloudShadowWanted(source.part.quality, input?.light))
 
 /** Whether the clouds' shadow maps of `rt` hold the sky's landing back no more
- *  (`followSkyLanding`): none asked, or their run made and its programs compiled
- *  (`CloudShadowRun.ready`). */
+ *  (`followSkyLanding`): none asked, or their run made and its programs' compiles ended, compiled
+ *  or refused (`CloudShadowRun.settled`). */
 export function cloudShadowsSettled(rt: WebgpuPagesRuntime) {
   const { source, run } = cloudShadowStateOf(rt)
-  if (run) return run.ready
+  if (run) return run.settled
   return !source || !mapsAsked(source, cloudShadowLightsOf(rt.lights.store))
 }
 
