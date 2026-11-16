@@ -161,14 +161,14 @@ export const adaptiveSamples = (count: number): readonly [number, number] =>
 
 /** The workgroups of the adaptive placement, a thread a sample: the samples of every tile of the image, tiles rounded up as the uniform probes' are, in
  *  groups of 8 × 8 threads. Tiles rounded down here would leave the last partial row or column of tiles adaptive samples only where a workgroup the whole
- *  tiles fill reaches it: rounded up, the image loses no row nor column. */
+ *  tiles fill reaches it: rounded up, the image loses no row nor column. Along x (`axis` 0) or y (1): a number, nothing made. */
 export function adaptiveWorkgroups(
   g: Pick<ScreenProbeGeometry, 'width' | 'height' | 'tile' | 'samplesX' | 'samplesY'>,
+  axis: 0 | 1,
 ) {
-  return [
-    ceilDiv(ceilDiv(g.width, g.tile) * g.samplesX, 8),
-    ceilDiv(ceilDiv(g.height, g.tile) * g.samplesY, 8),
-  ] as const
+  return axis
+    ? ceilDiv(ceilDiv(g.height, g.tile) * g.samplesY, 8)
+    : ceilDiv(ceilDiv(g.width, g.tile) * g.samplesX, 8)
 }
 
 /** The texels a side of a probe's map in the level `level` of the filtered radiance's levels of detail (`screenProbeGatherNumMips`, `mips` of them), border
