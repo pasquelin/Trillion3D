@@ -160,8 +160,10 @@ export function applySkyToRuntime(
     return dropSky(rt, state)
   }
   // Shown — before the first image, which waits for its parts, or landed —, it stays shown: its
-  // parts swap in as each lands. Else it is shown once every part is ready (`followSkyLanding`).
+  // parts swap in as each lands. Else it is shown once every part of this word is ready
+  // (`followSkyLanding`): a landing an image found due for the word before is not this one's.
   if (skyShown(rt)) landSky(rt)
+  else state.landingDue = false
   // Held from now on, at the live quality settings, for the frame's entry to ask what it rigs (`askBounce`).
   holdSkyLight(rt, skyLightInScene(followQuality(rt, state)))
 }
