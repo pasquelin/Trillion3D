@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
+import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { onDemand } from './onDemand.ts'
 
 test('a module on demand is imported once, on the first read, and read once it has arrived', async () => {
@@ -97,4 +98,28 @@ test('a holder waiting for a module is told once, at the round that brings it, a
   code.waitArrival(late, tell)
   assert.deepEqual(late.told, [{ name: 'ambient occlusion' }])
   assert.equal(holder.told.length, 1, 'a holder told once')
+})
+
+test('a refused round’s pause ends on the engine’s clock: a timer that fires before it passed tells no holder, set again for what is left', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const before = stillClock(1000)
+  try {
+    const code = onDemand('decals', () => Promise.reject(new Error('CHUNK_MISSING')), () => {})
+    const holder = { paused: 0 }
+    code.waitArrival(holder, () => {}, (held) => void held.paused++)
+    code.get()
+    await code.settled()
+    t.mock.timers.tick(RETRY_AFTER_CAP_MS)
+    assert.deepEqual([holder.paused, code.resting()], [0, true], 'the clock within the pause: not told')
+    const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
+    try {
+      assert.equal(code.resting(), false)
+      t.mock.timers.tick(RETRY_AFTER_CAP_MS)
+      assert.equal(holder.paused, 1, 'told once the clock passed it')
+    } finally {
+      after()
+    }
+  } finally {
+    before()
+  }
 })
