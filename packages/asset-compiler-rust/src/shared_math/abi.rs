@@ -164,7 +164,7 @@ pub const VOXELIZE_FIELD: &str = "voxelize";
 pub const VOXELIZE_OPTION: &str = "--voxelize=";
 pub const VOXELIZE_EXTRA: &str = "shapePreservation";
 /// The key of a glTF material's `extras` naming its displacement, the keys it may hold and the
-/// keys of its fade range, and the defaults, the reference's: the magnitude, the centre and the
+/// keys of its fade range, and the defaults: the magnitude, the centre and the
 /// fade range's two ends.
 pub const DISPLACEMENT_EXTRA: &str = "displacement";
 pub const DISPLACEMENT_KEYS: [&str; 5] = ["texture", "tessellation", "magnitude", "center", "fade"];
@@ -174,7 +174,7 @@ pub const DEFAULT_DISPLACEMENT_CENTER: f64 = 0.5;
 pub const DEFAULT_DISPLACEMENT_FADE_START: f64 = 4.0;
 pub const DEFAULT_DISPLACEMENT_FADE_END: f64 = 1.0;
 /// The job field setting the partition's main grid, the command line's flag holding it as JSON,
-/// the settings it may name, their defaults — the reference's main grid's — and the most a grid's
+/// the settings it may name, their defaults and the most a grid's
 /// priority may be.
 pub const PARTITION_GRID_FIELD: &str = "partitionGrid";
 pub const PARTITION_GRID_OPTION: &str = "--partition-grid=";
@@ -208,13 +208,13 @@ pub const PARTITION_GRID_NAME_FORBIDDEN: &str = ":.";
 pub const DEFAULT_PARTITION_GRID_NAME: &str = "MainPartition";
 pub const DEFAULT_SPATIAL_HASH_GRID_NAME: &str = "MainGrid";
 /// The job field naming the world partition's scheme, the command line's flag holding it, a bare
-/// name, the schemes and the default one, the reference's.
+/// name, the schemes and the default one.
 pub const PARTITION_SCHEME_FIELD: &str = "partitionScheme";
 pub const PARTITION_SCHEME_OPTION: &str = "--partition-scheme=";
 pub const PARTITION_SCHEMES: [&str; 2] = ["hashSet", "spatialHash"];
 pub const DEFAULT_PARTITION_SCHEME: &str = "hashSet";
 /// Each scheme's own settings of the main grid, the bounds a loose cell may stream by, an HLOD
-/// level's grid settings, and the defaults of a world the reference creates.
+/// level's grid settings, and the defaults of a world it creates.
 pub const HASH_SET_GRID_SETTINGS: [&str; 5] = [
     "streamBounds",
     "flat",

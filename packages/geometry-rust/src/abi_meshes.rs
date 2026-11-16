@@ -5,7 +5,7 @@
 
 /// The job field setting how each mesh is built, the command line's flag holding it as JSON, the
 /// key of its rules by object, its settings — each also the key of a glTF mesh's `extras` naming
-/// it — and their defaults, the reference's.
+/// it — and their defaults.
 pub const MESH_BUILD_FIELD: &str = "meshBuild";
 pub const MESH_BUILD_OPTION: &str = "--mesh-build=";
 pub const MESH_BUILD_OBJECTS: &str = "objects";
@@ -82,7 +82,7 @@ pub const DEFAULT_WEIGHTED_NORMALS: bool = false;
 pub const DEFAULT_SKINNED_WELD_POSITION: f64 = 2e-7;
 pub const DEFAULT_SKINNED_WELD_NORMAL: f64 = 0.00002;
 pub const DEFAULT_SKINNED_WELD_TEXTURE: f64 = 0.0009765625;
-/// How a voxelized mesh's voxels are sampled: the defaults, the reference's, and the rays a voxel
+/// How a voxelized mesh's voxels are sampled: the defaults, and the rays a voxel
 /// casts at most, the packet they are cast in, and the count below which a voxel no ray hit is
 /// sampled again a level up.
 pub const DEFAULT_VOXEL_RAYS: u32 = 64;
@@ -92,7 +92,7 @@ pub const DEFAULT_VOXEL_SEPARABLE: bool = false;
 pub const DEFAULT_VOXEL_NDF: bool = true;
 pub const DEFAULT_VOXEL_OPACITY: bool = false;
 pub const DEFAULT_ALLOW_ASSEMBLIES: bool = false;
-/// The cards of a mesh: the defaults, the reference's, and the most cards a mesh may keep.
+/// The cards of a mesh: the defaults, and the most cards a mesh may keep.
 pub const DEFAULT_MAX_MESH_CARDS: u32 = 12;
 pub const DEFAULT_MESH_CARD_MIN_DENSITY: f64 = 0.2;
 pub const DEFAULT_MESH_CARD_NORMAL_THRESHOLD: f64 = 0.25;
@@ -101,7 +101,7 @@ pub const MAX_VOXEL_RAYS: u32 = 1024;
 pub const VOXEL_RAY_PACKET: u32 = 16;
 pub const VOXEL_REMEMBER_BELOW_RAYS: u32 = 32;
 /// How a mesh keeps its shape as its DAG is built — the keys of a glTF mesh's `extras` bounding
-/// its edges and holding its texture coordinates, and their defaults, the reference's —, and the
+/// its edges and holding its texture coordinates, and their defaults —, and the
 /// settings a merged HLOD layer's `meshBuild` names for its actors' meshes, with the shapes it
 /// may keep.
 pub const EDGE_LENGTH_SETTING: &str = "edgeLengthBound";
@@ -120,7 +120,7 @@ pub const HLOD_MESH_BUILD_SETTINGS: [&str; 7] = [
 pub const HLOD_SHAPE_PRESERVATIONS: [&str; 2] = ["none", "area"];
 pub const DEFAULT_SHAPE_PRESERVATION: &str = "none";
 /// The object settings' job field, flag, rules key, settings (each a glTF node's `extras` key),
-/// skinned-instance settings, mobilities, defaults (the reference's) and bank frame rate.
+/// skinned-instance settings, mobilities, defaults and bank frame rate.
 pub const OBJECT_SETTINGS_FIELD: &str = "objectSettings";
 pub const OBJECT_SETTINGS_OPTION: &str = "--object-settings=";
 pub const OBJECT_SETTINGS_OBJECTS: &str = "objects";

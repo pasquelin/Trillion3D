@@ -9,9 +9,9 @@ pub const LIGHTMAP_BAKE_OPTION: &str = "--lightmap-bake=";
 pub const LIGHTMAP_BAKE_VOLUMES: &str = "volumes";
 pub const LIGHTMAP_BAKE_SKY: &str = "skyLight";
 pub const LIGHTMAP_BAKE_FILE: &str = "volumetric-lightmap.bin";
-/// The reference's length unit per metre.
+/// The length unit per metre.
 pub const LIGHTMAP_BAKE_UNITS_PER_METRE: f64 = 100.0;
-/// The settings' names, defaults and ranges, the reference's.
+/// The settings' names, defaults and ranges.
 pub const LIGHTMAP_BAKE_SETTINGS: [&str; 14] = [
     "detailCellSize",
     "qualityMultiplier",

@@ -41,16 +41,16 @@ import { MATERIAL_READS } from './materialReads.ts'
  * (`world.clock`), a character's body,
  * head and arm camera (`world.controls` of kind `character`), a possessed avatar's arm camera
  * (`Avatar.arm`), each effect pass
- * (`world.effects`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
- * objects hold it, read off the objects the engine's own factories make (`material[kind]()`,
+ * (`world.effects`) —, per kind: what a fresh object of each kind holds, read off
+ * the objects the engine's own factories make (`material[kind]()`,
  * `light[kind]()`, a mesh of each primitive, `effect[pass]()`). A row without
  * a kind is the plain kind's (`types`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's `ior`) are rows of that kind alone. A colour is
  * its linear `[r, g, b]` (`format`); `null` is a field the fresh object leaves unset, whose
  * value the engine derives as its description says, and `resolved` is that value where the fresh
  * object alone determines it, read off the function the engine resolves it with. `fields` gives
- * each field's kind, names, bounds and meaning, read from its declaration as Unreal's reflection
- * reads a property's: what the fields by name read and write, loaded once (`await fields()`),
+ * each field's kind, names, bounds and meaning, read from its declaration:
+ * what the fields by name read and write, loaded once (`await fields()`),
  * then at the call (`set(target, name, value)`, `get(target, name)`), the last write winning.
  * `reads` gives what each kind of material reads of those fields and of its maps
  * (`MATERIAL_READS`).
