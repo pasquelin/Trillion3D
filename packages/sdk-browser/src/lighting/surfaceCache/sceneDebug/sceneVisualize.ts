@@ -12,7 +12,7 @@ import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import {
   skyLightReadBindEntries,
   skyLightReadLayoutEntries,
-} from '../../../modules/sky/skyLight/read.ts'
+} from '../../../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { atlasEntry } from '../../bounce/atlas.ts'
 import { BOUNCE_GRID_BYTES } from '../../bounce/uniform.ts'

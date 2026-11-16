@@ -1,4 +1,4 @@
-import { groupsOver, CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
+import { groupsOver, CUBE_FACES } from '../sky/read/engine.ts'
 import type { ReflectionCapturePipelines } from './pipelines.ts'
 import type { CaptureTargets } from './targets.ts'
 

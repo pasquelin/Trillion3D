@@ -7,7 +7,7 @@ import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
 import { startedComputeStages } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../../gpu/core/lightAtlasFormat.ts'
-import { skyLightReadBindEntries } from '../../../../modules/sky/skyLight/read.ts'
+import { skyLightReadBindEntries } from '../../../../modules/sky/read/engine.ts'
 import { sceneTraceGroupBinder } from '../../../rays/sceneTrace/sceneTraceGroup.ts'
 import {
   heldMakerOf,

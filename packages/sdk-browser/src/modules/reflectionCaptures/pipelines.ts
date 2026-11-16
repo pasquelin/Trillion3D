@@ -12,7 +12,7 @@ import {
   cubeFilterStages,
 } from '../../modules/sky/cubeCaptureCode.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
-import { SKY_LIGHT_CUBE_FORMAT } from '../../modules/sky/skyLight/layout.ts'
+import { SKY_LIGHT_CUBE_FORMAT } from '../sky/read/engine.ts'
 import {
   CAPTURE_COPY_CODE,
   CAPTURE_COPY_ENTRY,

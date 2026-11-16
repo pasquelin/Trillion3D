@@ -47,7 +47,7 @@ import { halves, type RigFrame } from './rigFrame.ts'
 import { SURFACE_FORMATS } from '../../../packages/sdk-browser/src/materials/surface/surfaceBuffer.ts'
 import { PHYSICAL_LOBES_FORMAT } from '../../../packages/sdk-browser/src/materials/surface/physicalLobes.ts'
 import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
-import { skyLightStandIn } from '../../../packages/sdk-browser/src/modules/sky/skyLight/standIn.ts'
+import { skyLightStandIn } from '../../../packages/sdk-browser/src/modules/sky/read/engine.ts'
 import {
   blueNoiseTextures,
   noiseViewOn,

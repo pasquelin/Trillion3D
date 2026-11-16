@@ -7,7 +7,7 @@ import {
   IRRADIANCE_VECTORS,
   SKY_LIGHT_CUBE_FORMAT,
   capturedIrradianceMip,
-} from '../../modules/sky/skyLight/layout.ts'
+} from '../sky/read/engine.ts'
 import {
   cubeFaceTargets,
   cubeMipView,

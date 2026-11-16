@@ -2,9 +2,13 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { HALF_MAX, PI } from '../../../../math/src/wgsl/constants.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import { SKY_LIGHT_CUBE_FORMAT, FILTER_GROUP_SIDE } from '../../modules/sky/skyLight/layout.ts'
-import { SKY_CUBE_WGSL, SKY_SAMPLING_WGSL } from '../../modules/sky/skyLight/cubeWgsl.ts'
-import { IRRADIANCE_VECTORS } from '../../modules/sky/skyLight/layout.ts'
+import {
+  SKY_LIGHT_CUBE_FORMAT,
+  FILTER_GROUP_SIDE,
+  SKY_CUBE_WGSL,
+  SKY_SAMPLING_WGSL,
+  IRRADIANCE_VECTORS,
+} from '../sky/read/engine.ts'
 
 /**
  * THE PROGRAMS THAT MAKE A REFLECTION CAPTURE'S CUBE, beside the sky light's mips and filter (`modules/sky/skyLight/filterWgsl.ts`),

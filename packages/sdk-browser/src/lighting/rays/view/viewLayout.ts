@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { slabPerspective } from '../../../../../math/src/wgsl/projection.ts'
 import { hizDepthWgsl } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VIEW_WGSL, WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
-import { skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
 
 /**
  * The reflection's view (`ReflectionView`, `writeReflectionView`), its fields in one table, in

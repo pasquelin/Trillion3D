@@ -5,8 +5,8 @@ import {
   capsuleIndirectOn,
   type CapsuleShadowSettings,
 } from '../../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
-import { skyLightDiffuseBindEntries } from '../../sky/skyLight/read.ts'
-import type { SkyLightReadSet } from '../../sky/skyLight/read.ts'
+import { skyLightDiffuseBindEntries } from '../../sky/read/engine.ts'
+import type { SkyLightReadSet } from '../../sky/read/engine.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { hizLevelZeroBindEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'

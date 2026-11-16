@@ -9,9 +9,12 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { airShapeKey, airShapeOf } from '../../lighting/atmosphere/shape.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
-import { applySkyToRuntime, followSkyModule } from '../../modules/sky/frame/encodeCloudsSky.ts'
+import {
+  applySkyToRuntime,
+  followSkyModule,
+  encodeSkyCapture,
+} from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { encodeSkyCapture } from '../../modules/sky/skyLight/encodeCapture.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 

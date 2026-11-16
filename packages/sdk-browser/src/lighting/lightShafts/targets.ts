@@ -1,6 +1,6 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
-import type { Size } from '../../modules/sky/clouds/reconstructLayout.ts'
+import type { Size } from '../../modules/sky/read/engine.ts'
 import { LIGHT_SHAFT_FORMAT, LIGHT_SHAFT_MASK_FORMAT, type LightShaftSizes } from './layout.ts'
 import { createLightShaftHistory, type LightShaftHistory } from './temporalHistory.ts'
 import { LIGHT_SHAFT_VIEW } from './wgsl.ts'

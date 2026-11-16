@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
+import type { SkyLightReadSet } from '../sky/read/engine.ts'
 import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { PT_ACCUMULATE_BINDINGS } from './accumulateProgram.ts'
 import {

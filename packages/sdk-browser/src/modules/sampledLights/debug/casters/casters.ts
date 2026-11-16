@@ -20,7 +20,7 @@ import { HAIR_SURFACE_OCCLUSION } from '../../hairSurfaceTraceWgsl.ts'
 import { noiseFrame } from '../../../../frame/render/noiseFrame.ts'
 import { HAIR_TRAVERSAL_MAX_DISTANCE } from '../../../hair/view/engine.ts'
 import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
-import { skyLightReadBindEntries } from '../../../sky/skyLight/read.ts'
+import { skyLightReadBindEntries } from '../../../sky/read/engine.ts'
 import { visualizeTonemapBindings } from '../../../../lighting/surfaceCache/sceneDebug/visualizeTonemap.ts'
 import {
   CASTER_HITS_FORMAT,

@@ -11,10 +11,7 @@ import {
   type SurfaceHitReads,
 } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import {
-  skyLightReadBindEntries,
-  type SkyLightReadSet,
-} from '../../sky/skyLight/read.ts'
+import { skyLightReadBindEntries, type SkyLightReadSet } from '../../sky/read/engine.ts'
 import {
   CACHE_FILTER_BINDINGS,
   CACHE_FIXUP_BINDINGS,

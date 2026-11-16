@@ -20,7 +20,7 @@ import { reflectionLightView } from '../rays/view/group.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { hizLevelZeroBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
-import { skyLightDiffuseBindEntries } from '../../modules/sky/skyLight/read.ts'
+import { skyLightDiffuseBindEntries } from '../../modules/sky/read/engine.ts'
 import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
 import {
   REFLECTION_DEPTH_BINDING,

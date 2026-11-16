@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import { SRGB_LUMINANCE } from '../../../../../math/src/color/color.ts'
-import { skyLightDiffuseWgsl } from '../../sky/skyLight/read.ts'
+import { skyLightDiffuseWgsl } from '../../sky/read/engine.ts'
 import { volumetricLightmapWgsl } from '../../../lighting/volumetricLightmap/sampleWgsl.ts'
 import {
   LIGHT_DIRECTION_BINDINGS as B,
