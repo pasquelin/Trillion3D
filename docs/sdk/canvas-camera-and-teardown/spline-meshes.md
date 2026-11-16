@@ -1,7 +1,6 @@
 # Spline meshes
 
-`await object.splineMesh(source, options)` lays a mesh along a curve, as Unreal's landscape spline
-lays its segment meshes: a road, a river bank, a fence. The curve passes through control points; a
+`await object.splineMesh(source, options)` lays a mesh along a curve: a road, a river bank, a fence. The curve passes through control points; a
 cubic Hermite segment joins each point to the next. Each segment is a mesh of its own under the
 spline node (`spline.segments`, `segment k` from point `k` to point `k + 1`), wearing the source's
 material and fields. It is drawn, shadowed and met by rays as any mesh. With `collision`, it is a
@@ -24,11 +23,11 @@ road.setPoint(1, { position: [42, 2.5, 12], width: 10 }) // bakes segments 0 and
 | Point field | Meaning                                                                                                                       | Default                                                                                       |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `position`  | `[x, y, z]` in the spline's frame; with a `ground`, `y` is the height above it                                                | required                                                                                      |
-| `tangent`   | the Hermite tangent there, per segment, as Unreal's spline mesh `StartTangent`                                                | Catmull-Rom: half the step from the point before to the point after, the whole step at an end |
+| `tangent`   | the Hermite tangent there, per segment                                                | Catmull-Rom: half the step from the point before to the point after, the whole step at an end |
 | `width`     | metres across, above 0: the source's side extent scaled to it, its length with it, its height unless `scaleHeight` is `false` | the source's own                                                                              |
 | `roll`      | radians about the curve, right-handed: a bank                                                                                 | 0                                                                                             |
 
-Between two points, the width and the roll ease by Unreal's half cosine, so two segments meet with
+Between two points, the width and the roll ease by a half cosine, so two segments meet with
 no kink. A copy is laid by its share of the segment's length, not by the curve's parameter: a
 segment that runs faster at one end stretches no copy more than another.
 
@@ -38,8 +37,8 @@ segment that runs faster at one end stretches no copy more than another.
 | `points`           | the control points, frozen copies; writing a list bakes only the segments it changes                                                                                                                                                      | `[]`     |
 | `forwardAxis`      | the source's axis laid along the curve                                                                                                                                                                                                    | `'x'`    |
 | `upAxis`           | the source's axis kept up, the spline's `+y` turned by the roll; the third axis is its side, centred on the curve                                                                                                                         | `'y'`    |
-| `tile`             | copies laid end to end along each segment, as many as its length holds (the nearest whole number, 20 at most, Unreal's), each stretched a little to fit; `false`: one copy stretched over each segment, as Unreal's spline mesh component | `true`   |
-| `scaleHeight`      | whether a width scales the height too (`false`: Unreal's No Z Scaling)                                                                                                                                                                    | `true`   |
+| `tile`             | copies laid end to end along each segment, as many as its length holds (the nearest whole number, 20 at most), each stretched a little to fit; `false`: one copy stretched over each segment | `true`   |
+| `scaleHeight`      | whether a width scales the height too                                                                                                                                                                     | `true`   |
 | `collision`        | each segment a static body of its own triangles                                                                                                                                                                                           | `true`   |
 | `ground`           | `{ heightAt(x, z) }`, a terrain's heights in the spline's frame: each slice of the curve stands on it, its slope following it; where it gives no finite height, the points' alone                                                         | `null`   |
 | `segments`         | read only: each segment's mesh, in order                                                                                                                                                                                                  | —        |

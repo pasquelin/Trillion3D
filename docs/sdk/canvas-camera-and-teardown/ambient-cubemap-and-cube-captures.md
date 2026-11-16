@@ -16,11 +16,9 @@ texture.
 
 The mip chain is filtered on the GPU once per cube, over the images a texel budget allows; images
 drawn meanwhile light nothing from the cube. `world.ambientCubemap = { ambientCubemap: cube }`
-replaces it in the running world — a studio view swapping the light a scene is judged under, as the
-reference's post-process volume swaps its own — and every session opened later takes it;
+replaces it in the running world — a studio view swapping the light a scene is judged under — and every session opened later takes it;
 `{ ambientCubemap: null }` removes the light, and a write that names no cube keeps the one held;
-the cube held given again, its texels written in place, is checked and filtered again, as the
-reference's `SetCubemap` recaptures; `world.ambientCubemap.ambientCubemap` reads the cube held. A cube that is not one is refused (`TypeError`), nothing changed. Translucent surfaces take no light
+the cube held given again, its texels written in place, is checked and filtered again; `world.ambientCubemap.ambientCubemap` reads the cube held. A cube that is not one is refused (`TypeError`), nothing changed. Translucent surfaces take no light
 from it. Agent tool: `trillion3d_set_ambient_cubemap`.
 
 ```js
@@ -73,8 +71,7 @@ the first image holds no frame: its programs compile behind the images, the surf
 capture meanwhile, and the view is drawn again once they land (the cause `reflectionPrograms` of
 `world.diagnostic.why`).
 
-A page places one in its scene as a node, as Unreal places a Sphere or Box Cube Capture actor in
-a level: `object.cubeCapture(settings)` takes the fields above but `id` and `matrix`, its node
+A page places one in its scene as a node: `object.cubeCapture(settings)` takes the fields above but `id` and `matrix`, its node
 giving its place (its world matrix: a box's half extents are its scale) and the session its name.
 Shown, it is the session's capture; moved, or its `settings` written, it is written again from the
 next image; hidden or removed, it goes.
@@ -174,8 +171,7 @@ explorer.setPlanarReflection('lake', { normalDistortionStrength: 2 }) // a gentl
 explorer.removePlanarReflection('lake')
 ```
 
-A page places one in its scene as a node, as Unreal places a Planar Reflection actor:
-`object.planarReflection(settings)` takes the fields above but `id` and `matrix` — its plane is the
+A page places one in its scene as a node: `object.planarReflection(settings)` takes the fields above but `id` and `matrix` — its plane is the
 node's local XZ, facing its local +y, reaching 20 m times its scale along x and z —, and is written,
 moved and removed with the node, as a placed capture is.
 

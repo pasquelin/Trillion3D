@@ -1,7 +1,6 @@
 # A camera's post-process
 
-`camera.postProcessSettings` (`null`) and `camera.postProcessBlendWeight` (`1`) are Unreal's camera
-Post Process Settings and Post Process Blend Weight: the view drawn through the camera — the world's
+`camera.postProcessSettings` (`null`) and `camera.postProcessBlendWeight` (`1`): the view drawn through the camera — the world's
 own (`world.camera`) or a view's (`addView({ camera })`) — takes the settings it names over the
 world's, for its own images alone, as takes a camera's.
 
@@ -18,7 +17,7 @@ world.camera.postProcessBlendWeight = 0.5 // half the way from the world's
 - A field is the world's setting of that name (`world.exposureSettings`, `world.film`,
   `world.colorGrading`, `world.ambientOcclusion`, `world.screenSpaceTracing`), or the world's
   `vignette` and `sharpness`. A field left out, or `null`, leaves the world's.
-- A number the reference blends (`LERP_PP`) is taken `weight` of the way from the world's value to
+- A number that blends (`LERP_PP`) is taken `weight` of the way from the world's value to
   the camera's; a switch, a choice, a whole number and the ray-traced occlusion's radius and
   intensity (`SET_PP`) are the camera's whole once the weight is above 0. A weight of 0 or less takes
   none, past 1 is 1.

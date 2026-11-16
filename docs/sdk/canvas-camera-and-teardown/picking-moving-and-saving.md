@@ -14,13 +14,13 @@
   up from `hit.object` reaches the placement drawn there, each placement its own.
 - A line is hit where the ray passes within `lineThreshold` world units (1; 0 never hits lines),
   and `linePixels` CSS pixels more of the view at every distance (0; a slope of the ray's way in
-  perspective, a reach in orthographic), as Unreal reads its hit proxies around the pointer: a lamp
+  perspective, a reach in orthographic): a lamp
   body's outline taken a few pixels off; `normal` facing the ray; a point is hit on its dot, as wide
   as its material's `size`.
 - `{ guides: true }`, or a list of guide handles, meets `world.guides` too, on the CPU at once, as
   the view draws them — at a canvas point alone, a `Ray` passing them by: the guide under the point
   (a face the ray meets, a line or a dot within half its width), else the one nearest it within
-  `linePixels` CSS pixels of its drawn edge, as Unreal reads its hit proxies around the pointer. One
+  `linePixels` CSS pixels of its drawn edge. One
   of the foreground answers before anything of the scene, and no ray is traced; one of the scene's
   layer answers where it stands nearer along the ray than what the scene draws there. A hidden
   guide, one drawn for another camera's views (`camera`) or another world's, is never met; nor
@@ -57,18 +57,17 @@ if (hit && 'guide' in hit) select(boneOfGuide.get(hit.guide))
   picture point.
 - Exact raycast, on physics collision shapes: [PHYSICS.md](../../PHYSICS.md#exact-raycast).
 - An orthographic camera made with `fitAspect: true` takes its width from the canvas.
-- `camera.projection` (`'perspective'` or `'orthographic'`), Unreal's Projection Mode, switches on
+- `camera.projection` (`'perspective'` or `'orthographic'`) switches on
   the camera as it stands, its box its `left`, `right`, `top` and `bottom`: its `type`,
   `projectionMatrix` and `rayThrough` at once, the views drawn through it — their culling, shadows,
-  guides and picking — from the next image, each view's temporal history cut once, as Unreal cuts a
-  view whose projection changed kind. Another value throws naming it; writing the one held costs
+  guides and picking — from the next image, each view's temporal history cut once. Another value throws naming it; writing the one held costs
   nothing, as for every optic, `fitAspect` and `constrainAspectRatio`: a page may write a whole lens
   at each edit. A saved scene's camera is read back with its projection.
 - `camera.overscan` (`0`, held from 0 to 1) widens what the camera draws by that share on each side
   of its picture, about the same centre (a perspective's field as an orthographic box): the image,
   `projectionMatrix`, `rayThrough`, a controller's pan and a saved glTF camera all follow, as a lower
   `zoom` would. `camera.overscan = 0.1` shows a tenth more on each side.
-- `camera.constrainAspectRatio` (`false`), Unreal's Constrain Aspect Ratio: on, the picture keeps
+- `camera.constrainAspectRatio` (`false`): on, the picture keeps
   the camera's own shape, `camera.aspect`, drawn at that shape inside the canvas or the view's
   rectangle (`world.viewport`, `addView({ viewport })`, a view's own canvas), centred, black bars
   filling the rest, as places it (whole pixels; shapes within 0.01
@@ -83,8 +82,7 @@ if (hit && 'guide' in hit) select(boneOfGuide.get(hit.guide))
 same call. `await model.surface()` reads a compiled model's collision surface once for every
 placement of it — the triangles its cook's colliders are made of, each collider at each node placing
 it, in the model's own frame (`positions`, `indices`, and per triangle its source `nodes` and glTF
-`materials`) — and holds it: what a fill covers, as the reference's `ApplyPaintBucket_Add` covers a
-mesh's triangles. A mesh's surface is its collision cut, within its measured tolerance of what is
+`materials`) — and holds it: what a fill covers. A mesh's surface is its collision cut, within its measured tolerance of what is
 drawn; a regular grid's, the grid as drawn; a node drawing through a skin places none. The nodes
 stand where the file put them. Its code is a family of its own (`modelSurface`), fetched by the
 first call; a model compiled with no cook, or cooked before its tiles held their surfaces (physics
@@ -99,11 +97,10 @@ Then, at once, against every surface held:
 - `world.raycastNow(ray, { objects, skip, reach, helpers })`: the nearest triangle the world ray meets, either
   face — `{ object, instanceId?, point, normal, distance, triangle, node, material }`, `triangle` its
   rank in `model.surface()`, `normal` facing as the triangle's winding does in the world, a mirror
-  included — or `null`; the reference's line trace against complex collision. Its direction need
+  included — or `null`. Its direction need
   not be unit; `reach` is 0 or more, as `world.raycast` reads it.
 - `world.overlapNow({ center, halfExtents, rotation? }, { objects, skip, helpers })`: the first triangle the
-  world box meets, or `null`; the reference's `OverlapBlockingTestByChannel`, which a foliage type's
-  collision with the world tests. Its `rotation` is a quaternion made unit.
+  world box meets, or `null`. Its `rotation` is a quaternion made unit.
 
 Of several copies a box meets, or copies a ray hits at one distance, the one named is the first the
 walk of their boxes reaches, not the lowest `instanceId`.
@@ -160,27 +157,25 @@ step.
   and the scale cubes (`cubeScale`, below 5 ÷ `tipScale`, each scale shaft ending where its cube
   begins) a share of what `tipScale` gives, in the colours asked (`colors`: `x`, `y`, `z`,
   `center`, `active`); a share or a flag that is none is refused (`INVALID_TRANSFORM_HANDLES`).
-  Unreal's look by default; as three.js draws them, if asked: each axis's tip and scale cube on
+  As three.js draws them, if asked: each axis's tip and scale cube on
   its negative side too, with no shaft (`bothSides`), plane squares in scale mode, clear of the
   centre cube, scaling along their two axes (`scalePlanes`); plane squares and centre translucent
   (`planeOpacity`, `centerOpacity`, three.js's 0.5 and 0.25; opaque while lit); shafts as lines
-  `stemWidth` CSS pixels wide; in rotate mode, a ring facing the camera that turns freely (`xyz`,
-  Unreal's arcball) and an outer one half as large again that turns about the view's axis
+  `stemWidth` CSS pixels wide; in rotate mode, a ring facing the camera that turns freely (`xyz`) and an outer one half as large again that turns about the view's axis
   (`screen`; `screenRings`, colour `colors.screen`), each axis ring as its half facing the eye,
   whole while the view looks down its axis (`halfRings`); an octahedron at the centre that moves
   on the plane facing the view (`centerMove`). Drawn as guides of the foreground (`world.guides`),
-  never in the scene: whole over the image, an arrow inside a wall included, as Unreal's widget.
+  never in the scene: whole over the image, an arrow inside a wall included.
 - The handle under the pointer is picked at once and lit (`active`), a plane square with the two
   axes it moves along, by the guides' own pick — the one `world.raycast` meets `guides` with — on
   the control's guides alone: met by none, the handle nearest the pointer within `pickTolerance`
-  CSS pixels (5, Unreal's hit proxy size; 0 under the pointer alone); a handle not drawn (no room
+  CSS pixels (5; 0 under the pointer alone); a handle not drawn (no room
   under the guides' ceiling) is not taken. A press on one takes it before the camera controller
-  hears it, whatever of the world stands in front, as Unreal's widget wins before the world. A
+  hears it, whatever of the world stands in front. A
   touch picks at its press.
 - The handles are sized and drawn for the host's camera alone, in the views that look through it,
   and the pointer is read in the host's `viewport` rectangle (a `WorldView`'s, `world.viewport`):
-  four views on one canvas each carry a control of their own, as each Unreal viewport draws its own
-  widget; a press outside the rectangle is left to the view there.
+  four views on one canvas each carry a control of their own; a press outside the rectangle is left to the view there.
 - In an orthographic view, the axis pointing at the camera is not drawn, nor the rings and plane
   squares seen edge on.
 - A drag writes the local pose through the parents; the centre cube scales uniformly, by e per
@@ -206,8 +201,7 @@ them (at rest), lights, background, the sky module's word (`sky`), camera pose. 
 materials written once, loaded models by manifest address, `helper` marks omitted. A terrain is its
 own kind (`terrain`):
 its options and what was written into it — heights, offsets, holes, absent components, weights,
-physical materials —, never the meshes, keepers and collision it makes for itself, as Unreal saves
-a landscape's height and weight maps. Textures, picture environments, shader materials and numbers
+physical materials —, never the meshes, keepers and collision it makes for itself. Textures, picture environments, shader materials and numbers
 JSON cannot hold are refused (`SCENE_NOT_SAVABLE`).
 
 `await scene.fromJSON(json, camera)` replaces content (`helper` marks kept), reloads models and
@@ -244,9 +238,7 @@ clip alone under `root` —, each clip as long as its `duration` and its events 
 events](../../compiler/clip-events.md#clip-events)).
 `await scene.exportGltf(root?, { camera?, bufferUri?, animations? })` resolves to
 `{ json, buffers, skipped }`: the `.gltf` document and the bytes of its one buffer, named
-`bufferUri` (`'scene.bin'` unset). A terrain is written as each present component at its finest
-level, a mesh each, as Unreal's glTF exporter writes a landscape's components at its export level
-(0 by default).
+`bufferUri` (`'scene.bin'` unset). A terrain is written as each present component at its export level (0 by default), a mesh each.
 
 ```js
 const { glb, skipped } = await world.scene.exportGlb(undefined, { camera: world.camera })
