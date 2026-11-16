@@ -7,11 +7,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { turn } from '../../frame/slots/passSlot.fixture.ts'
+import { settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { vsmAsked } from '../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { heard, shadowed, shadowsHeld, type Session } from './shadowedWorld.fixture.ts'
-import { heldImages, landed, landings, levelThree, MOVED } from './shadowsSetMove.fixture.ts'
+import {
+  heldImages,
+  LEVEL_3,
+  landed,
+  landings,
+  levelThree,
+  MOVED,
+} from './shadowsSetMove.fixture.ts'
 
 /** How many times the cache of the set `session` holds is emptied from now on. */
 function emptied({ rt }: Session) {
@@ -65,6 +72,30 @@ test("a second move during the first's compile ends on the last asked, the first
   assert.equal(made.res.layout.occlusion, false)
   assert.equal(shadowed(session), true)
   assert.equal(landings(causes), 1, "the first move's landing tells nothing")
+})
+
+test('moved and back twice, every set given back: as many held at quality 3 after each round as before', async (t) => {
+  const { session, hold, land } = await levelThree(t)
+  const { rt } = session
+  const before = shadowsHeld(session).maps
+  hold()
+  const counts: number[] = []
+  for (let round = 0; round < 2; round++) {
+    Object.assign(rt.context, MOVED)
+    const causes = heard(session)
+    // The first round's programs land once asked; the second's are compiled: made again at once.
+    if (round === 0) await landed(session, land, causes)
+    await settleImages(session)
+    assert.equal(rt.lights.vsm?.res.layout.occlusion, false, `round ${round}: moved`)
+    // Back to quality 3, whose programs are compiled.
+    Object.assign(rt.context, LEVEL_3)
+    await settleImages(session)
+    await settleImages(session)
+    assert.equal(rt.lights.vsm?.res.layout.occlusion, true, `round ${round}: back`)
+    assert.equal(shadowed(session), true)
+    counts.push(shadowsHeld(session).maps)
+  }
+  assert.deepEqual(counts, [before, before], 'nothing leaked by a move, the held set nor the next')
 })
 
 test('a quality level moved alone (3 to 5, its pool with it) asks no program: the set is made again at once, shadowed', async (t) => {
