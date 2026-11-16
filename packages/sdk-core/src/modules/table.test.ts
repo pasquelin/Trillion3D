@@ -5,7 +5,7 @@
 // frozen with it, none where it names none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { defineModule, type ModuleDescriptor } from './descriptor.ts'
+import { defineModule, type ModuleDescriptor, type ModuleSwitches } from './descriptor.ts'
 import { ENGINE_MODULES } from './table.ts'
 
 test('a module with no summary, or a blank one, is refused', () => {
@@ -94,4 +94,21 @@ test('a module holds the settings it is a switch over and its views frozen, none
   assert.deepEqual([named.switches, named.views], [{ shadowQuality: 0 }, ['rect-light-atlas']])
   for (const { name, switches, views } of [plain, named, ...ENGINE_MODULES] as ModuleDescriptor[])
     assert.ok(Object.isFrozen(switches) && Object.isFrozen(views), `${name}: frozen`)
+})
+
+test("a module's switches name settings of the world's registry, each at a value it takes", () => {
+  const taken: ModuleSwitches = { shadowQuality: 0, bounce: false }
+  // @ts-expect-error a name the registry holds none of
+  const renamed: ModuleSwitches = { shadowQualty: 0 }
+  // @ts-expect-error a value the setting cannot take
+  const impossible: ModuleSwitches = { shadowQuality: 'off' }
+  // @ts-expect-error the bounce is a switch
+  const counted: ModuleSwitches = { bounce: 0 }
+  assert.deepEqual([taken, renamed, impossible, counted].flatMap(Object.keys), [
+    'shadowQuality',
+    'bounce',
+    'shadowQualty',
+    'shadowQuality',
+    'bounce',
+  ])
 })
