@@ -53,9 +53,9 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /** Asks the hair strands' patch of the stage's program (`askHairVelocityProgram`) where the
  *  stage's own is asked (`askVelocity`), off the frame: called by the strands' code at each frame's
- *  entry where the image may draw strands (`PassSlotCode.ask`, `hair/hairCode.ts`), so a page that
- *  draws none compiles none of it, and one that draws them has it made for the image that patches
- *  them. */
+ *  entry where the image may draw strands (`PassSlotCode.ask`, `modules/hair/hairCode.ts`), so a
+ *  page that draws none compiles none of it, and one that draws them has it made for the image that
+ *  patches them. */
 export function askStrandsVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.gpu.temporal || readsVelocity(rt))
     askHairVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))

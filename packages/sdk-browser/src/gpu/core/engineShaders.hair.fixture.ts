@@ -74,7 +74,7 @@ import {
   VOXEL_RASTER_WGSL,
   voxelTransmittanceWgsl,
   WORKGROUP_TILES_WGSL,
-} from '../../hair/kit.fixture.ts'
+} from '../../modules/hair/kit.fixture.ts'
 import { screenStageShader } from '../../lighting/bounce/screen/stageShader.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'

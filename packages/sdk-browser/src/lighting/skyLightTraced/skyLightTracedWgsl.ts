@@ -7,7 +7,11 @@ import {
   sampleSphereEven,
   uniformDiskConcentric,
 } from '../../../../math/src/wgsl/sampling.ts'
-import { voxelNamesOf, voxelParamsWgsl, voxelTraversalWgsl } from '../../hair/view/engine.ts'
+import {
+  voxelNamesOf,
+  voxelParamsWgsl,
+  voxelTraversalWgsl,
+} from '../../modules/hair/view/engine.ts'
 import { UNLIT_FLAG, SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 import { isFirstPerson } from '../../materials/surface/surfaceModel.ts'
 import { WORLD_AT_WGSL } from '../deferred/worldAtWgsl.ts'

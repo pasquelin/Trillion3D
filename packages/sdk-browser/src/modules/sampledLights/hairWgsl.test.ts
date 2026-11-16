@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { hairLightPassWgsl } from '../../hair/kit.fixture.ts'
+import { hairLightPassWgsl } from '../hair/kit.fixture.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { HAIR_SURFACE_TRACE_ENTRY, hairSurfaceTraceWgsl } from './hairSurfaceTraceWgsl.ts'
 import { HAIR_MASK_ENTRY, HAIR_SAMPLE_ENTRY, hairMaskWgsl, hairSampleWgsl } from './hairWgsl.ts'

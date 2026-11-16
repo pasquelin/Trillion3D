@@ -1,0 +1,57 @@
+// The temporal pass's patch of the strands' velocity asked only where a session may draw strands
+// (`hairCode.ts`, the row's `ask`; `post/taa/velocityFrame.ts`, `askStrandsVelocity`): a session
+// whose cache carries none compiles no pipeline of it and makes no layout of the strands' group; a
+// session whose strands are on has them asked by the strands' code, its first images included.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { VELOCITY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { loadHairCode } from './kit.fixture.ts'
+import { groomSession } from './hairSession.fixture.ts'
+
+/** The pipelines of the strands' velocity patch and the layouts of their group `gpu` made. */
+function strandsVelocity(gpu: ReturnType<typeof litSession>['gpu']) {
+  return {
+    pipelines: gpu.computePipelines.filter(({ compute }) =>
+      compute.entryPoint?.startsWith('hairVelocity'),
+    ).length,
+    layouts: gpu.bindGroupLayouts.filter(({ label }) => label === `${VELOCITY_PASS} hair`).length,
+  }
+}
+
+test("a session whose cache carries no strands compiles nothing of their velocity's patch, their code arrived or not", async () => {
+  const served = servedFamily('hair', loadHairCode)
+  try {
+    served.open()
+    // Their code arrived, as another session of the page fetched it: its ask runs at every entry.
+    await served.demand.load()
+    const session = litSession({ hairStrands: true })
+    try {
+      await session.backend.prepare()
+      await draw(session.backend, 3)
+      assert.ok(session.rt.gpu.velocity, 'the velocity stage runs')
+      assert.deepEqual(strandsVelocity(session.gpu), { pipelines: 0, layouts: 0 })
+    } finally {
+      session.close()
+    }
+  } finally {
+    served.restore()
+  }
+})
+
+test("a session whose strands are on has their velocity's patch asked by their code", async () => {
+  const served = servedFamily('hair', loadHairCode)
+  try {
+    served.open()
+    const groom = groomSession()
+    try {
+      await groom.session.backend.prepare()
+      await draw(groom.session.backend, 2)
+      assert.deepEqual(strandsVelocity(groom.session.gpu), { pipelines: 3, layouts: 1 })
+    } finally {
+      groom.session.close()
+    }
+  } finally {
+    served.restore()
+  }
+})

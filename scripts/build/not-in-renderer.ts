@@ -10,7 +10,10 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // The ambient occlusion, fetched with its family (`modules/ambientOcclusion/aoCode.ts`); its sky
     // occlusion of the strands, which its passes alone draw, with it.
     name: 'the ambient occlusion',
-    under: ['sdk-browser/src/modules/ambientOcclusion/', 'sdk-browser/src/hair/skyAoPass.js'],
+    under: [
+      'sdk-browser/src/modules/ambientOcclusion/',
+      'sdk-browser/src/modules/hair/skyAoPass.js',
+    ],
     // Its row of the pass slots and what decides it, which the renderer reads while the code is
     // absent (`modules/ambientOcclusion/engine.ts`, `wanted.ts`), and whether an image casts its
     // ray-traced rays, for which the surface cache's lighting keeps the scene trace
@@ -119,11 +122,11 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     held: [],
   },
   {
-    // The hair strands' passes, fetched with their family (`hair/hairCode.ts`) by the first image of
-    // a session whose cache carries strands while they are on: their scene, views, visibility,
-    // lighting, composition, shadow over the surfaces, debug views and their programs.
+    // The hair strands' passes, fetched with their family (`modules/hair/hairCode.ts`) by the first
+    // image of a session whose cache carries strands while they are on: their scene, views,
+    // visibility, lighting, composition, shadow over the surfaces, debug views and their programs.
     name: 'the hair strands',
-    under: ['sdk-browser/src/hair/'],
+    under: ['sdk-browser/src/modules/hair/'],
     // Their row of the pass slots and its rule (`engine.ts`, `wanted.ts`) and the call their code
     // lends the shadow maps' projection (`surfaceShadowLent.ts`); and the read side the renderer's
     // own passes bind over a drawn view of the strands: the words of their visibility, the tiles'
@@ -132,25 +135,25 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // sky light's trace and the temporal pass compile (`view/engine.ts`, `visibility/engine.ts`);
     // and the debug lines every instrument draws its text with (`debugLines/engine.ts`).
     held: [
-      'sdk-browser/src/hair/engine.js',
-      'sdk-browser/src/hair/wanted.js',
-      'sdk-browser/src/hair/surfaceShadowLent.js',
-      'sdk-browser/src/hair/visibilityMath.js',
-      'sdk-browser/src/hair/tilesWgsl.js',
-      'sdk-browser/src/hair/imageBlock.js',
-      'sdk-browser/src/hair/voxelWgsl.js',
-      'sdk-browser/src/hair/voxelTraversalWgsl.js',
-      'sdk-browser/src/hair/voxelRasterWgsl.js',
-      'sdk-browser/src/hair/voxelMipWgsl.js',
-      'sdk-browser/src/hair/voxelMath.js',
-      'sdk-browser/src/hair/boundsWgsl.js',
-      'sdk-browser/src/hair/macroGroups.js',
-      'sdk-browser/src/hair/ribbonWgsl.js',
-      'sdk-browser/src/hair/ribbonCorners.js',
-      'sdk-browser/src/hair/materialMath.js',
-      'sdk-browser/src/hair/deepShadowMath.js',
-      'sdk-browser/src/hair/debugLinesPass.js',
-      'sdk-browser/src/hair/debugLinesWgsl.js',
+      'sdk-browser/src/modules/hair/engine.js',
+      'sdk-browser/src/modules/hair/wanted.js',
+      'sdk-browser/src/modules/hair/surfaceShadowLent.js',
+      'sdk-browser/src/modules/hair/visibilityMath.js',
+      'sdk-browser/src/modules/hair/tilesWgsl.js',
+      'sdk-browser/src/modules/hair/imageBlock.js',
+      'sdk-browser/src/modules/hair/voxelWgsl.js',
+      'sdk-browser/src/modules/hair/voxelTraversalWgsl.js',
+      'sdk-browser/src/modules/hair/voxelRasterWgsl.js',
+      'sdk-browser/src/modules/hair/voxelMipWgsl.js',
+      'sdk-browser/src/modules/hair/voxelMath.js',
+      'sdk-browser/src/modules/hair/boundsWgsl.js',
+      'sdk-browser/src/modules/hair/macroGroups.js',
+      'sdk-browser/src/modules/hair/ribbonWgsl.js',
+      'sdk-browser/src/modules/hair/ribbonCorners.js',
+      'sdk-browser/src/modules/hair/materialMath.js',
+      'sdk-browser/src/modules/hair/deepShadowMath.js',
+      'sdk-browser/src/modules/hair/debugLinesPass.js',
+      'sdk-browser/src/modules/hair/debugLinesWgsl.js',
     ],
   },
   {

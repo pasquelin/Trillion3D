@@ -11,7 +11,7 @@ const S = SUBPIXEL_SAMPLES
  * subpixel grid (`subpixelOf`) and the fill rule's share of an edge (`fillNudge`). The frame is
  * the raster's (`rasterViewport`): the camera's viewport by default. A raster that sets triangles up
  * its own way — the hair strands', whose samples lie off the pixel's centre
- * (`../../hair/rasterPass.ts`) — takes these two alone.
+ * (`../../modules/hair/rasterPass.ts`) — takes these two alone.
  */
 export const RASTER_SUBPIXEL_WGSL = wgslBlock(
   'RASTER_SUBPIXEL_WGSL',

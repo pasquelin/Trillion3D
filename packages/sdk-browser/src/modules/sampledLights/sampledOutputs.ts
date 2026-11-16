@@ -11,7 +11,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
-import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../../hair/view/engine.ts'
+import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
 import type {
   VsmMarkingFrontSamples,
   VsmMarkingSamples,

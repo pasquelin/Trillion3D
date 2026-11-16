@@ -1,4 +1,4 @@
-// The hair strands' visibility (`packages/sdk-browser/src/hair/visibility.ts`) run on a real device over
+// The hair strands' visibility (`packages/sdk-browser/src/modules/hair/visibility.ts`) run on a real device over
 // ribbons whose coverage is known in closed form (`visibilityScenes.ts`), then read back and checked
 // (`visibilityChecks.ts`).
 import {
@@ -26,13 +26,13 @@ import {
   type HairFrameInputs,
   hairTileGrid,
   planHairView,
-} from '../../../packages/sdk-browser/src/hair/kit.fixture.ts'
+} from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
 import {
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
   HAIR_TILE_LISTS,
   HAIR_TILE_SIZE,
-} from '../../../packages/sdk-browser/src/hair/visibility/engine.ts'
+} from '../../../packages/sdk-browser/src/modules/hair/visibility/engine.ts'
 import { createSurfaceBuffer } from '../../../packages/sdk-browser/src/materials/surface/surfaceAllocation.ts'
 import { SURFACE_COLOUR_LAYERS } from '../../../packages/sdk-browser/src/materials/surface/surfaceOutputs.ts'
 import { invertMatrix4 } from '../../../packages/math/src/matrix/matrix4Inverse.ts'

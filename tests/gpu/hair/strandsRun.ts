@@ -1,6 +1,7 @@
-// The hair strands' GPU work (`packages/sdk-browser/src/hair/`) run on a real device over a groom:
-// the tangents the pass writes once, and the integer bounds and voxel sizes of the macro groups it
-// reduces, read back and set against the same values computed here in doubles from the packed points.
+// The hair strands' GPU work (`packages/sdk-browser/src/modules/hair/`) run on a real device over a
+// groom: the tangents the pass writes once, and the integer bounds and voxel sizes of the macro groups
+// it reduces, read back and set against the same values computed here in doubles from the packed
+// points.
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { hypot3 } from '../../../packages/math/src/float/hypot.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
@@ -22,7 +23,7 @@ import {
   type HairFrameInputs,
   MAX_MACRO_GROUPS,
   planHairView,
-} from '../../../packages/sdk-browser/src/hair/kit.fixture.ts'
+} from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
 
 /** The camera of the proof: at (0, 0.5, 3) looking down −z, a vertical field of 60 degrees, an image
  *  of 640 by 360. The strands sit about the point (0, 0.5, 0). */

@@ -1,6 +1,6 @@
 /**
  * THE SAMPLED LIGHTING OF THE HAIR STRANDS IN THE FRAME (`hairWgsl.ts`): the draws of the lights of each strand sample and the transmittance of the strands toward them, made before the strands are lit
- * (`hair/lighting.ts`), which reads them in place of the walk of the cell's lights.
+ * (`modules/hair/lighting.ts`), which reads them in place of the walk of the cell's lights.
  */
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { askedComputeProgram } from '../../gpu/core/computeStages.ts'
@@ -12,7 +12,7 @@ import {
   type HairVoxelSettings,
   strandNodeEntries,
   voxelSetResources,
-} from '../../hair/view/engine.ts'
+} from '../hair/view/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { directTiles } from '../../frame/render/directTiles.ts'

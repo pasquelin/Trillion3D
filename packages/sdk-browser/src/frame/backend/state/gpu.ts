@@ -42,7 +42,7 @@ import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
 import { viewStateBytes } from './viewState.ts'
 import type { LightShaftsGpu } from '../../../modules/sky/lightShafts/frame.ts'
 import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
-import type { HairViewGpu } from '../../../hair/view/engine.ts'
+import type { HairViewGpu } from '../../../modules/hair/view/engine.ts'
 
 /** What an image composed onto the canvas alone keeps to be composed again into the display colour
  *  (`KeptComposition`: its background, its finishing, its composer and the lit image and surfaces
@@ -235,7 +235,7 @@ export interface WebgpuGpuState {
    *  keeps, made at the first image that draws them (`../../render/encodeClouds.ts`). */
   clouds?: CloudViewGpu
   /** The view's hair strands: their visibility, macro groups and bounds, made at the first image that
-   *  draws them (`../../../hair/frame.ts`). */
+   *  draws them (`../../../modules/hair/frame.ts`). */
   hair?: HairViewGpu
   /** The key the view's own states are kept under (`./viewKey.ts`), traded with the view. */
   viewKey?: object

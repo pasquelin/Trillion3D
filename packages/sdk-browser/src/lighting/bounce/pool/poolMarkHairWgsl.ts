@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { HAIR_TILE_ALL, HAIR_TILE_SIZE } from '../../../hair/visibility/engine.ts'
-import { hairTilePixel } from '../../../hair/view/engine.ts'
+import { HAIR_TILE_ALL, HAIR_TILE_SIZE } from '../../../modules/hair/visibility/engine.ts'
+import { hairTilePixel } from '../../../modules/hair/view/engine.ts'
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { markPoint } from './poolMarkWgsl.ts'
 

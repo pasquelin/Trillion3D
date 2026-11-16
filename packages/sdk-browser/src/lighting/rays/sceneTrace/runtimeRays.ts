@@ -101,7 +101,7 @@ const placesTree = (root: TracedRoot) =>
 
 /**
  * The first image whose rays want the file asks for it (`EngineContext.rayTracingFile`); it joins the scene when read, and a held image is
- * drawn again to carry it. A read that fails is told as the strands' is (`../../../hair/frame.ts`) and never asked again: the rays stay the
+ * drawn again to carry it. A read that fails is told as the strands' is (`../../../modules/hair/frame.ts`) and never asked again: the rays stay the
  * distance field's, the session goes on, and the scene is one without the file, which a held image shows too.
  */
 export function askRayTracing(rt: Pick<WebgpuPagesRuntime, 'context' | 'run' | 'diag' | 'signal'>) {

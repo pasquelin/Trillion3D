@@ -1,6 +1,6 @@
 /**
  * THE SAMPLED LIGHTING OF THE HAIR STRANDS (`sampledLightsHairStrands`): the lights of each compacted strand sample are drawn by samples, and the transmittance of the strands toward each is traced
- * through the hair voxels, in two passes over the samples of the strands (`hair/lighting.ts` lights them after).
+ * through the hair voxels, in two passes over the samples of the strands (`modules/hair/lighting.ts` lights them after).
  *
  * - `hairSampleMain`: one thread a sample. The lights of its cell of the light grid that share a lighting channel with it are offered to a stratified sampler by the luminance of the light they give it
  *   (the hair BSDF, a mask that holds no hair; an estimate of power, range and falloff drops the faint ones first), each of the sample's `count` draws keeps one by a weighted reservoir, and writes the light's rank and its weight (the sum of the weights over the weight kept).
@@ -22,14 +22,14 @@ import {
   HAIR_VIEW_WGSL,
   VOXEL_PARAMS_WGSL,
   voxelTraversalWgsl,
-} from '../../hair/view/engine.ts'
+} from '../hair/view/engine.ts'
 import {
   HAIR_COORD_BITS,
   HAIR_COORD_MASK,
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_GROUP_SIZE,
-} from '../../hair/visibility/engine.ts'
+} from '../hair/visibility/engine.ts'
 import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
 import { lightChannelsOf } from '../../lighting/direct/lightReachWgsl.ts'

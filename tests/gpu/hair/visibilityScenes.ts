@@ -10,7 +10,7 @@ import {
 import {
   hairMinRadiusAtDepth1,
   pixelSizeAtDepth1,
-} from '../../../packages/sdk-browser/src/hair/kit.fixture.ts'
+} from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
 import {
   createEngineCamera,
   writeEngineCamera,

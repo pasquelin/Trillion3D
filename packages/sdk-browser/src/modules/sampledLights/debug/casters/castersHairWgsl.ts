@@ -18,7 +18,7 @@ import {
   HAIR_TRAVERSAL_MAX_DISTANCE,
   VOXEL_PARAMS_WGSL,
   voxelTraversalWgsl,
-} from '../../../../hair/view/engine.ts'
+} from '../../../hair/view/engine.ts'
 import { EYE_RAY_WGSL } from '../../../../lighting/surfaceCache/sceneDebug/hardware/traceWgsl.ts'
 import { CASTER_HIT_FOUND, CASTER_HITS_FORMAT, CASTERS_GROUP } from './castersWgsl.ts'
 
