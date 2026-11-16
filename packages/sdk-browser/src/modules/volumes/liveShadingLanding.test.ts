@@ -6,6 +6,18 @@ import test from 'node:test'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { compiled as volumeGraph } from '../../gpu/core/engineShaders.heterogeneousVolumes.fixture.ts'
 import { composeOf, programOf, type SceneState, type State } from './liveShadingState.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+
+// The layouts and the composition read the stage, usage and colour-write words a page gets from
+// the browser.
+installGpuGlobals()
+;(globalThis as { GPUColorWrite?: object }).GPUColorWrite ??= {
+  RED: 1,
+  GREEN: 2,
+  BLUE: 4,
+  ALPHA: 8,
+  ALL: 15,
+}
 
 /** A device whose pipelines land when the test says (`landAll`), a runtime counting the images its
  *  landings ask, and a view's state over a scene's part of its own. */
@@ -13,7 +25,9 @@ function landingWorld() {
   const landings: ((pipeline: object) => void)[] = []
   const later = () => new Promise((resolve) => landings.push(resolve))
   const device = {
-    limits: { maxSampledTexturesPerShaderStage: 16 },
+    // Room for the graph's two sparse volumes beside the march's own textures (`sparseAllowed`):
+    // under it, the program is made with no pipeline at all, and nothing would land.
+    limits: { maxSampledTexturesPerShaderStage: 32 },
     createBindGroupLayout: () => ({}),
     createShaderModule: () => ({}),
     createPipelineLayout: () => ({}),
