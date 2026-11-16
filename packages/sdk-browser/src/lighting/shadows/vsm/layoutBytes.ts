@@ -19,7 +19,6 @@ import {
 } from './constants.ts'
 import { alignUp, ceilDiv, floorPow2, mipSize } from '../../../../../math/src/scalar/integers.ts'
 import type { VsmFrameBuffers } from './resources.ts'
-import { VSM_EDGE_PAGE_BYTES } from './edgeBoundsWgsl.ts'
 import type { VsmLayout } from './layout.ts'
 import {
   VSM_FILTER_ARGS_WORDS,
