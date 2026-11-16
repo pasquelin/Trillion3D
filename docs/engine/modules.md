@@ -38,27 +38,27 @@ listener ahead of them; the world's animation, `WorldAnimation`, made with the w
 life of the world's effect chain, `EffectsLife`, made with the world's parts over its chain; the
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
-world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of
-its subsurface scattering, the life of its sampled lighting, the life of its single-layer
-water and the life of its ambient occlusion, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
-row of the pass slots), made
-with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
-(`createDeformationLife`), made with the world's parts over its gate; the stop of the world's
-ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules). The
-manager applies once as it is made, before any word: a module on by default (the terrain, the
+world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of its
+subsurface scattering, the life of its sampled lighting, the life of its single-layer water and the
+life of its ambient occlusion, each a `SlotLife` (`createSlotLife`, the one life of a module behind
+a row of the pass slots), made with the world's parts over its gate; the life of the world's
+deformation, `DeformationLife` (`createDeformationLife`), made with the world's parts over its gate;
+the stop of the world's ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
+The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion) runs from the world's creation, its start building
-and fetching nothing then, so a word that switches it off stops it.
-A stop written while a session opens is honoured as it opens: no session was open to give back
-through, and the session's preparation made what the module held then. The lives the hooks
-switch are held together in the context (`Lives`), and a session the world opened tells each that
-hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through `WorldModules.opened`,
-which walks them): the particles', the effects', the guides', the volumes', the decals', the
-subsurface scattering's, the sampled lighting's, the water's and the ambient occlusion's give back what that session holds
-of their module while it is off — every effect kind off —, through their own release, and do
-nothing while it runs. The deformation's is told only after a turn no session heard: a session
-reads its word as it is prepared, not at each frame, so the one the world opens next follows the
-word as it stands then (`Engine.followDeformation`), a start as a stop.
+volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion)
+runs from the world's creation, its start building and fetching nothing then, so a word that
+switches it off stops it. A stop written while a session opens is honoured as it opens: no session
+was open to give back through, and the session's preparation made what the module held then. The
+lives the hooks switch are held together in the context (`Lives`), and a session the world opened
+tells each that hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through
+`WorldModules.opened`, which walks them): the particles', the effects', the guides', the volumes',
+the decals', the subsurface scattering's, the sampled lighting's, the water's and the ambient
+occlusion's give back what that session holds of their module while it is off — every effect kind
+off —, through their own release, and do nothing while it runs. The deformation's is told only after
+a turn no session heard: a session reads its word as it is prepared, not at each frame, so the one
+the world opens next follows the word as it stands then (`Engine.followDeformation`), a start as a
+stop.
 
 **Layered sources.** A module's value is the strongest source's that holds one, `editor > page >
 quality > scene`, else its default; per part and per field the strongest word wins
@@ -287,25 +287,27 @@ alone is off.
 The path tracing keeps it so (`modules/pathTracing/world/`, the world's `SlotGate` and its
 `createSlotLife`): a render mode of the world's views, off by default. Its one switch is the
 module's word: the `pathTracing` setting the page writes (`createWorld`'s `pathTracing`,
-`world.pathTracing`, the settings by name) is the page's word on it (`followSettingWord`, at
-each change of the setting's value), as `world.modules.set('pathTracing', on)` is, and the editor's
-word holds over it. The gate is one record for the world's life, held with its switches and handed
-by reference to every session it opens (`EngineContext.pathTracingGate`); the frame reads it alone
+`world.pathTracing`, the settings by name) is the page's word on it (`followSettingWord`, at each
+change of the setting's value), as `world.modules.set('pathTracing', on)` is, and the editor's word
+holds over it. The gate is one record for the world's life, held with its switches and handed by
+reference to every session it opens (`EngineContext.pathTracingGate`); the frame reads it alone
 (`pathTracingOn`) — a session no world opened, a measurement's, reads its own setting. Read, the
 setting is as the page wrote it; whether the views are traced is the module's state. No call is
 refused: the `pathTracing…` settings are declarations, kept as written while it is off and read
 again at its start. Off, its row of the pass slots wants no image: the `pathTracing` family is never
 asked, nothing is made, the views are lit as without it. The stop writes the gate and gives back,
 through the open session (`Engine.releasePassSlot`, the row's `PassSlotCode.release`), every view's
-accumulation, targets, tables and denoiser and the tracer's own scene trace — retired with the image
-that may still name them — and lets go of the pipelines its session's device made of it (a pipeline
-the device keeps for the engine, `pipelineCache.ts`, is found made by the next start, never compiled
-again); every view is drawn again where it held any, and the life asks an image then. The start
-writes the gate and asks an image: a view's frame entry asks the code where it is absent, and the
-first image after it arrived traces from nothing. A session's preparation asks the code of a view
-that wants it and makes nothing of the tracer — the first image that traces makes a view's state —,
-so its life hears no opening. Its doors: `world/engine.ts` is the core's (the gate; the setting
-is followed by the world's one binding, `followSettingWord`), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
+accumulation, targets, tables and denoiser and the tracer's own scene trace — destroyed at once,
+held back only where an image being encoded may still name them — and lets go of the pipelines its
+session's device made of it (a pipeline the device keeps for the engine, `pipelineCache.ts`, is
+found made by the next start, never compiled again); every view is drawn again where it held any,
+and the life asks an image then. The start writes the gate and asks an image: a view's frame entry
+asks the code where it is absent, and the first image after it arrived traces from nothing. A
+session's preparation asks the code of a view that wants it and makes nothing of the tracer — the
+first image that traces makes a view's state. A session opened while the tracer is off is told so
+(`opened`), as the other slot modules' are, and gives back nothing, having made nothing of it. Its
+doors: `world/engine.ts` is the core's (the gate; the setting is followed by the world's one
+binding, `followSettingWord`), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
 
 The volumes keep it so (`modules/volumes/`, the world's `SlotGate` and its `createSlotLife`): the
 heterogeneous volumes are declarations of a session's store (`addHeterogeneousVolume`, the measured
