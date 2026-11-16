@@ -1,11 +1,12 @@
 // The frame plan reads the light store: a light that casts no shadow is asked for neither the local
-// gate nor the sun's cascades — a thousand lamps that cast nothing cost a thousand reads, no more.
+// gate nor the sun's cascades — a thousand lamps that cast nothing cost a thousand reads, no more —
+// and the lights that cast are counted from the store's tallies, none read (`castingLights`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { perspectiveProjection } from '../../../../../../math/src/projection/camera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { frameLights } from './vsmCastingLights.ts'
+import { castingLights, frameLights } from './vsmCastingLights.ts'
 
 const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 const projection = perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1)
@@ -75,4 +76,16 @@ test('a light that casts no shadow is asked for neither its gate nor its cascade
   assert.equal(list[1].cascades, undefined, 'the sun that casts none has none')
   // The reserve sizes the set alone: it takes no cascades.
   assert.equal(frameLights(runtimeOf([sun('day', true)]), 'reserve')[0].cascades, undefined)
+})
+
+test('the lights that cast are counted from the store’s tallies, no light read', () => {
+  const rt = runtimeOf([lamp('loud', true), sun('day', true), lamp('quiet', false)])
+  // The store's counts of the lights that cast (`shadowedSuns`, `shadowedLocals`), and a root that casts into the maps.
+  Object.assign(rt.lights.store, { shadowedSuns: 1, shadowedLocals: 1, unlit: false })
+  Object.assign(rt, { layout: { selectionRoots: [{ mark: 0 }] } })
+  assert.equal(castingLights(rt, true), 2)
+  assert.deepEqual([...reads.values()].flat(), [], 'no light of the store walked')
+  assert.equal(castingLights(rt, false), 0, 'no light takes a shadow')
+  Object.assign(rt.lights.store, { unlit: true })
+  assert.equal(castingLights(rt, true), 0, 'the unlit view shadows nothing')
 })
