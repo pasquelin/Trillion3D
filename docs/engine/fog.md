@@ -98,13 +98,13 @@ is reference's:
     (`skyLightDiffuseSimple`, × light colour), × `skyLightScattering` (zero without sky light).
   - Light function multiplies colour ([Light functions](light-functions.md#light-functions)): sun's
     from atlas where `lightFunctionFog` set and atlas holds it, else from texture drawn for fog
-    (`lighting/fog/sunFunction/`); local light's where `lightFunctionFog` set.
+    (`modules/fog/sunFunction/`); local light's where `lightFunctionFog` set.
   - Sky light term per sample × sky visibility: share a 45-degree straight-up cone sees through
-    global distance field (`fogSkyVisibility`, `lighting/fog/skyVisibilityWgsl.ts`) where frame gives
+    global distance field (`fogSkyVisibility`, `modules/fog/skyVisibilityWgsl.ts`) where frame gives
     field (light dynamic, casts shadows and volumetric shadow, no screen probes light fog,
     perspective view); else whole sky.
   - Static term = baked light of [volumetric lightmap](volumetric-lightmap.md#volumetric-lightmap),
-    added to each sample's light by own pass before scatter (`lighting/fog/staticWgsl.ts`,
+    added to each sample's light by own pass before scatter (`modules/fog/staticWgsl.ts`,
     `planWgsl.ts`; `fogSampleOffset` gives the same points). A sample adds lightmap's two bands ·
     phase zonal harmonic, over π, never
     negative, × `volumetric.staticLightingScatteringIntensity` (`FogStaticLight.intensity`: fog's
@@ -120,7 +120,7 @@ is reference's:
     `lampSeen` at `LAMP_BIAS`), × `fogScattering`.
 - **Volume material domain objects.** Mesh with volume-domain material (`material.volume`) or
   declared object (`addFogVolume`) draws no surface: box or sphere voxelised into medium before light
-  scatter (`lighting/fog/voxel*.ts`; `writeVoxelObjects`):
+  scatter (`modules/fog/voxel*.ts`; `writeVoxelObjects`):
   `prepareMain` (thread per object: sphere to view space, slices of its
   nearest and farthest depth `trunc(log2(depth · B + O) · S)`, rectangle of its box's corners), then
   `voxelizeMain` (thread per cell: rasterises each object's camera-facing quad per slice; a sphere's
@@ -148,7 +148,7 @@ is reference's:
     far end.
   - Light: `(sun · phase(−g, dir · toSun) + skyLight(−g · dir)) · albedo + emissive`, × coverage. Sun =
     forward directional light colour × illuminance, through air toward it at ground; sky light =
-    three harmonics rows written each image (`localSkyWgsl.ts`).
+    three harmonics rows written each image (`modules/fog/localSkyWgsl.ts`).
   - Analytic law: no shadow darkens a local fog volume; fog-volume cells include shadows.
   - Units metres, per metre; height axis = matrix second column, world up +y.
 - **Where it lies in fog.** `localFogOver` (`lighting/fog/localWgsl.ts`) gives volumes' light and
@@ -166,16 +166,16 @@ is reference's:
   start distance where it cuts cell. Extinction adds to cell's, `ext · albedo` to scattering,
   `ext · emissive` to glow (switch `volumetricFogGlow`); lights scatter by cell's own lighting.
   Nothing for cell whose back is before view start distance (`fogCellRay`, `lighting/fog/gridWgsl.ts`).
-- **Block.** View's volumes planned on CPU each image (`lighting/fog/localPlan.ts`): volumes with at
+- **Block.** View's volumes planned on CPU each image (`modules/fog/localPlan.ts`): volumes with at
   least one extinction, sorted by priority, then distance (farther first), then order added, most
   `localFogVolumeMaxCount` kept (nearest and highest), written eye-relative (centre, radius, height
   axis, law numbers, albedo and phase, emissive) into light buffer `localFog` block
   (`lighting/fog/localLayout.ts`): 1 292 `vec4`, 20 672 bytes: header (count, switches, density cap,
   start distance), sun light and direction, view-projection rows, view size and near distance,
   tiling, sky light's three rows, room for 256 volumes of five `vec4` each
-  (`frame/render/localFogView.ts`). Unwritten with none or `localFogVolumeSupport` off.
+  (`modules/fog/localFogView.ts`). Unwritten with none or `localFogVolumeSupport` off.
 - **Tiles.** View cut into square tiles of `localFogVolumeTileSize` pixels; before fog is laid, one
-  compute pass of two dispatches (`lighting/fog/localCull.ts`, `localCullWgsl.ts`) writes per-tile
+  compute pass of two dispatches (`modules/fog/localCull.ts`, `localCullWgsl.ts`) writes per-tile
   list of volumes that can show (read-only storage buffer of words, `localFogTiles`,
   `frame/render/localFogGpu.ts`): a count, then volume numbers four per word, in drawing order.
   - First dispatch, only with `localFogVolumeUsesDepthPyramid` and built depth pyramid, thread per
@@ -187,11 +187,15 @@ is reference's:
   programs walk every volume. Buffer made once a volume is drawn, kept while it holds grid and is at
   most twice need, released with last volume; counted in `viewTargetBytes` (`metrics.views`). Grid
   whose lists exceed device storage buffer is left untiled, said once (`fog-local-tiles-too-large`).
-- **In the frame.** Three steps, forced order:
-  1. `prepareLocalFog` (`frame/render/encodeLocalFog.ts`): in lighting setup after lights pushed,
-     before transparents' groups bound; reads settings, writes block, makes or releases lists' buffer.
-  2. `encodeLocalFog` follows depth pyramid, complete with image's transparents; precedes fog volume.
-  3. `encodeLocalFogSky` follows sky light capture: writes three rows each image a volume is drawn.
+- **In the frame.** Three steps, forced order, each the fog's code at a point of the pass slots
+  (below):
+  1. `prepareLocalFog` (`modules/fog/encodeLocalFog.ts`, `lightsPushed`): in lighting setup after
+     lights pushed, before transparents' groups bound; reads settings, writes block, makes or
+     releases lists' buffer.
+  2. `encodeLocalFog` (`depthPyramidBuilt`) follows depth pyramid, complete with image's
+     transparents; precedes fog volume.
+  3. `encodeLocalFogSky` (`skyLightWritten`) follows sky light capture: writes three rows each image
+     a volume is drawn.
 
   Refused compile is said (`fog-local-cull-failed`, `fog-local-sky-failed`): volumes untiled, or
   without sky light term.
@@ -214,3 +218,35 @@ is reference's:
 - **Block.** Six `vec4` of light buffer, behind irradiance (`FOG_SLOT`): colour and mode, law, range,
   lobe, sky factor, sun (direction toward it and luminance); local fog volumes' block follows in same
   buffer (`LIGHT_BUFFER_AT.localFog`).
+- **Its code, fetched on demand.** The fog's own passes — the volume (its passes, programs,
+  resources, lights, static and traced terms, voxelisation and the sun's light function drawn for
+  it, the image's inputs) and the local fog volumes' plan, lists, sky term and preparation — are the
+  `fog` family (`modules/fog/fogCode.ts`), drawn behind a row of the renderer's pass slots
+  (`FOG_PASS_SLOT`, `modules/fog/engine.ts`; [The frame in order](the-frame-in-order.md)), ahead of
+  their module: fetched by the first image of a session whose scene's height fog builds a volume
+  under the run's settings (`sceneBuildsFogVolume`) or that holds a local fog volume while
+  `localFogVolumeSupport` is on — the row's `wanted`, a superset of what the code draws —, so the
+  renderer's chunk holds none of it (`scripts/build/not-in-renderer.ts`) but the row and the call
+  the code lends. A session whose scene asks one at its opening waits for the code at its
+  preparation; a volume added after it is drawn without the code, no frame held, until it arrives,
+  a page's read waiting for it. The local volumes' steps stand at `lightsPushed`,
+  `depthPyramidBuilt` and `skyLightWritten`, the sun's light function at `beforeFog`, after the
+  sampled lighting's passes there; the volume is built inside the renderer's encode of the fog
+  (`frame/render/encodeFogVolume.ts`) by the call the code lends as it loads (`fogVolumePass`), its
+  pipelines asked at the frame's entry of an image that builds it (`PassSlotCode.ask`). While the code
+  is absent the image is the one drawn while the volume's passes compile: the analytic fog alone, no
+  local volume drawn, the programs bound to the stand-ins. The read side stays the lighting's and
+  the renderer's, whatever the code does: the read and its stand-ins (`lighting/fog/read.ts`), the
+  texts every fog-laying program carries (`readWgsl.ts`, `fogShader.ts`, `fogCompose.ts`,
+  `localWgsl.ts`, `lawWgsl.ts`), the frame and view blocks, layout, grid, bindings and cubemap
+  (`frame.ts`, `viewSlots.ts`, `viewBlock.ts`, `layout.ts`, `gridWgsl.ts`, `integrateWgsl.ts` — the
+  sampled lighting's volumes read it too —, `bindings.ts`, `cubemapGpu.ts`), the local volumes'
+  layout, tiling and lists' state (`localLayout.ts`, `localTiling.ts`,
+  `frame/render/localFogGpu.ts`), the height fog's pass and the fog drawn into textures of its own
+  (`fogPass.ts`, `separate*.ts`), and the frame's encode of the fog (`encodeFogVolume.ts`,
+  `fogView.ts`, `skyLightFog.ts`, `fogSettings.ts`, `volumeFogNotice.ts`). The code's release
+  (`PassSlotCode.release`, `modules/fog/release.ts`) gives back every view's volume — its textures,
+  buffers, voxelisation and history, what the programs read then naming the stand-in volume —, the
+  sun's light function drawn for it and the local volumes' lists and plan, retired with the image
+  that may still name them; a view let go gives its share back with the view's passes
+  (`disposeViewPasses`), as before the code moved.
