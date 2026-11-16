@@ -57,3 +57,12 @@ test('no atlas: every total is zero', () => {
   assert.equal(metrics.texturePoolBytes, 0)
   assert.equal(metrics.textureTilesEvicted, 0)
 })
+
+test('a read of the metrics makes nothing: one record the counters keep, refilled at each read', () => {
+  const counters = createTileCounters()
+  const first = counters.metrics([], { liveBytes: 0 }, 'bc')
+  counters.requested = 7
+  const second = counters.metrics([], { liveBytes: 3 }, 'bc')
+  assert.equal(second, first)
+  assert.deepEqual([second.textureTilesRequested, second.textureLiveBytes], [7, 3])
+})
