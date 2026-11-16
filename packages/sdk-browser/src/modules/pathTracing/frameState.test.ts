@@ -144,3 +144,26 @@ test("a view's tracer let go is retired with the bytes its budget was asked for,
   assert.deepEqual(destroyed, ['tracer', 'denoiser'])
   assert.equal(ledger.room, 1 << 20, 'counted once')
 })
+
+test("a view drawn on another device lets go of the tracer's and the denoiser's resources of the first, neither credited to the new budget", () => {
+  const { rt, draw } = twoViews()
+  draw('main')
+  const first = {} as GPUDevice
+  const state = stateOn(rt, first)
+  const destroyed: string[] = []
+  state.gpu = {
+    device: first,
+    destroy: () => void destroyed.push('tracer'),
+  } as unknown as typeof state.gpu
+  state.denoise.bytes = 100
+  state.denoise.gpu = {
+    device: first,
+    destroy: () => void destroyed.push('denoiser'),
+  } as unknown as typeof state.denoise.gpu
+  assert.equal(stateOn(rt, first), state)
+  assert.deepEqual(destroyed, [], 'the same device keeps them')
+  stateOn(rt, device)
+  assert.deepEqual(destroyed, ['tracer', 'denoiser'])
+  assert.equal(state.denoise.gpu, undefined)
+  assert.equal(state.denoise.bytes, 0, 'no bytes of the old device held as the new one’s')
+})

@@ -94,7 +94,9 @@ function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
   return state
 }
 
-/** The state of the path tracer of the view `rt` draws, on `device`: resources made on another device are of no use to this one, and are given back. */
+/** The state of the path tracer of the view `rt` draws, on `device`: resources made on another device — the tracer's and its
+ *  denoiser's — are of no use to this one, and go at once (that device runs nothing more); neither their bytes nor its refusals are
+ *  this device's budget's. */
 export function stateOn(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = stateOf(rt)
   if (state.gpu && state.gpu.device !== device) {
@@ -103,6 +105,11 @@ export function stateOn(rt: WebgpuPagesRuntime, device: GPUDevice) {
     state.gpuKey = ''
     state.refused = undefined
     state.cloudsRefused = undefined
+  }
+  const { denoise } = state
+  if (denoise.gpu && denoise.gpu.device !== device) {
+    releaseDenoise(denoise)
+    denoise.refused = undefined
   }
   return state
 }
