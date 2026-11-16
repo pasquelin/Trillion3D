@@ -1,7 +1,6 @@
 # Spline meshes
 
-A node whose glTF `extras.splineMesh` names a curve is bent along it (UE spline mesh component:
-start and end each with position, tangent, scale, roll and offset across the curve, cubic Hermite).
+A node whose glTF `extras.splineMesh` names a curve is bent along it (start and end each with position, tangent, scale, roll and offset across the curve, cubic Hermite).
 The compiler bends the mesh once, before anything reads it: each vertex goes where the curve's
 slice at its distance puts it, normal and tangent turning with it; the node takes the bent copy, and
 levels of detail, pages and collider are built of it. The spline is fixed at compile time.
@@ -40,7 +39,7 @@ levels of detail, pages and collider are built of it. The spline is fixed at com
 | `forwardAxis` | Mesh axis along the curve: `x`, `y` or `z` | `x` |
 | `boundaryMin`, `boundaryMax` | Forward-axis range mapped to the curve; equal means the mesh's extent | `0`, `0` |
 
-Defaults are UE's, in metres. Frame: up direction crossed with the curve direction is the first axis
+Lengths are in metres. Frame: up direction crossed with the curve direction is the first axis
 across, the direction crossed with that the second, both rolled about the direction. The default
 curve and up leave the mesh as is; for a mesh lengthwise on z with y up, set `"forwardAxis": "z"`,
 `"splineUpDir": [0, 1, 0]` and a curve along z. Mixed-sign start scale mirrors the mesh (triangles

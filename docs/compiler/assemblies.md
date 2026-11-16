@@ -38,8 +38,7 @@ A mesh names its assembly in its glTF `extras`:
   assembly mesh's first slot; no list takes the assembly's slot of the same rank). A part is built
   with the ten settings the assembly mesh resolves (shape, stored tangents, texture hold, edge bound,
   six voxel settings), whatever a rule or the part's `extras` say. A part is static: no bones, no
-  morph targets, no assembly of its own (refused for a part some node names; the reference
-  refuses assemblies of assemblies too).
+  morph targets, no assembly of its own (refused for a part some node names).
 - `nodes`: one instance each: `part` rank and a transform (`matrix`, or `translation`, `rotation`,
   `scale`) in the assembly mesh's space. A part no node names is not built. At most 65 535 nodes. An
   assembly naming no part or no node is none.
@@ -88,10 +87,7 @@ Notes:
 - A node naming `boneInfluences` is refused by name; a spline-bent assembly mesh is refused.
 - A node's error and its ball's radius scale by its transform's largest axis scale.
 - Ray tracing and the sun's shadow maps still hold each node beside the merged clusters far away.
-- The reference has one switch for assemblies and voxels together; here each is its own setting
-  (`allowAssemblies`, the voxel settings).
-- An assembly that does not read refuses the job, naming the field (`INVALID_ASSEMBLY`); the
-  reference logs a warning and builds the mesh without its parts.
+- An assembly that does not read refuses the job, naming the field (`INVALID_ASSEMBLY`).
 - Cost: the part's pages once; merged clusters grow with the nodes (about the triangles of the parts'
   roots, twice over the levels); each node carries `[error, x, y, z, radius]` per primitive of its
   part in the tables; every placement holds one more word (4 bytes) in the cut's frame words.
