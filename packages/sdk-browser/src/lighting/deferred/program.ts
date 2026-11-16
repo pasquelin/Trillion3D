@@ -4,7 +4,7 @@ import type { FogRead } from '../fog/read.ts'
 import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
 import type { CloudShadowSet } from '../atmosphere/cloudShadowRead.ts'
 import type { ToneLut } from '../toneLut.ts'
-import type { VolumetricLightmapGpu } from '../volumetricLightmap/gpu.ts'
+import type { VolumetricLightmapGpu } from '../../modules/bakedLight/gpu.ts'
 import type { ContactBendResources } from '../contactShadow/bendTarget.ts'
 import type { LightProfileResources } from '../lightProfile/profileBindings.ts'
 import type { DeferredPlaceholders } from './setup.ts'
@@ -108,7 +108,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
   skyPlanned?: boolean
   capsulePlanned?: boolean
   /** The volumetric lightmap on the GPU, where the scene has one and the image reads it
-   *  (`../volumetricLightmap/frame.ts`): what the pass that gathers its light is bound to; absent, no light
+   *  (`../../modules/bakedLight/frame.ts`): what the pass that gathers its light is bound to; absent, no light
    *  is gathered. */
   volumetricLightmap?: VolumetricLightmapGpu
   /** The light that pass left on the pixels this image (`volumetricLightPass.ts`), which the indirect pass
