@@ -128,7 +128,7 @@ test("a view's tracer let go is retired with the bytes its budget was asked for,
   state.bytes = 300
   state.gpu = {
     device: gpu.device,
-    volumeBytes: () => 20,
+    inPlaceBytes: () => 20,
     destroy: () => void destroyed.push('tracer'),
   } as unknown as typeof state.gpu
   state.denoise.bytes = 100

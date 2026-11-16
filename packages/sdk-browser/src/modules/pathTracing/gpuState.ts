@@ -1,6 +1,8 @@
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv, nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
+import { ledgerAdmitted } from '../../gpu/core/deviceLedger.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { varianceLevels } from './framePlan.ts'
 import { PT_AIR_BYTES, PT_AIR_DEPTH_FORMAT } from './airMediumWgsl.ts'
 import { airParameterBytes } from './airDepth.ts'
@@ -371,24 +373,42 @@ export class PathTracingGpu {
     this.cloudWritten = 0
   }
 
-  /** The bytes the air's table (with its parameters) and the clouds' two maps hold now: the maps are made in place, so this follows the side they were last made at. */
-  volumeBytes() {
-    return airBytesOf(this.airSide) + volumeTablesBytes(0, this.cloudMaps[0]?.width ?? 0)
+  /** The bytes held past what the tracer was admitted for: the air's table (with its parameters), the clouds' two maps and the placements' table, the last two made again in place, so this follows the sizes they were last made at. */
+  inPlaceBytes() {
+    return (
+      airBytesOf(this.airSide) +
+      volumeTablesBytes(0, this.cloudMaps[0]?.width ?? 0) +
+      this.placements.size
+    )
   }
 
-  /** Writes the table of the placements' surfaces, in a buffer of its own where it does not fit the last. */
+  /**
+   * Writes the table of the placements' surfaces, in a buffer of its own where it does not fit the last: made, as the budget admits it,
+   * beside the one it replaces (whose bytes it is admitted as replacing), which is then retired with the image that may still name it.
+   * False where the budget has no room or refuses it: the buffer held stays whole and bound, and the table is owed to a later image.
+   */
   writePlacements(words: Uint32Array<ArrayBuffer>) {
     if (words.byteLength > this.placements.size) {
-      this.placements.destroy()
-      this.made.splice(this.made.indexOf(this.placements), 1)
-      this.placements = this.device.createBuffer({
-        label: 'Trillion3D path tracer placements',
-        size: nextPow2(words.byteLength),
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      const old = this.placements
+      const { value } = ledgerAdmitted(this.device, {
+        held: { bytes: old.size, dispose: () => {} },
+        asked: nextPow2(words.byteLength),
+        what: 'the path tracer’s placements',
+        make: () =>
+          this.device.createBuffer({
+            label: 'Trillion3D path tracer placements',
+            size: nextPow2(words.byteLength),
+            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+          }),
       })
-      this.made.push(this.placements)
+      if (!value) return false
+      this.made.splice(this.made.indexOf(old), 1)
+      retire(this.device, old)
+      this.placements = value
+      this.made.push(value)
     }
     this.device.queue.writeBuffer(this.placements, 0, words)
+    return true
   }
 
   destroy() {
