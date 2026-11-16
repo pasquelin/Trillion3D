@@ -1,8 +1,7 @@
 // The strands' own passes give back what an image being encoded may still name retired with that
-// image, never destroyed at once — the debug views' panels, the custom depth's rule and the curve
-// raster's parameters —, so a
-// stop of the strands outside a frame, or a debug view closed while an image is encoded, binds
-// nothing destroyed; once no image may name them, they go.
+// image, never destroyed at once — the debug views' panels and lines, the custom depth's rule and
+// the curve raster's parameters —, so a stop of the strands outside a frame, or a debug view closed
+// while an image is encoded, binds nothing destroyed; once no image may name them, they go.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
@@ -13,6 +12,7 @@ import { hairStrandsFixture, parseHairStrands } from '../../../sdk-core/src/hair
 import { createRenderCurve } from './renderCurve/renderCurvePass.ts'
 import { renderCurveCommon } from './renderCurve/renderCurveMath.ts'
 import { createHairScene } from './scene.ts'
+import { createDebugLinesGpu } from './debugLinesPass.ts'
 import { createDebugPanelsGpu } from './debugPanelsPass.ts'
 import { createHairCustomDepth } from './customDepthPass.ts'
 import type { HairNodes } from './compactionPass.ts'
@@ -63,4 +63,18 @@ test("the curve raster's parameters are retired with the image that may name the
   assert.equal(parameters(), 0, 'not destroyed while an image may name them')
   destroyAllRetired(device)
   assert.equal(parameters(), 1, 'destroyed once no image may')
+})
+
+test('the debug lines pass every instrument draws its text with is retired with the image that may name it', () => {
+  installGpuGlobals()
+  const gpu = fakeDevice()
+  const device = gpu.device as unknown as GPUDevice
+  const lines = createDebugLinesGpu(device)
+  const made = gpu.buffers.length
+  assert.ok(made > 0, 'its buffers made with it')
+  openEncoder(device, () => device.createCommandEncoder())
+  lines.dispose()
+  assert.equal(gpu.destroyed.length, 0, 'none destroyed while an image may name it')
+  destroyAllRetired(device)
+  assert.equal(gpu.destroyed.length, made, 'all destroyed once no image may')
 })
