@@ -258,16 +258,18 @@ export const inputGroupEntries = (
 ]
 
 /** What a pass's group depends on besides its own outputs: the inputs and the image its rays read. */
-export const inputDeps = (inputs: ScreenSpaceInputs, color: GPUTextureView) => [
-  inputs.view,
-  ...inputs.depth.resources,
-  inputs.normals,
-  inputs.flags,
-  inputs.lobes,
-  inputs.vectors,
-  inputs.sampler,
-  color,
-]
+export const inputDeps = (inputs: ScreenSpaceInputs, color: GPUTextureView) =>
+  inputDepsInto([], inputs, color)
+
+/** `inputDeps` written over `out`, emptied first — a list its caller holds from image to image —, and returned. */
+export function inputDepsInto(out: unknown[], inputs: ScreenSpaceInputs, color: GPUTextureView) {
+  out.length = 0
+  out.push(inputs.view)
+  const { resources } = inputs.depth
+  for (let at = 0; at < resources.length; at++) out.push(resources[at])
+  out.push(inputs.normals, inputs.flags, inputs.lobes, inputs.vectors, inputs.sampler, color)
+  return out
+}
 
 /**
  * THE LAST LIT IMAGE REDUCED (two compute passes; reduceFirst over the view's pixels, reduceLower over every eighth): previous is

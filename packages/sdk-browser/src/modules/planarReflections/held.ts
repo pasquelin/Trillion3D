@@ -7,7 +7,7 @@ import { commitOnSubmit, retire } from '../../gpu/core/frameRetire.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import {
-  inputDeps,
+  inputDepsInto,
   inputGroupEntries,
   type ScreenSpaceInputs,
 } from '../../lighting/screenSpaceTracing/frame.ts'
@@ -33,7 +33,7 @@ interface PlanarImage {
 }
 
 export function createPlanarGpu(device: GPUDevice) {
-  return {
+  const gpu = {
     device,
     image: undefined as PlanarImage | undefined,
     prefilterBlock: uniformBlock(
@@ -49,8 +49,19 @@ export function createPlanarGpu(device: GPUDevice) {
     groups: namedGroups(),
     /** The projection the mirrored view was drawn with, column-major, which the composite projects the reflection direction by. */
     projection: new Float64Array(16),
+    /** The projection of the prefilter last encoded, taken as `projection` once its encoder is submitted (`commit`). */
+    encoded: new Float64Array(16),
     drawn: false,
+    /** What each pass's group depends on, written in place by each image. */
+    prefilterDeps: [] as unknown[],
+    compositeDeps: [] as unknown[],
+    /** The prefilter's image counted as drawn, with the projection it was drawn with: its encoder submitted. */
+    commit() {
+      gpu.projection.set(gpu.encoded)
+      gpu.drawn = true
+    },
   }
+  return gpu
 }
 export type PlanarGpu = ReturnType<typeof createPlanarGpu>
 
@@ -95,12 +106,15 @@ export function encodePlanarPrefilter(
   const image = imageOf(device, gpu, drawn[0], drawn[1])
   writePrefilterBlock(gpu.prefilterBlock.words.f, reflection, plane, view, drawn, allocated)
   gpu.prefilterBlock.send()
+  const deps = gpu.prefilterDeps
+  deps.length = 0
+  deps.push(lit, depth, gpu.prefilterBlock.buffer)
   const group = groupFor(
     device,
     gpu.groups,
     'prefilter',
     pipelines.layouts.prefilter,
-    [lit, depth, gpu.prefilterBlock.buffer],
+    deps,
     () => [
       { binding: 0, resource: lit },
       { binding: 1, resource: postSamplers(device).clamped },
@@ -120,11 +134,8 @@ export function encodePlanarPrefilter(
     group,
   )
   // The image counts as drawn, with the projection it was drawn with, once the encoder that writes it is submitted: a dropped encoder leaves the image unwritten and the projection as it was.
-  const projection = Float64Array.from(view.projection)
-  commitOnSubmit(encoder, () => {
-    gpu.projection.set(projection)
-    gpu.drawn = true
-  })
+  gpu.encoded.set(view.projection)
+  commitOnSubmit(encoder, gpu.commit)
 }
 
 /**
@@ -155,7 +166,7 @@ export function encodePlanarComposite(
     gpu.groups,
     'composite',
     pipelines.layouts.composite,
-    [...inputDeps(inputs, image.view), gpu.compositeBlock.buffer],
+    composedDeps(gpu, inputs, image.view),
     () => [
       ...inputGroupEntries(inputs, image.view).map((entry) =>
         entry.binding === SCREEN_SPACE_BINDINGS.colorSampler
@@ -174,6 +185,13 @@ export function encodePlanarComposite(
     pipeline,
     group,
   )
+}
+
+/** What the composite's group depends on: the inputs and the reflection image (`inputDepsInto`), then its block. */
+function composedDeps(gpu: PlanarGpu, inputs: ScreenSpaceInputs, image: GPUTextureView) {
+  const deps = inputDepsInto(gpu.compositeDeps, inputs, image)
+  deps.push(gpu.compositeBlock.buffer)
+  return deps
 }
 
 /** Frees what `gpu` holds, retired with the frame whose commands may still name it; at once where the session is gone (`ended`: no frame will run to drain the retired). */
