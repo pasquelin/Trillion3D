@@ -11,7 +11,6 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { heldColour } from '../../gpu/core/heldAttachment.ts'
 import {
-  OIT_PASS_SEPARATE,
   oitSampleCount,
   readOrderIndependentTranslucencySetting as read,
 } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
@@ -41,7 +40,7 @@ import {
   type OitBuffers,
 } from './oitResources.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
-import { sortedTranslucencyRuns } from './world/gate.ts'
+import { oitAsked } from './world/gate.ts'
 
 /**
  * THE SORTED TRANSLUCENCY OF A DRAW OF THE LAYERS (`drawBlendPass`): the layers of the modes the pixels sort are not blended into the
@@ -77,15 +76,6 @@ const COMBINE: GPURenderPassDescriptor = {
 /** Whether the programs read the depth they test against from the packed table (`foldOitDepth`), the device sparing no texture for it. */
 const foldsDepth = (rt: WebgpuPagesRuntime) =>
   readFoldsDepth(rt.vis.blendPipelines?.objectShadowRead)
-
-/** Whether the sorting is asked now: the sorted translucency module running (`sortedTranslucencyRuns`), the project switch and the run-time switch on,
- *  the separate translucency among the passes (every layer of the engine is drawn apart from the lit image). The module or the project switch turned off draws the layers blended at once, whatever programs are in place
- *  until those built without the stage land (`followBlendWorld`). */
-const oitAsked = (rt: WebgpuPagesRuntime) =>
-  sortedTranslucencyRuns(rt.context) &&
-  read(rt, 'oitSortedPixels') &&
-  read(rt, 'oitSortedPixelsEnable') &&
-  (read(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
 
 /** Whether the view's programs sort its layers (`prepareOit`): the setting, the stage that collects in the programs. Their buffers then follow
  *  the translucency targets' extent. */

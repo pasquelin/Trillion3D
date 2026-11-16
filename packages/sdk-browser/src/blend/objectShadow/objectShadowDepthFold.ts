@@ -8,12 +8,8 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import {
-  OIT_PASS_SEPARATE,
-  readOrderIndependentTranslucencySetting as readOit,
-} from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import { opensDisplayFilter } from '../../frame/render/encodeDisplayFilter.ts'
-import { sortedTranslucencyRuns } from '../../modules/sortedTranslucency/world/engine.ts'
+import { oitAsked } from '../../modules/sortedTranslucency/world/engine.ts'
 import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -110,7 +106,7 @@ export const followDepthFold = (device: GPUDevice, gate: LandingGate) =>
   followLanding(device, stage(device).pipeline, gate, CAUSE.blendPipelines)
 
 /**
- * Whether this frame sorts its translucency with the depth in the table (`prepareOit` sorts under the same conditions): the table reserves the depth's rows for such a frame alone. The layers are
+ * Whether this frame sorts its translucency with the depth in the table (`prepareOit` sorts under the same conditions, the sorting asked one reading, `oitAsked`): the table reserves the depth's rows for such a frame alone. The layers are
  * filtered (and not sorted) where the image opens the display layers (`opensDisplayFilter`, what `drawBlendPass` hands `prepareOit` as `filtered`): the layers are not open at the time the table is
  * made, so the same predicate is asked of what opens them, once an image (`shapeOf`). None while the sorting's code is absent (`sortedTranslucencyCode`:
  * its family on its way, or refused): no pass collects, so no rows are reserved and the fold's program is not asked.
@@ -118,10 +114,7 @@ export const followDepthFold = (device: GPUDevice, gate: LandingGate) =>
 export const sortsFoldedDepth = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
   !!rt.vis.blendPipelines?.oit &&
   !opensDisplayFilter(rt) &&
-  sortedTranslucencyRuns(rt.context) &&
-  readOit(rt, 'oitSortedPixels') &&
-  readOit(rt, 'oitSortedPixelsEnable') &&
-  (readOit(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0 &&
+  oitAsked(rt) &&
   !!sortedTranslucencyCode() &&
   depthFoldReady(device)
 
