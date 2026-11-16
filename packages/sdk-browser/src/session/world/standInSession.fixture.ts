@@ -2,8 +2,7 @@
 // open one (`runtime.explorer`), so no session opens on the kit: what the world's own releases
 // (`worldParts.ts`) reach, and the images they ask, counted.
 import type { TestContext } from 'node:test'
-import { pageWorld, quietPage } from './drawingWorld.fixture.ts'
-import type { WorldOptions } from './options.ts'
+import { pageWorld, quietPage, type PageWorldOptions } from './drawingWorld.fixture.ts'
 import { worldPartsOf } from './session.ts'
 
 /** A world whose open session is a stand-in: its engine's releases of the effects, the particles,
@@ -20,7 +19,7 @@ import { worldPartsOf } from './session.ts'
  *  `options`: what else the world is made with. */
 export function standInWorld(
   t: TestContext,
-  { open = true, options = {} }: { open?: boolean; options?: WorldOptions } = {},
+  { open = true, options = {} }: { open?: boolean; options?: PageWorldOptions } = {},
 ) {
   const world = pageWorld(quietPage(t), options)
   // `absent`: the rows whose code never arrived in the session, whose release holds nothing.
