@@ -8,7 +8,7 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { reflectionTraceShader } from './trace.ts'
-import { fieldBandOf } from './meshes.ts'
+import { fieldBandOf } from '../frame.ts'
 import { lanesOf, reflections } from '../viewLanes.fixture.ts'
 
 const PROGRAM = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, 'native')
