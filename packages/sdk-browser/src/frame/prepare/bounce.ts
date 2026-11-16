@@ -109,7 +109,6 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
         return
       }
       bounce.probes = probes
-      if (bounce.reason === CODE_REFUSED) bounce.reason = null
       grantCapability(rt.capabilities, BOUNCE_CAPABILITY)
       rt.run.gate.resourcesChanged(CAUSE.screenProbes)
       publish(rt)
@@ -128,11 +127,12 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   bounce.pending = rigging
 }
 
-/** The probes' rig met no code: where its family's round was refused (`bounceCodeRefused`), that is told once, as the rig's own
- *  refusal (`bounce-unavailable`), and kept as the reason until probes stand, which a later round's code rigs at its ask (`askBounce`);
- *  while the code is on its way, nothing. */
+/** The probes' rig met no code: where its family's round was refused (`bounceCodeRefused`) while the module runs, that is told once,
+ *  as the rig's own refusal (`bounce-unavailable`), and kept as the reason until a later round's code arrives, whose ask forgets it and
+ *  rigs (`askBounce`); while the code is on its way, or the module is off — no code is read then, whatever its family's round did —,
+ *  nothing. */
 function codeRefused(rt: WebgpuPagesRuntime) {
-  if (rt.bounce.reason || !bounceCodeRefused()) return
+  if (rt.bounce.reason || !bounceRuns(rt.context) || !bounceCodeRefused()) return
   rt.bounce.reason = CODE_REFUSED
   rt.diag.diagnosticFailure('bounce-unavailable', CODE_REFUSED)
   publish(rt)
@@ -141,9 +141,13 @@ function codeRefused(rt: WebgpuPagesRuntime) {
 /**
  * At a frame's entry, the bounce rigged as soon as its inputs exist: a lamp in the light buffer on the GPU, a sky light or a surface that gives light (`bounceHasLight`), the deferred lighting, the cut. Asked before the image that carries
  * what rigs it is encoded, so that no image is drawn while the probes are made. It records no refusal: what is missing now arrives with a later image.
+ * Asked by the bounce's code alone, once it arrived: a refusal of an earlier round of that code (`codeRefused`) no longer stands, and is
+ * forgotten first, so the probes are rigged by the code that came.
  */
 export function askBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (bounceRigOwed(rt) && !rt.bounce.pending && !missingInput(rt)) rig(rt, device)
+  const { bounce } = rt
+  if (bounce.reason === CODE_REFUSED) bounce.reason = null
+  if (bounceRigOwed(rt) && !bounce.pending && !missingInput(rt)) rig(rt, device)
 }
 
 /**

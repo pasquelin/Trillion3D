@@ -1701,7 +1701,9 @@ were refused or none is owed, and the screen probes' kernels the image reads —
 occlusion's where the field or the reservoirs gather — answered (`wakeBounce`, `askScreenProbes`,
 after the rig it asks at each frame's entry), told once as a resource change; so does a session
 whose preparation ended without the code (`followBounceCode`), and a refused round is told once
-(`bounce-unavailable`, the bounce's reason); the probes then converge as after a first rig. Its code is the `bounce` family
+(`bounce-unavailable`, the bounce's reason, none while the module is off), forgotten by the first
+ask of the code a later round brings, which rigs the probes (`askBounce`); the probes then
+converge as after a first rig. Its code is the `bounce` family
 (`modules/bounce/bounceCode.ts`), fetched as the preparation of a session starts where an image
 would run it (`bounceAhead`), so the first image waits for it no longer than it waited for the
 probes before they moved; the renderer's chunk holds none of it

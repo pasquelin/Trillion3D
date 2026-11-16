@@ -49,8 +49,9 @@ export interface WebgpuBounceState {
   waking: boolean
   /** The session's word on the bounce, read by every image: what the host asked (`asked`), while the
    *  bounce module runs (`bounceRuns`, the world's word read live), is not waking for its code
-   *  (`waking`) and its probes were not refused (`reason` with none rigged: a bounce that will never
-   *  come). Off, the image is the one `bounce: false` draws — the sky occlusion, the ambient
+   *  (`waking`) and its probes were not refused (`reason` with none rigged: a bounce that will not
+   *  come — the device refused the rig, or the code's round was refused, until a later round's code
+   *  arrives and forgets it, `askBounce`). Off, the image is the one `bounce: false` draws — the sky occlusion, the ambient
    *  occlusion and the traced sky light drawn as without the bounce. */
   readonly wanted: boolean
   /** The GPU duration of the bounce stage in the last timed image, in milliseconds: a measure, nothing
