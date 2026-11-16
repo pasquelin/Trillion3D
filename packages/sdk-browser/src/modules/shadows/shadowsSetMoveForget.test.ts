@@ -9,7 +9,7 @@ import { turn } from '../../frame/slots/passSlot.fixture.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { heard, shadowed, type Session } from './shadowedWorld.fixture.ts'
-import { heldImages, landings, levelThree, MOVED } from './shadowsSetMove.fixture.ts'
+import { heldImages, landed, landings, levelThree, MOVED } from './shadowsSetMove.fixture.ts'
 
 /** The scene's lights of `session`. */
 const sceneLightsOf = ({ rt }: Session) => rt.context.sceneLights as SceneLightStore
@@ -58,4 +58,21 @@ test('a light added during a move: the set held, short of its maps, is grown in 
   assert.equal(session.rt.lights.vsm, held, 'the set held stays')
   assert.ok(held.sunMaps > sunMaps, "grown to the second sun's maps")
   assert.equal(shadowed(session), true, 'and drawn')
+})
+
+test("a move whose settings take more of the sun's maps: the set held stays sized for the settings it is planned with", async (t) => {
+  const { session, held, hold, land } = await levelThree(t)
+  const { rt } = session
+  const sunMaps = held.sunMaps,
+    tables = held.res.layout.fullMapCapacity
+  hold()
+  // The sun's clipmap at levels 3 to 26: more maps than the set held was made for.
+  Object.assign(rt.context, MOVED, { shadowClipmapLastLevel: 26 })
+  const causes = heard(session)
+  await heldImages(session, held, 2)
+  assert.equal(held.sunMaps, sunMaps, "not grown for the new settings' maps")
+  assert.equal(held.res.layout.fullMapCapacity, tables)
+  await landed(session, land, causes)
+  assert.equal(rt.lights.vsmLights?.plan[0]?.sunLevels, 24, "the next set takes the sun's 24 levels")
+  assert.equal(shadowed(session), true)
 })

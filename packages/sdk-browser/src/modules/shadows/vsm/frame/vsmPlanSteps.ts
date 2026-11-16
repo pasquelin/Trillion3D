@@ -2,6 +2,8 @@
 // frame's lights, its projection reserved, and the lights' projection records.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { planVirtualShadowFrame, VsmFrameLight } from '../frameSetup.ts'
+import type { EngineCamera } from '../../../../camera/engineCamera.ts'
+import { frameLights } from '../../../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
 import {
   askedOfLayout,
   fullMapsFor,
@@ -30,27 +32,25 @@ type Vsm = NonNullable<Lights['vsm']>
 /** The plan's mask channel of each light id, emptied each frame (`assignChannels`). */
 const channels = new Map<string, number>()
 
-/** The set that holds the frame's maps, its projection reserved; undefined when none can. More
- *  maps or suns than the tables hold: grown in place, else the set made again. Made again by the
- *  settings (`settingsRemake`): the set held stays — grown in place where it is short — while the
- *  next set's pipelines compile (`setMoveHeld`), then is replaced. */
-export function heldVsm(rt: WebgpuPagesRuntime, device: GPUDevice, list: VsmFrameLight[]) {
+/** The set that holds the frame's maps of the lights seen from `cam`, its projection reserved;
+ *  undefined when none can. More maps or suns than the tables hold: grown in place, else the set
+ *  made again. Made again by the settings (`settingsRemake`): whether the set held stays while the
+ *  next set's pipelines compile (`setMoveHeld`) is decided first, then is replaced; held, it is
+ *  sized — grown in place where it is short — for the lights read again under the settings it is
+ *  planned with (`planMapSettings`), never for those the new settings would read. */
+export function heldVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
   let vsm = rt.lights.vsm
-  const wanted = fullMapsFor(list)
-  const short = !!vsm && (vsm.res.layout.fullMapCapacity < wanted || vsm.sunMaps < sunMapsFor(list))
+  let list = frameLights(rt, 'plan', cam)
   const asked = vsmAsked(rt)
   const remade = !!vsm && settingsRemake(vsm, asked)
-  if (
-    vsm &&
-    remade &&
-    setMoveHeld(rt, device, list, vsm, asked, wanted) &&
-    (!short || growEngineVsm(device, list, vsm, wanted))
-  )
-    return reserveProjection(rt, device, vsm, list) ? vsm : undefined
-  forgetSetMove(rt.lights)
-  if (!vsm || remade || (short && !growEngineVsm(device, list, vsm, wanted)))
+  const held = !!vsm && remade && setMoveHeld(rt, device, list, vsm, asked, fullMapsFor(list))
+  if (held) list = frameLights(rt, 'plan', cam)
+  else forgetSetMove(rt.lights)
+  const wanted = fullMapsFor(list)
+  const short = !!vsm && (vsm.res.layout.fullMapCapacity < wanted || vsm.sunMaps < sunMapsFor(list))
+  if (!vsm || (remade && !held) || (short && !growEngineVsm(device, list, vsm, wanted)))
     vsm = grantEngineVsm(rt, device, list, wanted)
-  else if (!short) vsm = regrowEngineVsm(rt, device, list, vsm)
+  else if (!short && !held) vsm = regrowEngineVsm(rt, device, list, vsm)
   return vsm && reserveProjection(rt, device, vsm, list) ? vsm : undefined
 }
 
