@@ -77,8 +77,8 @@ export function worldSceneMethods(
   /** The world's words on its modules (`world.modules`), which a query at once of the surfaces is
    *  refused by while its foliage module is off (`refuseModuleOff`). */
   words: ModuleWords,
-  /** Whether the world's foliage module runs, its life's word read allocation-free
-   *  (`foliageDrawnIn`): a brush queries at every pointer move, the words asked only to refuse. */
+  /** Whether the world's foliage module runs, the modules' own word read allocation-free
+   *  (`WorldModules.runs`): a brush queries at every pointer move, the words asked only to refuse. */
   foliageRuns: () => boolean,
 ) {
   return {

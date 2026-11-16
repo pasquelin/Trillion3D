@@ -23,7 +23,6 @@ import { keptCopies } from '../../session/world/models/copyData.ts'
 import { placedCopies } from '../../session/world/models/modelCopies.fixture.ts'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
 import { createFoliageLife } from './life/engine.ts'
-import { foliageDrawnIn } from './world/engine.ts'
 import { refuseModuleOff } from '../../session/world/liveModuleState.ts'
 import { heldSurface, modelSurface } from './modelSurface.ts'
 import { copiesOf } from './surfaceCopies.fixture.ts'
@@ -123,8 +122,9 @@ test('the stop lets go of the surfaces its models hold, read again once it runs'
   assert.ok(heldSurface(copies), 'read again')
 })
 
-test('the world’s queries at once are refused while its foliage is off', (t) => {
-  const world = foliageWorld(t, {})
+/** The world's queries at once over `modules`, as the world makes them (`worldMethods`): whether the
+ *  foliage runs is the modules' own word (`WorldModules.runs`). */
+function queriesOver(modules: ReturnType<typeof createWorldModules>) {
   const runtime = {
     moveNamed: () => {},
     explorer: null,
@@ -132,22 +132,41 @@ test('the world’s queries at once are refused while its foliage is off', (t) =
     opened: async () => false,
     leftBehind: () => undefined,
   }
-  const methods = worldSceneMethods(
+  return worldSceneMethods(
     () => ({}) as never,
     {} as HTMLCanvasElement,
     () => null,
     runtime,
     () => undefined,
     {} as Guides,
-    world.modules.page,
-    () => foliageDrawnIn(world.settings),
+    modules.page,
+    () => modules.runs('foliage'),
   )
+}
+
+test('the world’s queries at once are refused while its foliage is off', (t) => {
+  const world = foliageWorld(t, {})
+  const methods = queriesOver(world.modules)
   const ray = new Ray(new Vector3(0, 10, 0), new Vector3(0, -1, 0))
   const box = { center: { x: 0, y: 0, z: 0 }, halfExtents: { x: 1, y: 1, z: 1 } }
   assert.equal(methods.raycastNow(ray), null, 'on: answered')
   world.modules.page.set('foliage', false)
   assert.throws(() => methods.raycastNow(ray), { code: 'MODULE_OFF' })
   assert.throws(() => methods.overlapNow(box), { code: 'MODULE_OFF' })
+})
+
+test('modules made with no foliage life refuse the queries at once all the same once it is off: one word', (t) => {
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
+  t.after(() => modules.dispose())
+  const methods = queriesOver(modules)
+  const ray = new Ray(new Vector3(0, 10, 0), new Vector3(0, -1, 0))
+  assert.equal(modules.runs('foliage'), true, 'on by default')
+  assert.equal(methods.raycastNow(ray), null, 'on: answered')
+  modules.page.set('foliage', false)
+  assert.equal(modules.runs('foliage'), false)
+  assert.throws(() => methods.raycastNow(ray), { code: 'MODULE_OFF' })
+  modules.page.set('foliage', true)
+  assert.equal(methods.raycastNow(ray), null, 'on again: answered')
 })
 
 test('switched off as a read lands, its stop not knowing the model yet: refused, nothing held', async (t) => {

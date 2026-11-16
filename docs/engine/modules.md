@@ -927,7 +927,10 @@ reads it (`foliageDrawnIn`), which the copies' rows and the queries' kept copies
 and each copy as declared; copies that scale with none draw whatever it says. A model's surface
 read is refused (`MODULE_OFF`) before its code is fetched, as its code arrives and where the stop
 cut it short, and the queries at once are refused too (`refuseModuleOff`, over
-`world.modules.state('foliage')`); a model under no world's scene is read whatever any world says.
+`world.modules.state('foliage')`), whether it runs read first with no allocation from the world's
+modules themselves (`WorldModules.runs`, the manager's `runs`), never from its life's word, which
+modules made with no foliage life never turn; a model under no world's scene is read whatever any
+world says.
 The stop lets go of the surfaces the world's models hold (`releaseSurface`), a read on its way
 stopped. The copies' rows are their capacity, as hidden copies keep theirs: the stop gives back the
 surfaces, and the rows hold what they held, written none drawn. The start writes the copies again,
