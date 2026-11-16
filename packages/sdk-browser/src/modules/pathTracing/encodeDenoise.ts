@@ -63,7 +63,8 @@ export function denoiseGpuOf(
   needs: DenoiseNeeds,
 ) {
   const key = denoiseKey(size, needs)
-  if (state.gpu?.key === key && state.gpu.device === device) return state.gpu
+  // Resources of another device were let go with the view's state (`stateOn`): those held are this device's.
+  if (state.gpu?.key === key) return state.gpu
   if (state.refused?.key === key && state.refused.room === ledgerRoom(device)) return undefined
   const old = state.gpu
   const held = old && { bytes: state.bytes, dispose: () => old.destroy() }
