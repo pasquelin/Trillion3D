@@ -12,43 +12,67 @@ import { taaRenderMatrix, taaRenderProjection } from '../../post/taa/frame.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { budgetRefused } from '../../gpu/core/deviceLedger.ts'
 import { createLightShaftDraw, type LightShaftDraw } from './draw.ts'
-import { lightShaftOrigin } from './layout.ts'
+import { lightShaftOrigin, type HeldLightShaftOrigin } from './layout.ts'
 import {
   LIGHT_SHAFT_MASK_BLOCK_AT,
   LIGHT_SHAFT_MASK_FLOATS,
   writeLightShaftMaskSlots,
 } from './mask.ts'
-import { planLightShafts, type LightShaftChain, type LightShaftLightInput } from './plan.ts'
-import { lightShaftPrograms } from './programs.ts'
+import {
+  createLightShaftPlan,
+  planLightShafts,
+  type LightShaftChain,
+  type LightShaftLightInput,
+  type LightShaftPlan,
+  type LightShaftPlanInput,
+} from './plan.ts'
+import {
+  lightShaftPrograms,
+  type LightShaftProgramName,
+  type LightShaftPrograms,
+} from './programs.ts'
 import { drawLightShaftChain, type LightShaftFrame } from './run.ts'
 import {
   createLightShaftTargets,
   type LightShaftImages,
   type LightShaftTargets,
 } from './targets.ts'
-import { shaftTemporal } from './temporal.ts'
+import { shaftTemporal, type ShaftTemporal } from './temporal.ts'
+import type { LightShaftLight } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
+
+/** `T` whose fields are written in place. */
+type Written<T> = { -readonly [K in keyof T]: T[K] }
+
+/** A light asking for shafts as this image found it, written in place by each (`lightsOf`). */
+interface HeldLight extends LightShaftLightInput {
+  settings: LightShaftLight
+  readonly origin: HeldLightShaftOrigin
+}
 
 /** What a view keeps of its light shafts (`WebgpuGpuState.lightShafts`): the settings it watches, the
- *  images and histories the chains draw with, the draws, the plan and frame of this image, and the
- *  mask the fog reads (`contractLight.ts`): none while the image drew none. */
+ *  images and histories the chains draw with, the draws, this image's lights, plan and frame — each
+ *  written in place by every image, so that an image drawn as the one before allocates nothing —,
+ *  and the mask the fog reads (`contractLight.ts`): none while the image drew none. */
 export interface LightShaftsGpu {
   readonly watch: ReturnType<typeof settingsWatch<typeof IMAGE_EFFECTS_RULES>>
   readonly targets: LightShaftTargets
   readonly draw: LightShaftDraw
-  /** This image's lights and frame, none where the shafts do not run. */
-  image?: LightShaftImage
+  /** The directional lights asking for shafts this image, the first `count`, in the order the
+   *  store holds them, and their ids. */
+  readonly lights: HeldLight[]
+  readonly ids: string[]
+  count: number
+  /** The plan of the chains made from them (`planLightShafts`). */
+  readonly plan: LightShaftPlan
+  /** The frame the chains are drawn in, made by the first image that draws them; its temporal
+   *  part, made by the first that filters them. */
+  frame?: Written<LightShaftFrame>
+  temporal?: ShaftTemporal
+  /** Whether this image draws them: its frame and plan are this image's. */
+  drawn: boolean
   mask?: GPUTextureView
   readonly bytes: number
   dispose(): void
-}
-
-/** The lights this image draws shafts for, in the order the store holds them, and the plan of the
- *  chains made from them. */
-interface LightShaftImage {
-  readonly frame: LightShaftFrame
-  readonly plan: ReturnType<typeof planLightShafts>
-  readonly lights: readonly LightShaftLightInput[]
-  readonly ids: readonly string[]
 }
 
 type ImageEffects = SettingValues<typeof IMAGE_EFFECTS_RULES>
@@ -60,12 +84,19 @@ function createLightShafts(device: GPUDevice): LightShaftsGpu {
     watch: settingsWatch(IMAGE_EFFECTS_RULES),
     targets,
     draw: createLightShaftDraw(device),
+    lights: [],
+    ids: [],
+    count: 0,
+    plan: createLightShaftPlan(),
+    drawn: false,
     get bytes() {
       return targets.bytes
     },
     dispose() {
       targets.dispose()
-      state.image = state.mask = undefined
+      state.drawn = false
+      // What named the images and the encoder of a past image goes with them.
+      state.frame = state.temporal = state.mask = undefined
     },
   }
   return state
@@ -73,6 +104,13 @@ function createLightShafts(device: GPUDevice): LightShaftsGpu {
 
 const projection = new Float64Array(16)
 const maskWords = new Float32Array(LIGHT_SHAFT_MASK_FLOATS)
+/** The target's and the view's sizes of this image, written in place. */
+const allocated = { width: 0, height: 0 },
+  viewSize = { width: 0, height: 0 }
+/** The direction a directional light with none shines in. */
+const DOWN = [0, -1, 0] as const
+/** What the plan is made from, made by the first image and written over by each. */
+let planInput: Written<LightShaftPlanInput> | undefined
 
 /** Whether this image can draw shafts: a lit view that keeps them (`ViewOverrides.lightShafts`),
  *  its lit image and depth drawn. */
@@ -91,46 +129,140 @@ function runsIn(rt: WebgpuPagesRuntime) {
   )
 }
 
-/** The directional lights that ask for shafts, with where each stands in the view. */
-function lightsOf(rt: WebgpuPagesRuntime, cam: EngineCamera) {
+/** The light shaft settings of the light in `slot` of the store where it is a directional light
+ *  that asks for shafts, else none. */
+function askingAt(store: WebgpuPagesRuntime['lights']['store'], slot: number) {
+  const light = store.light(store.ids[slot])
+  if (light?.kind !== 'directional') return undefined
+  const settings = lightShaftOf(light)
+  return settings.shaftOcclusion || settings.shaftBloom ? settings : undefined
+}
+
+/** Whether a light of the store asks for shafts (`askingAt`): what makes a view's shafts. */
+function anyAsking(rt: WebgpuPagesRuntime) {
+  const { store } = rt.lights
+  for (let slot = 0; slot < store.count; slot++) if (askingAt(store, slot)) return true
+  return false
+}
+
+/** The directional lights that ask for shafts, with where each stands in the view, written into
+ *  `state`'s lights and ids. Allocation-free once as many lights asked before. */
+function lightsOf(rt: WebgpuPagesRuntime, cam: EngineCamera, state: LightShaftsGpu) {
   const { store } = rt.lights
   const matrix = taaRenderMatrix(rt, cam)
-  const view = { width: rt.gpu.targetSize[0], height: rt.gpu.targetSize[1] }
-  const lights: LightShaftLightInput[] = []
-  const ids: string[] = []
+  viewSize.width = rt.gpu.targetSize[0]
+  viewSize.height = rt.gpu.targetSize[1]
+  let count = 0
   for (let slot = 0; slot < store.count; slot++) {
-    const light = store.light(store.ids[slot])
-    if (light?.kind !== 'directional') continue
-    const settings = lightShaftOf(light)
-    if (!settings.shaftOcclusion && !settings.shaftBloom) continue
-    const direction = light.direction ?? [0, -1, 0]
-    lights.push({ settings, origin: lightShaftOrigin(matrix, cam.eye, settings, direction, view) })
-    ids.push(light.id)
+    const settings = askingAt(store, slot)
+    if (!settings) continue
+    const light = store.light(store.ids[slot])!
+    const held = (state.lights[count] ??= { settings, origin: { w: 0, pixel: [0, 0] } })
+    held.settings = settings
+    lightShaftOrigin(matrix, cam.eye, settings, light.direction ?? DOWN, viewSize, held.origin)
+    state.ids[count++] = light.id
   }
-  return { lights, ids }
+  state.count = count
 }
 
 /** The key of the history a chain filters over time with: the view's for the occlusion, the light's
  *  own for a bloom. None for a chain that is not filtered. */
 function historyKeyOf(chain: LightShaftChain, ids: readonly string[]) {
-  if (!chain.steps.some((step) => step.kind === 'temporal')) return undefined
+  if (!chain.filtered) return undefined
   return chain.technique === 'occlusion' ? 'occlusion' : ids[chain.light]
 }
 
-/** The programs the chains of `plan` draw with, asked of the device: whether all are compiled. */
-function programsReady(
-  programs: ReturnType<typeof lightShaftPrograms>,
-  chains: readonly LightShaftChain[],
-) {
-  const names = new Set<Parameters<typeof programs.ready>[0][number]>()
-  for (const chain of chains)
-    for (const step of chain.steps) names.add(step.kind === 'pass' ? step.pass : 'temporal')
-  return programs.ready([...names])
+/** Each program's bit, so that a program a step of several chains draws with is asked once. */
+const PROGRAM_BIT: Record<LightShaftProgramName, number> = {
+  occlusion: 1,
+  bloom: 2,
+  blur: 4,
+  finish: 8,
+  apply: 16,
+  temporal: 32,
 }
 
-/** What the image is drawn with where its shafts run: the plan of its chains, and the frame they are
- *  drawn in; none where no chain is planned, the programs are not compiled or the memory budget
- *  refuses the images. */
+/** The programs the first `count` of `chains` draw with, each asked of the device once, those
+ *  `asked` holds already left: the bits of those asked, `-1` where one is not compiled. */
+function chainProgramsReady(
+  programs: LightShaftPrograms,
+  chains: readonly LightShaftChain[],
+  count: number,
+  asked: number,
+) {
+  for (let at = 0; at < count; at++) {
+    const { steps, stepCount } = chains[at]
+    for (let s = 0; s < stepCount; s++) {
+      const step = steps[s]
+      const name = step.kind === 'pass' ? step.pass : 'temporal'
+      const bit = PROGRAM_BIT[name]
+      if (asked & bit) continue
+      asked |= bit
+      if (!programs.ready(name)) return -1
+    }
+  }
+  return asked
+}
+
+/** The histories the first `count` of `chains` filter with, made at the plan's size. */
+function historiesFor(
+  state: LightShaftsGpu,
+  chains: readonly LightShaftChain[],
+  count: number,
+) {
+  for (let at = 0; at < count; at++) {
+    const key = historyKeyOf(chains[at], state.ids)
+    if (key) state.targets.history(key, state.plan.sizes)
+  }
+}
+
+/** The frame the image's chains are drawn in, `state`'s, written in place: made by the first image
+ *  that draws them. */
+function frameOf(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  state: LightShaftsGpu,
+  programs: LightShaftPrograms,
+  images: LightShaftImages,
+  quality: ImageEffects,
+) {
+  const { gpu } = rt
+  const pre = preExposureOf(rt)
+  const temporal = shaftTemporal(gpu.temporal, cam, pre, state.temporal)
+  if (temporal) state.temporal = temporal
+  const frame = (state.frame ??= {
+    encoder,
+    programs,
+    targets: state.targets,
+    draw: state.draw,
+    images,
+    sizes: state.plan.sizes,
+    lit: gpu.hdrView!,
+    depth: gpu.depthView!,
+    quality,
+    projection,
+    exposure: pre.shown,
+    cameras: { frame: rt.run.frame, before: previousCameraOf(rt) },
+    temporal,
+  })
+  frame.encoder = encoder
+  frame.programs = programs
+  frame.images = images
+  frame.lit = gpu.hdrView!
+  frame.depth = gpu.depthView!
+  frame.quality = quality
+  frame.projection = taaRenderProjection(rt, cam, projection)
+  frame.exposure = pre.shown
+  frame.cameras.frame = rt.run.frame
+  frame.cameras.before = previousCameraOf(rt)
+  frame.temporal = temporal
+  return frame
+}
+
+/** Whether the image's shafts are drawn, their plan and frame `state`'s, written in place: none
+ *  where no chain is planned, the programs are not compiled or the memory budget refuses the
+ *  images. */
 function imageOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -138,51 +270,43 @@ function imageOf(
   cam: EngineCamera,
   state: LightShaftsGpu,
   quality: ImageEffects,
-  { lights, ids }: ReturnType<typeof lightsOf>,
-): LightShaftImage | undefined {
+) {
   const { gpu } = rt
   const environment = rt.lights.store.environment
-  const plan = planLightShafts({
+  allocated.width = gpu.allocatedSize[0]
+  allocated.height = gpu.allocatedSize[1]
+  // Made by the first image, written over by each.
+  const input = (planInput ??= {
     quality,
-    allocated: { width: gpu.allocatedSize[0], height: gpu.allocatedSize[1] },
-    view: { width: gpu.targetSize[0], height: gpu.targetSize[1] },
-    lights,
-    temporal: !!gpu.temporal?.frame.active,
+    allocated,
+    view: viewSize,
+    lights: state.lights,
+    count: state.count,
+    temporal: false,
   })
+  input.quality = quality
+  input.lights = state.lights
+  input.count = state.count
+  input.temporal = !!gpu.temporal?.frame.active
+  const plan = planLightShafts(input, state.plan)
   // The mask is read by the fog and the haze alone: with neither, nothing is drawn for it.
-  const occlusion = environment?.fog || environment?.atmosphere ? plan.occlusion : []
-  const chains = [...occlusion, ...plan.bloom]
+  if (!(environment?.fog || environment?.atmosphere)) plan.occlusions = 0
   const programs = lightShaftPrograms(device)
-  if (!chains.length || !programsReady(programs, chains)) return undefined
+  if (!plan.occlusions && !plan.blooms) return false
+  const asked = chainProgramsReady(programs, plan.occlusion, plan.occlusions, 0)
+  if (asked < 0 || chainProgramsReady(programs, plan.bloom, plan.blooms, asked) < 0) return false
   // The images and the histories are made where the device's memory budget leaves room.
   let images: LightShaftImages
   try {
     images = state.targets.imagesFor(plan.sizes)
-    for (const chain of chains) {
-      const key = historyKeyOf(chain, ids)
-      if (key) state.targets.history(key, plan.sizes)
-    }
+    historiesFor(state, plan.occlusion, plan.occlusions)
+    historiesFor(state, plan.bloom, plan.blooms)
   } catch (error) {
-    if (budgetRefused(error)) return undefined
+    if (budgetRefused(error)) return false
     throw error
   }
-  const pre = preExposureOf(rt)
-  const frame: LightShaftFrame = {
-    encoder,
-    programs,
-    targets: state.targets,
-    draw: state.draw,
-    images,
-    sizes: plan.sizes,
-    lit: gpu.hdrView!,
-    depth: gpu.depthView!,
-    quality,
-    projection: taaRenderProjection(rt, cam, projection),
-    exposure: pre.shown,
-    cameras: { frame: rt.run.frame, before: previousCameraOf(rt) },
-    temporal: shaftTemporal(gpu.temporal, cam, pre),
-  }
-  return { frame, plan: { ...plan, occlusion }, lights, ids }
+  frameOf(rt, encoder, cam, state, programs, images, quality)
+  return true
 }
 
 /**
@@ -191,7 +315,8 @@ function imageOf(
  * ends in the one mask the fog's inscattering is multiplied by (`lightShaftMask`,
  * `../../../lighting/fog/readWgsl.ts`), the last light's remaining; the bounds of its reads are
  * written into the fog's view block. Opens the image's shafts: its plan serves the bloom
- * (`encodeLightShaftBloom`) too. An image that draws none leaves the fog unmasked.
+ * (`encodeLightShaftBloom`) too. An image that draws none leaves the fog unmasked. An image drawn as
+ * the one before allocates nothing.
  */
 export function encodeLightShaftOcclusion(
   rt: WebgpuPagesRuntime,
@@ -201,32 +326,37 @@ export function encodeLightShaftOcclusion(
 ) {
   const { gpu } = rt
   const state = gpu.lightShafts
-  if (state) state.image = state.mask = undefined
+  if (state) {
+    state.drawn = false
+    state.mask = undefined
+  }
   if (!runsIn(rt)) return state?.dispose()
   // The sun of the sky module is a light like another, carrying its shaft fields (`SunPart.shafts`):
   // with no light asking for shafts, nothing is made, planned or encoded.
-  const asking = lightsOf(rt, cam)
-  if (!asking.lights.length) return state?.dispose()
+  if (!anyAsking(rt)) return state?.dispose()
   const held = (gpu.lightShafts ??= createLightShafts(device))
   const quality = held.watch.read(rt.context)
   if (!quality.lightShafts) return held.dispose()
+  lightsOf(rt, cam, held)
   held.targets.begin()
-  const image = (held.image = imageOf(rt, device, encoder, cam, held, quality, asking))
-  if (!image) return
+  held.drawn = imageOf(rt, device, encoder, cam, held, quality)
+  if (!held.drawn) return
+  const { plan, frame } = held
   let loadMask = false
-  for (const chain of image.plan.occlusion) {
-    const key = historyKeyOf(chain, image.ids)
-    const history = key ? held.targets.history(key, image.plan.sizes) : undefined
-    drawLightShaftChain(image.frame, chain, image.lights[chain.light], history, loadMask)
+  for (let at = 0; at < plan.occlusions; at++) {
+    const chain = plan.occlusion[at]
+    const key = historyKeyOf(chain, held.ids)
+    const history = key ? held.targets.history(key, plan.sizes) : undefined
+    drawLightShaftChain(frame!, chain, held.lights[chain.light], history, loadMask)
     loadMask = true
   }
   const buffer = rt.lights.buffer
   if (!loadMask || !buffer) return
-  held.mask = image.frame.images.mask
+  held.mask = frame!.images.mask
   device.queue.writeBuffer(
     buffer,
     LIGHT_BUFFER_AT.fogView + LIGHT_SHAFT_MASK_BLOCK_AT,
-    writeLightShaftMaskSlots(maskWords, image.plan.sizes),
+    writeLightShaftMaskSlots(maskWords, plan.sizes),
   )
 }
 
@@ -240,15 +370,16 @@ export function encodeLightShaftOcclusion(
  */
 export function encodeLightShaftBloom(rt: WebgpuPagesRuntime) {
   const state = rt.gpu.lightShafts
-  const image = state?.image
-  if (!state || !image) return
-  state.targets.keepHistories(new Set(image.ids))
-  for (const chain of image.plan.bloom) {
-    const key = historyKeyOf(chain, image.ids)
-    const history = key ? state.targets.history(key, image.plan.sizes) : undefined
-    drawLightShaftChain(image.frame, chain, image.lights[chain.light], history, true)
+  if (!state?.drawn) return
+  const { plan, frame } = state
+  state.targets.keepHistories(state.ids, state.count)
+  for (let at = 0; at < plan.blooms; at++) {
+    const chain = plan.bloom[at]
+    const key = historyKeyOf(chain, state.ids)
+    const history = key ? state.targets.history(key, plan.sizes) : undefined
+    drawLightShaftChain(frame!, chain, state.lights[chain.light], history, true)
   }
-  state.image = undefined
+  state.drawn = false
 }
 
 /** The light shafts of a view given back. */

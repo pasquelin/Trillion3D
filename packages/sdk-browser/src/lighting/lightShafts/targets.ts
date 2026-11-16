@@ -37,7 +37,8 @@ function makeImages(device: GPUDevice, texture: Size): LightShaftImages {
     }),
   )
   return {
-    texture,
+    // Copied: the image's sizes are written over by the next (`lightShaftPassSizes`).
+    texture: { width: texture.width, height: texture.height },
     scratch: [made[0].createView(), made[1].createView()],
     mask: made[2].createView(),
     bytes: formats.reduce(
@@ -48,31 +49,38 @@ function makeImages(device: GPUDevice, texture: Size): LightShaftImages {
   }
 }
 
+/** No light's id: what the histories keep before any image asked. */
+const NO_IDS: readonly string[] = []
+
 /** The uniforms of the draws of an image: a slot of one buffer for each, grown when it is full. */
 function createUniformSlots(device: GPUDevice) {
-  let uniforms: GPUBuffer | undefined
+  /** The buffer, and the slot last taken in it, written in place by each draw's ask (`slot`). */
+  let taken: { slot: number; buffer: GPUBuffer; offset: number } | undefined
   let slots = 0
   return {
     /** Begins an image: its draws take the slots from the first. */
     begin: () => void (slots = 0),
-    /** The next slot's uniform, `floats` written into it; the buffer and the offset to bind. */
+    /** The next slot's uniform, `floats` written into it; the buffer and the offset to bind, in a
+     *  record the next ask writes over (the group cache reads it at once, `draw.ts`). */
     slot(floats: Float32Array<ArrayBuffer>) {
-      if (!uniforms || (slots + 1) * SLOT_BYTES > uniforms.size) {
-        if (uniforms) retire(device, uniforms)
-        uniforms = device.createBuffer({
+      if (!taken || (slots + 1) * SLOT_BYTES > taken.buffer.size) {
+        if (taken) retire(device, taken.buffer)
+        const buffer = device.createBuffer({
           label: 'Trillion3D light shafts uniforms',
           size: Math.max(16, 2 * (slots + 1)) * SLOT_BYTES,
           usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         })
+        taken = { slot: 0, buffer, offset: 0 }
       }
-      const offset = slots++ * SLOT_BYTES
-      device.queue.writeBuffer(uniforms, offset, floats)
-      return { slot: slots - 1, buffer: uniforms, offset }
+      taken.slot = slots
+      taken.offset = slots++ * SLOT_BYTES
+      device.queue.writeBuffer(taken.buffer, taken.offset, floats)
+      return taken
     },
-    bytes: () => uniforms?.size ?? 0,
+    bytes: () => taken?.buffer.size ?? 0,
     dispose() {
-      if (uniforms) retire(device, uniforms)
-      uniforms = undefined
+      if (taken) retire(device, taken.buffer)
+      taken = undefined
     },
   }
 }
@@ -87,6 +95,17 @@ export function createLightShaftTargets(device: GPUDevice) {
   let images: LightShaftImages | undefined
   const uniforms = createUniformSlots(device)
   const histories = new Map<string, LightShaftHistory>()
+  // What the walks of the histories read and add to, the callbacks made once: a walk allocates nothing.
+  let counted = 0,
+    keptIds: readonly string[] = NO_IDS,
+    keptCount = 0
+  const count = (history: LightShaftHistory) => void (counted += history.bytes)
+  const keepOrDrop = (history: LightShaftHistory, key: string) => {
+    if (key === 'occlusion') return
+    for (let at = 0; at < keptCount; at++) if (keptIds[at] === key) return
+    history.drop()
+    histories.delete(key)
+  }
   const targets = {
     /** The images, made for `sizes` where they are not. */
     imagesFor(sizes: LightShaftSizes) {
@@ -103,21 +122,20 @@ export function createLightShaftTargets(device: GPUDevice) {
       history.fit(sizes.shaft.texture)
       return history
     },
-    /** Lets go of the histories of the lights `kept` leaves out: a light gone takes its own. */
-    keepHistories(kept: ReadonlySet<string>) {
-      for (const [key, history] of histories)
-        if (key !== 'occlusion' && !kept.has(key)) {
-          history.drop()
-          histories.delete(key)
-        }
+    /** Lets go of the histories of the lights the first `count` of `ids` leave out: a light gone
+     *  takes its own. Allocation-free. */
+    keepHistories(ids: readonly string[], count: number) {
+      keptIds = ids
+      keptCount = count
+      histories.forEach(keepOrDrop)
     },
     begin: uniforms.begin,
     slot: uniforms.slot,
-    /** Bytes the images, the histories and the uniforms hold. */
+    /** Bytes the images, the histories and the uniforms hold. Allocation-free. */
     get bytes() {
-      let bytes = (images?.bytes ?? 0) + uniforms.bytes()
-      for (const history of histories.values()) bytes += history.bytes
-      return bytes
+      counted = (images?.bytes ?? 0) + uniforms.bytes()
+      histories.forEach(count)
+      return counted
     },
     dispose() {
       images?.dispose()

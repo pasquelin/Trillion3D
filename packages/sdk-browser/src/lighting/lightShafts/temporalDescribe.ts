@@ -25,31 +25,22 @@ import {
 } from './temporalWgsl.ts'
 import type { LightShaftHistory } from './temporalHistory.ts'
 
-/** The offsets of the 3x3 around a pixel, the plus's five among them (`PLUS`), x to the right, y down. */
-const OFFSETS = [
-  [-1, -1],
-  [0, -1],
-  [1, -1],
-  [-1, 0],
-  [0, 0],
-  [1, 0],
-  [-1, 1],
-  [0, 1],
-  [1, 1],
-] as const
+/** The offsets of the 3x3 around a pixel, x then y a pixel, the plus's five among them (`PLUS`), x to the right, y down. */
+const OFFSETS = [-1, -1, 0, -1, 1, -1, -1, 0, 0, 0, 1, 0, -1, 1, 0, 1, 1, 1] as const
 const PLUS = [1, 3, 4, 5, 7] as const
 
-/** The inputs of the weights last made, and the weights: the filter asks for them with every
- *  light's chain of the image, with the same jitter. */
-let weightsFor = { jx: NaN, jy: NaN, divisor: NaN }
-let weights: readonly number[] = []
+/** The inputs of the weights last made, the nine pixels' and the plus's weights, written in place:
+ *  the filter asks for them with every light's chain of the image, with the same jitter. */
+const weightsFor = { jx: NaN, jy: NaN, divisor: NaN }
+const nine = new Float64Array(9)
+const weights = new Float64Array(PLUS.length)
 
 /**
  * The weights of the plus's five pixels (top, left, centre, right, bottom) for an image jittered by
  * `jitter` (`TaaFrameState.jitter`, in the pixels the scene is drawn in, y up in clip space) and
  * reduced by `divisor`: each pixel of the 3x3 weighs `exp(-2.29 · d²)` at its distance `d` from the
  * jittered sample, in shafts' pixels, the nine summing to one, then the five of the plus summing to
- * one. The last answer is kept while the inputs are the same.
+ * one. The last answer is kept while the inputs are the same; allocation-free.
  */
 function lightShaftTemporalWeights(jitter: ArrayLike<number>, divisor: number) {
   // The clip-space jitter moves the image up by `jitter[1]`, a pixel row down by its opposite.
@@ -57,16 +48,19 @@ function lightShaftTemporalWeights(jitter: ArrayLike<number>, divisor: number) {
     jy = -jitter[1] / divisor
   const last = weightsFor
   if (last.jx === jx && last.jy === jy && last.divisor === divisor) return weights
-  const nine = OFFSETS.map(([ox, oy]) => {
-    const x = ox - jx,
-      y = oy - jy
-    return Math.exp(-2.29 * (x * x + y * y))
-  })
+  for (let k = 0; k < nine.length; k++) {
+    const x = OFFSETS[2 * k] - jx,
+      y = OFFSETS[2 * k + 1] - jy
+    nine[k] = Math.exp(-2.29 * (x * x + y * y))
+  }
   const total = sum(nine)
-  const plus = PLUS.map((index) => nine[index] / total)
-  const plusTotal = sum(plus)
-  weightsFor = { jx, jy, divisor }
-  return (weights = plus.map((weight) => weight / plusTotal))
+  for (let k = 0; k < PLUS.length; k++) weights[k] = nine[PLUS[k]] / total
+  const plusTotal = sum(weights)
+  for (let k = 0; k < PLUS.length; k++) weights[k] = weights[k] / plusTotal
+  last.jx = jx
+  last.jy = jy
+  last.divisor = divisor
+  return weights
 }
 
 /** What a draw of the temporal filter is: a full-screen triangle over the shafts' image view, its
@@ -116,6 +110,8 @@ export interface LightShaftTemporalInput {
 }
 
 const T = LIGHT_SHAFT_TEMPORAL_VIEW.at
+/** The rounding step of the shafts' format, read once. */
+const QUANTIZATION = quantizationError(LIGHT_SHAFT_FORMAT)
 // Scratch the matrices are made in, reused: nothing is allocated per call.
 const previous = new Float64Array(16),
   anchored = new Float64Array(16),
@@ -191,15 +187,16 @@ export function writeLightShaftTemporalView<T extends Float32Array>(
     halfY = (viewport.height * 0.5) / buffer.height
   if (cut) putVec4(out, T.history, 1, 1, 1, 1)
   else putVec4(out, T.history, halfX, (-viewport.height * 0.5) / buffer.height, halfX, halfY)
-  const [top, left, centre, right, bottom] = lightShaftTemporalWeights(state.jitter, factor)
-  putVec4(out, T.plusA, top, left, centre, right)
-  putVec4(out, T.plusB, bottom, 0, 0, 0)
+  // Top, left, centre, right, bottom.
+  const plus = lightShaftTemporalWeights(state.jitter, factor)
+  putVec4(out, T.plusA, plus[0], plus[1], plus[2], plus[3])
+  putVec4(out, T.plusB, plus[4], 0, 0, 0)
   out[T.historyMax] = cut ? 0 : 1 - 1 / ceilDiv(viewport.width, factor)
   out[T.historyMax + 1] = cut ? 0 : 1 - 1 / ceilDiv(viewport.height, factor)
   out[T.exposure] = input.frameExposure
   out[T.exposure + 1] = cut ? 1 : input.exposure / history.exposure
   out[T.cut] = cut ? 1 : 0
   out[T.slot] = stochasticSlot(state)
-  out[T.quantization] = quantizationError(LIGHT_SHAFT_FORMAT)
+  out[T.quantization] = QUANTIZATION
   return out
 }

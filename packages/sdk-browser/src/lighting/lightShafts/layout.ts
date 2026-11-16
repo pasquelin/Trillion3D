@@ -7,6 +7,7 @@ import {
   type LightShaftLight,
 } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
 import type { ImageSize, Size } from '../../modules/sky/read/engine.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 
 /**
  * WHAT THE LIGHT SHAFTS ARE MADE OF, the one table every pass reads: the shafts are drawn in a
@@ -31,10 +32,21 @@ export const LIGHT_SHAFT_NO_MASK = { format: 'r8unorm', fill: 255 } as const
 const LEAST_DOWNSAMPLE = 1,
   MOST_DOWNSAMPLE = 8
 
-const reduced = (size: Size, by: number): Size => ({
-  width: Math.max(1, ceilDiv(size.width, by)),
-  height: Math.max(1, ceilDiv(size.height, by)),
-})
+/** A size written in place. */
+interface HeldSize {
+  width: number
+  height: number
+}
+
+/** `out` made `width × height`. */
+function setSize(out: HeldSize, width: number, height: number) {
+  out.width = width
+  out.height = height
+}
+
+/** `out` made `size` divided by `by` per axis, rounded up, one pixel at least. */
+const reduceInto = (out: HeldSize, size: Size, by: number) =>
+  setSize(out, Math.max(1, ceilDiv(size.width, by)), Math.max(1, ceilDiv(size.height, by)))
 
 /** The sizes the passes work at, for a view of `view` pixels in a target allocated at `allocated`. */
 export interface LightShaftSizes {
@@ -47,17 +59,35 @@ export interface LightShaftSizes {
   readonly factor: number
 }
 
+/** Sizes written in place by each image (`lightShaftPassSizes`): a reader that keeps one copies it. */
+export interface HeldLightShaftSizes extends LightShaftSizes {
+  readonly scene: { readonly texture: HeldSize; readonly view: HeldSize }
+  readonly shaft: { readonly texture: HeldSize; readonly view: HeldSize }
+  factor: number
+}
+
+/** Sizes of nothing yet, for `lightShaftPassSizes` to write. */
+export const heldLightShaftSizes = (): HeldLightShaftSizes => ({
+  scene: { texture: { width: 0, height: 0 }, view: { width: 0, height: 0 } },
+  shaft: { texture: { width: 0, height: 0 }, view: { width: 0, height: 0 } },
+  factor: 1,
+})
+
+/** The sizes of a view of `view` pixels in a target allocated at `allocated`, written into `out`
+ *  (new sizes by default): allocation-free with one. */
 export function lightShaftPassSizes(
   allocated: Size,
   view: Size,
   downsample: number,
-): LightShaftSizes {
+  out = heldLightShaftSizes(),
+) {
   const factor = clamp(downsample, LEAST_DOWNSAMPLE, MOST_DOWNSAMPLE)
-  return {
-    scene: { texture: allocated, view },
-    shaft: { texture: reduced(allocated, factor), view: reduced(view, factor) },
-    factor,
-  }
+  setSize(out.scene.texture, allocated.width, allocated.height)
+  setSize(out.scene.view, view.width, view.height)
+  reduceInto(out.shaft.texture, allocated, factor)
+  reduceInto(out.shaft.view, view, factor)
+  out.factor = factor
+  return out
 }
 
 /** The pixel of the view the light's blur starts at, and whether the light is in front of the eye. */
@@ -68,57 +98,78 @@ export interface LightShaftOrigin {
   readonly pixel: readonly [number, number]
 }
 
+/** An origin written in place by each image (`lightShaftOrigin`). */
+export interface HeldLightShaftOrigin extends LightShaftOrigin {
+  w: number
+  readonly pixel: [number, number]
+}
+
+/** The direction the shafts come from, written by each call (`lightShaftDirection`). */
+const toward: [number, number, number] = [0, 0, 0]
+
 /**
- * Where the shafts' light stands in the view: the point at `LIGHT_SHAFT_LIGHT_DISTANCE` metres from
- * `eye`, back along `direction` (the direction the light shines in, or its override), through
- * `viewProjection` (column-major, in the space `eye` is in, jittered when the view is), its clip
- * `x` and `y` over `w` mapped across the `view` pixels with `y` down.
+ * Where the shafts' light stands in the view, written into `out`: the point at
+ * `LIGHT_SHAFT_LIGHT_DISTANCE` metres from `eye`, back along `direction` (the direction the light
+ * shines in, or its override), through `viewProjection` (column-major, in the space `eye` is in,
+ * jittered when the view is), its clip `x` and `y` over `w` mapped across the `view` pixels with
+ * `y` down. Allocation-free.
  */
 export function lightShaftOrigin(
   viewProjection: ArrayLike<number>,
   eye: ArrayLike<number>,
   light: LightShaftLight,
-  direction: readonly [number, number, number],
+  direction: ArrayLike<number>,
   view: Size,
-): LightShaftOrigin {
-  const [dx, dy, dz] = lightShaftDirection(light, direction)
-  const x = eye[0] - dx * LIGHT_SHAFT_LIGHT_DISTANCE,
-    y = eye[1] - dy * LIGHT_SHAFT_LIGHT_DISTANCE,
-    z = eye[2] - dz * LIGHT_SHAFT_LIGHT_DISTANCE
+  out: HeldLightShaftOrigin,
+) {
+  const d = lightShaftDirection(light, direction, toward)
+  const x = eye[0] - d[0] * LIGHT_SHAFT_LIGHT_DISTANCE,
+    y = eye[1] - d[1] * LIGHT_SHAFT_LIGHT_DISTANCE,
+    z = eye[2] - d[2] * LIGHT_SHAFT_LIGHT_DISTANCE
   const m = viewProjection
-  const clip = (row: number) => m[row] * x + m[4 + row] * y + m[8 + row] * z + m[12 + row]
-  const w = clip(3)
-  return {
-    w,
-    pixel: [clipPixelX(clip(0), w, view.width), clipPixelY(clip(1), w, view.height)],
-  }
+  const w = m[3] * x + m[7] * y + m[11] * z + m[15]
+  out.w = w
+  out.pixel[0] = clipPixelX(m[0] * x + m[4] * y + m[8] * z + m[12], w, view.width)
+  out.pixel[1] = clipPixelY(m[1] * x + m[5] * y + m[9] * z + m[13], w, view.height)
+  return out
 }
 
-/** The aspect ratio of the shafts' image, and its inverse: the part of the texture the view fills
- *  per axis, the second scaled by the texture's width over its height. */
-export function lightShaftAspect(shaft: ImageSize) {
-  const x = shaft.view.width / shaft.texture.width
-  const y =
-    (shaft.texture.width * (shaft.view.height / shaft.texture.height)) / shaft.texture.height
-  return { x, y, inverseX: 1 / x, inverseY: 1 / y }
-}
+/** The aspect ratio of the shafts' image along `x`: the part of the texture the view fills. */
+export const lightShaftAspectX = (shaft: ImageSize) => shaft.view.width / shaft.texture.width
+
+/** The same along `y`, scaled by the texture's width over its height. */
+export const lightShaftAspectY = (shaft: ImageSize) =>
+  (shaft.texture.width * (shaft.view.height / shaft.texture.height)) / shaft.texture.height
 
 /** The bounds of the reads of the shafts' image, in texture coordinates, half a texel inside the
- *  view's edge: `(minX, minY, maxX, maxY)`. */
-export function lightShaftBounds(shaft: ImageSize) {
+ *  view's edge: `(minX, minY, maxX, maxY)`, written at `out[at..at + 4]`. */
+export function writeLightShaftBounds(out: Float32Array, at: number, shaft: ImageSize) {
   const { texture, view } = shaft
-  return [
+  putVec4(
+    out,
+    at,
     0.5 / texture.width,
     0.5 / texture.height,
     (view.width - 0.5) / texture.width,
     (view.height - 0.5) / texture.height,
-  ] as const
+  )
 }
 
-/** The texture coordinates of a pass's pixel are its pixel centre times these two numbers: the
- *  input's view over the pixels the pass writes, over the input's texture, per axis. */
-export const lightShaftUvPerPixel = (input: ImageSize, written: Size) =>
-  [
+/** The texture coordinates of a pass's pixel are its pixel centre times these two numbers, written
+ *  at `out[at..at + 2]`, zeros after: the input's view over the pixels the pass writes, over the
+ *  input's texture, per axis. */
+export function writeLightShaftUvPerPixel(
+  out: Float32Array,
+  at: number,
+  input: ImageSize,
+  written: Size,
+) {
+  putVec4(
+    out,
+    at,
     input.view.width / (written.width * input.texture.width),
     input.view.height / (written.height * input.texture.height),
-  ] as const
+    0,
+    0,
+  )
+}
