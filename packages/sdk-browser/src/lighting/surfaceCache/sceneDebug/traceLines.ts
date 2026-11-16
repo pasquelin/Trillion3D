@@ -8,6 +8,7 @@ import type { ScreenProbeResources } from '../../bounce/screen/resources.ts'
 import type { ScreenProbeGeometry } from '../../bounce/screen/screenProbeLayout.ts'
 import { gpuLineSink, type GpuLines } from './gpuLines.ts'
 import { visualizeTonemapWgsl } from './visualizeTonemap.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
  * THE RAYS OF A SCREEN PROBE over the image (`screenProbeGatherVisualizeTraces`), in the reference's two steps. The first kernel picks the probe nearest to the cursor (the middle of the image
@@ -166,7 +167,7 @@ function appendProbeLines(
 function raysBuffer(device: GPUDevice, kept: ProbeTracesKept, count: number) {
   const fresh = !kept.data || kept.rays !== count
   if (fresh) {
-    kept.data?.destroy()
+    retireOrDestroy(device, kept.data)
     kept.data = device.createBuffer({
       label: 'Trillion3D debug probe traces',
       size: count * FLOATS * 4,
