@@ -12,7 +12,7 @@ import {
 
 /**
  * The settings of the cloud material, the one the layer draws its clouds with: where its coverage
- * and its shape come from, how dense, how bright and how it scatters.
+ * and its shape come from, how dense, how bright and how it scatters. Each has its default.
  * Vectors are written in the order their words list; a colour is linear.
  *
  * LAYOUT, over a tile of `layoutRepeatKm` kilometres the layout textures repeat across:
