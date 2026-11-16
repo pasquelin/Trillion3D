@@ -371,7 +371,8 @@ function writeTable(planner: Planner, shape: AtlasShape, fog: boolean, entries: 
  * plan is walked again where the store, the settings or the eye may move it: the store's epoch, a setting or the version of the
  * materials (a material disposed, `lightPatternMaterialsVersion`) moved, or a limit leaves some light out — the atlas holds fewer
  * materials than the lights wear, or `maxLights` is below their number —: the lights are then taken nearest the eye first, a sun first
- * of all. A light gets an entry of the table, counted from 1; its material a cell of the atlas, once however many lights wear it, or,
+ * of all. A light gets an entry of the table, counted from 1 (entry 0 is none, and counts
+ * as one against `maxLights`); its material a cell of the atlas, once however many lights wear it, or,
  * with no cell left, the light has none. A negative `maxLights` is no limit but the entries a kind word holds
  * (`LIGHT_PATTERN_ENTRIES`), which bound it too. The entries are numbered in the store's order and a material keeps its cell while it
  * stays: lights whose distances cross move neither, and the plan, its table and its version stand. `fogLocals` says whether the
