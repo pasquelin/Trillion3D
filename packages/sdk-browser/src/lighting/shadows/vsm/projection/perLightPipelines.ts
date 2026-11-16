@@ -11,12 +11,8 @@ import { preparedComputePipeline, type PreparedPipeline } from '../../../deferre
 import { PER_LIGHT_MASK_FORMAT } from './maskFormat.ts'
 import { VSM_PER_LIGHT_ENTRY, vsmPerLightProjectionWgsl } from './perLightProjectionWgsl.ts'
 import { PER_LIGHT_RECORD_BINDING_BYTES } from './perLightRecord.ts'
-import {
-  hairShadowEntry,
-  sharedEntries,
-  VSM_PROJECTION_PASS,
-  type Pipelines,
-} from './projectionPipelines.ts'
+import { VSM_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { hairShadowEntry, sharedEntries, type Pipelines } from './projectionPipelines.ts'
 import { VSM_PROJECTION_BINDING } from './projectionWgsl.ts'
 
 /** The per-light path's pipeline for one pool layout. */

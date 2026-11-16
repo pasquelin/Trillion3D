@@ -29,10 +29,7 @@ import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../r
 import type { VsmLayout } from '../layout.ts'
 import type { VsmInputType } from '../inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
-
-/** The projection's pass, and its pipelines. */
-export const VSM_PROJECTION_PASS = `${VSM_PASS_PREFIX}projection`
+import { VSM_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 
 type MaskFormat = ReturnType<typeof onePassMaskFormat>
 
