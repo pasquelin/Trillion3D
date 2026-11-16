@@ -2,6 +2,7 @@ import { CLOUD_SHADOW_BLOCK } from '../../../lighting/atmosphere/cloudShadowRead
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { createCloudShadowPasses } from './shadow.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { createCloudShadowEncoders, createCloudShadowSlots } from './shadowRunPasses.ts'
 import {
   encodeCloudShadows,
@@ -33,16 +34,21 @@ import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 
 export type { CloudShadowLightInput, CloudShadowRunInput } from './shadowRunLight.ts'
 
-/**
- * The shadow maps' run: `encode` builds the maps of an image on `encoder` and returns what the
- * lookups read; `dispose` releases the textures.
- */
 /** Whether a pipeline's compile ended: compiled, or refused. */
 const ended = (pipeline: { readonly ready: boolean; readonly refused: boolean }) =>
   pipeline.ready || pipeline.refused
 
-export function createCloudShadowRun(device: GPUDevice, failed: (error: unknown) => void) {
-  const made = createCloudShadowPasses(device, failed)
+/**
+ * The shadow maps' run: `encode` builds the maps of an image on `encoder` and returns what the
+ * lookups read; `dispose` releases the textures. Its programs land as
+ * `createCloudShadowPasses` says, `gate` told.
+ */
+export function createCloudShadowRun(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  gate: LandingGate,
+) {
+  const made = createCloudShadowPasses(device, failed, gate)
   const lookup = postSamplers(device).clamped
   const passes = createCloudShadowEncoders(device, made, lookup)
   const occlusion = createSkyOcclusionRun(device, passes, lookup, failed)

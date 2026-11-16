@@ -122,7 +122,9 @@ test('the trace block holds the light’s strength, no bias and the frame’s sa
 async function runOver(options: SkyQualityOptions) {
   const kit = fakeDevice()
   const { device } = kit
-  const run = createCloudShadowRun(device, (error) => assert.fail(String(error)))
+  const run = createCloudShadowRun(device, (error) => assert.fail(String(error)), {
+    resourcesChanged: () => undefined,
+  })
   const { buffer, material } = materialEntries(device)
   const input = (skyLight?: ReturnType<typeof light>): CloudShadowRunInput => ({
     part: part(options),
