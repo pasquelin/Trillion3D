@@ -23,7 +23,7 @@ import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
  * has its history read where its image stood, whatever the lobe; any other hit's, where a still hit's image would stand. A history
  * whose texels reflected what moves by itself (`historyMover`: the hit followed, or, whatever the lobe, the resolved light a mover's,
  * when it was written, and carried by the history while it is kept, a restart clearing it) holds it where it stood, on an image that
- * mover may have moved (`temporalMoverMoved`: a box of the movers' list of the image before crosses the pixel's lobe, `moverListRead`;
+ * mover may have moved (`temporalMoverMoved`: a ray round the pixel went through a place a mover left, `reflectionThroughLeft`;
  * anything moving by its vectors where the list holds none): the surface's, which follows the surface, is never kept; the hit's only
  * where this image's light still holds a mover — where the mover's reflection left the pixel neither is, so no trail of it is left (a
  * wheel's on a road). A mover that stops and stands keeps its light marked however long it stands, and its light is dropped where it
@@ -139,34 +139,12 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
  let own=H-before.xyz/before.w;
  return TemporalHitMotion(true,own-2.0*dot(own,N)*N,true);
 }
-/** What the light of the pixel at \`P\`, of a lobe of roughness \`rough\`, spans about its lobe's axis: in metres at the pixel (\`x\`), the pixels its
- *  resolve weighs — its block's longer side, or the disc of neighbours where it reads one (\`reflectionReuseRadius\`) — at the angle a pixel
- *  spans at the eye (\`ReflectionView.eyeSpread\`), over the pixel's distance from it; per metre along the axis (\`y\`), that angle's tangent and
- *  the lobe's (\`reflectionLobeTangent\`). The lobe's alone under an orthographic projection, whose pixel spans no angle. */
-fn temporalSpan(P:vec3f,rough:f32)->vec2f{
- let pixel=tan(reflectionView.eyeSpread);
- let pixels=max(reflectionReuseRadius(rough),f32(max(reflectionBlock().x,reflectionBlock().y)));
- return vec2f(viewEyeDistance(P)*pixel*pixels,pixel+reflectionLobeTangent(rough));
-}
-/** Whether the axis \`R\` of a lobe from \`P\` crosses, before \`P\` or about it, the box \`low\`–\`high\` grown by what the lobe's light spans
- *  (\`temporalSpan\`, \`span\`) at the distance of the box's centre (\`moverBoxEntry\`: its entry not past its exit). */
-fn temporalCrosses(low:vec3f,high:vec3f,P:vec3f,R:vec3f,span:vec2f)->bool{
- let grown=vec3f(span.x+span.y*distance((low+high)*0.5,P));
- let at=moverBoxEntry(low-grown,high+grown,P,R);
- return at.x<=at.y;
-}
-/** Whether what a marked history of the pixel at \`P\` — its lobe's axis \`R\`, of roughness \`rough\` — reflected may have moved this image: where
- *  the movers' list holds this image's movers, a cluster's box of the image before (\`moverLowBefore\`, \`moverHighBefore\`) crosses its lobe
- *  (\`temporalCrosses\`), the light the history took of it no longer where it was; elsewhere, whether anything in the image moves by itself
+/** Whether what a marked history reflected may have moved this image, \`left\` whether the rays round its pixel went through a place a mover
+ *  left (\`temporalLeftAround\`): where the movers' list holds this image's movers, that alone — the light the history took there no longer
+ *  where it was, a rough lobe's tail as its axis, by the rays that sample it; elsewhere, whether anything in the image moves by itself
  *  (\`reflectionNoMovers\`), a mover the list does not hold — a skinned body's limbs — told by its vectors alone. None on an image where
- *  nothing moves, nor where only movers whose box never crossed the lobe do: a mover that stopped, or stands, keeps its light marked. */
-fn temporalMoverMoved(P:vec3f,R:vec3f,rough:f32)->bool{
- if(!reflectionMoversListed()){return !reflectionNoMovers();}
- let span=temporalSpan(P,rough);
- let held=moverList.held.x;
- for(var c=0u;c<MOVER_CLUSTERS;c++){
-  if((held&(1u<<c))!=0u&&temporalCrosses(moverLowBefore(c),moverHighBefore(c),P,R,span)){return true;}
- }
- return false;
-}`,
+ *  nothing moves, nor where only movers no ray round the pixel saw past do: a mover that stopped, or stands, keeps its light marked. Read
+ *  by the lobe's axis grown by its 3r² cone, a rough lobe's tail past that cone kept the light a jumping block left there, its widening at
+ *  rest holding it: a blue haze where the block had stood, about fifty images long. */
+fn temporalMoverMoved(left:bool)->bool{return select(!reflectionNoMovers(),left,reflectionMoversListed());}`,
 )

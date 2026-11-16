@@ -18,7 +18,7 @@ const SHARED = REFLECTION_SIDE + 2 * TEMPORAL_BORDER
  * `resolveWgsl.ts`) and a border of two staged once in workgroup memory, denoised and in YCoCg, as halves (two `pack2x16float`
  * words), corners and pixels past the viewport left out; a pixel's window, 5 × 5 but its corners, its own resolved value weighing
  * one, gives their mean, the centre, and `clampScale` standard deviations, the extent, and the least and the most of the 3 × 3 round
- * it, its own included.
+ * it, its own included; and whether a pixel of that window weighed a ray that went through a place a mover left (`temporalLeftAround`).
  */
 export const REFLECTION_TEMPORAL_WINDOW_WGSL = wgslBlock(
   'REFLECTION_TEMPORAL_WINDOW_WGSL',
@@ -30,11 +30,23 @@ export const REFLECTION_TEMPORAL_WINDOW_WGSL = wgslBlock(
     REFLECTION_NEIGHBOUR_EDGE_WGSL,
   ],
   `@group(0) @binding(${B.temporalIn}) var temporalIn:texture_2d<u32>;
-/** The tile's resolved pixels and their border, denoised, in YCoCg, their weight in \`w\`, as halves. */
+/** The tile's resolved pixels and their border, denoised, in YCoCg, their weight in \`w\`, as halves; in the luminance's sign, which no
+ *  light sets, whether the pixel weighed a ray that went through a place a mover left (\`resolvedLeft\`). */
 var<workgroup> temporalShared:array<vec2u,${SHARED * SHARED}>;
 fn temporalShare(s:vec2i)->vec4f{
  let p=temporalShared[u32(s.y)*${SHARED}u+u32(s.x)];
- return vec4f(unpack2x16float(p.x),unpack2x16float(p.y));
+ return vec4f(unpack2x16float(p.x&~REFLECTION_RESOLVED_LEFT),unpack2x16float(p.y));
+}
+/** Whether a resolved pixel of the window round the pixel of the tile \`local\` — 5 × 5 but its corners, its own included — weighed a ray
+ *  that went through a place a mover left this image: the rays of the neighbourhood the clamp reads, so that a lobe's tail, which one
+ *  pixel's few rays cross by chance, is told by its neighbours' many (\`temporalPixel\`). */
+fn temporalLeftAround(local:vec2u)->bool{
+ for(var k=0;k<25;k++){
+  if(k==0||k==4||k==20||k==24){continue;}
+  let s=vec2i(local)+vec2i(${TEMPORAL_BORDER})+vec2i(k%5-2,k/5-2);
+  if((temporalShared[u32(s.y)*${SHARED}u+u32(s.x)].x&REFLECTION_RESOLVED_LEFT)!=0u){return true;}
+ }
+ return false;
 }
 /** Stages the resolved pixels of the tile at pixel \`origin\` and their border, thread \`lane\`'s share,
  *  a fixed count of turns: the window's corners and the pixels past the viewport weigh nothing. */
@@ -47,11 +59,12 @@ fn temporalStage(origin:vec2i,lane:u32){
    let at=origin+s-vec2i(${TEMPORAL_BORDER});
    let corner=(s.x==0||s.x==${SHARED - 1})&&(s.y==0||s.y==${SHARED - 1});
    var v=vec4f(0.0);
+   var left=0u;
    if(!corner&&all(at>=vec2i(0))&&all(at<size)){
     let t=textureLoad(temporalIn,at,0).xy;
-    if(freshValid(t)){v=vec4f(toYcocg(reflectionDenoised(texelRadiance(t))),1.0);}
+    if(freshValid(t)){v=vec4f(toYcocg(reflectionDenoised(texelRadiance(t))),1.0);left=t.x&REFLECTION_RESOLVED_LEFT;}
    }
-   temporalShared[i]=vec2u(pack2x16float(v.xy),pack2x16float(v.zw));
+   temporalShared[i]=vec2u(pack2x16float(v.xy)|left,pack2x16float(v.zw));
   }
  }
 }

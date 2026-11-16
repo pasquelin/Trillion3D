@@ -584,7 +584,11 @@ a still view's one texel softens nothing. Whatever the lobe whose hit is read, a
 is read where its image stood, and a history written from a hit followed moving says so (the count's
 sign bit, `historyMover`): the surface's history, which follows the road and not the car, never stands
 for it, the hit's only where this image's hit is followed too; where a car's reflection left the pixel
-neither is kept, and no dark smear trails each wheel's reflection on the road. In motion every history is resampled and keeps the short law:
+neither is kept, and no dark smear trails each wheel's reflection on the road. Where it left is told by the
+rays, as the screen probes tell theirs (`spCrossesLeft`): a ray that entered a box a mover stood in at the
+last image and left it before what answered it (`reflectionThroughLeft`) tells the pixel that weighed it,
+and a pixel reads its whole window of such pixels (`temporalLeftAround`), so a rough lobe's tail, which its
+own few rays cross by chance, is told as its axis is. In motion every history is resampled and keeps the short law:
 a sharper kernel keeps more noise at every frequency it keeps more content at (twelve images through a
 five-tap Catmull-Rom keep 32 % more noise power at 0.3 of Nyquist than the short law's ten read
 bilinearly, roughness 0.04), so no longer law read through it is as near the 64-sample reference as the
