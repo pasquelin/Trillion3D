@@ -46,6 +46,7 @@ test('the table names each module once, requires only its own, and each module i
       'hair',
       'fog',
       'translucencyVolume',
+      'reflectionCaptures',
       'lightProfiles',
       'lightFunctions',
       'autoExposure',
@@ -58,6 +59,7 @@ test('the table names each module once, requires only its own, and each module i
       'gltfExport',
       'pawn',
       'worldPartition',
+      'sortedTranslucency',
     ],
     'every module, in its order',
   )

@@ -22,8 +22,10 @@ import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
 import { PAWN_MODULE } from './pawn/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
 import { RECT_LIGHT_PICTURES_MODULE } from './rectLightPictures/engine.ts'
+import { REFLECTION_CAPTURES_MODULE } from './reflectionCaptures/engine.ts'
 import { SAMPLED_LIGHTS_MODULE } from './sampledLights/engine.ts'
 import { SKY_MODULE } from './sky/descriptor.ts'
+import { SORTED_TRANSLUCENCY_MODULE } from './sortedTranslucency/engine.ts'
 import { STATS_MODULE } from './stats/engine.ts'
 import { SUBSURFACE_MODULE } from './subsurface/engine.ts'
 import { TERRAIN_MODULE } from './terrain/engine.ts'
@@ -63,6 +65,7 @@ export const ENGINE_MODULES = Object.freeze([
   HAIR_MODULE,
   FOG_MODULE,
   TRANSLUCENCY_VOLUME_MODULE,
+  REFLECTION_CAPTURES_MODULE,
   LIGHT_PROFILES_MODULE,
   LIGHT_FUNCTIONS_MODULE,
   AUTO_EXPOSURE_MODULE,
@@ -75,6 +78,7 @@ export const ENGINE_MODULES = Object.freeze([
   GLTF_EXPORT_MODULE,
   PAWN_MODULE,
   WORLD_PARTITION_MODULE,
+  SORTED_TRANSLUCENCY_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */
