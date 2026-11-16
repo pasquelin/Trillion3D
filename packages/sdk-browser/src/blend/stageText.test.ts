@@ -50,12 +50,12 @@ function water() {
  *  its light (`litViewWgsl.ts`, dda6d53e9f). The water's to retake once more: its reflectance written as the
  *  bytes of an integer target (`waterSpecularBytes`). */
 const DEVELOP = {
-  module: '3d8addf82875c29c1edad7f5bbb485b913dce4833d6f809a0daaf3ebc461c8b4',
-  front: 'eb950533575e64eee1fb919b0ee6a3458b1cb8a841dae839d5caa36efa589f70',
-  objectShadow: 'b2d4197aa28747c09e0747e87d0e3a9d3ee95365f306966baa373fabf1a9d4e7',
-  radianceMark: 'c4cf88b28dec1945a4f14c62648d88a8d9b081ac0398f37ab5c8a95d9901fe4e',
-  transmission: 'e48c4a0b2c717db0efd2ca3dbd5e7d6a0f1c9274c75e2c25c016aec5461af2b8',
-  water: '2eb9839eb19a2af9a7a72212169e0ff14ea460d9f3669eed42c9b87b060f2398',
+  module: '7813e0d7b6e58b7f160e37be4421045062d92afeee3dbee55f16fcb6a22201d6',
+  front: '68333506eb093fe7d01e59aa594b1b7213561a85c80f39088f72634b5c0e7fd9',
+  objectShadow: 'ff584da6a83ad44ce459e94d66527a33096a89a0b60c26e6bff4feba745f31f8',
+  radianceMark: 'd43e03212970c0a086233b76456c93dc8d61b69148e2d227f4dff3334e98d773',
+  transmission: 'e6049fbad6651296cfb6d8b7bfdde61011c938a4d37680c75fa6a4d25a8b0355',
+  water: 'e75fc4f40ab02840f21af7a4d6f503243ba95e932571f4f23a796dde35b34404',
   graphBlocks: '9abf3a06a815279b3c0d93dfa70089148b984621494d9d174267a560e1a77b1c',
 }
 

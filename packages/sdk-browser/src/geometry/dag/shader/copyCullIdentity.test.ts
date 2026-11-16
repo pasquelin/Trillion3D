@@ -26,7 +26,7 @@ test('a session that draws no copy runs its cut’s and its casters’ texts, an
   // reading its slot's start and count once before its guard (`levelStep`, e68226f6dd).
   assert.equal(
     textsDigest([dagSelectionShader(false), dagSelectionShader(true)].map(withoutCutLines)),
-    'acb5ae1393ed37340721d81eea2fd9ae73436faba871d51a6a50b8bbf70d47c1',
+    '1b1febc999befb6b3cbfc80d803793c039e2cce50332fa575ca687e2ecd5783f',
     'the camera’s cut',
   )
   // The candidates draw a skin's cluster in a sun's map at the pages its posed box reaches, which it
@@ -34,7 +34,7 @@ test('a session that draws no copy runs its cut’s and its casters’ texts, an
   // in the placements' words (`ROOT_SECTION.posedLoX`…); develop's side left this text as it was.
   assert.equal(
     textsDigest([pagedShadowRenderCandidatesWgsl()]),
-    '4090a0eb7fa9501d71c3bca10ba2fca63cbdda985fed8d579ee29871648e945a',
+    '3278d55ead95cd9a2409b29a10d1bb197b50d5f859fbc4630c48f2371888be4e',
     'the casters’ candidates',
   )
   assert.equal(
