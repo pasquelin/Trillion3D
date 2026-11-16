@@ -80,3 +80,18 @@ test('a seat at rest reports no pass and starts again verifying what its pixels 
   for (let frame = 10; frame < 10 + images; frame++) textures.pump(frame)
   assert.equal(textures.counters.verifying(images), false, 'heard quiet again: it holds')
 })
+
+test('a copy of the feedback still on its way at the stop is heard no more at the start', async () => {
+  let streams = true
+  const { textures, feed, copies } = streamer(UNBOUNDED_MS, () => streams)
+  // Copied and submitted, not landed yet: the stop comes first.
+  void feed(false)
+  streams = false
+  textures.rest()
+  await textures.settled()
+  streams = true
+  assert.deepEqual(textures.pump(1), { served: 0, pending: 0 }, 'the copy made before it let go')
+  await feed()
+  assert.deepEqual(textures.pump(2), { served: 0, pending: 5 }, 'a fresh copy is heard')
+  assert.equal(copies(), 0)
+})
