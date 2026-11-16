@@ -15,6 +15,13 @@ total is `shadowPoolBytes` (`lighting/shadows/vsm/frame/vsmStats.ts`). Rules a c
   rows of 128 pages, as the reference rounds it), held to what one binding of the device holds
   (`vsmAsked`, `lighting/shadows/vsm/frame/vsmLightMaps.ts`). It follows neither the view's size nor
   its fill: a full pool raises the global resolution bias instead (below).
+- **Made again without a gap.** A setting that makes the set again after the first image (the pool
+  asked, the occlusion culling, its second layer, the kept pages, the receivers' cover, the
+  prefiltered distant shadow) keeps the set held, planned with the settings of its last plan, while
+  the next set's programs compile off the frame; their landing swaps the next set in, told once
+  (`setMoveHeld`, `modules/shadows/vsm/frame/vsmSetMove.ts`). A move whose programs are compiled —
+  a quality level's pool alone — swaps at once. The maps switched between virtual and classic, or
+  the overdraw view, swap at once too, the images without the set's shadows until its programs land.
 
 - **Never a crash, never an allocation the budget refuses.** Past the room, the pool is made with
   half the pages, down to an eighth: coarser shadows, said once (`gpu-out-of-memory`). When not

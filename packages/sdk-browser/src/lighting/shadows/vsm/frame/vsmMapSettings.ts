@@ -15,12 +15,17 @@ import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../mapSetti
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
-/** The watch of each session's shadow settings (`followShadowSettings`), and how many readings it found
- *  differing from the one before: their revision, which moves at a change whether or not the context's
- *  writes are tracked (`settingsRevision` names none for a context not tracked). */
+/** The watch of each session's shadow settings (`followShadowSettings`), how many readings it found
+ *  differing from the one before — their revision, which moves at a change whether or not the
+ *  context's writes are tracked (`settingsRevision` names none for a context not tracked) —, and its
+ *  last reading, the watch's own object: the settings the session's last plan read. */
 const watches = new WeakMap<
   object,
-  { watch: ReturnType<typeof settingsWatch<typeof SHADOW_RULES>>; revision: number }
+  {
+    watch: ReturnType<typeof settingsWatch<typeof SHADOW_RULES>>
+    revision: number
+    read?: ShadowValues
+  }
 >()
 
 /**
@@ -34,10 +39,14 @@ const watches = new WeakMap<
 function followShadowSettings(rt: WebgpuPagesRuntime) {
   let held = watches.get(rt)
   if (!held) watches.set(rt, (held = { watch: settingsWatch(SHADOW_RULES), revision: 0 }))
-  held.watch.read(rt.context)
+  held.read = held.watch.read(rt.context)
   if (held.watch.moved) held.revision++
   return held.revision
 }
+
+/** The shadow settings the last plan of `rt` read (`noteShadowMoves`), none before its first: the
+ *  watch's object, which the next plan rewrites — a reader that keeps them copies them. */
+export const plannedShadowSettings = (rt: WebgpuPagesRuntime) => watches.get(rt)?.read
 
 /** The shadow settings the session holds, resolved into the one object each call rewrites. */
 const shadows = {} as ShadowValues
