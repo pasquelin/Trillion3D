@@ -2,6 +2,7 @@ import type { StatsParts } from '../../../../sdk-core/src/modules/stats/report.t
 import type { StatsTab } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { StatsWords } from '../../../../sdk-core/src/modules/stats/words.ts'
 import { families } from '../../session/host/families.ts'
+import { worldPartsOf } from '../../session/world/session.ts'
 import type { StatsSource } from './collect.ts'
 import { fileStats } from './filed.ts'
 import type { StatsCorner } from './panel/layout.ts'
@@ -9,8 +10,9 @@ import type { MountedStats, StatsInstruments } from './panel/panel.ts'
 
 /** A running stats module. */
 export interface StatsHandle {
-  /** Takes off everything `startStats` put on: the frame hook, the panel and the CPU step window. A panel
-   *  still loading is not mounted. */
+  /** Takes off everything the start put on: the frame hook, the panel and the CPU step window. A
+   *  panel still loading is not mounted. Of a panel `startStats` opened on a world, also gives the
+   *  page's word on the stats module back to what it was before the opening (`startStats`). */
   stop(): void
   /** Settles once the panel is mounted, at once without a panel; rejects when the panel failed to
    *  load, after the module has stopped. */
@@ -52,16 +54,33 @@ const IDLE_STATS: StatsHandle = {
 }
 
 /**
- * Starts the stats module on `world`: files its frames at once (`fileStats`), and mounts the panel
+ * Opens the stats panel on `world` through its stats module's switch (`world.modules`): the page's
+ * word on the module becomes `options.parts` (as `world.modules.set('stats', parts)` writes it), so
+ * the module runs, its code and its panel's family loaded as its start loads them, and
+ * `world.modules.state('stats')` says so; the panel stands in `options.parent`, as `options` shows
+ * it, where the module's own stands in the canvas' parent. The handle's `stop` closes it and gives
+ * the page's word back to what it was before the opening — none, off, or the parts it held — unless
+ * the page wrote its own word on the module meanwhile, which holds. The module switched off while
+ * the panel shows closes it: the switch is the one truth of what shows. A panel opened over another
+ * on the same world takes its place, the word before the first given back at its close. A source
+ * no world made has no switch: the panel runs on it alone (`runStats`).
+ */
+export function startStats(world: StatsSource | undefined, options: StatsOptions): StatsHandle {
+  const modules = worldPartsOf(world)?.modules
+  return modules ? modules.openStats(options) : runStats(world, options)
+}
+
+/**
+ * Runs the stats module on `world`: files its frames at once (`fileStats`), and mounts the panel
  * in `parent` when the `panel` part is on (loaded in the background, not before), with the
  * collector that builds its reports from them (`mountStats`): the report's code is the panel
  * family's, which a page with no panel never downloads. Without a world or a panel nothing could
  * read what it files, so nothing is filed (`IDLE_STATS`). The `cpu` part
  * reads a CPU step window of its own (`openCpuSteps`), open only while full reports are read,
  * which has the engine file its rows without the page's debug mode. The handle is returned at
- * once; `ready` settles with the panel.
+ * once; `ready` settles with the panel. What the world's stats module starts (`worldModules.ts`).
  */
-export function startStats(world: StatsSource | undefined, options: StatsOptions): StatsHandle {
+export function runStats(world: StatsSource | undefined, options: StatsOptions): StatsHandle {
   const { parts, parent } = options
   if (!(world && parts.panel && parent)) return IDLE_STATS
   const filed = fileStats(world, parts)

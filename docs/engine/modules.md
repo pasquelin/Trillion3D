@@ -42,6 +42,8 @@ collector is made for the tabs switched on —: it is stopped and started again 
 is never dropped. `apply` returns the modules it stopped, started or updated; a world asks its
 lights to be written again only when one of them is drawn (the sky, the stats: `DRAWN`). A manager
 disposed runs nothing more: a word written after it starts no module, and each reads off.
+`word(source, name)` reads one source's decision as written, none where it said nothing: what a
+word written over it for a while gives back (the stats' panel, below).
 A world builds its manager in `session/world/worldModules.ts`; the hooks reach the
 world's parts through a context bound once those parts exist (`bind` for the stats' world,
 `bindPhysics` for the physics' life), or made with the manager (the world's terrains,
@@ -152,6 +154,17 @@ in the background; a page with no panel never downloads it. The module has no `u
 started again on a change of its parts. Its stop takes off the frame hook, the panel and the CPU step
 window, and a panel still loading is not mounted; `ready` settles once the panel is mounted and rejects
 when its family failed to load. Without a world or a panel nothing could read what it files, so nothing is filed.
+A panel a page opens itself (`startStats(world, options)`: the site's kit, an editor's view) goes
+through the switch, so `world.modules.state('stats')` tells what shows: the page's word becomes the
+panel's parts, the word before kept (`ModuleManager.word`), and the module's run (`runStats`) is
+mounted in the panel's parent with its corner, tab, words and worlds, where the module's own stands
+in the canvas' parent (`statsPanels` in `session/world/worldModules.ts`, reached through the world's
+parts, `worldPartsOf`). Its `stop` gives the page's word back to the one before — none, off, or the
+parts it held: a module the page had switched on stays on and shows its own panel again — unless the
+page wrote its own word meanwhile, which holds. The module switched off while the panel shows, by
+any source, closes it for good, the word before given back. A panel opened over another takes its
+place and the word before the first; a source no world made has no switch, and the panel runs on it
+alone.
 
 The physics keeps it so (`physics/worldPhysics.ts`, `PhysicsLife`): off by default, its word is the page's
 `world.physics.enabled` (below). Its code is the `physics` family, the physics worker and the two

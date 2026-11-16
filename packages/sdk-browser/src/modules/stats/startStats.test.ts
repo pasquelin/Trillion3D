@@ -1,12 +1,13 @@
 // A stats module with a panel files its world's frames from its start; the report made of them is
 // the panel family's code, which only a panel downloads (the CDN core holds none of it:
 // `NOT_IN_CORE`). Without a panel nothing could read them, and nothing is filed.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { startStats } from './startStats.ts'
 import { collectStats, type StatsSource } from './collect.ts'
 import { families } from '../../session/host/families.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
+import { registerWorld } from '../../session/world/session.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 
@@ -75,4 +76,110 @@ test("a world whose stats module is off never asks for the panel's code; switche
   modules.page.editor.clear('stats')
   assert.equal(loads.mock.callCount(), 1, 'on: asked')
   modules.dispose()
+})
+
+/** A world made with its modules, as `createWorld` registers it, whose panel's code mounts a panel
+ *  the test reads: where it stands, and whether it was taken off. */
+function switchedWorld(t: TestContext) {
+  const mounts: { parent: HTMLElement; stopped: boolean }[] = []
+  const mountStats: PanelCode['mountStats'] = (parent) => {
+    const mount = { parent, stopped: false }
+    mounts.push(mount)
+    return { stop: () => void (mount.stopped = true) }
+  }
+  t.mock.method(families.statsPanel, 'load', async () => ({ mountStats }))
+  const canvasParent = {} as HTMLElement
+  const modules = createWorldModules({
+    canvas: { parentElement: canvasParent } as never,
+    changed: () => {},
+  })
+  const { world } = hookedWorld()
+  modules.bind(world)
+  registerWorld(world, {
+    session: () => null,
+    last: () => null,
+    awaitPages: async () => {},
+    parts: { modules } as never,
+  })
+  const shown = () => mounts.filter((mount) => !mount.stopped)
+  return { world, page: modules.page, shown, canvasParent }
+}
+
+/** The panel's code arrived, and what it mounts mounted. */
+const arrived = () => new Promise((done) => setImmediate(done))
+
+// The switch tells what shows (#1527): a panel a page opens with `startStats` (the site's kit, the
+// editor's view) is the stats module running, by the page's word, and its close gives that word
+// back.
+test("a panel opened on a world turns its stats module on by the page's word; closed, the module is off again", async (t) => {
+  const { world, page, shown } = switchedWorld(t)
+  const parent = {} as HTMLElement
+  const stats = startStats(world, { parts: statsParts(undefined), parent })
+  assert.deepEqual(
+    [page.state('stats').enabled, page.state('stats').by],
+    [true, 'page'],
+    'open: the module runs',
+  )
+  await stats.ready
+  assert.deepEqual(
+    shown().map((mount) => mount.parent),
+    [parent],
+    "one panel, in the page's parent",
+  )
+  stats.stop()
+  assert.equal(page.state('stats').enabled, false, 'closed: off, as before')
+  assert.equal(shown().length, 0, 'no panel')
+})
+
+test('a module the page switched on stays on once a panel opened over it closes, its own panel shown again', async (t) => {
+  const { world, page, shown, canvasParent } = switchedWorld(t)
+  page.set('stats', true)
+  await arrived()
+  const parent = {} as HTMLElement
+  const stats = startStats(world, { parts: statsParts(undefined), parent })
+  await stats.ready
+  assert.deepEqual(
+    shown().map((mount) => mount.parent),
+    [parent],
+    "the module's one panel, in the page's parent",
+  )
+  stats.stop()
+  assert.deepEqual([page.state('stats').enabled, page.state('stats').by], [true, 'page'])
+  await arrived()
+  assert.deepEqual(
+    shown().map((mount) => mount.parent),
+    [canvasParent],
+    "the module's own panel again",
+  )
+})
+
+test('the module switched off while a panel shows closes it, for good', async (t) => {
+  const { world, page, shown } = switchedWorld(t)
+  const stats = startStats(world, { parts: statsParts(undefined), parent: {} as HTMLElement })
+  await stats.ready
+  page.editor.set('stats', false)
+  assert.equal(shown().length, 0, 'switched off: the panel closed')
+  assert.equal(stats.instruments, null)
+  page.editor.clear('stats')
+  await arrived()
+  assert.equal(page.state('stats').enabled, false, "the page's word before the panel holds")
+  assert.equal(shown().length, 0, 'nothing shown again')
+  stats.stop()
+  assert.equal(page.state('stats').enabled, false)
+})
+
+test("the page's own word written while a panel shows holds once it closes", async (t) => {
+  const { world, page, shown, canvasParent } = switchedWorld(t)
+  const stats = startStats(world, { parts: statsParts(undefined), parent: {} as HTMLElement })
+  await stats.ready
+  page.set('stats', { gpu: false })
+  stats.stop()
+  const { enabled, by, parts } = page.state('stats')
+  assert.deepEqual([enabled, by, parts.gpu], [true, 'page', false], "the page's word, kept")
+  await arrived()
+  assert.deepEqual(
+    shown().map((mount) => mount.parent),
+    [canvasParent],
+    "the module's own panel",
+  )
 })
