@@ -59,8 +59,7 @@ export const renderTransmittanceProgram = (mode: number) => {
 const TRANSMITTANCE_MODE=${mode};
 
 /** The transmittance of the frustum grid along the pixel's ray, from the near plane's depth to the far plane's or the surface's. The
- *  ray's span in the frustum grid is given back along the camera's ray (the reference adds the near offset to the whole of the ray's
- *  span, past its end: corrected). */
+ *  ray's span in the frustum grid is given back along the camera's ray. */
 fn transmittanceInFrustum(ray:HvPixelRay,sceneDepth:f32,span:ptr<function,vec2f>)->vec3f{
  var transmittance=vec3f(1.0);
  let nearDepth=min(sceneDepth,gridParams.nearDepth);

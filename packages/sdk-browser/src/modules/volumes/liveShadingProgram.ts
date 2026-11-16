@@ -355,9 +355,8 @@ fn hvLoadLighting(pixel:vec2u)->vec4f{
  return textureLoad(hvImageIn,vec2i(pixel),0);
 }
 fn hvStoreLighting(pixel:vec2u,value:vec4f){textureStore(hvImageOut,vec2i(pixel),value);}
-/** The light the translucent light volume gives a point, its ambient term: the indirect in-scattering a volume takes (the
- *  reference dots the harmonics with the zonal harmonic of an isotropic phase, which leaves the constant band), times the
- *  factor of the setting; none where the image made no volume or the volume asks for none. */
+/** The light the translucent light volume gives a point, its ambient term: the indirect in-scattering a volume takes,
+ *  times the factor of the setting; none where the image made no volume or the volume asks for none. */
 fn hvIndirectInscattering(P:vec3f)->vec3f{
  if(hvView.giGrid.w<0.5||hv.light.y==0u){return vec3f(0.0);}
  let slices=hvView.giGrid.z;
@@ -414,7 +413,6 @@ fn hvInscatteringAt(P:vec3f,bias:f32)->vec3f{
   }
   sum+=hvShadowedInscattering(P,radiance,toLight,bias,shadowsFog(light));
  }
- // The indirect light once, not once for each light the reference's passes add it with (corrected).
  if(hv.light.y==1u&&(hv.light.x==4294967295u||hv.light.x==0u)){sum+=hvIndirectInscattering(P)*12.566370614359172;}
  return sum;
 }
@@ -533,8 +531,7 @@ fn hvDownsampledAt(uv:vec2f)->vec4f{return textureSampleLevel(hvComposeIn,hvSamp
  return vec4f(image.rgb,mix(mix(t00,t10,w.x),mix(t01,t11,w.x),w.y));
 }
 /** The opacity the volumes that hold out left at a pixel, in the alpha: read at the pixel over the whole factor of the downsampling, the
- *  holdout being laid at the volumes' own resolution (the reference reads it over the factor the iterations left, which no longer
- *  matches once the image was brought up by steps: corrected). */
+ *  holdout being laid at the volumes' own resolution. */
 @fragment fn hvHoldoutFragment(@builtin(position) at:vec4f)->@location(0) vec4f{
  return vec4f(0.0,0.0,0.0,textureLoad(hvHoldoutIn,vec2i(at.xy)/vec2i(i32(hvDownsample()))).x);
 }

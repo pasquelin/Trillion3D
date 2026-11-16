@@ -19,10 +19,9 @@ import {
 type Vec3 = readonly [number, number, number]
 
 /**
- * THE HIERARCHY OF BOXES OVER A PRESHADED VOLUME'S SPARSE VOXELS (`densityVolumesHardwareRayTracing`; the reference builds the voxels, their boxes
- * and a ray tracing acceleration structure over them, and traces the rays through it): the
- * voxels are cut out of the min levels of the baked extinction (`encodeBoxHierarchy`), from the mip the setting names, raised until the buffers fit the
- * device. Gives the buffer the march walks, none while a pipeline is still being compiled or when the volume has no extinction texture yet.
+ * THE HIERARCHY OF BOXES OVER A PRESHADED VOLUME'S SPARSE VOXELS: the voxels are cut out of the min levels of the baked extinction
+ * (`encodeBoxHierarchy`), from the mip the setting names, raised until the buffers fit the device. Gives the buffer the march walks, none while a
+ * pipeline is still being compiled or when the volume has no extinction texture yet.
  */
 export function boxHierarchyOf(
   c: FrameContext,

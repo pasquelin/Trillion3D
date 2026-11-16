@@ -1,8 +1,8 @@
-// A playing density volume advances by the world's time, as Unreal's component ticks by the
-// world's delta: none at the first image, none while the world is paused, a dilated second's worth
-// under a dilation, never back; the real time, which runs on, read never. A volume plays on while
-// its frame would move with the world's time — looping, or short of its end —: what the hold draws
-// the view again for (`placeVolumes`, `State.animated`), known without copying the volume.
+// A playing density volume advances by the world's time: none at the first image, none while the
+// world is paused, a dilated second's worth under a dilation, never back; the real time, which
+// runs on, read never. A volume plays on while its frame would move with the world's time —
+// looping, or short of its end —: what the hold draws the view again for (`placeVolumes`,
+// `State.animated`), known without copying the volume.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placeVolumes, placementOf, playbackSeconds, type State } from './liveShadingState.ts'

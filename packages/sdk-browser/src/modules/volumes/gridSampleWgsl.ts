@@ -11,11 +11,10 @@ const SQRT_THREE = 1.7320508075688772
 
 /**
  * THE VOLUME'S MATERIAL AT THE VOXELS OF A GRID (the middle step of the rasterization of a volume into a voxel grid; the program of the volume holds
- * the material, so it evaluates it): a group a tile, a thread a voxel. The world position `prepareRasterSamples` left in a voxel's sample, where
- * it lies in the volume's bounds, is given the volume's extinction, its emission and its scattering (the albedo times the extinction), the
- * extinction and the emission turned from a density per local unit to one per world unit (over the length of the diagonal of the volume's unit
- * cube, times the square root of three; the reference leaves the emission of the frustum grid as the material gives it: corrected). A voxel
- * outside the volume, or one the tile does not have, is left with none.
+ * the material, so it evaluates it): a group a tile, a thread a voxel. The world position `prepareRasterSamples` left in a voxel's sample, where it
+ * lies in the volume's bounds, is given the volume's extinction, its emission and its scattering (the albedo times the extinction), the extinction
+ * and the emission turned from a density per local unit to one per world unit. A voxel outside the volume, or one the tile does not have, is left
+ * with none.
  *
  * Bindings (group 1): 0 the samples (storage, read and write), four vectors a voxel (`VG_SAMPLE_VECTORS`), the position first.
  */

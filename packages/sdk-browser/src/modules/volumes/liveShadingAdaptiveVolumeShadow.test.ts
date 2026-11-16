@@ -12,12 +12,12 @@ import {
   fitAdaptiveVolumeShadowResolution,
 } from './volumetricShadow/adaptiveVolumeShadowBlockPlan.ts'
 
-test('the options keep the reference defaults', () => {
+test('the options keep their defaults', () => {
   assert.equal(DENSITY_VOLUME_RULES.densityVolumesShadowsType.default, 1)
   assert.equal(DENSITY_VOLUME_RULES.densityVolumesHardwareRayTracing.default, false)
 })
 
-test('the build keeps the reference steps: first sample, error test, stitch, last sample at the last extinction', () => {
+test('the build keeps its steps: first sample, error test, stitch, last sample at the last extinction', () => {
   const text = wgslModule(HV_ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL)
   assert.match(text, /fn hvAdaptiveVolumeShadowShadowMain\(/)
   assert.match(text, /adaptiveVolumeShadowAddSample\(adaptiveVolumeShadowSample\(worldT,grey\),pixel,&prevElement,&element\)/)

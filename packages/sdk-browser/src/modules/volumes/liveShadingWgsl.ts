@@ -173,11 +173,9 @@ fn hvShadowedInscattering(world:vec3f,radiance:vec3f,toLight:vec3f,bias:f32,appl
  }
  return result;
 }
-/** The march of a ray through the volume: the emission and the light scattered toward the eye, from
- *  the lighting cache, added to radiance, and the transmittance through it, held in transmittance
- *  (RayMarchSingleScattering, the in-scattering volume and the fog's linear approximation or reference).
- *  Gives the local distance of the first step with extinction (the ray's end where none has) and, in atFirst, the transmittance there
- *  (LocalScatterT0 and Transmittance0, which the reference fills in its adaptive march alone: the beer map of the camera needs them in this one, corrected). */
+/** The march of a ray through the volume: the emission and the light scattered toward the eye, from the lighting cache, added to radiance, and the
+ *  transmittance through it, held in transmittance (RayMarchSingleScattering, the in-scattering volume and the fog's linear approximation or reference). Gives
+ *  the local distance of the first step with extinction (the ray's end where none has) and, in atFirst, the transmittance there. */
 fn hvRayMarch(ray:HvRay,count:u32,radiance:ptr<function,vec3f>,transmittance:ptr<function,vec3f>,atFirst:ptr<function,vec3f>)->f32{
  var scatterTMin=ray.tMax;
  var fogRadiance=vec3f(0.0);
