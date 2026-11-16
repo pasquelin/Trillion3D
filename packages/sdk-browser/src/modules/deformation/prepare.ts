@@ -141,6 +141,8 @@ export async function prepareDeformationGeometry(rt: WebgpuPagesRuntime, device:
   // records, which take each root's own results as it joins; none while the module is off.
   const on = deformationOn(rt)
   remakeDeformation(rt, !on)
+  // Off: a stage its preparation's start asked ahead, built while the module ran, goes with it.
+  if (!on) families.deformation.held()?.forgetDeformationStages(device)
   // The code its pool's tail is laid out by, held ahead of its compute: the preparation alone
   // holds one without the other, until its material step makes the compute.
   if (on && deformsAny(layout.selectionRoots))

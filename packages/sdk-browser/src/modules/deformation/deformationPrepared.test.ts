@@ -14,11 +14,12 @@ import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { deformationStages } from './stages.ts'
+import { families } from '../../session/host/families.ts'
 
 /** The quad's session prepared under the word `drawn` — its node morphed where `morphs` —, turned
- *  once its textures' step comes: whether it held the stage's code at that step, and its
- *  deformation, code, compute and the device's stage once it is prepared. */
-async function preparedUnder(drawn: boolean, morphs = false) {
+ *  once its step `at` comes (its textures' by default): whether it held the stage's code at that
+ *  step, and its deformation, code, compute and the device's stage once it is prepared. */
+async function preparedUnder(drawn: boolean, morphs = false, at = 'textures') {
   installGpuGlobals()
   const gpu = fakeDevice(BACKEND)
   const scene = quadScene()
@@ -27,7 +28,7 @@ async function preparedUnder(drawn: boolean, morphs = false) {
   const gate = { drawn }
   let codeAtTurn = false
   const turn = (step: string) => {
-    if (step !== 'textures') return
+    if (step !== at) return
     codeAtTurn = !!rt.vis.deformationCode
     gate.drawn = !drawn
   }
@@ -70,4 +71,11 @@ test('a stop written while a deforming session is prepared gives back its code, 
 
 test('a start written while the session is prepared is taken at its end', async () => {
   assert.equal((await preparedUnder(false)).still, false)
+})
+
+test('a stop written before the geometry is prepared lets go of the stage asked ahead', async () => {
+  await families.deformation.load()
+  // Past the programs' step: the stage the preparation's start asked ahead, its code here, built.
+  const held = await preparedUnder(true, true, 'transparent compaction')
+  assert.deepEqual([held.still, held.code, held.stage], [true, undefined, undefined])
 })
