@@ -1,17 +1,14 @@
 /**
  * INDIRECT LIGHT (#1598): the screen probes (`packages/sdk-browser/src/lighting/bounce/screen/`) keep
- * the indirect light's memory in the probes, by direction (`probeFilterWgsl.ts`): each texel of a
- * probe's octahedron blends this image's rays with what the last image's probes held in that
- * direction, up to `screenProbeMaxFramesAccumulated` images, each new image entering at the
- * accumulation share of the images held. What takes it away: a direction drops its history the image
- * its fresh ray meets a moving surface and the image its history's ray had met one (a mark in its
- * word), never by its hit, whose distance ranges from image to image on a still wall; a direction
- * whose history is a mover's is traced first (`importanceWgsl.ts`). A pixel keeps no history of its
- * light: it reads the four probes round it as they stand, this image (`spPickProbes`,
- * `integrateWgsl.ts`), and keeps a history of its short-range occlusion alone, taken from the last
- * image's where it faces the same way at the same depth (`030a743d5c`). A view that changed
- * forgets the light before it under one display step within `imagesToForget` of the images a
- * direction holds, and the frame loop draws on until then (`screenProbesSettling`, `frame.ts`).
+ * the indirect light's memory in one place, each pixel's history (`temporalWgsl.ts`): a pixel reads
+ * the four probes round it this image (`spPickProbes`, `integrateWgsl.ts`) and blends that read with
+ * its history, taken from the last image's where it faces the same way at the same depth, up to
+ * `screenProbeMaxFramesAccumulated` images, each new image entering at one over one and the images
+ * held. What takes it away: the share of the light the pixel reads that moves — its probes' rays that
+ * met a surface moving against them — cuts the images it holds (`spFastAmount`); the probes keep no
+ * memory of their own. A view that changed forgets the light before it under one display step within
+ * `imagesToForget` of the images a pixel holds, and the frame loop draws on until then
+ * (`screenProbesSettling`, `frame.ts`).
  *
  * The chart: a matte red box slides and stops on a white mat under the room's sun; its red light
  * bounces onto the mat around it. A red tint left on the mat where the box no longer is is a history

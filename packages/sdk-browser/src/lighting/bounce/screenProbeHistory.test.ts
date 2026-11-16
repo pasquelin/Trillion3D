@@ -7,7 +7,6 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { spHistory } from './screen/historyWgsl.ts'
-import { probeFilterShader } from './screen/probeFilterWgsl.ts'
 import { spVectors } from './screen/vectorsWgsl.ts'
 import { traceScreenShader } from './screen/traceWgsl.ts'
 import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
@@ -149,11 +148,6 @@ test('a still pixel reads its own texel of the last image whatever the jitter of
   const kept = reproject([0, 0, 1], 0.5, false, [1 / 64 - jitter[0], -1 / 64 - jitter[1], 0])
   assert.deepEqual(kept.texel, [32, 32], 'its own texel')
   assert.deepEqual(kept.weights, [1, 0, 0, 0], 'whole')
-  // The probes' filter in time reads the last image's probes where the same reading puts their point (the rays', `screenProbeGather.test.ts`).
-  assert.match(
-    probeFilterShader(8, [4, 2]),
-    /spMotionOf\(vec2i\(pixel\),probe\.P,stillPast\(clip\)\)/,
-  )
 })
 
 test("a history texel whose surface faced another way than the pixel's is another surface's, whatever its depth and whatever the settings: a moving object leaves no streak of light on the ground under it", () => {

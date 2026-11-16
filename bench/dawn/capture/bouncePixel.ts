@@ -5,8 +5,8 @@
 // (`bouncePick`, the integration's own program run again over the image's own groups, as `vanPick.ts`
 // does) — and what the temporal pass kept: the frames word this image and the last, the fresh light with
 // its moving share and estimate mark, the light kept, the occlusion — this image's search, the history's
-// own and what the lighting reads — and the direction words of the four probes' history (`bounceHistory`,
-// over the view's textures; both programs in `bouncePixelWgsl.ts`). `bouncePixelReport.ts` says them.
+// own and what the lighting reads (`bounceHistory`, over the view's textures; both programs in
+// `bouncePixelWgsl.ts`). `bouncePixelReport.ts` says them.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { BenchGpu } from '../machine/device.ts'
 import { BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
@@ -101,7 +101,7 @@ function readBounce(
     device.queue.writeBuffer(
       historyAsk,
       0,
-      new Uint32Array([pixel[0]!, pixel[1]!, g.gather, 0, cell[0]!, cell[1]!, 0, 0]),
+      new Uint32Array([pixel[0]!, pixel[1]!, 0, 0, cell[0]!, cell[1]!, 0, 0]),
     )
     const own = device.createBindGroup({
       label: LABEL,
@@ -116,7 +116,6 @@ function readBounce(
       r.shading[last],
       r.integrated,
       r.history[now],
-      r.probeHistory[now],
       r.occlusion,
       r.history[last],
     ]

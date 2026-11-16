@@ -124,8 +124,8 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
 }
 
 /** The trace of the rays — the build of the image's light changes, the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the radiance
- *  cache for the share of a ray it leaves —, then the filter: the composite into the octahedron, the temporal filter of the probes, the
- *  spatial passes, the conversion to what the pixels read and the levels of the filtered radiance. */
+ *  cache for the share of a ray it leaves —, then the filter: the composite into the octahedron, the spatial passes, the conversion to
+ *  what the pixels read and the levels of the filtered radiance. */
 function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, settings, resources } = run
   const { args } = resources
@@ -136,7 +136,6 @@ function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   dispatchOver(pass, kernels.traceScreen.pipelines.traceScreen, groups.traceScreen, args, PROBES_AT)
   traceScene(pass, run)
   dispatchOver(pass, kernels.composite.pipelines.composite, groups.composite, args, PROBES_AT)
-  dispatchOver(pass, kernels.probeFilter.pipelines.probeFilter, groups.probeFilter, args, TEXELS_AT)
   for (let k = 0; k < settings.spatialFilterPasses; k++)
     dispatchOver(pass, kernels.spatial.pipelines.spatialFilter, groups.spatial[k], args, TEXELS_AT)
   dispatchOver(pass, kernels.convert.pipelines.convert, groups.convert, args, PROBES_AT)
