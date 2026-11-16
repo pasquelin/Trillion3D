@@ -6,7 +6,9 @@
 // ray-traced shadows, their bindings' specs, a few of their passes, and the clipmap's light
 // fixture. The fixtures that hold a device are the shadow maps' kit's (`./vsm/kit.fixture.ts`);
 // those that build whole programs as they load, the page world's and the projection's run, have a
-// door of their own (`./programs.fixture.ts`).
+// door of their own (`./programs/kit.fixture.ts`).
+import { families } from '../../session/host/families.ts'
+
 export { type CapsuleMode, capsuleShadowShader } from './capsuleShadows/capsuleShadowWgsl.ts'
 export { capsuleHooks } from './capsuleShadows/hooks.ts'
 export { lightDirectionShader } from './capsuleShadows/lightDirectionWgsl.ts'
@@ -20,6 +22,8 @@ export {
   fieldShadowTraceProgram,
   fieldShadowUpsampleProgram,
 } from './classic/fieldShadow/fieldShadowWgsl.ts'
+export { releaseShadowsView } from './life.ts'
+export { heard } from './shadowedWorld.fixture.ts'
 export { selfShadowMergeProgram } from './firstPerson/selfShadowWgsl.ts'
 export {
   objectShadowLocalShader,
@@ -80,3 +84,8 @@ export { vsmRenderVoxelWgsl } from './vsm/render/renderVoxelWgsl.ts'
 export { VSM_SOFTWARE_SLOTS } from './vsm/render/windowRasterWgsl.ts'
 export { VSM_THROTTLE_PROCESS_WGSL, VSM_THROTTLE_UPDATE_WGSL } from './vsm/throttleWgsl.ts'
 export { VSM_DESCENT_SHAPE, vsmDescentWgsl } from './vsm/traversal/traversalWgsl.ts'
+
+/** The shadows' code, loaded by the `shadows` family itself (`session/host/families.ts`), before a test
+ *  serves the family its own (`servedFamily`): the code its entry names, so an entry moved turns the
+ *  tests red. */
+export const { load: loadShadowsCode } = families.shadows

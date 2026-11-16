@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { disposeViewPasses } from '../../frame/backend/state/viewSwitch.ts'
-import { releaseShadowsView } from '../../modules/shadows/life.ts'
+import { releaseShadowsView } from '../../modules/shadows/kit.fixture.ts'
 import { publishObjectShadowRead } from './objectShadowSelf.ts'
 import { adopt, input, setup } from './objectShadowPublish.fixture.ts'
 
