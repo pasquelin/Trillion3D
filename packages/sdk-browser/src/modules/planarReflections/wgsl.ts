@@ -2,8 +2,8 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import { SCREEN_SPACE_SURFACE_WGSL } from '../screenSpaceTracing/rayCastWgsl.ts'
-import { SCREEN_SPACE_GROUP } from '../screenSpaceTracing/screenSpaceView.ts'
+import { SCREEN_SPACE_SURFACE_WGSL } from '../../lighting/screenSpaceTracing/rayCastWgsl.ts'
+import { SCREEN_SPACE_GROUP } from '../../lighting/screenSpaceTracing/screenSpaceView.ts'
 
 /**
  * THE PROGRAMS OF A PLANAR REFLECTION: the prefilter that turns the mirrored view's lit image into the reflection image, and the composite that lays
