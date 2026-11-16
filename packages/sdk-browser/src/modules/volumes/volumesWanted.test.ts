@@ -74,11 +74,14 @@ test('the row wants every image the code draws in, and only where a volume its m
   )
 })
 
-test('the lit passes read the volumes’ shadows only where a volume its module draws casts them', () => {
+test('the lit passes read the volumes’ shadows only where a volume its module draws, read from its file, casts them', () => {
   const file = pendingReader()
   const rt = runtimeOf(DIMENSIONS, file)
   Object.assign(rt.context, { heterogeneousVolumesShadows: true })
   assert.equal(volumeShadowsOn(rt), true)
   rt.context.volumesGate!.drawn = false
   assert.equal(volumeShadowsOn(rt), false, 'the module off: the lit program holds no read of them')
+  rt.context.volumesGate!.drawn = true
+  Object.assign(rt.context, { sparseVolumesFile: undefined })
+  assert.equal(volumeShadowsOn(rt), false, 'no sparse volumes file: no volume drawn, no read of them')
 })

@@ -1,6 +1,6 @@
 import { readHeterogeneousVolumeSetting } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { volumesDrawn } from './wanted.ts'
+import { volumesWanted } from './wanted.ts'
 import { viewPublished } from '../../frame/backend/state/viewPublished.ts'
 
 /**
@@ -9,9 +9,10 @@ import { viewPublished } from '../../frame/backend/state/viewPublished.ts'
  * lights, and the buffer that holds the maps of the lights the last image built for them (`beerShadowReadWgsl.ts` reads it).
  */
 
-/** Whether the scene has volumes its module draws that cast shadows into the lights: the lit passes then hold the read of them (`ContractKey.volumeShadow`). */
+/** Whether the scene has volumes its module draws, a sparse volumes file to read them from (`volumesWanted`), and they cast shadows into the lights: the lit
+ *  passes then hold the read of them (`ContractKey.volumeShadow`); a cache with no such file draws none, and its lit passes read none. */
 export const volumeShadowsOn = (rt: WebgpuPagesRuntime) =>
-  volumesDrawn(rt) && !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesShadows')
+  volumesWanted(rt) && !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesShadows')
 
 const published = viewPublished<GPUBuffer>()
 
