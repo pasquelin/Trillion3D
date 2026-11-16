@@ -211,9 +211,7 @@ export function slotsReplaceLighting(rt: WebgpuPagesRuntime) {
 }
 
 /** The row answering to each term of a quiet view drawn again (`PassSlot.term`), found once. */
-const TERM_ROWS = new Map(
-  PASS_SLOTS.flatMap((row) => (row.term ? [[row.term, row] as const] : [])),
-)
+const TERM_ROWS = new Map(PASS_SLOTS.flatMap((row) => (row.term ? [[row.term, row] as const] : [])))
 
 /** Whether the row answering to the term `term` draws a quiet view again (`PassSlot.term`): its
  *  code's answer (`PassSlotCode.drawsAgain`), none while its code is absent — it holds no run.

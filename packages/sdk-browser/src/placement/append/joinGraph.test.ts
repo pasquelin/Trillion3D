@@ -78,7 +78,11 @@ test('a glass whose copy joined after its programs were granted without its grap
     const programs = opened.rt.vis.blendPipelines as unknown as { graphs: unknown[] }
     programs.graphs = []
     await blendWorldLanding(opened.rt)
-    assert.equal(blendGraphs(opened.rt), 1, 'its coverage checked once the copy joined: built again')
+    assert.equal(
+      blendGraphs(opened.rt),
+      1,
+      'its coverage checked once the copy joined: built again',
+    )
   } finally {
     opened.dispose()
     served.restore()

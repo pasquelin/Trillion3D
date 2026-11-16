@@ -63,7 +63,13 @@ test("the stop gives back a view's front layer's grids past a texel, each closur
   const share = { device, reflection, targetBytes: 1 << 20 }
   const main = {}
   const views = { main, active: main, persistent: [] }
-  const rt = { gpu: share, vis: {}, views, context: {}, bounce: {} } as unknown as WebgpuPagesRuntime
+  const rt = {
+    gpu: share,
+    vis: {},
+    views,
+    context: {},
+    bounce: {},
+  } as unknown as WebgpuPagesRuntime
   const front = device
     .createTexture({ size: [8, 4], format: 'r32float', usage: GPUTextureUsage.RENDER_ATTACHMENT })
     .createView()
