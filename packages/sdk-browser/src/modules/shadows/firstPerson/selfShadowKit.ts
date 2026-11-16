@@ -104,7 +104,8 @@ type Grid = LayerRoom & {
   views: GPUTextureView[]
   /** What the last downsample read, written in place: its encoder (the last one only, the image
    *  beside it telling one image's from the next), the normals and flags views, the depth, the
-   *  half-resolution size, the image and the mode. */
+   *  half-resolution size, the image and the mode. The encoder, views and depth are let go at the
+   *  image's end (`keepSelfShadowKit`): an encoder finished and a target replaced are held by none. */
   readonly down: {
     encoder?: GPUCommandEncoder
     normals?: GPUTextureView
@@ -150,6 +151,9 @@ const grids = perViewLayers<Grid>({
     ]
     return { list, views, down: { width: 0, height: 0, frame: -1, mode: -1 } }
   },
+  ended({ down }) {
+    down.encoder = down.normals = down.flags = down.depth = undefined
+  },
   retire(old, replaced) {
     for (const texture of old.list) retire(old.device, texture, replaced)
   },
@@ -164,7 +168,7 @@ export const gridFor = (
   frame: number,
 ) => grids.layers(viewKey(gpu), device, low[0], low[1], lights, frame)
 
-/** Image `frame` is over: the grid's keeping window folds it where no run asked. */
+/** Image `frame` is over: the grid lets go what its downsample read, and its keeping window folds the image where no run asked. */
 export const keepSelfShadowKit = (gpu: { viewKey?: object }, frame: number) =>
   grids.keep(viewKey(gpu), frame)
 
