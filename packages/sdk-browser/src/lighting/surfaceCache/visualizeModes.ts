@@ -219,11 +219,15 @@ const drawsOf = new Map<number, readonly VisualizeDraw[]>()
 
 /** The modes a draw makes for the setting `visualizeMode`: the tiles of the overview modes, else the one mode on the whole display. One list a
  *  setting, made once: read at every image the view shows. */
-export function visualizeDrawsOf(mode: number): readonly VisualizeDraw[] {
-  let draws = drawsOf.get(mode)
-  if (draws) return draws
+export const visualizeDrawsOf = (mode: number): readonly VisualizeDraw[] =>
+  drawsOf.get(mode) ?? madeDraws(mode)
+
+/** The draws of the setting `visualizeMode`, made and held (`visualizeDrawsOf`): a function of its
+ *  own, the closure over the overview made only by the ask that makes them, where the ask that found
+ *  them made its scope at each image. */
+function madeDraws(mode: number) {
   const overview = OVERVIEW_TILES[mode]
-  draws = overview
+  const draws = overview
     ? overview.modes.map((each, tile) => ({ mode: each, tile, perRow: overview.perRow }))
     : [{ mode, tile: -1, perRow: 1 }]
   drawsOf.set(mode, draws)
