@@ -80,7 +80,7 @@ test('every kernel reads the blue noise where the probes need a random number â€
       'rand3dPcg16(vec3i(vec2i(texel),i32(sp.size.w%SP_TILE_JITTERS)+salt))',
     ],
     convert: ['rand3dPcg16(vec3i(vec2i(texel),i32(sp.size.w%SP_TILE_JITTERS)+salt))'],
-    probeFilter: ['spTargetDither(id.xy,10)'],
+    probeFilter: ['spTargetDither(id,10)'],
     fixup: ['spTargetDither(id.xy,0)'],
     mip1: ['spTargetDither(id.xy,i32(SP_MIP_LEVEL)+13)'],
     // The texel's dither is drawn where the entry hands it its texel (`spFilterTexel(id.xy,â€¦)`, its `id`): the same noise as ever.
