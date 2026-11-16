@@ -68,6 +68,14 @@ export const bounceLitImage = (rt: WebgpuPagesRuntime) => litBy(rt, rt.bounce.wa
 export const bounceLitOwed = (rt: WebgpuPagesRuntime) => litBy(rt, bounceAsked(rt))
 
 /**
+ * Whether the bounce lights this image's pixels (`bounceLitImage`), or will once the session wakes for its code (`bounceLitOwed`, while
+ * `WebgpuBounceState.waking`): the rule of what is made ahead of the image that bounces — the screen probes' kernels (`askScreenProbes`)
+ * and the scene trace the reservoirs' rays are cast through (`reservoirsTraced`).
+ */
+export const bounceLitAhead = (rt: WebgpuPagesRuntime) =>
+  rt.bounce.waking ? bounceLitOwed(rt) : bounceLitImage(rt)
+
+/**
  * Whether the screen probes' pass runs this image: the bounce lights the image (`bounceLitImage`) and its pixels are gathered by the probes (`indirectSourceOf`). The one reading of that rule: the probes' own pass asks its
  * kernels by it and gives its resources back where it is false.
  */
@@ -116,8 +124,9 @@ export const occlusionTraced = (rt: WebgpuPagesRuntime) =>
   screenProbesCast(rt) && screenProbeSettingsOf(rt).occlusionTriangles
 
 /**
- * Whether the reservoirs gather this image's pixels (`indirectSourceOf`) and the bounce lights the image: the rays of their reservoirs are cast through the scene's triangles, so the lighting keeps the scene trace
- * (`sceneRaysOf`) for them as it does for the screen probes (`screenProbesTraced`).
+ * Whether the reservoirs gather this image's pixels (`indirectSourceOf`) and the bounce lights the image, or will once the session wakes for its code (`bounceLitAhead`): the rays of their reservoirs are cast
+ * through the scene's triangles, so the lighting keeps the scene trace (`sceneRaysOf`) for them as it does for the screen probes (`screenProbesTraced`) — ahead of the image that wakes the session too, so
+ * that image finds it made and gathers, as its kernels are asked ahead of it (`askGatherAhead`).
  */
 export const reservoirsTraced = (rt: WebgpuPagesRuntime) =>
-  bounceLitImage(rt) && indirectSourceOf(rt) === 'reservoirs'
+  bounceLitAhead(rt) && indirectSourceOf(rt) === 'reservoirs'

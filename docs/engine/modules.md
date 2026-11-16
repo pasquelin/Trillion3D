@@ -1697,9 +1697,11 @@ image's counts and a refused rig's reason forgotten; a session opened after the 
 or one whose stop gave back what it held, wakes for its code at the module's start
 (`WebgpuBounceState.waking`): its word reads off — the image of the module off, no frame held —
 while the code is fetched and rigs the probes again, and the code's ask wakes it once they stand,
-were refused or none is owed, and the screen probes' kernels the image reads — or the short-range
-occlusion's where the field or the reservoirs gather — answered (`wakeBounce`, `askScreenProbes`,
-after the rig it asks at each frame's entry), told once as a resource change; so does a session
+were refused or none is owed, and the screen probes' kernels the image reads — or, where the field
+or the reservoirs gather, the short-range occlusion's and the gather's own: the field's probes, the
+reservoirs' kernels — answered (`wakeBounce`, `askScreenProbes`, `askGatherAhead`, after the rig it
+asks at each frame's entry; the scene trace the reservoirs' rays are cast through kept made
+meanwhile, `reservoirsTraced`), told once as a resource change; so does a session
 whose preparation ended without the code (`followBounceCode`), and a refused round is told once
 (`bounce-unavailable`, the bounce's reason, none while the module is off), forgotten by the first
 ask of the code a later round brings, which rigs the probes (`askBounce`); the probes then
