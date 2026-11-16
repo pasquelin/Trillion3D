@@ -211,13 +211,13 @@ const SP_TEMPORAL_KEPT = ` let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
  // The light's count: the images the history holds and this one, the longest at most, cut by the share of the light that moves
  // (\`spFastAmount\`: this image's, or the history's where it is more, held to its most) to \`(1 − fast) · longest\`: the count the
  // light is blended by and kept for the next image; none with no history. The occlusion's own count is cut alike where no clamp holds it.
+ // This image's share is kept wherever the history is read, a pixel that holds none too.
  var frames=0.0;
- var amount=0.0;
  var fast=0.0;
  var occlusionFrames=0.0;
+ let amount=select(0.0,spFastAmount(abs(freshLight.a)),spFlag(SP_FLAG_TEMPORAL));
  if(kept.held>0.0){
   let before=spHistoryKept(h);
-  amount=spFastAmount(abs(freshLight.a));
   fast=max(amount,min(before.y,sp.motion.z));
   frames=min(min(before.x+1.0,longest),(1.0-fast)*longest);
   let own=min(before.z+1.0,longest);
