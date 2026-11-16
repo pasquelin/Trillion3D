@@ -117,14 +117,15 @@ test('a schedule that fails for good is tried again at waits that double: 2, 4, 
   const { pace, frame, changes, clock } = alone()
   while (clock.now < 30000)
     frame(14.5, 2.2, pace.spacing === 1 || (pace.spacing === 2 && clock.frames % 3 === 2) ? 1 : 0)
+  // From every refresh, the opening's two; then each refusal's three and each try's two.
   assert.deepEqual(
     changes.map(({ spacing, late }) => `${spacing}${late ? ' late' : ''}`),
-    ['2 late', '3', '2 late', '3', '2 late', '3', '2 late', '3'],
+    ['1', '2 late', '3', '2 late', '3', '2 late', '3', '2 late', '3'],
   )
-  for (let n = 1; n + 1 < changes.length; n += 2) {
+  for (let n = 2; n + 1 < changes.length; n += 2) {
     const waited = changes[n + 1].at - changes[n].at,
-      wait = SAMPLE_MS * 2 ** ((n - 1) / 2)
-    assert.ok(waited >= wait && waited < wait + 100, `try ${(n + 1) / 2}: ${waited} ms, ${wait}`)
+      wait = SAMPLE_MS * 2 ** ((n - 2) / 2)
+    assert.ok(waited >= wait && waited < wait + 100, `try ${n / 2}: ${waited} ms, ${wait}`)
   }
 })
 
