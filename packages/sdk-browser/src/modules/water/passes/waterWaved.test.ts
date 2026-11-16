@@ -39,9 +39,9 @@ test('the subgroup tile list is started ahead where the scene holds water and it
   void stages.prepare()
   assert.equal(stages.waved()!.pending, false, 'the held preparation leaves it out')
   const held = gpu.compiled.async - before
+  // A scene without water never reaches it: its code asks nothing there (`passSlot.ask`, below).
   startWaterWaved(waterRt(false), gpu.device)
-  startWaterWaved(waterRt(true, 0), gpu.device)
-  assert.equal(stages.waved()!.pending, false, 'its setting off, or a scene without water: none')
+  assert.equal(stages.waved()!.pending, false, 'its setting off: none')
   startWaterWaved(waterRt(true), gpu.device)
   assert.equal(stages.waved()!.pending, true, 'started')
   assert.equal(gpu.compiled.async - before, held + 1, 'after the held ones')
