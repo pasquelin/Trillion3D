@@ -1,0 +1,61 @@
+// A move of the shadows' set held (`setMoveHeld`) forgotten where the set has no use for it — the
+// module stopped, no light casting (`planNoShadows`) —: the next set's programs landing after it
+// land nothing and tell nothing. And the set held for a move, short of the maps of a light added
+// meanwhile, grown in place and still drawn.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { turn } from '../../frame/slots/passSlot.fixture.ts'
+import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
+import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
+import { heard, shadowed, type Session } from './shadowedWorld.fixture.ts'
+import { heldImages, landings, levelThree, MOVED } from './shadowsSetMove.fixture.ts'
+
+/** The scene's lights of `session`. */
+const sceneLightsOf = ({ rt }: Session) => rt.context.sceneLights as SceneLightStore
+
+/** The programs held landed (`land`), some turns given to their landing: what `causes` heard then. */
+async function landing(land: () => void, causes: number[]) {
+  land()
+  for (let waited = 0; waited < 20; waited++) await turn()
+  return landings(causes)
+}
+
+test("the module stopped during a move: the next set's programs land nothing after it", async (t) => {
+  const { world, session, held, hold, land } = await levelThree(t)
+  hold()
+  Object.assign(session.rt.context, MOVED)
+  await heldImages(session, held, 2)
+  world.modules.page.set('shadows', false)
+  assert.equal(session.rt.lights.vsm, undefined, 'the set given back')
+  const causes = heard(session)
+  assert.equal(await landing(land, causes), 0, 'the forgotten move tells nothing')
+})
+
+test("no light casting during a move: it is forgotten, the next set's programs land nothing", async (t) => {
+  const { session, held, hold, land } = await levelThree(t)
+  hold()
+  Object.assign(session.rt.context, MOVED)
+  await heldImages(session, held, 2)
+  sceneLightsOf(session).add({ ...SUN, id: 'moon', castsShadow: false })
+  sceneLightsOf(session).remove('sun')
+  session.backend.render(cameraAt(0.2, 5))
+  await turn()
+  assert.equal(shadowed(session), false, 'no light casts')
+  const causes = heard(session)
+  assert.equal(await landing(land, causes), 0, 'the forgotten move tells nothing')
+})
+
+test('a light added during a move: the set held, short of its maps, is grown in place and still drawn', async (t) => {
+  const { session, held, hold } = await levelThree(t)
+  hold()
+  Object.assign(session.rt.context, MOVED)
+  await heldImages(session, held, 1)
+  const sunMaps = held.sunMaps
+  sceneLightsOf(session).add({ ...SUN, id: 'sun2', direction: [0.3, -1, 0] })
+  session.backend.render(cameraAt(0.2, 5))
+  await turn()
+  assert.equal(session.rt.lights.vsm, held, 'the set held stays')
+  assert.ok(held.sunMaps > sunMaps, "grown to the second sun's maps")
+  assert.equal(shadowed(session), true, 'and drawn')
+})
