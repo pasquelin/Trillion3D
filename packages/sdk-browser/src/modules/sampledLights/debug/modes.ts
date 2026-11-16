@@ -80,8 +80,17 @@ export const isOverview = (view: number) =>
 /** Whether the view reads what the spatial filter's debug output holds: every numbered view paints the surface from it. */
 export const readsSpatialDebug = (view: number) => view > 0
 
-/** The tiles of an overview in reading order (-1 an empty one) and the tiles of a row; one tile filling the image for a view that is no overview. */
+/** The layouts asked, by view: each made once (`overviewLayout`). */
+const layouts = new Map<number, { tiles: readonly number[]; perRow: number }>()
+
+/** The tiles of an overview in reading order (-1 an empty one) and the tiles of a row; one tile filling the image for a view that is no overview. Made once a view, read at each image. */
 export function overviewLayout(view: number): { tiles: readonly number[]; perRow: number } {
+  let layout = layouts.get(view)
+  if (!layout) layouts.set(view, (layout = layoutOf(view)))
+  return layout
+}
+
+function layoutOf(view: number): { tiles: readonly number[]; perRow: number } {
   const V = VISUALIZE
   if (view === V.overview) return { tiles: [V.shadowCasters, V.shadowCasterQuality], perRow: 3 }
   if (!isOverview(view)) return { tiles: [view], perRow: 1 }
@@ -113,27 +122,43 @@ export function overviewLayout(view: number): { tiles: readonly number[]; perRow
 /** The margin, in pixels, around the tiles of an overview. */
 const OVERVIEW_MARGIN = 4
 
-/** The rectangle (x, y, width, height) of tile `index` of a layout of `perRow` tiles a row over an image of `size`; the whole image for a lone view. */
+/** The rectangle (x, y, width, height) of tile `index` of a layout of `perRow` tiles a row over an image of `size`, written into `into` (the
+ *  caller's, kept from image to image); the whole image for a lone view. */
 export function tileRect(
   size: readonly [number, number],
   index: number,
   perRow: number,
   single: boolean,
+  into: [number, number, number, number] = [0, 0, 0, 0],
 ): readonly [number, number, number, number] {
-  if (single) return [0, 0, size[0], size[1]]
+  if (single) {
+    into[0] = into[1] = 0
+    into[2] = size[0]
+    into[3] = size[1]
+    return into
+  }
   const w = Math.floor((size[0] - OVERVIEW_MARGIN * (perRow + 1)) / perRow)
   const h = Math.floor((size[1] - OVERVIEW_MARGIN * (perRow + 1)) / perRow)
   const cx = index % perRow
   const cy = Math.floor(index / perRow)
-  return [w * cx + OVERVIEW_MARGIN * (cx + 1), h * cy + OVERVIEW_MARGIN * (cy + 1), w, h]
+  into[0] = w * cx + OVERVIEW_MARGIN * (cx + 1)
+  into[1] = h * cy + OVERVIEW_MARGIN * (cy + 1)
+  into[2] = w
+  into[3] = h
+  return into
 }
+
+/** The shadow casters' label by whether their rays evaluated the masks (2) and were marched through the strands' voxels (1): written once. */
+const CASTERS_LABELS = [0, 1, 2, 3].map(
+  (k) => `Shadow Casters, Materials:${k >> 1}, FarField:0, HairVoxels:${k & 1}`,
+)
 
 /** The words written at the foot of a view; none for a view with no label. `materials` says the rays of the shadow casters evaluated the surfaces' masks and `hair` that they were also marched through the strands' voxels; the far field is never marched (0). */
 export function visualizeLabel(view: number, materials = false, hair = false): string {
   const V = VISUALIZE
   switch (view) {
     case V.shadowCasters:
-      return `Shadow Casters, Materials:${materials ? 1 : 0}, FarField:0, HairVoxels:${hair ? 1 : 0}`
+      return CASTERS_LABELS[(materials ? 2 : 0) + (hair ? 1 : 0)]!
     case V.shadowCasterQuality:
       return 'Shadow Caster Quality, Red - missing shadow caster, Blue - mismatching shadow caster'
     case V.shadingConfidence:
