@@ -5,18 +5,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
-import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { skyShown } from './shown.ts'
-import { createSkyGate } from './world/engine.ts'
-import { programsHeld, start, untilShown } from './skyLanding.fixture.ts'
+import { programsHeld, skySession, start, untilShown } from './skyLanding.fixture.ts'
 
 const FILTER = /cloud sky occlusion filter/
 
 test("the clouds' sky occlusion filter holds no frame and holds the sky hidden until it compiled", async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   const { rt } = session
   // The filter alone held: every other part of the sky lands meanwhile.
   const { hold, land } = programsHeld(session, FILTER)
