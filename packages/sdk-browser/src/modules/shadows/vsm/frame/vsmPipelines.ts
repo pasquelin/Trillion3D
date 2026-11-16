@@ -1,7 +1,7 @@
 // The shadow maps' pipelines: those the preparation makes for the scene's first set, those the
 // code's ask makes after a session's first image, and those a frame of the plan (`vsmPlan.ts`)
 // waits for or swaps in over a set's layout.
-import { prepareDenoise } from '../denoise/denoisePass.ts'
+import { denoiseStages, maskDenoiseIterations, prepareDenoise } from '../denoise/denoisePass.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   maskLightsOf,
@@ -39,7 +39,12 @@ import {
 import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
 import { chainReady, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { marksWater, type VsmViewMarking } from './vsmFrontLayer.ts'
-import { vsmProjectionStages } from '../projection/projectionPipelines.ts'
+import {
+  localsPipeline,
+  pipelinesFor,
+  vsmProjectionStages,
+} from '../projection/projectionPipelines.ts'
+import type { OnePassVariant } from './vsmAskProjection.ts'
 import { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
@@ -342,18 +347,15 @@ export function framePipelinesCompiled(
 /**
  * The lights a pixel's one-pass mask keeps that the frame of the set `vsm` plans with
  * (`MaskLightsHold`, read by `planMapSettings`), followed before the plan reads its settings. A count
- * the session asks of the mask format planned, or of one whose projection pipelines over `layout` are
- * compiled, is planned at once — before the session's first image too, which waits for them; another
- * format's pipelines are swapped in (`compiledOrSwapped`, their landing told) while the frames plan
- * with the count of the format compiled: the masks keep the format their pipelines write and every
- * light its shadow, and the image after the landing swaps the format and its pipelines together. A
- * set held for a move plans with its own settings, the mask followed once it is swapped.
+ * the session asks of the mask format planned, or of one whose pipelines are all compiled
+ * (`maskFormatStages`), is planned at once — before the session's first image too, which waits for
+ * them; another format's pipelines are swapped in (`compiledOrSwapped`, their landing told) while the
+ * frames plan with the count of the format compiled: the masks keep the format their pipelines write,
+ * every light its shadow and every mask its denoise, and the image after the last landing swaps the
+ * format and its pipelines together. A set held for a move plans with its own settings, the mask
+ * followed once it is swapped.
  */
-export function followMaskLights(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  vsm: { readonly res: { readonly layout: VsmLayout } },
-) {
+export function followMaskLights(rt: WebgpuPagesRuntime, device: GPUDevice, vsm: MaskReader) {
   if (setMoveHolding(rt)) return
   const session = vsmMapSettings(rt)
   const asked = session.shadows.shadowOnePassProjectionMaxLightsPerPixel
@@ -362,7 +364,7 @@ export function followMaskLights(
   if (
     format === onePassMaskFormat(hold.planned) ||
     !firstImageShown(device) ||
-    maskFormatLanded(rt, device, vsm.res.layout, format)
+    maskFormatLanded(rt, device, vsm, session.shadows, format)
   ) {
     hold.planned = asked
     hold.maps = hold.from = undefined
@@ -376,19 +378,57 @@ export function followMaskLights(
   }
 }
 
-/** Whether the projection's pipelines over `layout` of the mask `format` are compiled; those that are
- *  not are swapped in, their landing told (`compiledOrSwapped`). */
+/** A set as the mask's follow reads it: its layout, and the one pass its last projection named. */
+interface MaskReader {
+  readonly res: { readonly layout: VsmLayout }
+  readonly frameScratch?: { readonly variant: OnePassVariant }
+}
+
+/** Whether every pipeline of the mask `format` the image of `vsm` draws with is compiled — the
+ *  projection's over its layout (`vsmProjectionStages`) and the others that write or read that mask
+ *  (`maskFormatStages`) —; those that are not are swapped in, their landing told (`compiledOrSwapped`). */
 function maskFormatLanded(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  layout: VsmLayout,
+  vsm: MaskReader,
+  shadows: ShadowValues,
   format: MaskFormat,
 ) {
-  const stages = vsmProjectionStages(device, layout, format)
+  const { layout } = vsm.res
+  const variant = vsm.frameScratch?.variant
   let ready = true
-  for (const stage of stages)
+  for (const stage of [
+    ...vsmProjectionStages(device, layout, format),
+    ...maskFormatStages(rt, device, layout, variant, shadows, format),
+  ])
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
   return ready
+}
+
+/** The pipelines beside the projection's over `layout` (`vsmProjectionStages`) that write or read the
+ *  one pass's mask of `format` in an image under the session's `shadows`, drawn as the image before:
+ *  the one pass the last projection named (`variant`), over the capsules' layers or with the strands'
+ *  shadow, which a frame would otherwise turn to the plain one (`projectsOnePass`); the strands' own
+ *  pass where the strands cast (`encodeVsmHairProjection`); and the denoise of that format where the
+ *  local lights' masks are filtered (`maskDenoiseIterations`, `denoiseStages`). */
+function maskFormatStages(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  variant: OnePassVariant | undefined,
+  shadows: ShadowValues,
+  format: MaskFormat,
+) {
+  const p = pipelinesFor(device, layout)
+  return [
+    ...(variant && (variant.capsule || variant.hair)
+      ? [localsPipeline(p, format, 'gbuffer', variant.capsule, variant.hair).pipeline]
+      : []),
+    ...(rt.gpu.hair?.visible?.shadow ? [localsPipeline(p, format, 'strands').pipeline] : []),
+    ...(maskDenoiseIterations(shadows, 'shadowRayCountLocal', 'shadowDenoiseIterations')
+      ? denoiseStages(device, format)
+      : []),
+  ]
 }
 
 /** Every pipeline a frame over `layout` waits for or swaps in (`framePipelinesCompiled`): its passes'
@@ -413,7 +453,9 @@ function layoutStages(
  *  the frame (`PreparedPipeline.prepare`: no frame waits for it), where one is not compiled; none
  *  where each is, or without the shadow page group. What a set the settings make again waits for
  *  before it replaces the set held (`vsmSetMove.ts`): under the settings it will be planned with
- *  (`planMapSettings`, the session's once no move holds the set), its mask format among them. */
+ *  (`planMapSettings`, the session's once no move holds the set), its mask format among them, with
+ *  the passes beside the projection that write or read that mask (`maskFormatStages`, the one pass
+ *  the set held last named): the set swapped in follows the mask at once (`followMaskLights`). */
 export function layoutCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return undefined
@@ -421,7 +463,11 @@ export function layoutCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, layout
   const maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   const marking = viewMarking(shadows)
   const voxels = voxelsPresent(rt)
-  const stages = layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat)
+  const variant = rt.lights.vsm?.frameScratch?.variant
+  const stages = [
+    ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat),
+    ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
+  ]
   if (stages.every((stage) => stage.ready)) return undefined
   return stages.map((stage) => stage.prepare())
 }
