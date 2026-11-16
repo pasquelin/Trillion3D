@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { SKY_CUBE_WGSL, SKY_SAMPLING_WGSL } from '../../modules/sky/skyLight/cubeWgsl.ts'
+import { SKY_CUBE_WGSL, SKY_SAMPLING_WGSL } from '../sky/read/engine.ts'
 import { offSpecularPeakDirection } from '../../lighting/deferred/ambientCubemapWgsl.ts'
 import { ENVIRONMENT_LIGHTING_WGSL } from '../../lighting/direct/lightingWgsl.ts'
 import { DEFERRED_CAPTURE_BINDINGS } from '../../lighting/deferred/bindings.ts'

@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { dagReadGroupEntries, type DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
-import { skyLightReadBindEntries } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightReadBindEntries } from '../../../modules/sky/read/engine.ts'
 import { cloudShadowBindEntries } from '../../atmosphere/cloudShadowRead.ts'
 import type { SceneTrace } from '../../rays/sceneTrace/sceneTraceResources.ts'
 import {

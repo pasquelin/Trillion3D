@@ -12,7 +12,7 @@ import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
 import { probeRayWgsl } from '../../../lighting/bounce/probeRayWgsl.ts'
 import { probeRayTracedWgsl } from './probeRayTracedWgsl.ts'
 import { SKY_READ_WGSL } from '../../../lighting/atmosphere/skyReadWgsl.ts'
-import { skyLightReadWgsl } from '../../sky/skyLight/read.ts'
+import { skyLightReadWgsl } from '../../sky/read/engine.ts'
 import {
   CACHE_SPLAT_BINDINGS as S,
   CACHE_TRACED_HIT,

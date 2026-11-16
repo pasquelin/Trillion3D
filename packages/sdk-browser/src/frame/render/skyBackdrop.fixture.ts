@@ -3,7 +3,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { sessionHandle, sessionTag } from '../../gpu/core/sessionHandle.ts'
 import { resolveBackdrop } from '../../../../sdk-core/src/modules/sky/backdrop.ts'
-import { followSkyBackdrop } from '../../modules/sky/frame/skyBackdrop.ts'
+import { followSkyBackdrop } from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** A runtime of what the backdrop reads: the frame's number, its device, what is said. `session`:

@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { skyLightDiffuseWgsl } from '../../modules/sky/skyLight/read.ts'
+import { skyLightDiffuseWgsl } from '../sky/read/engine.ts'
 import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { AIR_BUFFER_STRUCT } from '../../lighting/atmosphere/layout.ts'
 import {

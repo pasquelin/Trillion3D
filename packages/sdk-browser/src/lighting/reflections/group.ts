@@ -4,7 +4,7 @@ import {
   hizLevelZeroBindEntries,
 } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { ScreenReflection } from './gpu.ts'
-import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
+import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky/read/engine.ts'
 import { heldProgramGroup, keptProgramGroup } from '../../gpu/bind/programGroups.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import { oncePerSharedDeviceKey } from '../../gpu/core/deviceTenure.ts'

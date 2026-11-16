@@ -10,7 +10,7 @@ import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { camera, quadScene } from '../backend/testScenes.fixture.ts'
 import { flushWebgpuPages } from './flush.ts'
-import { renderSkyMeshes, skyMeshesOf } from '../../modules/sky/frame/encodeSkyMeshes.ts'
+import { renderSkyMeshes, skyMeshesOf } from '../../modules/sky/kit.fixture.ts'
 import { setSkyLightSource, skyLightStateOf } from './skyLightState.ts'
 
 /** The quad, a sky surface, drawn under a real-time sky light; `frames` draws that many images of its faces. */

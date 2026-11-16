@@ -8,8 +8,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
-import { cubemapPairFit, followMeasured } from '../../modules/sky/skyLight/cubemap.ts'
-import { takeFloatCube } from '../../modules/sky/skyLight/cubePeak.ts'
+import { cubemapPairFit, followMeasured, takeFloatCube } from '../../modules/sky/read/engine.ts'
 import {
   advanceCubeBuild,
   closeCubeBuild,

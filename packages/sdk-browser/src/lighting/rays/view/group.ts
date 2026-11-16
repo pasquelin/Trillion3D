@@ -2,10 +2,7 @@ import type { GpuHiz, HizDepth } from '../../../visibility/hiz/gpu/types.ts'
 import { hizDepthBindEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import type { ScreenReflection } from '../../reflections/gpu.ts'
-import {
-  skyLightReadBindEntries,
-  type SkyLightReadSet,
-} from '../../../modules/sky/skyLight/read.ts'
+import { skyLightReadBindEntries, type SkyLightReadSet } from '../../../modules/sky/read/engine.ts'
 import { heldProgramGroup, keptProgramGroup } from '../../../gpu/bind/programGroups.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ScreenProbeView } from '../../../modules/bounce/engine.ts'

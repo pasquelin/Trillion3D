@@ -20,8 +20,7 @@ import {
 } from './cloudShadowRead.ts'
 import { AIR_CLOUD_SHADOW } from './binding.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { cloudHazeProgram } from '../../modules/sky/clouds/traceHazeProgram.ts'
-import { skyFaceProgram } from '../../modules/sky/skyLight/faceWgsl.ts'
+import { cloudHazeProgram, skyFaceProgram } from '../../modules/sky/kit.fixture.ts'
 
 /** A map's texel the lookups below read: the front depth, the mean extinction, the greatest optical depth. */
 const TEXEL = [0, 1, Math.LN2, 1]
