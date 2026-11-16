@@ -100,7 +100,7 @@ function boxModel(model: Model) {
 }
 
 /**
- * The first triangle of the surfaces the scene's models hold the box meets, at once: each model as
+ * The first triangle of the surfaces the scene's models hold the box meets, at once (`world.overlapNow`): each model as
  * `raycastNow` tests it (`testOne`, `./surfaceWalk.ts`), at each of its worlds — a model's instances
  * at each copy drawn whose box the box's own meets in the object's frame (`copyIndex.ts`) —, a tile
  * whose node collides with nothing passed by; `null` for none. The box is checked at its door

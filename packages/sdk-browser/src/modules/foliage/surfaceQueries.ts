@@ -207,7 +207,7 @@ function bestHit({ origin: o, direction: d }: RayQuery): SurfaceHit | null {
 }
 
 /**
- * The nearest triangle of the surfaces the scene's models hold the ray meets, at once: each model
+ * The nearest triangle of the surfaces the scene's models hold the ray meets, at once (`world.raycastNow`): each model
  * tested (`testOne`) at each of its worlds (`eachWorld`) — a model's instances at each copy drawn,
  * found by the boxes of their index (`copyIndex.ts`) —, either face, within the reach; `null` for
  * none. The ray is checked at its door (`rayQuery`) and taken into each world's frame, its
