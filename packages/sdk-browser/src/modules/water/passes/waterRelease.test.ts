@@ -19,8 +19,11 @@ installGpuGlobals()
 function sessionOf(res?: object) {
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
-  const main = { gpu: { device } }
-  const beside = { gpu: { device } }
+  // A view's share of the GPU group as the releases take it: its device, and the key its own
+  // records are held by, made at its first ask (`viewKey`).
+  const share = (): { device: GPUDevice; viewKey?: object } => ({ device })
+  const main = { gpu: share() }
+  const beside = { gpu: share() }
   const rt = {
     gpu: main.gpu,
     views: { main, active: main, persistent: [beside] },
