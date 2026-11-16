@@ -341,18 +341,21 @@ export const viewGroup = <G extends ViewGroup>(
 export const viewGpu = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>, view: WebgpuView) =>
   viewGroup(rt, view, 'gpu')
 
-/** `release` run once on every view of `rt`, each by its share of the GPU group (`viewGpu`): the
- *  one drawn, by the runtime's own share, then the main one and each drawn beside it, by theirs
- *  where they are not the one drawn — what a module's stop gives back of a session. Whether one of
- *  them held something. */
-export function releaseEveryView(
-  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>,
-  release: (gpu: { viewKey?: object }) => boolean,
+/** `release` run once on every view of `rt`, each by its share of runtime group `group` — the GPU
+ *  group by default (`viewGpu`), the visibility group for what a view's raster holds —: the one
+ *  drawn, by the runtime's own share, then the main one and each drawn beside it, by theirs where
+ *  they are not the one drawn — what a module's stop gives back of a session. Whether one of them
+ *  held something. */
+export function releaseEveryView<G extends ViewGroup = 'gpu'>(
+  rt: Pick<WebgpuPagesRuntime, NoInfer<G> | 'views'>,
+  release: (share: NoInfer<WebgpuView[G]>) => boolean,
+  group: G = 'gpu' as G,
 ) {
   const { active, main, persistent } = rt.views
-  let held = release(rt.gpu)
-  if (main !== active) held = release(main.gpu) || held
-  for (const view of persistent) if (view !== active) held = release(view.gpu) || held
+  // The runtime's group holds every key of the view's share.
+  let held = release((rt as Pick<WebgpuPagesRuntime, G>)[group] as WebgpuView[G])
+  if (main !== active) held = release(main[group]) || held
+  for (const view of persistent) if (view !== active) held = release(view[group]) || held
   return held
 }
 
