@@ -67,7 +67,7 @@ const entryString = (index: number, p: SubsurfaceProfile) =>
 export const subsurfaceTexts = viewState<{
   readonly text: ReturnType<typeof createTextOverlay>
   readonly device: GPUDevice
-}>(({ text, device }) => retire(device, { destroy: text.dispose }))
+}>(({ text, device }) => retire(device, { destroy: () => text.dispose(undefined) }))
 
 /** Writes the table of the pixel the debug cursor points at, from the pixel (50, 50): what the kernel found of its lighting and its recombine. */
 function writePixelTable(
