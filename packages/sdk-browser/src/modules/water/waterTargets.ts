@@ -11,7 +11,7 @@ import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.t
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { WATER_BINDINGS, WATER_PARAMS_WORDS, WATER_TILE_PIXELS } from './waterLayout.ts'
 import { waterGroupLayout } from './waterPipelines.ts'
-import { WATER_EXCLUSION_BINDING, type HeldTable } from './waterExclusionTable.ts'
+import { WATER_EXCLUSION_BINDING, type WaterSessionTable } from './waterExclusionTable.ts'
 import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
 
 /** The settings the water reads each image, as a snapshot: read into one object, which says whether any moved. */
@@ -68,13 +68,9 @@ export interface WaterTargets {
   /** The group of the shading, and of the composite. */
   shadeGroup: GPUBindGroup
   composite?: GPUBindGroup
-  /** The exclusion volumes' table of the variant for a world that holds some, its texture's view the groups name, and the groups that
-   *  name it, the shading's and the table's alone (`waterExclusionsOf`); freed with the targets. */
-  exclusion?: HeldTable & {
-    view?: GPUTextureView
-    shade?: GPUBindGroup
-    table?: GPUBindGroup
-  }
+  /** The shading's group in the variant for a world that holds exclusion volumes, made on the view of the session's table it names
+   *  (`waterExclusionsOf`, `WaterSessionTable`), again when that moves. */
+  exclusionShade?: { view: GPUTextureView; group: GPUBindGroup }
   /** The groups of the sun's shadow draw, one for each mask it was made for (the projection's and the distance-field one both draw). */
   sunShadow?: WeakMap<GPUTextureView, GPUBindGroup>
   /** The groups of the copy, the mask, the tiles' kernels and the identifiers' kernel, made on the views of the scene's
@@ -175,14 +171,18 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
     targets.params,
   ])
     free(resource)
-  if (targets.exclusion) free(targets.exclusion.records)
 }
 
-/** Gives the water's targets back, at dispose. */
-export function disposeWaterTargets(blendState: { waterTargets: WaterTargets | undefined }) {
+/** Gives the water's targets and the session's exclusion table back, at dispose. */
+export function disposeWaterTargets(blendState: {
+  waterTargets: WaterTargets | undefined
+  waterTable: WaterSessionTable | undefined
+}) {
   if (blendState.waterTargets)
     freeTargets(blendState.waterTargets, (resource) => resource.destroy())
   blendState.waterTargets = undefined
+  blendState.waterTable?.held.records.destroy()
+  blendState.waterTable = undefined
 }
 
 /** Whether the image draws single-layer water as far as the scene and the settings go: the plan holds a

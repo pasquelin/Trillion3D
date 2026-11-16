@@ -24,7 +24,7 @@ import { planState, planTotals } from './plan/planState.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import type { GeometryBlock } from '../geometry/rows/page/pageRowMaterial.ts'
 import type { NodeIndex } from '../frame/render/movedNode.ts'
-import type { WaterTargets } from '../modules/water/engine.ts'
+import type { WaterSessionTable, WaterTargets } from '../modules/water/engine.ts'
 import type { FrontOutputs } from '../lighting/reflections/frontLayer.ts'
 
 /** A transparent item: one blended root's placement, drawn from its pages cluster by cluster, as
@@ -195,6 +195,9 @@ function translucentState() {
     /** The single-layer water pass's targets, made at the first image that draws it
      *  (`../modules/water/waterTargets.ts`). */
     waterTargets: undefined as WaterTargets | undefined,
+    /** The water's exclusion volumes' table, made at the first pass that cuts a water surface by it
+     *  (`../modules/water/waterExclusions.ts`): the session's, whatever the water draws. */
+    waterTable: undefined as WaterSessionTable | undefined,
   }
 }
 

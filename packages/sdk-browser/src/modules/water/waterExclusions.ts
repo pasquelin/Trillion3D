@@ -12,7 +12,7 @@ import {
   sendTable,
   waterTableLayout,
 } from './waterExclusionTable.ts'
-import { waterShadeGroup, waterTargetsOf, type WaterTargets } from './waterTargets.ts'
+import { waterShadeGroup, type WaterTargets } from './waterTargets.ts'
 
 /** What an image holds of the exclusion volumes: the volumes of the worlds its water bodies belong to, and the ranks of the water items
  *  each node carries (`blendState.waterRanks`). */
@@ -59,53 +59,53 @@ export function waterExclusionVolumes(rt: WebgpuPagesRuntime) {
   return held
 }
 
-const tables = new WeakMap<WaterTargets, WaterExclusionTable>()
+/**
+ * The session's exclusion table (`blendState.waterTable`, `WaterSessionTable`), packed from the volumes of the image's worlds and sent to
+ * its texture when it was repacked (the texels that differ only: `sendTable`), the group of the table alone made on the texture's view
+ * (again when the table outgrew it). One for the session, whatever the water draws: the passes that cut the water's surface by it — the
+ * front layer, the object shadows, the water's own — read it, and none of the water's targets holds it.
+ */
+function waterSessionTable(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { volumes, ranks, plan } = waterExclusionVolumes(rt)
+  const { blendState } = rt
+  const table = blendState.waterTable?.table ?? new WaterExclusionTable()
+  const repacked = table.pack(volumes, (body) => ranks.get(body) ?? none, plan)
+  // Made zero with the table, whose words are zero until packed: it is sent them whenever they are packed.
+  const held = (blendState.waterTable ??= { table, held: heldTable(device, table) })
+  if (repacked) sendTable(held.held, table)
+  const { view } = held.held.records
+  if (held.view !== view || !held.group) {
+    held.view = view
+    held.group = device.createBindGroup({
+      label: 'Trillion3D water exclusion volumes',
+      layout: waterTableLayout(device),
+      entries: [{ binding: WATER_EXCLUSION_BINDING, resource: view }],
+    })
+  }
+  return { table: held.table, view, group: held.group }
+}
 
 /**
- * The groups of the water for the variant with exclusion volumes: the table is packed from the volumes of the image's worlds, sent to
- * its texture when it was repacked (the texels that differ only: `sendTable`), and the groups name the texture's view: the shading's, and
- * the table's alone, which the depth pass binds (the composite reads no table).
+ * The groups of the water for the variant with exclusion volumes: the session's table alone (`waterSessionTable`), which the depth pass
+ * binds, and the shading's, made on `targets` and the table's view (again when either moves; the composite reads no table).
  */
 export function waterExclusionsOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   targets: WaterTargets,
 ) {
-  const { volumes, ranks, plan } = waterExclusionVolumes(rt)
-  let table = tables.get(targets)
-  if (!table) tables.set(targets, (table = new WaterExclusionTable()))
-  const repacked = table.pack(volumes, (body) => ranks.get(body) ?? none, plan)
-  // Made zero with the table, whose words are zero until packed: it is sent them whenever they are packed.
-  const exclusion: NonNullable<WaterTargets['exclusion']> = (targets.exclusion ??= heldTable(
-    device,
-    table,
-  ))
-  if (repacked) sendTable(exclusion, table)
-  // A texture made or grown (the table outgrew it) is a view named by groups made anew.
-  const { view } = exclusion.records
-  if (exclusion.view !== view) {
-    exclusion.view = view
-    exclusion.shade = waterShadeGroup(device, targets, view)
-    exclusion.table = undefined
-  }
-  return {
-    table: (exclusion.table ??= device.createBindGroup({
-      label: 'Trillion3D water exclusion volumes',
-      layout: waterTableLayout(device),
-      entries: [{ binding: WATER_EXCLUSION_BINDING, resource: view }],
-    })),
-    shade: exclusion.shade!,
-  }
+  const { view, group } = waterSessionTable(rt, device)
+  if (targets.exclusionShade?.view !== view)
+    targets.exclusionShade = { view, group: waterShadeGroup(device, targets, view) }
+  return { table: group, shade: targets.exclusionShade.group }
 }
 
-/** The group of the table alone, for a pass before the water that cuts its surface (`waterTableLayout`): the table packed and written as
- *  the water's own is. */
+/** The group of the table alone, for a pass before the water that cuts its surface (`waterTableLayout`): the session's table, packed and
+ *  written as the water's own is. */
 export const waterTableGroup = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
-  waterExclusionsOf(rt, device, waterTargetsOf(rt, device)).table
+  waterSessionTable(rt, device).group
 
-/** The count of the times the water's exclusion table was rewritten (`WaterExclusionTable.revision`), the table packed as the water's own is: a pass that draws what the volumes cut keeps it to draw again when they moved. */
-export function waterExclusionRevision(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const targets = waterTargetsOf(rt, device)
-  waterExclusionsOf(rt, device, targets)
-  return tables.get(targets)!.revision
-}
+/** The count of the times the session's exclusion table was rewritten (`WaterExclusionTable.revision`), the table packed as the water's own
+ *  is: a pass that draws what the volumes cut keeps it to draw again when they moved. */
+export const waterExclusionRevision = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+  waterSessionTable(rt, device).table.revision

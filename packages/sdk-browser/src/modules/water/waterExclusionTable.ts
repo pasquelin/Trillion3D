@@ -222,6 +222,16 @@ export class WaterExclusionTable {
 /** What the GPU holds of a table: its record texture, and the words sent to it — zero where none was, as WebGPU makes a texture. */
 export type HeldTable = { readonly records: RecordTexture; sent: Uint32Array }
 
+/** A session's table (`blendState.waterTable`, `waterSessionTable`): its words, what the GPU holds of them and the group of the table
+ *  alone, made on its texture's view (again when the texture grows). Held for the session whatever the water draws: the front layer and
+ *  the object shadows cut the water surfaces they draw by it, the water's shading and depth pass too. */
+export interface WaterSessionTable {
+  readonly table: WaterExclusionTable
+  readonly held: HeldTable
+  view?: GPUTextureView
+  group?: GPUBindGroup
+}
+
 /** The texture of `table`'s words, made on `device` for the texels they fill, nothing sent yet (`sendTable`). It grows on the GPU by copy
  *  (`RecordTexture.hold`). */
 export function heldTable(device: GPUDevice, table: WaterExclusionTable): HeldTable {
