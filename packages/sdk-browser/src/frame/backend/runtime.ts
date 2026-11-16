@@ -7,6 +7,7 @@ import type { GrowthInFlight } from '../../placement/growth/webgpuGrowth.ts'
 import type { RayQueue } from '../../lighting/rays/rayQueue.ts'
 import type { ViewOriginCast } from '../../physics/engine.ts'
 import type { DistanceFieldFrameState } from '../../lighting/distanceField/frame.ts'
+import type { RuntimeFieldsFrame } from '../../lighting/distanceField/runtime/sessionFields.ts'
 import type { HairFrameState } from '../../modules/hair/engine.ts'
 import type { SurfaceCacheFrameState } from '../../lighting/surfaceCache/frame.ts'
 import type { VolumetricLightmapFrameState } from '../../modules/bakedLight/engine.ts'
@@ -111,6 +112,10 @@ export interface WebgpuPagesRuntime {
   /** The meshes' distance fields and the global field composited from them, made at the first image
    *  of a session whose cache carries any (`../../lighting/distanceField/frame.ts`). */
   distanceFields?: DistanceFieldFrameState
+  /** The fields built for the meshes cut at run time and their builds' pace, made the first time one
+   *  is asked: as the preparation starts for those the session opens on
+   *  (`../../lighting/distanceField/runtime/sessionFields.ts`). */
+  runtimeFields?: RuntimeFieldsFrame
   /** The hair strands of the cache on the GPU, made at the first image that draws them, while they
    *  are on: the scene's, never a view's (`../../modules/hair/frame.ts`; the view's are
    *  `gpu.hair`). */

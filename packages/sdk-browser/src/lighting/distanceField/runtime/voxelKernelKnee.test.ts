@@ -138,7 +138,7 @@ test('what a kernel’s chunks took is read from one build to the next: the next
   t.mock.method(performance, 'now', () => clock.now)
   // 1.5 ms a chunk and 25 ns a voxel, at 60 Hz: a mesh of 65 536 voxels goes in six chunks, 64 workgroups, then 66 up to 404.
   const { gpu } = device({ stamps: deviceOf(25, 1_500_000) })
-  const pace = createImagePace(() => imageShareMs(1000 / 60, 10, false))
+  const pace = createImagePace(() => imageShareMs(1000 / 60, 10, false, false))
   const kernel = createVoxelKernel(gpu, pace)
   const builds: number[][] = [[], []]
   for (const chunks of builds) {

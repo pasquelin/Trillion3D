@@ -1,4 +1,5 @@
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
+import type { LineOrder } from './fieldLine.ts'
 
 /**
  * WHAT A RUN-TIME FIELD'S BUILD TOOK (`runtimeFields.ts`), told once it ended (`createRuntimeFields`'s `timed`), so a load's fields are
@@ -8,8 +9,9 @@ import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceF
 export interface FieldBuildRecord {
   /** The field's number, NaN where the build gave none. */
   mesh: number
-  /** The page's time it was asked (`performance.now`, ms): read beside the page's first image, it tells what held its ask — the scene of
-   *  fields asks its builds at the first image whose cut holds the root, the global field's passes compiled or not (`../scene.ts`
+  /** The page's time it was asked (`performance.now`, ms): read beside the page's first image, it tells what held its ask — a session
+   *  asks the fields of the meshes it opens on as its preparation starts (`sessionFields.ts` `askRuntimeFieldsAhead`), the scene of
+   *  fields those of the others at the first image whose cut holds the root, the global field's passes compiled or not (`../scene.ts`
    *  `update`). */
   askedAtMs: number
   /** Its triangles, and the voxels its plan names. */
@@ -31,6 +33,9 @@ export interface FieldBuildRecord {
   chunks: number
   smallest: number
   largest: number
+  /** The chunks among them landed while the session's first image was not shown: at the load's pace, as the device took them, no image's
+   *  turn nor share waited for (`VoxelPace.loading`); the others went one an image, within its share. */
+  loadChunks: number
   /** From its assembly asked to its answer, and the worker's own time on it. */
   finishMs: number
   finishTaskMs: number
@@ -54,7 +59,8 @@ export function newBuildClock(): BuildClock {
     ...{ mesh: NaN, askedAtMs: now, triangles: NaN, voxels: NaN, queued: NaN },
     ...{ planMs: NaN, planTaskMs: NaN },
     ...{ lineMs: NaN, programMs: NaN, firstChunkMs: NaN, chunksMs: NaN, chunks: 0 },
-    ...{ smallest: NaN, largest: NaN, finishMs: NaN, finishTaskMs: NaN, cpu: false, totalMs: NaN },
+    ...{ smallest: NaN, largest: NaN, loadChunks: 0 },
+    ...{ finishMs: NaN, finishTaskMs: NaN, cpu: false, totalMs: NaN },
   }
   return { record, asked: now, mark: now }
 }
@@ -67,9 +73,13 @@ export function lap(clock: BuildClock) {
   return ms
 }
 
-/** `kernel`, the chunks it lands told on `clock`: the first's time from the part under way, the time from it to each next, their count
- *  and their least and most voxels. */
-export function countedKernel(kernel: VoxelKernel, clock: BuildClock): VoxelKernel {
+/** `kernel`, the chunks it lands told on `clock`: the first's time from the part under way, the time from it to each next, their count,
+ *  their least and most voxels, and those landed while the first image was not shown (`order`, none where the line has no order). */
+export function countedKernel(
+  kernel: VoxelKernel,
+  clock: BuildClock,
+  order?: Pick<LineOrder, 'loading'>,
+): VoxelKernel {
   const { record } = clock
   return (job, land) =>
     kernel(job, (first, results) => {
@@ -82,6 +92,7 @@ export function countedKernel(kernel: VoxelKernel, clock: BuildClock): VoxelKern
       record.smallest = record.chunks ? Math.min(record.smallest, voxels) : voxels
       record.largest = record.chunks ? Math.max(record.largest, voxels) : voxels
       record.chunks++
+      if (order?.loading()) record.loadChunks++
       land(first, results)
     })
 }

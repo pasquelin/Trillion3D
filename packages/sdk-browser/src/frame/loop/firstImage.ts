@@ -8,10 +8,13 @@ import { noteFirstImage, programsAsked } from '../../lighting/deferred/compileLe
  * THE SESSION'S FIRST IMAGE, SHOWN ONLY ONCE THE VIEW HAS LOADED: the initial load. A world is
  * never presented before the streaming of the cells around its viewer has completed: until the
  * main view has loaded once — every cell wished within its grid's loading range visible, its
- * content placed and its roots resident, the root cover in, the cut read back and the
- * view still (`viewLoading`) — each image is drawn whole, its cut read back, its pages and tiles asked,
+ * content placed and its roots resident, the root cover in, the cut read back, the
+ * view still, and the fields of the meshes made at run time that its traces reach built
+ * (`viewLoading`) — each image is drawn whole, its cut read back, its pages and tiles asked,
  * but none is presented (`WebgpuRunState.imageWithheld`): the canvas keeps what it showed — the
  * page behind it, or the image of a session closed on it (`../../gpu/core/canvasHandover.ts`).
+ * Those fields build meanwhile at the load's pace, asked as the preparation started
+ * (`../../lighting/distanceField/runtime/sessionFields.ts`).
  * Every view's images are withheld with the main view's. During it the partition holds no cell
  * back from loading and weighs no slow streaming (`Engine.initialLoad`), and no HLOD switch waits
  * on a warm-up; it ends with the first image (`WorldCells.firstImageShown`).

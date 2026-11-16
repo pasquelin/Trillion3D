@@ -111,7 +111,7 @@ test('a barrier waits for the step a build takes — its plan, its chunk, its as
     return dropping(job, land)
   }
   const runtime = createRuntimeFields(() => paced, late, assert.ifError, uncounted)
-  const rt = { distanceFields: { runtime, pace } } as unknown as WebgpuPagesRuntime
+  const rt = { runtimeFields: { fields: runtime, pace } } as unknown as WebgpuPagesRuntime
   assert.equal(distanceFieldsSettled(rt), undefined, 'none queued, none waited for')
   runtime.fieldOf(root(treeOf(1)))
   const seen: string[] = []
@@ -162,7 +162,7 @@ test('the build behind plans while the one ahead measures, one plan ahead, and a
     return dropping(job, land)
   }
   const runtime = createRuntimeFields(() => paced, told, assert.ifError, uncounted)
-  const rt = { distanceFields: { runtime, pace } } as unknown as WebgpuPagesRuntime
+  const rt = { runtimeFields: { fields: runtime, pace } } as unknown as WebgpuPagesRuntime
   const placed = [0.5, 1, 2].map((edge) => root(treeOf(edge)))
   placed.forEach((one) => runtime.fieldOf(one))
   await settle()
