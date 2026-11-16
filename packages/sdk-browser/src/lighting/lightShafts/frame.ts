@@ -5,7 +5,7 @@ import { lightShaftOf } from '../../../../sdk-core/src/scene/light/lightShafts.t
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { litImageShown } from '../../frame/prepare/contractLight.ts'
+import { litImageShown } from '../../frame/prepare/lit.ts'
 import { previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { taaRenderMatrix, taaRenderProjection } from '../../post/taa/frame.ts'

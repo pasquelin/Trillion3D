@@ -58,19 +58,13 @@ import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
-import { drawsLit, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
+import { drawsLit, lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
 import { fogReadOf } from '../render/localFogGpu.ts'
 import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
 import { frameRecord } from '../frameRecord.ts'
 import { fillSlotResources } from '../slots/run.ts'
 import { sortedTranslucencyRuns } from '../../modules/sortedTranslucency/world/engine.ts'
-
-/** Whether the image shows the lit image as the lighting draws it — a lit view that paints no raw
- *  values (`showsRaw`) —: what the air and the fog are laid over; the unlit view and the views that
- *  paint raw values show neither. */
-export const litImageShown = (rt: WebgpuPagesRuntime) =>
-  wantsContractLighting(rt) && !showsRaw(rt.run.diagnostic)
 
 /** Whether the image can hold an as-is pixel: a row showed a surface as-is, or a diagnostic view
  *  the resolve paints writes the flag — a view of the lit image writes none (`drawsLit`).

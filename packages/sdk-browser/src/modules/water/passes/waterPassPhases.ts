@@ -1,7 +1,7 @@
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { feedbackAttachment } from '../../../frame/prepare/attachments.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
-import { litImageShown } from '../../../frame/prepare/contractLight.ts'
+import { litImageShown } from '../../../frame/prepare/lit.ts'
 import { bindForwardReflection } from '../../../lighting/reflections/group.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
 import {
