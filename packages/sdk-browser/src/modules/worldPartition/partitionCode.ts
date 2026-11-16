@@ -326,10 +326,9 @@ const notePartitioned = (model: LoadedModel) => {
 }
 
 /** Whether one of `models` is partitioned — a page polls the streaming's completion at every frame,
- *  so the walk creates nothing: an empty set walks nothing, another is walked by its own `forEach`
+ *  so the walk creates nothing: it is walked by its own `forEach`
  *  with a visit made once, where a `for…of` made an iterator at each poll. */
 function anyPartitioned(models: ReadonlySet<LoadedModel>) {
-  if (models.size === 0) return false
   partitioned = false
   models.forEach(notePartitioned)
   return partitioned
