@@ -1,7 +1,10 @@
 /**
  * THE SLICES OF A SEGMENT: where the curve passes at a share of its length, the frame the source is
  * laid in there — the way the curve runs, the side and the up turned by the roll — and the scales
- * across and up its width gives.
+ * across and up its width gives. The segment eases its width and roll from one point
+ * to the next by a half cosine, along the length, so two segments meet with no kink in either.
+ * Copies are tiled along a segment: as many as its length holds at their scaled length, the
+ * nearest whole number, each stretched a little to fit.
  */
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
@@ -17,6 +20,7 @@ export const DIR = 3,
   UP = 9,
   ACROSS = 12
 
+/** The most copies a segment holds. */
 const TILES_PER_SEGMENT_MAX = 20
 
 /** What every slice of one segment reads: the segment, its length table, the source's width and
@@ -29,6 +33,7 @@ export type SliceContext = {
   readonly ground: SplineGround | null
 }
 
+/** The half-cosine ease, 0 at 0 and 1 at 1, flat at both. */
 const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x)
 
 /** The scale across at `share` of the segment: each end's width over the source's, 1 where a point

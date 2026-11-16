@@ -1,4 +1,8 @@
 /**
+ * ONE SEGMENT OF A SPLINE MESH, BAKED: the source's vertices laid along the segment, copy after
+ * copy, into the lists of a geometry the world draws, rays meet and the physics reads. Each normal
+ * is turned by the slice's frame and divided by its scales, so a copy stretched or widened keeps
+ * its surfaces lit as they face; each tangent is turned and scaled with the surface.
  * Writing into the lists a segment holds already, nothing is allocated but the slices.
  */
 import { length3 } from '../../../../math/src/vector/vector.ts'

@@ -1,5 +1,13 @@
 /**
- * A colour is read once, into one held aside
+ * A FIELD'S VALUE CHECKED, the one check of a write by name (`Fields.set`), of a typed write
+ * (`light.intensity = 2`, `mesh.visible = false`, `material.roughness = 0.4`, `bloom.intensity = 1`:
+ * each accessor made checked, `defineChecked`, `nodeChecker`) and of
+ * the options a maker is given (`light.spot({ ... })`, `material.meshStandard({ ... })`,
+ * `effect.bloom({ ... })`: `checkOptions`): the table read from the declarations (`FIELD_KINDS`)
+ * says the kind of each field, a rule (`FIELD_RANGES`) a number's bounds, a list's numbers' or a
+ * colour's channels'; a set of switches is checked as its member checks it (`isSwitchSet`); a value
+ * none of its field's is refused with a `TypeError` naming the field and what it takes, before
+ * anything is written or made; a number out of its bounds is refused, never clamped. A colour is read once, into one held aside
  * (`checkedColour`). In the CDN core, beside the makers that read it; the names a write by name
  * refuses and its writes are the fields family's (`fieldWrite.ts`).
  */
@@ -239,7 +247,9 @@ const ownerType = (owner: object): FieldOwner | undefined =>
         : (owner as { fieldType?: FieldOwner }).fieldType))
 
 /**
- * A field no write by name takes is
+ * Checks each key of an animation of `owner`'s field `field` — every `stride`-th of `values` from
+ * `at` — as a write of the field checks it, with its very error, once, when the animation is bound:
+ * what lets each of its frames write the field's store unchecked (`storeOf`). A field no write by name takes is
  * the animation's own to read.
  */
 export function checkKeys(
@@ -265,8 +275,9 @@ const STORES: unique symbol = Symbol('stores')
  *  (`defineBacked`). */
 const BACKING: unique symbol = Symbol('backing')
 
-/** A field's unchecked store: what its checked accessor writes once the value is checked.
- *  One that only writes the field behind the accessor names it
+/** A field's unchecked store: what its checked accessor writes once the value is checked. The
+ *  engine's own write past the check — a copy's of a value checked when it was written, an
+ *  animation's whose keys were checked when it was bound. One that only writes the field behind the accessor names it
  *  (`backingOf`). */
 export type Store = ((this: unknown, value: never) => void) & { readonly [BACKING]?: string }
 
@@ -309,7 +320,9 @@ export const storeOf = (owner: object, field: string): Store | undefined =>
  * Defines `type`'s field `field` on `proto` as an accessor whose every write is checked first, as a
  * write by name checks it (`checkerOf`, its kind read once), with its very error, nothing written
  * when refused: `set` is given what the check gives (`undefined` for `null`), and held as the
- * field's unchecked store (`defineStore`).
+ * field's unchecked store (`defineStore`). The one metadata every write of a page reads: the
+ * accessor is made checked, never wrapped after the fact; a field `type` takes no write by name of
+ * is defined plain.
  */
 export function defineChecked<T>(
   proto: object,

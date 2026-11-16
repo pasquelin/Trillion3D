@@ -32,7 +32,8 @@ function groundOf(ground: SplineGround | null) {
 }
 
 /**
- * Each segment is a mesh of its own under this node,
+ * A mesh laid along a curve: copies of a source mesh bent along each segment between two control
+ * points, widened, banked and stretched as the points say. Each segment is a mesh of its own under this node,
  * wearing the source's material and fields, drawn, shadowed and met by rays as any mesh of the
  * world, and, with `collision`, a static body of its triangles.
  *

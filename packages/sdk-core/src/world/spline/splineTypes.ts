@@ -6,11 +6,14 @@ export interface SplinePoint {
   /** Where the curve passes, `[x, y, z]`; with a `ground`, `y` is the height above it. */
   readonly position: readonly [number, number, number]
   /**
-   * Left out, Catmull-Rom's: half the step from the point before to
+   * The curve's direction and speed at this point, `[x, y, z]`: the Hermite tangent of the
+   * segments on either side, per segment rather than per metre. Left out, Catmull-Rom's: half the step from the point before to
    * the point after, the step to its one neighbour at either end.
    */
   readonly tangent?: readonly [number, number, number]
   /**
+   * The metres the mesh spans across at this point, above 0: the source's extent along its side
+   * axis is scaled to it — its length with it, and its height unless `scaleHeight` is `false` —.
    * Left out, the source's own width.
    * Between two points the width eases from one to the other.
    */

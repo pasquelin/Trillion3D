@@ -38,7 +38,10 @@ import {
  * A material's own `alwaysEvaluateWorldPositionOffset` overrides the first two, its
  * `maxWorldPositionOffset` limits how far the vertices go.
  *
- * Its geometry is another matter: rewritten on
+ * `mobility` (`static`, `stationary` or `movable`) says whether the object is often moving: a
+ * `movable` one is cached in the dynamic layer of the shadow maps from the frame it joins the scene,
+ * the others in the static layer until they first move; any goes back to the static layer once still
+ * for `shadowCacheFramesStaticThreshold` frames. Its geometry is another matter: rewritten on
  * consecutive frames it turns dynamic itself and is cut static again once unchanged for the world's
  * quiet window, unless it declares `usage: 'dynamic'` (`Geometry.usage`). Left unset (the default,
  * `undefined`) it is the object's own: `movable` for one whose vertices a skin or a morph moves,
@@ -70,6 +73,14 @@ import {
  * `renderMarkedDepth` (false) draws the object into the marked depth (`../../contracts/markedDepthOptions.ts`), whatever stands in front
  * of it, with `markedDepthStencilValue` (0, from 0 to 255) written into the custom stencil under `markedDepthStencilWriteMask`
  * (`'default'`, or the bits written, `../../contracts/markedDepthAbi.ts`).
+ * Four say what sees the object beyond the views, and cost nothing while they hold their defaults:
+ * `visibleInReflections` (true) draws it in the captures of the scene that lights it, the cube
+ * captures and the sky light's captured scene; `visibleInRayTracing` (true) lets the rays traced
+ * through the scene's triangles meet it (the mirror reflections' walk);
+ * `affectIndirectLighting` (true) gives it imprints in the surface atlas, through which it bounces
+ * its light and shows in what the rays read of the scene;
+ * `maxDrawDistance` (0, none) is the distance in metres from the eye past which it is not drawn,
+ * cast nor traced, as a compiled object's `drawDistance.max`.
  * And two that hide it by who looks: `ownerNoSee` (false) hides the object from the views that belong to
  * its owner, `onlyOwnerSee` (false) from every view but those (`Camera.owner`; a view with no owner
  * belongs to no one). The view that owns the object is the one whose camera's `owner` is the object

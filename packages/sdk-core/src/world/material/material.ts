@@ -120,6 +120,8 @@ let unheld: readonly string[] | undefined
  *  (`Material[HOLD]`) writes, past the check of a page's write. */
 const SELF: unique symbol = Symbol('material')
 
+/** The key of a material's held write (`Material[HOLD]`), the engine's alone: what a copy, a
+ *  world's repaint and an animation write past the check every write of a page passes. */
 export const HOLD: unique symbol = Symbol('hold')
 
 /** Each parameter `material` has, as `[name, value]`: its own fields but its kind and its

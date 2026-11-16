@@ -1,5 +1,10 @@
 /**
- * A colour is
+ * AN OBJECT'S FIELDS BY NAME, checked and written (`Fields.set` and `Fields.get` of a material, a
+ * light, a mesh or an effect pass): the
+ * table read from the declarations (`FIELD_KINDS`) says which names a type takes — the fields the
+ * LLM kit publishes (`OBJECT_DEFAULTS_SCHEMA.fields`) —, a name it misses refused by name, and a
+ * value is written through the field's own accessor, which checks it as each maker checks it
+ * (`fieldCheck.ts`): one check a write, naming the field, before anything is written. A colour is
  * given to its member as it came; a list is copied in, the caller's array never the object's. The
  * fields family's alone (`fieldsCode.ts`), which `fields()` loads once.
  */

@@ -14,7 +14,8 @@ export type MaterialInstance = Material & {
   readonly isMaterialInstance: true
   /** Its graph: an instance of its parent's (`GraphInstance`), none while the parent wears none. */
   readonly graph: GraphInstance | undefined
-  /**
+  /** Its own name: its parent's name followed by `_Inst` where it is made — the parent's kind for a
+   *  parent with none —, never following the parent's since.
    *  The one field it writes: nothing drawn changes, no wearer hears it. */
   name: string
 }
