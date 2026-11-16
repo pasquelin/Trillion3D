@@ -6,9 +6,11 @@ import { writeChanged } from '../../../gpu/core/writeChanged.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { dispatchRows } from '../../../gpu/dispatch/grid.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
+import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import type { HairNodes } from '../compactionPass.ts'
 import type { DrawnInstance } from '../ribbonBinds.ts'
 import type { HairInstance } from '../scene.ts'
+import type { HairImageTargets } from '../transmittancePass.ts'
 import { FORWARD_BIN_WGSL, FORWARD_DEPTH_GRID_WGSL } from './forwardBinWgsl.ts'
 import { FORWARD_CLEAR_WGSL } from './forwardClearWgsl.ts'
 import { FORWARD_PARAM_WORDS } from './forwardCommonWgsl.ts'
@@ -78,20 +80,25 @@ export const allocateForward = (
 
 const buf = (buffer: GPUBuffer): GPUBindingResource => ({ buffer })
 
-/** Whether two records of sources name the same resources. */
-const sameSources = (a: Sources, b: Sources) =>
-  a.view === b.view &&
-  a.sceneDepth === b.sceneDepth &&
-  a.nodes === b.nodes &&
-  a.transmittance === b.transmittance &&
-  a.hairDepth === b.hairDepth &&
-  a.coverage === b.coverage &&
-  a.light === b.light
+/** The forward raster's own resources (`allocateForward`), which its groups are made with. */
+type ForwardMade = ReturnType<typeof allocateForward>
+
+/** A bind group of `resources` in order, on `pipeline`'s group `at`. */
+const forwardGroup = (
+  device: GPUDevice,
+  pipeline: GPUComputePipeline | GPURenderPipeline,
+  resources: readonly GPUBindingResource[],
+  at = 0,
+) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(at),
+    entries: sequentialEntries(resources),
+  })
 
 /** The entries the depth and the colour raster share: the gathered tiles and curves with the work list and the counters. */
-const gatheredRasterEntries = (f: ForwardResources, s: Sources): GPUBindingResource[] => [
+const gatheredRasterEntries = (f: ForwardMade, view: GPUBuffer): GPUBindingResource[] => [
   buf(f.params),
-  buf(s.view),
+  buf(view),
   buf(f.points),
   buf(f.gatheredPrims),
   buf(f.gatheredTiles),
@@ -99,118 +106,124 @@ const gatheredRasterEntries = (f: ForwardResources, s: Sources): GPUBindingResou
   buf(f.counters),
 ]
 
-/** A bind group of group `at` of a pipeline, made from the entries `entries` names, kept while the pipeline and the resources it names stay. */
-const grouped = (
-  entries: (f: ForwardResources, s: Sources, extra: GPUBuffer) => GPUBindingResource[],
-  at = 0,
-) => {
-  let held:
-    | {
-        pipeline: GPUComputePipeline
-        f: ForwardResources
-        s: Sources
-        extra: GPUBuffer
-        group: GPUBindGroup
-      }
-    | undefined
-  return (
-    device: GPUDevice,
-    pipeline: GPUComputePipeline,
-    f: ForwardResources,
-    s: Sources,
-    extra: GPUBuffer,
-  ) => {
-    if (
-      !held ||
-      held.pipeline !== pipeline ||
-      held.f !== f ||
-      held.extra !== extra ||
-      !sameSources(held.s, s)
-    )
-      held = {
-        pipeline,
-        f,
-        s: { ...s },
-        extra,
-        group: device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(at),
-          entries: sequentialEntries(entries(f, s, extra)),
-        }),
-      }
-    return held.group
-  }
-}
+/** The cull's group over the curves `curves` (group 1), kept while the pipeline, the view block and the compacted samples stay. */
+const cullBinds = (f: ForwardMade, curves: GPUBuffer) =>
+  boundGroups<GPUBuffer, HairNodes, undefined>(1, (device, pipeline, view, nodes) =>
+    forwardGroup(
+      device,
+      pipeline,
+      [
+        buf(view),
+        buf(f.params),
+        buf(curves),
+        buf(nodes.nodeVis),
+        buf(nodes.nodeCoord),
+        buf(nodes.nodeCounter),
+        buf(f.points),
+      ],
+      1,
+    ),
+  )
 
-/** The bind groups of the forward raster; the cull's is one for each group of curves it reads. */
-function forwardBinds() {
+/**
+ * The bind groups of the forward raster, made with its resources `f` and kept while the pipeline and what they name of the
+ * image stay (`boundGroups`): the view block, the opaque depth, the compacted samples, the strands' targets — one set, made
+ * again where one of them moves — and the lit grid. An image that finds them all makes none. The cull's is one for each group
+ * of curves it reads, kept with the curves' buffer (many at once, each read every image: `bindIdentity.ts`).
+ */
+function forwardBinds(f: ForwardMade) {
   return {
-    cull: new Map<GPUBuffer, ReturnType<typeof grouped>>(),
-    depthGrid: grouped((f, s) => [buf(f.params), s.sceneDepth, buf(f.grid)]),
-    bin: grouped((f, s) => [
-      buf(f.params),
-      buf(s.view),
-      buf(f.points),
-      buf(s.nodes.nodeCounter),
-      buf(f.grid),
-      buf(f.prims),
-      buf(f.primDepths),
-      buf(f.tiles),
-      buf(f.counters),
-    ]),
-    gather: grouped((f) => [
-      buf(f.params),
-      buf(f.tiles),
-      buf(f.prims),
-      buf(f.primDepths),
-      buf(f.gatheredTiles),
-      buf(f.gatheredPrims),
-      buf(f.work),
-      buf(f.counters),
-    ]),
-    depth: grouped((f, s) => [
-      ...gatheredRasterEntries(f, s),
-      s.sceneDepth,
-      s.transmittance!,
-      s.hairDepth!,
-      s.coverage!,
-    ]),
-    color: grouped((f, s) => [
-      ...gatheredRasterEntries(f, s),
-      s.sceneDepth,
-      s.light!,
-      buf(s.nodes.nodeCounter),
-      f.color,
-    ]),
-    clear: grouped((f, s) => [buf(f.params), s.transmittance!, s.hairDepth!, s.coverage!, f.color]),
+    cull: new WeakMap<GPUBuffer, ReturnType<typeof cullBinds>>(),
+    clear: boundGroups<HairImageTargets, undefined, undefined>(1, (device, pipeline, targets) =>
+      forwardGroup(device, pipeline, [
+        buf(f.params),
+        targets.transmittanceView,
+        targets.hairOnlyDepthView,
+        targets.coverageView,
+        f.color,
+      ]),
+    ),
+    depthGrid: boundGroups<GPUTextureView, undefined, undefined>(
+      1,
+      (device, pipeline, sceneDepth) =>
+        forwardGroup(device, pipeline, [buf(f.params), sceneDepth, buf(f.grid)]),
+    ),
+    bin: boundGroups<GPUBuffer, HairNodes, undefined>(1, (device, pipeline, view, nodes) =>
+      forwardGroup(device, pipeline, [
+        buf(f.params),
+        buf(view),
+        buf(f.points),
+        buf(nodes.nodeCounter),
+        buf(f.grid),
+        buf(f.prims),
+        buf(f.primDepths),
+        buf(f.tiles),
+        buf(f.counters),
+      ]),
+    ),
+    gather: boundGroups<undefined, undefined, undefined>(1, (device, pipeline) =>
+      forwardGroup(device, pipeline, [
+        buf(f.params),
+        buf(f.tiles),
+        buf(f.prims),
+        buf(f.primDepths),
+        buf(f.gatheredTiles),
+        buf(f.gatheredPrims),
+        buf(f.work),
+        buf(f.counters),
+      ]),
+    ),
+    depth: boundGroups<GPUBuffer, GPUTextureView, HairImageTargets>(
+      1,
+      (device, pipeline, view, sceneDepth, targets) =>
+        forwardGroup(device, pipeline, [
+          ...gatheredRasterEntries(f, view),
+          sceneDepth,
+          targets.transmittanceView,
+          targets.hairOnlyDepthView,
+          targets.coverageView,
+        ]),
+    ),
+    color: boundGroups<GPUBuffer, GPUTextureView, GPUTextureView, HairNodes>(
+      1,
+      (device, pipeline, view, sceneDepth, light, nodes) =>
+        forwardGroup(device, pipeline, [
+          ...gatheredRasterEntries(f, view),
+          sceneDepth,
+          light,
+          buf(nodes.nodeCounter),
+          f.color,
+        ]),
+    ),
   }
 }
 
-/** What the passes read of the image: the view block, the opaque depth, the compacted samples' buffers, the strands' targets and, for the colour raster, the lit grid. */
+/** What the passes read of the image: the view block, the opaque depth, the compacted samples' buffers, the strands' targets
+ *  and, for the colour raster, the lit grid. */
 export interface Sources {
   readonly view: GPUBuffer
   readonly sceneDepth: GPUTextureView
   readonly nodes: HairNodes
-  readonly transmittance?: GPUTextureView
-  readonly hairDepth?: GPUTextureView
-  readonly coverage?: GPUTextureView
+  /** The strands' targets: the depth raster writes their transmittance, nearest depth and coverage, the clear empties them. */
+  readonly targets: HairImageTargets
   readonly light?: GPUTextureView
 }
 
 /** The forward raster's resources and what it keeps beside them. */
-export type ForwardResources = ReturnType<typeof allocateForward> & {
+export type ForwardResources = ForwardMade & {
   layout: ForwardLayout
   readonly capacity: number
   readonly binds: ReturnType<typeof forwardBinds>
   readonly paramWords: ReturnType<typeof wordViews>
 }
 
-/** The extension of the resources: the layout they were made for, and the words of the parameters. */
+/** The extension of the resources `made`: the layout they were made for, their bind groups and the words of the parameters. */
 export const extendForward =
   (layout: ForwardLayout, capacity: number) =>
-  (): Omit<ForwardResources, keyof ReturnType<typeof allocateForward>> => ({
+  (made: ForwardMade): Omit<ForwardResources, keyof ForwardMade> => ({
     layout,
     capacity,
-    binds: forwardBinds(),
+    binds: forwardBinds(made),
     paramWords: wordViews(new ArrayBuffer(FORWARD_PARAM_WORDS * 4)),
   })
 
@@ -260,44 +273,30 @@ export function encodeForwardVisibility(
   size: readonly [number, number],
 ) {
   const { binds, layout } = f
+  const { view, sceneDepth, nodes, targets } = s
   pass.setPipeline(p.clear)
-  pass.setBindGroup(0, binds.clear(device, p.clear, f, s, f.params))
+  pass.setBindGroup(0, binds.clear(device, p.clear, targets, undefined, undefined))
   pass.dispatchWorkgroups(ceilDiv(size[0], 8), ceilDiv(size[1], 8))
   pass.setPipeline(p.cull)
   for (let at = 0; at < members.length; at++) {
     const { curves, curveCount } = members[at]!.group
     let curveBinds = binds.cull.get(curves)
-    if (!curveBinds)
-      binds.cull.set(
-        curves,
-        (curveBinds = grouped(
-          (g, a, c) => [
-            buf(a.view),
-            buf(g.params),
-            buf(c),
-            buf(a.nodes.nodeVis),
-            buf(a.nodes.nodeCoord),
-            buf(a.nodes.nodeCounter),
-            buf(g.points),
-          ],
-          1,
-        )),
-      )
+    if (!curveBinds) binds.cull.set(curves, (curveBinds = cullBinds(f, curves)))
     pass.setBindGroup(0, drawn[at]!.group(p.cull))
-    pass.setBindGroup(1, curveBinds(device, p.cull, f, s, curves))
+    pass.setBindGroup(1, curveBinds(device, p.cull, view, nodes, undefined))
     dispatchRows(pass, ceilDiv(curveCount, FORWARD_THREADS))
   }
   pass.setPipeline(p.depthGrid)
-  pass.setBindGroup(0, binds.depthGrid(device, p.depthGrid, f, s, f.params))
+  pass.setBindGroup(0, binds.depthGrid(device, p.depthGrid, sceneDepth, undefined, undefined))
   pass.dispatchWorkgroups(layout.binRes[0], layout.binRes[1])
   pass.setPipeline(p.bin)
-  pass.setBindGroup(0, binds.bin(device, p.bin, f, s, f.params))
+  pass.setBindGroup(0, binds.bin(device, p.bin, view, nodes, undefined))
   pass.dispatchWorkgroups(layout.numBinners)
   pass.setPipeline(p.gather)
-  pass.setBindGroup(0, binds.gather(device, p.gather, f, s, f.params))
+  pass.setBindGroup(0, binds.gather(device, p.gather, undefined, undefined, undefined))
   pass.dispatchWorkgroups(layout.binRes[0], layout.binRes[1])
   pass.setPipeline(p.depth)
-  pass.setBindGroup(0, binds.depth(device, p.depth, f, s, f.params))
+  pass.setBindGroup(0, binds.depth(device, p.depth, view, sceneDepth, targets))
   pass.dispatchWorkgroups(layout.numRasterizers)
 }
 
@@ -311,7 +310,7 @@ export function encodeForwardColor(
 ) {
   const pass = encoder.beginComputePass(COLOR_PASS)
   pass.setPipeline(p.color)
-  pass.setBindGroup(0, f.binds.color(device, p.color, f, s, f.params))
+  pass.setBindGroup(0, f.binds.color(device, p.color, s.view, s.sceneDepth, s.light!, s.nodes))
   pass.dispatchWorkgroups(f.layout.numRasterizers)
   pass.end()
 }
