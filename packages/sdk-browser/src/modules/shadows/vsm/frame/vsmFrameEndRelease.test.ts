@@ -1,0 +1,71 @@
+// A shadow frame end lets go of what the frame's passes and its projection's image named, held by
+// nothing else once the next frame writes them again: red where the view passes' lists kept the
+// lights of a frame that drew more than the next; and red where the projection's image kept its
+// context, masks, source, grid, the strands', the self shadow's and the rays' inputs, or its
+// denoise the image's depth, normals and camera.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { finishVsmFrame } from './vsmFrameEnd.ts'
+import { vsmViewPasses } from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
+import { projectionDenoise, projectionImage } from './projectionImage.ts'
+import type { VsmViewLight } from '../../../../lighting/shadows/vsm/mapViews.ts'
+
+/** A frame whose view passes took twenty lights, past the run the sort merges through its scratch
+ *  (`sortStable`), out of the order of their ids, then a frame of another light alone: the twenty,
+ *  removed, held weakly. */
+function drawnThenRemoved() {
+  const lights = Array.from({ length: 20 }, (_, k): VsmViewLight => ({
+    kind: 'point',
+    count: 1,
+    firstId: 20 - k,
+  }))
+  vsmViewPasses(lights, Infinity)
+  vsmViewPasses([{ kind: 'point', count: 1, firstId: 0 }], Infinity)
+  return lights.map((light) => new WeakRef(light))
+}
+
+test('the lights a frame’s view passes were taken in, removed since, are let go at the frame end: neither the list of the lights in the order of their ids nor the sort’s scratch keeps them', async () => {
+  const removed = drawnThenRemoved()
+  finishVsmFrame({ lights: {} } as never, {} as GPUCommandEncoder)
+  assert.ok(
+    await collectUntil(() => removed.every((light) => !light.deref())),
+    'every light the frame of twenty took collected',
+  )
+})
+
+/** An image that projected and denoised (`encodeVsmProjection`): the projection's image naming its
+ *  context and camera, its masks, its source with the image's depth and normals, the shadowed lights'
+ *  grid, the strands' shadow, the self shadow's views and the rays' plan, and the denoise over them;
+ *  every one held weakly. */
+function projectedImage() {
+  const image = projectionImage
+  const view = [1],
+    projection = [1],
+    depth = {},
+    normals = {}
+  image.context = { camera: { view, projection }, width: 8, height: 8 } as never
+  image.source = { depth, normalRough: normals } as never
+  image.mask = {} as never
+  image.grid = {} as never
+  image.hairShadow = {} as never
+  image.selfLocals = [{}] as never
+  image.traced = {} as never
+  image.iterations.locals = 2
+  image.denoise = projectionDenoise(image)
+  const { context, source, mask, grid, hairShadow, selfLocals, traced } = image
+  const named: object[] = [context, source, mask, grid!, hairShadow!, selfLocals!, traced!]
+  return [...named, view, projection, depth, normals].map((held) => new WeakRef(held))
+}
+
+test('a frame end lets go of what the projection’s image named, written again by the next image that projects: its context, masks, source, grid, the strands’ shadow, the self shadow’s views, the rays’ plan, and the depth, normals and camera its denoise read', async () => {
+  const named = projectedImage()
+  assert.ok(projectionImage.denoise, 'the image denoised')
+  finishVsmFrame({ lights: {} } as never, {} as GPUCommandEncoder)
+  assert.deepEqual(
+    [projectionImage.denoise, projectionImage.iterations.locals],
+    [undefined, 2],
+    'no denoise named, its passes kept',
+  )
+  assert.ok(await collectUntil(() => named.every((held) => !held.deref())), 'every one collected')
+})
