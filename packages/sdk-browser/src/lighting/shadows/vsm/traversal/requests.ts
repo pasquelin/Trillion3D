@@ -1,7 +1,8 @@
 /**
  * THE SHADOW VIEWS' REQUESTS, TO THE ENGINE'S ONE REQUEST PATH (`../../../../geometry/residency/descentRequests.ts`):
- * the descent asks for each leaf a view keeps (`traversalWgsl.ts`, `requestPage`) in its readout. The next
- * frame copies the requests at its start, before its descent clears them, and the streaming takes them
+ * the descent asks for each leaf a view keeps (`traversalWgsl.ts`, `requestPage`) in its readout. The frame
+ * copies the requests behind its descent, in the same encoder and at the list size the descent wrote
+ * with (`renderPass.ts`), and the streaming takes them
  * beside the views' readbacks (`vsmShadowRequestCuts`): every streaming page a shadow view needs is
  * asked, at the priority its category gives it, below the camera's.
  */
