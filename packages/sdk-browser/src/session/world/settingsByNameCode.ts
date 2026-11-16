@@ -1,4 +1,5 @@
 import { refusal } from '../../../../sdk-core/src/contracts/nameMatch.ts'
+import { renamed, renamedValue } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import {
   settingFits,
   settingTakes,
@@ -70,17 +71,22 @@ function setPlaced(parts: WorldParts, name: FamilyName, field: string, value: un
 }
 
 /** `Fields.settings.set`: the page's setting written through the family's own writer, a placed
- *  setting through its world member (`setPlaced`), once the world is known live. */
-export function setSetting(parts: WorldParts, family: unknown, field: unknown, value: unknown) {
-  const name = familyOf(family, field)
+ *  setting through its world member (`setPlaced`), once the world is known live. A family, a
+ *  setting or a value named as it was before it was renamed is read under its new name. */
+export function setSetting(parts: WorldParts, family: unknown, given: unknown, value: unknown) {
+  const field = renamed('key', given)
+  const name = familyOf(renamed('family', family), field)
   parts.live()
-  if (ruled(name, field)) familyIn(parts, name).setOne(field as string, value)
-  else setPlaced(parts, name, field as string, value)
+  const taken = renamedValue(field as string, value)
+  if (ruled(name, field)) familyIn(parts, name).setOne(field as string, taken)
+  else setPlaced(parts, name, field as string, taken)
 }
 
-/** `Fields.settings.get`: the setting resolved over the page and the quality preset. */
-export function getSetting(parts: WorldParts, family: unknown, field: unknown): unknown {
-  const name = familyOf(family, field)
+/** `Fields.settings.get`: the setting resolved over the page and the quality preset; a family or
+ *  a setting named as it was before it was renamed read under its new name. */
+export function getSetting(parts: WorldParts, family: unknown, given: unknown): unknown {
+  const field = renamed('key', given)
+  const name = familyOf(renamed('family', family), field)
   return ruled(name, field)
     ? familyIn(parts, name).get(field as string)
     : membersOf(parts)[field as string]

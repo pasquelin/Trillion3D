@@ -181,6 +181,9 @@ export const ALLOWED: readonly Allowed[] = [
   { file: 'scripts/rename/public-delta.md' },
   { file: 'scripts/rename/rename-own-names.test.ts' },
   { file: 'scripts/rename/rename-text.ts' },
+  // The engine reads what a page or a saved file still writes under a name the rename replaced: its
+  // table spells each old name beside the new one it is read as.
+  { file: 'packages/sdk-core/src/contracts/renamedNames.ts' },
   // A licence's own identifier, which names its vendor: the audit must read it as written.
   { file: 'scripts/release/asset-license-audit.ts', line: /quixel-epic-engine/ },
   // Each test below asserts that no product name reaches the text of a generated shader, so its

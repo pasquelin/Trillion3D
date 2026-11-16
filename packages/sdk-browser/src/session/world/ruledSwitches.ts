@@ -13,15 +13,13 @@ import {
   type FamilyTable,
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import type { WorldSettings } from './settings.ts'
-import { RENAMED_SETTINGS } from '../../../../sdk-core/src/contracts/renamedSettings.ts'
+import { currentKeys } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import { PLACED_IN } from '../../../../sdk-core/src/world/fields/placedOption.ts'
 
-/** What is said of `name`, a field of a family's object at `place` that none of its `rules` hold: the name it took where it was renamed
- *  to one of them (`RENAMED_SETTINGS`), the world member that writes it where it is a world option placed in the family (`placed`). */
-function unknownSetting(place: string, name: string, rules: Rules, placed: readonly string[]) {
-  const renamed = Object.hasOwn(RENAMED_SETTINGS, name) ? RENAMED_SETTINGS[name]! : undefined
-  if (renamed !== undefined && Object.hasOwn(rules, renamed))
-    return `[trillion3d] unknown setting "${name}" in ${place}; did you mean "${renamed}"? The object's other settings are taken`
+/** What is said of `name`, a field of a family's object at `place` that none of its `rules` hold: the world member that writes it where
+ *  it is a world option placed in the family (`placed`). A renamed setting never comes here: its object is read under its new names
+ *  (`currentKeys`). */
+function unknownSetting(place: string, name: string, placed: readonly string[]) {
   if (placed.includes(name))
     return `[trillion3d] "${name}" is not a setting of ${place}: it is written through world.${name}; the object's other settings are taken`
   return `[trillion3d] unknown setting "${name}" in ${place}; the object's other settings are taken`
@@ -40,7 +38,7 @@ function sayUnknown(
   for (const name in options)
     if (!Object.hasOwn(rules, name) && !said.has(name)) {
       said.add(name)
-      console.warn(unknownSetting(place, name, rules, placed))
+      console.warn(unknownSetting(place, name, placed))
     }
 }
 
@@ -146,9 +144,11 @@ function ruledSwitches<R extends Rules>(
     },
     setOne,
     set(options: SettingOptions<R>) {
-      for (const field of fields) if (field in options) setOne(field, options[field])
+      // A setting written under the name it had before it was renamed is read under its new one.
+      const given = currentKeys(options)
+      for (const field of fields) if (field in given) setOne(field, given[field])
       // A field no rule holds is said by name, once a world and a family, never thrown: the others are taken.
-      sayUnknown(options, rules, unknown, place, placed)
+      sayUnknown(given, rules, unknown, place, placed)
     },
   }
 }
