@@ -23,8 +23,8 @@ test('a light is given by its pixel, its depth and whether it is in front of the
 
 test('a light on the screen has up to eight dispatches of whole waves, each a wave of threads along x', () => {
   const list = bendDispatchList(at(256, 256), [512, 512], [0, 0], [511, 511])
-  assert.ok(list.dispatches.length > 0 && list.dispatches.length <= BEND_MAX_DISPATCHES)
-  for (const d of list.dispatches) {
+  assert.ok(list.count > 0 && list.count <= BEND_MAX_DISPATCHES)
+  for (const d of list.dispatches.slice(0, list.count)) {
     assert.equal(d.groups[0], BEND_WAVE)
     assert.ok(d.groups[1] > 0 && d.groups[2] > 0)
     assert.ok(
@@ -38,11 +38,26 @@ test('the waves cover every pixel of the rectangle the light reaches', () => {
   // The wavefronts of a dispatch lie on rings about the light: the tiles of the quadrant, so their area is at least the rectangle's.
   const size = 512
   const list = bendDispatchList(at(300, 100), [size, size], [0, 0], [size - 1, size - 1])
-  const area = list.dispatches.reduce((sum, d) => sum + d.groups[1] * d.groups[2], 0)
+  const area = list.dispatches
+    .slice(0, list.count)
+    .reduce((sum, d) => sum + d.groups[1] * d.groups[2], 0)
   assert.ok(area * BEND_WAVE * BEND_WAVE >= size * size)
 })
 
 test('a light far off the screen has a few dispatches', () => {
   const far = bendDispatchList(at(-4000, 256), [512, 512], [0, 0], [511, 511])
-  assert.ok(far.dispatches.length > 0 && far.dispatches.length <= BEND_MAX_DISPATCHES)
+  assert.ok(far.count > 0 && far.count <= BEND_MAX_DISPATCHES)
+})
+
+// Fails where a list written again keeps a dispatch of the light before it: the list kept from
+// light to light answers the new light's alone.
+test('a list written again for another light answers that light alone', () => {
+  const kept = bendDispatchList(at(256, 256), [512, 512], [0, 0], [511, 511])
+  const fresh = bendDispatchList(at(-4000, 256), [512, 512], [0, 0], [511, 511])
+  const again = bendDispatchList(at(-4000, 256), [512, 512], [0, 0], [511, 511], BEND_WAVE, kept)
+  assert.equal(again, kept, 'written in place')
+  assert.deepEqual(
+    [again.light, again.dispatches.slice(0, again.count)],
+    [fresh.light, fresh.dispatches.slice(0, fresh.count)],
+  )
 })
