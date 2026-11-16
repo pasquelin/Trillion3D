@@ -42,7 +42,6 @@ import { encodePreLight } from './preLight.ts'
 import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts'
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { encodeTranslucencyVolume } from '../../lighting/translucency/frame.ts'
-import { encodeHairDebug, encodeHairLighting, encodeHairStrands } from '../../hair/engine.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
 import { encodeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
@@ -326,10 +325,8 @@ function encodeOverImage(
 ) {
   encodeMeshEdges(rt, device, encoder)
   if (guided) encodeWebgpuGuides(rt, encoder, cam)
-  // The hair strands' debug views, over the image and the guides.
-  encodeHairDebug(rt, device, encoder, cam)
-  // The pass slots' views over the image: the sampled lighting's debug views, then the subsurface
-  // scattering's.
+  // The pass slots' views over the image and the guides: the hair strands' debug views, the sampled
+  // lighting's, then the subsurface scattering's.
   encodePoint(rt, 'overImage', device, encoder, cam)
   // The virtual shadow maps' shadow caster boxes, over the image when asked.
   encodeShadowCasterBounds(rt, device, encoder, cam)
@@ -434,9 +431,11 @@ function composeImage(
 
 /** The tone table the composition reads the display value from, baked again where a setting or the
  *  scene's display curve changed: first, so that the transparents drawn on display values, which
- *  copy its words (`writeBlendView`, `drawParticles`), show the colours it gives; then the hair
- *  strands' tangents, macro groups and bounds, once the surfaces are drawn and before the shadows'
- *  pages are marked (`encodeDirectLights`). */
+ *  copy its words (`writeBlendView`, `drawParticles`), show the colours it gives; then the passes of
+ *  the pass slots' `afterToneTable` point — the hair strands' tangents, macro groups, bounds and
+ *  visibility —, once the surfaces are drawn and before the shadows' pages are marked
+ *  (`encodeDirectLights`), the stage a pass adds to the screen probes' bounce cleared ahead of them
+ *  (`rt.bounce.stage`, which the strands arm where they draw). */
 function encodeToneAndHair(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -444,7 +443,8 @@ function encodeToneAndHair(
   cam: EngineCamera,
 ) {
   encodeToneTable(rt, encoder)
-  encodeHairStrands(rt, device, encoder, cam)
+  rt.bounce.stage = undefined
+  encodePoint(rt, 'afterToneTable', device, encoder, cam)
 }
 
 /** The translucency lighting volume, built over the same shadow maps once the surfaces are lit (the
@@ -568,8 +568,9 @@ export function encodeSurfaceLighting(
   encodePoint(rt, 'overLitImage', device, encoder, cam)
   // The sky lit by rays, added to the lit image once the lights are on it (the reference composites it after the subsurface pass); the indirect pass cut the sky's diffuse for it.
   encodeSkyLightTraced(rt, device, encoder, cam)
-  // The hair strands are lit with the lights; they are laid on the image where `hairStrandsComposition` says (`encodeBlend`).
-  encodeHairLighting(rt, device, encoder, cam)
+  // The passes of the `afterSkyTraced` point: the hair strands lit with the lights, laid on the
+  // image where `hairStrandsComposition` says (`encodeBlend`).
+  encodePoint(rt, 'afterSkyTraced', device, encoder, cam)
   encodeVolumeAndScattering(rt, device, encoder, cam)
   const over = { overrides, clear, air, blendKey }
   const { responsive, filter } = drawOverLitAndAbove(rt, device, encoder, cam, over)

@@ -33,7 +33,6 @@ import { directLightResources, heldDirectLightResources } from '../prepare/contr
 import { holdoutOn } from '../prepare/alphaHoldout.ts'
 import { voidStaleBlendGroups } from '../../blend/identity.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { composeHairStrands } from '../../hair/engine.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
 import { frameRecord } from '../frameRecord.ts'
@@ -272,8 +271,9 @@ function drawLayers(
   beginTranslucencyScale(rt, device)
   // The sky, the fog, the haze and the clouds the image held back, over the water now shaded, before any layer is drawn over them.
   if (!before) encodeAfterWater(rt, water)
-  // The strands, over the sky and the fog laid, before any layer is drawn when the setting puts them there.
-  composeHairStrands(rt, device, encoder, 'beforeTranslucent')
+  // The passes of the `beforeLayers` point: the hair strands, over the sky and the fog laid, before
+  // any layer is drawn when their setting puts them there.
+  encodePoint(rt, 'beforeLayers', device, encoder, rt.run.gate.cam)
   if (contract)
     countBlendDraws(rt, encodeDistortion(rt, device, encoder, vis.blendPipelines?.transmission))
   // The see-through surfaces drawn by rays in the lit image, where the image can trace them: the raster draws of the transparents are left out then (particles are still drawn).
@@ -333,8 +333,9 @@ export function encodeBlend(
   if (contract) encodePoint(rt, 'inTransparents', device, encoder, rt.run.gate.cam)
   const water = takeWaterShown()
   if (!before) drawLayers(rt, device, encoder, contract, tone, draws, false, water)
-  // The strands, over the layers composed in the lit image, before the translucency composed after the depth of field.
-  composeHairStrands(rt, device, encoder, 'afterTranslucent')
+  // The passes of the `afterLayers` point: the hair strands, over the layers composed in the lit
+  // image, before the translucency composed after the depth of field.
+  encodePoint(rt, 'afterLayers', device, encoder, rt.run.gate.cam)
   // The debug view of the cloud tracing replaces the clouds, over the translucent layers drawn.
   encodeCloudDebugView(rt)
   if (!contract) return

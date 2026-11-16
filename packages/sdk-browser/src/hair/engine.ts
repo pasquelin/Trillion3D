@@ -1,21 +1,34 @@
 /**
- * The hair strands' door to the renderer: what a frame calls of them — their passes over a view's
- * surfaces (`encodeHairStrands`) and their lighting and composition (`encodeHairLighting`,
- * `composeHairStrands`), their shadow over the surfaces the shadow maps project
- * (`encodeHairSurfaceShadow`), their debug view (`encodeHairDebug`, `hairDebugShown`), what a view
- * parked and a session closed give back (`disposeHairView`, `disposeHairStrands`) — and the type of
- * what a frame holds of them. The other passes read a drawn view of the strands through
- * `view/engine.ts` and its words through `visibility/engine.ts`, a session reads their file through
- * `file/engine.ts`, the ambient occlusion its pass over them through `skyAo/engine.ts` and every
- * instrument the debug lines through `debugLines/engine.ts`: none of them reaches the files behind
- * this door, which reach theirs (`check:module-borders`).
+ * The hair strands' door to the renderer: what a frame reads of them while their code may be absent
+ * — their row of the pass slots (`HAIR_SLOT`), the shadow they cast on the surfaces as the shadow
+ * maps' projection calls it (`hairSurfaceShadow`, lent by their code as it loads) — and the type of
+ * what a frame holds of them. Their code — their passes, lighting, composition, debug views and what
+ * they give back — is the `hair` family's (`./hairCode.ts`), fetched by the first image that may
+ * draw strands. The other passes read a drawn view of the strands through `view/engine.ts` and its
+ * words through `visibility/engine.ts`, a session reads their file through `file/engine.ts`, the
+ * ambient occlusion its pass over them through `skyAo/engine.ts` and every instrument the debug
+ * lines through `debugLines/engine.ts`: none of them reaches the files behind this door's code
+ * (`check:module-borders`).
  */
-export {
-  disposeHairStrands,
-  disposeHairView,
-  encodeHairStrands,
-  type HairFrameState,
-} from './frame.ts'
-export { encodeHairDebug, hairDebugShown } from './debugView.ts'
-export { composeHairStrands, encodeHairLighting } from './lighting.ts'
-export { encodeHairSurfaceShadow } from './surfaceShadowPass.ts'
+import type { PassSlot } from '../frame/slots/passSlot.ts'
+import { hairWanted } from './wanted.ts'
+
+export type { HairFrameState } from './frame.ts'
+export { hairSurfaceShadow } from './surfaceShadowLent.ts'
+
+/** The hair strands' row of the pass slots: their visibility once the tone table is baked
+ *  (`afterToneTable`), their light once the sky lit by rays is added (`afterSkyTraced`), laid on the
+ *  image before or after the translucent layers (`beforeLayers`, `afterLayers`), their debug views
+ *  over the composed image, under the sampled lighting's and the subsurface scattering's
+ *  (`overImage`, by the table's order); wanted where the session's cache carries strands and the
+ *  strands are on (`hairWanted`), a SUPERSET of what the code draws, writes or reads — its every
+ *  pass and shadow reads the view's strands, which only its visibility makes, under the same rule.
+ *  A quiet view is drawn again while a debug view shows them (`hairDebug`, the code's
+ *  `drawsAgain`). No lit resource, switch, history nor metric: while the code is absent the image
+ *  is drawn as one whose strands' file is still read — no strand drawn, shadowed nor laid. */
+export const HAIR_SLOT: PassSlot = {
+  family: 'hair',
+  points: ['afterToneTable', 'afterSkyTraced', 'beforeLayers', 'afterLayers', 'overImage'],
+  wanted: hairWanted,
+  term: 'hairDebug',
+}
