@@ -5,6 +5,7 @@
 // With no history, this image's read whole.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 
 const ROAD = {
@@ -109,10 +110,21 @@ test('a pixel that read no probe leans on its history: 1 / (1 + 4N), its count k
   assert.equal(pixelOf(LONGEST, 0).aside, false, 'a settled history: not set aside')
 })
 
-test('a pixel with no history shows this image’s read whole and counts none', () => {
+test('a pixel with no history shows this image’s read whole and counts none, and keeps this image’s share that moves', () => {
   const pixel = temporalPixel({ ...ROAD, fresh: [0.8, 0.8, 0.8, 0.004] })
   assert.ok(near(pixel.light[0]!, 0.8), `${pixel.light}`)
   assert.deepEqual([pixel.frames, pixel.aside], [0, true], 'newly seen: young, filtered')
+  assert.equal(pixel.fastHeld, 0, 'its light still')
+  // Half of its light moving: the most, 0.9, kept for the next image, which takes it as its history's share.
+  const moving = temporalPixel({ ...ROAD, fresh: [0.8, 0.8, 0.8, 0.5] })
+  assert.equal(moving.frames, 0)
+  assert.ok(moving.fastHeld > 0.85, `${moving.fastHeld}`)
+  // Where no history is read, none is kept.
+  const unread = temporalPixel(
+    { ...ROAD, fresh: [0.8, 0.8, 0.8, 0.5] },
+    SCREEN_PROBE_FLAGS.occlusion | SCREEN_PROBE_FLAGS.youngHistory,
+  )
+  assert.equal(unread.fastHeld, 0)
 })
 
 test('a pixel that read nothing and holds nothing keeps nothing, set aside: the filter fills it from its neighbours', () => {
