@@ -1,5 +1,4 @@
-import { lightFunctionMaterialOf } from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
-import { lightsWearing } from '../../modules/lightFunctions/plan.ts'
+import { wearing } from '../../modules/lightFunctions/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** What a store with none gives. */
@@ -19,6 +18,6 @@ export function* sceneGraphs(rt: WebgpuPagesRuntime) {
   for (const object of context.sceneVolumes?.values ?? NONE) yield object.graph
   for (const volume of context.sceneHeterogeneousVolumes?.values ?? NONE) yield volume.graph
   for (const { material } of context.effects?.blendables.entries ?? NONE) yield material.graph
-  for (const { material } of lightsWearing(rt.lights.store, lightFunctionMaterialOf))
+  for (const { material } of wearing(rt))
     yield material.graph
 }
