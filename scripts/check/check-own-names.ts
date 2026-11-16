@@ -12,7 +12,8 @@
 // - the backticked words of comments and docs, never of code, that cite a symbol of another
 //   engine's sources (`foreign symbol`, `cited-symbols.ts`): one of its source files, a class of
 //   its prefixes, a flag of its naming, or a name of camel words our code neither declares nor
-//   uses, the type libraries' and `LIBRARY_NAMES` aside.
+//   uses, the type libraries' and `LIBRARY_NAMES` aside; also a `.usf` or `.ush` file name, and a
+//   bare line number (`:877`, `(:76, :81)`) that follows no file name.
 // Today's names are counted per file and term in `check-own-names-baseline.json`, a ratchet that
 // falls to empty with the rename: a count above it fails, a file it lacks included; one below it
 // passes and asks for the baseline to be lowered. A place that must name a product is in
@@ -140,6 +141,14 @@ export function ownNameHits(file: string, text: string): Hit[] {
 /** A backticked word. */
 const TICKED = /`([^`\n]+)`/g
 
+/** A shader file of another engine met in prose, ticked or not (`Composite.usf`, `Common.ush:233`):
+ *  our shaders are `.wgsl`. */
+const SHADER_FILE = /[A-Za-z][\w-]*\.us[fh]\b(?::\d+(?:-\d+)?)?/g
+/** A line citation that follows no file name of ours: a lone number ticked (`:877`) or opening
+ *  a parenthesis or a list item (`(:76, :81)`). `file.ts:12` has a name before its colon, so is no
+ *  match. */
+const BARE_LINE = /`:\d+(?:-\d+)?`|[(,] ?:\d{2,5}(?:-\d+)?\b/g
+
 /** The symbols of another engine the comments of `text`, the content of `file`, cite in backticks,
  *  `known` the tree's own names (`knownNames`), in order, each with its line. */
 export function foreignSymbolHits(file: string, text: string, known: Known): Hit[] {
@@ -148,6 +157,12 @@ export function foreignSymbolHits(file: string, text: string, known: Known): Hit
     for (const tick of text.slice(start, end).matchAll(TICKED))
       if (isForeignSymbol(tick[1]!, known))
         found.push({ index: start + tick.index, term: FOREIGN_SYMBOL_TERM })
+  for (const [start, end] of regionsOf(text, file).prose)
+    for (const match of text.slice(start, end).matchAll(SHADER_FILE))
+      found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
+  for (const [start, end] of regionsOf(text, file).comments)
+    for (const match of text.slice(start, end).matchAll(BARE_LINE))
+      found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
   return placed(file, text, found)
 }
 
