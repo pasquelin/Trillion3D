@@ -17,7 +17,9 @@ test('the error chain’s mips and the normals’ turn create nothing once their
   } as unknown as GPUDevice
   const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }
   const encoder = { beginComputePass: () => pass } as unknown as GPUCommandEncoder
-  const ready = { get: () => ({}) }
+  // A pipeline made once, as the tracer's own is: a getter that made one at each call was the test's bytes.
+  const pipeline = {}
+  const ready = { get: () => pipeline }
   const pipelines = {
     error: ready,
     normal: ready,
