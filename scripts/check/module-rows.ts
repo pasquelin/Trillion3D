@@ -177,12 +177,27 @@ export const MODULES = [
     held: true,
   },
   // The reflection captures' passes, behind the renderer's pass slots too: their code the
-  // `reflectionCaptures` family; their door the slots' row with the look and the start their code
-  // lends the sky light step and the page's ask to capture again; tests read the rest through the
-  // kit.
+  // `reflectionCaptures` family; their doors the slots' row with the look and the start their code
+  // lends the sky light step and the page's ask to capture again, and the world's word on their
+  // images (`world/`); tests read the rest through the kit.
   {
     name: 'reflectionCaptures',
-    folders: ['packages/sdk-browser/src/modules/reflectionCaptures/'],
+    folders: [
+      'packages/sdk-browser/src/modules/reflectionCaptures/',
+      'packages/sdk-core/src/modules/reflectionCaptures/',
+    ],
+    held: true,
+  },
+  // The sorted translucency's own passes, behind the renderer's pass slots too: their code the
+  // `sortedTranslucency` family; their doors the slots' row with the reading of their code the
+  // renderer calls where it called it before, and the world's word on their images (`world/`);
+  // tests read the rest through the kit.
+  {
+    name: 'sortedTranslucency',
+    folders: [
+      'packages/sdk-browser/src/modules/sortedTranslucency/',
+      'packages/sdk-core/src/modules/sortedTranslucency/',
+    ],
     held: true,
   },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there

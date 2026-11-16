@@ -127,6 +127,7 @@ const moduleGates = (options: ExplorerSession['options']) => ({
   hairGate: options.hairGate,
   fogGate: options.fogGate,
   translucencyVolumeGate: options.translucencyVolumeGate,
+  reflectionCapturesGate: options.reflectionCapturesGate,
   lightProfilesGate: options.lightProfilesGate,
   lightFunctionsGate: options.lightFunctionsGate,
   rectLightPicturesGate: options.rectLightPicturesGate,
@@ -135,6 +136,7 @@ const moduleGates = (options: ExplorerSession['options']) => ({
   virtualTexturesGate: options.virtualTexturesGate,
   bakedLightGate: options.bakedLightGate,
   instrumentsGate: options.instrumentsGate,
+  sortedTranslucencyGate: options.sortedTranslucencyGate,
 })
 
 /** What the session's options hand the engine as they are. */

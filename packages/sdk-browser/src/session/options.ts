@@ -206,6 +206,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  frame and by the code it asks: off, no translucency lighting volume whatever the settings say;
    *  on or absent (a measurement's session), the session's own `translucencyVolume` setting says. */
   translucencyVolumeGate?: SlotGate
+  /** The reflection captures module's word on the world's images (`SlotGate`), read live by the
+   *  frame and by the code it asks: off, no reflection capture made whatever the settings say; on
+   *  or absent (a measurement's session), the session's own `reflectionCaptures` setting says. */
+  reflectionCapturesGate?: SlotGate
   /** The light profiles module's word on the world's images (`SlotGate`), read live by the frame:
    *  off, every lamp shines as one with no profile; on or absent (a measurement's session), the
    *  lamps wear the profiles they name. */
@@ -240,6 +244,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  image nor its code fetched; on or absent (a measurement's session), the diagnostic mode and the
    *  debug settings say. */
   instrumentsGate?: SlotGate
+  /** The sorted translucency module's word on the world's images (`SlotGate`), read live by the
+   *  frame and by the code it asks: off, no layer sorted whatever the settings say; on or absent (a
+   *  measurement's session), the session's own `oitSortedPixels` setting says. */
+  sortedTranslucencyGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */

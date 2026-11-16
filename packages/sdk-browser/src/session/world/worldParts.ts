@@ -387,18 +387,28 @@ const worldSlotLivesOf = (
   ),
 })
 
-/** The life of the world's translucency lighting volume (`createSlotLife`) over its gate
- *  (`translucencyVolumeGate`), each turn told as a slot module's (`slotTurned`) — off also as a
+/** The lives of the world's leaves of the lighting — its translucency lighting volume's, its
+ *  reflection captures' and its sorted translucency's (`createSlotLife`) — over their gates
+ *  (`translucencyVolumeGate`, `reflectionCapturesGate`, `sortedTranslucencyGate`), each turn told as a slot module's (`slotTurned`) — off also as a
  *  session opens after the stop (`SlotLife.opened`) —, as those `worldSlotLivesOf` makes, beside
  *  it, whose bound it holds. */
-const worldTranslucencyVolumeOf = (
+const worldLeafLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
-) =>
-  createSlotLife(
+) => ({
+  translucencyVolume: createSlotLife(
     switches.held.translucencyVolumeGate,
     slotTurned(state, runtime, 'translucencyVolume'),
-  )
+  ),
+  reflectionCaptures: createSlotLife(
+    switches.held.reflectionCapturesGate,
+    slotTurned(state, runtime, 'reflectionCaptures'),
+  ),
+  sortedTranslucency: createSlotLife(
+    switches.held.sortedTranslucencyGate,
+    slotTurned(state, runtime, 'sortedTranslucency'),
+  ),
+})
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
  *  line-of-sight queries asking its physics and its session once they exist; made idle — nothing
@@ -427,7 +437,7 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
  *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
  *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's, its hair strands', its fog's, its translucency volume's (`worldTranslucencyVolumeOf`), its light profiles', its rect light pictures', its virtual textures', its baked light's and its instruments' (`worldSlotLivesOf`), its foliage's
+ *  occlusion's, its hair strands', its fog's, its translucency volume's, its reflection captures' and its sorted translucency's (`worldLeafLivesOf`), its light profiles', its rect light pictures', its virtual textures', its baked light's and its instruments' (`worldSlotLivesOf`), its foliage's
  *  (`createFoliageLife`) and its partition's over the feed its sessions read (`createPartitionLife`,
  *  `partition`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
@@ -466,7 +476,7 @@ function modulesWithLives(
     ambientOcclusion: slots.ambientOcclusion,
     hair: slots.hair,
     fog: slots.fog,
-    translucencyVolume: worldTranslucencyVolumeOf(parts, runtime),
+    ...worldLeafLivesOf(parts, runtime),
     autoExposure: slots.autoExposure,
     lightProfiles: slots.lightProfiles,
     lightFunctions: slots.lightFunctions,
