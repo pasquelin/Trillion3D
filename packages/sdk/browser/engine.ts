@@ -80,6 +80,7 @@ export type {
 } from '../../sdk-browser/src/modules/guides/guideSet.ts'
 export type { GuideShapeHandle } from '../../sdk-browser/src/modules/guides/guideShape.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
+export type { ImageSequences } from '../../sdk-browser/src/frame/render/imageSequences.ts'
 export type { ModelSurface } from '../../sdk-browser/src/modules/foliage/modelSurface.ts'
 export type { OrbitCameraControls } from '../../sdk-browser/src/camera/controls/orbitControls.ts'
 export type {
