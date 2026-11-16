@@ -10,6 +10,7 @@
  * this room made wide, its sun behind the car and a sky's blue behind all; the colour bounce's
  * street is too, its wall white.
  */
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { ChartBox, ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
 
 /** Where the room's back wall stands, `wallZ` its front face's depth (metres, the room's back
@@ -91,7 +92,7 @@ export type KeptFrom = { [What in keyof typeof SWITCHES]?: boolean }
 export function keepFrom(node: ChartNode, kept: KeptFrom) {
   const names: (typeof LIGHTING_SWITCHES)[number][] = []
   for (const what of Object.keys(kept) as (keyof KeptFrom)[])
-    if (kept[what]) names.push(...SWITCHES[what])
+    if (kept[what]) appendAll(names, SWITCHES[what])
   const held = names.map((name) => node[name])
   for (const name of names) node[name] = false
   return () => {
