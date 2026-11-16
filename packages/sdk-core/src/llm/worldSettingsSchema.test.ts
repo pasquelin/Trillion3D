@@ -54,6 +54,7 @@ test('a setting whose family acts through one module alone names it; every other
     [
       'deformation: animation',
       'lightProfiles: lightProfile',
+      'bakedLight: volumetricLightmap',
       'pathTracing: pathTracing',
       'hair: hairStrands',
       'volumes: heterogeneousVolumeRendering',
