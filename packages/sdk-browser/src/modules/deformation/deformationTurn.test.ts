@@ -69,7 +69,11 @@ test('off, a deforming root is drawn at rest; the start deforms it, the stop giv
   assert.deepEqual([rt.vis.deformationCode, rt.vis.deformationCompute], [undefined, undefined])
   assert.deepEqual([roots[0].deformationOutputs, rt.setup.deformationBlocks.length], [undefined, 0])
   assert.deepEqual([session.deformation().still, session.laid.length], [true, 2])
-  assert.equal(session.laid[1].whole, true, 'the tail laid out again whole, over none')
+  assert.deepEqual(
+    session.laid[1],
+    { code: undefined, whole: true },
+    'the tail laid out again whole, over none, by no code: the pool keeps none of the stopped one',
+  )
   assert.equal(gpu.destroyed.length, destroyed, 'nothing destroyed while an image may name it')
   destroyRetired(gpu.device)
   assert.ok(gpu.destroyed.length > destroyed, 'the compute given back once retired')
