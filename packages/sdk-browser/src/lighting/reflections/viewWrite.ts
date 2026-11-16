@@ -4,7 +4,7 @@ import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import {
   eyeToPixelSpread,
-  screenRelativeThickness,
+  screenDepthDigits,
   screenSlabInto,
 } from '../../visibility/hiz/gpu/screenSlab.ts'
 import { screenTraceable, type HeldImage } from './litImage.ts'
@@ -60,7 +60,7 @@ export type ReflectionFrame = {
   layersOwn?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
-  /** The centimetres a texel of a imprint may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface atlas's
+  /** The centimetres a texel of an imprint may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface atlas's
    *  sampling depth bias of the scene trace the image hands out, `SceneRays`): zero when absent. */
   imprintDepthBias?: number
   /** Whether the hit shading does not run in this image although its settings ask for it (its kernels are still compiling): the view then tells the scene stage so, and it meets the translucent surfaces no more than it lights. */
@@ -356,13 +356,12 @@ function stageTraceDepths(
   trace: ReflectionSettings,
   frame: ReflectionFrame,
 ) {
-  // The lit image is tested against the depth with the same per-projection scale as the march (orthographic views only).
-  staged[REFLECTION_VIEW_AT.light + 1] = screenRelativeThickness(m, trace.sampleDepthThickness)
-  staged[REFLECTION_VIEW_AT.thickness] = screenRelativeThickness(m, trace.relativeThickness)
-  staged[REFLECTION_VIEW_AT.historyThickness] = screenRelativeThickness(
-    m,
-    trace.historyDepthThickness,
-  )
+  // The lit image is tested against the depth with the same per-projection scale as the march (orthographic views only), each
+  // thickness scaled where it is stored (`screenRelativeThickness`): the depth scale's digits are a whole number.
+  const digits = screenDepthDigits(m)
+  staged[REFLECTION_VIEW_AT.light + 1] = trace.sampleDepthThickness * 10 ** -digits
+  staged[REFLECTION_VIEW_AT.thickness] = trace.relativeThickness * 10 ** -digits
+  staged[REFLECTION_VIEW_AT.historyThickness] = trace.historyDepthThickness * 10 ** -digits
   staged[REFLECTION_VIEW_AT.reconstructionScale] = trace.reconstructionRoughnessScale
   staged[REFLECTION_VIEW_AT.firstPersonMinimum] = trace.firstPersonMinimumHitDistance
   staged[REFLECTION_VIEW_AT.fieldReach] = trace.screenFieldlessOnly ? (frame.fieldReach ?? 0) : 0
