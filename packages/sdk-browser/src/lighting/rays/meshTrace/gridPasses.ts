@@ -11,6 +11,7 @@ import {
   withoutBindings,
 } from '../../../gpu/core/computeBindings.ts'
 import { dispatchOn, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { chainCompiled } from '../../deferred/fullscreen.ts'
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
@@ -149,6 +150,13 @@ export function meshGridProgramsReady(
   const compact = programs.compact.ask().ready
   const scatter = programs.scatter.ask().ready
   return cull && offsets && compact && scatter
+}
+
+/** Starts the pipelines the trace draws with off the frame, none asked — no frame waits on them —, for the image that first culls the grid
+ *  (`meshGridProgramsReady`) to find them compiled: the trace made ahead (`startReflectionMeshes`). */
+export function startMeshGridPrograms(device: GPUDevice) {
+  const { cull, startOffsets, compact, scatter } = meshGridPrograms(device)
+  chainCompiled(cull, startOffsets, compact, scatter)
 }
 
 /** What decides the size of a view's resources: the cells and entries of the largest grid its buffers are made at, and the

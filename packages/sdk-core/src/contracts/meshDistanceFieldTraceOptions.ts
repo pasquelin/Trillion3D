@@ -16,11 +16,14 @@ import {
  * pixel marching through the meshes its cell lists; the global field takes the ray over past
  * `meshDistanceFieldTraceDistance`. Each setting is the reference's console variable of the name in the parentheses,
  * with its default; lengths are in the reference's unit, the centimetre.
- * - `meshDistanceFieldTrace` (`r.…TraceMeshSDFs`, off) and `meshDistanceFieldTraceAllow`
+ * - `meshDistanceFieldTrace` (`r.…TraceMeshSDFs`, the project's detail tracing, on here) and `meshDistanceFieldTraceAllow`
  *   (`r.…TraceMeshSDFs.Allow`, on, the quality's): whether the rays trace the meshes' fields; both must hold,
  *   and the device must grant the storage buffers a stage binds (nine the screen probes', ten the reflections'), else its
  *   rays go to the global field, and the session is told once (a `mesh-trace-refused` warning), as it is of a grid whose
- *   cells do not fit a binding.
+ *   cells do not fit a binding. On by default: alone, the global field's finest voxel (some 20 cm where rays march it)
+ *   holds a surface and what stands on it as one, so a ray leaving a floor at a pillar's foot or under a car meets their blend
+ *   — a mirror shows ragged dark shapes there, and the screen probes' rays march the same blend —, where the meshes' fields
+ *   keep each surface to its own voxels;
  *   `meshDistanceFieldDetailTraces` (the show flag of the detail traces, on) is the view's own switch;
  * - `screenProbeMeshDistanceFieldTrace` (`r.…ScreenProbeGather.TraceMeshSDFs`, on),
  *   `reflectionMeshDistanceFieldTrace` (`r.…Reflections.TraceMeshSDFs`, on, the opaque rays only) and
@@ -47,9 +50,10 @@ import {
 export const MESH_DISTANCE_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the rays of the indirect light and the reflections march the meshes' own distance
-     *  fields over the first stretch of each ray, in place of the global distance field alone (off
-     *  by default): more exact, and dearer where meshes overlap. @defaultValue false */
-    meshDistanceFieldTrace: flag('meshDistanceFieldTrace', false),
+     *  fields over the first stretch of each ray, in place of the global distance field alone (on
+     *  by default): more exact — the global field holds a surface and what stands on it as one —,
+     *  and dearer where meshes overlap. @defaultValue true */
+    meshDistanceFieldTrace: flag('meshDistanceFieldTrace', true),
     /** The quality's allowance of the meshes' fields trace (on by default): the trace runs only
      *  where this and meshDistanceFieldTrace are both on. @defaultValue true */
     meshDistanceFieldTraceAllow: flag('meshDistanceFieldTraceAllow', true),
