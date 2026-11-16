@@ -34,15 +34,21 @@ export const HAIR_STATES = new WeakMap<VsmResources, HairProjectionHeld>()
 /** The bytes the strands' masks of `res` hold. */
 export const vsmHairProjectionBytes = (res: VsmResources) => HAIR_STATES.get(res)?.masks?.bytes ?? 0
 
-/** Bytes the raster's context of a set holds on the device: its lists and its dummy target. */
+/** Bytes the raster's context of a set holds on the device — its lists, its dummy target, its
+ *  zero bias and the classic maps' depth atlas with its second sort's buffers —: what freeing it
+ *  gives back (`vsmReleaseContext`). */
 function vsmContextBytes(ctx: VsmRenderContext | undefined) {
   if (!ctx) return 0
-  let bytes = madeTextureBytes(ctx.targetTexture)
+  let bytes = madeTextureBytes(ctx.targetTexture) + ctx.noBias.size
   for (const buffer of Object.values(ctx.buffers)) bytes += buffer?.size ?? 0
+  const atlas = ctx.atlas
+  if (atlas?.texture) bytes += madeTextureBytes(atlas.texture.texture)
+  const sort = atlas?.sortBuffers
+  if (sort) bytes += sort.sorted.size + sort.counts.size + sort.draws.size
   return bytes
 }
 
-/** Bytes the raster's context of `res` holds on the device: its lists and its dummy target. */
+/** Bytes the raster's context of `res` holds on the device (`vsmContextBytes`) and its descent's. */
 export const vsmRenderContextBytes = (res: VsmResources) =>
   vsmContextBytes(res.render) + vsmDescentBytes(res)
 
@@ -56,7 +62,7 @@ export const vsmProjectionHeldBytes = (res: VsmResources) =>
 
 /** Bytes the water's sun mask holds. */
 const waterHeldBytes = (held: VsmWaterProjectionState | undefined) =>
-  held?.mask ? held.mask.width * held.mask.height * held.mask.depthOrArrayLayers * 4 : 0
+  held?.mask ? madeTextureBytes(held.mask) : 0
 
 /** Bytes the per-light path of a projection holds: its records. */
 const perLightHeldBytes = (held: VsmPerLightState | undefined) => held?.records?.size ?? 0
