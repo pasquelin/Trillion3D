@@ -100,7 +100,7 @@ export const FOG_DIRECTIONAL_MEANINGS: Readonly<Record<keyof SceneFogDirectional
 /** What each field of the fog's sky light scattering means (`SceneSkyLightScattering`). */
 export const FOG_SKY_LIGHT_MEANINGS: Readonly<Record<keyof SceneSkyLightScattering, string>> = {
   strength:
-    "How far the fog's in-scattering colour is the sky light's rather than its own, from 0, none: 1 is the sky light's alone and the sun's lobe fades by it to nothing; above 1 the mix carries on past the sky light's colour and the lobe turns dark, as the reference's does.",
+    "How far the fog's in-scattering colour is the sky light's rather than its own, from 0, none: 1 is the sky light's alone and the sun's lobe fades by it to nothing; above 1 the mix carries on past the sky light's colour and the lobe turns dark.",
   roughness:
     'Roughness the cube is read at, 0 to 1: the blur of the read, which stands for the dispersion a phase function gives.',
 }
@@ -133,10 +133,10 @@ export const FOG_CUBEMAP_MEANINGS: Readonly<Record<keyof typeof FOG_CUBEMAP_RULE
 export const VOLUMETRIC_FOG_MEANINGS: Readonly<Record<keyof typeof VOLUMETRIC_FOG_RULES, string>> =
   {
     anisotropy:
-      'How the light scatters in the volume, held to -0.99 to 0.99 at every run: 0 equally in every direction, toward 1 onward where the light goes, toward -1 back to its source; beams seen from the side need a value near 0, and the reference keeps it within ±0.9.',
+      'How the light scatters in the volume, held to -0.99 to 0.99 at every run: 0 equally in every direction, toward 1 onward where the light goes, toward -1 back to its source; beams seen from the side need a value near 0.',
     particleColor:
       "Share of each channel of the light a particle scatters, 0 to 1: water's is white, dust's darker.",
-    glow: "Light the fog emits per channel, at least 0, for each metre a ray crosses, so the longer a ray crosses the fog the more it adds: 1 is a hundredth per metre (the reference's number per centimetre, divided by 10 000); where fogMatchesVolume is on, it is read in the reference's other unit and follows the medium's density, its number times the density per centimetre, as the fog's own colour scatters.",
+    glow: "Light the fog emits per channel, at least 0, for each metre a ray crosses, so the longer a ray crosses the fog the more it adds: 1 is a hundredth per metre; where fogMatchesVolume is on, its number times the density per centimetre, as the fog's own colour scatters.",
     densityScale:
       'Factor on the extinction the volume reads from the height fog, at least 0: above 1 the particles absorb more.',
     reach:

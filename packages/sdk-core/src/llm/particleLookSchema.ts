@@ -12,7 +12,7 @@ const whole = (description: string): Fields[string] => ({
 })
 
 const FLIPBOOK = object(
-  'Its sprite’s picture, a grid of frames played over its life (Niagara’s SubUV); none, a round disc.',
+  'Its sprite’s picture, a grid of frames played over its life; none, a round disc.',
   {
     image: {
       type: 'object',

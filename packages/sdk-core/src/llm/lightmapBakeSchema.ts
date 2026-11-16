@@ -121,8 +121,8 @@ const VOLUME_AND_SKY_SETTINGS = /* @__PURE__ */ (() =>
     },
   }) satisfies Partial<Record<keyof LightmapBakeWire, JsonSchemaProperty>>)()
 
-/** The settings of the bake (`lightmapBakeOptions.ts`). Each one's kind and bounds are its rule's
- *  (`LIGHTMAP_BAKE_RULES`); the reference's lengths are in centimetres, ours in metres. */
+/** The settings of the bake (`lightmapBakeOptions.ts`).
+ */
 const settings: Record<keyof LightmapBakeWire, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
   ...DENSITY_AND_CACHE_SETTINGS,
   ...VOLUME_AND_SKY_SETTINGS,
@@ -131,7 +131,7 @@ const settings: Record<keyof LightmapBakeWire, JsonSchemaProperty> = /* @__PURE_
 /** The `lightmapBake` option (`lightmapBakeOptions.ts`, `resolveLightmapBake`). */
 export const lightmapBake: JsonSchemaProperty = /* @__PURE__ */ (() => ({
   description:
-    "Whether the compiled scene gets a baked light volume — its indirect light baked in bricks, a sparse grid of spherical harmonics samples, by the path tracing the reference's GPU lightmapper runs — and how it is baked: true the reference's settings, false or none no bake, or an object naming the settings it changes. The sky light is shone only where `skyLight` names one (no captured sky reaches a compile job).",
+    "Whether the compiled scene gets a baked light volume — its indirect light baked in bricks, a sparse grid of spherical harmonics samples — and how it is baked, false or none no bake, or an object naming the settings it changes. The sky light is shone only where `skyLight` names one (no captured sky reaches a compile job).",
   anyOf: [
     { type: 'boolean', description: 'true bakes with every default, false does not bake.' },
     { type: 'object', description: 'The settings.', properties: settings },

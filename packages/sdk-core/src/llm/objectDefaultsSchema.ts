@@ -34,24 +34,12 @@ import { MATERIAL_READS } from './materialReads.ts'
 // declaration, never code copied.
 // jscpd:ignore-start
 /**
- * The default and the schema of every field a form draws of the engine's objects — a material, a
- * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, the running
- * physics' fields by name (`PhysicsFields`, `Fields.physics`: the options read once are not),
- * a sound and its settings, an audio volume, the listener, a sound class's mix, the world's clock
- * (`world.clock`), a character's body,
- * head and arm camera (`world.controls` of kind `character`), a possessed avatar's arm camera
- * (`Avatar.arm`), each effect pass
- * (`world.effects`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
- * objects hold it, read off the objects the engine's own factories make (`material[kind]()`,
- * `light[kind]()`, a mesh of each primitive, `effect[pass]()`). A row without
+ * A row without
  * a kind is the plain kind's (`types`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's `ior`) are rows of that kind alone. A colour is
  * its linear `[r, g, b]` (`format`); `null` is a field the fresh object leaves unset, whose
  * value the engine derives as its description says, and `resolved` is that value where the fresh
- * object alone determines it, read off the function the engine resolves it with. `fields` gives
- * each field's kind, names, bounds and meaning, read from its declaration as Unreal's reflection
- * reads a property's: what the fields by name read and write, loaded once (`await fields()`),
- * then at the call (`set(target, name, value)`, `get(target, name)`), the last write winning.
+ * object alone determines it, read off the function the engine resolves it with.
  * `reads` gives what each kind of material reads of those fields and of its maps
  * (`MATERIAL_READS`).
  */
@@ -1184,7 +1172,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       irisDistance: {
         type: 'number',
         description:
-          "How far the iris is from the sclera of an `eye` surface, 0 to 1: the caustic's concavity (the reference's iris distance pin).",
+          "How far the iris is from the sclera of an `eye` surface, 0 to 1: the caustic's concavity.",
         nullable: true,
       },
       transmission: {
@@ -1560,7 +1548,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       iesProfile: {
         type: 'string',
         description:
-          "Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as Unreal's light holds its texture; `null` for none. An id of no character is refused with the `TypeError` of `Fields.set`, written or given to its maker.",
+          "Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a profile a page read from an IES file (`loader.lightProfile`), or the id of one a cache holds (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile; `null` for none. An id of no character is refused with the `TypeError` of `Fields.set`, written or given to its maker.",
         nullable: true,
       },
       useIesBrightness: {
@@ -1957,7 +1945,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       editorHelper: {
         type: 'boolean',
         description:
-          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
       },
       name: { type: 'string', description: 'A name to find the node by.' },
     },
@@ -1987,7 +1975,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       overscan: {
         type: 'number',
         description:
-          "How much wider than its field and its box the camera draws, from 0 to 1 (the reference's camera overscan): each half side of the picture grows by that share, a perspective's field as an orthographic box, so the view shows more around the same centre at the same size; its rays and its projection follow. A write of another redraws.",
+          "How much wider than its field and its box the camera draws, from 0 to 1: each half side of the picture grows by that share, a perspective's field as an orthographic box, so the view shows more around the same centre at the same size; its rays and its projection follow. A write of another redraws.",
       },
       type: {
         type: 'string',
@@ -1998,7 +1986,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'string',
         enum: ['perspective', 'orthographic'],
         description:
-          "`'perspective'` makes far things small; `'orthographic'` keeps every size, its box the camera's `left`, `right`, `top` and `bottom` (the reference's camera Projection Mode). A write switches it on the camera as it stands: its `type`, its projection matrix and its rays, and from the next image the views drawn through it — their culling, shadows, guides and picking —, each view's temporal history broken once, as the reference cuts a view whose projection switched. Any other value is refused by name; a write of the one it holds costs nothing.",
+          "`'perspective'` makes far things small; `'orthographic'` keeps every size, its box the camera's `left`, `right`, `top` and `bottom`. A write switches it on the camera as it stands: its `type`, its projection matrix and its rays, and from the next image the views drawn through it — their culling, shadows, guides and picking —, each view's temporal history broken once. Any other value is refused by name; a write of the one it holds costs nothing.",
       },
       fitAspect: {
         type: 'boolean',
@@ -2008,12 +1996,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       constrainAspectRatio: {
         type: 'boolean',
         description:
-          "Whether the picture keeps the camera's own shape, its `aspect`: drawn at that shape inside the canvas, or the view's rectangle, centred, the rest black bars (the reference's Constrain Aspect Ratio); a ray through a canvas point (`canvasRay`, `world.raycast`) and the transform control read the picture there. Off, the picture takes the shape it is drawn over. A write of the other value redraws.",
+          "Whether the picture keeps the camera's own shape, its `aspect`: drawn at that shape inside the canvas, or the view's rectangle, centred, the rest black bars; a ray through a canvas point (`canvasRay`, `world.raycast`) and the transform control read the picture there. Off, the picture takes the shape it is drawn over. A write of the other value redraws.",
       },
       postProcessBlendWeight: {
         type: 'number',
         description:
-          "How much of its post-process settings the view takes (the reference's Post Process Blend Weight): a number is taken that share of the way from the world's to the camera's, the rest wholly once above 0; 0 or less takes none, 1 or more the camera's whole. A write of another weight redraws; of the one it holds, nothing.",
+          "How much of its post-process settings the view takes: a number is taken that share of the way from the world's to the camera's, the rest wholly once above 0; 0 or less takes none, 1 or more the camera's whole. A write of another weight redraws; of the one it holds, nothing.",
       },
       renderOrder: {
         type: 'number',
@@ -2175,7 +2163,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       editorHelper: {
         type: 'boolean',
         description:
-          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
       },
       name: { type: 'string', description: 'A name to find the node by.' },
     },
@@ -2346,7 +2334,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       editorHelper: {
         type: 'boolean',
         description:
-          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
       },
       name: { type: 'string', description: 'A name to find the node by.' },
     },
@@ -2355,7 +2343,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       forwardAxis: {
         type: 'string',
         enum: ['x', 'y', 'z'],
-        description: "The source's axis laid along the curve, Unreal's `ForwardAxis`.",
+        description: "The source's axis laid along the curve.",
       },
       upAxis: {
         type: 'string',
@@ -2366,12 +2354,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       tile: {
         type: 'boolean',
         description:
-          "Copies of the source laid end to end along each segment, as many as its length holds — 20 at most, Unreal's landscape spline's —, each stretched a little to fit; `false`, one copy stretched over each segment, as Unreal's spline mesh component lays it.",
+          "Copies of the source laid end to end along each segment, as many as its length holds — 20 at most, each stretched a little to fit; `false`, one copy stretched over each segment.",
       },
       scaleHeight: {
         type: 'boolean',
         description:
-          "Whether a point's width scales the source's height with its width and length; `false` keeps its height, Unreal's `No Z Scaling`.",
+          "Whether a point's width scales the source's height with its width and length; `false` keeps its height.",
       },
       collision: {
         type: 'boolean',
@@ -2538,7 +2526,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       editorHelper: {
         type: 'boolean',
         description:
-          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
       },
       name: { type: 'string', description: 'A name to find the node by.' },
     },
@@ -2592,7 +2580,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       maxAngularVelocity: {
         type: 'number',
         description:
-          "Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the body is made. 20π by default, ten turns a second (Unreal's 3,600°/s).",
+          "Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the body is made. 20π by default, ten turns a second.",
         unit: 'radiansPerSecond',
         nullable: true,
       },
@@ -2602,7 +2590,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the object's own frame before its scale (as the shape's sizes): a boat's ballast, a car's low engine. The body turns about it, its inertia taken there by the parallel-axis theorem (Unreal's `COMNudge`). Set when the body is made.",
+          "A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the object's own frame before its scale (as the shape's sizes): a boat's ballast, a car's low engine. The body turns about it, its inertia taken there by the parallel-axis theorem. Set when the body is made.",
         unit: 'metres',
         nullable: true,
       },
@@ -2612,7 +2600,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "A dynamic body's inertia as if its shape were stretched by `[x, y, z]` along the object's axes at the same mass (Unreal's `InertiaTensorScale`): above 1 the body is harder to turn about the other two axes, below 1 easier; each above 0. Set when the body is made.",
+          "A dynamic body's inertia as if its shape were stretched by `[x, y, z]` along the object's axes at the same mass: above 1 the body is harder to turn about the other two axes, below 1 easier; each above 0. Set when the body is made.",
         nullable: true,
       },
       startAwake: {
@@ -3101,7 +3089,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       editorHelper: {
         type: 'boolean',
         description:
-          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
       },
       name: { type: 'string', description: 'A name to find the node by.' },
     },
@@ -3657,7 +3645,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       editorHelper: {
         type: 'boolean',
         description:
-          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
       },
       name: { type: 'string', description: 'A name to find the node by.' },
     },
@@ -3707,12 +3695,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       paused: {
         type: 'boolean',
         description:
-          "Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's `time`, clip, sequence, particle, physics step, avatar's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
+          "Whether the world's time stands still: no material graph's `time`, clip, sequence, particle, physics step, avatar's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
       },
       timeDilation: {
         type: 'number',
         description:
-          "How fast the world's time runs against the real time, a factor of no unit, as Unreal's (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20, Unreal's global bounds.",
+          "How fast the world's time runs against the real time, a factor of no unit(`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20.",
         minimum: 0.0001,
         maximum: 20,
       },
@@ -3989,13 +3977,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armLength: {
         type: 'number',
         description:
-          "Metres the camera stands behind the arm's origin, along its rotation (Unreal's `TargetArmLength`); 0, the character's default, is the eye itself, first person.",
+          "Metres the camera stands behind the arm's origin, along its rotation; 0, the character's default, is the eye itself, first person.",
         unit: 'metres',
       },
       armFollowsLook: {
         type: 'boolean',
         description:
-          "Whether the arm turns as the player's look rather than as the body (Unreal's `bUseAvatarControlRotation`); true for the character by default.",
+          "Whether the arm turns as the player's look rather than as the body; true for the character by default.",
       },
       armOffset: {
         type: 'array',
@@ -4003,7 +3991,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's `SocketOffset`, on our axes): `[0.5, 0, 0]` looks over the right shoulder; none by default.",
+          "The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres: `[0.5, 0, 0]` looks over the right shoulder; none by default.",
         unit: 'metres',
       },
       armTargetOffset: {
@@ -4012,7 +4000,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "The arm's origin moved in the world, `[x, y, z]` metres, turning with nothing (Unreal's `TargetOffset`): an aim above the head that the arm does not swing; none by default.",
+          "The arm's origin moved in the world, `[x, y, z]` metres, turning with nothing: an aim above the head that the arm does not swing; none by default.",
         unit: 'metres',
       },
       armPivot: {
@@ -4021,96 +4009,96 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+          "Where the arm hangs, a point in its parent's frame, metres: `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
         unit: 'metres',
         nullable: true,
       },
       armPitch: {
         type: 'number',
         description:
-          "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited — `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default) takes the pitch as `armInheritPitch` says (Unreal's arm's relative pitch, with `bInheritPitch` off).",
+          "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited — `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default) takes the pitch as `armInheritPitch` says.",
         unit: 'radians',
         nullable: true,
       },
       armInheritPitch: {
         type: 'boolean',
         description:
-          "Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default (Unreal's `bInheritPitch`).",
+          "Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default.",
       },
       armInheritYaw: {
         type: 'boolean',
         description:
-          "Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default (Unreal's `bInheritYaw`).",
+          "Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default.",
       },
       armInheritRoll: {
         type: 'boolean',
         description:
-          "Whether the arm takes its roll from the look or its parent; false holds it upright. True by default (Unreal's `bInheritRoll`).",
+          "Whether the arm takes its roll from the look or its parent; false holds it upright. True by default.",
       },
       armCollision: {
         type: 'boolean',
         description:
-          "With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default (Unreal's `bDoCollisionTest`).",
+          "With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default.",
       },
       armProbeRadius: {
         type: 'number',
         description:
-          "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default (Unreal's `ProbeSize`).",
+          "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default.",
         unit: 'metres',
       },
       armProbeChannel: {
         type: 'string',
         description:
-          "The collision channel the arm's sphere is swept in, what blocks it stopping the camera; `'camera'` by default (Unreal's `ProbeChannel`, `ECC_Camera`).",
+          "The collision channel the arm's sphere is swept in, what blocks it stopping the camera; `'camera'` by default.",
       },
       armLag: {
         type: 'boolean',
         description:
-          "Whether the arm's origin lags behind its pivot (Unreal's `bEnableCameraLag`), in first person too, as Unreal's at a `TargetArmLength` of 0; turned on, it starts from where the arm stood the frame before. False by default.",
+          "Whether the arm's origin lags behind its pivot, in first person too; turned on, it starts from where the arm stood the frame before. False by default.",
       },
       armLagSpeed: {
         type: 'number',
         description:
-          "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once (Unreal's `CameraLagSpeed`).",
+          "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once.",
       },
       armLagMaxDistance: {
         type: 'number',
         description:
-          "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none (Unreal's `CameraLagMaxDistance`).",
+          "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none.",
         unit: 'metres',
       },
       armRotationLag: {
         type: 'boolean',
         description:
-          "Whether the arm's rotation lags behind the look or its parent (Unreal's `bEnableCameraRotationLag`); false by default.",
+          "Whether the arm's rotation lags behind the look or its parent; false by default.",
       },
       armRotationLagSpeed: {
         type: 'number',
         description:
-          "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once (Unreal's `CameraRotationLagSpeed`).",
+          "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once.",
       },
       armLagSubstepping: {
         type: 'boolean',
         description:
-          "Whether a long frame's lag is lived in sub-steps of at most `armLagMaxTimeStep`, each chasing a target that runs from where the lag held the arm to where it is wanted (Unreal's `bUseCameraLagSubstepping`); true by default.",
+          "Whether a long frame's lag is lived in sub-steps of at most `armLagMaxTimeStep`, each chasing a target that runs from where the lag held the arm to where it is wanted; true by default.",
       },
       armLagMaxTimeStep: {
         type: 'number',
         description:
-          "The longest sub-step of a lag, seconds, at least 1/200 at each write (Unreal floors it once, as the arm registers); 1/60 by default (Unreal's `CameraLagMaxTimeStep`).",
+          "The longest sub-step of a lag, seconds, at least 1/200 at each write; 1/60 by default.",
         unit: 'seconds',
       },
       armDrawLagMarkers: {
         type: 'boolean',
         description:
-          "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it (Unreal's `bDrawDebugLagMarkers`); false by default.",
+          "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it; false by default.",
       },
     },
     ArmCameraSettings: {
       armLength: {
         type: 'number',
         description:
-          "Metres the camera stands behind the arm's origin, along its rotation (Unreal's `TargetArmLength`); 0 (the character's default) is the origin itself, first person.",
+          "Metres the camera stands behind the arm's origin, along its rotation; 0 (the character's default) is the origin itself, first person.",
         minimum: 0,
         unit: 'metres',
       },
@@ -4120,7 +4108,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's `SocketOffset`, on our axes): `[0.5, 0, 0]` looks over the right shoulder; none by default.",
+          "The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres: `[0.5, 0, 0]` looks over the right shoulder; none by default.",
         unit: 'metres',
       },
       armTargetOffset: {
@@ -4129,7 +4117,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "The arm's origin moved in the world, `[x, y, z]` metres, turning with nothing (Unreal's `TargetOffset`): an aim above the head that the arm does not swing; none by default.",
+          "The arm's origin moved in the world, `[x, y, z]` metres, turning with nothing: an aim above the head that the arm does not swing; none by default.",
         unit: 'metres',
       },
       armPivot: {
@@ -4138,99 +4126,99 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+          "Where the arm hangs, a point in its parent's frame, metres: `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
         unit: 'metres',
         nullable: true,
       },
       armPitch: {
         type: 'number',
         description:
-          "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited — `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default) takes the pitch as `armInheritPitch` says (Unreal's arm's relative pitch, with `bInheritPitch` off).",
+          "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited — `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default) takes the pitch as `armInheritPitch` says.",
         unit: 'radians',
         nullable: true,
       },
       armFollowsLook: {
         type: 'boolean',
         description:
-          "Whether the arm turns as the player's look rather than as its parent (Unreal's `bUseAvatarControlRotation`); true for the character, false for a avatar by default.",
+          "Whether the arm turns as the player's look rather than as its parent; true for the character, false for a avatar by default.",
       },
       armInheritPitch: {
         type: 'boolean',
         description:
-          "Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default (Unreal's `bInheritPitch`).",
+          "Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default.",
       },
       armInheritYaw: {
         type: 'boolean',
         description:
-          "Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default (Unreal's `bInheritYaw`).",
+          "Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default.",
       },
       armInheritRoll: {
         type: 'boolean',
         description:
-          "Whether the arm takes its roll from the look or its parent; false holds it upright. True by default (Unreal's `bInheritRoll`).",
+          "Whether the arm takes its roll from the look or its parent; false holds it upright. True by default.",
       },
       armCollision: {
         type: 'boolean',
         description:
-          "With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default (Unreal's `bDoCollisionTest`).",
+          "With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default.",
       },
       armProbeRadius: {
         type: 'number',
         description:
-          "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default (Unreal's `ProbeSize`).",
+          "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default.",
         minimum: 0,
         unit: 'metres',
       },
       armProbeChannel: {
         type: 'string',
         description:
-          "The collision channel the arm's sphere is swept in, what blocks it stopping the camera; `'camera'` by default (Unreal's `ProbeChannel`, `ECC_Camera`).",
+          "The collision channel the arm's sphere is swept in, what blocks it stopping the camera; `'camera'` by default.",
       },
       armLag: {
         type: 'boolean',
         description:
-          "Whether the arm's origin lags behind its pivot (Unreal's `bEnableCameraLag`), in first person too, as Unreal's at a `TargetArmLength` of 0; turned on, it starts from where the arm stood the frame before. False by default.",
+          "Whether the arm's origin lags behind its pivot, in first person too; turned on, it starts from where the arm stood the frame before. False by default.",
       },
       armLagSpeed: {
         type: 'number',
         description:
-          "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once (Unreal's `CameraLagSpeed`).",
+          "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once.",
         minimum: 0,
       },
       armLagMaxDistance: {
         type: 'number',
         description:
-          "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none (Unreal's `CameraLagMaxDistance`).",
+          "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none.",
         minimum: 0,
         unit: 'metres',
       },
       armRotationLag: {
         type: 'boolean',
         description:
-          "Whether the arm's rotation lags behind the look or its parent (Unreal's `bEnableCameraRotationLag`); false by default.",
+          "Whether the arm's rotation lags behind the look or its parent; false by default.",
       },
       armRotationLagSpeed: {
         type: 'number',
         description:
-          "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once (Unreal's `CameraRotationLagSpeed`).",
+          "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once.",
         minimum: 0,
       },
       armLagSubstepping: {
         type: 'boolean',
         description:
-          "Whether a long frame's lag is lived in sub-steps of at most `armLagMaxTimeStep`, each chasing a target that runs from where the lag held the arm to where it is wanted (Unreal's `bUseCameraLagSubstepping`); true by default.",
+          "Whether a long frame's lag is lived in sub-steps of at most `armLagMaxTimeStep`, each chasing a target that runs from where the lag held the arm to where it is wanted; true by default.",
       },
       armLagMaxTimeStep: {
         type: 'number',
         description:
-          "The longest sub-step of a lag, seconds, at least 1/200 at each write (Unreal floors it once, as the arm registers); 1/60 by default (Unreal's `CameraLagMaxTimeStep`).",
+          "The longest sub-step of a lag, seconds, at least 1/200 at each write; 1/60 by default.",
         minimum: 0.005,
         unit: 'seconds',
       },
       armDrawLagMarkers: {
         type: 'boolean',
         description:
-          "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it (Unreal's `bDrawDebugLagMarkers`); false by default.",
+          "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it; false by default.",
       },
     },
     Bloom: {

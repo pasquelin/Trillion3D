@@ -221,7 +221,7 @@ test('a level setting takes its names, true for its default and false for off, a
   }
 })
 
-test('the depth of field level is the switch the reference reads: on or off, true for on and false for off', () => {
+test('the depth of field level is the switch: on or off, true for on and false for off', () => {
   const key = 'depthOfFieldQuality'
   for (const value of [true, false, 'off', 'on'])
     assert.equal(validate({ ...explorer, [key]: value }), true, `${key} ${String(value)}`)

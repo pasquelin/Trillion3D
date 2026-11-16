@@ -20,7 +20,7 @@ export interface CameraPostProcessFieldSchema {
    *  the vignette and sharpening (`world.vignette`, `world.sharpness`). */
   readonly family: string
   /** How the camera's weight (`postProcessBlendWeight`) takes it: `'lerp'`, that share of the way
-   *  from the world's value to the camera's (Unreal's `LERP_PP`); `'set'`, the camera's whole once
+   *  from the world's value to the camera's; `'set'`, the camera's whole once
    *  the weight is above 0 (`SET_PP`). */
   readonly blend: 'lerp' | 'set'
   /** Its kind, default, bounds or names, meaning and unit: the world's setting's. */

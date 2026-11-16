@@ -16,7 +16,7 @@ export const TRANSLUCENT_BOUNCE_MEANINGS: Readonly<Record<TranslucentBounceField
   translucentBounceProbeCacheClipmapBias:
     "Cascades, a whole number from 0; 3 by default. Only when the cache is shared (translucentBounceShareProbeCacheWithOpaque): the cells read and mark the cache this many cascades coarser than the one covering them, so the cells that fill the view do not take the probes the opaque surfaces need. The volume's own cache is read and marked at the cascade that covers a cell.",
   translucentBounceProbeCacheClipmapWorldExtent:
-    "Metres, above 0; 25 by default (2500 centimetres in the reference). Half the side of the first level of the volume's own probe cache, from the eye to a side of its cube; each next level is translucentBounceProbeCacheClipmapDistributionBase times wider, and as many levels are made as cover translucentBounceEndDistance.",
+    "Metres, above 0; 25 by default. Half the side of the first level of the volume's own probe cache, from the eye to a side of its cube; each next level is translucentBounceProbeCacheClipmapDistributionBase times wider, and as many levels are made as cover translucentBounceEndDistance.",
   translucentBounceProbeCacheClipmapDistributionBase:
     "From 1; 2 by default. How much wider each level of the volume's own probe cache is than the one before it.",
   translucentBounceProbeCacheGridResolution:
@@ -32,7 +32,7 @@ export const TRANSLUCENT_BOUNCE_MEANINGS: Readonly<Record<TranslucentBounceField
   translucentBounceProbeCacheReprojectionRadiusScale:
     "From 0; 10 by default. A probe of the volume's own probe cache is read along a direction moved onto a sphere round it, this many times the nearest its rays start: a larger sphere moves the direction less.",
   translucentBounceLightingDataFormat:
-    "One of global, r11g11b10, rgba16 or rgba32; rgba16 by default (global follows lightingDataFormat). The format of the cones' light the volume traces and filters before it projects it, and of the ambient volume the surfaces read: half floats (eight bytes a texel), 11-11-10 floats (four bytes a texel) or single floats (the ambient volume keeps half floats for it). The default keeps more precision than the reference's 11-11-10 floats, on purpose; r11g11b10 gives the reference's format. The 11-11-10 format needs the device feature texture-formats-tier1; a device without it keeps half floats. The directional volume the surfaces read is always half floats.",
+    "One of global, r11g11b10, rgba16 or rgba32; rgba16 by default (global follows lightingDataFormat). The format of the cones' light the volume traces and filters before it projects it, and of the ambient volume the surfaces read: half floats (eight bytes a texel), 11-11-10 floats (four bytes a texel) or single floats (the ambient volume keeps half floats for it). The 11-11-10 format needs the device feature texture-formats-tier1; a device without it keeps half floats. The directional volume the surfaces read is always half floats.",
   translucentBounceGridPixelSize:
     'Pixels, a whole number from 1 to 1024; 32 by default. The side of a cell across the image (the largest power of two within it is used). Smaller cells resolve the light finer and cost more.',
   translucentBounceGridDistributionLogZScale:

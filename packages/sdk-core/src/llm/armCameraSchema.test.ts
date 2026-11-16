@@ -7,7 +7,7 @@ import { ARM_CAMERA_DEFAULTS } from '../collision/armCameraDefaults.ts'
 
 type Field = keyof typeof ARM_CAMERA_DEFAULTS
 
-test('the arm camera schema names every field of the arm, at Unreal’s default, its Unreal name told', () => {
+test('the arm camera schema names every field of the arm, at their defaults', () => {
   assert.deepEqual(Object.keys(ARM_CAMERA_SCHEMA).sort(), Object.keys(ARM_CAMERA_DEFAULTS).sort())
   for (const [name, field] of Object.entries(ARM_CAMERA_SCHEMA)) {
     assert.deepEqual(field.default ?? null, ARM_CAMERA_DEFAULTS[name as Field], name)
@@ -15,7 +15,6 @@ test('the arm camera schema names every field of the arm, at Unreal’s default,
   }
   assert.equal(ARM_CAMERA_SCHEMA.armLength.default, 3)
   assert.equal(ARM_CAMERA_SCHEMA.armLagMaxTimeStep.default, 1 / 60)
-  assert.match(ARM_CAMERA_SCHEMA.armFollowsLook.description, /bUseAvatarControlRotation/)
 })
 
 test('each field is the one its declaration prints — kind, meaning, unit, and null where it may be unset —, the node it hangs from apart', () => {
@@ -37,7 +36,7 @@ test('each field is the one its declaration prints — kind, meaning, unit, and 
   assert.ok(armProbeChannel.enum?.includes('camera'), "the probe's channel named")
 })
 
-test('each number of the arm is bounded as Unreal clamps it, printed from its rules, the others not', () => {
+test('each number of the arm is bounded, printed from its rules, the others not', () => {
   const minima = Object.fromEntries(
     Object.entries(ARM_CAMERA_SCHEMA).flatMap(([name, field]) =>
       field.minimum === undefined ? [] : [[name, field.minimum]],

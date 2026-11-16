@@ -33,7 +33,7 @@ export const RAY_TRACED_SKY_LIGHT_MEANINGS: Readonly<Record<RayTracedSkyLightFie
   rayTracedSkyLightHairVoxel:
     "Whether the hair strands' voxels take part in the sky occlusion of a surface by hair (true, the default).",
   rayTracedSkyLightHairOcclusionThreshold:
-    "The hair count the strands' voxels must hold along a sky ray before the ray counts as blocked (1 by default, from 0; at 0 the strands never block a ray, as the reference).",
+    "The hair count the strands' voxels must hold along a sky ray before the ray counts as blocked (1 by default, from 0; at 0 the strands never block a ray).",
   rayTracedSkyLightScreenPercentage:
     "The share of the image's resolution the sky rays are cast at, in percent (100 by default, used from 25 to 100, a value outside is clamped to it, and made a whole division of the image), only where the denoiser is on.",
 }

@@ -24,7 +24,7 @@ import type { JsonSchemaProperty } from './types.ts'
 /** The `partitionScheme` option (`partitionOptions.ts`, `resolvePartitionScheme`). */
 export const partitionScheme: JsonSchemaProperty = /* @__PURE__ */ (() =>
   choiceOrFlag(
-    `How the spatially loaded objects are cut into cells and streamed. hashSet, the reference's default: a loose hierarchical grid with no top, an object in the cell under its centre at the level its size gives, each cell loading while the view comes within its grid's loading range of the box around its content, the cells of a higher level first; each HLOD level i on a grid of the HLOD layer's own cellSize and loadingRange, each else (2 << i) times the main grid's cell and range, the main grid's hlodGrids and hlodLayerGrids first. spatialHash: the older square hierarchical grid over the world, each cell loading by its square, an object no cell below the top holds always loaded, each HLOD layer on the grid its cellSize and loadingRange name. true is ${DEFAULT_PARTITION_SCHEME}. Default none: ${DEFAULT_PARTITION_SCHEME}, the cache key unchanged.`,
+    `How the spatially loaded objects are cut into cells and streamed. hashSet: a loose hierarchical grid with no top, an object in the cell under its centre at the level its size gives, each cell loading while the view comes within its grid's loading range of the box around its content, the cells of a higher level first; each HLOD level i on a grid of the HLOD layer's own cellSize and loadingRange, each else (2 << i) times the main grid's cell and range, the main grid's hlodGrids and hlodLayerGrids first. spatialHash: the older square hierarchical grid over the world, each cell loading by its square, an object no cell below the top holds always loaded, each HLOD layer on the grid its cellSize and loadingRange name. true is ${DEFAULT_PARTITION_SCHEME}. Default none: ${DEFAULT_PARTITION_SCHEME}, the cache key unchanged.`,
     PARTITION_SCHEMES,
     'A scheme.',
     `true ${DEFAULT_PARTITION_SCHEME}; false is refused: partitionGrid false turns the streaming off.`,
@@ -64,7 +64,7 @@ const hlodGridSettings: Record<string, JsonSchemaProperty> = /* @__PURE__ */ (()
   hlodLayerGrids: {
     type: 'array',
     description:
-      "hashSet alone: grids of HLOD layers' own, the reference's HLOD setups (default none): each layer an entry names streams on a grid of the entry's at its level, its cellSize and loadingRange those the entry names, each else its level's (hlodGrids), else the layer's own; every other layer on its level's grid.",
+      "hashSet alone: grids of HLOD layers' own(default none): each layer an entry names streams on a grid of the entry's at its level, its cellSize and loadingRange those the entry names, each else its level's (hlodGrids), else the layer's own; every other layer on its level's grid.",
     items: {
       type: 'object',
       description: "One grid of layers of its own, each size left out its level grid's.",
@@ -132,7 +132,7 @@ export const partitionGrid: JsonSchemaProperty = /* @__PURE__ */ (() => ({
  *  settings of `partitionGrid`, which it reads them from, under a name. */
 export const partitionGrids: JsonSchemaProperty = /* @__PURE__ */ (() => ({
   type: 'array',
-  description: `Several streaming grids instead of the one partitionGrid (name one or the other): each entry the settings partitionGrid takes under a name, the first the default grid. Each grid has its own cells, loading range, priority and chain of HLOD grids; an object streams on the grid its objectSettings runtimeGrid names, on the first when it names none or a grid not in this list. Each grid lies flat or not for itself; a spatialHash square setting is the whole partition's, a later grid naming it alike or not at all. Default none: the one reference main grid, the cache key unchanged.`,
+  description: `Several streaming grids instead of the one partitionGrid (name one or the other): each entry the settings partitionGrid takes under a name, the first the default grid. Each grid has its own cells, loading range, priority and chain of HLOD grids; an object streams on the grid its objectSettings runtimeGrid names, on the first when it names none or a grid not in this list. Each grid lies flat or not for itself; a spatialHash square setting is the whole partition's, a later grid naming it alike or not at all. Default none: the one main grid, the cache key unchanged.`,
   items: {
     type: 'object',
     description: 'One grid: its name and the settings it names over the defaults.',
