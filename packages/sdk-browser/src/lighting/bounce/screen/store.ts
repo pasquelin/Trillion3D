@@ -105,10 +105,7 @@ export function createScreenProbeStore(
       store.fieldOcclusion?.dispose()
       store.fieldOcclusion = undefined
       store.kernels?.dispose()
-      store.meshes.grid.view?.dispose()
-      store.meshes = newMeshStageState()
-      store.inputs = undefined
-      stands.dispose()
+      store.release(false)?.()
     },
   }
   return store
