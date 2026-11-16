@@ -10,6 +10,9 @@ import {
 import { FLAG_CLUSTER_PAGE, FLAG_MASK } from '../types.ts'
 
 /**
+ * Software raster of the clusters the bins listed (`../bins/binsWgsl.ts`): one group of sixty-four
+ * threads to a cluster.
+ *
  * **The group** reads its cluster's index off the pass's list (`LIST`, its header; a group past
  * the list's end leaves at once, the dispatch being cut to the count the bins made). It first
  * transforms the cluster's
