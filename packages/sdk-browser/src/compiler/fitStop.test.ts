@@ -135,6 +135,18 @@ test("started again, a fit runs under a new stop; the page's own signal still st
   assert.deepEqual(await stopped, { aborted: true }, "the page's signal reaches the run")
 })
 
+test('two fits the stop refuses are refused each by an error of its own', async (t) => {
+  const { modules, root } = fitWorld()
+  standInFit(t)
+  const { fitRagdollInPage } = await compilerForFit(root)
+  const fits = [fitRagdollInPage(source, {}, []), fitRagdollInPage(source, {}, [])]
+  modules.set('compiler', false)
+  const [first, second] = await Promise.all(fits.map((fit) => fit.catch((error: unknown) => error)))
+  for (const error of [first, second])
+    assert.equal((error as { code?: string }).code, 'MODULE_OFF', 'each refused by the module')
+  assert.notEqual(first, second, 'no error object shared between two fits')
+})
+
 test('a world disposed while a fit runs stops it not: the fit ends as one of no world', async (t) => {
   const { root, dispose } = fitWorld()
   const { release } = standInFit(t)
