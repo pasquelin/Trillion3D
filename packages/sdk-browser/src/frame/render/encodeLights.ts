@@ -31,7 +31,7 @@ import {
   releaseIrradianceField,
   restartIrradianceField,
 } from '../../lighting/bounce/irradianceFieldHold.ts'
-import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
+import { bounceLitOwed, screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
 import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
 import { holdVolumeMarks, markDrawable, radianceMarker } from '../../blend/radianceMark.ts'
@@ -480,8 +480,9 @@ function encodeBounce(
   rt.gpu.deferred?.setRawOutput(lights.store.lightingView === 'bounce')
   if (!probes) {
     releaseTranslucencyCache(bounce)
-    // A session waking for the bounce's code keeps the field's cache its code makes ahead of the image that wakes it (`askGatherAhead`).
-    if (!bounce.waking) releaseIrradianceField(bounce)
+    // A session waking for the bounce's code keeps the field's cache its code makes ahead of the image that wakes it, by the rule it is
+    // made by (`askGatherAhead`): a session that wakes in a view that will not bounce — a raw one, the host's word off — keeps none.
+    if (!(bounce.waking && bounceLitOwed(rt))) releaseIrradianceField(bounce)
     return
   }
   syncBouncePlacements(rt)

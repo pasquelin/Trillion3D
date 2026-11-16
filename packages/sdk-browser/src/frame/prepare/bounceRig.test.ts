@@ -36,7 +36,11 @@ function rigged() {
     bounce: { asked: true, wanted: true, reason: null, passMs: 0, sceneEpoch: -1 },
     lights: { buffer: device.createBuffer({ size: 64, usage: GPUBufferUsage.STORAGE }) },
     gpu: { device, deferred: {} },
-    run: { gpuSelection: first, gate: { resourcesChanged() {}, revisions: { scene: 0 } } },
+    run: {
+      gpuSelection: first,
+      gate: { resourcesChanged() {}, revisions: { scene: 0 } },
+      diagnostic: 'beauty',
+    },
     capabilities: { unsupported: [] },
     context: {},
     diag: { engineDiagnostic() {}, diagnosticFailure() {} },
