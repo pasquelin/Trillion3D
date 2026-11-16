@@ -135,17 +135,17 @@ test('the vectors are read against the image just before alone, and the view tel
   assert.deepEqual([...words.slice(at, at + 4)], [0.25, -0.5, 0.125, 0.75])
 })
 
-test('a history is held within the neighbourhood: twice its extent for a reconstructed sample, its own noise only where it was read at rest', () => {
+test('a history is held within the neighbourhood: twice its extent for a reconstructed sample, its own noise only where it was read at rest, by the lobe’s rough share', () => {
   const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
-  // The scatter the box reaches at rest (temporalNoise.test.ts), none for a history read between texels; the window's extent, twice
-  // for a reconstructed sample, named apart since the box without the scatter decides whether a history settles (903df2ccc8,
-  // temporalWidened.test.ts).
+  // The scatter the box reaches at rest (temporalNoise.test.ts), none for a history read between texels nor for a true mirror, a near
+  // mirror's by its rough share (56dd038e7d, temporalWidened.test.ts); the window's extent, twice for a reconstructed sample, named apart
+  // since the box without the scatter decides whether a history settles (903df2ccc8, temporalWidened.test.ts).
   assert.match(text, /let spread=window\.extent\*select\(1\.0,2\.0,reconstructed\);/)
   assert.match(text, /let extent=max\(spread,vec3f\(scatter\)\);/)
   assert.match(text, /temporalBox\(window,spread,scatter,mirrorShare\)/)
   assert.match(
     text,
-    /let scatter=select\(0\.0,reflectionView\.denoise\.y\*sqrt\(heldSpread\)\*atLight,atRest\);/,
+    /let scatter=select\(0\.0,reflectionView\.denoise\.y\*sqrt\(heldSpread\)\*atLight\*\(1\.0-mirrorShare\),atRest\);/,
   )
 })
 

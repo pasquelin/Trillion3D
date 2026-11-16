@@ -11,6 +11,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
+import { LOBES_DECODE_WGSL, LOBES_LIGHTING_WGSL } from '../direct/lobesWgsl.ts'
 import { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
 import { filtered, history } from './bilateralTop.fixture.ts'
 
@@ -80,11 +81,16 @@ test('the opaque last pass opens its pixel with no depth read: the whole pixel�
 })
 
 test('the lobes’ decoding sets on and coat as the opaque pass does: on for every texel it decodes, the coat the packed weight, a cloth’s none', () => {
-  const text = wgslSource(REFLECTION_BILATERAL_WGSL)
-  assert.match(text, /let coat=packedCoat\(w\);\s*setLobes\(packedLobeAxis\(w,N,alpha\),coat\.x,/)
-  assert.match(text, /fn setLobes\([^)]*\)\{\s*lobes\.on=true;/)
-  assert.match(text, /lobes\.coat=coat;/)
-  assert.match(text, /fn setClothLobes\([^)]*\)\{[^}]*lobes\.on=true;[^}]*lobes\.coat=0\.0;/)
+  // The decoding (`lobesAt`) and the setters it calls, each read where it lives: the setters are the lighting's library, which the
+  // reflections' programs list beside the last pass's text (`trace.ts`), not a block that text lists.
+  assert.match(
+    wgslSource(LOBES_DECODE_WGSL),
+    /let coat=packedCoat\(w\);\s*setLobes\(packedLobeAxis\(w,N,alpha\),coat\.x,/,
+  )
+  const setters = wgslSource(LOBES_LIGHTING_WGSL)
+  assert.match(setters, /fn setLobes\([^)]*\)\{\s*lobes\.on=true;/)
+  assert.match(setters, /lobes\.coat=coat;/)
+  assert.match(setters, /fn setClothLobes\([^)]*\)\{[^}]*lobes\.on=true;[^}]*lobes\.coat=0\.0;/)
 })
 
 test('a quiet settled pixel’s last pass reads no point; a young one reads its own once, where it filters, then its neighbours’', () => {
