@@ -110,8 +110,6 @@ const GIVEN: Given = {
   [lightSlot(2)]: 6,
 }
 
-/** The offsets of the reference's prefix sum: it walks the lights in `walked` — those that need a shadow mask and are not batched — and
- *  then the batchable types, so that the slot of a light it does not walk keeps the offset it held. */
 function referenceOffsets(given: Given, walked: number[], held = 0) {
   const offsets = new Array<number>(SLOTS).fill(held)
   let offset = 0
@@ -146,7 +144,7 @@ test('every slot has its place: the slots of the lights in order of rank, then t
   assertRunsTile(offsetsOf(words), GIVEN, 'the runs of the slots tile the compacted list')
 })
 
-test('the walk of the lights that need a mask, as the reference makes it, puts the tiles of a sun that needs none on the first light’s; the shipped sum does not', () => {
+test('the walk of the lights that need a mask puts the tiles of a sun that needs none on the first light’s; the shipped sum does not', () => {
   const walked = referenceOffsets(GIVEN, [0, 2])
   assert.throws(() => assertRunsTile(walked, GIVEN, 'overlap'), /overlap/)
   const words = countsOf(GIVEN)

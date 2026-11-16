@@ -82,7 +82,7 @@ test("an image's parameters carry the settings: the flags, the pre-exposed ray l
     LIGHTING_FLAG.cullToTileDepthRange |
     LIGHTING_FLAG.lightTilesPerType
   assert.equal(words[at.flags], all)
-  // The traced shadow's biases, in centimetres: the reference's defaults.
+  // The traced shadow's biases, in centimetres.
   near(floats[at.traceRayBias], 1)
   near(floats[at.traceEndBias], 1)
   // A lost history clears its flag; no prioritising near the frustum is the setting -1.
@@ -133,7 +133,7 @@ test('the lights are culled to the depth range of the tile unless the setting is
   assert.equal(flagOf(false), 0)
 })
 
-test('the light tiles of the point lights, the spots and the rectangles are gathered by their type at the reference default of the batching, 2, and each light by itself at 0 and 1', () => {
+test('the light tiles of the point lights, the spots and the rectangles are gathered by their type at the default of the batching, 2, and each light by itself at 0 and 1', () => {
   const flagOf = (batch: number) => {
     const words = new Uint32Array(LIGHTING_PARAMS.words)
     writeLightingParams(

@@ -1,5 +1,3 @@
-// The radiosity's rays: the program that marches the global field and the one that casts through the scene's triangles
-// assemble, bind clear of the cut's tables, and the traced one follows the reference ray step by step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DAG_BINDING } from '../../../geometry/dag/shader/bindings.ts'
@@ -100,7 +98,7 @@ test('the traced ray starts off its texel along the normal alone, from the bias 
   assert.doesNotMatch(radiance, /ST_SHADOW/)
 })
 
-test('the self-intersection modes are the reference’s: 0 culls the back faces, 1 traces again, 2 passes the near hits', () => {
+test('the self-intersection modes are: 0 culls the back faces, 1 traces again, 2 passes the near hits', () => {
   assert.deepEqual(SELF_INTERSECTION, { cull: 0, retrace: 1, skip: 2 })
   const T = RADIOSITY_TRACED_WGSL
   for (const [name, value] of [
@@ -125,7 +123,7 @@ test('the self-intersection modes are the reference’s: 0 culls the back faces,
   assert.match(T, /if\(past<=0\.0\)\{break;\}\n {2}tMin=past;/)
 })
 
-test('the hit is read as the reference reads it: a stopped trace that met nothing is black, a whole one that met nothing reads the sky, a hit of a stopped trace is a hit with no light, a near or back-face hit brings nothing', () => {
+test('the hit is read: a stopped trace that met nothing is black, a whole one that met nothing reads the sky, a hit of a stopped trace is a hit with no light, a near or back-face hit brings nothing', () => {
   const T = RADIOSITY_TRACED_WGSL
   const body = T.slice(T.indexOf('fn rayRadiance'))
   assert.ok(
@@ -187,11 +185,10 @@ test('the traced ray keeps the distance it met its surface at, from the texel, t
   assert.doesNotMatch(RADIOSITY_TRACE_WGSL, /rayHitDistance|outHits/)
 })
 
-test('the traced radiosity culls the back faces only where the self intersections are not avoided, as the reference forces two-sided in every other mode', () => {
-  // The reference sets the culling flags only in the mode that avoids nothing (LumenHardwareRayTracingCommon.ush:343 and :460).
+test('the traced radiosity culls the back faces only where the self intersections are not avoided', () => {
   const culls = RADIOSITY_TRACED_WGSL.match(/\|=ST_CULL_BACK/g) ?? []
   assert.equal(culls.length, 1)
   assert.ok(RADIOSITY_TRACED_WGSL.includes('if(avoid==ST_AVOID_CULL){flags|=ST_CULL_BACK;}'))
-  // A back face of a one-sided primitive that is hit anyway brings no light (the reference ends that path at :1054).
+  // A back face of a one-sided primitive that is hit anyway brings no light.
   assert.ok(RADIOSITY_TRACED_WGSL.includes('(!hit.frontFace&&!hit.twoSided)){return vec3f(0.0);}'))
 })

@@ -142,7 +142,6 @@ test('the header’s words are the ones the read library indexes the feedback bu
   )
 })
 
-/** The reference's key of a pair, as its hash writes it: the first word mixed, the second folded into it. */
 function referenceKey(first: number, second: number) {
   const mul = (a: number, b: number) => Math.imul(a, b) >>> 0
   const left = (word: number, bits: number) => ((word << bits) | (word >>> (32 - bits))) >>> 0
@@ -156,7 +155,6 @@ function referenceKey(first: number, second: number) {
   return (mul(left((hash ^ element) >>> 0, 13), 5) + 0xe6546b64) >>> 0
 }
 
-/** A pair whose key the reference's hash makes zero, the empty place's own: a imprint and level, the page at column 2, row 1. */
 const ZERO_KEY: [number, number] = [0xfed9bf52, 0x0102]
 
 const feedbackKeyOf = (first: number, second: number) =>
@@ -166,7 +164,7 @@ const feedbackKeyOf = (first: number, second: number) =>
     {},
   ).feedbackKey(first, second)
 
-test('the key of an element is the first word mixed with the second added, as the reference hashes it', () => {
+test('the key of an element is the first word mixed with the second added', () => {
   assert.equal(referenceKey(5, 7), 4183854518)
   for (const [first, second] of [
     [5, 7],
@@ -191,12 +189,10 @@ test('a key the hash makes zero is one, so the element is told from the empty pl
   ])
 })
 
-test('a table too full to list every element keeps those of its first places, in the order of the places, as the reference’s', () => {
+test('a table too full to list every element keeps those of its first places, in the order of the places', () => {
   const elements = Array.from({ length: 40 }, (_, at): [number, number] => [1000 + at * 7, at])
   const places = 64
   const room = 17
-  // The reference's table: each distinct key takes the first free place from its own, elements in turn; the list is
-  // read place after place, the header taking the first element of the room.
   const taken = new Array<[number, number] | undefined>(places).fill(undefined)
   const keys = new Array<number>(places).fill(0)
   for (const element of elements) {

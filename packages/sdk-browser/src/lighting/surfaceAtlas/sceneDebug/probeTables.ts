@@ -112,7 +112,6 @@ function fillProbeDebug<T extends Omit<ProbeDebug, 'cursor'>>(
       : (values.viewProbeGatherDebugProbePlacement as ProbeDebug['placement'])
   into.traces = values.viewProbeGatherVisualizeTraces || mode === 'view-probe-traces'
   into.tracesFrozen = values.viewProbeGatherVisualizeTracesFreeze
-  // The pass of the reference that draws the rays with the triangle pipeline writes the light into the image before its composition, which tone maps it like the surfaces.
   into.tracesDepthTested = !values.visualizeUseShaderPrintForTraces
   into.tracesTonemapped = !values.visualizeUseShaderPrintForTraces || values.visualizeToneMap
   into.reflectionTraces = values.reflectionVisualizeTraces || mode === 'reflection-traces'

@@ -23,10 +23,6 @@ const unit = (a: V) => scale(a, 1 / Math.hypot(...a))
 const saturate = (x: number) => Math.min(Math.max(x, 0), 1)
 const square = (x: number) => x * x
 
-/** The test twin of the reference's weight of a light for a tile, written from its steps on the light's record: the luminance of the
- *  light's colour times its local attenuation (the inverse-square falloff windowed by the range, the spot's cone, the radial mask), times the
- *  irradiance a point with no normal takes from the rectangle (its Lambert integral over the edges) or from the capsule (the line integral,
- *  no bias). */
 function referenceWeight(light: SceneLight, r: LightRecord, P: V, sunTransmittance?: V) {
   const [intensity, indirectScale] = [r.colorIntensity[3], r.contactGi[3]]
   let colour = r.colorIntensity.slice(0, 3).map((c) => c * intensity * indirectScale)
@@ -113,7 +109,7 @@ test('the cull program assembles with the air tint and the shadow mask test it w
   assertProgramAssembles(wgslSource(cullWgsl(4)), CULL_ENTRY)
 })
 
-test('a light weighs as the reference weighs it: its colour times its indirect factor times what reaches the tile centre, lamps, tubes, spots and rectangles, near and far, on both sides of a rectangle', () => {
+test('a light weighs its colour times its indirect factor times what reaches the tile centre, lamps, tubes, spots and rectangles, near and far, on both sides of a rectangle', () => {
   const random = lcgRandom(2701)
   const { tileLightWeight } = cull(atmosphere(-1, false))
   let compared = 0
@@ -128,7 +124,7 @@ test('a light weighs as the reference weighs it: its colour times its indirect f
       const expected = referenceWeight(light, r, P)
       const got = tileLightWeight(rank, r, tileBox(P, 1e-3))
       if (got < 0) {
-        // Not a candidate: past its range, outside its cone, behind its face; the reference's weight is nothing there.
+        // Not a candidate: past its range, outside its cone, behind its face.
         assert.ok(
           expected < 1e-6 * (1 + dot(r.colorIntensity.slice(0, 3), SRGB_LUMINANCE)),
           `${light.id} ${expected}`,
@@ -179,7 +175,7 @@ test('a sun that asks for its transmittance per point weighs with the tint towar
   assert.ok(Math.abs(other - bare) <= 1e-12, 'a rank that is not the air light takes no tint')
 })
 
-test('the key packs the weight, whether the light needs a shadow mask, its type and its rank as the reference packs a light sample', () => {
+test('the key packs the weight, whether the light needs a shadow mask, its type and its rank', () => {
   const bits = (weight: number) => new Uint32Array(new Float32Array([weight]).buffer)[0]
   const packed = (weight: number, type: number, mask: boolean, rank: number) =>
     (((bits(weight) << 1) & 0xfffe0000) |

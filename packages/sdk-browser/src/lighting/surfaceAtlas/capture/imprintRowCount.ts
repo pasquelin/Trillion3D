@@ -1,7 +1,7 @@
 /**
  * THE ROWS THE CAPTURE WANTED, BACK: the descent counts every record it lists, those past the room of the rows
  * too (`imprintDescentWgsl.ts`, `IMPRINT_COUNT.rows`). A view past the room is drawn as far as the room went and its
- * page counts as captured, as the reference's capture does (`imprintRaster.ts`): holes in what the imprints show, with nothing
+ * page counts as captured: holes in what the imprints show, with nothing
  * on the screen to say why. The engine says it once, with the numbers, and the pages are drawn again once, in the refresh's
  * smaller batches (`takeImprintRowsShort`). It copies no more after that.
  */

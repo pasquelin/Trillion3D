@@ -485,7 +485,7 @@ function shadowMaskPass(e: Encoding, { kernels, buffers }: ShadowSet) {
   names[16] = lightProfile.sampler
   names[17] = lightProfile.rectView
   const masking = kernels.shadowMask.group(names, maskEntries)
-  // The lights whose function the atlas holds no slot of come first, as the reference makes their masks before the batched types'.
+  // The lights whose function the atlas holds no slot of come first.
   standaloneMaskPasses(e, names, maskEntries)
   for (let k = 0; k < MASK_DISPATCHES.length; k++) {
     const { mask, args } = MASK_DISPATCHES[k]
@@ -973,7 +973,7 @@ const tallyEntries = () => {
 }
 
 /**
- * The light tiles of the direct list, as the reference makes them: the lights of each tile, picked and appended to a list of light tiles (the
+ * The light tiles of the direct list: the lights of each tile, picked and appended to a list of light tiles (the
  * counters emptied before, the culled list written, the offsets of the slots and the arguments of the dispatches over them
  * then made), and the list compacted by slot (the count of what each slot has placed emptied before). The stochastic light picks the lights of the
  * tiles in its own generation of the samples, which appends the lights it picked in the place of the cull.

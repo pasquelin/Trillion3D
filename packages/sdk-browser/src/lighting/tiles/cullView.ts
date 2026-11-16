@@ -77,8 +77,7 @@ function writeFogMargin(
 
 /**
  * THE VIEW GRID'S CULL OF THIS IMAGE: the pyramid of the image's own opaque depth, when the setting
- * `lightGridHizCull` is on, this image built it (`hizPyramidFresh`) and it covers the image's size —
- * else the pass cuts nothing, as the reference's grid without a depth pyramid — and the margin of
+ * `lightGridHizCull` is on, this image built it (`hizPyramidFresh`) and it covers the image's size and the margin of
  * the fog volume the image builds; and the slice map of the image's lights. Written into one object
  * the next image rewrites.
  */

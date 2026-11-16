@@ -33,7 +33,7 @@ test('a tile is a third of the display less the margins, the next one a margin a
   assert.deepEqual(tileRectOf(size, -1, 1), { x: 0, y: 0, width: 1000, height: 600 })
 })
 
-test('a mode reads the layers it names and shows its value as the reference does', () => {
+test('a mode reads the layers it names and shows its value', () => {
   assert.deepEqual(visualizeLayersOf(VISUALIZE_MODE.directLighting), ['direct'])
   assert.deepEqual(visualizeLayersOf(VISUALIZE_MODE.imprintWeights), [])
   assert.equal(isLayerMode(VISUALIZE_MODE.scene), false)

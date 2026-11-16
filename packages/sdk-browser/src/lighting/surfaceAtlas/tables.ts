@@ -309,8 +309,7 @@ const STAGING_BYTES = 16384
  * of encoders not yet submitted — a write on the queue lands before their commands run, so each
  * takes its own range —, from the start once the encoder before was submitted. A staging with too
  * little room left is replaced by one of the power of two over the ranges taken with this update,
- * the update at its range in it: the updates of such an image fit from then on, as Unreal's
- * scatter keeps its upload buffer (`FRDGScatterUploadBuffer::Init`). With no pool of buffers to
+ * the update at its range in it: the updates of such an image fit from then on. With no pool of buffers to
  * take a smaller one from, it never shrinks; the one it replaces is retired once the image is
  * submitted: a copy already encoded from it still reads it. None where that staging would pass the
  * tables' own power of two, which bounds it: such an update has its own.

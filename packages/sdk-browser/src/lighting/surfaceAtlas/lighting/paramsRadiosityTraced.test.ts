@@ -6,7 +6,7 @@ import { shapeOf, writeLightingParams } from './params.ts'
 import { lightingImage, lightingSettings as settings, near } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
-test('the radiosity’s traced rays carry the reference’s biases and distances, in centimetres, and the avoidance setting as it is', () => {
+test('the radiosity’s traced rays carry the biases and distances, in centimetres, and the avoidance setting as it is', () => {
   const words = new Uint32Array(LIGHTING_PARAMS.words)
   const floats = new Float32Array(words.buffer)
   const shape = shapeOf(settings, 1024, false, WORD_LIGHT_FORMAT)

@@ -108,8 +108,8 @@ test('edge cases: a lamp touching one pixel, a cell every lamp reaches, near and
 test("the pass runs the oracle's constants and the resolve its slice", () => {
   const W = wgslConstants(wgslModule(GRID_BOUNDS_WGSL))
   assert.equal(W.NEWTON_STEPS, NEWTON_STEPS)
-  assert.ok(!('RUN_FRONT' in W) && !('RUN_BACK' in W), 'the reference widens no depth')
-  assert.ok(GRID_BOUNDS_WGSL.text.includes('let r=radius;'), 'the reference widens no range')
+  assert.ok(!('RUN_FRONT' in W) && !('RUN_BACK' in W), 'it widens no depth')
+  assert.ok(GRID_BOUNDS_WGSL.text.includes('let r=radius;'), 'it widens no range')
   const { gridSlice: shipped } = shaderFunctions<{
     gridSlice: (z: number, map: { x: number; y: number; z: number }) => number
   }>(DIRECT_LIGHTING_WGSL, ['gridSlice'], {

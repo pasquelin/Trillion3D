@@ -35,9 +35,7 @@ const PQ = {
  * [0, 1], `shaperLight` the light of a code. The logarithm covers about 14 stops; its code of 0
  * stands for a small light, which the reader adds and the baking takes away, so that a light of 0
  * addresses the first texel and is 0 there; the quantizer reads 100 times the light, in nits, cut to
- * its range. The reader of the table (`toneLutRead.ts`) and its baking share the one text. A light
- * under 0 reads as 0: the logarithm of a negative has no value, which the reference's saturate
- * turned into 0, and `clamp` does not.
+ * its range. The reader of the table (`toneLutRead.ts`) and its baking share the one text.
  */
 export const TONE_SHAPER_WGSL = wgslBlock(
   'TONE_SHAPER_WGSL',
@@ -68,8 +66,7 @@ fn shaperLight(code:vec3f,shaper:f32)->vec3f{
 
 /** What a baked value is divided by when it is stored, and the table's reader multiplies it back
  *  by: 1.05 for the film curve, whose white clip of 0.04 lifts its output past 1 where a display
- *  value is cut — except under an explicit gamma (`explicitGamma`), where the reference's table
- *  ends at 1 —, 1 for every other curve, and for the standard output transform (`standardAces`),
+ *  value is cut, 1 for every other curve, and for the standard output transform (`standardAces`),
  *  which end at 1. */
 export const tableScale = (rank: number, explicitGamma: boolean, standardAces: boolean) =>
   rank === TONE_MAPPING_RANK.filmic && !explicitGamma && !standardAces ? 1.05 : 1
@@ -145,16 +142,7 @@ fn colorCorrectAll(b:Bake,c:vec3f)->vec3f{
 /**
  * The baking's chain: for the light `source`, the colour the display shows, divided by the table's
  * scale and cut to what the table stores (`displayLight`), and for the texel of the table whose
- * code is `encoded` the same of the light that code stands for (`tableColor`). In the reference's
- * order: the light, the white balance, the film curve's expansion of the gamut and the grade in its
- * working gamut, then the film curve — blue correction, glow and red modifier, the curve of each
- * channel, the blue correction undone —, the correction's polynomial and the power of the
- * display's gamma ratio, or, where the method is the standard output transform, that transform
- * (`acesDisplay`, or `aces13Display` in its first version) of the graded light, cut to the range the
- * quantizer reads; any other display curve takes the graded light back to sRGB
- * and applies itself (only the film curve's place expands the gamut, and only the film curve
- * corrects and has the gamma ratio); last, the
- * display's transfer — an explicit gamma, the power 1/2.4, or sRGB's curve — and the scale. Its
+ * code is `encoded` the same of the light that code stands for (`tableColor`). Its
  * functions take the baking's words as a `Bake` (`BAKE_LAYOUT`): the baking's uniform, or the copy
  * of it that a layer drawn over the table carries (`displayRoute`), which then shows the colours the
  * table gives.

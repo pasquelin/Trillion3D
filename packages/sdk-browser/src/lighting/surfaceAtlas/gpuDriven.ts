@@ -30,7 +30,7 @@ import {
  * listed as changed, `cache.changes.groups`), the pass over it — the lists cleared, the placements tested, both lists copied to
  * a buffer of the ring —, and the read-back of the lists. No image waits: a copy maps when its image is submitted — the next
  * image's `begin` says it is —, and `begin` gives the newest lists that came back, once, for the cache's update to apply
- * (`applySceneOps`). Where all the buffers of the ring are in flight, the image runs no pass, as the reference's does not.
+ * (`applySceneOps`). Where all the buffers of the ring are in flight, the image runs no pass.
  */
 
 /** Copies in flight at once. */

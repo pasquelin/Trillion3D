@@ -104,8 +104,6 @@ import {
 } from './resources.ts'
 
 /**
- * THE SURFACE ATLAS'S LIGHTING FOR AN IMAGE, in the order the reference runs it, in one compute pass:
- *
  * 1. the update context (`contextWgsl.ts`): which tiles of which pages are lit this image;
  * 2. the direct light: the depth range of each tile (`tileDepthRangeWgsl.ts`, where the lights are culled to it), the lights of each tile
  *    (`cullWgsl.ts`) gathered into light tiles, placed by slot and compacted (`lightTilesWgsl.ts`), their light on its texels (`directWgsl.ts`), the final light
@@ -129,7 +127,6 @@ import {
  * it does, the frame is not held. A still view (`stillRuns`) runs the updates of `STILL_LIGHTING_RUNS` images in each image it draws: the
  * same updates in the same order — each listing the pages that waited longest, those the previous one lit having waited none —, so the
  * light settles to the same result in a quarter of the images, each costing the lighting's passes again but not the rest of the frame.
- * A declared departure from the reference, which updates once an image and never holds a view.
  */
 
 /** The updates a still view runs in each image it draws while its light settles (`stillRuns`). */

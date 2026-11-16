@@ -10,7 +10,7 @@ const rt = (pixelError: number, surfaceAtlasCaptureLodScaleFactor = 1) =>
   }) as unknown as Parameters<typeof imprintPixelError>[0]
 
 test('a page is drawn to an error of at most one of its own pixels over the detail factor: a view’s pixel error above one has no part in it', () => {
-  assert.equal(imprintPixelError(rt(1)), 1, 'the reference’s')
+  assert.equal(imprintPixelError(rt(1)), 1, 'one')
   assert.equal(
     imprintPixelError(rt(4)),
     1,

@@ -90,7 +90,6 @@ export function directLightingStatsLines(
 ): string[] {
   const tiles = updateTilesOf(settings, side).direct
   const update = Math.sqrt(tiles) * IMPRINT_TILE_SIZE
-  // The reference counts the traces the update compacted; ours are the groups of 64 shadow traces the header holds, an overestimate as its count is without the stochastic path.
   const traces = words[CONTEXT_AT.args + 4 * CONTEXT_ARGS.shadowTraces]! * 64
   return [
     'Surface Atlas Direct Lighting',

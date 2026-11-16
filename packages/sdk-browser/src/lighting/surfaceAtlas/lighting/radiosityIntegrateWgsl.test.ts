@@ -57,7 +57,7 @@ test('the filter and the integration look a neighbouring probe up by the one fun
   )
 })
 
-test('the probes’ occlusion is the reference’s: the uniform mapping of the line to the texel, eased over what the strength leaves of the distance', () => {
+test('the probes’ occlusion is: the uniform mapping of the line to the texel, eased over what the strength leaves of the distance', () => {
   const F = RADIOSITY_FILTER_WGSL
   const I = RADIOSITY_INTEGRATE_WGSL
   for (const code of [F, I]) {
