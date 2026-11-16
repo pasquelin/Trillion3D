@@ -241,6 +241,37 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/lighting/surfaceCache/sceneDebug/gpuLines.js',
     ],
   },
+  {
+    // The material graph's compiler, fetched with its family (`materials/graph/graphCode.ts`) by the
+    // first session whose scene holds a graph, and by the first graph that joins one later: the
+    // compile, its nodes and its checks, and the core's checks and flattening of a graph, which no
+    // other part of the renderer runs. What the passes read of a compiled graph is no part of it
+    // (`uses.ts`, `programText.ts`, `blendFields.ts`, `sceneTextures.ts`, `kept.ts`), nor the one
+    // door the passes compile through (`graphCompiler.ts`).
+    name: 'the material graph compiler',
+    under: [
+      'sdk-browser/src/materials/graph/arith.js',
+      'sdk-browser/src/materials/graph/choose.js',
+      'sdk-browser/src/materials/graph/closureBlend.js',
+      'sdk-browser/src/materials/graph/compile.js',
+      'sdk-browser/src/materials/graph/compileOnce.js',
+      'sdk-browser/src/materials/graph/emitter.js',
+      'sdk-browser/src/materials/graph/fold.js',
+      'sdk-browser/src/materials/graph/graphCheck.js',
+      'sdk-browser/src/materials/graph/graphCode.js',
+      'sdk-browser/src/materials/graph/graphCost.js',
+      'sdk-browser/src/materials/graph/layout.js',
+      'sdk-browser/src/materials/graph/nodes',
+      'sdk-browser/src/materials/graph/program.js',
+      'sdk-browser/src/materials/graph/state.js',
+      'sdk-browser/src/materials/graph/translate.js',
+      'sdk-browser/src/materials/graph/vector.js',
+      'sdk-browser/src/materials/graph/wgslCount.js',
+      'sdk-core/src/world/material/graph/flatten.js',
+      'sdk-core/src/world/material/graph/validate.js',
+    ],
+    held: [],
+  },
   // The groups of the modules that light the image (`./not-in-renderer-lighting.ts`).
   ...NOT_IN_RENDERER_LIGHTING,
 ]

@@ -12,7 +12,8 @@ import {
 } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
-import { type CompiledGraph, compileGraph } from '../../materials/graph/compile.ts'
+import type { CompiledGraph } from '../../materials/graph/compile.ts'
+import { compileHeld } from '../../materials/graph/graphCompiler.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { compileKept, isRefusal } from '../../materials/graph/kept.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
@@ -316,7 +317,7 @@ export function dropHeld(held: State, drops: (key: string) => boolean) {
 export function compiledOf(volume: ResolvedHeterogeneousVolume): CompiledGraph | undefined {
   if (!volume.graph) return undefined
   const made = compileKept(volume.graph, 'heterogeneous', () => {
-    const compiled = compileGraph(volume.graph!, {
+    const compiled = compileHeld(volume.graph!, {
       sample: SHADOW_COLOR_SAMPLE_WGSL,
       derivatives: 'neighbours',
       named: true,
