@@ -115,7 +115,7 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
     ...(vsmSunOccluders(vsmMapSettings(rt).shadows) ? prepareDenoise(device, ['penumbra']) : []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
     compileOf(casterDecode(device)),
-  ].filter((compile): compile is Promise<void> => compile !== undefined)
+  ].filter((compile): compile is Promise<undefined> => compile !== undefined)
 }
 
 /** The programs of the marking the image can run: with the translucent front layer's marks or not,
