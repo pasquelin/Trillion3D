@@ -13,6 +13,14 @@ order until the programs, the combination and the buffers land, a few images, th
 them sorted and a still view rests; turned off, the next image shows them blended and the buffers are
 given back.
 
+The sorting is the `sortedTranslucency` module ([Modules](modules.md)), on by default, a switch over
+`oitSortedPixels`: its passes' code is fetched only by the first image whose programs collect the
+layers, so a page that never turns `oitSortedPixels` on never downloads it. `world.modules.set(
+'sortedTranslucency', false)` blends the layers whatever the settings say — the image `oitSortedPixels:
+false` draws, the programs built again without the stage that collects — and gives the buffers back;
+the settings stay as written, and switched back on the layers are sorted again as when the switch is
+written on.
+
 - `oitSortedPixelsEnable` (`true`): switch read each image. Turned off, the next image blends the layers
   and each view gives its buffers back; turned on, they are asked again as above, without rebuilding the
   programs.
