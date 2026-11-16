@@ -4,11 +4,17 @@
 // once (`landed`), which the capture makes its own state — and makes nothing, so a view at rest walks
 // no pipeline and allocates nothing. The passes told of a landing instead (`settled`: the clouds, the
 // reflections) are told once all they started settled, by the compiles themselves, no image reading.
+// Every program started after the first image is in the ledger as swapped in: a page's read — a
+// flush's barrier — waits for it, no frame does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil, leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+} from '../../../lighting/deferred/compileLedger.ts'
 import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { askedPipelines } from '../../../lighting/deferred/askedPipelines.ts'
@@ -136,6 +142,27 @@ test('a group of programs wholly refused tells nothing — its passes draw on as
   later.land()
   await settled()
   assert.equal(told, 1, 'a landing is told')
+})
+
+test("a program started after the first image holds no frame, and a page's read waits for it: a flush ends on the image drawn with it", async () => {
+  for (const told of [true, false]) {
+    const { device } = gatedDevice()
+    const made = askedPipelines(device, () => {}, true, told ? () => {} : undefined)
+    noteFirstImage(device)
+    const started = compile()
+    made.compiled(started.pipeline)
+    assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+    const read = swapsSettled(device)
+    assert.ok(read, `a page's read waits for it (${told ? 'told' : 'read'} by its caller)`)
+    let readDone = false
+    void read.then(() => (readDone = true))
+    await settled()
+    assert.equal(readDone, false, 'not before it lands')
+    started.land()
+    await settled()
+    assert.equal(readDone, true, 'once it landed')
+    assert.equal(swapsSettled(device), undefined, 'nothing left to wait for')
+  }
 })
 
 test('a caller told of its programs keeps none of them once they settled', async () => {
