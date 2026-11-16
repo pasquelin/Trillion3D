@@ -1,5 +1,6 @@
 // The behaviour of the programs beyond the names their texts declare: the depth of field's temporal
 // accumulation run in JavaScript on its shipped text, and what a graph compiles to for the passes that read it.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'

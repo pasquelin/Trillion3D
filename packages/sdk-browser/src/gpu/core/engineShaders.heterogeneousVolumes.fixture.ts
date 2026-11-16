@@ -1,5 +1,6 @@
 // The heterogeneous volumes' WGSL texts of `ENGINE_SHADERS`: the lighting cache and the march over the
 // graph of a volume that reads a sparse volume texture, and the composition over the lit image.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { compileGraph } from '../../materials/graph/compile.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'

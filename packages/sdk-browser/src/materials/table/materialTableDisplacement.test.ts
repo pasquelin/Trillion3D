@@ -1,5 +1,6 @@
 // The material table's displacement records: written at the surface's rank beside the table, read by
 // the tessellation by rank, and the reach a displacement moves a point by.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'

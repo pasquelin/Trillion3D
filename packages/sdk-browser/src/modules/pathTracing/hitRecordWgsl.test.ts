@@ -1,6 +1,7 @@
 // The path tracer's hit record, packed and read back from the shipped text; in a session whose hits
 // carry a copy's words, those beside it, past every path's record, written and read for a hit of a
 // copy alone — a session that draws none the record it ever had, 96 bytes a path.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'

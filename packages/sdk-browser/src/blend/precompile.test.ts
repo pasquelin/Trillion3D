@@ -1,5 +1,6 @@
 // The blending modes a scene declares are compiled off the frame, at prepare: the first draw in such a mode finds its pipeline and compiles nothing. What is compiled is
 // what the draw would have compiled itself, descriptor for descriptor: the image cannot change.
+import '../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../scene/host/graph/graph.fixture.ts'

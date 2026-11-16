@@ -1,4 +1,5 @@
 // The program of a post-process material: the scene texture nodes, the refusals, the layout of the uniforms.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

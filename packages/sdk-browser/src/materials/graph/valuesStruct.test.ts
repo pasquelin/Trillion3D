@@ -1,5 +1,6 @@
 // A module that holds a material's program declares the program's values (`GRAPH_VALUES_DECL`),
 // which no other text of the engine does: what its pipelines go by (`pipelineCache.ts`).
+import './compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

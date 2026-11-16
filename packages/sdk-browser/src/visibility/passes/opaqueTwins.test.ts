@@ -8,6 +8,7 @@
 // with the same pipelines, layer 0 with its own-depth twins —, and its voxel slots only on a frame
 // whose table holds a voxel cluster. Their modules cut at a view's clip plane only where the project
 // switch is on.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

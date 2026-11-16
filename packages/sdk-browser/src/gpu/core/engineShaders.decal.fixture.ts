@@ -1,6 +1,7 @@
 // The decals' WGSL text of `ENGINE_SHADERS`: the program of a plain decal, laid by its opacity and
 // premultiplied, and the program of a graph that reads a texture across the box, the world
 // position, the time and a parameter, and wires every output a decal writes.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { decalProgramOf, type DecalProgram } from '../../modules/decals/kit.fixture.ts'

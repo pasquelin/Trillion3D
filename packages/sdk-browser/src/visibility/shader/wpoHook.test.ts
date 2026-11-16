@@ -1,6 +1,7 @@
 // A vertex is placed where its surface's offset puts it (`pagePosition`, `wpoGraphWgsl.ts`): the
 // shipped hook is run in JavaScript over the offset programs of a session's surfaces, its row's
 // distance, bounds and cuts, the clocks and the camera of the image and of the image before.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'

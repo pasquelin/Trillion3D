@@ -3,6 +3,7 @@
 // hold asking (`lightFunctionsWaiting`): a slot whose graph reads the world's time draws the view
 // again while that time moves, neither while its world is paused nor while a reference stands it;
 // a paused world's slot is not drawn again.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

@@ -1,6 +1,7 @@
 // The blend passes' shaders of the engine's shader fixture (`engineShaders.fixture.ts`): the transparent pass's graphs, its transmissive stages, the clipped and the per-vertex
 // variants.
 
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
 import { DIAGNOSTIC_BLEND_WGSL } from '../../diagnostic/experiments/gpuVariant.ts'

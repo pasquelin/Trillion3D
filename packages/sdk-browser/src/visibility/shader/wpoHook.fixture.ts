@@ -1,5 +1,6 @@
 // The offset hook of the shipped visibility raster, run in JavaScript over the offset programs of
 // graphs a test builds (`wpoHook.test.ts`).
+import '../../materials/graph/compilerHeld.fixture.ts'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'

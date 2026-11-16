@@ -1,3 +1,4 @@
+import './compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { programOf, type SurfaceProgram } from './surfaceProgram.ts'
 import { graphClassKey } from './surfaceClasses.ts'

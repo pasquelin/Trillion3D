@@ -1,4 +1,5 @@
 // The programs a translucent surface's graph compiles to, for the transparent pass's program text tests.
+import '../materials/graph/compilerHeld.fixture.ts'
 import assert from 'node:assert/strict'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../sdk-core/src/world/texture/texture.ts'

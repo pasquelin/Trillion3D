@@ -1,3 +1,4 @@
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

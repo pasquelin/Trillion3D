@@ -3,6 +3,7 @@
 // material's program is compiled once and its pipelines built once. A world letting the texture
 // go keeps it for the other; a texture disposed is given back in every world; a write to it or to
 // the material reaches both; worlds on two devices hold it twice, said by name.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'

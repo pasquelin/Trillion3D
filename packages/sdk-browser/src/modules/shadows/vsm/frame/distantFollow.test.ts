@@ -4,6 +4,7 @@
 // where nothing read it and a distant light's turn drew it again on every frame of a still world.
 // The clocks it reads are the resident casters' (`casterClocks`): red where it read every program the
 // session ever held, and a caster removed or evicted kept a still view drawing for ever.
+import '../../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'

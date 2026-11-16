@@ -1,5 +1,6 @@
 // The closures per pixel at the frame: the project's limit the programs are compiled for, the most closures a view's surfaces ask, and the
 // closure slices the drawn view's record holds for it.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

@@ -2,6 +2,7 @@
 // leaves is what the next image's cut occlusion reads. A view with none — blend clusters alone, the
 // sky — must neither clear the bit nor hold its frame on it. It does not count there, and counts as
 // soon as an opaque page is packed.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'

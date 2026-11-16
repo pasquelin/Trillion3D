@@ -2,6 +2,7 @@
 // cluster (`exactPrimitive`, `rootPage`), drawn in the opaque pass or the blended one, wearing a plain
 // surface or one whose graph reads the world's time in a vertex offset, a cutout or a colour; and
 // their lights — a sun, a lamp near the main view, distant lamps each seen by one view alone.
+import '../materials/graph/compilerHeld.fixture.ts'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { Group, type Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'

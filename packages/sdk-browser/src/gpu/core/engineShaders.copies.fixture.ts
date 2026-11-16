@@ -2,6 +2,7 @@
 // copy carries (`perInstanceRandom`, `perInstanceFadeAmount`), and the culls that judge a copy that
 // fades at its whole copy's centre. Every other entry of the inventory is a session's that draws
 // none, its texts naming nothing of a copy (`PAGE_INFO_STRUCT_WGSL` a default).
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'

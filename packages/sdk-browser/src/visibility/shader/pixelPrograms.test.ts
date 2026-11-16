@@ -1,6 +1,7 @@
 // The graph outputs the rasters evaluate beside the cutout: the depth a pixel is written at
 // (`pixelDepthOffset`, `pdoProgram.ts`) and the height the dicing displaces by (`displacement`,
 // `displacementProgram.ts`), joined into the one pixel program (`pixelProgram.ts`).
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { visShader } from './visWgsl.ts'

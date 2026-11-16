@@ -1,3 +1,4 @@
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'

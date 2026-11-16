@@ -3,6 +3,7 @@
 // and never again at each frame; the material is drawn from its parameters, or without the one output
 // a raster dropped; a graph of the material that compiles again clears it, and a refusal after is
 // said anew.
+import './compilerHeld.fixture.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'

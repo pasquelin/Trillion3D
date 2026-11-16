@@ -1,6 +1,7 @@
 // The places of the post-process materials drawn where their image is made: an image written at
 // another size than the one read (in the place of the tone mapper), the copy back into the target a
 // later pass reads, and what the frame asks of each place.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

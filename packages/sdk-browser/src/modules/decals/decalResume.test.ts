@@ -3,6 +3,7 @@
 // decal reads against the view's last image itself (`decalsWaiting`), never an answer the last
 // paused image saved, nor one a view drawn beside it gave. On the red quad, prepared on the tests'
 // device at a fixed render scale.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { awayCamera, drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'

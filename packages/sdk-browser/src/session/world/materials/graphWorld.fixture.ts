@@ -1,3 +1,4 @@
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'

@@ -1,3 +1,4 @@
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dropTaaHistory, taaConverged } from './landing.ts'

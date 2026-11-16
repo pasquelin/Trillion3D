@@ -5,6 +5,7 @@
 // neither paused nor while a reference stands it —, which the hold itself asks: a world resumed
 // after a paused image draws it again, one out of sight asks nothing; a program no decal wears let
 // go, and a uniform made again let go with its group.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'

@@ -1,3 +1,4 @@
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/quality.ts'

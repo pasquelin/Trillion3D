@@ -5,6 +5,7 @@
 // while a reference stands it (`clockMoves`) —; a world resumed after a paused image draws it again;
 // a view that draws no light function, or a world whose light functions module is off, none; and an
 // image whose sun wears none any more gives the view's whole state back.
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'

@@ -1,4 +1,5 @@
 // The shade of a hit, assembled: every name declared, the entry present, none of the resolve's bindings of pages and bins.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'

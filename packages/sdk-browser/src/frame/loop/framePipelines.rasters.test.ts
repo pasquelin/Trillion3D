@@ -3,6 +3,7 @@
 // good wore — a graph edited away — is left out then, and a program that leaves makes no module
 // again by itself, no frame held for it. Where the set only grew: the visibility and shadow
 // rasters held every cutout and offset a page ever edited.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { askFramePipelines } from './framePipelines.ts'

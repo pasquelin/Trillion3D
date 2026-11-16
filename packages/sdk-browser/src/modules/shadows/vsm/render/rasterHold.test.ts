@@ -2,6 +2,7 @@
 // held by those outputs: asked image after image while the session names them, they are made once,
 // whatever the collector ran between — a raster made again holds the image on its compile —;
 // outputs an edit gave the session make their own, and sessions of no output share the device's.
+import '../../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
