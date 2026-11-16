@@ -81,6 +81,21 @@ export function setup(
 }
 
 export type Setup = ReturnType<typeof setup>
+
+/** The fixture's runtime given a scene of one root whose blended surface asks its shadow, and casts where `casting` says
+ *  (`objectShadowCastersOf`), under the session's settings `context`. */
+export function castingScene(s: Setup, casting: boolean, context: Record<string, unknown> = {}) {
+  const node = { castShadow: casting, castsShadowMaps: true }
+  Object.assign(s.rt as object, {
+    context,
+    blendState: {
+      blendGpu: [{ drawSource: { node }, surface: { transparentShadow: true, transparent: true } }],
+    },
+    layout: {
+      selectionRoots: [{ pages: [{ drawSource: { node } }], localBox: [0, 0, 0, 1, 1, 1] }],
+    },
+  })
+}
 export const nextFrame = (s: Setup) =>
   ((s.rt as unknown as { run: { frame: number } }).run.frame += 1)
 export const settle = () => new Promise((resolve) => setImmediate(resolve))
