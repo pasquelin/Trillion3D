@@ -8,6 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { raysShader } from './importanceWgsl.ts'
 import { screenDataShader } from './screenDataWgsl.ts'
@@ -36,7 +37,7 @@ const dot = (a: readonly number[], b: readonly number[]) =>
 function wantedBy(normals: readonly Vec3[], spherical = false) {
   const sum = normals.reduce((s, n) => s.map((c, k) => c + n[k]!) as Vec3, [0, 0, 0] as Vec3)
   const centre = ball.spPdfCentre(sum.map((c) => c / normals.length) as Vec3)
-  const farthest = Math.max(...normals.map((n) => Math.hypot(...n.map((c, k) => c - centre[k]!))))
+  const farthest = maxOf(normals.map((n) => Math.hypot(...n.map((c, k) => c - centre[k]!))))
   const words = ball.spPdfBallWords(centre, farthest, spherical)
   const { spPdfWanted } = shaderRun<Wanted>(rays, ['spPdfWanted'], {
     brdfSh: [0, 0, 0, 0, 0, words[0], words[1]],
@@ -82,7 +83,7 @@ test('across an edge or on a curve no direction a pixel asks is cut; on a gentle
   for (const [why, normals] of sets) {
     const wanted = wantedBy(normals)
     for (const d of SPHERE) {
-      const highest = Math.max(...normals.map((n) => dot(d, n)))
+      const highest = maxOf(normals.map((n) => dot(d, n)))
       if (highest > 1e-6) assert.equal(wanted(d), true, `${why}, ${d}: above a horizon`)
     }
   }
