@@ -93,7 +93,7 @@ export function decalProgramOf(decal: Pick<ResolvedDecal, 'graph' | 'blend'>) {
 }
 
 /** The program of `decal` where it compiles, else none: none either while the material graph's
- *  compiler its graph is compiled by is on its way (`compilerAbsent`), the decal not laid until it
+ *  compiler its graph is compiled by is absent (`compilerAbsent`), the decal not laid until it
  *  arrived. */
 export function usableDecalProgram(decal: Pick<ResolvedDecal, 'graph' | 'blend'>) {
   if (decal.graph && compilerAbsent()) return undefined

@@ -314,7 +314,7 @@ export function dropHeld(held: State, drops: (key: string) => boolean) {
 }
 
 /** The volume's graph compiled for this pass, kept: none where it does not compile or reads what the pass cannot bind, nor while
- *  the material graph's compiler is on its way (`compilerAbsent`): the volume is drawn once it arrived. */
+ *  the material graph's compiler is absent (`compilerAbsent`): the volume is drawn once it arrived. */
 export function compiledOf(volume: ResolvedHeterogeneousVolume): CompiledGraph | undefined {
   if (!volume.graph || compilerAbsent()) return undefined
   const made = compileKept(volume.graph, 'heterogeneous', () => {

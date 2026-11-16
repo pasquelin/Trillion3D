@@ -1,9 +1,10 @@
-// A pass slot's family swapped for a test's own (`families[name]`, which the pass slots read by
-// name, `./run.ts`): its code given at once, behind a gate the test opens, refused a number of times
-// first, or never; the session of the lit quad the slots' tests draw it in; and the steps a slot
-// module's arrival tests share — a preparation held by the code, a round refused, a read that waits
-// for a code a view came to want. For the pass slots'
-// tests (`passSlotRun.test.ts`, `passSlotArrival.test.ts`) and each slot module's.
+// A code family swapped for a test's own (`families[name]`, which the pass slots read by name,
+// `./run.ts`, as the material graph's door does its compiler): its code given at once, behind a gate
+// the test opens, refused a number of times first, or never; the session of the lit quad the slots'
+// tests draw it in; and the steps a slot module's arrival tests share — a preparation held by the
+// code, a round refused, a read that waits for a code a view came to want. For the pass slots' tests
+// (`passSlotRun.test.ts`, `passSlotArrival.test.ts`), each slot module's and the material graph's
+// compiler's (`../../materials/graph/compilerSession.test.ts`).
 import assert from 'node:assert/strict'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
@@ -11,7 +12,7 @@ import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { families } from '../../session/host/families.ts'
+import { families, type FamilyName } from '../../session/host/families.ts'
 import { onDemand } from '../../session/host/onDemand.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
@@ -21,7 +22,7 @@ import { SHADOW_LIMITS, disposeQuadRun, quadScene } from '../backend/testScenes.
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
-import type { PassSlotCode, PassSlotFamily } from './passSlot.ts'
+import type { PassSlotCode } from './passSlot.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 
 /** One turn of the event loop. */
@@ -37,17 +38,13 @@ export function sunAnd(...lights: SceneLight[]) {
 
 /** The family `name` as the test serves it: what `load` resolves to once the gate is open,
  *  `refusals` loads refused first; `open` opens the gate, `restore` puts the engine's family back. */
-export function servedFamily(
-  name: PassSlotFamily,
-  code: () => Promise<{ passSlot: PassSlotCode }>,
-  refusals = 0,
-) {
+export function servedFamily<M>(name: FamilyName, code: () => Promise<M>, refusals = 0) {
   let open = () => {}
   const opened = new Promise<void>((resolve) => (open = resolve))
   let tries = 0,
     asked = 0,
     told = 0
-  const table = families as Record<PassSlotFamily, unknown>
+  const table = families as Record<FamilyName, unknown>
   const kept = table[name]
   const demand = onDemand(
     name,

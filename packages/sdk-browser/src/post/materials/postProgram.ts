@@ -102,7 +102,7 @@ export function postProgramOf(material: Material): PostProgram | GraphRefusal {
 }
 
 /** The program of `material` where it is drawable, else none: none either while the material graph's
- *  compiler its graph is compiled by is on its way (`compilerAbsent`), the material left out until it
+ *  compiler its graph is compiled by is absent (`compilerAbsent`), the material left out until it
  *  arrived, as until its pipeline lands. */
 export function usablePostProgram(material: Material) {
   if (material.graph && compilerAbsent()) return undefined
