@@ -95,14 +95,13 @@ fn kept(p: Pixel) -> Pixel {
 
 // Pixel `(px, py)` of view `v`: what the view draws along the ray from its eye through the
 // pixel's centre, past the near plane, each surface's properties filtered over the pixel's
-// footprint there: the first surface the ray meets, as it is where it is opaque, a face met from
-// behind showing its other side; where a translucent one is seen through (`seen_through`), the
-// layers it meets composed front to back until an opaque one — each layer's lobes added at the
-// share of the light the layers before it let through (`Layers`), the last layer standing for what
-// no layer covered where nothing opaque lies behind — and resolved into the one opaque surface
-// that sends back as much at the first's specular (`resolved`, `../seen.rs`), the normal and the
-// specular the first's —, as the view's buffers keep it (`kept`); zero where the ray meets
-// nothing, as the view's image is cleared.
+// footprint there: the first surface the ray meets, a face met from behind showing its other side;
+// where a translucent one is seen through (`seen_through`), the layers it meets composed front to
+// back until an opaque one (`shade.wgsl`'s `Seen`, `../seen.rs`) — each channel but the normal
+// summed at the share each layer covers of what the layers before it left (`Shade::covers`), the
+// last layer standing for what lies behind where nothing opaque does, the normal the first's —, as
+// the view's buffers keep it (`kept`); zero where the ray meets nothing, as the view's image is
+// cleared.
 fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
     let side = image_side();
     let u = (f32(px) + 0.5) / side * 2.0 - 1.0;
@@ -113,10 +112,10 @@ fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
     let ray = offset / reach;
     var out = Pixel(vec3f(0.0), vec3f(0.0), vec2f(0.0), vec3f(0.0), 0.0);
     var last = opaque_shade(vec3f(0.0), vec3f(0.0), vec2f(0.0), vec3f(0.0), 0.0);
-    var layers = no_layers();
+    var seen = nothing_seen();
     var past = 0.0;
     var met = false;
-    for (var layer = 0u; layer < LAYERS && layers.left > 0.0; layer = layer + 1u) {
+    for (var layer = 0u; layer < LAYERS && seen.left > 0.0; layer = layer + 1u) {
         let hit = first_hit(sources_tree(), on_near, ray, past, FAR, false);
         if !hit.found {
             break;
@@ -133,27 +132,20 @@ fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
                 normal = -normal;
             }
             out.normal = normal * 0.5 + 0.5;
-            out.specular = s.specular;
-            // An opaque surface met first is what the pixel shows, as it is.
-            if s.covers >= 1.0 {
-                out.colour = s.colour;
-                out.rough_metal = s.rough_metal;
-                out.emission = s.emission;
-                return kept(out);
-            }
         }
-        layers = laid_behind(layers, s);
+        seen = laid_behind(seen, s);
         last = s;
         past = hit.t + layer_gap();
     }
     if !met {
         return out;
     }
-    // What the layers left, nothing opaque behind them, the last one met stands for.
-    let seen = resolved(stood_for(layers, last), out.specular);
+    // What the layers left, nothing opaque behind them: the last one met.
+    seen = stood_for(seen, last);
     out.colour = seen.colour;
     out.rough_metal = seen.rough_metal;
     out.emission = seen.emission;
+    out.specular = seen.specular;
     return kept(out);
 }
 
