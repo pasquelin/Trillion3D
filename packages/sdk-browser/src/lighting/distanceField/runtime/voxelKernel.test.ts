@@ -1,27 +1,16 @@
 // The pace of a runtime field's build on the page's device (`createVoxelKernel`, `createImagePace`, `pacedChunk`), on a device that runs
 // no shader: a chunk sent each image the page submits, sized to the share of an image the frame leaves free (`imageShareMs`) of the
 // device and of the page's thread — where every chunk fell to the least, sized from the whole of a chunk's time on a device that pays
-// 1.5 ms a chunk whatever its size: a chart's fields in after 33 s (#1598). The device's part is a voxel's cost, the slope of its least
-// times from the smallest chunk read to the largest (`marginalMs`), on its passes' own timestamps; where it times none or wrote no pair,
-// the thread's part sizes the chunk alone; a chunk is twice the largest landed at most; on the world's clock, the most a batch holds
-// whatever the reads and the thread took. An aborted build ends with the abort's reason and frees what it made. Chunks in flight:
-// `voxelKernelFlight.test.ts`.
+// 1.5 ms a chunk whatever its size: a chart's fields in after 33 s (#1598). The device's part is what its voxels cost past that part, on
+// its passes' own timestamps (`deviceVoxels`, `voxelKernelKnee.test.ts`); where it times none or wrote no pair, the thread's part sizes
+// the chunk alone; a chunk is twice the largest landed at most; on the world's clock, the most a batch holds whatever the reads and the
+// thread took. An aborted build ends with the abort's reason and frees what it made. Chunks in flight: `voxelKernelFlight.test.ts`.
 // Mutants, each red: `standing ? Infinity :` dropped from `imageShareMs`, or `if (shareMs === Infinity) return most` from `pacedChunk`
-// (the world clock's build takes other images); the slope as the least a voxel took (the chunks held near the first's); its floor at
-// none, its ceiling at the least a voxel took; a size read again taking its last reading; the cap (`Math.min(held, 2 * count)` as
-// `held`); the thread's part out of the size; the time to the results read where no pair is; an unwritten or reversed pair read as a
-// time; the query set left out of what a build frees.
+// (the world clock's build takes other images); the cap (`Math.min(held, 2 * count)` as `held`); the thread's part out of the size; the
+// time to the results read where no pair is; an unwritten or reversed pair read as a time; the query set left out of what a build frees.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  createImagePace,
-  createVoxelKernel,
-  imageShareMs,
-  marginalMs,
-  noChunkTimes,
-  pacedChunk,
-  readChunkTime,
-} from './voxelKernel.ts'
+import { createImagePace, createVoxelKernel, imageShareMs, pacedChunk } from './voxelKernel.ts'
 import {
   BEGIN,
   buildOf,
@@ -83,46 +72,15 @@ test('a chunk is sized to the share of an image the frame leaves free, twice the
   assert.equal(imageShareMs(null, 10, false), undefined, 'the refresh not measured: none known')
   assert.equal(imageShareMs(1000 / 60, 0, false), 0, 'a headroom of none: the least chunk')
   assert.equal(imageShareMs(1000 / 60, 10, true), Infinity, 'a session on the world clock')
-  // A voxel costs 1/6416 ms: 2 ms holds 12 832, 200 whole workgroups.
-  assert.equal(pacedChunk(64000, 1 / 6416, 2, 1 << 20), 200 * WORKGROUP)
-  assert.equal(pacedChunk(64000, 10 / 64000, 0, 1 << 20), 16 * WORKGROUP, 'never under sixteen')
-  assert.equal(pacedChunk(64000, 0.01 / 64000, 2, 5000), 5000, 'never past the most')
-  assert.equal(pacedChunk(64000, 40 / 64000, Infinity, 5000), 5000, 'the most, an unbounded share')
-  // A voxel costs 0.1 ms over 6 400: 2 ms would hold 128 000, the chunk doubles; a cost of none, under a clock's quantum, too.
-  assert.equal(pacedChunk(6400, 0.1 / 6400, 2, 1 << 20), 200 * WORKGROUP, 'twice the last at most')
-  assert.equal(pacedChunk(6400, 0, 2, 1 << 20), 200 * WORKGROUP, 'a cost of none')
-  assert.equal(pacedChunk(6400, 0, 0, 1 << 20), 16 * WORKGROUP, 'none, and no share')
-})
-
-/** `got` within a rounding of `want`. */
-const near = (got: number, want: number, what: string) =>
-  assert.ok(Math.abs(got - want) < 1e-12, `${what}: ${got}, not ${want}`)
-
-test('a voxel’s cost to the device is the slope of its least times from the smallest chunk to the largest, never below none nor above the least a voxel took', () => {
-  const times = noChunkTimes()
-  readChunkTime(times, 4096, 1.6)
-  near(marginalMs(times), 1.6 / 4096, 'one size: the whole of its time as its voxels’')
-  readChunkTime(times, 8192, 1.7)
-  near(marginalMs(times), 0.1 / 4096, 'two sizes: their slope')
-  readChunkTime(times, 8192, 1.9)
-  near(marginalMs(times), 0.1 / 4096, 'a size read again keeps its least')
-  readChunkTime(times, 2048, 1.8)
-  assert.equal(marginalMs(times), 0, 'a time falling as the voxels grow: none')
-  readChunkTime(times, 1024, 0.2)
-  near(marginalMs(times), 0.2 / 1024, 'never above the least a voxel took')
-})
-
-test('a device that pays a part of its time whatever a chunk’s size has its chunks sized from a voxel’s cost, whatever its read-back took', async (t: TestContext) => {
-  const clock = { now: 0 }
-  t.mock.method(performance, 'now', () => clock.now)
-  // 1.5 ms a chunk, 25 ns a voxel, its 7th reading 0.4 ms high: the share at 60 Hz, 1.67 ms, holds 66 666 voxels of a voxel's cost,
-  // 1041 workgroups. The first chunk's whole time as its voxels' sizes the second, then the slope, doubling to the share.
-  const stamps = () => deviceOf(25, 1_500_000, (k) => (k === 6 ? 400_000 : 0))
-  const voxels = WORKGROUP * 8192
-  const quick = await buildOf(clock, voxels, { readMs: 1, stamps: stamps() })
-  const slow = await buildOf(clock, voxels, { readMs: 40, stamps: stamps() })
-  assert.deepEqual(slow, quick, 'one sequence, the reads 1 ms or 40 ms')
-  assert.deepEqual(quick.chunks.slice(0, 8), groups(64, 66, 132, 264, 528, 1041, 1041, 1041))
+  // The share, 2 ms, holds 12 832 voxels: 200 whole workgroups.
+  assert.equal(pacedChunk(64000, 12832, 2, 1 << 20), 200 * WORKGROUP)
+  assert.equal(pacedChunk(64000, 64000, 0, 1 << 20), 16 * WORKGROUP, 'never under sixteen')
+  assert.equal(pacedChunk(64000, 2e5, 2, 5000), 5000, 'never past the most')
+  assert.equal(pacedChunk(64000, 64, Infinity, 5000), 5000, 'the most, an unbounded share')
+  // The share would hold 128 000 voxels after 6 400: the chunk doubles; a cost of none, under a clock's quantum, too.
+  assert.equal(pacedChunk(6400, 128000, 2, 1 << 20), 200 * WORKGROUP, 'twice the last at most')
+  assert.equal(pacedChunk(6400, Infinity, 2, 1 << 20), 200 * WORKGROUP, 'a cost of none')
+  assert.equal(pacedChunk(6400, Infinity, 0, 1 << 20), 16 * WORKGROUP, 'none, and no share')
 })
 
 test('a slow device’s chunks take no more of it than the share', async (t: TestContext) => {
@@ -135,21 +93,6 @@ test('a slow device’s chunks take no more of it than the share', async (t: Tes
     chunks.every((count) => count * 400e-6 <= 1000 / 600),
     `every pass within 1.67 ms: ${chunks}`,
   )
-})
-
-test('a reading high by its scatter neither holds the chunks small for good nor lets them run away', async (t: TestContext) => {
-  const clock = { now: 0 }
-  t.mock.method(performance, 'now', () => clock.now)
-  // 2.5 ms a chunk, past the share, and 25 ns a voxel; every other reading 0.4 ms high.
-  const voxels = WORKGROUP * 8192
-  const highEven = deviceOf(25, 2_500_000, (k) => (k % 2 ? 0 : 400_000))
-  const highOdd = deviceOf(25, 2_500_000, (k) => (k % 2 ? 400_000 : 0))
-  const even = await buildOf(clock, voxels, { stamps: highEven })
-  const odd = await buildOf(clock, voxels, { stamps: highOdd })
-  // A chunk is twice the largest landed at most: after 4096 voxels and 2240, 8192.
-  assert.deepEqual(even.chunks.slice(0, 9), groups(64, 35, 108, 216, 432, 639, 1041, 834, 834))
-  assert.ok(even.chunks.every((count) => count * 25e-6 <= 1000 / 600))
-  assert.deepEqual(odd.chunks.slice(0, 3), groups(64, 40, 128), 'a slope falling with the voxels')
 })
 
 test('a pair the device left unwritten, or whose end reads before its beginning, is no reading of it', async (t: TestContext) => {
