@@ -1,11 +1,11 @@
 import type { ResolvedReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
 import {
   REFLECTION_CAPTURE_RULES,
+  readReflectionCaptureSetting,
   readReflectionCaptureSettings,
   type ReflectionCaptureField,
   type ReflectionCaptureSettings,
 } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
-import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { createReflectionCaptures, type CaptureRun } from './capture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -50,11 +50,12 @@ function skyDistanceOf(rt: WebgpuPagesRuntime) {
 /** The settings' fields, listed once. */
 const SETTING_FIELDS = Object.keys(REFLECTION_CAPTURE_RULES) as ReflectionCaptureField[]
 
-/** Whether every setting of `rt` reads as `settings` holds it. */
+/** Whether every setting of `rt` reads as `settings` holds it (`readReflectionCaptureSetting`, the
+ *  context's one reading of the family). */
 function settingsHeld(rt: WebgpuPagesRuntime, settings: ReflectionCaptureSettings) {
   for (let at = 0; at < SETTING_FIELDS.length; at++) {
     const field = SETTING_FIELDS[at]
-    if (readSetting(REFLECTION_CAPTURE_RULES, rt.context, field) !== settings[field]) return false
+    if (readReflectionCaptureSetting(rt, field) !== settings[field]) return false
   }
   return true
 }
