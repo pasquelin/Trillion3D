@@ -190,6 +190,27 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     ],
   },
   {
+    // The tessellation of the displaced surfaces, fetched with its family
+    // (`modules/displacement/displacementCode.ts`) by the first image of a session that may
+    // tessellate: the instance a raster holds, its programs, resources, losses and kernels' texts,
+    // the patterns' table, and the shadow maps' chain over it, its programs and texts. What every
+    // image binds or reads of it whatever the tessellation does is no part of it
+    // (`visibility/tessellation/`: whether an image tessellates and its input, the uniform's
+    // layout, the bindings, the displaced shading variants and their texts).
+    name: 'the displacement',
+    under: ['sdk-browser/src/modules/displacement/'],
+    // Its row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`, `wanted.ts`: the setting and the material table read, no pass), and the
+    // follow of a raster's instance and the shadow maps' chain the code lends as it loads
+    // (`lent.ts`, the shadow maps' door `shadows/engine.ts`).
+    held: [
+      'sdk-browser/src/modules/displacement/engine.js',
+      'sdk-browser/src/modules/displacement/wanted.js',
+      'sdk-browser/src/modules/displacement/lent.js',
+      'sdk-browser/src/modules/displacement/shadows/engine.js',
+    ],
+  },
+  {
     // The debug views drawn over the composed image that belong to no module behind a row of its
     // own, fetched with their family (`diagnostic/views/debugViewsCode.ts`) by the first image that
     // asks one: the shadow casters' boxes and colours, the clipmap in virtual space and its

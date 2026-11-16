@@ -1,7 +1,7 @@
 // The patch WGSL (corners, edge factors, pattern, displaced box) run on the shader kit.
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
-import * as P from '../modules/displacement/patchWgsl.ts'
+import { patchWgsl as P } from '../modules/displacement/kit.fixture.ts'
 
 type Run = {
   packCorner(b: number[]): number

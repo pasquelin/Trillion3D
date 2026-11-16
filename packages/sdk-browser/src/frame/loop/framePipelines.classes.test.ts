@@ -18,6 +18,9 @@ import { drawFinalImage } from './hold.fixture.ts'
 import { armed, census, classes, preparedAhead, stageOf } from './framePipelines.fixture.ts'
 
 await families.guides.load()
+// The displacement's code, which lends the renderer the tessellation the displaced classes are
+// asked for (`tessellationArrived`).
+await families.displacement.load()
 
 test('a class a material changed into compiles off the frame before the image that draws it', async () => {
   const armedRt = armed(),

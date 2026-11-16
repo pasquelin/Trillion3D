@@ -14,6 +14,11 @@ import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { oitCombinePipelines } from '../../blend/oit/oitResources.ts'
+import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
+
+// The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
+// which the image draws from then on (`tessellationArrived`).
+await loadDisplacementCode()
 
 /** A scene where each starter of the list has something to start, and the names of what was
  *  started, in order (`… asked` for an ask). */

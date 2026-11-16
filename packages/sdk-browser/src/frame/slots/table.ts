@@ -11,6 +11,7 @@ import { FOG_PASS_SLOT } from '../../modules/fog/engine.ts'
 import { WATER_SLOT } from '../../modules/water/engine.ts'
 import { HAIR_SLOT } from '../../modules/hair/engine.ts'
 import { AUTO_EXPOSURE_SLOT } from '../../modules/autoExposure/engine.ts'
+import { DISPLACEMENT_SLOT } from '../../modules/displacement/engine.ts'
 import { DEBUG_VIEWS_SLOT } from '../../diagnostic/views/engine.ts'
 import type { PassSlot } from './passSlot.ts'
 
@@ -34,4 +35,5 @@ export const PASS_SLOTS: readonly PassSlot[] = [
   WATER_SLOT,
   DEBUG_VIEWS_SLOT,
   AUTO_EXPOSURE_SLOT,
+  DISPLACEMENT_SLOT,
 ]

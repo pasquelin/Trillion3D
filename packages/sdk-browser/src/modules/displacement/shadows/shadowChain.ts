@@ -261,57 +261,70 @@ function launchPlan(
   pass.dispatchWorkgroups(1)
 }
 
+/** The frame `bind` sets: the groups over the buffers of the instance whose shadow side is
+ *  `shadow`, made once for each (`groupsOf`), the geometry `input`, the groups over the frame set
+ *  of `res` and the kinds of light that take it. */
+function chainFrame(
+  device: GPUDevice,
+  programs: ShadowPrograms,
+  frameOf: ReturnType<typeof frameGroups>,
+  shadow: Tessellation['shadow'],
+  input: TessInput,
+  res: VsmResources,
+  kinds: number,
+): ChainFrame {
+  let groups = groupsOf.get(shadow.resources)
+  if (!groups)
+    groupsOf.set(
+      shadow.resources,
+      (groups = createTessellationGroups(device, programs.layouts, {
+        resources: shadow.resources,
+      })),
+    )
+  return { shadow, groups, input, frame: frameOf(res), kinds }
+}
+
 /** The chain of a raster context: its pipelines, made the first time a frame asks, the groups it
- *  binds, kept while what they name stands, and what the frame set (`bind`). */
+ *  binds, kept while what they name stands, and what the frame set (`bind`), let go by `forget`. */
 function createShadowChain(ctx: VsmRenderContext) {
   const programs = createShadowPrograms(ctx.device, ctx.layout, ctx.held)
   const listsGroup = listsGroups(ctx.device, programs),
     frameOf = frameGroups(ctx.device, programs)
   const biasGroups = biasGroupsOf(ctx.device, programs)
-  let current: ChainFrame
+  let current: ChainFrame | undefined
   const chain: VsmShadowTessellation & {
     programs: ShadowPrograms
     bind(shadow: Tessellation['shadow'], input: TessInput, res: VsmResources, kinds: number): void
+    forget(): void
   } = {
     get kinds() {
-      return current.kinds
+      return current!.kinds
     },
     programs,
     bind(shadow, input, res, kinds) {
-      let groups = groupsOf.get(shadow.resources)
-      if (!groups)
-        groupsOf.set(
-          shadow.resources,
-          (groups = createTessellationGroups(ctx.device, programs.layouts, {
-            resources: shadow.resources,
-          })),
-        )
-      current = {
-        shadow,
-        groups,
-        input,
-        frame: frameOf(res),
-        kinds,
-      }
+      current = chainFrame(ctx.device, programs, frameOf, shadow, input, res, kinds)
     },
+    // The instance it was bound to given back: its programs stay, bound again by the next image
+    // that tessellates.
+    forget: () => void (current = undefined),
     bias(buffer) {
-      current.bias = biasGroups(buffer)
+      current!.bias = biasGroups(buffer)
     },
-    sight: () => current.shadow.sight(),
-    begin: (encoder, post) => current.shadow.clear(encoder, post),
+    sight: () => current!.shadow.sight(),
+    begin: (encoder, post) => current!.shadow.clear(encoder, post),
     compute: (pass, post, lists, offset, occlusion) =>
       encodeChain(
         pass,
         programs,
-        current,
-        current.bias!,
+        current!,
+        current!.bias!,
         post,
         listsGroup(lists),
         offset,
         occlusion,
       ),
     dice(pass, post, pageCompute) {
-      const { shadow, groups, input, frame } = current
+      const { shadow, groups, input, frame } = current!
       const which = chainOf(post)
       pass.setBindGroup(0, pageCompute)
       pass.setBindGroup(1, groups.of('shadowDice', which, input))
@@ -333,6 +346,14 @@ function createShadowChain(ctx: VsmRenderContext) {
 
 /** The chain of each raster context. */
 const chains = new WeakMap<VsmRenderContext, ReturnType<typeof createShadowChain>>()
+
+/** The chain over the maps `res` lets go of the instance it was last bound to — the displacement
+ *  module's stop gave it back (`releaseDisplacement`) —, its programs kept. Nothing where the maps
+ *  have no raster context or it never tessellated. */
+export function forgetShadowTessellation(res: VsmResources | undefined) {
+  const ctx = res?.render
+  if (ctx) chains.get(ctx)?.forget()
+}
 
 /**
  * The shadow maps' tessellation of this frame over the maps of `vsm` (see `VsmShadowTessellation`),

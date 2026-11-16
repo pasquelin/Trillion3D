@@ -237,4 +237,13 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The tessellation of the displaced surfaces, behind the renderer's pass slots too, ahead of its
+  // descriptor: its code the `displacement` family. Its doors the renderer's (`engine.ts`: its row
+  // and the follow of a raster's instance its code lends) and the shadow maps' (`shadows/engine.ts`:
+  // the chain its code lends); tests read the rest through the kit.
+  {
+    name: 'displacement',
+    folders: ['packages/sdk-browser/src/modules/displacement/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]

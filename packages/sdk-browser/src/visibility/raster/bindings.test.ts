@@ -2,10 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { rasterOf } from './rasterFrame.fixture.ts'
 import { TESS_PROGRAMS, tessLayoutEntries, type TessProgram } from '../tessellation/bindings.ts'
-import { diceSource } from '../../modules/displacement/diceWgsl.ts'
-import { planSource } from '../../modules/displacement/planWgsl.ts'
-import { seedSource } from '../../modules/displacement/seedWgsl.ts'
-import { splitSource } from '../../modules/displacement/splitWgsl.ts'
+import {
+  diceSource,
+  planSource,
+  seedSource,
+  splitSource,
+  createShadowPrograms,
+  VSM_TESS_DICE_TESS_GROUP,
+  vsmTessDiceWgsl,
+  vsmShadowTessellation,
+  vsmTessSource,
+} from '../../modules/displacement/kit.fixture.ts'
 import { NO_MASKS } from '../../materials/graph/maskProgram.ts'
 import { diceWpo, shadowSplitWpo, tessellationWpo } from '../shader/wpoSets.ts'
 import { offsetting } from './offsetting.fixture.ts'
@@ -13,16 +20,9 @@ import { moduleCode } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
-import { createShadowPrograms } from '../../modules/displacement/shadows/shadowPrograms.ts'
-import {
-  VSM_TESS_DICE_TESS_GROUP,
-  vsmTessDiceWgsl,
-} from '../../modules/displacement/shadows/shadowDiceWgsl.ts'
-import { vsmShadowTessellation } from '../../modules/displacement/shadows/shadowChain.ts'
 import { shadowLodScale } from '../../lighting/shadows/vsm/frame/shadowLodScale.ts'
 import { createVsmResources } from '../../lighting/shadows/vsm/resources.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { vsmTessSource } from '../../modules/displacement/shadows/shadowKernelsWgsl.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
 
 /** What the tessellation's programs are made of: each one's text, plain and over the offsets of a
