@@ -8,6 +8,7 @@ import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
+import { trackSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
@@ -23,9 +24,10 @@ test("the scene view's encode creates nothing at an image whose draws keep their
   const { device } = fakeDevice()
   const fog = { heightFog: false, fogSkyDistance: 0 }
   const size = [64, 32] as const
-  // A session with a composition and lights, no world's probes, no cache made: the stand-ins.
+  // A session with a composition and lights, no world's probes, no cache made: the stand-ins. Its
+  // context tracked as the session's is (`trackSettings`): its settings read once, held until a write.
   const rt = {
-    context: { visualizeHardwareRayTracing: true },
+    context: trackSettings({ visualizeHardwareRayTracing: true }),
     run: { frame: 1, diagnostic: 'scene-visualization' },
     gpu: {
       device,
