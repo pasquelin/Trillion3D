@@ -12,6 +12,8 @@ import type { AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
 import { mapsOf } from '../../lighting/lightFunction/maps.ts'
 import { graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import {
   lightsWearing,
   planLightFunctions,
@@ -46,13 +48,23 @@ export interface LightFunctionFrame {
 
 type Rt = WebgpuPagesRuntime
 
-/** Whether the atlas is wanted this image: the system on, the view drawing light functions, a light
+/** Whether the light functions module runs: the world's word, read live (`EngineContext.lightFunctionsGate`); absent — a session no
+ *  world opened —, it does. */
+const lightFunctionsOn = (rt: Pick<Rt, 'context'>) => rt.context.lightFunctionsGate?.drawn !== false
+
+/** Whether the view's lamps wear their light functions: the view draws them (`ViewOverrides.lightFunctions`) and the light
+ *  functions module runs. The one reading of the atlas, of the lamps the surface cache evaluates apart from it, of the fog's sun
+ *  function and of the cache's figures: off, each draws as for a lamp that wears none. */
+export const lightFunctionsDrawn = (rt: Pick<Rt, 'context' | 'views'>) =>
+  rt.views.active.overrides.lightFunctions && lightFunctionsOn(rt)
+
+/** Whether the atlas is wanted this image: the system on, the view drawing light functions while the module runs, a light
  *  wearing one, and a consumer asking. */
 function lightFunctionsWanted(rt: Rt) {
   return (
     rt.lights.store.lightFunctionCount > 0 &&
     read(rt, 'lightFunctionAtlas') &&
-    rt.views.active.overrides.lightFunctions &&
+    lightFunctionsDrawn(rt) &&
     CONSUMERS.some((consumer) => read(rt, consumer))
   )
 }
@@ -154,7 +166,7 @@ const standaloneHeld = new WeakMap<
  */
 export function standaloneLightFunctions(rt: Rt): StandaloneLight[] {
   const { store } = rt.lights
-  if (store.lightFunctionCount === 0 || !rt.views.active.overrides.lightFunctions) return []
+  if (store.lightFunctionCount === 0 || !lightFunctionsDrawn(rt)) return []
   const plan = lightFunctionResources(rt, 'lightFunctionBounce')
     ? rt.lights.lightFunction?.plan
     : undefined
@@ -236,4 +248,28 @@ export function lightFunctionResources(rt: Rt, consumer: LightFunctionConsumer) 
 export function releaseLightFunctions(rt: Rt) {
   rt.lights.lightFunction?.atlas.release()
   rt.lights.lightFunction = undefined
+}
+
+/**
+ * The light functions module turned, or the session opened under its word (`Engine.followLightFunctions`): the session follows it
+ * (`lightFunctionsOn`). Off, what it holds of them given back — every lamp's entry set to none where the atlas gave some, the atlas
+ * retired and destroyed at once outside a frame (`releaseLightFunctions`) —, its views drawn again once where it held some: the image
+ * of lamps that wear none; on, its views drawn again once, the next image asking the materials' programs and drawing the atlas anew,
+ * as a session's first. Whether its image may change: the module's life asks one then.
+ */
+export function followLightFunctions(rt: Rt) {
+  const changed = lightFunctionsOn(rt) || stopLightFunctions(rt)
+  if (changed) settingsWritten(rt.context)
+  return changed
+}
+
+/** The module stopped: every lamp's entry set to none where the atlas gave some, then the atlas given back and destroyed at once,
+ *  outside any frame, where no encoder still names it. Whether the session held it. */
+function stopLightFunctions(rt: Rt) {
+  const frame = rt.lights.lightFunction
+  if (!frame) return false
+  if (frame.active) clearIndices(rt)
+  releaseLightFunctions(rt)
+  if (rt.gpu.device) destroyRetired(rt.gpu.device)
+  return true
 }

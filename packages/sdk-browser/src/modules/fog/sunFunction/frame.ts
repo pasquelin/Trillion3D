@@ -25,7 +25,7 @@ import {
   STANDALONE_LIGHT_BYTES,
   writeStandaloneLight,
 } from '../../../lighting/lightFunction/entries.ts'
-import { wearing } from '../../lightFunctions/frame.ts'
+import { lightFunctionsDrawn, wearing } from '../../lightFunctions/engine.ts'
 import { mapLayoutEntries } from '../../../lighting/lightFunction/maps.ts'
 import { readyMaterial } from '../../../lighting/surfaceCache/lighting/standaloneMask.ts'
 import {
@@ -199,11 +199,11 @@ function cameraOf({ eye, world, projection, perspective }: EngineCamera): SunFog
   }
 }
 
-/** The sun the volume lights, where it wears a light function this view draws and the atlas gives the volume none of it. */
+/** The sun the volume lights, where it wears a light function this view draws (`lightFunctionsDrawn`: the light functions module runs) and the atlas gives the volume none of it. */
 function sunWithoutAtlas(rt: WebgpuPagesRuntime) {
   const { store } = rt.lights
   const slot = store.forwardDirectionalSlot
-  if (slot < 0 || !rt.views.active.overrides.lightFunctions) return undefined
+  if (slot < 0 || !lightFunctionsDrawn(rt)) return undefined
   const frame = rt.lights.lightFunction
   const inAtlas =
     !!frame?.active && read(rt, 'lightFunctionFog') && (frame.plan?.entryOf[slot] ?? 0) > 0

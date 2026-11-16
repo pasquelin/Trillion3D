@@ -2,7 +2,8 @@
 // image's clocks taken, the function encoded, the image's time stamped once drawn
 // (`clockedView`), the next hold asking (`sunFogWaiting`): a function whose graph reads the world's
 // time draws the view again while that time moved since the view's last image — neither paused nor
-// while a reference stands it (`clockMoves`) —; a world resumed after a paused image draws it again.
+// while a reference stands it (`clockMoves`) —; a world resumed after a paused image draws it again;
+// a view that draws no light function, or a world whose light functions module is off, none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -72,4 +73,10 @@ test('a sun whose light function reads the world’s time keeps the image waitin
   image()
   view.step()
   assert.equal(sunFogWaiting(rt), false, 'a view that draws no light function: nothing asks')
+  // The view draws them again, but the light functions module is off: the sun wears none.
+  Object.assign(rt.views.active.overrides, { lightFunctions: true })
+  Object.assign(rt.context, { lightFunctionsGate: { drawn: false } })
+  image()
+  view.step()
+  assert.equal(sunFogWaiting(rt), false, 'the light functions module off: nothing asks')
 })

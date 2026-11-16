@@ -7,7 +7,7 @@ import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn
 import type { FogVolumeInputs, Scratch } from './gpu.ts'
 import { fillFogStaticLight } from './staticFrame.ts'
 import { newFogStaticLight } from './staticLight.ts'
-import { lightFunctionResources } from '../lightFunctions/frame.ts'
+import { lightFunctionResources } from '../lightFunctions/engine.ts'
 import { sunFogResources } from './sunFunction/frame.ts'
 import { rectAtlasStandIn } from '../../lighting/rectLightAtlas/bindings.ts'
 import { rectAtlasResources } from '../../lighting/rectLightAtlas/frame.ts'

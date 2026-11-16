@@ -9,7 +9,7 @@ import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { atlasLayoutEntries } from '../../../gpu/bind/bindLayout.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { STANDALONE_LIGHT_BYTES, writeStandaloneLight } from '../../lightFunction/entries.ts'
-import { standaloneLightFunctions, type StandaloneLight } from '../../../modules/lightFunctions/frame.ts'
+import { standaloneLightFunctions, type StandaloneLight } from '../../../modules/lightFunctions/engine.ts'
 import {
   lightFunctionTextures,
   usableGraphStandalone,

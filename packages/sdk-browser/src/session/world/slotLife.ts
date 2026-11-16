@@ -11,9 +11,10 @@ import type { SlotGate, SlotLife } from './worldModules.ts'
  * made, finds on the gate of a module on by default. A session opened while the module is off is
  * told so, as a stop would (`opened`, `turned`'s second word): its preparation may have drawn, or
  * asked programs, before the stop reached it, and read the gate as it stands. What the session's
- * store declares stays declared whatever it says. The light profiles' life is one too, with no row:
- * their atlas is filled by the renderer's own frame, and `turned` has the session follow the word
- * (`Engine.followLightProfiles`, `lightProfilesTurned`).
+ * store declares stays declared whatever it says. The light profiles' and the light functions' lives are
+ * ones too, with no row: their atlases are filled by the renderer's own frame, and `turned` has the
+ * session follow the word (`Engine.followLightProfiles`, `Engine.followLightFunctions`,
+ * `followTurned`).
  */
 export function createSlotLife(
   gate: SlotGate,

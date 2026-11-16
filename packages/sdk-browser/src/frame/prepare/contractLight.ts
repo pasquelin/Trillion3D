@@ -3,7 +3,7 @@ import { indirectWordsView } from '../../lighting/bounce/screen/indirectWordsHel
 import {
   askLightFunctionPrograms,
   lightFunctionResources,
-} from '../../modules/lightFunctions/frame.ts'
+} from '../../modules/lightFunctions/engine.ts'
 import {
   heterogeneousShadowBufferOf,
   volumeShadowsOn,

@@ -14,7 +14,7 @@ import { CUTS, FULL_CONTRACT, type ContractKey } from '../../lighting/deferred/c
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import { createLightPower } from './lightPower.ts'
 import { createPreviousRanks } from './previousRanks.ts'
-import { lightFunctionResources } from '../lightFunctions/frame.ts'
+import { lightFunctionResources } from '../lightFunctions/engine.ts'
 import { createSampledLights, type SampledSamples, type SampledSurface } from './sampledLights.ts'
 import { followSampledLights, marksPagesFromSamples } from './sampledRead.ts'
 import type { SampledLightsSettings } from '../../lighting/lightSampling/parameters.ts'

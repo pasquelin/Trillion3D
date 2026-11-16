@@ -56,7 +56,7 @@ import {
   lightFunctionFormatOf,
   lightFunctionSlotSize,
   markStandalonePending,
-} from '../../../modules/lightFunctions/frame.ts'
+} from '../../../modules/lightFunctions/engine.ts'
 import { LIGHTING_PARAMS, lightSlotsOf } from './layout.ts'
 import {
   createStandaloneState,
