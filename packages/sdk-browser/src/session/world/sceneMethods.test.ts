@@ -147,6 +147,8 @@ test('the queries of the surfaces fetch no code and answer none before a surface
     runtime,
     () => undefined,
     createGuideSet(),
+    createWorldModules({ canvas: {} as never, changed: () => {} }).page,
+    () => true,
   )
   const box = { center: { x: 0, y: 0, z: 0 }, halfExtents: { x: 1, y: 1, z: 1 } }
   assert.equal(families.modelSurface.arrived, false)

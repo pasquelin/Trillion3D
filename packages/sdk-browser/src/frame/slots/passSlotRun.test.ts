@@ -10,6 +10,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { heldCompileLabel, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import {
   askPassSlots,
