@@ -16,7 +16,7 @@ import { boxTriangles } from '../../../placement/coplanar/coplanar.fixture.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
 
 /** A tetrahedron of `size` metres, four triangles wound outward. */
-export function tetrahedron(size: number) {
+function tetrahedron(size: number) {
   const positions = [0, 0, 0, size, 0, 0, 0, size, 0, 0, 0, size]
   return { positions, indices: [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3] }
 }
