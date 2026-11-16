@@ -14,7 +14,11 @@ import {
   viewOf,
 } from '../../materials/surface/surfaceOutputs.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
-import { askSpheresPipeline, beginSpheresPass } from '../../lighting/debugSpheres.ts'
+import {
+  askSpheresPipeline,
+  beginSpheresPass,
+  createSpheresPass,
+} from '../../lighting/debugSpheres.ts'
 import { LIGHTING_ONLY_BRIGHTNESS } from '../../lighting/direct/litViewWgsl.ts'
 import { lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { volumetricLightmapLayoutEntries } from '../../lighting/volumetricLightmap/textures.ts'
@@ -61,6 +65,8 @@ const spheres = oncePerDevice((device: GPUDevice) => {
 })
 
 const RENDER_MATRIX = new Float64Array(16)
+/** The spheres' pass, its base colour and words written over at each image. */
+const PASS = createSpheresPass(VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS, 2)
 
 /** The samples a side of `brickSize` cells on each of the indirection's sides holds. */
 function cellsOf(indirectionSize: ArrayLike<number>, brickSize: number) {
@@ -118,7 +124,7 @@ export function encodeVolumetricLightmapVisualize(
   const { targets } = state
   targets[0] = surfaces[BASE_VIEW]!
   targets[1] = surfaces[FLAGS_VIEW]!
-  const pass = beginSpheresPass(encoder, VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS, targets, gpu.depthView)
+  const pass = beginSpheresPass(encoder, PASS, targets, gpu.depthView)
   pass.setPipeline(pipeline.get()!)
   pass.setBindGroup(
     0,
