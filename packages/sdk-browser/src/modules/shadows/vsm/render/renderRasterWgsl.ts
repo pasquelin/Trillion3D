@@ -55,7 +55,7 @@ import {
   SHADOW_COLOR_SAMPLE_WGSL,
 } from '../../../../materials/virtual/wgsl.ts'
 import { DRAW_BIAS_CLIP_WGSL } from '../../classic/atlas/atlasTileWgsl.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import { VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
