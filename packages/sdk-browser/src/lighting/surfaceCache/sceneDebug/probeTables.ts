@@ -138,10 +138,18 @@ function fillProbeDebug<T extends Omit<ProbeDebug, 'cursor'>>(
   return into
 }
 
-/** The views to show: each the setting names or the diagnostic mode `mode` names. */
-export function probeDebugOf(values: ProbeDebugValues, mode: DiagnosticMode): ProbeDebug {
-  const view = fillProbeDebug({} as ProbeDebug, values, mode)
-  view.cursor = [values.debugCursorX, values.debugCursorY]
+/** The views to show: each the setting names or the diagnostic mode `mode` names, written into
+ *  `into` where it is given — the debug views' encode keeps one, every image —, its cursor
+ *  written in place. */
+export function probeDebugOf(
+  values: ProbeDebugValues,
+  mode: DiagnosticMode,
+  into: ProbeDebug = { cursor: [0, 0] } as unknown as ProbeDebug,
+): ProbeDebug {
+  const view = fillProbeDebug(into, values, mode)
+  const cursor = view.cursor as [number, number]
+  cursor[0] = values.debugCursorX
+  cursor[1] = values.debugCursorY
   return view
 }
 

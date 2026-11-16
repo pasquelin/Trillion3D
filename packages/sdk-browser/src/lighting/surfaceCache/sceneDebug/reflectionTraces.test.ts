@@ -8,7 +8,7 @@ import { createReflectionTraces, reflectionTraceWgsl } from './reflectionTraces.
 test('an image staged that traced no reflection draws no ray and reads nothing of the trace', (t) => {
   const { device } = fakeDevice()
   const traces = createReflectionTraces(device)
-  t.after(() => traces.dispose())
+  t.after(() => traces.dispose(undefined))
   // The module runs, the view holds its lit image, and the image staged traced none: the level
   // 'off', or the trace's code or kernels not yet landed.
   const reflection = {
