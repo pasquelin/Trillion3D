@@ -5,11 +5,11 @@ import assert from 'node:assert/strict'
 import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import { functionsOf } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { assertProgramAssembles } from '../../../../gpu/core/wgslNames.fixture.ts'
-import { vsmLayout } from '../layout.ts'
-import { cachedPageLegend, viewTitle } from '../../../../modules/shadows/vsm/debug/visualizeView.ts'
-import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from '../../../../modules/shadows/vsm/projection/projectionWgsl.ts'
+import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { cachedPageLegend, viewTitle } from '../debug/visualizeView.ts'
+import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from './projectionWgsl.ts'
 import { visualizedLight, vsmVisualizeRequest } from './visualizePass.ts'
-import { vsmIntToColor, vsmVirtualPageColor } from '../debug/pageColorWgsl.ts'
+import { vsmIntToColor, vsmVirtualPageColor } from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
 import {
   modeConstant,
   VSM_VISUALIZE_OUTPUT_WGSL,

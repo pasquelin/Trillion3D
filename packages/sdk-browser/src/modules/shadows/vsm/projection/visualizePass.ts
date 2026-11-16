@@ -1,6 +1,6 @@
 /**
  * Host side of the virtual shadow map views' projection (`visualizeWgsl.ts`): which view the diagnostic mode asks for (`vsmVisualizeRequest`), the pipelines of the two kernels, and their
- * dispatch into the colour targets the screen pass (`../../../../modules/shadows/vsm/debug/visualizeView.ts`) draws. Run after the projection of the frame, over the same pixels, lights and tables, and only while a view
+ * dispatch into the colour targets the screen pass (`../debug/visualizeView.ts`) draws. Run after the projection of the frame, over the same pixels, lights and tables, and only while a view
  * is on: the projection, its pipelines and its masks are the same with the view off.
  */
 import type { DiagnosticMode } from '../../../../../../sdk-core/src/diagnostic/views.ts'
@@ -22,18 +22,18 @@ import {
   chainReady,
   preparedComputePipeline,
   type PreparedPipeline,
-} from '../../../deferred/fullscreen.ts'
-import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
-import { sharedEntries } from '../../../../modules/shadows/vsm/projection/projectionPipelines.ts'
-import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from '../../../../modules/shadows/vsm/projection/projectionWgsl.ts'
+} from '../../../../lighting/deferred/fullscreen.ts'
+import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { sharedEntries } from './projectionPipelines.ts'
+import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'
 import {
   projectsLocals,
   type VsmProjectionFrame,
   type VsmProjectionSource,
   type VsmProjectionTarget,
-} from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
-import { vsmProjectionReserve, type VsmProjectionState } from '../../../../modules/shadows/vsm/projection/projectionStore.ts'
+} from './projectionPass.ts'
+import { vsmProjectionReserve, type VsmProjectionState } from './projectionStore.ts'
 import {
   VSM_VISUALIZE_PARAM_WORDS,
   vsmVisualizeSpecs,

@@ -14,10 +14,10 @@ import {
 } from '../../../../diagnostic/see/screenPass.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
 import { chainReady } from '../../../../lighting/deferred/fullscreen.ts'
-import { modeConstant, VSM_VISUALIZE_RAY_COLOR_WGSL } from '../../../../lighting/shadows/vsm/projection/visualizeWgsl.ts'
+import { modeConstant, VSM_VISUALIZE_RAY_COLOR_WGSL } from '../projection/visualizeWgsl.ts'
 import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { vsmGrayscale } from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
-import { vsmVisualizeStateOf } from '../../../../lighting/shadows/vsm/projection/visualizePass.ts'
+import { vsmVisualizeStateOf } from '../projection/visualizePass.ts'
 import { disposeVsmVisualizeView, visualizeViewStates } from '../../../../lighting/shadows/vsm/debug/visualizeHeld.ts'
 
 /** The pass that lays a view over the image. */
