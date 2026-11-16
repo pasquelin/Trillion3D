@@ -12,6 +12,8 @@ import { createWorldModules, type SlotGate } from '../../session/world/worldModu
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassFrame } from '../../frame/slots/passSlot.ts'
+import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { slotSwitches } from '../../frame/slots/run.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { viewStateBytes } from '../../frame/backend/state/viewState.ts'
 import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
@@ -21,6 +23,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { createSubsurfaceGate } from './world/engine.ts'
 import { SUBSURFACE_SLOT } from './engine.ts'
 import { passSlot } from './subsurfaceCode.ts'
+import { loadSubsurfaceCode } from './kit.fixture.ts'
 
 installGpuGlobals()
 
@@ -153,4 +156,23 @@ test('a profile table made by an image that cannot scatter yet is counted, and g
   destroyRetired(gpu.device)
   assert.equal(gpu.destroyed.includes(tables[0]!), true, 'the settings off: the table given back')
   assert.equal(viewStateBytes(rt.gpu), 0, 'and counted no more')
+})
+
+test("the lit program's switch of the scattering is on exactly while its code is there and the module runs", async () => {
+  const served = servedFamily('subsurface', loadSubsurfaceCode)
+  const gate = createSubsurfaceGate()
+  const { rt } = runtimeOf(fakeDevice().device, gate)
+  const scatters = () => (slotSwitches(rt) & MODEL_SWITCH.subsurfaceScattering) !== 0
+  try {
+    assert.equal(scatters(), false, 'its code absent: lit as a plain surface')
+    served.open()
+    await served.demand.load()
+    assert.equal(scatters(), true, 'its code there, the module running')
+    gate.drawn = false
+    assert.equal(scatters(), false, 'the module off')
+    gate.drawn = true
+    assert.equal(scatters(), true, 'on again')
+  } finally {
+    served.restore()
+  }
 })
