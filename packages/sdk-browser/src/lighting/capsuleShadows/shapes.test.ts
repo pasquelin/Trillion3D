@@ -1,7 +1,7 @@
 // The shapes that cast capsule shadows: carried from the rest pose to the world, faded, and the light each reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fromHalf } from '../../../../../math/src/float/half.ts'
+import { fromHalf } from '../../../../math/src/float/half.ts'
 import {
   CAPSULE_SHAPE_FLOATS,
   capsuleAxis,

@@ -34,7 +34,7 @@ import {
   type CapsuleLight,
 } from './plan.ts'
 import { capsulePrograms, type CapsuleProgramKey } from './pipelines.ts'
-import { CAPSULE_SHAPE_FLOATS, LIGHT_DIRECTION_WORDS } from './shapes.ts'
+import { CAPSULE_SHAPE_FLOATS, LIGHT_DIRECTION_WORDS } from '../../../lighting/capsuleShadows/shapes.ts'
 import {
   BLOCK_BYTES,
   CAPSULE_SLOTS,

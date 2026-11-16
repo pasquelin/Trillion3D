@@ -10,7 +10,7 @@ import {
   UPSAMPLE_PARAM_BYTES,
 } from './layout.ts'
 import { capsuleFactorsSize, capsuleGrid } from './plan.ts'
-import { CAPSULE_SHAPE_FLOATS, LIGHT_DIRECTION_WORDS } from './shapes.ts'
+import { CAPSULE_SHAPE_FLOATS, LIGHT_DIRECTION_WORDS } from '../../../lighting/capsuleShadows/shapes.ts'
 
 const LABEL = 'Trillion3D capsule shadows'
 
