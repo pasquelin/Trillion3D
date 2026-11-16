@@ -213,6 +213,9 @@ test('a lane that ran out of places grows a layer at a time within the budget, a
   let changes = 0
   const run = { lost: false, frame: 0, gate: { resourcesChanged: () => changes++ } }
   const rt = {
+    // A session no world opened: no word of the virtual textures module, so its textures stream
+    // and its pool grows (`texturesStream`).
+    context: {},
     setup: { texturePoolBudget: budget, texturePools: pools },
     gpu: { device: gpu.device },
     vis: {
