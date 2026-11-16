@@ -10,7 +10,7 @@ import {
   encodeReservoirGather,
   idleReservoirGather,
 } from '../../modules/bounce/reservoirGather/frame.ts'
-import { writeIndirectWords } from '../../modules/bounce/screen/indirectWords.ts'
+import { writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { placeScreenProbes, traceScreenProbes } from '../../modules/bounce/screen/frame.ts'
 import { encodePoint } from '../slots/run.ts'

@@ -25,14 +25,15 @@ import { rayFogReadOf } from '../../../lighting/rays/view/rayFog.ts'
 import { screenTraceable } from '../../../lighting/reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../../lighting/surfaceCache/frame.ts'
 import { sceneRaysOf } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import type { MarkProbes } from '../pool/pool.ts'
+import type { MarkProbes } from '../../../lighting/bounce/pool/marks.ts'
 import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
 import { bounceHitLightingOf } from '../../../frame/render/bounceHitLighting.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
 import { mostClosures } from '../../../frame/prepare/closures.ts'
 import { singleBounceLightWord } from '../../../lighting/rays/hit/listPasses.ts'
 import { probeHitLitOf, releaseProbeHitLit } from './hitLitStage.ts'
-import { castsThroughTriangles, screenProbesCast, screenProbesCut } from '../../../lighting/bounce/screen/cast.ts'
+import { castsThroughTriangles, screenProbesCast } from '../../../lighting/bounce/screen/cast.ts'
+import { leaveToSkyLight, tellLighting } from '../../../lighting/bounce/screen/indirectWords.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { encodeOcclusionOnly } from './encode.ts'
 import { OCCLUSION_BINDINGS } from './occlusionWgsl.ts'
@@ -214,28 +215,6 @@ function groupsOf(
     view.groups = createScreenProbeGroups(device, kernels, view.resources, ranks.buffers)
   }
   return view.groups
-}
-
-/** What the lighting is told of the probes (`mode`, the bits of the parameters' mode word it reads): the setting's occlusion strengths and albedo ceiling, and the mode. */
-export function tellLighting(
-  deferred: Pick<Needed['deferred'], 'setScreenProbes'>,
-  settings: ScreenProbeSettings,
-  mode: number,
-) {
-  const { values } = settings
-  deferred.setScreenProbes(
-    settings.occlusionFoliageStrength,
-    values.screenProbeOcclusionMaxAlbedo,
-    values.screenProbeOcclusionIntensity,
-    mode,
-  )
-}
-
-/** The lighting told the probes left it nothing this image: it reads their occlusion alone, which is none, over the sky light's irradiance (mode bit 0),
- *  never the black a pixel the probes could not read has where they gather — except where the host switched the probes off under a bounce it asked (`screenProbesCut`):
- *  their light is then told, none of it left, so the pixels are black, as the reference's are with its screen probe gather off. */
-function leaveToSkyLight(rt: WebgpuPagesRuntime, settings: ScreenProbeSettings) {
-  if (rt.gpu.deferred) tellLighting(rt.gpu.deferred, settings, screenProbesCut(rt) ? 0 : 1)
 }
 
 /** The result handed to the lighting, and the view moved on to its next image. */
