@@ -381,7 +381,7 @@ function frameOf(
 /**
  * The clouds of the image over `rt`'s lit image, on `encoder`: after the sky and before the
  * transparents. Nothing is made, encoded or kept where the view draws no cloud or its atmosphere is
- * not drawn yet, nor while the sky is not shown (`skyShown`): its programs are asked then, and the
+ * not drawn yet, nor while the sky is not shown (`skyShown`, what the view held given back): its programs are asked then, and the
  * sky landed once every part of it is ready (`followSkyLanding`). The image waits (no cloud, the history untouched) for the material's textures to be
  * generated, and for the programs it needs to be compiled — drawn meanwhile with those the view
  * last drew with where they serve, never a frame held after the first image (`cloudDrawnWith`).
@@ -398,8 +398,13 @@ export function encodeClouds(
 ) {
   const part = drawnPart(rt)
   const stands = cloudAirOf(rt, air)
-  // The sky not shown yet: no cloud drawn, its programs warmed, the sky landed once all is ready.
-  if (!skyShown(rt)) return followSkyLanding(rt, cloudsReady(rt, device, cam, part, stands))
+  // The sky not shown yet: no cloud drawn and none of the view kept — what a sky shown before made,
+  // its images and what the translucent surfaces read of them, given back as a view of no clouds
+  // does —, its programs warmed, the sky landed once all is ready.
+  if (!skyShown(rt)) {
+    disposeCloudView(rt.gpu)
+    return followSkyLanding(rt, cloudsReady(rt, device, cam, part, stands))
+  }
   if (!part || !stands) return disposeCloudView(rt.gpu)
   // What the translucent surfaces read of the clouds is this image's, left by its encoding.
   if (rt.gpu.clouds) rt.gpu.clouds.shown = rt.gpu.clouds.deferred = undefined
