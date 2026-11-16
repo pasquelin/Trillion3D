@@ -63,6 +63,43 @@ function arrivalWaiters<M>() {
   }
 }
 
+/** The refusals of a family's rounds (`onDemand`): the last one, told to `refused` as it is made,
+ *  and the pause it keeps before the next round, whose end is told to `ended` — who waits for the
+ *  module (`waitArrival`'s `paused`): a view at rest asks the next round. */
+function refusalsOf(family: string, refused: (error: EngineError) => void, ended: () => void) {
+  let refusal: EngineError | undefined,
+    refusedAt = -Infinity,
+    // Whether the end of a refused round's pause is timed (`pauseEnd`): one timer for every refusal.
+    ending = false
+  // Told once the pause has passed on the engine's clock, which `resting` reads: a timer that fired
+  // before — timers and that clock drift apart, a later refusal moved the pause — is set again for
+  // what is left.
+  const pauseEnd = () => {
+    const left = pauseLeft(refusedAt)
+    if (left > 0) return void later(pauseEnd, left)
+    ending = false
+    ended()
+  }
+  return {
+    /** The last round's refusal, none once the module arrived. */
+    get refusal() {
+      return refusal
+    },
+    /** What is left of the last refusal's pause: none once it passed. */
+    pauseLeft: () => pauseLeft(refusedAt),
+    /** A round refused, `cause` its last attempt's failure: its pause begins, `refused` told. */
+    refuse(cause: unknown) {
+      refusedAt = cpuNow()
+      refusal = loadRefused(family, cause)
+      if (!ending) later(pauseEnd, RETRY_AFTER_CAP_MS)
+      ending = true
+      refused(refusal)
+    },
+    /** The module arrived: no refusal kept. */
+    forget: () => void (refusal = undefined),
+  }
+}
+
 /**
  * The engine's one on-demand loader: a module imported on its first use, which the
  * CDN bundle makes a chunk of its own (`scripts/build/bundle-fold.ts`) that a page without that family
@@ -90,45 +127,27 @@ export function onDemand<M>(
   load: () => Promise<M>,
   refused: (error: EngineError) => void,
 ) {
-  let module: M | undefined,
-    refusal: EngineError | undefined,
-    loading: Promise<void> | undefined,
-    refusedAt = -Infinity,
-    // Whether the end of a refused round's pause is timed (`pauseEnd`): one timer for every refusal.
-    ending = false
+  let module: M | undefined, loading: Promise<void> | undefined
   const waiters = arrivalWaiters<M>()
-  // Its pause's end told to who waits for it (`waitArrival`'s `paused`): a view at rest asks the next
-  // round. Told once the pause has passed on the engine's clock, which `resting` reads: a timer that
-  // fired before — timers and that clock drift apart, a later refusal moved the pause — is set again
-  // for what is left.
-  const pauseEnd = () => {
-    const left = pauseLeft(refusedAt)
-    if (left > 0) return void later(pauseEnd, left)
-    ending = false
-    waiters.pauseEnded()
-  }
+  const refusals = refusalsOf(family, refused, () => waiters.pauseEnded())
   const round = async () => {
     waiters.prune()
-    const wait = pauseLeft(refusedAt)
+    const wait = refusals.pauseLeft()
     if (wait > 0) await pause(wait)
     let cause: unknown
     for (let tried = 0; tried < HTTP_ATTEMPTS; tried++) {
       try {
         module = await load()
         demand.arrived = true
-        refusal = undefined
+        refusals.forget()
         waiters.tell(module)
         return
       } catch (error) {
         cause = error
       }
     }
-    refusedAt = cpuNow()
-    refusal = loadRefused(family, cause)
     loading = undefined // the next ask tries again
-    if (!ending) later(pauseEnd, RETRY_AFTER_CAP_MS)
-    ending = true
-    refused(refusal)
+    refusals.refuse(cause)
   }
   const start = () => (loading ??= round())
   // `arrived` a data field set as it lands: an accessor would make the family a dictionary.
@@ -151,13 +170,13 @@ export function onDemand<M>(
       else tell(holder, module)
     },
     /** Whether its last round was refused and the pause before the next still runs: no wait is owed. */
-    resting: () => module === undefined && pauseLeft(refusedAt) > 0,
+    resting: () => module === undefined && refusals.pauseLeft() > 0,
     /** Whether the module is here. */
     arrived: false,
     settled: () => loading ?? Promise.resolve(),
     async load(): Promise<M> {
       if (module === undefined) await start()
-      if (module === undefined) throw refusal
+      if (module === undefined) throw refusals.refusal
       return module
     },
   }
