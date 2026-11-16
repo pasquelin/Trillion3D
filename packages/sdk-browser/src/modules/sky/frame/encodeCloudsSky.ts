@@ -197,9 +197,10 @@ function refillCapture(rt: WebgpuPagesRuntime, state: SkyState, capture: Capture
   const { store } = rt.lights
   capture.time = state.clock()
   capture.air.airPresent = atmosphereDeclared(rt)
-  for (const index of [0, 1] as const) {
+  const scales = capture.air.lightScales
+  for (let index = 0; index < scales.length; index++) {
     const light = store.atmosphereLight(index)
-    capture.air.lightScales[index] = light
+    scales[index] = light
       ? cloudShadowOfLight(light).cloudScatteredLuminanceScale
       : WHITE
   }
