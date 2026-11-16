@@ -5,7 +5,6 @@ import { entriesReady } from '../../gpu/bind/bindIdentity.ts'
 import { shadeBindEntries } from '../../gpu/bind/bindEntries.ts'
 import { shadeResources } from '../../gpu/bind/shadeBindings.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import type { SceneMaskPrograms } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { cloudShadowLightsOf, cloudsKey, type PathTracingClouds } from './cloudFrame.ts'
@@ -119,6 +118,19 @@ export function writeRecords(
     state.classes = placed.classes
     state.passRounds = placed.passRounds
   }
-  if (!chainReady(...[...state.classes].map((key) => shade.of(key)))) return false
+  if (!shadesReady(shade, state.classes)) return false
   return { lights, resolve: state.resolve }
+}
+
+/** Whether the shade of every class of `classes` is compiled, each not yet asked now (`chainReady`). */
+function shadesReady(shade: SettledImage['shade'], classes: ReadonlySet<number>) {
+  let ready = true
+  for (const key of classes) {
+    const stage = shade.of(key)
+    if (!stage.ready) {
+      stage.get()
+      ready = false
+    }
+  }
+  return ready
 }

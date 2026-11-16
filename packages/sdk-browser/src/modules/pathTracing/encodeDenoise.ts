@@ -292,6 +292,16 @@ function encodeTemporal(
   return { motion: at, history: olderView }
 }
 
+/** The first of the three frames below `count` that is neither the last shown nor `taken`, none where none is. */
+function freeFrame(last: number | undefined, taken: number, count: number) {
+  for (let at = 0; at < 3; at++) if (at !== last && at !== taken && at < count) return at
+  return undefined
+}
+
+/** The frame the denoiser last showed, none before its first. */
+const lastShown = (state: DenoiseState, frames: readonly GPUTexture[]) =>
+  state.last === undefined ? undefined : frames[state.last]
+
 /**
  * THE DENOISER OF AN IMAGE, in the order the reference runs it: the prepass keeps each pixel's mean and variance while samples are gathered; when it is time to denoise (`frame.denoise`), the spatial
  * stage filters the radiance (or the radiance is kept as it is), the temporal stage blends the last denoised image, warped by the motion found between the two, into it where one is held, the features of the image
@@ -303,11 +313,10 @@ export function encodeDenoise(
   const { device, encoder, dgpu, state, settings, frame, gpu, image } = input
   const images = gpu.images[image]
   const frames = dgpu.frames
-  const shownOf = () => (state.last === undefined ? undefined : frames[state.last])
   if (!frame.stages.includes('denoiserPrepass'))
-    return { denoised: false, views: undefined, shown: shownOf() }
-  const target = [0, 1, 2].find((at) => at !== state.last && at < frames.length)!
-  const final = [0, 1, 2].find((at) => at !== state.last && at !== target && at < frames.length)
+    return { denoised: false, views: undefined, shown: lastShown(state, frames) }
+  const target = freeFrame(state.last, -1, frames.length)!
+  const final = freeFrame(state.last, target, frames.length)
   const spatial = settings.pathTracingSpatialDenoiser
   if (frame.denoise && !spatial)
     encoder.copyTextureToTexture(
@@ -334,7 +343,7 @@ export function encodeDenoise(
     }
   }
   passes.finish()
-  if (!frame.denoise) return { denoised: false, views: undefined, shown: shownOf() }
+  if (!frame.denoise) return { denoised: false, views: undefined, shown: lastShown(state, frames) }
   const history = dgpu.history
   if (history) {
     encoder.copyTextureToTexture(

@@ -12,7 +12,12 @@ import {
   skyLightReady,
   skyLightStateOf,
 } from '../../frame/render/skyLightState.ts'
-import { chainCompiled, chainPending, chainReady } from '../../lighting/deferred/fullscreen.ts'
+import {
+  stagesCompiled,
+  stagesPending,
+  stagesReady,
+  type PreparedPipeline,
+} from '../../lighting/deferred/fullscreen.ts'
 import { skyShown } from '../sky/read/engine.ts'
 import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { airHeld, airTraced } from './airDepth.ts'
@@ -24,7 +29,12 @@ import { followRun, writeRecords, type SettledImage } from './frameRun.ts'
 import { planOf, shownImage, type PathTracedImage } from './frameShown.ts'
 import { releasePathTracing, stateOn } from './frameState.ts'
 import { pathTracingRays } from './ownRays.ts'
-import { fittedToDevice, visualizedSettings, type PathTracingSettings } from './framePlan.ts'
+import {
+  fittedToDevice,
+  isPayloadView,
+  visualizedSettings,
+  type PathTracingSettings,
+} from './framePlan.ts'
 import {
   finishStageOf,
   pathTracingMaker,
@@ -44,41 +54,45 @@ function pathTracingSettingsOf(rt: WebgpuPagesRuntime) {
   return settings as PathTracingSettings
 }
 
+/** The variant of the stages an image waits for, as a number: whether its finish is the view of the payload (`finishStageOf`), whether
+ *  the air is traced and whether the clouds are. */
+const stagesKey = (visualize: string, air: boolean, clouds: boolean) =>
+  (isPayloadView(visualize) ? 4 : 0) + (air ? 2 : 0) + (clouds ? 1 : 0)
+
+/** The stages each set of pipelines waits for, by variant (`stagesKey`): made once each, read by every image. */
+const readyStages = new WeakMap<PathTracingPipelines, PreparedPipeline<unknown>[][]>()
+
 /** The pipelines an image waits for: every one it runs, the table of the air only where the air is traced and the map of the clouds only where the clouds are. */
-const readyStagesOf = (
+function readyStagesOf(
   pipelines: PathTracingPipelines,
   visualize: string,
   air: boolean,
   clouds: boolean,
-) => [
-  ...pipelines.all,
-  finishStageOf(pipelines, visualize),
-  ...volumeStagesOf(pipelines, air, clouds),
-]
-
-/** What the mask hold asks of the stages an image runs: whether they are compiled (each started where it was not) and whether any compile is in flight; one pair for each variant of the stages (the view's finish, the air, the clouds), made once. */
-const stageTests = new Map<
-  string,
-  {
-    compiled: (pipelines: PathTracingPipelines) => boolean
-    pending: (pipelines: PathTracingPipelines) => boolean
-  }
->()
-function stageTestsOf(settings: PathTracingSettings, air: boolean, clouds: boolean) {
-  const key = `${settings.pathTracingVisualize}|${air}|${clouds}`
-  let tests = stageTests.get(key)
-  if (!tests) {
-    const { pathTracingVisualize: visualize } = settings
-    stageTests.set(
-      key,
-      (tests = {
-        compiled: (pipelines) => chainCompiled(...readyStagesOf(pipelines, visualize, air, clouds)),
-        pending: (pipelines) => chainPending(...readyStagesOf(pipelines, visualize, air, clouds)),
-      }),
-    )
-  }
-  return tests
+) {
+  let variants = readyStages.get(pipelines)
+  if (!variants) readyStages.set(pipelines, (variants = []))
+  return (variants[stagesKey(visualize, air, clouds)] ??= [
+    ...pipelines.all,
+    finishStageOf(pipelines, visualize),
+    ...volumeStagesOf(pipelines, air, clouds),
+  ])
 }
+
+/** What the mask hold asks of the stages an image runs: whether they are compiled (each started where it was not) and whether any compile is in flight; one pair for each variant of the stages (the view's finish, the air, the clouds: `stagesKey`), made once. */
+const stageTests: {
+  compiled: (pipelines: PathTracingPipelines) => boolean
+  pending: (pipelines: PathTracingPipelines) => boolean
+}[] = []
+function stageTestsOf(settings: PathTracingSettings, air: boolean, clouds: boolean) {
+  const { pathTracingVisualize: visualize } = settings
+  return (stageTests[stagesKey(visualize, air, clouds)] ??= {
+    compiled: (pipelines) => stagesCompiled(readyStagesOf(pipelines, visualize, air, clouds)),
+    pending: (pipelines) => stagesPending(readyStagesOf(pipelines, visualize, air, clouds)),
+  })
+}
+
+/** The inverse of the image's view and projection, written in place by each image. */
+const viewInverse = new Float64Array(16)
 
 /**
  * The image's resources, clouds and kernels settled over the scene `rays` are cast through, its run followed (`followRun`): the
@@ -125,7 +139,7 @@ function settledImage(
   )
   if (!heldKernels) return undefined
   const { kernel: pipelines, programs: cutBy } = heldKernels
-  if (!chainReady(...readyStagesOf(pipelines, settings.pathTracingVisualize, air, !!clouds)))
+  if (!stagesReady(readyStagesOf(pipelines, settings.pathTracingVisualize, air, !!clouds)))
     return undefined
   const gpu = state.gpu!,
     sky = !!skyReady && !air
@@ -162,7 +176,6 @@ export function preparePathTracing(
   const records = writeRecords(rt, device, image, eye)
   if (!records) return undefined
   const { store } = rt.lights
-  const viewInverse = new Float64Array(16)
   invertMatrix4(viewInverse, viewProj)
   const traced = encodePathTracingImage({
     device,

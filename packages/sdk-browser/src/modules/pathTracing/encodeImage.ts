@@ -124,9 +124,32 @@ function blockImage(context: PathTracingImageContext): PathTracingBlockImage {
   }
 }
 
+/** The groups of the accumulation, by the image of the ping-pong read, and the layouts they were made for: made once each, the
+ *  images of a tracer's resources standing for their life. */
+interface AccumulateHeld {
+  readonly layouts: PathTracingPipelines['accumulateLayouts']
+  readonly groups: [AccumulateGroups | undefined, AccumulateGroups | undefined]
+}
+type AccumulateGroups = ReturnType<typeof makeAccumulateGroup>
+
+const accumulateHeld = new WeakMap<PathTracingGpu, AccumulateHeld>()
+
+/** The groups of the accumulation programs reading the image `read` and writing the other (`makeAccumulateGroup`), made at
+ *  their first image and made again where the layouts moved. */
+function accumulateGroup(context: PathTracingImageContext, read: 0 | 1) {
+  const { gpu, pipelines } = context
+  let held = accumulateHeld.get(gpu)
+  if (held?.layouts !== pipelines.accumulateLayouts)
+    accumulateHeld.set(
+      gpu,
+      (held = { layouts: pipelines.accumulateLayouts, groups: [undefined, undefined] }),
+    )
+  return (held.groups[read] ??= makeAccumulateGroup(context, read, read === 0 ? 1 : 0))
+}
+
 /** The group of the accumulation programs, one for each layout: the paths and the images before (read), with the images of this
  *  image the resolve writes (`resolve`) or the variance it writes (`variance`, which the start of adaptive sampling reads by too). */
-function accumulateGroup(context: PathTracingImageContext, read: number, write: number) {
+function makeAccumulateGroup(context: PathTracingImageContext, read: number, write: number) {
   const { device, gpu, pipelines } = context
   const B = PT_ACCUMULATE_BINDINGS
   const before = gpu.images[read]!
@@ -160,54 +183,76 @@ function accumulateGroup(context: PathTracingImageContext, read: number, write: 
   }
 }
 
-/** The steps of the tile `tile` encoded on `pass`: the offset of a round's parameters, its arguments, its dispatch over the paths, its
- *  trace, and the shade of its hits with the rest of it (`encodeTile`). */
-function tileSteps(
-  context: PathTracingImageContext,
-  tile: number,
-  groups: PathTracingGroups,
-  pass: GPUComputePassEncoder,
-) {
-  const { pipelines, gpu, settings, depth } = context
-  const offset = (bounce: number, round = 0) => blockOf(tile, depth, bounce, round) * PT_VIEW_STRIDE
-  const indirect = settings.pathTracingIndirectDispatch
-  // Sets the arguments of a round's dispatches and empties the list the round sends paths back to; it runs whether or not the dispatches are indirect.
-  const arguments_ = (bounce: number, round = 0) => {
-    pass.setPipeline(pipelines.args.get()!)
-    pass.setBindGroup(0, groups.argsView, [offset(bounce, round)])
-    pass.setBindGroup(1, groups.argsOut)
-    pass.dispatchWorkgroups(1)
-  }
-  // The paths of a bounce: over the count the bounce before wrote (indirect), or over every path of the tile, the threads past the count ending at once (`ptFlat` lays the groups the same way).
-  const dispatchPaths = (bounce: number, round = 0) => {
-    if (indirect) pass.dispatchWorkgroupsIndirect(gpu.args, (bounce * PT_STEPS + round) * 12)
-    else {
-      const all = ceilDiv(gpu.tile * gpu.tile, 64)
-      pass.dispatchWorkgroups(Math.min(all, 65535), Math.max(ceilDiv(all, 65535), 1))
-    }
-  }
-  const trace = (name: keyof PathTracingPipelines['trace'], bounce: number, round = 0) => {
-    pass.setPipeline(pipelines.trace[name].get()!)
-    pass.setBindGroup(0, groups.trace0, [offset(bounce, round)])
-    pass.setBindGroup(1, groups.trace1)
-  }
-  // The hits of each class of surfaces are given their material, then the rest of the round.
-  const shadeAndFinish = (bounce: number, round: number) => {
-    for (const key of context.classes) {
-      const shade = context.shade.of(key).get()
-      if (!shade) continue
-      pass.setPipeline(shade)
-      pass.setBindGroup(0, groups.shade0)
-      pass.setBindGroup(1, groups.shade1, [offset(bounce, round)])
-      dispatchPaths(bounce, round)
-    }
-    pass.setPipeline(finishStageOf(pipelines, settings.pathTracingVisualize).get()!)
-    pass.setBindGroup(0, groups.finish0, [offset(bounce, round)])
-    pass.setBindGroup(1, groups.finish1)
-    dispatchPaths(bounce, round)
-  }
-  return { offset, arguments_, dispatchPaths, trace, shadeAndFinish }
+/** What the steps of a tile encode with: the image, the tile, its groups and its pass. One record, filled anew for each tile of each
+ *  image: the steps are called for every round of every bounce, and make nothing. */
+interface TileSteps {
+  context: PathTracingImageContext
+  tile: number
+  groups: PathTracingGroups
+  pass: GPUComputePassEncoder
 }
+
+const steps = {} as TileSteps
+
+/** The one dynamic offset of a step's group, written in place: the pass copies it as it is set. */
+const offsets = [0]
+
+/** The offset of the parameters of round `round` of bounce `bounce` of the steps' tile, as the dynamic offsets of a group. */
+function offsetOf(s: TileSteps, bounce: number, round = 0) {
+  offsets[0] = blockOf(s.tile, s.context.depth, bounce, round) * PT_VIEW_STRIDE
+  return offsets
+}
+
+/** Sets the arguments of a round's dispatches and empties the list the round sends paths back to; it runs whether or not the dispatches are indirect. */
+function setArguments(s: TileSteps, bounce: number, round = 0) {
+  const { pass, groups } = s
+  pass.setPipeline(s.context.pipelines.args.get()!)
+  pass.setBindGroup(0, groups.argsView, offsetOf(s, bounce, round))
+  pass.setBindGroup(1, groups.argsOut)
+  pass.dispatchWorkgroups(1)
+}
+
+/** The paths of a bounce: over the count the bounce before wrote (indirect), or over every path of the tile, the threads past the count ending at once (`ptFlat` lays the groups the same way). */
+function dispatchPaths(s: TileSteps, bounce: number, round = 0) {
+  const { gpu, settings } = s.context
+  if (settings.pathTracingIndirectDispatch)
+    s.pass.dispatchWorkgroupsIndirect(gpu.args, (bounce * PT_STEPS + round) * 12)
+  else {
+    const all = ceilDiv(gpu.tile * gpu.tile, 64)
+    s.pass.dispatchWorkgroups(Math.min(all, 65535), Math.max(ceilDiv(all, 65535), 1))
+  }
+}
+
+function setTrace(
+  s: TileSteps,
+  name: keyof PathTracingPipelines['trace'],
+  bounce: number,
+  round = 0,
+) {
+  const { pass, groups } = s
+  pass.setPipeline(s.context.pipelines.trace[name].get()!)
+  pass.setBindGroup(0, groups.trace0, offsetOf(s, bounce, round))
+  pass.setBindGroup(1, groups.trace1)
+}
+
+/** The hits of each class of surfaces given their material, then the rest of the round. */
+function shadeAndFinish(s: TileSteps, bounce: number, round: number) {
+  const { pass, groups, context } = s
+  for (const key of context.classes) {
+    const shade = context.shade.of(key).get()
+    if (!shade) continue
+    pass.setPipeline(shade)
+    pass.setBindGroup(0, groups.shade0)
+    pass.setBindGroup(1, groups.shade1, offsetOf(s, bounce, round))
+    dispatchPaths(s, bounce, round)
+  }
+  pass.setPipeline(finishStageOf(context.pipelines, context.settings.pathTracingVisualize).get()!)
+  pass.setBindGroup(0, groups.finish0, offsetOf(s, bounce, round))
+  pass.setBindGroup(1, groups.finish1)
+  dispatchPaths(s, bounce, round)
+}
+
+const SAMPLE_PASS: GPUComputePassDescriptor = { label: 'Trillion3D path tracer sample' }
 
 /** The paths of a tile traced, bounce by bounce: the trace of the bounce's rays, the shade of what they hit (a dispatch for each class of surfaces), and the rest of the bounce, each over the list of the paths the one
  *  before kept (`ptArgs` sets the arguments of its indirect dispatch); then the accumulation of the pixels the sample traced. */
@@ -215,64 +260,72 @@ function encodeTile(
   context: PathTracingImageContext,
   tile: number,
   groups: PathTracingGroups,
-  accumulate: ReturnType<typeof accumulateGroup>,
+  accumulate: AccumulateGroups,
 ) {
   const { encoder, pipelines, gpu, settings, frame, counters, depth } = context
   const rect = context.tiles[tile]!
   encoder.clearBuffer(gpu.queue, 0, queueListBase(gpu.bounceLevels) * 4)
-  const pass = encoder.beginComputePass({ label: 'Trillion3D path tracer sample' })
-  const { offset, arguments_, dispatchPaths, trace, shadeAndFinish } = tileSteps(
-    context,
-    tile,
-    groups,
-    pass,
-  )
+  const pass = encoder.beginComputePass(SAMPLE_PASS)
+  const s = steps
+  s.context = context
+  s.tile = tile
+  s.groups = groups
+  s.pass = pass
   const adaptive = frame.adaptive && counters.iteration > 0
   // A view of the payload is the first bounce alone (every other view, and the lit image, takes them all).
   const last = isPayloadView(settings.pathTracingVisualize) ? 0 : depth
   for (let bounce = 0; bounce <= last; bounce++) {
     if (bounce === 0 && !adaptive) {
       // The camera's bounce over the tile puts every path in the list the rest of the bounce reads.
-      trace('cameraGrid', 0)
+      setTrace(s, 'cameraGrid', 0)
       pass.dispatchWorkgroups(ceilDiv(rect[2], 8), ceilDiv(rect[3], 8))
-      arguments_(0)
+      setArguments(s, 0)
     } else {
       if (bounce === 0) {
         pass.setPipeline(pipelines.accumulate.adaptiveStart.get()!)
-        pass.setBindGroup(0, accumulate.variance, [offset(0)])
+        pass.setBindGroup(0, accumulate.variance, offsetOf(s, 0))
         pass.dispatchWorkgroups(ceilDiv(rect[2], 8), ceilDiv(rect[3], 8))
       }
-      arguments_(bounce)
-      trace(bounce === 0 ? 'cameraList' : 'inner', bounce)
-      dispatchPaths(bounce)
+      setArguments(s, bounce)
+      setTrace(s, bounce === 0 ? 'cameraList' : 'inner', bounce)
+      dispatchPaths(s, bounce)
     }
-    shadeAndFinish(bounce, 0)
+    shadeAndFinish(s, bounce, 0)
     // The rays that went through a surface that did not cover them are traced again in the same bounce, each round over the paths the round before sent back.
     for (let round = 1; round <= context.passRounds; round++) {
-      arguments_(bounce, round)
-      trace('inner', bounce, round)
-      dispatchPaths(bounce, round)
-      shadeAndFinish(bounce, round)
+      setArguments(s, bounce, round)
+      setTrace(s, 'inner', bounce, round)
+      dispatchPaths(s, bounce, round)
+      shadeAndFinish(s, bounce, round)
     }
   }
   if (frame.adaptive) {
     pass.setPipeline(pipelines.accumulate.variance.get()!)
-    pass.setBindGroup(0, accumulate.variance, [offset(0)])
+    pass.setBindGroup(0, accumulate.variance, offsetOf(s, 0))
     pass.dispatchWorkgroups(ceilDiv(rect[2], 8), ceilDiv(rect[3], 8))
   }
   pass.setPipeline(pipelines.accumulate.resolve.get()!)
-  pass.setBindGroup(0, accumulate.resolve, [offset(0)])
+  pass.setBindGroup(0, accumulate.resolve, offsetOf(s, 0))
   pass.dispatchWorkgroups(ceilDiv(rect[2], 8), ceilDiv(rect[3], 8))
   pass.end()
+  // No image is held past its encode.
+  s.context = s.groups = s.pass = undefined as never
 }
+
+/** The images an adaptive sample copies over from the one before. */
+const COPIED = ['radiance', 'albedo', 'normal', 'variance', 'depth'] as const
 
 /** The images of the sample before copied into this sample's, so that the pixels adaptive sampling did not trace keep what they had. */
 function copyUntraced(context: PathTracingImageContext, read: number, write: number) {
   const { encoder, gpu, size } = context
   const before = gpu.images[read]!
   const after = gpu.images[write]!
-  for (const name of ['radiance', 'albedo', 'normal', 'variance', 'depth'] as const)
-    encoder.copyTextureToTexture({ texture: before[name] }, { texture: after[name] }, size)
+  for (let at = 0; at < COPIED.length; at++)
+    encoder.copyTextureToTexture(
+      { texture: before[COPIED[at]!] },
+      { texture: after[COPIED[at]!] },
+      size,
+    )
 }
 
 /**
@@ -341,11 +394,10 @@ export function encodePathTracingImage(context: PathTracingImageContext): 0 | 1 
   const write: 0 | 1 = latest === undefined ? 0 : latest === 0 ? 1 : 0
   const image = blockImage(context)
   const blocks: PathTracingBlocks = context.blocks
-  tiles.forEach((tile, at) => {
+  for (let at = 0; at < tiles.length; at++)
     for (let bounce = 0; bounce < depth + 2; bounce++)
       for (let round = 0; round <= context.passRounds; round++)
-        writeBlock(blocks, blockOf(at, depth, bounce, round), image, tile, bounce, round)
-  })
+        writeBlock(blocks, blockOf(at, depth, bounce, round), image, tiles[at]!, bounce, round)
   device.queue.writeBuffer(
     gpu.blocks,
     0,
@@ -364,7 +416,7 @@ export function encodePathTracingImage(context: PathTracingImageContext): 0 | 1 
     shade: context.shade,
     clouds: context.clouds,
   })
-  const accumulate = accumulateGroup(context, read, write)
-  tiles.forEach((_, at) => encodeTile(context, at, groups, accumulate))
+  const accumulate = accumulateGroup(context, read)
+  for (let at = 0; at < tiles.length; at++) encodeTile(context, at, groups, accumulate)
   return write
 }

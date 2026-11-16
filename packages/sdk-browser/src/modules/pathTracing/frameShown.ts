@@ -1,7 +1,7 @@
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { stagesReady } from '../../lighting/deferred/fullscreen.ts'
 import { denoisePipelinesOf } from './denoisePipelines.ts'
 import { drawPathTracingDisplay } from './display.ts'
 import { drawDenoiseViews } from './drawDenoiseViews.ts'
@@ -39,7 +39,7 @@ export function planOf(
   { state, settings, size }: SettledImage,
 ): Omit<TracedPlan, 'traced'> {
   const denoiser =
-    settings.pathTracingDenoiser && chainReady(...denoisePipelinesOf(device).all)
+    settings.pathTracingDenoiser && stagesReady(denoisePipelinesOf(device).all)
       ? denoiseGpuOf(device, state.denoise, size, denoiseNeedsOf(settings))
       : undefined
   const planned = denoiser ? settings : { ...settings, pathTracingDenoiser: false }

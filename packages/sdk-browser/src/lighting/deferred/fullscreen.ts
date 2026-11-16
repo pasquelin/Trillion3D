@@ -258,19 +258,31 @@ export const preparedComputePipeline = (
  *  them (`pipelinesCompiling`): a chain whose steps write what the next read runs none of them
  *  while one is missing, and leaves its outputs, history and flags as the last frame left them. */
 export function chainReady(...chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
+  return stagesReady(chain)
+}
+
+/** `chainReady` over a chain a caller holds from image to image: nothing allocated. */
+export function stagesReady(chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
   let ready = true
-  for (const stage of chain)
+  for (let at = 0; at < chain.length; at++) {
+    const stage = chain[at]
     if (stage && !stage.ready) {
       stage.get()
       ready = false
     }
+  }
   return ready
 }
 
 /** Whether every pipeline of a chain is compiled, each started now where it was not (`PreparedPipeline.start`) and none asked: no frame waits for it. The chain a pass will bind later, compiled ahead of it. */
 export function chainCompiled(...chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
+  return stagesCompiled(chain)
+}
+
+/** `chainCompiled` over a chain a caller holds from image to image: nothing allocated. */
+export function stagesCompiled(chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
   let ready = true
-  for (const stage of chain) if (stage && !stage.start().ready) ready = false
+  for (let at = 0; at < chain.length; at++) if (chain[at] && !chain[at]!.start().ready) ready = false
   return ready
 }
 
@@ -294,7 +306,13 @@ export function classesLanded(
 
 /** Whether the compile of any pipeline of a chain is in flight. */
 export const chainPending = (...chain: readonly (PreparedPipeline<unknown> | undefined)[]) =>
-  chain.some((stage) => stage?.pending)
+  stagesPending(chain)
+
+/** `chainPending` over a chain a caller holds from image to image: nothing allocated. */
+export function stagesPending(chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
+  for (let at = 0; at < chain.length; at++) if (chain[at]?.pending) return true
+  return false
+}
 
 /** `pipeline`, its compile started now off the thread with nothing awaiting it — neither a frame
  *  nor prepare's end (`pipelinesSettled` of the held alone) —; a use before it lands asks it
