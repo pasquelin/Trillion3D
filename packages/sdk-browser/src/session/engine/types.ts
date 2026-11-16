@@ -14,7 +14,7 @@ import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.t
 import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
-import type { HairStrandsReader } from '../../hair/file/engine.ts'
+import type { HairStrandsReader } from '../../modules/hair/file/engine.ts'
 import type { LightProfileReader } from '../../lighting/lightProfile/profileFile.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
@@ -122,8 +122,8 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   releaseGuides(): boolean
   /** The module behind the pass slot row of `family` stopped: all the row's code holds of the
    *  session — every view's — given back (`PassSlotCode.release`), retired with the image that may
-   *  name it, every view drawn again once where it held any; none where its code never arrived.
-   *  Whether it held any: the module's life asks an image then. */
+   *  name it, and every view drawn again once, held or not — none held where its code never
+   *  arrived —: a still image's predicates read the row's word. Whether it held any. */
   releasePassSlot(family: PassSlotFamily): boolean
   /** A module behind a pass slot row started: every view drawn again once, so a view at rest shows
    *  the row's image again — the gate's word moves nothing the frame's hold reads. */
@@ -446,6 +446,10 @@ export interface EngineContext extends SettingOptions {
    *  screen-space occlusion, read live: off, none whatever the settings say, its ray-traced method's
    *  included; on or absent, the session's own `ambientOcclusion…` settings say. */
   ambientOcclusionGate?: SlotGate
+  /** The hair module's word on the images (`SlotGate`): whether they may draw the hair strands,
+   *  read live: off, none whatever the settings say; on or absent, the session's own
+   *  `hairStrands` setting says. */
+  hairGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
