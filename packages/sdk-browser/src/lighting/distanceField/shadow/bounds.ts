@@ -6,6 +6,7 @@ import {
 } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import { DFSH_PLANES } from './layout.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
  * WHERE A SUN'S VOLUME LIES, from a cube of the scene: the sphere that holds it, the hull the meshes are culled to — the
@@ -31,7 +32,7 @@ export interface VolumeBounds {
 }
 
 /** Bounds as `hullOfCorners` writes them in place. */
-type Written = { -readonly [K in keyof VolumeBounds]: VolumeBounds[K] }
+type WrittenBounds = Written<VolumeBounds>
 
 /** Bounds to write a volume's into (`boxBounds`, `sliceBounds`): made once by a caller that bounds
  *  a volume at each image, which then makes nothing. */
@@ -138,7 +139,7 @@ export function boxBounds(
   }
   for (let k = 0; k < 3; k++) SPHERE[k] = centre[k]
   // The radius written before the hull reads it: handed as a number, it would be boxed.
-  ;(into as Written).radius = half * Math.sqrt(3) * CM
+  ;(into as WrittenBounds).radius = half * Math.sqrt(3) * CM
   return hullOfCorners(toLight, into)
 }
 
@@ -173,7 +174,7 @@ export function sliceBounds(
         forward[k] * depth + right[k] * sx * depth * tan[0] + up[k] * sy * depth * tan[1]
   }
   for (let k = 0; k < 3; k++) SPHERE[k] = forward[k] * slice.centre
-  ;(into as Written).radius = slice.radius * CM
+  ;(into as WrittenBounds).radius = slice.radius * CM
   return hullOfCorners(toLight, into)
 }
 
@@ -189,7 +190,7 @@ function hullOfCorners(toLight: readonly number[], into: VolumeBounds): VolumeBo
   // The faces that turn their back to the light.
   for (let face = 0; face < 6; face++)
     if (backTo(FACES[face])) putPlane(planes++, FACES[face], CORNERS[FACE_CORNERS[3 * face]])
-  writeHull(into as Written, extrudeSilhouette(planes))
+  writeHull(into as WrittenBounds, extrudeSilhouette(planes))
   return into
 }
 
@@ -226,7 +227,7 @@ function extrudeSilhouette(planes: number) {
 }
 
 /** The hull's first `planes` planes (`PLANES`, at most `DFSH_PLANES`), its bounding sphere and the light's right and up, into `out`. */
-function writeHull(out: Written, planes: number) {
+function writeHull(out: WrittenBounds, planes: number) {
   const hull = out.planes
   hull.fill(0)
   const count = Math.min(planes, DFSH_PLANES)
