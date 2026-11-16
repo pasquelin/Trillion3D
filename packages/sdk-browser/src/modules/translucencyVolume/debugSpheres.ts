@@ -13,7 +13,11 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
-import { askSpheresPipeline, beginSpheresPass } from '../../lighting/debugSpheres.ts'
+import {
+  askSpheresPipeline,
+  beginSpheresPass,
+  createSpheresPass,
+} from '../../lighting/debugSpheres.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import {
   DEBUG_CUBE_VERTICES,
@@ -48,9 +52,17 @@ interface SpheresState {
   /** The bind group of each cascade, kept for the volume's frame and texture it names: two volumes take turns (`published.view` alternates), each holds its group. */
   readonly groups: ReturnType<typeof createCachedGroup>[]
   layout?: GPUBindGroupLayout
+  /** The volume the image draws, what each group names (`deps`), each cascade's entries made once over them, and the target: written
+   *  over at each image, nothing made. */
+  published: PublishedVolume | undefined
+  readonly deps: unknown[]
+  readonly entries: (() => GPUBindGroupEntry[])[]
+  readonly targets: GPUTextureView[]
 }
 const states = new WeakMap<WebgpuPagesRuntime, SpheresState>()
 const RENDER_MATRIX = new Float64Array(16)
+/** The spheres' pass, its lit image written over at each image. */
+const PASS = createSpheresPass(TRANSLUCENCY_VOLUME_SPHERES_PASS, 1)
 
 /** The spheres' buffer of `rt` given back, retired on `device` with the image that may still name
  *  it, the budget given its bytes back at once — the setting off (`encodeTranslucencyVolumeSpheres`),
@@ -74,11 +86,24 @@ function newState(device: GPUDevice): SpheresState {
     `${TRANSLUCENCY_VOLUME_SPHERES_PASS} viewers`,
     stride * TRANSLUCENCY_CASCADES * 4,
   )
-  return {
+  const state: SpheresState = {
     viewers,
     stride,
     groups: Array.from({ length: TRANSLUCENCY_CASCADES }, () => createCachedGroup(2)),
+    published: undefined,
+    deps: [],
+    entries: Array.from(
+      { length: TRANSLUCENCY_CASCADES },
+      (_, cascade) => () =>
+        sequentialEntries([
+          { buffer: state.published!.frame },
+          { buffer: viewers.buffer, offset: cascade * stride * 4, size: VIEWER_WORDS * 4 },
+          state.published!.view!,
+        ]),
+    ),
+    targets: [],
   }
+  return state
 }
 
 /**
@@ -140,29 +165,21 @@ function draw(
   state.viewers.send()
   state.layout ??= pipeline.getBindGroupLayout(0)
   // One pass, a draw a cascade asked for.
-  const pass = beginSpheresPass(
-    encoder,
-    TRANSLUCENCY_VOLUME_SPHERES_PASS,
-    [gpu.hdrView!],
-    gpu.depthView!,
-  )
+  state.targets[0] = gpu.hdrView!
+  const pass = beginSpheresPass(encoder, PASS, state.targets, gpu.depthView!)
   pass.setPipeline(pipeline)
+  state.published = published
+  const { deps } = state
+  deps[0] = published.frame
+  deps[1] = state.viewers.buffer
+  deps[2] = published.view
   for (let cascade = 0; cascade < TRANSLUCENCY_CASCADES; cascade++) {
     if (only !== -1 && only !== cascade) continue
     const group = state.groups[cascade]!(
       device,
       state.layout,
-      [published.frame, state.viewers.buffer, published.view],
-      () =>
-        sequentialEntries([
-          { buffer: published.frame },
-          {
-            buffer: state.viewers.buffer,
-            offset: cascade * state.stride * 4,
-            size: VIEWER_WORDS * 4,
-          },
-          published.view!,
-        ]),
+      deps,
+      state.entries[cascade]!,
     )
     pass.setBindGroup(0, group)
     pass.draw(DEBUG_CUBE_VERTICES, dim ** 3)
