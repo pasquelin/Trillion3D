@@ -16,6 +16,8 @@ import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 const SIZE = [64, 32]
 /** A history texel's four words, as the last image left them. */
 const TEXEL = [7, 8, 9, 10]
+/** The same texel told it reflected a mover (`historyMover`, the count's sign bit). */
+const MARKED = [7, 8, 9, 10 | 0x8000]
 const NONE = [0, 0, 0, 0]
 /** The layers' motion the last image drew (`frontMotion`), loaded as the run says it was drawn at the pixel. */
 const MOTION = {}
@@ -41,6 +43,7 @@ interface Run {
   layersStill?: boolean
   layersOwn?: boolean
   drawn?: number[]
+  texel?: number[]
 }
 
 /** What the pixel writes, a resolve that gave it nothing (its lobe traces no ray this image), and the history texels it loaded. */
@@ -73,11 +76,13 @@ function written(run: Run = {}) {
     temporalVectorsAt: () => [own ? 1 : 0, 0, 0, 0],
     hasOwnMotion: (word: number) => word !== 0,
     surfacePointAt: () => [0, 0, 0],
+    surfaceTopAt: () => [0, 0, 1, 0],
+    viewToEye: () => [0, 0, 1],
     historyIn: HISTORY,
     frontMotion: MOTION,
     textureLoad: (texture: object, at: number[]) => {
       if (texture === MOTION) return [...(run.drawn ?? [0, 0]), 0, 1]
-      return texture === HISTORY ? (loads.push([at[0]!, at[1]!]), TEXEL) : NONE
+      return texture === HISTORY ? (loads.push([at[0]!, at[1]!]), run.texel ?? TEXEL) : NONE
     },
   }).temporalPixel([20, 10], [0, 0], layer)
   return { out: Array.from(out), loads }
@@ -100,6 +105,12 @@ test('in motion, on a surface that moves by itself, on a pixel that reflects not
     assert.deepEqual(none.out, NONE, JSON.stringify(run))
     assert.deepEqual(none.loads, [], JSON.stringify(run))
   }
+})
+
+test('a history told it reflected a mover is handed on where nothing moves, its mark with it, and dropped where its mover may have moved (no list, something moving by its vectors): no light of this image would keep it', () => {
+  assert.deepEqual(written({ texel: MARKED, movers: false }).out, MARKED)
+  assert.deepEqual(written({ texel: MARKED }).out, NONE)
+  assert.deepEqual(written().out, TEXEL, 'one no mark tells, handed on as before')
 })
 
 test('the transparents’ front surface, which has no vector to tell its motion, hands on its history only where nothing in the image moves by itself', () => {
