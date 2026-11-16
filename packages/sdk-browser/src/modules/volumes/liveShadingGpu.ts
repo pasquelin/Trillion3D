@@ -60,7 +60,7 @@ export const downsampledSize = (size: readonly [number, number], factor: number)
   [ceilDiv(size[0], factor), ceilDiv(size[1], factor)] as const
 
 /**
- * The lighting cache: a 3D texture of half floats, one level, written by the cache pass and read, filtered, by the march.
+ * The lighting cache: a 3D texture of half floats, one level, written by the cache pass and read, filtered, by the march. It is four half floats everywhere: a storage texture cannot hold an 11, 11 and 10 bit format here.
  */
 function createLightingCache(
   device: GPUDevice,

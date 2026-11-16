@@ -3,7 +3,8 @@ import { BEER_READ_WGSL } from './beerShadowMapWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_READ_WGSL } from './volumetricShadow/adaptiveVolumeShadowReadWgsl.ts'
 
 /**
- * THE READ OF THE VOLUMES' SHADOWS BY A LIT PASS. `binding` is the read-only storage buffer `encodePack` fills (`beerShadowMapPack.ts`), or the adaptive maps'
+ * THE READ OF THE VOLUMES' SHADOWS BY A LIT PASS (the volumes' shadow mask: the light's share times the transmittance of the volumes toward it;
+ * the share is multiplied by the transmittance here). `binding` is the read-only storage buffer `encodePack` fills (`beerShadowMapPack.ts`), or the adaptive maps'
  * pack (`liveShadingAdaptiveVolumeShadow.ts`, a block marked by a precision of 2 in its header: an indirection entry a texel from the block's 64th word, the
  * atlas after it), a one-word buffer of zero where the image has no map. `beerShadowMask(light, P)` is 1 for a light with no map (the maps are kept by shadow
  * slice, `light.params.y`).

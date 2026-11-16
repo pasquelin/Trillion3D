@@ -9,7 +9,7 @@ import { VOLUME_VELOCITY_WGSL } from '../../post/taa/volumeVelocity.ts'
  * texel (a store, no merge). The velocity is the point's screen position now (the pixel's, as the point is on its ray) less
  * the one the last image's camera gave it, and the step of its device depth.
  *
- * The program declares hvVelocity (a storage texture of the vectors), hvTaa (the temporal pass's view uniform, `TaaView`),
+ * The scatter point is the first with extinction (declared). The program declares hvVelocity (a storage texture of the vectors), hvTaa (the temporal pass's view uniform, `TaaView`),
  * and hvView.flags.w, whether the image writes velocity.
  */
 export const HV_VELOCITY_WGSL = wgslBlock(
