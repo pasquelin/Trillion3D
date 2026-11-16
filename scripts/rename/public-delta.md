@@ -466,7 +466,7 @@ for the site and the editor to follow in the same merge.
 | `screenProbeOcclusionSteps` | `viewProbeOcclusionSteps` |
 | `screenProbeOcclusionTemporal` | `viewProbeOcclusionTemporal` |
 | `screenProbeOcclusionVisibilityBitmask` | `viewProbeOcclusionVisibilityBitmask` |
-| `screenProbeProbeRadianceHistory` | `viewProbeProbeRadianceHistory` |
+| `screenProbeProbeRadianceHistory` | `viewProbeRadianceHistory` |
 | `screenProbeQuality` | `viewProbeQuality` |
 | `screenProbeRadianceCache` | `viewProbeCache` |
 | `screenProbeRadianceCacheDownsampleDistance` | `viewProbeCacheDownsampleDistance` |

@@ -64,7 +64,7 @@ export function viewProbeFlags(settings: ViewProbeSettings, image: ViewProbeImag
     flagIf(image.screen && values.viewProbeScreenTraces, F.screenTraces) |
     flagIf(sampled, F.importance) |
     flagIf(sampled && settings.importanceLighting, F.importanceLighting) |
-    flagIf(sampled && image.history && values.viewProbeProbeRadianceHistory, F.radianceHistory) |
+    flagIf(sampled && image.history && values.viewProbeRadianceHistory, F.radianceHistory) |
     flagIf(image.history && values.viewProbeTemporal, F.temporal) |
     flagIf(settings.stochasticInterpolation, F.stochastic) |
     flagIf(image.cache, F.cache) |

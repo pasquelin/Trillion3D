@@ -55,7 +55,7 @@ test('the view probes default to their ultra level with every pass on, and a lev
   assert.deepEqual(
     [
       settings.importanceLighting,
-      values.viewProbeProbeRadianceHistory,
+      values.viewProbeRadianceHistory,
       values.viewProbeMinPdfToTrace,
       values.viewProbeSpatialFilterPositionWeightScale,
       values.viewProbeSpatialFilterMaxHitAngle,
