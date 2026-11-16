@@ -70,7 +70,7 @@ export const AMBIENT_OCCLUSION_MEANINGS: Readonly<Record<AmbientOcclusionField, 
     ambientOcclusionHorizonBlend:
       "The share of this image the horizon method's temporal filter takes, from 0 (the history alone); the rest is the history's.",
     rayTracedAmbientOcclusion:
-      "The ray-traced occlusion's switch (the reference's -1 / 0 / 1): 'off' never, 'on' always, 'auto' (the default) where rayTracedAmbientOcclusionEnabled is on. Where it is on it replaces the screen-space search: each pixel casts rays over the hemisphere of its surface's geometric normal through the scene's triangles and keeps the cosine-weighted share that arrive; a scene without triangles keeps the search.",
+      "The ray-traced occlusion's switch: 'off' never, 'on' always, 'auto' (the default) where rayTracedAmbientOcclusionEnabled is on. Where it is on it replaces the screen-space search: each pixel casts rays over the hemisphere of its surface's geometric normal through the scene's triangles and keeps the cosine-weighted share that arrive; a scene without triangles keeps the search.",
     rayTracedAmbientOcclusionAllowed:
       "The scalability switch that lets the ray-traced occlusion be on at all; true by default, and off whatever it is while the project's rayTracing switch is off.",
     rayTracedAmbientOcclusionEnabled:

@@ -107,7 +107,7 @@ const FORCES: Fields = {
     invert: flag('Dies outside it instead.'),
   }),
   collision: object(
-    'How the particles collide with the scene’s depth, where the view sees it (Unreal’s depth buffer collision); none, they pass through.',
+    'How the particles collide with the scene’s depth, where the view sees it; none, they pass through.',
     {
       response: {
         type: 'string',
@@ -140,7 +140,7 @@ const FORCES: Fields = {
     },
   ),
   cull: object(
-    'When the effect is culled (Niagara’s scalability): past a distance, or out of the view.',
+    'When the effect is culled: past a distance, or out of the view.',
     {
       distance: number(
         'Metres from the eye past which it is culled; none, never.',
@@ -167,7 +167,7 @@ const FORCES: Fields = {
     },
   ),
   qualityShare: object(
-    'The share of its rate and bursts spawned at each level of the world’s effects quality (Niagara’s spawn count scale by quality level); a burst spawns its floor, one at least.',
+    'The share of its rate and bursts spawned at each level of the world’s effects quality; a burst spawns its floor, one at least.',
     Object.fromEntries(
       ['smooth', 'balanced', 'fine', 'max', 'cinematic'].map((level) => [
         level,
@@ -298,9 +298,6 @@ const EMITTER = object(
   ['capacity'],
 )
 
-/** The unit each field of an emitter that counts in one is counted in (`withUnits`), as Unreal's
- *  `meta=(Units=…)`: a rate per second — births, frames, a share lost —, a frequency per metre and
- *  a factor count in none. */
 const PARTICLE_UNITS: UnitTable = {
   shape: { radius: 'metres', height: 'metres' },
   warmup: 'seconds',

@@ -77,7 +77,7 @@ export const PATH_TRACING_MEANINGS: Readonly<Record<PathTracingField, string>> =
   pathTracingVisualizeMaxCount:
     'The lights the views that turn a count into a colour take as the red end of their blue to red ramp (16 by default); a cell past it is pink.',
   pathTracingVisualizeAmbientOcclusionMaxDistance:
-    'How far, in metres, the occlusion ray goes that gives the views of the payload a little shading (2 by default, the reference’s 200 centimetres); a negative value shades by the facing ratio instead.',
+    'How far, in metres, the occlusion ray goes that gives the views of the payload a little shading (2 by default); a negative value shades by the facing ratio instead.',
   pathTracingMISMode:
     'How the lights are integrated at each surface the path meets: 0 by the material’s samples alone, 1 by sampling the lights alone, 2 (the default) by both, each weighed against the other so that neither is counted twice. 0 and 1 are for checking one method against the other.',
   pathTracingMISCompensation:

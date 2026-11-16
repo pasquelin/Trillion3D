@@ -4,16 +4,16 @@ import { ruleSchema, withUnits } from './schemaParts.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
 /** The settings of the ragdoll (`ragdollOptions.ts`) the job names how the bones make parts and
- *  how heavy the body is by. Each one's kind and bounds are its rule's (`RAGDOLL_RULES`); Unreal's
- *  lengths are in centimetres, ours in metres. */
+ *  how heavy the body is by.
+ */
 const named: Record<NamedField, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
   minBoneSize: ruleSchema(
     rules.minBoneSize,
-    `The size, in metres, under which a bone's vertices join its parent's instead of making a part: the half diagonal of the box around its vertices in its frame, its small children's added (Unreal's MinBoneSize; default ${rules.minBoneSize.default}, which keeps an adult's neck, hands and feet).`,
+    `The size, in metres, under which a bone's vertices join its parent's instead of making a part: the half diagonal of the box around its vertices in its frame, its small children's added (default ${rules.minBoneSize.default}, which keeps an adult's neck, hands and feet).`,
   ),
   minWeldSize: ruleSchema(
     rules.minWeldSize,
-    `The size, in metres, under which a bone is passed over, neither a part nor joined to its parent: a helper bone with no vertex (Unreal's MinWeldSize; default ${rules.minWeldSize.default}).`,
+    `The size, in metres, under which a bone is passed over, neither a part nor joined to its parent: a helper bone with no vertex (default ${rules.minWeldSize.default}).`,
   ),
   minVertices: ruleSchema(
     rules.minVertices,
@@ -21,11 +21,11 @@ const named: Record<NamedField, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
   ),
   vertexWeight: ruleSchema(
     rules.vertexWeight,
-    `Which bones a vertex counts for: 'dominant', the bone of its largest weight, or 'any', every bone weighting it (Unreal's VertWeight; default '${rules.vertexWeight.default}').`,
+    `Which bones a vertex counts for: 'dominant', the bone of its largest weight, or 'any', every bone weighting it (default '${rules.vertexWeight.default}').`,
   ),
   bodyForAll: ruleSchema(
     rules.bodyForAll,
-    `Whether every bone with a vertex makes a part, none joined to its parent — fingers, toes, eyes and helper bones still give theirs away (Unreal's bBodyForAll; default ${rules.bodyForAll.default}).`,
+    `Whether every bone with a vertex makes a part, none joined to its parent — fingers, toes, eyes and helper bones still give theirs away (default ${rules.bodyForAll.default}).`,
   ),
   radiusPercentile: ruleSchema(
     rules.radiusPercentile,
@@ -115,7 +115,7 @@ const LAWS: Readonly<Record<LawField, string>> = {
     'The most chains standing on the ground at a meeting for its two lowest to be a pair of legs',
   bentAngle: "How far, in degrees, a creature's limb's joint turns at rest to be bent",
   retryBoneSize:
-    "The size, in metres, the merge is tried again at when no bone is large enough (Unreal's retry)",
+    "The size, in metres, the merge is tried again at when no bone is large enough",
   bendAcross:
     "The least sine of the angle between a part's twist axis and the way it bends for the two to name the axis it bends about; under it, the body's left across its twist axis",
   palmFlatness:
@@ -149,7 +149,7 @@ const settings: Record<keyof RagdollWire, JsonSchemaProperty> = /* @__PURE__ */ 
 /** The `ragdoll` option of the settings `properties`. */
 const optionOf = (properties: Record<string, JsonSchemaProperty>): JsonSchemaProperty => ({
   description:
-    "The ragdoll fitted to a skinned model, as Unreal's Create Physics Asset makes one: a capsule for each bone that counts, its joint to its parent part with limits by its role (pelvis, spine, chest, neck, head, arms, legs), and its mass, which the runtime reads as model.skeleton.ragdoll. true or none fits it with every default, false fits none, an object names the settings it changes.",
+    "The ragdoll fitted to a skinned model: a capsule for each bone that counts, its joint to its parent part with limits by its role (pelvis, spine, chest, neck, head, arms, legs), and its mass, which the runtime reads as model.skeleton.ragdoll. true or none fits it with every default, false fits none, an object names the settings it changes.",
   anyOf: [
     { type: 'boolean', description: 'true fits it with every default, false fits none.' },
     { type: 'object', description: 'The settings.', properties },
@@ -161,10 +161,6 @@ const optionOf = (properties: Record<string, JsonSchemaProperty>): JsonSchemaPro
  *  JSON Schema. */
 export const ragdollOption: JsonSchemaProperty = /* @__PURE__ */ (() => optionOf(settings))()
 
-/** The same option as a form reads it (`RAGDOLL_SCHEMA.fit.ragdoll`): each number counted in a
- *  unit marked it, as Unreal's `meta=(Units=…)` — the sizes in metres, the mass in kilograms, the
- *  angles and the joints' bounds in degrees; a share and a count none, and the human volume none,
- * cubic metres having no, its sentence naming them. */
 export const ragdollFormOption: JsonSchemaProperty = /* @__PURE__ */ (() =>
   optionOf(
     withUnits(settings, {

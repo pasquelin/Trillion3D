@@ -215,7 +215,7 @@ export const hlodMeshBuild: JsonSchemaProperty = /* @__PURE__ */ (() => {
   return {
     type: 'object',
     description:
-      "How a merge or simplify layer builds the mesh of each actor it makes, as the reference reads it from those layers alone (an approximate layer's actors are built at every default): each setting its default when left out. alwaysResidentKib is what the actor's HLOD cell keeps resident while the actor is loaded. A voxel layer names only the six voxel settings (voxelRays, voxelLevel, voxelBackUp, voxelSeparable, voxelNdf, voxelOpacity), how its cells' voxels are sampled (voxelLevel changes nothing there: every level of a cell is voxels); a merge or simplify layer names none of them.",
+      "How a merge or simplify layer builds the mesh of each actor it makes(an approximate layer's actors are built at every default): each setting its default when left out. alwaysResidentKib is what the actor's HLOD cell keeps resident while the actor is loaded. A voxel layer names only the six voxel settings (voxelRays, voxelLevel, voxelBackUp, voxelSeparable, voxelNdf, voxelOpacity), how its cells' voxels are sampled (voxelLevel changes nothing there: every level of a cell is voxels); a merge or simplify layer names none of them.",
     properties: {
       keptTriangles: meshBuildSettings.keptTriangles,
       trimmedError: meshBuildSettings.trimmedError,

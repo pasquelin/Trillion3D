@@ -198,7 +198,7 @@ test('what a rule of the atmosphere or the fog takes, the part takes; past its r
   )
 })
 
-test('the atmosphere’s and the fog’s rules give the reference’s defaults: an Earth-like planet, the fog component’s', () => {
+test('the atmosphere’s and the fog’s rules give the defaults: an Earth-like planet, the fog component’s', () => {
   assert.deepEqual(ATMOSPHERE_DEFAULTS, {
     planetRadius: 6360,
     height: 60,
@@ -266,7 +266,6 @@ test('the height fog publishes each of its parts, every setting of each by its r
   assert.equal(volumetric!.properties!.reach!.unit, 'metres')
   assert.equal(cubemap!.properties!.turn!.unit, 'degrees')
   assert.equal(cubemap!.properties!.size, undefined, 'the picture is no setting')
-  // The sky light's strength is used as written past 1, as the reference's: no maximum.
   assert.equal(skyLightScattering!.properties!.strength!.minimum, 0)
   assert.equal(skyLightScattering!.properties!.strength!.maximum, undefined)
 })

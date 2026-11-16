@@ -213,7 +213,7 @@ const JOINT: Record<string, JsonSchemaProperty> = {
   ),
   planeCentre: number(
     { default: 0, ...RAGDOLL_CENTRE_BOUNDS.planeCentre },
-    "The swing cone's middle's turn about planeAxis, radians, its twist axis toward planeAxis × twistAxis: the part at the middle is the part at rest turned by R(planeAxis, planeCentre) · R(twistAxis × planeAxis, normalCentre), in its bone frame — a knee bending 140° one way is a cone of 70° whose middle is 70° into its bend, as Unreal's constraint offsets its frame. With planeHalfCone, within π.",
+    "The swing cone's middle's turn about planeAxis, radians, its twist axis toward planeAxis × twistAxis: the part at the middle is the part at rest turned by R(planeAxis, planeCentre) · R(twistAxis × planeAxis, normalCentre), in its bone frame — a knee bending 140° one way is a cone of 70° whose middle is 70° into its bend. With planeHalfCone, within π.",
   ),
   normalCentre: number(
     { default: 0, ...RAGDOLL_CENTRE_BOUNDS.normalCentre },
@@ -230,7 +230,7 @@ const JOINT: Record<string, JsonSchemaProperty> = {
       damping: number(RAGDOLL_SOFT_BOUNDS.damping, "The spring's damping ratio."),
     },
     description:
-      "Its soft limit, Unreal's soft constraint: within margin of its cone or a twist limit, a spring on what hangs from the joint turns it back, so a limb slows into its limit; the limits stay hard. Left out, they alone stop it.",
+      "Its soft limit: within margin of its cone or a twist limit, a spring on what hangs from the joint turns it back, so a limb slows into its limit; the limits stay hard. Left out, they alone stop it.",
   },
 }
 
@@ -245,7 +245,7 @@ const PART_FIELDS: Record<string, JsonSchemaProperty> = {
   boneName: {
     type: 'string',
     description:
-      "The name of the bone it moves, not empty: what binds it on any skeleton, whatever rank its bone has there (a file saved again ranks its nodes anew), as Unreal's body names its bone. Left out, bone alone binds it.",
+      "The name of the bone it moves, not empty: what binds it on any skeleton, whatever rank its bone has there (a file saved again ranks its nodes anew). Left out, bone alone binds it.",
   },
   parent: {
     type: 'integer',
@@ -289,9 +289,6 @@ const PART_FIELDS: Record<string, JsonSchemaProperty> = {
   },
 }
 
-/** One part of a ragdoll's asset (`PART_FIELDS`), each number counted in a unit marked it, as
- *  Unreal's `meta=(Units=…)`: its capsule's and its joint's place and size in metres, its mass in
- *  kilograms, its joint's limits in radians. */
 const PART = withUnits(PART_FIELDS, {
   center: 'metres',
   radius: 'metres',
@@ -465,11 +462,11 @@ export const RAGDOLL_SCHEMA = {
   damping: {
     linear: number(
       RAGDOLL_DAMPING.linear,
-      "The share of its speed each part's body loses a second (Unreal's linear damping).",
+      "The share of its speed each part's body loses a second.",
     ),
     angular: number(
       RAGDOLL_DAMPING.angular,
-      "The share of its spin each part's body loses a second (Unreal's angular damping).",
+      "The share of its spin each part's body loses a second.",
     ),
     tumble: number(
       RAGDOLL_DAMPING.tumble,
@@ -621,7 +618,7 @@ export const RAGDOLL_SCHEMA = {
     ragdoll: {
       ...ragdollFormOption,
       description:
-        "The settings ragdoll.refit and ragdoll.fitPart fit with, a compile's ragdoll option: the compiler itself fits the model's sources in the page, the very rules of a compile. fitPart makes its bone a part whatever its size or name, from the vertices it holds and those of the bones below it that hold none, as Unreal's editor adds a body to a bone.",
+        "The settings ragdoll.refit and ragdoll.fitPart fit with, a compile's ragdoll option: the compiler itself fits the model's sources in the page, the very rules of a compile. fitPart makes its bone a part whatever its size or name, from the vertices it holds and those of the bones below it that hold none.",
     },
   },
   /** The colours of a ragdoll's guides: its capsules, joints, selected and hovered ones. */
@@ -630,7 +627,7 @@ export const RAGDOLL_SCHEMA = {
     joint: guideColour('joint', "Each joint's swing cone, on its parent part."),
     selected: guideColour(
       'selected',
-      'The capsule or cone shown selected (guides.select): Unreal’s editor selection colour.',
+      'The capsule or cone shown selected (guides.select).',
     ),
     hovered: guideColour(
       'hovered',
