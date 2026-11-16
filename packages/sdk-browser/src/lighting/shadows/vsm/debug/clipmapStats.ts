@@ -4,6 +4,7 @@ import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/read
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import { VSM_MIPS } from '../constants.ts'
+import { shownClipmapStats } from '../../../../diagnostic/views/wanted.ts'
 
 /** The text's place over the image: from the top, and from the left, as parts of its size. */
 const TOP_MARGIN = 0.35
@@ -100,7 +101,7 @@ export function encodeClipmapStats(
 ) {
   const { gpu } = rt
   const vsm = rt.lights?.vsm
-  const wanted = vsm?.state.maps.shadows.shadowShowClipmapStats ?? -1
+  const wanted = shownClipmapStats(rt)
   const lane = wanted >= 0 ? vsm?.plan?.projected.filter((l) => l.clipmap)[wanted] : undefined
   if (!vsm || !lane?.clipmap || !gpu.displayView) return void disposeClipmapStats(rt)
   const state = stateOf(rt, device)
