@@ -10,8 +10,8 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { REFLECTION_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
 import { resolveReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
 import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
-import { gatedDevice } from '../deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../deferred/compileLedger.ts'
+import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { createReflectionCaptures } from './capture.ts'
 
 const settings = resolveSettings(REFLECTION_CAPTURE_RULES, {})

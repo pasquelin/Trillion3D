@@ -15,7 +15,7 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 
 /**
  * WHAT A PROGRAM READS OF THE REFLECTION CAPTURES: the cube array they were captured into, a sampler, and the block of their records
- * (`records.ts`). `reflectionCapturesAt(P, N, R, roughness, wantSpecular, wantDiffuse)` is the local light a surface at `P` of normal `N` reflecting along `R`
+ * (`../../modules/reflectionCaptures/records.ts`). `reflectionCapturesAt(P, N, R, roughness, wantSpecular, wantDiffuse)` is the local light a surface at `P` of normal `N` reflecting along `R`
  * takes from the captures that reach it, under the operator the reference composites them with:
  * - the captures in the block's order (the smallest first, `reflectionCaptureSorted`), each read where `P` is inside its reach — a sphere
  *   by its radius, a box by the sphere that holds it — until what they let through is under a thousandth;

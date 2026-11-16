@@ -4,18 +4,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { SKY_CUBE_WGSL, SKY_SAMPLING_WGSL } from '../../modules/sky/skyLight/cubeWgsl.ts'
-import { offSpecularPeakDirection } from '../deferred/ambientCubemapWgsl.ts'
-import { ENVIRONMENT_LIGHTING_WGSL } from '../direct/lightingWgsl.ts'
-import { DEFERRED_CAPTURE_BINDINGS } from '../deferred/bindings.ts'
-import { capturedLocalLightWgsl } from './localLightWgsl.ts'
+import { offSpecularPeakDirection } from '../../lighting/deferred/ambientCubemapWgsl.ts'
+import { ENVIRONMENT_LIGHTING_WGSL } from '../../lighting/direct/lightingWgsl.ts'
+import { DEFERRED_CAPTURE_BINDINGS } from '../../lighting/deferred/bindings.ts'
+import { capturedLocalLightWgsl } from '../../lighting/reflectionCapture/localLightWgsl.ts'
 import {
   CAPTURE_COPY_CODE,
   CAPTURE_COPY_ENTRY,
   CAPTURE_DIFFUSE_CODE,
   CAPTURE_DIFFUSE_ENTRIES,
 } from './captureWgsl.ts'
-import { reflectionCapturesWgsl, reflectionCaptureLayoutEntries } from './compositeWgsl.ts'
-import { CAPTURE_RECORD_WORDS, MAX_REFLECTION_CAPTURES } from './layout.ts'
+import { reflectionCapturesWgsl, reflectionCaptureLayoutEntries } from '../../lighting/reflectionCapture/compositeWgsl.ts'
+import { CAPTURE_RECORD_WORDS, MAX_REFLECTION_CAPTURES } from '../../lighting/reflectionCapture/layout.ts'
 
 const RESERVED = [
   'target',

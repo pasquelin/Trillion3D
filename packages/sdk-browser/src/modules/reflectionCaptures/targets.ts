@@ -20,7 +20,7 @@ import {
   CAPTURE_DIFFUSE_REFERENCE_MIP,
   CAPTURE_DIFFUSE_RESULT_MIPS,
   captureMipCount,
-} from './layout.ts'
+} from '../../lighting/reflectionCapture/layout.ts'
 import type { ReflectionCapturePipelines } from './pipelines.ts'
 
 /** The dispatches of one capture that read the filter block at a dynamic offset: the mips and the filter of every level. */

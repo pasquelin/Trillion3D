@@ -17,7 +17,7 @@ import {
 import { writeBlock } from '../../modules/sky/skyLight/captureInputs.ts'
 import { BLOCK_STRIDE, CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
 import { encodeCaptureDiffuse } from './captureDiffuse.ts'
-import { holdReflectionCaptureRead, reflectionCaptureStandInCube } from './captureRead.ts'
+import { holdReflectionCaptureRead, reflectionCaptureStandInCube } from '../../lighting/reflectionCapture/captureRead.ts'
 import { retryable } from '../../frame/io/captureSlot.ts'
 import { tellRunEnd, type ReflectionCaptureHearers, type RunEnd } from './captureRun.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
@@ -27,7 +27,7 @@ import {
   CAPTURE_DIFFUSE_RESULT_MIPS,
   CAPTURE_HEADER_WORDS,
   CAPTURE_RECORD_WORDS,
-} from './layout.ts'
+} from '../../lighting/reflectionCapture/layout.ts'
 import { createReflectionCapturePipelines } from './pipelines.ts'
 import { packReflectionCaptures, reflectionCaptureSorted } from './records.ts'
 import {

@@ -11,7 +11,7 @@ import {
   cubeFilterStages,
 } from '../../modules/sky/skyLight/cubeFilterPipelines.ts'
 import { askedPipelines } from '../../modules/sky/skyLight/askedPipelines.ts'
-import { surfaceRewritePipeline } from '../deferred/surfaceOverride.ts'
+import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from '../../modules/sky/skyLight/layout.ts'
 import {
   CAPTURE_COPY_CODE,
