@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { viewMarking } from '../markingPass.ts'
-import { marksWater } from './vsmFrontLayer.ts'
+import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
 
 const runtime = (context: object, water = true) =>
   ({
@@ -27,8 +27,10 @@ const marking = (marks: boolean, froxels: boolean) =>
 for (const froxels of [false, true]) {
   const kind = froxels ? 'froxels' : 'pixels'
   test(`the water’s depth is drawn before a marking from the ${kind} where the water is drawn with its depth pass`, () => {
-    const view = (context: object, water = true) =>
-      marksWater(runtime({ shadowMarkPagesUseFroxels: froxels, ...context }, water))
+    const view = (context: object, water = true) => {
+      const rt = runtime({ shadowMarkPagesUseFroxels: froxels, ...context }, water)
+      return marksWater(rt, viewMarkingOf(rt))
+    }
     assert.equal(marking(true, froxels), kind)
     assert.ok(view({}))
     assert.ok(!view({}, false), 'no water')

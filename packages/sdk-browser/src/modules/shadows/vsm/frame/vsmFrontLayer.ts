@@ -45,20 +45,24 @@ function historyCamera(rt: WebgpuPagesRuntime, image: number) {
  *  water's depth follow. */
 export const viewMarkingOf = (rt: WebgpuPagesRuntime) => viewMarking(planMapSettings(rt).shadows)
 
+/** What a marking marks past the coarse pages (`viewMarking`). */
+export type VsmViewMarking = ReturnType<typeof viewMarking>
+
 /**
  * Whether the scene's single-layer water is to have its depth drawn before a marking, which then
  * marks the suns' pages at the water's surface — from the pixels in the pixel pass, from the froxels
  * in a pass of their own (`createFroxelMarking`): the view marks pages, and the water is drawn
  * (`singleLayerWater`) with its depth pass (`singleLayerWaterDepthPrepass`). What the marking's
- * pipelines are made for, whether or not this image marks a sun's pages.
+ * pipelines are made for, whether or not this image marks a sun's pages. `marking` is the view's
+ * (`viewMarkingOf`), read once by the caller from the settings it holds.
  */
-export const marksWater = (rt: WebgpuPagesRuntime) =>
-  viewMarkingOf(rt) !== 'none' && viewMarkingOf(rt) !== 'dense' && waterDepthPrepassWanted(rt)
+export const marksWater = (rt: WebgpuPagesRuntime, marking: VsmViewMarking) =>
+  marking !== 'none' && marking !== 'dense' && waterDepthPrepassWanted(rt)
 
 /** Whether the water's depth is to be drawn before this image's marking: a sun's pages are marked
  *  (`marksSunPages`) at the water's surface (`marksWater`). */
 export const drawsWaterBeforeMarking = (rt: WebgpuPagesRuntime) =>
-  marksSunPages(rt) && marksWater(rt)
+  marksSunPages(rt) && marksWater(rt, viewMarkingOf(rt))
 
 /**
  * Whether the transparents' front pass is to be drawn before this image's marking: a sun's pages are
