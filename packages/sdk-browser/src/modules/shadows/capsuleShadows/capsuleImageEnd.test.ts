@@ -17,3 +17,18 @@ test("an image's sources are let go at its end: a depth replaced since is named 
   assert.ok(await collectUntil(() => drawn.deref() === undefined), 'the image’s depth let go')
   assert.ok(capsuleSkyShadows(rt, cam), 'the next image prepares them again')
 })
+
+// Fails where the image's end leaves the direct casters or the indirect owners listed: the session
+// then keeps the last object's node and skeleton for as long as it lives.
+test('an object taken out of the scene is named by none of the casters past the image’s end', async () => {
+  const { rt, cam } = castingSession()
+  assert.ok(capsuleSkyShadows(rt, cam) && capsuleLightMask(rt, cam), 'both shadows prepared')
+  const layout = rt.layout as unknown as {
+    selectionRoots: { pages: { drawSource: { node: object } }[] }[]
+  }
+  const taken = new WeakRef(layout.selectionRoots[0].pages[0].drawSource.node)
+  layout.selectionRoots = []
+  assert.equal(capsuleSkyShadows(rt, cam), undefined, 'the next image casts nothing')
+  endCapsuleImage(rt)
+  assert.ok(await collectUntil(() => taken.deref() === undefined), 'the object let go')
+})
