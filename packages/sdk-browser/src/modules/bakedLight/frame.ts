@@ -214,7 +214,7 @@ function stopBakedLight(rt: Rt) {
 }
 
 /**
- * The baked light module turned, or the session opened under its word (`Engine.followBakedLight`): the session follows
+ * The baked light module turned, or the session opened under its word (`Engine.followModule('bakedLight')`): the session follows
  * it (`bakedLightRuns`). Off, what it holds of the lightmap given back (`stopBakedLight`) — every reader of it answering
  * black, the image a scene baked with none draws —, its views drawn again once where it held some; on, its views drawn
  * again once — where the scene baked one and the setting reads it —, the next image that reads the lightmap asking its

@@ -42,6 +42,7 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
 import type { WorldModuleGates } from '../moduleGates.ts'
+import type { FilledModule } from '../world/worldModules.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -137,33 +138,19 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  back; on, its models deformed again, at once or once the code arrived. Whether its image may
    *  change: the module's life asks one then. */
   followDeformation(): boolean
-  /** The light profiles module turned, or the session opened under its word: the session follows
-   *  it (`followLightProfiles`) — off, every lamp's slice let go, the atlas retired and destroyed,
-   *  the profiles read from the cache let go; on, its views drawn again, the next image asking the
-   *  files and making the atlas anew. Whether its image may change: the module's life asks one
-   *  then. */
-  followLightProfiles(): boolean
-  /** The light functions module turned, or the session opened under its word: the session follows
-   *  it (`followLightFunctions`) — off, every lamp's entry set to none and the atlas retired and
-   *  destroyed; on, its views drawn again, the next image drawing the atlas anew. Whether its image
-   *  may change: the module's life asks one then. */
-  followLightFunctions(): boolean
-  /** The rect light pictures module turned, or the session opened under its word: the session
-   *  follows it (`followRectLightPictures`) — off, every pictured rectangle's lanes set to none and
-   *  the atlas retired and destroyed; on, its views drawn again, the next image making the atlas
-   *  anew. Whether its image may change: the module's life asks one then. */
-  followRectLightPictures(): boolean
-  /** The virtual textures module turned, or the session opened under its word: the session follows
-   *  it (`followVirtualTextures`) — off, its seat lets go of what it asked and heard, its programs
-   *  swapped for those that write no feedback, no tile served nor pool grown, every texture drawn
-   *  from what its pages hold; on, its views drawn again, the next image streaming as a session's
-   *  first. Whether its image may change: the module's life asks one then. */
-  followVirtualTextures(): boolean
-  /** The baked light module turned, or the session opened under its word: the session follows it
-   *  (`followBakedLight`) — off, the lightmap read let go and its resources retired and destroyed,
-   *  every reader of it answering black; on, its views drawn again, the next image that reads the
-   *  lightmap asking its file anew. Whether its image may change: the module's life asks one then. */
-  followBakedLight(): boolean
+  /** The module `name` turned — one the renderer's own frame fills for, which has no row of the pass
+   *  slots (`FilledModule`) —, or the session opened under its word: the session follows it, each
+   *  module by its own follow (`followLightProfiles`, `followLightFunctions`,
+   *  `followRectLightPictures`, `followVirtualTextures`, `followBakedLight`). Off, what the session
+   *  holds of it given back: the light profiles' and the light functions' and the rect light
+   *  pictures' lamps let go of their slices, entries or lanes and their atlas retired and destroyed,
+   *  the profiles read from the cache let go;
+   *  the virtual textures' seat letting go of what it asked and heard, their programs swapped for
+   *  those that write no feedback, every texture drawn from what its pages hold; the lightmap read
+   *  let go and its resources retired and destroyed, every reader of it answering black. On, its
+   *  views drawn again, the next image making anew what the module draws. Whether its image may
+   *  change: the module's life asks one then. */
+  followModule(name: FilledModule): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */

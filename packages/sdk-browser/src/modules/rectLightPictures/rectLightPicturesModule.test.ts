@@ -4,7 +4,7 @@
 // the lit programs asked as for such a scene; the stop gives back every rectangle's lanes and the
 // atlas (retired, destroyed at once outside a frame), and the start makes them again from the
 // pictures the host registered, which stay registered. The pictures draw no pass of their own, so
-// the module's life has the session follow its word (`Engine.followRectLightPictures`); a session
+// the module's life has the session follow its word (`Engine.followModule('rectLightPictures')`); a session
 // opened while it is off is told so and makes nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
@@ -53,7 +53,7 @@ function picturedWorld(t: TestContext) {
   const followed: boolean[] = []
   let session: Session | undefined
   const life = createSlotLife(gate, () => {
-    if (session) followed.push(session.backend.followRectLightPictures())
+    if (session) followed.push(session.backend.followModule('rectLightPictures'))
   })
   const modules = createWorldModules({
     canvas: {} as never,

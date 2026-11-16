@@ -315,7 +315,7 @@ export function releaseLightFunctions(rt: Rt) {
 }
 
 /**
- * The light functions module turned, or the session opened under its word (`Engine.followLightFunctions`): the session follows it
+ * The light functions module turned, or the session opened under its word (`Engine.followModule('lightFunctions')`): the session follows it
  * (`lightFunctionsOn`). Off, what it holds of them given back — every lamp's entry set to none where the atlas gave some, the atlas
  * retired and destroyed at once outside a frame (`releaseLightFunctions`) —, its views drawn again once where it held some: the image
  * of lamps that wear none; on, its views drawn again once where a lamp wears a function, the next image asking the materials'

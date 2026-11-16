@@ -158,7 +158,7 @@ function stopLightProfiles(rt: Rt) {
 }
 
 /**
- * The light profiles module turned, or the session opened under its word (`Engine.followLightProfiles`): the session follows
+ * The light profiles module turned, or the session opened under its word (`Engine.followModule('lightProfiles')`): the session follows
  * it (`lightProfilesOn`). Off, what it holds of them given back (`stopLightProfiles`), its views drawn again once where it held
  * some — the image a scene that names no profile draws —; on, its views drawn again once where a lamp names a profile, the next
  * image asking the files the lamps name and making the atlas anew, as a session's first. Whether its image may change: the

@@ -17,7 +17,7 @@ function restTextures(rt: WebgpuPagesRuntime) {
 
 /**
  * The virtual textures module turned, or the session opened under its word
- * (`Engine.followVirtualTextures`): the session follows it (`texturesStream`). Off, what it holds of
+ * (`Engine.followModule('virtualTextures')`): the session follows it (`texturesStream`). Off, what it holds of
  * the streaming given back (`restTextures`), its views drawn again once where it held some: each
  * texture drawn from what its pages hold, the programs of a scene that streams nothing swapped in
  * with no frame held; on, its views drawn again once where the scene wears a texture

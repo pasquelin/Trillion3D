@@ -3,7 +3,7 @@
 // wears no texture, no feedback read back, no tile served nor warm-up asked, no pool grown — and
 // draws every texture from what its pages hold (`texturesStream`, the one reading of the world's
 // gate). Its streaming draws no pass of the slots, so the module's life has the session follow its
-// word (`Engine.followVirtualTextures`); the seat's proof is `virtualTexturesSeat.test.ts`, the
+// word (`Engine.followModule('virtualTextures')`); the seat's proof is `virtualTexturesSeat.test.ts`, the
 // session's `virtualTexturesSession.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'

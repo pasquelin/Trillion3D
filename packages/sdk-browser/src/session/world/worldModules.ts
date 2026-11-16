@@ -193,7 +193,7 @@ export interface SlotGate {
 
 /** What a slot module (`SlotModule`) starts and stops — one behind a row of the renderer's pass
  *  slots, or one the renderer's own frame fills for, which has no row, the session following its
- *  word when told (`Engine.followLightProfiles` and its kin) —: its life (`createSlotLife`), its
+ *  word when told (`Engine.followModule`) —: its life (`createSlotLife`), its
  *  gate on the world's sessions written as the module runs, each call harmless where the gate
  *  already stands so. Declared here, beside the hooks that call it, as the physics' is. */
 export interface SlotLife extends ModuleLife {
@@ -255,7 +255,7 @@ type Run =
 /** The modules whose life is one over their gate on the world's sessions (`SlotLife`,
  *  `createSlotLife`): those behind a row of the renderer's pass slots, the sky's code among them,
  *  and those the renderer's own frame fills for, the session following their word when told. */
-type SlotModule =
+export type SlotModule =
   | 'pathTracing'
   | 'volumes'
   | 'decals'
@@ -281,6 +281,13 @@ type SlotModule =
   | 'virtualTextures'
   | 'bakedLight'
   | 'instruments'
+
+/** The slot modules the renderer's own frame fills for, which have no row of the pass slots: the
+ *  session follows their word when told (`Engine.followModule`). */
+export type FilledModule = Extract<
+  SlotModule,
+  'lightProfiles' | 'lightFunctions' | 'rectLightPictures' | 'virtualTextures' | 'bakedLight'
+>
 
 /** The lives a world gives its modules as they are made (`ModulesHost`), each under its module's
  *  name: given there, as the modules on by default start as they are made — its particles'

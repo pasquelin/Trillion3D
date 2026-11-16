@@ -1,7 +1,7 @@
 // The virtual textures module's word on a textured session (`EngineContext.virtualTexturesGate`). A
 // session opened while it is off draws from its first image with the programs of a scene that wears
 // no texture: no feedback target, no reduction. The stop has the open session follow it
-// (`Engine.followVirtualTextures`): no feedback reduced from the next image on, the programs that
+// (`Engine.followModule('virtualTextures')`): no feedback reduced from the next image on, the programs that
 // write none compiled aside while those in place draw, then swapped in at an image's entry, the
 // target given back; the start brings the target and its reduction again the same way.
 import test from 'node:test'
@@ -63,7 +63,7 @@ test('a textured session opened while the module is off makes no feedback target
   const { gpu, fixture, backend } = await texturedSession(gate)
   try {
     assert.deepEqual(feedbackOf(gpu), { targets: 0, reduced: 0, writing: 0 })
-    assert.equal(backend.followVirtualTextures(), false, 'told as it opens, it held nothing')
+    assert.equal(backend.followModule('virtualTextures'), false, 'told as it opens, it held nothing')
     await flushedImage(backend)
     assert.deepEqual(feedbackOf(gpu), { targets: 0, reduced: 0, writing: 0 })
   } finally {
@@ -79,12 +79,12 @@ test('the stop reduces no feedback more and gives the target back once the progr
     assert.equal(streamed.targets, 1)
     assert.ok(streamed.reduced > 0, 'on, each image reduces its feedback')
     gate.drawn = false
-    assert.equal(backend.followVirtualTextures(), true, 'a target to give back')
+    assert.equal(backend.followModule('virtualTextures'), true, 'a target to give back')
     await swapped(backend)
     const off = feedbackOf(gpu)
     assert.deepEqual([off.targets, off.reduced], [0, streamed.reduced], 'given back, none reduced')
     gate.drawn = true
-    assert.equal(backend.followVirtualTextures(), true, 'the start draws the views again')
+    assert.equal(backend.followModule('virtualTextures'), true, 'the start draws the views again')
     await swapped(backend)
     const on = feedbackOf(gpu)
     assert.equal(on.targets, 1, 'the target again')
