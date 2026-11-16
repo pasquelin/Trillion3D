@@ -80,10 +80,10 @@ test('a build aborted while its chunk waits for an image ends with the abort’s
 })
 
 test('a chunk is sized to the share of an image the frame leaves free, twice the last at most: the headroom of the refresh, 1.7 ms at 60 Hz', () => {
-  assert.ok(Math.abs(imageShareMs(1000 / 60, 10, false) - 1000 / 600) < 1e-12)
-  assert.equal(imageShareMs(null, 10, false), undefined, 'the refresh not measured: none known')
-  assert.equal(imageShareMs(1000 / 60, 0, false), 0, 'a headroom of none: the least chunk')
-  assert.equal(imageShareMs(1000 / 60, 10, true), Infinity, 'a session on the world clock')
+  assert.ok(Math.abs(imageShareMs(1000 / 60, 10, false, false) - 1000 / 600) < 1e-12)
+  assert.equal(imageShareMs(null, 10, false, false), undefined, 'the refresh not measured')
+  assert.equal(imageShareMs(1000 / 60, 0, false, false), 0, 'a headroom of none: the least chunk')
+  assert.equal(imageShareMs(1000 / 60, 10, true, false), Infinity, 'a session on the world clock')
   // The share, 2 ms, holds 12 832 voxels: 200 whole workgroups.
   assert.equal(pacedChunk(64000, 12832, 2, 1 << 20), 200 * WORKGROUP)
   assert.equal(pacedChunk(64000, 64000, 0, 1 << 20), 16 * WORKGROUP, 'never under sixteen')

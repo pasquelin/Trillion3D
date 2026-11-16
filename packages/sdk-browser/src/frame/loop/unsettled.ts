@@ -15,6 +15,7 @@ import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
+import { fieldsHoldFirstImage } from '../../lighting/distanceField/runtime/sessionFields.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -98,10 +99,12 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
-  // A mesh made at run time has its distance field built a chunk an image the page submits
-  // (`VoxelPace.turn`): a view held before the build ends would stall it, and hold an image whose
-  // traces never meet the mesh.
-  if (rt.distanceFields?.runtime?.building) mask |= BIT.fieldsBuilding
+  // A mesh made at run time has its distance field built a chunk an image the page submits once the
+  // first image is shown (`VoxelPace.turn`): a view held before the build ends would stall it, and
+  // hold an image whose traces never meet the mesh. Before it, a build waits for no image
+  // (`VoxelPace.loading`): a view drawn for it would only take the device from it.
+  const runtime = rt.runtimeFields
+  if (runtime?.fields.building && !runtime.pace.loading()) mask |= BIT.fieldsBuilding
   return mask | exposureMask(rt)
 }
 /** The automatic exposure still adapting toward what the image asks (`exposureAdapting`) or its
@@ -160,15 +163,21 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
     : other
 }
 /**
- * Whether the active view still loads: one of its loading bits set (`LOADING`), or a world's
- * cell wished and not visible yet — its content not loaded, its placements' roots not resident
- * (`WorldCells.shown`). What the session's first image waits for (`firstImage.ts`): the streaming
- * of the cells completed. Textures, shadows, the finer pages and the temporal histories refine an
- * image already whole, and wait for nothing here.
+ * Whether the active view still loads: one of its loading bits set (`LOADING`), a world's cell
+ * wished and not visible yet — its content not loaded, its placements' roots not resident
+ * (`WorldCells.shown`) —, or the field of a mesh made at run time that the view's traces reach
+ * still building (`fieldsHoldFirstImage`), which the image would show missing, then popping in.
+ * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
+ * completed, and what its traces meet built. Textures, shadows, the finer pages and the temporal
+ * histories refine an image already whole, and wait for nothing here.
  */
 export function viewLoading(rt: WebgpuPagesRuntime) {
   const world = rt.run.gpuSelection?.world
-  return ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 || (!!world && !world.shown)
+  return (
+    ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
+    (!!world && !world.shown) ||
+    fieldsHoldFirstImage(rt)
+  )
 }
 /** Names of the bits that are set: what the barrier publishes when the pose does not settle. */
 export const unsettledReasons = (mask: number) => bitNames(UNSETTLED_REASONS, [mask])

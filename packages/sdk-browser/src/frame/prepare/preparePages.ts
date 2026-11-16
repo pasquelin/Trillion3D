@@ -22,6 +22,7 @@ import {
   deformsAny,
   followDeformationGate,
 } from '../../modules/deformation/engine.ts'
+import { askRuntimeFieldsAhead } from '../../lighting/distanceField/runtime/sessionFields.ts'
 import { mainCanvasImage } from '../io/displayRead.ts'
 import { reflectionsAhead } from '../../modules/reflections/engine.ts'
 import { bounceAhead, followBounceCode } from '../../modules/bounce/engine.ts'
@@ -58,6 +59,10 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // track it (`askPassSlots`), and its end waits for it, so the word the session is given after it
   // (`Engine.applySky`) is drawn by the first image, as before it moved.
   skyAhead(rt)
+  // The distance fields of the meshes cut at run time it opens on build from now on, beside every
+  // step below and the graph compiler's download, which they do not wait for: the first image waits
+  // for those its view's traces reach.
+  askRuntimeFieldsAhead(rt, gpuDevice)
   // The material graph's compiler, fetched as the session's preparation started where its scene wears
   // a graph (`../../session/prepare.ts`), is waited for before any program is asked, where any domain
   // of the scene wears one (`sceneGraphs`): every graph's program, its rasters' first, its decals',

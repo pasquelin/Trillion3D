@@ -1,6 +1,7 @@
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
+import { FALLBACK_REFRESH_MS } from '../../../frame/scale/scaleTargets.ts'
 import { noChunkTimes, type Sizing } from './voxelChunks.ts'
 import { AT_ONCE, createVoxelLine, sharedWait, type KernelLine } from './voxelLine.ts'
 
@@ -15,7 +16,9 @@ import { AT_ONCE, createVoxelLine, sharedWait, type KernelLine } from './voxelLi
  * hands its results on as they lie in the mapping (`land`), read where the field is assembled, off the thread — where it made the
  * points and read the results, 0.1 µs a voxel, some 8 000 voxels a chunk at 120 Hz. The page draws on both, and a build takes no more
  * of an image than that share of either — one chunk sent and one landed an image at most —, spread over as many images as it needs.
- * Where each chunk waited for the image's work done and then its results, it went one image in three.
+ * Where each chunk waited for the image's work done and then its results, it went one image in three. Before the session's first image
+ * no image is watched, and the same line goes at the load's pace (`VoxelPace.loading`): a chunk sent as soon as one may fly, each
+ * result landed as it comes, each chunk within the frame the load takes.
  *
  * The thread's part is proportional to the voxels and read on the thread, no latency in it. The device's is not: a pass lasts at least as
  * long as its slowest invocation, and an invocation in the band casts its 98 rays one after the other (`field`), so a chunk pays some
@@ -84,20 +87,30 @@ export const startVoxelKernel = (device: GPUDevice) => void programOf(device)
 /** When a chunk of a build goes and what it may take: `turn` resolves once the page's next image is submitted — one waiter at a
  *  time, as a kernel's chunks go through one line (`createVoxelLine`); it rejects with `signal`'s reason once that aborts —, and `shareMs` is the
  *  milliseconds of the device, and of the page's thread, a chunk may take of that image, none known while the refresh is not
- *  measured (`imageShareMs`): no chunk goes then. */
+ *  measured (`imageShareMs`): no chunk goes then. While `loading` — the session's first image not shown yet, no cadence watched —, no
+ *  image paces the chunks: they go as the device lands them, each within the load's share (`imageShareMs`), and no turn is taken. */
 export interface VoxelPace {
   turn(signal?: AbortSignal): Promise<void>
   shareMs(): number | undefined
+  loading(): boolean
 }
+
+/** No load: every chunk paced by the images. */
+const NO_LOAD = () => false
 
 /** The pace of the page's images: `submitted()`, which the frame calls once an image's encoder went, lets the chunk waiting go; a
  *  chunk takes `shareMs()` of an image; `asked()` is held once a build waits for its turn — at once while one does —, one wait
- *  shared by all who ask, told by the next `turn`. Nothing is made by `submitted`, called every image. */
-export function createImagePace(shareMs: () => number | undefined) {
+ *  shared by all who ask, told by the next `turn`, never while `loading`, which takes none. Nothing is made by `submitted`, called
+ *  every image. */
+export function createImagePace(
+  shareMs: () => number | undefined,
+  loading: () => boolean = NO_LOAD,
+) {
   let release: (() => void) | undefined
   const asking = sharedWait()
   return {
     shareMs,
+    loading,
     turn(signal?: AbortSignal) {
       signal?.throwIfAborted()
       const turn = new Promise<void>((resolve, reject) => {
@@ -129,12 +142,25 @@ export function createImagePace(shareMs: () => number | undefined) {
  *  seven of them on the mirror chart before its refresh was measured (#1598). A session whose image clock is the world's (`standing`:
  *  a fixed time step, a reference; `EngineContext.worldImageClock`) has no clock decide its chunks, neither the refresh nor the time a
  *  chunk took: its share stands unbounded, every chunk after the first the most a batch holds (`pacedChunk`), so two runs of one
- *  sequence of images build a field in the same images, as its frame budget stands (`sessionFrameBudget`, #1598). */
+ *  sequence of images build a field in the same images, as its frame budget stands (`sessionFrameBudget`, #1598). While the session is
+ *  `loading` — its first image not shown, which waits for the fields its traces reach (`sessionFields.ts`) —, no image is watched: a
+ *  chunk takes the whole frame of the slowest display drawn for (`FALLBACK_REFRESH_MS`), the share every loading step takes of the
+ *  main thread then (`../../../frame/loop/firstImage.ts`), known whether the refresh is measured or not — where the share of the
+ *  refresh sent nothing till the clock found a period, then a 1.7 ms chunk an image: the mirror chart's five fields landed 1.0 to
+ *  1.6 s after its first image (#1599). */
 export const imageShareMs = (
   refreshMs: number | null,
   headroomPercent: number,
   standing: boolean,
-) => (standing ? Infinity : refreshMs === null ? undefined : (refreshMs * headroomPercent) / 100)
+  loading: boolean,
+) =>
+  standing
+    ? Infinity
+    : loading
+      ? FALLBACK_REFRESH_MS
+      : refreshMs === null
+        ? undefined
+        : (refreshMs * headroomPercent) / 100
 
 /** The kernel of `device`: measures the jobs it is asked one after another through one line of chunks (`createVoxelLine`) and hands
  *  each one's results back in order as `pace` lets it. What its chunks took is read from one job to the next (`Sizing`): the part every

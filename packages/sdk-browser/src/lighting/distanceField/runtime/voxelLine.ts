@@ -24,6 +24,12 @@ import type { VoxelPace } from './voxelKernel.ts'
  * of a job is sent, the next job asked sends its first chunk at the next image, while the last one's chunks land; the resources hold one
  * job after another while they hold them. Where each job waited for its last chunks to land and made its resources again, a build ended in
  * one to three images sending nothing — on the mirror chart, as many as it sent (a mesh of some 80 000 voxels, a few chunks).
+ *
+ * One line, two paces (`VoxelPace`): once the session's first image is shown, a chunk goes at an image's turn and one lands an image, so
+ * a mesh joining a running world costs no image more than its share; before it, no image is watched and the device sets the pace — a
+ * chunk goes as soon as one may fly, and the line waits only for the oldest chunk's results once none may, each landed as it comes.
+ * Paced by the images then, a chart's builds waited for the refresh to be measured and took 1.2 to 1.8 s of images for some 30 ms of
+ * the device's work, and its first image was shown without them (#1599).
  */
 
 /** The chunks the line has in flight at most, sent and not landed, each with a read-back of its own: results came back within three
@@ -73,12 +79,29 @@ interface Asked {
 
 const unsent = (asked: Asked) => asked.sent < asked.job.count
 
+/** Held once the results of `sent` came, rejected with `signal`'s reason once that aborts: what the line waits for at the load's pace
+ *  when no chunk may go. */
+function cameOf({ mapped }: Sent, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  if (!signal) return mapped
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+    void mapped!.then(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    })
+  })
+}
+
 /**
  * The line of `device`'s kernel, its pipeline `programOf` gives: `measure` puts a job in line, held once its voxels landed, in order, as
  * `pace` lets them — a chunk sent each image the page submits while voxels remain, fewer than `FLIGHT` fly and the image's share is known,
- * the oldest landed once its results came, one an image, so a late result delays only the sizes it reads into; `sizing` reads what each
- * chunk took, from one job to the next. A job's resources are the last one's where they hold it, else made anew once none of the last
- * one's chunks flies, and freed once the line is empty. A session on the world's clock flies one chunk at a time, landed in its image.
+ * the oldest landed once its results came, one an image, so a late result delays only the sizes it reads into; while the pace is the
+ * load's (`VoxelPace.loading`), a chunk sent at once where one may go, else once the oldest's results came, each landed as it comes —;
+ * `sizing` reads what each chunk took, from one job to the next. A job's resources are the last one's where they hold it, else made anew
+ * once none of the last one's chunks flies, and freed once the line is empty. A session on the world's clock flies one chunk at a time,
+ * landed in its image.
  * A `VoxelKernelRefused` for a scene past one binding of the device; every job in line rejects when the device fails, or with the reason
  * of `signal` once it is aborted: what the line made is freed, its mappings in flight let go.
  */
@@ -118,8 +141,14 @@ export function createVoxelLine(
       }
       while (jobs.length) {
         const head = jobs.find(unsent)
-        if (head) start(head)
-        await pace.turn(signal)
+        const started = head && start(head)
+        // The load's pace waits for no image: on at once where a chunk may fly — its resources held, room in flight, a share known —,
+        // else once the oldest's results came. Either way the oldest lands here if its results came, one a pass, the passes waiting
+        // for nothing while results are there.
+        if (!pace.loading()) await pace.turn(signal)
+        else if (started && flight.length < depth && pace.shareMs() !== undefined)
+          signal?.throwIfAborted()
+        else await cameOf(flight[0], signal)
         if (flight[0]?.came) landOldest(flight, sizing, signal)
         const share = pace.shareMs()
         const asked = jobs.find(unsent)
