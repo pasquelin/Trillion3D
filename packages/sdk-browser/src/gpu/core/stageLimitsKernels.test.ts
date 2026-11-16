@@ -209,7 +209,6 @@ test("every kernel of the screen probes fits WebGPU's default limits at the leve
         screenProbeSettings({
           screenProbes,
           screenProbeExtraAmbientOcclusion: true,
-          screenProbeTemporalFilterProbes: true,
           screenProbeGatherNumMips: 2,
           screenProbeHeightFogOnGI: true,
           screenProbeIntegrateDownsampleFactor,
@@ -242,7 +241,7 @@ test("every kernel of the screen probes fits WebGPU's default limits at the leve
     }
 })
 
-test("the screen probes' temporal pass binds four storage textures, the integration reduced or not (its light's short memory written, a reduced integration's offsets read as sampled), seven with the short-range illumination, the young history's filter two and its copy one", () => {
+test("the screen probes' temporal pass binds three storage textures, the integration reduced or not (a reduced integration's offsets read as sampled), six with the short-range illumination, the young history's filter two and its copy one", () => {
   const storageTextures = (entries: readonly GPUBindGroupLayoutEntry[]) =>
     entries.filter((entry) => entry.storageTexture).length
   for (const bentNormal of [false, true])
@@ -250,7 +249,7 @@ test("the screen probes' temporal pass binds four storage textures, the integrat
       [false, true].flatMap((gi) =>
         [1, 2].map((integrate) => storageTextures(temporalEntries(bentNormal, integrate, gi))),
       ),
-      [4, 4, 7, 7],
+      [3, 3, 6, 6],
       `the bent normal ${bentNormal}`,
     )
   assert.equal(

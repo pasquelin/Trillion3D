@@ -121,7 +121,7 @@ test('a device that grants less than a stage leaves its rays to the global field
   )
   assert.ok(told.every(({ details }) => details.kind === 'warning'))
   // Not asked, nothing refused is said.
-  const quiet = { context: {}, diag } as never
+  const quiet = { context: { meshDistanceFieldTrace: false }, diag } as never
   meshTraceSettingsOf(quiet, { limits: { maxStorageBuffersPerShaderStage: 4 } } as never)
   assert.equal(told.length, 3)
 })
