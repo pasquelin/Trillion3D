@@ -1702,7 +1702,10 @@ or the reservoirs gather, the short-range occlusion's and the gather's own: the 
 reservoirs' kernels — answered (`wakeBounce`, `askScreenProbes`, `askGatherAhead`, after the rig it
 asks at each frame's entry; the scene trace the reservoirs' rays are cast through kept made
 meanwhile, `reservoirsTraced`), told once as a resource change; so does a session
-whose preparation ended without the code (`followBounceCode`), and a refused round is told once
+whose preparation ended without the code (`followBounceCode`), and one whose rig comes to be owed
+after its first image with none in place — the host's word on with the code loaded, a view that
+draws light after one that drew none, a lamp, a sky light or a surface that gives light come later
+(`wakeForRig`) —, and a refused round is told once
 (`bounce-unavailable`, the bounce's reason, none while the module is off), forgotten by the first
 ask of the code a later round brings, which rigs the probes (`askBounce`); the probes then
 converge as after a first rig. Its code is the `bounce` family

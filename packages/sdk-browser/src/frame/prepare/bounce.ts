@@ -36,14 +36,28 @@ const CODE_REFUSED = "bounce unavailable: the bounce's code could not be loaded"
  * Turns bouncing light on or off during the session (the host's word, `asked`). Off, the pool stops being traced and read,
  * and is kept; on again, it is rigged at the next image that carries a lamp, a sky light or an emissive surface (`ensureBounce`) or
  * read again as it stands — no program, table or pool is rebuilt either way. The bounce module's stop is what gives the pool back
- * (`releaseBounce`).
+ * (`releaseBounce`). On after the first image with no probes standing, the session wakes for their rig (`wakeForRig`): its word reads
+ * off from now, never a bounce with nothing to bounce by.
  */
 export function setWebgpuBounce(rt: WebgpuPagesRuntime, on: boolean) {
   const { bounce } = rt
   if (bounce.asked === on) return
   bounce.asked = on
   if (on && bounce.reason === BOUNCE_OFF) bounce.reason = null
+  if (on) wakeForRig(rt)
   rt.run.gate.resourcesChanged(CAUSE.bounceSwitched)
+}
+
+/**
+ * A rig owed after the session's first image (`run.frame`, `bounceRigOwed`) with none in place — no probes, none being made —
+ * wakes the session for it (`WebgpuBounceState.waking`): its images are the module off's until the probes and what its gather reads
+ * stand (`wakeBounce`), never one bounced before them. Whatever made the bounce wanted: the host's word with the code loaded
+ * (`setWebgpuBounce`), a view that draws light after one that drew none, a lamp, a sky light or a surface that gives light come
+ * after the first image (`askBounce`, at each frame's entry); the module's start wakes it through its stop (`releaseBounce`). The
+ * first image is drawn as it always was, its probes asked by the preparation.
+ */
+function wakeForRig(rt: WebgpuPagesRuntime) {
+  if (rt.run.frame > 0 && !rt.bounce.pending && bounceRigOwed(rt)) rt.bounce.waking = true
 }
 
 /** The bounce's refusal forgotten at its module's stop (`releaseBounce`): a rig the device refused, or one whose inputs were
@@ -142,11 +156,13 @@ function codeRefused(rt: WebgpuPagesRuntime) {
  * At a frame's entry, the bounce rigged as soon as its inputs exist: a lamp in the light buffer on the GPU, a sky light or a surface that gives light (`bounceHasLight`), the deferred lighting, the cut. Asked before the image that carries
  * what rigs it is encoded, so that no image is drawn while the probes are made. It records no refusal: what is missing now arrives with a later image.
  * Asked by the bounce's code alone, once it arrived: a refusal of an earlier round of that code (`codeRefused`) no longer stands, and is
- * forgotten first, so the probes are rigged by the code that came.
+ * forgotten first, so the probes are rigged by the code that came; after the first image, the session wakes for the rig it owes
+ * (`wakeForRig`), before the image is encoded.
  */
 export function askBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce } = rt
   if (bounce.reason === CODE_REFUSED) bounce.reason = null
+  wakeForRig(rt)
   if (bounceRigOwed(rt) && !bounce.pending && !missingInput(rt)) rig(rt, device)
 }
 

@@ -57,9 +57,10 @@ async function world(t: TestContext) {
       await new Promise((settle) => setTimeout(settle))
     }
   }
-  /** The probes, once rigged. */
+  /** The probes, once rigged and the session woken for them (`wakeForRig`): a rig owed after the first image draws the off image
+   *  until they stand. */
   const rigged = async () => {
-    await images(40, () => !!rt.bounce.probes)
+    await images(40, () => !!rt.bounce.probes && !rt.bounce.waking)
     assert.ok(rt.bounce.probes, `it rigs them: ${rt.bounce.reason}`)
     return rt.bounce.probes
   }
