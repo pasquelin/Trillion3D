@@ -184,3 +184,9 @@ const mirror = object.planarReflection({ hidden: [lakeSurface], screenPercentage
 mirror.position.y = 12.4 // the plane y = 12.4, facing up
 world.scene.add(mirror)
 ```
+
+The planar reflections are the `planarReflections` module (`world.modules`, on by default,
+[Modules](../modules.md)), their one switch: off, no mirrored view is drawn nor laid — the image a
+scene holding none draws, the surfaces reading the screen's and the environment's reflection —,
+nothing of their code is fetched, and the scene's planar reflections stay as declared, drawn again
+when it is switched back on. Their code is fetched by the first image of a scene that holds one.
