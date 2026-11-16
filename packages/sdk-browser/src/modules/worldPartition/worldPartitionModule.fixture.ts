@@ -9,8 +9,8 @@ import type { WorldParts } from '../../session/world/worldParts.ts'
 import { createPartitionLife } from './life/engine.ts'
 
 /** A world holding `models`, its partition module's life over its feed (`createPartitionLife`):
- *  its parts, its feed, the images it asked (`asked.frames`), its page's word on its modules and
- *  their disposal, as the world's own. */
+ *  its parts, its feed, the images it asked (`asked.frames`), the models its scene holds (`models`),
+ *  its page's word on its modules and their disposal, as the world's own. */
 export function partitionWorld(t: TestContext, models: LoadedModel[] = []) {
   const feed: PartitionFeed = { revision: 0 }
   const asked = { frames: 0 }
@@ -21,7 +21,9 @@ export function partitionWorld(t: TestContext, models: LoadedModel[] = []) {
     worldPartition: createPartitionLife(feed, invalidate, () => false),
   })
   t.after(() => modules.dispose())
-  const runtime = { explorer: null, models }
+  // The scene's models as the world holds them: a set (`members.ts`).
+  const runtime = { explorer: null, models: new Set(models) }
   const parts = { partition: feed, invalidate, runtime, modules } as unknown as WorldParts
-  return { parts, feed, asked, modules: modules.page, dispose: () => modules.dispose() }
+  const dispose = () => modules.dispose()
+  return { parts, feed, asked, models: runtime.models, modules: modules.page, dispose }
 }
