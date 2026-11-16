@@ -15,7 +15,7 @@ import {
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
 import { chainReady } from '../../../deferred/fullscreen.ts'
 import { modeConstant, VSM_VISUALIZE_RAY_COLOR_WGSL } from '../projection/visualizeWgsl.ts'
-import { vsmMapSettings } from '../frame/vsmFarShadow.ts'
+import { vsmMapSettings } from '../frame/vsmMapSettings.ts'
 import { vsmGrayscale } from './pageColorWgsl.ts'
 import { vsmVisualizeStateOf } from '../projection/visualizePass.ts'
 

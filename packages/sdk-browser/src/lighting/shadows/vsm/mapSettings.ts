@@ -27,7 +27,7 @@ export interface VsmMapSettings {
   readonly dof: VsmDofBias
   /** Whether the suns take a first-person clipmap this frame: `shadowFirstPersonClipmap` on and the
    *  scene holding an object that stands for a first-person one; rewritten each frame
-   *  (`frame/vsmFarShadow.ts`). Absent, no. */
+   *  (`frame/vsmMapSettings.ts`). Absent, no. */
   readonly firstPerson?: { active: boolean }
   /** What may have moved what a classic sun's cascades show (`classicSunMoved`), rewritten each frame
    *  by the plan: the light store, the settings' revision (`settingsRevision`), whether a caster

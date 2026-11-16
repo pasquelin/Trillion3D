@@ -22,7 +22,7 @@ import { createVsmResources } from '../resources.ts'
 import { startOnePassVariants } from './onePassAhead.ts'
 import type { OnePassVariant } from './vsmAskProjection.ts'
 import { vsmReserveSetLayout } from './vsmBeside.ts'
-import { vsmMapSettings } from './vsmFarShadow.ts'
+import { vsmMapSettings } from './vsmMapSettings.ts'
 
 test('a session opened with masks of their own and the first-person local self shadow waits for no capsule layers’ one pass: the open neither makes nor starts it', async () => {
   const { rt, gpu } = await drawnQuad({

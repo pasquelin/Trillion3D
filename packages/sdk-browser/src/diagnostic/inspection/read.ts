@@ -5,7 +5,7 @@ import { inspectedCamera, type InspectedView } from './camera.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { inspectedClusters, snapshotClusters } from './clusters.ts'
 import { inspectedLights } from './lights.ts'
-import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmFarShadow.ts'
+import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import {
   type Block,
   decodeReflections,
