@@ -13,6 +13,8 @@ test('an image of the bounce asked while its code is absent tells the lighting t
   served.open()
   const session = litSession({ bounce: true })
   t.after(session.close)
+  // Its round refused at the preparation, which goes on without the row.
+  await session.backend.prepare()
   await draw(session.backend, 1)
   const { rt } = session
   assert.ok(served.asked() > 0, 'the bounce was asked: its code was fetched')
