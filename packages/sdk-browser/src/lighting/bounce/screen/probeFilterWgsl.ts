@@ -11,6 +11,7 @@ import {
   PROBE_PIXEL_BINDINGS,
   bindingTable,
 } from './screenProbeLayout.ts'
+import { SP_GROUP_PROBES, groupSpan } from './spatialWgsl.ts'
 import { spVectors } from './vectorsWgsl.ts'
 
 /** The temporal filter of the probes' bindings: the probes' records and pixels, the last image's records and
@@ -90,10 +91,21 @@ fn spWordMover(word:f32)->bool{return word<0.0;}`,
  * reference is, dithered by a hash of the texel and the frame's rank plus ten, with the code of its nearest hit, for
  * the spatial filter; unrounded, with its word (`SP_DIRECTION_WORD`), for the next image — rounded again at every
  * image, a settled history walked a step of the target up and down by the dither's draw.
+ * What a probe's texels read alike — its record, its pixel, where it stood (its vectors' texel and a projection) and the
+ * four last-image records round it with their plane tests — is made once for each probe the workgroup's texels lie in
+ * (`spFillFilterProbes`, workgroup memory, `SpFilterProbe`), where each texel made it: of a texel's fourteen loads nine
+ * go, the composite's texel and the four history texels stay, the values and the sums the same, bit for bit.
  */
 const SP_PROBE_FILTER = wgslBlock(
   'SP_PROBE_FILTER',
-  [SP_QUANTIZE, SP_TARGET_DITHER, SP_HISTORY_TILE, ACCUMULATION_WGSL, SP_DIRECTION_WORD],
+  [
+    SP_QUANTIZE,
+    SP_TARGET_DITHER,
+    SP_HISTORY_TILE,
+    ACCUMULATION_WGSL,
+    SP_DIRECTION_WORD,
+    SP_GROUP_PROBES,
+  ],
   `const SP_FILTER_PLANE_SCALE:f32=${PLANE_SCALE};
 const SP_FILTER_MIN_WEIGHT:f32=${PLANE_MIN_WEIGHT};
 const SP_MOVING_IMAGES:f32=${MOVING_IMAGES}.0;
@@ -105,6 +117,12 @@ const SP_MOVING_IMAGES:f32=${MOVING_IMAGES}.0;
 @group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${F.gather},write>;
 /** A direction's history read round a point: the light, the weight found, the images held, the farthest halved hit. */
 struct SpProbeHistory{radiance:vec3f,found:f32,held:f32,hit:f32,}
+/** What every texel of a probe reads alike (\`spFilterProbeOf\`): its signed depth and its surface's speed, and the last image's four
+ *  uniform probes round where it stood (\`spHistoryNeighbour\`, each packed \`x | y << 16\`) with the bilinear share of each that stood on
+ *  its plane (\`spCornerShare\`), -1 for one that did not, and for all four where the history is not read or it stood off the last image. */
+struct SpFilterProbe{depth:f32,speed:f32,neighbours:vec4u,shares:vec4f,}
+/** The probes of the workgroup's texels, row by row from the first (\`spGroupProbes\`), made once before its texels read them. */
+var<workgroup> spFilterProbes:array<SpFilterProbe,SP_FILTER_PROBES>;
 /** Whether the last image's probe \`neighbour\` stood on a lit surface on the plane of \`probe\`. */
 fn spHistoryOnPlane(probe:SpProbe,neighbour:vec2u)->bool{
  let kept=textureLoad(historyInfo,vec2i(neighbour),0);
@@ -117,23 +135,48 @@ fn spCornerShare(at:vec2f,i:u32)->f32{
  let f=fract(at);
  return select(1.0-f.x,f.x,(i&1u)!=0u)*select(1.0-f.y,f.y,(i>>1u)!=0u);
 }
-/** The history of texel \`t\` of \`probe\` (on pixel \`pixel\`): the last image's probes round where it stood, on its
- *  plane, holding an image, not a mover's where \`marks\`; none where none. */
-fn spDirectionHistory(probe:SpProbe,pixel:vec2u,t:vec2u,marks:bool)->SpProbeHistory{
+/** What the texels of the probe at the atlas place \`atlas\` read alike: its record's depth (none past the atlas or past the probes placed)
+ *  and speed, and, where its history is read (\`SP_FLAG_TEMPORAL\`), the last image's probes round where its point stood
+ *  (\`spHistoryTile\`, from its pixel) on its plane with their shares. */
+fn spFilterProbeOf(atlas:vec2u)->SpFilterProbe{
+ var out=SpFilterProbe(-1.0,0.0,vec4u(0u),vec4f(-1.0));
+ if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return out;}
+ let probe=spProbeOrDead(atlas);
+ out.depth=probe.depth;
+ out.speed=probe.speed;
+ if(!(probe.depth>0.0)||!spFlag(SP_FLAG_TEMPORAL)){return out;}
+ let own=probePixels[spIndexOf(atlas)];
+ let tile=spHistoryTile(probe,vec2u(own&0xffffu,own>>16u));
+ if(tile.z<=0.0){return out;}
+ for(var i=0u;i<4u;i++){
+  let neighbour=spHistoryNeighbour(tile.xy,i);
+  out.neighbours[i]=neighbour.x|(neighbour.y<<16u);
+  if(spHistoryOnPlane(probe,neighbour)){out.shares[i]=spCornerShare(tile.xy,i);}
+ }
+ return out;
+}
+/** Each lane of the workgroup \`wg\` makes its share of the probes its texels lie in (\`spFilterProbeOf\`). */
+fn spFillFilterProbes(wg:vec2u,lane:u32){
+ let probes=spGroupProbes(wg);
+ for(var p=lane;p<probes.span.x*probes.span.y;p+=64u){
+  spFilterProbes[p]=spFilterProbeOf(probes.first+vec2u(p%probes.span.x,p/probes.span.x));
+ }
+}
+/** The history of texel \`t\` of the probe \`own\` (\`SpFilterProbe\`): the last image's probes round where it stood, on its plane,
+ *  holding an image, not a mover's where \`marks\`; none where none. */
+fn spDirectionHistory(own:SpFilterProbe,t:vec2u,marks:bool)->SpProbeHistory{
  let none=SpProbeHistory(vec3f(0.0),0.0,0.0,0.0);
- let tile=spHistoryTile(probe,pixel);
- if(tile.z<=0.0){return none;}
  var sum=vec4f(0.0);
  var held=0.0;
  var farthest=0.0;
  for(var i=0u;i<4u;i++){
-  let neighbour=spHistoryNeighbour(tile.xy,i);
-  if(!spHistoryOnPlane(probe,neighbour)){continue;}
+  let w=own.shares[i];
+  if(w<0.0){continue;}
+  let neighbour=vec2u(own.neighbours[i]&0xffffu,own.neighbours[i]>>16u);
   let texel=textureLoad(historyRadiance,vec2i(neighbour*SP_GATHER+t),0);
   let images=spWordImages(texel.w);
   let was=spWordHit(texel.w);
   if(!(images>0.0)||(marks&&spWordMover(texel.w))){continue;}
-  let w=spCornerShare(tile.xy,i);
   sum+=vec4f(texel.rgb,1.0)*w;
   held+=images*w;
   farthest=max(farthest,was);
@@ -141,13 +184,14 @@ fn spDirectionHistory(probe:SpProbe,pixel:vec2u,t:vec2u,marks:bool)->SpProbeHist
  if(!(sum.w>0.0)){return none;}
  return SpProbeHistory(sum.rgb/sum.w,sum.w,round(held/sum.w),farthest);
 }
-@compute @workgroup_size(8,8)
-fn probeFilter(@builtin(global_invocation_id) id:vec3u){
- let atlas=id.xy/SP_GATHER;
+/** The texel \`id\` of the workgroup \`wg\` filtered, its probe made (\`spFillFilterProbes\`). */
+fn spFilterTexel(id:vec2u,wg:vec2u){
+ let atlas=id/SP_GATHER;
  if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return;}
- let t=id.xy%SP_GATHER;
- let fresh=textureLoad(composite,vec2i(id.xy),0);
- let probe=spProbeOrDead(atlas);
+ let t=id%SP_GATHER;
+ let fresh=textureLoad(composite,vec2i(id),0);
+ let probes=spGroupProbes(wg);
+ let probe=spFilterProbes[(atlas.y-probes.first.y)*probes.span.x+atlas.x-probes.first.x];
  let code=abs(fresh.w);
  let hit=floor(code*0.5);
  // A probe whose surface does not move marks a direction a mover met; one on a mover keeps none.
@@ -158,19 +202,24 @@ fn probeFilter(@builtin(global_invocation_id) id:vec3u){
  var images=select(0.0,1.0,code>0.0);
  var kept=hit;
  if(probe.depth>0.0&&spFlag(SP_FLAG_TEMPORAL)&&!mover){
-  let own=probePixels[spIndexOf(atlas)];
-  let history=spDirectionHistory(probe,vec2u(own&0xffffu,own>>16u),t,marks);
+  let history=spDirectionHistory(probe,t,marks);
   if(history.found>0.0){
    let longest=f32(sp.counts.x);
    let most=select(min(SP_MOVING_IMAGES,longest),longest,marks);
    light=mix(history.radiance,fresh.rgb,accumulationShare(history.held,1.0,most));
    images=accumulationCount(history.held,1.0,most);
    kept=select(history.hit,hit,code>0.0);
-   out=vec4f(spQuantize(light,spTargetDither(id.xy,10)),select(2.0*kept,code,code>0.0));
+   out=vec4f(spQuantize(light,spTargetDither(id,10)),select(2.0*kept,code,code>0.0));
   }
  }
- textureStore(filtered,vec2i(id.xy),out);
- textureStore(historyOut,vec2i(id.xy),vec4f(light,spHistoryWord(kept,images,mover)));
+ textureStore(filtered,vec2i(id),out);
+ textureStore(historyOut,vec2i(id),vec4f(light,spHistoryWord(kept,images,mover)));
+}
+@compute @workgroup_size(8,8)
+fn probeFilter(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane:u32){
+ spFillFilterProbes(wg.xy,lane);
+ workgroupBarrier();
+ spFilterTexel(id.xy,wg.xy);
 }`,
 )
 
@@ -178,7 +227,7 @@ fn probeFilter(@builtin(global_invocation_id) id:vec3u){
 export const probeFilterShader = (gather: number, samples: readonly [number, number]) =>
   wgslProgram(
     `${spParams(B.params)}
-${wgslConsts({ SP_GATHER: gather })}`,
+${wgslConsts({ SP_GATHER: gather, SP_FILTER_PROBES: groupSpan(gather) ** 2 })}`,
     [
       spCommon(samples),
       spProbes(B.info, B.normal, B.counts),
