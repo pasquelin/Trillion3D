@@ -327,7 +327,9 @@ export function readyStandalone(
   if (!lights.length) return NONE_READY
   const { apart, lightsHeld } = state
   const { ready } = apart
-  ready.length = 0
+  // Refilled in place, cut to its count at the end: emptied by `length = 0`, it gave its store back
+  // and the first light ready made one at every image.
+  let count = 0
   apart.pending = false
   asked.device = device
   asked.format = format
@@ -340,14 +342,15 @@ export function readyStandalone(
       continue
     }
     if (!material.warm) apart.pending = true
-    const held = (lightsHeld[ready.length] ??= {} as HeldLight)
+    const held = (lightsHeld[count] ??= {} as HeldLight)
     held.light = light
     held.kernel = kernelOf(device, format, material.program)
     held.mapped = standaloneMaskMapped(material.program)
     held.bytes = standaloneMaskBytes(material.program)
     held.material = material.bytes
-    ready.push(held)
+    ready[count++] = held
   }
+  if (ready.length !== count) ready.length = count
   return apart
 }
 
@@ -412,8 +415,10 @@ export function uploadStandalone(
   writeLightBits(state, rt, device, ready)
   const { prepared, passesHeld } = state
   const { passes } = prepared
-  passes.length = 0
   prepared.flags = state.flags
+  // The dispatches are written in place, the list cut to the lights' count: emptied by `length = 0`
+  // at each image, it gave its store back and the first dispatch made one.
+  if (passes.length !== ready.length) passes.length = Math.min(passes.length, ready.length)
   if (!ready.length) {
     releaseBlocks(state, device)
     prepared.given = undefined
@@ -458,7 +463,7 @@ export function uploadStandalone(
     pass.offset = at * stride
     pass.bytes = r.bytes
     pass.maps = (r.mapped && maps.entries()) || NO_ENTRIES
-    passes.push(pass)
+    passes[at] = pass
   }
   prepared.given = state.given
   return prepared
