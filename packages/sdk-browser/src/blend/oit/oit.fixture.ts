@@ -50,6 +50,7 @@ export function spilled(
   return { light: sums.slice(0, 3), trans: sums.slice(3), flags }
 }
 
+/** The multi-layer insertion, fragment by fragment, as it is written. */
 export function mlab(fragments: readonly Frag[], samples: number, threshold: number) {
   const kept: Frag[] = []
   for (const fragment of fragments) {

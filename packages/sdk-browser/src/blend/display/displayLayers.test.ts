@@ -1,5 +1,9 @@
-// What is drawn in front of (or behind) a multiply surface, where the display mask is set, ends — at
-// least as close as develop, which blended every layer in linear light.
+// What is drawn in front of (or behind) a multiply surface, where the display mask is set, ends as a
+// canvas of display values shows it — at least as close as develop, which blended every layer in
+// linear light. One pixel follows each system: the canvas of display values, develop's lit target
+// through the tone curve, and this branch's lit target, tint and added value through the shipped
+// route (`displayRun.fixture.ts`) and the pipelines' own blend states, composed as the display filter
+// pass composes them.
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,6 +17,7 @@ import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Pixel = { lit: Rgba; tint: Rgba; add: Rgba }
 type Layer = {
+  /** The canvas of display values after the layer, from its display value `canvas`. */
   witness: (canvas: number[]) => number[]
   /** Develop's lit target after the layer. */
   develop: (lit: Rgba) => Rgba
@@ -89,6 +94,7 @@ function onePixel(base: Rgba, layers: Layer[], masked = 1) {
   return { witness: canvas, develop: display(lit), routed: shown }
 }
 
+/** The routed pixel is the canvas of display values, and never farther from it than develop's, which is off. */
 function assertWitness(name: string, base: Rgba, layers: Layer[]) {
   const { witness, develop, routed } = onePixel(base, layers)
   close(routed, witness, name, 1e-5)

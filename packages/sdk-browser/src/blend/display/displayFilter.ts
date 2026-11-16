@@ -13,7 +13,8 @@ import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 
 /**
- * In an image whose blends hold such a surface, a mask pass marks the pixels it covers (`MASK_FORMAT`); there
+ * The display layers: multiplies and subtracts act on a canvas of display values, after the tone curve,
+ * which mixes the channels. In an image whose blends hold such a surface, a mask pass marks the pixels it covers (`MASK_FORMAT`); there
  * every transparent layer — blends, particles, transmissive layers — maps the tint `t` and the added value `a`
  * instead of the lit target (`TINT_EQUATIONS`, `ADD_EQUATIONS`), and the image shows `c·t + a` over the
  * composed `c`. Elsewhere `t = 1`, `a = 0`. Any other image allocates, binds and draws none of it.

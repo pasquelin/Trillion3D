@@ -50,6 +50,73 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // the view of the lit image every lit layer shows a term of (`BlendView.lightView`, in the word the
 // reduced pair left: the size the same, dda6d53e9f): the digest the merged head's run printed.
 const VERTEX = 'd5508938f4fdd4f3f21c4c90e778184a1c1f0623f4a83199ae05a9d7cc780f9d'
+// Retaken when the blend module took that vertex, the per-material responsiveness it writes for
+// the temporal pass where its material asks one, and the stored tangents' frame in a
+// module of its own (`tangentFrameWgsl.ts`) for the normal map and the lobes both, and then the
+// sky: the surfaces read the sky light's diffuse light (`environmentSky`, then the volume's fade to it,
+// `translucentSky`), the reflections' environment reads the sky by direction (`reflectionEnvironment`), and then the fog
+// took the height law's fields: its block grew to six `vec4`, its text to the law's steps, and then
+// a probe that holds no light yet leaves its share of a point unanswered (`probeFieldWgsl`), the
+// indirect light of a point is one fragment (`indirectWgsl.ts`), and then that share goes to the sky
+// light only where one shines, a scene with none keeping the probes' mean (`indirectGathered`), and
+// then the probes came to be held by a pool, named by a table of the atlas (`tableEntry`,
+// `poolProbe`) with the level each carries, over levels that follow the eye (`bounceRead`), and
+// then a probe's distance along a direction came to be read from its two distance vectors
+// (`distanceAlong`), the one rule its neighbours' filter reads them by too, and then the fog's height
+// law came to be written over a ray apart from its point (`heightFogAlong`), for the sky's ray that
+// leaves the scene (`fogBeyond`), and then the fog read whether an atmosphere shows by one text, and
+// gained the test of a background no sky is drawn on (`fogsBackground`), and then the reflections'
+// screen march came to be two walks of the depth pyramid, picked by its levels uniform
+// (`screenMarch`, `hizTrace`), and then the reflection view's block gained the share of a surface's
+// depth taken for its thickness (`thickness`), and then the fog's cubemap,
+// volume and sampler were bound in the module and read where a pixel is fogged (`fogResourcesWgsl`),
+// the volume's view being read from the light buffer, and the casters' memory, the blue noise and the
+// front's radiance became read-only storage textures read by load (`loadOnlyTarget`), and then the
+// layers came to write their light multiplied by the pre-exposure (`preExposed`), the sum clipped after it
+// (`preExposedClipped`), and the sky light's cubes joined the reflection group, and then the fog
+// started its ray at the view's clip plane (`heightFogAlong`, the plane in the fog's view block), and
+// then took the fog's switches, its lobe and its observer from that block, and a light record its
+// share in the volume (`DirectLight.volume`), and then the reflections' field stage held a ray's answer to a ceiling
+// (`reflectionClampRay`) and read the trace's settings from the view (`reflectionView.lobe`, `.taps`, `.denoise`),
+// and then the record gained its graph's word, the view the clock, the lighting a per-pixel
+// reflectance (`surfaceF0`), a graph's anisotropy its law, and then the film curve's numbers came to be a structure its functions read (`Film`, `filmicFromAp1`),
+// and then the sky light's first terms came to be read apart from its colour (`skyHarmonicsSimple`),
+// and the view gained the wall clock beside the world's time (`realTime`, `materials/graph/clocks.ts`).
+// and the fog's composition came to be a module of its own (`fogCompose.ts`), the volume's law one function (`fog/lawWgsl.ts`)
+// and the light buffer a block of the fog spheres (`localFog`),
+// and then the display route ran the baking's chain on the view's copy of its words (`displayRoute`, `lighting/toneBakeWgsl.ts`: the
+// white balance, the grade, the film curve or the standard output transform with its hue tables, the transfer), where it had evaluated
+// the film curve at its defaults, and then the reach table's weight at the hue's wrap became the distance past the lower entry
+// (`acesReachAt`), and then the air's block took a twentieth slot, the planet's place on the ground
+// plane (`ATMOSPHERE_SLOT.planetPlace`), which the light buffer's struct counts, and then the sun's far-shadow distance in the
+// shadow maps' projection record became its edge (`farShadowEdge`, `sunCascades`), and then the
+// haze's read took the volume's kind and an orthographic view's distance along its direction
+// (`viewHazeFunction`, `VIEW_SLOT.ortho`), and then every page position came to call the offset of its row's
+// surface (`pageWpoLocal`, `PageInfo.wpo`: a default of none, `wpoGraphWgsl.ts` the real one),
+// and then the display route's chain gained the standard output transform's first version
+// (`aces13Display`, `lighting/aces/aces13Wgsl.ts`), the glow's measures the two curves share (`RRT_MEASURES_WGSL`) and
+// the table's range cut before the transform, and the display value read through the finite and storable cuts (`storableWgsl.ts`),
+// and then the graphs' frame (the clocks and the camera of the image, one uniform: `graphFrameWgsl.ts`) replaced the clocks the
+// table kept, an item carried the words of its object's offset (`wpoDisableSq`, `wpoCentre`, `wpoMost`), and the page geometry's
+// offset became `pageOffset`, a brick of voxels taking the offset at the centre of its box, and then the light
+// buffer lost its sky table by direction, and the fog's observer reach came to be written from the
+// constant the view block is written with (`FOG_OBSERVER_REACH`), and then the height fog came to
+// ask the view whether it shows it (`heightFogShown`) and the sky light to light it
+// (`fogSkyLightStrength`, `fogSkyLightColour`, `heightFogLaw`), and then the coloured shadow of the
+// translucent casters left the module (the transmittance binding and its reads), a rectangle light
+// came to be lit as a point light unless the project switch `translucentRectLights` holds, and the
+// surfaces' own shadow reads (`translucentMarksFrom`) were laid in the shadow code, and then the view
+// gained the translucent light volume's boxes (`BlendView.volumeCorner`), the layer's surface was
+// set apart from its lights (`blendLightsSet`) and the layout one more storage texture, the volume,
+// and then the view gained the depth of field's split and the pass's side of it, and then the layer
+// wrote its responsiveness mark where it covers a pixel (`blendResponsive`) in place of a share at its coverage,
+// and then a graph's context took the direction an orthographic view looks along (`mgViewForward`), and then the
+// as-is share lost its second channel: a layer's share output is written 0, and the particles' and the transmissive
+// layers' reactive outputs left the module, and then the as-is share left it: a debug view's as-is pixels are
+// composed from the surfaces after the temporal pass, the display layers and the responsiveness one location
+// down, and then the stage's `otherPass` took an argument that is no reserved word, and then the
+// view named a set of passes it draws (`otherPass` tests a bit of it, three passes) and the item carried
+// the clip value of its surface's opacity mask, which the responsiveness mark is windowed by.
 // The responsiveness left the colour pass for a pass of its own (`fsBlendResponsive`). The shading models a graph picks per pixel joined the light term and the lobes' hooks (skin, hair, eye), and then the preintegrated environment BRDF replaced the split-sum weight of every reflection, the subsurface profile joined the models and the pow5 of the Fresnel. Retaken last, once every blend change of the day was in (the ACES and film tone chain, the
 // local fog, the clear coat and cloth lobes, the environment BRDF, the sky reads, the shadow reads, the profile and thin subsurface models): each added declaration traces to one of them. The alpha holdout joined: its accumulation stage (`fsBlendHoldout`, `holdoutOut`) and the fog's transmittance it reads (`fogThrough`, `fogHeld`). The fog went per blend mode (`foggedBy`, `fogThrough`), the layer's hdr writes black for a held-out primitive
 // (`holdoutPrimitive`, the view's `holdout` word). The holdout stage flattened to one covers/held/seen ladder (`fsBlendHoldout`), the modulating layers' fog squared in one helper (`fogThroughModulating`), the inscattering share a function (`inscatterShare`), the fog opt-out and the mode tests one predicate each. The fog of a blended surface went per vertex (`fogLaidFar`, `fogLocalVertex`, `blendFog`, `fogVolumeOver`, the layer in one extra, the
