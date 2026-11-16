@@ -213,11 +213,14 @@ export async function aiming(way: Vector3, gun: Gun | null = null, drift = 0, si
 export const REST_WITHIN = 8
 const WATCHED = 60
 
-/** Runs `body` until it sleeps, `REST_WITHIN` s at most: whether it slept, and the steps its
- *  reflexes ran and its drive was applied over the `WATCHED` frames after. */
+/** Runs `body` a frame — what the page just asked written and stepped: a body that slept holding
+ *  its aim or its reach is woken by its release, the sleep read before it stale —, then until it
+ *  sleeps, `REST_WITHIN` s at most: whether it slept, and the steps its reflexes ran and its drive
+ *  was applied over the `WATCHED` frames after. */
 export function restCost({ world, run }: Pick<AimBody, 'world' | 'run'>) {
   const reflexes = world.jolt.raw.exports.jolt_reflex_visits as () => number,
     drives = world.jolt.raw.exports.jolt_drive_visits as () => number
+  run.run(1)
   const slept = run.until(() => run.has(S.asleep), REST_WITHIN)
   const [r, d] = [reflexes(), drives()]
   run.run(WATCHED)
