@@ -236,7 +236,7 @@ The memory of the light, in ten lines (#1598):
   14, the code 15 the longest once it holds that many or 15: a history climbs an image at a time
   whatever the longest), negative where a mover's ray made it. The history keeps the light
   unrounded; the filtered radiance alone is rounded as an 11-11-10 target. The
-  composite writes a texel's hit code negative where some ray of it met what moves (`gatherWgsl.ts`;
+  composite writes a texel's hit code negative where some ray of it met what moves (`compositeWgsl.ts`;
   a marched hit and a hit of the meshes' fields by their placement's speed, `spHitPlacementMoving`;
   a traced one by its velocity, `spPoseHitMoving`). The meshes' fields answer what the screen cannot
   see of a mover within 1.8 m (its back, its far side): unmarked before #1598, the wall and floor

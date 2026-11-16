@@ -4,7 +4,7 @@
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { historyReads } from './probeHistory.fixture.ts'
-import { compositeShader } from './screen/gatherWgsl.ts'
+import { compositeShader } from './screen/compositeWgsl.ts'
 import { probeFilterShader } from './screen/probeFilterWgsl.ts'
 import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 

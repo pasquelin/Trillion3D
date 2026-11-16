@@ -1,4 +1,4 @@
-// The composite's mark of the texels beside a mover's (#1598, `spCompositeTexel`, `spBesideMover`, `gatherWgsl.ts`, run in JavaScript by
+// The composite's mark of the texels beside a mover's (#1598, `spCompositeTexel`, `spBesideMover`, `compositeWgsl.ts`, run in JavaScript by
 // `shaderRun` over a probe's accumulated rays): a ray lands in one of the four texels round its point, so a texel's history holds the
 // light of the directions up to a texel from its centre. Each of the eight texels round one a mover's ray fell in, across the octahedron's
 // folds, carries `SP_BESIDE_MOVER` on its code, a ray in it or none; the texel the mover's ray fell in keeps its code negative and
