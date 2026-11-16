@@ -27,8 +27,9 @@ import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
  * The thread's part is proportional to the voxels and read on the thread, no latency in it. The device's is not: a pass lasts at least as
  * long as its slowest invocation, and an invocation in the band casts its 98 rays one after the other (`field`), so a chunk pays some
  * milliseconds whatever its size — 1.5 ms on an Apple GPU from 512 voxels to 4096, 0.05 µs a voxel past that (#1598). That part, paid
- * once a chunk, shrinks no chunk: fewer and larger chunks pay it less often. A chunk is sized from the device's marginal cost a voxel,
- * the slope of its time over its size (`marginalMs`), read on the pass's own two timestamps where the device times passes
+ * once a chunk, shrinks no chunk: fewer and larger chunks pay it less often. A chunk is sized from what its voxels cost the device past
+ * that part, the slopes of its time over its size up to the knee where they rise (`deviceVoxels`), read on the pass's own two
+ * timestamps where the device times passes
  * (`timestamp-query`), resolved and read back at the head of the chunk's results, in one mapping. Sized from the whole of a chunk's
  * time, every chunk fell to the least, a thousand voxels an image, and a chart's fields were in after 33 s; sized from the time to the
  * results, which holds the read-back's latency, 25 to 65 ms whatever the chunk, the same. Where the device times nothing, or wrote
@@ -151,61 +152,77 @@ export const imageShareMs = (
   standing: boolean,
 ) => (standing ? Infinity : refreshMs === null ? undefined : (refreshMs * headroomPercent) / 100)
 
-/** @internal The next chunk's size, in invocations, after one of `count`, from what a voxel more costs one of the two a chunk holds
- *  (the device, the thread), `voxelMs`: the voxels `shareMs` holds at that cost, twice the count at most — a cost read low, by a clock's
- *  quantum (a tenth of a millisecond for both clocks in Chrome) or a slope's scatter, grows a chunk twofold at most —, whole workgroups,
- *  from sixteen of them — the least a build advances, whatever a voxel costs — to `most`; `most` whatever it costs where the share is
+/** @internal The next chunk's size, in invocations, after one of `count`, from the voxels `held` the share of one of the two a chunk
+ *  holds (the device, the thread) holds — none for a share of none —: twice the count at most — a cost read low, by a clock's quantum (a
+ *  tenth of a millisecond for both clocks in Chrome) or a reading's scatter, grows a chunk twofold at most —, whole workgroups, from
+ *  sixteen of them — the least a build advances, whatever a voxel costs — to `most`; `most` whatever it costs where the share is
  *  unbounded (`imageShareMs`). Read by name by `voxelKernel.test.ts`. */
-export function pacedChunk(count: number, voxelMs: number, shareMs: number, most: number) {
+export function pacedChunk(count: number, held: number, shareMs: number, most: number) {
   if (shareMs === Infinity) return most
-  const held = shareMs > 0 ? shareMs / voxelMs : 0
-  return clamp(Math.floor(Math.min(held, 2 * count) / WORKGROUP) * WORKGROUP, WORKGROUP * 16, most)
+  const asked = shareMs > 0 ? Math.min(held, 2 * count) : 0
+  return clamp(Math.floor(asked / WORKGROUP) * WORKGROUP, WORKGROUP * 16, most)
 }
 
-/** @internal What a build read of the device's time for its chunks, ms: the least read at the smallest of their sizes and at the
- *  largest, and the least a voxel any chunk took (`readChunkTime`). Read by name by `voxelKernel.test.ts`. */
+/** The most sizes a build keeps the device's time of: its smallest and the largest others. */
+const KEPT_SIZES = 8
+
+/** @internal What a build read of the device's time for its chunks: the sizes read, ascending, `KEPT_SIZES` at most — the smallest kept,
+ *  the one after it let go —, the least time read at each, ms, and the least a voxel any chunk took (`readChunkTime`). Read by name by
+ *  `voxelKernelKnee.test.ts`. */
 export interface ChunkTimes {
-  small: number
-  smallMs: number
-  large: number
-  largeMs: number
+  readonly sizes: number[]
+  readonly ms: number[]
   least: number
 }
 
 /** @internal No time read yet. */
-export const noChunkTimes = (): ChunkTimes => ({
-  small: Infinity,
-  smallMs: Infinity,
-  large: 0,
-  largeMs: Infinity,
-  least: Infinity,
-})
+export const noChunkTimes = (): ChunkTimes => ({ sizes: [], ms: [], least: Infinity })
 
 /** @internal A chunk of `voxels` read to take `ms` of the device, added to `times`: a size read again keeps its least reading, what the
  *  device did when nothing else held it — what holds it more is the scatter, never the chunk's cost. */
 export function readChunkTime(times: ChunkTimes, voxels: number, ms: number) {
-  if (voxels < times.small) times.smallMs = Infinity
-  if (voxels > times.large) times.largeMs = Infinity
-  if (voxels <= times.small) times.smallMs = Math.min(times.smallMs, ms)
-  if (voxels >= times.large) times.largeMs = Math.min(times.largeMs, ms)
-  times.small = Math.min(times.small, voxels)
-  times.large = Math.max(times.large, voxels)
+  const { sizes } = times
+  let at = 0
+  while (at < sizes.length && sizes[at] < voxels) at++
+  if (sizes[at] === voxels) times.ms[at] = Math.min(times.ms[at], ms)
+  else {
+    sizes.splice(at, 0, voxels)
+    times.ms.splice(at, 0, ms)
+    if (sizes.length > KEPT_SIZES) {
+      sizes.splice(1, 1)
+      times.ms.splice(1, 1)
+    }
+  }
   times.least = Math.min(times.least, ms / voxels)
 }
 
 /**
- * @internal What a voxel more costs the device, ms: the slope of its time from the smallest chunk read to the largest, their sizes the
- * farthest apart the build read, so a reading's scatter weighs least on it — none below, as a time grows with the voxels, and never
- * above the least a voxel any chunk took, as the part a chunk pays whatever its size is none or more. While every chunk read was of one
- * size, that least alone: the whole of a chunk's time as its voxels', the most a voxel can cost, so the second chunk — smaller where
- * the first took more than the share, larger where less — takes no more of the device than the first did or the share, and its size
- * is the second the slope is read across. A reading high by its scatter at the largest size makes the next chunk smaller till a larger
- * size is read; at the smallest, it flattens the slope, and a chunk then takes the share and about that reading's excess, twice the
- * last at most (`pacedChunk`). Read by name by `voxelKernel.test.ts`.
+ * @internal The voxels the device's share `shareMs` holds in a chunk past the part every chunk pays whatever its size (1.5 ms on an
+ * Apple GPU, `createVoxelKernel`), from its times read. A pass's time rises with its voxels ever faster — slowly while the device runs
+ * them side by side, at its full rate past that, the knee: 0.025 µs a voxel below it and 0.057 past it on the lead's ladder of the
+ * mirror chart (#1598) —, so the line from the smallest size read to a larger one lies above the time between them: its slope (none
+ * below, never above the least a voxel any chunk took) times a chunk's voxels bounds what they cost past that part, up to that size.
+ * Past the largest size read, a voxel costs at most the least a voxel any chunk took: a pass that ran `n` voxels in `t` ms ran each in
+ * `t / n` at most, the device's full rate, and a voxel past what it runs side by side costs that. Each size read gives the most voxels
+ * held within the share so — those its line holds, where they are fewer than that size; else that size and those past it at that
+ * least —, and the chunk takes the largest. Where the slope from below the knee was carried past it, the chunk that crossed the knee
+ * took 1.35 ms past that part against a share of 0.83. While one size was read, the share at the least a voxel took — the whole of the
+ * chunk's time as its voxels' —, never that size again: where the share holds about it, half of it, so a slope is read across two. A
+ * reading high by its scatter makes the chunks it bounds smaller, another size's reading holding more; at the smallest, it flattens
+ * every slope, and a chunk then takes the share and about that excess. Read by name by `voxelKernelKnee.test.ts`.
  */
-export function marginalMs({ small, smallMs, large, largeMs, least }: ChunkTimes) {
-  if (!(large > small)) return least
-  return clamp((largeMs - smallMs) / (large - small), 0, least)
+export function deviceVoxels({ sizes, ms, least }: ChunkTimes, shareMs: number) {
+  if (sizes.length === 1) {
+    const held = shareMs / least
+    return held >= sizes[0] && held < sizes[0] + WORKGROUP ? sizes[0] / 2 : held
+  }
+  let held = 0
+  for (let m = 1; m < sizes.length; m++) {
+    const slope = clamp((ms[m] - ms[0]) / (sizes[m] - sizes[0]), 0, least)
+    const upTo = slope * sizes[m]
+    held = Math.max(held, upTo >= shareMs ? shareMs / slope : sizes[m] + (shareMs - upTo) / least)
+  }
+  return held
 }
 
 /** The milliseconds between the two timestamps at the head of `mapped`, nanoseconds; none where the device wrote neither — a
@@ -336,11 +353,12 @@ interface Sizing {
 }
 
 /** The next chunk's size: the least a build advances while none landed, nothing read of what a voxel costs; then the least of what the
- *  share holds of the thread and of the device. */
+ *  share holds of the thread, proportional to the voxels, and of the device (`deviceVoxels`), where it timed a chunk. */
 function nextChunk({ times, threadVoxelMs, largest }: Sizing, shareMs: number, most: number) {
   if (!largest) return Math.min(most, WORKGROUP * 16)
-  const byDevice = times.large ? pacedChunk(largest, marginalMs(times), shareMs, most) : most
-  return Math.min(pacedChunk(largest, threadVoxelMs, shareMs, most), byDevice)
+  const byThread = pacedChunk(largest, shareMs / threadVoxelMs, shareMs, most)
+  if (!times.sizes.length || !(shareMs > 0)) return byThread
+  return Math.min(byThread, pacedChunk(largest, deviceVoxels(times, shareMs), shareMs, most))
 }
 
 /** The oldest chunk of `flight` landed: its timestamps read where the device timed it (`passMs`), its results handed to `land`, its
