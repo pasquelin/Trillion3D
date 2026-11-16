@@ -26,7 +26,7 @@ export interface FogRead {
  * What a program that reads the fog is bound to where the scene has no cubemap and builds no
  * volume: a white cubemap, one empty cell of volume — the view block says no volume is built, its
  * read answers none (`fogVolumeBuilt`) — the sampler, and one word of lists of fog spheres,
- * which the view's tiling is checked against and found too small (`localFogTiled`). Made when the
+ * which the view's tiling is checked against and found too small (`fogSphereTiled`). Made when the
  * first program asks for it (`DeferredPlaceholders.fog`), handed to every program that reads the fog.
  */
 export function createFogStandIns(device: GPUDevice) {

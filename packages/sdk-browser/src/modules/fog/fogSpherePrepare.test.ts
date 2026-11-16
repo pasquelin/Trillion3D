@@ -1,13 +1,13 @@
-// What the frame keeps for the fog spheres between images (`./encodeLocalFog.ts`, `../../frame/render/localFogGpu.ts`),
+// What the frame keeps for the fog spheres between images (`./encodeFogSphere.ts`, `../../frame/render/fogSphereGpu.ts`),
 // on the kit's device: the lists' buffer kept while it holds the grid, let go with the last volume even in the
 // image the light buffer is remade, the passes' refusals to compile said to the diagnostics last given.
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { encodeLocalFogSky } from './encodeLocalFog.ts'
-import { fogReadOf } from '../../frame/render/localFogGpu.ts'
-import { at, harness, later, lightBufferOf, sunStore } from './localFogView.fixture.ts'
+import { encodeFogSphereSky } from './encodeFogSphere.ts'
+import { fogReadOf } from '../../frame/render/fogSphereGpu.ts'
+import { at, harness, later, lightBufferOf, sunStore } from './fogSphereView.fixture.ts'
 
 /** A list of the phases a runtime's diagnostics heard, and the diagnostics that hear them. */
 function listener() {
@@ -17,7 +17,7 @@ function listener() {
 
 test('the lists’ buffer is kept while it holds the grid and is not more than twice what it needs: a finer tile side and back does not make it, nor the groups that name it, again', async () => {
   const { gpu, rt, volumes, image } = harness(sunStore())
-  const tilesOf = () => rt.gpu.localFog!.tiles!
+  const tilesOf = () => rt.gpu.fogSphere!.tiles!
   volumes.add({ id: 'a', matrix: at(0, 2, -12) })
   image([0, 2, 0])
   await later()
@@ -57,15 +57,15 @@ test('the last volume taken away in the image the light buffer is remade: the li
   image([0, 2, 0])
   await later()
   image([0, 2, 0])
-  assert.ok(rt.gpu.localFog!.tiles)
-  assert.equal(rt.gpu.localFog!.plan.active, true)
+  assert.ok(rt.gpu.fogSphere!.tiles)
+  assert.equal(rt.gpu.fogSphere!.plan.active, true)
   volumes.remove('a')
   // The new buffer holds no volume: nothing in it says the view drew one.
   Object.assign(rt.lights, { buffer: lightBufferOf(gpu.device) })
   image([0, 2, 0])
-  assert.equal(rt.gpu.localFog!.tiles, undefined, 'the lists are let go')
+  assert.equal(rt.gpu.fogSphere!.tiles, undefined, 'the lists are let go')
   assert.deepEqual(
-    [rt.gpu.localFog!.plan.active, rt.gpu.localFog!.plan.count],
+    [rt.gpu.fogSphere!.plan.active, rt.gpu.fogSphere!.plan.count],
     [false, 0],
     'and the plan is none',
   )
@@ -85,7 +85,7 @@ test('a refusal to compile a pass is said, to the diagnostics of the runtime tha
   image([0, 2, 0])
   Object.assign(rt.gpu, { device: gpu.device })
   const steps = new ComputeRun().begin(gpu.device.createCommandEncoder())
-  encodeLocalFogSky(rt, gpu.device, steps)
+  encodeFogSphereSky(rt, gpu.device, steps)
   steps.end()
   await later()
   assert.deepEqual([first.heard, said], [[], []], 'the first runtime hears nothing')
@@ -95,6 +95,6 @@ test('a refusal to compile a pass is said, to the diagnostics of the runtime tha
     ['fog-local-cull-failed', 'fog-local-sky-failed'],
     'both passes are said',
   )
-  assert.equal(rt.gpu.localFog!.plan.count, 1, 'the volume is still drawn, with no lists')
-  assert.equal(rt.gpu.localFog!.tiles, undefined)
+  assert.equal(rt.gpu.fogSphere!.plan.count, 1, 'the volume is still drawn, with no lists')
+  assert.equal(rt.gpu.fogSphere!.tiles, undefined)
 })

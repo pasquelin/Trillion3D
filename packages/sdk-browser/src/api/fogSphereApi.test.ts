@@ -1,15 +1,15 @@
-// The fog spheres' API (`./localFogApi.ts`): each write goes through the store and asks the engine to
+// The fog spheres' API (`./fogSphereApi.ts`): each write goes through the store and asks the engine to
 // read it again, what is handed out is a copy, a session without the store refuses.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/fogSphere/store.ts'
-import { createExplorerLocalFogApi } from './localFogApi.ts'
+import { createSceneFogSphereStore } from '../../../sdk-core/src/scene/fogSphere/store.ts'
+import { createExplorerFogSphereApi } from './fogSphereApi.ts'
 
 test('the fog spheres: added, changed, removed and listed through the store, the engine told each time, the list a copy', () => {
-  const store = createSceneLocalFogStore()
+  const store = createSceneFogSphereStore()
   let refreshed = 0,
     checked = 0
-  const api = createExplorerLocalFogApi({
+  const api = createExplorerFogSphereApi({
     check: () => checked++,
     store,
     engine: { refreshFogVolumes: () => refreshed++ } as never,
@@ -29,6 +29,6 @@ test('the fog spheres: added, changed, removed and listed through the store, the
   api.removeFogSphere('valley')
   assert.deepEqual([api.fogSpheres().length, refreshed], [0, 3])
   // A session with no store refuses.
-  const none = createExplorerLocalFogApi({ check: () => {}, store: undefined, engine: {} as never })
+  const none = createExplorerFogSphereApi({ check: () => {}, store: undefined, engine: {} as never })
   assert.throws(() => none.addFogSphere({ id: 'a' }), { code: 'SCENE_LIGHTS_UNAVAILABLE' })
 })

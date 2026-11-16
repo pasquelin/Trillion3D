@@ -191,8 +191,8 @@ function bodyOf({ upsampling, minMaxDepth, direct }: ComposeVariant, under: bool
 
 /** What every program of the composition's family is made of besides its text: the fog's read, the
  *  pre-exposure, the unprojections, the noise, the full-screen vertex and the bounded reads. */
-const composeBlocks = (localFog = true) => [
-  fogBlockOf({ ...AIR_FOG_BINDINGS, localFog }),
+const composeBlocks = (fogSphere = true) => [
+  fogBlockOf({ ...AIR_FOG_BINDINGS, fogSphere }),
   FOG_ON_CLOUD_WGSL,
   preExposedWgsl('view.scale.z'),
   pixelToNdc,
@@ -229,11 +229,11 @@ const programs = new Map<string, string>()
  */
 export function composeProgram(
   variant: ComposeVariant,
-  localFog = true,
+  fogSphere = true,
   held = false,
   under = false,
 ) {
-  const key = `${variant.direct ? 'd' : variant.upsampling}${variant.minMaxDepth}${localFog}${held ? '|held' : ''}${under ? '|under' : ''}`
+  const key = `${variant.direct ? 'd' : variant.upsampling}${variant.minMaxDepth}${fogSphere}${held ? '|held' : ''}${under ? '|under' : ''}`
   let code = programs.get(key)
   if (code === undefined) {
     code = airProgram(
@@ -243,7 +243,7 @@ export function composeProgram(
 ${variant.direct ? '' : ' if(frame.eye.w==0.0){discard;}'}${bodyOf(variant, under)}
 }
 `,
-      composeBlocks(localFog),
+      composeBlocks(fogSphere),
     ).code
     programs.set(key, code)
   }

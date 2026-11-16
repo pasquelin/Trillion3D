@@ -24,7 +24,7 @@ import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { fogSkyField } from '../../frame/render/encodeSkyOcclusion.ts'
 import { fogGraphMaps } from '../../frame/render/fogGraphMaps.ts'
 import { writeFogTracedLights } from './fogTraced.ts'
-import { fogReadOf } from '../../frame/render/localFogGpu.ts'
+import { fogReadOf } from '../../frame/render/fogSphereGpu.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The matrices and vectors of the image's camera the volume reads: the inverse view-projection and

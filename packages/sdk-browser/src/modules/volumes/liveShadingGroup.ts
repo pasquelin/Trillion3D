@@ -1,6 +1,6 @@
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
-import { fogReadOf } from '../../frame/render/localFogGpu.ts'
+import { fogReadOf } from '../../frame/render/fogSphereGpu.ts'
 import { fogReadBindEntries } from '../../lighting/fog/read.ts'
 import { fogGraphMaps } from '../../frame/render/fogGraphMaps.ts'
 import { velocityTargetOf } from '../../post/taa/volumeVelocity.ts'

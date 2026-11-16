@@ -6,7 +6,7 @@ import { hizLevelWords } from '../visibility/hiz/gpu/levelsUniform.ts'
 import { pyramidBytes } from '../visibility/hiz/gpu/oracle.ts'
 import { packHizPyramid } from '../visibility/hiz/gpu/oracle.fixture.ts'
 import { LOCAL_CULL_PROGRAM, LOCAL_CULL_PYRAMID_PROGRAM } from '../modules/fog/kit.fixture.ts'
-import type { LocalFogTiling } from './fog/localTiling.ts'
+import type { FogSphereTiling } from './fog/localTiling.ts'
 
 /** The depth pyramid the program reads (`hizDepthWgsl`) of an image `width` × `height` pixels whose pixels left
  *  of `edge` show a wall at the depth `depth` (the device's, reversed: larger is nearer), the others the sky,
@@ -43,7 +43,7 @@ export function wallPyramid(depth: number, edge: number, [width, height]: number
  */
 export function culledLists(
   slots: number[][],
-  tiling: LocalFogTiling,
+  tiling: FogSphereTiling,
   count: number,
   pyramid?: ReturnType<typeof wallPyramid>,
 ) {
@@ -54,7 +54,7 @@ export function culledLists(
   }>(
     pyramid ? LOCAL_CULL_PYRAMID_PROGRAM : LOCAL_CULL_PROGRAM,
     pyramid ? ['localCullTile', 'localCullVolume'] : ['localCullTile'],
-    { directLights: { localFog: slots }, localFogTiles: words, ...pyramid },
+    { directLights: { fogSphere: slots }, fogSphereTiles: words, ...pyramid },
   )
   if (pyramid) for (let i = 0; i < count; i++) run.localCullVolume!(i)
   const lists: number[][] = []

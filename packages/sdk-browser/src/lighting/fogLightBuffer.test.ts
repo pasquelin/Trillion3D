@@ -25,7 +25,7 @@ test('the light buffer’s regions sit where the lighting, the air’s programs 
   const air = offsetsOf(AIR_BUFFER_STRUCT, 'AirBuffer')
   assert.equal(lights.atmosphere, LIGHT_BUFFER_AT.atmosphere)
   assert.equal(lights.fogView, LIGHT_BUFFER_AT.fogView)
-  assert.equal(lights.localFog, LIGHT_BUFFER_AT.localFog)
+  assert.equal(lights.fogSphere, LIGHT_BUFFER_AT.fogSphere)
   assert.equal(lights.ltc, LIGHT_BUFFER_AT.ltc)
   assert.equal(lights.skin, LIGHT_BUFFER_AT.skin)
   assert.equal(lights.energy, LIGHT_BUFFER_AT.shadingEnergy)

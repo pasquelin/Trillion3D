@@ -73,10 +73,10 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
 }`
 
 /** The composition's program: the fog of a pixel (`fogOverPixel`) and what the scattering takes of the image. */
-export const separateComposeWgsl = (localFog: boolean) =>
+export const separateComposeWgsl = (fogSphere: boolean) =>
   wgslBlock(
-    `separateComposeWgsl(${localFog})`,
-    [...fogOverModules(localFog), FULLSCREEN_VERTEX],
+    `separateComposeWgsl(${fogSphere})`,
+    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX],
     `${fogOverText}${composeText}`,
   )
 

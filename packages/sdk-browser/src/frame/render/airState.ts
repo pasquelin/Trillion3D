@@ -64,7 +64,7 @@ export function airStateOf(rt: WebgpuPagesRuntime) {
     const values = state.watch.read(rt.context as SkyQualityOptions)
     if (state.watch.moved || !state.shape) {
       state.quality = { ...values }
-      state.shape = airShapeOf(values, rt.setup.localFog)
+      state.shape = airShapeOf(values, rt.setup.fogSphere)
       state.key = airShapeKey(state.shape)
     }
   }

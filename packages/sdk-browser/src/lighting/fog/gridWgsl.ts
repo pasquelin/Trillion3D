@@ -13,7 +13,7 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { FOG_VOLUME_FLAG } from './frame.ts'
 import { FOG_DEPTH_FUDGE } from './layout.ts'
 import { FOG_LAW_WGSL } from './lawWgsl.ts'
-import { LOCAL_FOG_FLAG } from './localLayout.ts'
+import { FOG_SPHERE_FLAG } from './localLayout.ts'
 import { FOG_LOCAL_MEDIUM_WGSL } from './localWgsl.ts'
 
 /**
@@ -125,16 +125,16 @@ fn fogSampleOffset(cell:vec3u,s:u32)->vec3f{
 }`,
 )
 
-/** What the cells read of the fog spheres (`localFogMedium`): read at the cell's sample, the
+/** What the cells read of the fog spheres (`fogSphereMedium`): read at the cell's sample, the
  *  distances of its front and back from the eye telling what the volumes' start distances cut; nothing
  *  where the run keeps them out of the volume. */
-const LOCAL_MEDIUM_TEXT = `fn fogLocalMedium(cell:vec3u,offset:vec3f)->LocalFogMedium{
- if(!localFogFlagged(${LOCAL_FOG_FLAG.inVolume}u)||localFogCount()==0u){return LocalFogMedium(vec3f(0.0),0.0,vec3f(0.0));}
+const LOCAL_MEDIUM_TEXT = `fn fogLocalMedium(cell:vec3u,offset:vec3f)->FogSphereMedium{
+ if(!fogSphereFlagged(${FOG_SPHERE_FLAG.inVolume}u)||fogSphereCount()==0u){return FogSphereMedium(vec3f(0.0),0.0,vec3f(0.0));}
  let ray=fogCellRay(vec2f(cell.xy)+offset.xy);
  let at=fogCellRayAt(ray,fogDepthAtSlice(max(f32(cell.z)+offset.z,0.0)));
  let back=fogCellRayAt(ray,fogDepthAtSlice(f32(cell.z)+1.0));
  let front=fogCellRayAt(ray,fogDepthAtSlice(f32(cell.z)));
- return localFogMedium(at,fogViewDistance(back),fogViewDistance(front));
+ return fogSphereMedium(at,fogViewDistance(back),fogViewDistance(front));
 }
 `
 

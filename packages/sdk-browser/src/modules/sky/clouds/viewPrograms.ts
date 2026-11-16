@@ -118,16 +118,16 @@ function depthRangePass(device: GPUDevice, compiled: Compiled, pass: DepthRangeP
   })
 }
 
-/** The reconstruction of an image of `setup`, with or without a history, over the air's `localFog`; none
+/** The reconstruction of an image of `setup`, with or without a history, over the air's `fogSphere`; none
  *  for a setup that does not reconstruct. */
 function reconstructPass(
   device: GPUDevice,
   compiled: Compiled,
   setup: CloudSetup,
   history: boolean,
-  localFog: boolean,
+  fogSphere: boolean,
 ) {
-  const d = describeReconstruct(NOMINAL_PLAN(setup, history), localFog)
+  const d = describeReconstruct(NOMINAL_PLAN(setup, history), fogSphere)
   if (!d) return undefined
   return drawnPass(device, compiled, 'Trillion3D cloud reconstruction', {
     code: d.code,
@@ -144,11 +144,11 @@ function composePass(
   device: GPUDevice,
   compiled: Compiled,
   setup: CloudSetup,
-  localFog: boolean,
+  fogSphere: boolean,
   kind: ComposeKind,
 ): ComposePass {
   const label = 'Trillion3D cloud composition'
-  const d = describeCompose(SIZE, setup, localFog, kind)
+  const d = describeCompose(SIZE, setup, fogSphere, kind)
   const [air, layout] = d.groups.map((entries) => device.createBindGroupLayout({ entries }))
   const module = device.createShaderModule({ label, code: d.code })
   return {
@@ -198,11 +198,11 @@ function createCloudViewPrograms(
     },
     reconstruct: (setup: CloudSetup, history: boolean) =>
       entryOf(reconstructions, reconstructKey(setup, history), () =>
-        reconstructPass(device, compiled, setup, history, shape.localFog),
+        reconstructPass(device, compiled, setup, history, shape.fogSphere),
       ),
     compose: (setup: CloudSetup, kind: ComposeKind = 'over') =>
       entryOf(compositions, composeKey(setup, kind), () =>
-        composePass(device, compiled, setup, shape.localFog, kind),
+        composePass(device, compiled, setup, shape.fogSphere, kind),
       ),
   }
 }

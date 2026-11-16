@@ -3,7 +3,7 @@ import { SCENE_ENVIRONMENT_FLOATS } from '../../../../../sdk-core/src/scene/core
 import {
   ATMOSPHERE_REGION_BYTES,
   FOG_VIEW_REGION_AT,
-  LOCAL_FOG_REGION_AT,
+  FOG_SPHERE_REGION_AT,
 } from '../../../lighting/atmosphere/layout.ts'
 import { LTC_SIZE } from '../../../../../sdk-core/src/lighting/ltcTable.ts'
 import {
@@ -34,8 +34,8 @@ export const LIGHT_BUFFER_AT = {
   atmosphere: ATMOSPHERE_BYTES_AT,
   /** The fog volume's view block, which the CPU writes each image its volume is built. */
   fogView: ATMOSPHERE_BYTES_AT + FOG_VIEW_REGION_AT,
-  /** The fog spheres' block, which the CPU writes each image the view draws one (`../../../modules/fog/localFogView.ts`). */
-  localFog: ATMOSPHERE_BYTES_AT + LOCAL_FOG_REGION_AT,
+  /** The fog spheres' block, which the CPU writes each image the view draws one (`../../../modules/fog/fogSphereView.ts`). */
+  fogSphere: ATMOSPHERE_BYTES_AT + FOG_SPHERE_REGION_AT,
   ltc: LTC_BYTES,
   /** The preintegrated skin table, a word a texel. */
   skin: SKIN_AT,

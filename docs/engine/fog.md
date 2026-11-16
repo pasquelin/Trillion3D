@@ -150,9 +150,9 @@ is reference's:
     three harmonics rows written each image (`modules/fog/localSkyWgsl.ts`).
   - Analytic law: no shadow darkens a fog sphere; fog-volume cells include shadows.
   - Units metres, per metre; height axis = matrix second column, world up +y.
-- **Where it lies in fog.** `localFogOver` (`lighting/fog/localWgsl.ts`) gives volumes' light and
+- **Where it lies in fog.** `fogSphereOver` (`lighting/fog/localWgsl.ts`) gives volumes' light and
   transmittance over a point; `fogLaid`, `fogBeyondWith` (`lighting/fogCompose.ts`) place it: every
-  surface lit passes light (`localFogOver` and `localFogMedium` walk the list), clouds' layers, sky
+  surface lit passes light (`fogSphereOver` and `fogSphereMedium` walk the list), clouds' layers, sky
   pixels, pixel lighting paints as background;
   translucent surface only where `fogSphereOnTranslucent` says. Scene with volume and no fog
   still draws it; sky light capture does not read them.
@@ -168,15 +168,15 @@ is reference's:
 - **Block.** View's volumes planned on CPU each image (`modules/fog/localPlan.ts`): volumes with at
   least one extinction, sorted by priority, then distance (farther first), then order added, most
   `fogSphereMaxCount` kept (nearest and highest), written eye-relative (centre, radius, height
-  axis, law numbers, albedo and phase, emissive) into light buffer `localFog` block
+  axis, law numbers, albedo and phase, emissive) into light buffer `fogSphere` block
   (`lighting/fog/localLayout.ts`): 1 292 `vec4`, 20 672 bytes: header (count, switches, density cap,
   start distance), sun light and direction, view-projection rows, view size and near distance,
   tiling, sky light's three rows, room for 256 volumes of five `vec4` each
-  (`modules/fog/localFogView.ts`). Unwritten with none or `fogSphereSupport` off.
+  (`modules/fog/fogSphereView.ts`). Unwritten with none or `fogSphereSupport` off.
 - **Tiles.** View cut into square tiles of `fogSphereTileSize` pixels; before fog is laid, one
   compute pass of two dispatches (`modules/fog/localCull.ts`, `localCullWgsl.ts`) writes per-tile
-  list of volumes that can show (read-only storage buffer of words, `localFogTiles`,
-  `frame/render/localFogGpu.ts`): a count, then volume numbers four per word, in drawing order.
+  list of volumes that can show (read-only storage buffer of words, `fogSphereTiles`,
+  `frame/render/fogSphereGpu.ts`): a count, then volume numbers four per word, in drawing order.
   - First dispatch, only with `fogSphereUsesDepthPyramid` and built depth pyramid, thread per
     volume: finds volumes the pyramid hides.
   - Second, thread per tile: keeps volumes not wholly outside one of four tile-edge planes, nor
@@ -188,19 +188,19 @@ is reference's:
   whose lists exceed device storage buffer is left untiled, said once (`fog-local-tiles-too-large`).
 - **In the frame.** Three steps, forced order, each the fog's code at a point of the pass slots
   (below):
-  1. `prepareLocalFog` (`modules/fog/encodeLocalFog.ts`, `lightsPushed`): in lighting setup after
+  1. `prepareFogSphere` (`modules/fog/encodeFogSphere.ts`, `lightsPushed`): in lighting setup after
      lights pushed, before transparents' groups bound; reads settings, writes block, makes or
      releases lists' buffer.
-  2. `encodeLocalFog` (`depthPyramidBuilt`) follows depth pyramid, complete with image's
+  2. `encodeFogSphere` (`depthPyramidBuilt`) follows depth pyramid, complete with image's
      transparents; precedes fog volume.
-  3. `encodeLocalFogSky` (`skyLightWritten`) follows sky light capture: writes three rows each image
+  3. `encodeFogSphereSky` (`skyLightWritten`) follows sky light capture: writes three rows each image
      a volume is drawn.
 
   Refused compile is said (`fog-local-cull-failed`, `fog-local-sky-failed`): volumes untiled, or
   without sky light term.
 - **Project switch.** `fogSphereSupport` (on default) read once, at session open
-  (`WebgpuPagesSetup.localFog`); a later write is refused by name, the value left. Off: fog-laying programs made without fog sphere text
-  (`fogComposeWgsl(false)`, `fogGridWgsl(false)`, `AirShape.localFog`), culling and sky-term passes
+  (`WebgpuPagesSetup.fogSphere`); a later write is refused by name, the value left. Off: fog-laying programs made without fog sphere text
+  (`fogComposeWgsl(false)`, `fogGridWgsl(false)`, `AirShape.fogSphere`), culling and sky-term passes
   never made, no lists' buffer. Sky light cube face and reflection programs never have them.
 - **Fog sphere tiles:**
   - Lists are a storage buffer, not a texture array (eighth and last of 8 of blend fragment stage,
@@ -216,7 +216,7 @@ is reference's:
     pixel's seam on a tile edge under temporal resolve.
 - **Block.** Six `vec4` of light buffer, behind irradiance (`FOG_SLOT`): colour and mode, law, range,
   lobe, sky factor, sun (direction toward it and luminance); fog spheres' block follows in same
-  buffer (`LIGHT_BUFFER_AT.localFog`).
+  buffer (`LIGHT_BUFFER_AT.fogSphere`).
 - **Its code, fetched on demand.** The fog's own passes — the volume (its passes, programs,
   resources, lights, static and traced terms, voxelisation and the sun's light pattern drawn for
   it, the image's inputs) and the fog spheres' plan, lists, sky term and preparation — are the
@@ -241,7 +241,7 @@ is reference's:
   (`frame.ts`, `viewSlots.ts`, `viewBlock.ts`, `layout.ts`, `gridWgsl.ts`, `integrateWgsl.ts` — the
   sampled lighting's volumes read it too —, `bindings.ts`, `cubemapGpu.ts`), the local volumes'
   layout, tiling and lists' state (`localLayout.ts`, `localTiling.ts`,
-  `frame/render/localFogGpu.ts`), the height fog's pass and the fog drawn into textures of its own
+  `frame/render/fogSphereGpu.ts`), the height fog's pass and the fog drawn into textures of its own
   (`fogPass.ts`, `separate*.ts`), and the frame's encode of the fog (`encodeFogVolume.ts`,
   `fogView.ts`, `skyLightFog.ts`, `fogSettings.ts`, `volumeFogNotice.ts`). The code's release
   (`PassSlotCode.release`, `modules/fog/release.ts`) gives back every view's volume — its textures,

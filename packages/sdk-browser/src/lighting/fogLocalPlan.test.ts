@@ -5,10 +5,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { near } from '../../../math/src/float/near.fixture.ts'
-import { localFogLimits } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
-import { LOCAL_FOG_FLAG, LOCAL_FOG_INSTANCE, LOCAL_FOG_SLOT } from './fog/localLayout.ts'
+import { fogSphereLimits } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
+import { FOG_SPHERE_FLAG, FOG_SPHERE_INSTANCE, FOG_SPHERE_SLOT } from './fog/localLayout.ts'
 import { LOCAL_SKY_PROGRAM } from '../modules/fog/kit.fixture.ts'
-import { localFogTiling } from './fog/localTiling.ts'
+import { fogSphereTiling } from './fog/localTiling.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { HARMONICS_SET_VECTORS, HARMONICS_SETS } from '../modules/sky/kit.fixture.ts'
 import { DEFAULT_SETTINGS } from './fogVolumeRun.fixture.ts'
@@ -21,7 +21,7 @@ const ids = (volumes: ReturnType<typeof placed>[], maxCount = 32) => {
   const { slots, count } = localSlots(volumes, { settings: planSettings({ maxCount }) })
   const byDepth = new Map(volumes.map((v) => [-(v.matrix as number[])[14] + EYE[2], v.id]))
   return Array.from({ length: count }, (_, k) =>
-    byDepth.get(-slots[LOCAL_FOG_SLOT.instances + k * LOCAL_FOG_INSTANCE.slots][2]),
+    byDepth.get(-slots[FOG_SPHERE_SLOT.instances + k * FOG_SPHERE_INSTANCE.slots][2]),
   )
 }
 
@@ -49,7 +49,7 @@ test('the order of the volumes: by priority, then by distance, the farther first
 })
 
 test('the settings of the volumes are held to the ranges the engines that fixed them hold theirs to', () => {
-  const held = (more: object) => localFogLimits({ ...DEFAULT_SETTINGS, ...more })
+  const held = (more: object) => fogSphereLimits({ ...DEFAULT_SETTINGS, ...more })
   assert.deepEqual(held({}), {
     startDistance: 10,
     maxVolumeDensity: 1,
@@ -90,34 +90,34 @@ test('what the plan writes: the header, the sun, and each volume relative to the
     settings: planSettings({ onTranslucent: true, startDistance: 12, maxVolumeDensity: 0.5 }),
   })
   assert.equal(count, 1)
-  assert.deepEqual(slots[LOCAL_FOG_SLOT.header], [
+  assert.deepEqual(slots[FOG_SPHERE_SLOT.header], [
     1,
-    LOCAL_FOG_FLAG.inVolume | LOCAL_FOG_FLAG.onTranslucent,
+    FOG_SPHERE_FLAG.inVolume | FOG_SPHERE_FLAG.onTranslucent,
     0.5,
     12,
   ])
-  assert.deepEqual(slots[LOCAL_FOG_SLOT.sunLight], [4, 3, 2, 1])
-  assert.deepEqual(slots[LOCAL_FOG_SLOT.sunDirection], [0, 1, 0, 0])
-  const at = LOCAL_FOG_SLOT.instances
+  assert.deepEqual(slots[FOG_SPHERE_SLOT.sunLight], [4, 3, 2, 1])
+  assert.deepEqual(slots[FOG_SPHERE_SLOT.sunDirection], [0, 1, 0, 0])
+  const at = FOG_SPHERE_SLOT.instances
   near(
-    slots[at + LOCAL_FOG_INSTANCE.centre],
+    slots[at + FOG_SPHERE_INSTANCE.centre],
     [4 - EYE[0], 5 - EYE[1], -6 - EYE[2], 15],
     'centre',
     1e-6,
   )
-  near(slots[at + LOCAL_FOG_INSTANCE.axis], [0, 0, 1, 7], 'axis', 1e-6)
+  near(slots[at + FOG_SPHERE_INSTANCE.axis], [0, 0, 1, 7], 'axis', 1e-6)
   near(
-    slots[at + LOCAL_FOG_INSTANCE.law],
+    slots[at + FOG_SPHERE_INSTANCE.law],
     [0.5, 2, 4, 0.25],
     'law: the falloff over a hundred',
     1e-6,
   )
-  near(slots[at + LOCAL_FOG_INSTANCE.albedo], [0.2, 0.4, 0.6, 0.3], 'albedo', 1e-6)
-  near(slots[at + LOCAL_FOG_INSTANCE.emissive], [1, 2, 3, 0], 'emissive', 1e-6)
+  near(slots[at + FOG_SPHERE_INSTANCE.albedo], [0.2, 0.4, 0.6, 0.3], 'albedo', 1e-6)
+  near(slots[at + FOG_SPHERE_INSTANCE.emissive], [1, 2, 3, 0], 'emissive', 1e-6)
   // No sun: the sun's slots are zero.
   const dark = localSlots([volume], { sun: null }).slots
   assert.deepEqual(
-    [dark[LOCAL_FOG_SLOT.sunLight], dark[LOCAL_FOG_SLOT.sunDirection]],
+    [dark[FOG_SPHERE_SLOT.sunLight], dark[FOG_SPHERE_SLOT.sunDirection]],
     [
       [0, 0, 0, 0],
       [0, 0, 0, 0],
@@ -125,7 +125,7 @@ test('what the plan writes: the header, the sun, and each volume relative to the
   )
   // A falloff below 1 is held to 1, and the first volume is the farthest: its slot is first.
   const slow = localSlots([{ ...volume, heightFalloff: 0.1 }]).slots
-  near([slow[at + LOCAL_FOG_INSTANCE.law][2]], [0.01], 'held to 1', 1e-7)
+  near([slow[at + FOG_SPHERE_INSTANCE.law][2]], [0.01], 'held to 1', 1e-7)
 })
 
 test('the plan drops no volume for lying outside the view: the cap keeps the nearest, the culling pass lists them by tile', () => {
@@ -140,13 +140,13 @@ test('the plan drops no volume for lying outside the view: the cap keeps the nea
 })
 
 test('the view in the block: the rows that take a point from the eye to clip space, the size, the near distance, and the tiling only where a volume is drawn', () => {
-  const tiling = localFogTiling(VIEW.width, VIEW.height, 40, 32)!
+  const tiling = fogSphereTiling(VIEW.width, VIEW.height, 40, 32)!
   assert.deepEqual(tiling, { size: 40, across: 4, down: 3, stride: 9, words: 4 * 3 * 9 + 32 })
   const { slots, count } = localSlots([placed('a', [0, 2, -12])], { tiling })
   assert.equal(count, 1)
-  assert.deepEqual(slots[LOCAL_FOG_SLOT.tiling], [40, 4, 3, 9])
+  assert.deepEqual(slots[FOG_SPHERE_SLOT.tiling], [40, 4, 3, 9])
   near(
-    slots[LOCAL_FOG_SLOT.screen],
+    slots[FOG_SPHERE_SLOT.screen],
     [VIEW.width, VIEW.height, VIEW.near, tiling.words],
     'view',
     1e-6,
@@ -161,7 +161,7 @@ test('the view in the block: the rows that take a point from the eye to clip spa
     const world = [p[0] + EYE[0], p[1] + EYE[1], p[2] + EYE[2], 1]
     for (let r = 0; r < 4; r++) {
       const want = world.reduce((sum, c, k) => sum + c * m[4 * k + r], 0)
-      const row = slots[LOCAL_FOG_SLOT.projection + r]
+      const row = slots[FOG_SPHERE_SLOT.projection + r]
       near(
         [row[0] * p[0] + row[1] * p[1] + row[2] * p[2] + row[3]],
         [want],
@@ -173,17 +173,17 @@ test('the view in the block: the rows that take a point from the eye to clip spa
   // No volume this image: the tiling is not said, whatever was asked for, and a view that is not tiled
   // says none either.
   const none = localSlots([], { tiling }).slots
-  assert.deepEqual(none[LOCAL_FOG_SLOT.tiling], [0, 0, 0, 0])
-  assert.equal(none[LOCAL_FOG_SLOT.screen][3], 0)
+  assert.deepEqual(none[FOG_SPHERE_SLOT.tiling], [0, 0, 0, 0])
+  assert.equal(none[FOG_SPHERE_SLOT.screen][3], 0)
   assert.deepEqual(
-    localSlots([placed('a', [0, 2, -12])]).slots[LOCAL_FOG_SLOT.tiling],
+    localSlots([placed('a', [0, 2, -12])]).slots[FOG_SPHERE_SLOT.tiling],
     [0, 0, 0, 0],
   )
 })
 
 test('volumes that left the view leave no fog on the sky: the header says none and not tiled, and the lists and volumes of the image before are not read', () => {
   const sun = { light: [3, 2, 1], toward: [0.3, 0.9, 0.3] }
-  const tiling = localFogTiling(VIEW.width, VIEW.height, 40, 32)!
+  const tiling = fogSphereTiling(VIEW.width, VIEW.height, 40, 32)!
   const volume = placed('v', [0, 2, -12], { emissive: [1, 1, 1] })
   const [first, second] = [localSlots([volume], { sun, tiling }), localSlots([], { sun, tiling })]
   // The sky's ray through the volume of the first image.
@@ -200,11 +200,11 @@ test('volumes that left the view leave no fog on the sky: the header says none a
   assert.ok(seen[3] < 1, 'the first image lays the volume on the sky')
   // The second image: the header holds no volume, but the instance words and the lists are the first
   // image's, as the GPU buffers are (the plan writes only what it draws).
-  const stale = second.slots.map((row, k) => (k >= LOCAL_FOG_SLOT.instances ? first.slots[k] : row))
-  assert.deepEqual(stale[LOCAL_FOG_SLOT.header].slice(0, 1), [0])
+  const stale = second.slots.map((row, k) => (k >= FOG_SPHERE_SLOT.instances ? first.slots[k] : row))
+  assert.deepEqual(stale[FOG_SPHERE_SLOT.header].slice(0, 1), [0])
   assert.deepEqual(overOf(stale, 0, tiles)(ray, [80, 45]), [0, 0, 0, 1], 'nothing on the sky')
   // The same with a header that still says tiled, as the image before wrote it.
-  const tiled = stale.map((row, k) => (k === LOCAL_FOG_SLOT.tiling ? first.slots[k] : row))
+  const tiled = stale.map((row, k) => (k === FOG_SPHERE_SLOT.tiling ? first.slots[k] : row))
   assert.deepEqual(
     overOf(tiled, 0, tiles)(ray, [80, 45]),
     [0, 0, 0, 1],
@@ -218,7 +218,7 @@ test('the sky light’s term is three rows, each `max(0, a · n + b)` along a di
     [0, 1, 2, 3].map((k) => Math.sin(1 + i * 1.7 + k * 0.9) * 0.4 + (k === 3 ? 0.35 : 0)),
   )
   const read = (levels: number[]) => {
-    const block = Array.from({ length: LOCAL_FOG_SLOT.sky + 4 }, () => [9, 9, 9, 9])
+    const block = Array.from({ length: FOG_SPHERE_SLOT.sky + 4 }, () => [9, 9, 9, 9])
     const run = shaderRun<{
       localSkyMain: () => void
       localSkyRow: (k: number) => number[]
@@ -230,13 +230,13 @@ test('the sky light’s term is three rows, each `max(0, a · n + b)` along a di
       {
         skyHarmonics: harmonics,
         skyLight: { colour: [0.8, 0.6, 0.4, 0.7], levels },
-        directLights: { localFog: block },
+        directLights: { fogSphere: block },
       },
     )
     const rows = [0, 1, 2].map((k) => run.localSkyRow(k))
     // The pass writes the three rows into the block's sky slots and nothing past them.
     run.localSkyMain()
-    assert.deepEqual(block.slice(LOCAL_FOG_SLOT.sky, LOCAL_FOG_SLOT.sky + 4), [
+    assert.deepEqual(block.slice(FOG_SPHERE_SLOT.sky, FOG_SPHERE_SLOT.sky + 4), [
       ...rows,
       [9, 9, 9, 9],
     ])

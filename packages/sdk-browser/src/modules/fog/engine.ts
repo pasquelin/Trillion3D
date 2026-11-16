@@ -6,7 +6,7 @@
  * volumes' plan, lists and sky term, and what they give back — is the `fog` family's (`./fogCode.ts`), fetched by the first
  * image of a session that may draw them. The read side the lighting, the transparents, the sky, the
  * water and the other modules bind whatever the fog does is no part of it (`lighting/fog/`,
- * `frame/render/encodeFogVolume.ts`, `localFogGpu.ts`). Tests read the rest through the kit
+ * `frame/render/encodeFogVolume.ts`, `fogSphereGpu.ts`). Tests read the rest through the kit
  * (`./kit.fixture.ts`).
  */
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
@@ -22,8 +22,8 @@ export { fogVolumePass } from './volumeLent.ts'
 
 /** Whether the session of `rt` may draw the fog's own passes: the fog module runs (`fogRuns`, the
  *  world's word read live — on where no world opened the session), and its scene's height fog
- *  builds a volume under the run's settings (`sceneBuildsFogVolume`) or its scene holds a fog sphere, its project draws them (`fogSphereSupport`, `WebgpuPagesSetup.localFog`) and the
- *  run's settings do (`fogSpheres`: off, the code publishes none, `prepareLocalFog`). Read
+ *  builds a volume under the run's settings (`sceneBuildsFogVolume`) or its scene holds a fog sphere, its project draws them (`fogSphereSupport`, `WebgpuPagesSetup.fogSphere`) and the
+ *  run's settings do (`fogSpheres`: off, the code publishes none, `prepareFogSphere`). Read
  *  from the module's word, the scene and the settings alone, allocation-free: a SUPERSET of what the
  *  code draws, writes or asks — the sun's function and the volume are built of the volume the scene
  *  turns on in a view that shows it, the local volumes' passes of the store's volumes, none of them
@@ -31,8 +31,8 @@ export { fogVolumePass } from './volumeLent.ts'
 const fogWanted = (rt: WebgpuPagesRuntime) =>
   fogRuns(rt.context) &&
   (sceneBuildsFogVolume(rt) ||
-    ((rt.context.sceneLocalFog?.count ?? 0) > 0 &&
-      rt.setup.localFog &&
+    ((rt.context.sceneFogSphere?.count ?? 0) > 0 &&
+      rt.setup.fogSphere &&
       fogSettingsOf(rt).fogSpheres))
 
 /** The fog's row of the pass slots: the fog spheres published once the lights are pushed

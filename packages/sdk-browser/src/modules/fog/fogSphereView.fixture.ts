@@ -1,16 +1,16 @@
-// The fog spheres' frame tests' common ground (`localFogView.test.ts`, `localFogPrepare.test.ts`): a
+// The fog spheres' frame tests' common ground (`fogSphereView.test.ts`, `fogSpherePrepare.test.ts`): a
 // runtime over the kit's device, its light buffer and a store of fog spheres, and the image it draws
 // from an eye — which prepares the volumes and encodes the lists.
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { createSceneLocalFogStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
+import { createSceneFogSphereStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { camera } from '../../lighting/fogVolumeRun.fixture.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { encodeLocalFog, prepareLocalFog } from './encodeLocalFog.ts'
+import { encodeFogSphere, prepareFogSphere } from './encodeFogSphere.ts'
 
 /** A store holding a sun of colour `[1, 0.5, 0.25]`, intensity 4, going down and a little toward +x. */
 export function sunStore() {
@@ -66,18 +66,18 @@ export function harness(
 ) {
   const gpu = fakeDevice({ limits: { maxBufferSize: 1 << 26, ...limits }, ...options })
   const { device } = gpu
-  const volumes = createSceneLocalFogStore()
+  const volumes = createSceneFogSphereStore()
   const buffer = lightBufferOf(device)
   const said: string[] = []
   const stand = createFogStandIns(device)
   const rt = {
-    context: { sceneLocalFog: volumes },
+    context: { sceneFogSphere: volumes },
     lights: { store: lights, buffer },
     gpu: {
       targetSize: [160, 90],
       deferred: { placeholders: { fog: stand.read } },
     },
-    setup: { localFog: true },
+    setup: { fogSphere: true },
     run: { diagnostic: 'beauty', depthDrawn: false, frame: 1 },
     vis: {},
     diag: { diagnosticFailure: (phase: string) => said.push(phase) },
@@ -94,16 +94,16 @@ export function harness(
     viewProj.set(cam.viewProj)
     const encoder = device.createCommandEncoder()
     const view = { ...cam, viewProjection: cam.viewProj } as never
-    prepareLocalFog(rt, device, view)
+    prepareFogSphere(rt, device, view)
     const steps = new ComputeRun().begin(encoder)
-    encodeLocalFog(rt, device, steps)
+    encodeFogSphere(rt, device, steps)
     steps.end()
     return encoder
   }
   /** A slot of the block, as the light buffer holds it now. */
   const header = (slot: number) => {
     const { data } = rt.lights.buffer as unknown as { data: Uint8Array }
-    const at = data.byteOffset + LIGHT_BUFFER_AT.localFog + slot * 16
+    const at = data.byteOffset + LIGHT_BUFFER_AT.fogSphere + slot * 16
     return Array.from(new Float32Array(data.buffer, at, 4))
   }
   return { gpu, rt, volumes, buffer, said, stand, written, image, header }

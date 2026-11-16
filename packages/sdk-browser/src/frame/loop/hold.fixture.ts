@@ -78,7 +78,7 @@ export function settledRt() {
     run,
     // The project switch of the fog spheres, on (the programs the session makes hold their
     // code); no record: the surfaces a graph rebuild reads are the census's (`followGraphRasters`).
-    setup: { localFog: true, allPages: [] as PageRec[] },
+    setup: { fogSphere: true, allPages: [] as PageRec[] },
     views: { main, active: main, persistent: [] },
     // No root: the frame entry asks no roots' pass (`askFramePipelines`).
     layout: {

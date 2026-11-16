@@ -21,7 +21,7 @@ import { cellGrid, FOG_VOLUME_FRAME_AT, FOG_VOLUME_FRAME_WORDS, sliceParams } fr
 import type { ResolvedHeightFog } from '../../../sdk-core/src/scene/core/fogHeight.ts'
 import { writeFogViewBlock } from './fog/viewBlock.ts'
 import { FOG_VIEW_FLOATS, FOG_VIEW_SLOTS } from './fog/viewSlots.ts'
-import { LOCAL_FOG_SLOTS } from './fog/localLayout.ts'
+import { FOG_SPHERE_SLOTS } from './fog/localLayout.ts'
 import { writeFogVolumeFrame, type FogVolumeImage, type FogVolumePrevious } from './fog/frame.ts'
 
 type FogVolumeCamera = FogVolumeImage['camera']
@@ -217,7 +217,7 @@ export const emptyLights = (slots: { fog: number; atmosphere: number }) => ({
   fog: Array.from({ length: slots.fog }, () => [0, 0, 0, 0]),
   atmosphere: Array.from({ length: slots.atmosphere }, () => [0, 0, 0, 0]),
   fogView: Array.from({ length: FOG_VIEW_SLOTS }, () => [0, 0, 0, 0]),
-  localFog: Array.from({ length: LOCAL_FOG_SLOTS }, () => [0, 0, 0, 0]),
+  fogSphere: Array.from({ length: FOG_SPHERE_SLOTS }, () => [0, 0, 0, 0]),
   items: [] as Record<string, number[]>[],
 })
 

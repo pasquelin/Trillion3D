@@ -25,7 +25,7 @@ function captureShape(local: boolean) {
   const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
   const rt = runtime({})
   const main = { overrides: {} }
-  Object.assign(rt.setup, { localFog: local })
+  Object.assign(rt.setup, { fogSphere: local })
   Object.assign(rt, {
     views: { main, active: main },
     capture: { capturing: false },

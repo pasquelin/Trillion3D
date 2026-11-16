@@ -84,7 +84,7 @@ export const FOG_BINDING = {
   graphPool2: 63,
   graphPages: 64,
   graphSampler: 65,
-  /** The lists of the fog spheres over each tile of the view (`localFogTileWord`), read by the
+  /** The lists of the fog spheres over each tile of the view (`fogSphereTileWord`), read by the
    *  scatter's cells: a read-only storage buffer of words. */
   localTiles: 66,
   /** The world field's six bindings (`worldFieldReadWgsl`) from this one, read by the sky scatter. */

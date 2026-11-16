@@ -44,11 +44,11 @@ function projectSwitches(context: EngineContext) {
     clipping: clippingFor(context),
     /** Whether every program that lays the fog holds the fog spheres' code, the project switch
      *  `fogSphereSupport` (on by default): decided here, as `clipping` is; off, no program holds
-     *  any of it and no pass, buffer or block is made for the volumes (`../../modules/fog/encodeLocalFog.ts`). */
-    localFog: readAtOpen(VOLUMETRIC_FOG_RULES, context, 'fogSphereSupport'),
+     *  any of it and no pass, buffer or block is made for the volumes (`../../modules/fog/encodeFogSphere.ts`). */
+    fogSphere: readAtOpen(VOLUMETRIC_FOG_RULES, context, 'fogSphereSupport'),
     /** How the translucent surfaces read a light's shadow, the project switches
      *  `shadowTranslucentQuality` (0, one sample) and `shadowTranslucentLocalLights` (off, the sun's
-     *  shadow alone): decided here, as `localFog` is; the translucent programs are made with them
+     *  shadow alone): decided here, as `fogSphere` is; the translucent programs are made with them
      *  (`../../blend/pipelines.ts`). */
     translucentShadow: {
       quality: readAtOpen(SHADOW_RULES, context, 'shadowTranslucentQuality'),

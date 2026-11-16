@@ -41,7 +41,7 @@ export interface FogPassInputs {
   lights: GPUBuffer
   tiles: GPUBuffer
   /** The lists of the fog spheres over each tile of the view the cells walk, or the stand-in
-   *  that leaves the cells every volume of the view (`localFogTiled`). */
+   *  that leaves the cells every volume of the view (`fogSphereTiled`). */
   localTiles: GPUBuffer
   pagedShadow: {
     pageTable: GPUBuffer
