@@ -282,8 +282,7 @@ uint32_t jolt_penetration_slop(float slop) {
   return 0;
 }
 
-/// Sets the fixed step, s, from the next step on (the world's `fixedStep` written live), as Unreal
-/// sets its solver's: no body is made again. What reads
+/// Sets the fixed step, s, from the next step on (the world's `fixedStep` written live): no body is made again. What reads
 /// the step as it goes reads the new one; what was made with it — the restitution speed, the soft
 /// bodies' bend floors and held pressure, the vehicles' anti-roll bars — is set again for it in
 /// place, every body, wheel and engine moving on as it moved. Returns 0, or 1 before `jolt_init`

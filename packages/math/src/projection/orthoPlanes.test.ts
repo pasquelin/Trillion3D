@@ -62,8 +62,8 @@ test('correctOrthoPlanes: with a target the origin goes onto it, moved by the ne
   assert.deepEqual(range, { near: 0, far: 100 })
 })
 
-// `autoOrthoPlanes`: the numbers are worked by hand from the steps of the reference's automatic range, in centimetres, the unit of its constants, with the true forward
-// for its `ViewForward` (it reads the third column of the camera's rotation matrix, the camera's up).
+// `autoOrthoPlanes`: the numbers are worked by hand, with the true forward
+// (the third column of the camera's rotation matrix, the camera's up).
 const AUTO = { halfFloatDepth: true, scaleUnits: true, depthScale: -1, shift: 0 }
 /** A square box 800 wide, looked at straight down, no point framed, a picture 1000 rows high. */
 const DOWN = {
@@ -124,7 +124,7 @@ test('autoOrthoPlanes: the depth scale lowers the half float, to no less than 1;
   nearly(autoRange({}, { shift: -50 }), [-381.37049979706035, 65454])
 })
 
-test('autoOrthoPlanes, then correctOrthoPlanes: the order of the reference, the range of the first read by the second', () => {
+test('autoOrthoPlanes, then correctOrthoPlanes: the range of the first read by the second', () => {
   const range = { near: NaN, far: NaN }
   autoOrthoPlanes(range, { ...DOWN, targetDistance: 5000 }, AUTO)
   const world = Float64Array.from(IDENTITY_MATRIX4)

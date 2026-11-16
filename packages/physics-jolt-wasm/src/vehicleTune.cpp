@@ -23,8 +23,7 @@ namespace {
 /// A track's share of the vehicle's mass, turning at its sprocket's radius (vehicleSpec.ts TRACK
 /// MASS).
 constexpr float TRACK_MASS = 0.05f;
-/// The least inertia an engine turns with, kg·m²: the reference's least `EngineRevUpMOI` (its
-/// `ClampMin`). Jolt's controller divides each step by its engine's inertia, so an engine of no
+/// The least inertia an engine turns with, kg·m². Jolt's controller divides each step by its engine's inertia, so an engine of no
 /// torque — `maxTorque` 0, no drive — keeps this one rather than none (vehicleSpec.ts ENGINE).
 constexpr float MIN_ENGINE_INERTIA = 0.01f;
 

@@ -2,8 +2,7 @@
 // dynamic body beyond the view's range is frozen — deactivated, its velocities kept, given them back
 // when it returns. View: a decorative body is simulated only when in range and in view (in the
 // cone, not hidden by the page). Every body sends its pose at each step it moves, seen or not, and
-// once as it falls asleep or freezes: game code reads where a body is whatever the view, as Unreal
-// writes every awake body's transform to its component at each frame.
+// once as it falls asleep or freezes: game code reads where a body is whatever the view.
 #include "binding.h"
 
 #include <cmath>

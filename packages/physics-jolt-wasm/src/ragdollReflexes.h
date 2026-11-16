@@ -1,8 +1,7 @@
 // THE REFLEXES OF A RAGDOLL — a body that reacts as it falls instead of flopping — run as its
 // controller (`RagdollController`, `ragdoll.h`) in every fixed step,
 // before the bodies move: one phase at a time, each reflex a strength from 0 to 1, several blended.
-// Unreal has no such thing; its PhysicalAnimation component is the drive they write into
-// (`ragdollDrive.cpp`). Every value below is declared, or derived from the rig: its masses, its
+// The drive they write into is `ragdollDrive.cpp`. Every value below is declared, or derived from the rig: its masses, its
 // legs' and arms' lengths, its pendulum's height. Deterministic: the same commands and step give
 // the same drive, bit for bit; nothing allocates past the make but a hand closing on a grip — its
 // joint, and its place among what the rig carries (`ragdollGrab.cpp` grip) — and a pull's rope as

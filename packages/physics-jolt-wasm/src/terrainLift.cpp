@@ -4,8 +4,8 @@
 // a quad about them — are gathered, each with what the write raises the ground under it: the most
 // it raises a sample of the quads the body stands over, the written height against the field's at
 // the same sample. After it each is moved up by that along the field's up and woken, a resting body
-// keeping its contact; the character too, whose movement follows its floor as the reference's
-// does. Bodies already under the ground stay. Word layouts: `packages/sdk-core/src/physics/layout.ts`
+// keeping its contact; the character too, whose movement follows its floor.
+// Bodies already under the ground stay. Word layouts: `packages/sdk-core/src/physics/layout.ts`
 // (`HEIGHT_FIELD_WORDS`).
 #include "terrain.h"
 
