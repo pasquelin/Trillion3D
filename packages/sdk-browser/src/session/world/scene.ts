@@ -12,6 +12,7 @@ import type { GlbExport, GltfExport, GltfExportOptions } from '../../modules/glt
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import { families } from '../host/families.ts'
 import { refuseGltfExportOff } from '../../modules/gltfExport/world/engine.ts'
+import { loadModuleFamily } from './liveModuleState.ts'
 import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
 
@@ -165,10 +166,8 @@ export class Scene extends Object3D {
    *  @param root - The subtree to write, placed where the scene shows it; the whole scene unset.
    *  @param options - A camera to write beside it (`world.camera`), the clips to write. */
   async exportGlb(root: Object3D = this, options?: GltfExportOptions): Promise<GlbExport> {
-    refuseGltfExportOff('scene.exportGlb', this, root)
-    const gltf = await families.gltfExport.load()
-    refuseGltfExportOff('scene.exportGlb', this, root)
-    return gltf.exportGlb(root, options)
+    const refuse = () => refuseGltfExportOff('scene.exportGlb', this, root)
+    return (await loadModuleFamily(families.gltfExport, refuse)).exportGlb(root, options)
   }
   /** `exportGlb`'s content as a glTF 2.0 document (`.gltf`) and the bytes of its one buffer, named
    *  `options.bufferUri` (`'scene.bin'` unset): the pictures live in that buffer too. Refused
@@ -176,10 +175,8 @@ export class Scene extends Object3D {
    *  @param root - The subtree to write; the whole scene unset.
    *  @param options - A camera to write beside it, the clips to write, the buffer's address. */
   async exportGltf(root: Object3D = this, options?: GltfExportOptions): Promise<GltfExport> {
-    refuseGltfExportOff('scene.exportGltf', this, root)
-    const gltf = await families.gltfExport.load()
-    refuseGltfExportOff('scene.exportGltf', this, root)
-    return gltf.exportGltf(root, options)
+    const refuse = () => refuseGltfExportOff('scene.exportGltf', this, root)
+    return (await loadModuleFamily(families.gltfExport, refuse)).exportGltf(root, options)
   }
   /** Replaces what the scene holds with a scene `toJSON` saved, its `helper` marks kept;
    *  resolves once its models are loaded. A terrain of what it held is disposed, where a model, a
