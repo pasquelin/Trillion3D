@@ -10,7 +10,15 @@ import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTraci
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { NO_SCENE_MASKS } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { pathTracingAccumulating, releasePathTracing, stateOn } from './frameState.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import {
+  pathTracingAccumulating,
+  releasePathTracing,
+  releasePathTracingView,
+  stateOn,
+} from './frameState.ts'
 import { followRun, type SettledImage } from './frameRun.ts'
 import { noteTraceRefusal } from './ownRays.ts'
 import { advanced } from './restart.ts'
@@ -108,4 +116,31 @@ test('a path tracer the device refuses, its own trace or its resources, asks no 
   assert.equal(pathTracingAccumulating(rt), false, 'its trace refused')
   noteTraceRefusal(rt, undefined)
   assert.equal(pathTracingAccumulating(rt), true, 'the trace made again: its samples asked')
+})
+
+test("a view's tracer let go is retired with the bytes its budget was asked for, its denoiser's too", () => {
+  const gpu = fakeDevice()
+  const ledger = installGpuDeviceLedger(gpu.device, { limit: () => 1 << 20 })
+  const { rt, draw } = twoViews()
+  draw('main')
+  const state = stateOn(rt, gpu.device)
+  const destroyed: string[] = []
+  state.bytes = 300
+  state.gpu = {
+    device: gpu.device,
+    volumeBytes: () => 20,
+    destroy: () => void destroyed.push('tracer'),
+  } as unknown as typeof state.gpu
+  state.denoise.bytes = 100
+  state.denoise.gpu = {
+    device: gpu.device,
+    destroy: () => void destroyed.push('denoiser'),
+  } as unknown as typeof state.denoise.gpu
+  const encoder = openEncoder(gpu.device, () => gpu.device.createCommandEncoder())
+  releasePathTracingView(rt.gpu)
+  assert.equal(ledger.room, (1 << 20) + 420, 'the bytes of both given back at once')
+  assert.deepEqual(destroyed, [], 'the image being encoded may still name them')
+  destroyRetired(gpu.device, encoder)
+  assert.deepEqual(destroyed, ['tracer', 'denoiser'])
+  assert.equal(ledger.room, 1 << 20, 'counted once')
 })
