@@ -19,10 +19,18 @@ import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
 import { start, traced, untilShown } from './skyLanding.fixture.ts'
 
+/** The lighting's own stand-ins, which its lit programs bind whatever the sky says, sky or not: the
+ *  sky light's empty occlusion and its read (`lighting/deferred/setup.ts`) and the clouds' shade of
+ *  a scene with none (`lighting/atmosphere/cloudShadowStandIn.ts`). None of them is the sky
+ *  module's. */
+const LIGHTING_STAND_INS = /empty sky light occlusion|no cloud shade block/
+
 /** The resources of the sky alive on the session's device, by their census line: the sky light's,
- *  the clouds', the sky meshes' and the backdrop's. */
+ *  the clouds', the sky meshes' and the backdrop's, the lighting's own stand-ins left out. */
 const skyLive = (gpu: Parameters<typeof liveOf>[0]) =>
-  liveOf(gpu).filter((line) => /cloud|sky light|sky meshes|backdrop/i.test(line))
+  liveOf(gpu).filter(
+    (line) => /cloud|sky light|sky meshes|backdrop/i.test(line) && !LIGHTING_STAND_INS.test(line),
+  )
 
 /** The sky's family served by the test, behind its gate: the engine's own code. */
 const servedSky = () => servedFamily('sky', () => import('./skyCode.ts'))
