@@ -30,6 +30,7 @@ import { skyAhead } from '../../modules/sky/engine.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines } from '../loop/framePipelines.ts'
+import { bounceAsked } from '../backend/state/bounce.ts'
 import { sceneGraphs } from '../../materials/graph/sceneGraphs.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 
@@ -80,10 +81,11 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // which read it at its geometry's step, is followed before its first image.
   followDeformationGate(rt)
   // The bounce's code as the preparation leaves it: absent, the session wakes for it, its images the
-  // module off's until it arrived (`followBounceCode`) — the programs those images bind, which the
-  // asks above made for the bounce, asked now and waited for as the first image's were, so it is
-  // neither held nor swapped on them.
-  if (followBounceCode(rt)) {
+  // module off's until it arrived (`followBounceCode`) — where the bounce is asked, the programs
+  // those images bind, which the asks above made for the bounce, asked now and waited for as the
+  // first image's were, so it is neither held nor swapped on them; a session that asks no bounce
+  // made the module off's programs above already, and asks no round more.
+  if (followBounceCode(rt) && bounceAsked(rt)) {
     askFramePipelines(rt, true)
     await pipelinesSettled(gpuDevice, true)
   }
