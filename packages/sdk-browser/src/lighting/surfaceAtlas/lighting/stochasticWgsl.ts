@@ -394,7 +394,6 @@ const T = STOCHASTIC_TEMPORAL_BINDINGS
 
 export const STOCHASTIC_TEMPORAL_ENTRY = 'stochasticTemporal'
 
-/** The format of the history's number of images accumulated: a float, where the reference's is an 8-bit normalised value (more precise, no loss). */
 export const STOCHASTIC_FRAMES_FORMAT: GPUTextureFormat = 'r32float'
 
 const temporalDeclarations = `@group(0) @binding(${T.samples}) var<storage,read> sampleData:array<vec4u>;

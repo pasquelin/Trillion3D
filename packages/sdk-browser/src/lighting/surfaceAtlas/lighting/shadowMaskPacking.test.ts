@@ -105,7 +105,6 @@ test('the coloured format keeps the factor a colour: 5 bits a channel, red lowes
     for (const complete of [false, true]) {
       const entry = coloured.shadowByteOf({ factor, complete })
       assert.ok(entry < 65536)
-      // The reference's layout: red in bits 0 to 4, green 5 to 9, blue 10 to 14, the complete bit 15.
       assert.equal(entry & 31, channel(factor[0]))
       assert.equal((entry >> 5) & 31, channel(factor[1]))
       assert.equal((entry >> 10) & 31, channel(factor[2]))

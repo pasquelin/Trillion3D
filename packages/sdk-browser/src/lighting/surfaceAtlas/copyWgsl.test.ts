@@ -28,7 +28,7 @@ test('the diffuse colour is not darkened by the specular lobe, and the lobe is a
   assert.match(RESOLVE_WGSL, /let restored=vec3f\(1\.0\)\+f0\*\(\(1\.0-e\.x\)\/e\.x\);/)
   assert.match(RESOLVE_WGSL, /return restored\*\(e\.x\*f0\+e\.y\*\(f90-f0\)\);/)
   assert.doesNotMatch(RESOLVE_WGSL, /ROUGH_LOBE/)
-  // The energy preservation is off (the reference's blendable material buffer): neither the diffuse colour nor the subsurface colour is darkened by the lobe.
+  // The energy preservation is off: neither the diffuse colour nor the subsurface colour is darkened by the lobe.
   assert.doesNotMatch(RESOLVE_WGSL, /transmission=/)
   assert.match(
     RESOLVE_WGSL,

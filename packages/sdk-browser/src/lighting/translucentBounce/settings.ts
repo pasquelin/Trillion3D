@@ -37,7 +37,7 @@ const hasReaders = (rt: WebgpuPagesRuntime) =>
 export const wanted = (rt: WebgpuPagesRuntime, settings: TranslucentBounceValues) =>
   settings.translucentBounce && litImageShown(rt) && bounceLitImage(rt) && hasReaders(rt)
 
-/** The view distance, centimetres, at which and past which the end distance is the setting's own, the reference's default: under it the scale is the view distance over it. The field keeps
+/** The view distance, centimetres, at which and past which the end distance is the setting's own: under it the scale is the view distance over it. The field keeps
  *  the scene farther for the reflections' rays (`worldFieldTraceViewDistance`), which is no reason for a longer volume. */
 const END_DISTANCE_VIEW_DISTANCE = 20000
 

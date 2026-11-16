@@ -9,9 +9,8 @@ import {
  * textures its placement wears (`texturesLanded`, `./capture/objectTextures.ts`), and whether the descent of its capture asked the
  * streaming for clusters it lacked (`takeImprintAsks`, `./capture/imprintRequests.ts`), drawing their parents. A capture that asked
  * nothing lacked nothing: no page that lands changes what it draws. Once what landed settles (`landingFollow.ts`), a page whose
- * capture asked, or whose textures took tiles since, is asked to be captured again (`SurfaceAtlas.recapture`, the reference's
- * `PagesToRecaptureHeap` `InvalidateSurfaceAtlas`); one that read nothing that landed holds what it
- * shows. Two deliberate divergences from the reference. Its imprint captures ask the streaming for nothing: their culling configuration
+ * capture asked, or whose textures took tiles since, is asked to be captured again; one that read nothing that landed holds what it
+ * shows. Two deliberate divergences. Its imprint captures ask the streaming for nothing: their culling configuration
  * is zeroed (`FConfiguration CullingConfig = { 0 }`), so, which has the raster
  * output its streaming requests, is off, and its refresh draws every page again for ever; ours ask
  * (a building seen only in a reflection), and the imprints of a still view cost nothing once what they read stands. And a page asked

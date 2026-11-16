@@ -26,14 +26,10 @@ import {
  *   one plus its distance from the eye over the first clipmap's half side, doubled within the prioritised distance of
  *   the frustum's planes, or four where the rays read the page at its finest level within the last two images (the
  *   feedback, `FLAG_FEEDBACK`), whatever the rest gave —, a page never lit having waited 2048 images;
- *   the distance is the nearest of the cache's views' — the main one and, where the cache keeps imprints for one, a streaming view's, two at most
- *   as the reference's (`SURFACE_ATLAS_MAX_VIEWS`) — and a page is near the frustum of either (`pageView`). A page whose radiosity history was lost is put in the bucket of
- * a page never lit in the histogram as well as in the listing: the reference's histogram reads the last update as stored
- *   while its listing (:326-329) forgets it first, so that the budget it selects is not the pages' it lists, bug of the reference corrected;
+ *   the distance is the nearest of the cache's views' and a page is near the frustum of either (`pageView`).
  * - `contextSelect` takes the bucket whose tiles bring the sum to the update's budget, and the tiles of it that fit;
  * - `contextCut`, one workgroup, finds the cut among the pages of the bucket the budget ends in: those pages are taken in the order of their index, as many as the
- *   tiles left allow (the reference gives them out in the order the threads arrive in, which no two runs share: bug of the reference corrected, its lighting
- *   shader's lines 271-277). `contextHistogram` counts the tiles by block of indices and bucket; the cut reads the blocks, keeps the one the tiles left run out in and
+ *   tiles left allow. `contextHistogram` counts the tiles by block of indices and bucket; the cut reads the blocks, keeps the one the tiles left run out in and
  *   walks its pages, which it works the priority of out again, to name the first that does not fit;
  * - `contextList`, a thread a page, lists the page where its bucket is under the cut, or in it while its
  *   bucket's tiles fit, and the list keeps to the budget — the page's tiles are added to the update's count, so every
@@ -130,7 +126,7 @@ fn viewOfPage(imprint:ScImprint,centre:vec3f,reach:vec3f,eye:vec3f,planes:array<
  }
  return view;
 }
-/** The page's view of the cache's eyes: the nearest eye's distance, and whether the box is near the frustum of either view (the reference's
+/** The page's view of the cache's eyes: the nearest eye's distance, and whether the box is near the frustum of either view (
  *  views, two at most: the nearest to any of them, near any of their frustums). */
 fn pageView(page:u32)->PageView{
  let imprint=scImprint(scPageW(page,0u));

@@ -1,5 +1,3 @@
-// The shadow passes through the distance fields assemble into modules that name nothing they do not declare, bind the masks' own buffers beside the
-// field or the suns' lists, and settle the unsettled texels of the light tiles as the reference's field shadow does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'

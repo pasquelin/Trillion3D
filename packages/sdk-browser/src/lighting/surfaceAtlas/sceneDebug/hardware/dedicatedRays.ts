@@ -36,7 +36,7 @@ const S = REFLECTION_TRACE_BINDINGS
 /** The bindings of group 0 beside the surfaces' (`REFLECTION_TRACE_BINDINGS`): the composition's table with the lighting's view's place before it, the parameters, the radiance written, the base colour. */
 const AT = { tone: 70, params: 74, shown: 75, base: 76, lights: 77 } as const
 const ENTRY = 'dedicatedReflectionRays'
-/** The direction the mark's light comes from, as the reference's view lights the surface it is drawn over. */
+/** The direction the mark's light comes from. */
 const LIGHT = '0.707,0.0,0.707'
 
 /**

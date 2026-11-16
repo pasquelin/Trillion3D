@@ -26,9 +26,7 @@ function texturesOf(surface: PageSurface) {
 }
 
 /**
- * Whether a texture `surface` wears has its coarsest tile level pending (`TileCounters.missingCoarse`, the pump's own count told by texture): the
- * equivalent of a mesh with data pending in the reference (`StaticMeshHasPendingStreaming`), which is held back from
- * its imprints till it is whole (the reference's mesh update, lines 845-870 of its imprint scene file). The imprints read the coarse level; the finer
+ * The imprints read the coarse level; the finer
  * ones the view asks for refine it later and are no wait of theirs. Every texture the surface wears counts
  * (`forEachMaterialTexture`: its maps, those of its graph, its lobes and its height); a texture the atlas holds no slot of is not pending.
  */

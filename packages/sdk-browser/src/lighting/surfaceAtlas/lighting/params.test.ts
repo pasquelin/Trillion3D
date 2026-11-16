@@ -1,4 +1,3 @@
-// The lighting's sizes (`params.ts`): what the reference defaults light, and the memory that follows the shape.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +8,7 @@ import { blankShape, sameShape, shapeOf, sizesOf } from './params.ts'
 import { lightingSettings as settings } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
-test('the lighting is sized by the reference defaults: an atlas of 4096 lights 8281 tiles directly and 4096 by radiosity', () => {
+test('the lighting is sized by its defaults: an atlas of 4096 lights 8281 tiles directly and 4096 by radiosity', () => {
   const shape = shapeOf(settings, 4096, false, WORD_LIGHT_FORMAT)
   assert.equal(shape.directTiles, 91 ** 2)
   assert.equal(shape.indirectTiles, 64 ** 2)

@@ -90,7 +90,7 @@ fn tileWorldCentre(b:TileBox)->vec3f{return b.imprint.origin+b.imprint.axisX*b.c
 fn lightBrightness(rank:u32,light:DirectLight)->f32{
  return luminance(light.colorIntensity.rgb*lightStrength(light)*light.contactGi.w*airGroundTintOf(rank));
 }
-/** The integral of a rectangle with no normal, of its view \`r\` from the point, as the reference's cheap form factor takes it: the unit
+/** The integral of a rectangle with no normal, of its view \`r\` from the point: the unit
  *  directions to its corners, each edge weighed by the angle it subtends, \`(1.5708 - 0.175 c) / sqrt(c + 1)\` for the cosine \`c\` of
  *  the edge's two directions (the angle's polynomial over its sine), their vector sum's length half; nothing for a rectangle
  *  with no width or no height. */

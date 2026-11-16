@@ -109,8 +109,7 @@ fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
 
 /**
  * The raster's program; `subgroups` the device's subgroup operations. The capture draws every
- * surface through the fixed-function path — the programmable raster is off, as the reference's capture
- * turns it off —: no alpha mask cuts a row (`imprintTarget`: no row is masked) and no world position offset
+ * surface through the fixed-function path: no alpha mask cuts a row (`imprintTarget`: no row is masked) and no world position offset
  * moves a vertex (`pageWpoLocal` stays its default of zero), whatever graphs the session holds.
  */
 export const imprintRasterSource = (subgroups = false) =>
