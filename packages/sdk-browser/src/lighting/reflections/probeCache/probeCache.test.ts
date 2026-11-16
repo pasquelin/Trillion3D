@@ -30,12 +30,12 @@ test('the cache is on by default, a declared deviation, and on only where the vi
   assert.equal(off.probeCacheStochastic, true)
   assert.equal(read({ reflectionProbeCache: true }).probeCache, true)
   assert.equal(
-    read({ viewProbeProbeCache: false }).probeCache,
+    read({ viewProbeCache: false }).probeCache,
     false,
     'by default, none where the view probes keep no cache',
   )
   assert.equal(
-    read({ reflectionProbeCache: true, viewProbeProbeCache: false }).probeCache,
+    read({ reflectionProbeCache: true, viewProbeCache: false }).probeCache,
     false,
   )
 })

@@ -72,7 +72,7 @@ for a cell the image reads, from a 16 384 pool (`probePool`), all GPU (`bounce/p
 - Same pass (`modules/bounce/pool/poolWgsl.ts`, kernels in order: `clearIndirection`, marks, `updateProbes`,
   `clearWork`, `allocateProbes`, then choice of probes to trace and dispatch arguments): a probe
   whose cell left its level when it slid is given back, so is one nothing read for
-  `viewProbeProbeCacheFramesToKeepProbes` frames (8); a marked cell with no probe takes one from
+  `viewProbeCacheFramesToKeepProbes` frames (8); a marked cell with no probe takes one from
   the free-slot stack; given-back probes come first. Pool with none left refuses a mark: cell
   unanswered, next level or sky light answers (`refusedMarks` in diagnostic).
 - Counters return to CPU a few images late via a readback ring (`modules/bounce/pool/pool.ts`): probes
@@ -103,16 +103,16 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
 - Already-traced probes take what budget leaves, by priority: frames from probe's trace to last use,
   over its level plus one, log₂ cut to a bucket (lowest first; `modules/bounce/pool/poolWgsl.ts`) until every
   probe is traced since lights last changed; then series closes, frame holds.
-- A probe costs a whole map's cost, 1/4 past `viewProbeProbeCacheDownsampleDistance`, 4× within
-  `viewProbeProbeCacheSupersampleDistance`.
+- A probe costs a whole map's cost, 1/4 past `viewProbeCacheDownsampleDistance`, 4× within
+  `viewProbeCacheSupersampleDistance`.
 - Budget = level's `radianceProbeBudget` (100, 150 or 350 probes) × `viewProbeUpdateSpeed` (held
   0.5 to 4): a probe count, not a duration (`passMs` in `metrics.bounce` publishes last pass
   duration).
-- Probe map traced in 8 by 8 ray tiles. Default (`viewProbeProbeCacheTraceTiles: 'automatic'`):
+- Probe map traced in 8 by 8 ray tiles. Default (`viewProbeCacheTraceTiles: 'automatic'`):
   view probes add their pixels' cosine lobes to world probes round them (`scatterLobes`), and each
   world probe's tiles are cut by them: first-level tile (half side) cut in four where lobes weigh
   anything in its direction, again where they weigh more than
-  `viewProbeProbeCacheSupersampleTileBrdfThreshold` (0.1), as far as probe distance allows (one
+  `viewProbeCacheSupersampleTileBrdfThreshold` (0.1), as far as probe distance allows (one
   level past downsample distance, two within it, three within supersample distance). No view
   probe lobes, or `'half'`, `'full'`, `'supersampled'` (one level for every probe): uniform tiles.
 - New trace replaces probe map's radiance: written whole into raw atlas, then filtered with six
@@ -121,7 +121,7 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
 ```ts
 const world = createWorld(canvas, {
   // Trace at twice the resolution the directions the pixels read most (lobes weighing above 0.2 rather than 0.1).
-  viewProbeProbeCacheSupersampleTileBrdfThreshold: 0.2,
+  viewProbeCacheSupersampleTileBrdfThreshold: 0.2,
   // The diffuse grid gathers the indirect light; its probes are moved off the surfaces before they are traced.
   finalGatherMethod: 'diffuseGrid',
   probeCacheIrradianceProbeOffsetMode: 'gbuffer', // 'none', 'gbuffer' (the default) or 'worldField'

@@ -57,7 +57,7 @@
     "function": "packages/sdk-core/src/bounce/viewProbeOptions.ts::PROBE_CACHE_RULES",
     "lines": 272,
     "complexity": 1,
-    "reason": "A table, one rule a view probe probe cache setting: no logic to split, only entries."
+    "reason": "A table, one rule a view probe cache setting: no logic to split, only entries."
   },
   {
     "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::CLIPMAP_AND_MARKING_RULES",

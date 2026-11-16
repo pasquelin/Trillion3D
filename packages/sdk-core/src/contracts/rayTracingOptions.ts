@@ -3,7 +3,7 @@ import { flagSetting as flag, rulesOf, type SettingOptions } from './settingRule
 /**
  * THE PROJECT'S RAY TRACING SWITCH, one setting every feature that traces the scene's triangles hangs on: `rayTracingEnable`, on.
  * On, each feature takes its own setting (`reflectionHardwareRayTracing`, `viewProbeHardwareRayTracing`,
- * `viewProbeProbeCacheHardwareRayTracing`, `surfaceAtlasDirectLightingHardwareRayTracing`, `surfaceAtlasRadiosityHardwareRayTracing`,
+ * `viewProbeCacheHardwareRayTracing`, `surfaceAtlasDirectLightingHardwareRayTracing`, `surfaceAtlasRadiosityHardwareRayTracing`,
  * `translucentBounceHardwareRayTracing`, `viewProbeNearOcclusionHardwareRayTracing`, `visualizeHardwareRayTracing`,
  * `densityVolumesHardwareRayTracing`, `sampledLightsHardwareRayTracing`); off, each of them reads off whatever it is itself (`gatedFlagSetting`), so every feature
  * marches the distance fields, as a project with ray tracing off does. Run-time setting, as `./settingRules.ts` says. Not named
