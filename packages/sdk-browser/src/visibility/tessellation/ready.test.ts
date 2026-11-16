@@ -29,22 +29,36 @@ installGpuGlobals()
 // The displacement's code loaded, as its family loads it: it lends the renderer the tessellation.
 const { passSlot } = await loadDisplacementCode()
 
-test('before the first image the set is asked, the frames waiting for it, and the word is on; off where nothing is displaced', () => {
-  const { device } = fakeDevice()
-  // A session whose scene holds a displaced surface, the velocity stage drawn, no map of the
-  // shadows nor class set yet.
-  const rt = {
-    context: {},
-    setup: {},
+/** A session whose scene holds a displaced surface, the velocity stage drawn, no class set yet:
+ *  its context, plane switch, lights and frame gate as a test gives them. */
+const displacedRuntime = ({
+  context = {},
+  setup = {},
+  lights = {},
+  resourcesChanged = () => {},
+}: {
+  context?: object
+  setup?: object
+  lights?: object
+  resourcesChanged?: (cause: number) => void
+}) =>
+  ({
+    context,
+    setup,
     vis: {
       rasters: NO_RASTERS,
       materialTable: { displaced: { count: 1 } },
       displacedClasses: createPresentClasses(),
     },
     gpu: { temporal: {} },
-    lights: {},
-    run: { gate: { resourcesChanged() {} } },
-  } as unknown as WebgpuPagesRuntime
+    lights,
+    run: { gate: { resourcesChanged } },
+  }) as unknown as WebgpuPagesRuntime
+
+test('before the first image the set is asked, the frames waiting for it, and the word is on; off where nothing is displaced', () => {
+  const { device } = fakeDevice()
+  // No map of the shadows.
+  const rt = displacedRuntime({})
   followTessellationReady(rt, device)
   assert.equal(pipelinesCompiling(device), true, 'asked: the frames wait for the set')
   assert.equal(tessellationWanted(rt), true, 'the word on: the first image tessellates')
@@ -57,23 +71,14 @@ test('the displacement’s ask works the word out no second time where the frame
   const { device } = fakeDevice()
   // Each working out of the word reads the session's plane switch once (`fillPrograms`).
   let worked = 0
-  const rt = {
-    context: {},
+  const rt = displacedRuntime({
     setup: {
       get clipping() {
         worked++
         return false
       },
     },
-    vis: {
-      rasters: NO_RASTERS,
-      materialTable: { displaced: { count: 1 } },
-      displacedClasses: createPresentClasses(),
-    },
-    gpu: { temporal: {} },
-    lights: {},
-    run: { gate: { resourcesChanged() {} } },
-  } as unknown as WebgpuPagesRuntime
+  })
   // A frame's entry: the word followed, then the pass slots ask.
   followTessellationReady(rt, device)
   assert.equal(worked, 1, 'the entry works the word out')
@@ -91,18 +96,11 @@ test('a kind of light that starts casting tessellated shadows after the first im
   // The maps hold a raster context for the session's graph outputs.
   const res = createVsmResources(device, { coverMode: 'suns', fullMapCapacity: 7, poolPages: 64 })
   vsmRenderContext(res, device, shadowPageLayout(device), NO_RASTERS)
-  const rt = {
+  const rt = displacedRuntime({
     context,
-    setup: {},
-    vis: {
-      rasters: NO_RASTERS,
-      materialTable: { displaced: { count: 1 } },
-      displacedClasses: createPresentClasses(),
-    },
-    gpu: { temporal: {} },
     lights: { vsm: { res } },
-    run: { gate: { resourcesChanged: (cause: number) => void landings.push(cause) } },
-  } as unknown as WebgpuPagesRuntime
+    resourcesChanged: (cause) => void landings.push(cause),
+  })
   // The session's preparation, no kind of light casting tessellated shadows: its programs landed,
   // its first image shown, tessellated.
   followTessellationReady(rt, device)
