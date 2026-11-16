@@ -148,9 +148,13 @@ export function encodePlanarPrefilter(
   const image = imageOf(device, gpu, drawn[0], drawn[1])
   writePrefilterBlock(gpu.prefilterBlock.words.f, reflection, plane, view, drawn, allocated)
   gpu.prefilterBlock.send()
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const deps = gpu.prefilterDeps
-  deps.length = 0
-  deps.push(lit, depth, gpu.prefilterBlock.buffer)
+  deps[0] = lit
+  deps[1] = depth
+  deps[2] = gpu.prefilterBlock.buffer
+  if (deps.length !== 3) deps.length = 3
   gpu.prefilterInput.lit = lit
   gpu.prefilterInput.depth = depth
   const group = groupFor(
