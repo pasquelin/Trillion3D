@@ -43,6 +43,7 @@ function placeGroups(g: GroupParts, kernels: CastKernels) {
           args: r.args,
         }),
         vectors: inputs.vectors,
+        historyInfo: r.info[last],
       }),
     ),
     screenData: groupOf(

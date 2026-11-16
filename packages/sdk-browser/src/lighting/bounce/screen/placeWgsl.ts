@@ -5,11 +5,12 @@ import { spProbeWord, spSurface, spWay, spWeights } from './probesWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { LANE_SCAN_WGSL, laneRunOffsets } from '../../../gpu/core/laneScanWgsl.ts'
 import { spVectors } from './vectorsWgsl.ts'
+import { SP_ON_PLANE } from './historyTileWgsl.ts'
 
 /** The placement group's bindings: the image's normals and flags beside its depth (the reflection group's),
  *  the probes' records, the pixel of every probe, the mask of the samples that need an adaptive probe, the
  *  count of adaptive probes placed, each tile's own count and list, the surfaces' vectors, the indirect arguments
- *  the kernels over the probes in use are dispatched by. */
+ *  the kernels over the probes in use are dispatched by, and the last image's records (where a uniform probe stood). */
 export const PLACE_BINDINGS = bindingTable({
   params: [0, 'uniform'],
   normals: [1, 'float'],
@@ -23,6 +24,7 @@ export const PLACE_BINDINGS = bindingTable({
   indices: [9, 'buffer'],
   vectors: [10, 'uint'],
   args: [11, 'buffer'],
+  historyInfo: [12, 'float'],
 })
 
 const B = PLACE_BINDINGS.at
@@ -39,9 +41,14 @@ const PLACE_DECLARATIONS = wgslBlock(
 @group(0) @binding(${B.header}) var<storage,read_write> header:array<atomic<u32>>;
 @group(0) @binding(${B.indices}) var<storage,read_write> indices:array<u32>;
 @group(0) @binding(${B.args}) var<storage,read_write> args:array<u32>;
-/** The record of the uniform probe of \`tile\`: its surface at its pixel. */
+/** The pixel the uniform probe of \`tile\` stands on this image, as its placement wrote it (\`spStayingPixel\`). */
+fn spPlacedPixel(tile:vec2u)->vec2u{
+ let word=pixels[spIndexOf(tile)];
+ return vec2u(word&0xffffu,word>>16u);
+}
+/** The record of the uniform probe of \`tile\`: its surface at the pixel it was written at. */
 fn spCornerProbe(tile:vec2u)->SpProbe{
- let s=spSurfaceAt(spUniformPixel(tile,sp.mode.x));
+ let s=spSurfaceAt(spPlacedPixel(tile));
  return SpProbe(s.P,select(-1.0,spDepthOf(s.P),s.lit),s.N,0.0,s.foliage,s.hair);
 }
 /** Writes the probe \`index\` of the atlas: the surface at \`pix\`, the speed it moves at and its kind. */
@@ -55,23 +62,59 @@ fn spWriteProbe(index:u32,pix:vec2u){
 )
 
 /**
- * THE UNIFORM PROBES: every tile of the image takes a probe on a pixel of its own that turns every frame
- * (`placeUniform`): its surface — the world point, the normal, the depth — written in the atlas; the same thread
- * empties its tile's mask and kept ranks, and the first the count of adaptive probes, which `adaptiveNumber` sets. `probeArgs`,
- * once the adaptive probes are placed, writes the arguments the kernels over the probes in use are dispatched by: the
- * atlas's rows that hold one, and the trace texels over them in groups of 8 × 8.
+ * THE UNIFORM PROBES: every tile of the image takes a probe on a pixel of its own, held (`placeUniform`): its surface — the world point,
+ * the normal, the depth — written in the atlas; the same thread empties its tile's mask and kept ranks, and the first the count of
+ * adaptive probes, which `adaptiveNumber` sets. `probeArgs`, once the adaptive probes are placed, writes the arguments the kernels over the
+ * probes in use are dispatched by: the atlas's rows that hold one, and the trace texels over them in groups of 8 × 8.
+ *
+ * A UNIFORM PROBE STAYS ON THE SURFACE IT STOOD ON while that surface is seen at its pixel or beside it (`spStayingPixel`, #1598). The image
+ * is drawn at a sub-pixel jitter that turns every image, so a pixel within half a pixel of a silhouette shows one surface on one image and
+ * the other on the next. A probe on such a pixel stood on a pillar's narrow face one image and on the wall the next: its history was lost
+ * at each change (its last record off its plane), and the pixels round it took or lost a corner on their plane, so the light of a tile's
+ * patch of the face and of the wall stepped about every other image at rest, which the smoothing rejected (14 levels of beauty at one
+ * pixel). Where the history is read (`SP_FLAG_TEMPORAL`) and the last image's record of the same uniform probe, at its place in the atlas,
+ * stood on a lit surface, the probe takes its own pixel where its surface holds that point — on its plane and near its point, by the
+ * history's measure (`spStandsOn`, `spOnPlane`) —, else the first of the eight pixels round it, in a fixed order, whose surface holds
+ * it, else its own. A still view's probes stay on their
+ * surfaces whatever the jitter: an edge moves by half a pixel at most, so the surface stays among the eight. A probe whose surface left the
+ * eight, or with no record, takes its own pixel's, as before. The pixel written is the one it stands on: the trace starts there, and the
+ * adaptive placement reads the probe there (`spPlacedPixel`). Cost: one load of the last record a probe; at a silhouette's or a mover's
+ * edge, up to eight pixels' surfaces more.
  */
 const PLACE_UNIFORM = wgslBlock(
   'PLACE_UNIFORM',
-  [PLACE_DECLARATIONS],
-  `@compute @workgroup_size(8,8)
+  [PLACE_DECLARATIONS, SP_ON_PLANE],
+  `@group(0) @binding(${B.historyInfo}) var historyInfo:texture_2d<f32>;
+/** Whether the surface at \`pix\` is lit and holds the point \`Q\`: on its plane (\`spOnPlane\`) and as near its own point, by the same
+ *  measure — a face seen edge-on holds on its plane the wall just past its silhouette, never near its points. */
+fn spStandsOn(pix:vec2u,Q:vec3f)->bool{
+ let s=spSurfaceAt(pix);
+ let depth=spDepthOf(s.P);
+ let apart=distance(Q,s.P)/depth;
+ return s.lit&&spOnPlane(Q,s.P,s.N,depth)&&exp2(SP_FILTER_PLANE_SCALE*apart*apart)>SP_FILTER_MIN_WEIGHT;
+}
+/** The pixel the uniform probe of \`tile\` stands on: its own, or, where the surface of its last record left it, the first pixel beside it that shows that surface. */
+fn spStayingPixel(tile:vec2u)->vec2u{
+ let own=spUniformPixel(tile,sp.mode.x);
+ if(!spFlag(SP_FLAG_TEMPORAL)){return own;}
+ let kept=textureLoad(historyInfo,vec2i(tile),0);
+ if(!(kept.w>0.0)||spStandsOn(own,kept.xyz)){return own;}
+ let last=vec2i(sp.size.xy)-vec2i(1);
+ for(var k=0u;k<9u;k++){
+  if(k==4u){continue;}
+  let beside=vec2u(clamp(vec2i(own)+vec2i(i32(k%3u),i32(k/3u))-vec2i(1),vec2i(0),last));
+  if(spStandsOn(beside,kept.xyz)){return beside;}
+ }
+ return own;
+}
+@compute @workgroup_size(8,8)
 fn placeUniform(@builtin(global_invocation_id) id:vec3u){
  if(any(id.xy>=sp.grid.xy)){return;}
  let tile=id.y*sp.grid.x+id.x;
  atomicStore(&mask[tile],0u);
  atomicStore(&header[tile],0u);
  if(all(id.xy==vec2u(0u))){atomicStore(&counts[0],0u);}
- spWriteProbe(spIndexOf(id.xy),spUniformPixel(id.xy,sp.mode.x));
+ spWriteProbe(spIndexOf(id.xy),spStayingPixel(id.xy));
 }
 @compute @workgroup_size(1)
 fn probeArgs(){
@@ -93,8 +136,8 @@ fn probeArgs(){
  * sample unless a sample of a lower rank, in its own tile or its neighbours', already covers it (`spAdaptiveWeight`),
  * marking the survivors by rank in their tile; `adaptiveNumber` then numbers them after the uniform probes in the order of the tiles
  * and of the ranks, and `adaptiveWrite` writes each at its number and lists it at its rank in its tile, up to the most the atlas
- * holds. A uniform probe is the surface at its pixel: its record is the same whether it is written or read again here
- * (`spCornerProbe`), so the weights need no read of the atlas.
+ * holds. A uniform probe is the surface at the pixel it was written at: its record is the same whether it is written or read again here
+ * (`spCornerProbe`, at `spPlacedPixel`), so the weights need no read of the atlas.
  */
 const PLACE_ADAPTIVE = wgslBlock(
   'PLACE_ADAPTIVE',
@@ -138,7 +181,7 @@ fn spCoversSample(pix:vec2u,s:SpSurface,covered:SpWeights)->bool{
   let w=covered.w[corner];
   if(!(w>0.0)){continue;}
   let tile=min(covered.tile+vec2u(corner%2u,corner/2u),sp.grid.xy-vec2u(1u));
-  if(!spSampleSees(pix,s,spUniformPixel(tile,sp.mode.x),spCornerProbe(tile).P)){
+  if(!spSampleSees(pix,s,spPlacedPixel(tile),spCornerProbe(tile).P)){
    held-=w;
    if(held<SP_MIN_WEIGHT){return false;}
   }

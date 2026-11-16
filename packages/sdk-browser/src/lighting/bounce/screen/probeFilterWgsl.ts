@@ -6,7 +6,7 @@ import { TAU } from '../../../../../math/src/constants.ts'
 import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from './commonWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
-import { SP_HISTORY_TILE } from './historyTileWgsl.ts'
+import { SP_HISTORY_TILE, SP_ON_PLANE } from './historyTileWgsl.ts'
 import { spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
@@ -30,11 +30,6 @@ export const PROBE_FILTER_BINDINGS = bindingTable({
 })
 
 const B = PROBE_FILTER_BINDINGS.at
-
-/** The scale of the plane test of a probe of the last image (`exp2(scale · (distance / depth)²)`) and the weight
- *  over which it stands on the probe's plane. */
-const PLANE_SCALE = -10000
-const PLANE_MIN_WEIGHT = 0.1
 
 /** The square root of the sphere's solid angle: a texel of the equal-area map of `G` texels a side spans `√(4π) / G` of an angle, the
  *  root of its own solid angle (`SP_TEXEL_ANGLE`). */
@@ -120,13 +115,12 @@ const SP_PROBE_FILTER = wgslBlock(
     SP_QUANTIZE,
     SP_TARGET_DITHER,
     SP_HISTORY_TILE,
+    SP_ON_PLANE,
     ACCUMULATION_WGSL,
     SP_DIRECTION_WORD,
     SP_GROUP_PROBES,
   ],
-  `const SP_FILTER_PLANE_SCALE:f32=${PLANE_SCALE};
-const SP_FILTER_MIN_WEIGHT:f32=${PLANE_MIN_WEIGHT};
-const SP_TEXEL_ANGLE:f32=${wgslF32(TEXEL_ANGLE_SIDE)}/f32(SP_GATHER);
+  `const SP_TEXEL_ANGLE:f32=${wgslF32(TEXEL_ANGLE_SIDE)}/f32(SP_GATHER);
 @group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${B.historyInfo}) var historyInfo:texture_2d<f32>;
 @group(0) @binding(${B.history}) var historyRadiance:texture_2d<f32>;
@@ -149,9 +143,7 @@ var<workgroup> spFilterProbes:array<SpFilterProbe,SP_FILTER_PROBES>;
 /** Whether the last image's probe \`neighbour\` stood on a lit surface on the plane of \`probe\`. */
 fn spHistoryOnPlane(probe:SpProbe,neighbour:vec2u)->bool{
  let kept=textureLoad(historyInfo,vec2i(neighbour),0);
- if(!(kept.w>0.0)){return false;}
- let away=abs(dot(kept.xyz,probe.N)-dot(probe.P,probe.N))/probe.depth;
- return exp2(SP_FILTER_PLANE_SCALE*away*away)>SP_FILTER_MIN_WEIGHT;
+ return kept.w>0.0&&spOnPlane(kept.xyz,probe.P,probe.N,probe.depth);
 }
 /** The bilinear share of the last image's uniform probe \`i\` of the four round the place \`at\`, in tiles. */
 fn spCornerShare(at:vec2f,i:u32)->f32{
