@@ -4,7 +4,7 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { VsmFrameLight } from '../frameSetup.ts'
 import { VSM_PRESSURE_CALM_FRAMES } from '../../../../lighting/shadows/vsm/constants.ts'
-import { ledgerReplacing, ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
+import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import { deviceMadeNow } from '../../../../gpu/core/errorScope.ts'
 import { halvings, outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
 import {
@@ -17,7 +17,6 @@ import {
 import { noteShadowPressure } from '../../../../lighting/shadows/casters/memoryGrant.ts'
 import { createEngineVsm, type EngineVsm } from './engineVsm.ts'
 import { releaseEngineVsm } from '../../../../lighting/shadows/vsm/frame/vsmRelease.ts'
-import { engineVsmBytes } from '../../../../lighting/shadows/vsm/frame/vsmStats.ts'
 import {
   askedOfSet,
   engineVsmOptions,
@@ -97,8 +96,8 @@ function grantLargestPool(
  * Replaces the engine's maps by a set of `fullMapCapacity` full maps, at the most physical pages up
  * to `pagesAsked` that the budget's room holds once the frame's other shadow bytes are set aside
  * (`bytesBeside`, `vsmPoolWithin`); the set replaced is retired first (`releaseEngineVsm`) — an
- * image encoded may still bind it — and its bytes (`replaced`: the held set's, or those of one a
- * caller retired this frame) count as room, the new set made as their replacement. A
+ * image encoded may still bind it — and its bytes count as room, as the ledger gives back a set
+ * retired until its submit (`GpuDeviceLedger.retiring`). A
  * set the device refuses — undone whole (`constructGpuResources`), or freed when its verdict comes
  * (`madeSet`) — is drawn again at half its bytes, the one rule of every pool (`halvings`), down to
  * the eighth: the lights keep casting, coarser. A pool short of the one asked is said
@@ -122,7 +121,6 @@ export function grantEngineVsm(
   pagesAsked?: number,
   grownFrom = 0,
   mapSlotsAsked = 0,
-  replaced = rt.lights.vsm ? engineVsmBytes(rt.lights.vsm) : 0,
 ) {
   const { lights } = rt
   const move = setMoveHolding(rt)
@@ -151,18 +149,21 @@ export function grantEngineVsm(
     now = refusalNow()
   const refusal = (record: Refusal) => refuseSet(rt, list, fullMapCapacity, poolPages, record)
   const asked = vsmLayout(options)
-  const room = ledgerRoom(device) + replaced - bytesBeside(rt, device, list, heldLists)
+  const room = ledgerRoom(device) - bytesBeside(rt, device, list, heldLists)
   if (same && !retryDue(refused, room, now)) return undefined
   const first = vsmPoolWithin(room, options)
   if (!first) {
     refuseNoPool(rt, refusal, options, asked)
     return undefined
   }
-  // The set replaced is retired, destroyed once the image that may bind it is submitted: the new one
-  // is its replacement on the budget (`ledgerReplacing`).
-  const granted = ledgerReplacing(device, replaced, () =>
-    grantLargestPool(rt, device, list, { options, first, asked, poolAsked, grownFrom, frame }),
-  )
+  const granted = grantLargestPool(rt, device, list, {
+    options,
+    first,
+    asked,
+    poolAsked,
+    grownFrom,
+    frame,
+  })
   if (granted.vsm) return heldBy(move, granted.vsm)
   const { error } = granted
   // Not the budget's room, which was measured: the device refused even the floor, asked again
