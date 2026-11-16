@@ -1,10 +1,10 @@
 // The projection onto the single-layer water: the suns' pass over the input `water` (`projectionWgsl.ts`,
-// `../inputType.ts`), an indirect dispatch over the list of the tiles that hold water into a layer of the mask a
+// `../../../../lighting/shadows/vsm/inputType.ts`), an indirect dispatch over the list of the tiles that hold water into a layer of the mask a
 // sun (`waterSunProjection.ts`). A pixel is the water's surface where its shading wrote a normal, at the water's
 // depth; it reads no surface flags and is shaded like an opaque receiver (normal bias, back faces culled).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { vsmLayout } from '../layout.ts'
+import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmSunsProjectionWgsl } from './projectionWgsl.ts'
 
 const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })

@@ -9,8 +9,8 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-} from '../../../deferred/compileLedger.ts'
-import { createVsmResources } from '../resources.ts'
+} from '../../../../lighting/deferred/compileLedger.ts'
+import { createVsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 import { waterSunProjectionReady } from './waterSunProjection.ts'
 
 const LIMITS = { limits: { maxStorageBuffersPerShaderStage: 10 } }

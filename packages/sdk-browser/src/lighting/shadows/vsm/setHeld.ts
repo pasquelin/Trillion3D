@@ -4,8 +4,8 @@
 // invalidation, projection and throttle —, read by the memory plan, the stats and the session's
 // close whatever the maps draw. Numbers, types, stores and their release: no pass.
 import { madeTextureBytes } from '../../../gpu/core/textureBytes.ts'
-import type { HairProjectionHeld } from './projection/hairProjectionPass.ts'
-import type { VsmPerLightState, VsmWaterProjectionState } from './projection/projectionStore.ts'
+import type { HairProjectionHeld } from '../../../modules/shadows/vsm/projection/hairProjectionPass.ts'
+import type { VsmPerLightState, VsmWaterProjectionState } from '../../../modules/shadows/vsm/projection/projectionStore.ts'
 import { VSM_PROJECTION_VIEW_BYTES } from './projection/projectionView.ts'
 import type { VsmRenderContext } from '../../../modules/shadows/vsm/render/renderPipes.ts'
 import type { VsmResources } from './resources.ts'

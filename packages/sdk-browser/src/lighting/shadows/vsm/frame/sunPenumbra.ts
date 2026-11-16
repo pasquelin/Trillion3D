@@ -3,7 +3,7 @@
 import { length3 } from '../../../../../../math/src/vector/vector.ts'
 import { PENUMBRA_SUNS } from '../denoise/denoiseWgsl.ts'
 import { PENUMBRA_SUN_WORDS, type DenoisePenumbra } from '../denoise/denoisePass.ts'
-import type { VsmProjectionLight } from '../projection/projectionPass.ts'
+import type { VsmProjectionLight } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 
 /** The one record every frame writes in place. */
 const penumbra: DenoisePenumbra = { suns: new Float32Array(PENUMBRA_SUN_WORDS), occluders: 0 }

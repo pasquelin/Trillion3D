@@ -14,7 +14,7 @@ import {
 import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
 import { SHADOW_MAP_DEFAULTS_FOR_TEST } from '../denoise/denoise.fixture.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../projection/maskFormat.ts'
-import type { VsmProjectionLight } from '../projection/projectionPass.ts'
+import type { VsmProjectionLight } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 import { perLightAfterLayer, type MaskContributor } from './maskContributors.ts'
 
 /** The mask's side, and the pixels the light reaches: all of them. */

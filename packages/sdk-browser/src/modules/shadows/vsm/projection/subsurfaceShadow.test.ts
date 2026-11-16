@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { VSM_CM_PER_UNIT } from '../constants.ts'
+import { VSM_CM_PER_UNIT } from '../../../../lighting/shadows/vsm/constants.ts'
 import { PROJECTION_CODE as CODE } from './projectionRun.fixture.ts'
 
 type Trace = { shadowFactor: number; rayCount: number; occluderDistance: number }

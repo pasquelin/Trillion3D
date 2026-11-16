@@ -22,7 +22,7 @@ import {
 import { vsmRenderVoxelWgsl } from '../../../modules/shadows/vsm/render/renderVoxelWgsl.ts'
 import { vsmRenderSoftwareWgsl, vsmSoftwareSpecs } from '../../../modules/shadows/vsm/render/renderSoftwareWgsl.ts'
 import { vsmSoftwareOverdraw } from './bytes/renderBytes.ts'
-import { vsmProjectionRegionWgsl } from './projection/projectionRegionWgsl.ts'
+import { vsmProjectionRegionWgsl } from '../../../modules/shadows/vsm/projection/projectionRegionWgsl.ts'
 import {
   VSM_VISUALIZE_OVERDRAW_OUTPUT_WGSL,
   vsmVisualizeLocalsWgsl,

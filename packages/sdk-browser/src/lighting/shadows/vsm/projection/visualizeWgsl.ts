@@ -30,10 +30,10 @@ import {
   LOCALS_LANE_LIGHT,
   LOCALS_OWN,
   VSM_PROJECTION_PIXEL_OF_WGSL,
-} from './projectionEntryWgsl.ts'
+} from '../../../../modules/shadows/vsm/projection/projectionEntryWgsl.ts'
 import { VSM_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
-import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
-import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from './projectionRegionWgsl.ts'
+import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from '../../../../modules/shadows/vsm/projection/projectionPixelWgsl.ts'
+import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from '../../../../modules/shadows/vsm/projection/projectionRegionWgsl.ts'
 import {
   BINDINGS_WGSL,
   PROJECTION_VIEW,
@@ -41,7 +41,7 @@ import {
   VSM_PROJECTION_BINDING,
   projectionCommon,
   traceDeps,
-} from './projectionWgsl.ts'
+} from '../../../../modules/shadows/vsm/projection/projectionWgsl.ts'
 
 /** The tables the views read: the projection's but the counters, with the pool's page records. */
 const VSM_VISUALIZE_VSM_SPECS: readonly VsmBindingSpec[] = [

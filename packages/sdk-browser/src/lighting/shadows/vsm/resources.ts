@@ -27,7 +27,7 @@ import {
 } from '../../../gpu/bind/bindIdentity.ts'
 import { pendingMade } from '../../../gpu/core/tableGrowth.ts'
 import { grantsStageStorage } from '../../../gpu/core/stageStorage.ts'
-import type { VsmProjectionState } from './projection/projectionStore.ts'
+import type { VsmProjectionState } from '../../../modules/shadows/vsm/projection/projectionStore.ts'
 import type { VsmRenderContext } from '../../../modules/shadows/vsm/render/renderPipes.ts'
 import type { VsmPageManagementContext } from './pageManagementPass.ts'
 import type { VsmCastState } from '../../../modules/shadows/vsm/invalidation/castStale.ts'

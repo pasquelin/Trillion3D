@@ -3,14 +3,14 @@
 // uniform the passes upload.
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createVsmResources } from '../resources.ts'
+import { createVsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 import {
   encodeVirtualShadowProjection,
   writeVsmProjectionFrame,
   type VsmProjectionFrame,
   type VsmProjectionLight,
 } from './projectionPass.ts'
-import { fakeHizDepth } from '../hizDepth.fixture.ts'
+import { fakeHizDepth } from '../../../../lighting/shadows/vsm/hizDepth.fixture.ts'
 import { camera } from './projectionScene.fixture.ts'
 
 type Frame = VsmProjectionFrame

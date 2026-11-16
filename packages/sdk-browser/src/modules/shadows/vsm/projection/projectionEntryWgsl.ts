@@ -2,17 +2,17 @@
  * The projection's kernels (`projectionWgsl.ts`), two, as the reference has two: the suns', a pass for
  * the suns in which every lane traces every sun, its ray count alone; and the local lights', one pass in which every pixel traces the lights of its own cell of the
  * light grid and packs their shares in its mask. Each is a
- * function of the input type (`../inputType.ts`), as the reference's one shader is: the pixel of a group
+ * function of the input type (`../../../../lighting/shadows/vsm/inputType.ts`), as the reference's one shader is: the pixel of a group
  * of the view's tiles (the surfaces'), of a tile of the list of all the tiles with strands (the
  * strands', `VSM_STRANDS_PIXEL_OF_WGSL`) or of a tile of the list of the tiles that hold water (the
  * water's, `VSM_WATER_PIXEL_OF_WGSL`); it reads the projection's shapes, which its module declares.
  */
-import { VSM_PROJECTION_GROUP_SIZE } from '../constants.ts'
+import { VSM_PROJECTION_GROUP_SIZE } from '../../../../lighting/shadows/vsm/constants.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { zOrderDecode } from '../../../../../../math/src/wgsl/integer.ts'
-import { hairTilePixel } from '../../../../modules/hair/view/engine.ts'
-import { HAIR_TILE_ALL } from '../../../../modules/hair/visibility/engine.ts'
-import type { VsmInputType } from '../inputType.ts'
+import { hairTilePixel } from '../../../hair/view/engine.ts'
+import { HAIR_TILE_ALL } from '../../../hair/visibility/engine.ts'
+import type { VsmInputType } from '../../../../lighting/shadows/vsm/inputType.ts'
 
 /** The tail of every kernel's pixel, valid at the depth `deviceZ`: its view depth, its point, its screen
  *  ray's length and its noise. */
@@ -120,7 +120,7 @@ fn vsmPixelOf(rank:u32,groupIndex:u32)->VsmPixel{
 ${PIXEL_TAIL}`,
 )
 
-/** What the kernels' text takes of their input (`../inputType.ts`): the builtin a strands' kernel reads
+/** What the kernels' text takes of their input (`../../../../lighting/shadows/vsm/inputType.ts`): the builtin a strands' kernel reads
  *  its rank by, its pixel, and its receiver, once a pixel for a surface (its normal), light by light for a
  *  strand (the light's direction). */
 const KERNEL_INPUT = {
@@ -177,8 +177,8 @@ const HAIR_SUN_STORE = `  var held=select(1.0,r.shadowFactor,r.rayCount>0u);
   textureStore(vsmSunMask,pixel.pos,k,vec4f(held));`
 
 /** The occluder's distance of each sun at the pixel, in the layer past the suns' that a mask of suns of no ray holds
- *  (`../frame/vsmMask.ts`, `occluders`): what the trace stopped at where it shadowed, −1 where it shadowed nothing; the
- *  penumbra the sun's disk spreads its shadow by reads it (`../denoise/penumbraWgsl.ts`). Every pixel is written, so that
+ *  (`../../../../lighting/shadows/vsm/frame/vsmMask.ts`, `occluders`): what the trace stopped at where it shadowed, −1 where it shadowed nothing; the
+ *  penumbra the sun's disk spreads its shadow by reads it (`../../../../lighting/shadows/vsm/denoise/penumbraWgsl.ts`). Every pixel is written, so that
  *  none keeps a distance of an earlier image under a shadow laid into the mask after the projection. A mask of no such
  *  layer (the strands', the water's) takes none. */
 const OCCLUDER_STORE = `

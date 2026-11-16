@@ -13,9 +13,9 @@ import {
   negateRowMatrix4,
 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
-import { vsmWriteDepthFromDeviceZ } from '../constants.ts'
-import { VSM_DEFAULT_SHADOWS } from '../mapSettings.ts'
-import { classicBiasWord, writeClassicView } from '../../classic/classicView.ts'
+import { vsmWriteDepthFromDeviceZ } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_DEFAULT_SHADOWS } from '../../../../lighting/shadows/vsm/mapSettings.ts'
+import { classicBiasWord, writeClassicView } from '../../../../lighting/shadows/classic/classicView.ts'
 import {
   VSM_PROJECTION_HEADER_WORDS,
   VSM_PROJECTION_LIGHT_WORD,
@@ -24,7 +24,7 @@ import {
   VSM_PROJECTION_VIEW_WORD,
   sunCount,
   vsmEffectiveRays,
-} from './projectionView.ts'
+} from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import type { VsmProjectionFrame, VsmProjectionLight } from './projectionPass.ts'
 
 type VsmProjectionLightType = VsmProjectionLight['type']

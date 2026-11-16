@@ -6,8 +6,8 @@ import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmMask } from './vsmMask.ts'
 import type { RayTracedPlan } from './vsmRayTraced.ts'
 import type { selfShadowLights } from './vsmSelfShadow.ts'
-import type { VsmProjectionSource } from '../projection/projectionPass.ts'
-import type { vsmProjectionReserve } from '../projection/projectionStore.ts'
+import type { VsmProjectionSource } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
+import type { vsmProjectionReserve } from '../../../../modules/shadows/vsm/projection/projectionStore.ts'
 
 /** What the image's opaque projection is made of (`encodeVsmProjection`), refilled at each image (`projectionImage`). */
 export interface ProjectionImage {

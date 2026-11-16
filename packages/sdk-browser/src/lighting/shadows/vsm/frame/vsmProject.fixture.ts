@@ -5,7 +5,7 @@ import { createEngineCamera, writeEngineCamera } from '../../../../camera/engine
 import { taaRenderMatrix, taaRenderProjection } from '../../../../post/taa/frame.ts'
 import { createTaaFrameState } from '../../../../post/taa/frameState.ts'
 import { jitterViewProjection, taaJitter } from '../../../../post/taa/jitter.ts'
-import { writeVsmProjectionFrame } from '../projection/projectionPass.ts'
+import { writeVsmProjectionFrame } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 import { createVsmResources } from '../resources.ts'
 import { VSM_PROJECTION_HEADER_WORDS } from '../projection/projectionView.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'

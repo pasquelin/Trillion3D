@@ -4,11 +4,11 @@
  */
 import { heldGroup, type HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { blueNoiseNow } from '../../../../gpu/noise/blueNoiseTextures.ts'
-import { VSM_PROJECTION_VIEW_BYTES } from './projectionView.ts'
-import { vsmFrameSetHeld, type VsmPerFrameSet, type VsmResources } from '../resources.ts'
+import { VSM_PROJECTION_VIEW_BYTES } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
+import { vsmFrameSetHeld, type VsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { ViewWords } from './projectionViewWrite.ts'
 import type { PerLightLights } from './perLightPass.ts'
-import type { VsmVisualizeRequest } from './visualizePass.ts'
+import type { VsmVisualizeRequest } from '../../../../lighting/shadows/vsm/projection/visualizePass.ts'
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
@@ -62,7 +62,7 @@ export interface VsmWaterProjectionState {
 }
 
 /** What the per-light path holds (`vsmPerLightState`): its records, their group and the frame's lights while the
- *  frame takes the path. Its mask is the set's (`VsmMask.perLight`, `../frame/vsmMask.ts`). */
+ *  frame takes the path. Its mask is the set's (`VsmMask.perLight`, `../../../../lighting/shadows/vsm/frame/vsmMask.ts`). */
 export interface VsmPerLightState {
   /** The lights' records (`perLightRecord.ts`), the words they are uploaded from and the same words as the integers the
    *  rectangles are written in. */

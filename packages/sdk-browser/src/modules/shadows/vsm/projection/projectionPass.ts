@@ -9,7 +9,7 @@
  * reverse-Z in both. Shifted = world + originShift (default −camera position), the
  * same split double the projection data carries.
  */
-import { chainReady } from '../../../deferred/fullscreen.ts'
+import { chainReady } from '../../../../lighting/deferred/fullscreen.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../../../gpu/core/computeBindings.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
@@ -21,11 +21,11 @@ import {
   VSM_PROJECTION_MAX_PASS_LIGHTS,
   VSM_PROJECTION_VIEW_WORD,
   type VsmTraceCounts,
-} from './projectionView.ts'
-import type { HairShadowSource } from '../../../../modules/hair/view/engine.ts'
+} from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
+import type { HairShadowSource } from '../../../hair/view/engine.ts'
 import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'
-import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
-import type { ClassicViewInputs } from '../../classic/classicView.ts'
+import { vsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { ClassicViewInputs } from '../../../../lighting/shadows/classic/classicView.ts'
 import { VSM_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
   localsPipeline,
@@ -34,13 +34,13 @@ import {
   sunsPipeline,
   tablesGroup,
 } from './projectionPipelines.ts'
-import type { onePassMaskFormat } from './maskFormat.ts'
+import type { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { vsmProjectionReserve, type VsmProjectionState } from './projectionStore.ts'
 import type { HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { writeVsmProjectionView } from './projectionViewWrite.ts'
-import { registeredToonProfiles, toonShadowExtinctions } from '../../../toon/registry.ts'
-import { PER_LIGHT_RECORD_BINDING_BYTES } from './perLightRecord.ts'
-import type { VsmVisualizeRequest } from './visualizePass.ts'
+import { registeredToonProfiles, toonShadowExtinctions } from '../../../../lighting/toon/registry.ts'
+import { PER_LIGHT_RECORD_BINDING_BYTES } from '../../../../lighting/shadows/vsm/projection/perLightRecord.ts'
+import type { VsmVisualizeRequest } from '../../../../lighting/shadows/vsm/projection/visualizePass.ts'
 
 /** The camera the pixels are reconstructed with. */
 interface VsmProjectionCamera {
@@ -74,7 +74,7 @@ export interface VsmProjectionFrame {
   integrates: boolean
   /** The view's rays and steps of a trace (`VsmProjectionView.traceRays`); absent, the defaults'. */
   trace?: VsmTraceCounts
-  /** The classic shadows' words (`shadowVirtualEnable` off, `../../classic/classicView.ts`); absent, none. */
+  /** The classic shadows' words (`shadowVirtualEnable` off, `../../../../lighting/shadows/classic/classicView.ts`); absent, none. */
   classic?: ClassicViewInputs
   /** The lights the passes project, the suns first (≤ `VSM_PROJECTION_MAX_PASS_LIGHTS`). */
   lights: readonly VsmProjectionLight[]

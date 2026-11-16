@@ -14,7 +14,7 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { preparedComputePipeline, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
+import { preparedComputePipeline, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 import {
   VSM_PROJECTION_BINDING,
@@ -22,12 +22,12 @@ import {
   vsmLocalsProjectionWgsl,
   vsmSunsProjectionWgsl,
 } from './projectionWgsl.ts'
-import { onePassMaskFormat, VSM_SUN_MASK_FORMAT } from './maskFormat.ts'
+import { onePassMaskFormat, VSM_SUN_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { SUBSURFACE_FORMAT } from '../../../../materials/surface/subsurface.ts'
 import { PHYSICAL_LOBES_FORMAT } from '../../../../materials/surface/physicalLobes.ts'
-import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
-import type { VsmInputType } from '../inputType.ts'
+import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import type { VsmInputType } from '../../../../lighting/shadows/vsm/inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
 import { VSM_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 
@@ -40,7 +40,7 @@ export interface Pipelines extends InputPipelines {
   device: GPUDevice
   vsmLayout: GPUBindGroupLayout
   layout: VsmLayout
-  /** The passes over the hair strands and over the water (inputs `strands` and `water`, `../inputType.ts`), made at their first ask. */
+  /** The passes over the hair strands and over the water (inputs `strands` and `water`, `../../../../lighting/shadows/vsm/inputType.ts`), made at their first ask. */
   strands?: InputPipelines
   water?: InputPipelines
   /** The per-light path's pipelines (`perLightPipelines.ts`), made at the first light that asks. */
@@ -286,7 +286,7 @@ export const tablesGroup = (res: VsmResources, p: Pipelines) =>
 
 /** The projection's pipelines for `layout` over the image's pixels: the suns' and the local lights'
  *  of the mask's `format` — prepared by the prepare step (`prepareVsmPipelines`), asked with the
- *  rest of a set's frame (`../frame/vsmPlan.ts`). */
+ *  rest of a set's frame (`../../../../lighting/shadows/vsm/frame/vsmPlan.ts`). */
 export const vsmProjectionStages = (device: GPUDevice, layout: VsmLayout, format: MaskFormat) => {
   const p = pipelinesFor(device, layout)
   return [sunsPipeline(p), localsPipeline(p, format).pipeline]

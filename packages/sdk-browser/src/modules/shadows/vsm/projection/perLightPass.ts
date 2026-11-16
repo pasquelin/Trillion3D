@@ -5,7 +5,7 @@
  *   1. the light is projected over the pixels it reaches (`perLightProjectionWgsl.ts`) into its layer of the
  *      mask, which the projection writes whole over that rectangle: no clear precedes it
  *      (`shadowForcePerLightMaskClear` clears the layer to 0 first);
- *   2. the light is drawn reading its layer (`../../../deferred/perLightProgram.ts`).
+ *   2. the light is drawn reading its layer (`../../../../lighting/deferred/perLightProgram.ts`).
  * The first is this file's (`PerLightLights.encodeMask`); the lighting calls it between its draws. The mask is
  * an array of `PER_LIGHT_MASK_LAYERS` layers at most (`VsmMask.perLight`), light `i` writing layer
  * `i % layers`, at the targets' size, the pixels a light reaches (`perLightScissor.ts`) the only ones its
@@ -14,14 +14,14 @@
  * With the one-pass projection and `clusteredDeferredShading` false the lights are the same list with no mask of their own: the one-pass
  * projection projects them, and each light's draw reads its lane of the packed mask (`mask` absent, nothing to encode).
  */
-import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
-import { VSM_PROJECTION_GROUP_SIZE } from '../constants.ts'
-import { compiledOrSwapped, type LandingGate } from '../../../deferred/compileLedger.ts'
+import { vsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import { VSM_PROJECTION_GROUP_SIZE } from '../../../../lighting/shadows/vsm/constants.ts'
+import { compiledOrSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { writeChangedSlots } from '../../../../gpu/core/writeChanged.ts'
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
-import type { VsmPerLightMask } from '../frame/vsmMask.ts'
+import type { VsmPerLightMask } from '../../../../lighting/shadows/vsm/frame/vsmMask.ts'
 import { perLightPipelinesOf } from './perLightPipelines.ts'
 import { projectedLightRect } from './perLightScissor.ts'
 import {
@@ -30,14 +30,14 @@ import {
   PER_LIGHT_RECORD_WORDS,
   perLightStride,
   recordOffset,
-} from './perLightRecord.ts'
+} from '../../../../lighting/shadows/vsm/projection/perLightRecord.ts'
 import { passGroupFor } from './projectionPass.ts'
 import type {
   VsmProjectionFrame,
   VsmProjectionLight,
   VsmProjectionSource,
 } from './projectionPass.ts'
-import { sunCount } from './projectionView.ts'
+import { sunCount } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { pipelinesFor, tablesGroup } from './projectionPipelines.ts'
 import { vsmPerLightState, vsmProjectionReserve } from './projectionStore.ts'
 import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
@@ -103,7 +103,7 @@ export interface PerLightInputs {
     layer: GPUTextureView,
     rect: readonly [number, number, number, number],
   ) => void
-  /** Told of each light once its layer is complete (after `afterMask`'s shadows), with the rectangle of pixels it reaches: the shadow mask denoise filters the layer there (`../denoise/`),
+  /** Told of each light once its layer is complete (after `afterMask`'s shadows), with the rectangle of pixels it reaches: the shadow mask denoise filters the layer there (`../../../../lighting/shadows/vsm/denoise/`),
    *  and the shadows that need none are laid after it (`MaskContributor`); absent, none. */
   afterLayer?: (
     encoder: GPUCommandEncoder,

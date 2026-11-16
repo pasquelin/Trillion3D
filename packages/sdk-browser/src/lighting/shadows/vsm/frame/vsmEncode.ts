@@ -4,7 +4,7 @@ import {
 } from '../../../../modules/sampledLights/engine.ts'
 import { vsmViewToShifted } from '../../../../modules/shadows/vsm/froxel/froxelView.ts'
 import { VSM_POOL_SLICES } from '../constants.ts'
-import { vsmLightGridFor, vsmProjectionReserve } from '../projection/projectionStore.ts'
+import { vsmLightGridFor, vsmProjectionReserve } from '../../../../modules/shadows/vsm/projection/projectionStore.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 // The frame's shadow-map work on the GPU, from the change boxes to the mask the lighting reads.
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
@@ -34,7 +34,7 @@ import type {
   VsmProjectionLight,
   VsmProjectionSource,
   VsmProjectionTarget,
-} from '../projection/projectionPass.ts'
+} from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 import { markVirtualShadowRendered, type VsmLightAllocation } from '../frameSetup.ts'
 import { encodeCastInvalidation, endCastInvalidation } from '../../../../modules/shadows/vsm/invalidation/castInvalidation.ts'
 import { createCastChanges } from '../../casters/castChanges.ts'

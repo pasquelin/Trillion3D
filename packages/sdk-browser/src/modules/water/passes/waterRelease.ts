@@ -2,7 +2,7 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { releaseEveryView } from '../../../frame/backend/state/view.ts'
 import { releaseFieldWaterMask } from '../../shadows/classic/fieldShadow/fieldShadowKit.ts'
-import { releaseWaterSunProjection } from '../../../lighting/shadows/vsm/projection/waterSunProjection.ts'
+import { releaseWaterSunProjection } from '../../shadows/vsm/projection/waterSunProjection.ts'
 import { releaseWaterTargets } from '../waterTargets.ts'
 import { forgetWaterStandIn } from './waterGroups.ts'
 

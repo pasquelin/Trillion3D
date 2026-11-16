@@ -3,7 +3,7 @@
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { builtins } from '../../../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { vsmLocalsProjectionWgsl } from './projectionWgsl.ts'
-import { vsmLayout } from '../layout.ts'
+import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 
 export const PROJECTION_CODE = vsmLocalsProjectionWgsl(
   vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 }),

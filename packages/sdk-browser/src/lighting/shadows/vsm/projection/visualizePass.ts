@@ -25,15 +25,15 @@ import {
 } from '../../../deferred/fullscreen.ts'
 import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../resources.ts'
 import type { VsmLayout } from '../layout.ts'
-import { sharedEntries } from './projectionPipelines.ts'
-import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'
+import { sharedEntries } from '../../../../modules/shadows/vsm/projection/projectionPipelines.ts'
+import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from '../../../../modules/shadows/vsm/projection/projectionWgsl.ts'
 import {
   projectsLocals,
   type VsmProjectionFrame,
   type VsmProjectionSource,
   type VsmProjectionTarget,
-} from './projectionPass.ts'
-import { vsmProjectionReserve, type VsmProjectionState } from './projectionStore.ts'
+} from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
+import { vsmProjectionReserve, type VsmProjectionState } from '../../../../modules/shadows/vsm/projection/projectionStore.ts'
 import {
   VSM_VISUALIZE_PARAM_WORDS,
   vsmVisualizeSpecs,

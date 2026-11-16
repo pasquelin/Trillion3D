@@ -1,20 +1,20 @@
 /**
  * Host side of the projection onto the hair strands: the passes of the projection over the input
- * `strands` (`projectionWgsl.ts`, `../inputType.ts`, the pipelines and groups `projectionPipelines.ts` and
+ * `strands` (`projectionWgsl.ts`, `../../../../lighting/shadows/vsm/inputType.ts`, the pipelines and groups `projectionPipelines.ts` and
  * `projectionPass.ts` make for every input), into masks of the strands' own — the suns' (a layer a sun)
  * and the local lights' (the shares of the lights of the pixel's cell) —, after the opaque projection wrote
  * the frame's view uniform they both read. Each pass is an indirect dispatch over the list of all the tiles
  * with strands. Gated on the strands being valid for the view: given none, the masks are given back.
  */
-import { chainReady } from '../../../deferred/fullscreen.ts'
+import { chainReady } from '../../../../lighting/deferred/fullscreen.ts'
 import { type HeldGroup, heldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { ensureSet, type HeldSet } from '../../../../gpu/core/heldTextures.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
-import type { HairShadowSource } from '../../../../modules/hair/view/engine.ts'
-import { HAIR_ALL_TILES_DISPATCH } from '../../../../modules/hair/visibility/engine.ts'
-import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
-import { onePassMaskFormat, VSM_SUN_MASK_FORMAT } from './maskFormat.ts'
+import type { HairShadowSource } from '../../../hair/view/engine.ts'
+import { HAIR_ALL_TILES_DISPATCH } from '../../../hair/visibility/engine.ts'
+import { vsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import { onePassMaskFormat, VSM_SUN_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import {
   localsPipeline,
   passesOf,
@@ -23,8 +23,8 @@ import {
   tablesGroup,
 } from './projectionPipelines.ts'
 import { vsmProjectionReserve } from './projectionStore.ts'
-import { sunCount } from './projectionView.ts'
-import { HAIR_STATES, releaseVsmHairProjection } from '../setHeld.ts'
+import { sunCount } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
+import { HAIR_STATES, releaseVsmHairProjection } from '../../../../lighting/shadows/vsm/setHeld.ts'
 import {
   passGroupFor,
   projectsLocals,

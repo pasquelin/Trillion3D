@@ -6,7 +6,7 @@ import {
   encodeWaterSunProjection,
   waterSunProjectionReady,
   type VsmWaterSunSource,
-} from '../projection/waterSunProjection.ts'
+} from '../../../../modules/shadows/vsm/projection/waterSunProjection.ts'
 
 /** The layer of the suns' mask that holds the forward directional light (the one the water's separated sun is,
  *  `SceneLightStore.forwardDirectionalSlot`), or −1 where this frame does not project it: no projection, no

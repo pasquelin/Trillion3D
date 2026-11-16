@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
-import { vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
+import { vsmSunsProjectionWgsl } from '../../../../modules/shadows/vsm/projection/projectionWgsl.ts'
 import { LAYOUT } from './edgeWorld.fixture.ts'
 
 const f = Math.fround

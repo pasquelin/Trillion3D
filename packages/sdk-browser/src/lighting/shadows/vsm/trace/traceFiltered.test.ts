@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
+import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from '../../../../modules/shadows/vsm/projection/projectionWgsl.ts'
 import { vsmLayout } from '../layout.ts'
 
 const LAYOUT = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })

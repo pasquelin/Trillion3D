@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sunPenumbraOf } from './sunPenumbra.ts'
-import type { VsmProjectionLight } from '../projection/projectionPass.ts'
+import type { VsmProjectionLight } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 
 const sun = (direction: number[], sourceRadius?: number): VsmProjectionLight => ({
   type: 'directional',
