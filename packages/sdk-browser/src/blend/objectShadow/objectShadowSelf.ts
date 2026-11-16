@@ -19,7 +19,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ObjectShadowFrame } from '../../modules/shadows/engine.ts'
 import { writeShadowTile } from '../../lighting/shadows/perObject/transmissionAtlas.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
-import { put4 } from '../../gpu/core/wordViews.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { deviceMade } from '../../gpu/core/errorScope.ts'
 import { budgetRefused, ledgerTentative } from '../../gpu/core/deviceLedger.ts'
 import { outOfMemoryContext } from '../../session/memory/outOfMemory.ts'
@@ -472,18 +472,18 @@ function writeRecord(
   objectShadowClipMatrix(p, ff, at)
   const side = atlas.side
   writeShadowTile(ff, at + 16, at + 20, p, slot, side)
-  put4(ff, at + 24, p.invMaxSubjectDepth, 0, 0, 0)
-  put4(ff, at + 28, sun.direction[0], sun.direction[1], sun.direction[2], subject.fade)
+  putVec4(ff, at + 24, p.invMaxSubjectDepth, 0, 0, 0)
+  putVec4(ff, at + 28, sun.direction[0], sun.direction[1], sun.direction[2], subject.fade)
   const m = material * OBJECT_SHADOW_MATERIAL_VECS * 4
   const w = input.materialWords
-  put4(ff, at + 32, w[m + 2]!, w[m + 3]!, w[m + 4]!, w[m + 5]!)
-  put4(ff, at + 36, w[m + 8]!, w[m + 9]!, w[m + 10]!, side)
-  put4(uu, at + 40, atlas.layer, sun.slot, slot.x, slot.y)
+  putVec4(ff, at + 32, w[m + 2]!, w[m + 3]!, w[m + 4]!, w[m + 5]!)
+  putVec4(ff, at + 36, w[m + 8]!, w[m + 9]!, w[m + 10]!, side)
+  putVec4(uu, at + 40, atlas.layer, sun.slot, slot.x, slot.y)
   // The row of the copy is told once the records' rows are known.
   const copy = !readsAtlasTexture(read)
     ? copyOf(kit, k, atlas.layer, slot.x, slot.y, width, height, kit.staged!)
     : undefined
-  put4(uu, at + 44, copy?.row ?? 0, copy?.col ?? 0, width, height)
+  putVec4(uu, at + 44, copy?.row ?? 0, copy?.col ?? 0, width, height)
 }
 
 /** The atlases a published table's rectangles are copied from (the packed read), and the array the texture read binds. */

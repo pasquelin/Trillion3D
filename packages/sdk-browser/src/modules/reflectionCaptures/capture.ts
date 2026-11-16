@@ -26,7 +26,7 @@ import {
 import { retryable } from '../../frame/io/captureSlot.ts'
 import { tellRunEnd, type ReflectionCaptureHearers, type RunEnd } from './captureRun.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
-import { put4 } from '../../gpu/core/wordViews.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import {
   MAX_REFLECTION_CAPTURES,
   CAPTURE_BLOCK_WORDS,
@@ -229,10 +229,10 @@ function writeCopyBlock(
   const { copyWords, copyUints } = s
   const { flags, depth: depthAt, image } = CAPTURE_COPY_LAYOUT.at
   const fade = run.skyDistance !== undefined && depth !== undefined
-  put4(copyUints, flags, fade ? 1 : 0, 0, 0, 0)
+  putVec4(copyUints, flags, fade ? 1 : 0, 0, 0, 0)
   const near = run.settings.reflectionCaptureNearPlane
-  put4(copyWords, depthAt, near, run.skyDistance ?? 0, 1 / t.side, 0)
-  put4(copyWords, image, drawn[0] / allocated[0], drawn[1] / allocated[1], 1, 1)
+  putVec4(copyWords, depthAt, near, run.skyDistance ?? 0, 1 / t.side, 0)
+  putVec4(copyWords, image, drawn[0] / allocated[0], drawn[1] / allocated[1], 1, 1)
   const offset = face * BLOCK_STRIDE
   writeBlock(s.device, t.blocks.copy, offset, copyWords)
   return offset
