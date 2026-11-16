@@ -3,7 +3,7 @@
 // streamed, or the camera where there were none; never around a character not yet set up, at the
 // origin. As the camera is placed only by a controller that advanced (`controlsLoop.ts`), and as
 // Unreal streams around its view target's eyes.
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'

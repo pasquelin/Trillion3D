@@ -65,7 +65,7 @@ export const FAMILY_MODULES = {
   modelSurface: ['sdk-browser/src/modules/foliage/surfaceCode.js'],
   modelCapture: ['sdk-browser/src/api/capture/modelCapture.js'],
   fields: ['sdk-browser/src/api/fieldsCode.js'],
-  pawn: ['sdk-browser/src/camera/pawn/pawnCode.js'],
+  pawn: ['sdk-browser/src/modules/pawn/pawnCode.js'],
   headless: ['sdk-browser/src/api/headlessCode.js'],
   partition: ['sdk-browser/src/modules/worldPartition/partitionCode.js'],
 }

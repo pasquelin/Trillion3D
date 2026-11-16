@@ -1,5 +1,5 @@
 // The character seen from outside: the camera on a spring arm behind its eye (`armLength`…).
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'

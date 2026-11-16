@@ -1,6 +1,6 @@
 import type { SpringArmSettings } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import { SPRING_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmDefaults.ts'
-import type { Pawn, PawnTarget } from '../../../camera/pawn/pawn.ts'
+import type { Pawn, PawnTarget } from '../../../modules/pawn/pawn.ts'
 import type { WorldControls } from '../camera.ts'
 import type { ControlState } from './controlsSlot.ts'
 import { checkTarget, keptArmValue } from './armChecks.ts'
