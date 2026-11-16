@@ -48,13 +48,12 @@ export function createMeterBuffers(device: GPUDevice, exposure: GPUBuffer) {
           { buffer: curve },
         ]),
       })),
-    /** The measure's own buffers given back: destroyed at once where `now` — the view let go, no
-     *  image left to name them —, else retired with the image that may still name them — the
-     *  module stopped while the view lives on. */
-    giveBack(now: boolean) {
-      for (const buffer of [uniform, histogram, curve])
-        if (now) buffer.destroy()
-        else retire(device, buffer)
+    /** The measure's own buffers given back, each retired with the image that may still name it —
+     *  the module stopped while the view lives on, or the view let go. */
+    giveBack() {
+      retire(device, uniform)
+      retire(device, histogram)
+      retire(device, curve)
     },
   }
 }
