@@ -189,8 +189,9 @@ interface SkyLightPasses {
   toonTables: GPUBuffer
 }
 
-/** The passes of the image being encoded, written in place by each (`encodeSkyLightTraced`): they name
- *  the session's device, encoder and resources until its close puts them back (`frameRecord`). */
+/** The passes of the image being encoded, written in place by each (`encodeSkyLightTraced`) and let
+ *  go once its passes are encoded (`letGoPasses`): no device, encoder nor resource of an image is
+ *  named past it. */
 const passes = frameRecord<SkyLightPasses>({
   device: undefined as never,
   encoder: undefined as never,
@@ -205,6 +206,14 @@ const passes = frameRecord<SkyLightPasses>({
   lights: undefined as never,
   toonTables: undefined as never,
 })
+
+/** The passes' record let go: what an image named in it is named no more. */
+function letGoPasses() {
+  passes.device = passes.encoder = undefined as never
+  passes.kit = passes.runs = passes.plan = passes.view = passes.table = undefined as never
+  passes.surfaces = passes.reflection = passes.hiz = undefined as never
+  passes.lights = passes.toonTables = undefined as never
+}
 
 /** The group of a pass that reads the parameters: a slot of the view's pool takes the kit's words, and the group is the slot's with `deps` (made by `make` where they moved). The passes that
  *  read no parameters bind none. */
@@ -486,9 +495,9 @@ export function encodeSkyLightTraced(
   encodeSkyTrace(rt, passes)
 
   const denoised = encodeSkyLightDenoise(rt, device, encoder, cam, view, settings)
-  view.accumulates = denoised.accumulates
   view.imageWeight = skyLightImageWeight(settings, counts.samples)
 
   // The denoiser's colour is at the full resolution; the rays' own light is read at the cell of the pixel.
-  encodeSkyComposite(passes, denoised.view ?? view.lightView, denoised.view ? 1 : counts.upscale)
+  encodeSkyComposite(passes, denoised ?? view.lightView, denoised ? 1 : counts.upscale)
+  letGoPasses()
 }

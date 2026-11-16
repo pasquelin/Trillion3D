@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { letGoAll } from '../../../../../math/src/sequence/lists.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   dagReadLayoutEntries,
@@ -95,8 +96,9 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** What a run's group binds, refilled at each run (`runGroup`): the group's entries are read from it when it is made again
- *  (`runEntries`), and the resources it was made with are compared through `deps`, written in place. */
+/** What a run's group binds, refilled at each run (`runGroup`) and let go once the group is found: the group's entries are read
+ *  from it when it is made again (`runEntries`), and the resources it was made with are compared through `deps`, written in
+ *  place. */
 const bound = frameRecord({
   params: undefined as unknown as GPUBuffer,
   normals: undefined as unknown as GPUTextureView,
@@ -285,5 +287,11 @@ function runGroup(
   deps[8] = tables.frames
   deps[9] = tables.worlds
   deps[10] = tables.tree
-  return groupFor(device, cache, runName(params.index), kit.layout, deps, runEntries)
+  const group = groupFor(device, cache, runName(params.index), kit.layout, deps, runEntries)
+  // No resource of the run named past it: the group holds what it binds.
+  bound.params = bound.lights = undefined as never
+  bound.normals = bound.flags = bound.output = bound.hits = bound.subsurface = undefined as never
+  bound.tables = undefined as never
+  letGoAll(deps)
+  return group
 }

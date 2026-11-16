@@ -71,7 +71,8 @@ export interface SunRayTraced {
   slot: number
 }
 
-/** The kernel's run of a light (`runRayTracedShadow`), written in place at each trace. */
+/** The kernel's run of a light (`runRayTracedShadow`), written in place at each trace and its
+ *  textures let go after it. */
 const run: Written<RayTracedJob> = frameRecord({
   rank: 0,
   samples: 0,
@@ -91,8 +92,18 @@ interface HeldDenoiseJob extends ShadowDenoiseJob {
 }
 
 /** The denoiser's jobs of a call, held and written in place by index (`queueDenoise`): the call
- *  hands the denoiser its count, so no image makes a list or a record. */
+ *  hands the denoiser its count, so no image makes a list or a record, and lets their textures go
+ *  once it is encoded (`letGoQueue`). */
 const queue: HeldDenoiseJob[] = frameRecord([])
+
+/** The first `count` jobs of the queue let go of what their image named: no texture held past it. */
+function letGoQueue(count: number) {
+  for (let at = 0; at < count; at++) {
+    const job = queue[at]!
+    job.visibility = job.hits = job.into.mask = undefined as never
+    job.rect = job.sun = undefined
+  }
+}
 
 /** The drawn image's rect where a call names no scissor, written in place at each call. */
 const whole: [number, number, number, number] = frameRecord([0, 0, 0, 0])
@@ -157,6 +168,7 @@ function traceInto(
   run.layerBase = k
   run.rect = rect
   const ran = (traced[k] = runRayTracedShadow(rt, encoder, settings, rays, run, views))
+  run.output = run.hits = run.rect = undefined as never
   if (!ran || key === undefined) return queued
   queueDenoise(queued, key, light.rank, rect, out.layers[k]!, out.hits!.layers[k]!, sun)
   return queued + 1
@@ -206,6 +218,7 @@ export function encodeLocalRayTraced(
     queued = traceInto(rt, encoder, settings, rays, views, out, k, job, rect, queued, key)
   }
   encodeShadowDenoise(rt, encoder, cam, settings, queue, queued)
+  letGoQueue(queued)
   for (let k = 0; k < jobs.length; k++) {
     const job = jobs[k]!
     if (traced[k])
@@ -242,4 +255,5 @@ export function encodeSunRayTraced(
   }
   // The suns come here only where the denoiser can run (`canDenoise`), so each traced layer is denoised and taken into the mask: no second trace.
   encodeShadowDenoise(rt, encoder, cam, settings, queue, queued)
+  letGoQueue(queued)
 }

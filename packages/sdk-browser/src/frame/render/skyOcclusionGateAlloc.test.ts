@@ -4,11 +4,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewOf } from '../../materials/surface/surfaceOutputs.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { skyOcclusionGate, skyOcclusionPlanned, sourcesOf } from './encodeSkyOcclusion.ts'
+import {
+  skyOcclusionGate,
+  skyOcclusionPlanned,
+  sourcesOf,
+  type SkyOcclusionSources,
+} from './encodeSkyOcclusion.ts'
 
-// The sky occlusion's gate and its sources are records held and written in place, read by their
-// caller at once: an image asks them allocating nothing, where each ask made the gate's record, its
-// settings and the sources'. The normals are the surfaces' view of that name.
+// The sky occlusion's gate is a record held and written in place, read by its caller at once, and
+// the sources are written into the caller's own record: an image asks them allocating nothing,
+// where each ask made the gate's record, its settings and the sources'. The normals are the
+// surfaces' view of that name.
 
 const depth = {}
 const normals = { label: 'normals' }
@@ -30,27 +36,30 @@ function runtime() {
       occlusion: { read: undefined },
     },
     vis: { gpuHiz: { depth: () => depth } },
-    gpu: { device: {}, surfaces: { views: () => surfaceViews } },
+    gpu: { device: { label: 'device' }, surfaces: { views: () => surfaceViews } },
   } as unknown as WebgpuPagesRuntime
 }
 
-test("the gate and the sources are the records held, the normals the surfaces' own view", () => {
+/** What the occlusion's caller hands to be written. */
+const into = {} as SkyOcclusionSources
+
+test("the gate is the record held, the sources written into the caller's, the normals the surfaces' own view", () => {
   const rt = runtime()
   const gate = skyOcclusionGate(rt, false)!
   assert.equal(skyOcclusionGate(rt, false), gate, 'one gate record')
   assert.equal(gate.scene, rt.distanceFields!.scene)
   assert.equal(gate.settings.allowed, true)
-  const sources = sourcesOf(rt)!
-  assert.equal(sourcesOf(rt), sources, 'one sources record')
-  assert.equal(sources.normals, normals, "the surfaces' normals")
-  assert.equal(sources.depth, depth)
+  assert.equal(sourcesOf(rt, true, into), rt.gpu.device, 'the device drawn on')
+  assert.equal(into.surfaceNormals, normals, "the surfaces' normals")
+  assert.equal(into.depth, depth)
+  assert.equal(into.vectors, undefined, 'no vectors measured')
 })
 
 test('an image asks the sky occlusion its gate and its sources allocating nothing', () => {
   const rt = runtime()
   let refused = 0
   const image = () => {
-    if (!skyOcclusionPlanned(rt) || !sourcesOf(rt)) refused++
+    if (!skyOcclusionPlanned(rt) || !sourcesOf(rt, true, into)) refused++
   }
   image()
   const bytes = grown(image, [skyOcclusionPlanned, skyOcclusionGate, sourcesOf])
