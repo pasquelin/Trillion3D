@@ -255,15 +255,7 @@ export function drawBlendPass(
   overdraw?.end(pass)
   pass.end()
   overdraw?.after(encoder)
-  if (sorted)
-    encoded += sortedTranslucencyCode()!.encodeOit(
-      rt,
-      device,
-      encoder,
-      sorted,
-      (sortedPass, ranked) =>
-        drawBlendRuns(rt, device, sortedPass, ranked, { view: views.colour, nearFirst: true }),
-    )
+  encoded += drawSorted(rt, device, encoder, sorted, views.colour)
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)
   if (motion) encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)
@@ -274,6 +266,23 @@ export function drawBlendPass(
   markDrawn(gpu.translucency)
   countBlendDraws(rt, encoded)
   return true
+}
+
+/** The layers the pixels sort (`sorted`, prepared before the transparents' pass), drawn near to far
+ *  from the view `view` in their own pass once that one has cleared the target (`encodeOit`); none
+ *  where the image sorts none. Returns the draws encoded. */
+function drawSorted(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  sorted: Parameters<NonNullable<ReturnType<typeof sortedTranslucencyCode>>['encodeOit']>[3],
+  view: number,
+) {
+  return sorted
+    ? sortedTranslucencyCode()!.encodeOit(rt, device, encoder, sorted, (pass, ranked) =>
+        drawBlendRuns(rt, device, pass, ranked, { view, nearFirst: true }),
+      )
+    : 0
 }
 
 /** The passes the image draws its layers in (`choosePasses`), refilled at each image. */
