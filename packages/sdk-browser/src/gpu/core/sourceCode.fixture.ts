@@ -15,8 +15,10 @@ function blanked(text: string, strings: boolean) {
   for (let at = 0; at < text.length; at++) {
     const c = text[at]
     if (open.at(-1) === '`') {
-      if (c === '$' && text[at + 1] === '{') (open.push('}'), at++)
-      else if (c === '`') open.pop()
+      if (c === '$' && text[at + 1] === '{') {
+        open.push('}')
+        at++
+      } else if (c === '`') open.pop()
       else {
         const end = Math.min(text.length, at + (c === '\\' ? 2 : 1))
         if (strings) out.fill(' ', at, end)

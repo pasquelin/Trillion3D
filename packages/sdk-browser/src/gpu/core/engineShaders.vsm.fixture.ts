@@ -3,9 +3,9 @@ import {
   vsmAtlasCopyOutWgsl,
 } from '../../lighting/shadows/classic/atlas/atlasCopyWgsl.ts'
 import { vsmAtlasBinWgsl } from '../../lighting/shadows/classic/atlas/atlasBinWgsl.ts'
-import { ACCUMULATE_WGSL } from '../../lighting/shadows/vsm/statsAccumulate.ts'
-import { CASTER_COLOR_WGSL } from '../../lighting/shadows/vsm/debug/casterColor.ts'
-import { VSM_VIEW_PROGRAM } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
+import { ACCUMULATE_WGSL } from '../../lighting/shadows/vsm/statsAccumulateWgsl.ts'
+import { CASTER_COLOR_WGSL } from '../../lighting/shadows/vsm/debug/casterColorWgsl.ts'
+import { VSM_VIEW_PROGRAM } from '../../lighting/shadows/vsm/debug/visualizeViewWgsl.ts'
 import { vsmAtlasRasterWgsl } from '../../lighting/shadows/classic/atlas/atlasRasterWgsl.ts'
 import { clipmapVirtualSpaceWgsl } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import {
