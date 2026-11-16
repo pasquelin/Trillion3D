@@ -70,13 +70,18 @@ export const servedOcclusion = (code: () => Promise<{ passSlot: PassSlotCode }>,
 
 /** A session of the lit quad under the sun — wearing `surface` where given, the red one else —, the
  *  bounce off, on a device roomy enough for its shadows, `context` over its own (a row's scene
- *  objects, a world's word on its module): its
+ *  objects, a world's word on its module), the device granted `limits` over the shadows' room (a
+ *  real adapter's per-stage counts, for a row whose programs bind more than WebGPU's defaults): its
  *  runtime, its device's records, the commands its device recorded whose label holds `label`, the
  *  images it composed and rastered, and the compiles its frames wait for on its own handle of the
  *  device (`rt.gpu.device`, made at its preparation). */
-export function litSession(context: Partial<EngineContext> = {}, surface?: PageSurface) {
+export function litSession(
+  context: Partial<EngineContext> = {},
+  surface?: PageSurface,
+  limits: Record<string, number> = {},
+) {
   installGpuGlobals()
-  const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
+  const gpu = fakeDevice({ ...BACKEND, limits: { ...SHADOW_LIMITS, ...limits } })
   const sceneLights = createSceneLightStore()
   sceneLights.add(SUN)
   const fixture = quadScene(surface)
