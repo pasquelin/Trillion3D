@@ -193,7 +193,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // the keys (CharacterArmSettings, CharacterControlInput), browser only.
   // The page's `material` checks and costs a graph by the calls it adds to the matter's
   // (GraphCalls, GraphBudget, GraphCost, GraphStageCost, GraphProblem, GraphReadingOptions), and
-  // the blend a graph is read under, the reference's two composited modes beside the alpha modes
+  // the blend a graph is read under, the two composited modes beside the alpha modes
   // (GraphBlend), browser only. A material's instance, a graph's material parts and parameter
   // collections are public (GraphInstance, MaterialInstance, MaterialPart, FunctionData,
   // FunctionInputOptions, FunctionInputType, FunctionOutput, ParameterCollection, CollectionValue),

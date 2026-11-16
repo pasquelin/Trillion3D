@@ -1,5 +1,5 @@
 // A shadow view sees a box too wide for a test of its pages untested (`traversalWgsl.ts`,
-// `pagedShadowBoxPastPageLevel`), as the reference's node, instance and chunk culls leave a rect past the
+// `pagedShadowBoxPastPageLevel`): a rect past the
 // pyramid level where a page is 4x4 texels: such a test read the pyramid page by page in one thread,
 // up to the map's whole stale rect, and the box's children, narrower, are each tested in turn, down to
 // the clusters the cull tests page by page. No cluster drawn differs. The page (`descentWidePage.ts`)

@@ -60,7 +60,7 @@ import { WORD_LIGHT_FORMAT } from '../../../packages/sdk-browser/src/gpu/core/li
  * reflection target (`target`) is read back by `read`, its raw half-float words. `fill` writes
  * every word of the target first — the proofs that ask whether every pixel is written put a NaN
  * there. `planes` is the trace the pyramid is built for (`hizTrace`): the planes the proofs pin, or,
- * false, the reference's walk of the closest depth of each texel's centre.
+ * false, a walk of the closest depth of each texel's centre.
  */
 export async function openRig(device: GPUDevice, frame: RigFrame, planes = true) {
   const [width, height] = frame.size

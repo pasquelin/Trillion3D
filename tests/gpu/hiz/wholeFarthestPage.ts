@@ -3,8 +3,7 @@
 // `encodeFull`. The pyramid texture is read back whole after each build and compared with the
 // oracle's reductions (`sdk-core/src/hiz/oracles.fixture.ts`), bit for bit: after the occluders'
 // build the culling layer is the occluders' pyramid; after the full build it is the FINISHED
-// depth's — the reference reduces its furthest and its closest depth of the scene depth in the one
-// build, the furthest then being the finished depth's, not the pre-pass's —, and the finished
+// depth's, and the finished
 // depth's farthest layer reduces the far corner of each pixel's plane, not its depth. A texel that
 // differs is named by its level and place.
 import { fromF32Bits } from '../../../packages/math/src/float/bits.ts'

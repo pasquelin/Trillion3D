@@ -4,7 +4,7 @@
 // holds, for each imprint's page, the depth of the face along the imprint's axis (65535 where the face is not) and the face's radiance as
 // the final light, written as the passes of the cache would leave them. The object grid of the field names, for each of its
 // cells, the faces near it, nearest first, as the grid's pass does, and the table of instances takes a face of the grid to its
-// placement. A ray that meets a face finds its imprints and its light; one that meets none finds a black hit, as the reference's.
+// placement. A ray that meets a face finds its imprints and its light; one that meets none finds a black hit.
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { resolveSettings } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import { SURFACE_ATLAS_RULES } from '../../../packages/sdk-core/src/contracts/surfaceAtlasOptions.ts'
