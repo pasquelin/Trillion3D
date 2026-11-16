@@ -27,25 +27,28 @@ export interface SubsurfaceReading {
   registeredRevision: number
 }
 
-function createSubsurfaceReading(): SubsurfaceReading {
+/** A view's first reading, of the session's settings `context` — never the defaults: a view made under settings that turn the
+ *  scattering off, or move its checkerboard or its distance, draws its first image with them. */
+function createSubsurfaceReading(context: WebgpuPagesRuntime['context']): SubsurfaceReading {
   const watch = settingsWatch(SUBSURFACE_SCATTERING_RULES)
   return {
     watch,
-    settings: resolveSubsurfaceScattering(watch.read({})),
+    settings: resolveSubsurfaceScattering(watch.read(context)),
     profiles: [],
     profilesRevision: 0,
     registeredRevision: -1,
   }
 }
 
-/** The view's reading, made at the first ask. */
-export const subsurfaceReadingOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) =>
-  (rt.gpu.subsurface ??= createSubsurfaceReading())
+/** The view's reading, made at the first ask from the session's settings. */
+export const subsurfaceReadingOf = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'context'>) =>
+  (rt.gpu.subsurface ??= createSubsurfaceReading(rt.context))
 
-/** The view's settings read again from the session's, resolved where one moved: at the place of the image the passes read them, ahead of
- *  the pass slots' `beforeSky` point, whether their code arrived or not — so the lighting reads them as it read them when the passes
- *  were always loaded. */
-export function followSubsurfaceSettings(rt: WebgpuPagesRuntime) {
+/** The view's settings read again from the session's, resolved where one moved: at the head of the lit image (`encodeSurfaceLighting`),
+ *  ahead of every reader of them in it — the profiles' rows the lights read, the lit program's switches and distance, the passes at the
+ *  pass slots' `beforeSky` point —, whether the passes' code arrived or not, and by the row asking whether the image wants that code
+ *  (`modules/subsurface/wanted.ts`). Read again in the same image, the settings are the same: ONE value for all of them. */
+export function followSubsurfaceSettings(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'context'>) {
   const reading = subsurfaceReadingOf(rt)
   const values = reading.watch.read(rt.context)
   if (reading.watch.moved) reading.settings = resolveSubsurfaceScattering(values)
