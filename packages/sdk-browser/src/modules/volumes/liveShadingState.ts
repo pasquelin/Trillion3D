@@ -19,6 +19,7 @@ import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { compileKept, isRefusal } from '../../materials/graph/kept.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { createVolumeImage } from './liveShadingGpu.ts'
+import { newBounds, worldBoundsOf, type HeldBounds } from './volumeLod.ts'
 import {
   HV_FORMAT,
   HV_MAX_SPARSE,
@@ -153,6 +154,8 @@ export interface State {
   /** The maps of the lights packed in one buffer for the passes that apply the lights (`beerShadowMapPack.ts`), none where there is none. */
   packedMaps?: GPUBuffer
   pack?: PackResources
+  /** The volumes the view's last image placed, a record each written in place (`placeVolumes`). */
+  placed: Placement[]
   /** The clocks the volumes the view's last image placed read (`timeReadOf`): the world's time where one plays on (`placementOf`'s
    *  `moving`), 0 for none; the hold draws the view again where it moved since (`heterogeneousVolumesPlaying`). */
   animated: number
@@ -628,52 +631,93 @@ export function playbackSeconds(
   return Number.isNaN(last) ? 0 : Math.max(clocks.time - last, 0)
 }
 
-/** Where a volume is this image: the frame it shows (a playing volume carries on from the one it showed), its voxels' way to the world
- *  and back, its bounds, and whether it plays on (`moving`, `playsOn`): playing at a pace, looping or short of its end. */
+/** Where a volume is this image (`placementOf`): the volume and the frame of its sparse volume it shows (`entry`, `index`), its voxels' way to the
+ *  world and back, its bounds in its own space (`centre`, `extent`) and in the world (`world`), whether it plays on (`moving`), and its level of
+ *  detail in the image (`lod`, written by the frame once its downsampling is known, `beginFrame`). A record its view holds, rewritten at each image. */
+export interface Placement {
+  volume: ResolvedHeterogeneousVolume
+  entry: SparseVolumeEntry
+  index: number
+  readonly toWorld: Float64Array
+  readonly toLocal: Float64Array
+  readonly centre: [number, number, number]
+  readonly extent: [number, number, number]
+  readonly world: HeldBounds
+  moving: boolean
+  readonly lod: { lod: number; bias: number }
+}
+
+/** A placement of nothing yet, to be written (`placementOf`). */
+const newPlacement = (): Placement => ({
+  volume: undefined as unknown as ResolvedHeterogeneousVolume,
+  entry: undefined as unknown as SparseVolumeEntry,
+  index: 0,
+  toWorld: new Float64Array(16),
+  toLocal: new Float64Array(16),
+  centre: [0, 0, 0],
+  extent: [0, 0, 0],
+  world: newBounds(),
+  moving: false,
+  lod: { lod: 0, bias: 0 },
+})
+
+/** The volume's matrix and its frame's, as the product reads them, and the bounds of its voxels: written at each placement. */
+const volumeMatrix = new Float64Array(16),
+  frameMatrix = new Float64Array(16),
+  voxelBounds = heterogeneousVolumeBounds([1, 1, 1], false)
+
+/** Where a volume is this image, written into `into`, which its view holds (`Placement`): the frame it shows (a playing volume carries on from the one
+ *  it showed), its voxels' way to the world and back, its bounds, and whether it plays on (`moving`, `playsOn`): playing at a pace, looping or short of
+ *  its end. Makes nothing once its record stands, the volume never copied. */
 export function placementOf(
   held: State,
   sparse: SparseVolumes,
   volume: ResolvedHeterogeneousVolume,
   dt: number,
+  into: Placement = newPlacement(),
 ) {
   const entry = sparse.volumeOfNode(volume.source)!
   const frameCount = entry.frames.length
-  const shown = advanceHeterogeneousVolumeFrame(
-    {
-      ...volume,
-      frame: volume.playing ? (held.scene.frames.get(volume.id) ?? volume.frame) : volume.frame,
-    },
-    frameCount,
-    dt,
-  )
+  const from = volume.playing ? (held.scene.frames.get(volume.id) ?? volume.frame) : volume.frame
+  const shown = advanceHeterogeneousVolumeFrame(volume, frameCount, dt, from)
   held.scene.frames.set(volume.id, shown)
-  const moving = playsOn(volume, frameCount, shown)
   const index = Math.min(Math.floor(shown), frameCount - 1)
   // The volume's voxels to the world: the frame's own transform, then the object's.
-  const toWorld = new Float64Array(16)
-  const toLocal = new Float64Array(16)
-  multiplyMatrix4(
-    toWorld,
-    Float64Array.from(volume.matrix),
-    Float64Array.from(entry.frames[index].matrix),
-  )
-  invertMatrix4(toLocal, toWorld)
-  const bounds = heterogeneousVolumeBounds(entry.resolution, volume.pivotAtCentroid)
-  const centre = bounds.min.map((m, i) => (m + bounds.max[i]) / 2) as [number, number, number]
-  const extent = bounds.min.map((m, i) => (bounds.max[i] - m) / 2) as [number, number, number]
-  return { volume, entry, index, toWorld, toLocal, centre, extent, moving }
+  volumeMatrix.set(volume.matrix)
+  frameMatrix.set(entry.frames[index].matrix)
+  multiplyMatrix4(into.toWorld, volumeMatrix, frameMatrix)
+  invertMatrix4(into.toLocal, into.toWorld)
+  const bounds = heterogeneousVolumeBounds(entry.resolution, volume.pivotAtCentroid, voxelBounds)
+  for (let k = 0; k < 3; k++) {
+    into.centre[k] = (bounds.min[k] + bounds.max[k]) / 2
+    into.extent[k] = (bounds.max[k] - bounds.min[k]) / 2
+  }
+  worldBoundsOf(into.toWorld, into.centre, into.extent, into.world)
+  into.volume = volume
+  into.entry = entry
+  into.index = index
+  into.moving = playsOn(volume, frameCount, shown)
+  return into
 }
 
-/** `volumes` placed for this image (`placementOf`), the clocks they read written in `held` (`State.animated`): the world's time where one
- *  plays on, 0 for none — what the hold asks whether it moved since the view's last image (`heterogeneousVolumesPlaying`). */
+/** `volumes` placed for this image (`placementOf`) into the records `held.placed` holds, written by index and cut to their count only where it
+ *  changed; the clocks they read written in `held` (`State.animated`): the world's time where one plays on, 0 for none — what the hold asks whether it
+ *  moved since the view's last image (`heterogeneousVolumesPlaying`). */
 export function placeVolumes(
   held: State,
   sparse: SparseVolumes,
   volumes: readonly ResolvedHeterogeneousVolume[],
   dt: number,
 ) {
-  const placed = volumes.map((volume) => placementOf(held, sparse, volume, dt))
-  held.animated = placed.some((item) => item.moving) ? WORLD_TIME : 0
+  const { placed } = held
+  let moving = false
+  for (let k = 0; k < volumes.length; k++) {
+    const item = placementOf(held, sparse, volumes[k], dt, placed[k] ?? newPlacement())
+    placed[k] = item
+    moving ||= item.moving
+  }
+  if (placed.length !== volumes.length) placed.length = volumes.length
+  held.animated = moving ? WORLD_TIME : 0
   return placed
 }
 
