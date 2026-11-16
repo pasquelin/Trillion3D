@@ -128,6 +128,7 @@ test('a patch that crosses the near plane has finite factors, counted on its par
   const reaching = run.edgeFactors(corners, [0, 0, 0], near, true, 3, 0.5, 0, 0.3)
   close(reaching[0]!, (1 * 3 * 0.5) / (near + 0.3))
   close(reaching[1]!, (Math.SQRT2 * 3 * 0.5) / (near + 0.3))
+  // An edge in front of the near plane at both ends has, whatever the reach, its whole length over its nearer end's depth.
   const front = run.edgeFactors(corners, [0.02, 0.5, 0.5], near, true, 3, 0.5, 0, 0.3)
   close(front[0]!, run.edgeFactors(corners, [0.02, 0.5, 0.5], near, true, 3, 0.5, 0, 0)[0]!)
   close(front[0]!, (1 * 3 * 0.5) / 0.02)

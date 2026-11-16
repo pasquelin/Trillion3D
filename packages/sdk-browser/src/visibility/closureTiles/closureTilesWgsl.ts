@@ -74,7 +74,9 @@ fn overflowTileAt(group:vec3u)->vec3u{
  * tile of eight by eight pixels reads each pixel's closure offsets word, the last layer of the words target, and counts the closures
  * from it (the first, and one for each entry that is not zero) and takes the tile's most; a tile whose most is above one appends one entry for each
  * closure past the first (the first is in the record's first layers), the tile's coordinate, the closure's index and the tile's count
- * packed in thirty-two bits (twelve bits a coordinate, four the index, four the count). `closureArgsMain` then writes the indirect dispatch of each region: a
+ * packed in thirty-two bits (twelve bits a coordinate, four the index, four the count). Each closure past the first has a region of the list of its own (`closureRegionOf`: the entries counted, the
+ * tiles along a row, the entries), because the kernels that read it are bound to that closure's textures and take it as a list of their own; the entries of
+ * a region are counted by an atomic. `closureArgsMain` then writes the indirect dispatch of each region: a
  * row of at most the frame's tiles along x, as many rows as the count asks. The frame size comes from the words target.
  */
 export const closureTilesWgsl = () =>

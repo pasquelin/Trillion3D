@@ -253,6 +253,7 @@ function writerOf(g: CompiledGraph): ClosureWriter | undefined {
     // The closure's own specular weighs it in the choice where its slab wires one, the default otherwise.
     const slabSpecular = wiredBy(g, k)('specular') ? held.specular : '0.5'
     const bends = wires(k, 'normal')
+    // The closure's emission joins the pixel's, weighed by its coverage.
     const emits =
       held.emissive === 'vec3f(0.0)'
         ? ''
