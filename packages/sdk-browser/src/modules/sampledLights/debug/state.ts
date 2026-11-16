@@ -20,6 +20,10 @@ export const sampledOfFrame = (rt: WebgpuPagesRuntime, frame: number) => {
   return held?.frame === frame ? held.samples : undefined
 }
 
+/** Forgets the samples `rt` was last lit with: views of textures its give-back retired, which no
+ *  debug view reads after it (`disposeSampledDebug`). */
+export const forgetSampledOf = (rt: WebgpuPagesRuntime) => void samplesOf.delete(rt)
+
 const pixels = new WeakMap<WebgpuPagesRuntime, SizedTexture>()
 
 /** @internal The size of the debug texture of a view of `width` by `height` pixels (a block of `DEBUG_PIXEL_BLOCK` texels each way a pixel), none where it would pass the `limit` of a texture's edge. */
