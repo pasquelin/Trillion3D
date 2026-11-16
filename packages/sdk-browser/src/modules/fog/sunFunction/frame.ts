@@ -6,6 +6,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { FOG_SUN_LIGHT_FUNCTION_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { forgetGroup, heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
@@ -101,8 +102,7 @@ interface SunFog {
   /** Whether the program of a material is compiled, as the material asks it (`readyMaterial`): made once with the state. */
   readonly compiled: (program: StandaloneMaskProgram) => boolean
   /** The bind group of the last draw and the resources it was made of. */
-  group?: GPUBindGroup
-  groupOf: unknown[]
+  readonly group: HeldGroup
   /** The image the texture was last drawn for (`WebgpuRunState.frame`), −1 for none: an image the pass did not run reads the stand-in, never a texture of an earlier one. And whether the last image left the sun's function not ready —
    *  its program or its maps —: such an image is drawn again. */
   drawn: number
@@ -168,7 +168,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       compiled: (p) => !!programOf(device, p).pipeline.get(),
       side: 0,
       givenBytes: 0,
-      groupOf: [],
+      group: heldGroup(),
       drawn: -1,
       waiting: false,
       animated: 0,
@@ -301,7 +301,7 @@ function fitGiven(state: SunFog, bytes: number) {
   if (state.given && state.givenBytes >= bytes) return state.given
   if (state.given) retire(state.device, state.given)
   state.givenBytes = alignUp(bytes, 16)
-  state.group = state.held.pipeline = undefined
+  state.held.pipeline = undefined
   return (state.given = state.device.createBuffer({
     label: 'Trillion3D fog sun light function material',
     size: state.givenBytes,
@@ -309,22 +309,8 @@ function fitGiven(state: SunFog, bytes: number) {
   }))
 }
 
-/** Whether the bind group of the last draw was made of `layout`, `given` at `bytes` and the maps' `maps`. */
-function sameGroup(
-  state: SunFog,
-  layout: GPUBindGroupLayout,
-  given: GPUBuffer,
-  bytes: number,
-  maps: readonly GPUBindGroupEntry[],
-) {
-  const of = state.groupOf
-  if (!state.group || of.length !== 3 + maps.length) return false
-  if (of[0] !== layout || of[1] !== given || of[2] !== bytes) return false
-  for (let i = 0; i < maps.length; i++) if (of[3 + i] !== maps[i]!.resource) return false
-  return true
-}
-
-/** The bind group of a draw, kept while the resources it is made of are those of the draw before. */
+/** The bind group of a draw over `layout`, `given` at `bytes` and the maps' `maps`, made again only when one of them moved
+ *  (`heldGroup`). */
 function groupFor(
   state: SunFog,
   layout: GPUBindGroupLayout,
@@ -332,16 +318,23 @@ function groupFor(
   bytes: number,
   maps: readonly GPUBindGroupEntry[],
 ) {
-  if (sameGroup(state, layout, given, bytes, maps)) return state.group!
-  state.groupOf = [layout, given, bytes, ...maps.map(({ resource }) => resource)]
-  return (state.group = state.device.createBindGroup({
-    layout,
-    entries: [
-      { binding: STANDALONE_MASK_GIVEN_BINDING, resource: { buffer: given, size: bytes } },
-      ...maps,
-      { binding: SUN_FOG_VIEW_BINDING, resource: { buffer: state.viewBuffer } },
-    ],
-  }))
+  const kept = state.group
+  const { next } = kept.identity
+  next.length = 3 + maps.length
+  next[0] = layout
+  next[1] = given
+  next[2] = bytes
+  for (let i = 0; i < maps.length; i++) next[3 + i] = maps[i]!.resource
+  if (kept.identity.moved())
+    kept.group = state.device.createBindGroup({
+      layout,
+      entries: [
+        { binding: STANDALONE_MASK_GIVEN_BINDING, resource: { buffer: given, size: bytes } },
+        ...maps,
+        { binding: SUN_FOG_VIEW_BINDING, resource: { buffer: state.viewBuffer } },
+      ],
+    })
+  return kept.group!
 }
 
 /**
@@ -411,7 +404,8 @@ function drawNone(rt: WebgpuPagesRuntime) {
   beginImage(state)
   if (state.texture) retire(state.device, state.texture)
   if (state.given) retire(state.device, state.given)
-  state.texture = state.view = state.given = state.group = state.held.pipeline = undefined
+  state.texture = state.view = state.given = state.held.pipeline = undefined
+  forgetGroup(state.group)
   state.side = state.givenBytes = 0
   if (state.shown) followShown(state, undefined, undefined, fogSettingsOf(rt))
   if (state.settling === 0) states.release(rt.gpu)
