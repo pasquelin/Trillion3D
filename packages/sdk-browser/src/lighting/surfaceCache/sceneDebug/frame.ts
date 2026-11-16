@@ -410,9 +410,11 @@ const cardDraw = frameRecord({
 
 /** Appends the card under the cursor to `lines` and draws its preview, as `cardDraw` says. */
 const appendCursorCard = (lines: GpuLines) => {
-  const { card, rt, encoder, display, probeView, cacheView } = cardDraw
+  const { rt, encoder, display, probeView, cacheView } = cardDraw
+  // Its type written, which the pass-site scan reads its `encode` by (`passSites.fixture.ts`).
+  const card: CursorCard = cardDraw.card!
   const size = rt!.gpu.displaySize
-  return card!.encode(rt!, encoder!, lines, display!, size, probeView!.cursor, cacheView!)
+  return card.encode(rt!, encoder!, lines, display!, size, probeView!.cursor, cacheView!)
 }
 
 /** The draw of the card under the cursor where a view of the cards is shown (`cacheView`, shown),
