@@ -12,6 +12,7 @@ import {
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { madeBytesOf } from '../../gpu/core/textureBytes.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
 import { ARGS_WORDS, CLIP_BLOCK_BYTES, CONTROL, LISTED } from './clipmapBlock.ts'
 import { clipmapSizes } from './clipmapUniforms.ts'
@@ -85,7 +86,7 @@ const storage = (device: GPUDevice, label: string, bytes: number, extra = 0) =>
   })
 
 /** Records a resource of the field to be destroyed with it. */
-type Keep = <T extends { destroy(): void }>(resource: T) => T
+type Keep = <T extends GPUTexture | GPUBuffer>(resource: T) => T
 
 /** The page tables of the static meshes and of all, and the stand-ins beside them. */
 function pageTablesOf(
@@ -262,7 +263,7 @@ export function createGlobalResources(
   const sizing = sizingOf(device, settings, traced)
   const { clipmaps, pages, table, textured, maxPages, gridBytes, mipSize, sizes } = sizing
   const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
-  const made: { destroy(): void }[] = []
+  const made: (GPUTexture | GPUBuffer)[] = []
   const keep: Keep = (resource) => (made.push(resource), resource)
   const tables = pageTablesOf(device, keep, table, separately)
   const atlas = pageAtlasOf(device, keep, sizing)
@@ -306,6 +307,11 @@ export function createGlobalResources(
         (OBJECT_COUNTS + MAX * stride) * 4,
       )
     },
+    /** The bytes its textures and buffers hold: what a retire of them whole gives back (`retireDisposable`). */
+    get bytes() {
+      return madeBytesOf(made) + (this.objects?.size ?? 0)
+    },
+    /** Destroys them at once: given back through `retireDisposable`. */
     dispose() {
       made.forEach((resource) => resource.destroy())
       this.objects?.destroy()
