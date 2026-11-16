@@ -58,7 +58,6 @@ import {
 } from './renderLists.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
-  vsmReleaseContext,
   vsmRenderContext,
   type VsmRenderContext,
 } from './renderPipes.ts'
@@ -75,14 +74,12 @@ import { createAtlasRaster, type AtlasFrame } from '../../classic/atlas/atlasRas
 import { vsmOcclusionContext, vsmTwoPass } from '../occlusion/occlusionPass.ts'
 import {
   prepareVsmDescent,
-  releaseVsmDescent,
   vsmDescentGrowth,
   type DescentSizes,
   type VsmDescentScene,
 } from '../traversal/traversalPass.ts'
 import {
   encodeVsmDescentRequests,
-  releaseVsmDescentRequests,
   vsmDescentPeakNodes,
 } from '../traversal/requests.ts'
 import type { VsmThrottleState } from '../throttle.ts'
@@ -201,14 +198,6 @@ export interface VsmRenderStats {
   roomLimited: boolean
   /** No caster to draw: only the candidates' pass was encoded, which counts them. */
   empty: boolean
-}
-
-/** Frees the raster's context of `res`, with the set it was made for (`destroyEngineVsm`). */
-export function releaseVsmRender(res: VsmResources) {
-  if (res.render) vsmReleaseContext(res.render)
-  releaseVsmDescent(res)
-  releaseVsmDescentRequests(res)
-  res.render = undefined
 }
 
 /** The frame's layout and list sizes, rewritten each frame. */

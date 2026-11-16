@@ -191,10 +191,3 @@ export function encodeCastStale(
   if (res.kept) pass.setBindGroup(2, vsmPerFrameSet(state.hzb, res, hzbGroup, state))
   pass.dispatchWorkgroupsIndirect(state.args, 0)
 }
-
-/** Frees what the stale of `res` holds, with the set (`destroyEngineVsm`). */
-export function releaseVsmInvalidation(res: VsmResources) {
-  const state = res.invalidation
-  for (const buffer of [state?.params, state?.maps, state?.boxes, state?.args]) buffer?.destroy()
-  res.invalidation = undefined
-}

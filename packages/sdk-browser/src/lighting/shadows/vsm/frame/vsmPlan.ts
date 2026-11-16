@@ -36,11 +36,11 @@ import { castsIntoMaps } from './vsmCasters.ts'
 import { vsmSunLevels, type VsmMapSettings } from '../mapSettings.ts'
 import {
   dropEngineVsmCache,
-  releaseEngineVsm,
   unshadowLights,
   vsmCountersOn,
   type EngineVsm,
 } from './engineVsm.ts'
+import { releaseEngineVsm } from './vsmRelease.ts'
 import { mapSlotsFor, vsmSunOccluders, wholeTableRows } from './vsmLightMaps.ts'
 import { VSM_OVERFLOW_MAP_SLOTS } from '../constants.ts'
 import { vsmCastMaps } from '../invalidation/castInvalidation.ts'

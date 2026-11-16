@@ -24,7 +24,7 @@ import {
 } from './projectionPipelines.ts'
 import { vsmProjectionReserve } from './projectionStore.ts'
 import { sunCount } from './projectionView.ts'
-import { HAIR_STATES } from '../setHeld.ts'
+import { HAIR_STATES, releaseVsmHairProjection } from '../setHeld.ts'
 import {
   passGroupFor,
   projectsLocals,
@@ -85,13 +85,6 @@ const heldOf = (res: VsmResources) => {
  *  the view: what the lighting of the strands reads. */
 export const vsmHairMasks = (res: VsmResources): VsmHairMasks | undefined =>
   HAIR_STATES.get(res)?.masks
-
-/** Gives back the masks of `res`: the strands are gone from the view, or the set is. */
-export function releaseVsmHairProjection(res: VsmResources) {
-  const held = HAIR_STATES.get(res)
-  held?.masks?.dispose()
-  HAIR_STATES.delete(res)
-}
 
 /** @internal The strands' masks of the asked size, the ones held where they fit — compared in place, their making not asked
  *  (`makeHairMasks`) —, else made (and grown only: a view that shrinks keeps the larger masks). */

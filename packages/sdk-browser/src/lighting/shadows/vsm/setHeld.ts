@@ -1,7 +1,8 @@
-// What the parts of a shadow maps' set hold on the device beside the set (`resources.ts`), in bytes:
-// the per-set stores the passes keep — the descent's, the strands' masks' — and the parts the set
-// names — its raster's context, its projection, its throttle —, read by the memory plan and the
-// stats whatever the maps draw. Numbers, types and stores: no pass.
+// What the parts of a shadow maps' set hold on the device beside the set (`resources.ts`), in bytes,
+// and how each is given back: the per-set stores the passes keep — the descent's, the strands'
+// masks' — and the parts the set names — its raster's context, its page management, occlusion,
+// invalidation, projection and throttle —, read by the memory plan, the stats and the session's
+// close whatever the maps draw. Numbers, types, stores and their release: no pass.
 import { madeTextureBytes } from '../../../gpu/core/textureBytes.ts'
 import type { HairProjectionHeld } from './projection/hairProjectionPass.ts'
 import type { VsmPerLightState, VsmWaterProjectionState } from './projection/projectionStore.ts'
@@ -10,6 +11,7 @@ import type { VsmRenderContext } from './render/renderPipes.ts'
 import type { VsmResources } from './resources.ts'
 import type { VsmThrottleState } from './throttle.ts'
 import type { VsmDescent } from './traversal/traversalPass.ts'
+import { releaseVsmDescentRequests } from './traversal/requests.ts'
 
 /** The descent of each set (`traversal/traversalPass.ts`), made at its first frame. */
 export const descents = new WeakMap<VsmResources, VsmDescent>()
@@ -62,3 +64,85 @@ export const buffersOf = (held: VsmThrottleState) => [...held.feedback, ...held.
 /** Bytes the throttle's buffers of `res` hold. */
 export const vsmThrottleBytes = (res: VsmResources) =>
   res.throttle ? buffersOf(res.throttle).reduce((sum, buffer) => sum + buffer.size, 0) : 0
+
+/** Releases the descent of `res`. */
+export function releaseVsmDescent(res: VsmResources) {
+  const d = descents.get(res)
+  if (!d) return
+  for (const buffer of [d.uniform, d.args, d.out, d.work]) buffer?.destroy()
+  d.flags?.texture.destroy()
+  descents.delete(res)
+}
+
+/** Gives back the masks of `res`: the strands are gone from the view, or the set is. */
+export function releaseVsmHairProjection(res: VsmResources) {
+  const held = HAIR_STATES.get(res)
+  held?.masks?.dispose()
+  HAIR_STATES.delete(res)
+}
+
+/** Frees what a context holds on the device: its lists and its dummy target. */
+function vsmReleaseContext(ctx: VsmRenderContext) {
+  for (const buffer of Object.values(ctx.buffers)) buffer?.destroy()
+  ctx.targetTexture.destroy()
+  ctx.noBias.destroy()
+  ctx.atlas?.destroy()
+}
+
+/** Frees the raster's context of `res`, with the set it was made for (`destroyEngineVsm`). */
+export function releaseVsmRender(res: VsmResources) {
+  if (res.render) vsmReleaseContext(res.render)
+  releaseVsmDescent(res)
+  releaseVsmDescentRequests(res)
+  res.render = undefined
+}
+
+/** Frees the page management context of `res`, with the set (`destroyEngineVsm`). */
+export function releaseVsmPageManagement(res: VsmResources) {
+  const ctx = res.pageManagement
+  if (!ctx) return
+  ctx.params.destroy()
+  ctx.argsInit.destroy()
+  ctx.dispatcher.destroy()
+  res.pageManagement = undefined
+}
+
+/** Frees what the context of `res` holds (its groups are the device's): nothing but the hold. */
+export function releaseVsmOcclusion(res: VsmResources) {
+  res.occlusionPass = undefined
+}
+
+/** Frees what the stale of `res` holds, with the set (`destroyEngineVsm`). */
+export function releaseVsmInvalidation(res: VsmResources) {
+  const state = res.invalidation
+  for (const buffer of [state?.params, state?.maps, state?.boxes, state?.args]) buffer?.destroy()
+  res.invalidation = undefined
+}
+
+/** Frees what the projection of `res` holds, with the set (`destroyEngineVsm`). */
+export function releaseVsmProjection(res: VsmResources) {
+  const state = res.projection
+  if (!state) return
+  res.projection = undefined
+  state.uniform?.destroy()
+  state.lightGrid?.destroy()
+  releasePerLight(state.perLight)
+  state.water?.mask?.destroy()
+  state.water = undefined
+  state.visualize?.suns?.destroy()
+  state.visualize?.locals?.destroy()
+  state.visualize?.params.destroy()
+}
+
+/** Frees what the per-light path holds. */
+function releasePerLight(held: VsmPerLightState | undefined) {
+  held?.records?.destroy()
+}
+
+/** Frees the throttle's buffers of `res`, with the set. */
+export function releaseVsmThrottle(res: VsmResources) {
+  const held = res.throttle
+  if (!held) return
+  for (const buffer of buffersOf(held)) buffer.destroy()
+  res.throttle = undefined
+}

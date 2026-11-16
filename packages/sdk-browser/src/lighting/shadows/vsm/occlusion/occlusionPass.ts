@@ -185,11 +185,6 @@ export function vsmOcclusionContext(res: VsmResources, device: GPUDevice) {
   return ctx
 }
 
-/** Frees what the context of `res` holds (its groups are the device's): nothing but the hold. */
-export function releaseVsmOcclusion(res: VsmResources) {
-  res.occlusionPass = undefined
-}
-
 /**
  * The pyramid built over the pages drawn since the last build, or over every held page with
  * `fullUpdate`: the arguments cleared (`prepareVsmPyramid`), then in one compute

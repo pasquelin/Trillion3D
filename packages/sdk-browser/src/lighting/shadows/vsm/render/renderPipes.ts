@@ -433,14 +433,6 @@ function renderPasses(slots: UniformSlots): VsmRenderContext['passes'] {
   }
 }
 
-/** Frees what a context holds on the device: its lists and its dummy target. */
-export function vsmReleaseContext(ctx: VsmRenderContext) {
-  for (const buffer of Object.values(ctx.buffers)) buffer?.destroy()
-  ctx.targetTexture.destroy()
-  ctx.noBias.destroy()
-  ctx.atlas?.destroy()
-}
-
 /** The cull family a frame runs: the throttled one where the compute throttle counts, else the
  *  plain one the context holds. */
 export const renderCulls = (ctx: VsmRenderContext, throttled: boolean): VsmRenderCullPipes =>

@@ -4,7 +4,8 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { VsmFrameLight } from '../frameSetup.ts'
 import { VSM_PRESSURE_CALM_FRAMES, VSM_PROJECTION_RECORD_BYTES } from '../constants.ts'
 import { constructGpuResources, ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
-import { destroyEngineVsm, engineVsmSideBytes, type EngineVsm } from './engineVsm.ts'
+import { engineVsmSideBytes, type EngineVsm } from './engineVsm.ts'
+import { destroyEngineVsm } from './vsmRelease.ts'
 import {
   askedOfLayout,
   engineVsmOptions,
