@@ -55,6 +55,16 @@ test("the landing taken at the frame's entry raises the sky's epoch once", () =>
   assert.equal(rt.bounce.skyEpoch, epoch + 1, 'once')
 })
 
+test('a new word given to a sky not shown takes back the landing found due for the word before', () => {
+  const rt = shownOnce()
+  applySkyToRuntime(rt, word({ skyLight: true, clouds: false }), SCENE)
+  skyStateOf(rt)!.landingDue = true
+  // A word of its own (`word` resolves a new object), its parts read by no image yet.
+  applySkyToRuntime(rt, word({ skyLight: true, clouds: false }), SCENE)
+  landDueSky(rt)
+  assert.equal(skyShown(rt), false, 'the new word lands only once its own parts are ready')
+})
+
 test("only the main view's image of a word followed reads the sky's parts for its landing, until it is due", () => {
   const rt = shownOnce()
   const main = {},
