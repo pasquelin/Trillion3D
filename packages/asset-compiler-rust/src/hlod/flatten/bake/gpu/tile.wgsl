@@ -113,26 +113,25 @@ fn coverage_byte(s: u32, alpha: f32, composed: bool) -> u32 {
 // `front`, a translucent texel's own layer at `origin` on its surface, laid over what lies behind
 // it along `ray`, the texel's sides on its surface `across_a` and `across_b`: each surface the ray
 // stops at past the one before by the layer gap, read over the footprint carried along the ray onto
-// it, composed front to back — each layer's lobes added at the share of the light the layers
-// before it let through (`Layers`) — until an opaque surface or `LAYERS` layers, the last layer
-// met standing for what no layer covered where nothing opaque lies behind, then resolved into the
-// one opaque surface that sends back as much, its emission theirs, at the front's specular
-// (`resolved`, `../seen.rs`).
+// it, composed front to back as a capture's view composes a pixel (`shade.wgsl`'s `Seen`) — each
+// channel but the normal summed at the share each layer covers of what the layers before it left —
+// until an opaque surface or `LAYERS` layers, the last layer met standing for what lies behind
+// where nothing opaque does (`../seen.rs`).
 fn seen_behind(front: Shade, origin: vec3f, ray: vec3f) -> Seen {
-    var layers = laid_behind(no_layers(), front);
+    var seen = laid_behind(nothing_seen(), front);
     var last = front;
     var past = layer_gap();
-    for (var layer = 1u; layer < LAYERS && layers.left > 0.0; layer = layer + 1u) {
+    for (var layer = 1u; layer < LAYERS && seen.left > 0.0; layer = layer + 1u) {
         let hit = first_hit(sources_tree(), origin, ray, past, FAR, false);
         if !hit.found {
             break;
         }
         let s = shade(hit.slot, hit.at, triangle_steps(hit.slot, ray, across_a, across_b));
-        layers = laid_behind(layers, s);
+        seen = laid_behind(seen, s);
         last = s;
         past = hit.t + layer_gap();
     }
-    return resolved(stood_for(layers, last), front.specular);
+    return stood_for(seen, last);
 }
 
 @compute @workgroup_size(WORKGROUP)
@@ -151,22 +150,16 @@ fn tile(@builtin(global_invocation_id) id: vec3u) {
     let own = shade(t, at, laid.steps);
     // The texel's own layer, over what lies behind it where the entry is seen through and the
     // layer does not cover it all.
-    var colour = own.colour;
-    var rough_metal = own.rough_metal;
-    var emission = own.emission;
-    var composed = false;
-    if seen_through() && own.covers < 1.0 {
+    var seen = Seen(own.colour, own.rough_metal, own.emission, own.specular, 0.0);
+    let composed = seen_through() && own.covers < 1.0;
+    if composed {
         across_a = tri.e0 * laid.steps.a.x + tri.e1 * laid.steps.a.y;
         across_b = tri.e0 * laid.steps.b.x + tri.e1 * laid.steps.b.y;
-        let seen = seen_behind(own, tri.a + tri.e0 * at.x + tri.e1 * at.y, -n);
-        colour = seen.colour;
-        rough_metal = seen.rough_metal;
-        emission = seen.emission;
-        composed = true;
+        seen = seen_behind(own, tri.a + tri.e0 * at.x + tri.e1 * at.y, -n);
     }
     let alpha = coverage_byte(s, own.alpha, composed);
-    let base_word = pack4xU8(vec4u(srgb_byte(colour.x), srgb_byte(colour.y), srgb_byte(colour.z),
-        alpha));
+    let c = seen.colour;
+    let base_word = pack4xU8(vec4u(srgb_byte(c.x), srgb_byte(c.y), srgb_byte(c.z), alpha));
     // The texel's own normal: the vertex normal bent by the normal map, turned to the vertex
     // normal's side, written in the frame the engine rebuilds from the entry's coordinates.
     var bent = own.normal;
@@ -176,8 +169,8 @@ fn tile(@builtin(global_invocation_id) id: vec3u) {
     let frame = cotangentFrame(n, tri.e0, tri.e1, laid.d1, laid.d2);
     let m = tangent_space(normalized_or(bent, n), n, frame) * 0.5 + 0.5;
     let normal_word = pack4xU8(vec4u(unit_byte(m.x), unit_byte(m.y), unit_byte(m.z), 255u));
-    let metal_rough_word = pack4xU8(vec4u(unit_byte(own.specular), unit_byte(rough_metal.x),
-        unit_byte(rough_metal.y), 255u));
+    let metal_rough_word = pack4xU8(vec4u(unit_byte(seen.specular), unit_byte(seen.rough_metal.x),
+        unit_byte(seen.rough_metal.y), 255u));
     var occlusion_word = 0u;
     if bakes(MAP_OCCLUSION) {
         var occlusion = own.occlusion;
@@ -192,7 +185,7 @@ fn tile(@builtin(global_invocation_id) id: vec3u) {
         anisotropy_word = pack4xU8(vec4u(signed_byte(a.x), signed_byte(a.y), unit_byte(a.z),
             255u));
     }
-    let e = emission;
+    let e = seen.emission;
     results[2u * i] = vec4u(base_word, normal_word, metal_rough_word, occlusion_word);
     results[2u * i + 1u] = vec4u(anisotropy_word, bitcast<u32>(e.x), bitcast<u32>(e.y),
         bitcast<u32>(e.z));
