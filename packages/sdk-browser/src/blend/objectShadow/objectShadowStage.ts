@@ -8,7 +8,7 @@ import {
   OBJECT_SHADOW_DRAW_BINDING,
   OBJECT_SHADOW_MATERIALS_BINDING,
 } from './objectShadowWgsl.ts'
-import { TRANSLUCENT_SHADOW_FORMAT } from '../../modules/shadows/perObject/translucentShadowRules.ts'
+import { TRANSLUCENT_SHADOW_FORMAT } from '../../lighting/shadows/perObject/translucentShadowRules.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
 import { waterTableLayout } from '../../modules/water/engine.ts'

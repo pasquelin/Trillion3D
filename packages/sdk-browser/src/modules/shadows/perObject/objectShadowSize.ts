@@ -8,7 +8,7 @@ import {
   clampShadowResolution,
   shadowFadeAlpha,
   type ObjectShadowSettings,
-} from './translucentShadowRules.ts'
+} from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 
 /** What a view tells of the subject: where it stands, the scale from a radius at a unit distance to pixels, and the scale of its projection. */
 export interface ObjectShadowView {

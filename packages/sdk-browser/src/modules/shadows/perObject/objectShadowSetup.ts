@@ -8,7 +8,7 @@ import {
   scaleVector3,
 } from '../../../../../math/src/vector/vector.ts'
 import { cross, subtract, type Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
-import { OBJECT_SHADOW_BORDER, type ObjectShadowSettings } from './translucentShadowRules.ts'
+import { OBJECT_SHADOW_BORDER, type ObjectShadowSettings } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 
 /**
  * THE PROJECTION OF AN OBJECT'S SHADOW: for a light x object pair, the frame that looks at the object from the light and

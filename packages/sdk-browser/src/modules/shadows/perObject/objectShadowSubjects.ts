@@ -10,7 +10,7 @@ import {
 import {
   makesTranslucentObjectShadow,
   type ObjectShadowSettings,
-} from './translucentShadowRules.ts'
+} from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 
 /**
  * THE SUBJECTS OF A VIEW'S TRANSLUCENT OBJECT SHADOWS: for each light that lets translucent surfaces cast, the objects (the casters the feed gives: a blended

@@ -4,12 +4,12 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ObjectShadowSubject } from './objectShadowSubjects.ts'
-import { TRANSLUCENT_SHADOW_FORMAT, TRANSLUCENT_SHADOW_TARGETS } from './translucentShadowRules.ts'
+import { TRANSLUCENT_SHADOW_FORMAT, TRANSLUCENT_SHADOW_TARGETS } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 import {
   packTranslucentShadows,
   sortByArea,
   type TranslucentShadowSlot,
-} from './transmissionAtlas.ts'
+} from '../../../lighting/shadows/perObject/transmissionAtlas.ts'
 
 /**
  * THE TRANSLUCENT SHADOW ATLASES OF A VIEW: the two float targets (`TRANSLUCENT_SHADOW_TARGETS`) of four 16-bit channels each, one pair a
