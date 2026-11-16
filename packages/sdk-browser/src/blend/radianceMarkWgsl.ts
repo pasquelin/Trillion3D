@@ -6,7 +6,7 @@ import { hizDepthWgsl } from '../visibility/hiz/gpu/pyramidTexture.ts'
 import {
   translucentMark,
   TRANSLUCENT_MARK_BINDINGS,
-} from '../modules/bounce/pool/translucentMark.ts'
+} from '../lighting/bounce/pool/translucentMark.ts'
 import { clipDirective, type Clipping } from '../gpu/core/clipDistances.ts'
 import { NO_VERTEX_WORDS } from './cloudVertexText.ts'
 import { blendVertexWgsl, cutBlendByPixel } from './vertexWgsl.ts'
@@ -31,7 +31,7 @@ export const VOLUME_MARK_TEXTURE_BINDING = VOLUME_MARK_FRAME_BINDING + 1
 
 /**
  * THE RADIANCE MARK STAGE (`fsRadianceMark`), the translucent surfaces' fragment that marks the cells of the radiance cache they read
- * (`../modules/bounce/pool/translucentMark.ts`), in a module of its own (`blendRadianceMarkShader`): the blend's vertex stage and material
+ * (`../lighting/bounce/pool/translucentMark.ts`), in a module of its own (`blendRadianceMarkShader`): the blend's vertex stage and material
  * reads, no light and no target. A fragment is marked unless the opaque surfaces hide it (the farthest depth of the pyramid's level `hizMip`
  * at its place being nearer than it, compared as device depths, the reverse of a view depth's order, so handed over negated), the blend would
  * not keep it (`blendFragmentKept`: the cutout, the line dash, a thin layer always kept), or its surface is lit as a medium

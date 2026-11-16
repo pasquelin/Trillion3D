@@ -4,7 +4,7 @@
 // words, plain and bent.
 import { cacheFilterProgram } from '../../modules/bounce/cache/cacheFilterWgsl.ts'
 import { cacheFixupProgram } from '../../modules/bounce/cache/cacheFixupWgsl.ts'
-import { indirectWordsProgram } from '../../modules/bounce/screen/indirectWordsWgsl.ts'
+import { indirectWordsProgram } from '../../lighting/bounce/screen/indirectWordsWgsl.ts'
 import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import {
   irradianceProgram,

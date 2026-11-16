@@ -11,11 +11,35 @@ import {
   indirectWordsEntries,
   indirectWordsProgram,
 } from './indirectWordsWgsl.ts'
-import { tellLighting } from './frame.ts'
-import { heldIndirectWords } from '../../../lighting/bounce/screen/indirectWordsHeld.ts'
-import { screenProbeSettingsOf } from '../../../lighting/bounce/screen/settingsOf.ts'
+import { heldIndirectWords } from './indirectWordsHeld.ts'
+import { screenProbeSettingsOf } from './settingsOf.ts'
+import { screenProbesCut } from './cast.ts'
+import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 
 const NORMALS_VIEW = viewOf('normalRough')
+
+/** What the lighting is told of the probes (`mode`, the bits of the parameters' mode word it reads): the setting's occlusion strengths and albedo ceiling, and the mode. */
+export function tellLighting(
+  deferred: Pick<NonNullable<WebgpuPagesRuntime['gpu']['deferred']>, 'setScreenProbes'>,
+  settings: ScreenProbeSettings,
+  mode: number,
+) {
+  const { values } = settings
+  deferred.setScreenProbes(
+    settings.occlusionFoliageStrength,
+    values.screenProbeOcclusionMaxAlbedo,
+    values.screenProbeOcclusionIntensity,
+    mode,
+  )
+}
+
+/** The lighting told the probes left it nothing this image: it reads their occlusion alone, which is none, over the sky light's irradiance (mode bit 0),
+ *  never the black a pixel the probes could not read has where they gather — except where the host switched the probes off under a bounce it asked (`screenProbesCut`):
+ *  their light is then told, none of it left, so the pixels are black, as the reference's are with its screen probe gather off. The probes' pass
+ *  tells it where they cast none (`modules/bounce/screen/frame.ts`), and the pre-light step where their code is absent. */
+export function leaveToSkyLight(rt: WebgpuPagesRuntime, settings: ScreenProbeSettings) {
+  if (rt.gpu.deferred) tellLighting(rt.gpu.deferred, settings, screenProbesCut(rt) ? 0 : 1)
+}
 
 /** The mode these words tell the lighting (`screenProbes.w`): their light, not the sky light's over their occlusion (bit 0 clear); no back of a thin sheet gathered (bit 1); no occlusion for the lighting to apply (bit 2) —
  *  the openness is in the bent normal, which the specular occlusion reads — or, where the words hold an occlusion the lighting applies (`appliesOcclusion`), the same without bit 2. */

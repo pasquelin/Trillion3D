@@ -7,7 +7,7 @@ import {
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { packLight } from '../../../gpu/core/smallFloatWgsl.ts'
-import { SP_BENT_WGSL } from '../../../lighting/bounce/screen/historyWgsl.ts'
+import { SP_BENT_WGSL } from './historyWgsl.ts'
 
 /** Where the writer of the lighting's words binds what it reads and writes, in group 0. */
 export const INDIRECT_WORDS_BINDINGS = {
