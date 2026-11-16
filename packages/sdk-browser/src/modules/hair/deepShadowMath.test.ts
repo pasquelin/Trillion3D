@@ -3,7 +3,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { boxSphereOf } from './boxSphere.ts'
-import { deepShadowLayerDepths, deepShadowLights, deepShadowReaches } from './deepShadowMath.ts'
+import {
+  deepShadowLayerDepths,
+  deepShadowLights,
+  deepShadowReaches,
+  type StrandLight,
+} from './deepShadowMath.ts'
 
 test('the layers lie at the fifths of the range raised to an exponent that grows with the distribution', () => {
   const even = deepShadowLayerDepths(0)
@@ -41,4 +46,24 @@ test('only a light that casts a hair deep shadow draws one, and a local light re
   assert.ok(deepShadowReaches(found[0]!, far), 'a sun reaches all')
   assert.ok(deepShadowReaches(found[1]!, near))
   assert.ok(!deepShadowReaches(found[1]!, far))
+})
+
+test("an image with fewer deep shadows' lights keeps the records of the others for the images after", () => {
+  const sun = {
+    id: 'a',
+    kind: 'directional',
+    direction: [0, -1, 0],
+    color: [1, 1, 1],
+    castsShadow: true,
+    castHairDeepShadow: true,
+  }
+  const two = [{ light: sun }, { light: { ...sun, id: 'b' } }] as unknown as { light: SceneLight }[]
+  const found: StrandLight[] = [],
+    pool: StrandLight[] = []
+  deepShadowLights(two, [0, 0, 0], found, pool)
+  const second = found[1]
+  deepShadowLights(two.slice(0, 1), [0, 0, 0], found, pool)
+  assert.equal(found.length, 1, 'the list cut to the image')
+  deepShadowLights(two, [0, 0, 0], found, pool)
+  assert.equal(found[1], second, 'the second record kept, none made again')
 })

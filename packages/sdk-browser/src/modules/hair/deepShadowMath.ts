@@ -130,18 +130,23 @@ export function strandLightOf(
   return into
 }
 
-/** The lights of `lights` that draw a deep shadow: those that cast one (`strandLightOf`), written into the records of `found`
- *  (an image's list, refilled in place: a record is made only where the list grows). Directional lights shine over the whole
- *  scene, a local light over its range. */
+/** The lights of `lights` that draw a deep shadow: those that cast one (`strandLightOf`), listed in `found` (an image's list,
+ *  refilled in place and cut to their count), each written into its record of `pool`, which keeps every record it made: one is
+ *  made only where the count passes all the images' before, where cutting `found` threw away the records past it. Directional
+ *  lights shine over the whole scene, a local light over its range. */
 export function deepShadowLights(
   lights: readonly { readonly light: SceneLight }[],
   eye: ArrayLike<number>,
   found: StrandLight[] = [],
+  pool: StrandLight[] = [],
 ): StrandLight[] {
   let count = 0
   for (let at = 0; at < lights.length; at++) {
     const light = lights[at]!.light
-    if (drawsDeepShadow(light)) strandLightOf(light, eye, (found[count++] ??= blankStrandLight()))
+    if (!drawsDeepShadow(light)) continue
+    const record = (pool[count] ??= blankStrandLight())
+    strandLightOf(light, eye, record)
+    found[count++] = record
   }
   found.length = count
   return found

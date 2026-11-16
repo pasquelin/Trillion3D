@@ -149,12 +149,14 @@ const deepShadow = frameRecord({
   settings: deepSettings,
   lights: [] as StrandLight[],
 })
+/** The records of the deep shadows' lights, kept past an image with fewer (`deepShadowLights`'s `pool`). */
+const deepShadowPool: StrandLight[] = frameRecord([])
 
 /** The deep shadows of the frame for the view of `cam`: the lights that draw one and the settings; none
  *  where no light does or the voxels give the transmittance and the shadow alone. */
 function deepShadowInputs(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   if (readHairStrandsSetting(rt, 'hairVoxelForceTransmittanceAndShadow')) return undefined
-  deepShadowLights(frameLights(rt, 'plan', cam), cam.eye, deepShadow.lights)
+  deepShadowLights(frameLights(rt, 'plan', cam), cam.eye, deepShadow.lights, deepShadowPool)
   if (!deepShadow.lights.length) return undefined
   deepSettings.resolution = readHairStrandsSetting(rt, 'hairDeepShadowResolution')
   deepSettings.minResolution = readHairStrandsSetting(rt, 'hairDeepShadowMinResolution')
