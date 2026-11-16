@@ -5,6 +5,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { surfaceCacheLightOf } from '../../lighting/surfaceCache/light.ts'
+import { reflectionsRun } from './world/gate.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
@@ -79,7 +80,7 @@ const kernelsAsked = new WeakSet<object>()
 
 /**
  * The trace's kernels of the session `rt` asked of `device` where it holds none
- * (`vis.reflectionPipelines`): the traced reflections' row's ask (`PassSlotCode.ask`), at each frame's
+ * (`vis.reflectionPipelines`) and the module runs (`reflectionsRun`): the traced reflections' row's ask (`PassSlotCode.ask`), at each frame's
  * entry once their code arrived and at the preparation's end. Asked before the session's first image,
  * the frames wait for them (`track`, held) — the preparation's end waits, so its first image traces
  * as when the preparation made them —; after it, the image draws on without the trace, the compile a
@@ -89,7 +90,7 @@ const kernelsAsked = new WeakSet<object>()
  */
 export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
-  if (vis.reflectionPipelines || kernelsAsked.has(vis)) return
+  if (!reflectionsRun(rt.context) || vis.reflectionPipelines || kernelsAsked.has(vis)) return
   kernelsAsked.add(vis)
   const swapped = firstImageShown(device)
   const made = createReflectionPipelines(

@@ -210,8 +210,8 @@ export function stageReflections(
   // The target and the closures' sides follow the closures a pixel of the record holds.
   if (gpu.surfaces) gpu.targetBytes += reflection.follow(gpu.surfaces.closures)
   // The kernels follow the format the surface cache's final light is stored in (the traced
-  // reflections' code: none while it is absent).
-  reflectionsCode()?.followReflectionLight(
+  // reflections' code: none while it is absent or its module off).
+  reflectionsCode(rt)?.followReflectionLight(
     vis,
     reflection.device,
     rt.setup.reflectionStatistics,

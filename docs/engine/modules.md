@@ -7,7 +7,7 @@ heterogeneous volumes, the decals, the subsurface scattering, the sampled lighti
 single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
 translucency lighting volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
 displaced relief, the virtual textures' streaming, the baked light, the foliage, the instruments, the glTF export, the pawn, the world
-partition's page control, the sorted translucency. Each
+partition's page control, the sorted translucency, the traced reflections. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -18,7 +18,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency, reflections), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -1043,7 +1043,9 @@ of a session whose scene holds a planar reflection while their module runs
 (`planarReflectionsWanted`); the sorted translucency: the `sortedTranslucency` family — the buffers a
 pixel's layers are collected in, their grants, the combination and its programs, the frame's asks —,
 asked only by an image of a session whose blend programs collect the layers a pixel sorts while its
-module runs (`sortedTranslucencyWanted`); the light
+module runs (`sortedTranslucencyWanted`); the traced reflections: the `reflections` family — the
+trace's kernels, encode, groups and stages, the see-through surfaces drawn by rays —, asked by the
+first image of every session while its module runs (`REFLECTIONS_SLOT`); the light
 profiles: none, as the frame fills their atlas inside the renderer and the cache's profile files
 are no build's, the IES reader — the `lightProfile` family — fetched by the page's
 `loader.lightProfile`, which names no world, whatever the module says; the light functions: none,
@@ -1093,7 +1095,8 @@ and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 the baked light's `bakedLightModule.test.ts`, the foliage's `foliageModule.test.ts`, the instruments' `instrumentsModule.test.ts` and
 `debugViewsArrival.test.ts`, the glTF export's `gltfExportModule.test.ts`, the pawn's
 `pawnModuleOff.test.ts` and `pawnModuleStop.test.ts`, the world partition's
-`worldPartitionModule.test.ts` and `worldPartitionHlod.test.ts`);
+`worldPartitionModule.test.ts` and `worldPartitionHlod.test.ts`, the traced reflections'
+`reflectionsModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -1189,6 +1192,11 @@ the debug views' family whatever the sorted translucency module says, as it does
 `oitSortedPixels` is off — the image the module off draws —, though its other rows act through the
 stage that collects and the sorting's passes alone, none while it is off; the module is a switch over
 `oitSortedPixels`, not that setting.
+The reflections' (`reflections`) is no module's: the traced reflections module is a switch over its
+`reflectionQuality`, and while it is off the look of the light a surface reflects
+(`reflectionContrast`, `reflectionSpecularScale`), the lobes the lighting resolves and the rows the
+screen probes share are read all the same, as at `reflectionQuality: 'off'`, the image the module off
+draws.
 The instruments have no family of their own: the debug settings their views read
 (`shadowShowStats`, `lightGridDebug`, `oitDebug`, `cloudShadowMapDebug`, `translucencyVolumeDebug`,
 `globalDistanceFieldDebugShowStats`, the atlases', the surface cache's and the probes' debug rows…)
@@ -1545,6 +1553,49 @@ whatever the sorting does stays outside (`blend/oit/`: the stage that collects, 
 addresses it shares with the combination, the buffer's layout, the device's verdicts and the groups'
 layouts, the order key, the pipelines that collect, the debug figures). Its settings family is no
 module's (above).
+
+**The traced reflections.** The trace of what each surface reflects is the traced reflections
+module (`sdk-core/src/modules/reflections/`, the world's `SlotGate` and its `createSlotLife`), on by
+default, and stands behind a row of the pass slots (`REFLECTIONS_SLOT`,
+`modules/reflections/engine.ts`), held to its doors (`check:module-borders`: the renderer's
+`engine.ts`, the core's `world/engine.ts`, the tests' kit). The module is a switch over
+`reflectionQuality`, not in its place: a world that says nothing traces exactly as before the
+module, and the level a saved scene, the page or the editor writes still decides while it runs. The
+gate is one record for the world's life, handed by reference to every session it opens
+(`EngineContext.reflectionsGate`, its life made with the leaves' lives, `worldLeafLivesOf`); its one
+reading (`reflectionsRun`, `world/gate.ts`) is folded into the one reader of the reflections'
+settings (`lighting/reflections/settings.ts`): off, the settings resolve as `reflectionQuality:
+'off'` whatever it says — no ray traced, the surfaces reading the probes' field, the front layer
+traced by none —, and the same reading answers the row's `wanted`, the reading of the code the
+renderer calls (`reflectionsCode`, none while the module is off), the code's ask of the kernels and
+the debug view of the reflection rays. The view stays staged whatever the module says: the screen
+probes and the translucency's light read it, and its staging, its lit image and the probes' needs
+read the depth pyramid, never the trace's kernels. Off, the see-through surfaces are drawn by the
+raster too. No call is refused: the settings are declarations, kept as written while it is off and
+read again at its start. The stop gives back at once, through the open session
+(`Engine.releasePassSlot`, the code's `releaseReflections`), every view's trace grids — the tile
+lists, the rays, the history and the hit lighting's state — and the see-through surfaces' images
+and parameters, retired with the image that may still name them, the groups made over them
+forgotten; a session opened after the stop is told so as it opens (`SlotLife.opened`) and traces
+none; the start turns the gate on and has the open session draw its views again once
+(`Engine.passSlotStarted`). Its code is the `reflections` family (`modules/reflections/reflectionsCode.ts`)
+— the trace's kernels and their following of the surface cache's light format, its encode, groups
+and stages, the scene stage's hardware twin, the meshes' fields stage, the hit lighting's own
+passes, the radiance cache's stage, the accumulation, the last filter and the see-through surfaces
+drawn by rays —, fetched by the first image of every session while the module runs, so the
+renderer's chunk holds none of it (`scripts/build/not-in-renderer-lighting.ts`) but the row and the
+reading of its code, which the pre-light step (the trace and the grids' keeping windows), the
+transparents (the see-through surfaces drawn by rays) and the view's staging (the kernels following
+the light format) call where they called it before it moved. The row stands at no point of an
+image. The trace's kernels are the code's ask (`askReflectionKernels`, `PassSlotCode.ask`), at each
+entry and once more at the preparation's end: the first image of a session waits for them as when
+the preparation made them; after it no frame waits, the image drawn untraced until they landed. A
+device that cannot make them (`WEBGPU_REFLECTIONS_UNAVAILABLE`) no longer refuses the scene: the view
+is staged and traced by none. What the lighting, the screen probes, the forward programs and the
+debug views read of a view's reflection whatever the trace does stays outside
+(`lighting/reflections/`: the view, its target, lit image, front layer, closures' sides, the trace's
+records and grids, the march's, sample's, reach's and resolve's texts, the hit lighting's list and
+lit texts). Its settings family is no module's (above).
 
 **The instruments.** The views drawn over the composed image that belong to no module behind a row
 of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,

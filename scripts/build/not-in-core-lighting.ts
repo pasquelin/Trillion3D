@@ -4,7 +4,8 @@
 import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules that light the image — the sampled lighting, the ambient occlusion,
- *  the fog, the translucency lighting volume, the reflection captures, the light profiles, the
+ *  the fog, the translucency lighting volume, the reflection captures, the planar reflections, the
+ *  traced reflections, the light profiles, the
  *  light functions, the automatic exposure, the rect light pictures, the baked light —, each with
  *  its folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
@@ -95,6 +96,21 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/planarReflections/world/gate.js',
       'sdk-core/src/modules/planarReflections/descriptor.js',
+    ],
+  },
+  {
+    // The traced reflections: their row, their trace's kernels, encode, groups and stages, the
+    // see-through surfaces drawn by rays, fetched with the renderer and their family by the first
+    // image of a session, while their module runs.
+    name: 'the traced reflections',
+    under: ['sdk-browser/src/modules/reflections/', 'sdk-core/src/modules/reflections/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/reflections/world/engine.ts`, `sdk-core/src/modules/reflections/engine.ts`): the
+    // world's gate on its images and its one reading, which its life (`session/world/slotLife.ts`)
+    // turns and the reflections' settings reader folds in, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/reflections/world/gate.js',
+      'sdk-core/src/modules/reflections/descriptor.js',
     ],
   },
   {

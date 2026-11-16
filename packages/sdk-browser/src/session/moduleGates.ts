@@ -98,4 +98,9 @@ export interface WorldModuleGates {
    *  frame and by the code it asks: off, no layer sorted whatever the settings say; on or absent (a
    *  measurement's session), the session's own `oitSortedPixels` setting says. */
   sortedTranslucencyGate?: SlotGate
+  /** The traced reflections module's word on the world's images (`SlotGate`), read live by the
+   *  reflections' settings and the frame and by the code it asks: off, the settings resolve as
+   *  `reflectionQuality: 'off'` and nothing is traced, the see-through surfaces drawn by the raster;
+   *  on or absent (a measurement's session), the session's own `reflectionQuality` setting says. */
+  reflectionsGate?: SlotGate
 }

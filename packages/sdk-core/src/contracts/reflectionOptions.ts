@@ -52,7 +52,9 @@ import {
  * no ray, every surface reads the probes' field alone; `'medium'` traces the screen alone (no scene march, no far trace, no radiance cache); `'high'`, `'ultra'` (the default) and `'cinematic'` trace
  * and hold the values of their row of `REFLECTION_LEVEL_KNOBS`; `true` is the default level and `false` `'off'`, as
  * the temporal anti-aliasing's level reads them (`resolveSetting`). The other settings are individual, each
- * with its own default.
+ * with its own default. The traced reflections module (`world.modules`, `reflections`) is a switch over
+ * `reflectionQuality`: while it is off the settings resolve as `'off'` whatever it says, and the see-through
+ * surfaces are drawn by the raster; switched on again, the level written decides.
  *
  * THE SCREEN (`reflectionScreenTraces`, on): a ray first marches the depth pyramid and reads the last lit image where it meets a surface,
  * `reflectionScreenSteps` iterations at most (50), or until no more than

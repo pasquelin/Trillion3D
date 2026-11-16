@@ -294,6 +294,8 @@ type Lives = {
   planarReflections: SlotLife | undefined
   /** The life of the world's sorted translucency (`SlotLife`), given with the world's modules. */
   sortedTranslucency: SlotLife | undefined
+  /** The life of the world's traced reflections (`SlotLife`), given with the world's modules. */
+  reflections: SlotLife | undefined
   /** The life of the world's light profiles (`SlotLife`), given with the world's modules. */
   lightProfiles: SlotLife | undefined
   /** The life of the world's light functions (`SlotLife`), given with the world's modules. */
@@ -389,6 +391,7 @@ const lifeHooks = (
     | 'reflectionCaptures'
     | 'planarReflections'
     | 'sortedTranslucency'
+    | 'reflections'
     | 'lightProfiles'
     | 'lightFunctions'
     | 'autoExposure'
@@ -578,6 +581,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   sortedTranslucency: false,
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
+  reflections: false,
+  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   lightProfiles: false,
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   lightFunctions: false,
@@ -741,6 +746,9 @@ interface ModulesHost {
   /** The life of the world's sorted translucency (`createSlotLife`), which the sorted translucency
    *  module starts and stops, given here for the same reason. */
   sortedTranslucency?: SlotLife
+  /** The life of the world's traced reflections (`createSlotLife`), which the traced reflections
+   *  module starts and stops, given here for the same reason. */
+  reflections?: SlotLife
   /** The life of the world's light profiles (`createSlotLife`), which the light profiles module
    *  starts and stops, given here for the same reason. */
   lightProfiles?: SlotLife
@@ -801,6 +809,7 @@ const contextOf = (host: ModulesHost, compiler: CompilerLife): Context => ({
     reflectionCaptures: host.reflectionCaptures,
     planarReflections: host.planarReflections,
     sortedTranslucency: host.sortedTranslucency,
+    reflections: host.reflections,
     lightProfiles: host.lightProfiles,
     lightFunctions: host.lightFunctions,
     autoExposure: host.autoExposure,
@@ -850,6 +859,7 @@ const moduleHooks = (
   reflectionCaptures: lifeHooks('reflectionCaptures'),
   planarReflections: lifeHooks('planarReflections'),
   sortedTranslucency: lifeHooks('sortedTranslucency'),
+  reflections: lifeHooks('reflections'),
   lightProfiles: lifeHooks('lightProfiles'),
   lightFunctions: lifeHooks('lightFunctions'),
   autoExposure: lifeHooks('autoExposure'),
