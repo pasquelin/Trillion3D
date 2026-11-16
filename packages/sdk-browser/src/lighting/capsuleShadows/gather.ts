@@ -39,19 +39,21 @@ const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
 const meshInverse = new Float64Array(16)
 const joint = new Float64Array(16)
 
-/** The skinning matrix of the bone of rank `bone` for a mesh placed at `meshWorld`: `meshWorld⁻¹ · boneWorld · inverseBind`; none for -1. */
-function skinOf(skeleton: Skeleton | undefined, meshWorld: ArrayLike<number>) {
-  if (!skeleton) return () => undefined
-  invertMatrix4(meshInverse, meshWorld)
-  return (bone: number) => {
-    if (bone < 0) return undefined
-    multiplyMatrix4(
-      joint,
-      skeleton.bones[bone].matrixWorld.elements as Float64Array,
-      skeleton.inverses[bone],
-    )
-    return multiplyMatrix4(joint, meshInverse, joint)
-  }
+/** The skeleton of the object whose shapes are being written, its mesh's inverse world in
+ *  `meshInverse` (`writeObjectShapes`): none between two writes, so nothing keeps it. */
+let skinned: Skeleton | undefined
+
+/** The skinning matrix of the bone of rank `bone` of the object being written (`skinned`):
+ *  `meshWorld⁻¹ · boneWorld · inverseBind`; none for -1 or an object with no skeleton. One function,
+ *  no closure an object. */
+function skinOf(bone: number) {
+  if (!skinned || bone < 0) return undefined
+  multiplyMatrix4(
+    joint,
+    skinned.bones[bone].matrixWorld.elements as Float64Array,
+    skinned.inverses[bone],
+  )
+  return multiplyMatrix4(joint, meshInverse, joint)
 }
 
 /** An object that may cast capsule shadows. */
@@ -66,30 +68,36 @@ export interface CapsuleObject {
   readonly minVisibility: number
 }
 
-/** Writes the world shapes of the objects `objects` for which `wants` holds into `out` (grown by the caller to `shapes * CAPSULE_SHAPE_FLOATS`),
- *  and returns how many shapes it wrote; `ranges` receives each object's first and past-the-last shape, so its fade and its light record can be applied. */
+/** Writes the world shapes of `objects` (the caller picks them) into `out` (grown by the caller to `shapes * CAPSULE_SHAPE_FLOATS`), and
+ *  returns how many shapes it wrote; `ranges` is written over with each object's first and past-the-last shape, so its fade and its light
+ *  record can be applied. An object with no body writes none. Nothing made: indexed, `ranges` written in place. */
 export function writeObjectShapes(
   out: Float32Array,
   objects: readonly CapsuleObject[],
-  wants: (object: CapsuleObject) => boolean,
   translation: readonly [number, number, number],
   ranges: number[],
 ) {
-  let count = 0
-  ranges.length = 0
-  for (const object of objects) {
-    if (!wants(object) || !object.bodies.length) continue
+  let count = 0,
+    ranged = 0
+  for (let at = 0; at < objects.length; at++) {
+    const object = objects[at]
+    if (!object.bodies.length) continue
     if ((count + object.bodies.length) * CAPSULE_SHAPE_FLOATS > out.length) break
+    skinned = object.skeleton
+    if (skinned) invertMatrix4(meshInverse, object.world)
     const written = writeShadowShapes(
       out,
       count * CAPSULE_SHAPE_FLOATS,
       object.bodies,
-      skinOf(object.skeleton, object.world),
+      skinOf,
       object.world,
       translation,
     )
-    ranges.push(count, count + written)
+    ranges[ranged++] = count
+    ranges[ranged++] = count + written
     count += written
   }
+  skinned = undefined
+  if (ranges.length !== ranged) ranges.length = ranged
   return count
 }

@@ -9,7 +9,7 @@ import {
   capsuleIndirectOn,
   type CapsuleShadowSettings,
 } from '../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
-import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { offsetSwitchEdits } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -27,6 +27,8 @@ import { restBodiesOf, type CapsuleObject } from './gather.ts'
 interface Scan {
   scanned: { roots: unknown; length: number; epoch: number; switches: number } | undefined
   objects: CapsuleObject[]
+  /** The frame's sources of the passes, written over at each ask (`capsuleSourcesOf`). */
+  readonly sources: { -readonly [K in keyof CapsuleSources]: CapsuleSources[K] }
   /** The skeleton and body list the rest bodies were made for, by node. */
   bodies: WeakMap<
     Object3D,
@@ -39,7 +41,16 @@ const settings = {} as CapsuleShadowSettings
 
 function scanOf(rt: WebgpuPagesRuntime): Scan {
   let s = scans.get(rt)
-  if (!s) scans.set(rt, (s = { scanned: undefined, objects: [], bodies: new WeakMap() }))
+  if (!s)
+    scans.set(
+      rt,
+      (s = {
+        scanned: undefined,
+        objects: [],
+        sources: { depth: undefined as never, flags: undefined as never, gate: undefined as never },
+        bodies: new WeakMap(),
+      }),
+    )
   return s
 }
 
@@ -92,9 +103,10 @@ export function capsuleObjectsOf(rt: WebgpuPagesRuntime): readonly CapsuleObject
   return h.objects
 }
 
-/** The view's capsule shadow settings, read for the image. */
+/** The view's capsule shadow settings, read for the image: read again only where a setting was
+ *  written since (`resolveSettingsStamped`), nothing made otherwise. */
 export const capsuleSettingsOf = (rt: WebgpuPagesRuntime) =>
-  resolveSettingsInto(CAPSULE_SHADOW_RULES, rt.context, settings)
+  resolveSettingsStamped(CAPSULE_SHADOW_RULES, rt.context, settings)
 
 /** Whether the frame can draw the capsule passes, before its depth is drawn: the device, the depth
  *  and the flags they read stand and the shadows are on. A test, nothing made: asked at every
@@ -106,17 +118,17 @@ export const capsuleSourcesPlanned = (rt: WebgpuPagesRuntime) =>
   shadowsOn(rt)
 
 /** The frame's sources of the capsule passes, or none while it cannot draw them
- *  (`capsuleSourcesPlanned`) or its depth is not drawn. */
+ *  (`capsuleSourcesPlanned`) or its depth is not drawn: one record of the session's, written over
+ *  at each ask, nothing made. */
 export function capsuleSourcesOf(rt: WebgpuPagesRuntime): CapsuleSources | undefined {
   if (!rt.run.depthDrawn || !capsuleSourcesPlanned(rt)) return undefined
-  const device = rt.gpu.device!
-  return {
-    depth: rt.vis.gpuHiz!.depth()!,
-    flags: rt.gpu.surfaces!.views()[FLAGS_VIEW]!,
-    sky: skyLightReadOf(rt),
-    lightmap: volumetricLightmapOf(rt, device),
-    gate: rt.run.gate,
-  }
+  const sources = scanOf(rt).sources
+  sources.depth = rt.vis.gpuHiz!.depth()!
+  sources.flags = rt.gpu.surfaces!.views()[FLAGS_VIEW]!
+  sources.sky = skyLightReadOf(rt)
+  sources.lightmap = volumetricLightmapOf(rt, rt.gpu.device!)
+  sources.gate = rt.run.gate
+  return sources
 }
 
 /** Whether an object of the cut casts capsule shadows of `kind`: indirect, or direct from bodies of

@@ -22,13 +22,7 @@ test('a body with no skeleton is carried by the object’s matrix alone', () => 
     indirect: false,
     minVisibility: 0.1,
   }
-  const count = writeObjectShapes(
-    out,
-    [rigid, { ...rigid, direct: false }],
-    (o) => o.direct,
-    [0, 0, 0],
-    ranges,
-  )
+  const count = writeObjectShapes(out, [rigid, { ...rigid, bodies: [] }], [0, 0, 0], ranges)
   assert.equal(count, 1)
   assert.deepEqual(ranges, [0, 1])
   assert.deepEqual([...out.slice(0, 4)], [11, 0, 0, 0.5])
@@ -49,7 +43,6 @@ test('a body on a bone follows the bone from its bind pose', () => {
   writeObjectShapes(
     out,
     [{ bodies, skeleton, world: world(0), direct: true, indirect: false, minVisibility: 0.1 }],
-    () => true,
     [0, 0, 0],
     [],
   )
@@ -72,7 +65,6 @@ test('the shapes stop where the room ends', () => {
           minVisibility: 0.1,
         },
       ],
-      () => true,
       [0, 0, 0],
       [],
     ),
