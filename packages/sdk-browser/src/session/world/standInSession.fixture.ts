@@ -2,11 +2,7 @@
 // open one (`runtime.explorer`), so no session opens on the kit: what the world's own releases
 // (`worldParts.ts`) reach, and the images they ask, counted.
 import type { TestContext } from 'node:test'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { canvasOf } from './engineWorld.fixture.ts'
-import { createWorld } from './world.ts'
+import { pageWorld, quietPage } from './drawingWorld.fixture.ts'
 import type { WorldOptions } from './options.ts'
 import { worldPartsOf } from './session.ts'
 
@@ -26,16 +22,7 @@ export function standInWorld(
   t: TestContext,
   { open = true, options = {} }: { open?: boolean; options?: WorldOptions } = {},
 ) {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(console, 'error', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
-  const world = createWorld(canvasOf(gpu.device), {
-    ...options,
-    interactive: false,
-    device: gpu.device,
-  })
+  const world = pageWorld(quietPage(t), options)
   // `absent`: the rows whose code never arrived in the session, whose release holds nothing.
   const told = {
     held: true,
