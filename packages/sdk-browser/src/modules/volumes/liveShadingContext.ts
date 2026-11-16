@@ -169,28 +169,39 @@ const preshadingKey = (key: string) =>
   key.startsWith('bake:') || key.startsWith('min:') || key.includes(' sparse ')
 const maskKey = (key: string) => key.startsWith('mask:') || key.startsWith('dilated:')
 
+/** The options this image finds off (`releaseSwitchedOff`), written before `dropHeld` reads them
+ *  through `switchedOff`: one predicate made once, where each image made a closure over them. */
+const off = {
+  grids: false,
+  shadows: false,
+  lists: false,
+  camera: false,
+  preshading: false,
+  masks: false,
+}
+const switchedOff = (key: string) =>
+  (off.grids && key.startsWith('grid ')) ||
+  (off.shadows && beerMapKey(key)) ||
+  (off.lists && listKey(key)) ||
+  (off.camera && key.startsWith('camera beer')) ||
+  (off.preshading && preshadingKey(key)) ||
+  (off.masks && maskKey(key))
+
 /**
  * Lets go of what an option that is now off left held: the baked textures and the boxes' hierarchy of the preshading, the voxel grids and the lists of the
- * shadows, the existence masks. (The occlusion's texture is let go of by its own pass.)
+ * shadows, the existence masks; nothing walked where every option is on. (The occlusion's texture is let go of by its own pass.)
  */
 function releaseSwitchedOff(held: State, settings: Settings, rt: WebgpuPagesRuntime) {
-  const grids = usesVoxelGrids(settings) || gridDebugModeOf(rt.run.diagnostic, settings) !== 0
-  const shadows = !!settings('heterogeneousVolumesShadows')
-  const preshading = !!settings('heterogeneousVolumesPreshading')
-  const masks = !!settings('heterogeneousVolumesUseExistenceMask')
-  const adaptive = settings('heterogeneousVolumesShadowsType') === 0
-  const camera = volumesUnderTransparents(rt)
-  if (!grids) held.voxelGrids = undefined
-  dropHeld(
-    held,
-    (key) =>
-      (!grids && key.startsWith('grid ')) ||
-      (!shadows && (listKey(key) || beerMapKey(key))) ||
-      (shadows && !adaptive && listKey(key)) ||
-      (!camera && key.startsWith('camera beer')) ||
-      (!preshading && preshadingKey(key)) ||
-      (!masks && maskKey(key)),
-  )
+  off.grids = !usesVoxelGrids(settings) && gridDebugModeOf(rt.run.diagnostic, settings) === 0
+  off.shadows = !settings('heterogeneousVolumesShadows')
+  // The lists are the adaptive map's: off with the shadows, or with another type of map.
+  off.lists = off.shadows || settings('heterogeneousVolumesShadowsType') !== 0
+  off.camera = !volumesUnderTransparents(rt)
+  off.preshading = !settings('heterogeneousVolumesPreshading')
+  off.masks = !settings('heterogeneousVolumesUseExistenceMask')
+  if (off.grids) held.voxelGrids = undefined
+  if (off.grids || off.lists || off.camera || off.preshading || off.masks)
+    dropHeld(held, switchedOff)
 }
 
 /** The two images of the volumes at the downsampled size, made again where it moved. */
