@@ -40,7 +40,12 @@ export function traceGroupOf(
     i.cacheFinal,
     i.cacheRaw,
     i.cacheSky,
+    // The field and the generation of its resources, which it makes again in place (a new shape, a field let go and made again:
+    // `GlobalFieldRead.readGeneration`), the old ones destroyed once the image that named them is submitted. Held by the field
+    // alone, the group went on naming the old page atlas after it was destroyed, wherever the hit's stand-ins moved nothing — no
+    // surface cache read yet, the first view's load —: a frame submitted over a destroyed buffer, the device lost (#1599).
     i.reads.field,
+    i.reads.field.readGeneration,
     // The hit's resources, one by one: the object holding them is written in place each image (`hitCards.ts`).
     i.reads.hit.tables,
     i.reads.hit.depth,
