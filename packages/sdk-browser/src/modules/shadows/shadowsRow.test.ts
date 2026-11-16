@@ -53,13 +53,15 @@ test('the preparation fetches the code as it starts where a light takes a shadow
 test("the code is fetched as the preparation starts, and the maps' pipelines are asked in the shadows' step, as before the shadows were a module", async () => {
   const steps: string[] = []
   let askedAtStart = -1
-  let madeIn: string | undefined
+  // The steps begun when the maps' pipelines were asked: the shadows' step runs beside the cut's
+  // (`finishPreparation`), whose own notes may come between its start and that ask.
+  let begunBefore: string[] | undefined
   const served = servedFamily('shadows', async () => {
     const code = await import('./shadowsCode.ts')
     return {
       ...code,
       prepareVsmPipelines: (rt: WebgpuPagesRuntime, device: GPUDevice) => {
-        madeIn ??= steps.at(-1)
+        begunBefore ??= steps.slice()
         return code.prepareVsmPipelines(rt, device)
       },
     }
@@ -74,7 +76,10 @@ test("the code is fetched as the preparation starts, and the maps' pipelines are
     served.open()
     await session.backend.prepare()
     assert.equal(askedAtStart, 1, 'the code asked before the first step of the preparation')
-    assert.equal(madeIn, 'shadow pipelines', "the maps' pipelines asked in the shadows' step")
+    assert.ok(
+      begunBefore?.includes('shadow pipelines'),
+      "the maps' pipelines asked in the shadows' step",
+    )
   } finally {
     session.close()
     served.restore()
