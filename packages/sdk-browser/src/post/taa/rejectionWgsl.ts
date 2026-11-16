@@ -125,7 +125,7 @@ const measureHeadText = (rows: LaneRows, p: Precision) => {
   const errorOf = (history: string) =>
     `max(max(${V3}(Q),leastBlurred[r]),boxSize[r]*${wgslF32(FILTERING_WEIGHT * 0.25)})+Q+` +
     `guideError(${history})`
-  return `struct Measured{blend:array<${F},${rows}>,clampBlend:array<${F},${rows}>,plain:array<${F},${rows}>,raw:array<${F},${rows}>}
+  return `struct Measured{blend:array<${F},${rows}>,clampBlend:array<${F},${rows}>,liftMedian:array<${F},${rows}>,plain:array<${F},${rows}>,raw:array<${F},${rows}>}
 fn minOf(v:${V3})->${F}{return min(min(v.x,v.y),v.z);}
 ${boxPastText(p)}
 /** The rejection of the history \`heldHistory\` against the input \`input\` and the input held to the
@@ -138,7 +138,8 @@ ${boxPastText(p)}
  *  size, the least of the channels; its 3×3 median, then its maximum, the rejection.
  *  The clamp's lift is measured alike on the history as it stands, \`unheld\`, never held onto the
  *  input: in the same box, moved toward its own filtered box where the thin geometry relaxes it, its
- *  clamp error its own value's; the share of it the box keeps, its 3×3 median, then its minimum. A
+ *  clamp error its own value's; the share of it the box keeps, its 3×3 median (\`liftMedian\`), then
+ *  its minimum. A
  *  history held onto the input loses what the input does not hold — a dark band two texels wide or
  *  less over a floor the input shows lit is the input's value in the held history, every texel of the
  *  band within the box of its neighbours' —: measured on it, the lift would be whole wherever such a
@@ -228,10 +229,12 @@ const measureEnergyText = (rows: LaneRows, p: Precision) => {
    m.plain[r]=minOf(saturate(${V3}(1.0)-plain*(${V3}(1.0)/max(abs(history),size))));
   }
  }
- let spread=minMax3x3(median3x3(energy));
+ let medians=median3x3(energy);
+ let spread=minMax3x3(medians);
  for(var r=0;r<${rows};r++){
   m.blend[r]=minOf(saturate(${V3}(1.0)-spread.hi[r].rgb*(${V3}(1.0)/delta[r])));
   m.clampBlend[r]=spread.lo[r].a;
+  m.liftMedian[r]=medians[r].a;
  }
  return m;
 }`
@@ -569,24 +572,52 @@ const resurrectText = (rows: LaneRows, { F, V3, cast }: RejectionTypes) => ` if(
  }
  // @cut resurrect keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])+select(0.0,1.0,resurrect[0])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(7.0));}`
 
-/** The history each pixel keeps and the outputs: shading history (`keptGuide`), field, rejection
- *  words. */
+/** The history each pixel keeps, its edges' 3×3 minimum, and the lift and the raise its words
+ *  store. */
+const liftsText = (
+  rows: LaneRows,
+  { F, V2, cast }: RejectionTypes,
+) => ` // The history each pixel keeps, its edges' 3×3 minimum. At a depth edge whose nearer surface
+ // moves on screen (\`nearerMoves\`), however slowly, the history's edge is none: the lift its 3×3
+ // takes is none, and the history, which the Catmull-Rom read carries across the silhouette image
+ // after image, is held to its box — the pixels that straddle it keep both surfaces in theirs
+ // (#1598). Beside it, in the same exchange, the lift's medians but a restarting texel's, for the
+ // validity's raise.
+ var kept:PxW2;
+ for(var r=0;r<${rows};r++){
+  if(resurrect[r]){guide[r]=other[r];}
+  let keptEdge=select(${cast(F, 'guide[r].a')},${F}(0.0),nearMoves[r]);
+  kept[r]=${V2}(keptEdge,select(measured.liftMedian[r],${F}(1.0),isRestarted(word[r])));
+ }
+ let leastKept=min3x3W2(kept);
+ var historyEdge:PxW1;var lifts:PxW1;var raises:PxW1;
+ for(var r=0;r<${rows};r++){
+  historyEdge[r]=leastKept[r].x;
+  // A restart takes the lift and the drop of its own texel: on the render texels here, on the grid
+  // of 2×2 in the history update, which reads it from the texel's word (\`resolveWgsl.ts\`).
+  let restarted=isRestarted(word[r]);
+  let reset=STEP==1&&restarted&&!resurrect[r];
+  let edge=reprojectionEdge(word[r]);
+  var lift=select(min(clampBlend[r],min(${cast(F, 'edge')},historyEdge[r])),0.0,reset);
+  if(view.layers.x!=0.0&&astray[r]>0.0){lift=layeredLift(lift,astray[r]);}
+  // The validity's raise, how far the clamp holds: the 3×3 least of the lift's medians. Where the
+  // update holds the history whole to its box — its lift none —, a texel around that restarts gives
+  // it none of its measure: that texel's history is a surface no texel takes, and a history held
+  // whole to its box carries none of it. Taken, it dropped the far texel of a trailing edge — beside
+  // the texels the mover uncovered, its lift none at the moving edge — to an eighth of a history at
+  // most: its history, the edge brought along the mover's motion, gave way to this image's samples,
+  // a render pixel's stairs. Where the update keeps some of the history past its box, the restart's
+  // measure is taken as before: what the box lets past is held no longer for it (#1598).
+  let whole=lift<=0.0&&!resurrect[r];
+  lifts[r]=lift;raises[r]=select(select(clampBlend[r],leastKept[r].y,whole),0.0,reset);
+ }
+ // @cut edge keep: if(f32(historyEdge[0])+f32(historyEdge[1])+f32(historyEdge[${Math.min(2, rows - 1)}])+f32(historyEdge[${Math.min(3, rows - 1)}])+f32(guide[0].x)+f32(guide[${Math.min(3, rows - 1)}].y)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(8.0));}`
+
+/** The outputs: shading history (`keptGuide`), field, rejection words. */
 const outputsText = (
   rows: LaneRows,
   { F, V3, cast }: RejectionTypes,
-) => ` // The history each pixel keeps, its edges' 3×3 minimum, and the outputs. At a depth edge whose
- // nearer surface moves on screen (\`nearerMoves\`), however slowly, the history's edge is none: the
- // lift its 3×3 takes is none, and the history, which the Catmull-Rom read carries across the
- // silhouette image after image, is held to its box — the pixels that straddle it keep both
- // surfaces in theirs (#1598).
- var keptEdge:PxW1;
- for(var r=0;r<${rows};r++){
-  if(resurrect[r]){guide[r]=other[r];}
-  keptEdge[r]=select(${cast(F, 'guide[r].a')},${F}(0.0),nearMoves[r]);
- }
- let historyEdge=min3x3W1(keptEdge);
- // @cut edge keep: if(f32(historyEdge[0])+f32(historyEdge[1])+f32(historyEdge[${Math.min(2, rows - 1)}])+f32(historyEdge[${Math.min(3, rows - 1)}])+f32(guide[0].x)+f32(guide[${Math.min(3, rows - 1)}].y)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(8.0));}
- for(var r=0;r<${rows};r++){
+) => ` for(var r=0;r<${rows};r++){
   if(!writes[r]){continue;}
   let g=place[r];
   // Each render texel of a resurrected quad takes that frame's reprojection, at its own depth
@@ -601,20 +632,12 @@ const outputsText = (
    }
   }
   let w=word[r];
-  let restarted=isRestarted(w);
-  // A restart takes the lift and the drop of its own texel: on the render texels here, on the grid
-  // of 2×2 in the history update, which reads it from the texel's word (\`resolveWgsl.ts\`).
-  let reset=STEP==1&&restarted&&!resurrect[r];
-  let edge=reprojectionEdge(w);
-  let total=select(saturate(1.0-blend[r]*4.0),1.0,restarted);
+  let total=select(saturate(1.0-blend[r]*4.0),1.0,isRestarted(w));
   let rejectedShare=max(${cast(F, 'view.rates.y')},1.0-blend[r]);
   let taken=max(rejectedShare,total);
-  textureStore(guideOut,g,vec4f(keptGuide(${cast('vec3f', 'input[r]')}*scale,guide[r].rgb,${cast('f32', 'taken')},g),edge));
-  var lift=select(min(clampBlend[r],min(${cast(F, 'edge')},historyEdge[r])),0.0,reset);
-  if(view.layers.x!=0.0&&astray[r]>0.0){lift=layeredLift(lift,astray[r]);}
-  let raise=select(clampBlend[r],0.0,reset);
+  textureStore(guideOut,g,vec4f(keptGuide(${cast('vec3f', 'input[r]')}*scale,guide[r].rgb,${cast('f32', 'taken')},g),reprojectionEdge(w)));
   let bits=select(0u,${REJECTION_BITS.resurrected}u,resurrect[r])|select(0u,${REJECTION_BITS.rejected}u,blend[r]<0.25);
-  var words=vec3f(${cast(V3, `blend[r]-${wgslF32(HALF_STEP)},lift-${wgslF32(HALF_STEP)},${wgslF32(1 - HALF_STEP)}-raise`)});
+  var words=vec3f(${cast(V3, `blend[r]-${wgslF32(HALF_STEP)},lifts[r]-${wgslF32(HALF_STEP)},${wgslF32(1 - HALF_STEP)}-raises[r]`)});
   if(analysisShown()){
    words=analysisView(u32(view.params.w),g,w,${cast('f32', 'cellError[r]')},${cast('f32', 'flick.count[r]')},${['measured.plain[r]', 'measured.raw[r]', 'blend[r]'].map((e) => cast('f32', e)).join(',')});
   }
@@ -631,6 +654,7 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
     historiesText(rows, t),
     holdText(rows),
     resurrectText(rows, t),
+    liftsText(rows, t),
     outputsText(rows, t),
   ].join('\n')
 
@@ -692,7 +716,8 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
  *   edge. The clamp's
  *   lift: none where disoccluded and not resurrected, else the least of the clamp's lift, the
  *   reprojection edge and the kept history's edges over the 3×3; the validity's drop as far as the
- *   clamp holds; the bits the passes after it read (`REJECTION_BITS`): whether the frame to
+ *   clamp holds — where the lift is none, of the texels around that do not restart (#1598) —; the
+ *   bits the passes after it read (`REJECTION_BITS`): whether the frame to
  *   resurrect from holds the history better, whether the history is rejected below a quarter. An
  *   analysis view's words in place of the rejection's own.
  * The image's colour, the translucency, the reprojection word and the shading histories are loaded
