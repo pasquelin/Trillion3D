@@ -52,6 +52,7 @@ test('a cube too large for the budget is made at the largest side the room holds
   assert.equal(lut.side, 64)
   assert.equal(lut.why, undefined)
   assert.equal(toneTableMetrics(lut)?.why, null)
+  assert.equal(toneTableMetrics(lut), toneTableMetrics(lut), 'one record refilled, none made')
 })
 
 test('a budget that leaves no room for the cube makes the least one, which a lit image cannot do without', async () => {
