@@ -21,8 +21,11 @@ export interface BendTarget {
   readonly array: GPUTextureView
   /** The ranks in the light buffer of the lights that have a layer, in the order of the layers: a uniform of `BEND_MAX_LAYERS` words. */
   readonly ranks: GPUBuffer
-  /** Each layer as a 2D view, which a march writes and a clear sets. */
+  /** Each layer as a 2D view, which a march writes and a clear sets, and the pass that sets it. */
   readonly layers: readonly GPUTextureView[]
+  readonly clears: readonly GPURenderPassDescriptor[]
+  /** The ranks' words, written by the image's marches before they are sent (`writeBendRanks`). */
+  readonly rankWords: Uint32Array<ArrayBuffer>
   /** The parameters of the marches' dispatches, `BEND_MAX_DISPATCHES` slots of `stride` bytes a
    *  layer: the image's own, so no other view's march nor a light's later one writes over a slot
    *  before the image that reads it is submitted. */
@@ -85,13 +88,19 @@ export function bendTargetFor(
     size: count * BEND_MAX_DISPATCHES * stride,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
+  const layerViews = eachLayerView(texture, count)
   const target: BendTarget = {
     texture,
     ranks,
     params,
     stride,
     array: arrayView(texture),
-    layers: eachLayerView(texture, count),
+    layers: layerViews,
+    clears: layerViews.map((view): GPURenderPassDescriptor => ({
+      label: 'Trillion3D contact shadow march clear',
+      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [1, 0, 0, 0] }],
+    })),
+    rankWords: new Uint32Array(BEND_MAX_LAYERS),
     width,
     height,
   }
@@ -110,20 +119,17 @@ export function dropBendTarget(rt: object, device: GPUDevice) {
   retire(device, target.params)
 }
 
-/** The ranks of the lights `target`'s layers hold, in the order of the layers, written for the lit passes. */
-export function writeBendRanks(device: GPUDevice, target: BendTarget, ranks: readonly number[]) {
-  const words = new Uint32Array(BEND_MAX_LAYERS).fill(NO_RANK)
-  words.set(ranks.slice(0, BEND_MAX_LAYERS))
+/** The ranks of the lights `target`'s layers hold, in the order of the layers — the first `count`
+ *  words of `target.rankWords`, written by the caller; the others marked by the rank no light has —
+ *  sent for the lit passes. Nothing made. */
+export function writeBendRanks(device: GPUDevice, target: BendTarget, count: number) {
+  const words = target.rankWords
+  for (let at = count; at < BEND_MAX_LAYERS; at++) words[at] = NO_RANK
   device.queue.writeBuffer(target.ranks, 0, words)
 }
 
-/** Every layer of `target` set to 1 (lit), in `encoder`. */
+/** Every layer of `target` set to 1 (lit), in `encoder`, through the passes made with it. */
 export function clearBendTarget(encoder: GPUCommandEncoder, target: BendTarget) {
-  for (const view of target.layers)
-    encoder
-      .beginRenderPass({
-        label: 'Trillion3D contact shadow march clear',
-        colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [1, 0, 0, 0] }],
-      })
-      .end()
+  const { clears } = target
+  for (let at = 0; at < clears.length; at++) encoder.beginRenderPass(clears[at]!).end()
 }
