@@ -102,6 +102,7 @@ function encodeGpuBoxes(
 /**
  * THE LINES OF THE DEBUG VIEWS OVER THE DISPLAY: the host's lines (`DebugLines`) and the boxes the GPU writes (`DebugGpuBoxes`) in one buffer,
  * drawn as quads of `LINE_WIDTH` pixels with no depth test, over the image. Made when a view is first shown; its pipeline compiles off the frame.
+ * Its buffers are retired with the image that may still name them (`dispose`): an instrument may close its view while an image is encoded.
  */
 export function createDebugLinesGpu(device: GPUDevice) {
   const module = device.createShaderModule({ label: LABEL, code: DEBUG_LINES_DRAW_WGSL })
@@ -204,8 +205,6 @@ export function createDebugLinesGpu(device: GPUDevice) {
       }
       pass.end()
     },
-    /** Gives the buffers back, retired with the image that may still name them: an instrument may
-     *  close its view while an image is encoded. */
     dispose() {
       retire(device, buffers.lines)
       retire(device, buffers.view)
