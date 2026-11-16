@@ -31,7 +31,7 @@ test('a lamp apart whose function became ready settles the cache’s light again
     kernel: {},
     mapped: false,
     bytes: 16,
-    material: new ArrayBuffer(16),
+    material: new Uint8Array(16),
   } as unknown as ReadyLight
   const state = createSurfaceLighting()
   const settled = settleImages(SETTINGS)

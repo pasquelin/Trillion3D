@@ -91,18 +91,40 @@ function mapWarm(rt: WebgpuPagesRuntime, material: Material, slot: number) {
   return warm
 }
 
-/** The maps the atlas draws with, read live from the runtime. */
-export const mapsOf = (rt: WebgpuPagesRuntime): LightFunctionMaps => ({
-  slotOf: (texture) => rt.vis.mapLayer.get(texture),
-  warm: (material, slot) => mapWarm(rt, material, slot),
-  entries() {
-    const atlas = rt.vis.textures?.color,
-      sampler = rt.vis.mapsSampler
-    if (!atlas || !sampler) return undefined
-    return [
-      ...MAP_BINDINGS.lanes.map((binding, lane) => ({ binding, resource: atlas.views[lane] })),
-      { binding: MAP_BINDINGS.pages, resource: { buffer: atlas.pages.buffer } },
-      { binding: MAP_SAMPLER_BINDING, resource: sampler },
-    ]
-  },
-})
+/** The maps of each runtime (`mapsOf`), made at its first ask. */
+const mapsByRuntime = new WeakMap<WebgpuPagesRuntime, LightFunctionMaps>()
+
+/** The maps the atlas draws with, read live from the runtime: made once a runtime, their entries
+ *  made again only where the atlas's pools, its page table or the sampler moved. */
+export function mapsOf(rt: WebgpuPagesRuntime): LightFunctionMaps {
+  let maps = mapsByRuntime.get(rt)
+  if (!maps) mapsByRuntime.set(rt, (maps = createMaps(rt)))
+  return maps
+}
+
+function createMaps(rt: WebgpuPagesRuntime): LightFunctionMaps {
+  /** The entries last made and the resources they name, in their order. */
+  let entries: GPUBindGroupEntry[] | undefined
+  const named: unknown[] = []
+  return {
+    slotOf: (texture) => rt.vis.mapLayer.get(texture),
+    warm: (material, slot) => mapWarm(rt, material, slot),
+    entries() {
+      const atlas = rt.vis.textures?.color,
+        sampler = rt.vis.mapsSampler
+      if (!atlas || !sampler) return undefined
+      const { lanes } = MAP_BINDINGS
+      let same = !!entries && named[0] === sampler && named[1] === atlas.pages.buffer
+      for (let lane = 0; same && lane < lanes.length; lane++)
+        same = named[2 + lane] === atlas.views[lane]
+      if (same) return entries
+      named.length = 0
+      named.push(sampler, atlas.pages.buffer, ...lanes.map((_, lane) => atlas.views[lane]))
+      return (entries = [
+        ...lanes.map((binding, lane) => ({ binding, resource: atlas.views[lane] })),
+        { binding: MAP_BINDINGS.pages, resource: { buffer: atlas.pages.buffer } },
+        { binding: MAP_SAMPLER_BINDING, resource: sampler },
+      ])
+    },
+  }
+}

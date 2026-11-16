@@ -34,7 +34,8 @@ import {
   standaloneMaskWgsl,
   type StandaloneMaskProgram,
 } from './standaloneMaskWgsl.ts'
-import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
  * THE HOST OF THE LIGHT FUNCTIONS EVALUATED IN THE MASKS' KERNEL, apart from the atlas (`standaloneMaskWgsl.ts` says what the program is): which lights
@@ -107,7 +108,7 @@ const kernels = oncePerDeviceKey(
 /** The program of a material over masks in `format` (`kernels`): the mask's own bindings in group 0,
  *  the light's block and the maps in group 1. */
 function kernelOf(device: GPUDevice, format: AtlasFormat, program: StandaloneMaskProgram) {
-  const held = kernels(device, program.graph ?? `plain|${program.mapped}`)
+  const held = kernels(device, program.graph ?? (program.mapped ? 'plain|true' : 'plain|false'))
   let kernel = held.get(format)
   if (!kernel) {
     kernel = createKernel(
@@ -138,33 +139,78 @@ function kernelOf(device: GPUDevice, format: AtlasFormat, program: StandaloneMas
   return kernel
 }
 
-/** The block of a light function material for the programs that evaluate it apart from the atlas: its graph's values (each texture at the slot of
- *  `places`), else its colour and the slot of its map; none while a texture of the graph has no slot. */
-function materialBlockOf(
+/** Whether the block of a light function material for the programs that evaluate it apart from the atlas is written into `held`: its
+ *  graph's values (each texture at the slot of `places`), else its colour and the slot of its map; not while a texture of the graph
+ *  has no slot. The block is made again only where its size moved. */
+function writeMaterialBlock(
   rt: WebgpuPagesRuntime,
   maps: LightFunctionMaps,
   graph: GraphSlot | undefined,
   material: Material,
-  places: readonly (number | undefined)[],
+  held: HeldReady,
 ) {
-  const block = new ArrayBuffer(graph?.bytes ?? 16)
-  if (graph)
-    return writeGraphSlot(graph, material, block, rt.run.graphClocks, maps.slotOf)
-      ? block
-      : undefined
-  new Float32Array(block, 0, 3).set(material.surface().emissive)
-  new Uint32Array(block, 12, 1)[0] = places[0] ?? 0
-  return block
+  const size = graph?.bytes ?? 16
+  if (held.block.byteLength !== size) {
+    held.block = new ArrayBuffer(size)
+    held.bytes = new Uint8Array(held.block)
+    held.colour = new Float32Array(held.block, 0, Math.min(3, size >> 2))
+    held.words = new Uint32Array(held.block)
+  }
+  // Written over zeros, as a block made for the ask would be.
+  held.bytes.fill(0)
+  if (graph) return writeGraphSlot(graph, material, held.block, rt.run.graphClocks, maps.slotOf)
+  held.colour.set(material.surface().emissive)
+  held.words[3] = held.places[0] ?? 0
+  return true
 }
 
-/** A light function material ready to be drawn or evaluated: its program, the block of its material, the bind entries of the maps it reads
- *  (none for a plain material), and whether its maps are read at the detail the slot shows. */
+/** A light function material ready to be drawn or evaluated: its program, the block of its material and its bytes, the bind entries of
+ *  the maps it reads (none for a plain material), and whether its maps are read at the detail the slot shows. One record for each
+ *  material, rewritten at each ask (`readyMaterial`): read before the material is asked again. */
 export interface ReadyMaterial {
   readonly program: StandaloneMaskProgram
   readonly block: ArrayBuffer
-  readonly entries: GPUBindGroupEntry[]
+  readonly bytes: Uint8Array<ArrayBuffer>
+  readonly entries: readonly GPUBindGroupEntry[]
   readonly warm: boolean
 }
+
+/** What `readyMaterial` keeps of a material: its answer, written in place, the views of its block and the slots of its textures. */
+interface HeldReady {
+  program: { graph: GraphSlot | undefined; mapped: boolean }
+  block: ArrayBuffer
+  bytes: Uint8Array<ArrayBuffer>
+  colour: Float32Array<ArrayBuffer>
+  words: Uint32Array<ArrayBuffer>
+  places: (number | undefined)[]
+  entries: readonly GPUBindGroupEntry[]
+  warm: boolean
+}
+
+/** The answer of each material (`HeldReady`), made at its first ask. */
+const heldReady = new WeakMap<Material, HeldReady>()
+
+function heldReadyOf(material: Material) {
+  let held = heldReady.get(material)
+  if (!held) {
+    const block = new ArrayBuffer(0)
+    held = {
+      program: { graph: undefined, mapped: false },
+      block,
+      bytes: new Uint8Array(block),
+      colour: new Float32Array(block),
+      words: new Uint32Array(block),
+      places: [],
+      entries: NO_ENTRIES,
+      warm: false,
+    }
+    heldReady.set(material, held)
+  }
+  return held
+}
+
+/** The entries of a material that reads no map. */
+const NO_ENTRIES: readonly GPUBindGroupEntry[] = []
 
 /**
  * The material of a light function, ready for the programs that evaluate it apart from the atlas, or none yet: `programReady` says whether
@@ -182,17 +228,25 @@ export function readyMaterial(
   if (graphWaits(material)) return 'waits'
   const maps = mapsOf(rt)
   const graph = usableGraphStandalone(material)
-  const program: StandaloneMaskProgram = { graph, mapped: !graph && !!material.emissiveMap }
-  const places = lightFunctionTextures(material).map((texture) => maps.slotOf(texture))
-  const entries = standaloneMaskMapped(program) ? maps.entries() : []
-  if (!programReady(program) || places.includes(undefined) || !entries) {
-    for (const texture of lightFunctionTextures(material))
-      if (maps.slotOf(texture) === undefined) joinTexture(rt, texture)
+  const held = heldReadyOf(material)
+  const { program, places } = held
+  program.graph = graph
+  program.mapped = !graph && !!material.emissiveMap
+  const textures = lightFunctionTextures(material)
+  let missing = false
+  places.length = textures.length
+  for (let i = 0; i < textures.length; i++) {
+    places[i] = maps.slotOf(textures[i]!)
+    if (places[i] === undefined) missing = true
+  }
+  const entries = standaloneMaskMapped(program) ? maps.entries() : NO_ENTRIES
+  if (!programReady(program) || missing || !entries) {
+    for (const texture of textures) if (maps.slotOf(texture) === undefined) joinTexture(rt, texture)
     return undefined
   }
-  const warm = maps.warm(material, slotSize)
-  const block = materialBlockOf(rt, maps, graph, material, places)
-  return block && { program, block, entries, warm }
+  held.entries = entries
+  held.warm = maps.warm(material, slotSize)
+  return writeMaterialBlock(rt, maps, graph, material, held) ? held : undefined
 }
 
 /** A light ready to be evaluated: its program's kernel, the bytes of its block and the block of its material. */
@@ -201,7 +255,7 @@ export interface ReadyLight {
   readonly kernel: Kernel<typeof SHADOW_MASK_STANDALONE_ENTRY>
   readonly mapped: boolean
   readonly bytes: number
-  readonly material: ArrayBuffer
+  readonly material: Uint8Array<ArrayBuffer>
 }
 
 /** One dispatch of an image: the kernel over a light's block, at `offset` of the buffer, `bytes` long, over the tiles of the light's
@@ -236,13 +290,10 @@ export function readyStandalone(
 ): { ready: ReadyLight[]; pending: boolean } {
   const ready: ReadyLight[] = []
   let pending = false
+  asked.device = device
+  asked.format = format
   for (const light of standaloneLightFunctions(rt)) {
-    const material = readyMaterial(
-      rt,
-      light.material,
-      (p) => kernelOf(device, format, p).ready,
-      slotSize,
-    )
+    const material = readyMaterial(rt, light.material, kernelReady, slotSize)
     if (material === 'waits') continue
     if (!material) {
       pending = true
@@ -254,11 +305,20 @@ export function readyStandalone(
       kernel: kernelOf(device, format, material.program),
       mapped: standaloneMaskMapped(material.program),
       bytes: standaloneMaskBytes(material.program),
-      material: material.block,
+      material: material.bytes,
     })
   }
   return { ready, pending }
 }
+
+/** The device and the format of the masks `readyStandalone` asks the kernels of, rewritten by each
+ *  image, and whether a material's kernel is compiled over them: one answer, made once. */
+const asked = frameRecord({
+  device: undefined as unknown as GPUDevice,
+  format: 'colour' as AtlasFormat,
+})
+const kernelReady = (program: StandaloneMaskProgram) =>
+  kernelOf(asked.device, asked.format, program).ready
 
 /** Writes the bits that mark the lights of `ready`, one a light's slot, where they changed (`moved`). */
 function writeLightBits(
@@ -276,8 +336,11 @@ function writeLightBits(
     state.flagsNext = new Uint32Array(words)
   }
   const bits = state.flagsNext.fill(0)
-  for (const { light } of ready) bits[light.slot >> 5] |= 1 << (light.slot & 31)
-  state.moved = bits.some((word, at) => word !== state.flagsHeld[at])
+  for (let i = 0; i < ready.length; i++) {
+    const { slot } = ready[i]!.light
+    bits[slot >> 5] |= 1 << (slot & 31)
+  }
+  state.moved = !sameValues(bits, state.flagsHeld)
   if (state.moved) {
     device.queue.writeBuffer(state.flags, 0, bits)
     state.flagsNext = state.flagsHeld
@@ -312,7 +375,9 @@ export function uploadStandalone(
     return { passes: [], flags: state.flags, given: undefined }
   }
   const align = device.limits.minUniformBufferOffsetAlignment
-  const stride = alignUp(maxOf(ready.map((r) => r.bytes)), align)
+  let widest = 0
+  for (let i = 0; i < ready.length; i++) widest = Math.max(widest, ready[i]!.bytes)
+  const stride = alignUp(widest, align)
   const size = ready.length * stride
   if (!state.given || state.givenSize !== size || state.givenStride !== stride) {
     if (state.given) retire(device, state.given)
@@ -330,11 +395,12 @@ export function uploadStandalone(
   }
   const data = state.blocksNext.fill(0)
   const maps = mapsOf(rt)
-  ready.forEach((r, at) => {
+  for (let at = 0; at < ready.length; at++) {
+    const r = ready[at]!
     writeStandaloneLight(data.buffer, at * stride, r.light.light, r.light.slot)
-    data.set(new Uint8Array(r.material), at * stride + STANDALONE_LIGHT_BYTES)
-  })
-  if (data.some((byte, at) => byte !== state.blocksHeld[at])) {
+    data.set(r.material, at * stride + STANDALONE_LIGHT_BYTES)
+  }
+  if (!sameValues(data, state.blocksHeld)) {
     device.queue.writeBuffer(state.given, 0, data)
     state.blocksNext = state.blocksHeld
     state.blocksHeld = data

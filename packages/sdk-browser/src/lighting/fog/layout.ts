@@ -59,13 +59,15 @@ export interface FogGrid {
 }
 
 /** The grid of a view of `width × height` pixels at the cell side `pixelSize` and `sizeZ` slices: as
- *  many cells as the view needs, the side raised only past `maxDimension`. */
+ *  many cells as the view needs, the side raised only past `maxDimension`. Written into `out`, a
+ *  record a frame rewrites in place, where one is given; a new grid otherwise. */
 export function cellGrid(
   width: number,
   height: number,
   pixelSize: number,
   sizeZ: number,
   maxDimension = DEFAULT_MAX_VOLUME_DIMENSION,
+  out: { -readonly [K in keyof FogGrid]: FogGrid[K] } = { x: 0, y: 0, z: 0, pixelSize: 0 },
 ): FogGrid {
   let size = Math.max(1, Math.floor(pixelSize))
   let x = ceilDiv(width, size),
@@ -75,15 +77,29 @@ export function cellGrid(
     x = ceilDiv(width, size)
     y = ceilDiv(height, size)
   }
-  return { x, y, z: Math.max(1, Math.floor(sizeZ)), pixelSize: size }
+  out.x = x
+  out.y = y
+  out.z = Math.max(1, Math.floor(sizeZ))
+  out.pixelSize = size
+  return out
 }
 
 /** The numbers `B`, `O` and `S` the slice of a depth is `log2(depth · B + O) · S` by, for a volume
- *  from `near` to `far` metres over `sizeZ` slices spread by `scale`. */
-export function sliceParams(near: number, far: number, scale: number, sizeZ: number) {
+ *  from `near` to `far` metres over `sizeZ` slices spread by `scale`. Written into `out`, a record
+ *  a frame rewrites in place, where one is given; new numbers otherwise. */
+export function sliceParams(
+  near: number,
+  far: number,
+  scale: number,
+  sizeZ: number,
+  out = { b: 0, o: 0, s: 0 },
+) {
   const first = near + FIRST_SLICE_MARGIN
   const offset = (far - first * 2 ** (sizeZ / scale)) / (far - first)
-  return { b: (1 - offset) / first, o: offset, s: scale }
+  out.b = (1 - offset) / first
+  out.o = offset
+  out.s = scale
+  return out
 }
 /** The last texture coordinate along an axis a surface samples the volume at, so that no read
  *  leaves the `cells` cells of `pixel` pixels the view covers: those cells less half a cell and a

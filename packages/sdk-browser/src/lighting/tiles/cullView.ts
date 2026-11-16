@@ -33,6 +33,10 @@ const cull: LightGridCull = frameRecord({
   map: new Float32Array(GRID_HEAD_WORDS),
 })
 const forward = new Float64Array(3)
+/** The fog volume's grid and slice map the margin is read from (`writeFogMargin`), rewritten in
+ *  place by each image. */
+const marginGrid = { x: 0, y: 0, z: 0, pixelSize: 0 }
+const marginSlices = { b: 0, o: 0, s: 0 }
 
 /** Whether this image's view grid was cut by the depth pyramid (`lightGridCull`): its lists then
  *  hold fewer lights than the uncut grid's. */
@@ -51,16 +55,18 @@ function writeFogMargin(
     readSetting(VOLUMETRIC_FOG_RULES, rt.context, 'volumetricFogQuality'),
   )
   if (!medium || !knobs) return
-  const [width, height] = rt.gpu.allocatedSize
+  const size = rt.gpu.allocatedSize
   const grid = cellGrid(
-    width,
-    height,
+    size[0],
+    size[1],
     knobs.cellSize,
     knobs.sliceCount,
     device.limits?.maxTextureDimension3D,
+    marginGrid,
   )
   const spread = readSetting(VOLUMETRIC_FOG_RULES, rt.context, 'volumetricFogSliceSpread')
-  const slices = sliceParams(Math.max(cam.near, medium.startAt), medium.farEnd, spread, grid.z)
+  const near = Math.max(cam.near, medium.startAt)
+  const slices = sliceParams(near, medium.farEnd, spread, grid.z, marginSlices)
   words[1] = FOG_MARGIN_CELLS * grid.pixelSize
   words[2] = FOG_MARGIN_CELLS
   words[3] = cam.near
