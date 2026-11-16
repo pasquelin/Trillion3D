@@ -58,3 +58,25 @@ test('the stop and the seat’s leaving let go of the working textures it asked 
   const by = forget.mock.calls.map(({ arguments: [seat] }) => seat === textures.seat)
   assert.deepEqual(by, [true, true], 'the stop, then the leaving, for this seat')
 })
+
+test('a seat at rest reports no pass and starts again verifying what its pixels name, as a new seat', async () => {
+  let streams = true
+  const { textures, feed } = streamer(UNBOUNDED_MS, () => streams)
+  await feed()
+  textures.pump(1)
+  await textures.settled()
+  await feed()
+  textures.pump(2)
+  for (let frame = 3; frame < 10; frame++) textures.pump(frame)
+  const images = 4
+  assert.equal(textures.counters.verifying(images), false, 'converged: a still view holds')
+  assert.notEqual(textures.counters.lastMs, null, 'its last working pass timed')
+  streams = false
+  textures.rest()
+  assert.equal(textures.metrics().textureUploadMs, null, 'off: no upload reported')
+  assert.equal(textures.counters.lastMs, null)
+  streams = true
+  assert.equal(textures.counters.verifying(images), true, 'on: it verifies again')
+  for (let frame = 10; frame < 10 + images; frame++) textures.pump(frame)
+  assert.equal(textures.counters.verifying(images), false, 'heard quiet again: it holds')
+})
