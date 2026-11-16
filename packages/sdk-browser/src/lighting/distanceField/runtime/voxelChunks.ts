@@ -24,7 +24,7 @@ const STAMP_BYTES = 16
 
 /** @internal The next chunk's size, in invocations, after one of `count`, from the voxels `held` the share of one of the two a chunk
  *  holds (the device, the thread) holds — none for a share of none —: twice the count at most — a cost read low, by a clock's quantum (a
- *  tenth of a millisecond for both clocks in Chrome) or a reading's scatter, grows a chunk twofold at most —, whole workgroups, from
+ *  tenth of a millisecond for both clocks in the lead's browser) or a reading's scatter, grows a chunk twofold at most —, whole workgroups, from
  *  sixteen of them — the least a build advances, whatever a voxel costs — to `most`; `most` whatever it costs where the share is
  *  unbounded (`imageShareMs`). Read by name by `voxelKernel.test.ts`. */
 export function pacedChunk(count: number, held: number, shareMs: number, most: number) {
@@ -67,8 +67,8 @@ export function readChunkTime(times: ChunkTimes, voxels: number, ms: number) {
 }
 
 /**
- * @internal The voxels the device's share `shareMs` holds in a chunk past the part every chunk pays whatever its size (1.5 ms on an
- * Apple GPU, `createVoxelKernel`), from its times read. A pass's time rises with its voxels ever faster — slowly while the device runs
+ * @internal The voxels the device's share `shareMs` holds in a chunk past the part every chunk pays whatever its size (1.5 ms on the
+ * lead's laptop GPU, `createVoxelKernel`), from its times read. A pass's time rises with its voxels ever faster — slowly while the device runs
  * them side by side, at its full rate past that, the knee: 0.025 µs a voxel below it and 0.057 past it on the lead's ladder of the
  * mirror chart (#1598) —, so the line from the smallest size read to a larger one lies above the time between them: its slope (none
  * below, never above the least a voxel any chunk took) times a chunk's voxels bounds what they cost past that part, up to that size.

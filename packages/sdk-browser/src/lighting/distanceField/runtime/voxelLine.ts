@@ -27,7 +27,7 @@ import type { VoxelPace } from './voxelKernel.ts'
  */
 
 /** The chunks the line has in flight at most, sent and not landed, each with a read-back of its own: results came back within three
- *  images on an Apple GPU at 40 images a second (#1598), so four keep a chunk going every image. */
+ *  images on the lead's laptop GPU at 40 images a second (#1598), so four keep a chunk going every image. */
 const FLIGHT = 4
 
 const WORKGROUP = DISTANCE_FIELD_KERNEL_WORKGROUP
