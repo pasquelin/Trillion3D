@@ -106,7 +106,7 @@ import {
   FROXEL_BUILD_ENTRY,
   FROXEL_SCENE_BINDING,
   froxelBuildWgsl,
-} from './froxel/froxelBuildWgsl.ts'
+} from '../../../modules/shadows/vsm/froxel/froxelBuildWgsl.ts'
 import {
   createFroxelMarking,
   type FroxelMarking,
@@ -116,9 +116,9 @@ import {
   type FroxelMarkContext,
   type FroxelPipes,
   type TablesGroup,
-} from './froxel/froxelMarking.ts'
+} from '../../../modules/shadows/vsm/froxel/froxelMarking.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
-import { FROXEL_MARK_ENTRY, vsmFroxelPageMarkingWgsl } from './froxel/froxelMarkWgsl.ts'
+import { FROXEL_MARK_ENTRY, vsmFroxelPageMarkingWgsl } from '../../../modules/shadows/vsm/froxel/froxelMarkWgsl.ts'
 
 // ---- The per-page dispatcher ------------------------------------------------------------------
 

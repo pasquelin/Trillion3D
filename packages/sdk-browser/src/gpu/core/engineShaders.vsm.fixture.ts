@@ -63,8 +63,8 @@ import { CAST_DIFF_WGSL } from '../../lighting/shadows/casters/castDiffWgsl.ts'
 import {
   FROXEL_ARGS_WGSL,
   froxelBuildWgsl,
-} from '../../lighting/shadows/vsm/froxel/froxelBuildWgsl.ts'
-import { vsmFroxelPageMarkingWgsl } from '../../lighting/shadows/vsm/froxel/froxelMarkWgsl.ts'
+} from '../../modules/shadows/vsm/froxel/froxelBuildWgsl.ts'
+import { vsmFroxelPageMarkingWgsl } from '../../modules/shadows/vsm/froxel/froxelMarkWgsl.ts'
 import {
   VSM_THROTTLE_PROCESS_WGSL,
   VSM_THROTTLE_UPDATE_WGSL,

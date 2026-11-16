@@ -1,6 +1,6 @@
 /**
  * THE PAGE MARKS FROM THE FROXELS (`vsmMarkPagesFromFroxels`), in place of the marks from the pixels
- * (`../markingWgsl.ts`) where the view asks them (`shadowMarkPagesUseFroxels`): a thread a froxel of the
+ * (`../../../../lighting/shadows/vsm/markingWgsl.ts`) where the view asks them (`shadowMarkPagesUseFroxels`): a thread a froxel of the
  * list the build made (`froxelBuildWgsl.ts`), 64 a group, over the indirect arguments the count sized.
  * It marks, as the reference's froxel marking does:
  * - in each sun's clipmap, the level its centre's distance asks (the level of the pixel marks, the depth of
@@ -26,27 +26,27 @@
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ceilDivWgsl } from '../../../../../../math/src/wgsl/integer.ts'
 import { FLAT_INDEX_WGSL } from '../../../../gpu/dispatch/grid.ts'
-import { VIEW_WGSL } from '../../../deferred/worldAtWgsl.ts'
-import { DIRECT_LIGHT_WGSL } from '../../../direct/lightWgsl.ts'
-import { localLightReaches } from '../../../direct/lightReachWgsl.ts'
-import { TILE_SLICE_WGSL, pixelCellWgsl } from '../../../direct/lightingWgsl.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import { VSM_HANDLE_WGSL } from '../pageTableWgsl.ts'
+import { VIEW_WGSL } from '../../../../lighting/deferred/worldAtWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../../../../lighting/direct/lightWgsl.ts'
+import { localLightReaches } from '../../../../lighting/direct/lightReachWgsl.ts'
+import { TILE_SLICE_WGSL, pixelCellWgsl } from '../../../../lighting/direct/lightingWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_HANDLE_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import {
   VSM_PROJECTION_DATA_READ_WGSL,
   VSM_PROJECTION_DATA_WGSL,
-} from '../projection/projectionDataWgsl.ts'
-import { vsmBindingsWgsl } from '../resources.ts'
+} from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
 import {
   markedPageFlagsText,
   VSM_PIXELS_SPECS,
   VSM_MARKING_PARAMS_WGSL,
   vsmPageMarkingBlock,
-} from '../markingWgsl.ts'
-import { NO_MIN_LEVEL } from '../markingWgsl.ts'
-import { SHADOW_SLICE_WGSL } from '../../../direct/shadowSlice.ts'
-import { VSM_BOX_VIEW_WGSL } from '../../../../modules/shadows/vsm/invalidation/boxCullWgsl.ts'
-import type { VsmLayout } from '../layout.ts'
+} from '../../../../lighting/shadows/vsm/markingWgsl.ts'
+import { NO_MIN_LEVEL } from '../../../../lighting/shadows/vsm/markingWgsl.ts'
+import { SHADOW_SLICE_WGSL } from '../../../../lighting/direct/shadowSlice.ts'
+import { VSM_BOX_VIEW_WGSL } from '../invalidation/boxCullWgsl.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { FROXEL_LIST_HEADER_WORDS, FROXEL_MARK_GROUP, VSM_FROXEL_GRID_WGSL } from './froxelGrid.ts'
 
 export const FROXEL_MARK_ENTRY = 'vsmMarkPagesFromFroxels'
