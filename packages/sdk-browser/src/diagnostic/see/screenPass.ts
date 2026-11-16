@@ -1,6 +1,7 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The vertex stage of a screen pass: one triangle that covers the viewport; the fragment stage chooses the pixels it paints. */
 export const SCREEN_PASS_VERTEX = `@vertex fn screenPassVs(@builtin(vertex_index) vertex:u32)->@builtin(position) vec4f{
@@ -40,6 +41,10 @@ export const screenPassGroup = (
     entries: sequentialEntries(resources),
   })
 
+/** The display image a screen pass draws over, and its descriptor: written in place by each pass. */
+const screenTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
+const SCREEN_PASS = frameRecord({ label: '', colorAttachments: [screenTarget] })
+
 /** Draws `pipeline` over `target` with `groups` at the groups 0, 1... , inside `rect` (x, y, width, height in pixels) or the whole image. */
 export function drawScreenPass(
   encoder: GPUCommandEncoder,
@@ -49,13 +54,12 @@ export function drawScreenPass(
   groups: readonly GPUBindGroup[],
   rect?: readonly [number, number, number, number],
 ) {
-  const pass = encoder.beginRenderPass({
-    label,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-  })
+  SCREEN_PASS.label = label
+  screenTarget.view = target
+  const pass = encoder.beginRenderPass(SCREEN_PASS)
   if (rect) pass.setViewport(rect[0], rect[1], rect[2], rect[3], 0, 1)
   pass.setPipeline(pipeline)
-  groups.forEach((group, at) => pass.setBindGroup(at, group))
+  for (let at = 0; at < groups.length; at++) pass.setBindGroup(at, groups[at]!)
   pass.draw(3)
   pass.end()
 }
