@@ -37,10 +37,17 @@ const PROGRAMS_LABEL = 'shadows maps programs'
  *  the token of its ask: a stop forgets it, so a landing after the stop lands nothing. */
 const asking = new WeakMap<object, object>()
 
+/** Whether the preparation of the session of `lights` decided the shadow raster's page group
+ *  (`prepareDirectLights`): made, or refused with its reason. */
+const pageGroupDecided = (lights: WebgpuPagesRuntime['lights']) =>
+  !!lights.pageLayout || lights.shadowReason !== null
+
 /**
  * The code's ask at each frame's entry (`PassSlotCode.ask`): the maps' programs of the session `rt`
  * whose view may draw a shadow (`shadowsAsked`) and that holds none it draws with
- * (`shadowsLanded`). A preparation whose view may draw a shadow makes them, waits for them and
+ * (`shadowsLanded`), once its preparation decided the page group the maps draw through
+ * (`pageGroupDecided`): a page group refused makes no map, and the session lands with none, as its
+ * preparation lands it. A preparation whose view may draw a shadow makes them, waits for them and
  * lands them (`prepareShadowPipelines`): the session holds them then. Otherwise — the module turned
  * on, while the session loads or after its first image, a quality raised from 0, the code refused at
  * the preparation — they are asked off the frame
@@ -55,6 +62,7 @@ const asking = new WeakMap<object, object>()
 export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { lights } = rt
   if (shadowsLanded(lights) || asking.has(lights) || !shadowsAsked(rt)) return
+  if (!pageGroupDecided(lights)) return
   let compiles: ReturnType<typeof wantedVsmPipelines> = []
   try {
     compiles = wantedVsmPipelines(rt, device)

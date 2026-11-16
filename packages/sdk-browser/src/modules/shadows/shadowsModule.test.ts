@@ -131,3 +131,33 @@ test("a session closed while its preparation waited for the shadows' code compil
     served.restore()
   }
 })
+
+/** A session as the gate reads it whose preparation made no page group: `null` the page group not
+ *  decided yet, else the reason it was refused. */
+function pageGroupOf(reason: string | null) {
+  const rt = runtimeOf()
+  Object.assign(rt, { lights: { shadowReason: reason } })
+  Object.assign(rt.run, { gate: { resourcesChanged: () => {} } })
+  return rt
+}
+
+test("the code's ask waits for the page group's decision; a page group refused lands with no map, as the preparation lands it", async () => {
+  const undecided = pageGroupOf(null)
+  askShadowPrograms(undecided, undecided.gpu.device!)
+  await new Promise((done) => setImmediate(done))
+  assert.equal(shadowsLanded(undecided.lights), false, 'nothing landed before the preparation decides')
+  const refused = pageGroupOf('shadow raster unavailable: refused')
+  askShadowPrograms(refused, refused.gpu.device!)
+  await new Promise((done) => setImmediate(done))
+  assert.equal(shadowsLanded(refused.lights), true, 'the ask lands it with no map')
+  const served = servedFamily('shadows', async () => ({ passSlot: {}, prepareVsmPipelines: () => [] }))
+  try {
+    served.open()
+    await served.demand.load()
+    const prepared = pageGroupOf('shadow raster unavailable: refused')
+    await prepareShadowPipelines(prepared, prepared.gpu.device!)
+    assert.equal(shadowsLanded(prepared.lights), true, 'the preparation lands it the same way')
+  } finally {
+    served.restore()
+  }
+})
