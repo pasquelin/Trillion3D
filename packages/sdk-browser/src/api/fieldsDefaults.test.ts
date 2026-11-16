@@ -10,6 +10,11 @@ import { FIELD_KINDS } from '../../../sdk-core/src/world/fields/fieldTables.ts'
 import { fields, type Fields } from './fieldsFamily.ts'
 import { fieldMakers, ownerOf, thrown, type FieldMaker } from './fieldMakers.fixture.ts'
 
+// `Fields.defaultOf`: the default of a field for the kind of an object, as the maker of that kind
+// makes it of no option: for every field of every kind of every
+// type, what a fresh object of that kind reads by name, whatever the object asked holds; read once
+// a kind, then shared and frozen, the same value at every call; refused as `get` refuses.
+
 /** The fields by name, loaded once. */
 let byName: Fields
 before(async () => {

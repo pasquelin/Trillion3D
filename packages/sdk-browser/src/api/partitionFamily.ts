@@ -57,7 +57,12 @@ export interface PartitionSource {
 export interface StreamingGrid {
   /** Always `true`: tells a grid apart from any other object (`Fields.partitionGrid`). */
   readonly isStreamingGrid: true
-  /** `null` for a model compiled before grids were named: no source's list names it. */
+  /** Its name, what a source targets it by (`targetGrids`), told apart without regard to case: a
+   *  main grid's the job's (`partitionGrids`; a first that names none, `MainPartition` under
+   *  `hashSet`, `MainGrid` under `spatialHash`); an HLOD grid's, under `hashSet`, its main grid's
+   *  and its first layer's (`main:layer`), under `spatialHash` `HLOD<level>_<cell side>m_<loading
+   *  range>m`, a fraction of a metre printed. `null` for a model compiled before grids were named:
+   *  no source's list names it. */
   readonly name: string | null
   /** Its rank among the model's grids: the main grids first, in the order the job lists them
    *  (`partitionGrids`), then the HLOD grids. */
@@ -78,7 +83,10 @@ export interface StreamingGrid {
 }
 
 /**
- * The camera stays a source while `worldStreamingCameraSource` is on; off, the cells stream around
+ * A world's partition (`world.partition()`): what a game gets over the partitioned models a world
+ * draws — streaming sources beside the camera, each grid's loading range at run time, each cell's
+ * state changes, and whether the streaming is complete. The camera stays a source while
+ * `worldStreamingCameraSource` is on; off, the cells stream around
  * the page's sources alone. It is the world grid module's (`world.modules`, `'worldGrid'`, on by
  * default): switched off, its sources, its grids' ranges and its cells' listeners are let go — the
  * camera streams the cells by the compiled ranges, as for a page that never asked —, and
