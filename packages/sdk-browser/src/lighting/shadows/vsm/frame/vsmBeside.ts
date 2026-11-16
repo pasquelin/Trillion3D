@@ -1,7 +1,7 @@
 // What a shadow set takes beside its pool: the maps' own buffers, the passes' state, the mask and
 // the raster's lists, which the grant sets aside before it draws the pool
-// (`vsmGrant.ts`); the projection's reserve each frame makes before any other shadow bytes is the
-// plan's (`vsmPlanSteps.ts`).
+// (`../../../../modules/shadows/vsm/frame/vsmGrant.ts`); the projection's reserve each frame makes
+// before any other shadow bytes is the plan's (`../../../../modules/shadows/vsm/frame/vsmPlanSteps.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { EngineVsm, VsmFrameLight } from '../../../../modules/shadows/engine.ts'
 import {
