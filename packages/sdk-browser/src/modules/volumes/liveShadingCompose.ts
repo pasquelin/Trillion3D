@@ -161,8 +161,8 @@ export function composeVolumes(c: ComposeFrame) {
   if (!gpu.hdrTexture || !gpu.hdrView) return
   const compose = composeOf(held, rt, device, gpu.hdrTexture.format)
   if (!compose.pipeline || !compose.upsample || (cameraMap && !compose.beer)) return
-  // The image is brought back to the view's size by steps of 3 or 2 (the reference iterates the same way),
-  // each upsampled and, where the setting asks, filtered; the last is laid over the lit image.
+  // The image is brought back to the view's size by steps of 3 or 2, each upsampled and, where the setting
+  // asks, filtered; the last is laid over the lit image.
   const modes = [
     Math.max(settings('densityVolumesUpsample'), 1),
     settings('densityVolumesFilter'),

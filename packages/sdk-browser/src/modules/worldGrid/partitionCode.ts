@@ -1,12 +1,7 @@
 /**
- * A WORLD'S PARTITION, a family of its own (`partition`, loaded once by `world.partition()`,
- * `../../api/partitionFamily.ts`): what the reference's world grid subsystem gives a game — streaming
- * sources beside the player's (`RegisterStreamingSourceProvider`),
- * each grid's loading range at run time, each cell's state changes (`OnCellShown`, `OnCellHidden`)
- * and whether the streaming is complete (`IsStreamingCompleted`). It fills the world's feed
- * (`PartitionFeed`), which every session the world opens reads at each frame
- * (`../../scene/drive/partitionFrame.ts`): a page that asks none of it never downloads it, and its
- * frames read an empty feed.
+ * It fills the world's feed (`PartitionFeed`), which every session the world opens reads at each
+ * frame (`../../scene/drive/partitionFrame.ts`): a page that asks none of it never downloads it, and
+ * its frames read an empty feed.
  */
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { refusal } from '../../../../sdk-core/src/contracts/nameMatch.ts'
@@ -329,8 +324,7 @@ function streamingComplete(
   asked: readonly PartitionSource[] | undefined,
   into: PartitionSource[],
 ) {
-  // A source not added, or that streams nothing, waits for nothing, as the reference's provider
-  // that gives no source.
+  // A source not added, or that streams nothing, waits for nothing.
   const streaming = asked && streamingOf(asked, sources, into)
   if (streaming && !streaming.length) return true
   const answer = runtime.explorer

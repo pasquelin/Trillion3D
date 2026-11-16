@@ -9,10 +9,8 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /**
- * @internal THE COARSER LEVELS OF A BAKED TEXTURE (`GenerateMips3D`): each voxel of a level is the level
- * above sampled, trilinear and clamped, at the voxel's centre. The reference writes the kernel and its pass but never runs it (its baked textures hold
- * one level, so the level the setting asks for is read from the first): here the levels are made, the setting is read.
- * Bindings: 0 the level above, 1 the sampler, 2 the level written.
+ * @internal THE COARSER LEVELS OF A BAKED TEXTURE (`GenerateMips3D`): each voxel of a level is the level above sampled, trilinear and clamped, at the
+ * voxel's centre. Bindings: 0 the level above, 1 the sampler, 2 the level written.
  */
 export const HV_PRESHADING_MIPS_WGSL = wgslProgram(
   `@group(0) @binding(0) var upper:texture_3d<f32>;

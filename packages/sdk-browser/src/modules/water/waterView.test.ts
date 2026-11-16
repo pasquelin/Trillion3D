@@ -22,7 +22,7 @@ const sea = (crest = 0, { post = true, priority = 0, depth = 100, wave = 0, top 
 const at = (y: number, x = 0) => [x, y, 0]
 const view = (): WaterFacts => ({ intersection: 'outside', depth: -1 })
 
-test('a body with no underwater material is not weighed; the default body has one, as every body the reference places', () => {
+test('a body with no underwater material is not weighed; the default body has one', () => {
   assert.equal(classifyWaterView(view(), [sea(0, { post: false })], at(9), 0.1, 1, 0.1).depth, -1)
   const bare = { ...sea(), drawSource: { node: {} } } as unknown as ReturnType<typeof sea>
   const seen = classifyWaterView(view(), [bare], at(9), 0.1, 1, 0.1, () => -50)

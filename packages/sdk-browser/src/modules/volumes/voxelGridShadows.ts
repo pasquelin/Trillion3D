@@ -177,7 +177,7 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
       absoluteError: adaptiveVolumeShadow.absoluteError,
       relativeError: adaptiveVolumeShadow.relativeError,
       compress: adaptiveVolumeShadow.compress,
-      // The rays go through the texels' centres, as the beer map's do (the reference starts them at the texels' corners, and moves them by the temporal jitter).
+      // The rays go through the texels' centres, as the beer map's do.
       temporalJitter: [0.5, 0.5],
       distanceFrom: light.directional ? undefined : position,
       shadowToWorld,

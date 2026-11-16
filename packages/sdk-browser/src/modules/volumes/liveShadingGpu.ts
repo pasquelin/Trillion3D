@@ -60,10 +60,7 @@ export const downsampledSize = (size: readonly [number, number], factor: number)
   [ceilDiv(size[0], factor), ceilDiv(size[1], factor)] as const
 
 /**
- * The lighting cache: a 3D texture of half floats, one level (the reference allocates mips and reads
- * level 0 alone, `RayMarchSingleScattering`: `SampleLightingCache(uvw, 0)`), written by the cache pass and read, filtered, by the march. The reference holds it in 11, 11 and
- * 10 bits (four half floats on Metal); a storage texture cannot hold that format here, so it is four
- * half floats everywhere.
+ * The lighting cache: a 3D texture of half floats, one level, written by the cache pass and read, filtered, by the march.
  */
 function createLightingCache(
   device: GPUDevice,

@@ -14,10 +14,7 @@ import { VG_SAMPLE_VECTORS, VG_TILE_VOXELS } from './rasterSamplesWgsl.ts'
  *
  * With the homogeneous aggregation (the ortho grid) a tile whose extinction hardly varies, below the relative error of the threshold and with
  * under four voxels without extinction, is stored as one voxel holding the means; a tile an earlier volume stored as one voxel takes the means of
- * this one too (the reference writes the cells of a full tile into the one voxel's place). The sums are trees over the group (the reference
- * sums one voxel into its neighbour in place, with no barrier between the reads and the writes, and keeps the emission and the scattering of
- * the first voxel alone for the aggregate: corrected). The variance counts the voxels of the tile only (the reference counts the threads past
- * a smaller tile's resolution as voxels without extinction).
+ * this one too. The sums are trees over the group. The variance counts the voxels of the tile only.
  *
  * Bindings: 0 the parameters (uniform), 1 the top-level cells, 2 the indirection cells, 3 the extinction cells, 4 the emission and scattering
  * cells (four words each), 5 the allocators (atomic; word 0 the bottom-level cells given out, 2 the tiles made), 6 the tiles (read), 7 the

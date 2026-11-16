@@ -27,8 +27,8 @@ export const VG_TRACKING_WGSL = wgslBlock(
 fn trackingCreate(travelled:f32)->TrackingResult{
  return TrackingResult(vec3f(0.0),vec3f(1.0),0.0,travelled,false);
 }
-/** The result of 'next' after 'first': the radiance 'next' gathers, seen through what 'first' left, added to the radiance already gathered
- *  (the reference drops the radiance of 'first'); the throughputs multiplied, the distances added. */
+/** The result of 'next' after 'first': the radiance 'next' gathers, seen through what 'first' left, added to the radiance already
+ *  gathered; the throughputs multiplied, the distances added. */
 fn trackingConcatenate(first:TrackingResult,next:TrackingResult)->TrackingResult{
  return TrackingResult(first.radiance+next.radiance*first.throughput,first.throughput*next.throughput,first.pdf*next.pdf,first.distance+next.distance,next.scattering);
 }

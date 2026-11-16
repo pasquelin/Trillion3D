@@ -35,7 +35,7 @@ export interface GridView {
   readonly planes: Float64Array
 }
 
-/** The settings the plan reads (the reference's cvars, `densityVolumeOptions.ts`). */
+/** The settings the plan reads. */
 export interface GridSettings {
   readonly maxTraceDistance: number
   readonly downsampleFactor: number

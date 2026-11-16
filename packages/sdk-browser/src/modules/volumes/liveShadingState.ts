@@ -479,7 +479,7 @@ const OVER: GPUBlendState = {
 
 /** The composition's pipelines, each under the slot of `State.compose` it fills, the layout it binds and the fragment it runs: the iteration of the upsampling,
  *  written into an image of the volumes' format; the last, which blends over the lit image, with the translucency (the camera's beer map read) or without; and the
- *  holdout, which adds to the alpha alone (the reference: alpha = surface alpha times the transmittance plus the holdout). */
+ *  holdout, which adds to the alpha alone. */
 const composePipelines = (format: GPUTextureFormat) =>
   [
     {
@@ -628,9 +628,7 @@ export function ensureStandIns(held: State, device: GPUDevice, beerFormat: GPUTe
 
 /** The world's seconds the playing volumes advance at an image of `clocks`, the world's time its own
  *  (`GraphClocks.time`, never the real one): since the last image that placed one (`lastClock`, set
- *  to it where this one `places` one), none at the first, never back. As Unreal's
- * steps its frame by the world's delta, a paused
- *  world's volume stands, a dilated one plays slower, and a sleep of the page leaps nothing. */
+ *  to it where this one `places` one), none at the first, never back. */
 export function playbackSeconds(
   scene: { lastClock: number },
   clocks: { time: number },
@@ -735,7 +733,6 @@ export function placeVolumes(
 }
 
 /** Whether a volume the view's last image placed plays on and the world's time moved since (`clockMoves`): its frame steps by the world's
- * time, as Unreal's ticks every frame; a paused world's stands, and a view that draws no volume asks
- *  nothing. */
+ * time; a paused world's stands, and a view that draws no volume asks nothing. */
 export const densityVolumesPlaying = (rt: WebgpuPagesRuntime) =>
   clockMoves(rt, states.get(viewKey(rt.gpu))?.animated ?? 0)

@@ -12,7 +12,7 @@ type Settings = (field: DensityVolumeField) => number
 const bottomLevelResolutionOf = (settings: Settings) =>
   floorPow2(settings('densityVolumesBottomLevelGridResolution'))
 
-/** The settings the plan of the grids reads (`gridPlan.ts`), the reference's cvars. */
+/** The settings the plan of the grids reads (`gridPlan.ts`). */
 const planOf = (settings: Settings) => ({
   maxTraceDistance: settings('densityVolumesMaxTraceDistance'),
   downsampleFactor: settings('densityVolumesDownsampleFactor'),
@@ -53,8 +53,8 @@ export const frustumSettingsOf = (settings: Settings): FrustumGridSettings => ({
 })
 
 /**
- * What the grids are built for in the shadows phase: the shading rates of the shadows in and out of the view, the
- * voxel sized by its distance from the camera, the ortho grid built and the frustum grid not (the reference builds it for the path tracer alone).
+ * What the grids are built for in the shadows phase: the shading rates of the shadows in and out of the view, the voxel sized by its distance
+ * from the camera, the ortho grid built and the frustum grid not.
  */
 export const SHADOW_GRID_BUILD = { orthoGrid: true, frustumGrid: false } as const
 

@@ -14,10 +14,7 @@ import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
  * `right` and `up` axes; a directional light's face is orthographic, the box of its volumes' bounding sphere
  * of radius `scale.x`; a local light's is a perspective of a half angle of 45 degrees.
  *
- * The reference holds the faces' projection as matrices (built from the light's shadow info) and inverts them for the rays;
- * here the same projections are written as the basis they are made of, which gives the ray of a texel and the texel of a
- * point without a matrix, and from the light buffer alone: a spot light takes the six faces of a point light, not its cone's
- * perspective. The light-space axes are this engine's, the same in the building and in the reading.
+ * The light-space axes are this engine's, the same in the building and in the reading.
  */
 
 /** The faces of a map: six for a local light, one for a directional light. */
@@ -63,8 +60,7 @@ fn beerBasis(s:HvShadow,light:DirectLight,face:u32)->BeerBasis{
 `,
 )
 
-/** The data of a texel and the ways of combining two. The reference's expansion takes the larger of the entry
- *  transmittances of its first argument twice (max(Data0.Tau[0], Data0.Tau[0])): it takes the larger of the two. */
+/** The data of a texel and the ways of combining two. */
 export const BEER_DATA_WGSL = wgslBlock(
   'BEER_DATA_WGSL',
   [],

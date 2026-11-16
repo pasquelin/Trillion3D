@@ -2,11 +2,10 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 
 /**
- * THE BAKE OF A VOLUME'S MATERIAL (`DensityVolumesBakeMaterialCS`): for each voxel of the
- * texture hvCacheOut, the volume's material evaluated at a point of the voxel, written as one of its three outputs, chosen by the view's first word
- * (0 extinction, 1 albedo, 2 emission). The point is the voxel's centre, or a place in it drawn from the blue noise where the jitter is on
- * (the limits' last word); the view's second word is the pixel format (0 keeps the red channel alone). The reference clamps the coordinate to the
- * volume's resolution, which bounds nothing; it is held to 1 here.
+ * THE BAKE OF A VOLUME'S MATERIAL (`DensityVolumesBakeMaterialCS`): for each voxel of the texture hvCacheOut, the volume's material evaluated at a
+ * point of the voxel, written as one of its three outputs, chosen by the view's first word (0 extinction, 1 albedo, 2 emission). The point is the
+ * voxel's centre, or a place in it drawn from the blue noise where the jitter is on (the limits' last word); the view's second word is the pixel
+ * format (0 keeps the red channel alone).
  */
 export const HV_BAKE_WGSL = wgslBlock(
   'HV_BAKE_WGSL',

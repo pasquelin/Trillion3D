@@ -98,7 +98,7 @@ fn hvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
  var scatterT=ray.tMax;
  if(hvUsesBoxes()){
   // Only the spans of the voxels the ray meets are marched, nearest first, each from its own start; the ray goes on past a voxel's far end
-  // (RenderSingleScatteringWithPreshadingRGS). Every distance is the local ray's: the reference mixes the local one and the world's.
+  // (RenderSingleScatteringWithPreshadingRGS).
   var hit=hvNextVoxelSpan(localOrigin,localDirection,span.x,span.y);
   while(hit.y>hit.x&&dot(transmittance,vec3f(0.2126,0.7152,0.0722))>0.001){
    var part=ray;
@@ -121,8 +121,8 @@ fn hvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
  if(hv.flags.x!=0u){
   result.a=dot(transmittance,vec3f(0.2126,0.7152,0.0722));
   if(holdsOut){hvHoldoutAdd(pixel,previousTransmittance-result.a);}
-  // Where the ray met extinction the data runs from its first place to the end of the ray (the reference trims no further: exponential
-  // interpolation needs the end), the transmittance at the first and the one left.
+  // Where the ray met extinction the data runs from its first place to the end of the ray, the transmittance at the first and the one
+  // left.
   if(scatterT<ray.tMax){
    beerData=vec4f(scatterT*ray.toWorldScale,ray.tMax*ray.toWorldScale,dot(atFirst,vec3f(0.2126,0.7152,0.0722)),result.a);
   }
@@ -138,20 +138,18 @@ fn hvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * THE COMPOSITION (DensityVolumesComposite.usf): the volume's image upsampled to the view
- * (nearest or bilinear), then filtered (bilateral, 3x3 or 5x5 Gaussian); the pass blends the result
- * over the lit image, the volume's radiance added and the image times the transmittance the volume
- * left. The program declares hvDownsampled(pixel)->vec4f (the volume's image, at its own pixel),
- * hvDownsampledAt(uv)->vec4f (bilinear), the view's rectangle, the downsample and the modes
- * (hvUpsampleMode, hvFilterMode, hvFilterWidth) and hvResolution() (the upsampled image's size). One pass upsamples by
- * the factor of one iteration (hvDownsample) and filters; the reference iterates by 3 or 2 until the view's size.
+ * THE COMPOSITION (DensityVolumesComposite.usf): the volume's image upsampled to the view (nearest or bilinear), then
+ * filtered (bilateral, 3x3 or 5x5 Gaussian); the pass blends the result over the lit image, the volume's radiance
+ * added and the image times the transmittance the volume left. The program declares hvDownsampled(pixel)->vec4f (the
+ * volume's image, at its own pixel), hvDownsampledAt(uv)->vec4f (bilinear), the view's rectangle, the downsample and
+ * the modes (hvUpsampleMode, hvFilterMode, hvFilterWidth) and hvResolution() (the upsampled image's size).
  */
 export const HV_COMPOSITE_WGSL = wgslBlock(
   'HV_COMPOSITE_WGSL',
   [],
   `
 /** The volume's image at a pixel of the upsampled one: the pixel it covers (mode 1), or its bilinear sample (mode 2) at the
- *  pixel's centre (the reference adds half the factor instead of half a pixel, shifting the image: corrected). */
+ *  pixel's centre. */
 fn hvUpsampled(viewPixel:vec2u)->vec4f{
  if(hvUpsampleMode()==2u){
   let uv=(vec2f(viewPixel)+vec2f(0.5))/hvResolution();

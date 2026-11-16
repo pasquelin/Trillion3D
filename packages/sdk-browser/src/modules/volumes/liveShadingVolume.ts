@@ -348,7 +348,7 @@ function bakeVolume(
         : resolution
   ) as [number, number, number]
   const format = settings('densityVolumesPreshadingPixelFormat')
-  // The levels the setting reads exist: the first is baked, the others filtered from it (the reference keeps one level and clamps the read to it).
+  // The levels the setting reads exist: the first is baked, the others filtered from it.
   const mips = Math.min(settings('densityVolumesPreshadingMipLevel') + 1, mipCountOf(size))
   const textures = [0, 1, 2].map((k) =>
     heldLightingCache(
@@ -402,7 +402,7 @@ export function encodeVolume(c: FrameContext, item: Placed) {
     device.limits.maxStorageBuffersPerShaderStage
   const resources = volumeResourcesOf(c, item, lod, !!c.holdoutTarget, fits ? wanted : 'plain')
   if (!resources) return
-  // Whether the volume leaves its opacity in the holdout, where there is one (the reference: IsHoldout).
+  // Whether the volume leaves its opacity in the holdout, where there is one.
   const holds = !!c.holdoutTarget && item.volume.holdout
   const binds = volumeBinds(c, item, resources, holds, lod)
   if (c.shadowed) return encodeShadowBuild(c, binds, resources)
