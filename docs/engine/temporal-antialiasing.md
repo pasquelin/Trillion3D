@@ -334,6 +334,17 @@ render texel that an image's jitter misses in every texel around it loses its li
 (`staleLift.test.ts`). It costs, a texel, the second offset's blur — the same exchange in 16 bits, one
 more in 32 — and its box test.
 
+The validity's drop is the clamp's measure too, the 3 × 3 least of the lift's medians; but where the
+update holds a history whole to its box — its lift none —, a texel around it that restarts gives it
+none of its measure (`outputsText`). That texel's history is a surface no texel takes, and a history
+held whole to its box carries none of it. Taken, it dropped the far texel of a trailing edge, beside
+the texels the mover uncovered and its lift none at the moving edge, to an eighth of a history at
+most: the edge its history brought along the mover's motion gave way to the image's samples, a
+render pixel's stairs. Where the update keeps some of the history past its box, and in the lift
+wherever, the restart's measure is taken as before: what the box lets past is held no longer for it
+(`restartDrop.test.ts`). It costs, a texel, one value more in the edges' 3 × 3 exchange, its eight
+minima, and three selects; no read.
+
 It binds four storage textures and fifteen sampled ones, of the sixteen WebGPU guarantees a stage.
 The spatial anti-aliaser browses a render texel whose history is
 rejected below a quarter or restarts, where aliasing is visible in the texel's own 3×3 LDR lumas
