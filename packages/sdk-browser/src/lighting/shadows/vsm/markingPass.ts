@@ -70,7 +70,6 @@ import {
   VSM_FRONT_DEPTH_BINDING,
   VSM_STRANDS_MARKING_BINDING,
   VSM_WATER_DEPTH_BINDING,
-  VSM_MARKING_PARAMS_BYTES,
   VSM_PER_PAGE_GROUP_XY,
   VSM_PIXELS_SPECS,
   vsmResetPageTableWgsl,
@@ -87,7 +86,12 @@ import {
 import { DENSE_MAX_ENTRIES } from '../classic/denseEntries.ts'
 import type { AtlasPlan } from '../classic/atlas/atlasPlan.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { uniformSlotBytes, uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
+import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
+import {
+  PER_PAGE_SLOTS,
+  VSM_MARKING_PARAMS_BYTES,
+  VSM_PER_PAGE_BIN_COUNT,
+} from './bytes/passStateBytes.ts'
 import { dispatchGrid, dispatchRows } from '../../../gpu/dispatch/grid.ts'
 import type { VsmLayout } from './layout.ts'
 import type { VsmInputType } from './inputType.ts'
@@ -120,7 +124,6 @@ import { FROXEL_MARK_ENTRY, vsmFroxelPageMarkingWgsl } from './froxel/froxelMark
 
 /** Bins: 1 (8x8 groups), small (4x4), medium (1x1), and one thread per id (0). */
 const VSM_PER_PAGE_BIN_GRID = [8, 4, 1, 0] as const
-export const VSM_PER_PAGE_BIN_COUNT = 4
 
 /** The bin of a map by its finest mip: the pages its walk covers. */
 function vsmPerPageBin(finestMip: number) {
@@ -705,7 +708,6 @@ export interface VsmMarking {
   destroy(): void
 }
 
-const DISPATCHERS = 2
 /** A pixel stride of the marking, held to [1, 128] as the setting's own range. */
 const markStride = (stride: number) => clamp(stride, 1, 128)
 /** The marking's groups over the tables of a frame set (`vsmPerFrameSet`), made as asked. */
@@ -720,12 +722,6 @@ interface TableGroups {
   froxelMark?: GPUBindGroup
 }
 const newTableGroups = (): TableGroups => ({ clear: {}, pixels: {} })
-/** The per-page dispatch slots: all then directional-only bins (`resetPageTables`). */
-const PER_PAGE_SLOTS = DISPATCHERS * VSM_PER_PAGE_BIN_COUNT
-/** Bytes a marking holds on a device of `limits`: its parameters and its per-page dispatch slots,
- *  the device's `uniformStride` apart (`createVsmMarking`). */
-export const vsmMarkingBytes = (limits: { minUniformBufferOffsetAlignment?: number }) =>
-  VSM_MARKING_PARAMS_BYTES + uniformSlotBytes(limits, PER_PAGE_SLOTS)
 
 /** The marking's parameters of `frame`, laid as the uniform: `f` and `u` are the two views of its
  *  words. */

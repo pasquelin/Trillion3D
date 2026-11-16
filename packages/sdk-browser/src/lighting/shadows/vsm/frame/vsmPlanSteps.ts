@@ -10,11 +10,8 @@ import type { EngineVsm } from './engineVsm.ts'
 import { ensureMasks, masksGrowth, sharedMaskSize } from './vsmMask.ts'
 import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import { outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
-import {
-  projectionReady,
-  vsmProjectionBytesToMake,
-  vsmProjectionReserve,
-} from '../projection/projectionStore.ts'
+import { projectionReady, vsmProjectionReserve } from '../projection/projectionStore.ts'
+import { vsmProjectionBytesToMake } from '../bytes/passStateBytes.ts'
 import { shadowSliceOf } from '../../../direct/shadowSlice.ts'
 import { VSM_PROJECTION_MAX_PASS_LIGHTS } from '../projection/projectionView.ts'
 

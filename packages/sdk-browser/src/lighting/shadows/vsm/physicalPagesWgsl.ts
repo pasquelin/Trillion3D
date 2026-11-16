@@ -37,6 +37,7 @@ import { vsmPerPageDispatchWgsl } from './perPageDispatch.ts'
 import { VSM_PER_PAGE_DISPATCH_WGSL, VSM_PER_PAGE_GROUP_XY } from './markingWgsl.ts'
 import { VSM_FREE_PAGES_WGSL, VSM_PAGE_LISTS_WGSL } from './freePagesWgsl.ts'
 import { VSM_EDGE_BOUNDS_WGSL } from './edgeBoundsWgsl.ts'
+import { VSM_CLEAR_ARGS_EMPTY } from './bytes/passStateBytes.ts'
 import type { VsmLayout } from './layout.ts'
 import { type WgslDecl, wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
@@ -528,9 +529,6 @@ ${grantPageText(requestMask, packEntry)}${grantKernelText()}
   )
   return vsmPmKernel(layout, 'GrantPages', specs, body, { perPage: true, stats: !!o.stats })
 }
-
-/** The clears' indirect arguments in their empty form: 16 tile groups a page, no page, 1, and a word of padding. */
-export const VSM_CLEAR_ARGS_EMPTY = [16, 0, 1, 0] as const
 
 /** Sets the clears' indirect arguments to their empty form (`VSM_CLEAR_ARGS_EMPTY`), before the kernel
  *  that lists the pages to clear adds to them. */

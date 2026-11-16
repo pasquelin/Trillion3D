@@ -59,8 +59,6 @@ export const NO_MIN_LEVEL = -10000
 export const VSM_MARK_PIXELS_GROUP_XY = 8
 /** The group side of the per-page shaders. */
 export const VSM_PER_PAGE_GROUP_XY = 8
-/** Byte size of `VsmMarkingParams`. */
-export const VSM_MARKING_PARAMS_BYTES = 240
 
 /**
  * The marking passes' own parameters (the page marks generation, coarse marking and page rect

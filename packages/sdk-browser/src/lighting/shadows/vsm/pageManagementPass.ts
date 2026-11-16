@@ -12,22 +12,18 @@ import {
   sequentialEntries,
 } from '../../../gpu/core/computeBindings.ts'
 import type { VsmPerPageBin } from './markingPass.ts'
-import {
-  vsmPerPageDispatcherBytes,
-  VsmPerPageDispatcher,
-  vsmPerPageDispatchEntries,
-} from './perPageDispatch.ts'
+import { VsmPerPageDispatcher, vsmPerPageDispatchEntries } from './perPageDispatch.ts'
+import { ARGS_INIT, ARGS_INIT_BYTES, SLOT_COUNT } from './bytes/passStateBytes.ts'
 import {
   VSM_PM_GROUP_PARAMS,
   VSM_PM_GROUP_PER_PAGE,
   VSM_PM_GROUP_RESOURCES,
-  VSM_CLEAR_ARGS_EMPTY,
   VSM_PM_PARAMS_BYTES,
   type VsmPmKernel,
   vsmPhysicalPageKernels,
 } from './physicalPagesWgsl.ts'
 import { type VsmResources, vsmBindGroupLayoutEntries } from './resources.ts'
-import { uniformSlotBytes, uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
+import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
 import type { VsmLayout } from './layout.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
@@ -63,11 +59,6 @@ export const SLOT_MAIN = 0
 export const SLOT_APPEND_EMPTY = 1
 export const SLOT_APPEND_AVAILABLE = 2
 export const SLOT_ADDRESSES = 3
-const SLOT_COUNT = 4
-/** Cleared indirect arguments: two 4-word sets (`VSM_CLEAR_ARGS_EMPTY`): the clears' (then the merge's),
- *  and the edge bounds' build's (`VSM_EDGE_ARGS_WORD`). */
-const ARGS_INIT = new Uint32Array([...VSM_CLEAR_ARGS_EMPTY, ...VSM_CLEAR_ARGS_EMPTY])
-export const ARGS_INIT_BYTES = ARGS_INIT.byteLength
 
 /** Every kernel of `layout`, the prefiltered distant shadow's only where the set holds it. */
 const kernelsOf = (layout: VsmLayout, stats: boolean) => ({
@@ -97,17 +88,6 @@ export interface VsmPageManagementContext {
   argsInit: GPUBuffer
   dispatcher: VsmPerPageDispatcher
 }
-
-/** Bytes a set's page management context holds on a device of `limits`: its parameter slots, its
- *  per-page dispatch slots — both the device's `uniformStride` apart, as `context` lays them — and
- *  its cleared indirect arguments. */
-export const vsmPmContextBytes = (
-  limits: { minUniformBufferOffsetAlignment?: number },
-  directional = false,
-) =>
-  uniformSlotBytes(limits, SLOT_COUNT) +
-  vsmPerPageDispatcherBytes(limits, directional) +
-  ARGS_INIT_BYTES
 
 /** The tables of `res` grew (`growVsmTables`): its groups bind them again, its pipelines, state
  *  and parameters kept. */

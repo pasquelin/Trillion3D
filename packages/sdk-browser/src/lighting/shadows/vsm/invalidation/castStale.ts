@@ -25,8 +25,8 @@ import {
   CAST_ARGS_WGSL,
   CAST_INVALIDATION_ENTRY,
   castInvalidationWgsl,
-  VSM_CAST_PARAMS_BYTES,
 } from './castInvalidationWgsl.ts'
+import { VSM_CAST_PARAMS_BYTES } from '../bytes/passStateBytes.ts'
 import { VSM_INVALIDATION_SPECS } from '../invalidationWgsl.ts'
 import { frameParity, vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
 import type { VsmLayout } from '../layout.ts'

@@ -26,9 +26,10 @@ import { forgetVsmPages, type VsmFrameEnd } from './vsmFrameEnd.ts'
 import { createVsmFrameState, type VsmFrameState } from '../frameState.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
-import { VsmFeedbackReadback, vsmFeedbackReadbackBytes } from '../feedbackReadback.ts'
+import { VsmFeedbackReadback } from '../feedbackReadback.ts'
 import { VsmOverflowLog } from '../overflowLog.ts'
-import { createVsmMarking, vsmMarkingBytes, type VsmMarking } from '../markingPass.ts'
+import { createVsmMarking, type VsmMarking } from '../markingPass.ts'
+import { DIRECTIONAL_IDS_BYTES, LIGHT_SLOTS, STATS_READBACKS } from '../bytes/passStateBytes.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import {
   createVsmViewSettles,
@@ -114,20 +115,6 @@ export interface EngineVsm {
   /** Diagnostics of the last frame. */
   stats: VsmEngineStats
 }
-
-/** Light slots the marking's ids first hold, and the suns' ids. */
-const LIGHT_SLOTS = 256,
-  DIRECTIONAL_IDS_BYTES = 4 * 64
-/** Copies of the page counters read back at once (`vsmFrameEnd.ts`). */
-const STATS_READBACKS = 3
-/** Bytes the maps hold beside their set (`vsmResourceBytes`) and the frame's lists on a device of
- *  `limits`: the marking, the light and sun ids, the feedback and the counters' readbacks. */
-export const engineVsmSideBytes = (limits: GPUSupportedLimits) =>
-  vsmMarkingBytes(limits) +
-  4 * LIGHT_SLOTS +
-  DIRECTIONAL_IDS_BYTES +
-  vsmFeedbackReadbackBytes() +
-  STATS_READBACKS * VSM_COUNTERS * 4
 
 /** Lands the page counters `mapped` of the copy `staging` in `stats` (`vsmSubmitted`) and in the
  *  views' `settles`: the pages drawn, those of the maps drawn uncached apart, in the settle of the

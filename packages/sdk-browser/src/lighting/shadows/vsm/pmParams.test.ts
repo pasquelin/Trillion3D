@@ -12,14 +12,13 @@ import {
   encodeVsmPageMapping,
   keepVsmFrame,
 } from './pageManagementEncode.ts'
-import { vsmPmContextBytes } from './pageManagementPass.ts'
+import { VSM_PER_PAGE_BIN_COUNT, vsmPmContextBytes } from './bytes/passStateBytes.ts'
 import {
   VSM_PM_GROUP_PARAMS,
   VSM_PM_GROUP_PER_PAGE,
   VSM_PM_PARAMS_BYTES,
   vsmPhysicalPageKernels,
 } from './physicalPagesWgsl.ts'
-import { VSM_PER_PAGE_BIN_COUNT } from './markingPass.ts'
 import { pipelinesSettled } from '../../deferred/compileLedger.ts'
 import { createVsmResources } from './resources.ts'
 import { wgslStructLayout } from './wgslStructLayout.fixture.ts'

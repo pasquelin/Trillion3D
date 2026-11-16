@@ -77,11 +77,6 @@ export interface VsmPerLightState {
   frame?: PerLightLights
 }
 
-/** Bytes the projection of `res` still asks — its view uniform, where it holds none —; of a set not
- *  made yet, all of it. */
-export const vsmProjectionBytesToMake = (res: VsmResources | undefined) =>
-  res?.projection?.uniform ? 0 : VSM_PROJECTION_VIEW_BYTES
-
 /** Makes the projection view uniform of `res`, where it holds none, and takes the device's blue noise
  *  (`blueNoiseView`, none where it was refused: `projectionReady`): before the frame's lists, so
  *  that they never take the room they need. */
