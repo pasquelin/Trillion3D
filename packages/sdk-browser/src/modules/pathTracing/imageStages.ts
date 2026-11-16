@@ -2,7 +2,37 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { PathTracingGpu } from './gpuState.ts'
 import { varianceLevels } from './framePlan.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
-import { levelView } from '../../gpu/core/textureViews.ts'
+
+/** The groups of the error chain's mips of a tracer's resources, by the image of the ping-pong then by level, with the layout they
+ *  were made for: made at their first image, the images standing for the resources' life. */
+const errorHeld = new WeakMap<
+  PathTracingGpu,
+  { layout: GPUBindGroupLayout; groups: [GPUBindGroup[], GPUBindGroup[]] }
+>()
+
+/** The group of level `level` of the error chain of the image `image` of `gpu`, made once. */
+function errorGroup(
+  device: GPUDevice,
+  pipelines: PathTracingPipelines,
+  gpu: PathTracingGpu,
+  image: 0 | 1,
+  level: number,
+) {
+  let held = errorHeld.get(gpu)
+  if (held?.layout !== pipelines.errorLayout)
+    errorHeld.set(gpu, (held = { layout: pipelines.errorLayout, groups: [[], []] }))
+  const levels = gpu.images[image].varianceLevels
+  return (held.groups[image][level] ??= device.createBindGroup({
+    layout: pipelines.errorLayout,
+    entries: [
+      { binding: 0, resource: { buffer: gpu.errorLevels[level]! } },
+      { binding: 1, resource: levels[level]! },
+      { binding: 2, resource: levels[level + 1]! },
+    ],
+  }))
+}
+
+const ERROR_PASS: GPUComputePassDescriptor = { label: 'Trillion3D path tracer error mips' }
 
 /**
  * THE ERROR CHAIN'S MIPS (`ptBuildAdaptiveError`, one dispatch a level): each level of the chain that adaptive sampling reads is made from the one above it, from the first level the accumulation
@@ -17,25 +47,11 @@ export function encodeErrorMips(
 ) {
   const pipeline = pipelines.error.get()
   if (!pipeline) return
-  const variance = gpu.images[image].variance
   const levels = varianceLevels(gpu.size)
-  const pass = encoder.beginComputePass({ label: 'Trillion3D path tracer error mips' })
+  const pass = encoder.beginComputePass(ERROR_PASS)
   pass.setPipeline(pipeline)
   for (let level = 0; level < levels - 1; level++) {
-    pass.setBindGroup(
-      0,
-      device.createBindGroup({
-        layout: pipelines.errorLayout,
-        entries: [
-          { binding: 0, resource: { buffer: gpu.errorLevels[level]! } },
-          { binding: 1, resource: levelView(variance, level) },
-          {
-            binding: 2,
-            resource: levelView(variance, level + 1),
-          },
-        ],
-      }),
-    )
+    pass.setBindGroup(0, errorGroup(device, pipelines, gpu, image, level))
     pass.dispatchWorkgroups(
       ceilDiv(Math.max(gpu.size[0] >> (level + 1), 1), 8),
       ceilDiv(Math.max(gpu.size[1] >> (level + 1), 1), 8),
@@ -43,6 +59,19 @@ export function encodeErrorMips(
   }
   pass.end()
 }
+
+/** The block of the normals' turn, written in place by each image: the rotation, column by column, then the view's size. */
+const NORMAL_WORDS = new ArrayBuffer(64)
+const NORMAL_FLOATS = new Float32Array(NORMAL_WORDS)
+const NORMAL_INTS = new Int32Array(NORMAL_WORDS)
+
+/** The groups of the normals' turn of a tracer's resources, by the image of the ping-pong, with the layout they were made for. */
+const normalHeld = new WeakMap<
+  PathTracingGpu,
+  { layout: GPUBindGroupLayout; groups: [GPUBindGroup | undefined, GPUBindGroup | undefined] }
+>()
+
+const NORMAL_PASS: GPUComputePassDescriptor = { label: 'Trillion3D path tracer normal space' }
 
 /**
  * THE NORMALS IN THE CAMERA'S SPACE (`ptConvertNormalSpace`), for the denoiser that asks for them (`pathTracingDenoiserNormalSpace` 1): the normals of the image `image` turned by the
@@ -58,25 +87,25 @@ export function encodeNormalSpace(
 ) {
   const pipeline = pipelines.normal.get()
   if (!pipeline) return
-  const words = new ArrayBuffer(64)
-  const floats = new Float32Array(words)
   for (let column = 0; column < 3; column++)
-    for (let row = 0; row < 3; row++) floats[column * 4 + row] = world[row * 4 + column]!
-  new Int32Array(words).set([gpu.size[0], gpu.size[1]], 12)
-  device.queue.writeBuffer(gpu.normalView, 0, words)
-  const pass = encoder.beginComputePass({ label: 'Trillion3D path tracer normal space' })
+    for (let row = 0; row < 3; row++) NORMAL_FLOATS[column * 4 + row] = world[row * 4 + column]!
+  NORMAL_INTS[12] = gpu.size[0]
+  NORMAL_INTS[13] = gpu.size[1]
+  device.queue.writeBuffer(gpu.normalView, 0, NORMAL_WORDS)
+  let held = normalHeld.get(gpu)
+  if (held?.layout !== pipelines.normalLayout)
+    normalHeld.set(gpu, (held = { layout: pipelines.normalLayout, groups: [undefined, undefined] }))
+  const group = (held.groups[image] ??= device.createBindGroup({
+    layout: pipelines.normalLayout,
+    entries: [
+      { binding: 0, resource: { buffer: gpu.normalView } },
+      { binding: 1, resource: gpu.images[image].normalView },
+      { binding: 2, resource: gpu.cameraNormalsView },
+    ],
+  }))
+  const pass = encoder.beginComputePass(NORMAL_PASS)
   pass.setPipeline(pipeline)
-  pass.setBindGroup(
-    0,
-    device.createBindGroup({
-      layout: pipelines.normalLayout,
-      entries: [
-        { binding: 0, resource: { buffer: gpu.normalView } },
-        { binding: 1, resource: gpu.images[image].normal.createView() },
-        { binding: 2, resource: gpu.cameraNormals.createView() },
-      ],
-    }),
-  )
+  pass.setBindGroup(0, group)
   pass.dispatchWorkgroups(ceilDiv(gpu.size[0], 8), ceilDiv(gpu.size[1], 8))
   pass.end()
 }
