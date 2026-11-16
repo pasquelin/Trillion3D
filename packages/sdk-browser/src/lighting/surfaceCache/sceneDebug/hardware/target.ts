@@ -11,6 +11,7 @@ import { sceneInside } from '../sceneVisualizeWgsl.ts'
 import { HARDWARE_RADIANCE_FORMAT } from './answerWgsl.ts'
 import { HARDWARE_PARAMS } from './layout.ts'
 import { HARDWARE_HIT_FORMAT } from './traceWgsl.ts'
+import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 
 const LABEL = 'Trillion3D debug scene visualization draw'
 
@@ -110,9 +111,10 @@ export function createHardwareTarget(device: GPUDevice) {
   let size: readonly [number, number] = [0, 0]
   let radiance: GPUTexture | undefined
   let hits: GPUTexture | undefined
+  // The textures of another size given back, retired with the image that may still name them.
   const free = () => {
-    radiance?.destroy()
-    hits?.destroy()
+    retireOrDestroy(device, radiance)
+    retireOrDestroy(device, hits)
     radiance = hits = undefined
   }
   return {

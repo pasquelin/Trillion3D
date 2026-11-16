@@ -8,6 +8,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
 import { VISUALIZE_MODE } from '../visualizeModes.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
  * THE SCREEN PROBES' HISTORY BYTE over the display image (the scene view's modes 22 and 23): the image's grey mixed four fifths of the way toward a red of the amount the byte holds
@@ -77,7 +78,7 @@ interface HistoryKept {
  *  changed. */
 function displayCopy(device: GPUDevice, kept: HistoryKept, width: number, height: number) {
   if (kept.copy?.texture.width !== width || kept.copy.texture.height !== height) {
-    kept.copy?.texture.destroy()
+    retireOrDestroy(device, kept.copy?.texture)
     const texture = device.createTexture({
       label: `${LABEL} image`,
       size: [width, height],

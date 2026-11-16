@@ -25,6 +25,7 @@ import {
 } from './radiosityProbesWgsl.ts'
 import type { SceneDebug } from './views.ts'
 import { visualizeTonemapBindings } from './visualizeTonemap.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
  * THE SPHERES AT THE RADIOSITY'S PROBES over the display image (`radiosityProbesWgsl.ts`): the listing of the probes of every page, then the draw of a sphere at each, coloured by the
@@ -99,7 +100,7 @@ interface RadiosityKept {
 /** The list of `probes` probes `kept` holds, made again where their count changed. */
 function probeListOf(device: GPUDevice, kept: RadiosityKept, probes: number) {
   if (kept.list?.size !== probes * 16) {
-    kept.list?.destroy()
+    retireOrDestroy(device, kept.list)
     kept.list = device.createBuffer({
       label: `${LABEL} list`,
       size: probes * 16,
@@ -112,7 +113,7 @@ function probeListOf(device: GPUDevice, kept: RadiosityKept, probes: number) {
 /** The depth the spheres are tested in, of `size`, made again where the display's size changed. */
 function probeDepthOf(device: GPUDevice, kept: RadiosityKept, size: readonly [number, number]) {
   if (kept.depth?.texture.width !== size[0] || kept.depth.texture.height !== size[1]) {
-    kept.depth?.texture.destroy()
+    retireOrDestroy(device, kept.depth?.texture)
     const texture = device.createTexture({
       label: `${LABEL} depth`,
       size,
