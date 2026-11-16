@@ -33,7 +33,7 @@ const world = await createWorld({
 sky.skyLight = { castRayTracedShadow: 'enabled', samplesPerPixel: 8 }
 ```
 
-The denoiser is the diffuse signal of the shadows' denoiser (`lighting/shadows/denoise`), the one frame
+The denoiser is the diffuse signal of the shadows' denoiser (`lighting/denoise`), the one frame
 that filters the rays' shadows and occlusion. The trace gives it the light with the share of rays that
 hit, the hits' distance and the rays a pixel. Its reconstruction fills the full-resolution image from
 the rays' grid (a ray cast from a different pixel of each cell every image, whatever the division); the

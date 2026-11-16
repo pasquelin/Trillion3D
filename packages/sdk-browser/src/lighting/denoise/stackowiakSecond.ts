@@ -1,5 +1,5 @@
-import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { STACKOWIAK_SET_COUNT } from '../../screenSpaceTracing/denoise/stackowiakSet.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { STACKOWIAK_SET_COUNT } from '../screenSpaceTracing/denoise/stackowiakSet.ts'
 
 /** @internal The second subset of the quad-shared stochastic sets of offsets (`STACKOWIAK_OFFSETS` is the first): the same layout, a set a row of four offsets in texels from the quad's centre, which the history convolution
  *  takes in place of the first so that its taps do not repeat the reconstruction's. */

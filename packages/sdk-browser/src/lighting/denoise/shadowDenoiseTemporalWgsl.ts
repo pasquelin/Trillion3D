@@ -1,10 +1,10 @@
-import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
-import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
-import { DENOISE_BINDINGS as D } from '../../screenSpaceTracing/denoise/denoiseView.ts'
-import { SCREEN_SPACE_BINDINGS as B } from '../../screenSpaceTracing/rayCastWgsl.ts'
-import { SCREEN_SPACE_GROUP_SIDE } from '../../screenSpaceTracing/screenSpaceQuality.ts'
-import { SCREEN_SPACE_GROUP } from '../../screenSpaceTracing/screenSpaceView.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
+import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
+import { DENOISE_BINDINGS as D } from '../screenSpaceTracing/denoise/denoiseView.ts'
+import { SCREEN_SPACE_BINDINGS as B } from '../screenSpaceTracing/rayCastWgsl.ts'
+import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceTracing/screenSpaceQuality.ts'
+import { SCREEN_SPACE_GROUP } from '../screenSpaceTracing/screenSpaceView.ts'
 import { denoiseCommonOf } from './shadowDenoiseCommonWgsl.ts'
 
 const G = SCREEN_SPACE_GROUP

@@ -1,9 +1,9 @@
-import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { PIXEL_MODEL, pixelModelOf } from '../../../materials/surface/pixelModel.ts'
-import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
-import { lightTraits } from '../../direct/lightReachWgsl.ts'
-import { DENOISE_COMMON_WGSL } from '../../screenSpaceTracing/denoise/signalWgsl.ts'
-import { SCREEN_SPACE_GROUP } from '../../screenSpaceTracing/screenSpaceView.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { PIXEL_MODEL, pixelModelOf } from '../../materials/surface/pixelModel.ts'
+import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts'
+import { lightTraits } from '../direct/lightReachWgsl.ts'
+import { DENOISE_COMMON_WGSL } from '../screenSpaceTracing/denoise/signalWgsl.ts'
+import { SCREEN_SPACE_GROUP } from '../screenSpaceTracing/screenSpaceView.ts'
 
 /** The shadow denoiser's bindings beside the screen-space group's and the denoiser's (`DENOISE_BINDINGS`): the light buffer. */
 export const SHADOW_DENOISE_BINDINGS = { lights: 27 } as const

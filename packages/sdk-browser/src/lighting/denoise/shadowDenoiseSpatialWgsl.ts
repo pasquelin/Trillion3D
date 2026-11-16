@@ -1,10 +1,10 @@
-import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
-import { interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
-import { SCREEN_SPACE_BINDINGS as B } from '../../screenSpaceTracing/rayCastWgsl.ts'
-import { STACKOWIAK_WGSL } from '../../screenSpaceTracing/denoise/stackowiakSet.ts'
-import { SCREEN_SPACE_GROUP_SIDE } from '../../screenSpaceTracing/screenSpaceQuality.ts'
-import { SCREEN_SPACE_GROUP } from '../../screenSpaceTracing/screenSpaceView.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
+import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
+import { SCREEN_SPACE_BINDINGS as B } from '../screenSpaceTracing/rayCastWgsl.ts'
+import { STACKOWIAK_WGSL } from '../screenSpaceTracing/denoise/stackowiakSet.ts'
+import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceTracing/screenSpaceQuality.ts'
+import { SCREEN_SPACE_GROUP } from '../screenSpaceTracing/screenSpaceView.ts'
 import {
   denoiseCommonOf,
   SHADOW_DENOISE_COMMON_WGSL,
