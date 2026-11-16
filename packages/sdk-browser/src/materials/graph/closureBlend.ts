@@ -17,7 +17,7 @@ import { BLEND_FIELDS } from './blendFields.ts'
  * specular, the roughness, the emission, the occlusion and the normal (in the tangent space); the lobes (the anisotropy, the coat, the
  * cloth, the subsurface colour) are those of the subtree's first slab. The slabs carry no mean free path nor thickness, so a top is
  * an opaque slab: its transmittance is zero (the slab transmittance of the layering, with no medium), the
- * base shows only where the top is absent (SurfaceBottom, ShadingCommon.ush:233) and the top adds no scattered albedo.
+ * base shows only where the top is absent and the top adds no scattered albedo.
  *
  * The add follows a rule per quantity: the quantities that add light are summed, the others
  * are mixed by the share. The emission is summed; the diffuse albedo, F0 and F90 are summed and held to one:

@@ -179,7 +179,7 @@ fn voxelVisibility(light:SurfaceLight,world:vec3f,toLight:vec3f,pixel:vec2u)->f3
   let h=transformHomogeneousPoint(view.inverseViewProj,vec3f(pixelToNdc(vec2f(pixel)+vec2f(0.5),view.size),z));
   let world=h.xyz/h.w;
   var visible=1.0;
-  // The pixel the light does not reach (past its range, or turned from it) is left unmarched, as R leaves a pixel its mask says is not lit (RayMarchMask, HairStrandsDeepShadowMask.usf:511). The shadow maps' own share is not read: R hands its strands' pass the mask the maps already wrote (LightRendering.cpp:2288, copied to RayMarchMask at HairStrandsTransmittance.cpp:507-514), while here the projection kernel computes that share after this pass and takes the least of the two itself, so a pixel the maps shade is marched here and the result is the same.
+  // The pixel the light does not reach (past its range, or turned from it) is left unmarched. The shadow maps' own share is not read: the projection kernel computes that share after this pass and takes the least of the two itself, so a pixel the maps shade is marched here and the result is the same.
   let toLight=select(normalize(light.position.xyz-world),-light.position.xyz,light.position.w==0.0);
   let reached=(light.position.w==0.0||light.range<=0.0||distance(world,light.position.xyz)<light.range)&&dot(textureLoad(normals,vec2i(pixel),0).xyz,toLight)>0.0;
   if(!reached){}

@@ -28,7 +28,7 @@ const SINGULARITY = 0.4999995
 const roll = new Float64Array(4),
   Z = [0, 0, 1] as const
 
-/** `out` = the quaternion of the rotator `[pitch, yaw, roll]` (`FQuat(FRotator)`); with no roll it
+/** `out` = the quaternion of the rotator `[pitch, yaw, roll]`; with no roll it
  *  is the head's own (`yawPitchQuaternion`), to the bit. */
 export function rotatorQuaternion(out: Float64Array, rotator: ArrayLike<number>) {
   yawPitchQuaternion(out, rotator[1], rotator[0])
@@ -81,7 +81,7 @@ function sameTurn(a: ArrayLike<number>, b: ArrayLike<number>) {
   return same || opposite
 }
 
-/** `out` = `FQuat::Slerp(a, b, t)`: the shorter way, along the arc under `ARC_COSINE` and the
+/** `out` = the spherical interpolation of `a` and `b` at `t`: the shorter way, along the arc under `ARC_COSINE` and the
  *  chord above, normalised. `out` may alias either. */
 function shortArcSlerp(out: Float64Array, a: ArrayLike<number>, b: ArrayLike<number>, t: number) {
   let cosine = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
@@ -99,7 +99,7 @@ function shortArcSlerp(out: Float64Array, a: ArrayLike<number>, b: ArrayLike<num
   return normalizeQuaternion(out)
 }
 
-/** `out` = `FMath::QInterpTo(current, target, delta, speed)`: the target at once with no speed or
+/** `out` = `current` eased toward `target` over `delta` at `speed`: the target at once with no speed or
  *  once reached, else a slerp of `speed × delta` of the way, at most all of it. */
 function quaternionInterpTo(
   out: Float64Array,
