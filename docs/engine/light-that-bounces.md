@@ -228,7 +228,11 @@ The memory of the light, in ten lines (#1598):
   whatever the longest), negative where a mover's ray made it. The history keeps the light
   unrounded; the filtered radiance alone is rounded as an 11-11-10 target. The
   composite writes a texel's hit code negative where some ray of it met what moves (`gatherWgsl.ts`;
-  a marched hit by `spMarchMoving`, a traced one by its velocity, `spPoseHitMoving`). A texel reads
+  a marched hit and a hit of the meshes' fields by their placement's speed, `spHitPlacementMoving`;
+  a traced one by its velocity, `spPoseHitMoving`). The meshes' fields answer what the screen cannot
+  see of a mover within 1.8 m (its back, its far side): unmarked before #1598, the wall and floor
+  near a moving block kept the light it hid for ten images, a soft shadow trailing it and settling
+  8 to 16 images after it stopped. A texel reads
   the last image's four probes round where its probe stood, bilinear, each on its plane, and passes
   one with no images or a mover's word. No hit is weighed against the history's: a texel's nearest
   hit is one image's least of the one to four rays its noise lands in it, and on a wall seen aslant

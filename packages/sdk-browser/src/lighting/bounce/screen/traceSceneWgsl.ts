@@ -260,15 +260,19 @@ fn spRayLit(radiance:vec3f,probe:SpProbe,d:vec3f,end:f32,hit:bool)->vec3f{
  let light=radiance+spSkyLeak(d,end);
 ${fog ? ' return spRayFogged(light,probe.P,d,end,hit);' : ' return light;'}
 }
-/** Whether the hit of the field's march moves: the object whose cards lit it is a placement the poses moved (\`SP_FLAG_POSES_MOVING\`; none, or a
- *  still image, never moves), at the speed that placement went at since the last drawn frame (\`stHitVelocity\`, the hit's point from the eye)
- *  against the probe's, as a pose's speed tells (\`spPoseHitMoving\`: for a probe whose surface does not move, that placement moved at all). The
- *  march keeps its reach as the hit's end, so this bit alone tells a direction that met a mover. */
-fn spMarchMoving(probe:SpProbe,march:SpMarch)->bool{
- if(!march.hit||march.instance==0xffffffffu||!spFlag(SP_FLAG_POSES_MOVING)){return false;}
- let speed=length(stHitVelocity(march.instance,march.point-view.display.yzw,sp.eyeXY,sp.eyeZ));
+/** Whether what a ray of \`probe\` met at the world point \`point\` (metres) on the object of the grid \`instance\` (all ones for none) moves: that
+ *  object is a placement the poses moved (\`SP_FLAG_POSES_MOVING\`; none, or a still image, never moves), at the speed it went at since the last
+ *  drawn frame (\`stHitVelocity\`, the point from the eye) against the probe's, as a pose's speed tells (\`spPoseHitMoving\`: for a probe whose
+ *  surface does not move, that placement moved at all). Neither the global field nor a mesh's holds a velocity: a hit of either takes its
+ *  placement's (\`spMarchMoving\`, \`traceMeshes\`). */
+fn spHitPlacementMoving(probe:SpProbe,instance:u32,point:vec3f)->bool{
+ if(instance==0xffffffffu||!spFlag(SP_FLAG_POSES_MOVING)){return false;}
+ let speed=length(stHitVelocity(instance,point-view.display.yzw,sp.eyeXY,sp.eyeZ));
  return spPoseHitMoving(probe,speed);
 }
+/** Whether the hit of the field's march moves: that of the object whose cards lit it (\`spHitPlacementMoving\`). The march keeps its reach as the
+ *  hit's end, so this bit alone tells a direction that met a mover. */
+fn spMarchMoving(probe:SpProbe,march:SpMarch)->bool{return march.hit&&spHitPlacementMoving(probe,march.instance,march.point);}
 fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)->SpScene{
  let reach=spLocalReachBiased(probe.P,0u,dither);
  var march=SpMarch(vec3f(0.0),false,0.0,vec3f(0.0),0xffffffffu,vec3f(0.0),0.0,false);
