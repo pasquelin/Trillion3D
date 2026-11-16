@@ -1,8 +1,8 @@
-import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { hasSubgroups } from '../../gpu/core/subgroups.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
+import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { preparedPipeline, type PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import {
   STAGE,
   VERTEX_FRAGMENT,
@@ -13,7 +13,7 @@ import {
   WATER_SHADOW_BINDINGS as H,
   WATER_SUN_FORMAT,
   WATER_TILE_BINDINGS as T,
-} from './waterLayout.ts'
+} from '../waterLayout.ts'
 import { waterCopyShader, waterMaskShader } from './waterPassWgsl.ts'
 import { waterTileKernels } from './waterTileWgsl.ts'
 import { sunShadowStage } from './waterSunShadow.ts'

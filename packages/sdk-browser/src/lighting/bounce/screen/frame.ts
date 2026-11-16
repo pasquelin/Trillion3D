@@ -15,7 +15,7 @@ import { blueNoiseNow, blueNoiseRefused } from '../../../gpu/noise/blueNoiseText
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { lightAtlasFormat, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
-import { waterFrontOf } from '../../../blend/water/waterReflection.ts'
+import { waterFrontOf } from '../../../modules/water/waterReflection.ts'
 import {
   reflectionSceneGroup,
   reflectionGroup,

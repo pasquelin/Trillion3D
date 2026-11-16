@@ -40,7 +40,7 @@ export const CASES: readonly WaterCase[] = [
 ]
 
 /**
- * The water seen straight down, as its volume works it out (`waterVolume`, `blend/water/waterVolumeWgsl.ts`): what lies
+ * The water seen straight down, as its volume works it out (`waterVolume`, `modules/water/waterVolumeWgsl.ts`): what lies
  * behind — the floor — through the water's depth along the view and through the fall from the floor up to the surface,
  * each `exp(-absorption · d)`, `d` the height in centimetres; nothing scattered, no base material, the reflection off
  * (`singleLayerWaterReflection: 'disabled'`). The sun's highlight of a surface this polished is under a millionth there.

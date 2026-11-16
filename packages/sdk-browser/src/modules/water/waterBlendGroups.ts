@@ -1,6 +1,6 @@
 import { BLEND_BINDINGS } from '../../gpu/bind/bindLayout.ts'
-import { blendLayoutEntriesOf } from '../groupLayouts.ts'
-import { blendGroupsOf, keptBlendGroup } from '../identity.ts'
+import { blendLayoutEntriesOf } from '../../blend/groupLayouts.ts'
+import { blendGroupsOf, keptBlendGroup } from '../../blend/identity.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** The water's passes drawn over a part of the blend group (group 0): its shading (`fsWater`) and its composite (`fsWaterComposite`). */

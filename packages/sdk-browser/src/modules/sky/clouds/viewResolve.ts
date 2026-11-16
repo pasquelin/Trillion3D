@@ -14,7 +14,7 @@ import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { cloudPass, cloudSteps, encodeDepthRange, encodeHaze, encodeTrace } from './viewFrame.ts'
 import type { CloudDepthRange, CloudImages } from './viewTargets.ts'
 import { cloudShownOf } from './cloudShown.ts'
-import { WATER_SPECULAR_FORMAT } from '../../../blend/water/waterLayout.ts'
+import { WATER_SPECULAR_FORMAT } from '../../water/waterLayout.ts'
 
 /**
  * THE SECOND HALF OF AN IMAGE OF A VIEW'S CLOUDS, and the whole of it (`encodeCloudView`): the

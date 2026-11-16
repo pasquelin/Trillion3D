@@ -266,7 +266,7 @@ export type VisMaterial = {
    *  (`../materials/graph/surfaceProgram.ts`); absent on a surface drawn from its parameters. */
   graph?: MaterialGraph
   /** Whether the surface is single-layer water: lit, its graph wires a water output
-   *  (`isWaterGraph`). The transparent pass draws it as the water pass (`../blend/water/`). */
+   *  (`isWaterGraph`). The transparent pass draws it as the water pass (`../modules/water/`). */
   water?: boolean
   /** The surface model a non-physical family maps onto (`../materials/surface/surfaceModel.ts`); physical if absent. */
   model?: number

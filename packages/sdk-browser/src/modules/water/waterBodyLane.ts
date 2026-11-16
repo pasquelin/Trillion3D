@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { vertexAsks, type CloudVertexText, type VertexReads } from '../cloudVertexText.ts'
-import { INSTANCE_ITEM_MASK } from '../runs.ts'
-import { allocateExtras, extraRead, extraWrite, type ExtraAsk } from '../vertexExtras.ts'
+import { vertexAsks, type CloudVertexText, type VertexReads } from '../../blend/cloudVertexText.ts'
+import { INSTANCE_ITEM_MASK } from '../../blend/runs.ts'
+import { allocateExtras, extraRead, extraWrite, type ExtraAsk } from '../../blend/vertexExtras.ts'
 
 /**
  * THE WATER BODY'S LANE: in the variant of the programs compiled for a world that holds a water exclusion volume, the vertex stage

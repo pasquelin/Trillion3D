@@ -1,8 +1,8 @@
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
+import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
 import { openWaterFrame, waterChain } from './waterFrame.ts'
-import { waterDepthMarked } from './waterTargets.ts'
+import { waterDepthMarked } from '../waterTargets.ts'
 import {
   encodeColourCopy,
   encodeComposite,

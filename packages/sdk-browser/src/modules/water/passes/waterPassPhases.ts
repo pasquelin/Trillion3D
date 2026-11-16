@@ -1,9 +1,9 @@
-import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { feedbackAttachment } from '../../frame/prepare/attachments.ts'
-import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
-import { litImageShown } from '../../frame/prepare/contractLight.ts'
-import { bindForwardReflection } from '../../lighting/reflections/group.ts'
-import { REFLECTION_GROUP } from '../../lighting/reflections/viewLayout.ts'
+import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
+import { feedbackAttachment } from '../../../frame/prepare/attachments.ts'
+import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
+import { litImageShown } from '../../../frame/prepare/contractLight.ts'
+import { bindForwardReflection } from '../../../lighting/reflections/group.ts'
+import { REFLECTION_GROUP } from '../../../lighting/reflections/viewLayout.ts'
 import {
   WATER_COPY_PASS,
   WATER_DEPTH_PASS,
@@ -13,19 +13,19 @@ import {
   WATER_COMPOSITE_PASS,
   WATER_TILES_PASS,
   WATER_VELOCITY_PASS,
-} from '../../diagnostic/time/stage/passLabels.ts'
-import { encodeWaterSun } from '../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
-import type { VsmWaterSunSource } from '../../lighting/shadows/vsm/projection/waterSunProjection.ts'
-import { encodeFieldWaterSun } from '../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
-import { drawBlendRuns } from '../draw.ts'
-import { waterBlendGroup } from './waterBlendGroups.ts'
-import { emptyGroup } from '../transmission/distortionGroups.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { WATER_GROUP, WATER_TILE_PIXELS } from './waterLayout.ts'
+} from '../../../diagnostic/time/stage/passLabels.ts'
+import { encodeWaterSun } from '../../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
+import type { VsmWaterSunSource } from '../../../lighting/shadows/vsm/projection/waterSunProjection.ts'
+import { encodeFieldWaterSun } from '../../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
+import { drawBlendRuns } from '../../../blend/draw.ts'
+import { waterBlendGroup } from '../waterBlendGroups.ts'
+import { emptyGroup } from '../../../blend/transmission/distortionGroups.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { WATER_GROUP, WATER_TILE_PIXELS } from '../waterLayout.ts'
 import type { WaterFrame } from './waterFrame.ts'
-import { waterViewOf } from './waterView.ts'
+import { waterViewOf } from '../waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
-import { frameRecord } from '../../frame/frameRecord.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 const WATER_VELOCITY_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
 const WATER_TILES_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_TILES_PASS }

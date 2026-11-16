@@ -5,7 +5,7 @@ import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWg
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
 import { DIAGNOSTIC_BLEND_WGSL } from '../../diagnostic/experiments/gpuVariant.ts'
 import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
-import { waterWgsl } from '../../blend/water/waterStageWgsl.ts'
+import { waterWgsl } from '../../modules/water/waterStageWgsl.ts'
 import { blendShader, DEFAULT_TRANSLUCENT_SCENE } from '../../blend/shader.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -85,7 +85,7 @@ export const BLEND_SHADERS: Record<string, string> = {
   BLEND_SORTED_PIXELS: blendShader({}, { oit: true }),
   BLEND_SORTED_PIXELS_GRAPH: blendShader({}, { oit: true, graphs: blendGraphPrograms() }),
   BLEND_DIAGNOSTIC: blendShader({}, { diagnostic: DIAGNOSTIC_BLEND_WGSL }),
-  // The single-layer water's stage (`../../blend/water/waterStageWgsl.ts`) in the blend module.
+  // The single-layer water's stage (`../../modules/water/waterStageWgsl.ts`) in the blend module.
   BLEND_WATER: blendShader({}, { water: waterWgsl({}) }),
   // And its variant for a world that holds an exclusion volume: the body's rank in the vertex stage's extras and the cut in the fragments.
   BLEND_WATER_EXCLUSION: blendShader(

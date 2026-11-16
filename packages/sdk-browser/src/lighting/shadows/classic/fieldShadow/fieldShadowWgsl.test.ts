@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { WATER_TILE_PIXELS } from '../../../../blend/water/waterLayout.ts'
+import { WATER_TILE_PIXELS } from '../../../../modules/water/waterLayout.ts'
 import {
   FIELD_SHADOW_GROUP,
   fieldShadowTraceProgram,

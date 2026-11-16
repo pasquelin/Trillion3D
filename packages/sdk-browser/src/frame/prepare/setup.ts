@@ -36,7 +36,7 @@ export type WebgpuPagesSetup = ReturnType<typeof createWebgpuPagesSetup>
  *  read by `readAtOpen`, which reads no other): a write of it after the open is refused by name, the value left as it was, for no
  *  off-frame rebuild follows it. The clouds' shade on translucent surfaces is read so where the blend state is made (`../../blend/state.ts`);
  *  the water's two (`singleLayerWaterShadersSupport…`) are decided when the world opens too, read where its programs and targets are made
- *  (`../../blend/water/waterTargets.ts`), which the refusal keeps in step. */
+ *  (`../../modules/water/waterTargets.ts`), which the refusal keeps in step. */
 function projectSwitches(context: EngineContext) {
   return {
     /** How every program of the session cuts at a view's clip plane, none while the project switch

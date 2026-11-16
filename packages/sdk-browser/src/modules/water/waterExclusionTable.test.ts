@@ -11,7 +11,7 @@ import { recordTable, recordWordAt, writtenTexels } from '../../gpu/core/recordT
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { declaredBindings } from '../../gpu/core/wgslLayoutMatch.fixture.ts'
 import { withWaterBody } from './waterBodyLane.ts'
-import { NO_VERTEX_WORDS, cloudVertexText } from '../cloudVertexText.ts'
+import { NO_VERTEX_WORDS, cloudVertexText } from '../../blend/cloudVertexText.ts'
 import {
   WATER_EXCLUSION_BINDING,
   WATER_EXCLUSION_TEXELS,

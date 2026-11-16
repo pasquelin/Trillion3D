@@ -22,7 +22,7 @@ import type { BlendGpuItem } from '../../blend/state.ts'
 import { createFrontStages } from '../../blend/frontStage.ts'
 import { blendLayoutsFor } from '../../blend/groupLayouts.ts'
 import { createObjectShadowStage } from '../../blend/objectShadow/objectShadowStage.ts'
-import { createWaterPipelines } from '../../blend/water/waterPipelines.ts'
+import { createWaterPipelines } from '../../modules/water/waterPipelines.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -35,7 +35,7 @@ import { withinDefaults } from './stageLimits.fixture.ts'
 test('the engine asks every sampled texture a stage its adapter offers', () => {
   // Sixteen everywhere; past them each optional reader of a stage is granted where the device's limit holds it (`BLEND_TEXTURE_FEATURES`,
   // the rectangle lights' pictures, the scene's reflection, the object shadow's read), and every water pass fits each rung of those grants
-  // (`blend/water/waterFit.test.ts`): the engine asks all the adapter offers, which the grants spend.
+  // (`modules/water/waterFit.test.ts`): the engine asks all the adapter offers, which the grants spend.
   assert.equal(WEBGPU_REQUIRED_LIMITS.maxSampledTexturesPerShaderStage, Infinity)
 })
 
@@ -195,7 +195,7 @@ function waterGraph() {
 test("the stages that read the water's exclusion volumes hold the eight storage buffers WebGPU guarantees a fragment stage", async () => {
   // The water's three passes, the front's cut stage of every output and the object shadow's, in a world that holds a volume: the
   // table a texture, past the blend group's eight none. Granted past WebGPU's defaults here, counts of their own: the sampled
-  // textures (the water's passes are counted against them, `blend/water/waterFit.test.ts`) and a vertex stage's ninth storage
+  // textures (the water's passes are counted against them, `modules/water/waterFit.test.ts`) and a vertex stage's ninth storage
   // buffer; the fragment stage holds WebGPU's eight, the blends' edge bounds not granted, every other limit WebGPU's — the four
   // storage textures among them: the front stages draw on the items' group (`radianceMarkBlendLayout`), so the lit front layer's
   // tile mask is their first, where beside the blend group's four it was a fifth. The colour bytes a sample are granted past the

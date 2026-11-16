@@ -32,7 +32,7 @@ import type { DualPasses } from './pipelines.ts'
 import type { ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import type { VertexReads } from './cloudVertexText.ts'
 import type { TranslucentScene } from './shader.ts'
-import type { WaterPipelines } from './water/waterPipelines.ts'
+import type { WaterPipelines } from '../modules/water/waterPipelines.ts'
 import type { BlendVariant } from './variant.ts'
 import type { OitPipelines } from './oit/oitPipelines.ts'
 

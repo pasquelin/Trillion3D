@@ -38,7 +38,7 @@ import {
   type ObjectShadowAtlasRead,
 } from '../gpu/core/objectShadowRead.ts'
 import { PROFILE_FOLDED_WGSL, selfShadowText } from './objectShadow/objectShadowSelfWgsl.ts'
-import { withWaterBody } from './water/waterBodyLane.ts'
+import { withWaterBody } from '../modules/water/waterBodyLane.ts'
 import { BLEND_MAPS_WGSL } from './mapsWgsl.ts'
 import { clipDirective, type Clipping } from '../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
@@ -257,7 +257,7 @@ interface BlendShaderOptions {
   oit?: boolean
   /** How it reads its object's shadow in the volume read (`objectShadowAtlasRead`), none by default: the program holds none of that code (`selfShadowText`). */
   objectShadow?: ObjectShadowAtlasRead
-  /** The single-layer water's stage (`./water/waterStageWgsl.ts`), of a scene that holds some. */
+  /** The single-layer water's stage (`../modules/water/waterStageWgsl.ts`), of a scene that holds some. */
   water?: WgslDecl
   /** Whether the world holds a water exclusion volume (`waterExclusionVolumes`): the vertex stage carries the item's rank for the water's cut (`withWaterBody`); `water` is then the variant. */
   waterExcludes?: boolean

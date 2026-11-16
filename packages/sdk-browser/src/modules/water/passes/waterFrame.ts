@@ -1,17 +1,17 @@
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { litBlendPipelines } from '../draw.ts'
-import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
-import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import type { WaterPipelines } from './waterPipelines.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { litBlendPipelines } from '../../../blend/draw.ts'
+import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
+import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import type { WaterPipelines } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { readSingleLayerWaterSetting } from '../../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import {
   forwardFieldSun,
   type ForwardFieldSun,
-} from '../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
-import { releaseFieldWaterMask } from '../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
-import { waterExclusionsOf } from './waterExclusions.ts'
-import { waterSunLayer } from '../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
+} from '../../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
+import { releaseFieldWaterMask } from '../../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
+import { waterExclusionsOf } from '../waterExclusions.ts'
+import { waterSunLayer } from '../../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
 import {
   waterFiltersField,
   waterFiltersSun,
@@ -24,8 +24,8 @@ import {
   waterWanted,
   type WaterSettings,
   type WaterTargets,
-} from './waterTargets.ts'
-import { frameRecord } from '../../frame/frameRecord.ts'
+} from '../waterTargets.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** Whether the image draws water: the setting is on, the plan holds a water item and the program
  *  has the pipelines for it. */
