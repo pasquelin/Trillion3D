@@ -33,7 +33,7 @@ const PIXELS = Array.from({ length: 12 }, (_, i) => [24 + i, 3] as const)
 /** Two cycles of a line `width` wide from texel 14.3, at the step 1 of the analysis, its columns
  *  settled where witnessed (`witness`) or nowhere (`lineSeries`). */
 const series = (width: number, witness: boolean) =>
-  lineSeries({ step: 1, from: 14.3, width, witness, images: 2 * phasesOf(1), pixels: PIXELS })
+  lineSeries({ step: 1, lines: [14.3], width, witness, images: 2 * phasesOf(1), pixels: PIXELS })
 
 test('a still line under a render texel, witnessed, is never erased over two cycles of the jitter: no validity ever falls, and past the first cycle no pixel moves by more than its share of a whole history an image', () => {
   const most = wholeHistoryStep(WALL, WIRE)
