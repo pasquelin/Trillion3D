@@ -175,8 +175,8 @@ test('a rough pixel whose light a reconstruction’s neighbour lends from a move
 
 test('a point a ray met in the box a placement that moved stands in now is a mover’s, on an image the movers’ list holds; none past it, nor where no list was made, which reads none of it', () => {
   const reads: number[] = []
-  const holds = (word: number, H: number[]) =>
-    shaderRun<{ reflectionMoverHolds: (H: number[]) => boolean }>(
+  const holds = (word: number, H: number[], reach = 0) =>
+    shaderRun<{ reflectionMoverHolds: (H: number[], reach: number) => boolean }>(
       wgslModule(REFLECTION_MOVERS_WGSL),
       ['reflectionMoverHolds'],
       {
@@ -186,10 +186,13 @@ test('a point a ray met in the box a placement that moved stands in now is a mov
         moverLow: (c: number) => (reads.push(c), [-1, 0, 4]),
         moverHigh: (c: number) => (reads.push(c), [1, 2, 6]),
       },
-    ).reflectionMoverHolds(H)
+    ).reflectionMoverHolds(H, reach)
   assert.equal(holds(16, [0, 1, 5]), true, 'in the box')
   assert.deepEqual([...new Set(reads)], [1], 'the cluster held alone')
   assert.equal(holds(16, [0, 1, 7]), false, 'past it')
+  // A hit of a mesh's field stands off the mesh by up to its reach (`msdfTraceDerived`): the box grows by it, no farther.
+  assert.equal(holds(16, [0, -0.05, 5], 0.1), true, 'under the box, within the hit’s reach')
+  assert.equal(holds(16, [0, -0.2, 5], 0.1), false, 'past the hit’s reach')
   reads.length = 0
   assert.equal(holds(0, [0, 1, 5]), false, 'no list this image')
   assert.deepEqual(reads, [], 'none of it read')

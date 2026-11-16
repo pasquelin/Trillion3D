@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { UNIQUE_BRICK } from '../../distanceField/layout.ts'
 import { MESH_GRID_COMPACT_WGSL } from './cullWgsl.ts'
 import { meshTraceWgsl } from './traceWgsl.ts'
 
@@ -16,6 +17,7 @@ const mesh = {
   mostlyTwoSided: false,
   asset: 0,
   volumeScale: 100,
+  toWorldScale: [100, 100, 100],
   instance: 7,
   rows: [
     [0.01, 0, 0, 0],
@@ -30,7 +32,7 @@ function tracing(cells: number[], indices: number[], limit = 8) {
     msdfTraceDerived: (
       ray: object,
       hit: { distance: number; object: number },
-    ) => { normal: number[]; instance: number }
+    ) => { normal: number[]; instance: number; reach: number }
     msdfCellIndex: (pixel: number[], depth: number) => number
   }>(meshTraceWgsl(0, 0), ['msdfTraceCell', 'msdfTraceDerived', 'msdfCellIndex'], {
     msdf: {
@@ -84,6 +86,18 @@ test("the normal at the hit points out of the sphere, the instance is the mesh's
   const derived = trace.msdfTraceDerived(ray, { distance: 250, object: 0 })
   assert.ok(Math.abs(derived.normal[2] + 1) < 1e-6 && Math.abs(derived.normal[0]) < 1e-6)
   assert.equal(derived.instance, 7)
+})
+
+test('a hit stands outside its mesh, by less than its reach: a voxel of its field in the world', () => {
+  const trace = tracing([1, 0], [0])
+  const ray = rayAt(0)
+  const hit = trace.msdfTraceCell(ray, 0)
+  const { reach } = trace.msdfTraceDerived(ray, hit)
+  // The finest mip: a volume unit an indirection cell of `UNIQUE_BRICK` voxels, a hundred centimetres a unit.
+  assert.ok(Math.abs(reach - 100 / UNIQUE_BRICK) < 1e-9, `reach ${reach}`)
+  // The sphere's surface is 250 centimetres along: the hit stands before it, on the surface expanded by its bias.
+  assert.ok(hit.distance < 250, 'outside the mesh: a box round the mesh alone misses it')
+  assert.ok(250 - hit.distance <= reach, `${250 - hit.distance} cm off, within its reach`)
 })
 
 test('a pixel at a depth falls in the cell of its column and its depth slice', () => {
