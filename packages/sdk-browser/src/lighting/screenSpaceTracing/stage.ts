@@ -56,7 +56,8 @@ import {
   writeScreenSpaceView,
   type ScreenSpaceViewFields,
 } from './screenSpaceView.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
+import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import type { HeldImage } from '../reflections/litImage.ts'
 import {
   screenReflectionPlan,
@@ -88,13 +89,24 @@ interface Held {
 }
 const held = new WeakMap<object, Held>()
 
-/** Frees what a runtime's screen-space state holds. */
+/** Frees what a runtime's screen-space state holds, at once. */
 function releaseHeld(state: Held) {
   state.targets.destroy()
   state.view.destroy()
   for (const signal of Object.values(state.denoise.signals)) signal?.destroy()
   state.denoise.meta?.destroy()
   state.denoise.white?.texture.destroy()
+}
+
+/** What a runtime's screen-space state holds, as a part retired whole with its bytes declared
+ *  (`retireDisposable`): its targets, its view's uniform, its denoiser's signals, kept surfaces
+ *  and white occlusion. */
+function heldPart(state: Held) {
+  const { signals, meta, white } = state.denoise
+  let bytes = state.targets.bytes + state.view.size + (meta?.bytes ?? 0)
+  for (const signal of Object.values(signals)) bytes += signal?.bytes ?? 0
+  if (white) bytes += madeTextureBytes(white.texture)
+  return { bytes, dispose: () => releaseHeld(state) }
 }
 
 /** The view's settings, read by the stamped reader into this one object (an image where none was written costs a compare). */
@@ -152,7 +164,7 @@ function heldFor(
     // Retired, not destroyed: earlier commands of this image may name what it held (a replaced device runs nothing more: it goes at once).
     if (state) {
       const old = state
-      retire(old.device, { destroy: () => releaseHeld(old) }, old.device !== device)
+      retireDisposable(old.device, heldPart(old), old.device !== device)
     }
     state = {
       device,
@@ -560,7 +572,7 @@ function whiteOcclusion(device: GPUDevice, size: readonly [number, number]) {
 export function releaseScreenSpaceTracing(gpu: { viewKey?: object }) {
   const key = viewKey(gpu)
   const state = held.get(key)
-  if (state) retire(state.device, { destroy: () => releaseHeld(state) })
+  if (state) retireDisposable(state.device, heldPart(state))
   held.delete(key)
   releaseBesideInputs(gpu, 'traces')
 }
