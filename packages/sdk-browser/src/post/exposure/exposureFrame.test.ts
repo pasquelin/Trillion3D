@@ -82,6 +82,34 @@ test('a held exposure is written into the exposure buffer each image and a switc
   within(meters.exposure()[0], 2 / 960, 1e-9, 'the update starts from the held exposure')
 })
 
+test('an automatic exposure held while its module is off stands in for the measure: the first measure after it jumps to its target', async () => {
+  const { device, buffers } = await readyDevice()
+  const world = new Float64Array(1)
+  const rt = viewOf(device, { worldClock: world })
+  const meters = metersOf(buffers)
+  const jump = () => meters.uniform()[AT.response + 3]
+  const gate = { drawn: true }
+  Object.assign(rt.context, { autoExposureGate: gate })
+  image(rt, device, 0)
+  world[0] = 0.016
+  image(rt, device, 16)
+  assert.equal(jump(), 0, 'measured: a step, not a jump')
+  // The module off for two images: the automatic exposure held as the manual method holds it.
+  gate.drawn = false
+  for (const at of [0.032, 0.048]) {
+    world[0] = at
+    assert.ok(image(rt, device, at * 1000).held, 'held, not measured')
+  }
+  // The module on again: no ramp from the stand-in, the measure jumps as at a view cut.
+  gate.drawn = true
+  world[0] = 0.064
+  image(rt, device, 64)
+  assert.equal(jump(), 1, 'the first measure after the stand-in jumps')
+  world[0] = 0.08
+  image(rt, device, 80)
+  assert.equal(jump(), 0, 'the next one steps')
+})
+
 test('a manual exposure reads the local exposure’s contrast curves at its mean', async () => {
   const { device, buffers } = await readyDevice()
   const settings = { localExposureMiddleGreyBias: 0 }
