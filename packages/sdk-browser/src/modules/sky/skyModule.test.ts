@@ -15,7 +15,8 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
 import { word } from '../../frame/render/skyFollow.fixture.ts'
-import { SKY_SLOT, skyGiven } from './engine.ts'
+import { SKY_SLOT } from './engine.ts'
+import { skyGiven } from './given.ts'
 import { createSkyGate } from './world/engine.ts'
 
 /** The resources of the sky alive on the session's device, by their census line: the sky light's,
