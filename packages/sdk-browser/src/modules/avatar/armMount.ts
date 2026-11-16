@@ -23,9 +23,8 @@ export function createArmBuffers() {
 
 /**
  * The node the arm hangs from: `parent` (`armParent`), unless it was seen in a world and has left
- * it — a bone of a model taken out —: then none, the arm falling back to the body, as Unreal moves
- * the children of a destroyed component to the one above.
- * A node put back in a world is hung from again.
+ * it — a bone of a model taken out —: then none, the arm falling back to the body. A node put back
+ * in a world is hung from again.
  */
 export function hangingFrom(buffers: ReturnType<typeof createArmBuffers>, parent: Object3D | null) {
   if (!parent) return null
@@ -36,10 +35,10 @@ export function hangingFrom(buffers: ReturnType<typeof createArmBuffers>, parent
 }
 
 /**
- * The arm hung from `node`, where the frame draws it (Unreal's attach parent): its parent turn is
- * the node's world turn — its rotator too where `turns` asks it (`ArmPlan.readsParent`, a avatar
- * taken) —, its pivot the node's world origin moved by `pivot` — a point in the node's frame, scaled
- * as the node is — or the origin itself with none.
+ * The arm hung from `node`, where the frame draws it: its parent turn is the node's world turn — its
+ * rotator too where `turns` asks it (`ArmPlan.readsParent`, a avatar taken) —, its pivot the node's
+ * world origin moved by `pivot` — a point in the node's frame, scaled as the node is — or the origin
+ * itself with none.
  */
 export function nodeMount(
   buffers: ReturnType<typeof createArmBuffers>,

@@ -58,9 +58,8 @@ export const occlusionRuns = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
  * The mode an image of `settings` draws the occlusion in (`ambientOcclusionMode`), the ray-traced
  * method counted where `traced` says, and the image's indirect light read into `indirect`: whether
  * the bounce is on — the world's probes, and the view probes over them, light the pixels, so that
- * the probes' own occlusion is the one there — and the near occlusion's switch as written,
- * which decides whether the probes' light is occluded here. The reference decides on the settings:
- * a bounce that has not yet rigged its probes counts. The one reading of the row and the code
+ * the probes' own occlusion is the one there — and the near occlusion's switch as written, which
+ * decides whether the probes' light is occluded here. The one reading of the row and the code
  * (`./frame.ts`), so what the row wants follows what the code draws; neither asks it while the
  * module is off (`occlusionRuns`).
  */

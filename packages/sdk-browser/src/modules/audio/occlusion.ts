@@ -4,8 +4,8 @@ import type { Ears } from './hearing.ts'
 import type { Tracer } from './trace.ts'
 import type { Voice } from './voice.ts'
 
-/** The node a sound's line passes through: the one it hangs on, as the reference ignores a sound's
- *  owner — none for a sound on the scene itself, which would pass through everything. */
+/** The node a sound's line passes through: the one it hangs on — none for a sound on the scene
+ *  itself, which would pass through everything. */
 const ownerOf = (voice: Voice): Object3D | null => {
   const parent = voice.sound.parent
   return parent?.parent ? parent : null

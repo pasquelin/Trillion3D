@@ -1,4 +1,3 @@
-// Unreal's rotator on our axes and its `QInterpTo`: the arithmetic the arm camera turns with.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lagRotation, quaternionRotator, rotatorQuaternion } from './armRotation.ts'
@@ -63,7 +62,7 @@ const gap = (a: number, b: number) => {
 }
 const DEGREE = Math.PI / 180
 
-test('a quaternion reads back as Unreal’s `FQuat::Rotator` reads it, at its poles past 0.4999995 too', () => {
+test('a quaternion reads back as a rotator, at its poles past 0.4999995 too', () => {
   // A pitch of 89.9° is under the threshold (half its sine 0.49999924), of 89.95° past it.
   for (const rotator of [
     [0.3, 1.2, -0.4],
@@ -81,7 +80,7 @@ test('a quaternion reads back as Unreal’s `FQuat::Rotator` reads it, at its po
   }
 })
 
-test('the rotation lag turns the pitch, the yaw and the roll as Unreal’s, to and from a pole', () => {
+test('the rotation lag turns the pitch, the yaw and the roll, to and from a pole', () => {
   for (const [from, to, speed] of [
     // Across ±180° of yaw, pitched and rolled; up to a pole, and onto it at once; down from one.
     [[0.2, 2.8, 0.3], [-0.6, -2.9, -0.5], 6],

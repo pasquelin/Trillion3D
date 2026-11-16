@@ -42,7 +42,7 @@ const LEAST_WEIGHT = '0.05'
 /** The least offset of a ray's start off the surface, in metres. */
 const LEAST_BIAS = '0.0001'
 
-/** The distance a pixel stores, in the occlusion's green, for the denoiser: where its rays cast none, a negative one (no sample); where none of its rays hit, 100 metres (the reference's ten thousand centimetres). */
+/** The distance a pixel stores, in the occlusion's green, for the denoiser: where its rays cast none, a negative one (no sample); where none of its rays hit, 100 metres. */
 const RAY_TRACED_AO_NO_SAMPLE = '-2.0'
 const RAY_TRACED_AO_NO_HIT = '100.0'
 

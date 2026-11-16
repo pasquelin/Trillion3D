@@ -1,10 +1,5 @@
-// Unreal's rotator arithmetic transcribed from its source, in its own frame and units (X forward,
-// Y right, Z up; degrees), double precision: and
-// (the scalar path), and the rotation lag of
-//. The engine's own arithmetic on our axes is
-// checked against it; Unreal's float times are taken as doubles.
 
-/** A rotator `[pitch, yaw, roll]` in degrees, Unreal's order; a quaternion `[X, Y, Z, W]`. */
+/** A rotator `[pitch, yaw, roll]` in degrees; a quaternion `[X, Y, Z, W]`. */
 type Rotator = [number, number, number]
 type Quat = [number, number, number, number]
 
@@ -97,7 +92,7 @@ export function zUpRotationLag(
   return previous
 }
 
-/** Our rotator (`[pitch, yaw, roll]` radians, `armRotation.ts`) as Unreal's, and back. */
+/** Our rotator (`[pitch, yaw, roll]` radians, `armRotation.ts`), and back. */
 export const toZUp = (rotator: ArrayLike<number>): Rotator => [
   rotator[0] * RAD_TO_DEG,
   -rotator[1] * RAD_TO_DEG,
@@ -109,5 +104,5 @@ export const fromZUp = ([pitch, yaw, roll]: Rotator) => [
   -roll * DEG_TO_RAD,
 ]
 
-/** Our quaternion `(x, y, z, w)` as Unreal's of the same turn. */
+/** Our quaternion `(x, y, z, w)`. */
 export const quatToZUp = (q: ArrayLike<number>): Quat => [q[2], -q[0], -q[1], q[3]]

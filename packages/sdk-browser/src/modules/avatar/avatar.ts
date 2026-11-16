@@ -19,9 +19,9 @@ export interface AvatarInput {
 }
 
 /**
- * WHAT THE PLAYER CAN TAKE IN HAND (`world.controls.possess`), Unreal's: a body the camera's
- * arm follows, and what hears the player's input — a vehicle's pedals and wheel, or a page's own
- * driver. A avatar with neither is a body the camera follows and the input leaves alone.
+ * WHAT THE PLAYER CAN TAKE IN HAND (`world.controls.possess`): a body the camera's arm follows,
+ * and what hears the player's input — a vehicle's pedals and wheel, or a page's own driver. A
+ * avatar with neither is a body the camera follows and the input leaves alone.
  */
 export interface Avatar {
   /** The node the camera's arm hangs from and follows, where the frame draws it — a vehicle's
@@ -36,13 +36,10 @@ export interface Avatar {
   /** A avatar the page moves itself (a boat, a drone, a script): hears the player's move each frame
    *  the controls step, and the seconds it lived. */
   drive?(input: Readonly<AvatarInput>, delta: number): void
-  /** The avatar's own arm camera, Unreal's arm component's settings (`ARM_CAMERA_DEFAULTS` for the
-   *  ones it leaves out), read when it is first possessed; while it is, `world.controls.arm…` reads
-   *  and writes it, and it is kept for the next time. */
   readonly arm?: Partial<ArmCameraSettings>
-  /** Told when the player takes it (Unreal's `PossessedBy`). */
+  /** Told when the player takes it. */
   onPossessed?(): void
-  /** Told when the player lets it go (Unreal's `UnPossessed`). */
+  /** Told when the player lets it go. */
   onUnpossessed?(): void
 }
 

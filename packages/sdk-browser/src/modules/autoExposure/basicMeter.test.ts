@@ -115,7 +115,7 @@ test('the basic method’s mean is the weighted mean of the grid’s log luminan
   )
 })
 
-test('the basic method’s local gain is the mean of the gain of each lane’s plain mean, as the reference does it', () => {
+test('the basic method’s local gain is the mean of the gain of each lane’s plain mean', () => {
   // Highlights come down by half, the shadows stay: the gain is not linear in the base layer.
   const settings = settingsOf({
     exposureMethod: 'basic',
@@ -133,7 +133,6 @@ test('the basic method’s local gain is the mean of the gain of each lane’s p
   const { lanes } = modelOf(settings, grid)
   const exposure = out[0][0],
     grey = out[1][2]
-  // The reference: per lane the gain at the lane's own plain mean, averaged by the lane's texels.
   let sum = 0,
     count = 0
   for (const lane of lanes) {

@@ -287,7 +287,7 @@ test('a device too slow for the stepped work in its bound measures at the work t
   assert.ok(result.gpuIndex! > 0)
 })
 
-test('a fast device runs the reference’s whole series at the stepped work, within its bound', async () => {
+test('a fast device runs the whole series at the stepped work, within its bound', async () => {
   const clock = { now: 0 }
   const { runs } = await timedRun(clock, 0, 1e-4)
   assert.deepEqual(runs[1], { scale: 1000, iterations: 70 })
