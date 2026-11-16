@@ -10,6 +10,7 @@ import {
   FlakyNodeWorker,
   withNodeWorkerShim,
 } from '../../../../../bench/oracles/browser/pageWorkNodeWorker.ts'
+import { postedNames, withHeldWorkers } from '../../session/host/workerPool.fixture.ts'
 
 /** A task every worker answers at once: two bytes hold no cell file, a refusal comes back. */
 const short = () => new ArrayBuffer(2)
@@ -31,6 +32,16 @@ test('a runner that dies after its first answer answers PAGE_TASK_WORKER to the 
     assert.equal(pool.alive, false, 'the pool must be broken after the worker dies')
     // A dead pool answers at once, without ever trying a new runner.
     assert.equal(codeOf(await pool.submit('cells', short())), 'PAGE_TASK_WORKER')
+  }))
+
+// A cut is long work by its op, so a field's plan never waits behind the cuts a cold store makes again (#1599). Mutant: `LONG` an
+// empty set, red: the cut counts as short, and the plan waits for the worker it holds.
+test('a cut holds a worker as long work: a field’s plan asked behind it is posted at once, to a worker of its own', () =>
+  withHeldWorkers(async () => {
+    const pool = createPageWorkPool(1)
+    void pool.submit('cut', short())
+    void pool.submit('fieldPlan', short())
+    assert.deepEqual(postedNames(), [['cut'], ['fieldPlan']])
   }))
 
 test('a retired pool finishes the work it was given, the queued too, then closes', () =>
