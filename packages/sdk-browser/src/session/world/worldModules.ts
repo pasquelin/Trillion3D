@@ -35,6 +35,7 @@ import { createPawnLife, type PawnSwitch } from '../../modules/pawn/life/engine.
 import { skyLights } from '../../modules/sky/read/engine.ts'
 import { skyDrawsCode } from '../../modules/sky/world/engine.ts'
 import { wordsGone } from './liveModuleState.ts'
+import type { SlotModule } from './slotModules.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
 export type ModuleName = EngineModuleName
@@ -251,43 +252,6 @@ type Run =
   | DeformationLife
   | PartitionLife
   | undefined
-
-/** The modules whose life is one over their gate on the world's sessions (`SlotLife`,
- *  `createSlotLife`): those behind a row of the renderer's pass slots, the sky's code among them,
- *  and those the renderer's own frame fills for, the session following their word when told. */
-export type SlotModule =
-  | 'pathTracing'
-  | 'volumes'
-  | 'decals'
-  | 'subsurface'
-  | 'sampledLights'
-  | 'water'
-  | 'ambientOcclusion'
-  | 'hair'
-  | 'fog'
-  | 'translucencyVolume'
-  | 'reflectionCaptures'
-  | 'planarReflections'
-  | 'sortedTranslucency'
-  | 'reflections'
-  | 'bounce'
-  | 'shadows'
-  | 'sky'
-  | 'lightProfiles'
-  | 'lightFunctions'
-  | 'autoExposure'
-  | 'rectLightPictures'
-  | 'displacement'
-  | 'virtualTextures'
-  | 'bakedLight'
-  | 'instruments'
-
-/** The slot modules the renderer's own frame fills for, which have no row of the pass slots: the
- *  session follows their word when told (`Engine.followModule`). */
-export type FilledModule = Extract<
-  SlotModule,
-  'lightProfiles' | 'lightFunctions' | 'rectLightPictures' | 'virtualTextures' | 'bakedLight'
->
 
 /** The lives a world gives its modules as they are made (`ModulesHost`), each under its module's
  *  name: given there, as the modules on by default start as they are made — its particles'
