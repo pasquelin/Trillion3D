@@ -97,10 +97,22 @@ export const meterPrograms = oncePerDevice((device: GPUDevice) => {
 /** The meter's programs (`meterPrograms`). */
 export type MeterPrograms = ReturnType<typeof meterPrograms>
 
-/** The programs the meter runs for the method `basic` or not: the measure, with the basic
- *  method's setup before it, and the update. */
-const programsOf = (programs: ReturnType<typeof meterPrograms>, basic: boolean) =>
-  basic ? [programs.setup, programs.basic, programs.adapt] : [programs.measure, programs.adapt]
+/** The programs the meter runs for each method, two lists made once a device: the basic method's
+ *  setup, measure and update; the histogram's measure and update. */
+const methodPrograms = oncePerDevice((device: GPUDevice) => {
+  const programs = meterPrograms(device)
+  return {
+    basic: Object.freeze([programs.setup, programs.basic, programs.adapt]),
+    histogram: Object.freeze([programs.measure, programs.adapt]),
+  }
+})
+
+/** The programs the meter runs on `device` for the method `basic` or not (`methodPrograms`): an
+ *  image's entry reads one of the two lists, making none. */
+const programsOf = (device: GPUDevice, basic: boolean) => {
+  const lists = methodPrograms(device)
+  return basic ? lists.basic : lists.histogram
+}
 
 /** The filters the scene's chain is drawn with, which either method reads: the half-size image the
  *  histogram reads and the levels under it the basic method's grid is drawn from
@@ -116,14 +128,18 @@ const SCENE_FILTERS: FilterPairs = [
  *  shown at the exposure the CPU knows until they landed (`encodeExposure`) —, a landing telling
  *  `gate`, so a view at rest is drawn again with the measure. */
 export function askExposurePrograms(device: GPUDevice, basic: boolean, gate: LandingGate) {
-  for (const program of programsOf(meterPrograms(device), basic))
-    compiledOrSwapped(device, program, gate, CAUSE.programLanded)
+  const programs = programsOf(device, basic)
+  for (let at = 0; at < programs.length; at++)
+    compiledOrSwapped(device, programs[at], gate, CAUSE.programLanded)
   const filters = filterPrograms(device)
   for (const [entry, format] of SCENE_FILTERS)
     compiledOrSwapped(device, filters.pipeline(entry, format), gate, CAUSE.programLanded)
 }
 
-/** Whether the programs the meter runs for the method `basic` or not are compiled. */
-export const exposureProgramsReady = (device: GPUDevice, basic: boolean) =>
-  programsOf(meterPrograms(device), basic).every((program) => program.ready) &&
-  filterPrograms(device).ready(SCENE_FILTERS)
+/** Whether the programs the meter runs for the method `basic` or not are compiled: a plain walk,
+ *  read at every image that measures. */
+export function exposureProgramsReady(device: GPUDevice, basic: boolean) {
+  const programs = programsOf(device, basic)
+  for (let at = 0; at < programs.length; at++) if (!programs[at].ready) return false
+  return filterPrograms(device).ready(SCENE_FILTERS)
+}
