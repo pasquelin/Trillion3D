@@ -20,8 +20,7 @@ import type { ExplorerSession } from './session.ts'
 import { standServed } from '../geometry/streaming/served.ts'
 import type { ViewCamera } from '../camera/world.ts'
 import type { SceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
-import { graphsArriving } from '../materials/graph/graphCompiler.ts'
-import type { DrawSource } from '../geometry/selection/drawSource.ts'
+import { drawnGraphs, graphsArriving } from '../materials/graph/graphCompiler.ts'
 
 /** What a session owns as it opens, released by whoever ends it: by its failure path before the
  *  runtime exists (`explorer.ts`), by the runtime's disposal after. */
@@ -152,14 +151,6 @@ function openPageSources(
       streamFailed(session, resources.engine, { failedPages, givenUp }, detail),
     retries,
   )
-}
-
-/** The graphs the surfaces of `draws` wear, one declaration or each of a list: what the session's
- *  preparation fetches the material graph's compiler for before its engine reads them. */
-function* drawnGraphs(draws: readonly DrawSource[]) {
-  for (const { declaration } of draws)
-    if (Array.isArray(declaration)) for (const surface of declaration) yield surface.graph
-    else yield declaration.graph
 }
 
 export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) {
