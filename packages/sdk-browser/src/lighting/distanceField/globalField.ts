@@ -1,6 +1,6 @@
 import { numClipmaps } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { createGlobalGroups, type GlobalGroups } from './globalGroups.ts'
 import type { GlobalPipelines } from './globalPipelines.ts'
 import { createGlobalResources, resourceShape, type GlobalResources } from './globalResources.ts'
@@ -70,7 +70,7 @@ interface FieldState {
 function release(state: FieldState) {
   const { res } = state
   if (!res) return
-  retire(state.device, { destroy: () => res.dispose() })
+  retireDisposable(state.device, res)
   state.res = state.groups = undefined
   state.region = createRegionState()
   state.token = {}
@@ -89,7 +89,7 @@ function ensure(
   let fresh = false
   if (!state.res || state.res.shape !== resourceShape(settings, traced, grid)) {
     const old = state.res
-    if (old) retire(device, { destroy: () => old.dispose() })
+    retireDisposable(device, old)
     state.res = createGlobalResources(device, settings, traced, grid)
     fresh = true
     state.generation++
