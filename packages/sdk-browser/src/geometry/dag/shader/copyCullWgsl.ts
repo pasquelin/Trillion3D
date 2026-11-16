@@ -16,8 +16,8 @@ import { PLACEMENT_FADE_SHIFT, PLACEMENT_INFO } from '../info/placementInfoLayou
  * (`../../../modules/shadows/pagedShadow/render/renderCandidatesWgsl.ts`) and the placement tree's leaves
  * (`../../../placement/tree/treeLeavesWgsl.ts`), which bind the placements' records at `group`,
  * `binding`; a session that draws none runs their texts as they were. The leaves hold the point in
- * the leaf's box, so a group of the tree holds every point its placements are culled at, as the
- * reference's chunk holds its instances' bounds: the group's test by its farthest distance stands. The
+ * the leaf's box, so a group of the tree holds every point its placements are culled at: the group's
+ * test by its farthest distance stands. The
  * scene trace reads the same words from its own table (`../../../lighting/rays/sceneTrace/sceneCullWgsl.ts`).
  */
 export const copyRecordsWgsl = (group: number, binding: number) =>
