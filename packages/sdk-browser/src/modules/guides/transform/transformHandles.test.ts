@@ -1,3 +1,6 @@
+// The handles' look beyond the default (`TransformStyle`): the tips' radius and the scale
+// cubes set apart from the tips' length, arms on the negative side and plane squares in scale
+// mode — each dragging what its handle names.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'

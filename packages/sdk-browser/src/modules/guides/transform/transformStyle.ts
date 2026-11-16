@@ -13,6 +13,8 @@ export interface TransformColours {
   /** The centre: the cube that scales on every axis, the octahedron that moves on the view's plane
    *  (`centerMove`), the ring of the free turn (`screenRings`). */
   center?: ColorInput
+  /** The outer ring that turns about the view's axis (`screenRings`); the screen axis colour
+   *  (`0xe3de69`) by default. */
   screen?: ColorInput
   /** The handle under the pointer, or being dragged. */
   active?: ColorInput
@@ -33,6 +35,8 @@ export interface TransformStyle {
   /** The scale cubes alone, the centre one included, as a share of the ones `tipScale` gives;
    *  a scale shaft ends where its cube begins, so a cube is shorter than the arm. @defaultValue 1 */
   cubeScale?: number
+  /** Each axis's ends on its negative side too — a tip to move, a cube to scale, no shaft.
+   *  @defaultValue false */
   bothSides?: boolean
   /** Plane squares in scale mode too, scaling along their two axes, as three.js draws them.
    *  @defaultValue false */
@@ -72,6 +76,7 @@ export interface TransformStyle {
 const SHAFT = 0.04,
   TIP = 0.2,
   SQUARE = 0.25
+/** The pick tolerance by default, CSS pixels. */
 const PICK_TOLERANCE = 5
 
 /** A refusal of the handles' `name`, `value` given, saying what it must be. */
