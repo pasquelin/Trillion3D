@@ -3,8 +3,8 @@
 // waited for the image's work done and then for its results, a build sent one chunk in three images and spent 7 s of 7.4 waiting
 // (#1598). An image takes one chunk sent and one landed at most, each sized to its share (`voxelKernel.test.ts`). An abort with chunks
 // in flight frees what the build made and lets their mappings go.
-// Mutants, each red: `if (depth > 1) continue` removed (each chunk's results awaited in its image); `FLIGHT = 4` as `FLIGHT = 1`; the
-// oldest landed while results are there (`if (flight[0]?.came)` as `while (flight[0]?.came)`).
+// Mutants (`voxelLine.ts`), each red: `if (depth > 1) continue` removed (each chunk's results awaited in its image); `FLIGHT = 4` as
+// `FLIGHT = 1`; the oldest landed while results are there (`if (flight[0]?.came)` as `while (flight[0]?.came)`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
@@ -93,4 +93,76 @@ test('a build aborted with chunks in flight ends with the abort’s reason and f
   abort.abort(new Error('gone'))
   await assert.rejects(built, /gone/)
   assert.equal(seen.destroyed, 7, 'the scene, the chunk, the points, the values, three read-backs')
+})
+
+// Builds in a row (`createVoxelLine`): where each build waited for its last chunks to land and made its resources again, it ended in
+// one to three images sending nothing (#1599). Mutants, each red: `if (!jobs.some(unsent)) sending.tell()` removed (the second build is
+// asked once the first landed: an image sends nothing); the resources made anew for every build (`if (!chunks || chunks.sceneBytes <
+// sceneBytes || chunks.most < asked.most) {` as `if (true) {`: ten freed).
+test('a build asked once every voxel of the last one is sent goes the next image, through the same resources, its scene written after the last one’s chunks', async () => {
+  const { gpu, seen } = device()
+  const pace = createImagePace(() => 0)
+  const kernel = createVoxelKernel(gpu, pace)
+  const [a, b] = [job(WORKGROUP * 80), job(WORKGROUP * 32)]
+  const firsts: [string, number][] = []
+  let ended = 0
+  const ends = (built: Promise<void>) => void built.then(() => ended++)
+  ends(kernel(a, (first) => firsts.push(['a', first])))
+  void kernel.sent().then(() => ends(kernel(b, (first) => firsts.push(['b', first]))))
+  await settle()
+  const submits: number[] = []
+  while (ended < 2 && submits.length < 8) {
+    pace.submitted()
+    await settle()
+    submits.push(seen.submits)
+  }
+  assert.deepEqual(submits, [1, 2, 3, 4, 4], 'a chunk every image, none idle between the builds')
+  const at = (name: string, workgroups: number) => [name, workgroups * WORKGROUP]
+  assert.deepEqual(firsts, [at('a', 0), at('a', 64), at('b', 0), at('b', 16)], 'each to its own')
+  const scene = seen.writes.find(([data]) => data === b.words)
+  assert.equal(scene?.[1], 2, 'the second scene written once the first build’s two chunks went')
+  assert.equal(
+    seen.destroyed,
+    5,
+    'one scene, chunk, points, values and read-back for both, freed once both landed',
+  )
+})
+
+// Mutant, red: `if (flight.length) return undefined` removed from `start` (the first build's read-backs destroyed under their mappings:
+// it fails).
+test('a build its resources do not hold waits for the last one’s chunks to land, then goes through ones made anew', async () => {
+  const due: (() => void)[] = []
+  const { gpu, seen } = device({ map: () => new Promise<void>((come) => due.push(come)) })
+  const pace = createImagePace(() => 0)
+  const kernel = createVoxelKernel(gpu, pace)
+  const image = async () => {
+    pace.submitted()
+    await settle()
+  }
+  const first = kernel(job(WORKGROUP * 80), () => {})
+  let second = false
+  void kernel.sent().then(() => kernel(job(WORKGROUP * 160), () => {}).then(() => (second = true)))
+  await settle()
+  await image()
+  await image()
+  await image()
+  assert.equal(seen.submits, 2, 'the first build’s two chunks, the second waiting for them')
+  for (const come of due.splice(0)) come()
+  await settle()
+  await image()
+  await image()
+  await first
+  assert.equal(seen.submits, 3, 'its first chunk once they landed')
+  assert.equal(
+    seen.destroyed,
+    6,
+    'the first resources freed: the scene, chunk, points, values, two read-backs',
+  )
+  for (let more = 0; more < 32 && !second; more++) {
+    for (const come of due.splice(0)) come()
+    await settle()
+    await image()
+  }
+  assert.equal(second, true, 'the second built')
+  assert.equal(seen.submits, 12, 'ten chunks of sixteen workgroups')
 })

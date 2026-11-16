@@ -46,10 +46,13 @@ export interface FakeDevice {
   map?: () => Promise<void>
 }
 
-/** A device that runs no shader, counting the chunks submitted and what it made that was freed, and keeping the points written to it:
- *  the array, the first float and the floats. */
+/** A device that runs no shader, counting the chunks submitted and what it made that was freed, and keeping the points written to it —
+ *  the array, the first float and the floats — and every write: its data and the chunks submitted before it. */
 export function device({ read = () => {}, stamps, map }: FakeDevice = {}) {
-  const seen = { submits: 0, destroyed: 0, points: [] as [Float32Array, number, number][] }
+  const seen = {
+    ...{ submits: 0, destroyed: 0, points: [] as [Float32Array, number, number][] },
+    writes: [] as [ArrayBufferView, number][],
+  }
   let voxels = 0
   const pass = {
     setPipeline() {},
@@ -95,6 +98,7 @@ export function device({ read = () => {}, stamps, map }: FakeDevice = {}) {
     queue: {
       writeBuffer(_: unknown, __: number, data: ArrayBufferView, first: number, size: number) {
         if (data instanceof Float32Array) seen.points.push([data, first, size])
+        seen.writes.push([data, seen.submits])
       },
       submit: () => void seen.submits++,
     },
