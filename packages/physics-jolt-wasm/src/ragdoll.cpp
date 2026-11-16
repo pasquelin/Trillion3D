@@ -742,7 +742,7 @@ Ref<GroupFilter> allApart(uint32_t count) {
 /// (`Rig::struckBy`) and whether it writes them (`struck`, `Rig::tellsBlows`); false when its part
 /// count is not the ragdoll's or a filter is not defined. A
 /// part whose collision changed wakes, and every body about it: what lay on it falls through it, what
-/// passes through it now meets it — at the next step, as Unreal's `SetCollisionResponseToChannel`.
+/// passes through it now meets it — at the next step.
 bool collide(Rig &rig, const uint32_t *w) {
   uint32_t count = uint32_t(rig.parts.size());
   if (w[2] != count) return false;

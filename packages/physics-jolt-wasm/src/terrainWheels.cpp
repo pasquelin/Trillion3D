@@ -1,7 +1,6 @@
 // The wheels' collision testers (`terrain.h`): Jolt's own ray and cylinder cast
 // (`VehicleCollisionTester.cpp`), and a sphere cast of each wheel's own radius, their hits on a
-// height field's holes passed as every ray's are (`castRayPastHoles`) — the reference's hole
-// material, which a wheel's trace passes as any scene query does. Jolt's testers take no shape
+// height field's holes passed as every ray's are (`castRayPastHoles`): a wheel's trace passes them as any scene query does. Jolt's testers take no shape
 // filter and keep their collectors to themselves: their query alone is made here again, as theirs
 // but for the holes; the prediction between two collisions is theirs, the sphere's of the wheel's
 // radius.
