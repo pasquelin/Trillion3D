@@ -12,6 +12,7 @@ import type { WorldListener } from '../../modules/audio/engine.ts'
 import { playSoundsThrough } from '../../../../sdk-core/src/modules/audio/engine.ts'
 import { trackPointerPivot } from './controls/pointerPivot.ts'
 import { worldPartition } from '../../api/partitionFamily.ts'
+import { liveModuleState } from './liveModuleState.ts'
 
 /** The world's listener (`world.listener`, made with its parts), filed under its scene's link, the
  *  runtime's: the sounds and audio volumes entering the scene ask it (`playSoundsThrough`). */
@@ -47,7 +48,7 @@ export function worldMethods(parts: WorldParts) {
     runtime,
     mainRect,
     switches.guides,
-    () => parts.modules.page.state('foliage'),
+    () => liveModuleState(parts.modules.page, 'foliage'),
   )
   // The orbit's pivot at a press, under the pointer, from the rays cast while it hovered
   // (`pointerPivot.ts`).

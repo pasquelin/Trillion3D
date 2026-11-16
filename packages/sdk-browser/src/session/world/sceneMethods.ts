@@ -76,8 +76,8 @@ export function worldSceneMethods(
   /** The world's guides (`world.guides`), which a raycast meets where asked. */
   guides: Guides,
   /** The world's word on its foliage module (`world.modules.state('foliage')`), read at each query
-   *  at once of the surfaces. */
-  foliage: () => ModuleState,
+   *  at once of the surfaces; none once the world is disposed (`liveModuleState`). */
+  foliage: () => ModuleState | undefined,
 ) {
   return {
     /** A promise of the nearest object under a canvas point (CSS pixels) or along a world ray, or
@@ -120,7 +120,7 @@ export function worldSceneMethods(
  *  (`foliage`, `refuseFoliageOff`): they are the placement's queries, its surfaces let go. */
 const surfaceQueries = (
   runtime: { readonly models: ReadonlySet<LoadedModel> },
-  foliage: () => ModuleState,
+  foliage: () => ModuleState | undefined,
 ) => ({
   /**
    * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as

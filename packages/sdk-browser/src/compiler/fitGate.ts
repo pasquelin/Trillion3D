@@ -18,6 +18,7 @@ import { followSignal } from '../../../sdk-core/src/runtime/followSignal.ts'
 import { topOf } from '../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
+import { liveModuleState } from '../session/world/liveModuleState.ts'
 import { worldOfScene, worldPartsOf } from '../session/world/session.ts'
 import type { World } from '../session/world/world.ts'
 import type { CompilerLife } from '../session/world/worldModules.ts'
@@ -39,7 +40,7 @@ const worldOf = (root: Object3D) => worldOfScene(topOf(root)) as World | undefin
  *  is off (`MODULE_OFF`), naming how the source that holds it off switches it on; nothing for a
  *  root under no world's scene. */
 export function refuseFitOff(root: Object3D) {
-  const state = worldOf(root)?.modules.state('compiler')
+  const state = liveModuleState(worldOf(root)?.modules, 'compiler')
   if (state && !state.enabled) throw moduleOff(FIT, 'compiler', state.by)
 }
 
