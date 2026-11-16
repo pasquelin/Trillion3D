@@ -107,6 +107,7 @@
     "check:material-reads": "node scripts/build/generate-material-reads.ts --check",
     "compile:caches": "node scripts/native/scene-caches.ts",
     "check:english": "node scripts/check/check-english.ts",
+    "check:own-names": "node scripts/check/check-own-names.ts",
     "check:bundle-size": "node scripts/check/check-bundle-size.ts",
     "check:dts": "node scripts/build/rewrite-dts-extensions.ts --check",
     "check:no-js": "node scripts/check/check-no-js.ts",
