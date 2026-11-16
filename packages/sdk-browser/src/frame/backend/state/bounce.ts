@@ -22,7 +22,7 @@ export interface QueuedBounce {
  */
 export interface WebgpuBounceState {
   probes: GpuBounceProbes | undefined
-  /** The radiance cache of the translucency volume's own (`lighting/translucencyGi/cacheHold.ts`, its pass `cache.ts`), made where the volume reads one that is
+  /** The radiance cache of the translucency volume's own (`lighting/translucencyGi/cacheHold.ts`, its pass `modules/bounce/translucencyGi/cache.ts`), made where the volume reads one that is
    *  not the world's. */
   translucency?: TranslucencyCacheHold
   /** The radiance cache of the irradiance field (`lighting/bounce/irradianceFieldHold.ts`, its pass `modules/bounce/irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
