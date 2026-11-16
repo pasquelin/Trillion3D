@@ -1,7 +1,7 @@
 // The occlusion's tests in the first cull's previous view: the previous pyramid, axes and shift of a candidate.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { vsmRenderCandidatesWgsl } from '../render/renderCandidatesWgsl.ts'
+import { vsmRenderCandidatesWgsl } from '../../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat, Mat3 } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { CULL, clipBox, occlusionScene } from './occlusionTest.fixture.ts'

@@ -12,8 +12,8 @@ import {
   NO_RASTERS,
   type GraphRasters,
 } from '../../../../materials/graph/graphRasters.ts'
-import { shadowPageLayout } from '../../casters/pageGroup.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { shadowPageLayout } from '../../../../lighting/shadows/casters/pageGroup.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmRasterPipe, vsmSoftwarePipes } from './renderPipes.ts'
 
 /** The outputs of a session whose one surface is cut in stripes by its graph. */

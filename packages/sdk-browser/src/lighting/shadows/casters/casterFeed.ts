@@ -1,6 +1,6 @@
 /**
  * THE CASTERS THE SHADOW RASTER DRAWS, as the engine's decode makes them drawable: the candidates
- * kernel (`../vsm/render/renderCandidatesWgsl.ts`) lists the clusters the main view's cut would draw
+ * kernel (`../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts`) lists the clusters the main view's cut would draw
  * there, whatever the frustum and the pyramid say — a shadow is of the world, not of the view —, in the
  * layout of the cut's list of visible clusters (`../../../geometry/dag/visible/layout.ts`: a page, a
  * placement, a tag); the decode of the visible clusters (`../../../visibility/decode/`) makes each its

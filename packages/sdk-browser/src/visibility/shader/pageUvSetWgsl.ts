@@ -48,7 +48,7 @@ export const PAGE_UV_OR_FIRST_WGSL = wgslBlock(
 /**
  * The coordinate a row's base map is read at by the cutout and the shadow's transmittance — what
  * every vertex stage hands them (`visWgsl.ts`, `../raster/triWgsl.ts`,
- * `../../lighting/shadows/vsm/render/renderRasterWgsl.ts`, `../../lighting/shadows/vsm/transmission/transmissionRecordWgsl.ts`): the set the base map
+ * `../../modules/shadows/vsm/render/renderRasterWgsl.ts`, `../../lighting/shadows/vsm/transmission/transmissionRecordWgsl.ts`): the set the base map
  * reads (the row's three flags, `FLAG_MAP_UV_LOW`, glTF's `texCoord`) where the geometry stores it — a quantized
  * page in its header, a float geometry's second set in the normal atlas bound at `binding` —, else the first.
  */

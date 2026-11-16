@@ -28,8 +28,8 @@ import { tessellationWanted } from '../../../visibility/tessellation/wanted.ts'
 import {
   VSM_RENDER_TESSELLATE_DIRECTIONAL,
   VSM_RENDER_TESSELLATE_LOCAL,
-} from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
-import { vsmRenderContext, type VsmRenderContext } from '../../../lighting/shadows/vsm/render/renderPipes.ts'
+} from '../../shadows/vsm/render/renderParamsWgsl.ts'
+import { vsmRenderContext, type VsmRenderContext } from '../../shadows/vsm/render/renderPipes.ts'
 import type { Tessellation } from '../tessellation.ts'
 import { createShadowPrograms, type ShadowPrograms } from './shadowPrograms.ts'
 import { VSM_TESS_PROJECTION_SPECS } from './shadowKernelsWgsl.ts'
@@ -39,7 +39,7 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
  * THE SHADOW MAPS' TESSELLATION OF A FRAME (`VsmShadowTessellation`), as the view passes of the
- * raster (`../../../lighting/shadows/vsm/render/renderEncode.ts`) drive it: a displaced surface's records are cut into patches, which
+ * raster (`../../shadows/vsm/render/renderEncode.ts`) drive it: a displaced surface's records are cut into patches, which
  * are diced and rastered in software, in place of its triangles. It exists while the image tessellates
  * (`tessellationWanted`), a kind of light asks it (`tessellationShadowsDirectional`,
  * `tessellationShadowsLocal`) and every pipeline is compiled; otherwise the surface casts as the flat

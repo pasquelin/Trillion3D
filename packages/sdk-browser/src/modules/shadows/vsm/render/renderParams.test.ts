@@ -16,19 +16,19 @@ import {
   manyLights,
   compiled,
   paramWords,
-} from '../recordingRaster.fixture.ts'
+} from '../../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
 import {
   VSM_RENDER_ARGS_BIN,
   VSM_RENDER_ARGS_SOFTWARE,
   VSM_RENDER_ARGS_SOFTWARE_ALL,
   VSM_RENDER_ARGS_SOFTWARE_STATIC,
   VSM_RENDER_PARAMS,
-} from '../bytes/renderBytes.ts'
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { vsmRenderCandidatesWgsl } from './renderCandidatesWgsl.ts'
-import { vsmLayout } from '../layout.ts'
+import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmRenderComputePipes } from './renderPipes.ts'
-import { vsmDescentPipes } from '../traversal/traversalPass.ts'
-import { bindingsOutsideLayouts } from '../recordingRaster.fixture.ts'
+import { vsmDescentPipes } from '../../../../lighting/shadows/vsm/traversal/traversalPass.ts'
+import { bindingsOutsideLayouts } from '../../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
 
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import {

@@ -101,7 +101,7 @@ import { idleFieldShadow, releaseFieldShadow } from '../../../../modules/shadows
 import { vsmRasterHeld, vsmRasterScene } from './vsmRasterScene.ts'
 import { vsmMapSettings } from './vsmMapSettings.ts'
 import { vsmTraceKey } from './vsmProjectionHold.ts'
-import { encodeVsmRender } from '../render/renderPass.ts'
+import { encodeVsmRender } from '../../../../modules/shadows/vsm/render/renderPass.ts'
 import { vsmSortedExtraRecords, vsmViewsLaid } from '../bytes/renderBytes.ts'
 import { outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
 import { vsmShadowTessellation } from '../../../../modules/displacement/shadows/engine.ts'

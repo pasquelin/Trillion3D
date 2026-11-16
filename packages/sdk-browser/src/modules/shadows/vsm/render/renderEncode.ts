@@ -15,10 +15,10 @@ import { dispatchRows, WORKGROUP_THREADS } from '../../../../gpu/dispatch/grid.t
 import type { HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerSharedDevice } from '../../../../gpu/core/deviceTenure.ts'
-import type { PreparedPipeline } from '../../../deferred/fullscreen.ts'
-import { vsmBufferGroup, type VsmComputePipe } from '../passKit.ts'
-import { vsmBindGroupEntries, vsmPerFrameSet, type VsmResources } from '../resources.ts'
-import type { VsmShadowTessellation } from '../../../../modules/displacement/shadows/engine.ts'
+import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import { vsmBufferGroup, type VsmComputePipe } from '../../../../lighting/shadows/vsm/passKit.ts'
+import { vsmBindGroupEntries, vsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmShadowTessellation } from '../../../displacement/shadows/engine.ts'
 import { vsmRenderCullSpecs } from './renderCullWgsl.ts'
 import { vsmRenderBinSpecs } from './renderBinWgsl.ts'
 import { VSM_RENDER_VIEWS_SPECS } from './renderViewsWgsl.ts'
@@ -46,7 +46,7 @@ import {
   vsmSoftwareMerged,
   vsmSoftwareOverdraw,
   vsmViewsLaid,
-} from '../bytes/renderBytes.ts'
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { VSM_RENDER_FIRST_SLOT, VSM_RENDER_PARAMS_BYTES } from './renderParams.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from '../../../../visibility/raster/contract.ts'
 import {
@@ -55,7 +55,7 @@ import {
   type VsmRenderContext,
   type VsmRenderCullPipes,
 } from './renderPipes.ts'
-import type { VsmThrottleState } from '../throttle.ts'
+import type { VsmThrottleState } from '../../../../lighting/shadows/vsm/throttle.ts'
 import type { VsmRenderScene } from './renderPass.ts'
 import {
   clearVsmDescent,
@@ -64,7 +64,7 @@ import {
   VSM_DESCENT_LISTED_ARGS,
   type VsmDescent,
   type VsmDescentScene,
-} from '../traversal/traversalPass.ts'
+} from '../../../../lighting/shadows/vsm/traversal/traversalPass.ts'
 import {
   atlasTiers,
   beginAtlas,
@@ -74,8 +74,8 @@ import {
   type AtlasFrame,
   type AtlasCall,
   type AtlasPasses,
-} from '../../../../modules/shadows/classic/atlas/atlasRaster.ts'
-import { ATLAS_RASTER_BINDING } from '../../../../modules/shadows/classic/atlas/atlasTileWgsl.ts'
+} from '../../classic/atlas/atlasRaster.ts'
+import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
@@ -83,7 +83,7 @@ import {
   prepareVsmPyramid,
   frameParity,
   type VsmOcclusionContext,
-} from '../occlusion/occlusionPass.ts'
+} from '../../../../lighting/shadows/vsm/occlusion/occlusionPass.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** What the candidates read of the main view's filter while it has none — one word, which
@@ -199,7 +199,7 @@ export interface RasterTables {
 
 /**
  * WHAT A SET'S RASTER WORKS WITH AT A FRAME (`vsmRasterWork`), held on its context as the set's frames
- * hold theirs (`frameScratch`, `../frame/vsmEncode.ts`): one object a context, written again at each
+ * hold theirs (`frameScratch`, `../../../../lighting/shadows/vsm/frame/vsmEncode.ts`): one object a context, written again at each
  * frame and read only while that frame is encoded. `encodeVsmRender` (`renderPass.ts`) writes the
  * frame: the set, its groups (`renderGroups`), the camera cut's group, the scene, the lists'
  * arguments, the view passes and the most maps one holds, the lights and views the descent is encoded

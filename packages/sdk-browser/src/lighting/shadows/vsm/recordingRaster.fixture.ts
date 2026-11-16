@@ -4,7 +4,7 @@ import { replayWrites } from '../../../../../../tests/kit/fakeDevice/fakeRecords
 import { uniformStride } from '../../../session/memory/pools.ts'
 import { pipelinesSettled } from '../../deferred/compileLedger.ts'
 import { createVsmResources } from './resources.ts'
-import { encodeVsmRender, type VsmRenderScene } from './render/renderPass.ts'
+import { encodeVsmRender, type VsmRenderScene } from '../../../modules/shadows/vsm/render/renderPass.ts'
 import { VSM_RENDER_PARAMS } from './bytes/renderBytes.ts'
 import type { VsmBoundLight } from './mapViews.ts'
 import { DAG_UNIFORM_BYTES } from '../../../geometry/dag/shader/viewsWgsl.ts'

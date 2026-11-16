@@ -10,8 +10,8 @@ import { LIGHT_KIND } from '../../../../../../sdk-core/src/scene/light/contracts
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
-import { vsmMapViewMips } from '../mapViews.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
+import { vsmMapViewMips } from '../../../../lighting/shadows/vsm/mapViews.ts'
 import { vsmRenderViewsWgsl } from './renderViewsWgsl.ts'
 
 const VIEWS = vsmRenderViewsWgsl(SUNS_LAYOUT)

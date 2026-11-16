@@ -1,9 +1,9 @@
-import { VSM_COVER_GATHER_WGSL } from '../pageGatherWgsl.ts'
+import { VSM_COVER_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
 import { wgslBlock, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts'
 import { lowBits } from '../../../../../../math/src/wgsl/integer.ts'
-import { vsmBoxCullBlock } from '../invalidation/boxCullWgsl.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../pageTableWgsl.ts'
+import { vsmBoxCullBlock } from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
 
 const renderOverlapText = `
 /** A mask of \`runWidth\` bits at \`runStart\`. */

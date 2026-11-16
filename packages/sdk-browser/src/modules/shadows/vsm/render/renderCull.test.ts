@@ -8,7 +8,7 @@ import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { CULL } from './renderCullView.fixture.ts'
 import { VSM_RENDER_ARGS_WGSL } from './renderParamsWgsl.ts'
-import { VSM_RENDER_ARGS_POST } from '../bytes/renderBytes.ts'
+import { VSM_RENDER_ARGS_POST } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 
 // The records to draw and those held back share one list and one count of its places
 // (`vsmRenderTake`): from its head and from its end, never one place for two, every place asked

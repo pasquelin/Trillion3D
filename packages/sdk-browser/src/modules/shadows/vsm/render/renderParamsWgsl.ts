@@ -3,9 +3,9 @@ import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { ceilDivWgsl } from '../../../../../../math/src/wgsl/integer.ts'
 import { wgslF32 } from '../../../../../../math/src/wgsl/number.ts'
-import { LIGHTING_CHANNELS_WGSL } from '../../../lightingChannelsWgsl.ts'
-import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
-import { VSM_PROJECTION_RECORD_WGSL } from '../projection/projectionDataWgsl.ts'
+import { LIGHTING_CHANNELS_WGSL } from '../../../../lighting/lightingChannelsWgsl.ts'
+import { VSM_OVERFLOW_WGSL } from '../../../../lighting/shadows/vsm/overflowWgsl.ts'
+import { VSM_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 import { GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
 import {
   VSM_RENDER_ARGS_BIN,
@@ -39,14 +39,14 @@ import {
   VSM_RENDER_VOXEL_BIT,
   VSM_RENDER_WINDOW_PAGES,
   VSM_RENDER_WINDOW_PAGES_SOFTWARE,
-} from '../bytes/renderBytes.ts'
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 
 /** THE SHADOW RASTER'S PARAMETERS AND INDIRECT ARGUMENTS (`renderCullWgsl.ts`): its view pass's
  *  uniform, its counters and the one-thread kernels that arm each next stage. The numbers they are
  *  laid by, the parameters' table among them, are read where they take no program text
- *  (`../bytes/renderBytes.ts`). */
+ *  (`../../../../lighting/shadows/vsm/bytes/renderBytes.ts`). */
 
-/** The compute throttle's cluster counts (`../throttle.ts`), laid as a header of the totals then an entry
+/** The compute throttle's cluster counts (`../../../../lighting/shadows/vsm/throttle.ts`), laid as a header of the totals then an entry
  *  for each map slot, each the clusters of the hardware raster (`VSM_FEEDBACK_HW`) and of the software
  *  raster (`VSM_FEEDBACK_SW`). The throttled cull counts them past the counters, in the same buffer
  *  (`vsmFeedbackWords`); the frame copies them out whole. */

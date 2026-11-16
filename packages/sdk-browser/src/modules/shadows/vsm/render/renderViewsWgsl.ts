@@ -13,10 +13,10 @@
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
-import { VSM_CONSTANTS_WGSL, VSM_STALE_RECT_INDEX_WGSL } from '../constants.ts'
-import { type VsmBindingSpec, vsmBindingsWgsl } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
-import { VSM_VIEW_LENS_WGSL } from '../invalidation/boxCullWgsl.ts'
+import { VSM_CONSTANTS_WGSL, VSM_STALE_RECT_INDEX_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
+import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { VSM_VIEW_LENS_WGSL } from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
 import { VSM_RENDER_PARAMS_WGSL } from './renderParamsWgsl.ts'
 
 /** Group 0 of `vsmRenderViews`: the frame's uniforms, stale rects and records. */
@@ -28,7 +28,7 @@ export const VSM_RENDER_VIEWS_SPECS: readonly VsmBindingSpec[] = [
 
 /** The mips the raster draws of a map and the stale rects that say which have a page to draw: the
  *  views' kernel's (\`vsmRenderViews\`) and the shadow views' descent's (\`vsmRenderMapMips\`,
- *  \`../traversal/traversalWgsl.ts\`). */
+ *  \`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts\`). */
 export const VSM_RENDER_MAP_VIEW_WGSL = wgslBlock(
   'VSM_RENDER_MAP_VIEW_WGSL',
   [VSM_CONSTANTS_WGSL, VSM_STALE_RECT_INDEX_WGSL],

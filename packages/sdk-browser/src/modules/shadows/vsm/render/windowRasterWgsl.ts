@@ -1,16 +1,16 @@
 import { wgslBlock, wgslFn } from '../../../../../../math/src/wgsl/decl.ts'
 import { PAGE_INFO_WGSL } from '../../../../visibility/shader/pageWgsl.ts'
 import { FLAG_BACK } from '../../../../visibility/types.ts'
-import { VSM_PAGE_TEXELS } from '../constants.ts'
-import { VSM_PROJECTION_RECORD_WGSL } from '../projection/projectionDataWgsl.ts'
+import { VSM_PAGE_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 import { VSM_CASTER_PROJECTION_WGSL } from './renderCasterWgsl.ts'
 import { VSM_RENDER_NO_PAGE_WGSL, VSM_RENDER_WINDOW_WGSL } from './renderRasterWgsl.ts'
 import { VSM_RENDER_RECORD_WGSL } from './renderParamsWgsl.ts'
-import { VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../bytes/renderBytes.ts'
+import { VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 
 /**
  * THE WINDOW THE SOFTWARE RASTER DRAWS ON, shared by its two users: the casters' records
- * (`renderSoftwareWgsl.ts`) and the displaced surfaces' patches (`../../../../modules/displacement/shadows/shadowDiceWgsl.ts`). It owns the group's
+ * (`renderSoftwareWgsl.ts`) and the displaced surfaces' patches (`../../../displacement/shadows/shadowDiceWgsl.ts`). It owns the group's
  * state — the record the group rasters (`swGroup`, read by its first lane), its map's view for each lane (`swRaw`) and the pool origin
  * of each page of the window (`swPool`, `SW_SIDE` pages a side; the page's physical address, x | y << 16, or `VSM_RENDER_NO_PAGE`
  * where it is not one to draw or past the record's rect: the group's page table cache) —, the frame the setup rasters on, a world

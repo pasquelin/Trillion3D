@@ -13,7 +13,7 @@ import { vsmPixelPageMarkingWgsl } from './markingWgsl.ts'
 import type { VsmLayout } from './layout.ts'
 import { OFF, ON } from './prefiltered.fixture.ts'
 import { VSM_MAP_PREFILTERED_DISTANT } from './prefilteredConstants.ts'
-import { vsmRenderCullWgsl } from './render/renderCullWgsl.ts'
+import { vsmRenderCullWgsl } from '../../../modules/shadows/vsm/render/renderCullWgsl.ts'
 import { VSM_RENDER_COUNT_WORDS } from './bytes/renderBytes.ts'
 
 const [CULL_OFF, CULL_ON] = [vsmRenderCullWgsl(OFF), vsmRenderCullWgsl(ON)]

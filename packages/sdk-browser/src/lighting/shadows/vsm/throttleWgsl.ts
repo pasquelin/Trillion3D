@@ -22,7 +22,7 @@ import {
   VSM_PROJECTION_KIND_WORD,
   VSM_PROJECTION_LEVEL_BIAS_WORD,
 } from './projection/projectionData.ts'
-import { VSM_FEEDBACK_WGSL } from './render/renderParamsWgsl.ts'
+import { VSM_FEEDBACK_WGSL } from '../../../modules/shadows/vsm/render/renderParamsWgsl.ts'
 
 /** The throttle buffer's header and entry (`VSM_TB_*`). */
 const VSM_TB_HEADER_TOTAL_HW_CLUSTERS = 0

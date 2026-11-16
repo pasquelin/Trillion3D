@@ -2,7 +2,7 @@
 // three families of corner tiers, a two-sided row drawn once with no face culled, the tiers a frame
 // draws, and the software raster's two bins by layer.
 
-import { shadowPageLayout } from '../../casters/pageGroup.ts'
+import { shadowPageLayout } from '../../../../lighting/shadows/casters/pageGroup.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -18,12 +18,12 @@ import {
   vsmRenderTierCorners,
   vsmRenderTierFamily,
   vsmRenderTiersDrawn,
-} from '../bytes/renderBytes.ts'
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
 import { vsmRasterPipe } from './renderPipes.ts'
 import { vsmRenderBinWgsl } from './renderBinWgsl.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 
 const LAYOUT = SUNS_LAYOUT
 const CULL = vsmRenderCullWgsl(LAYOUT)

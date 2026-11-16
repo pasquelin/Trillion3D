@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { vsmCandidatesCopies } from './vsmFarShadow.ts'
-import { vsmCandidatesEntries, vsmCandidatesWorldEntries } from '../render/renderParams.ts'
+import { vsmCandidatesEntries, vsmCandidatesWorldEntries } from '../../../../modules/shadows/vsm/render/renderParams.ts'
 import { storageBufferCount, withinDefaults } from '../../../../gpu/core/stageLimits.fixture.ts'
 
 /** The candidates' pipeline layout, of copies or not. */

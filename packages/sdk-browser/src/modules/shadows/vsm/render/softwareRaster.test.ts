@@ -1,21 +1,21 @@
 // The shadow maps' software raster (`renderSoftwareWgsl.ts`): which clusters each map's view hands
 // it, the records' windows it and the hardware raster draw, and its setup, the camera's own. Split
-// from `../rasterSkips.test.ts` by subject, as the bound on a test file's lines asks.
+// from `../../../../lighting/shadows/vsm/rasterSkips.test.ts` by subject, as the bound on a test file's lines asks.
 
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { functionsOf, wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 
-import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
+import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
 
-import { VSM_RENDER_RECORD_WGSL } from '../render/renderParamsWgsl.ts'
-import { VSM_RENDER_WINDOW_PAGES, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../bytes/renderBytes.ts'
+import { VSM_RENDER_RECORD_WGSL } from './renderParamsWgsl.ts'
+import { VSM_RENDER_WINDOW_PAGES, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 
-import { vsmRenderRasterWgsl } from '../render/renderRasterWgsl.ts'
-import { VSM_LEVEL0_TEXELS, VSM_PAGE_TEXELS } from '../constants.ts'
-import { vsmRenderSoftwareWgsl } from '../render/renderSoftwareWgsl.ts'
+import { vsmRenderRasterWgsl } from './renderRasterWgsl.ts'
+import { VSM_LEVEL0_TEXELS, VSM_PAGE_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { vsmRenderSoftwareWgsl } from './renderSoftwareWgsl.ts'
 import { vsmSoftwarePipes } from './renderPipes.ts'
 import { storageBufferCount } from '../../../../gpu/core/stageLimits.fixture.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -25,7 +25,7 @@ import { SUBPIXEL_SAMPLES } from '../../../../visibility/raster/contract.ts'
 
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslSource } from '../../../../../../math/src/wgsl/source.fixture.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 
 const LAYOUT = SUNS_LAYOUT
 const CULL = vsmRenderCullWgsl(LAYOUT)

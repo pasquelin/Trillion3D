@@ -53,14 +53,14 @@ import { visTriangle } from '../../../visibility/visWords.ts'
 import { DRAW_LIFT_WGSL } from '../../shadows/classic/atlas/atlasTileWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../lighting/shadows/vsm/constants.ts'
 import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
-import { VSM_CASTER_PROJECTION_WGSL } from '../../../lighting/shadows/vsm/render/renderCasterWgsl.ts'
-import { VSM_RENDER_RECORD_WGSL, VSM_VIEW_WORDS_WGSL } from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
-import { VSM_RENDER_DEPTH_WGSL, VSM_RENDER_NO_PAGE_WGSL } from '../../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
+import { VSM_CASTER_PROJECTION_WGSL } from '../../shadows/vsm/render/renderCasterWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL, VSM_VIEW_WORDS_WGSL } from '../../shadows/vsm/render/renderParamsWgsl.ts'
+import { VSM_RENDER_DEPTH_WGSL, VSM_RENDER_NO_PAGE_WGSL } from '../../shadows/vsm/render/renderRasterWgsl.ts'
 import {
   VSM_SOFTWARE_PLACE_WGSL,
   VSM_SOFTWARE_WINDOW_FRAME,
   vsmSoftwarePixelText,
-} from '../../../lighting/shadows/vsm/render/windowRasterWgsl.ts'
+} from '../../shadows/vsm/render/windowRasterWgsl.ts'
 import { vsmBindingsWgsl, type VsmBindingSpec } from '../../../lighting/shadows/vsm/resources.ts'
 import { VSM_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
 

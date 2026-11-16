@@ -44,7 +44,7 @@ import {
   vsmRenderComputePipes,
   vsmRenderCullPipes,
   vsmSoftwarePipes,
-} from '../render/renderPipes.ts'
+} from '../../../../modules/shadows/vsm/render/renderPipes.ts'
 import { vsmDescentPipes } from '../traversal/traversalPass.ts'
 import { vsmThrottleStages } from '../throttle.ts'
 import { vsmCountsClusters, vsmThrottled } from '../throttleRules.ts'

@@ -3,7 +3,7 @@ import { PAGE_NORMAL_WGSL } from '../../../../visibility/shader/pageGeometryWgsl
 import { PAGE_INFO_WGSL } from '../../../../visibility/shader/pageWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
-import { VSM_RENDER_RECORD_WGSL } from '../../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL } from '../../vsm/render/renderParamsWgsl.ts'
 import { ATLAS_MAP_WORDS, ATLAS_TILE_NO_DYNAMIC, atlasTileAt } from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
 
 /**

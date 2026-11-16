@@ -39,7 +39,7 @@ import {
 import { visTriangle } from '../../../visibility/visWords.ts'
 import { vsmBindingsWgsl } from '../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
-import { VSM_RENDER_PARAMS_WGSL, VSM_RENDER_RECORD_WGSL } from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { VSM_RENDER_PARAMS_WGSL, VSM_RENDER_RECORD_WGSL } from '../../shadows/vsm/render/renderParamsWgsl.ts'
 import { vsmTessRecordWgsl } from './shadowViewWgsl.ts'
 import { vsmPatchSightWgsl } from './shadowSightWgsl.ts'
 import { VSM_WINDOW_STATE_WGSL } from './shadowWindowWgsl.ts'
@@ -49,7 +49,7 @@ import { wpoGraphWgsl } from '../../../visibility/shader/wpoGraphWgsl.ts'
 
 /**
  * THE SHADOW MAPS' CHAIN OF PATCHES, over the records of a view pass of the casters
- * (`../../../lighting/shadows/vsm/render/renderPass.ts`): a displaced surface's record, marked by the cull
+ * (`../../shadows/vsm/render/renderPass.ts`): a displaced surface's record, marked by the cull
  * (`VSM_RENDER_CAND_TESSELLATED`, bit 23 of the record), is a window of map pages the surface casts
  * into. Its triangles are not drawn as they are: `vsmTessSeed` judges each as a patch by the map's view.
  * One that no edge asks to cut finer than `SEED_SPLIT_LIMIT` and that reaches the window is listed visible

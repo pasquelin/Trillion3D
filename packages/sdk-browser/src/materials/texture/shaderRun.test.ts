@@ -5,7 +5,7 @@ import { Mat } from './shaderRunMatrix.fixture.ts'
 import { structMembers, zeroOf } from './shaderRunStructs.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { VSM_RENDER_OUT_WGSL } from '../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
+import { VSM_RENDER_OUT_WGSL } from '../../modules/shadows/vsm/render/renderRasterWgsl.ts'
 
 test('a component is assigned in place, a value held by two names is two values', () => {
   const { f } = shaderRun<{ f: (s: Record<string, number>) => unknown }>(

@@ -1,5 +1,5 @@
 /**
- * THE OCCLUSION TEST OF A CASTER IN A MAP'S MIP (`../render/renderCullWgsl.ts`): its screen rect
+ * THE OCCLUSION TEST OF A CASTER IN A MAP'S MIP (`../../../../modules/shadows/vsm/render/renderCullWgsl.ts`): its screen rect
  * tested, page by page, against the pyramid of the pool through a frame's kept tables
  * (`occlusionResources.ts`) — the previous frame's in the first cull, this frame's in the second.
  *

@@ -6,7 +6,7 @@ import {
 
 /** Whether the running entry's view of the shadow views' descent (`traversalWgsl.ts`) draws any of
  *  the clusters under a node's box, as the cull asks it of each cluster
- *  (`../render/renderCullWgsl.ts`): in the layer the placement draws into, a page of the layer to
+ *  (`../../../../modules/shadows/vsm/render/renderCullWgsl.ts`): in the layer the placement draws into, a page of the layer to
  *  draw under the box, over a receiver of the cover where the layer asks it. In a set with the
  *  prefiltered distant shadow (`prefiltered`) the marks a caster asks of a page are read by
  *  `vsmCasterMarkMask`, else they are its layer's (`markMask`). The text opens on a line of its own:

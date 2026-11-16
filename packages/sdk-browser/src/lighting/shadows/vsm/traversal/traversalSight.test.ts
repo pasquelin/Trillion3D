@@ -2,7 +2,7 @@
 // box. Split from `traversal.test.ts` by subject, as the bound on a test file's lines asks.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { encodeVsmRender } from '../render/renderPass.ts'
+import { encodeVsmRender } from '../../../../modules/shadows/vsm/render/renderPass.ts'
 import { compiled } from '../recordingRaster.fixture.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'

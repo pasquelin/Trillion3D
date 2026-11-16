@@ -14,10 +14,10 @@ import {
 import { writeChanged, writeChangedSlots } from '../../../../gpu/core/writeChanged.ts'
 import type { UniformSlots } from '../../../../session/memory/pools.ts'
 import { DEFAULT_LIGHTING_CHANNELS_MASK } from '../../../../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
-import type { VsmBoundLight } from '../mapViews.ts'
-import { VSM_RENDER_PARAMS } from '../bytes/renderBytes.ts'
+import type { VsmBoundLight } from '../../../../lighting/shadows/vsm/mapViews.ts'
+import { VSM_RENDER_PARAMS } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import type { VsmRenderScene } from './renderPass.ts'
-import type { VsmViewPass } from './renderViewPasses.ts'
+import type { VsmViewPass } from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
 import { VSM_RENDER_COPIES_BINDING } from './renderCandidatesWgsl.ts'
 
 /** What the casters take of the main view: its eye and its rotation, for a sun's far-shadow test,
@@ -67,7 +67,7 @@ export const vsmCastersDoneEntries = () => [
  *  words, its clusters' hot records and its placements' worlds, record tables read as the cut reads
  *  them (`../../../../geometry/dag/shader/bindings.ts`), the words its `work` holds the main
  *  view's filter in, the previous poses, and the shadow views' descent's flags, which hold the pages
- *  it listed (`../traversal/`). */
+ *  it listed (`../../../../lighting/shadows/vsm/traversal/`). */
 export const vsmCandidatesWorldEntries = () => [
   computeTextureEntry(0, 'uint', '2d-array'),
   computeTextureEntry(1, 'uint', '2d-array'),
@@ -84,9 +84,9 @@ export const vsmCandidatesWorldEntries = () => [
  *  lists as having pages to draw; a list never shortened). */
 export interface VsmRenderLayout {
   casterCap: number
-  /** The word of the shadow views' descent's flags its listed pages start at (`../traversal/`). */
+  /** The word of the shadow views' descent's flags its listed pages start at (`../../../../lighting/shadows/vsm/traversal/`). */
   listedBase: number
-  /** The views the shadow views' descent lists at most, a map and a mip of it (`../traversal/`). */
+  /** The views the shadow views' descent lists at most, a map and a mip of it (`../../../../lighting/shadows/vsm/traversal/`). */
   viewCap: number
   lights: number
   recordCapacity: number
