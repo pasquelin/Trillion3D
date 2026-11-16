@@ -75,6 +75,16 @@ export function createStandIns() {
       }
       return cache.views
     },
+    /** The stand-ins made let go, each made anew at its next ask: answers what destroys those let
+     *  go, for a caller whose image may still name them to retire (`ScreenProbeStore.release`); none
+     *  where none was made. */
+    detach() {
+      const made = cache?.made ?? []
+      if (vectors) made.push(vectors.texture)
+      if (poses) made.push(poses.texture)
+      vectors = poses = cache = undefined
+      return made.length ? () => made.forEach((resource) => resource.destroy()) : undefined
+    },
     dispose() {
       vectors?.texture.destroy()
       vectors = undefined
