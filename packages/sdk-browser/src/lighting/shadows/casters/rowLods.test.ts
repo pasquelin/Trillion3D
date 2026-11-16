@@ -15,9 +15,13 @@ import {
   createShadowChanges,
 } from '../../../../../sdk-core/src/scene/light/shadow/changes.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { encodeCastDiff, followRoots, prepareCastDiff } from './castDiff.ts'
+import { castDiffStages, encodeCastDiff, followRoots } from './castDiff.ts'
 import { ROOT_BOX_DOUBLES } from '../../../placement/roots/rootWorldSends.ts'
 import { createShadowMobility } from './mobility.ts'
+
+/** The diff's kernels compiled, as the preparation asks them (`castDiffStages`). */
+const compiledDiff = (device: GPUDevice) =>
+  Promise.all(castDiffStages(device).map((stage) => stage.prepare()))
 
 /** A runtime of `roots` placements of one page each, their boxes and worlds on buffers, no world written yet. */
 function runtime(roots = 6) {
@@ -59,7 +63,7 @@ test('a memory made anew only remembers; later the diff is asked by what changed
   // The kernel compiling: nothing is remembered, the next frame asks again.
   encode(first)
   assert.equal(followRoots(rt, device)!.diff, true, 'not encoded: asked again')
-  await prepareCastDiff(device)
+  await compiledDiff(device)
   const again = followRoots(rt, device)!
   encode(again)
   assert.equal(followRoots(rt, device)!.diff, false, 'a still scene: no diff')
@@ -80,7 +84,7 @@ test('a memory made anew only remembers; later the diff is asked by what changed
 
 test('the roots grown ask the diff, and the memory keeps the placements it held', async () => {
   const { rt, device, selectionRoots } = runtime(4)
-  await prepareCastDiff(device)
+  await compiledDiff(device)
   const first = followRoots(rt, device)!
   const encoder = device.createCommandEncoder()
   const steps = new ComputeRun().begin(encoder)
@@ -113,7 +117,7 @@ function encodeFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 test('the kernels walk every placement of a memory made anew, then the placement a word moved alone', async () => {
   const { rt, device, selectionRoots, buffers } = runtime()
-  await prepareCastDiff(device)
+  await compiledDiff(device)
   const held = (name: string) => diffWords(buffers, name)
   /** A frame encoded and its command buffer submitted: the walk's placements, those it lists,
    *  whether it walks every one, and the placements listed. */
@@ -130,7 +134,7 @@ test('the kernels walk every placement of a memory made anew, then the placement
 
 test('the arrivals an image carried and dropped are read by the next one, one marked before its submit kept', async () => {
   const { rt, device, selectionRoots, buffers } = runtime(4)
-  await prepareCastDiff(device)
+  await compiledDiff(device)
   // The first image: every placement arrived; its command buffer dropped, its state run not done.
   dropSubmitted(encodeFrame(rt, device))
   const next = encodeFrame(rt, device)

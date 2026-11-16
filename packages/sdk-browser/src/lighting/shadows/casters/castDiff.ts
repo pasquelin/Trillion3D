@@ -71,11 +71,6 @@ const stateKernel = autoKernel(`${LABEL}.state`, CAST_DIFF_WGSL, CAST_INSTANCE_S
  *  them. */
 export const castDiffStages = (device: GPUDevice) => [kernel(device), stateKernel(device)]
 
-/** The kernels compiled off the thread, awaited by a caller that runs the diff at once (a test); the
- *  preparation asks them as stages of the frame's chain (`castDiffStages`, `prepareVsmPipelines`). */
-export const prepareCastDiff = (device: GPUDevice) =>
-  Promise.all([kernel(device).prepare(), stateKernel(device).prepare()]).then(() => undefined)
-
 /** What a frame's diff is asked with: the placements it runs over, and whether it only remembers
  *  them (the memory was made anew: no placement was seen, none is named). */
 export interface CastDiffAsk {
