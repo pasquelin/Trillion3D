@@ -1,11 +1,11 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { sortStable } from '../../../../math/src/sequence/stableSort.ts'
-import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
-import type { FeedbackHits, WebgpuTileFeedback } from './feedback.ts'
-import type { TileKey } from './page/pageTable.ts'
-import type { TileCounters } from './counters.ts'
-import { atlasKeyOf, tileId } from './ids.ts'
-import { createSlotCoverage, type SlotCoverage } from './slotCoverage.ts'
+import type { WebgpuTileAtlas } from '../../materials/virtual/atlas/atlasTypes.ts'
+import type { FeedbackHits, WebgpuTileFeedback } from '../../materials/virtual/feedback.ts'
+import type { TileKey } from '../../materials/virtual/page/pageTable.ts'
+import type { TileCounters } from '../../materials/virtual/counters.ts'
+import { atlasKeyOf, tileId } from '../../materials/virtual/ids.ts'
+import { createSlotCoverage, type SlotCoverage } from '../../materials/virtual/slotCoverage.ts'
 
 /** A tile to serve: its atlas, its key and its weight. */
 export type TileRequest = { atlas: WebgpuTileAtlas; key: TileKey; weight: number }
@@ -209,9 +209,9 @@ function createFeedbackReader(
  * within a feedback cycle, one no longer looked at would be work for nothing. A replay keeps the
  * frame of the feedback that named them (`frame`). Which tile gives its place is the GPU's word:
  * the pixels stamp the places they read, the ancestor of a streaming tile included
- * (`stampWgsl.ts`).
+ * (`../../materials/virtual/stampWgsl.ts`).
  *
- * The feedback lists the tiles asked and nothing else (`feedback.ts`): a feedback costs the tiles
+ * The feedback lists the tiles asked and nothing else (`../../materials/virtual/feedback.ts`): a feedback costs the tiles
  * it names. The requests are records reused from one feedback to the next, each fed the key of its
  * tile in place.
  */

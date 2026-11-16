@@ -5,7 +5,7 @@ import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import type { FrameClock } from '../../../geometry/integration/frameBudget.ts'
 import type { WebgpuTileAtlas } from '../atlas/atlasTypes.ts'
 import { createTileSources } from '../sources/sources.ts'
-import type { createTileRequests } from '../requests.ts'
+import type { createTileRequests } from '../../../modules/virtualTextures/requests.ts'
 import { HEADERS_SWITCHED, HEADERS_WRITTEN, samplingHeaders } from '../sampling/samplingHeaders.ts'
 import { textureJournals } from '../../../../../sdk-core/src/texture/writes.ts'
 import type { createTileCounters } from '../counters.ts'
@@ -133,7 +133,7 @@ export function createSamplingFollow(
 /**
  * Whether every tile of slot `slot` of the `kind` atlas resides at the level whose side matches
  * `pixels`, those that do not asked for the next pass beside the feedback, within what a pass
- * takes (`../requests.ts`, `ask`): what the warm-up of an HLOD actor not drawn yet asks
+ * takes (`../../../modules/virtualTextures/requests.ts`, `ask`): what the warm-up of an HLOD actor not drawn yet asks
  * (`../../../frame/prepare/hlodWarm.ts`). Read once per image `frame` and level. A retired texture
  * or a level of the tail — always resident (`../tails.ts`) — is warm.
  */

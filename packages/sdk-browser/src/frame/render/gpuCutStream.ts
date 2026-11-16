@@ -12,7 +12,7 @@ import {
   submitPart,
 } from './encoder.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { texturesHearEvery } from '../../materials/virtual/imageWord.ts'
+import { texturesHearEvery } from '../../modules/virtualTextures/imageWord.ts'
 
 /** The cut of the drawn view: the main one, or the view's own beside it on the same tables
  *  (`../../geometry/dag/aside.ts`), made at its first image. None for a scene without a cluster. */

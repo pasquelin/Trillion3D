@@ -4,7 +4,7 @@ import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFo
 import { PAGE_HEADER_WORDS, PAGE_SLOT_WORDS } from './page/pageTable.ts'
 
 // CPU mirrors of the feedback stamp (`stampWgsl.ts`) and of the reduction that calls it
-// (`reduceWgsl.ts`), on the words the kernels read.
+// (`../../modules/virtualTextures/reduceWgsl.ts`), on the words the kernels read.
 
 /** `tileEntryIndex`: the pool index of the place a served entry names. */
 export const entryIndex = (word: number) => placeIndex(entryPlace(word))
