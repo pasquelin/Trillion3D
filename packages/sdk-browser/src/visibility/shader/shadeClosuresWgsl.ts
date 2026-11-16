@@ -1,6 +1,6 @@
 import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
-import { operandKey } from '../../materials/graph/program.ts'
+import { operandKey } from '../../materials/graph/programText.ts'
 import {
   carriesWeight,
   type WeightTerm,
@@ -10,7 +10,7 @@ import {
   type ClosureOutput,
 } from '../../../../sdk-core/src/world/material/graph/closures.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
-import { blendFieldOf } from '../../materials/graph/closureBlend.ts'
+import { blendFieldOf } from '../../materials/graph/blendFields.ts'
 import {
   graphLobes,
   heldOutputs,
@@ -27,7 +27,7 @@ import { SPECULAR_FLAG_MASK, specularFlag } from '../../materials/surface/surfac
 import { FLAG_LIT } from '../types.ts'
 import { PHYSICAL_MAP_FIELDS } from '../materialType.ts'
 import { PHYSICAL_RESOLVE_WGSL, PHYSICAL_TEXEL_WGSL } from './physicalWgsl.ts'
-import { fallbackOf } from '../../materials/graph/program.ts'
+import { fallbackOf } from '../../materials/graph/programText.ts'
 import {
   COVERAGE_MAX,
   COVERAGE_PRESENT,

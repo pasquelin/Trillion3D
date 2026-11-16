@@ -17,7 +17,8 @@ import { followBlendScene, followsItemLayout, mountBlendResources } from '../../
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { followLiveTextures } from '../io/memory.ts'
 import { followFeedback } from '../prepare/feedbackVariant.ts'
-import { followBlendWorld } from '../../blend/growth.ts'
+import { followBlendGraphs, followBlendWorld } from '../../blend/growth.ts'
+import { enterGraphFrame, leaveGraphFrame } from '../../materials/graph/graphCompiler.ts'
 import { followModelSwitches } from '../prepare/lobesTarget.ts'
 import { followContactShadows } from '../../lighting/contactShadow/frame.ts'
 import { followSimpleLights } from './encodeLights.ts'
@@ -37,12 +38,15 @@ import { captureDrawing } from '../io/captureSlot.ts'
 export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect?: number) {
   const base = rt.context,
     context = enterCameraContext(rt, camera)
-  if (context === base) return renderImage(rt, camera, aspect)
+  // A pass that asks the material graph's compiler in this image asks it for this runtime, none
+  // after it.
+  const within = enterGraphFrame(rt)
   rt.context = context
   try {
     return renderImage(rt, camera, aspect)
   } finally {
     rt.context = base
+    leaveGraphFrame(within)
   }
 }
 
@@ -138,10 +142,12 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
  *  (`../io/refreshMaterials.ts`) — the write moved it while the rows still drew the values they
  *  wore —, so what follows the scene's revision draws them anew: a path traced image starts over,
  *  never mixing in samples of the values they wore. The shadow pages over their clusters cut them
- *  as they now are. */
+ *  as they now are, and the blend programs are checked against the blended ones
+ *  (`followBlendGraphs`). */
 function heldValuesTaken(rt: WebgpuPagesRuntime, surfaces: ReadonlySet<object>) {
   rt.run.gate.movedInPlace(CAUSE.materialChanged)
   shadowsFollowSurfaces(rt, surfaces)
+  followBlendGraphs(rt, surfaces)
 }
 
 /** The scene inputs followed before the hold: the atlases' records, the surfaces' records, the

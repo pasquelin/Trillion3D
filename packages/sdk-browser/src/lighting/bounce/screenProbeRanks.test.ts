@@ -1,7 +1,7 @@
 // The uniforms of the spatial filter's passes (`passRanks`): one for each pass, counted by the view's allocator, destroyed together.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { passRanks } from './screen/groupParts.ts'
+import { passRanks } from '../../modules/bounce/kit.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 
 installGpuGlobals()

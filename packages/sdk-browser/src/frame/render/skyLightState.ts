@@ -3,18 +3,21 @@ import {
   skyLightColor,
   skyLightSource,
   type SkyLightPart,
-} from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
-import type { SkyLightCapture, SkyLightInputs } from '../../modules/sky/skyLight/capture.ts'
-import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
-import { SKY_LIGHT_READ_WORDS, type SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
+import type { SceneCaptureHost, SkyLightCapture, SkyLightInputs } from '../../modules/sky/engine.ts'
+import {
+  SKY_LIGHT_READ_WORDS,
+  type SkyLightReadSet,
+  skyLightStandIn,
+  skyShown,
+} from '../../modules/sky/read/engine.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { skyLightStandIn } from '../../modules/sky/skyLight/standIn.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
 
 /**
- * What the frame holds of the sky light, apart from its capture's encoding (`./encodeSkyLight.ts`):
+ * What the frame holds of the sky light, apart from its capture's encoding (`../../modules/sky/skyLight/encodeCapture.ts`):
  * the light the sky module gives (`setSkyLightSource`), whether the bounce waits for it
  * (`skyLightPending`), and what the programs read it with (`skyLightReadOf`). The passes that read
  * the light import this module alone, never the capture that draws the scene.
@@ -148,12 +151,14 @@ export const skyCaptureOwed = (rt: WebgpuPagesRuntime) =>
  * Whether the bounce probes must wait for the sky: the scene has a sky light that captures in real time and no
  * cube of it is ready yet — the probes would hold a sky of none, and the surfaces they answer be dark until
  * they were made again. Meanwhile a surface reads the sky light's own diffuse light where the probes answer
- * nothing, once the harmonics land.
+ * nothing, once the harmonics land. Never while the sky is not shown (`skyShown`): the image is of no sky,
+ * its probes and its paths go on without it, and the landing restarts them with it.
  */
 export function skyLightPending(rt: WebgpuPagesRuntime) {
   const state = skyLightStateOf(rt),
     { source } = state
-  return !!source && skyLightSource(source.part) === 'realTime' && !skyLightReady(state)
+  if (!source || skyLightSource(source.part) !== 'realTime' || !skyShown(rt)) return false
+  return !skyLightReady(state)
 }
 
 /** What the capture has ready to read: its cube and harmonics — the last shape's (`previous`)
@@ -166,9 +171,16 @@ export const skyLightReady = (state: SkyLightState) =>
 /**
  * What a program reads the sky light with this image (`SkyLightReadSet`): the capture's filtered
  * cubes, the trilinear sampler, the harmonics and the view's uniform, or the stand-in that gives no
- * light while no cube is ready. The set is the same object while the cube and the buffers are.
+ * light while no cube is ready or the sky is not shown (`skyShown`). The set is the same object while
+ * the cube and the buffers are.
  */
-export function skyLightReadOf(rt: WebgpuPagesRuntime): SkyLightReadSet {
+export const skyLightReadOf = (rt: WebgpuPagesRuntime): SkyLightReadSet =>
+  skyShown(rt) ? skyLightCaptureReadOf(rt) : skyLightStandIn(rt.gpu.device!)
+
+/** What the sky's own capture reads of the sky light this image — its clouds lit by the cube before
+ *  —, whether or not the sky is shown: a capture warming while the sky is hidden makes the cube a
+ *  shown sky's capture would, and lands with it (`skyLightReadOf` without `skyShown`). */
+export function skyLightCaptureReadOf(rt: WebgpuPagesRuntime): SkyLightReadSet {
   const device = rt.gpu.device!,
     state = skyLightStateOf(rt),
     ready = state.params ? skyLightReady(state) : undefined

@@ -49,8 +49,9 @@ await material.cost(ok)
   colour atlas's one sampler every texture is read through, against the sixteen a WebGPU stage is
   granted —; `textures` — the textures read, each once, against the atlas's 2048 slots. A graph that
   does not compile is refused (`INVALID_MATERIAL` naming its node).
-- The compiler is fetched by the first check or cost (the `materialGraph` family), not with the
-  page's first module.
+- The compiler is fetched by the first check or cost, or by the first world whose scene holds a
+  graph (the `materialGraph` family), not with the page's first module: a page that neither draws
+  nor checks a graph never downloads it.
 - What the passes refuse after a compile — a cutout or an offset that reads what a raster has not, a
   post-process graph that reads a texture — is not a refusal of the compile: it is named at the
   first image that draws it ([Compile failures and late joins](refusals.md)).

@@ -4,9 +4,9 @@ import type { CompiledGraph } from './compile.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { sayRefusal } from './graphSaid.ts'
 import { refuseGraph } from './kept.ts'
-import { outputBlock, valuesBlock } from './program.ts'
+import { outputBlock, valuesBlock } from './programText.ts'
 import { valuesStruct } from './valuesStruct.ts'
-import { singleSetOf, type Uses } from './state.ts'
+import { singleSetOf, type Uses } from './uses.ts'
 import {
   isProgram,
   programOf,

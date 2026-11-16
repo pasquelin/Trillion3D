@@ -21,9 +21,9 @@ import {
   switchOn,
   writeNormalCurvature,
 } from '../materials/surface/pixelModel.ts'
-import { writeTranslucencyVolumeView } from '../lighting/translucency/frame.ts'
+import { writeTranslucencyVolumeView } from '../lighting/translucency/read.ts'
 import { writeTranslucencyGiView } from '../lighting/translucencyGi/frame.ts'
-import { heterogeneousCameraOf } from '../lighting/heterogeneousVolumes/cameraMap.ts'
+import { heterogeneousCameraOf } from '../modules/volumes/engine.ts'
 import { holdoutOn } from '../frame/prepare/alphaHoldout.ts'
 
 /** Diagnostic bits that the WHOLE pass carries: they do not depend on the item. None for beauty

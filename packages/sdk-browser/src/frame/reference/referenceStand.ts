@@ -5,7 +5,7 @@ import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { breakHeldFrame, viewGpu } from '../backend/state/view.ts'
 import { createReferenceMean } from './referenceMean.ts'
-import { planarMirrorInView } from '../render/encodePlanarReflection.ts'
+import { planarMirrorInView } from '../../modules/planarReflections/engine.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { watchRingGrowth } from '../../gpu/core/readbackRing.ts'
 

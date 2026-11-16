@@ -18,7 +18,7 @@ import { cameraAdopter } from './link.ts'
 import { resolveWorldTarget, type WorldTarget } from './target.ts'
 import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import { drawingSize } from '../../gpu/core/drawingSize.ts'
-import type { Guides } from '../../guides/guideSet.ts'
+import type { Guides } from '../../modules/guides/engine.ts'
 import { drawnRect } from './viewRect.ts'
 import { measureView, sameRect, shapeOf } from './viewShape.ts'
 
@@ -382,7 +382,7 @@ export function createWorldViews(world: WorldOfViews) {
      *  reads, never copied. */
     mainRect: () => state.main,
     /** What each view draws from, in the order they were added, as held: what each frame reads,
-     *  never copied (a terrain's levels, `../../terrain/terrainCode.ts`). */
+     *  never copied (a terrain's levels, `../../modules/terrain/terrainCode.ts`). */
     sights: (): readonly ViewSight[] => records,
     /** The main view's rectangle (`world.viewport`), a copy; set, the open session draws the main
      *  view there from its next frame, and every session opened after. */

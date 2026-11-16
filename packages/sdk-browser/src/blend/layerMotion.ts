@@ -53,8 +53,8 @@ function layerMotionOf(
 ) {
   let made = heldLayerMotion.get(rt.gpu)
   if (!made || made.device !== device) {
-    // One made on another device goes the way the view's own goes (`heldLayerMotion`).
-    if (made) heldLayerMotion.release(rt.gpu)
+    // One made on another device is given back first.
+    heldLayerMotion.release(rt.gpu)
     const view = device.createBuffer({
       label: 'Trillion3D layers motion view',
       size: LAYER_MOTION_VIEW_BYTES,

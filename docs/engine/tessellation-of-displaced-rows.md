@@ -6,6 +6,26 @@ brick (`visibility/tessellation/rowWgsl.ts`, `tessellatedRow`): the cluster cull
 `VIS_TAG_TESSELLATED`; the bins queue it in the tessellation's list. Masked, skinned, morphed and
 host-rewritten surfaces are tessellated. A scene with no displaced surface pays nothing.
 
+**The displacement module.** The tessellation's own code — the instance a raster holds, its
+programs, resources, losses and kernels (`seedWgsl.ts`, `planWgsl.ts`, `splitWgsl.ts`,
+`diceWgsl.ts` and what they are made of), the patterns' table and the shadow maps' chain — is the
+`displacement` module's (`modules/displacement/`, [modules.md](modules.md)), fetched with its
+family by the first image of a session whose scene holds a displaced surface while the module runs
+and the setting is on (`displacementWanted`); it lends the raster the follow of its instance and the
+shadow maps their chain as it loads. Every reader of the image's tessellation reads one word an
+image (`tessellationWanted`, `visibility/tessellation/wanted.ts`), written at the frame's entry
+(`followTessellationReady`, `ready.ts`): the module runs, the setting is on, a surface is displaced
+and the code arrived (`tessellationDrawable`), and every program the image binds of the
+tessellation — the kernels, the displaced shading variants, the shadow maps' chain, the velocity's
+displaced program — is
+compiled; before a session's first image they are asked, the image waiting for them, after it
+swapped in as one set, no frame held, their landing drawing the view again once. Otherwise — the
+module off, its code on its way or its programs compiling — displaced rows are drawn flat by the
+rasterizers and cast flat, the image of `tessellation` off.
+What every image reads whatever the tessellation does stays in `visibility/tessellation/`: the rule
+and the image's input, the uniform's layout, the bindings, the contract, the displaced shading
+variants and their texts, the rows' flags, the height read and the compiler records' numbers.
+
 Each pass of the cut (`visibility/raster/raster.ts`) runs, in the same compute pass as its decode and
 bins:
 
@@ -31,14 +51,14 @@ bins:
 
 A pattern (15-bit barycentric vertices plus joining triangles) exists per triple of edge factors 1 to
 14; factor `n` cuts the edge in `n` pieces. The 560 patterns are built at the first displaced draw
-(`visibility/tessellation/table/`); they are the reference table.
+(`modules/displacement/table/`); they are the reference table.
 
 **What the pixel shows.** The visibility buffer holds the source triangle's identifier. The resolve of
 a class drawing a displaced pixel (`prismFrame.ts`) solves the displaced
 prism from the resolved depth (`prismWgsl.ts`); all attributes follow the displaced surface.
 
 **Shadows.** A virtual shadow map draws displaced surfaces the same way
-(`lighting/shadows/vsm/tessellation/`): a view pass cuts a displaced surface's records (caster row,
+(`modules/displacement/shadows/`): a view pass cuts a displaced surface's records (caster row,
 window of map pages) into patches by the same seeding, six levels of splitting by the view of the
 window's map, and a vertex stage dices the visible patches and draws them into the window with the
 casters' depth fragment. A point the fade has not left whole takes displacement `−center × magnitude`. The two shadow settings of `world.tessellation` ([SDK.md](../SDK.md)) decide

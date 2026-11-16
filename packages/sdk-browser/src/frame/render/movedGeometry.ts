@@ -11,7 +11,7 @@ import { boxUnionBatch } from '../../../../math/src/batch/batch.ts'
 
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { extendSpan } from '../../../../math/src/sequence/span.ts'
-import { holdReach } from '../../deformation/halfFloat.ts'
+import { holdReach } from '../../geometry/dag/placement/rootReach.ts'
 import { markRootEntries } from './movedRoot.ts'
 import type { ClusterRoot, MovedBox, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -55,7 +55,7 @@ export const movedPagesBox = (pages: readonly PageRec[]) =>
 
 /** The local box every row of `root` lies in, into `out` (six bounds): its local box united with
  *  its pages' own (`movedPagesBox`), grown by its reach. False for a root with no local box: its
- *  rows may lie anywhere. The bound its screen rectangle (`../../post/effects/rootsRect.ts`) reads. */
+ *  rows may lie anywhere. The bound its screen rectangle (`../../modules/effects/rootsRect.ts`) reads. */
 export function rootLocalBound(out: Float64Array, root: ClusterRoot<PageRec>) {
   const local = root.localBox
   if (!local || !(local[3] >= local[0])) return false
@@ -225,7 +225,7 @@ export function replayRewrites(rt: WebgpuPagesRuntime, added: readonly ClusterRo
 /** Roots `ranks`, the placements of one record set, hold those pages' boxes of `boxes`
  *  (`BOX_VALUES` a page, page `k` its `k`-th, local): the rows of the pages whose box moved travel
  *  again, every placement's, as a rewrite's (`noteRewritten`) — where the waves carry a sea's pages
- *  (`../../deformation/wavePages.ts`). */
+ *  (`../../modules/deformation/wavePages.ts`). */
 export function holdPageBoxes(
   rt: WebgpuPagesRuntime,
   ranks: readonly number[],

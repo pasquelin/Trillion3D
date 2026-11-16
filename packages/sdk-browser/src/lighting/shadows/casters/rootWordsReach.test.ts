@@ -8,14 +8,18 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
-import { createDeformationFrame } from '../../../deformation/frame.ts'
-import { holdOffsetReach, holdReach } from '../../../deformation/halfFloat.ts'
-import { deformationRuntime, unitRoot } from '../../../deformation/deformationRuntime.fixture.ts'
+import { holdOffsetReach, holdReach } from '../../../geometry/dag/placement/rootReach.ts'
+import {
+  createDeformationFrame,
+  deformationRuntime,
+  unitRoot,
+} from '../../../modules/deformation/kit.fixture.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { A, diffKernel } from './castDiffKernel.fixture.ts'
 import { MOBILITY_DEFORMS } from '../mobilityBits.ts'
-import { ROOT_SECTION, ROOT_WORDS_WGSL, rootWordsLength } from './rootWordsWgsl.ts'
+import { ROOT_WORDS_WGSL } from './rootWordsWgsl.ts'
+import { ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 
 const ROOTS = 4
 

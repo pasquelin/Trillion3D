@@ -16,7 +16,7 @@ import {
 
 /**
  * THE SKY MESHES' CUBE: the image of the sky meshes (the surfaces of a sky material), drawn alone from the sky light's place through the
- * six cameras of a cube (`../../../frame/render/encodeSkyMeshes.ts`), kept a layer a face, its alpha what the meshes let through of what
+ * six cameras of a cube (`../frame/encodeSkyMeshes.ts`), kept a layer a face, its alpha what the meshes let through of what
  * lies behind them (the image's own: 1 where no mesh is, 0 under an opaque one). The real-time capture lays the faces from it over what
  * the face holds — the sky module's backdrop, as the image's sky pass draws it first, or a clear black — in the place of the atmosphere
  * while the scene has a sky material (`drawFace`, `captureFaces.ts`). With the depth buffer

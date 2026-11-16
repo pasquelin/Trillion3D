@@ -7,13 +7,14 @@ import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbe
 import { gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import {
+  admitYoungWords,
   createScreenProbeResources,
+  ensureScreenProbeView,
   screenProbeBytes,
   youngWordsBytes,
-} from './screen/resources.ts'
+} from '../../modules/bounce/kit.fixture.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { SCREEN_CLOSURES_GATHERED, screenProbeGeometry } from './screen/screenProbeLayout.ts'
-import { admitYoungWords, ensureScreenProbeView } from './screen/view.ts'
 
 const settings = screenProbeSettings({ screenProbes: 'ultra', screenProbeShortRangeGI: true })
 const geometry = screenProbeGeometry(256, 128, settings)

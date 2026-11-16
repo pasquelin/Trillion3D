@@ -1,13 +1,17 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { autoKernel, dispatchOn } from '../../../gpu/core/computeStages.ts'
-import { DEBUG_LINE_SPACE, DEBUG_LINE_STRUCT } from '../../../hair/debugLinesWgsl.ts'
-import type { DebugAppendedLines } from '../../../hair/debugLinesPass.ts'
-import { debugColor } from '../../../hair/debugLines.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
+import {
+  DEBUG_LINE_SPACE,
+  DEBUG_LINE_STRUCT,
+  type DebugAppendedLines,
+} from '../../../modules/hair/debugLines/engine.ts'
+import { debugColor } from '../../../diagnostic/see/debugLines.ts'
 import { LINES_FINISH_WGSL } from './gpuLinesFinishWgsl.ts'
 
 /**
  * THE LINES THE GPU APPENDS, one mechanism for every view that draws what a kernel finds: the kernel appends lines (`gpuLineSink`) to a buffer of its own with one atomic count, a
- * last kernel turns the count into the arguments of an indirect draw, and the debug lines pass draws that many (`../../../hair/debugLinesPass.ts`). The host's list holds 16384 lines;
+ * last kernel turns the count into the arguments of an indirect draw, and the debug lines pass draws that many (`../../../modules/hair/debugLines/engine.ts`). The host's list holds 16384 lines;
  * this one `GPU_LINE_CAPACITY` unless the view asks for more, and no line is written, nor read back, while no view that draws is shown.
  */
 
@@ -17,7 +21,8 @@ const LINE_BYTES = 32
 const LABEL = 'Trillion3D debug lines appended'
 
 /** A colour of a view as the bytes r, g, b, a of a word (`debugColor`), as a kernel writes it. */
-export const gpuLineColor = (r: number, g: number, b: number, a = 1) => `${debugColor(r, g, b, a)}u`
+export const gpuLineColor = (r: number, g: number, b: number, a = 1) =>
+  `${debugColor(r, g, b, a) >>> 0}u`
 
 /**
  * The lines a kernel appends, as it reads them: `lines` and `count` the bindings of the buffers (read and write storage), and the functions to write with. `gpuLineWorld` a segment between two
@@ -127,11 +132,13 @@ export function createGpuLines(device: GPUDevice, capacity = GPU_LINE_CAPACITY) 
     end(encoder: GPUCommandEncoder) {
       run(encoder, finish(device), [{ buffer: count }, { buffer: args }, { buffer: lines }], 1)
     },
+    /** Gives the buffers back, retired with the image that may still name them: a view may close
+     *  while an image is encoded. */
     dispose() {
-      lines.destroy()
-      count.destroy()
-      args.destroy()
-      for (const buffer of uniforms.values()) buffer.destroy()
+      retire(device, lines)
+      retire(device, count)
+      retire(device, args)
+      for (const buffer of uniforms.values()) retire(device, buffer)
     },
   }
 }

@@ -2,11 +2,11 @@ import {
   hitLightingProbesRun,
   type HitLightingSettings,
 } from '../../../../sdk-core/src/contracts/hitLightingOptions.ts'
-import { waterFrontOf } from '../../blend/water/waterReflection.ts'
+import { waterFrontOf } from '../../modules/water/engine.ts'
 import { lightGridOf } from '../../lighting/rays/lightGrid/lightGridFrame.ts'
-import type { CacheHitLighting } from '../../lighting/bounce/cache/cacheHitLit.ts'
-import { lightFunctionResources } from '../../lighting/lightFunction/frame.ts'
-import { lightProfileResources } from '../../lighting/lightProfile/frame.ts'
+import type { CacheHitLighting } from '../../modules/bounce/engine.ts'
+import { lightFunctionResources } from '../../modules/lightFunctions/engine.ts'
+import { lightProfileResources } from '../../modules/lightProfiles/engine.ts'
 import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'

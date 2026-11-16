@@ -30,6 +30,8 @@ import { renderWebgpuPages } from './render.ts'
 
 // The effects' code, which a view's frame draws with, arrived.
 await families.effects.load()
+// The reflection captures' code, whose look and start the image's submit calls, arrived.
+await families.reflectionCaptures.load()
 
 /** A reflection capture's job, its views' every surface rough, of no camera: the slot is read. */
 const ROUGH: HdrViewsJob = {

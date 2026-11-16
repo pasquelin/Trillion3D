@@ -1,50 +1,43 @@
 // The heterogeneous volumes' WGSL texts of `ENGINE_SHADERS`: the lighting cache and the march over the
 // graph of a volume that reads a sparse volume texture, and the composition over the lit image.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { compileGraph } from '../../materials/graph/compile.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import {
+  AVSM_COMBINE_WGSL,
+  AVSM_COMPRESS_WGSL,
+  avsmConvertToBeerProgram,
+  avsmRenderProgram,
   compositeProgram,
+  HV_PRESHADING_MIPS_WGSL,
   liveShadingProgram,
-} from '../../lighting/heterogeneousVolumes/liveShadingProgram.ts'
-import { HV_PRESHADING_MIPS_WGSL } from '../../lighting/heterogeneousVolumes/preshadingMips.ts'
-import { PACK_WGSL } from '../../lighting/heterogeneousVolumes/beerShadowMapPackWgsl.ts'
-import { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/allocateSparseVoxelsWgsl.ts'
-import { SV_ALLOCATE_TO_REFINE_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/allocateToRefineWgsl.ts'
-import { SV_CLEAR_ALLOCATOR_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/clearAllocatorWgsl.ts'
-import { SV_GROUP_ARGS_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/groupArgsWgsl.ts'
-import {
-  SV_FLUSH_REFINED_WGSL,
-  SV_REFINE_SPARSE_VOXELS_WGSL,
-} from '../../lighting/heterogeneousVolumes/sparseVoxels/refineSparseVoxelsWgsl.ts'
-import {
-  SV_BOX_HIERARCHY_WGSL,
-  SV_MIN_LEVEL_WGSL,
-} from '../../lighting/heterogeneousVolumes/sparseVoxels/boxHierarchyWgsl.ts'
-import { SV_BLAS_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/sparseVoxelBlasWgsl.ts'
-import { AVSM_COMBINE_WGSL } from '../../lighting/heterogeneousVolumes/volumetricShadow/combineVolumetricShadowMapsWgsl.ts'
-import { AVSM_COMPRESS_WGSL } from '../../lighting/heterogeneousVolumes/volumetricShadow/compressVolumetricShadowMapWgsl.ts'
-import { avsmConvertToBeerProgram } from '../../lighting/heterogeneousVolumes/volumetricShadow/convertAvsmToBeerWgsl.ts'
-import { avsmRenderProgram } from '../../lighting/heterogeneousVolumes/volumetricShadow/renderVolumetricShadowMapWgsl.ts'
-import { VG_CLEAR_TOP_LEVEL_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/clearTopLevelWgsl.ts'
-import { VG_RASTERIZE_BOTTOM_LEVEL_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/rasterizeBottomLevelWgsl.ts'
-import { VG_PREPARE_RASTER_SAMPLES_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/rasterSamplesWgsl.ts'
-import {
-  VG_ALLOCATE_BOTTOM_LEVEL_WGSL,
-  VG_GENERATE_RASTER_TILES_WGSL,
-  VG_RASTER_ARGS_WGSL,
-} from '../../lighting/heterogeneousVolumes/voxelGrid/rasterTilesWgsl.ts'
-import {
+  PACK_WGSL,
   renderTransmittanceProgram,
+  SV_ALLOCATE_SPARSE_VOXELS_WGSL,
+  SV_ALLOCATE_TO_REFINE_WGSL,
+  SV_BLAS_WGSL,
+  SV_BOX_HIERARCHY_WGSL,
+  SV_CLEAR_ALLOCATOR_WGSL,
+  SV_FLUSH_REFINED_WGSL,
+  SV_GROUP_ARGS_WGSL,
+  SV_MIN_LEVEL_WGSL,
+  SV_REFINE_SPARSE_VOXELS_WGSL,
+  VG_ALLOCATE_BOTTOM_LEVEL_WGSL,
+  VG_CLEAR_TOP_LEVEL_WGSL,
+  VG_GENERATE_RASTER_TILES_WGSL,
+  VG_MAJORANT_WGSL,
+  VG_MARK_FRUSTUM_GRID_WGSL,
+  VG_PREPARE_RASTER_SAMPLES_WGSL,
+  VG_RASTER_ARGS_WGSL,
+  VG_RASTERIZE_BOTTOM_LEVEL_WGSL,
+  VG_TOP_LEVEL_BITMASK_WGSL,
+  VG_TOP_LEVEL_VOXEL_SIZE_WGSL,
   VG_TRANSMITTANCE_MODES,
-} from '../../lighting/heterogeneousVolumes/voxelGrid/renderTransmittanceWgsl.ts'
-import { VG_MAJORANT_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/majorantWgsl.ts'
-import { VG_MARK_FRUSTUM_GRID_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/markFrustumGridWgsl.ts'
-import { VG_TOP_LEVEL_BITMASK_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/topLevelBitmaskWgsl.ts'
-import { VG_TOP_LEVEL_VOXEL_SIZE_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/topLevelVoxelSizeWgsl.ts'
+} from '../../modules/volumes/kit.fixture.ts'
 
 /** A volume whose extinction and emission are a read of the sparse volume texture of the scene's node 0, its albedo a read of node 1's. */
-const compiled = (() => {
+export const compiled = (() => {
   const g = material.graph('volume')
   const read = g.sparseVolumeTextureSample(0)
   g.output('subsurfaceColor', g.channel(read, 'rgb'))

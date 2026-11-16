@@ -1,5 +1,5 @@
 import type { SceneLight } from '../../scene/light/contracts.ts'
-import { resolveLightShaftLight } from '../../modules/sky/lightShafts.ts'
+import { resolveLightShaftLight } from '../../scene/light/lightShaftRules.ts'
 import { Color, type ColorInput } from '../math/color.ts'
 import { Vector3, readVec3, type Vec3Input } from '../math/vector3.ts'
 import type { Light } from './light.ts'

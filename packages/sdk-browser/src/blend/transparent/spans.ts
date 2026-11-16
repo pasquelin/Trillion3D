@@ -1,6 +1,6 @@
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import { rowIndexCount } from '../../geometry/rows/page/pageRow.ts'
-import { writeSpanDeformation } from '../../deformation/outputs.ts'
+import { writeSpanDeformation } from '../../modules/deformation/engine.ts'
 
 /** The residency mirror reports only offsets that changed, including eviction and slot reuse. */
 export function updateTransparentSpan(rt: WebgpuPagesCore, page: number, offset: number) {

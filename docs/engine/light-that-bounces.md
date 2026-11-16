@@ -1,12 +1,50 @@
 # Light that bounces
 
-Dynamic, on by default (`bounce: false` turns it off). World probes hold a radiance cache: a
+Dynamic, on by default (`bounce: false` turns it off; the `bounce` module, on by default, is a
+switch over it: off, the image `bounce: false` draws, and nothing of it fetched or held). World probes hold a radiance cache: a
 per-probe direction map of light, traced through the global distance field with surface-cache light
 at hits (`bounce/cache/`, `bounce/probeRayWgsl.ts`, `lighting/surfaceCache/hitWgsl.ts`), a budget of
 probes per frame (level's `radianceProbeBudget` × `screenProbeUpdateSpeed`, `bounce/`). Screen
 probes read it for rays the screen and near scene did not answer, and light pixels (below). Hit
 light = cache's final lighting: declared lights' direct light, shadows traced through the field,
 sky, cache's own radiosity.
+
+Its code — probes and pool, radiance cache, screen probes' kernels and passes, irradiance field,
+reservoir gather, the translucency volume's making and its own cache — is the `bounce` family (`modules/bounce/bounceCode.ts`), behind a row of the pass slots
+(`modules/bounce/engine.ts`, `BOUNCE_SLOT`): fetched as the preparation starts where an image would
+run it (the bounce asked; the reservoirs gather none without it, `bounce: false` drawing the sky
+light's image whatever the final gather says); its ask rigs the probes and asks the screen probes'
+kernels at each frame entry. While it is absent no probe is rigged, the pre-light step tells the
+lighting the probes left it nothing and the metrics count none (`castNoProbes`): the image of
+`bounce: false`. A session whose preparation ended without the code wakes for it
+(`followBounceCode`), the preparation asking the programs of the module off's images and waiting
+for them, so its first image is neither held nor swapped on them, and a round refused is told once (`bounce-unavailable`, the bounce's reason, none
+while the module is off), forgotten by the first ask of the code a later round brings, which rigs the
+probes (`askBounce`). So does one whose rig comes to be owed after its first image with none in place —
+the host's word on with the code loaded, a view that draws light after one that drew none, a lamp, a
+sky light or a surface that gives light come later (`wakeForRig`). What the rest reads
+whatever the bounce does stays in `lighting/bounce/` — settings, the rules of what casts, the marks'
+shapes, the writer of the lighting's words, the holds' releases, the screen probes' store
+(`screen/store.ts`: the settings' watch, the metrics, the meshes' grid the reflections share, the
+stand-ins — the grid and the stand-ins given back at the module's stop, `ScreenProbeStore.release`, the
+grid kept where the reflections' meshes' stage culls through it: the store its one owner, which gives it
+back at a later stop that finds none culling or at its disposal), the meshes' stage the reflections run too (`screen/meshStage.ts`) — and in
+`lighting/translucencyGi/` — the volume's texture or its stand-in the blends and the fog bind, its
+layout, settings and read texts. Tests, proofs and the bench read the module's interior through its
+kit (`modules/bounce/kit.fixture.ts`).
+
+The module's word (`world.modules.set('bounce', …)`, the world's gate read live, `bounceRuns`) folds
+into the session's word every image reads (`rt.bounce.wanted` = the host's `bounce` word, while the
+module runs, the session is not waking for its code and its probes were not refused). `bounce: false` keeps the pool for a
+switch back; the module's stop gives back everything (`modules/bounce/release.ts`): the probes and
+their radiance cache, the irradiance field's and the translucency volume's own caches, each view's
+screen probes, translucency volume and reservoirs, the screen probes' kernels, the field's
+occlusion, the meshes' grid and the stand-ins, retired, the last image's counts and a refused rig's
+reason forgotten; the session's close gives them back through the same release. Started again after
+the first image, the images are the module off's, no frame held, until the code rigged the probes
+again and what the image's gather reads answered — the screen probes' kernels, or the short-range
+occlusion's and the irradiance field's probes or the reservoirs' kernels where they gather
+(`wakeBounce`, `askScreenProbes`, `askGatherAhead`) —, then bounce, converging as after a first rig ([Modules](modules.md)).
 
 ## Where probes are
 
@@ -32,17 +70,17 @@ for a cell the image reads, from a 16 384 pool (`probePool`), all GPU (`bounce/p
   image downsampled by `screenProbeInterpolateDownsampleFactor` (2) then
   `screenProbeMarkDownsampleFactor` (2), one of a four-rooks pattern turning with frame
   (`markImage`).
-- Same pass (`bounce/pool/poolWgsl.ts`, kernels in order: `clearIndirection`, marks, `updateProbes`,
+- Same pass (`modules/bounce/pool/poolWgsl.ts`, kernels in order: `clearIndirection`, marks, `updateProbes`,
   `clearWork`, `allocateProbes`, then choice of probes to trace and dispatch arguments): a probe
   whose cell left its level when it slid is given back, so is one nothing read for
   `screenProbeRadianceCacheFramesToKeepProbes` frames (8); a marked cell with no probe takes one from
   the free-slot stack; given-back probes come first. Pool with none left refuses a mark: cell
   unanswered, next level or sky light answers (`refusedMarks` in diagnostic).
-- Counters return to CPU a few images late via a readback ring (`bounce/pool/pool.ts`): probes
+- Counters return to CPU a few images late via a readback ring (`modules/bounce/pool/pool.ts`): probes
   alive, probes holding nothing yet or not traced since lights last changed, marks refused, probes
   queued, cells marked; series stays open while any are.
 
-Full update (`bounce/pool/pool.ts`, `discard`): gives every probe back, takes new ones for cells the
+Full update (`modules/bounce/pool/pool.ts`, `discard`): gives every probe back, takes new ones for cells the
 image marks, traces all in that image, no budget. Happens on pool's first pass, the pass after
 radiance cache maps were remade, and when sun colour (first directional light giving indirect
 light) or sky light colour changes by more than 4× between images (`frame/prepare/globalLighting.ts`;
@@ -52,7 +90,7 @@ light or placement change only reopens the series: probes traced anew at budget.
 ## What lit passes read
 
 A one-layer table (`bounce/atlas.ts`) names the pool slot holding each
-cell of each level (`publishTable` of `bounce/pool/poolWgsl.ts`). Table names a probe once its first
+cell of each level (`publishTable` of `modules/bounce/pool/poolWgsl.ts`). Table names a probe once its first
 trace is queued, forgets it when given back; radiance cache tags say which cell and level a map was
 made for, mismatch = none. Screen probes find eight probes round a point in it, read their maps
 (`bounce/screen/cacheReadWgsl.ts`).
@@ -64,7 +102,7 @@ made for, mismatch = none. Screen probes find eight probes round a point in it, 
   two (`probeQueueFor`, `sdk-core/src/bounce/contracts.ts`: 2752 probes at default budget, 5504 at
   greatest settings ask).
 - Already-traced probes take what budget leaves, by priority: frames from probe's trace to last use,
-  over its level plus one, log₂ cut to a bucket (lowest first; `bounce/pool/poolWgsl.ts`) until every
+  over its level plus one, log₂ cut to a bucket (lowest first; `modules/bounce/pool/poolWgsl.ts`) until every
   probe is traced since lights last changed; then series closes, frame holds.
 - A probe costs a whole map's cost, 1/4 past `screenProbeRadianceCacheDownsampleDistance`, 4× within
   `screenProbeRadianceCacheSupersampleDistance`.
@@ -94,7 +132,7 @@ const world = createWorld(canvas, {
 Irradiance field probes need not stay on cell centre (`radianceCacheIrradianceProbeOffsetMode`):
 
 - `'gbuffer'`: before a queued probe is traced, one workgroup looks at its projected pixel and 63
-  more within 16 pixels (`irradianceField/offsets.ts`); each pixel showing a surface at least as
+  more within 16 pixels (`modules/bounce/irradianceField/offsets.ts`); each pixel showing a surface at least as
   near as the probe votes for a place 1/5 along its normal and 4/5 toward the eye, 3/4 of 1/4 cell
   off the surface, if within 1/4 cell of cell centre; probe stands at mean of votes (keeps place if
   none voted).
@@ -138,7 +176,7 @@ starting inside a surface brings back no light. Hit light read in surface cache 
 (`scGlobalHit`): field gradient gives face, object grid cell one voxel off it gives objects near (up
 to four, nearest first) whose mesh cards are read, three voxels wide, until weights reach 0.9, ray
 cone at hit = radius, coarsest card page, no feedback written. Still view whose cut refines or whose
-pages arrive marks new surfaces' cells again (`lighting/bounce/pool/pool.ts`,
+pages arrive marks new surfaces' cells again (`modules/bounce/pool/pool.ts`,
 `frame/render/encodeLights.ts`). Frame metrics publish pool state as `metrics.bounce`
 (`BounceFrameMetrics`): probes exist, alive, still unfilled, cells marked and refused, probes
 queued, placements holding a box (`geometry/dag/placement/placementBoxes.ts`).
@@ -444,9 +482,14 @@ The memory of the light, as the reference keeps it:
 
 ## Reflection rays
 
-Code `lighting/reflections/`, settings `contracts/reflectionOptions.ts`, levels
+Code `lighting/reflections/` (the view, what the lighting, the probes and the forward programs
+read whatever the trace does) and `modules/reflections/` (the trace, its kernels and its
+accumulation), settings `contracts/reflectionOptions.ts`, levels
 `contracts/reflectionLevels.ts`. Level (`reflectionQuality`) sets the pixel-block side one grid
 texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium` and `high`; `medium` marches the screen alone (no scene march, far trace or radiance cache).
+The trace is the `reflections` module, on by default, a switch over `reflectionQuality`: off, the
+settings resolve as `'off'` whatever the level says, the see-through surfaces are drawn by the
+raster, and the trace's code is never fetched ([Modules](modules.md)).
 
 - Classification pass lists each image: 8 × 8-texel tracing tiles where a pixel lobe is under the
   roughness a ray is cast for (`reflectionMaxRoughnessToTrace`) and 8 × 8-pixel resolve tiles where

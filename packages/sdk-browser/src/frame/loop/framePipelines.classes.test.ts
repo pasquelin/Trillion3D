@@ -1,4 +1,5 @@
 // The pipelines of the classes, surfaces and guides that enter the scene after preparation, asked at the frame entry.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
@@ -9,15 +10,19 @@ import {
   swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
 import { ensureGpuRaster } from '../render/encodeVisSetup.ts'
-import { createGuideSet } from '../../guides/guideSet.ts'
+import { createGuideSet } from '../../modules/guides/engine.ts'
 import { noteClass } from '../../gpu/core/presentClasses.ts'
 import { NO_RASTERS, graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { families } from '../../session/host/families.ts'
+import { tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { drawFinalImage } from './hold.fixture.ts'
 import { armed, census, classes, preparedAhead, stageOf } from './framePipelines.fixture.ts'
 
 await families.guides.load()
+// The displacement's code, which lends the renderer the tessellation the displaced classes are
+// asked for (`tessellationArrived`).
+await families.displacement.load()
 
 test('a class a material changed into compiles off the frame before the image that draws it', async () => {
   const armedRt = armed(),
@@ -167,7 +172,14 @@ test('a class that draws displaced pixels has its displaced pipeline asked at th
   const before = compiled.async
   askFramePipelines(rt)
   assert.equal(holdWebgpuFrame(rt, device), true, 'held on the displaced pipelines')
-  assert.equal(compiled.async, before + 3, 'the displaced pipelines of classes 5, 7 and 8 alone')
+  // One set with the kernels of the raster's instance, which the image binds of the tessellation
+  // too (`followTessellationReady`), made once a device: the same objects as the entry asked.
+  const kernels = tessellationPrograms(device, !!rt.setup.clipping, rt.vis.rasters)!.length
+  assert.equal(
+    compiled.async,
+    before + kernels + 3,
+    'the kernels, and the displaced pipelines of classes 5, 7 and 8 alone',
+  )
   await armedRt.land()
   for (const key of [5, 7, 8]) assert.equal(shade.displaced(key).ready, true, `class ${key}`)
   for (const key of [3, 9]) assert.equal(shade.displaced(key).ready, false, `class ${key}`)

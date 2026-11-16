@@ -12,7 +12,7 @@ export const TILE_BURST = 1024
 
 /** The clocks a tile's use protects its place for: a place no pixel read in the last
  *  `TILE_PROTECTED` clocks is in use, never listed. Pixels stamp the places they read at a sparse
- *  sample (`reduceWgsl.ts`), so a place still read may go unstamped for a few images. */
+ *  sample (`../../modules/virtualTextures/reduceWgsl.ts`), so a place still read may go unstamped for a few images. */
 export const TILE_PROTECTED = 16
 
 /** The ranks a tile pool tells apart: `TILE_TIERS` tiers (levels) in each of `TILE_AGES` age steps. */

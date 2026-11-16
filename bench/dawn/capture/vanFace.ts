@@ -6,7 +6,7 @@
 // (`vanProbesLines.ts`, `vanPickReport.ts`, `censusLine`).
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import type { Engine } from './vanPoseProbe.ts'
 import { CM, pixelOf, type RayCamera } from './vanPoseReport.ts'
 import { readPick } from './vanPick.ts'
@@ -32,7 +32,7 @@ export { openScreenKernel } from './vanProbes.ts'
  * where the face is not in view as well. A line alone where the view casts no probes.
  */
 export function faceProbes(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   engine: Engine,
   rt: WebgpuPagesRuntime,
   kernel: ScreenKernel,

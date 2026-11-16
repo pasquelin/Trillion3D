@@ -2,6 +2,7 @@
 // own GPU, with no browser. Every command the engine gives it is counted per frame, and every pass
 // is timed (`../passes/passTimer.ts`), at the GPU's full timestamp precision (Dawn's quantization off).
 import { create, globals } from 'webgpu'
+import { COUNTS, type CaptureGpu, type Counts } from '../capture/captureGpu.ts'
 import { writeBitmap } from '../capture/imageCopy.ts'
 import { guardMaps } from '../page/mapGuard.ts'
 import { createPassTimer } from '../passes/passTimer.ts'
@@ -18,26 +19,6 @@ import {
   TIMED_ENCODER,
 } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/timedEncoder.ts'
 
-/** What one frame asked of the GPU: passes (timed or not), copies, bytes written, objects made
- *  (render bundles recorded included). */
-export const COUNTS = [
-  'submits',
-  'renderPasses',
-  'computePasses',
-  'timedPasses',
-  'copies',
-  'writes',
-  'writtenBytes',
-  'clears',
-  'clearedBytes',
-  'buffersMade',
-  'bufferBytesMade',
-  'texturesMade',
-  'bindGroupsMade',
-  'pipelinesMade',
-  'bundlesMade',
-] as const
-export type Counts = Record<(typeof COUNTS)[number], number>
 const zero = () => Object.fromEntries(COUNTS.map((key) => [key, 0])) as Counts
 
 /** Counts every call of `name` on `proto` into `counts`, through `count`. */
@@ -61,7 +42,7 @@ export function installDawn(): GPU {
 }
 
 /** Opens Dawn (`installDawn`) and returns the per-frame counts, the device the engine opens (once
- *  it does) and the adapter's name. */
+ *  it does) and the adapter's name: all the page harness reads of it (`CaptureGpu`) and more. */
 export function installGpu(profile: {
   limits: Record<string, number> | null
   featuresOff: readonly string[]
@@ -234,7 +215,7 @@ export function installGpu(profile: {
       asked = []
       return taken
     },
-  }
+  } satisfies CaptureGpu
 }
 
 export type BenchGpu = ReturnType<typeof installGpu>

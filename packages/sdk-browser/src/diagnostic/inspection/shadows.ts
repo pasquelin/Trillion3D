@@ -9,13 +9,13 @@ import {
   VSM_LEVEL0_PAGES,
   VSM_MAP_UNSEEN,
 } from '../../lighting/shadows/vsm/constants.ts'
-import type { VsmLightCache } from '../../lighting/shadows/vsm/lightCache.ts'
+import type { VsmLightCache } from '../../modules/shadows/engine.ts'
 import type { VsmProjectionDataValues } from '../../lighting/shadows/vsm/projection/projectionData.ts'
 import { unprojectInto } from './camera.ts'
 import type { InspectedShadowMap } from './types.ts'
 
 /**
- * One shadow map as its image packed it (`../../lighting/shadows/vsm/frameSetup.ts`): where its table lies in
+ * One shadow map as its image packed it (`../../modules/shadows/vsm/frameSetup.ts`): where its table lies in
  * the page table, its finest mip, and — a sun's level — the map's UV back to the world: the inverse
  * of its record's `shiftedToMapUv`, the level's centre and the UV depth of that centre.
  */

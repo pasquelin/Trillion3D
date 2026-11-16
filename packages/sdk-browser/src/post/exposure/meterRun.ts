@@ -7,8 +7,7 @@ import {
 import { readingDiffers } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
-import { METER_PARAMS, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
-import { writeMeterParams, type MeterUniform } from './meterParams.ts'
+import { SCALES_AT, SHOWN_AT } from './meterLayout.ts'
 
 /** What an image hands the meter, rewritten by each image: the image and the scene's chain begun
  *  on it (`SceneChain`: the basic method's grid is drawn from its levels, none for a method that draws
@@ -46,6 +45,16 @@ export type MeterRun = {
   written: Float32Array
   inBuffer: boolean
 }
+
+/** What the last readback said — the exposure and the one its mean asked, 0 before any came back,
+ *  and the local exposure's mean gain, 1 before — and the number of the exposures the engine held
+ *  since (`holds`, the tag of each copy: a copy taken before the last hold says an exposure that is
+ *  no longer the view's). The measure's readback writes it (`MeterMeasured`), a held exposure sets
+ *  it at once. */
+export type MeterRead = { last: number; asked: number; local: number; holds: number }
+
+/** What the readback says before any came back. */
+export const startingRead = (): MeterRead => ({ last: 0, asked: 0, local: 1, holds: 0 })
 
 /** The meter's memory before any image. */
 export const startingRun = (): MeterRun => ({
@@ -102,34 +111,6 @@ export function noteImage(run: MeterRun, note: MeterNote) {
   run.mask = note.mask
   run.images++
   Object.assign(run.used, note.used)
-}
-
-/**
- * The writer of the meter's uniform of each image, sent to its buffer `uniform`: the seconds of the
- * world's time since the last image noted (0 for the first), whether the exposure jumps (the first
- * image or a cut), the pre-exposure the image holds its light multiplied by. It answers the rows of
- * half-resolution pixels the histogram's measure dispatches. The image is noted once it is submitted
- * (`noteImage`), not here.
- */
-export function meterWriter(device: Pick<GPUDevice, 'queue'>, uniform: GPUBuffer, run: MeterRun) {
-  const words = new Float32Array(METER_PARAMS.words),
-    ints = new Uint32Array(words.buffer)
-  const written = {} as MeterUniform
-  return (input: MeterInput) => {
-    const first = run.images === 0
-    written.settings = input.settings
-    written.size = input.size
-    written.seconds = first ? 0 : input.clock - run.clock
-    written.jumps = first || input.cut !== run.seen
-    written.preExposure = input.preExposure
-    written.masked = input.mask !== undefined
-    written.curved = input.curved
-    writeMeterParams(words, ints, written)
-    // The update this image runs rewrites the exposure buffer: what a held exposure wrote is no longer in it.
-    run.inBuffer = false
-    device.queue.writeBuffer(uniform, 0, words)
-    return ints[METER_PARAMS.at.size + 3]
-  }
 }
 
 /** The words of the exposure buffer a held exposure writes: three `vec4f`, the third its contrast curves' scales. */

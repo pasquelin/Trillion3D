@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { noteRewritten } from './movedGeometry.ts'
 import { runtime, scene, selectionRoot } from '../../gpu/core/transformShear.fixture.ts'
-import { rootMark } from '../../deformation/halfFloat.ts'
+import { rootMark } from '../../geometry/dag/placement/rootReach.ts'
 import { growClusterBox } from '../../lighting/shadows/casters/spheres.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 

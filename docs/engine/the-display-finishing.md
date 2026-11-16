@@ -18,7 +18,7 @@ reads take the last texel. Local exposure and bloom share it (`need`).
 
 ## Bloom
 
-Code `post/effects/bloom/`, settings `packages/sdk-core/src/contracts/bloomOptions.ts`. Six
+Code `modules/effects/bloom/`, settings `packages/sdk-core/src/contracts/bloomOptions.ts`. Six
 Gaussian blurs of chain levels, finest to widest, summed, added to the image. Level blur = `size ×
 sizeScale` percent of level width across (`gaussianRadius`: half is a radius), tinted by level tint and
 `intensity / 6`; sizes 0.3, 1, 2, 10, 30, 64 percent times 4, tints 0.3465, 0.138, 0.1176, 0.066,

@@ -7,7 +7,7 @@ import {
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { skyLightReadWgsl, type SkyLightBindings } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightReadWgsl, type SkyLightBindings } from '../../../modules/sky/read/engine.ts'
 import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { sceneTraceAvoidWgsl } from '../../rays/sceneTrace/avoidWgsl.ts'

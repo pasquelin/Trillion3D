@@ -15,7 +15,11 @@ test('an image that draws a view of the reflections composes offscreen; one whos
   const target = (diagnostic: string, gridsMade = true) =>
     presentationOf(
       {
-        gpu: { presenter, displaySize: [8, 4], reflection: { gridsMade } },
+        gpu: {
+          presenter,
+          displaySize: [8, 4],
+          reflection: { traced: { peekGrids: () => (gridsMade ? {} : undefined) } },
+        },
         run: { diagnostic, meshEdges: null, imageWithheld: false },
         capture: { capturing: false },
         views: { active: {} },

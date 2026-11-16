@@ -154,10 +154,16 @@ values. Page-set values hold over any preset.
 origin's local storage (page memory where none) for this GPU adapter, and draws it: preset becomes
 `auto`. A world under `auto` draws the result kept for its adapter; with none, it runs the
 benchmark once at world open, before the first image, keeps it and draws at it. A page naming a
-preset runs nothing. A result kept for another adapter or older engine is not read.
+preset runs nothing. A result kept for another adapter or older engine is not read. The benchmark
+is a module, on by default ([Modules](../modules.md)): `world.modules.set('benchmark', false)`
+never measures the machine — no code fetched, no worker, no work given the device —; `auto` then
+draws the result kept for the adapter, else every group at `max`, and `world.quality.benchmark()`
+is refused (`MODULE_OFF`). Switched off during a run, the run is refused at once, keeping nothing;
+another world of the page waiting on the same measure keeps it going.
 
 Processor tests run in a worker (page refuses it: `cpuIndex` `null`, which no level reads);
-graphics tests on a device of their own. Disposing the world stops a run. Two processor and seven
+graphics tests on the device the world draws with, once its work is done (on a device of their
+own only where the world was granted none). Disposing the world stops a run. Two processor and seven
 graphics tests (GPU timestamps), each against the machine whose index is 100, give a processor and
 a graphics index. Rounded browser timestamps (100 µs) are detected by their step; graphics work is
 multiplied by that step in microseconds (at most 1000). A group reads the graphics index against
@@ -185,6 +191,7 @@ work, a few seconds), `cpuMultiplier` and `gpuMultiplier` (1: factors of the two
 
 ```js
 const world = createWorld('viewer') // auto: the result kept, else one run before the first image
+// world.modules.set('benchmark', false) here: the result kept, else max; never a run
 const found = await world.quality.benchmark() // measured now, kept for this adapter, drawn
 console.log(found.groups) // { viewDistance: 'fine', edgeSmoothing: 'max', … }
 world.quality.preset = 'max' // the page's preset wins

@@ -1,0 +1,117 @@
+// The meshes' fields stage of the reflections reads its pixel's depth as the device depth it is (`meshesWgsl.ts`, the shipped program run in
+// JavaScript by `shaderRun`, with the grid's scatter it reads the lists of, `cullWgsl.ts`): the cell a ray's meshes come from is the one its
+// pixel's depth along the view falls in, the slice the scatter fills for that pixel's column — where the device depth taken for centimetres put
+// every pixel of a perspective in the slice at the near plane, which no scatter fills, so that the stage met no mesh and handed every ray to the
+// scene stage past the trace distance: a mirror showed the room's background where the back wall's foot stood within it (#1598). The first
+// compaction leaves out the pixels past the farthest a mesh is traced at, which it never did.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { MESH_GRID_SCATTER_WGSL } from '../../../lighting/rays/meshTrace/cullWgsl.ts'
+import { MESHES_PROGRAM, MSDF, NEAR, bitsOf, meshRayRun } from './meshesRun.fixture.ts'
+
+/** The grid of a 4160 × 2304 view (cells of 64 pixels, 22 slices, the default law), as the scatter and the stage read it, its slices on. */
+const GRID = {
+  grid: [65, 36, 22, 6],
+  zParams: [0.01, 1, 4, 0],
+  counts: [0, 0, 0, 1],
+  limits: [0, 0, 6, 0],
+}
+const PERSPECTIVE = { ...MSDF, ...GRID }
+/** An orthographic view over 100 m from the near plane: its device depth falls from 1 at the near plane, linearly. */
+const ORTHOGRAPHIC = { ...MSDF, ...GRID, depth: [100, NEAR, 0, 0] }
+const orthographicDevice = (metres: number) => 1 - (metres - NEAR) / 100
+
+/** The pixel (200, 130), in the grid's cell (3, 2). */
+const PIXEL = [200, 130] as const
+const CELL_XY = 2 * 65 + 3
+const sliceOf = (cell: number) => Math.floor(cell / (65 * 36))
+
+/** The slices the scatter lists a mesh in for the column of `PIXEL`, its pixels from `near` to `far` (device depths), a mesh reaching all
+ *  of them (`msdfSliceSpan`). */
+function scattered(msdf: object, near: number, far: number) {
+  const run = shaderRun<{
+    msdfSliceSpan: (pixel: number[], viewZ: number, reach: number) => number[]
+  }>(MESH_GRID_SCATTER_WGSL, ['msdfSliceSpan'], {
+    msdf,
+    hizLevelCount: () => 12,
+    hizCellNearest: () => near,
+    hizCellCullFarthest: () => far,
+  })
+  return run.msdfSliceSpan([PIXEL[0] >> 6, PIXEL[1] >> 6], 0, 1e9)
+}
+
+const toward = (degrees: number) => {
+  const a = (degrees * Math.PI) / 180
+  return [Math.cos(a), 0, Math.sin(a)]
+}
+const BAND = { fieldVoxel: 25 / 140, fieldSlope: 2 / 140 }
+
+test('a pixel 7.5 m along a perspective view reads the cell of its depth’s slice, the one the scatter fills for its column (kills: the device depth read as centimetres, the near plane’s slice, empty)', () => {
+  const { cell } = meshRayRun({
+    R: toward(30),
+    field: BAND,
+    meets: Infinity,
+    texel: PIXEL,
+    z: NEAR / 7.5,
+    msdf: PERSPECTIVE,
+  })
+  // log2(7.5 + 1) · 4 = 12.35: the twelfth slice, 7 m to 8.5 m.
+  assert.equal(cell, 12 * 65 * 36 + CELL_XY)
+  const [first, last] = scattered(PERSPECTIVE, NEAR / 7.4, NEAR / 7.6)
+  assert.ok(
+    first! <= sliceOf(cell) && sliceOf(cell) <= last!,
+    `slice ${sliceOf(cell)} in ${first}..${last}`,
+  )
+})
+
+test('under an orthographic view the cell and the band follow the pixel’s depth 30 m along it, and its distance from the eye (kills: the device depth read as centimetres, or as the eye’s distance)', () => {
+  const { cell, reach } = meshRayRun({
+    R: toward(30),
+    field: BAND,
+    meets: Infinity,
+    texel: PIXEL,
+    z: orthographicDevice(30),
+    msdf: ORTHOGRAPHIC,
+    view: { camera: [0, 0, 1, 0], display: [0, 0, 0, 30] },
+  })
+  // log2(30 + 1) · 4 = 19.8.
+  assert.equal(cell, 19 * 65 * 36 + CELL_XY)
+  const [first, last] = scattered(ORTHOGRAPHIC, orthographicDevice(29.5), orthographicDevice(30.5))
+  assert.ok(
+    first! <= sliceOf(cell) && sliceOf(cell) <= last!,
+    `slice ${sliceOf(cell)} in ${first}..${last}`,
+  )
+  // 30 m from the eye the field's half voxel is 2 / 140 of it, 43 cm: four of them over the plane at 30°, 3.43 m, where the device depth
+  // taken for the eye's distance, 0.70 m, gave the finest clipmap's and a band under the trace distance.
+  const band = (4 * (2 / 140) * 30) / 0.5
+  assert.ok(Math.abs(reach - 100 * band) < 1e-3 * 100 * band, `the reach ${reach}`)
+})
+
+test('the first compaction lists the rays of the pixels nearer than the farthest a mesh is traced at, 40 m, whose screen miss stayed within the trace distance (kills: the device depth compared as centimetres)', () => {
+  const rays: [metres: number, missed: number][] = [
+    [10, 0.5],
+    [39, 0.5],
+    [41, 0.5],
+    [10, 2],
+  ]
+  const listed: boolean[] = []
+  const run = shaderRun<{
+    compactReflectionMeshes: (id: number[], groups: number[], lane: number) => void
+  }>(MESHES_PROGRAM, ['compactReflectionMeshes'], {
+    flatIndex: (id: number[]) => id[0],
+    workgroupBarrier: () => {},
+    spCompactBegin: () => {},
+    spCompactRank: (wants: boolean) => (listed.push(wants), 0),
+    spCompactTotal: () => 0,
+    meshRaysOutAppend: () => 0,
+    meshRaysOut: { entries: [] },
+    meshBase: 0,
+    pendingSeen: { count: rays.length, entries: rays.map(([, missed], k) => [k, bitsOf(missed)]) },
+    surfaceRays: {},
+    textureLoad: (_: unknown, texel: number[]) => [bitsOf(NEAR / rays[texel[0]!]![0]), 0, 0, 0],
+    msdf: MSDF,
+  })
+  for (const k of rays.keys()) run.compactReflectionMeshes([k, 0, 0], [1, 1, 1], 0)
+  assert.deepEqual(listed, [true, true, false, false])
+})

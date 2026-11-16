@@ -54,3 +54,14 @@ world.lightFunction = { lightFunctionBounce: false } // the bounce lights its su
 
 The bounce reads the function at the hit surface: a dimming function gives less light, a fully dimming
 one casts no shadow ray. A moving (`time`) or changed function re-traces the probes each image.
+
+The light functions are the `lightFunctions` module ([Modules](../modules.md)), on by default: a
+page that says nothing draws them as before. Off, every lamp shines as one that wears none — the
+image a view that draws no light function shows —: no atlas is drawn, no material's program is
+compiled, and neither the surface cache nor the volumetric fog's sun evaluates one. Nothing is
+refused: `lightFunction` and the other fields stay as written, worn again when the module is back
+on, and the `lightFunction…` settings stay as written; while it runs they decide as before.
+
+```js
+world.modules.set('lightFunctions', false) // every lamp as one that wears none, no atlas held
+```

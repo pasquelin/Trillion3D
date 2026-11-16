@@ -1,7 +1,7 @@
 import { pendingBuffers, type PendingGrowth } from '../../gpu/core/tableGrowth.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
-import { followTessellation } from '../tessellation/follow.ts'
-import type { Tessellation } from '../tessellation/tessellation.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { followTessellation, type Tessellation } from '../../modules/displacement/engine.ts'
 import type { TessellationCapacity } from '../tessellation/uniform.ts'
 import { rasterListWords } from './contract.ts'
 
@@ -34,6 +34,15 @@ export function rasterRoom(r: Roomed, rasters: GraphRasters, clipping: boolean) 
      *  capacity moved, given back when none. */
     followTessellation: (device: GPUDevice, asked: TessellationCapacity | undefined) =>
       followTessellation(r, device, work, () => r.lists, asked, clipping, rasters),
+    /** The tessellation given back outside a frame — the displacement module's stop —, retired on
+     *  `device` with the image that may still name it rather than destroyed at once, as a frame's
+     *  follow destroys it before anything names it (`followTessellation`). Whether it held one. */
+    releaseTessellation(device: GPUDevice) {
+      const held = r.tessellation
+      r.tessellation = undefined
+      retireOrDestroy(device, held && { destroy: () => held.dispose() })
+      return !!held
+    },
     /** Lists for `capacity` clusters, made now and put in place by `commit`: what the next image
      *  reads, the groups naming them made again (`createRasterBindings`). */
     growLists(device: GPUDevice, capacity: number): PendingGrowth {

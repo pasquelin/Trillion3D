@@ -14,11 +14,8 @@ import { resolvedFamilies } from './engine/familySettings.ts'
 import { readDistanceFields } from '../lighting/distanceField/fieldsLoad.ts'
 import { readMeshCards } from '../lighting/surfaceCache/cardsLoad.ts'
 import { rayTracingReader } from '../lighting/rays/sceneTrace/rayTracingLoad.ts'
-import { hairStrandsReader } from '../hair/strandsLoad.ts'
-import {
-  readVolumetricLightmap,
-  type ReadLightmap,
-} from '../lighting/volumetricLightmap/fileLoad.ts'
+import { hairStrandsReader } from '../modules/hair/file/engine.ts'
+import { lightmapAtOpen, volumetricLightmapReader } from '../modules/bakedLight/file/engine.ts'
 import { unmetered } from '../geometry/cluster/byteMeter.ts'
 import type { MeshDistanceField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../sdk-core/src/lighting/meshCardsFile.ts'
@@ -32,12 +29,12 @@ import { createScenePlanarReflectionStore } from '../../../sdk-core/src/scene/pl
 import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/localFog/store.ts'
 import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
 import { createSceneHeterogeneousVolumeStore } from '../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
-import { sparseVolumesReader } from '../lighting/heterogeneousVolumes/sparseVolumeLoad.ts'
+import { sparseVolumesReader } from '../modules/volumes/file/engine.ts'
 import { dagWarningsDiagnostic } from '../../../sdk-core/src/contracts/dagWarnings.ts'
 import { createTextureCaches, type TextureCache } from '../materials/texture/textureCaches.ts'
 import { resolveDiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import { declareImportedLights, loadImportedLights } from '../lighting/importedLights.ts'
-import { lightProfileReader } from '../lighting/lightProfile/profileFile.ts'
+import { lightProfileReader } from '../modules/lightProfiles/file/engine.ts'
 import type { EngineContext, Engine } from './engine/types.ts'
 import type { EngineFactory } from './engine/factory.ts'
 import type { ExplorerPageSources } from './pageSources.ts'
@@ -114,6 +111,39 @@ async function sessionLights(
   }
 }
 
+/** The words of the world's modules on its images its session reads live — the effects', each
+ *  module's behind a row of the pass slots, the deformation's and the atlases' —, handed by the
+ *  world by reference (`heldSwitches`' `slotGates`): none where no world opened the session. */
+const moduleGates = (options: ExplorerSession['options']) => ({
+  effectsGate: options.effectsGate,
+  pathTracingGate: options.pathTracingGate,
+  volumesGate: options.volumesGate,
+  decalsGate: options.decalsGate,
+  subsurfaceGate: options.subsurfaceGate,
+  deformationGate: options.deformationGate,
+  sampledLightsGate: options.sampledLightsGate,
+  waterGate: options.waterGate,
+  ambientOcclusionGate: options.ambientOcclusionGate,
+  hairGate: options.hairGate,
+  fogGate: options.fogGate,
+  translucencyVolumeGate: options.translucencyVolumeGate,
+  reflectionCapturesGate: options.reflectionCapturesGate,
+  planarReflectionsGate: options.planarReflectionsGate,
+  lightProfilesGate: options.lightProfilesGate,
+  lightFunctionsGate: options.lightFunctionsGate,
+  rectLightPicturesGate: options.rectLightPicturesGate,
+  autoExposureGate: options.autoExposureGate,
+  displacementGate: options.displacementGate,
+  virtualTexturesGate: options.virtualTexturesGate,
+  bakedLightGate: options.bakedLightGate,
+  instrumentsGate: options.instrumentsGate,
+  sortedTranslucencyGate: options.sortedTranslucencyGate,
+  reflectionsGate: options.reflectionsGate,
+  bounceGate: options.bounceGate,
+  shadowsGate: options.shadowsGate,
+  skyGate: options.skyGate,
+})
+
 /** What the session's options hand the engine as they are. */
 function optionContext(session: ExplorerSession) {
   const { options, diagnosticChannel } = session
@@ -136,6 +166,8 @@ function optionContext(session: ExplorerSession) {
     renderScale: options.renderScale,
     maxFrameRate: options.maxFrameRate,
     effects: options.effects,
+    // The modules' words on the world's images, each read live by the frame (`moduleGates`).
+    ...moduleGates(session.options),
     geometryPoolBytes: options.geometryPoolBytes,
     // The settings declared by rule (`SETTING_FAMILIES`), each refused at the opening when of
     // another kind or out of range, as the world refuses them.
@@ -165,6 +197,12 @@ function optionContext(session: ExplorerSession) {
   }
 }
 
+/** What the context holds of the scene's lightmap: its reader, and what the session opened with. */
+type LightmapContext = Pick<
+  EngineContext,
+  'volumetricLightmapFile' | 'volumetricLightmapData' | 'readVolumetricLightmapCell'
+>
+
 /** The context the engine is built on: the scene, the readers of the cache, the session's lights. */
 function engineContext(
   session: ExplorerSession,
@@ -172,7 +210,7 @@ function engineContext(
   lights: Awaited<ReturnType<typeof sessionLights>>,
   distanceFields: MeshDistanceField[] | undefined,
   meshCards: MeshCards[] | undefined,
-  volumetricLightmap: ReadLightmap | undefined,
+  lightmap: LightmapContext,
 ): EngineContext {
   const { canvas, metadata, signal, diagnosticChannel, diagnose } = session
   const { indices, streamer, pageCache } = inputs.pageSources
@@ -219,8 +257,7 @@ function engineContext(
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
     sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),
     lightProfileFile: lightProfileReader(inputs.base, signal),
-    volumetricLightmapData: volumetricLightmap?.data,
-    readVolumetricLightmapCell: volumetricLightmap?.readCell,
+    ...lightmap,
     frameBudget: inputs.frameBudget,
     orthographicView: inputs.orthographic,
   })
@@ -270,27 +307,31 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
   const { readRange } = inputs.pageSources.pageCache
   // The lights the source declared, the sidecars the cache carries — the meshes' distance fields
   // and cards, none for a cache whose meshes built none — and the scene's baked indirect light,
-  // none for a cache whose job baked none: read together, none waiting on another. One that fails
-  // stops the others' reads.
+  // none for a cache whose job baked none nor while the baked light module is off: read together,
+  // none waiting on another. One that fails stops the others' reads.
   const failed = new AbortController()
   const reading = signalWith(failed.signal, session.signal)
-  const [lights, distanceFields, meshCards, volumetricLightmap] = await Promise.all([
+  const file = volumetricLightmapReader(
+    session.metadata,
+    inputs.base,
+    reading,
+    unmetered,
+    readRange,
+  )
+  const [lights, distanceFields, meshCards, read] = await Promise.all([
     sessionLights(session, inputs.base, inputs.lights),
     readDistanceFields(session.metadata, inputs.base, reading, unmetered, readRange),
     readMeshCards(session.metadata, inputs.base, reading, unmetered),
-    readVolumetricLightmap(session.metadata, inputs.base, reading, unmetered, readRange),
+    lightmapAtOpen(session.options, file),
   ]).catch((error) => {
     failed.abort(error)
     throw error
   })
-  const context = engineContext(
-    session,
-    inputs,
-    lights,
-    distanceFields,
-    meshCards,
-    volumetricLightmap,
-  )
+  const context = engineContext(session, inputs, lights, distanceFields, meshCards, {
+    volumetricLightmapFile: file,
+    volumetricLightmapData: read?.data,
+    readVolumetricLightmapCell: read?.readCell,
+  })
   const engine = inputs.factory(context)
   await prepareEngine(session, engine)
   if (preload !== 'all') indices.clear()

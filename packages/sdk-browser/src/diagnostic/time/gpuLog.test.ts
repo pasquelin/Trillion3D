@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGpuLog, gpuLogAsked } from './gpuLog.ts'
 import type { GpuTimingSample } from './gpu/types.ts'
-import { VSM_PROJECTION_PASS } from '../../lighting/shadows/vsm/projection/projectionPipelines.ts'
+import { VSM_PROJECTION_PASS } from './stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 const device = {

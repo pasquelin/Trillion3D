@@ -2,6 +2,7 @@
 // device's, which every session drawing the same module shares, and kept only while a session's
 // raster holds them; its twins read the session's clipping and surfaces — they go with the
 // session, another session never takes them away, and a voxel twin is prepared as any pipeline.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

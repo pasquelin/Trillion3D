@@ -3,6 +3,7 @@
 // of the item's bounds, as the opaque resolve measures it, and packs it with the random number; the
 // fragment reads both back, whole up to the rounding of an interpolation. A module whose graphs read
 // none hands over three weights, as before, and reads no word of the item more.
+import '../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'

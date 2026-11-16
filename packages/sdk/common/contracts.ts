@@ -90,6 +90,7 @@ export type {
   ModuleParts,
   ModuleReason,
   ModuleState,
+  ModuleSwitches,
 } from '../../sdk-core/src/modules/descriptor.ts'
 export {
   DEPTH_LAYER_BIAS_UNITS,
@@ -139,7 +140,7 @@ export type {
   HairGroupOption,
   HairGroupsOption,
 } from '../../sdk-core/src/contracts/hairGroupsOptions.ts'
-export type { HardwareBenchmarkResult } from '../../sdk-core/src/runtime/benchmarkResult.ts'
+export type { HardwareBenchmarkResult } from '../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 export type {
   HlodApproximationUvMethod,
   HlodBaseCapping,

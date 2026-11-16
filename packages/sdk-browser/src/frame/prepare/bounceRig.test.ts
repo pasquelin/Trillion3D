@@ -2,12 +2,15 @@
 // replaced it since — a growth past its room, a compaction of the ranks (`adoptCut`) —, and keep
 // nothing of the one they were rigged over (`bounce.ts`, `rig`): where they read that one, every
 // closure of the rig kept it, each of its tables with it, destroyed, for the session's life, and the
-// probes followed boxes no move reached any more. A stand-in cut on the kit's device.
+// probes followed boxes no move reached any more. A stand-in cut on the kit's device. The probes are
+// made by the bounce's code (`bounceCode`), which a session's preparation holds before its first
+// image: the test loads its family first, as the preparation does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { NO_PLACEMENT_BOXES } from '../../geometry/dag/placement/placementBoxes.ts'
+import { families } from '../../session/host/families.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { ensureBounce } from './bounce.ts'
 
@@ -30,10 +33,14 @@ function rigged() {
   const device = gpu.device as unknown as GPUDevice
   const first = cutOver(0)
   const rt = {
-    bounce: { wanted: true, reason: null, passMs: 0, sceneEpoch: -1 },
+    bounce: { asked: true, wanted: true, reason: null, passMs: 0, sceneEpoch: -1 },
     lights: { buffer: device.createBuffer({ size: 64, usage: GPUBufferUsage.STORAGE }) },
     gpu: { device, deferred: {} },
-    run: { gpuSelection: first, gate: { resourcesChanged() {}, revisions: { scene: 0 } } },
+    run: {
+      gpuSelection: first,
+      gate: { resourcesChanged() {}, revisions: { scene: 0 } },
+      diagnostic: 'beauty',
+    },
     capabilities: { unsupported: [] },
     context: {},
     diag: { engineDiagnostic() {}, diagnosticFailure() {} },
@@ -43,6 +50,7 @@ function rigged() {
 }
 
 test('the bounce probes follow the cut that runs, and keep nothing of the one they were rigged over', async () => {
+  await families.bounce.load()
   const { rt, first } = rigged()
   await rt.bounce.pending
   assert.ok(rt.bounce.probes, `rigged: ${rt.bounce.reason}`)

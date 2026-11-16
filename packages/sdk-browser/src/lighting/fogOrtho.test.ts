@@ -9,7 +9,7 @@ import { near } from '../../../math/src/float/near.fixture.ts'
 import { subtract, unit } from '../../../math/src/vector/vectorTuple.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { sliceParams } from './fog/layout.ts'
-import { FOG_PROGRAMS } from './fog/programs.ts'
+import { FOG_PROGRAMS } from '../modules/fog/kit.fixture.ts'
 import { fogBlockOf } from './fog/readWgsl.ts'
 import {
   EYE,

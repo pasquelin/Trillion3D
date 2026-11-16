@@ -31,7 +31,7 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import type { AnalysisLayouts } from './analysisLayouts.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
-import type { BlurVariant } from '../effects/motionBlur/motionBlurLayout.ts'
+import type { BlurVariant } from '../../modules/effects/motionBlur/engine.ts'
 import { createReduced } from './analysisReduced.ts'
 
 /** The analysis's pipelines (`createAnalysisPipelines`). */

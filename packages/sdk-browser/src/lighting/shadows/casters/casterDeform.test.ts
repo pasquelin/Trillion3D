@@ -8,15 +8,14 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dispatchedEntries } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
-import * as deformationCode from '../../../deformation/deformationCode.ts'
-import { DEFORMATION_BINDING } from '../../../deformation/computeWgsl.ts'
+import { DEFORMATION_BINDING, deformationCode } from '../../../modules/deformation/kit.fixture.ts'
 import { DEFORM } from '../../../visibility/decode/contract.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from '../../../visibility/raster/contract.ts'
 import {
   bindCasterInputs,
   encodeCasterDecode,
   ensureCasterFeed,
-  prepareCasterDecode,
+  casterDecode,
 } from './casterFeed.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
@@ -26,7 +25,7 @@ type Group = { entries: Array<{ binding: number; resource: { buffer?: GPUBuffer 
 async function deformingSession() {
   const gpu = fakeDevice()
   const { device } = gpu
-  await prepareCasterDecode(device)
+  await casterDecode(device).prepare()
   const buffer = (usage = 0) =>
     device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE | usage })
   // The normal atlas: a view of an unfilterable 2D array, as the stage's layout declares it.

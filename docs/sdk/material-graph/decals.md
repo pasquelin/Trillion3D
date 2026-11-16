@@ -44,7 +44,15 @@ scene.add(arrow)
 ```
 
 A decal costs only the pixels its box covers on the screen: a decal outside the view is a test of
-its eight corners, a scene without one pays nothing. Its textures join the colour atlas at their
+its eight corners, a scene without one pays nothing, not even its code's bytes. Its textures join the colour atlas at their
 first use, read at the detail the box shows on the screen. Decals lie on the first closure of a pixel
 and in the main lit image; the transparent surfaces, drawn later, are never under one. A view whose
 resolve paints a diagnostic draws none.
+
+The decals are a module, `decals`, on by default ([Modules](../modules.md)):
+`world.modules.set('decals', false)` keeps every decal as declared — the meshes, their materials, a
+session's `addDecal` — and lays none, adds no emission, holds no buffer, program nor pipeline and
+fetches nothing; back on, they are drawn as they stand. Their code is fetched by the first image of a world
+that holds a decal: a page that holds none never downloads it, a world that holds one from its
+opening draws it from its first image, and a decal added later is drawn from the image after its
+code arrived, the images going on without it meanwhile.

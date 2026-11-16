@@ -1,6 +1,7 @@
 // A program known by the text it compiles to keeps its id and what it uses, never the graph that
 // first compiled it, nor the textures it reads: that graph is a world's material, which a disposed
 // world gives up — so does a class of the program, which the page keeps (`surfaceClasses.ts`).
+import './compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

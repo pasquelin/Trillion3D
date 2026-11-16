@@ -6,15 +6,15 @@ import { CONTROL_SETTINGS } from './controlsSettings.ts'
 import { controlSettingAccessors, type ControlSettings } from './controlsAccessors.ts'
 import type { CharacterSettings } from '../characterAccessors.ts'
 import { controlTargets, noVehicle, type CharacterSource } from './controlTargets.ts'
-import type { Guides } from '../../../guides/guideSet.ts'
+import type { Guides } from '../../../modules/guides/engine.ts'
 import { noPawn } from './armChecks.ts'
-import type { PawnTarget } from '../../../camera/pawn/pawn.ts'
 import { families } from '../../host/families.ts'
-import { pawnKind } from '../../../camera/pawn/pawnUse.ts'
+import { pawnKind, type PawnTarget } from '../../../modules/pawn/engine.ts'
 import { controllerSlot, controlState, type ControlState, type HandsDeps } from './controlsSlot.ts'
 import { createControlsLoop, type ControlsLoop } from './controlsLoop.ts'
 import { possession, type Possession } from './possession.ts'
 import { freeLock } from '../../../camera/controls/look.ts'
+import { pawnSwitch, type PawnSwitch } from '../../../modules/pawn/life/engine.ts'
 
 /** `possess`, `unpossess` and a `kind` written over `state` (`possession.ts`): the one check of a
  *  kind asked with a pawn in hand (`refused`: `NO_VEHICLE`, `NO_PAWN`), a kind taken asking its
@@ -184,6 +184,13 @@ const loops = new WeakMap<object, ControlsLoop>()
 /** The world's loop's step of `controls` (`ControlsLoop`): looked up once, when the world is made. */
 export const controlsLoop = (controls: object) => loops.get(controls)!
 
+/** The pawn module's word on each handle (`pawnSwitch`), kept off its public members. */
+const pawnSwitches = new WeakMap<object, PawnSwitch>()
+
+/** The pawn module's word on `controls` (`PawnSwitch`), which the world's pawn life is bound to:
+ *  looked up once, when the world is made. */
+export const controlsPawnSwitch = (controls: object) => pawnSwitches.get(controls)!
+
 /**
  * `world.controls`: the controller driving the world's camera from the canvas, live. Changing
  * `kind` releases the one in place and makes the next; `enabled` pauses it; a gesture redraws;
@@ -204,7 +211,10 @@ export const controlsLoop = (controls: object) => loops.get(controls)!
  * that moves the camera of what the player drives (its body, head or spring arm); a paused controller,
  * or any other kind, leaves the scene still. The character and a pawn are the pawn family's
  * (`../../host/families.ts`): made at the first frame once it has come, the world's frames drawn
- * meanwhile with the camera where it stands; a session opening loads it with its scene.
+ * meanwhile with the camera where it stands; a session opening loads it with its scene. While the
+ * world's pawn module is off, none is made and its family is neither fetched nor waited for, the
+ * camera standing where it stood: the kind, the possession and the settings are kept, and its start
+ * makes the controller again (`../../../modules/pawn/life/life.ts`).
  */
 export function worldControlsHandle(
   initial: WorldControls,
@@ -257,5 +267,6 @@ export function worldControlsHandle(
     possessing(state, hands),
   ) as typeof handle & Kept & ReturnType<typeof characterReads> & ReturnType<typeof possessing>
   loops.set(controls, loop)
+  pawnSwitches.set(controls, pawnSwitch(state, rebuild, loop.fit, invalidate, deps.lost))
   return controls
 }

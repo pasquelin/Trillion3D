@@ -6,8 +6,7 @@
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
-import { audioWorld } from '../../../packages/sdk-browser/src/audio/audioWorld.fixture.ts'
-import { seconds } from '../../../packages/sdk-browser/src/audio/fakeAudio.fixture.ts'
+import { audioWorld, seconds } from '../../../packages/sdk-browser/src/modules/audio/kit.fixture.ts'
 import { measure } from '../../core/measure.ts'
 import { rapport } from '../../core/report.ts'
 
@@ -60,9 +59,9 @@ const cases = async (move: (input: Scene) => void, occlusion = false) => {
 }
 
 const files = [
-  'packages/sdk-browser/src/audio/worldHearing.ts',
-  'packages/sdk-browser/src/audio/hearing.ts',
-  'packages/sdk-browser/src/audio/attenuation.ts',
+  'packages/sdk-browser/src/modules/audio/worldHearing.ts',
+  'packages/sdk-browser/src/modules/audio/hearing.ts',
+  'packages/sdk-browser/src/modules/audio/attenuation.ts',
 ]
 const measured = [
   await measure({ name: 'a still frame', fichier: files, options, ...(await cases(still)) }),
@@ -75,7 +74,7 @@ const measured = [
   }),
   await measure({
     name: 'the listener moved, every sound occluded (8 traces a frame)',
-    fichier: [...files, 'packages/sdk-browser/src/audio/occlusion.ts'],
+    fichier: [...files, 'packages/sdk-browser/src/modules/audio/occlusion.ts'],
     options,
     ...(await cases(listener, true)),
   }),

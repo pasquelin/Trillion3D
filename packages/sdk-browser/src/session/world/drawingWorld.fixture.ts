@@ -5,19 +5,28 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { canvasOf } from './engineWorld.fixture.ts'
 import { createWorld, type World } from './world.ts'
+import type { WorldOptions } from './options.ts'
 
 /** Each frame lives 10 ms, whatever the wall clock. */
 export const STEP_MS = 10
 
-/** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
-export function drawingWorld(t: TestContext) {
+/** The page a test's world is made in, for `t`: its console quiet, the GPU's globals installed and
+ *  every fetch answered 404; the mock device the world draws on. */
+export function quietPage(t: TestContext) {
   t.mock.method(console, 'error', () => {})
   t.mock.method(console, 'warn', () => {})
   installGpuGlobals()
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
-  const options = { interactive: false, device: gpu.device, fixedTimeStep: STEP_MS }
-  const world = createWorld(canvasOf(gpu.device), options)
+  return fakeDevice(BACKEND)
+}
+
+/** A world `createWorld` makes on `gpu`'s device, its page leading it, with `options` over those. */
+export const pageWorld = (gpu: ReturnType<typeof fakeDevice>, options: WorldOptions = {}) =>
+  createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device, ...options })
+
+/** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
+export function drawingWorld(t: TestContext) {
+  const world = pageWorld(quietPage(t), { fixedTimeStep: STEP_MS })
   t.after(() => world.dispose())
   return world
 }

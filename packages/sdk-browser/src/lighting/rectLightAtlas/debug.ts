@@ -1,10 +1,11 @@
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { rectLightAtlasAsked } from '../../modules/instruments/engine.ts'
 import {
   RECT_ATLAS_BLIT_PASS,
   RECT_ATLAS_DEBUG_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
-import { DEBUG_COLORS } from '../../hair/debugLines.ts'
+import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -15,7 +16,7 @@ import {
   type OverlayRow,
 } from '../debugOverlay.ts'
 import { DEBUG_WGSL, debugAtlasRect } from './debugWgsl.ts'
-import { slotWords } from './slotData.ts'
+import { slotWords } from '../../modules/rectLightPictures/engine.ts'
 
 /** The compute pass that draws the atlas, once a device (the blit that lays it over the image is `../overlayBlit.ts`). */
 const program = autoKernel(RECT_ATLAS_DEBUG_PASS, DEBUG_WGSL, 'mainCs')
@@ -26,7 +27,7 @@ const overlay = createDebugOverlay({
   program,
 })
 
-/** Gives the debug view's resources back. */
+/** Gives the debug view's resources back; whether it held them. */
 export const disposeRectLightAtlasDebug = overlay.dispose
 
 /** A boolean as a figure: its text and its colour. */
@@ -74,9 +75,7 @@ export function encodeRectLightAtlasDebug(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
-  const asked =
-    readRectLightAtlasSetting(rt, 'rectLightAtlasDebug') || rt.run.diagnostic === 'rect-light-atlas'
-  if (!asked) return disposeRectLightAtlasDebug(rt)
+  if (!rectLightAtlasAsked(rt)) return void disposeRectLightAtlasDebug(rt)
   const frame = rt.lights.rectAtlas
   if (!frame?.gpu.texture) return
   overlay.encode(rt, device, encoder, cam, ({ width, shown, picture, upload }) => {

@@ -17,7 +17,7 @@ import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import {
   skyLightReadBindEntries,
   skyLightReadLayoutEntries,
-} from '../../../modules/sky/skyLight/read.ts'
+} from '../../../modules/sky/read/engine.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import { POOL_ADAPTIVE } from '../../bounce/pool/poolLayout.ts'
 import { runLineKernel } from './gpuLines.ts'
@@ -31,6 +31,7 @@ import {
   radianceProbeDrawWgsl,
   radianceProbeListWgsl,
 } from './radianceProbesWgsl.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
  * THE SPHERES AT THE WORLD'S PROBES (`radianceCacheVisualize`, `radianceProbesWgsl.ts`): for each level the view asks for, a kernel lists the probes and the draw puts a sphere at
@@ -151,128 +152,197 @@ const release = (level: LevelBuffers) => {
   level.args.destroy()
 }
 
+/** Gives the buffers of a level outgrown back, retired with the image that may still name them. */
+const retireLevel = (device: GPUDevice, level: LevelBuffers) =>
+  retireOrDestroy(device, { destroy: () => release(level) })
+
+/** What the spheres keep between images (`createRadianceProbes`): each level's buffers and the
+ *  cells they hold room for, the stand-in of a validity the probes lack, the view's words and the
+ *  maps' uniform. */
+interface SpheresKept {
+  readonly levels: LevelBuffers[]
+  capacity: number
+  readonly dummy: GPUBuffer
+  readonly words: Float32Array<ArrayBuffer>
+  readonly uints: Uint32Array<ArrayBuffer>
+  readonly maps: Float32Array<ArrayBuffer>
+  readonly mapsBuffer: GPUBuffer
+}
+
+/** The buffers of level `level` for `cells` probes, every level's made again where they outgrow
+ *  the room held. */
+function levelBuffersOf(device: GPUDevice, kept: SpheresKept, level: number, cells: number) {
+  const { levels, words } = kept
+  if (cells > kept.capacity) {
+    for (const held of levels.splice(0)) retireLevel(device, held)
+    kept.capacity = cells
+  }
+  return (levels[level] ??= {
+    view: device.createBuffer({
+      label: `${LABEL} view ${level}`,
+      size: words.byteLength,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    }),
+    list: device.createBuffer({
+      label: `${LABEL} list ${level}`,
+      size: cells * 16,
+      usage: GPUBufferUsage.STORAGE,
+    }),
+    args: device.createBuffer({
+      label: `${LABEL} arguments ${level}`,
+      size: 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
+    }),
+  })
+}
+
+/** What a level's kernels and draw bind first, the probes' and the level's own. */
+const levelResources = (
+  source: ProbeSource,
+  level: LevelBuffers,
+): (GPUBindingResource | undefined)[] => [
+  { buffer: source.probes.uniform },
+  source.probes.table,
+  { buffer: level.view },
+  undefined,
+  { buffer: source.probes.adaptive.probes },
+  { buffer: source.probes.adaptive.slots },
+  { buffer: level.list },
+]
+
+/** What the spheres' draw reads besides its levels: the probes, the opaque depth and the
+ *  composition's table. */
+interface SpheresDraw {
+  readonly source: ProbeSource
+  readonly depth: GPUTextureView
+  readonly tone: NonNullable<ReturnType<typeof visualizeTonemapBindings>>
+}
+
+/** Draws the spheres of each level of `buffers` over `target`, in one pass. */
+function drawSpheres(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  kept: SpheresKept,
+  encoder: GPUCommandEncoder,
+  target: GPUTextureView,
+  made: ReturnType<typeof kernels>,
+  draw: GPURenderPipeline,
+  buffers: readonly LevelBuffers[],
+  { source, depth, tone }: SpheresDraw,
+) {
+  const pass = encoder.beginRenderPass({
+    label: LABEL,
+    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
+  })
+  pass.setPipeline(draw)
+  for (const level of buffers) {
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: made.drawLayout,
+        entries: [
+          ...levelResources(source, level).flatMap((resource, binding) =>
+            resource ? [{ binding, resource }] : [],
+          ),
+          { binding: B.maps, resource: { buffer: kept.mapsBuffer } },
+          { binding: B.final, resource: source.final },
+          { binding: B.irradiance, resource: source.irradiance?.maps ?? source.sky },
+          { binding: B.valid, resource: { buffer: source.irradiance?.valid ?? kept.dummy } },
+          { binding: B.sky, resource: source.sky },
+          { binding: B.depth, resource: depth },
+          ...tone.resources.map((resource, at) => ({ binding: B.tone + at, resource })),
+          ...skyLightReadBindEntries(RADIANCE_PROBE_SKY_LIGHT, skyLightReadOf(rt)),
+        ],
+      }),
+    )
+    pass.drawIndirect(level.args, 0)
+  }
+  pass.end()
+}
+
+/** Draws the spheres of `view` over `target` (`size` display pixels) seen through `viewProjection`; whether it did. */
+function encodeRadianceProbes(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  kept: SpheresKept,
+  encoder: GPUCommandEncoder,
+  target: GPUTextureView,
+  shown: { size: readonly [number, number]; viewProjection: ArrayLike<number>; view: ProbeDebug },
+) {
+  const { size, viewProjection, view } = shown
+  const source = probeSourceOf(rt)
+  const depth = rt.gpu.depthView
+  const tone = visualizeTonemapBindings(rt)
+  if (!source || !depth || !tone) return false
+  const made = kernels(device, source.light)
+  const draw = made.draw.get()
+  if (!made.clear.get() || !made.build.get() || !draw) return false
+  const { words, uints, maps } = kept
+  const { cascades } = source.probes
+  const adaptive = source.probes.adaptive.probes.size > 4
+  const perCell = adaptive ? 1 + POOL_ADAPTIVE.probes : 1
+  maps.set([source.resolution[1], 0, 0, 0, 0, 0, source.resolution[0], source.resolution[2]], 0)
+  device.queue.writeBuffer(kept.mapsBuffer, 0, maps)
+  const flags =
+    (source.irradiance ? RADIANCE_PROBE_FLAG.irradiance : 0) |
+    (source.skyKept ? RADIANCE_PROBE_FLAG.sky : 0)
+  const levels = cascades.levels
+    .map((_, level) => level)
+    .filter((level) => view.radianceProbeLevel < 0 || view.radianceProbeLevel === level)
+  const buffers = levels.map((level) =>
+    levelBuffersOf(device, kept, level, cascades.cells * perCell),
+  )
+  levels.forEach((level, at) => {
+    words.set(viewProjection, 0)
+    uints.set([level, view.radianceProbes, flags, adaptive ? POOL_ADAPTIVE.probes : 0], 16)
+    words.set([view.radianceProbeRadius, size[0], size[1], 0], 20)
+    device.queue.writeBuffer(buffers[at]!.view, 0, words)
+  })
+  const groups = ceilDiv(cascades.size ** 3, 64)
+  for (const level of buffers) {
+    const listed = [...levelResources(source, level), { buffer: level.args }]
+    runLineKernel(device, encoder, made.clear, listed, 1)
+    runLineKernel(device, encoder, made.build, listed, groups)
+  }
+  drawSpheres(rt, device, kept, encoder, target, made, draw, buffers, { source, depth, tone })
+  return true
+}
+
 /** The buffers the spheres need and the view's words, kept between images and given back with the view. */
 export function createRadianceProbes(device: GPUDevice) {
-  const levels: LevelBuffers[] = []
   const dummy = device.createBuffer({
     label: `${LABEL} stand-in`,
     size: 16,
     usage: GPUBufferUsage.STORAGE,
   })
   const words = new Float32Array(RADIANCE_PROBE_VIEW_WORDS)
-  const uints = new Uint32Array(words.buffer)
   const maps = new Float32Array(12)
   const mapsBuffer = device.createBuffer({
     label: `${LABEL} maps`,
     size: maps.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
-  let capacity = 0
-  const levelBuffers = (level: number, cells: number) => {
-    if (cells > capacity) {
-      levels.splice(0).forEach(release)
-      capacity = cells
-    }
-    return (levels[level] ??= {
-      view: device.createBuffer({
-        label: `${LABEL} view ${level}`,
-        size: words.byteLength,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
-      list: device.createBuffer({
-        label: `${LABEL} list ${level}`,
-        size: cells * 16,
-        usage: GPUBufferUsage.STORAGE,
-      }),
-      args: device.createBuffer({
-        label: `${LABEL} arguments ${level}`,
-        size: 16,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-      }),
-    })
+  const kept: SpheresKept = {
+    levels: [],
+    capacity: 0,
+    dummy,
+    words,
+    uints: new Uint32Array(words.buffer),
+    maps,
+    mapsBuffer,
   }
   return {
-    /** Draws the spheres of `view` over `target` (`size` display pixels) seen through `viewProjection`; whether it did. */
-    encode(
+    /** Draws the spheres of `view` over `target` (`encodeRadianceProbes`); whether it did. */
+    encode: (
       rt: WebgpuPagesRuntime,
       encoder: GPUCommandEncoder,
       target: GPUTextureView,
       size: readonly [number, number],
       viewProjection: ArrayLike<number>,
       view: ProbeDebug,
-    ) {
-      const source = probeSourceOf(rt)
-      const depth = rt.gpu.depthView
-      const tone = visualizeTonemapBindings(rt)
-      if (!source || !depth || !tone) return false
-      const made = kernels(device, source.light)
-      const draw = made.draw.get()
-      if (!made.clear.get() || !made.build.get() || !draw) return false
-      const { cascades } = source.probes
-      const adaptive = source.probes.adaptive.probes.size > 4
-      const perCell = adaptive ? 1 + POOL_ADAPTIVE.probes : 1
-      maps.set([source.resolution[1], 0, 0, 0, 0, 0, source.resolution[0], source.resolution[2]], 0)
-      device.queue.writeBuffer(mapsBuffer, 0, maps)
-      const flags =
-        (source.irradiance ? RADIANCE_PROBE_FLAG.irradiance : 0) |
-        (source.skyKept ? RADIANCE_PROBE_FLAG.sky : 0)
-      const shown = cascades.levels
-        .map((_, level) => level)
-        .filter((level) => view.radianceProbeLevel < 0 || view.radianceProbeLevel === level)
-      const buffers = shown.map((level) => levelBuffers(level, cascades.cells * perCell))
-      shown.forEach((level, at) => {
-        words.set(viewProjection, 0)
-        uints.set([level, view.radianceProbes, flags, adaptive ? POOL_ADAPTIVE.probes : 0], 16)
-        words.set([view.radianceProbeRadius, size[0], size[1], 0], 20)
-        device.queue.writeBuffer(buffers[at]!.view, 0, words)
-      })
-      const common = (level: LevelBuffers): (GPUBindingResource | undefined)[] => [
-        { buffer: source.probes.uniform },
-        source.probes.table,
-        { buffer: level.view },
-        undefined,
-        { buffer: source.probes.adaptive.probes },
-        { buffer: source.probes.adaptive.slots },
-        { buffer: level.list },
-      ]
-      const groups = ceilDiv(cascades.size ** 3, 64)
-      for (const level of buffers) {
-        const listed = [...common(level), { buffer: level.args }]
-        runLineKernel(device, encoder, made.clear, listed, 1)
-        runLineKernel(device, encoder, made.build, listed, groups)
-      }
-      const pass = encoder.beginRenderPass({
-        label: LABEL,
-        colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-      })
-      pass.setPipeline(draw)
-      for (const level of buffers) {
-        pass.setBindGroup(
-          0,
-          device.createBindGroup({
-            layout: made.drawLayout,
-            entries: [
-              ...common(level).flatMap((resource, binding) =>
-                resource ? [{ binding, resource }] : [],
-              ),
-              { binding: B.maps, resource: { buffer: mapsBuffer } },
-              { binding: B.final, resource: source.final },
-              { binding: B.irradiance, resource: source.irradiance?.maps ?? source.sky },
-              { binding: B.valid, resource: { buffer: source.irradiance?.valid ?? dummy } },
-              { binding: B.sky, resource: source.sky },
-              { binding: B.depth, resource: depth },
-              ...tone.resources.map((resource, at) => ({ binding: B.tone + at, resource })),
-              ...skyLightReadBindEntries(RADIANCE_PROBE_SKY_LIGHT, skyLightReadOf(rt)),
-            ],
-          }),
-        )
-        pass.drawIndirect(level.args, 0)
-      }
-      pass.end()
-      return true
-    },
+    ) => encodeRadianceProbes(rt, device, kept, encoder, target, { size, viewProjection, view }),
     dispose() {
-      levels.splice(0).forEach(release)
+      kept.levels.splice(0).forEach(release)
       mapsBuffer.destroy()
       dummy.destroy()
     },

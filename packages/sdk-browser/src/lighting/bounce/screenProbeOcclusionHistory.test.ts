@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
-import { temporalShader } from './screen/temporalWgsl.ts'
+import { temporalShader } from '../../modules/bounce/kit.fixture.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 
 test('near a moving object the occlusion keeps its own count where its clamp holds it; the light’s count is cut', () => {

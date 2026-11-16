@@ -1,5 +1,5 @@
 // THE REST GRID'S DEVICE: the kit's fake device, its shadow page pool answering through a double of
-// the pool's status kernel (`vsmPoolFeedback`, `../lighting/shadows/vsm/physicalPagesWgsl.ts`). The
+// the pool's status kernel (`vsmPoolFeedback`, `../modules/shadows/vsm/physicalPagesWgsl.ts`). The
 // kit runs none of the pool's kernels: left alone, the status it reads back is a zeroed buffer,
 // which says no page free at bias 0 at every frame — a full pool — and the resolution bias climbs
 // at each readback until its float step stalls, each move a cause of every view's shadow settle:

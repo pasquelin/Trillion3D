@@ -82,6 +82,11 @@ const vsmProgramKit = oncePerDeviceKey(
   (device: GPUDevice, _owner: ReturnType<typeof rastersOwner>) => kitOf(device),
 )
 
+/** The compile of `stage` asked off the frame, none where it is compiled: the compiles of a list of
+ *  programs, none where every one is (`prepareVsmPipelines`, the code's ask). */
+export const compileOf = (stage: { readonly ready: boolean; prepare(): Promise<unknown> }) =>
+  stage.ready ? undefined : stage.prepare().then(() => undefined)
+
 /** The compute pipeline of `code`'s `entryPoint` over groups of `groups` layout entries, labelled
  *  `label`, its overrides `constants`: its layouts and prepared pipeline made the first time
  *  `device` asks for that entry and overrides of that source, every later asker sharing them; one

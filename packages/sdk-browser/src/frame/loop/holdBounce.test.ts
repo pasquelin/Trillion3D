@@ -3,10 +3,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
-import { settledRt } from './hold.fixture.ts'
+import { sessionBounce, settledRt } from './hold.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
 import { createVsmViewSettles } from '../backend/state/vsmSettle.ts'
+import { servedFamily } from '../slots/passSlot.fixture.ts'
+import { bounceSlotCode as passSlot } from '../../modules/bounce/kit.fixture.ts'
+
+/** The bounce's code arrived, as a session's preparation has it: the screen probes' convergence is
+ *  its to answer (`passSlot.settling`), read through its row of the pass slots. */
+async function bounceArrived(t: { after(done: () => void): void }) {
+  const served = servedFamily('bounce', async () => ({ passSlot }))
+  t.after(served.restore)
+  served.demand.get()
+  served.open()
+  await served.demand.settled()
+}
 
 /** Shadow maps of a previous frame, all drawn: their cache takes the invalidations that turn a caster static. */
 const mapsHeld = () => ({
@@ -30,10 +42,9 @@ function casterRt() {
 }
 
 test('probes still converging keep the frame drawn, a closed series lets it hold', () => {
-  const rt = settledRt()
+  // The session's bounce state, the host's word on: the image's word read from it as the frame reads it.
+  const rt = sessionBounce(settledRt(), true)
   type Probes = NonNullable<typeof rt.bounce.probes>
-  // A bounce is wanted unless the host switched it off (`setWebgpuBounce`): the fixture's state names no such switch.
-  rt.bounce.wanted = true
   rt.bounce.probes = { working: true } as unknown as Probes
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
   rt.bounce.probes = { working: false } as unknown as Probes
@@ -41,9 +52,9 @@ test('probes still converging keep the frame drawn, a closed series lets it hold
 })
 
 test('probes a view does not work keep no frame drawn: no image of it would close their series', () => {
-  const rt = settledRt()
+  // The session's bounce state, the host's word on: the image's word read from it as the frame reads it.
+  const rt = sessionBounce(settledRt(), true)
   type Probes = NonNullable<typeof rt.bounce.probes>
-  rt.bounce.wanted = true
   rt.bounce.probes = { working: true } as unknown as Probes
   ;(rt.bounce as { translucency?: unknown }).translucency = { probes: { working: true } }
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
@@ -57,33 +68,33 @@ test('probes a view does not work keep no frame drawn: no image of it would clos
   assert.equal(unsettledMask(rt), 0, 'a view of no light')
   lighting(true)
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
-  rt.bounce.wanted = false
+  rt.bounce.asked = false
   assert.equal(unsettledMask(rt), 0, 'the bounce switched off')
-  rt.bounce.wanted = true
+  rt.bounce.asked = true
   ;(rt.lights.store as { unlit: boolean }).unlit = true
   assert.equal(unsettledMask(rt), 0, 'the unlit view')
 })
 
 test('probes still being built keep the frame drawn, a refused bounce does not', () => {
-  const rt = settledRt()
+  // The session's bounce state, the host's word on: the image's word read from it as the frame reads it.
+  const rt = sessionBounce(settledRt(), true)
   rt.bounce.probes = undefined
   rt.bounce.pending = Promise.resolve()
-  // A bounce is wanted unless the host switched it off (`setWebgpuBounce`): the fixture's state names no such switch.
-  rt.bounce.wanted = true
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
-  rt.bounce.wanted = false
+  rt.bounce.asked = false
   assert.equal(unsettledMask(rt), 0, 'a bounce switched off while rigging is waited for no longer')
-  rt.bounce.wanted = true
+  rt.bounce.asked = true
   rt.bounce.reason = 'bounce unavailable'
   assert.equal(unsettledMask(rt), 0, 'a bounce that will never come is a steady state')
 })
 
-test('screen probes still building their history keep the frame drawn, a whole one or an image that cast none does not', () => {
+test('screen probes still building their history keep the frame drawn, a whole one or an image that cast none does not', async (t) => {
+  await bounceArrived(t)
   const rt = settledRt()
-  type Screen = NonNullable<typeof rt.bounce.screen>
+  type Read = NonNullable<typeof rt.bounce.screenSettings>
   type View = NonNullable<typeof rt.gpu.screenProbes>
   const settings = { values: { screenProbeTemporal: true }, maxFramesAccumulated: 10 }
-  rt.bounce.screen = { read: () => settings } as unknown as Screen
+  rt.bounce.screenSettings = (() => settings) as unknown as Read
   const view = { indirect: {}, frame: 3 }
   rt.gpu.screenProbes = view as unknown as View
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['screenProbes'])
@@ -97,13 +108,15 @@ test('screen probes still building their history keep the frame drawn, a whole o
   assert.equal(unsettledMask(rt), 0, 'an image that cast no probe leaves nothing to wait for')
 })
 
-test('screen probes follow a change by blending: a view changed (a tile landed) is drawn till the frames the history holds have passed since', () => {
+test('screen probes follow a change by blending: a view changed (a tile landed) is drawn till the frames the history holds have passed since', async (t) => {
+  await bounceArrived(t)
   const rt = settledRt()
-  type Screen = NonNullable<typeof rt.bounce.screen>
+  type Read = NonNullable<typeof rt.bounce.screenSettings>
   type View = NonNullable<typeof rt.gpu.screenProbes>
-  rt.bounce.screen = {
-    read: () => ({ values: { screenProbeTemporal: true }, maxFramesAccumulated: 10 }),
-  } as unknown as Screen
+  rt.bounce.screenSettings = (() => ({
+    values: { screenProbeTemporal: true },
+    maxFramesAccumulated: 10,
+  })) as unknown as Read
   rt.gpu.screenProbes = { indirect: {}, frame: 500 } as unknown as View
   assert.equal(unsettledMask(rt), 0, 'a view that never changed, its history whole')
   rt.run.frame = 261

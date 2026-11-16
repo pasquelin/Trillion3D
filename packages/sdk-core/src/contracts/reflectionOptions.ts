@@ -52,7 +52,9 @@ import {
  * no ray, every surface reads the probes' field alone; `'medium'` traces the screen alone (no scene march, no far trace, no radiance cache); `'high'`, `'ultra'` (the default) and `'cinematic'` trace
  * and hold the values of their row of `REFLECTION_LEVEL_KNOBS`; `true` is the default level and `false` `'off'`, as
  * the temporal anti-aliasing's level reads them (`resolveSetting`). The other settings are individual, each
- * with its own default.
+ * with its own default. The traced reflections module (`world.modules`, `reflections`) is a switch over
+ * `reflectionQuality`: while it is off the settings resolve as `'off'` whatever it says, and the see-through
+ * surfaces are drawn by the raster; switched on again, the level written decides.
  *
  * THE SCREEN (`reflectionScreenTraces`, on): a ray first marches the depth pyramid and reads the last lit image where it meets a surface,
  * `reflectionScreenSteps` iterations at most (50), or until no more than
@@ -244,7 +246,10 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     ),
     /** Whether a reflected ray that left the outermost clipmap of the global distance field looks
      *  once more at what the screen shows, from there up to reflectionDistantScreenDistance, before
-     *  the sky answers (on by default); it needs reflectionScreenTraces. false, it goes to the sky.
+     *  the sky answers (on by default); it needs reflectionScreenTraces. false, it goes to the sky;
+     *  a ray that reads the radiance cache past its distance takes the cache's light instead, and
+     *  one the screen walked that far has nothing left to meet there: neither looks, the cache on
+     *  or off (a declared deviation: the reference's rays never look while the cache is on).
      *  @defaultValue true */
     reflectionDistantScreenTraces: flag('reflectionDistantScreenTraces', true),
     /** The steps of that far screen trace (16 by default), taken in a straight line over the
@@ -563,8 +568,9 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  reflected hits. Takes a finite number of at least 0. @defaultValue 1 */
     reflectionSkylightLeakingTintBlue: nonNegative('reflectionSkylightLeakingTintBlue', 1),
     /** The albedo, from 0 up (0.25 by default), a hit surface is taken to have when it reflects the
-     *  leaking sky light: it scales reflectionSkylightLeaking. Takes a finite number of at least 0.
-     *  @defaultValue 0.25 */
+     *  leaking sky light: it scales reflectionSkylightLeaking; a hit no card lights, and the lit
+     *  image does not show, reflects the sky light's diffuse light at its face by it, never black.
+     *  Takes a finite number of at least 0. @defaultValue 0.25 */
     reflectionSkylightLeakingAverageAlbedo: nonNegative(
       'reflectionSkylightLeakingAverageAlbedo',
       0.25,

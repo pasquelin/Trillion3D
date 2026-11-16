@@ -264,8 +264,7 @@ export function chainMasses(asset: RagdollAsset, least: number, most: number) {
   return ratios.map((ratio) => ratio * unit)
 }
 
-/** @internal How many times lighter or heavier than its parent a part is simulated at most (read by
- *  `partMasses`, and by name by `ragdollStability.test.ts`): a person's own —
+/** @internal How many times lighter or heavier than its parent a part is simulated at most: a person's own —
  *  a hand of 0.4 kg on its forearm of 1.5, its arm of 4.1 on a chest of 12 — strain the solver's
  *  joints, struck or hung, past what Jolt's own evening (each part within 0.8 and 1.2 of its
  *  parent's, a hand eight times its flesh) did at the world's solve; held within twice, at

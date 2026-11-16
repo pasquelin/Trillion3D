@@ -1,4 +1,5 @@
 // The light functions', occlusion, distance fields' and primed pyramid's WGSL texts of `ENGINE_SHADERS`.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { LIGHT_GRID_DEBUG_WGSL } from '../../lighting/tiles/debug/gridDebugWgsl.ts'
@@ -7,17 +8,15 @@ import {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
-import { sssDebugPixelWgsl } from '../../lighting/subsurface/debugPixel.ts'
-import { SSS_VISUALIZE_WGSL } from '../../lighting/subsurface/visualizeWgsl.ts'
 import { REFLECTION_DEBUG_WGSL } from '../../lighting/reflections/debugViewWgsl.ts'
-import { imageProgram } from '../../lighting/bounce/reservoirGather/imageWgsl.ts'
-import { resampleProgram } from '../../lighting/bounce/reservoirGather/resampleWgsl.ts'
 import {
   FIELD_OFFSETS_PROGRAM,
   fieldOffsetsProgram,
   GBUFFER_OFFSETS_PROGRAM,
-} from '../../lighting/bounce/irradianceField/offsetsWgsl.ts'
-import { MARK_HAIR_SHADER } from '../../lighting/bounce/pool/poolMarkHairWgsl.ts'
+  imageProgram,
+  MARK_HAIR_SHADER,
+  resampleProgram,
+} from '../../modules/bounce/kit.fixture.ts'
 import { EYE_MARK_SHADER } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
 import { HISTORY_VISUALIZE_WGSL } from '../../lighting/surfaceCache/sceneDebug/historyVisualize.ts'
 import { materialPropertiesWgsl } from '../../lighting/surfaceCache/sceneDebug/materialProperties.ts'
@@ -31,19 +30,19 @@ import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../sdk-core/src/lighting/di
 import {
   CAPTURE_COPY_CODE,
   CAPTURE_DIFFUSE_CODE,
-} from '../../lighting/reflectionCapture/captureWgsl.ts'
-import { VLM_VISUALIZE_WGSL } from '../../lighting/volumetricLightmap/visualizeWgsl.ts'
+} from '../../modules/reflectionCaptures/kit.fixture.ts'
+import { VLM_VISUALIZE_WGSL } from '../../modules/bakedLight/kit.fixture.ts'
 import { VOLUMETRIC_LIGHT_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { lightFunctionRenderWgsl } from '../../lighting/lightFunction/renderWgsl.ts'
 import { graphSlotWgsl, graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
-import { aoShaders } from '../../lighting/ao/shaders.fixture.ts'
-import { AO_SETUP_WGSL } from '../../lighting/ao/setupWgsl.ts'
-import { AO_SMOOTH_WGSL } from '../../lighting/ao/smoothWgsl.ts'
 import {
+  AO_SETUP_WGSL,
+  AO_SMOOTH_WGSL,
   HORIZON_SPATIAL_WGSL,
   HORIZON_TEMPORAL_WGSL,
   HORIZON_UPSAMPLE_WGSL,
-} from '../../lighting/ao/horizon/filterWgsl.ts'
+  aoShaders,
+} from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { DFAO_SHADERS, dfaoShadersOf } from '../../lighting/distanceField/ao/shaders.ts'
 import { DFSH_SHADERS } from '../../lighting/distanceField/shadow/shaders.ts'
 import { ALLOCATE_SHADER, LISTS_SHADER } from '../../lighting/distanceField/allocateWgsl.ts'
@@ -59,11 +58,13 @@ import { OBJECT_GRID_SHADER } from '../../lighting/distanceField/objectGridWgsl.
 import { STREAMING_SHADER } from '../../lighting/distanceField/streamingWgsl.ts'
 import { HIZ_PRIMED_SHADER } from '../../visibility/hiz/gpu/primedWgsl.ts'
 import {
+  SSS_VISUALIZE_WGSL,
   sssArgsProgram,
   sssComputeProgram,
+  sssDebugPixelWgsl,
   sssRasterProgram,
-} from '../../lighting/subsurface/programs.ts'
-import type { SubsurfaceShape } from '../../lighting/subsurface/shape.ts'
+  type SubsurfaceShape,
+} from '../../modules/subsurface/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { UNLIT_LIGHTING_SHADER, litPassShaders } from './shaderTexts.fixture.ts'
 import { CLASSIFY_WGSL } from '../../lighting/deferred/classifyWgsl.ts'
@@ -73,15 +74,12 @@ import {
   cubeAverageShader,
   cubeFilterShader,
 } from '../../lighting/deferred/ambientCubemapFilterWgsl.ts'
-import {
-  cubeDownsampleMaxShader,
-  cubeMaxLuminanceShader,
-} from '../../modules/sky/skyLight/cubePeakWgsl.ts'
+import { cubeDownsampleMaxShader, cubeMaxLuminanceShader } from '../../modules/sky/kit.fixture.ts'
 import { perLightPassWgsl } from '../../lighting/deferred/perLightPassWgsl.ts'
 import { lightShapeShader } from '../../lighting/lightShape/lightShapeWgsl.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { TILE_CLASS_NAMES, TILE_CLASSES } from '../../lighting/deferred/tileClass.ts'
-import { BEND_WGSL } from '../../lighting/contactShadow/bendWgsl.ts'
+import { BEND_WGSL } from '../../modules/shadows/kit.fixture.ts'
 import { SAMPLES_WGSL } from '../../diagnostic/inspection/reflectionSamplesWgsl.ts'
 
 /** A light function slot drawn from a graph: a panned, tinted texture (the atlas bound, the time
@@ -204,7 +202,7 @@ const SSS_SHAPE: SubsurfaceShape = {
 }
 
 export const LIGHTING_SHADERS: Record<string, string> = {
-  // The subsurface scattering's three modules (`../../lighting/subsurface/`).
+  // The subsurface scattering's three modules (`../../modules/subsurface/`).
   SSS_COMPUTE: sssComputeProgram(SSS_SHAPE, false),
   SSS_ARGS: sssArgsProgram(SSS_SHAPE),
   SSS_RASTER: sssRasterProgram(SSS_SHAPE),
@@ -236,7 +234,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   LIGHT_FUNCTION_SLOT_MAPPED: lightFunctionRenderWgsl(128, 'grey', true),
   LIGHT_FUNCTION_SLOT_GRAPH: graphSlotShader(true),
   LIGHT_FUNCTION_SLOT_GRAPH_PLAIN: graphSlotShader(false),
-  // The screen-space ambient occlusion's setup and every shape of its two methods' search (`../../lighting/ao/`).
+  // The screen-space ambient occlusion's setup and every shape of its two methods' search (`../../modules/ambientOcclusion/`).
   AO_SETUP_WGSL,
   AO_SMOOTH_WGSL,
   HORIZON_SPATIAL_WGSL,
@@ -285,7 +283,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_BOXES_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
-  // The volumetric lightmap's samples as spheres (`../../lighting/volumetricLightmap/visualize.ts`).
+  // The volumetric lightmap's samples as spheres (`../../modules/bakedLight/visualize.ts`).
   VLM_VISUALIZE_WGSL,
   // The contact shadows' wavefront kernel (`../../lighting/contactShadow/bendPass.ts`).
   BEND_WGSL,

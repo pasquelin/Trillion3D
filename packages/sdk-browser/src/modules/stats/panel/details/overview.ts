@@ -61,7 +61,7 @@ export const SAID_KEYS: Readonly<Record<FrameBound, string>> = {
 }
 
 /** The frame in one sentence: what holds it (the instrument's bound, the panel's "Limited by"
- *  too), the processors' times, the wait on the refresh. */
+ *  too), the processors' times, the interval beyond the busier one. */
 function saidOf({ labelOf }: PanelWords, report: StatsReport, budgetMs: number) {
   const s = report.summary
   if (s.frameMs === null && s.gpuMs === null && s.cpuMs === null) return labelOf('overview.unread')
@@ -151,7 +151,7 @@ function drawLegend(
 
 /**
  * The Overview tab: the frame as a diagram. One sentence says what holds the frame (the frame's
- * own bound, as the panel's "Limited by" says it) and how long it waits on the display; under it the GPU's bar, each stage of the image a segment as long as
+ * own bound, as the panel's "Limited by" says it) and the interval beyond the busier processor; under it the GPU's bar, each stage of the image a segment as long as
  * its mean time, laid end to end in the pipeline's order and coloured by its group
  * (`stageGroups.ts`), the time no pass timed grey; the CPU's bar under it on the same scale; the
  * refresh budget a line across both. The legend lists each group and its GPU stages with their

@@ -8,7 +8,7 @@
 // a line whose anchor is missing said from its notes' zeros (`unread` returning null).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reflectionTraceShader } from '../../../packages/sdk-browser/src/lighting/reflections/trace/trace.ts'
+import { reflectionTraceShader } from '../../../packages/sdk-browser/src/modules/reflections/kit.fixture.ts'
 import { readInstrument } from './vanPoseReport.ts'
 import { glassEntryWgsl } from './glassPixelGpu.ts'
 import {

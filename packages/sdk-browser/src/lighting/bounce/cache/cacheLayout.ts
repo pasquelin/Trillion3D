@@ -15,7 +15,7 @@ export const radianceRawFormat = (light: LightAtlasFormat) =>
   lightWordsOf(light) === 1 ? RADIANCE_RAW_FORMAT : ('rgba32uint' as const)
 
 /**
- * THE RADIANCE CACHE'S SHAPES. Every probe of the world's pool (`../pool/pool.ts`) holds the light it sees in
+ * THE RADIANCE CACHE'S SHAPES. Every probe of the world's pool (`../../../modules/bounce/pool/pool.ts`) holds the light it sees in
  * every direction: an octahedral map of `resolution × resolution` texels, equal in solid angle (`equalAreaDecode`), traced from
  * the probe, filtered with its six neighbours', and read by the screen probes for the rays that leave the screen and the near
  * scene. The probes' slots are the pool's: a slot's map is the square of texels at the slot's place in the pool's rows
@@ -35,7 +35,7 @@ export const radianceRawFormat = (light: LightAtlasFormat) =>
  * its border and levels of detail, into the final atlas; and, where the rays are cast through the scene's triangles, the TRACE atlas, the
  * rays of the tiles in the order of the tile list (`traceAtlasAt`), which a pass spreads into the raw atlas by slot.
  *
- * A map may be read once its probe is published to the cell table (`../pool/poolWgsl.ts`: a probe is published at its first trace), and
+ * A map may be read once its probe is published to the cell table (`../../../modules/bounce/pool/poolWgsl.ts`: a probe is published at its first trace), and
  * the update that traces it is encoded before anything reads the table that names it.
  *
  * The light of the final atlas (and of the filter's output) is stored in the format the lighting data format asks (`CacheShape.light`,
@@ -94,7 +94,7 @@ export const CACHE_PDF_UNITS = 2147483647 / 100000
  * are cut at; `downsampleSq`, the square of the distance from the eye past which a probe is always traced at half the side;
  * `supersampleSq`, the square of the one within which it is traced at twice it; `tileThreshold`, the value of the screen probes' lobes above which a tile is traced at the next level
  * where the tiles follow them; `filterAngle`, the angle the filter weighs by; `eye`,
- * the eye's place; `traced`, what the rays cast through the scene's triangles are made with (`probeRayTracedWgsl.ts`): how far short
+ * the eye's place; `traced`, what the rays cast through the scene's triangles are made with (`../../../modules/bounce/cache/probeRayTracedWgsl.ts`): how far short
  * of the probes' reach they end, in metres, the depth bias the cards are read at their hits with and the distance under which a hit
  * brings no light, in centimetres; `lit`, the word of the hit lighting's mode when the rays' hits are lit where they stand (`hitLightWord`), zero otherwise, and `litExposure`, the exposure of the image the update was queued in (its view's last, as the CPU knows it), which the lights' strength is read under.
  */

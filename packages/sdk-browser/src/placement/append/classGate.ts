@@ -70,7 +70,8 @@ export function joiningClasses(
 /** The classes of the opaque `pages` of a source about to join, compiled before it does: those its
  *  rows will carry, as the material table holds them (`tableRows`), its graphs' over the session's
  *  rasters once those hold their cutouts and offsets, and the set that writes the emission layer
- *  where it brings the first surface that needs it (`joiningClasses`). A record one of its surfaces
+ *  where it brings the first surface that needs it (`joiningClasses`) — the material graph's
+ *  compiler waited for before (`joinWebgpuSource`). A record one of its surfaces
  *  reads that a write in place holds (`../../materials/table/materialHold.ts`) is waited out first,
  *  and again where one came to be held while its classes compiled: its rows never carry values
  *  ahead of a record laid out for the classes worn. */

@@ -1,8 +1,7 @@
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { advanceMixers } from '../../../../../sdk-core/src/world/animation/mixer.ts'
-import { advanceSequences } from '../../../../../sdk-core/src/world/animation/sequenceSteps.ts'
+import { advanceAnimation, type AnimationRuns } from '../../../modules/animation/engine.ts'
 import { createLoopPace } from '../../../frame/loopPace.ts'
 import { createFrameGrid } from './frameGrid.ts'
 import { WorldClock } from './worldClock.ts'
@@ -116,8 +115,12 @@ export function createWorldFrames(why?: WhyRecord, fixedStep?: number) {
      * @returns A function that stops the hook.
      */
     before: (hook: (frame: BeforeFrameInfo) => void) => member(early, hook),
-    step: (controls: Stepped | null, scene: Object3D, physics: Physics | null = null) =>
-      step(state, controls, scene, physics),
+    step: (
+      controls: Stepped | null,
+      scene: Object3D,
+      physics: Physics | null = null,
+      animation?: AnimationRuns,
+    ) => step(state, controls, scene, physics, animation),
     dispatch: (metrics: FrameMetrics) => dispatch(state, metrics),
     clear() {
       hooks.clear()
@@ -271,9 +274,10 @@ function prepare(state: FramesState, seconds: number) {
  * The work ahead of a frame, whoever leads it, in this order: the physics' time is set to the
  * frame's, the controller steps the camera unless the page took the step or leads the frame
  * (`null`) — a character it moves is drawn at that time —, the playing sequences move their head
- * and write their tracks (an animation track's clip times among them), the scene's clips advance, the
- * physics draws its bodies — streaming around the pawn in hand — and is owed the same seconds, the
- * controller places a camera on an arm where they put what it hangs from — a pawn's body, a bone
+ * and write their tracks (an animation track's clip times among them), the scene's clips advance —
+ * as the world's animation module lets them (`animation`, `advanceAnimation`) —, the physics draws
+ * its bodies — streaming around the pawn in hand — and is owed the same seconds, the controller
+ * places a camera on an arm where they put what it hangs from — a pawn's body, a bone
  * —, the early hooks run. What they move is written to the engine after them, so it is drawn in
  * this frame. The physics' view — its simulated range, the ragdolls' levels of detail — reads the
  * camera the controller placed the frame before, as Unreal's physics and significance precede its
@@ -287,6 +291,7 @@ function step(
   controls: Stepped | null,
   scene: Object3D,
   physics: Physics | null,
+  animation: AnimationRuns | undefined,
 ) {
   advance(state)
   const { handed, handedReal, steps } = state,
@@ -304,10 +309,9 @@ function step(
     if (handedReal.value !== steps.real) handedReal.box = handedReal.value = steps.real
     stepped.update(handedReal.box!)
   } else stepped?.update(seconds)
-  const sequenced = advanceSequences(scene, seconds)
   // Paused, the clips and sequences are posed where they stand — a page's scrub shown —, and none
-  // asks for the next frame: none moves.
-  const playing = (advanceMixers(scene, seconds) || sequenced) && !state.clock.paused
+  // asks for the next frame: none moves. Its animation module off, none is posed.
+  const playing = advanceAnimation(animation, scene, seconds) && !state.clock.paused
   const moving = physics?.frame(controls?.eyes) ?? false
   stepped?.place?.()
   if (playing) stampCause(state.why, CAUSE.animation)

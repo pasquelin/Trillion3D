@@ -3,11 +3,12 @@
 // image while that time stands, and
 // asks one again once it moves; a graph on the real time (`ignorePause`) draws each image all the
 // same. The hold reads the world's time now against the time the view's last image was drawn at.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
 import { establishedRt, keptImage } from './hold.fixture.ts'
-import { states as volumeStates } from '../../lighting/heterogeneousVolumes/liveShadingState.ts'
+import { states as volumeStates } from '../../modules/volumes/kit.fixture.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import {
   WORLD_TIME,
@@ -21,6 +22,11 @@ import { compileGraph } from '../../materials/graph/compile.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { families } from '../../session/host/families.ts'
+
+// The heterogeneous volumes' code, arrived as its family brings it: the hold asks it whether a
+// volume a view placed plays on (`slotDrawsAgain`), and none while it is absent.
+await families.volumes.load()
 
 /** What a graph that reads the real time reads (`timeReadOf`). */
 const REAL_TIME = timeReadOf({ time: false, realTime: true })

@@ -13,9 +13,9 @@ import type { CameraControlBase, ControlCamera } from './types.ts'
  * arrows the wheel, Space the handbrake. Keys are all or nothing, so each is 0 or 1. The input is
  * handed to `vehicle` each time it changes, never polled: a vehicle held still costs nothing. The
  * controls do not move the camera: a vehicle possessed as a pawn (`world.controls.possess`) has its
- * camera on its spring arm (`../pawn/pawnControls.ts`); else a page follows the vehicle in
- * `world.beforeFrame`, which reads the pose the frame draws (`session/world/frames/frames.ts`), never
- * after the frame, a frame late.
+ * camera on its spring arm (`../../modules/pawn/pawnControls.ts`); else a page follows the vehicle
+ * in `world.beforeFrame`, which reads the pose the frame draws (`session/world/frames/frames.ts`),
+ * never after the frame, a frame late.
  */
 export interface VehicleCameraControls extends CameraControlBase {
   /**

@@ -135,7 +135,12 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
     alone. It adds zero where the world declares no environment. A ray that misses reads the sky light
     alone (`skyProbeRadiance`), never the environment, so the radiosity counts it once a bounce.
 
-  Probe atlases: 64 + 24 MiB at 4096. Lighting settles in 256 images.
+  Probe atlases: 64 + 24 MiB at 4096. Lighting settles in 256 images, again from an image whose
+  pages were captured or copied, whose lights' transport moved, where a lamp whose function the
+  cache evaluates apart from the atlas joins or leaves those it marks — its material ready at last,
+  its graph's compiler arrived —, or where a slot of the light functions' atlas it reads is drawn
+  with new content (`lightFunctionContent`; never a clock's nor a detail's redraw, so an animated
+  function costs no update) (`lightFunctionsUploaded`): a still view is drawn until it settled.
 
 - **Who reads the cache.** The reflections' and screen probes' scene stages, the radiance cache's
   trace, the world probes' update and the radiosity read the final light at a global-field hit with

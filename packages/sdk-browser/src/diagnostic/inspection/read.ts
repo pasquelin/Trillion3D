@@ -5,7 +5,7 @@ import { inspectedCamera, type InspectedView } from './camera.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { inspectedClusters, snapshotClusters } from './clusters.ts'
 import { inspectedLights } from './lights.ts'
-import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmFarShadow.ts'
+import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import {
   type Block,
   decodeReflections,
@@ -97,7 +97,7 @@ async function readWords(
       (encoder, staging) => {
         if (words.table) encoder.copyBufferToBuffer(words.table, 0, staging, 0, tableBytes)
         if (!reflection || !grid) return
-        const { grids, trace } = reflection
+        const { grids, trace } = reflection.traced
         made = encodeReflectionSamples(device, encoder, grids, trace.parity, grid, block)
         encoder.copyBufferToBuffer(made.samples, 0, staging, tableBytes, total - tableBytes)
       },
@@ -127,10 +127,14 @@ async function readInspection(rt: WebgpuPagesRuntime): Promise<FrameInspection |
       ? snapshotShadowMaps(vsm.state.cache.entries.values(), (id) => lights.store.light(id)?.kind)
       : []
   const [tableWidth, tableHeight] = vsm?.res.layout.pageTableSize ?? [0, 0]
-  // The reflections of a perspective view of the lit image alone: an orthographic one has no eye
-  // ray to place them on, and a view of no lit image traces none (`stageReflections`).
-  const reflection = cam.perspective === 1 && drawsLit(run.diagnostic) ? gpu.reflection : undefined
-  const settings = reflection?.frame.settings
+  // The reflections of a perspective view of the lit image alone, where the image staged traced
+  // them: an orthographic one has no eye ray to place them on, a view of no lit image traces none
+  // (`stageReflections`), and one whose settings traced none — the level 'off', the traced
+  // reflections module off or its trace not yet ready — holds no ray to read, its grids not made.
+  const staged = gpu.reflection
+  const settings = staged?.frame.settings
+  const traced = cam.perspective === 1 && drawsLit(run.diagnostic) && !!settings?.enabled
+  const reflection = traced ? staged : undefined
   const block: Block = [settings?.block ?? 1, settings?.blockY ?? 1]
   const grid = reflection && sampleGrid(ceilDiv(size[0], block[0]), ceilDiv(size[1], block[1]))
   const tableBytes = Math.min(shadowTableRows(maps), tableHeight) * tableWidth * 4

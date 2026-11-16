@@ -2,14 +2,15 @@
 // the probe that casts one ray through it compiles (`sceneTraceProbe.fixture.ts`), and the programs
 // that cast through the scene's triangles: the reflections' scene stage (`reflectionHardwareKernels`)
 // and the radiance cache's traced rays, and the pass that culls the placements for the image.
-import { cacheTracedProgramOf } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
-import { kernelShapeOf } from '../../lighting/bounce/screen/kernels.ts'
-import { occlusionTrianglesProgram } from '../../lighting/bounce/screen/occlusionTrianglesWgsl.ts'
-import { compactMeshShader } from '../../lighting/bounce/screen/traceMeshWgsl.ts'
-import { traceGiTrianglesProgram } from '../../lighting/translucencyGi/traceTrianglesWgsl.ts'
+import {
+  cacheTracedProgramOf,
+  compactMeshShader,
+  kernelShapeOf,
+  occlusionTrianglesProgram,
+  traceGiTrianglesProgram,
+} from '../../modules/bounce/kit.fixture.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { MOVER_LIST_WGSL } from '../../lighting/movers/moverListWgsl.ts'
-import { reflectionTraceShader } from '../../lighting/reflections/trace/trace.ts'
 import {
   MESH_GRID_COMPACT_WGSL,
   MESH_GRID_CULL_WGSL,
@@ -17,13 +18,14 @@ import {
   MESH_GRID_START_OFFSETS_WGSL,
 } from '../../lighting/rays/meshTrace/cullWgsl.ts'
 import {
+  reflectionTraceShader,
   RTT_RESOLVE_ENTRY,
   RTT_SPATIAL_ENTRY,
   RTT_TEMPORAL_ENTRY,
+  TRACED_TRANSLUCENCY_COMPOSE_WGSL,
   tracedTranslucencyDenoiseProgram,
-} from '../../lighting/reflections/translucency/denoiseWgsl.ts'
-import { TRACED_TRANSLUCENCY_COMPOSE_WGSL } from '../../lighting/reflections/translucency/composeWgsl.ts'
-import { tracedTranslucencyProgram } from '../../lighting/reflections/translucency/traceWgsl.ts'
+  tracedTranslucencyProgram,
+} from '../../modules/reflections/kit.fixture.ts'
 import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
 import { dedicatedRaysWgsl } from '../../lighting/surfaceCache/sceneDebug/hardware/dedicatedRays.ts'

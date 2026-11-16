@@ -1,14 +1,14 @@
 /**
  * THE SHADOW CHANGES, ON THE GPU: the list the diff of the instances' boxes appends to
  * (`castDiffWgsl.ts`) and the shadow maps' invalidation reads
- * (`../vsm/invalidation/castInvalidation.ts`). Each record is a world oriented box, as the reference
+ * (`../../../modules/shadows/vsm/invalidation/castInvalidation.ts`). Each record is a world oriented box, as the reference
  * invalidates an instance by its oriented bounds: its centre and a sign, then its three half axes
  * and the views it stales, sixteen words — the sign `-1` for a box of casters already moving, which the static slice
  * never held, else `1`. A placement that moved, was added or removed, started or stopped casting,
  * or turned static appends the box it leaves and the box it enters; a change no placement says —
  * geometry rewritten in place, a light, residency, a surface — is no record of the list: the CPU
  * writes its box into a buffer of its own, which the invalidation reads after the list
- * (`../vsm/invalidation/castBoxes.ts`). The CPU reads no record: it keeps the list large enough for
+ * (`../../../modules/shadows/vsm/invalidation/castBoxes.ts`). The CPU reads no record: it keeps the list large enough for
  * what the passes it encodes may append.
  *
  * Layout: a header of four words — the records asked so far, then a flag set for good once one was
@@ -25,16 +25,12 @@ import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { grownByCopy } from '../../../gpu/core/tableGrowth.ts'
 import { createCastFollow } from './castDiffList.ts'
+import { CAST_STATE_WORDS } from './rowBuffers.ts'
 
 /** Words of the header, and of a record (centre and sign, the three half axes of an oriented box,
  *  the views). */
 export const CAST_HEADER_WORDS = 4,
   CAST_RECORD_WORDS = 16
-/** Words of a placement's remembered state: its oriented box as it was (centre, half axes), its word,
- *  whether it was seen (`CAST_SEEN`), had a box (`CAST_BOXED`) and holds a swept box (`CAST_SWEPT`), a
- *  digest of its world as it was, its cache state in each view, and the swept box (the bounds, minimum
- *  then maximum, of every place it was cached as dynamic in since it last was cached as static). */
-export const CAST_STATE_WORDS = 23
 /** The word of a placement's state that holds its cache state in each view: bits 0..15 the views it
  *  was cached as dynamic in, bits 16..31 the views that tracked it (`castDiffWgsl.ts`). */
 export const CAST_VIEWS_WORD = 10
@@ -150,9 +146,3 @@ export function castStateMadeAnew(lights: { changes: { worldChanged: WorldChange
 }
 type WorldChanged = (min: ArrayLike<number>, max: ArrayLike<number>, movingOnly?: boolean) => void
 const EVERYWHERE = [-Infinity, Infinity].map((bound) => [bound, bound, bound])
-
-/** Releases what the list and the memory hold, with the session. */
-export function releaseCastChanges(casts: CastChanges | undefined) {
-  casts?.buffer.destroy()
-  casts?.state?.destroy()
-}

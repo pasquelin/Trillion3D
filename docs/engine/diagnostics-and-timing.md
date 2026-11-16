@@ -23,7 +23,7 @@ so do its `Why` tab's reader and rows (`whyReader.ts`, `whySection.ts`), its str
 (`panel/details/`).
 `check:bundle-size` proves it: a source under the instruments' folders (`diagnostic/`, `modules/stats/`, in
 both packages) that the core holds fails the gate by name, but for those it holds on purpose, each listed with
-its reason (`scripts/build/core-sources.ts`, `NOT_IN_CORE`).
+its reason (`scripts/build/not-in-core.ts`, `NOT_IN_CORE`).
 
 ## When the GPU is timed
 
@@ -41,14 +41,14 @@ computed on an ask or a release; the frame path reads one integer. Closed, no pa
 | the stage profile (`stageProfile: true`)                                            | 3                                                               |
 | a listened channel, `?profile`, `?trillion3dGpuLog=1` (read once), the stats module | `READER_EVERY`, 12                                              |
 | debug mode, while on (`setDebugMode`)                                               | 12                                                              |
-| a fixed render scale, while the pace wants its frames' cost or the guard holds it   | 12; 1 while the guard holds it or the pace's schedule is tight  |
+| a fixed render scale, while the pace wants its frames' cost (`ScaleControl.pacing`) | 12; 1 while the pace's schedule is tight (`timesEvery`)         |
 
 **The main image's sampling is the render-scale controller's, as if no reader were open**
 (`diagnostic/time/gpu/admission.ts`). An image is decided at its first timed submission, after
 `drawFrameAt` set its steering, by the engine's own cadence (`controllerEvery`): 1 for an image the
-controller measures, 6 for one it does not; at a fixed render scale 1 while the default fraction's
-guard holds the scale under it (`ScaleControl.guarding`) or the pace's schedule is tight, 12 while
-the frame pace wants its frames' cost, none else; the images counted by their
+controller measures, 6 for one it does not; at a fixed render scale 1 while the pace's schedule is
+tight (`ScaleControl.timesEvery`), 12 while the frame pace wants its frames' cost
+(`ScaleControl.pacing`), none else; the images counted by their
 number (`run.frame`: an image drawn or held still moves it on, a frame held on an answer does not); the
 cadence's last image moved when an image opens; the image right after one sampled at the cadence sampled
 too (its neighbour, for the device's idle between them); a readback of the controller's own two free —
@@ -126,9 +126,9 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   clock difference a frame summed (`instrumentSteps`), the most of the window's.
 - **The interval explained** (`explainFrame` in `frameTime.ts`, `explainWindow` in `frameWindow.ts`):
   `refreshes` = interval over the refresh, rounded; the busier processor (CPU and GPU overlap, never added)
-  sets them when it passes the refreshes before the last (`bound` `gpu` or `cpu`; `display` at one refresh;
-  `null` for a frame whose verdict drew no image, and for an image neither processor holds: an image alone
-  carries no count); `waitMs` = interval − max(CPU, GPU), a difference, never a measured wait;
+  sets them when it passes the refreshes before the last (`bound` `gpu`, `cpu` or `pacing`: neither
+  processor passes them, one refresh, or work neither clock times; `null` for a frame whose verdict drew no
+  image, and where the times cannot tell: one processor unmeasured and the other inside the refreshes); `waitMs` = interval − max(CPU, GPU), a difference, never a measured wait;
   `toNextRefreshMs` = that processor's time − (refreshes − 1) × refresh, what it must give up for one refresh
   fewer. The interval a frame measures is the frame before it's time on screen. A mean rate between two
   refresh counts is a mix of both (`shares`, from each image's own refreshes): 45 i/s beside a 24.56 ms median
@@ -161,19 +161,14 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   pass's beginning to its last's end. WebGPU times passes, nothing else: a buffer of copies alone takes no pair
   and reads no time, a round of nothing else reads `null`, as a round not sampled, and those copies stay in the
   idle between two images; `outside` is a lower bound of the work by them. The image path (`createImagePart`: every part of an image, sampled or not, a capture's too; the
-  primed pyramid, untimed as on develop so the render-scale controller is fed the image alone) and the timers
+  primed pyramid, untimed so the render-scale controller is fed the image alone) and the timers
   make theirs through the raw door (`rawEncoder`) and are never timed as outside work; a capture's images go
   untimed. A round is one main frame, held or drawn (the frame's round); it is admitted at its opening
-  alone (`beginTimingFrame`, `nextOutsideRound`), whatever work it then brings: at the engine's cadence —
-  one round in 12 while the render scale is a controller's, the frame pace wants its frames' cost or the
-  default fraction's guard holds the scale under it, none while a fixed scale's loop keeps up at every refresh — or the readers' while one is open, the denser,
-  counted in main frames, held ones included, and while a readback of the outside timer's own is free;
-  refused, it refuses nothing else. Each round read tells the main view's scale control what the device ran
-  beside the image (`ScaleControl.between`): the pace keeps the median of the last 31
-  (`Reading.between`), weighed with an image's present where it passes the chained gaps' `untimed`
-  (`framePaceLaw.ts` `readBeside`), and the render scale's controller leaves it out of each aim's interval
-  (`frame/scale/scaleAim.ts`), whether a reader is open or not; a reader's record files the rounds while one
-  is. A disabled, failed or disposed outside timer admits no round, and a
+  alone (`beginTimingFrame`, `nextOutsideRound`), whatever work it then brings, at the session's cadence, the
+  readers' alone (the table's smallest ask), counted in main frames, held ones included, and while a readback
+  of the outside timer's own is free; refused, it refuses nothing else. No sample the engine needs is ever
+  this timer's: the render-scale controller and the frame pace read the images alone, and a reader's record
+  files the rounds while one is open. A disabled, failed or disposed outside timer admits no round, and a
   device that is no session handle takes no hook and runs none: the work outside the images unmeasured
   (`null`), never a measured 0. Admitted, a round that submitted no encoder reads 0 ms with no readback
   (`emptySample`), refused, none — `gpu.outside` and an image's `outsideMs` are per round sampled. While a
@@ -200,7 +195,7 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   build's pace reads, `lighting/distanceField/runtime/voxelKernel.ts`, so it stays in the idle), the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
   the held readbacks, the display read and the surface capture: what of these is copies alone reads no time
   (the previous poses, table growth, the texture tail). Not timed: the hardware benchmark's encoders
-  (`gpu/benchmark/`, on the world's device, no session's handle), an encoder made before the session's
+  (`modules/benchmark/gpu/`, on the world's device, no session's handle), an encoder made before the session's
   first frame, and work the page submits itself. The timer is made with the session's GPU timer; its query
   set and readbacks at its first round admitted.
 - **The device's idle, at most** (`diagnostic/time/gpu/timeline.ts`, `gpu.idleAtMost`): every timer of a

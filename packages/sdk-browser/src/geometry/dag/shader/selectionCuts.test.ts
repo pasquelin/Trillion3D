@@ -13,7 +13,7 @@ import {
   cutFault,
   withoutCutLines,
 } from '../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
-import { VSM_DESCENT_SHAPE } from '../../../lighting/shadows/vsm/traversal/traversalWgsl.ts'
+import { VSM_DESCENT_SHAPE } from '../../../modules/shadows/kit.fixture.ts'
 import { CARD_DESCENT_SHAPE } from '../../../lighting/surfaceCache/capture/cardDescentWgsl.ts'
 import { CAMERA_DESCENT } from './descentShape.ts'
 import { dagLevelWgsl } from './levelWgsl.ts'

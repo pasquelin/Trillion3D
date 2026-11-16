@@ -8,7 +8,7 @@ import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
 import { reflectionRayLightWgsl } from './rayLightWgsl.ts'
 import { FOG_VIEW_SLOT } from '../fog/viewSlots.ts'
 import { FOG_SLOT } from '../../../../sdk-core/src/scene/core/fog.ts'
-import { fogLights } from './sceneTrace.fixture.ts'
+import { fogLights } from '../../modules/reflections/kit.fixture.ts'
 
 test('what a ray brings back is fogged along its length where the settings and the scene say so', () => {
   const fogged = (fog: object | undefined, on = true) =>

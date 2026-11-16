@@ -13,7 +13,7 @@ the record's `graph` word names the values, their header the program
 - Copies bringing a program its modules lack rebuild the blend programs (`grantGraphs`,
   `buildGranted`).
 
-**The volume** (`lighting/fog/voxelGraph.ts`). An image's object graphs are the programs of one
+**The volume** (`modules/fog/voxelGraph.ts`). An image's object graphs are the programs of one
 voxelisation program, made when the set changes (`FogGraphResources.graphVoxelize`). An object's
 record names its program by its place in the set and its values by their texel in one buffer
 (`voxelGraphValues`; textures `fogGraphMaps`); plain voxelisation serves until the program is
@@ -55,7 +55,7 @@ _Displacement_: a surface whose record has `displacement` numbers (`displacement
 `displacementCenter`, `displacementFadeStart`/`End`, `session/world/materials/surface.ts`) and no
 height map, the output being wired, has a displacement record
 (`materials/table/displacementRecord.ts`): mark `1` in `map.z`, rank in `map.w`, texture set in
-`map.y`. `diceHeight` (`visibility/tessellation/heightWgsl.ts`; weak default in `diceSetupWgsl.ts`)
+`map.y`. `diceHeight` (`visibility/tessellation/heightWgsl.ts`; weak default in `modules/displacement/diceSetupWgsl.ts`)
 reads `displacementValue` for that rank, in the dicing of the image and of the shadow maps. Rows
 carry `FLAG_DISPLACED`; culling boxes grow by the reach (`pagesDisplacementReach`). The reference's
 deprecated `TessellationMultiplier` is no output.

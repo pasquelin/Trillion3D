@@ -8,7 +8,8 @@ import type { FrameRecord } from '../capture/frames.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { benchPasses, timerStates } from './benchPasses.ts'
 import { readPasses } from './passSpans.ts'
-import { emptyWork, type PassWork } from './passWorkHooks.ts'
+import { emptyWork } from './passWorkHooks.ts'
+import type { PassWork } from '../capture/frameGpu.ts'
 
 const ns = (ms: number) => BigInt(Math.round(ms * 1e6))
 /** The passes of a frame: each `[label, work, begin ms, end ms]`, stamps two a pass, a stamp at or

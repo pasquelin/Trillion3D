@@ -1,3 +1,4 @@
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dropTaaHistory, taaConverged } from './landing.ts'
@@ -5,6 +6,9 @@ import { historySampleLaws } from './historyWgsl.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { taaRenderJitter, taaRenderMatrix } from './frame.ts'
 import { askVelocity } from './velocityFrame.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { noteTessellating, tessellationDrawable } from '../../visibility/tessellation/wanted.ts'
+import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
 import { runtime } from './frame.fixture.ts'
 import { jitterViewProjection, TAA_SAMPLES } from './jitter.ts'
 import type { TaaInputs } from './inputs.ts'
@@ -19,6 +23,10 @@ import { SURFACE_VELOCITY_WGSL, surfaceVelocityShader } from './surfaceVelocityW
 import { velocityShader } from './nearestVelocityWgsl.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { nearly } from '../../../../math/src/float/near.fixture.ts'
+
+// The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
+// which an image whose scene holds a displaced surface may draw from then on (`tessellationArrived`).
+await loadDisplacementCode()
 
 /** The uniform's words a frame writes: whether the history describes nothing (a cut, none yet),
  *  and whether a placement moved. */
@@ -169,8 +177,26 @@ test('an image that draws displaced surfaces asks the velocity program that solv
   askVelocity(rt, device)
   assert.deepEqual(stages(), [undefined], 'the flat program only')
   Object.assign(rt.vis.materialTable.displaced, { count: 1 })
+  // The image's word on, as an entry whose programs landed writes it (`followTessellationReady`).
+  noteTessellating(rt, tessellationDrawable(rt))
   askVelocity(rt, device)
   assert.deepEqual(stages(), [undefined, { DISPLACED: 1 }], 'the same module, the displaced stage')
+})
+
+test('an image that may tessellate but draws flat while its displaced programs are swapped in swaps the flat velocity program in, no frame held', () => {
+  const { rt, device, computePipelines } = runtime()
+  const stages = () =>
+    computePipelines
+      .filter(({ compute }) => compute.entryPoint === 'surfaceVelocity')
+      .map(({ compute }) => compute.constants)
+  // After the session's first image, a displaced surface joined: the image's word off while its
+  // set compiles (`followTessellationReady`).
+  noteFirstImage(device)
+  Object.assign(rt.vis.materialTable.displaced, { count: 1 })
+  noteTessellating(rt, false)
+  askVelocity(rt, device)
+  assert.deepEqual(stages(), [undefined], 'the flat program compiles')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
 })
 
 test('where an offset moves vertices, the velocity places a pixel on them now and before, over the records and the frame it reads', () => {

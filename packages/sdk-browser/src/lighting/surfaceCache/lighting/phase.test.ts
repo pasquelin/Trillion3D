@@ -5,6 +5,11 @@ import { readFileSync } from 'node:fs'
 import { lightingPhase } from './phase.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import {
+  AO_FRAME_SOURCE,
+  HORIZON_PARAMS_SOURCE,
+} from '../../../modules/ambientOcclusion/kit.fixture.ts'
+import { SUBSURFACE_FRAME_SOURCE } from '../../../modules/subsurface/kit.fixture.ts'
 
 /** A world with a temporal state of its own (rank `sample`) at image `frame`, its light begun at `begunAt` or not yet. */
 const world = (frame: number, sample: number, begunAt?: number) =>
@@ -52,40 +57,40 @@ test('a view with no temporal state takes the noise’s clock: its phase moves w
 })
 
 test('the screen probes, the occlusion, the shadows and the subsurface read the phase of the lighting, never the absolute rank', () => {
-  for (const path of [
-    '../../bounce/screen/frame.ts',
-    '../../ao/frame.ts',
-    '../../shadows/vsm/frame/vsmProject.ts',
-    '../../subsurface/frame.ts',
-    '../../../frame/render/render.ts',
-    '../../../frame/render/surfaceLighting.ts',
+  const at = (path: string) => new URL(path, import.meta.url)
+  for (const file of [
+    at('../../../modules/bounce/screen/frame.ts'),
+    // The occlusion's, through its kit.
+    AO_FRAME_SOURCE,
+    at('../../../modules/shadows/vsm/frame/vsmProject.ts'),
+    // The subsurface scattering's, through its kit.
+    SUBSURFACE_FRAME_SOURCE,
+    at('../../../frame/render/render.ts'),
+    at('../../../frame/render/surfaceLighting.ts'),
   ]) {
-    const source = readFileSync(new URL(path, import.meta.url), 'utf8')
-    assert.match(source, /lightingPhase\(rt\)/, path)
-    assert.doesNotMatch(source, /stochasticPhase\(/, path)
+    const source = readFileSync(file, 'utf8')
+    assert.match(source, /lightingPhase\(rt\)/, file.pathname)
+    assert.doesNotMatch(source, /stochasticPhase\(/, file.pathname)
   }
 })
 
 test('the occlusion’s horizon noise turns on the lighting phase, its history age on the image number', () => {
-  assert.match(
-    readFileSync(new URL('../../ao/horizon/params.ts', import.meta.url), 'utf8'),
-    /pauseJitter \? 0 : image\.noiseIndex/,
-  )
-  assert.match(
-    readFileSync(new URL('../../subsurface/frame.ts', import.meta.url), 'utf8'),
-    /image\.frame = lightingPhase\(rt\)/,
-  )
+  assert.match(readFileSync(HORIZON_PARAMS_SOURCE, 'utf8'), /pauseJitter \? 0 : image\.noiseIndex/)
+  assert.match(readFileSync(SUBSURFACE_FRAME_SOURCE, 'utf8'), /image\.frame = lightingPhase\(rt\)/)
 })
 
 test('the translucency volume’s noise and the feedback’s place in its tile count from the light’s start', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-  assert.match(read('../../translucencyGi/image.ts'), /IMAGE\.frame = lightingPhase\(rt\)/)
+  assert.match(
+    read('../../../modules/bounce/translucencyGi/image.ts'),
+    /IMAGE\.frame = lightingPhase\(rt\)/,
+  )
   assert.match(
     read('../feedbackBuffer.ts'),
     /feedbackTileJitter\(Math\.max\(0, cache\.feedbackFrame - from\), tile\)/,
   )
   assert.match(
-    read('../../reflections/frame.ts'),
+    read('../../../modules/reflections/traceFrame.ts'),
     /feedback\.begin\(writes\.cache, gpu\.targetSize, rt\.surfaceCache\?\.lighting\?\.begunFeedback\)/,
   )
 })
@@ -96,32 +101,32 @@ test('no pass turns its noise on an image count of its own, so that a view at re
   for (const path of [
     '../../../frame/render/effectsFrame.ts',
     '../../../frame/render/encodeFogSeparate.ts',
-    '../../skyLightTraced/skyLightTracedDenoise.ts',
-    '../../skyLightTraced/skyLightTracedFrame.ts',
-    '../../reflections/translucency/stage.ts',
+    '../../../modules/sky/skyLightTraced/skyLightTracedDenoise.ts',
+    '../../../modules/sky/skyLightTraced/skyLightTracedFrame.ts',
+    '../../../modules/reflections/translucency/stage.ts',
   ])
     assert.doesNotMatch(read(path), /run\.frame\s*[%&]|const frame = rt\.run\.frame/, path)
   // The world probes' rays, marks, dither and filter: the phase word, never the pool's count, which started at their rig.
   for (const path of [
     '../../bounce/probeRayWgsl.ts',
     '../../bounce/cache/cacheWordsWgsl.ts',
-    '../../bounce/cache/cacheHitLitWgsl.ts',
-    '../../bounce/cache/cacheFilterWgsl.ts',
+    '../../../modules/bounce/cache/cacheHitLitWgsl.ts',
+    '../../../modules/bounce/cache/cacheFilterWgsl.ts',
     '../../bounce/pool/poolMarkWgsl.ts',
     '../../bounce/pool/translucentMark.ts',
   ])
     assert.doesNotMatch(read(path), /bounce\.frame\.z/, path)
   assert.match(
-    read('../../bounce/pool/poolWgsl.ts'),
+    read('../../../modules/bounce/pool/poolWgsl.ts'),
     /fn frameNumber\(\)->u32\{return bounce\.frame\.z;\}/,
     'the pool keeps its own count for its stamps',
   )
   assert.match(read('../../bounce/uniform.ts'), /integers\[G\.frame\] = phase/)
-  assert.match(read('../../bounce/probes/probeEncode.ts'), /phase \? phase\(\) : frame/)
+  assert.match(read('../../../modules/bounce/probes/probeEncode.ts'), /phase \? phase\(\) : frame/)
   assert.match(
-    read('../../bounce/probes/probes.ts'),
+    read('../../../modules/bounce/probes/probes.ts'),
     /createProbeEncoder\(parts, lights, settings, options\.phase\)/,
   )
-  for (const path of ['../../../frame/prepare/bounce.ts', '../../bounce/probes/hold.ts'])
+  for (const path of ['../../../frame/prepare/bounce.ts', '../../../modules/bounce/probes/hold.ts'])
     assert.match(read(path), /phase: \(\) => lightingPhase\(rt\)/, path)
 })

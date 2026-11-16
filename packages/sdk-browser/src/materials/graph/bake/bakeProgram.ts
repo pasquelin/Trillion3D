@@ -22,9 +22,9 @@ import { graphError } from '../../../../../sdk-core/src/world/material/graph/val
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph, type CompiledGraph } from '../compile.ts'
 import { isGraphError } from '../graphCheck.ts'
-import { blendFieldOf } from '../closureBlend.ts'
+import { blendFieldOf } from '../blendFields.ts'
 import { heldOutputs, outputCall, type OutputCall } from '../outputsOf.ts'
-import { fallbackOf } from '../program.ts'
+import { fallbackOf } from '../programText.ts'
 import { BAKED_OUTPUTS, BAKE_PRELUDE, BAKE_SAMPLE_WGSL } from './bakeWgsl.ts'
 import { frozenNodes } from './frozen.ts'
 

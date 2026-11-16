@@ -11,10 +11,7 @@ import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { createMaskHold, isReady } from './sceneMaskHold.ts'
 import { ensureSceneTrace, sceneTraceWords } from './sceneTraceResources.ts'
 import { SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
-import {
-  TRACED_MATERIAL_AT,
-  TRACED_MATERIAL_WORDS,
-} from '../../reflections/translucency/materialWords.ts'
+import { TRACED_MATERIAL_AT, TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import { CULLING, ensureTrace, fileOf, testHold } from './sceneTraceTable.fixture.ts'
 
 const VIEW = {

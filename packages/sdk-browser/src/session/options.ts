@@ -12,6 +12,8 @@ import type {
 import type { EngineDiagnostic, DiagnosticDetail } from '../diagnostic/events/types.ts'
 import type { EngineFactory } from './engine/factory.ts'
 import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
+import type { WorldModuleGates } from './moduleGates.ts'
+import type { GuideSet } from '../modules/guides/engine.ts'
 
 /** A named view of a scene a page can jump to. */
 export type PointOfInterest = {
@@ -26,7 +28,7 @@ export type PointOfInterest = {
  *  left out (`SettingOptions`, `./settingOptions.ts`): the fields, ranges and defaults of each group
  *  are stated by its contract file (`../../../sdk-core/src/contracts/`), and a group is set during
  *  the session by its `explorer.set…` setter. Each is refused at the opening when out of its range. */
-export interface MeasuredWorldOptions extends SettingOptions {
+export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** Own controls, CSS/DPR sizing and demand-driven rendering. Off by default. */
   interactive?: boolean
   /** Called before every frame the interactive session draws: the host writes its scene then. */
@@ -160,9 +162,12 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** The world's effect chain, drawn after temporal antialiasing (`world.effects`). */
   effects?: import('../../../sdk-core/src/world/effect/chain.ts').EffectChain
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
-  guides?: import('../guides/guideSet.ts').GuideSet
+  guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */
-  particles?: readonly import('../../../sdk-core/src/fluids/particles.ts').ParticlePool[]
+  particles?: readonly import('../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
+  /** What the world's animation module lets its frames do, read live (`world.modules`): off, no
+   *  frame waits for the mixers' rich update (`frameFamilies.ts`). None: they wait, as ever. */
+  animation?: import('../modules/animation/engine.ts').AnimationRuns
   /** The world's controls (`world.controls`), read live: while they wait for the pawn family — the
    *  character or a pawn asked before it came —, a session opening loads it with its scene; once
    *  open, no frame waits for it (`familyUse.ts`). */

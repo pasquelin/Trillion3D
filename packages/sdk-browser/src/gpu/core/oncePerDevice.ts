@@ -16,21 +16,29 @@ export function oncePerDevice<T>(make: (device: GPUDevice) => T) {
     dropFailed(made, device, value)
     return value
   }
-  /** What was made for `device`, asking nothing. */
-  return Object.assign(once, { known: (device: GPUDevice) => made.get(device) })
+  return Object.assign(once, {
+    /** What was made for `device`, asking nothing. */
+    known: (device: GPUDevice) => made.get(device),
+    /** Drops what was made for `device`: its next call makes it again. */
+    forget: (device: GPUDevice) => void made.delete(device),
+  })
 }
 
 /**
  * `value`, just made and held in `held` under `key`, dropped where it is a promise that rejects or
- * makes nothing. Apart from the callers' lookup: a function whose arguments a closure captures
- * makes their context at each call, so the lookup that finds its value made would allocate one.
+ * makes nothing — while `key` still holds it: a build forgotten while it ran, then refused after
+ * another was made in its place, drops nothing of that other. Apart from the callers' lookup: a
+ * function whose arguments a closure captures makes their context at each call, so the lookup that
+ * finds its value made would allocate one.
  */
-function dropFailed<K>(held: { delete(key: K): unknown }, key: K, value: unknown) {
-  if (value instanceof Promise)
-    value.then(
-      (result) => result === undefined && held.delete(key),
-      () => held.delete(key),
-    )
+function dropFailed<K>(
+  held: { get(key: K): unknown; delete(key: K): unknown },
+  key: K,
+  value: unknown,
+) {
+  if (!(value instanceof Promise)) return
+  const drop = () => held.get(key) === value && held.delete(key)
+  value.then((result) => result === undefined && drop(), drop)
 }
 
 /** What holds values by key — one device's, one view's —: a key that is an object is held weakly, so that a value made for a key nothing names any more goes with it (a set of programs a session replaced); the other keys (a format, a flag) are held for good. */
@@ -66,8 +74,11 @@ export function oncePerDeviceKey<K, T>(make: (device: GPUDevice, key: K) => T) {
       return value
     },
     {
-      /** Drops the value of a device and a key: a key that was a text is not kept for good. The next call makes it again. */
+      /** Drops the value of a device and a key: a key that was a text is not kept for good. The
+       *  next call makes it again. */
       forget: (device: GPUDevice, key: K) => void made.get(device)?.delete(key),
+      /** Drops every value of a device, whatever its key: the next calls make them again. */
+      forgetDevice: (device: GPUDevice) => void made.delete(device),
     },
   )
 }

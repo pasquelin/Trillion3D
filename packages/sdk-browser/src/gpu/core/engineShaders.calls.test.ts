@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
 import { shaderReader, textOf, type Read } from './shaderCalls.fixture.ts'
+import { PATH_TRACING_SHADERS_SOURCE } from '../../modules/pathTracing/kit.fixture.ts'
 
 const SOURCE = new URL('../../', import.meta.url)
 /** The engine's sources, its tests and fixtures aside. */
@@ -30,6 +31,9 @@ const read: Read = (href) => {
 const reader = shaderReader(read)
 const WAYS = reader.waysOf(FILES)
 const LISTED = reader.listedOf(new URL('./engineShaders.fixture.ts', import.meta.url).href)
+// The path tracer's part of the list, which the list reaches through its kit's re-export
+// (`PATH_TRACING_SHADERS_SOURCE`): read as the list's own.
+reader.listedOf(PATH_TRACING_SHADERS_SOURCE.href, LISTED)
 const pathOf = (href: string) => href.slice(SOURCE.href.length)
 
 /** The call sites whose texts the reader cannot follow: a text carried in an object (the resolve's,
@@ -46,42 +50,42 @@ const HANDED_IN = new Set([
   'compiler/wasi/gpuHost.ts',
   'post/materials/postMaterials.ts',
   'post/materials/postMaterialParts.ts',
-  'decals/decalGpu.ts',
+  'modules/decals/decalGpu.ts',
   'post/materials/postCopy.ts',
   'materials/graph/preview/previewRun.ts',
   'diagnostic/see/screenPass.ts',
-  'lighting/bounce/reservoirGather/kernels.ts',
+  'modules/bounce/reservoirGather/kernels.ts',
   'gpu/sort/sortKit.ts',
   'gpu/core/computeStages.ts',
-  'hair/rasterPass.ts',
+  'modules/hair/rasterPass.ts',
   'modules/sky/clouds/generation.ts',
   'modules/sky/clouds/viewPrograms.ts',
   'modules/sky/skyLight/pipelines.ts',
   'lighting/deferred/program.ts',
-  'lighting/rectLightAtlas/gpu.ts',
+  'modules/rectLightPictures/gpu.ts',
   'lighting/deferred/compositions.ts',
   'lighting/surfaceCache/copy.ts',
   'lighting/surfaceCache/kernel.ts',
   'lighting/surfaceCache/lighting/kernels.ts',
-  'lighting/translucency/volumePrograms.ts',
+  'modules/translucencyVolume/volumePrograms.ts',
   'post/taa/analysisPipelines.ts',
   'post/taa/historyResolve.ts',
-  'lighting/bounce/cache/cacheKernels.ts',
-  'lighting/bounce/screen/kernels.ts',
-  'lighting/bounce/irradianceField/maps.ts',
-  'lighting/ao/pipelines.ts',
-  'lighting/ao/horizon/pipelines.ts',
+  'modules/bounce/cache/cacheKernels.ts',
+  'modules/bounce/screen/kernels.ts',
+  'modules/bounce/irradianceField/maps.ts',
+  'modules/ambientOcclusion/pipelines.ts',
+  'modules/ambientOcclusion/horizon/pipelines.ts',
   'lighting/atmosphere/opaqueHaze.ts',
   'lighting/atmosphere/resources.ts',
   'lighting/distanceField/globalPipelines.ts',
-  'lighting/shadows/vsm/invalidation/castStale.ts',
-  'lighting/shadows/vsm/markingPass.ts',
+  'modules/shadows/vsm/invalidation/castStale.ts',
+  'modules/shadows/vsm/markingPass.ts',
   'lighting/shadows/vsm/passKit.ts',
-  'lighting/shadows/vsm/pageManagementPass.ts',
-  'lighting/shadows/vsm/projection/projectionPipelines.ts',
-  'lighting/shadows/vsm/render/renderPipes.ts',
-  'lighting/shadows/vsm/tessellation/shadowPrograms.ts',
-  'particles/gpu/particleStep.ts',
+  'modules/shadows/vsm/pageManagementPass.ts',
+  'modules/shadows/vsm/projection/projectionPipelines.ts',
+  'modules/shadows/vsm/render/renderPipes.ts',
+  'modules/displacement/shadows/shadowPrograms.ts',
+  'modules/particles/gpu/particleStep.ts',
 ])
 
 test('the list holds the text of every call that compiles a module', () => {
@@ -157,10 +161,10 @@ test('the engine’s ways to compile are its helpers handed a text, each read at
   assert.deepEqual(way('gpu/sort/sortKit.ts', 'createPoolSortKit'), [2, undefined])
   assert.deepEqual(way('lighting/surfaceCache/kernel.ts', 'createKernel'), [2, 3])
   assert.deepEqual(way('lighting/shadows/vsm/passKit.ts', 'vsmComputePipe'), [2, 3])
-  assert.deepEqual(way('lighting/bounce/cache/cacheKernels.ts', 'startedTracedKernel'), [3, 4])
+  assert.deepEqual(way('modules/bounce/cache/cacheKernels.ts', 'startedTracedKernel'), [3, 4])
   // A helper handed the program that builds its text, and a pass's own wrapper.
-  assert.deepEqual(way('lighting/shadows/rayTraced/rayTracedKit.ts', 'sceneMaskStageOf'), [2, 3])
-  assert.deepEqual(way('hair/voxelPass.ts', 'kernel'), [1, 0])
+  assert.deepEqual(way('modules/shadows/rayTraced/rayTracedKit.ts', 'sceneMaskStageOf'), [2, 3])
+  assert.deepEqual(way('modules/hair/voxelPass.ts', 'kernel'), [1, 0])
 })
 
 test('a function handed the text it compiles is a way, its calls read by binding, value and entry', () => {

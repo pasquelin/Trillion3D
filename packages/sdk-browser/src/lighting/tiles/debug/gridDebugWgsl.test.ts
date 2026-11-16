@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DIGIT_GLYPH_BITS } from '../../../hair/debugFont.ts'
+import { DIGIT_GLYPH_BITS } from '../../../diagnostic/see/debugFont.ts'
 import { LIGHT_GRID_DEBUG_WGSL } from './gridDebugWgsl.ts'
 
 test('the digits are packed from the debug font: a 3 by 5 glyph in fifteen bits', () => {

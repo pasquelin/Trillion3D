@@ -323,6 +323,8 @@ export const WHY_CAUSES = [
   'hairStrands',
   'rayTracing',
   'distanceFieldBuilt',
+  // The baked light's lightmap read again once its module started: the image is drawn with it.
+  'volumetricLightmap',
   // A program an image was drawn without while it compiled landed: the image is drawn with it.
   'programLanded',
   // The world's own.

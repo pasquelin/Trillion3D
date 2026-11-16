@@ -1,10 +1,9 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { askMeter } from '../../post/exposure/frame.ts'
 import { askLocalExposure } from '../../post/finish/frame.ts'
-import { askChainPrograms } from '../../post/effects/stagePlan.ts'
+import { askChainPrograms } from '../../modules/effects/engine.ts'
 import { askToneBake } from '../../lighting/toneLut.ts'
 import { askDeviceNoise } from './blueNoiseAsk.ts'
-import { prepareReserveVsmPipelines } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
+import { prepareReserveShadowPipelines } from '../../modules/shadows/engine.ts'
 import { beautyImage } from './lit.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
@@ -12,21 +11,21 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
 type GlobalPass = (rt: WebgpuPagesRuntime, device: GPUDevice) => unknown
 
 /**
- * THE PASSES THAT DEPEND ON NO LIGHT AND NO MATERIAL, asked once, at the opening of the session, whether a lamp is in the scene yet or not: the exposure's measure, the tone
+ * THE PASSES THAT DEPEND ON NO LIGHT AND NO MATERIAL, asked once, at the opening of the session, whether a lamp is in the scene yet or not: the tone
  * table, the local exposure, the effects of the chain, the height fog, the blue noise and the shadow maps' pipelines. The shaders every scene shares are compiled before the first
  * image, as the global shaders of an engine are at its start: the lamp a page adds later finds them ready, and no frame is held for them. The same asks are made by the frame once
  * the image is lit (`askFramePipelines`); an explicit `unlit` view asks none.
  * The blue noise's file is read beside them, awaited by neither the preparation nor an image
- * (`askDeviceNoise`).
+ * (`askDeviceNoise`). The automatic exposure's measure is its module's code's, asked with the pass
+ * slots' at each frame entry of the preparation, lit or not yet (`PassSlotCode.ask`).
  */
 const GLOBAL_PASSES: readonly GlobalPass[] = [
-  askMeter,
   (rt, device) => rt.gpu.deferred && askToneBake(device),
   askLocalExposure,
   (rt, device) => beautyImage(rt) && askChainPrograms(rt, device),
   (rt) => rt.gpu.deferred?.askFog(),
   askDeviceNoise,
-  prepareReserveVsmPipelines,
+  prepareReserveShadowPipelines,
 ]
 
 /** Asks every global pass, unless the host asked the unlit view itself; resolves once the compiles the passes returned have settled. */

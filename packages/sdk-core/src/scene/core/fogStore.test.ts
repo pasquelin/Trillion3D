@@ -18,8 +18,12 @@ import {
   type ModuleOption,
   type ModulePartFields,
 } from '../../modules/descriptor.ts'
-import { checkSkyOption, resolveSky, SKY_MODULE } from '../../modules/sky/descriptor.ts'
-import { DEFAULT_SKY_QUALITY } from '../../modules/sky/quality.ts'
+import {
+  checkSkyOption,
+  resolveSky,
+  SKY_MODULE,
+  DEFAULT_SKY_QUALITY,
+} from '../../modules/sky/engine.ts'
 
 const GREY = [0.5, 0.5, 0.5] as const
 

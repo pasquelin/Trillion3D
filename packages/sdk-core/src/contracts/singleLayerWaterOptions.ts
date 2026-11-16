@@ -12,7 +12,7 @@ import {
 } from './settingRules.ts'
 
 /**
- * The run-time settings of the single-layer water (`packages/sdk-browser/src/blend/water/`): a
+ * The run-time settings of the single-layer water (`packages/sdk-browser/src/modules/water/`): a
  * surface whose material graph wires one of the water outputs (`scatteringCoefficients`,
  * `absorptionCoefficients`, `phaseG`, `colorScaleBehindWater`) is a body of water seen through one
  * layer. It is drawn after the opaque scene, on a copy of the scene's colour and depth taken without it:

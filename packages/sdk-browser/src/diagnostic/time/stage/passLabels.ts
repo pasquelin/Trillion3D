@@ -7,10 +7,16 @@ import { definePass, definePassFamily, type PassFiling } from './passDeclaration
 /** What every pass of the virtual shadow maps' label opens with (`../../../lighting/shadows/vsm/`): all of them are timed
  *  with the Shadows stage, whatever their chunk or light. */
 export const VSM_PASS_PREFIX = 'vsm.'
-/** The virtual shadow maps' shadow mask denoise (`../../../lighting/shadows/vsm/denoise/`): every pass of its filter, the suns', the local lights' and each per-light layer's, carries this label, so the bench times them as one. */
+/** The virtual shadow maps' shadow mask denoise (`../../../modules/shadows/vsm/denoise/`): every pass of its filter, the suns', the local lights' and each per-light layer's, carries this label, so the bench times them as one. */
 export const VSM_DENOISE_PASS = `${VSM_PASS_PREFIX}denoise`
-/** The denoise's penumbra tile pass (`../../../lighting/shadows/vsm/denoise/`): the tiles the filter has to run over are found and listed, timed apart from the filter under the same family. */
+/** The denoise's penumbra tile pass (`../../../modules/shadows/vsm/denoise/`): the tiles the filter has to run over are found and listed, timed apart from the filter under the same family. */
 export const VSM_DENOISE_TILES_PASS = `${VSM_DENOISE_PASS}.tiles`
+/** The shadow maps' projection pass (`../../../modules/shadows/vsm/projection/projectionPass.ts`), and its pipelines. */
+export const VSM_PROJECTION_PASS = `${VSM_PASS_PREFIX}projection`
+/** What the shadow maps' raster's passes, pipes and lists are labelled under (`../../../modules/shadows/vsm/render/`). */
+export const RENDER_LABEL = `${VSM_PASS_PREFIX}render`
+/** The shadow maps' occlusion build's compute pass (`../../../modules/shadows/vsm/occlusion/occlusionPass.ts`; its label is the shadow raster's budget's: `vsmRenderMs`). */
+export const BUILD_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}occlusion.build` }
 /** The placement's compute passes: the roots' world matrices (`../../../placement/compose/gpuCompose.ts`); their
  *  world boxes and stretches (`../../../placement/roots/rootBoxes.ts`), then the rows'; the leaf boxes of the
  *  placement tree (`../../../placement/tree/treeLeaves.ts`) and its refit (`../../../geometry/dag/tree/treeRefit.ts`). */
@@ -19,13 +25,13 @@ export const ROOT_BOXES_PASS = 'Trillion3D root boxes'
 export const COMPOSE_ROWS_PASS = 'Trillion3D compose rows'
 export const TREE_LEAVES_PASS = 'Trillion3D placement tree leaves'
 export const TREE_REFIT_PASS = 'Trillion3D placement tree refit'
-/** The light functions' atlas render pass (`../../../lighting/lightFunction/atlas.ts`). */
+/** The light functions' atlas render pass (`../../../modules/lightFunctions/atlas.ts`). */
 export const LIGHT_FUNCTION_ATLAS_PASS = 'Trillion3D light function atlas'
-/** The sun's light function drawn for the volumetric fog (`../../../lighting/fog/sunFunction/frame.ts`). */
+/** The sun's light function drawn for the volumetric fog (`../../../modules/fog/sunFunction/frame.ts`). */
 export const FOG_SUN_LIGHT_FUNCTION_PASS = 'Trillion3D fog sun light function'
 /** The bake of a toon profile's images into the patterns the lights read (`../../../lighting/toon/bake.ts`). */
 export const TOON_PROFILE_BAKE_PASS = 'Trillion3D toon profile bake'
-/** The passes of the rectangle lights' source-texture atlas (`../../../lighting/rectLightAtlas/`): a picture drawn into it, a slot moved
+/** The passes of the rectangle lights' source-texture atlas (`../../../modules/rectLightPictures/`): a picture drawn into it, a slot moved
  *  to a new atlas, a level filtered, the atlas cleared, and the debug view made and drawn over the image. */
 export const RECT_ATLAS_ADD_PASS = 'Trillion3D rect light atlas add'
 export const RECT_ATLAS_COPY_PASS = 'Trillion3D rect light atlas copy'
@@ -105,7 +111,7 @@ export const TRANSLUCENCY_MODULATION_PASS = 'Trillion3D translucency modulation'
 export const TRANSLUCENCY_COMPOSE_PASS = 'Trillion3D translucency compose'
 export const DISTORTION_PASS = 'Trillion3D distortion'
 export const DISTORTION_APPLY_PASS = 'Trillion3D distortion apply'
-/** The single-layer water's passes (`../../../blend/water/`): the copy of the scene without it, its depth,
+/** The single-layer water's passes (`../../../modules/water/`): the copy of the scene without it, its depth,
  *  the tiles that hold it, the mask of its refraction, its shading and the composite of its reflection. */
 export const WATER_COPY_PASS = 'Trillion3D water scene copy'
 export const WATER_DEPTH_PASS = 'Trillion3D water depth'
@@ -139,11 +145,11 @@ export const LIGHT_TILES_PASS = 'Trillion3D light tiles v1'
  *  the snapshot's follow-up —; the "Bounce" step is read under this name, not by its rank. */
 export const BOUNCE_PASS = 'Trillion3D bounce v1'
 /** The screen probes' compute pass: the probes placed on the image, traced, filtered, read by each pixel
- *  and blended with its history (`../../../lighting/bounce/screen/encode.ts`); timed with the bounce. */
+ *  and blended with its history (`../../../modules/bounce/screen/encode.ts`); timed with the bounce. */
 export const SCREEN_PROBE_PASS = 'Trillion3D screen probes'
 /** The reflections' compute pass of the depth pyramid's nearest mips (`../../../lighting/reflections/frame.ts`). */
 export const REFLECTION_PASS = 'Trillion3D reflections'
-/** The reflections' tile classification and screen stage, both surfaces' (`../../../lighting/reflections/trace/trace.ts`). */
+/** The reflections' tile classification and screen stage, both surfaces' (`../../../modules/reflections/trace/trace.ts`). */
 export const REFLECTION_TRACE_PASS = 'Trillion3D reflection trace'
 /** The reflections' scene stage, the rays the screen left, both surfaces'. */
 export const REFLECTION_SCENE_PASS = 'Trillion3D reflection scene'
@@ -174,29 +180,29 @@ export const FOG_TEMPORAL_PASS = 'Trillion3D fog temporal'
 /** The volumetric lightmap's light on the pixels, gathered before the indirect pass reads it
  *  (`../../../lighting/deferred/volumetricLightPass.ts`). */
 export const VOLUMETRIC_LIGHT_PASS = 'Trillion3D volumetric lightmap light'
-/** The debug view that draws a sphere for each sample of the volumetric lightmap, into the lit image (`../../../lighting/volumetricLightmap/visualize.ts`). */
+/** The debug view that draws a sphere for each sample of the volumetric lightmap, into the lit image (`../../../modules/bakedLight/visualize.ts`). */
 export const VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS = 'Trillion3D volumetric lightmap visualize'
 /** The fog's volume, built before the lighting reads it: the furthest depth of its cells, the light
- *  each scatters, the sum along each column (`../../../lighting/fog/passes.ts`). */
+ *  each scatters, the sum along each column (`../../../modules/fog/passes.ts`). */
 export const FOG_VOLUME_PASS = 'Trillion3D fog volume'
 /** The translucency lighting volume: the light of every light injected into the two cascades of cells around the camera, filtered
- *  and packed, which the see-through surfaces lit from it read (`../../../lighting/translucency/gpu.ts`). */
+ *  and packed, which the see-through surfaces lit from it read (`../../../modules/translucencyVolume/gpu.ts`). */
 export const TRANSLUCENCY_VOLUME_PASS = 'Trillion3D translucency volume'
-/** The debug view that draws a sphere for each cell of the volume, into the lit image (`../../../lighting/translucency/debugSpheres.ts`). */
+/** The debug view that draws a sphere for each cell of the volume, into the lit image (`../../../modules/translucencyVolume/debugSpheres.ts`). */
 export const TRANSLUCENCY_VOLUME_SPHERES_PASS = 'Trillion3D translucency volume spheres'
 /** The translucency global illumination volume: the cones of every cell of the view-fitted grid traced, filtered and integrated into the
- *  harmonics the see-through surfaces read their indirect light from (`../../../lighting/translucencyGi/gpu.ts`). */
+ *  harmonics the see-through surfaces read their indirect light from (`../../../modules/bounce/translucencyGi/gpu.ts`). */
 export const TRANSLUCENCY_GI_PASS = 'Trillion3D translucency global illumination'
 /** The traced translucency: the rays through the see-through surfaces, their denoising, and their composition onto the lit image
- *  (`../../../lighting/reflections/translucency/stage.ts`). */
+ *  (`../../../modules/reflections/translucency/stage.ts`). */
 export const TRACED_TRANSLUCENCY_TRACE_PASS = 'Trillion3D traced translucency trace'
 export const TRACED_TRANSLUCENCY_DENOISE_PASS = 'Trillion3D traced translucency denoise'
 export const TRACED_TRANSLUCENCY_COMPOSE_PASS = 'Trillion3D traced translucency compose'
 /** The screen-space ambient occlusion's passes — the setups of the coarser resolutions, the searches and the last
- *  one that writes the texture the lighting reads (`../../../lighting/ao/frame.ts`). */
+ *  one that writes the texture the lighting reads (`../../../modules/ambientOcclusion/frame.ts`). */
 export const AMBIENT_OCCLUSION_PASS = 'Trillion3D ambient occlusion'
 /** The screen-space subsurface scattering: the tile classification, the setup, the two scatterings and the recombine
- *  (`../../../lighting/subsurface/frame.ts`). */
+ *  (`../../../modules/subsurface/frame.ts`). */
 export const SUBSURFACE_PASS = 'Trillion3D subsurface scattering'
 /** The clear of the responsiveness the blends write and the temporal analysis reads
  *  (`../../../blend/responsive.ts`). */
@@ -235,17 +241,17 @@ export const LOCAL_EXPOSURE_PASS = 'Trillion3D local exposure'
  *  composition reads (`../../../lighting/toneLut.ts`). */
 export const TONE_TABLE_PASS = 'Trillion3D tone table'
 /** Every pass of the motion blur: the flattening of the motion, the spread of its tiles, the
- *  classifying of the filter tiles and the filter itself (`../../../post/effects/webgpuMotionBlur.ts`). */
+ *  classifying of the filter tiles and the filter itself (`../../../modules/effects/webgpuMotionBlur.ts`). */
 export const MOTION_BLUR_PASS = 'Trillion3D motion blur'
 /** Every pass of the depth of field: the setup of the circles of confusion, their tiles, the reduction of
  *  the setup, the bokeh tables, the gather of each layer and its post-filter, the scattered sprites, the
- *  recombine (`../../../post/effects/webgpuDepthOfField.ts`). */
+ *  recombine (`../../../modules/effects/webgpuDepthOfField.ts`). */
 export const DEPTH_OF_FIELD_PASS = 'Trillion3D depth of field'
 /** Every pass of the bloom: the threshold and local exposure setup, the levels' downsample and
- *  blur, their sum (`../../../post/effects/webgpuBloom.ts`). */
+ *  blur, their sum (`../../../modules/effects/webgpuBloom.ts`). */
 export const BLOOM_PASS = 'Trillion3D bloom'
 /** Both passes of every outline, its scan and its line over the display image
- *  (`../../../post/effects/webgpuOutline.ts`). */
+ *  (`../../../modules/effects/webgpuOutline.ts`). */
 export const OUTLINE_PASS = 'Trillion3D outline'
 /** Each post-process material's full-screen pass, and the copy of its result onto the display image
  *  (`../../../post/materials/postMaterials.ts`). */
@@ -260,7 +266,7 @@ export const HDR_PRESENT_PASS = 'Trillion3D HDR composition + present'
  *  (`../../../gpu/core/presentAt.ts`). */
 export const DIRECT_PRESENT_PASS = 'Trillion3D direct present'
 export const VIEW_PRESENT_PASS = 'Trillion3D view present'
-/** The guides drawn over the image (`../../../guides/guidePass.ts`). */
+/** The guides drawn over the image (`../../../modules/guides/guidePass.ts`). */
 export const GUIDE_PASS = 'Trillion3D guides'
 /** The x-ray view's edges, drawn over the lit image (`../../../visibility/passes/xray.ts`). */
 export const XRAY_PASS = 'Trillion3D x-ray'
@@ -276,7 +282,7 @@ export const SEE_THROUGH_BACKGROUND_PASS = 'Trillion3D see-through background'
 /** The capture of the emission and occlusion layer (`../../../frame/io/surfaceCapture.ts`). */
 export const CAPTURE_PASS = 'Trillion3D capture emission and occlusion'
 
-/** The hair strands' passes (`../../../hair/`): the tangents of the groups, the bounds of the instances
+/** The hair strands' passes (`../../../modules/hair/`): the tangents of the groups, the bounds of the instances
  *  and of the macro groups, the transmittance of the ribbons, the tiles they touch, the clear and the
  *  raster of the visibility samples and their compaction; their labels open with this. They form
  *  one family, as one scope holds them in a frame, and are filed with the geometry. */
@@ -325,7 +331,7 @@ export const OTHER_PASS_FAMILIES = [
   // The sky and what it lights: the atmosphere's lookup tables, the sky drawn over the image, the
   // haze on the opaque surfaces, the clouds, the light shafts, the sky light capture and its filters,
   // the local fog volumes and the rewrite of the surfaces; the path tracer's samples, tables and display
-  // (`../../../lighting/pathTracing/`).
+  // (`../../../modules/pathTracing/`).
   ...family(
     'lighting',
     'Trillion3D path tracer',

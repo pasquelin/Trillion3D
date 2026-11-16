@@ -2,8 +2,8 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { viewState } from '../frame/backend/state/viewState.ts'
-import { refusalNow } from '../gpu/core/refusal.ts'
 import { retire } from '../gpu/core/frameRetire.ts'
+import { refusalNow } from '../gpu/core/refusal.ts'
 import { oncePerSharedDevice } from '../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../gpu/core/standIns.ts'
 import { ledgerRoom } from '../gpu/core/deviceLedger.ts'
@@ -20,12 +20,10 @@ export interface LayerMotion {
   previous: GPUTextureView | undefined
 }
 
-/** Each view's layers' motion, a state of the view's own (`viewState`): the runtime's GPU group is
- *  traded from view to view, never the state of one; its uniform given back with the view's passes
- *  (`disposeViewStates`), retired: this image's commands may still name it. */
-export const heldLayerMotion = viewState<LayerMotion>((motion) =>
-  retire(motion.device, motion.view),
-)
+/** Each view's layers' motion, by the view's own key (`viewState`): the runtime's GPU group is traded
+ *  from view to view, never the state of one. Given back with the view (`disposeViewStates`), the
+ *  session's close among them: its uniform retired, as an image being encoded may still name it. */
+export const heldLayerMotion = viewState<LayerMotion>((held) => retire(held.device, held.view))
 
 /** The layers' motion target, one of the frame's targets (`TargetSet`): made with them where their
  *  plan counted it (`programsMoved`, `frameTargetAllocation`, `buildTargets`), given back with them
@@ -131,9 +129,10 @@ export function layerMotionThisImage(rt: WebgpuPagesRuntime) {
   return target?.drawnAt === rt.run.frame ? target.view : undefined
 }
 
-/** A texel of `LAYER_MOTION_FORMAT`, once in the device's tenure (`oncePerSharedDevice`, destroyed at its end): what the
- *  reflections' accumulation binds where the view's set holds no target (`layerMotionTarget`), which no invocation reads, the
- *  view never telling it drawn (`layersOwnMotion`). */
+/** A texel of `LAYER_MOTION_FORMAT`, once in the device's tenure (`oncePerSharedDevice`): what the reflections' accumulation
+ *  binds where the view's set holds no target (`layerMotionTarget`), which no invocation reads, the view never telling it
+ *  drawn (`layersOwnMotion`). A stand-in every session binds alike and none writes: no session's close gives it back, the
+ *  tenure's end does. */
 export const noLayerMotion = oncePerSharedDevice((device: GPUDevice) =>
   standInTexture(device, 'Trillion3D no layers motion', LAYER_MOTION_FORMAT).createView(),
 )

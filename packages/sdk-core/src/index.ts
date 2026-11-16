@@ -219,7 +219,7 @@ export type { LightShadowView } from './scene/light/shadowedBits.ts'
 export type { LightRangeView } from './scene/light/drawRange.ts'
 export type { LightingChannels } from './contracts/lightingChannelsAbi.ts'
 export type { ShadowCapsuleBody } from './contracts/capsuleShadowOptions.ts'
-export type { SkyLightCubemap } from './modules/sky/skyLightCubemap.ts'
+export type { SkyLightCubemap } from './modules/sky/engine.ts'
 export type { SparseVolumeSampleOptions } from './world/material/graph/inputs.ts'
 export type { Pin } from './world/material/graph/graph.ts'
 export type { ClosureNode, Operand } from './world/material/graph/closures.ts'
@@ -249,7 +249,7 @@ export type {
   ExposureCurveTangentMode,
   ExposureCurveWeightMode,
 } from './contracts/exposureCurve.ts'
-export type { HardwareBenchmarkResult } from './runtime/benchmarkResult.ts'
+export type { HardwareBenchmarkResult } from './modules/benchmark/index.ts'
 export type { HostImage } from './contracts/hostImage.ts'
 export type { LightCloudShadowParameters } from './world/light/lightCloudShadowSettings.ts'
 export type { LightContactShadowParameters } from './world/light/lightContactShadowSettings.ts'

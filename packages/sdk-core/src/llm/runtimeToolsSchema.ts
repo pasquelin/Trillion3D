@@ -57,7 +57,7 @@ import { SURFACE_CACHE_RULES } from '../contracts/surfaceCacheOptions.ts'
 import { AMBIENT_OCCLUSION_RULES } from '../contracts/ambientOcclusionOptions.ts'
 import { AMBIENT_CUBEMAP_RULES } from '../contracts/ambientCubemapOptions.ts'
 import { REFLECTION_CAPTURE_RULES } from '../contracts/reflectionCaptureOptions.ts'
-import { SKY_QUALITY_RULES } from '../modules/sky/quality.ts'
+import { SKY_QUALITY_RULES } from '../modules/sky/engine.ts'
 import { TERRAIN_TOOLS } from './terrainSchema.ts'
 
 /** A tool that writes the run-time settings of the rules by field `rules`, each as the explorer's

@@ -3,7 +3,7 @@
 // young tiles emptied before the temporal passes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resetYoungTiles } from './screen/encodePixels.ts'
+import { resetYoungTiles } from '../../modules/bounce/kit.fixture.ts'
 import { SP_ASIDE } from './screen/historyWgsl.ts'
 import { written, AT, texture, fieldOf, filterOf, copyOver } from './screenProbeYoung.fixture.ts'
 

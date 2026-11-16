@@ -1,5 +1,6 @@
 // The closure slices of the surface record and the resolve that writes them: the layout a view's most closures asks, the record that holds
 // it, the closure offsets word, and the module of a material of several closures, the single-closure module left as it was.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

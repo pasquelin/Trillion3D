@@ -15,10 +15,10 @@ import {
   FIELD_SLOT_CONSTS,
   fieldMapReads,
   fieldSlotShift,
+  FIELD_MAP_BORDER,
 } from '../../bounce/irradianceField/gatherWgsl.ts'
-import { FIELD_MAP_BORDER } from '../../bounce/irradianceField/mapsWgsl.ts'
 import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
-import { skyLightAfterTone, skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightAfterTone, skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
 import { visualizeTonemapWgsl } from './visualizeTonemap.ts'
 
 /**

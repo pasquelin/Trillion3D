@@ -27,7 +27,7 @@ import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atm
 import { createSceneReflectionCaptureStore } from '../../../../sdk-core/src/scene/reflectionCapture/store.ts'
 import type { SceneEnvironment } from '../../../../sdk-core/src/scene/core/environment.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { applySkyToRuntime } from '../render/encodeCloudsSky.ts'
+import { applySkyToRuntime } from '../../modules/sky/kit.fixture.ts'
 import { word } from '../render/skyFollow.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -108,8 +108,9 @@ test('a session drawn then torn down leaves nothing its teardown forgot', async 
   const tenure = holdDeviceTenure(gpu.device)
   const { rt, scene } = await drawnSession(gpu.device, 3)
   const made = Object.keys(ledger.snapshot().byLabel)
-  for (const label of ['Trillion3D TAA measures view', 'Trillion3D hair velocity rule'])
-    assert.ok(made.includes(label), `${label} made`)
+  // The strands' velocity rule is made by an image that patches strands alone, and given back with
+  // its stage there (`post/taa/hairVelocityPatch.test.ts`).
+  assert.ok(made.includes('Trillion3D TAA measures view'), 'Trillion3D TAA measures view made')
   await disposeWebgpuPages(rt)
   tenure()
   const forgotten = ledger.sweep()
@@ -205,7 +206,7 @@ test('a session in a volumetric fog then torn down leaves nothing its teardown f
 
 // A reflection capture: what the captures make at the image's look — their cube array, records and
 // the depth bound where a face has none — and the rewrite of the surfaces their views draw rough,
-// its block, go with the session (`disposeReflectionCaptures`, `disposeSurfaceRewrite`).
+// its block, go with the session (`releaseReflectionCaptures`, `disposeSurfaceRewrite`).
 test('a session with a reflection capture then torn down leaves nothing its teardown forgot', async () => {
   const sceneReflectionCapture = createSceneReflectionCaptureStore()
   sceneReflectionCapture.add({ id: 'hall' })

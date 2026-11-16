@@ -1,7 +1,7 @@
 import { tradeView } from '../view/viewTrade.ts'
 import { disposeBackdrop } from '../../blend/transparent/transmission.ts'
 import { disposeTranslucency } from '../../blend/translucency.ts'
-import { disposeCloudView } from '../../modules/sky/clouds/viewTargets.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import type { DeviceGrant } from '../../gpu/core/errorScope.ts'
 import type { HizPyramid } from '../../visibility/hiz/gpu/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -40,9 +40,12 @@ export function tradeSet(
   tradeView(rt.vis, into.vis, next.vis, VIEW_VIS_KEYS)
 }
 
-/** Destroys the targets `gpu` and `vis` hold — the runtime's groups or a set's —, their members
- *  emptied. */
-export function releaseSet(gpu: TargetSet['gpu'], vis: TargetSet['vis']) {
+/** Destroys the targets `gpu` and `vis` hold — the runtime's groups, whose GPU group holds the
+ *  view's key (`viewKey`), or a set's —, their members emptied. */
+export function releaseSet(
+  gpu: TargetSet['gpu'] & Pick<WebgpuGpuState, 'viewKey'>,
+  vis: TargetSet['vis'],
+) {
   const textures = [gpu.colorTexture, gpu.depthTexture, gpu.hdrTexture, gpu.feedbackTexture]
   if (gpu.displayTexture !== gpu.colorTexture) textures.push(gpu.displayTexture)
   for (const texture of [...textures, vis.visTexture]) texture?.destroy()
@@ -51,7 +54,9 @@ export function releaseSet(gpu: TargetSet['gpu'], vis: TargetSet['vis']) {
   gpu.displayTexture = gpu.displayView = gpu.canvasOnly = gpu.composedDisplay = undefined
   gpu.composingDisplay = gpu.composingCanvas = undefined
   gpu.targetBytes = 0
-  disposeCloudView(gpu)
+  // The view's clouds and ray-traced sky light, sized to the targets: the sky's code's share of the
+  // view (`PassSlotCode.releaseView`), none while it is absent.
+  skyCode()?.passSlot.releaseView?.(gpu)
   vis.visTexture = undefined
   vis.visView = undefined
   disposeBackdrop(gpu as WebgpuGpuState)

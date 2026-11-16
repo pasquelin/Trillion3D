@@ -22,7 +22,7 @@ import {
   type TargetSet,
 } from './targetsSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { oitBytesFor, oitReadyFor } from '../../blend/oit/oitPass.ts'
+import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 
 /*
  * Targets of another render size or other members at the display's size in place are made BESIDE
@@ -62,7 +62,9 @@ export function asksAside(rt: WebgpuPagesRuntime, asked: AskedTargets) {
     !!gpu.hdrTexture &&
     gpu.displaySize[0] === asked.width &&
     gpu.displaySize[1] === asked.height &&
-    asked.requestedBytes + oitBytesFor(rt, gpu.device!, translucencyPixelsOf(rt, asked)) <=
+    asked.requestedBytes +
+      (sortedTranslucencyCode()?.oitBytesFor(rt, gpu.device!, translucencyPixelsOf(rt, asked)) ??
+        0) <=
       ledgerRoom(gpu.device)
   )
 }
@@ -100,7 +102,7 @@ export function makeTargetsAside(
   const grant: TargetGrant = startGrant(done, aside)
   rt.gpu.targetGrant = grant
   // The sorted translucency's buffers of their extent, asked with them: the swap waits for both.
-  oitReadyFor(rt, device, aside.set?.gpu.translucency, true)
+  sortedTranslucencyCode()?.oitReadyFor(rt, device, aside.set?.gpu.translucency, true)
   return grant.done
 }
 
@@ -143,7 +145,8 @@ export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // The sorted translucency's buffers of the extent swapped in, asked with the set, kept for it till
   // then, made first; refused, or fewer than the image sorts, the set is, and those in place stay
   // (#1576): never swapped into an image that waits or sums fragments.
-  const oit = oitReadyFor(rt, device, aside.set.gpu.translucency)
+  const oit =
+    sortedTranslucencyCode()?.oitReadyFor(rt, device, aside.set.gpu.translucency) ?? 'ready'
   if (oit === 'refused') {
     destroyAside(aside)
     aside.refused?.(aside)

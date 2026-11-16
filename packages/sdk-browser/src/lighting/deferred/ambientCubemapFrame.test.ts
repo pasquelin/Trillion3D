@@ -11,7 +11,7 @@ import { deviceOwner } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevic
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
 import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
-import { cubePeakKernel } from '../../modules/sky/skyLight/cubePeak.fixture.ts'
+import { cubePeakKernel } from '../../modules/sky/kit.fixture.ts'
 import { CUBE_FILTER } from './ambientCubemapFilterText.ts'
 import {
   ambientCubemapOn,

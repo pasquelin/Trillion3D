@@ -30,9 +30,10 @@ import {
   OIT_NO_CURSOR,
   OIT_PARAMS,
 } from './oitLayout.ts'
-import { oitDebugLines, OIT_PIXEL_BYTES, readOitPixel } from './oitDebug.ts'
+import { OIT_PIXEL_BYTES, readOitPixel } from './oitDebug.ts'
+import { oitDebugLines } from './oitDebugView.ts'
 import { oitPipelineSet, oitRank } from './oitPipelines.ts'
-import { grantsOit } from './oitResources.ts'
+import { grantsOit } from './oitDevice.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 
 test('the settings are the reference defaults', () => {

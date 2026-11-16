@@ -10,7 +10,7 @@
 // (`spAdaptivePixel`), the record against the surface at that pixel now, its weights by the plane for
 // the face pixel (`spPlaneWeights`). `vanPickReport.ts` says it.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import type { Engine } from './vanPoseProbe.ts'
 import type { ProbeWindow } from './vanProbesReport.ts'
 import { PICK_HEAD, PICK_SLOT, pickWords } from './vanPickReport.ts'
@@ -178,7 +178,7 @@ function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime)
 /** Reads the face pixel's pick and the window's adaptive lists (`PICK_WGSL`) from what the image left, in one submit after its work,
  *  uncounted: the words and the read's error, or why it read none. */
 export async function readPick(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   engine: Engine,
   rt: WebgpuPagesRuntime,
   window: ProbeWindow,

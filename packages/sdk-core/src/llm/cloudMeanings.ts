@@ -1,4 +1,4 @@
-import type { CLOUD_RULES } from '../modules/sky/clouds.ts'
+import type { CLOUD_RULES } from '../modules/sky/engine.ts'
 
 /** What each setting of the sky module's cloud layer means (`../modules/sky/clouds.ts`): a shell
  *  round the planet ray marched from the eye. Distances are in kilometres. */

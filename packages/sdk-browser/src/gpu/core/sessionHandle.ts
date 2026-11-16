@@ -83,8 +83,9 @@ const SCOPES = ['pushErrorScope', 'popErrorScope'] as const
 
 /** `device` as a plain object, as a session's handle is one: each `create*` and error scope the
  *  device's, bound once — but those `own` replaces —, its `limits`, `features`, `lost` and `queue`;
- *  `sharedGpuDevice` answers `device` for it. What a device's tenure makes its stand-ins through
- *  (`deviceTenure.ts`). No call allocates. */
+ *  `sharedGpuDevice` answers for it what it answers for `device` — a face of a session's handle
+ *  is a face of the device behind it, so what it retires goes where the handle's own does. What a
+ *  device's tenure makes its stand-ins through (`deviceTenure.ts`). No call allocates. */
 export function deviceFace(
   device: GPUDevice,
   own: Partial<Record<(typeof CREATES)[number], (descriptor: never) => unknown>>,
@@ -100,7 +101,7 @@ export function deviceFace(
     if (typeof target[name] === 'function') face[name] = own[name] ?? target[name].bind(device)
   for (const name of SCOPES)
     if (typeof target[name] === 'function') face[name] = target[name].bind(device)
-  devices.set(face, device)
+  devices.set(face, sharedGpuDevice(device))
   return face as unknown as GPUDevice
 }
 

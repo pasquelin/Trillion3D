@@ -99,17 +99,17 @@ export const VIEW_GPU_KEYS = [
   'exposure',
   'finish',
   'effects',
+  'postMaterials',
   'effectsRevision',
   // The reading of the effect kinds' settings, one per view (`createKindSettings`): what moved since
   // the image before is the view's own.
   'kindSettings',
   // The images the passes after the lighting hand on, which `canvasOnly` keeps: the view's own.
   'images',
-  // The velocity stage, the screen probes and the ambient occlusion, whose histories follow the
-  // camera of the view that drew them.
+  // The velocity stage and the screen probes, whose histories follow the camera of the view that drew
+  // them.
   'velocity',
   'screenProbes',
-  'ambientOcclusion',
   'subsurface',
   // The fog's volume and its history, which follow the camera of the view that built them.
   'fogVolume',
@@ -182,7 +182,7 @@ export interface WebgpuView {
    *  it holds as it was. */
   toneDrawn?: { values: ColorGradingValues; rank: number }
   /** What a cache kept per view keys it by — its suns' shadow clipmaps among them
-   *  (`../../../lighting/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which
+   *  (`../../../modules/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which
    *  draws from the main view's, share `''`. */
   readonly id: string
   /** What the view is to the engine (`VIEW_ROLE`), set where it is made, and its place among the
@@ -340,6 +340,21 @@ export const viewGroup = <G extends ViewGroup>(
 /** `view`'s share of the GPU group (`viewGroup`). */
 export const viewGpu = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>, view: WebgpuView) =>
   viewGroup(rt, view, 'gpu')
+
+/** `release` run once on every view of `rt`, each by its share of the GPU group (`viewGpu`): the
+ *  one drawn, by the runtime's own share, then the main one and each drawn beside it, by theirs
+ *  where they are not the one drawn — what a module's stop gives back of a session. Whether one of
+ *  them held something. */
+export function releaseEveryView(
+  rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>,
+  release: (gpu: { viewKey?: object }) => boolean,
+) {
+  const { active, main, persistent } = rt.views
+  let held = release(rt.gpu)
+  if (main !== active) held = release(main.gpu) || held
+  for (const view of persistent) if (view !== active) held = release(view.gpu) || held
+  return held
+}
 
 /** The main view's share of the GPU group: a session-wide pass such as temporal antialiasing is
  *  rigged for the main view, never for a capture drawn aside. */

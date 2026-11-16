@@ -7,10 +7,13 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { bounceBindingsWgsl } from './gridWgsl.ts'
-import { integrateShader } from './screen/integratePassWgsl.ts'
+import {
+  integrateShader,
+  kernelShapeOf,
+  screenProbeSources,
+} from '../../modules/bounce/kit.fixture.ts'
 import { spCacheRead } from './screen/cacheReadWgsl.ts'
 import { spCommon } from './screen/commonWgsl.ts'
-import { kernelShapeOf, screenProbeSources } from './screen/kernels.ts'
 
 const ultra = screenProbeSources(
   kernelShapeOf(screenProbeSettings({ screenProbes: 'ultra' })),

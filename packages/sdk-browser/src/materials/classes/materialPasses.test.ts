@@ -17,6 +17,12 @@ import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.
 import { noteClass } from '../../gpu/core/presentClasses.ts'
 import { SHADE_UNIFORM } from '../../visibility/shader/uniformLayout.ts'
 import { PRISM_UNIFORM } from '../../visibility/tessellation/prismWgsl.ts'
+import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
+import { noteTessellating } from '../../visibility/tessellation/wanted.ts'
+
+// The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
+// which the image draws from then on (`tessellationArrived`).
+await loadDisplacementCode()
 
 const passSummary = (passes: FakePass[]) => passes.map((pass) => [pass.label, drawsOf(pass)])
 
@@ -119,8 +125,10 @@ test('a class that draws displaced pixels shades over its own group and pipeline
     [5, 9, 5],
     [5, 9],
   )
-  // Class 5 holds a displaced cluster the image tessellates; class 9 none.
+  // Class 5 holds a displaced cluster the image tessellates — its word on, its programs landed
+  // (`followTessellationReady`) —; class 9 none.
   noteClass(rt.vis.displacedClasses, 5, 1)
+  noteTessellating(rt, true)
   const token = () => ({}) as GPUBuffer
   const atlas = () => ({ views: [{}, {}, {}], pages: { buffer: token() } })
   Object.assign(rt.vis, {

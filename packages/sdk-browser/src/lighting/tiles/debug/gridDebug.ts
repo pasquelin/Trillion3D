@@ -6,6 +6,8 @@ import {
 } from '../../../diagnostic/see/screenPass.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { chainReady } from '../../deferred/fullscreen.ts'
+import { lightGridMode } from '../../../modules/instruments/engine.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { LIGHT_GRID_DEBUG_WGSL } from './gridDebugWgsl.ts'
 
 const PASS = 'Trillion3D light grid view'
@@ -19,10 +21,11 @@ interface GridDebugState {
 }
 const states = new WeakMap<WebgpuPagesRuntime, GridDebugState>()
 
-/** Gives the pass of a runtime back. */
+/** Gives the pass of a runtime back, its uniform retired with the image that may still name it;
+ *  whether it held one. */
 export function disposeLightGridDebug(rt: WebgpuPagesRuntime) {
-  states.get(rt)?.params.destroy()
-  states.delete(rt)
+  retireOrDestroy(rt.gpu.device, states.get(rt)?.params)
+  return states.delete(rt)
 }
 
 /**
@@ -35,10 +38,10 @@ export function encodeLightGridDebug(
   encoder: GPUCommandEncoder,
 ) {
   const { gpu, lights } = rt
-  const mode = readHizSetting(rt, 'lightGridDebug')
+  const mode = lightGridMode(rt)
   const tiles = lights.tiles
   if (!mode || !tiles?.buffer || !lights.lightsActive || !gpu.displayView || !gpu.depthView)
-    return disposeLightGridDebug(rt)
+    return void disposeLightGridDebug(rt)
   let state = states.get(rt)
   if (!state)
     states.set(

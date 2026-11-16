@@ -1,12 +1,12 @@
 [
   {
-    "function": "packages/sdk-browser/src/lighting/reflections/sceneTraceHardware.ts::reflectionSceneTraceHardwareWgsl",
-    "lines": 120,
+    "function": "packages/sdk-browser/src/modules/reflections/sceneTraceHardware.ts::reflectionSceneTraceHardwareWgsl",
+    "lines": 114,
     "complexity": 7,
     "reason": "A shader assembled in one piece: the functions of the two kernels of the mirror rays through the scene's triangles (the trace that stores the hit, the answer that reads it back) in one program text, sharing the ray's setup and the hit's words; a piece apart would only cut one program's text in two."
   },
   {
-    "function": "packages/sdk-browser/src/lighting/reflections/hitLighting/pathWgsl.ts::litPathWgsl",
+    "function": "packages/sdk-browser/src/lighting/rays/hit/pathWgsl.ts::litPathWgsl",
     "lines": 186,
     "complexity": 1,
     "reason": "A shader assembled in one piece: the hit lighting's path in one program text (the vertices lit, the bounces and refractions walked, the fallback retrace) in the order the GPU runs them; a piece apart would only cut one program's text in two."
@@ -19,7 +19,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/reflectionOptions.ts::REFLECTION_RULES",
-    "lines": 382,
+    "lines": 387,
     "complexity": 1,
     "reason": "A table, one rule a reflection setting, in the order of the reference's settings: no logic to split, only entries."
   },
@@ -372,7 +372,7 @@
     "reason": "A table, one rule a shadow setting: no logic to split, only entries."
   },
   {
-    "function": "packages/sdk-browser/src/lighting/pathTracing/traceBounceWgsl.ts::PT_TRACE_BOUNCE_WGSL",
+    "function": "packages/sdk-browser/src/modules/pathTracing/traceBounceWgsl.ts::PT_TRACE_BOUNCE_WGSL",
     "lines": 126,
     "complexity": 8,
     "reason": "A shader assembled in one piece: what each path's ray meets in one block text (the camera's ray, the trace through the scene and the air, the hit stored), its functions sharing the bindings it declares; the clouds and a copy's words are switches of a line each inside it, their texts blocks of their own, and a piece apart would only cut one program's text in two."
@@ -384,7 +384,7 @@
     "reason": "A shader assembled in one piece: the scene trace's culling of the placements in one program text (its constants, the tests of a primitive and of an instance, the box kept, the kernel), in the order a placement is judged; a session that draws copies changes a few words of two of its functions, the copy's own test a block of its own, and a piece apart would only cut one program's text in two."
   },
   {
-    "function": "packages/sdk-browser/src/lighting/shadows/vsm/render/renderCandidatesWgsl.ts::vsmRenderCastersWgsl",
+    "function": "packages/sdk-browser/src/modules/shadows/vsm/render/renderCandidatesWgsl.ts::vsmRenderCastersWgsl",
     "lines": 215,
     "complexity": 4,
     "reason": "A shader assembled in one piece: the shadow maps' casters' candidates in one block text (the records it binds, a caster's object, instance and edge, and `vsmRenderCaster`, which judges a page and keeps a skin's cluster's tight box beside it), its functions sharing the bindings it declares; a session that draws copies changes one expression of it, the copy's centre a block of its own as a skin's tight box is (`vsmTightBox`, its test the one line `tightText` writes), and a piece apart would only cut one program's text in two."

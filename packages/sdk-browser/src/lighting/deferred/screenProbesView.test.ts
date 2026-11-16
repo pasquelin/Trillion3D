@@ -9,7 +9,7 @@ import { blueNoiseTextures } from '../../gpu/noise/blueNoiseTextures.ts'
 import { pipelinesCompiling, pipelinesSettled } from './compileLedger.ts'
 import { encodeProbeImage, probesRuntime, screenProbeWords } from './screenProbesRuntime.fixture.ts'
 import { closureTilesOf, encodeClosureTiles } from '../../visibility/closureTiles/closureTiles.ts'
-import { placeScreenProbes, traceScreenProbes } from '../bounce/screen/frame.ts'
+import { placeScreenProbes, traceScreenProbes } from '../../modules/bounce/kit.fixture.ts'
 
 /** The words the lighting is told are 32-bit floats: the setting's default foliage strength, as one holds it. */
 const FOLIAGE_STRENGTH = Math.fround(0.7)
@@ -76,6 +76,7 @@ test('a view whose pixels hold several closures runs the pixel passes again for 
   Object.assign((rt.vis.closures ??= {} as NonNullable<typeof rt.vis.closures>), {
     census: -1,
     shapes: 0,
+    compiler: false,
     summed: { frame: -1, revision: -1, shapes: 0 },
     applied: undefined,
     limit: 4,
@@ -189,7 +190,7 @@ test('the screen probes leave out the passes their settings leave out, and cast 
   )
   // With no bounce asked there is no global illumination to take the sky light's place: the lighting keeps the sky light's irradiance (mode bit 0), as with no global illumination in the reference.
   const unlit = await probesRuntime({ screenProbes: 'off' })
-  unlit.rt.bounce.wanted = false
+  unlit.rt.bounce.asked = false
   encodeProbeImage(unlit.rt, unlit.h.encoder)
   assert.deepEqual(
     screenProbeWords(unlit.h),

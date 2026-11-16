@@ -1,5 +1,5 @@
 // What the tests of the translucent layers under a view of the lit image share (`litView.test.ts`,
-// `transmission/transmitView.test.ts`, `water/waterLitView.test.ts`): the key of the programs they run, the
+// `transmission/transmitView.test.ts`, `../modules/water/waterLitView.test.ts`): the key of the programs they run, the
 // flags of the layers, a fragment and its surface, and stand-ins that record what a shader reads.
 import { FLAG_LIT } from '../visibility/types.ts'
 import {

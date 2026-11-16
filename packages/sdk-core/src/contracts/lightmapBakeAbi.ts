@@ -45,7 +45,7 @@
  *   engine draws its direct light itself) and, where it casts shadows, fills the layer of the sky's
  *   bent normal, whose length is the sky's visibility there. No sky, no bent normal in the file.
  */
-import { SKY_LIGHT_RULES } from '../modules/sky/skyLight.ts'
+import { SKY_LIGHT_RULES } from '../modules/sky/engine.ts'
 import {
   atLeast,
   flagSetting,

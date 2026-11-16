@@ -42,6 +42,21 @@ test('a maker over a text key frees what it kept for the key when released', asy
   assert.equal(kernelOf(device, 'k', old).n, 2, 'and its kernel with it')
 })
 
+test('a maker over a text key forgets all it made for a device, whatever its key', async () => {
+  const { oncePerDeviceOverPrograms } = await import('./sceneMaskPrograms.ts')
+  const device = {} as GPUDevice
+  let built = 0
+  const kernelOf = oncePerDeviceOverPrograms((_device: GPUDevice, key: string) => ({
+    key,
+    n: ++built,
+  }))
+  const first = [kernelOf(device, 'a', old), kernelOf(device, 'b', next)]
+  assert.equal(kernelOf(device, 'a', old), first[0], 'kept for the device, the key and the set')
+  kernelOf.forgetDevice(device)
+  assert.equal(kernelOf(device, 'a', old).n, 3, 'made again after the whole device is forgotten')
+  assert.equal(kernelOf(device, 'b', next).n, 4, 'every key of it')
+})
+
 test('a maker shared by two holds frees its bookkeeping only when the last hold forgets it', async () => {
   const { heldMakerOf, oncePerDeviceOverPrograms } = await import('./sceneMaskPrograms.ts')
   const device = {} as GPUDevice

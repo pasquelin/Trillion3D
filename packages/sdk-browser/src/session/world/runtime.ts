@@ -35,6 +35,7 @@ import {
   type WorldRuntimeParts,
 } from './runtimeParts.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
+import { forgetScene } from './session.ts'
 
 /** The session drawing a world, fed by a per-frame change list: what the scene asks is resolved
  *  off the frame (`contents.ts`), applied once before each frame — rows taken, parked or grown
@@ -234,9 +235,11 @@ function runtimeHandle(
   })
 }
 
-/** The world let go: its modules, its session and what tracks it, its contents, and its scene's links. */
+/** The world let go: its scene's hold on it, its modules, its session and what tracks it, its
+ *  contents, and its scene's links. */
 function disposeRuntime({ inputs, state, contents, track }: WorldRuntimeParts) {
   state.ending.abort(ABANDONED)
+  forgetScene(inputs.scene)
   inputs.modules.dispose()
   state.explorer?.dispose()
   track.dispose(state.explorer)

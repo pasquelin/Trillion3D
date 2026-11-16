@@ -1,5 +1,5 @@
 // The settings and the view lanes a still frame of the reflections writes, shared by the view's lane tests.
-import { REFLECTION_VIEW_AT } from './viewLayout.ts'
+import { REFLECTION_VIEW_AT } from '../rays/view/viewLayout.ts'
 import { stillView } from './viewWrite.fixture.ts'
 import {
   REFLECTION_RULES,

@@ -1,4 +1,4 @@
-import { CLOUD_SHADOW_LIGHT_RULES, resolveCloudShadowLight } from '../../modules/sky/cloudShadow.ts'
+import { CLOUD_SHADOW_LIGHT_RULES, resolveCloudShadowLight } from '../../modules/sky/engine.ts'
 import type { SceneLight } from './contracts.ts'
 import { ruledLightFields } from './ruledFields.ts'
 

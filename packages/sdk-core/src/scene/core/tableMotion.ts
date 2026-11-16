@@ -4,7 +4,7 @@
  * animation clips the file plays, every number written out, so the runtime builds its skeletons
  * and clips without reading the scene's binary.
  */
-import type { ClipEvent, Track, TrackKind } from '../../world/animation/clip.ts'
+import type { ClipEvent, Track, TrackKind } from '../../world/animation/engine.ts'
 
 /** A skin: the nodes that are its joints, the root of its skeleton, and each joint's inverse bind
  *  matrix, sixteen numbers column-major, `null` for identities. */
@@ -50,7 +50,7 @@ export interface TableAnimation {
 
 /** What each path of a channel drives on the node it moves: the field a track names
  *  (`node.field`) and the kind of track it makes. The one table the loader (`prepared/motion.ts`)
- *  and the glTF export (`session/saved/gltf/animationTargets.ts`) read. */
+ *  and the glTF export (`modules/gltfExport/animationTargets.ts`) read. */
 export const CHANNEL_PATHS = {
   translation: { field: 'position', kind: 'vector' },
   rotation: { field: 'quaternion', kind: 'quaternion' },

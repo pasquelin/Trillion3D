@@ -12,7 +12,8 @@ import {
   OIT_NODE_WORDS,
   OIT_SLOT_WORDS,
 } from './oitLayout.ts'
-import { OIT_PACK_WGSL, OIT_WALK_WGSL } from './oitWgsl.ts'
+import { OIT_PACK_WGSL } from './oitWgsl.ts'
+import { OIT_WALK_WGSL } from '../../modules/sortedTranslucency/kit.fixture.ts'
 
 export type Frag = { colour: number[]; depth: number; trans: number[] }
 

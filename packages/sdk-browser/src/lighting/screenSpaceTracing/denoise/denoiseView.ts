@@ -22,9 +22,9 @@ export const DENOISE_BINDINGS = {
  *    the history is dropped (a camera cut, a first image, a gap in the images) `w`;
  *  - `spread`: the most samples the pass reads `x`, the samples the passes before it widened the kernel with `y` (1 for the reconstruction, the
  *    most samples to the power of the pass's rank plus one for the pre-convolutions), the spread of the kernel `z`, and, for the diffuse denoiser
- *    (`../../shadows/denoise/`), the image's turn in the cells of the rays' grid `w` (which pixel of its cell the rays were cast from);
+ *    (`../../denoise/`), the image's turn in the cells of the rays' grid `w` (which pixel of its cell the rays were cast from);
  *  - `time`: the frame index modulo 8 `x`, the exposure the signal's brightness is weighted with `y` (its pre-exposure), and, for the shadow denoiser
- *    (`../../shadows/denoise/`), the rank of the light in the light buffer `z` and the layer of the suns' mask it is taken into `w`;
+ *    (`../../denoise/`), the rank of the light in the light buffer `z` and the layer of the suns' mask it is taken into `w`;
  *  - `previous`: the extent in texels of the image before `xy` (the grid's where the size did not change), the history is read over;
  *  - `rect`: the texels the pass works over, first column and row then one past the last (the grid whole by default; the shadow denoiser's, a light's screen rect), `lastRect` the rect the history was written over.
  */

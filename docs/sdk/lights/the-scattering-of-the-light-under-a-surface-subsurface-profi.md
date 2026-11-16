@@ -89,7 +89,7 @@ const toon = material.meshToon({
 
 | Setting | Meaning | Default |
 | - | - | - |
-| `subsurfaceScattering` | Master switch; off, lit as a plain surface | `true` |
+| `subsurfaceScattering` | Off, lit as a plain surface and the passes' code not fetched while off from the start (once fetched, it stays downloaded); the world's switch of the feature is its module (`world.modules.set('subsurface', false)`) | `true` |
 | `subsurfaceScale` | Scale on every profile's radius; 0 off | `1` |
 | `subsurfaceHalfResolution` | Scatter at half size | `false` |
 | `subsurfaceHalfResolutionSeparable` | In half resolution, every profile uses the separable passes | `true` |
@@ -120,7 +120,16 @@ world.subsurfaceScattering = { subsurfaceBurleySamples: 32 } // a fixed 32 sampl
 world.subsurfaceScattering = { subsurfaceColorTransmittanceDistance: 0.3 } // the `subsurface` model's hue shift, weaker
 world.subsurfaceScattering = { subsurfaceScale: null } // given back to the preset
 world.subsurfaceScattering = { subsurfaceScattering: false } // off: no pass, no texture, no byte
+world.modules.set('subsurface', false) // the module off: lit as a plain surface, the GPU given back
 ```
+
+The scattering is the `subsurface` module ([Modules](../modules.md)), on by default: its passes are
+fetched by the first image of a surface of the model. Off, the materials and their profiles stay as
+declared, lit as plain surfaces, and the GPU is given back; off from the start, its code is never
+fetched, while code fetched before stays downloaded in the page. Back on, the next image scatters
+again, a view at rest included.
+`subsurfaceColorTransmittanceDistance` sets the `subsurface` model's hue shift whatever the module
+says.
 
 Explorer: `explorer.setSubsurfaceScattering('subsurfaceScale', 2)`; agent:
 `trillion3d_set_subsurface_scattering`.

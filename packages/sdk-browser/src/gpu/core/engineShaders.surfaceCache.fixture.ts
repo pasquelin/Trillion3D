@@ -21,18 +21,19 @@ import {
 } from '../../lighting/surfaceCache/sceneDebug/traceLines.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
-import { FILTER_PROGRAM } from '../../lighting/translucency/filterWgsl.ts'
-import { INJECT_PROGRAM } from '../../lighting/translucency/injectWgsl.ts'
+import { FILTER_PROGRAM, INJECT_PROGRAM } from '../../modules/translucencyVolume/kit.fixture.ts'
 import {
   ARGS_PROGRAM,
   CLEAR_PROGRAM,
   DILATE_PROGRAM,
   GATHER_PROGRAM,
 } from '../../lighting/translucency/markWgsl.ts'
-import { MARK_GI_PROGRAM } from '../../lighting/translucencyGi/markWgsl.ts'
-import { traceGiProgram } from '../../lighting/translucencyGi/traceWgsl.ts'
-import { filterGiProgram } from '../../lighting/translucencyGi/filterWgsl.ts'
-import { integrateGiProgram } from '../../lighting/translucencyGi/integrateWgsl.ts'
+import {
+  filterGiProgram,
+  integrateGiProgram,
+  MARK_GI_PROGRAM,
+  traceGiProgram,
+} from '../../modules/bounce/kit.fixture.ts'
 import {
   COMPOSE_DUAL_WGSL,
   COMPOSE_WGSL,

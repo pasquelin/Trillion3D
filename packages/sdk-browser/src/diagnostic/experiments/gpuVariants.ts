@@ -38,7 +38,7 @@ export const DIAGNOSTIC_GPU_VARIANTS = [
   'resolve-flat',
   /** Surface resolve reads only the visibility buffer, with no material and no atlas. */
   'resolve-ids',
-  /** The shadow descent's class kernels are not dispatched (`lighting/shadows/vsm/frame/vsmRasterScene.ts`):
+  /** The shadow descent's class kernels are not dispatched (`modules/shadows/vsm/frame/vsmRasterScene.ts`):
    *  every cell of the placement tree stays untested and is opened as its views' maps allow — the production
    *  pages and image to the bit, the descent pages' proof's witness (`tests/gpu/vsm/descent-pages.gpu.ts`) —,
    *  the descent's duration without its class rejection. */

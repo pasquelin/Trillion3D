@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { DEBUG_LINE_STRUCT } from '../../../hair/debugLinesWgsl.ts'
+import { DEBUG_LINE_STRUCT } from '../../../modules/hair/debugLines/engine.ts'
 
 /** The kernel that turns the count into the arguments of the draw: six vertices, a quad, for each line held. */
 export const LINES_FINISH_WGSL = wgslProgram(

@@ -1,7 +1,6 @@
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { joinTexture } from '../../lighting/lightFunction/maps.ts'
-import type { FogAtlas } from '../../lighting/fog/voxelGraph.ts'
-import type { VoxelGraphMaps } from '../../lighting/fog/voxelGpu.ts'
+import type { FogAtlas, VoxelGraphMaps } from '../../modules/fog/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** A level of a texture finer than any it has: asks the texture at its full detail. */

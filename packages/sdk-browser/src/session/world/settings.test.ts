@@ -27,7 +27,7 @@ import { EXPOSURE_RULES } from '../../../../sdk-core/src/contracts/exposureOptio
 import { TEMPORAL_RULES } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { HIZ_RULES } from '../../../../sdk-core/src/contracts/hizOptions.ts'
 import { VOLUMETRIC_LIGHTMAP_RULES } from '../../../../sdk-core/src/contracts/volumetricLightmapOptions.ts'
-import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { TESSELLATION_RULES } from '../../../../sdk-core/src/contracts/tessellationOptions.ts'
 import { TEXTURE_FILTERING_RULES } from '../../../../sdk-core/src/contracts/textureFilteringOptions.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'

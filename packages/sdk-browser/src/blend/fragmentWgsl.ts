@@ -1,5 +1,5 @@
 import { layerBody, layerEntry } from './sceneEntry.ts'
-import { FRONT_MARK } from '../lighting/manyLightsSampled/frontLightWgsl.ts'
+import { FRONT_MARK } from '../lighting/lightSampling/frontMark.ts'
 import { translucentMarksFrom } from '../lighting/direct/shadowWgsl.ts'
 import { MODEL_FLAG, fogFreeFlag, modelFlag } from '../materials/surface/surfaceModelWord.ts'
 import { lightlessLane } from '../materials/surface/translucencyLighting.ts'

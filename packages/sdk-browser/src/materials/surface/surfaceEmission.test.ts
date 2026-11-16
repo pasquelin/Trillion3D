@@ -3,11 +3,12 @@
 // (`surfaceEmissiveAo`) run as JavaScript (`shaderRun`) on edge values — zero, negative zero, what
 // the half float flushes to zero or rounds to one, its largest and past it, infinities, NaN —, the
 // texel stored as the target converts it (`f16`), every component compared bit for bit.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { shaderRun } from '../texture/shaderRun.fixture.ts'
-import { f16 } from '../../post/effects/bloom/bloom.fixture.ts'
+import { f16 } from '../../modules/effects/bloom/kit.fixture.ts'
 import { SHADE_SHADER } from '../../visibility/shader/shadeWgsl.ts'
 import {
   EMISSIVE_AO_FLAG_WGSL,

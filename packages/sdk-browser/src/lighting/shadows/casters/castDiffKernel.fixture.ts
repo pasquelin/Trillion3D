@@ -1,10 +1,10 @@
 // The diff kernel of the instances' boxes, run in JavaScript on the shipped text, and two boxes the tests move placements between.
 import { CAST_DIFF_WGSL } from './castDiffWgsl.ts'
-import { CAST_HEADER_WORDS, CAST_RECORD_WORDS, CAST_STATE_WORDS } from './castChanges.ts'
+import { CAST_HEADER_WORDS, CAST_RECORD_WORDS } from './castChanges.ts'
 import { ROOT_BOX_AXES, ROOT_BOX_DOUBLES } from '../../../placement/roots/rootWorldSends.ts'
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
-import { ROOT_SECTION, rootWordsLength } from './rootWordsWgsl.ts'
+import { CAST_STATE_WORDS, ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 

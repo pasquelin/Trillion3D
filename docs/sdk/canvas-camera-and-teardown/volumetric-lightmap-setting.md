@@ -6,7 +6,10 @@ also a `createWorld` option:
 
 - `volumetricLightmap` (`true`): the lightmap is read by the fog's static term and by the lighting
   of movable objects; `false`: every read answers black, as in a scene without one. Nothing happens
-  where the scene has no lightmap.
+  where the scene has no lightmap. The baked light module (`world.modules.set('bakedLight', false)`,
+  [modules](../modules.md)) is a switch over it: off, the lightmap is not even read from the cache,
+  every read answering black whatever this setting says; back on, it is read again and this
+  setting decides.
 - `volumetricLightmapLoadingRange` (64): metres around the view within which the finest bricks'
   cells are loaded.
 - `volumetricLightmapBrickMemory` (30): megabytes of finest bricks that stay resident, the cells

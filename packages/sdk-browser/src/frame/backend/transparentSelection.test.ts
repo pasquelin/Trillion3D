@@ -6,6 +6,8 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, quadScene, camera, quadBackend } from './testScenes.fixture.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
+import type { Engine } from '../../session/engine/types.ts'
+import { settledImage } from './settledImage.fixture.ts'
 
 test('a host diagnostic exception cannot break GPU initialization or rendering', async () => {
   installGpuGlobals()
@@ -60,12 +62,13 @@ test('transparent frustum selection preserves intersections and transformed boun
     const backend = backendOf({
       ...fixture,
       gpuDevice: device,
-    })
+    }) as Engine
     try {
       await backend.prepare()
-      // The image's counts are the GPU cut's, read back: the image after its readback.
-      backend.render(camera())
-      await backend.flush()
+      // The image's counts are the GPU cut's, read back, on the pose settled: a cut adopted between
+      // two images moves the resources, and the image after it draws the layers' motion pass
+      // besides (`layerMotionPass`); the settled pose's next image is still.
+      await settledImage(backend)
       draws.length = 0
       backend.render(camera())
       const metrics = backend.metrics()

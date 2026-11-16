@@ -10,17 +10,17 @@ import {
   writeDenoiseIterations,
 } from './vsmLightMaps.ts'
 import { ensureMasks, masksGrowth, sharedMaskSize, type VsmMaskNeeds } from './vsmMask.ts'
-import { denoiseGrowth, type DenoiseKinds } from '../denoise/denoisePass.ts'
-import type { VsmFrameLight } from '../frameSetup.ts'
+import { denoiseGrowth, type DenoiseKinds } from '../denoise/denoiseHeld.ts'
+import type { VsmFrameLight } from '../../../../modules/shadows/engine.ts'
 import { vsmShadowed } from '../seenLights.ts'
 import { onePassMaskFormat } from '../projection/maskFormat.ts'
-import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import { planMapSettings } from './vsmMapSettings.ts'
 import { ledgerTentative } from '../../../../gpu/core/deviceLedger.ts'
 import { deviceWaiting, refusalNow } from '../../../../gpu/core/refusal.ts'
 import { vsmSetBytes } from './vsmBeside.ts'
 import { shadowHeldBytes } from './vsmStats.ts'
 import { shadowRowBytes } from '../../casters/rowBuffers.ts'
-import { castingLights, frameLights, sunSourceRadius } from './vsmPlan.ts'
+import { castingLights, frameLights, sunSourceRadius } from './vsmCastingLights.ts'
 
 /** Lights the frame shadows (`castingCount`), seen from the last image (`frameLights`): what its
  *  mask is funded and made for. None while the store is unlit. */
@@ -47,9 +47,9 @@ function denoisedMasks(
   lights: readonly VsmFrameLight[],
   needs: VsmMaskNeeds,
 ) {
-  writeDenoiseIterations(rt, passes)
-  const penumbra =
-    !!needs.occluders && readShadowSetting(rt, 'shadowVirtualEnable') && lights.some(sunWithDisk)
+  const { shadows } = planMapSettings(rt)
+  writeDenoiseIterations(shadows, passes)
+  const penumbra = !!needs.occluders && shadows.shadowVirtualEnable && lights.some(sunWithDisk)
   denoised.suns = !needs.suns ? undefined : penumbra ? 'penumbra' : passes.suns ? 'sun' : undefined
   denoised.sunLayers = needs.suns
   denoised.locals =

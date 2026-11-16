@@ -2,6 +2,7 @@
 // its wearers wore, the textures of its graph, its height map — stays resident while it is held,
 // though the session gives it back, and is given back once the hold ended; one the session wears
 // again meanwhile is the session's, never given back by the hold.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'

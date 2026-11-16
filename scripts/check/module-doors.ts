@@ -32,38 +32,9 @@
 import { WORKERS } from '../build/workers.ts'
 import { isTestModule } from '../git/repository-files.ts'
 import { candidates, importFacts } from './import-facts.ts'
+import type { BorderedModule } from './module-rows.ts'
 
-/** A module whose border is read: its name, its folders, each ending in `/`, and whether it is
- *  held to it now — a crossing fails the check — or its crossings are counted and not failed on,
- *  until they are gone, never with a list of debts beside it. */
-export interface BorderedModule {
-  readonly name: string
-  readonly folders: readonly string[]
-  readonly held: boolean
-}
-
-/**
- * The modules whose border is read, every one through the same doors (`DOORS`). The physics' trees
- * are where they stand today, beside its descriptor's folder: once they move, every module's
- * folders are `modules/<name>/` in both packages, `sdk-browser/src` and `sdk-core/src`, and this
- * table is read from those folders' names. The sky is not read yet.
- */
-export const MODULES = [
-  {
-    name: 'stats',
-    folders: ['packages/sdk-browser/src/modules/stats/', 'packages/sdk-core/src/modules/stats/'],
-    held: true,
-  },
-  {
-    name: 'physics',
-    folders: [
-      'packages/sdk-browser/src/physics/',
-      'packages/sdk-core/src/physics/',
-      'packages/sdk-core/src/modules/physics/',
-    ],
-    held: true,
-  },
-] as const satisfies readonly BorderedModule[]
+export { MODULES, type BorderedModule } from './module-rows.ts'
 
 /** The files that publish a module's public face: the packages' public indexes, and the core's
  *  named types its index publishes. */

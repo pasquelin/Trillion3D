@@ -13,8 +13,10 @@ import { SCENE_CULL_UNDRAWN } from '../../../lighting/rays/sceneTrace/sceneTrace
 import { dagBindEntries, DAG_COPIES_BINDING } from './bindings.ts'
 import { dagSelectionShader } from './shader.ts'
 import { drawKernel, placement } from './drawDistance.fixture.ts'
-import { vsmCandidatesEntries } from '../../../lighting/shadows/vsm/render/renderParams.ts'
-import { VSM_RENDER_COPIES_BINDING } from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
+import {
+  VSM_RENDER_COPIES_BINDING,
+  vsmCandidatesEntries,
+} from '../../../modules/shadows/kit.fixture.ts'
 import {
   carried,
   castersOut,

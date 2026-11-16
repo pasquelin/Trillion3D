@@ -19,7 +19,7 @@ import {
   bendStages,
   encodeBendContactShadow,
   type BendIntensityMode,
-} from '../../../packages/sdk-browser/src/lighting/contactShadow/bendPass.ts'
+} from '../../../packages/sdk-browser/src/modules/shadows/kit.fixture.ts'
 import { bendTargetFor } from '../../../packages/sdk-browser/src/lighting/contactShadow/bendTarget.ts'
 
 /** The image's side, in pixels: two wavefronts. */

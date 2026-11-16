@@ -1,11 +1,11 @@
 import type { TessellationLoss } from '../../../../sdk-core/src/contracts/metrics.ts'
-import type { TessellationResources } from './resources.ts'
+import type { TessellationResources } from '../../modules/displacement/engine.ts'
 import type { TessellationCapacity } from './uniform.ts'
 
 /**
  * THE CAPACITY GROWS ON A LOSS. The queue, the visible list, the windows (a share of the queue's size, `windowCapacity`) and the buffer of what the occlusion
  * test hid are sized by the settings (`tessellationMaxCandidatePatches`, `tessellationMaxVisiblePatches`); a scene that needs more loses patches in silence. The
- * losses are read back (`losses.ts`): one that came back doubles what the next image asks for, up to what the device lets the buffer be (`fitCapacity`), where it
+ * losses are read back (`../../modules/displacement/losses.ts`): one that came back doubles what the next image asks for, up to what the device lets the buffer be (`fitCapacity`), where it
  * stops. The other growths of the engine (`gpu/core/tableGrowth.ts`, `blend/growth.ts`, `frame/prepare/catalogueGrowth.ts`) make room for content a session gains, once
  * it is known: none reacts to a loss read back, so this one is its own. The settings stay the floor, and the growth is held for the session's device: an instance made again keeps what the
  * last one had to grow to.

@@ -3,7 +3,7 @@ import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fix
 import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
 import { createImageDelay } from './imageDelay.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
-import type { GuideSet } from '../../guides/guideSet.ts'
+import type { GuideSet } from '../../modules/guides/engine.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createFrameGateCore } from '../gate/gateCore.ts'
 import { HOLD_SIGNATURE_VALUES, sampleWebgpuFrame } from './signature.ts'
@@ -16,8 +16,7 @@ import { createCadence } from '../../diagnostic/time/gpu/cadence.ts'
 import type { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
-import type { WebgpuEffects } from '../../post/effects/webgpuEffects.ts'
-import { createKindSettings } from '../../post/effects/kindSettings.ts'
+import { createKindSettings, type WebgpuEffects } from '../../modules/effects/engine.ts'
 import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
@@ -26,6 +25,7 @@ import { taaForgettingImages } from '../../post/taa/landing.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { newHeldCensus } from '../../diagnostic/why/heldCensus.ts'
+import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 
 /** No simple light: a store's own, which a test may fill. */
 const noSimpleLights = () => ({ capacity: 0, count: 0 })
@@ -69,8 +69,10 @@ export function settledRt() {
     blendFrustumRejected: 0,
   }
   // One packed page, opaque, its cluster record written: what `sampleWebgpuFrame` and the mask of
-  // what a still view owes read of the layout.
-  const clusters = { infoEpoch: 1, touchRevision: () => 0 }
+  // what a still view owes read of the layout. No surface of a resident cluster: none asks the
+  // subsurface target, which a row of the pass slots reads (`wantsSubsurface`).
+  const surfaces: never[] = []
+  const clusters = { infoEpoch: 1, touchRevision: () => 0, surfaces: { list: () => surfaces } }
   // The main view alone, drawn, its scale the world's controller.
   const scale = createScaleControl(undefined),
     main = { scale, overrides: NO_OVERRIDES, role: VIEW_ROLE.main, index: 0 }
@@ -170,6 +172,14 @@ export function settledRt() {
     diag: { traceEnabled: false },
   }
   return rt as unknown as WebgpuPagesRuntime & typeof rt
+}
+
+/** `rt` given the session's own bounce state (`createWebgpuBounceState`), the host's word `asked`: the
+ *  image's word (`wanted`) is then read from the host's and the module's, as the frame reads it, where
+ *  the stand-in of `settledRt` names the image's word alone. */
+export function sessionBounce(rt: ReturnType<typeof settledRt>, asked: boolean) {
+  Object.assign(rt, { bounce: createWebgpuBounceState(asked, rt.context) })
+  return rt
 }
 
 /** The image the frame entry ends on (`../render/gpuCut.ts`): its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */

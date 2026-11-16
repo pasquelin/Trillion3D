@@ -11,10 +11,13 @@ import {
   createScreenReflection,
   reflectionsPending,
 } from '../../../packages/sdk-browser/src/lighting/reflections/gpu.ts'
-import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/reflections/group.ts'
+import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/rays/view/group.ts'
 import { createHitCards } from '../../../packages/sdk-browser/src/lighting/reflections/hitCards.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import { createReflectionPipelines } from '../../../packages/sdk-browser/src/lighting/reflections/reflectionStages.ts'
+import {
+  createReflectionPipelines,
+  encodeReflectionTrace,
+} from '../../../packages/sdk-browser/src/modules/reflections/kit.fixture.ts'
 import {
   adoptLitImage,
   holdLitImage,
@@ -25,7 +28,6 @@ import {
   HDR_FORMAT,
   hdrTargetDescriptor,
 } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
-import { encodeReflectionTrace } from '../../../packages/sdk-browser/src/lighting/reflections/trace/traceEncode.ts'
 import { usedAxis } from '../../../packages/sdk-browser/src/lighting/reflections/grids.ts'
 import { lightProfileStandIn } from '../../../packages/sdk-browser/src/lighting/lightProfile/profileStandIn.ts'
 import { noLayerMotion } from '../../../packages/sdk-browser/src/blend/layerMotionHeld.ts'
@@ -45,7 +47,7 @@ import { halves, type RigFrame } from './rigFrame.ts'
 import { SURFACE_FORMATS } from '../../../packages/sdk-browser/src/materials/surface/surfaceBuffer.ts'
 import { PHYSICAL_LOBES_FORMAT } from '../../../packages/sdk-browser/src/materials/surface/physicalLobes.ts'
 import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
-import { skyLightStandIn } from '../../../packages/sdk-browser/src/modules/sky/skyLight/standIn.ts'
+import { skyLightStandIn } from '../../../packages/sdk-browser/src/modules/sky/read/engine.ts'
 import {
   blueNoiseTextures,
   noiseViewOn,
@@ -153,11 +155,11 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     fog: { cubemap: standIns.fog.cubemap, sampler: standIns.fog.sampler },
     // No screen probes: no vectors, every surface still, as an image without them binds.
     vectors: reflection.noVectors,
-    // No layers' motion: the stand-in a set without its target binds (`reflections/frame.ts`).
+    // No layers' motion: the stand-in a set without its target binds (`modules/reflections/traceFrame.ts`).
     layerMotion: noLayerMotion(device),
     // The blue noise the rays are drawn from.
     blue: noiseViewOn(device),
-    // No light function nor profile: the stand-ins an image without them binds (`reflections/frame.ts`).
+    // No light function nor profile: the stand-ins an image without them binds (`modules/reflections/traceFrame.ts`).
     lightFunction: standIns.lightFunction,
     lightProfile: lightProfileStandIn(device),
   }
@@ -181,14 +183,14 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
       const group = reflectionGroup(reflection, depth, over.lightView, skyLightStandIn(device))
       encodeReflectionTrace(
         encoder,
-        reflection,
+        reflection.traced,
         pipelines,
         inputs,
         group,
         frame.size,
         [settings.block, settings.blockY],
         settings.frontBlock,
-        // The grid this image uses, as the frame sizes it (`reflections/frame.ts`).
+        // The grid this image uses, as the frame sizes it (`modules/reflections/traceFrame.ts`).
         [
           usedAxis(frame.size[0], settings.block, settings.frontBlock[0]),
           usedAxis(frame.size[1], settings.blockY, settings.frontBlock[1]),

@@ -5,13 +5,9 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { skyLightReadLayoutEntries } from '../../modules/sky/skyLight/read.ts'
-import { PT_SKY_BINDINGS, PT_SKY_BUILD_WGSL } from '../pathTracing/buildPrograms.ts'
-import {
-  PT_SKY_COMPENSATE_ENTRY,
-  PT_SKY_MIP_ENTRY,
-  PT_SKY_PREPARE_ENTRY,
-} from '../pathTracing/skyWgsl.ts'
+import { skyLightReadLayoutEntries } from '../../modules/sky/read/engine.ts'
+import { PT_SKY_BINDINGS, PT_SKY_BUILD_WGSL } from './skyBuildProgram.ts'
+import { PT_SKY_COMPENSATE_ENTRY, PT_SKY_MIP_ENTRY, PT_SKY_PREPARE_ENTRY } from './skyTableWgsl.ts'
 import {
   pipelineLayoutOf,
   preparedComputePipeline,

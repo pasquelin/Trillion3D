@@ -13,11 +13,19 @@ function bundle(files: Record<string, string>) {
   return dist
 }
 
-/** Each family module's chunk, as esbuild names it: `trillion3d-<module>-<hash>.js`. */
-const familyChunks = Object.values(FAMILY_MODULES).map(
-  ([path], at) => `trillion3d-${basename(path, '.js')}-F${at}.js`,
+/** Each family module's chunk, as esbuild names it: `trillion3d-<module>-<hash>.js`, and its source
+ *  map, which lists the module: what tells apart the chunks of two modules of one base name. */
+const familyModules = Object.values(FAMILY_MODULES).map(([path]) => path)
+const familyChunks = familyModules.map(
+  (path, at) => `trillion3d-${basename(path, '.js')}-F${at}.js`,
 )
-const files = {
+const familyMaps = Object.fromEntries(
+  familyChunks.map((chunk, at) => [
+    `${chunk}.map`,
+    JSON.stringify({ sources: [familyModules[at]] }),
+  ]),
+)
+const files: Record<string, string> = {
   'trillion3d.module.js':
     'import{a as b}from"./trillion3d-chunk-A.js";import"./side.js";' +
     'new URL("./physicsWorker.js",import.meta.url);' +
@@ -26,6 +34,7 @@ const files = {
   'deep.js': 'export const c=1;',
   'side.js': '',
   ...Object.fromEntries(familyChunks.map((chunk) => [chunk, 'import"./trillion3d-chunk-A.js";'])),
+  ...familyMaps,
 }
 
 test('the core is the entry and its static imports, never a chunk loaded on first use', () => {
@@ -129,6 +138,65 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
     } finally {
       rmSync(dist, { recursive: true, force: true })
     }
+  }
+})
+
+test("the renderer's chunk and those it imports hold the ambient occlusion's row, never its code", () => {
+  const renderer = familyChunks[0],
+    occlusion =
+      familyChunks[familyModules.indexOf('sdk-browser/src/modules/ambientOcclusion/aoCode.js')]
+  const door = { 'sdk-browser/src/modules/ambientOcclusion/engine.js': 300 },
+    code = { 'sdk-browser/src/modules/ambientOcclusion/frame.js': 9000 }
+  // A chunk the renderer alone imports: one the core imports too (`trillion3d-chunk-A.js`) is the
+  // core's, which never holds the occlusion's code either (`NOT_IN_CORE`).
+  const built = (sources: Record<string, Record<string, number>>) =>
+    bundle({
+      ...files,
+      [renderer]: `${files[renderer]}import"./trillion3d-chunk-R.js";`,
+      'trillion3d-chunk-R.js': '',
+      [BUNDLE_SOURCES]: JSON.stringify(sources),
+    })
+  const own = built({ [renderer]: door, [occlusion]: code })
+  try {
+    const { fits, forbidden } = coreSize(own)
+    assert.ok(fits, "the code in its family's chunk, fetched by the first image that wants it")
+    assert.deepEqual(forbidden, [])
+  } finally {
+    rmSync(own, { recursive: true, force: true })
+  }
+  for (const sources of [
+    { [renderer]: { ...door, ...code } },
+    { [renderer]: door, 'trillion3d-chunk-R.js': code },
+  ]) {
+    const dist = built(sources)
+    try {
+      const { fits, forbidden } = coreSize(dist)
+      assert.equal(fits, false)
+      assert.deepEqual(forbidden, [
+        'CDN renderer holds the ambient occlusion (sdk-browser/src/modules/ambientOcclusion/frame.js), which it must never hold',
+      ])
+    } finally {
+      rmSync(dist, { recursive: true, force: true })
+    }
+  }
+})
+
+test('a build with no renderer chunk says nothing of what the renderer holds', () => {
+  const rest = Object.entries(files).filter(([name]) => name !== familyChunks[0])
+  const dist = bundle({
+    ...Object.fromEntries(rest),
+    [BUNDLE_SOURCES]: JSON.stringify({ 'trillion3d.module.js': {} }),
+  })
+  try {
+    const { fits, line, stale } = coreSize(dist)
+    assert.equal(fits, false)
+    assert.match(line, /holds webgpu \(webgpuCode\)/, 'the gate fails on the missing chunk by name')
+    assert.deepEqual(
+      stale.filter((entry) => entry.startsWith('CDN renderer')),
+      [],
+    )
+  } finally {
+    rmSync(dist, { recursive: true, force: true })
   }
 })
 

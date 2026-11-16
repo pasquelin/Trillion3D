@@ -1124,6 +1124,15 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   the damping, a shot's reactions, a grab's and a weapon's options, the tuning by behaviour, the
   staging of a showing (`RAGDOLL_STAGING`) by group and the measures, kind, default, bounds, unit
   and meaning — each value its own sentence.
+- **Catalogue.** `await ragdoll.catalogue()` (`RagdollCatalogue`): the behaviours by family
+  (`RAGDOLL_BEHAVIOURS`, `ragdollBehaviour`) and the closed lists their rows name, the acts
+  (`RAGDOLL_ACTS`, `RAGDOLL_ACT_NAMES`), the asset's closed lists and controls (`RAGDOLL_ROLES`,
+  `RAGDOLL_CONTROLS`, `RAGDOLL_REFLEXES`, `RAGDOLL_SHOT`…), the staging (`RAGDOLL_STAGING`,
+  `stagingValues`) and the tuning with its scales (`RAGDOLL_TUNING`, `defaultTuning`,
+  `scaledTuning`, `tuningScale`…) — 33 values, each the very object the package's synchronous
+  export of that name is. A family of its own (`ragdollCatalogue`), fetched by the first call, the
+  same object at every call: it runs nothing as it loads and loads no ragdoll's code, so a gallery,
+  an editor or a form lists the catalogue without the ragdoll family.
 
 ## Soft bodies
 
@@ -1167,7 +1176,7 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   Events: point = mean of touching vertices.
 - **Drawing.** `mesh.physics.vertices`: `x, y, z` per geometry vertex; geometry is dynamic
   ([Geometry rewritten every frame](sdk/canvas-camera-and-teardown/geometry-rewritten-every-frame.md#geometry-rewritten-every-frame)).
-  Cooked soft bodies draw via `deformation/softSource.ts`, `soft/cookedSoft.ts`
+  Cooked soft bodies draw via `deformation/soft/softSource.ts`, `soft/cookedSoft.ts`
   ([GPU deformation](engine/gpu-deformation.md#gpu-deformation)).
 
 ## Stillness, distance and view
@@ -1298,7 +1307,10 @@ Physics off: `PHYSICS_OFF`.
 
 `world.controls` `'character'`
 ([Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#camera-controllers)):
-its keys, or a game's `input` in their place, and its camera at the eye or on a spring arm.
+its keys, or a game's `input` in their place, and its camera at the eye or on a spring arm. Its
+controller is the pawn module's ([Engine modules](engine/modules.md), `pawn`, on by default): with
+the module off, `kind = 'character'` is kept but makes no character — no body in the simulation,
+no keys heard — and the camera stands where it stood, until the module runs again.
 
 ### Movement modes
 

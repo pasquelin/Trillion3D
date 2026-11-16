@@ -1,5 +1,3 @@
-import { encodeGlobalFieldStats } from '../../lighting/distanceField/debug/pageStats.ts'
-import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.ts'
 import { directTiles } from './directTiles.ts'
@@ -8,8 +6,7 @@ import { imagePart, waitsForSlot } from './encoder.ts'
 import { encodeShadingFurnace } from '../../lighting/deferred/furnaceFrame.ts'
 import { viewUniformCopy } from '../../lighting/deferred/viewCopy.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
-import { prepareLocalFog } from './encodeLocalFog.ts'
-import { finishVsmFrame } from '../../lighting/shadows/vsm/frame/vsmFrameEnd.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
 import { encodeTaaPass, taaRenderJitter } from '../../post/taa/frame.ts'
 import { encodeVelocity } from '../../post/taa/velocityFrame.ts'
@@ -32,43 +29,18 @@ import { bounceViewOf, directLightResources, readsAsIs } from '../prepare/contra
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { SHADING } from '../../materials/surface/pixelModel.ts'
 import {
-  encodeSubsurfaceScattering,
-  subsurfaceSwitches,
+  followSubsurfaceSettings,
   subsurfaceTransmittanceDistance,
-} from '../../lighting/subsurface/frame.ts'
+} from '../../lighting/subsurfaceProfile/viewProfiles.ts'
 import { encodeAfterWater, encodeSkyAndClouds } from './encodeClouds.ts'
 import { encodeSkyPass } from './encodeSkyPass.ts'
-import { encodeLightShaftBloom } from '../../modules/sky/lightShafts/frame.ts'
+import { encodeLightShaftBloom } from '../../lighting/lightShafts/frame.ts'
 import { encodePreLight } from './preLight.ts'
-import { preparePathTracing } from '../../lighting/pathTracing/frame.ts'
-import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
-import { encodeTranslucencyVolume } from '../../lighting/translucency/frame.ts'
-import { readHeterogeneousVolumeSetting } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
-import { encodeHeterogeneousVolumes } from '../../lighting/heterogeneousVolumes/liveShadingFrame.ts'
-import { encodeHairStrands } from '../../hair/frame.ts'
-import { encodeHairLighting } from '../../hair/lighting.ts'
+import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
-import { encodeHairDebug } from '../../hair/debugView.ts'
-import { encodeSubsurfaceDebug } from '../../lighting/subsurface/visualize.ts'
-import {
-  encodeReflectionDebug,
-  reflectionDebugDrawn,
-} from '../../lighting/reflections/debugView.ts'
-import { encodeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
-import { encodeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
-import { encodeShadowCasterBounds } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
-import { encodeOitDebug } from '../../blend/oit/oitDebug.ts'
-import { encodeClipmapStats } from '../../lighting/shadows/vsm/debug/clipmapStats.ts'
-import { encodeLightGridDebug } from '../../lighting/tiles/debug/gridDebug.ts'
-import { encodeTranslucencyVolumeDebug } from '../../lighting/translucency/debug.ts'
-import { encodeTranslucencyVolumeSpheres } from '../../lighting/translucency/debugSpheres.ts'
-import { encodeVolumetricLightmapVisualize } from '../../lighting/volumetricLightmap/visualize.ts'
-import { encodeCloudShadowDebug } from './encodeCloudShadowDebug.ts'
-import { encodeClusterStats } from '../../lighting/shadows/vsm/debug/clusterStats.ts'
-import { encodeClipmapVirtualSpace } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
-import { encodeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
-import { encodeSceneDebug } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
-import { encodeSampledDebug } from '../../lighting/manyLightsSampled/debug/frame.ts'
+import { encodeVolumetricLightmapVisualize } from '../../modules/bakedLight/samples/engine.ts'
+import { screenProbeStoreOf } from '../../lighting/bounce/screen/storeOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
 import {
   bindBlend,
@@ -78,8 +50,12 @@ import {
   prepareBlend,
 } from './encodeBlend.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
-import { effectsShown } from '../../post/effects/stagePlan.ts'
-import { holdReflectionImage, keepsLitImage } from '../../lighting/reflections/frame.ts'
+import { effectsShown } from '../../modules/effects/engine.ts'
+import {
+  holdReflectionImage,
+  keepsLitImage,
+  reflectionDebugDrawn,
+} from '../../lighting/reflections/frame.ts'
 import { adoptLitImage } from '../../lighting/reflections/litImage.ts'
 import { drawLit, litFirstOf } from './litFirst.ts'
 import { viewProj } from '../backend/helpers.ts'
@@ -92,19 +68,10 @@ import { BOUNCE_LIGHT_VIEW, lightViewCode, showsRaw } from '../../visibility/sha
 import { createFrameDifference } from '../../diagnostic/see/frameDifference.ts'
 import { atlasViewReady, drawAtlasView } from '../../lighting/surfaceCache/frame.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import {
-  encodeLightPower,
-  encodeSampledFront,
-  encodeSampledLights,
-} from '../../lighting/manyLightsSampled/frame.ts'
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
-import { encodeDecalEmission, encodeDecals } from '../../decals/decalFrame.ts'
 import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
 import { frameRecord } from '../frameRecord.ts'
-
-/** The translucency lighting volume's compute pass, after the lit surfaces. */
-const volumeRun = new ComputeRun()
 
 const inverseViewProj = new Float64Array(16),
   cameraWorldArray: [number, number, number, number] = [0, 0, 0, 1]
@@ -237,7 +204,9 @@ function targetOf(rt: WebgpuPagesRuntime, device: GPUDevice, guided: boolean) {
  *  on from (`showLightView`). Returns whether the lit image is held so. */
 function lightSurfaces(
   rt: WebgpuPagesRuntime,
+  device: GPUDevice,
   encoder: GPUCommandEncoder,
+  cam: EngineCamera,
   clear: ReturnType<typeof clearValueOf>,
   raw: boolean,
   direct: ArrayLike<number>,
@@ -263,14 +232,17 @@ function lightSurfaces(
     ? litFirstOf(view, () => (keepsLitImage(rt) ? gpu.reflection!.lit : undefined))
     : undefined
   deferred.setLightView(first ? 0 : view)
-  deferred.setModelSwitches(run.shading[SHADING.switches] | subsurfaceSwitches(rt))
+  deferred.setModelSwitches(run.shading[SHADING.switches] | slotSwitches(rt))
   deferred.setSubsurfaceDistance(subsurfaceTransmittanceDistance(rt))
   deferred.update(inverseViewProj, cameraWorldArray, width, height, clear, raw, direct)
-  // The sampled lighting's samples and their screen traces, after the reflection view is staged (`encodePreLight`) and before the lit passes.
-  const sampledDirect = directLightResources(rt)
-  encodeSampledLights(rt, encoder, sampledDirect)
-  // The nearest translucent layer, written by the transparents' front pass (`encodeFrontPass`), lit by the same lighting with its own histories.
-  encodeSampledFront(rt, encoder, sampledDirect)
+  // The passes of the `litPass` point (`../slots/table.ts`), after the reflection view is staged
+  // (`encodePreLight`) and before the lit passes, over the lit image's resources resolved here: the
+  // sampled lighting's samples and their screen traces, then the nearest translucent layer the
+  // transparents' front pass wrote (`encodeFrontPass`), lit by the same lighting with its own histories.
+  // They read the lit image's resources resolved above (`heldDirectLightResources`); the light they
+  // leave the local lights' pass is their row's to fill (`PassSlot.fills`): none where their code
+  // is absent.
+  encodePoint(rt, 'litPass', device, encoder, cam)
   if (draw) {
     // The size of the lit image's target, which the toon data's targets share (`ContractKey.toonData`).
     const { width: targetWidth, height: targetHeight } = gpu.hdrTexture!
@@ -294,7 +266,6 @@ function drawOverLit(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   { overrides, clear, air, blendKey, held }: OverLit,
-  volumes?: () => void,
 ) {
   // The backdrop and the sky surfaces over it, over the lit surfaces and ahead of everything that is laid over the image, on the groups over the lights the lit pass
   // resolved (`lightSurfaces` made its resources after the first binding): they read nothing the sky, the fog and the volumes make.
@@ -307,7 +278,9 @@ function drawOverLit(
   encodeSeeThroughBackground(rt, encoder, clear)
   const responsive = clearResponsive(rt, device, encoder)
   const filter = beginDisplayFilter(rt, device)
-  volumes?.()
+  // The passes of the `underTransparents` point (`../slots/table.ts`): the heterogeneous volumes
+  // composited with the translucency before the transparents, which are then drawn over them.
+  encodePoint(rt, 'underTransparents', device, encoder, cam)
   // Bound again with the lit pass's resources (`lightSurfaces`, resolved after the shadows' projection and every
   // pass that makes one); nothing between makes another, so they are held, not resolved again.
   encodeBlend(
@@ -348,35 +321,24 @@ function encodeOverImage(
 ) {
   encodeMeshEdges(rt, device, encoder)
   if (guided) encodeWebgpuGuides(rt, encoder, cam)
-  // The hair strands' debug views, over the image and the guides.
-  encodeHairDebug(rt, device, encoder, cam)
-  // The sampled lighting's debug views, over the image too.
-  encodeSampledDebug(rt, device, encoder, cam)
-  encodeSubsurfaceDebug(rt, device, encoder, cam)
-  // The reflections' stages and histories, over the image when asked.
-  encodeReflectionDebug(rt, device, encoder)
-  // The virtual shadow maps' shadow caster boxes, over the image when asked.
-  encodeShadowCasterBounds(rt, device, encoder, cam)
-  encodeClipmapVirtualSpace(rt, device, encoder)
-  encodeVsmVisualizeView(rt, device, encoder, cam)
-  encodeClipmapStats(rt, device, encoder, cam)
-  // The sorted translucency's figures of the pixel under the cursor, over the image when asked.
-  encodeOitDebug(rt, device, encoder, cam)
-  encodeClusterStats(rt, device, encoder, cam)
-  // The clouds' shadow and sky occlusion maps, over the image when asked.
-  encodeCloudShadowDebug(rt, device, encoder, cam)
-  // The light grid's cells, over the image when asked.
-  encodeLightGridDebug(rt, device, encoder)
-  // The translucency lighting volume's boxes and table, over the image when asked.
-  encodeTranslucencyVolumeDebug(rt, device, encoder, cam)
-  // The global distance field's page statistics, over the image when asked.
-  encodeGlobalFieldStats(rt, device, encoder, cam)
-  // The rectangle lights' atlas, drawn over the image when asked.
-  encodeRectLightAtlasDebug(rt, device, encoder, cam)
-  // The light profiles' atlas, drawn over the image when asked.
-  encodeLightProfileDebug(rt, device, encoder, cam)
-  // The surface cache's tables and boxes, over the image too.
-  encodeSceneDebug(rt, device, encoder, cam)
+  // The pass slots' views over the image and the guides: the hair strands' debug views, the sampled
+  // lighting's, then the subsurface scattering's.
+  encodePoint(rt, 'overImage', device, encoder, cam)
+  // The virtual shadow maps' views of what the projection drew, over the image when asked: the
+  // renderer's own, as a census shape draws one.
+  shadowsCode()?.encodeVsmVisualizeView(rt, device, encoder, cam)
+  // The passes of the `overImageLate` point (`../slots/table.ts`): the debug views over the image
+  // whose code is the `debugViews` family's (`../../modules/instruments/debugViewsCode.ts`) — the
+  // shadow casters' boxes, the clipmap in virtual space and its statistics, the sorted
+  // translucency's figures, the clusters' table, the clouds' maps, the light grid, the
+  // translucency volume's table, the global field's page statistics, the two atlases and the
+  // surface cache's tables and boxes —, each when asked.
+  encodePoint(rt, 'overImageLate', device, encoder, cam)
+  // The session's store of the screen probes' settings made by its first image at the latest, as
+  // the surface cache's debug views made it before they moved, whether or not their code came: the
+  // frame's metrics publish it (`bounceState`), the reflections' meshes and the translucency's own
+  // cache read it once it stands.
+  screenProbeStoreOf(rt)
 }
 
 /** @internal Whether the display colour is written beside the canvas: where something reads it, a
@@ -447,7 +409,7 @@ function composeImage(
     gpu.presenter!.composed(gpu.displayTexture!, gpu.displaySize[0], gpu.displaySize[1])
   encodeOverImage(rt, device, encoder, cam, guided)
   // The transparents read this frame's maps: the frame's buffers swap only now.
-  finishVsmFrame(rt, encoder)
+  shadowsCode()?.finishVsmFrame(rt, encoder)
   // The materials over the lit image the next image's reflections read, once every pass read it.
   run.gpuDrawCalls += encodeSsrInputBlendables(rt, device, encoder)
   // Every pass of the image that reads or writes the HDR target is encoded: the lit image becomes
@@ -458,9 +420,11 @@ function composeImage(
 
 /** The tone table the composition reads the display value from, baked again where a setting or the
  *  scene's display curve changed: first, so that the transparents drawn on display values, which
- *  copy its words (`writeBlendView`, `drawParticles`), show the colours it gives; then the hair
- *  strands' tangents, macro groups and bounds, once the surfaces are drawn and before the shadows'
- *  pages are marked (`encodeDirectLights`). */
+ *  copy its words (`writeBlendView`, `drawParticles`), show the colours it gives; then the passes of
+ *  the pass slots' `afterToneTable` point — the hair strands' tangents, macro groups, bounds and
+ *  visibility —, once the surfaces are drawn and before the shadows' pages are marked
+ *  (`encodeDirectLights`), the stage a pass adds to the screen probes' bounce cleared ahead of them
+ *  (`rt.bounce.stage`, which the strands arm where they draw). */
 function encodeToneAndHair(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -468,27 +432,14 @@ function encodeToneAndHair(
   cam: EngineCamera,
 ) {
   encodeToneTable(rt, encoder)
-  encodeHairStrands(rt, device, encoder, cam)
-}
-
-/** The translucency lighting volume, built over the same shadow maps once the surfaces are lit (the
- *  blends lit from it read it), then the diffuse light of the subsurface-profile pixels scattered
- *  over the lit image, before the sky, the fog and the transparents. */
-function encodeVolumeAndScattering(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  cam: EngineCamera,
-) {
-  encodeTranslucencyVolume(rt, device, volumeRun.begin(encoder), cam)
-  volumeRun.end()
-  encodeSubsurfaceScattering(rt, encoder, cam)
+  rt.bounce.stage = undefined
+  encodePoint(rt, 'afterToneTable', device, encoder, cam)
 }
 
 /** What the lights of the image are prepared with, before the surfaces are lit: the tone table and
  *  the hair, the transparents selected and ordered, the lights' power and their direct lights, the
- *  local fog volumes, the transparents bound and their front pass drawn, the heterogeneous volumes'
- *  shadows and the passes before the lighting. Returns the air the direct lights leave, their tiles
+ *  local fog volumes, the transparents bound and their front pass drawn, the passes of the
+ *  `preLight` point — the heterogeneous volumes' shadows — and the passes before the lighting. Returns the air the direct lights leave, their tiles
  *  and the transparents' key. */
 function prepareLighting(
   rt: WebgpuPagesRuntime,
@@ -504,23 +455,26 @@ function prepareLighting(
   const blendRuns = prepareBlend(rt, encoder, cam)
   // What the sun's page marking reads of the transparents, in the lights (`encodeDirectLights`): the
   // water's depth, and the front layer where no image before left one.
-  // The change of each light's power since the image before, measured at the head of the lighting for every sampling that follows.
-  encodeLightPower(rt, encoder, cam.eye, preExposureOf(rt))
+  // The passes of the `lightingHead` point (`../slots/table.ts`): the change of each light's power
+  // since the image before, measured at the head of the lighting for every sampling that follows.
+  encodePoint(rt, 'lightingHead', device, encoder, cam)
   encodeMarkedLayers(rt, device, encoder, blendRuns)
   const air = encodeDirectLights(rt, device, encoder, cam, viewProj, inverseViewProj, blendRuns)
   // An image cut at its fills goes on in the part its last cut opened (`imageCut.ts`).
   encoder = imagePart(rt, encoder)
   const direct = directTiles()
-  // The local fog volumes of the view in the light buffer just pushed, and the buffer of their lists,
-  // made before any group binds the fog's resources.
-  prepareLocalFog(rt, device, cam)
+  // The passes of the `lightsPushed` point (`../slots/table.ts`): the local fog volumes of the view
+  // in the light buffer just pushed, and the buffer of their lists, made before any group binds the
+  // fog's resources.
+  encodePoint(rt, 'lightsPushed', device, encoder, cam)
   for (let i = 0; i < 4; i++) cameraWorldArray[i] = cam.viewPoint[i]
   // The transparents bound for the image, and their front pass drawn: their nearest depth and the
   // surface the trace reads.
   const blendKey = blendRuns ? bindBlend(rt, device) : undefined
   if (blendKey) encodeFrontPass(rt, device, encoder)
-  // The shadows the heterogeneous volumes cast, built before any light is applied.
-  encodeHeterogeneousVolumes(rt, device, encoder, cam, 'shadows')
+  // The passes of the `preLight` point (`../slots/table.ts`), before any light is applied: the
+  // shadows the heterogeneous volumes cast.
+  encodePoint(rt, 'preLight', device, encoder, cam)
   encodePreLight(rt, device, encoder, cam, direct, overrides)
   return { air, direct, blendKey }
 }
@@ -536,30 +490,19 @@ type OverLit = {
   held: boolean
 }
 
-/** The transparents drawn over the lit image (`drawOverLit`, `over` what it reads besides) and the
- *  heterogeneous volumes in the order their composition says: what `drawOverLit` returns. */
-function drawVolumesAndOverLit(
+/** The transparents drawn over the lit image (`drawOverLit`, `over` what it reads besides), then
+ *  the passes of the `overTransparents` point (`../slots/table.ts`) over them — the heterogeneous
+ *  volumes in their default composition, after the translucency, then the translucency volume's
+ *  spheres (`translucencyVolumeVisualize`) just before the resolve: what `drawOverLit` returns. */
+function drawOverLitAndAbove(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   over: OverLit,
 ) {
-  // Composited with the translucency (`Translucency` on), the volumes go before the transparents, which are then drawn over them, or after
-  // them as `Composition` says; else after (`GetHeterogeneousVolumesComposition`, `HeterogeneousVolumes.cpp:403`).
-  const volumesFirst =
-    !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesTranslucency') &&
-    readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesComposition') === 0
-  const drawn = drawOverLit(
-    rt,
-    device,
-    encoder,
-    cam,
-    over,
-    volumesFirst ? () => encodeHeterogeneousVolumes(rt, device, encoder, cam) : undefined,
-  )
-  // The heterogeneous volumes, over the lit image once the sky, the fog and the transparents are on it (the default composition: after the translucency).
-  if (!volumesFirst) encodeHeterogeneousVolumes(rt, device, encoder, cam)
+  const drawn = drawOverLit(rt, device, encoder, cam, over)
+  encodePoint(rt, 'overTransparents', device, encoder, cam)
   return drawn
 }
 
@@ -579,9 +522,12 @@ export function encodeSurfaceLighting(
     throw new Error('DEFERRED_UNAVAILABLE')
   // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
   beginCamera(rt, cam)
-  // The decals laid over the surfaces the resolve wrote, before any pass reads them
-  // (`decalFrame.ts`).
-  run.gpuDrawCalls += encodeDecals(rt, device, encoder, cam)
+  // The view's subsurface settings read once for the image, ahead of all that reads them, their code
+  // arrived or not: the profiles' rows of the lights, the lit program's switches, the passes.
+  followSubsurfaceSettings(rt)
+  // The rows standing at the surfaces the resolve wrote, before any pass reads them: the decals laid
+  // over them.
+  encodePoint(rt, 'writtenSurfaces', device, encoder, cam)
   const overrides = encodeViewOverrides(rt, device, encoder, gpu.surfaces)
   // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`volumetricLightmapVisualize`).
   encodeVolumetricLightmapVisualize(rt, device, encoder, cam)
@@ -594,21 +540,25 @@ export function encodeSurfaceLighting(
   const { air, direct, blendKey } = prepareLighting(rt, device, encoder, cam, overrides)
   // The part the lighting goes on in: the last an image was cut into at its fills (`imageCut.ts`).
   encoder = imagePart(rt, encoder)
-  // A path-traced view draws its own lit image: the lighting is set up all the same, and drawn first only where the tracer draws beside it (the wiper).
-  const traced = preparePathTracing(rt, device, encoder, cam)
-  const held = lightSurfaces(rt, encoder, clear, raw, direct, !traced || traced.wiper)
-  // The decals' emissions, added to the lit surfaces.
-  run.gpuDrawCalls += encodeDecalEmission(rt, device, encoder)
-  if (traced && gpu.depthView) traced.draw(gpu.hdrView, gpu.depthView)
+  // A row may draw its own lit image (the path tracer's): the lighting is set up all the same, and
+  // drawn only where none stands in for it.
+  encodePoint(rt, 'litImage', device, encoder, cam)
+  const held = lightSurfaces(rt, device, encoder, cam, clear, raw, direct, !slotsReplaceLighting(rt))
+  // The rows' images over the lit surfaces: the decals' emissions added, then the path tracer's,
+  // where it stands in for them.
+  encodePoint(rt, 'overLitImage', device, encoder, cam)
   // The sky lit by rays, added to the lit image once the lights are on it (the reference composites it after the subsurface pass); the indirect pass cut the sky's diffuse for it.
-  encodeSkyLightTraced(rt, device, encoder, cam)
-  // The hair strands are lit with the lights; they are laid on the image where `hairStrandsComposition` says (`encodeBlend`).
-  encodeHairLighting(rt, device, encoder, cam)
-  encodeVolumeAndScattering(rt, device, encoder, cam)
+  // The sky's code's: none while it is absent, as no light is set then.
+  skyCode()?.encodeSkyLightTraced(rt, device, encoder, cam)
+  // The passes of the `afterSkyTraced` point: the hair strands lit with the lights, laid on the
+  // image where `hairStrandsComposition` says (`encodeBlend`).
+  encodePoint(rt, 'afterSkyTraced', device, encoder, cam)
+  // The passes of the `beforeSky` point, before the sky, the fog and the transparents: the
+  // translucency volume built over the same shadow maps (the blends lit from it read it), first by
+  // the table's order, then the subsurface-profile pixels' diffuse light scattered over the image.
+  encodePoint(rt, 'beforeSky', device, encoder, cam)
   const over = { overrides, clear, air, blendKey, held }
-  const { responsive, filter } = drawVolumesAndOverLit(rt, device, encoder, cam, over)
-  // The translucency volume's spheres, over the lit image once the transparents, the volumes and the clouds are on it, just before the resolve (`translucencyVolumeVisualize`).
-  encodeTranslucencyVolumeSpheres(rt, device, encoder, cam)
+  const { responsive, filter } = drawOverLitAndAbove(rt, device, encoder, cam, over)
   // The light shapes are laid over the lit image once the scene is on it, and the shading furnace test replaces it after them.
   encodeLightShapes(rt, device, encoder, cam)
   encodeShadingFurnace(rt, encoder)

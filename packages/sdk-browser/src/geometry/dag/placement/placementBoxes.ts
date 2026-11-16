@@ -1,5 +1,5 @@
 /**
- * THE PLACEMENTS' WORLD BOXES the probes follow (`lighting/bounce/probes/probeSync.ts`), kept from call to call: a placement's box is its
+ * THE PLACEMENTS' WORLD BOXES the probes follow (`modules/bounce/probes/probeSync.ts`), kept from call to call: a placement's box is its
  * mesh's local box (`DagRoot.localBox`) through the world it stands at, made again for a row marked since (`mark`), the rows whose box
  * moved listed, the extent found when asked. A row that has no local box, or stands parked, holds the empty box.
  */

@@ -12,6 +12,12 @@ import { captureSlotFreed } from '../io/captureSlot.ts'
 import { skyLightSubmitted } from './encodeSkyLight.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
 import { readyLight, SCENE } from './skyFollow.fixture.ts'
+import { families } from '../../session/host/families.ts'
+
+// The reflection captures' code, whose look and start the image's submit calls, arrived.
+await families.reflectionCaptures.load()
+// The captured scene due is the sky's code's (`skySceneDue`), read through its family.
+await families.sky.load()
 
 /** The light of `readyLight` over a device, with the engine's capture slot, a `capture.surface`
  *  result kept in it, and a gate that writes down the causes it is asked; `release` disposes the

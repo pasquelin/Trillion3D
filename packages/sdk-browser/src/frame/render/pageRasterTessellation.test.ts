@@ -7,7 +7,7 @@ import {
   recordRoom,
   tessLayout,
 } from '../../visibility/tessellation/uniform.ts'
-import { writtenUniform } from '../../visibility/tessellation/uniform.fixture.ts'
+import { writtenUniform } from '../../modules/displacement/kit.fixture.ts'
 import { warmDisplacements } from '../../visibility/tessellation/warm.ts'
 import { rasterOf } from '../../visibility/raster/rasterFrame.fixture.ts'
 import {

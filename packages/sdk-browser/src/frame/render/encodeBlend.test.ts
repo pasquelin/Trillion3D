@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
-import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
+import { ParticleEmitter } from '../../../../sdk-core/src/modules/particles/kit.fixture.ts'
 import type { TranslucencyPass } from '../../../../sdk-core/src/world/constants/index.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -18,7 +18,7 @@ import {
 import { drawing } from './encodeEffects.fixture.ts'
 import { assertCalledInOrder } from './callOrder.fixture.ts'
 import { encodeBlend, prepareBlend } from './encodeBlend.ts'
-import { drawSkySurfaces } from './encodeSkyMeshFace.ts'
+import { drawSkySurfaces } from '../../modules/sky/kit.fixture.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { frontStamp } from '../../lighting/reflections/frontLayer.ts'
@@ -142,7 +142,8 @@ test("the air is encoded before the surface cache's update, from the shadow page
   const lists = lit.indexOf('encodeLightLists('),
     air = lit.indexOf('encodeAir('),
     cache = lit.indexOf('encodeSurfaceCache('),
-    shadows = lit.indexOf('encodeVsmFrame('),
+    // The shadow maps' GPU work, in the image's own step (`encodeShadowPages`).
+    shadows = lit.indexOf('encoder = encodeShadowPages('),
     cards = lit.indexOf('lightSurfaceCards(')
   assert.ok(
     lists >= 0 && lists < air,
@@ -189,7 +190,7 @@ test('the lists of the lights are made before the surface cache is updated, and 
   assert.ok(
     lit.indexOf('const lit = ') < lists &&
       lit.indexOf('if (!lit) followUnlitLights(') > lists &&
-      lit.indexOf('if (lit) encodeVsmFrame(') > cache &&
+      lit.indexOf('encoder = encodeShadowPages(rt, device, encoder, cam, lit)') > cache &&
       lit.indexOf('if (!lit && !(lightable && bounceHasLight(rt))) {') > cache,
     'the unlit view skips the lists and the shadows, follows its lights, and does not leave before the cache',
   )

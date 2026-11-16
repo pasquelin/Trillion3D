@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { startStats } from './startStats.ts'
 import { collectStats, type StatsSource } from './collect.ts'
 import { families } from '../../session/host/families.ts'
+import { createWorldModules } from '../../session/world/worldModules.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 
@@ -57,4 +58,21 @@ test('a stats module with no panel downloads no report and files nothing', (t) =
   assert.equal(hooks.length, 0, 'no frame hook: nothing could read what it filed')
   assert.equal(loads.mock.callCount(), 0, "the panel family's code is never asked")
   stats.stop()
+})
+
+// The panel family is the stats module's alone (`scripts/build/module-files.ts`): a world whose
+// module is off — by default, by the page's word or under the editor's — never asks for it.
+test("a world whose stats module is off never asks for the panel's code; switched on, it does", (t) => {
+  const panel = async () => ({ mountStats: () => ({ stop() {} }) })
+  const loads = t.mock.method(families.statsPanel, 'load', panel as never)
+  // A canvas in a page element, where the panel stands.
+  const modules = createWorldModules({ canvas: { parentElement: {} } as never, changed: () => {} })
+  modules.bind(hookedWorld().world)
+  modules.page.set('stats', false)
+  modules.page.editor.set('stats', false)
+  modules.page.set('stats', true)
+  assert.equal(loads.mock.callCount(), 0, 'off: never asked')
+  modules.page.editor.clear('stats')
+  assert.equal(loads.mock.callCount(), 1, 'on: asked')
+  modules.dispose()
 })

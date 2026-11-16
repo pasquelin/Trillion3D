@@ -2,7 +2,7 @@
 // frame drew — its passes, the pipelines each set by kind, the masks encoded between them, the groups it bound.
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import type { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { PerLightLights } from '../shadows/vsm/projection/perLightPass.ts'
+import type { PerLightLights } from '../../modules/shadows/engine.ts'
 import { SURFACE_COLOUR_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 type Gpu = ReturnType<typeof fakeDevice>

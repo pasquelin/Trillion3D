@@ -70,12 +70,25 @@ test('a frame that tessellates nothing allocates, compiles and dispatches nothin
   assert.ok(f.computePipelines.every((p) => !p.compute.entryPoint?.startsWith('tess')))
 })
 
-test('a frame that tessellates seeds, splits six levels and dices in both modes of both passes', async () => {
-  const { f, device, raster, frame } = rasterOf(true)
+/** The kernels a frame of `run`, a raster that tessellates, dispatches once its capacity is
+ *  followed and the kernels it binds landed: the image's word asks them
+ *  (`../../visibility/tessellation/ready.ts`), the frame binds them once they landed. */
+async function tessellatedFrame({
+  device,
+  raster,
+  frame,
+  askKernels,
+}: ReturnType<typeof rasterOf>) {
   raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
-  // The frame is held while the pipelines it asked compile (`askFramePipelines`).
+  askKernels()
   await new Promise((done) => setTimeout(done, 0))
-  const kernels = frame()
+  return frame()
+}
+
+test('a frame that tessellates seeds, splits six levels and dices in both modes of both passes', async () => {
+  const run = rasterOf(true)
+  const { f } = run
+  const kernels = await tessellatedFrame(run)
   const levels = Array(6).fill(['tessPlan', 'tessSplit']).flat()
   const seeding = ['tessSeed', ...levels, 'tessVisibleArgs']
   // The depth pass opens on the hardware depth's seed of the plane (`depthSeed.ts`), compiled by now.
@@ -132,16 +145,15 @@ test('the held tessellation is kept while its capacity stands, made again when i
 })
 
 test('a cut in two passes tests the patches against the pyramids: the main pass keeps what it hides, the post pass takes it up again', async () => {
-  const { f, device, raster, frame, input } = rasterOf(true)
+  const run = rasterOf(true)
+  const { f, device, input } = run
   const pyramid = (label: string) => ({
     view: { label } as unknown as GPUTextureView,
     levels: device.createBuffer({ label, size: 1024, usage: GPUBufferUsage.UNIFORM }),
   })
   const [previous, current] = [pyramid('previous'), pyramid('current')]
   Object.assign(input.tessellation!.occlusion, { previous, current: () => current })
-  raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
-  await new Promise((done) => setTimeout(done, 0))
-  const kernels = frame()
+  const kernels = await tessellatedFrame(run)
   // The post pass seeds, then queues what the main pass hid — its arguments, then a launch from the
   // dispatch buffer at the pass's own words — before its levels.
   const post = kernels.indexOf('tessSeed', kernels.indexOf('tessSeed') + 1)
@@ -201,10 +213,9 @@ test('a cut in two passes tests the patches against the pyramids: the main pass 
 })
 
 test('a cut in one pass tests no patch: the pyramid is a stand-in, nothing is kept, nothing taken up', async () => {
-  const { f, device, raster, frame } = rasterOf(true)
-  raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
-  await new Promise((done) => setTimeout(done, 0))
-  const kernels = frame()
+  const run = rasterOf(true)
+  const { f } = run
+  const kernels = await tessellatedFrame(run)
   assert.ok(!kernels.includes('tessResume') && !kernels.includes('tessResumeArgs'))
   const kept = f.buffers.filter((b) => b.label === 'Trillion3D tessellation occluded patches')
   assert.deepEqual(

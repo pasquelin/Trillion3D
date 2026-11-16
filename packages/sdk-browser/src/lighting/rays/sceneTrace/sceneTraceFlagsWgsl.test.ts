@@ -7,7 +7,7 @@ import {
   RAY_TRACING_FLAG_TRANSLUCENT,
 } from '../../../../../sdk-core/src/contracts/rayTracingAbi.ts'
 import { SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
-import { TRACED_MATERIAL_FLAGS } from '../../reflections/translucency/materialWords.ts'
+import { TRACED_MATERIAL_FLAGS } from './materialWords.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'

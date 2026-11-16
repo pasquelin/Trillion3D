@@ -4,7 +4,7 @@ import { kindLane } from '../../../sdk-core/src/scene/light/lanes.fixture.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { FOG_SLOT, FOG_SLOTS } from '../../../sdk-core/src/scene/core/fog.ts'
 import { ATMOSPHERE_SLOTS } from '../../../sdk-core/src/scene/core/atmospherePack.ts'
-import { FOG_PROGRAMS } from './fog/programs.ts'
+import { FOG_PROGRAMS } from '../modules/fog/kit.fixture.ts'
 import {
   CAM,
   EYE,

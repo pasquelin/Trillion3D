@@ -3,7 +3,7 @@
  * placement may have changed, one thread a placement compares its world box and its word with the
  * ones it was seen with, and appends the boxes whose pages the shadow maps must draw again to the
  * shadow changes (`castChanges.ts`), which the invalidation then reads
- * (`../vsm/invalidation/castInvalidation.ts`). The reference collects the instances that moved,
+ * (`../../../modules/shadows/vsm/invalidation/castInvalidation.ts`). The reference collects the instances that moved,
  * appeared or left from the scene's updates and invalidates each by its previous and its new bounds;
  * the placements' worlds here move on the GPU too (a parent composing them), so the comparison is the
  * GPU's, against the boxes the roots pass derives (`../../../placement/roots/rootBoxes.ts`).
@@ -50,6 +50,7 @@ import { passParams, writePassParams } from '../../../gpu/core/passParams.ts'
 import { sendWords } from '../../../placement/roots/rootListPass.ts'
 import { askCasts, castsWalked, takeCastWalk, walkSubmitted } from './castDiffList.ts'
 import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
+import { destroyCastDiffGpu, gpus } from './release.ts'
 
 const LABEL = `${VSM_PASS_PREFIX}castDiff`
 const DIFF_PASS: GPUComputePassDescriptor = { label: LABEL }
@@ -69,11 +70,6 @@ const stateKernel = autoKernel(`${LABEL}.state`, CAST_DIFF_WGSL, CAST_INSTANCE_S
  *  a frame drawn without its diff caches pages whose poses no memory holds, and nothing ever stales
  *  them. */
 export const castDiffStages = (device: GPUDevice) => [kernel(device), stateKernel(device)]
-
-/** The kernels compiled off the thread before the first lit frame, with the other shadow pipelines
- *  (`prepareVsmPipelines`): no frame compiles them. */
-export const prepareCastDiff = (device: GPUDevice) =>
-  Promise.all([kernel(device).prepare(), stateKernel(device).prepare()]).then(() => undefined)
 
 /** What a frame's diff is asked with: the placements it runs over, and whether it only remembers
  *  them (the memory was made anew: no placement was seen, none is named). */
@@ -120,16 +116,7 @@ function createCastDiffGpu(device: GPUDevice, casts: CastChanges, mobility: Shad
     },
   }
 }
-type CastDiffGpu = ReturnType<typeof createCastDiffGpu>
-const gpus = new WeakMap<CastChanges, CastDiffGpu>()
-
-/** Frees what the diff of `casts` holds on its device, with the session. */
-export function releaseCastDiff(casts: CastChanges | undefined) {
-  const gpu = casts && gpus.get(casts)
-  if (!casts || !gpu) return
-  destroyCastDiffGpu(gpu)
-  gpus.delete(casts)
-}
+export type CastDiffGpu = ReturnType<typeof createCastDiffGpu>
 
 /** The roots' tables the diff of `casts` named, replaced (`../../../placement/roots/rootWorlds.ts`,
  *  `letReadersGo`): its groups let go, and its entries named back at its own parameters, each named
@@ -142,11 +129,6 @@ export function letCastDiffTablesGo(casts: CastChanges) {
   forgetGroup(gpu.held)
   forgetGroup(gpu.heldState)
   for (const binding of gpu.named) binding.buffer = gpu.params
-}
-
-/** The buffers the diff made on its device. */
-function destroyCastDiffGpu(gpu: CastDiffGpu) {
-  for (const buffer of [gpu.params, gpu.arrivals, gpu.walk.buffer, gpu.ranks]) buffer?.destroy()
 }
 
 /**

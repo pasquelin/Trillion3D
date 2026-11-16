@@ -1,4 +1,4 @@
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { topOf } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
 import type { EngineHit, Intersection, RayReach, RootTarget } from '../../api/query/types.ts'
@@ -13,13 +13,6 @@ import { rowMesh } from './models/placedRows.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { helperRoots } from './helperMark.ts'
 import type { RaycastOptions } from './raycast.ts'
-
-/** The top node of the tree `node` lies in: a loaded model's graph, or the scene. */
-function topOf(node: Object3D) {
-  let top = node
-  while (top.parent) top = top.parent
-  return top
-}
 
 /** The intersection a page reads of the engine's `hit`: a node of a loaded model's graph named as
  *  the placement of it the hit drew holds it (`placedNodeOf`), among the `models` the scene holds —

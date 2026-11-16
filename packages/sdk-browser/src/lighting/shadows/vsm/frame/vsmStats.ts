@@ -5,19 +5,23 @@ import type { ShadowFrameMetrics } from '../../../../../../sdk-core/src/contract
 import type { GpuTimingSample } from '../../../../diagnostic/time/gpu/types.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { VSM_STAGES } from '../../../../diagnostic/world/metricKeys.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
+import {
+  BUILD_PASS,
+  RENDER_LABEL,
+  VSM_PASS_PREFIX,
+} from '../../../../diagnostic/time/stage/passLabels.ts'
 import { gpuTotalsBy } from '../../../../diagnostic/time/stage/mapping.ts'
 import { passWindowMs } from '../../../../diagnostic/time/gpu/spans.ts'
-import { RENDER_LABEL } from '../render/renderPipes.ts'
-import { BUILD_PASS } from '../occlusion/occlusionPass.ts'
-import type { EngineVsm } from './engineVsm.ts'
+import type { EngineVsm, VsmRenderStats } from '../../../../modules/shadows/engine.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { heldMaskBytes } from './vsmMask.ts'
-import { vsmHairProjectionBytes } from '../projection/hairProjectionPass.ts'
-import { vsmProjectionHeldBytes } from '../projection/projectionStore.ts'
-import { vsmRenderContextBytes, type VsmRenderStats } from '../render/renderPass.ts'
-import { vsmThrottleBytes } from '../throttle.ts'
-import { denoiseHeldBytes } from '../denoise/denoisePass.ts'
+import {
+  vsmHairProjectionBytes,
+  vsmProjectionHeldBytes,
+  vsmRenderContextBytes,
+  vsmThrottleBytes,
+} from '../setHeld.ts'
+import { denoiseHeldBytes } from '../denoise/denoiseHeld.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The diagnostics of a set's last frame (`EngineVsm.stats`). */

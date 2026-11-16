@@ -7,7 +7,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
  *
  * The compaction reads the very mask this frame's cluster cut wrote, so the transparents are
  * selected, ordered and counted by the same cut as the opaques, in the same submission. `occluded`: the clusters the main view's
- * occlusion test found hidden are stripped; a face of the sky meshes' capture (`../../frame/render/encodeSkyMeshFace.ts`) sees from another
+ * occlusion test found hidden are stripped; a face of the sky meshes' capture (`../../modules/sky/frame/encodeSkyMeshFace.ts`) sees from another
  * place than the view that test ran for, so it strips none and runs no test.
  */
 export function encodeTransparentInstances(

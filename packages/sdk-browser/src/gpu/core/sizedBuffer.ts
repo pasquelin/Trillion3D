@@ -8,7 +8,7 @@ export type BufferMaker = (descriptor: GPUBufferDescriptor, old?: GPUBuffer) => 
 
 /** The size a buffer of `held` bytes grows to so as to hold `bytes`: the engine's growth rule (`grownLength`, twice `held` at least),
  *  held to the device's largest buffer (`maxBufferSize`), never under `bytes` — which past that largest no buffer holds, and the device
- *  refuses. The one sizing of a buffer grown by the CPU: `sizedBuffer`'s, the guides' (`../../guides/guidePass.ts`). */
+ *  refuses. The one sizing of a buffer grown by the CPU: `sizedBuffer`'s, the guides' (`../../modules/guides/guidePass.ts`). */
 export const grownBufferSize = (device: Pick<GPUDevice, 'limits'>, held: number, bytes: number) =>
   clampLowWins(grownLength(held, bytes), bytes, device.limits.maxBufferSize)
 

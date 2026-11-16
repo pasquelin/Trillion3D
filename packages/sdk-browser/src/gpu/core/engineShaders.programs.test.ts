@@ -1,11 +1,12 @@
 // The behaviour of the programs beyond the names their texts declare: the depth of field's temporal
 // accumulation run in JavaScript on its shipped text, and what a graph compiles to for the passes that read it.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { topLevelNames } from './wgslNames.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { dofTemporalShader } from '../../post/effects/depthOfField/dofTemporalWgsl.ts'
+import { dofTemporalShader } from '../../modules/effects/depthOfField/kit.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph, type CompileOptions } from '../../materials/graph/compile.ts'

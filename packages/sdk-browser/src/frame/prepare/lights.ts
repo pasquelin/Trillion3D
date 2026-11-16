@@ -4,14 +4,15 @@ import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
 import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { isCancelled } from '../../session/engine/common.ts'
-import { prepareVsmPipelines } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
+import { shadowsArriving, shadowsCode } from '../../modules/shadows/engine.ts'
+import { landShadows, shadowsAsked } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 
 /** What the capability declares when the direct-lighting contract is not fitted on this device. */
 const DIRECT_LIGHT_CAPABILITY = 'contract scene lights with shadow atlas'
 
 /**
  * Fits the direct-lighting contract: per-tile light lists and the shadow raster's page rows group
- * layout (`../../lighting/shadows/casters/pageGroup.ts`); the virtual shadow maps (`../../lighting/shadows/vsm/frame/`) make the rest at
+ * layout (`../../lighting/shadows/casters/pageGroup.ts`); the virtual shadow maps (`../../modules/shadows/vsm/frame/`) make the rest at
  * the first lit frame. Both are optional — a device without compute, or that refuses the layout,
  * keeps a correct image, the contract lights stay off and the missing capability is declared.
  * Nothing is dropped in silence.
@@ -50,15 +51,24 @@ export async function prepareDirectLights(rt: WebgpuPagesRuntime, device: GPUDev
 /**
  * The shadow step's cold work, said apart from every frame: the shadow maps' pipelines for
  * the set its casting lights are first granted (`prepareVsmPipelines`), compiled now for a scene
- * with shadows. One that fails here is compiled again, and said, where it is first used.
+ * with shadows, and the session then holding them. One that fails here is compiled again, and said,
+ * where it is first used. A device that refused the shadow raster's page group makes none: the
+ * session lands with no map, as the code's ask lands it (`askShadowPrograms`).
  */
 export async function prepareShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!rt.lights.pageLayout) return
+  // The shadows' code, on its way since the preparation started (`shadowsAhead`): none, no map made.
+  await shadowsArriving(rt)
+  // A session closed while it waited compiles nothing more.
+  if (isCancelled(rt.signal)) return
   let shadowMaps: Promise<void>[] = []
   try {
-    shadowMaps = prepareVsmPipelines(rt, device)
+    shadowMaps = shadowsCode()?.prepareVsmPipelines(rt, device) ?? []
   } catch {
     // A device without compute pipelines makes none; the frame says it where it needs one.
   }
   await Promise.allSettled(shadowMaps)
+  // Made — or refused, asked again where first used — by a preparation whose view may draw a
+  // shadow: the session holds the programs its maps draw with (`shadowsLanded`). Any other asks
+  // them off the frame once the module runs (`askShadowPrograms`).
+  if (shadowsAsked(rt) && shadowsCode()) landShadows(rt.lights)
 }

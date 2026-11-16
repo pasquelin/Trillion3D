@@ -1,10 +1,11 @@
 // A module says what it is, in one sentence an editor's list shows: a descriptor with none, or a
 // blank one, is refused where it is declared. The engine's table of modules is the one list its
 // worlds, an editor and the docs read: its names unique, each module it requires one of its own,
-// each module's part names unique.
+// each module's part names unique. The settings a module is a switch over and its views are
+// frozen with it, none where it names none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { defineModule } from './descriptor.ts'
+import { defineModule, type ModuleDescriptor } from './descriptor.ts'
 import { ENGINE_MODULES } from './table.ts'
 
 test('a module with no summary, or a blank one, is refused', () => {
@@ -21,7 +22,52 @@ test('a module with no summary, or a blank one, is refused', () => {
 
 test('the table names each module once, requires only its own, and each module its parts once', () => {
   const names = ENGINE_MODULES.map(({ name }) => name)
-  assert.deepEqual(names, ['sky', 'stats', 'physics'], 'every module, in its order')
+  assert.deepEqual(
+    names,
+    [
+      'sky',
+      'stats',
+      'physics',
+      'terrain',
+      'particles',
+      'audio',
+      'animation',
+      'effects',
+      'benchmark',
+      'guides',
+      'pathTracing',
+      'compiler',
+      'volumes',
+      'decals',
+      'subsurface',
+      'sampledLights',
+      'deformation',
+      'water',
+      'ambientOcclusion',
+      'hair',
+      'fog',
+      'translucencyVolume',
+      'reflectionCaptures',
+      'planarReflections',
+      'lightProfiles',
+      'lightFunctions',
+      'autoExposure',
+      'rectLightPictures',
+      'displacement',
+      'virtualTextures',
+      'bakedLight',
+      'foliage',
+      'instruments',
+      'gltfExport',
+      'pawn',
+      'worldPartition',
+      'sortedTranslucency',
+      'reflections',
+      'bounce',
+      'shadows',
+    ],
+    'every module, in its order',
+  )
   assert.equal(new Set(names).size, names.length, 'each name once')
   for (const { name, requires, parts, summary } of ENGINE_MODULES) {
     for (const required of requires)
@@ -30,4 +76,22 @@ test('the table names each module once, requires only its own, and each module i
     assert.ok(summary.trim(), `${name} says what it is`)
   }
   assert.ok(Object.isFrozen(ENGINE_MODULES), 'the table is not written')
+})
+
+test('a module holds the settings it is a switch over and its views frozen, none where it names none', () => {
+  const declared = (more: Partial<ModuleDescriptor>): ModuleDescriptor =>
+    defineModule({
+      name: 'told',
+      summary: 'A module of a test.',
+      enabledByDefault: true,
+      requires: [],
+      parts: [],
+      ...more,
+    })
+  const plain = declared({})
+  assert.deepEqual([plain.switches, plain.views], [{}, []])
+  const named = declared({ switches: { shadowQuality: 0 }, views: ['rect-light-atlas'] })
+  assert.deepEqual([named.switches, named.views], [{ shadowQuality: 0 }, ['rect-light-atlas']])
+  for (const { name, switches, views } of [plain, named, ...ENGINE_MODULES] as ModuleDescriptor[])
+    assert.ok(Object.isFrozen(switches) && Object.isFrozen(views), `${name}: frozen`)
 })

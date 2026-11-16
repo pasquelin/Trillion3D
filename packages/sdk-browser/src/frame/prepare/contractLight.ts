@@ -1,15 +1,13 @@
-import { sampledLightsKey, lightsFrontLayer } from '../../lighting/manyLightsSampled/frame.ts'
+import { sampledLightsKey, lightsFrontLayer } from '../../modules/sampledLights/engine.ts'
 import { indirectWordsView } from '../../lighting/bounce/screen/indirectWordsHeld.ts'
 import {
   askLightFunctionPrograms,
   lightFunctionResources,
-} from '../../lighting/lightFunction/frame.ts'
-import {
-  heterogeneousShadowBufferOf,
-  volumeShadowsOn,
-} from '../../lighting/heterogeneousVolumes/volumeShadowRead.ts'
+} from '../../modules/lightFunctions/engine.ts'
+import { heterogeneousShadowBufferOf, volumeShadowsOn } from '../../modules/volumes/engine.ts'
 import { bendResourcesOf } from '../../lighting/contactShadow/bendTarget.ts'
-import { lightProfileResources } from '../../lighting/lightProfile/frame.ts'
+import { lightProfileResources, profiledLights } from '../../modules/lightProfiles/engine.ts'
+import { picturedRectLights } from '../../modules/rectLightPictures/engine.ts'
 import {
   ambientCubemapOn,
   ambientCubemapResources,
@@ -36,40 +34,34 @@ import {
   vsmShadowedLightGrid,
   vsmSunShadowMask,
 } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
-import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { shadowsOn, volumetricShadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { taaWanted } from '../backend/state/gpu.ts'
 import { skyOcclusionRead } from '../../lighting/distanceField/ao/state.ts'
 import { skyOcclusionPlanned } from '../render/encodeSkyOcclusion.ts'
 import { toonDataOn, toonTexelsOf } from '../../lighting/toon/buffer.ts'
 import { followToonProfiles } from '../../lighting/toon/follow.ts'
-import { capsuleIndirectPlanned, capsuleIndirectRead } from '../../lighting/capsuleShadows/host.ts'
+import { capsuleIndirectPlanned } from '../../lighting/capsuleShadows/planned.ts'
+import { capsuleIndirectRead } from '../../lighting/capsuleShadows/indirectRead.ts'
 import { lobesHeld, rowsWearLobes } from './lobesTarget.ts'
 import { castsContactShadows } from '../../lighting/contactShadow/frame.ts'
 import { bounceRigOwed, litProbes, litView, wantsContractLighting } from './lit.ts'
 import { tracesFrontLayer } from '../../lighting/reflections/settings.ts'
 import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import { waterTraces } from '../../blend/water/waterReflection.ts'
-import { waterSeparates } from '../../blend/water/waterTargets.ts'
+import { waterExclusionVolumes, waterSeparates, waterTraces } from '../../modules/water/engine.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
-import { oitProgramsAsked } from '../../blend/oit/oitResources.ts'
+import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
-import { waterExclusionVolumes } from '../../blend/water/waterExclusions.ts'
-import { volumetricShadowsOn } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
-import { drawsLit, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
+import { drawsLit, lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
 import { fogReadOf } from '../render/localFogGpu.ts'
-import { volumetricLightmapOf } from '../../lighting/volumetricLightmap/frame.ts'
+import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
 import { frameRecord } from '../frameRecord.ts'
-
-/** Whether the image shows the lit image as the lighting draws it — a lit view that paints no raw
- *  values (`showsRaw`) —: what the air and the fog are laid over; the unlit view and the views that
- *  paint raw values show neither. */
-export const litImageShown = (rt: WebgpuPagesRuntime) =>
-  wantsContractLighting(rt) && !showsRaw(rt.run.diagnostic)
+import { fillSlotResources } from '../slots/run.ts'
+import { sortedTranslucencyRuns } from '../../modules/sortedTranslucency/world/engine.ts'
 
 /** Whether the image can hold an as-is pixel: a row showed a surface as-is, or a diagnostic view
  *  the resolve paints writes the flag — a view of the lit image writes none (`drawsLit`).
@@ -122,7 +114,7 @@ const asked = new WeakMap<
 >()
 
 /**
- * What the world asks of the blend programs now (`BlendVariant`): the project switch `oitSortedPixels`, so a write of it after the open is
+ * What the world asks of the blend programs now (`BlendVariant`): the project switch `oitSortedPixels` while the sorted translucency module runs (`sortedTranslucencyRuns`), so a write of it, or a turn of the module, after the open is
  * followed as the object shadow's is (`followBlendWorld`); on a device that cannot bind the sorted buffers it asks nothing, and says so once
  * (`oitProgramsAsked`). Read at every frame's entry, it is kept while nothing it reads moved — the settings' revision (`settingsRevision`),
  * the water's exclusion volumes, the device —: an entry at rest makes no variant. A context nothing tracks (a kit's) has no revision and is
@@ -141,7 +133,12 @@ export function worldVariant(rt: WebgpuPagesRuntime): BlendVariant {
     exclusion,
     objectShadow,
     // The read folds the sorting's depth into its table where the device's textures are short (`grantsOit`).
-    oit: oitProgramsAsked(readOitSetting(rt, 'oitSortedPixels'), device, objectShadow),
+    // The sorted translucency module off asks no stage, as the switch off does (`sortedTranslucencyRuns`).
+    oit: oitProgramsAsked(
+      sortedTranslucencyRuns(rt.context) && readOitSetting(rt, 'oitSortedPixels'),
+      device,
+      objectShadow,
+    ),
   }
   if (!held) asked.set(rt, { variant, settings, exclusion, device })
   else {
@@ -193,7 +190,7 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
     world: heldVariant(rt),
     closures: limitOf(rt.vis),
     rasters: rt.vis.rasters,
-    frontLayer: tracesFrontLayer(rt.context),
+    frontLayer: tracesFrontLayer(rt),
     layerMotion: taaWanted(rt.gpu),
     waterReflects: waterTraces(rt),
     radianceMark:
@@ -236,8 +233,10 @@ function contractKey(
   key.lobeless = !lobedFor(pass, rt)
   key.contactless = !contactFor(pass, rt)
   key.channelless = !channelledFor(pass, rt)
-  // The profile atlas's programs also bind the rectangle lights' pictures (`LightProfileBindings.rectAtlas`).
-  key.profileless = store.profiled === 0 && store.sourceTextured === 0
+  // The profile atlas's programs also bind the rectangle lights' pictures (`LightProfileBindings.rectAtlas`); a profiled lamp
+  // counts while the light profiles module runs (`profiledLights`), a pictured rectangle while the rect light pictures module
+  // runs (`picturedRectLights`).
+  key.profileless = profiledLights(rt) === 0 && picturedRectLights(rt) === 0
   key.cubeless = !(pass === 'opaque' && ambientCubemapOn(rt))
   // The opaque passes read the reflection captures while any is made.
   key.captureless = !(pass === 'opaque' && reflectionCapturesMade(rt))
@@ -425,13 +424,13 @@ function fogResources(rt: WebgpuPagesRuntime, active: boolean) {
 /** What the lit view reads of the passes before it: light shafts, light functions, screen probes,
  *  ambient occlusion, volumetric lightmap, sky occlusion. */
 function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
-  // The light shafts' occlusion mask the fog is multiplied by (`../../modules/sky/lightShafts/frame.ts`).
+  // The light shafts' occlusion mask the fog is multiplied by (`../../lighting/lightShafts/frame.ts`).
   contractResources.lightShaft = lit ? rt.gpu.lightShafts?.mask : undefined
-  // The light functions' atlas and table (`../../lighting/lightFunction/frame.ts`).
+  // The light functions' atlas and table (`../../modules/lightFunctions/frame.ts`).
   contractResources.lightFunction = lit
     ? lightFunctionResources(rt, 'lightFunctionDeferred')
     : undefined
-  // The light profiles' atlas, where the scene names any (`../../lighting/lightProfile/frame.ts`).
+  // The light profiles' atlas, where the scene names any (`../../modules/lightProfiles/frame.ts`).
   contractResources.lightProfile = lit ? lightProfileResources(rt) : undefined
   // The screen-space contact shadows' array of the image (`../../lighting/contactShadow/bendTarget.ts`), none where it marched none.
   contractResources.contactBend = lit ? bendResourcesOf(rt) : undefined
@@ -443,7 +442,7 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
     lit && rt.gpu.device ? followToonProfiles(rt.gpu.device, toonTexelsOf(rt), rt.run) : undefined
   // The ambient cubemap's cube, whole with its mips, and its colour (`../../lighting/deferred/ambientCubemapFrame.ts`).
   contractResources.ambientCubemap = ambientCubemapResources(rt, lit)
-  // What the screen probes left of the pixels' indirect light this image (`../../lighting/bounce/screen/frame.ts`).
+  // What the screen probes left of the pixels' indirect light this image (`../../modules/bounce/screen/frame.ts`).
   contractResources.screenIndirect = lit
     ? (rt.gpu.screenProbes?.indirect ?? indirectWordsView(rt))
     : undefined
@@ -452,8 +451,8 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
   contractResources.screenShortRangeGiClosures = lit
     ? rt.gpu.screenProbes?.shortRangeGiClosures
     : undefined
-  // The ambient occlusion this image drew (`../../lighting/ao/frame.ts`).
-  contractResources.ambientOcclusion = lit ? rt.gpu.ambientOcclusion?.output : undefined
+  // What the passes of the pass slots left this image — the ambient occlusion — (`../slots/run.ts`): none where their code is absent.
+  fillSlotResources(rt, contractResources, lit)
   // The volumetric lightmap, where the scene has one and the setting reads it
   // (`../../lighting/deferred/volumetricLightPass.ts`).
   contractResources.volumetricLightmap =
@@ -461,7 +460,7 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
   // The tables the lit program is picked from, as planned (`plannedInto`), and the sky light's distance-field occlusion this image drew (`../render/encodeSkyOcclusion.ts`): the buffers the program that applies it reads.
   plannedInto(rt, contractResources, lit)
   contractResources.skyShadowing = lit ? skyOcclusionRead(rt) : undefined
-  // The indirect capsule shadows this image drew (`../../lighting/capsuleShadows/host.ts`).
+  // The indirect capsule shadows this image drew (`../../lighting/capsuleShadows/indirectRead.ts`).
   contractResources.capsuleIndirect = lit ? capsuleIndirectRead(rt) : undefined
   // The toon diffuse applied once to the sum of the lights: the program that writes the toon data.
   contractResources.toonUnified = toonUnifiedOf(rt, lit, contractResources)
@@ -495,7 +494,7 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
   shadowResources(rt, active)
   bounceResources(rt, lit)
   skyResources(rt, active)
-  // The share of the radiance the opaque trace wrote this image (`../../lighting/reflections/frame.ts`).
+  // The share of the radiance the opaque trace wrote this image (`../../modules/reflections/traceFrame.ts`).
   contractResources.reflection = lit ? rt.gpu.reflection?.targetView : undefined
   fogResources(rt, active)
   litPassResources(rt, lit)

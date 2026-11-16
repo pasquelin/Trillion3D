@@ -1,0 +1,136 @@
+// The sun's light function for the volumetric fog on the tests' device, in the frame's order — the
+// image's clocks taken, the function encoded, the image's time stamped once drawn
+// (`clockedView`), the next hold asking (`sunFogWaiting`): a function drawn where none was is taken in
+// by the volume over its history's horizon, the view drawn for that many images, then at rest — the
+// clock its graph reads restarting none of it —; a function whose graph reads the world's
+// time draws the view again while that time moved since the view's last image — neither paused nor
+// while a reference stands it (`clockMoves`) —; a world resumed after a paused image draws it again;
+// a view that draws no light function, or a world whose light functions module is off, none; and an
+// image whose sun wears none any more gives the view's whole state back.
+import '../../../materials/graph/compilerHeld.fixture.ts'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { destroyAllRetired } from '../../../gpu/core/frameRetire.ts'
+import { material } from '../../../../../sdk-core/src/world/material/index.ts'
+import { lightFunctionIdOf } from '../../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
+import type { ResolvedVolumetricFog } from '../../../../../sdk-core/src/scene/core/fogVolumetric.ts'
+import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { STANDING_ASKS } from '../../../diagnostic/why/names.ts'
+import { clockedView } from '../../../materials/graph/clocks.fixture.ts'
+import { historyHorizon } from '../../../lighting/fog/layout.ts'
+import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
+import { encodeSunFogFunction, sunFogWaiting } from './frame.ts'
+
+/** The compiles of the pipelines asked land. */
+const landed = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+/** A sun wearing a light function whose graph reads the world's time, the volume of a fog over a
+ *  camera at the origin looking down -z, on the tests' device: `image` encodes the function in the
+ *  frame's order (`clockedView`). */
+function sunUnderFog() {
+  const graph = material.graph('lightFunction')
+  graph.output('emissive', graph.multiply(graph.constant(1, 1, 1), graph.time()))
+  const pulse = material.lightFunction({ graph })
+  const sun = {
+    kind: 'directional',
+    direction: [0, -1, 0],
+    lightFunction: lightFunctionIdOf(pulse),
+  }
+  const rt = {
+    context: {},
+    gpu: { targetSize: [64, 64] },
+    run: { frame: 1 },
+    views: { active: { overrides: { lightFunctions: true } } },
+    lights: {
+      store: {
+        count: 1,
+        ids: ['sun'],
+        lightFunctionCount: 1,
+        forwardDirectionalSlot: 0,
+        light: () => sun,
+      },
+    },
+    vis: { mapLayer: new Map() },
+  } as unknown as WebgpuPagesRuntime
+  // A camera at the origin looking down -z, a perspective of 90°.
+  const cam = {
+    eye: new Float64Array(3),
+    world: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    projection: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0]),
+    perspective: 1,
+  } as unknown as EngineCamera
+  const medium = { farEnd: 100 } as ResolvedVolumetricFog
+  const gpu = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
+  const { device } = gpu
+  const view = clockedView(rt)
+  const image = () =>
+    view.image(() => encodeSunFogFunction(rt, device, device.createCommandEncoder(), cam, medium))
+  return { rt, gpu, view, image }
+}
+
+test('a sun whose light function reads the world’s time keeps the image waiting while the volume takes it in, then while it moves, neither paused nor while a reference stands it', async () => {
+  const { rt, view, image } = sunUnderFog()
+  image()
+  await landed()
+  image()
+  // Drawn where its program's image drew none: the volume blends it in over its history's horizon.
+  const horizon = historyHorizon(fogSettingsOf(rt))
+  assert.ok(horizon > 1)
+  for (let drawn = 1; drawn < horizon; drawn++) {
+    assert.equal(sunFogWaiting(rt), true, `image ${drawn} of ${horizon}: the volume takes it in`)
+    image()
+  }
+  assert.equal(
+    sunFogWaiting(rt),
+    false,
+    'taken in, the time stood since the view’s last image: at rest',
+  )
+  view.step()
+  assert.equal(sunFogWaiting(rt), true, 'the time moved: the view is drawn again')
+  image()
+  assert.equal(sunFogWaiting(rt), false, 'the world is paused: nothing waits')
+  view.step()
+  assert.equal(sunFogWaiting(rt), true, 'resumed')
+  Object.assign(rt.run, { gate: { hold: { asks: STANDING_ASKS } } })
+  assert.equal(sunFogWaiting(rt), false, 'the world’s clock stands: nothing waits')
+  Object.assign(rt.run, { gate: undefined })
+  Object.assign(rt.views.active.overrides, { lightFunctions: false })
+  image()
+  view.step()
+  assert.equal(sunFogWaiting(rt), false, 'a view that draws no light function: nothing asks')
+  // The view draws them again, but the light functions module is off: the sun wears none.
+  Object.assign(rt.views.active.overrides, { lightFunctions: true })
+  Object.assign(rt.context, { lightFunctionsGate: { drawn: false } })
+  image()
+  view.step()
+  assert.equal(sunFogWaiting(rt), false, 'the light functions module off: nothing asks')
+})
+
+test('an image whose sun wears none any more gives the view’s whole state back: its texture, its view block and its material’s', async () => {
+  const { rt, gpu, image } = sunUnderFog()
+  const alive = (label: string) =>
+    [...gpu.buffers, ...gpu.textures].filter(
+      (made) => made.label === label && !gpu.destroyed.includes(made),
+    ).length
+  const held = () => [
+    alive('Trillion3D fog sun light function'),
+    alive('Trillion3D fog sun light function view'),
+    alive('Trillion3D fog sun light function material'),
+  ]
+  image()
+  await landed()
+  image()
+  assert.deepEqual(held(), [1, 1, 1], 'drawn: the texture and both blocks')
+  // The light functions module stops: the sun wears none.
+  Object.assign(rt.context, { lightFunctionsGate: { drawn: false } })
+  image()
+  destroyAllRetired(gpu.device)
+  assert.deepEqual(held(), [0, 0, 0], 'all given back')
+  Object.assign(rt.context, { lightFunctionsGate: { drawn: true } })
+  image()
+  await landed()
+  image()
+  assert.deepEqual(held(), [1, 1, 1], 'worn again: made again')
+})

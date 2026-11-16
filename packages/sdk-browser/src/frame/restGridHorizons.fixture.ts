@@ -6,15 +6,19 @@
 // cut, the shadow maps' settle, each distant lamp's turn. A subsystem whose settle the engine bounds by
 // nothing has no term here: a row it keeps drawing stays red, its reason named.
 import { viewGpu, type WebgpuView } from './backend/state/view.ts'
-import type { WebgpuGpuState } from './backend/state/gpu.ts'
 import { taaForgettingImages } from '../post/taa/landing.ts'
 import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
 import { imagesToForget } from '../lighting/bounce/screen/historyReady.ts'
 import { reflectionImagesToForget } from '../lighting/reflections/frame.ts'
-import { historyImages } from '../lighting/translucency/gpu.ts'
+import { historyImages } from '../lighting/translucency/history.ts'
 import { historyHorizon } from '../lighting/fog/layout.ts'
-import { forgettingImages, settlingImages } from '../lighting/ao/horizon/frame.ts'
-import { RAY_TRACED_AO_SETTLING_IMAGES } from '../lighting/ao/rayTraced/rayTracedAoDenoise.ts'
+import {
+  RAY_TRACED_AO_SETTLING_IMAGES,
+  forgettingImages,
+  occlusions,
+  settlingImages,
+  type AmbientOcclusion,
+} from '../modules/ambientOcclusion/kit.fixture.ts'
 import type { Grid } from './restGrid.fixture.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 
@@ -50,7 +54,7 @@ function probeImages(grid: Grid, gpu: WebgpuView['gpu']) {
 /** The images the short-range occlusion declares: the ray-traced one's denoiser
  *  (`RAY_TRACED_AO_SETTLING_IMAGES`), the horizon one's history settling and forgetting a change
  *  (`settlingImages`, `forgettingImages` of its blend); one without a history. */
-function occlusionImages(ao: NonNullable<WebgpuGpuState['ambientOcclusion']>) {
+function occlusionImages(ao: AmbientOcclusion) {
   if (ao.denoised) return RAY_TRACED_AO_SETTLING_IMAGES
   const { method, horizon } = ao.settings
   if (method !== 'horizon' || !horizon.temporal) return 1
@@ -74,7 +78,8 @@ function viewHistories(grid: Grid, view: WebgpuView): [string, number][] {
   const gi = gpu.translucencyGi
   if (gi?.published.volume) held.push(['translucency GI', gi.horizon])
   if (gpu.fogVolume?.gpu) held.push(['fog volume', historyHorizon(s)])
-  if (gpu.ambientOcclusion?.output) held.push(['occlusion', occlusionImages(gpu.ambientOcclusion)])
+  const occlusion = occlusions.get(gpu)
+  if (occlusion?.output) held.push(['occlusion', occlusionImages(occlusion)])
   return held
 }
 

@@ -146,16 +146,26 @@ takes its direct light from a volume built each image (`lighting/translucency/`)
 - A scene whose blended surfaces are all forward, or none translucent or additive, builds
   `BlendModePipelines.translucencyVolume` false (the volume lights those two blending modes alone, and
   only default lit and thin subsurface surfaces; others get no declared light, `blendLightsOf`): no volume code (`translucencyVolumeOf`, `blend/pipelines.ts`), no pass
-  (`encodeTranslucencyVolume`, `lighting/translucency/frame.ts`).
+  (`encodeTranslucencyVolume`, `modules/translucencyVolume/frame.ts`), and its code never fetched.
 - Asking for the volume after opening rebuilds programs (`grantGraphs`; a layout field,
   `session/world/repaint.ts`).
-- The volume's passes are the device's programs, made once (`lighting/translucency/volumePrograms.ts`):
-  a blended layer lit from it that a running session gains compiles them before it joins
-  (`prepareTranslucencyVolume`), and the image it joins in holds none; the injection that reads the
-  sampled lighting's samples is started where first read, the plain one serving until it lands.
+- The volume is the translucency volume module ([Modules](modules.md), on by default, a switch over
+  `translucencyVolume`): its passes are the `translucencyVolume` family, behind a row of the pass
+  slots, fetched by the first image of a session whose blend programs read the volume while the
+  setting and the module make it; off, the image is the one `translucencyVolume: false` draws. What
+  the blends read of it whatever its passes do — the texture (the one-cell stand-in where none is
+  made), the view's words on it — stays in `lighting/translucency/read.ts`.
+- The volume's passes are the device's programs, made once (`modules/translucencyVolume/volumePrograms.ts`):
+  a blended layer lit from it that a running session gains fetches the family where it has not
+  come and compiles them before it joins (`translucencyVolumeAhead`, `prepareTranslucencyVolume`),
+  and the image it joins in holds none; asked before the session's first image, which waits for
+  them, and started after it as one set, no frame held, no volume made until they landed
+  (`compiledOrSwapped`); the injection that reads the sampled lighting's samples is started where
+  first read, the plain one serving until it lands.
 
-One compute pass each image (`lighting/translucency/gpu.ts`), after the shadow maps and the opaque
-surfaces (`frame/render/surfaceLighting.ts`), before the blends, in four steps.
+One compute pass each image (`modules/translucencyVolume/gpu.ts`), after the shadow maps and the
+opaque surfaces (the `beforeSky` point of the pass slots, `frame/render/surfaceLighting.ts`), before
+the blends, in four steps.
 
 1. Cascades are placed (`bounds.ts`): the sphere holding the frustum stretch the cascade covers
    (inner: camera to its distance; outer: from there to its own), 45 degrees and a square view unless `translucencyVolumeAdaptToPerspective` takes the camera's own (rounded up to a multiple
@@ -217,7 +227,7 @@ const glass = material.meshStandard({
 ## The translucency global illumination volume
 
 Every see-through surface's indirect light is one
-filtered fetch of a grid fitted to the view (`lighting/translucencyGi/`). A cell is `translucencyGiGridPixelSize` pixels (32) across the image,
+filtered fetch of a grid fitted to the view (made by the bounce's code, `modules/bounce/translucencyGi/`, only where the bounce lights the image; read through `lighting/translucencyGi/`). A cell is `translucencyGiGridPixelSize` pixels (32) across the image,
 slices on the logarithm of the distance, `log2(depth · translucencyGiGridDistributionLogZScale +
 translucencyGiGridDistributionLogZOffset) · translucencyGiGridDistributionZScale`, out to
 `translucencyGiEndDistance` (80 m): 60 × 34 × 26 cells at 1920 × 1080 (`translucencyGiGrid`,

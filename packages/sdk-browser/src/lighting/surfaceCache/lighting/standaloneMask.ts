@@ -9,8 +9,12 @@ import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { atlasLayoutEntries } from '../../../gpu/bind/bindLayout.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { STANDALONE_LIGHT_BYTES, writeStandaloneLight } from '../../lightFunction/entries.ts'
-import { standaloneLightFunctions, type StandaloneLight } from '../../lightFunction/frame.ts'
 import {
+  standaloneLightFunctions,
+  type StandaloneLight,
+} from '../../../modules/lightFunctions/engine.ts'
+import {
+  graphWaits,
   lightFunctionTextures,
   usableGraphStandalone,
   writeGraphSlot,
@@ -41,7 +45,8 @@ import { maxOf } from '../../../../../math/src/sequence/lists.ts'
  * A light whose program is not compiled yet, whose texture has not joined the colour atlas of the maps, or whose map the atlas
  * lacks is left out of the image (`pending`): it is lit as one with no light function until it is ready, and the frame is not
  * held meanwhile (`markStandalonePending`). A map not yet read at the detail its slot of the atlas would show keeps its light in,
- * read at the detail there is.
+ * read at the detail there is. A light joining or leaving those marked (`moved`) settles the cache's light again
+ * (`lightFunctionsUploaded`).
  */
 
 /** What the pass keeps from one image to the next: the bits that mark the lights, and the buffer of the blocks. */
@@ -58,6 +63,9 @@ export interface StandaloneState {
   /** The bytes last written to the blocks' buffer and the ones the next image makes (they take turns too); the buffer is written when they differ. */
   blocksHeld: Uint8Array<ArrayBuffer>
   blocksNext: Uint8Array<ArrayBuffer>
+  /** Whether the last image marked other lights than the image before (`writeLightBits`): a light joined or left the lights evaluated
+   *  apart — its material ready at last, its function taken off —, which moves the light its pages hold. */
+  moved: boolean
 }
 
 export function createStandaloneState(device: GPUDevice): StandaloneState {
@@ -71,6 +79,7 @@ export function createStandaloneState(device: GPUDevice): StandaloneState {
     givenSize: 0,
     blocksHeld: new Uint8Array(0),
     blocksNext: new Uint8Array(0),
+    moved: false,
   }
 }
 
@@ -160,14 +169,17 @@ export interface ReadyMaterial {
 /**
  * The material of a light function, ready for the programs that evaluate it apart from the atlas, or none yet: `programReady` says whether
  * the compiled program of the material is, and its textures are asked to join the colour atlas of the maps (and, once all are in, to be
- * read at the detail a slot of `slotSize` texels shows, which `warm` reports).
+ * read at the detail a slot of `slotSize` texels shows, which `warm` reports). `'waits'` while its graph waits for the material graph's
+ * compiler (`graphWaits`): not drawn — never as its parameters are — yet not pending either, so a view at rest is not drawn again each
+ * image meanwhile; the compiler's arrival draws it again once (`askGraphCompiler`: the frame's runtime asked it).
  */
 export function readyMaterial(
   rt: WebgpuPagesRuntime,
   material: Material,
   programReady: (program: StandaloneMaskProgram) => boolean,
   slotSize: number,
-): ReadyMaterial | undefined {
+): ReadyMaterial | 'waits' | undefined {
+  if (graphWaits(material)) return 'waits'
   const maps = mapsOf(rt)
   const graph = usableGraphStandalone(material)
   const program: StandaloneMaskProgram = { graph, mapped: !graph && !!material.emissiveMap }
@@ -211,7 +223,8 @@ export interface StandalonePrepared {
 }
 
 /**
- * The lights apart from the atlas that are ready this image, and whether one is not (`pending`). Each light's material is
+ * The lights apart from the atlas that are ready this image, and whether one is not (`pending`) — one whose graph waits for the
+ * material graph's compiler is left out and not pending (`readyMaterial`). Each light's material is
  * compiled for the kernel (`graphStandaloneOf`) and its kernel started; its textures are asked to join the colour atlas of the maps
  * and to be read at the detail a slot of `slotSize` texels shows.
  */
@@ -230,6 +243,7 @@ export function readyStandalone(
       (p) => kernelOf(device, format, p).ready,
       slotSize,
     )
+    if (material === 'waits') continue
     if (!material) {
       pending = true
       continue
@@ -246,7 +260,7 @@ export function readyStandalone(
   return { ready, pending }
 }
 
-/** Writes the bits that mark the lights of `ready`, one a light's slot, where they changed. */
+/** Writes the bits that mark the lights of `ready`, one a light's slot, where they changed (`moved`). */
 function writeLightBits(
   state: StandaloneState,
   rt: WebgpuPagesRuntime,
@@ -263,16 +277,28 @@ function writeLightBits(
   }
   const bits = state.flagsNext.fill(0)
   for (const { light } of ready) bits[light.slot >> 5] |= 1 << (light.slot & 31)
-  if (bits.some((word, at) => word !== state.flagsHeld[at])) {
+  state.moved = bits.some((word, at) => word !== state.flagsHeld[at])
+  if (state.moved) {
     device.queue.writeBuffer(state.flags, 0, bits)
     state.flagsNext = state.flagsHeld
     state.flagsHeld = bits
   }
 }
 
+/** The blocks' buffer given back, retired with the image that may still name it: no light is ready. The next light ready makes one
+ *  anew, written whatever it holds. */
+function releaseBlocks(state: StandaloneState, device: GPUDevice) {
+  if (!state.given) return
+  retire(device, state.given)
+  state.given = undefined
+  state.givenStride = state.givenSize = 0
+  state.blocksHeld = new Uint8Array(0)
+  state.blocksNext = new Uint8Array(0)
+}
+
 /**
  * Writes the blocks of `ready` lights, a stride apart, and the bits that mark their lights, and gives the dispatches. With no
- * light, no bit is marked and no dispatch is made.
+ * light, no bit is marked, no dispatch is made and the blocks' buffer is given back (`releaseBlocks`).
  */
 export function uploadStandalone(
   state: StandaloneState,
@@ -281,7 +307,10 @@ export function uploadStandalone(
   ready: readonly ReadyLight[],
 ): StandalonePrepared {
   writeLightBits(state, rt, device, ready)
-  if (!ready.length) return { passes: [], flags: state.flags, given: undefined }
+  if (!ready.length) {
+    releaseBlocks(state, device)
+    return { passes: [], flags: state.flags, given: undefined }
+  }
   const align = device.limits.minUniformBufferOffsetAlignment
   const stride = alignUp(maxOf(ready.map((r) => r.bytes)), align)
   const size = ready.length * stride

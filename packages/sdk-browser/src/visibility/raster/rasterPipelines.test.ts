@@ -1,6 +1,6 @@
 // A raster made again at another size — a resize — compiles nothing: its pipelines, the export's and
 // its tessellation's are of no size, made once a device (`raster.ts`, `export.ts`,
-// `../tessellation/programs.ts`). A frame held while they compiled
+// `../../modules/displacement/programs.ts`). A frame held while they compiled
 // again showed the last image stretched to the new box at every size of a drag.
 import test from 'node:test'
 import assert from 'node:assert/strict'

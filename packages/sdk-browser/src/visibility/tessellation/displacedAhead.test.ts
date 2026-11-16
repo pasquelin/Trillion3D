@@ -4,6 +4,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { startDisplacedClasses } from './prismFrame.ts'
+import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
+
+// The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
+// which the image draws from then on (`tessellationArrived`).
+await loadDisplacementCode()
 
 test('the displaced classes of the scene’s displaced surfaces are started ahead where the view tessellates, never asked', () => {
   const started: number[] = [],

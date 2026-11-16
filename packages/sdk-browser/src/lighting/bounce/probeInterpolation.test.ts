@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { spCommon } from './screen/commonWgsl.ts'
-import { spWeights } from './screen/probesWgsl.ts'
+import { spWeights } from '../../modules/bounce/kit.fixture.ts'
 
 type Probe = { P: number[]; depth: number; N: number[]; speed: number }
 

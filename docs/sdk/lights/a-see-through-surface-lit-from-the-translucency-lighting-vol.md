@@ -106,3 +106,16 @@ world.translucencyVolume = { translucencyVolumeDebug: true, translucencyVolumeDe
 
 The explorer takes the same by field (`explorer.setTranslucencyVolume('translucencyVolumeDim', 48)`),
 an agent through `trillion3d_set_translucency_volume`.
+
+The volume is the translucency volume module ([Modules](../modules.md), on by default), a switch over
+`translucencyVolume`: a page that says nothing lights its glass as before, and the setting still turns
+the volume off while the module runs. Off, no volume is made whatever the settings say — the image
+`translucencyVolume: false` draws: the surfaces lit from it read black, those lit `'forward'` are lit
+as before —, its code is never fetched, and the settings stay as written. Its code is fetched only by
+a scene with a blended surface lit from the volume. Switched off, every view lets go of its volume;
+back on, the next image makes it again.
+
+```js
+world.modules.set('translucencyVolume', false) // no volume made nor fetched, the settings kept
+world.modules.state('translucencyVolume').enabled // whether the views make it
+```

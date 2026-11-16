@@ -4,20 +4,19 @@ import { cameraForward } from '../../../camera/forward.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
-import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
-import { radianceCacheTraced } from '../../bounce/cache/cacheFrame.ts'
+import type { SkyLightReadSet } from '../../../modules/sky/read/engine.ts'
+import { radianceCacheTraced } from '../../bounce/wanted.ts'
 import { occlusionTraced, reservoirsTraced, screenProbesTraced } from '../../bounce/screen/cast.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
-import { translucencyGiTraced } from '../../translucencyGi/frame.ts'
-import { tracedTranslucencyTraced } from '../../reflections/translucency/stage.ts'
+import { bounceCode } from '../../../modules/bounce/engine.ts'
+import { reflectionsTraced, tracedTranslucencyTraced } from '../../reflections/wanted.ts'
 import { sceneVisualizeTraced } from '../sceneDebug/hardware/wants.ts'
-import { reflectionsTraced } from '../../reflections/hardware.ts'
 import { hardwareRayTracing } from '../../rays/hardwareRayTracing.ts'
-import { castersTraced } from '../../manyLightsSampled/debug/casters/casters.ts'
-import { rayTracedAoTraced } from '../../ao/rayTraced/rayTracedAoGate.ts'
+import { castersTraced } from '../../../modules/sampledLights/engine.ts'
+import { rayTracedAoTraced } from '../../../modules/ambientOcclusion/engine.ts'
 import { skyLightTracedWanted } from '../../skyLightTraced/skyLightTracedGate.ts'
 import { rayTracedShadowsTraced } from '../../shadows/rayTraced/rayTracedLights.ts'
-import { lightProfileResources } from '../../lightProfile/frame.ts'
+import { lightProfileResources } from '../../../modules/lightProfiles/engine.ts'
 import { lightProfileStandIn } from '../../lightProfile/profileStandIn.ts'
 import { cloudShadowStandIn } from '../../atmosphere/cloudShadowStandIn.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
@@ -45,7 +44,7 @@ interface SurfaceLightingFrame {
   readonly lightFunction: GPUTextureView
 }
 
-/** Whether a stage casts through the scene's triangles this image, the reflections' mirror rays apart and the path tracer's, whose trace is its own (`../../pathTracing/ownRays.ts`): the reservoirs do, whatever the device's hardware, once the setting chose them over the probes, the ray traced shadows of the lights that ask for them, the ray traced ambient occlusion, the ray traced sky light, the traced translucency (its own setting is the whole gate), the scene view traced through the triangles (`visualizeHardwareRayTracing`), and the sampled lighting's shadow caster views (`sampledLightsHardwareRayTracing`). */
+/** Whether a stage casts through the scene's triangles this image, the reflections' mirror rays apart and the path tracer's, whose trace is its own (`../../../modules/pathTracing/ownRays.ts`): the reservoirs do, whatever the device's hardware, once the setting chose them over the probes, the ray traced shadows of the lights that ask for them, the ray traced ambient occlusion, the ray traced sky light, the traced translucency (its own setting is the whole gate), the scene view traced through the triangles (`visualizeHardwareRayTracing`), and the sampled lighting's shadow caster views (`sampledLightsHardwareRayTracing`). */
 const tracesTriangles = (rt: WebgpuPagesRuntime, device: GPUDevice, frame: SurfaceLightingFrame) =>
   reservoirsTraced(rt) ||
   tracedTranslucencyTraced(rt) ||
@@ -58,7 +57,7 @@ const tracesTriangles = (rt: WebgpuPagesRuntime, device: GPUDevice, frame: Surfa
     (radianceCacheTraced(rt) ||
       screenProbesTraced(rt) ||
       occlusionTraced(rt) ||
-      translucencyGiTraced(rt, device, frame.cam)))
+      !!bounceCode(rt)?.translucencyGiTraced(rt, device, frame.cam)))
 
 /** Lights the surface cache for this image on `encoder`. */
 export function lightSurfaceCache(

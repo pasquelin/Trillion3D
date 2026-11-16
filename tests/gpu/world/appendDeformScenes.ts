@@ -4,7 +4,7 @@
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
-import { animation } from '../../../packages/sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
 import { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
 import { WaterSurface } from '../../../packages/sdk-core/src/fluids/waterSurface.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'

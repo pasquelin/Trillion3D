@@ -7,6 +7,8 @@ import type {
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { StreamingCellEvent } from '../geometry/partition/cellEvents.ts'
 import { families } from '../session/host/families.ts'
+import { loadModuleFamily } from '../session/world/liveModuleState.ts'
+import { refusePartitionOff } from '../modules/worldPartition/world/engine.ts'
 import type { LoadedModel } from '../session/world/models/loadedModel.ts'
 import type { WorldParts } from '../session/world/worldParts.ts'
 
@@ -15,7 +17,7 @@ import type { WorldParts } from '../session/world/worldParts.ts'
  * source component on a node: the cells of every partitioned model stream around it, beside the
  * camera. Each member is read at the next frame, checked by the rule `addSource` checks it by — the
  * same `TypeError` naming it —; `null` gives it back its default. Its code is the partition
- * family's (`partitionCode.ts`).
+ * family's (`../modules/worldPartition/partitionCode.ts`).
  */
 export interface PartitionSource {
   /** Always `true`: tells a source apart from any other object (`Fields.partitionSource`). */
@@ -51,7 +53,7 @@ export interface PartitionSource {
 /**
  * A grid of a partitioned model (`WorldPartition.grids`), as its compile made it, its loading range
  * read and written at run time: the cells of every placement of the model stream by the range it
- * holds from the next frame. Its code is the partition family's (`partitionCode.ts`).
+ * holds from the next frame. Its code is the partition family's (`../modules/worldPartition/partitionCode.ts`).
  */
 export interface StreamingGrid {
   /** Always `true`: tells a grid apart from any other object (`Fields.partitionGrid`). */
@@ -86,7 +88,12 @@ export interface StreamingGrid {
  * game over the partitioned models a world draws — streaming sources beside the camera, each
  * grid's loading range at run time, each cell's state changes, and whether the streaming is
  * complete. The camera stays a source while `worldStreamingCameraSource` is on, as the reference's
- * player controller is by default; off, the cells stream around the page's sources alone.
+ * player controller is by default; off, the cells stream around the page's sources alone. It is the
+ * world partition module's (`world.modules`, `'worldPartition'`, on by default): switched off, its
+ * sources, its grids' ranges and its cells' listeners are let go — the camera streams the cells by
+ * the compiled ranges, as for a page that never asked —, and `addSource`, `grids`, a grid's
+ * `loadingRange` moved, `isStreamingComplete` and `onCell` are refused (`MODULE_OFF`) until it is
+ * back on; back on, nothing comes back by itself: the page adds its sources again.
  */
 export interface WorldPartition {
   /**
@@ -132,6 +139,11 @@ export interface WorldPartition {
   onCell(listener: (event: StreamingCellEvent<LoadedModel>) => void): () => void
 }
 
-/** The partition of the world of `parts`, its family loaded once (`partitionCode.ts`). */
-export const worldPartition = async (parts: WorldParts): Promise<WorldPartition> =>
-  (await families.partition.load()).partitionOf(parts)
+/** The partition of the world of `parts`, its family loaded once (`../modules/worldPartition/partitionCode.ts`):
+ *  refused while the world's partition module is off or the world disposed (`MODULE_OFF`), before
+ *  the family is asked — an off module fetches nothing — and again once it arrived, the module
+ *  switched off or the world disposed meanwhile (`loadModuleFamily`). */
+export async function worldPartition(parts: WorldParts): Promise<WorldPartition> {
+  const refuse = () => refusePartitionOff('world.partition()', parts)
+  return (await loadModuleFamily(families.partition, refuse)).partitionOf(parts)
+}

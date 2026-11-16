@@ -7,7 +7,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { ViewFrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import { createWorldViews } from './views.ts'
-import { createGuideSet } from '../../guides/guideSet.ts'
+import { createGuideSet } from '../../modules/guides/engine.ts'
 import { createFrameCap, resetFrameCap, skipsDisplayFrame } from '../../frame/cadence.ts'
 
 const HZ60 = 1000 / 60

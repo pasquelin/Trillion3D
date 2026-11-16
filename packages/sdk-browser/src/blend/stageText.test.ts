@@ -4,6 +4,7 @@
 // read no copy (`assertNoCopyWords`, over `BLEND_COPY_DECLARATIONS`), each record and door proven
 // named by a program of a session that draws copies (`copyShaders`). The module without graphs is
 // proven beside, in `programText.test.ts`.
+import '../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
@@ -13,7 +14,7 @@ import { blendFrontShader } from './frontStageWgsl.ts'
 import { blendObjectShadowShader } from './objectShadow/objectShadowWgsl.ts'
 import { blendRadianceMarkShader } from './radianceMarkWgsl.ts'
 import { transmitWgsl } from './transmission/transmitWgsl.ts'
-import { waterWgsl } from './water/waterStageWgsl.ts'
+import { waterWgsl } from '../modules/water/stage/engine.ts'
 import { copyShaders } from '../gpu/core/engineShaders.copies.fixture.ts'
 import { assertNoCopyWords } from '../gpu/core/copyWords.fixture.ts'
 import { BLEND_COPY_DECLARATIONS } from './copyLane.fixture.ts'

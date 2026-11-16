@@ -14,8 +14,12 @@ import { transparentCounts } from '../frame/backend/state/transparentCounts.ts'
 import { programsResponsive, wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { startFrontStages } from './frontPass.ts'
 import { startObjectShadowStage } from './objectShadow/objectShadowDraw.ts'
-import { askOit } from './oit/oitPass.ts'
-import { disposeOit, oitBuffersAwaited, oitCombinePipelines } from './oit/oitResources.ts'
+import {
+  askOit,
+  disposeOit,
+  oitBuffersAwaited,
+  oitCombinePipelines,
+} from '../modules/sortedTranslucency/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 
 test('every item retired, a new light key holds no frame and widens no scope, its program started for the move back; drawn, the frame waits for it', () => {

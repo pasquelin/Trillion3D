@@ -1,5 +1,6 @@
 // The material table's displacement records: written at the surface's rank beside the table, read by
 // the tessellation by rank, and the reach a displacement moves a point by.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'
@@ -12,7 +13,7 @@ import {
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { shaderRun } from '../texture/shaderRun.fixture.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { TESS_READ_PLAIN_WGSL } from '../../visibility/tessellation/queueWgsl.ts'
+import { TESS_READ_PLAIN_WGSL } from '../../modules/displacement/kit.fixture.ts'
 import { MATERIAL_RANK_MASK } from '../../visibility/types.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'

@@ -4,7 +4,7 @@ import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 import { CUSTOM_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { boundGroups } from '../../hair/ribbonBinds.ts'
+import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { CustomDepthTargets } from './customDepthTargets.ts'
 import { CUSTOM_DEPTH_EMIT_WGSL, CUSTOM_STENCIL_FORMAT } from './customDepthWgsl.ts'
 
@@ -53,49 +53,68 @@ const groups = (withPlacements: boolean) =>
         ]),
       }),
   )
-const depthGroups = groups(false)
-const depthStencilGroups = groups(true)
+
+/** The groups of the two pipelines over one session's inputs. */
+const sessionGroups = () => ({ depth: groups(false), depthStencil: groups(true) })
 
 /**
- * Writes the custom depth of an image into `targets` (made, `createCustomDepthTargets`): the depth of each pixel that shows a cluster, the
- * far elsewhere, and with a stencil target the value of its object (`CUSTOM_DEPTH_EMIT_WGSL`). With no `inputs` the image drew no
- * cluster and the targets are only cleared; while the pipeline compiles they keep the clear.
+ * The custom depth emission of one session (`encodeCustomDepth.ts`): its bind groups belong to the
+ * inputs they bind, the session's, so they are held by it — made at its first emission, let go at
+ * its close (`release`), and never made again for the inputs of another session drawn between two.
+ *
+ * `encode` writes the custom depth of an image into `targets` (made, `createCustomDepthTargets`): the
+ * depth of each pixel that shows a cluster, the far elsewhere, and with a stencil target the value of
+ * its object (`CUSTOM_DEPTH_EMIT_WGSL`). With no `inputs` the image drew no cluster and the targets
+ * are only cleared; while the pipeline compiles they keep the clear.
  */
-export function encodeCustomDepthEmit(
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  targets: CustomDepthTargets,
-  inputs: CustomDepthInputs | undefined,
-) {
-  const { depthView, stencilView, size } = targets
-  if (!depthView) return false
-  const set = pipelines(device)
-  const draw = inputs && (stencilView ? set.depthStencil : set.depth).get()
-  const pass = encoder.beginRenderPass({
-    label: CUSTOM_DEPTH_PASS,
-    colorAttachments: stencilView
-      ? [{ view: stencilView, loadOp: 'clear', clearValue: [0, 0, 0, 0], storeOp: 'store' }]
-      : [],
-    depthStencilAttachment: {
-      view: depthView,
-      depthLoadOp: 'clear',
-      depthClearValue: 0,
-      depthStoreOp: 'store',
+export function createCustomDepthEmit() {
+  let held: ReturnType<typeof sessionGroups> | undefined
+  return {
+    encode(
+      device: GPUDevice,
+      encoder: GPUCommandEncoder,
+      targets: CustomDepthTargets,
+      inputs: CustomDepthInputs | undefined,
+    ) {
+      const { depthView, stencilView, size } = targets
+      if (!depthView) return
+      const set = pipelines(device)
+      const draw = inputs && (stencilView ? set.depthStencil : set.depth).get()
+      const pass = encoder.beginRenderPass({
+        label: CUSTOM_DEPTH_PASS,
+        colorAttachments: stencilView
+          ? [{ view: stencilView, loadOp: 'clear', clearValue: [0, 0, 0, 0], storeOp: 'store' }]
+          : [],
+        depthStencilAttachment: {
+          view: depthView,
+          depthLoadOp: 'clear',
+          depthClearValue: 0,
+          depthStoreOp: 'store',
+        },
+      })
+      if (inputs && draw) {
+        held ??= sessionGroups()
+        const bind = (stencilView ? held.depthStencil : held.depth)(
+          device,
+          draw,
+          inputs.ids,
+          inputs.drawn,
+          inputs.pages,
+          inputs.placements,
+        )
+        pass.setViewport(0, 0, size[0], size[1], 0, 1)
+        pass.setPipeline(draw)
+        pass.setBindGroup(0, bind)
+        pass.draw(3)
+      }
+      pass.end()
     },
-  })
-  if (inputs && draw) {
-    const bind = (stencilView ? depthStencilGroups : depthGroups)(
-      device,
-      draw,
-      inputs.ids,
-      inputs.drawn,
-      inputs.pages,
-      inputs.placements,
-    )
-    pass.setViewport(0, 0, size[0], size[1], 0, 1)
-    pass.setPipeline(draw)
-    pass.setBindGroup(0, bind)
-    pass.draw(3)
+    /** The session closed: its groups, and the inputs they name, let go. */
+    release() {
+      held = undefined
+    },
   }
-  pass.end()
 }
+
+/** A session's custom depth emission (`createCustomDepthEmit`). */
+export type CustomDepthEmit = ReturnType<typeof createCustomDepthEmit>

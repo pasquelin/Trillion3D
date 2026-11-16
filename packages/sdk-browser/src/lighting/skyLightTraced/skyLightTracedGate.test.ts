@@ -3,14 +3,14 @@ import { test } from 'node:test'
 import type { RayTracedSkyLightSettings } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { setSkyLightSource } from '../../frame/render/skyLightState.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
-import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import {
   skyLightHairVoxels,
   skyLightTracedCounts,
   skyLightTracedSettings,
 } from './skyLightTracedGate.ts'
-import { SKY_RAYS_SIDE } from './skyLightTracedWgsl.ts'
+import { SKY_RAYS_SIDE } from '../../modules/sky/kit.fixture.ts'
 
 const device = (storageBuffers = 10, binding = 16) =>
   ({
@@ -67,6 +67,22 @@ test('the strands’ voxels are a view’s own held object, refilled in place an
   assert.equal(a.occlusion, 2)
   assert.equal(skyLightHairVoxels(first, device(), settings), a)
   assert.equal(skyLightHairVoxels(first, device(8), settings), undefined)
+})
+
+test('a view that holds no strands’ voxels any more keeps none of the set it held', () => {
+  const settings = {
+    rayTracedSkyLightHairVoxel: true,
+    rayTracedSkyLightHairOcclusionThreshold: 2,
+  } as RayTracedSkyLightSettings
+  const rt = runtime(1, hairOf(1))
+  const held = skyLightHairVoxels(rt, device(), settings)!
+  // The strands given back — their module stopped —: the view's voxels go with them.
+  Object.assign(rt.gpu, { hair: undefined })
+  assert.equal(skyLightHairVoxels(rt, device(), settings), undefined)
+  Object.assign(rt.gpu, { hair: hairOf(3) })
+  const again = skyLightHairVoxels(rt, device(), settings)!
+  assert.notEqual(again, held, 'a record made anew: the one that named the old set was let go')
+  assert.equal(again.jitter, 3)
 })
 
 test('a view’s settings are resolved once an image', () => {

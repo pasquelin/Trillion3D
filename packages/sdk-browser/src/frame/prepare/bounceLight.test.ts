@@ -11,6 +11,8 @@ const world = (lamps: number, lights: boolean | undefined) =>
     lights: { store: { count: lamps, simple: { count: 0 } } },
     views: { active: { overrides: { reflectionCapture: false, skyLighting: true } } },
     vis: { shadeCensus: lights === undefined ? undefined : { lights } },
+    // No device: before any first image, the sky shown (`skyShown`).
+    gpu: {},
   }) as unknown as WebgpuPagesRuntime
 
 test('a world lit by its emissive surfaces alone has what the bounce lights it with', () => {

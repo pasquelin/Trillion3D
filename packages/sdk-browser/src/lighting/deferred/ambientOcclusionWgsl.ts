@@ -3,8 +3,13 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import { VIEW_WGSL } from './worldAtWgsl.ts'
 
+/** The format of the screen-space occlusion's texture the lit passes read (`ambientOcclusion`): one
+ *  byte a pixel. The occlusion's passes draw into it, and the lighting binds a stand-in of it where
+ *  the image drew none (`setup.ts`), whatever the ambient occlusion module says. */
+export const AO_OCCLUSION_FORMAT: GPUTextureFormat = 'r8unorm'
+
 /**
- * THE SCREEN-SPACE OCCLUSION the image drew (`../ao/frame.ts`), as every pass that reads it reads it: a texture of one byte a pixel, read
+ * THE SCREEN-SPACE OCCLUSION the image drew (`../../modules/ambientOcclusion/frame.ts`), as every pass that reads it reads it: a texture of one byte a pixel, read
  * by load, and the view's word that says whether the image drew any (`views.y`, the mode: 0 none). `screenOcclusionAt` answers the texel of
  * `coord`, 1 where the image drew none. The lights of a pixel go under it (an unshadowed light's surface shadow is the screen occlusion
  * alone, the surface's own occlusion left to its indirect light), as the sun's pass and the local lights' read it.
@@ -20,7 +25,7 @@ fn screenOcclusionAt(coord:vec2i)->f32{
 )
 
 /**
- * WHAT THE OPAQUE RESOLVE DOES WITH THE AMBIENT OCCLUSION the image drew (`../ao/frame.ts`): a texture of one byte a
+ * WHAT THE OPAQUE RESOLVE DOES WITH THE AMBIENT OCCLUSION the image drew (`../../modules/ambientOcclusion/frame.ts`): a texture of one byte a
  * pixel, read by load, and the view's two words that say how it applies (`views.y`, the mode; `views.z`, the share).
  * `ambientOcclusionApplied` answers the four factors the lighting multiplies by, from the pixel's material occlusion:
  *  - `emission`, on what the base pass left in the picture — a surface's emission: the material's occlusion and the

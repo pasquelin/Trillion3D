@@ -1,13 +1,17 @@
 import test from 'node:test'
 import { NO_SCENE_MASKS } from '../rays/sceneTrace/sceneMaskPrograms.ts'
 import assert from 'node:assert/strict'
-import { kernelShapeOf, screenProbeSources } from './screen/kernels.ts'
+import {
+  kernelShapeOf,
+  screenProbeKernelsOf,
+  screenProbeSources,
+  TRACE_SCENE_HIT,
+} from '../../modules/bounce/kit.fixture.ts'
 import { SCREEN_PROBE_LEVELS } from '../../../../sdk-core/src/bounce/screenProbeLevels.ts'
 import type { ScreenProbeOptions } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { createScreenProbeStore } from './screen/store.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { TRACE_SCENE_HIT } from './screen/traceSceneWgsl.ts'
 import { BLUE_NOISE_HALF_PERIOD } from '../../gpu/noise/blueNoiseWgsl.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
@@ -144,7 +148,11 @@ test('the traced scene kernel is kept by the rays a side of a probe, the samples
   const { device } = fakeDevice()
   const store = createScreenProbeStore()
   const kernelOf = (options: Parameters<typeof screenProbeSettings>[0]) =>
-    store.tracedMakerFor(device, screenProbeSettings(options), WORD_LIGHT_FORMAT)(NO_SCENE_MASKS)
+    screenProbeKernelsOf(store).tracedMakerFor(
+      device,
+      screenProbeSettings(options),
+      WORD_LIGHT_FORMAT,
+    )(NO_SCENE_MASKS)
   const kernel = kernelOf({ screenProbes: 'ultra' })
   assert.equal(
     kernelOf({ screenProbes: 'ultra', screenProbeGatherNumMips: 2 }),
@@ -193,17 +201,24 @@ test('a device that refused the kernels is the store’s reason only while it is
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
   const store = createScreenProbeStore()
   const refusing = fakeDevice({ failCompile: true }).device
-  assert.equal(store.kernelsFor(refusing, settings, WORD_LIGHT_FORMAT), undefined)
+  assert.equal(
+    screenProbeKernelsOf(store).kernelsFor(refusing, settings, WORD_LIGHT_FORMAT),
+    undefined,
+  )
   await settled()
   assert.ok(store.reason, 'the owner’s refusal is the reason')
   const next = fakeDevice().device
-  store.kernelsFor(next, settings, WORD_LIGHT_FORMAT)
+  screenProbeKernelsOf(store).kernelsFor(next, settings, WORD_LIGHT_FORMAT)
   assert.equal(store.reason, null, 'the new owner starts without the old one’s reason')
   await settled()
   assert.equal(store.reason, null, 'the new owner compiled')
   const late = createScreenProbeStore()
-  late.kernelsFor(fakeDevice({ failCompile: true }).device, settings, WORD_LIGHT_FORMAT)
-  late.kernelsFor(fakeDevice().device, settings, WORD_LIGHT_FORMAT)
+  screenProbeKernelsOf(late).kernelsFor(
+    fakeDevice({ failCompile: true }).device,
+    settings,
+    WORD_LIGHT_FORMAT,
+  )
+  screenProbeKernelsOf(late).kernelsFor(fakeDevice().device, settings, WORD_LIGHT_FORMAT)
   await settled()
   assert.equal(late.reason, null, 'a refusal of a device that is no longer the owner is ignored')
 })
@@ -215,9 +230,9 @@ test('the sources the store wrote for a device are written again for the next on
     failCompile: true,
     limits: { maxComputeWorkgroupsPerDimension: 1000 },
   })
-  store.kernelsFor(first.device, settings, WORD_LIGHT_FORMAT)
+  screenProbeKernelsOf(store).kernelsFor(first.device, settings, WORD_LIGHT_FORMAT)
   const second = fakeDevice({ limits: { maxComputeWorkgroupsPerDimension: 2000 } })
-  store.kernelsFor(second.device, settings, WORD_LIGHT_FORMAT)
+  screenProbeKernelsOf(store).kernelsFor(second.device, settings, WORD_LIGHT_FORMAT)
   await new Promise((resolve) => setTimeout(resolve, 0))
   const widths = second.computePipelines.map((pipeline) => pipeline.compute.constants?.GROUP_WIDTH)
   assert.ok(widths.includes(2000), 'built at the second device’s width')

@@ -4,7 +4,7 @@
 // staggers, bends its skin and leaves as the compiled figure's does (`ragdollCompiled.test.ts`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { helper } from '../../api/helperFamily.ts'

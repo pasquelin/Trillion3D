@@ -3,7 +3,7 @@ import { INVERSE_PI, PI } from '../../../../math/src/wgsl/constants.ts'
 import { srgbToLinear } from '../../../../math/src/wgsl/color.ts'
 import { clampNoV, pow5 } from '../../../../math/src/wgsl/lighting.ts'
 import { octDecode, octEncode } from '../../../../math/src/wgsl/octahedral.ts'
-import { HAIR_BSDF_WGSL } from '../../hair/hairBsdfWgsl.ts'
+import { HAIR_BSDF_WGSL } from './hairBsdfWgsl.ts'
 import { SKIN_TABLE_SIZE } from '../../../../sdk-core/src/lighting/skinTable.ts'
 import { PIXEL_MODEL } from '../../materials/surface/pixelModel.ts'
 import { quantise8, quantise8x2 } from '../../materials/surface/quantiseWgsl.ts'
@@ -33,7 +33,7 @@ import { TOON_INDIRECT_WGSL } from './toonModelWgsl.ts'
  *   preintegrated table (`skinTableWgsl`), times the subsurface colour: the light that goes through the
  *   skin's thickness. Its indirect diffuse colour is its base colour and its subsurface colour added.
  * - The subsurface profile: the physical model's Burley diffuse and a specular of two lobes, the profile's (`profileModelWgsl.ts`);
- *   its diffuse light is the one the screen-space scattering spreads (`../subsurface/litHook.ts`).
+ *   its diffuse light is the one the screen-space scattering spreads (`../subsurfaceProfile/litHook.ts`).
  * - The hair: no diffuse or specular lobe; the light is `hairLight`, the three components of the fibre
  *   (the reflection R, the transmission TT, the internal reflection TRT) of a Gaussian lobe each along the
  *   fibre — the normal is the fibre's direction, pointing to its root —, and a multiple scattering
@@ -89,7 +89,7 @@ const hairTransmittanceFor = wgslFn(
 )
 
 /**
- * The hair's light: the hair BSDF of the strands (`HAIR_BSDF_WGSL`, `../../hair/hairBsdfWgsl.ts`) under a transmittance of no mask — the global
+ * The hair's light: the hair BSDF of the strands (`HAIR_BSDF_WGSL`, `hairBsdfWgsl.ts`) under a transmittance of no mask — the global
  * scattering one, the local none, the opaque visibility the light's `visible` — and the scatter amount (`modelScatter`) as its metallic.
  * `N` is the fibre's direction, `L` and `V` the unit directions toward the light and the eye, `shade` the light's visibility, `backlit` how
  * much light the fibre lets through from behind and `area` the width a source of size adds to the lobes.

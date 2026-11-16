@@ -17,7 +17,7 @@ import {
 import { PLACEMENT_FADE_SHIFT } from '../info/placementInfoLayout.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { TREE_DRAW_FAR } from '../nodeLayout.ts'
-import { vsmRenderCandidatesWgsl } from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
+import { vsmRenderCandidatesWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import {
   SCENE_CULL_FLAGS,
   SCENE_CULL_MODE,

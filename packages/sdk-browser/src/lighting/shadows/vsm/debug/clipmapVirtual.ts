@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { retire, retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
 import { chainReady } from '../../../deferred/fullscreen.ts'
 import {
@@ -18,9 +18,7 @@ import {
   vsmBindingsWgsl,
   type VsmBindingSpec,
 } from '../resources.ts'
-
-/** The view's name in `DiagnosticMode`. */
-const CLIPMAP_VIRTUAL_SPACE_VIEW = 'virtual-shadow-map-clipmap-virtual-space'
+import { clipmapVirtualSpaceAsked } from '../../../../modules/instruments/engine.ts'
 
 /** The pixels of black round the square the clipmap is drawn in. */
 const BORDER = 2
@@ -116,12 +114,14 @@ interface ViewState {
 }
 const states = new WeakMap<object, ViewState>()
 
-/** Gives the view's resources back. */
-export function disposeClipmapVirtualSpace(rt: object) {
+/** Gives the view's resources back, retired with the image that may still name them; whether it
+ *  held them. */
+export function disposeClipmapVirtualSpace(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt)
-  state?.params.destroy()
-  state?.copy?.destroy()
-  states.delete(rt)
+  const { device } = rt.gpu
+  retireOrDestroy(device, state?.params)
+  retireOrDestroy(device, state?.copy)
+  return states.delete(rt)
 }
 
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
@@ -180,8 +180,8 @@ export function encodeClipmapVirtualSpace(
 ) {
   const { gpu } = rt
   const vsm = rt.lights?.vsm
-  if (rt.run.diagnostic !== CLIPMAP_VIRTUAL_SPACE_VIEW || !gpu.displayView || !gpu.displayTexture)
-    return disposeClipmapVirtualSpace(rt)
+  if (!clipmapVirtualSpaceAsked(rt) || !gpu.displayView || !gpu.displayTexture)
+    return void disposeClipmapVirtualSpace(rt)
   const sun = vsm?.plan?.projected.find((lane) => lane.clipmap && !lane.firstPerson)
   if (!vsm || !sun?.clipmap) return
   const state = stateOf(rt, device, vsm.res.layout)

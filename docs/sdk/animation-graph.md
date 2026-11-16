@@ -88,6 +88,10 @@ ask none of them keeps the update it always had, at the cost of a few comparison
 first call that will need it — a fade, a montage, a layer above the base, a mask or root motion
 set, a play of an action with a listener, `animation.graph` — fetches that family at once, and the
 world's next frame waits for it, as for the particles': no frame is drawn with its pose unwritten.
+A world whose `animation` module is off ([Modules](modules.md)) advances no mixer and its frames
+wait for none of it; a call on a mixer under its scene fetches nothing then. Switched back on, the
+world fetches it for its mixers that play and need it; any other mixer asks at its next call or
+update. A mixer under no world's scene, or under one that animates, fetches at once. `animation.graph` names no world: it fetches its family whatever a world says.
 
 Before it arrived, nothing is lost and a seek still poses now:
 

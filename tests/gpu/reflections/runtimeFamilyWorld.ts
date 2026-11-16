@@ -3,7 +3,7 @@
 // of no intensity, so a floor shows only what it reflects and a dark body brings back nothing.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
-import { animation } from '../../../packages/sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'

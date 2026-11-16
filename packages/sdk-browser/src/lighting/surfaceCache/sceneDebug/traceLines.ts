@@ -4,10 +4,11 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { SP_HITS } from '../../bounce/screen/commonWgsl.ts'
-import type { ScreenProbeResources } from '../../bounce/screen/resources.ts'
+import type { ScreenProbeResources } from '../../../modules/bounce/engine.ts'
 import type { ScreenProbeGeometry } from '../../bounce/screen/screenProbeLayout.ts'
 import { gpuLineSink, type GpuLines } from './gpuLines.ts'
 import { visualizeTonemapWgsl } from './visualizeTonemap.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
  * THE RAYS OF A SCREEN PROBE over the image (`screenProbeGatherVisualizeTraces`), in the reference's two steps. The first kernel picks the probe nearest to the cursor (the middle of the image
@@ -126,28 +127,116 @@ export interface ProbeTraceOptions {
   tone: readonly GPUBindingResource[]
 }
 
+/** What the view of a screen probe's rays keeps between images (`createProbeTraces`): the buffer
+ *  of the rays of the probe it follows and their count, and the words of its two kernels. */
+interface ProbeTracesKept {
+  data?: GPUBuffer
+  rays: number
+  readonly query: ArrayBuffer
+  readonly queryUints: Uint32Array<ArrayBuffer>
+  readonly queryFloats: Float32Array<ArrayBuffer>
+  readonly draw: Uint32Array<ArrayBuffer>
+}
+
+/** Appends the lines of the rays `kept` holds to `sink`. */
+function appendProbeLines(
+  device: GPUDevice,
+  kept: ProbeTracesKept,
+  encoder: GPUCommandEncoder,
+  sink: GpuLines,
+  options: ProbeTraceOptions,
+) {
+  const { draw, rays } = kept
+  draw.set([rays, options.tonemapped ? 1 : 0, options.depthTested ? 1 : 0])
+  sink.run(
+    encoder,
+    toLines(device),
+    [
+      { buffer: sink.uniform('probeTraceLines', draw.buffer) },
+      { buffer: kept.data! },
+      { buffer: sink.lines },
+      { buffer: sink.count },
+      ...options.tone,
+    ],
+    ceilDiv(rays, 64),
+  )
+}
+
+/** The rays' buffer of `kept` for `count` rays, made again where their count changed; whether it
+ *  was made. */
+function raysBuffer(device: GPUDevice, kept: ProbeTracesKept, count: number) {
+  const fresh = !kept.data || kept.rays !== count
+  if (fresh) {
+    retireOrDestroy(device, kept.data)
+    kept.data = device.createBuffer({
+      label: 'Trillion3D debug probe traces',
+      size: count * FLOATS * 4,
+      usage: GPUBufferUsage.STORAGE,
+    })
+    kept.rays = count
+  }
+  return fresh
+}
+
+/** Writes the rays of the probe nearest to the cursor into `kept`'s buffer, from the records of the
+ *  turn `turn` of `resources`. */
+function writeProbeRays(
+  device: GPUDevice,
+  { query, queryUints, queryFloats, data }: ProbeTracesKept,
+  encoder: GPUCommandEncoder,
+  sink: GpuLines,
+  resources: ScreenProbeResources,
+  geometry: ScreenProbeGeometry,
+  turn: 0 | 1,
+  options: ProbeTraceOptions,
+) {
+  const known = options.cursor[0] >= 0 && options.cursor[1] >= 0
+  // The cursor is a pixel of the display, the image its scaled copy.
+  const at = known
+    ? [
+        (options.cursor[0] * geometry.width) / options.size[0],
+        (options.cursor[1] * geometry.height) / options.size[1],
+      ]
+    : [(geometry.tilesX >> 1) * geometry.tile, (geometry.tilesY >> 1) * geometry.tile]
+  queryUints.set([
+    geometry.tilesX,
+    geometry.tilesY,
+    geometry.tile,
+    geometry.tracing,
+    geometry.uniform,
+    geometry.maxAdaptive,
+    geometry.samplesX * geometry.samplesY,
+    options.importance ? 1 : 0,
+  ])
+  queryFloats.set(at, 8)
+  sink.run(
+    encoder,
+    setup(device),
+    [
+      { buffer: sink.uniform('probeTraces', query) },
+      resources.info[turn],
+      resources.ray,
+      resources.hit,
+      resources.radiance,
+      { buffer: resources.pixels },
+      { buffer: resources.header },
+      { buffer: resources.indices },
+      { buffer: data! },
+    ],
+    ceilDiv(geometry.tracing, WORKGROUP),
+    ceilDiv(geometry.tracing, WORKGROUP),
+  )
+}
+
 /** What the view of a screen probe's rays keeps between images: the buffer of the rays of the probe it follows, made at the first image and given back when the view goes. */
 export function createProbeTraces(device: GPUDevice) {
-  let data: GPUBuffer | undefined
-  let rays = 0
   const query = new ArrayBuffer(48)
-  const queryUints = new Uint32Array(query)
-  const queryFloats = new Float32Array(query)
-  const draw = new Uint32Array(4)
-  const appendLines = (encoder: GPUCommandEncoder, sink: GpuLines, options: ProbeTraceOptions) => {
-    draw.set([rays, options.tonemapped ? 1 : 0, options.depthTested ? 1 : 0])
-    sink.run(
-      encoder,
-      toLines(device),
-      [
-        { buffer: sink.uniform('probeTraceLines', draw.buffer) },
-        { buffer: data! },
-        { buffer: sink.lines },
-        { buffer: sink.count },
-        ...options.tone,
-      ],
-      ceilDiv(rays, 64),
-    )
+  const kept: ProbeTracesKept = {
+    rays: 0,
+    query,
+    queryUints: new Uint32Array(query),
+    queryFloats: new Float32Array(query),
+    draw: new Uint32Array(4),
   }
   return {
     /** Appends the rays of the probe nearest to the cursor to `sink`, from the records of the turn `turn` of `resources`; the buffer is written first unless it is frozen and holds an earlier image's. */
@@ -159,60 +248,14 @@ export function createProbeTraces(device: GPUDevice) {
       turn: 0 | 1,
       options: ProbeTraceOptions,
     ) {
-      const count = geometry.tracing * geometry.tracing
-      const fresh = !data || rays !== count
-      if (fresh) {
-        data?.destroy()
-        data = device.createBuffer({
-          label: 'Trillion3D debug probe traces',
-          size: count * FLOATS * 4,
-          usage: GPUBufferUsage.STORAGE,
-        })
-        rays = count
-      }
-      if (fresh || !options.frozen) {
-        const known = options.cursor[0] >= 0 && options.cursor[1] >= 0
-        // The cursor is a pixel of the display, the image its scaled copy.
-        const at = known
-          ? [
-              (options.cursor[0] * geometry.width) / options.size[0],
-              (options.cursor[1] * geometry.height) / options.size[1],
-            ]
-          : [(geometry.tilesX >> 1) * geometry.tile, (geometry.tilesY >> 1) * geometry.tile]
-        queryUints.set([
-          geometry.tilesX,
-          geometry.tilesY,
-          geometry.tile,
-          geometry.tracing,
-          geometry.uniform,
-          geometry.maxAdaptive,
-          geometry.samplesX * geometry.samplesY,
-          options.importance ? 1 : 0,
-        ])
-        queryFloats.set(at, 8)
-        sink.run(
-          encoder,
-          setup(device),
-          [
-            { buffer: sink.uniform('probeTraces', query) },
-            resources.info[turn],
-            resources.ray,
-            resources.hit,
-            resources.radiance,
-            { buffer: resources.pixels },
-            { buffer: resources.header },
-            { buffer: resources.indices },
-            { buffer: data! },
-          ],
-          ceilDiv(geometry.tracing, WORKGROUP),
-          ceilDiv(geometry.tracing, WORKGROUP),
-        )
-      }
-      appendLines(encoder, sink, options)
+      const fresh = raysBuffer(device, kept, geometry.tracing * geometry.tracing)
+      if (fresh || !options.frozen)
+        writeProbeRays(device, kept, encoder, sink, resources, geometry, turn, options)
+      appendProbeLines(device, kept, encoder, sink, options)
     },
     dispose() {
-      data?.destroy()
-      data = undefined
+      kept.data?.destroy()
+      kept.data = undefined
     },
   }
 }

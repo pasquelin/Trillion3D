@@ -10,7 +10,7 @@ import { mulberry32, type Random } from '../../../../../../math/src/sequence/ran
 import { f32Bits } from '../../../../../../math/src/float/bits.ts'
 import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { vsmLayout } from '../layout.ts'
-import { vsmPhysicalPageKernels } from '../physicalPagesWgsl.ts'
+import { vsmPhysicalPageKernels } from '../../../../modules/shadows/kit.fixture.ts'
 
 export const LAYOUT = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 const KERNELS = vsmPhysicalPageKernels(LAYOUT)

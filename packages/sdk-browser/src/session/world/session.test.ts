@@ -5,9 +5,11 @@ import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import type { BeforeFrameInfo } from './frames/frames.ts'
 import type { World } from './world.ts'
-import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
-import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter } from '../../../../sdk-core/src/modules/particles/kit.fixture.ts'
+import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import { WorldClock } from './frames/worldClock.ts'
+import { createParticleSet } from '../../modules/particles/engine.ts'
+import type { WorldParts } from './worldParts.ts'
 import type { ImageWait } from './readiness.ts'
 
 test('world.awaitPages says the view opens, waits for it, then for pages alone, never an image', async () => {
@@ -48,20 +50,32 @@ test('world.awaitPages passes again while a mesh waits on its hand-over, then en
   assert.equal(waits.size, 1, 'one wait across its passes, its readiness and its hand-overs')
 })
 
-test('attachParticles gives the pool to every session and the frames the world draws', () => {
+// The measurement's pools ask their frames through the world's own `invalidate`, which notes
+// `CAUSE.invalidate` (`worldMethods.ts`); the page's emitters through the set's, as they always did.
+test('attachParticles declares the pool in the world’s particles, for its sessions and frames', () => {
   type Hook = (frame: BeforeFrameInfo) => void
   const hooks = new Set<Hook>()
-  let asked = 0
+  let asked = 0,
+    own = 0
   const add = (hook: Hook) => (hooks.add(hook), () => hooks.delete(hook))
-  const world = {
+  const held = { particles: [] as ParticlePool[] }
+  const particles = createParticleSet(held.particles, {
     quality: { get: () => 'smooth' },
     clock: new WorldClock(() => 0),
     beforeFrame: add,
     onFrame: add,
-    invalidate: () => asked++,
-  } as unknown as World
-  const held = { particles: [] as ParticlePool[] }
-  registerWorld(world, { session: () => null, last: () => null, awaitPages: async () => {} }, held)
+    invalidate: () => void own++,
+    release() {},
+  })
+  particles.life.start()
+  const world = { invalidate: () => void asked++ } as unknown as World
+  const parts = { particles } as unknown as WorldParts
+  registerWorld(world, {
+    session: () => null,
+    last: () => null,
+    awaitPages: async () => {},
+    parts,
+  })
   const pool = new ParticleEmitter({ capacity: 8, qualityShare: { smooth: 0.5 } }).pool
   const remove = attachParticles(world, pool)
   assert.deepEqual([held.particles, asked], [[pool], 1], 'held, and a frame asked')
@@ -77,4 +91,7 @@ test('attachParticles gives the pool to every session and the frames the world d
   assert.equal(pool.effects, 'smooth', "the world's effects quality, its share read by it")
   remove()
   assert.deepEqual([held.particles, hooks.size, asked], [[], 0, 3], 'and an image to release it')
+  assert.equal(own, 0, "every frame asked through the world's invalidate")
+  particles.handle.add({ capacity: 8 }).dispose()
+  assert.deepEqual([asked, own], [3, 2], "a page's emitter asks through the set's own")
 })

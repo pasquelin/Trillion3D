@@ -4,19 +4,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
-import { materialEntries } from '../../modules/sky/clouds/materialEntries.fixture.ts'
+import {
+  materialEntries,
+  applySkyToRuntime,
+  skyStateOf,
+  captureCloudsOf,
+  encodeCloudShadow,
+  setCloudShadowSource,
+  cloudShadowSourceOf,
+} from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { applySkyToRuntime, skyStateOf } from './encodeCloudsSky.ts'
-import { captureCloudsOf } from './captureCloudsState.ts'
-import { cloudShadowOf, encodeCloudShadow, setCloudShadowSource } from './encodeCloudShadow.ts'
+import { cloudShadowOf } from './encodeCloudShadow.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
-import { cloudShadowSourceOf } from './skyModuleSources.ts'
 
 test('the clouds drift by the world’s time of the image, which a wall clock running on does not move', () => {
   const rt = runtime({})

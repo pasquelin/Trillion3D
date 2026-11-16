@@ -17,12 +17,12 @@ Joints, weights, morph deltas and simulation-source IDs behind a geometry page's
 hi.z]` of the vertices no weight surely moves — none normal: the blend leaves a vertex whose
   weights total zero where it lies, and a GPU may flush a subnormal one to zero —, where their pages
   decode them, `[]` for none (`Balls::still`). The engine joins it to a posed skin's box
-  (`browser/deformation/posedBox.ts:posedSkinBox`); a record without it, older, bounds no posed
-  skin. No format version moves: an optional key, 11 bytes where every vertex has a weight.
+  (`browser/modules/deformation/posedBox.ts:posedSkinBox`); a record without it, older, bounds no
+  posed skin. No format version moves: an optional key, 11 bytes where every vertex has a weight.
 - `deformation.targets`: each morph target's largest displacement; `softVertices`, a soft body's
   simulation vertices, which has no ball.
 
 - Flags: `FLAG_SKIN`, `FLAG_MORPH` (`codec/deform.rs`), `FLAG_SOFT_SOURCE` (`codec/lib.rs`).
 - Writes `codec/encode/deformation.rs:page_deformation`; reads `codec/deform.rs:parse` (through
   `browser/geometry/codec/geometryPage.ts:decodeGeometryPage`),
-  `browser/deformation/softSource.ts:cookedSoftSource`.
+  `browser/modules/deformation/soft/softSource.ts:cookedSoftSource`.

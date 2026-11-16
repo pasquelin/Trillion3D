@@ -1,7 +1,7 @@
 // The fixtures of the scene trace's resources tests: a ray tracing file, a cut packing a world DAG, the table's words and the culling of the defaults.
 import type { TestContext } from 'node:test'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
-import { TRACED_MATERIAL_WORDS } from '../../reflections/translucency/materialWords.ts'
+import { TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createMaskHold, type MaskHold } from './sceneMaskHold.ts'
 import { ensureSceneTrace, type SceneTrace, type TracedWorld } from './sceneTraceResources.ts'

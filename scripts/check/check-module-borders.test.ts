@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BROWSER, CORE, FAMILIES, borderOf, crossingsOf } from './module-borders.fixture.ts'
+import { moduleBorders } from './check-module-borders.ts'
 
 // Behaviour: outside, a file imports the module's light door, and nothing else of it statically.
 test('a static import of an inside file from outside is refused, its index.ts is accepted', () => {
@@ -160,5 +161,36 @@ test('a light door reaching the module’s code by static values is refused', ()
       [`${BROWSER}engine.ts`]: "export { worker } from './physicsWorker.ts'\n",
     }),
     [`${BROWSER}engine.ts:1 ${BROWSER}physicsWorker.ts`],
+  )
+})
+
+// Behaviour: a module's folders under `modules/` in both packages stand beside the table and the
+// manager, which are none of its files: the table reads a descriptor through the module's engine.ts
+// door and any other file there crosses as a file outside does; a part's code loads behind the
+// families alone, its light door naming its types.
+test('a module under modules/ is held apart from the table and the manager beside it', () => {
+  const core = 'packages/sdk-core/src/modules/land/',
+    browser = 'packages/sdk-browser/src/modules/land/'
+  const files = new Map([
+    [`${core}descriptor.ts`, 'export const LAND = 1\n'],
+    [`${core}engine.ts`, "export { LAND } from './descriptor.ts'\n"],
+    [`${browser}grass/grassCode.ts`, 'export type Grass = number\nexport const grow = 1\n'],
+    [`${browser}grass/engine.ts`, "export type { Grass } from './grassCode.ts'\n"],
+    ['packages/sdk-core/src/modules/table.ts', "import { LAND } from './land/engine.ts'\n"],
+    ['packages/sdk-core/src/modules/manager.ts', "import { LAND } from './land/descriptor.ts'\n"],
+    [FAMILIES, "export const grass = () => import('../../modules/land/grass/grassCode.ts')\n"],
+    [
+      'packages/sdk-browser/src/api/landFamily.ts',
+      "import type { Grass } from '../modules/land/grass/engine.ts'\n" +
+        "import { grow } from '../modules/land/grass/grassCode.ts'\n",
+    ],
+  ])
+  const [land] = moduleBorders(files, [{ name: 'land', folders: [browser, core], held: true }])
+  assert.deepEqual(
+    land.crossings.map(({ importer, line, imported }) => `${importer}:${line} ${imported}`),
+    [
+      `packages/sdk-core/src/modules/manager.ts:1 ${core}descriptor.ts`,
+      `packages/sdk-browser/src/api/landFamily.ts:2 ${browser}grass/grassCode.ts`,
+    ],
   )
 })

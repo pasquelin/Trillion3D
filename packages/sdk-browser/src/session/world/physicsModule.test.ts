@@ -76,7 +76,7 @@ test('the physics module starts and stops the life bound to it, and stops it wit
   assert.equal(running, false, 'a word written on a world let go of starts nothing')
   assert.deepEqual(
     modules.page.list().map(({ state }) => state.enabled),
-    [false, false, false],
+    ENGINE_MODULES.map(() => false),
     'and every module reads off',
   )
 })
@@ -133,7 +133,7 @@ test('createWorld with physics writes the page’s word on its module', (t) => {
   const { world, loads } = worldOf(t, { physics: true })
   assert.deepEqual(said(world), { enabled: true, by: 'page' })
   assert.deepEqual([world.physics.enabled, loads.mock.callCount()], [true, 1], 'on its way')
-  assert.equal(world.modules.list().at(-1)!.state.by, 'page')
+  assert.equal(world.modules.list().find(({ name }) => name === 'physics')!.state.by, 'page')
 })
 
 /** The fatal failure of the physics' load, which stops the simulation, its module on. */
@@ -202,7 +202,7 @@ test('the editor’s off holds over the page’s on, and cleared lets the page�
     [false, { enabled: false, by: 'editor' }, 0],
     'off under the editor’s word: nothing started, nothing fetched',
   )
-  assert.equal(world.modules.list().at(-1)!.state.by, 'editor')
+  assert.equal(world.modules.list().find(({ name }) => name === 'physics')!.state.by, 'editor')
   world.modules.editor.clear('physics')
   assert.deepEqual(
     [world.physics.enabled, said(world), loads.mock.callCount()],

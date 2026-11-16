@@ -1,12 +1,14 @@
 import type { BounceFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
-import type { MarkSurface } from '../../../lighting/bounce/pool/pool.ts'
-import type { GpuBounceProbes } from '../../../lighting/bounce/probes/probes.ts'
-import type { ScreenProbeStage } from '../../../lighting/bounce/screen/stage.ts'
+import type { MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
+import type { GpuBounceProbes, ScreenProbeStage } from '../../../modules/bounce/engine.ts'
 import type { ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
+import type { ScreenProbeSettingsReader } from '../../../lighting/bounce/screen/settingsReader.ts'
 import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import type { IrradianceFieldHold } from '../../../lighting/bounce/irradianceField/cache.ts'
-import type { TranslucencyCacheHold } from '../../../lighting/translucencyGi/cache.ts'
+import type { IrradianceFieldHold } from '../../../lighting/bounce/irradianceFieldHold.ts'
+import type { TranslucencyCacheHold } from '../../../lighting/translucencyGi/cacheHold.ts'
+import type { EngineContext } from '../../../session/engine/types.ts'
+import { bounceRuns } from '../../../modules/bounce/world/engine.ts'
 
 /** What the image's probe pass is encoded with, taken when the image's lights are encoded: the lights lit, what the rays' hits read,
  *  the scene trace the rays may be cast through (none where the image made none) and what the image drew. */
@@ -22,21 +24,37 @@ export interface QueuedBounce {
  */
 export interface WebgpuBounceState {
   probes: GpuBounceProbes | undefined
-  /** The radiance cache of the translucency volume's own (`lighting/translucencyGi/cache.ts`), made where the volume reads one that is
+  /** The radiance cache of the translucency volume's own (`lighting/translucencyGi/cacheHold.ts`, its pass `modules/bounce/translucencyGi/cache.ts`), made where the volume reads one that is
    *  not the world's. */
   translucency?: TranslucencyCacheHold
-  /** The radiance cache of the irradiance field (`lighting/bounce/irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
+  /** The radiance cache of the irradiance field (`lighting/bounce/irradianceFieldHold.ts`, its pass `modules/bounce/irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
   irradianceField?: IrradianceFieldHold
   /** The screen probes of the views, made at the first image that casts them
-   *  (`lighting/bounce/screen/frame.ts`). */
+   *  (`modules/bounce/screen/frame.ts`). */
   screen?: ScreenProbeStore
+  /** The reader of the screen probes' settings, made at their first read (`lighting/bounce/screen/settingsOf.ts`): the store reads
+   *  through it, and a read of the settings alone makes no store. */
+  screenSettings?: ScreenProbeSettingsReader
   /** A stage a pass of the frame adds to the screen probes' pass, set again at each image by the pass that brings it (the hair strands'
-   *  environment light, `hair/environment.ts`): none else. */
+   *  environment light, `modules/hair/environment.ts`): none else. */
   stage?: ScreenProbeStage
   /** In-flight making of the probes; it is launched only once, at the first light. */
   pending: Promise<unknown> | undefined
-  /** What the host asked. */
-  wanted: boolean
+  /** What the host asked (the `bounce` switch, `setWebgpuBounce`). */
+  asked: boolean
+  /** Whether the bounce module was started after this session's preparation read it off, or after
+   *  its stop gave back what the bounce held (`releaseBounce`), or its code had not arrived as the
+   *  preparation ended (`followBounceCode`), or a rig came to be owed after the first image with none
+   *  in place (`wakeForRig`), and its code has not yet rigged the probes it owes: the image is then the module off's (`wanted` false), no frame held, until the
+   *  code's ask finds them made, refused or owed none (`wakeBounce`) and tells it once. */
+  waking: boolean
+  /** The session's word on the bounce, read by every image: what the host asked (`asked`), while the
+   *  bounce module runs (`bounceRuns`, the world's word read live), is not waking for its code
+   *  (`waking`) and its probes were not refused (`reason` with none rigged: a bounce that will not
+   *  come — the device refused the rig, or the code's round was refused, until a later round's code
+   *  arrives and forgets it, `askBounce`). Off, the image is the one `bounce: false` draws — the sky occlusion, the ambient
+   *  occlusion and the traced sky light drawn as without the bounce. */
+  readonly wanted: boolean
   /** The GPU duration of the bounce stage in the last timed image, in milliseconds: a measure, nothing
    *  steers by it; null until one was timed. */
   passMs: number | null
@@ -98,11 +116,29 @@ export function bounceState(bounce: WebgpuBounceState): BounceFrameMetrics {
   }
 }
 
-export function createWebgpuBounceState(wanted: boolean): WebgpuBounceState {
+/** The bounce as the host and the bounce module's word ask it of the session of `rt`, its code's
+ *  readiness aside (`WebgpuBounceState.waking`): what the probes are rigged by and the row of the
+ *  pass slots fetches the code for. Allocation-free. */
+export const bounceAsked = (rt: {
+  bounce: Pick<WebgpuBounceState, 'asked'>
+  context: Pick<EngineContext, 'bounceGate'>
+}) => rt.bounce.asked && bounceRuns(rt.context)
+
+/** The bounce state of the session of `context`, the host's word `asked`: a session opened while
+ *  the bounce module is off wakes for its code once the module starts (`waking`), as after a stop;
+ *  one opened while it runs bounces from its first image, its preparation having fetched the code. */
+export function createWebgpuBounceState(
+  asked: boolean,
+  context: Pick<EngineContext, 'bounceGate'>,
+): WebgpuBounceState {
   return {
     probes: undefined,
     pending: undefined,
-    wanted,
+    asked,
+    waking: !bounceRuns(context),
+    get wanted() {
+      return this.asked && !this.waking && !(this.reason && !this.probes) && bounceRuns(context)
+    },
     passMs: null,
     reason: null,
     lightEpoch: 0,

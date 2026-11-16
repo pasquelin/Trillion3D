@@ -6,7 +6,13 @@ import type {
   KeptComposition,
 } from '../../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../../lighting/deferred/program.ts'
-import type { OverlayFrame } from '../../../post/effects/webgpuKinds.ts'
+import {
+  createKindSettings,
+  type KindSettings,
+  type OverlayFrame,
+  type WebgpuEffects,
+} from '../../../modules/effects/engine.ts'
+import type { PostMaterials } from '../../../post/materials/postMaterials.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
 import type { Responsive } from '../../../blend/responsive.ts'
 import type { LayerMotionTarget } from '../../../blend/layerMotionHeld.ts'
@@ -14,10 +20,8 @@ import type { DisplayFilter } from '../../../blend/display/displayFilter.ts'
 import type { TranslucencyTargets } from '../../../blend/translucency.ts'
 import type { TemporalAntialiasing } from '../../../post/taa/temporalAntialiasing.ts'
 import type { Velocity } from '../../../post/taa/velocity.ts'
-import type { ScreenProbeView } from '../../../lighting/bounce/screen/view.ts'
-import type { AmbientOcclusion } from '../../../lighting/ao/frame.ts'
-import type { SubsurfaceScattering } from '../../../lighting/subsurface/frame.ts'
-import { createKindSettings, type KindSettings } from '../../../post/effects/kindSettings.ts'
+import type { ScreenProbeView } from '../../../modules/bounce/engine.ts'
+import type { SubsurfaceReading } from '../../../lighting/subsurfaceProfile/viewProfiles.ts'
 import type { ExposureMeter } from '../../../post/exposure/meter.ts'
 import type { Finish } from '../../../post/finish/finish.ts'
 import { isTaaLevelOn } from '../../../post/taa/levels.ts'
@@ -25,20 +29,20 @@ import {
   DEFAULT_TEMPORAL_AA_LEVEL,
   type TemporalAntialiasingLevel,
 } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'
-import type { WebgpuEffects } from '../../../post/effects/webgpuEffects.ts'
-import type { WebgpuGuidePass } from '../../../guides/guidePass.ts'
-import type { WebgpuParticles } from '../../../particles/gpu/webgpuParticles.ts'
+import type { WebgpuGuidePass } from '../../../modules/guides/engine.ts'
+import type { WebgpuParticles } from '../../../modules/particles/gpu/engine.ts'
 import type { TargetGrant } from '../../prepare/targetsSet.ts'
 import type { FrameDifference } from '../../../diagnostic/see/frameDifference.ts'
 import type { AtmosphereGpu } from '../../../lighting/atmosphere/gpu.ts'
 import type { FogVolumeState } from '../../render/encodeFogVolume.ts'
 import type { FogSeparateState } from '../../render/encodeFogSeparate.ts'
-import type { TranslucencyVolumeState } from '../../../lighting/translucency/frame.ts'
-import type { TranslucencyGiState } from '../../../lighting/translucencyGi/gpu.ts'
+import type { TranslucencyVolumeState } from '../../../lighting/translucency/read.ts'
+import type { TranslucencyGiState } from '../../../modules/bounce/engine.ts'
 import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
-import type { LightShaftsGpu } from '../../../modules/sky/lightShafts/frame.ts'
-import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
-import type { HairViewGpu } from '../../../hair/viewGpu.ts'
+import { viewStateBytes } from './viewState.ts'
+import type { LightShaftsGpu } from '../../../lighting/lightShafts/frame.ts'
+import type { CloudViewGpu } from '../../../modules/sky/engine.ts'
+import type { HairViewGpu } from '../../../modules/hair/view/engine.ts'
 
 /** What an image composed onto the canvas alone keeps to be composed again into the display colour
  *  (`KeptComposition`: its background, its finishing, its composer and the lit image and surfaces
@@ -169,16 +173,12 @@ export interface WebgpuGpuState {
    *  (`../../../post/taa/velocityFrame.ts`). */
   velocity: Velocity | undefined
   /** The view's screen probes — the pixels' indirect light, at the size its targets are made at —, made at the first image
-   *  that casts them and given back with a level `'off'` (`../../../lighting/bounce/screen/view.ts`). */
+   *  that casts them and given back with a level `'off'` (`../../../modules/bounce/screen/view.ts`). */
   screenProbes: ScreenProbeView | undefined
-  /** The view's screen-space ambient occlusion — its textures at the size its targets are made at, and what the lighting
-   *  reads this image —, made at the first image that draws it and given back when none does
-   *  (`../../../lighting/ao/frame.ts`). */
-  ambientOcclusion: AmbientOcclusion | undefined
-  /** The view's screen-space subsurface scattering — its textures at the size its targets are made at, the profile table and the
-   *  quality history —, made at the first image whose surfaces may carry a subsurface-profile pixel and given back when none do
-   *  (`../../../lighting/subsurface/frame.ts`). */
-  subsurface: SubsurfaceScattering | undefined
+  /** The view's reading of the subsurface scattering — its settings and the profiles its materials name —, which the lighting
+   *  reads whatever the subsurface module says (`../../../lighting/subsurfaceProfile/viewProfiles.ts`); the passes' own state is
+   *  kept by their code under the view's key (`viewState`). */
+  subsurface: SubsurfaceReading | undefined
   /** The level the host wants the pass at (`../../../post/taa/levels.ts`), `'off'` none: set at
    *  preparation, then by `setTemporalAntialiasing` (`taaWanted`). */
   temporalLevel: TemporalAntialiasingLevel
@@ -193,17 +193,21 @@ export interface WebgpuGpuState {
   finishPending: boolean
   /** The effect chain's targets and programs, made at the first frame with a pass. */
   effects: WebgpuEffects | undefined
+  /** The post-process materials of the chain's blendables (`world.effects.blendables`), made at the
+   *  first image with one at a place it offers (`../../render/encodeBlendables.ts`): no code of the
+   *  effects' passes, which the view holds apart (`effects`). */
+  postMaterials: PostMaterials | undefined
   /** Revision of the chain the last encoded image drew, -1 while its programs compile: another
    *  one breaks the hold. */
   effectsRevision: number
-  /** The view's reading of the settings of the effect kinds (`../../../post/effects/kindSettings.ts`):
+  /** The view's reading of the settings of the effect kinds (`../../../modules/effects/kindSettings.ts`):
    *  another reading breaks the hold; made with the state, the chain's code not loaded yet. */
   kindSettings: KindSettings
   /** The guide pass, built by the first image that shows a guide (`guidePass.ts`). */
   guides: WebgpuGuidePass | undefined
   /** Revision of the page's guides the last encoded image drew (`encodeGuides.ts`). */
   guideRevision: number
-  /** The particle step, made by the first image with a pool (`../../../particles/gpu/`). */
+  /** The particle step, made by the first image with a pool (`../../../modules/particles/gpu/`). */
   particles: WebgpuParticles | undefined
   /** The frame-difference view's previous image and pass, made while that view is chosen alone
    *  (`../../../diagnostic/see/frameDifference.ts`). */
@@ -217,22 +221,22 @@ export interface WebgpuGpuState {
   /** The fog drawn into textures of its own, made once a scene asks for it (`../../render/encodeFogSeparate.ts`). */
   fogSeparate?: FogSeparateState
   /** The translucency lighting volume, made once a scene's surfaces are lit from it
-   *  (`../../../lighting/translucency/frame.ts`). */
+   *  (`../../../modules/translucencyVolume/frame.ts`). */
   translucencyVolume?: TranslucencyVolumeState
   /** The translucency global illumination volume, made once a scene's see-through surfaces could read it
-   *  (`../../../lighting/translucencyGi/frame.ts`). */
+   *  (`../../../modules/bounce/translucencyGi/frame.ts`; read through `../../../lighting/translucencyGi/frame.ts`). */
   translucencyGi?: TranslucencyGiState
   /** The lists of the local fog volumes over each tile of the view, in a buffer made for its tile grid
    *  while a view draws a volume (`../../render/localFogGpu.ts`). */
   localFog?: LocalFogGpu
   /** The view's light shafts: their images and histories, and the occlusion mask the fog reads,
-   *  made at the first image that draws them (`../../../modules/sky/lightShafts/frame.ts`). */
+   *  made at the first image that draws them (`../../../lighting/lightShafts/frame.ts`). */
   lightShafts?: LightShaftsGpu
   /** The view's clouds: the images they are traced and rebuilt into, with the state the rebuilding
-   *  keeps, made at the first image that draws them (`../../render/encodeClouds.ts`). */
+   *  keeps, made at the first image that draws them (`../../../modules/sky/clouds/encodeViewClouds.ts`). */
   clouds?: CloudViewGpu
   /** The view's hair strands: their visibility, macro groups and bounds, made at the first image that
-   *  draws them (`../../../hair/frame.ts`). */
+   *  draws them (`../../../modules/hair/frame.ts`). */
   hair?: HairViewGpu
   /** The key the view's own states are kept under (`./viewKey.ts`), traded with the view. */
   viewKey?: object
@@ -301,13 +305,13 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     temporal: undefined,
     velocity: undefined,
     screenProbes: undefined,
-    ambientOcclusion: undefined,
     subsurface: undefined,
     temporalLevel: DEFAULT_TEMPORAL_AA_LEVEL,
     exposure: undefined,
     finish: undefined,
     finishPending: false,
     effects: undefined,
+    postMaterials: undefined,
     effectsRevision: 0,
     kindSettings: createKindSettings(),
     guides: undefined,
@@ -344,11 +348,11 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
   Pick<
     WebgpuGpuState,
     | 'effects'
+    | 'postMaterials'
     | 'finish'
     | 'velocity'
     | 'screenProbes'
-    | 'ambientOcclusion'
-    | 'subsurface'
+    | 'viewKey'
     | 'fogVolume'
     | 'fogSeparate'
     | 'translucencyVolume'
@@ -360,18 +364,19 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
   >
 
 /** Bytes of the passes a view holds in targets: its effect chain's, its finishing's, its velocity
- *  stage's, its screen probes', its ambient occlusion's, its subsurface's, its fog's, its
+ *  stage's, its screen probes', the states its stages keep by view (`viewStateBytes`: its ambient
+ *  occlusion's, its subsurface scattering's), its fog's, its
  *  translucency volumes', its local fog's, its light shafts', its clouds', its hair strands' and,
  *  where `deferred` is given, its tone table's. The table is the session's, not the view's
  *  (`VIEW_GPU_KEYS` holds no `deferred`): the state of the view drawn has it, the share a view
  *  keeps aside while another is drawn has none. */
 export const viewPassBytes = (gpu: ViewPassHolders) =>
   (gpu.effects?.bytes ?? 0) +
+  (gpu.postMaterials?.bytes ?? 0) +
   (gpu.finish?.bytes ?? 0) +
   (gpu.velocity?.bytes ?? 0) +
   (gpu.screenProbes?.bytes ?? 0) +
-  (gpu.ambientOcclusion?.bytes ?? 0) +
-  (gpu.subsurface?.bytes ?? 0) +
+  viewStateBytes(gpu) +
   (gpu.fogVolume?.bytes ?? 0) +
   (gpu.fogSeparate?.bytes ?? 0) +
   (gpu.translucencyVolume?.bytes ?? 0) +

@@ -31,6 +31,10 @@ export interface ModuleManager<Name extends string, Context> {
   /** Whether module `name` is to run, why — the source or default that decided, or the module that
    *  needs it —, and its merged parts; none is to run once the manager is disposed. */
   state(name: Name): ModuleState
+  /** Whether module `name` runs now: started by an `apply` and not stopped since. Read with no
+   *  allocation, for a call a page makes at every frame or pointer move (`refuseModuleOff`'s
+   *  `runs`). */
+  runs(name: Name): boolean
   /** Stops the modules that turned off, in stop order, then starts the newly enabled ones in start
    *  order and updates the running ones whose parts changed — one that has no update hook stopped
    *  and started again on them: a change is never dropped. Returns the modules it stopped, started
@@ -221,6 +225,7 @@ export function createModuleManager<Name extends string, Context, Instance>(
       written.add(name)
     },
     clear: (source, name) => manager.set(source, name, null),
+    runs: (name) => running.has(name),
     state(name) {
       descriptorOf(name)
       const by = disposed ? undefined : enabledModules(descriptors, byName, layers).get(name)

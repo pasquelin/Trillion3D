@@ -3,13 +3,12 @@ import {
   isAmbientCubemapActive,
   readAmbientCubemapSetting,
 } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
-import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
+import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
-import { cubemapPairFit, followMeasured } from '../../modules/sky/skyLight/cubemap.ts'
-import { takeFloatCube } from '../../modules/sky/skyLight/cubePeak.ts'
+import { cubemapPairFit, followMeasured, takeFloatCube } from '../../modules/sky/read/engine.ts'
 import {
   advanceCubeBuild,
   closeCubeBuild,

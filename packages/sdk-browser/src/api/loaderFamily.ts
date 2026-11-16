@@ -51,14 +51,15 @@ export const loader = {
   },
   /**
    * Fetches an audio file (WAV, Ogg, MP3: what the browser reads) and decodes its samples for
-   * `object.sound`, on the page's one `AudioContext`: the audio family and the context are fetched
-   * and made by the first one.
+   * `object.sound`, on the page's one `AudioContext`: the page's audio (`pageAudio`, a small family
+   * that is no module's) and the context are fetched and made by the first one, whatever the
+   * worlds' audio module says.
    * @param url - Where the file is.
    * @example const steps = await loader.sound('steps.ogg'); hero.add(object.sound(steps, { loop: true }));
    */
   async sound(url: string): Promise<AudioBuffer> {
     const bytes = await (await checked(url)).arrayBuffer()
-    return (await families.audio.load()).decodeSound(bytes)
+    return (await families.pageAudio.load()).decodeSound(bytes)
   },
   /**
    * Reads an IES photometric file (IESNA LM-63) into a light profile any point or spot light wears (`light.iesProfile = profile`), as

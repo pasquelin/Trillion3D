@@ -71,7 +71,7 @@ async function formatted(path: string, text: string) {
 }
 
 const outputs: Record<string, () => string> = {
-  'packages/sdk-browser/src/deformation/waveTermsWgsl.ts': waveTermsWgsl,
+  'packages/sdk-browser/src/modules/deformation/waveTermsWgsl.ts': waveTermsWgsl,
   'packages/physics-jolt-wasm/src/waveModel.h': waveModelHeader,
   'packages/physics-jolt-wasm/src/layout.h': physicsLayoutHeader,
   'packages/physics-jolt-wasm/src/hypot.h': hypotHeader,

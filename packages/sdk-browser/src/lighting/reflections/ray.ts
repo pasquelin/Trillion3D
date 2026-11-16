@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { clipToFramebuffer } from '../../../../math/src/wgsl/projection.ts'
 import { REFLECTION_CONSTANTS_WGSL } from './constantsWgsl.ts'
 import { REFLECTION_LOBE_WGSL } from './field.ts'
-import { REFLECTION_DEPTH_BINDING, reflectionBindingsWgsl } from './viewLayout.ts'
+import { REFLECTION_DEPTH_BINDING, reflectionBindingsWgsl } from '../rays/view/viewLayout.ts'
 import { SCREEN_MARCH_WGSL } from '../../visibility/hiz/gpu/screenMarch.ts'
 import type { MarchLanes } from '../../visibility/hiz/gpu/screenMarchLanes.ts'
 

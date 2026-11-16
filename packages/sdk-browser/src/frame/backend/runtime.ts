@@ -7,9 +7,9 @@ import type { GrowthInFlight } from '../../placement/growth/webgpuGrowth.ts'
 import type { RayQueue } from '../../lighting/rays/rayQueue.ts'
 import type { ViewOriginCast } from '../../physics/engine.ts'
 import type { DistanceFieldFrameState } from '../../lighting/distanceField/frame.ts'
-import type { HairFrameState } from '../../hair/frame.ts'
+import type { HairFrameState } from '../../modules/hair/engine.ts'
 import type { SurfaceCacheFrameState } from '../../lighting/surfaceCache/frame.ts'
-import type { VolumetricLightmapFrameState } from '../../lighting/volumetricLightmap/frame.ts'
+import type { VolumetricLightmapFrameState } from '../../modules/bakedLight/engine.ts'
 import { explorerSwitch } from '../../../../sdk-core/src/runtime/explorerSwitches.ts'
 import { TAA_CAPABILITIES } from '../../post/taa/capability.ts'
 import { BOUNCE_CAPABILITY } from '../prepare/bounce.ts'
@@ -103,7 +103,7 @@ export interface WebgpuPagesRuntime {
   /** The rows grown in place and the roots waiting to join the cut, until a cut holds them
    *  (`../../placement/growth/webgpuGrowth.ts`). */
   growth?: GrowthInFlight
-  /** The world's cast of the view origin into its physics (`../../lighting/shadows/vsm/viewOrigin.ts`),
+  /** The world's cast of the view origin into its physics (`../../modules/shadows/vsm/viewOrigin.ts`),
    *  set while its physics runs (`Engine.setViewOriginCast`). */
   viewOriginCast?: ViewOriginCast
   /** The rays cast at the engine, made at the first (`../../lighting/rays/rayQueue.ts`). */
@@ -112,13 +112,14 @@ export interface WebgpuPagesRuntime {
    *  of a session whose cache carries any (`../../lighting/distanceField/frame.ts`). */
   distanceFields?: DistanceFieldFrameState
   /** The hair strands of the cache on the GPU, made at the first image that draws them, while they
-   *  are on: the scene's, never a view's (`../../hair/frame.ts`; the view's are `gpu.hair`). */
+   *  are on: the scene's, never a view's (`../../modules/hair/frame.ts`; the view's are
+   *  `gpu.hair`). */
   hair?: HairFrameState
   /** The surface cache of the meshes' cards — its atlas, its tables, its capture —, made at the first image that
    *  asks for it, of a session whose cache carries cards (`../../lighting/surfaceCache/frame.ts`). */
   surfaceCache?: SurfaceCacheFrameState
   /** The scene's volumetric lightmap on the GPU, made once at the first image that reads it
-   *  (`../../lighting/volumetricLightmap/frame.ts`). */
+   *  (`../../modules/bakedLight/frame.ts`). */
   volumetricLightmap?: VolumetricLightmapFrameState
 }
 
@@ -189,7 +190,7 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
     gpu,
     vis,
     lights,
-    bounce: createWebgpuBounceState(explorerSwitch(context, 'bounce')),
+    bounce: createWebgpuBounceState(explorerSwitch(context, 'bounce'), context),
     run,
     capture: createWebgpuCaptureState(),
     views: createWebgpuViews({ run, gpu, vis, setup, timing }, scale),

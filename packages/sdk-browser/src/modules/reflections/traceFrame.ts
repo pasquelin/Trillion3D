@@ -1,0 +1,220 @@
+import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { ScreenReflection } from '../../lighting/reflections/gpu.ts'
+import { reflectionSceneRays, type StagedReflections } from '../../lighting/reflections/frame.ts'
+import {
+  reflectionField,
+  reflectionGroup,
+  reflectionHitGroup,
+} from '../../lighting/rays/view/group.ts'
+import { readableCache } from '../../lighting/reflections/hitCards.ts'
+import { hardwareReflections } from './hardware.ts'
+import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
+import { rayFogReadOf } from '../../lighting/rays/view/rayFog.ts'
+import { vectorsReach } from '../../lighting/reflections/litImage.ts'
+import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
+import { demandSurfaceCache, surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
+import { mostClosures } from '../../frame/prepare/closures.ts'
+import { encodeReflectionTrace, type ClosureInputs } from './trace/traceEncode.ts'
+import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
+import { reflectionMeshesOf } from './trace/meshes.ts'
+import { radianceCacheStage } from './radianceCache/stage.ts'
+import { screenProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
+import { layerMotionTarget, noLayerMotion } from '../../blend/layerMotionHeld.ts'
+import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { blueNoiseNow, noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
+import { moverListBuffer } from '../../lighting/movers/moverList.ts'
+import { hitLightingFits, hitLightingRun } from './hitLighting/stage.ts'
+import { lightGridOf } from '../../lighting/rays/lightGrid/lightGridFrame.ts'
+import { lightFunctionResources } from '../lightFunctions/engine.ts'
+import { lightProfileResources } from '../lightProfiles/engine.ts'
+import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
+import { usedAxis } from '../../lighting/reflections/grids.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
+
+/** The blocks of pixels the surfaces trace, the grid they use and the surfaces that reconstruct: the scratch tuples every image fills for the trace (`traceReflections`), which keeps none of them. */
+const blocks: [number, number] = [0, 0]
+const usedBlocks: [number, number] = [0, 0]
+const reconstructs: [boolean, boolean] = [false, false]
+
+/** What the traced reflections of the closures past the first read of the frame, filled in place for the trace (`traceReflections`). */
+const closureInputs = frameRecord({
+  surfaces: undefined,
+  tiles: undefined,
+} as unknown as ClosureInputs)
+
+/** Binds what the trace reads into the inputs of `reflection`'s trace (`ReflectionTrace.inputs`); the surface cache whose feedback the main
+ *  view's trace writes, none for another view. */
+function bindTraceInputs(
+  rt: WebgpuPagesRuntime,
+  reflection: ScreenReflection,
+  settings: ReflectionSettings,
+  surfaces: NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>,
+  light: LightAtlasFormat,
+) {
+  const { gpu, lights } = rt
+  const views = surfaces.views()
+  const { inputs } = reflection.traced
+  inputs.flags = views[3]
+  inputs.normals = views[1]
+  inputs.lobes = surfaces.lobesView
+  inputs.closureNormals = surfaces.closureNormals
+  inputs.lights = lights.buffer!
+  inputs.fog = rayFogReadOf(gpu, gpu.deferred!.placeholders)
+  inputs.field = reflectionField(rt)!
+  // The rays marched through the field read the surface cache for their hits, and the main view's write what they
+  // would have read finer (`feedbackBuffer.ts`).
+  const cache = settings.marchesField ? readableCache(rt) : undefined
+  if (settings.marchesField) demandSurfaceCache(rt)
+  const writes = rt.views.active === rt.views.main ? cache : undefined
+  writes?.feedback.begin(writes.cache, gpu.targetSize, rt.surfaceCache?.lighting?.begunFeedback)
+  inputs.hit = surfaceHitReads(rt, reflection.device, undefined, light).hit
+  // The hit lighting reads the light functions and profiles as the bounce's lights do (`lightFunctionBounce`).
+  inputs.lightFunction =
+    lightFunctionResources(rt, 'lightFunctionBounce') ?? gpu.deferred!.placeholders.lightFunction
+  inputs.lightProfile = lightProfileResources(rt) ?? lightProfileStandIn(reflection.device)
+  // The vectors are this image's motion since the image before: read only against that image's history.
+  const reach = vectorsReach(reflection.lit.held, reflection.frame.image ?? NEVER_SEEN)
+  inputs.vectors = (reach && screenProbeVectors(rt)) || reflection.noVectors
+  inputs.layerMotion = layerMotionTarget(rt) ?? noLayerMotion(reflection.device)
+  // The movers' list the accumulation binds, the runtime's one whoever reads it; read only where the view says this image listed it.
+  inputs.movers = moverListBuffer(rt, reflection.device)
+  // The blue noise a ray's direction is drawn from (`blueNoiseNow`): the device's texture, holding
+  // the stand-in until its file lands.
+  blueNoiseNow(reflection.device)
+  inputs.blue = noiseViewOn(reflection.device)
+  return writes
+}
+
+/** The frame's inputs of the traced reflections of the closures past the first: the surface record and the closure tiles, none for a record of one closure or while no surface of the scene has several (`mostClosures`): their flags, classification and layers are then left alone. */
+function closuresOf(rt: WebgpuPagesRuntime, surfaces: ClosureInputs['surfaces']) {
+  if (!(surfaces.closures > 1) || mostClosures(rt) < 2) return undefined
+  closureInputs.surfaces = surfaces
+  closureInputs.tiles = closureTilesOf(rt)
+  return closureInputs
+}
+
+/** This image's hit lighting where it runs, over the grid `grid` it uses: the scene trace and the
+ *  compiled scene stage its rays are cast through (`hardwareReflections`), none where they are
+ *  marched through the field; `lit`, whether the hit lighting is asked and fits the device. */
+function hitLightingOf(
+  rt: WebgpuPagesRuntime,
+  staged: StagedReflections,
+  grid: readonly [number, number],
+) {
+  const { reflection, stages, depth, lightView, settings } = staged
+  const { traced } = reflection
+  const lit =
+    !!reflectionSceneRays(rt, settings) && hitLightingFits(reflection.device, settings.hit, grid)
+  const hardware = hardwareReflections(rt, traced, settings, stages.light, lit)
+  traced.inputs.rays = hardware?.rays
+  const hitRun = hitLightingRun(
+    traced,
+    settings.hit,
+    hardware?.rays,
+    stages.light,
+    lit && hardware?.rays
+      ? reflectionHitGroup(reflection, depth, lightView, skyLightReadOf(rt))
+      : undefined,
+    lightGridOf(rt.gpu, reflection.device),
+    rt.lights.store,
+    rt.run.frame,
+  )
+  // The scene stage made with the hit lighting's code while its kernels compile: the view tells it nothing is lit this image, so it meets no translucent surface and marks no hit.
+  if (lit && hardware && !hitRun) {
+    reflection.frame.hitUnlit = true
+    reflection.writeView(reflection.frame, reflection.lit.held)
+  }
+  return { lit, hardware, hitRun }
+}
+
+/** What the image's trace asked of the hit lighting's state, recorded for the one fold at the image's end (`keepReflectionGrids`). */
+function recordLitAsk(
+  ask: { set: boolean; grid: [number, number]; vertices: number },
+  lit: boolean,
+  grid: readonly [number, number],
+  vertices: number,
+) {
+  // A copy: the scratch grid is the module's, refilled by the next runtime's trace before this image's fold reads the ask.
+  ask.set = lit
+  if (!lit) return
+  ask.grid[0] = grid[0]
+  ask.grid[1] = grid[1]
+  ask.vertices = vertices
+}
+
+/** The image's reflections traced, over the view it staged (`stageReflections`) and the vectors the screen probes made of this image, into the trace's own state (`ReflectionTrace`). */
+export function traceReflections(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  staged: StagedReflections | undefined,
+) {
+  if (!staged) return
+  const { reflection, stages, depth, lightView, surfaces, settings } = staged
+  const { traced } = reflection
+  // No ask stands from an image that threw before this trace ended: the one fold at the image's end reads only the ask of the trace that completed.
+  traced.litAsk.set = false
+  const writes = bindTraceInputs(rt, reflection, settings, surfaces, stages.light)
+  const group = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))
+  // Where the scene has acceleration structures the scene stage's rays go through its triangles; else they are marched through the field.
+  // The grid this image uses, and whether its hit lighting fits the device (neither the scene stage's program nor its hits' records carry the hit lighting's word where it does not).
+  const size = rt.gpu.targetSize
+  blocks[0] = settings.block
+  blocks[1] = settings.blockY
+  const grid = usedBlocks
+  grid[0] = usedAxis(size[0], settings.block, settings.frontBlock[0])
+  grid[1] = usedAxis(size[1], settings.blockY, settings.frontBlock[1])
+  reconstructs[0] = settings.reconstruction
+  reconstructs[1] = settings.frontReconstruction
+  const { lit, hardware, hitRun } = hitLightingOf(rt, staged, grid)
+  // The rays count this image's alone: the counters emptied before the trace, copied after it.
+  reflection.census.clear(encoder)
+  // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.
+  const meshes = reflectionMeshesOf(
+    rt,
+    reflection.device,
+    encoder,
+    traced,
+    stages,
+    settings,
+    reflection.frame.viewProjection,
+    traced.grids.meshRays,
+  )
+  encodeReflectionTrace(
+    encoder,
+    traced,
+    stages,
+    traced.inputs,
+    group,
+    size,
+    blocks,
+    settings.frontBlock,
+    grid,
+    reconstructs,
+    !!reflection.frame.front,
+    hardware?.stage,
+    meshes,
+    radianceCacheStage(rt, traced, traced.inputs, settings),
+    hitRun,
+    closuresOf(rt, surfaces),
+  )
+  reflection.depthImage = reflection.frame.image ?? NEVER_SEEN
+  reflection.census.copy(encoder, rt.run.frame)
+  writes?.feedback.end(encoder, writes.cache)
+  recordLitAsk(traced.litAsk, lit, grid, settings.hit.vertices)
+}
+
+/** The grids' keeping windows, folded once at the end of every image the grids live — traced, screen-marched or staged for none —, with what the image's trace asked of the hit lighting's state (`litAsk`, none where it did not run): the state and the hits' buffer of each surface are let go once a window of images has asked for less than they hold. */
+export function keepReflectionGrids(rt: WebgpuPagesRuntime) {
+  const reflection = rt.gpu.reflection
+  if (!reflection) return
+  const { traced } = reflection,
+    { litAsk } = traced
+  const ask = litAsk.set ? litAsk : undefined
+  // Only the grids a trace made: a view never traced, or none since the module's start, makes none here.
+  traced.peekGrids()?.keepLit(rt.run.frame, ask)
+  reflection.front.grids.keepLit(rt.run.frame, ask)
+  for (const side of reflection.closureSides?.sides ?? [])
+    side.peekGrids()?.keepLit(rt.run.frame, ask)
+  litAsk.set = false
+}

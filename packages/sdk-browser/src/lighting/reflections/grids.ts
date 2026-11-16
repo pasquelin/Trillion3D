@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { REFLECTION_SIDE } from './constants.ts'
-import { LIT_BOUNCE_VECS } from './hitLighting/constants.ts'
+import { LIT_BOUNCE_VECS } from '../rays/hit/constants.ts'
 import { createList, resetList } from '../../gpu/dispatch/list.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
@@ -19,7 +19,7 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *
  * - THE GRID, a texel a block of the level's pixels a side (`ReflectionView.grid`; here `pixels` texels at most), the tracing
  *   buffers: the fresh texels the trace writes (`fresh`, a ray's radiance and hit), and the rays (`rays`), the layers of one array
- *   texture of `REFLECTION_RAY_FORMAT` (`REFLECTION_RAY_LAYERS`) which the ray generation writes (`generateRays`, `trace/trace.ts`)
+ *   texture of `REFLECTION_RAY_FORMAT` (`REFLECTION_RAY_LAYERS`) which the ray generation writes (`generateRays`, `../../modules/reflections/trace/trace.ts`)
  *   and every later kernel reads: the depth of the pixel the texel casts from this image, an `f32`'s bits, negative where the texel
  *   casts none (the clear of an unused tracing tile writes -1), which the resolve reads in place of the neighbour's surface; then the
  *   ray's direction, two halves in a word and the third beside the cone angle in the next — the cone angle the inverse of the ray's pdf,
@@ -28,12 +28,12 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  * - THE HISTORY, a texel a pixel in `REFLECTION_HISTORY_FORMAT`: two that take turns as the one the temporal accumulation reads and the
  *   one it writes (`history`, ping-ponged so no kernel reads what it writes). The resolved pixels the
  *   accumulation reads are the view's, one for both surfaces,
- *   which resolve in turn (`createScreenReflection`).
+ *   which resolve in turn (`createReflectionTrace`).
  * - THE LISTS (`../../gpu/dispatch/list.ts`), each its head — the indirect arguments of the kernels over it
  *   and the count — then its entries, four: the tracing tiles
  *   (`tracing`, `REFLECTION_SIDE`² texels where a pixel traces) and the others (`clearTracing`), the
  *   resolve tiles (`resolve`, `REFLECTION_SIDE`² pixels where one traces) and the others (`clear`), a
- *   word each; and the rays the screen missed (`pending`, `trace/trace.ts`), a ray of
+ *   word each; and the rays the screen missed (`pending`, `../../modules/reflections/trace/trace.ts`), a ray of
  *   `REFLECTION_PENDING_WORDS` words, the trace's `vec2u`, which the scene stage runs over.
  * - THE MARKS OF THE EMPTY TILES (`emptyMarks`, `REFLECTION_EMPTY_FORMAT`), a word a resolve tile in each of three layers: whether the
  *   tile's resolved pixels, and its history of each parity, hold only what a clear wrote there, which the classification reads and sets
@@ -65,7 +65,7 @@ const REFLECTION_EMPTY_LAYERS = 3
 export const depthBytes = (width: number, height: number) =>
   width * height * texelBytesOf(REFLECTION_DEPTH_FORMAT)
 
-/** Words of a ray the screen missed (`trace/trace.ts`): its texel and the distance its miss reached. */
+/** Words of a ray the screen missed (`../../modules/reflections/trace/trace.ts`): its texel and the distance its miss reached. */
 const REFLECTION_PENDING_WORDS = 2
 
 /** Bytes of a ray the screen missed, an entry of the list of the rays it left. */
@@ -91,7 +91,7 @@ export const REFLECTION_RAY_BYTES = REFLECTION_RAY_LAYERS * texelBytesOf(REFLECT
 /** Bytes of one history texel (`REFLECTION_HISTORY_FORMAT`). */
 export const REFLECTION_HISTORY_TEXEL_BYTES = texelBytesOf(REFLECTION_HISTORY_FORMAT)
 
-/** Bytes of the view's resolved pixels at `width × height`, one texel each (`createScreenReflection`). */
+/** Bytes of the view's resolved pixels at `width × height`, one texel each (`createReflectionTrace`). */
 export const resolvedBytes = (width: number, height: number) =>
   width * height * REFLECTION_GRID_TEXEL_BYTES
 
@@ -337,11 +337,11 @@ function createGridLists(
     /** The tiles of pixels a pixel traces in, listed every image (`tiles.ts`), and the others. */
     resolve: list('resolve tiles', tilesOf(pixels[0], pixels[1])),
     clear: list('clear tiles', tilesOf(pixels[0], pixels[1])),
-    /** The rays the screen missed, listed every image (`trace/trace.ts`). */
+    /** The rays the screen missed, listed every image (`../../modules/reflections/trace/trace.ts`). */
     pending: list('rays missed', size[0] * size[1], REFLECTION_PENDING_WORDS),
-    /** The rays of `pending` the field took near a surface, from where it did, that the scene's triangles answer again (`trace/trace.ts`). */
+    /** The rays of `pending` the field took near a surface, from where it did, that the scene's triangles answer again (`../../modules/reflections/trace/trace.ts`). */
     refined: list('rays refined', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
-    /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`trace/meshes.ts`); only where `meshes`. */
+    /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`../../modules/reflections/trace/meshes.ts`); only where `meshes`. */
     ...(meshes ? { meshRays: list('rays near the meshes', size[0] * size[1]) } : {}),
   }
 }
@@ -404,3 +404,22 @@ export function createReflectionGrids(
   }
 }
 export type ReflectionGrids = ReturnType<typeof createReflectionGrids>
+
+/** A surface's grids at `width × height` (`createReflectionGrids`, made for the meshes' fields stage):
+ *  made when first read, by the first image that traces, and given back on asking, none made again
+ *  before the next read. */
+export function heldGrids(device: GPUDevice, label: string, width: number, height: number) {
+  let grids: ReflectionGrids | undefined
+  return {
+    get: () => (grids ??= createReflectionGrids(device, label, [width, height], true)),
+    /** The grids if a read made them, none made: what folds them at the end of an image whether it traced or not. */
+    peek: () => grids,
+    /** The grids given back through `give`: whether there were any. */
+    release(give: (made: ReflectionGrids) => void) {
+      if (!grids) return false
+      give(grids)
+      grids = undefined
+      return true
+    },
+  }
+}

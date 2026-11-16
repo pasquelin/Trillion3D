@@ -19,7 +19,7 @@ record (`farShadowEdge`, 0 for none; a local light's is 0).
 ## The cache
 
 A sun's eight `LIGHT_SHADOW_FIELDS` (distance, cascades, distance-field cascade's) are
-in its clipmap's cache key (`lighting/shadows/vsm/lightCache.ts`): changing one redraws the sun. The
+in its clipmap's cache key (`modules/shadows/vsm/lightCache.ts`): changing one redraws the sun. The
 edge is not in it; cached pages are kept when the view's `shadowDistanceScale` etc. change it.
 
 A cache entry is keyed by light id, view and shadow type (0 regular maps, 1 a sun's first-person
@@ -178,8 +178,8 @@ View settings at the reference default.
 The same levels shape the cascade after them, from the near levels'
 end to `distanceFieldShadowDistance` (`sunCascades`). With virtual shadow maps it only moves the
 far-shadow test's edge; nothing is traced on the view (no such pass, mask or setting:
-`vsmFarShadow.ts`; reference `DistanceFieldShadowing.cpp` 654-655 leaves Nanite out). With classic
-shadow maps (`shadowVirtualEnable` off) it is traced (`lighting/shadows/classic/fieldShadow/`):
+`vsmCastingLights.ts`; reference `DistanceFieldShadowing.cpp` 654-655 leaves Nanite out). With classic
+shadow maps (`shadowVirtualEnable` off) it is traced (`modules/shadows/classic/fieldShadow/`):
 meshes culled to the frustum slice from the last cascade's end to the distance, listed by tile across
 the sun, a ray per pixel (half the image, `distanceFieldShadowFullResolution`) walked through its
 tile's meshes' fields, upsampled by depth, faded in over the last cascade's fade and out over its

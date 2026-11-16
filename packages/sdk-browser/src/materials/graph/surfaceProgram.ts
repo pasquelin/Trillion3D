@@ -3,10 +3,10 @@ import type { GraphBlend } from '../../../../sdk-core/src/world/material/graph/o
 import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { TILE_REQUEST_WGSL } from '../virtual/requestWgsl.ts'
 import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
-import { compileGraph, readingKey, type CompileOptions, type CompiledGraph } from './compile.ts'
+import type { CompileOptions, CompiledGraph } from './compile.ts'
+import { compileHeld } from './graphCompiler.ts'
 import { clampClosureLimit } from '../closures/closureLimit.ts'
-import { compileKept, isRefusal, type GraphRefusal } from './kept.ts'
-import { COMPILES_KEPT } from './compileOnce.ts'
+import { compileKept, COMPILES_KEPT, isRefusal, readingKey, type GraphRefusal } from './kept.ts'
 import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
 
 /**
@@ -118,7 +118,7 @@ function compileFor(
     // `wpoGraphWgsl.ts`), the transparent pass in its colour lane (`../../blend/vertexWgsl.ts`).
     vertexColor: true,
   }
-  const compiled = compileGraph(graph, options)
+  const compiled = compileHeld(graph, options)
   // The values are this graph's; the program is the first graph's of the same text.
   return { kind, compiled, graph, id: idOf(kind, compiled) }
 }
@@ -126,8 +126,10 @@ function compileFor(
 /**
  * The program a surface's graph compiles to for `kind` — the pass that shades it, `kindOf` by
  * default —, once for each shape of the graph — a value written to a parameter compiles nothing
- * again —; none for a surface with no graph; a refusal, naming the node, for a graph that does not
- * compile. A program is the one every graph of the same text shares. `closures` is the project's closures per pixel a
+ * again —; none for a surface with no graph, nor while the material graph's compiler is absent
+ * (`compileKept`: the surface is drawn as one with no graph, nothing kept, until it arrived); a
+ * refusal, naming the node, for a graph that does not compile. A program is the one every graph of
+ * the same text shares. `closures` is the project's closures per pixel a
  * tree of closures is simplified to (`limitOf`, from what the caller receives of its runtime); the setting's default unsaid.
  */
 export function programOf(

@@ -111,14 +111,15 @@ function retireItems(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
 
 /** The readers of the translucency lighting volume the table counts moved by `by`: a generation's,
  *  counted out as it is parked and in again as it is drawn again, so the volume is wanted for
- *  as long as a drawn item reads it, and for no retired one (`../../lighting/translucency/frame.ts`). */
+ *  as long as a drawn item reads it, and for no retired one (`../../modules/translucencyVolume/frame.ts`). */
 function countVolumeReaders(blendState: WebgpuPagesRuntime['blendState'], by: number) {
   if (blendState.table) blendState.table.volumeReaders += by
 }
 
 /** A park or a move back told to what skips the retired items and roots: the object shadows' walks
  *  (`WebgpuBlendState.retireRevision`), the deformed transparent clusters' rows, written again
- *  without the retired items' (`DeformedEntries.stale`, `../../deformation/blendedRows.ts`). */
+ *  without the retired items' (`DeformedEntries.stale`,
+ *  `../../modules/deformation/blendedRows.ts`). */
 function retiredMoved(rt: WebgpuPagesRuntime) {
   rt.blendState.retireRevision++
   if (rt.vis.deformedEntries) rt.vis.deformedEntries.stale = true

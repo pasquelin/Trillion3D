@@ -4,16 +4,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import {
+  CACHE_TILES_PROGRAM,
   cacheFilterEntries,
+  cacheFilterProgram,
   cacheFixupEntries,
+  cacheFixupProgram,
+  type CacheKernels,
   cacheSplatEntries,
+  cacheSplatProgramOf,
   cacheTilesEntries,
-  cacheTraceEntries,
   cacheTracedLayouts,
-} from './cache/cacheBindings.ts'
+  cacheTracedProgramOf,
+  cacheTraceEntries,
+  cacheTraceProgramOf,
+  type CacheWiring,
+  createRadianceCache,
+  writeCacheParams,
+} from '../../modules/bounce/kit.fixture.ts'
 import { reachedBindings } from './reachedBindings.fixture.ts'
-import { cacheFilterProgram } from './cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from './cache/cacheFixupWgsl.ts'
 import {
   RADIANCE_CACHE_FLAGS,
   radianceCacheFormats,
@@ -30,22 +38,12 @@ import {
   CACHE_PDF_WORDS,
 } from './cache/cacheLayout.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
-import { writeCacheParams } from './cache/cacheGroups.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { POOL_ROW_PROBES } from './atlas.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { CACHE_TILES_PROGRAM } from './cache/cacheTilesWgsl.ts'
-import {
-  cacheSplatProgramOf,
-  cacheTracedProgramOf,
-  cacheTraceProgramOf,
-} from './cache/cacheTraceWgsl.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createRadianceCache } from './cache/radianceCache.ts'
-import type { CacheKernels } from './cache/cacheKernels.ts'
-import type { CacheWiring } from './cache/cacheGroups.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 
 const CACHE_FILTER_PROGRAM = cacheFilterProgram(WORD_LIGHT_FORMAT)

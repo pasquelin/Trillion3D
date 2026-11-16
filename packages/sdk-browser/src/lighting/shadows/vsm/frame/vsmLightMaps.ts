@@ -5,7 +5,7 @@ import { PER_LIGHT_MASK_LAYERS } from '../projection/maskFormat.ts'
 import { alignUp, nextPow2 } from '../../../../../../math/src/scalar/integers.ts'
 import { VSM_MAX_SINGLE_PAGE_MAPS } from '../constants.ts'
 import { vsmPoolPagesBound } from '../layoutBytes.ts'
-import type { VsmFrameLight } from '../frameSetup.ts'
+import type { VsmFrameLight } from '../../../../modules/shadows/engine.ts'
 import { vsmShadowed } from '../seenLights.ts'
 import {
   POOL_PAGES_X,
@@ -20,7 +20,11 @@ import { vsmViewPasses } from '../render/renderViewPasses.ts'
 import type { VsmMaskNeeds } from './vsmMask.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { shadowsOnePass } from './vsmGates.ts'
-import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import { planMapSettings } from './vsmMapSettings.ts'
+import {
+  readShadowSetting,
+  type ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 
 /** The clipmap levels the sun of `entry` takes at most. */
 const sunLevelsOf = (entry: VsmFrameLight) => entry.sunLevels ?? VSM_DEFAULT_SUN_LEVELS
@@ -58,20 +62,24 @@ export function castingCount(lights: readonly VsmFrameLight[]) {
   return count
 }
 
-/** Whether the suns trace no ray (`shadowRayCountDirectional` 0): their filtered read holds no penumbra of their disk, which
- *  the screen spreads from the occluder's distance of each (`../denoise/penumbraWgsl.ts`), kept in their mask past their
- *  shares (`VsmMaskNeeds.occluders`). */
-export const vsmSunOccluders = (rt: Parameters<typeof readShadowSetting>[0]) =>
-  readShadowSetting(rt, 'shadowRayCountDirectional') === 0
+/** Whether the suns trace no ray (`shadowRayCountDirectional` 0 in `shadows`, the settings the maps are planned with:
+ *  `planMapSettings`): their filtered read holds no penumbra of their disk, which the screen spreads from the occluder's
+ *  distance of each (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`), kept in their mask past their shares
+ *  (`VsmMaskNeeds.occluders`). */
+export const vsmSunOccluders = (shadows: Pick<ShadowValues, 'shadowRayCountDirectional'>) =>
+  shadows.shadowRayCountDirectional === 0
 
-/** What the frame's masks are made for (`VsmMaskNeeds`): a layer for each sun it shadows, and one for its occluder's distance
- *  where the suns trace no ray (`vsmSunOccluders`); by the path of the local lights (`shadowOnePassProjection`), the most local
- *  lights a pixel keeps (`shadowOnePassProjectionMaxLightsPerPixel`) or a layer for each shadowed local light, up to
- *  `PER_LIGHT_MASK_LAYERS`. */
+/** What the frame's masks are made for (`VsmMaskNeeds`), as the projection makes them: a layer for each sun it shadows, and
+ *  one for its occluder's distance where the suns trace no ray (`vsmSunOccluders`); by the path of the local lights the
+ *  lighting reads (`shadowOnePassProjection`, the session's), the most local lights a pixel keeps
+ *  (`shadowOnePassProjectionMaxLightsPerPixel`) or a layer for each shadowed local light, up to `PER_LIGHT_MASK_LAYERS`. The
+ *  rays and the lights a pixel keeps are those of the settings the maps are planned and projected with (`planMapSettings`:
+ *  a set held for a move keeps its own), so a hold remakes no mask at each frame. */
 export function maskNeedsFor(
   rt: WebgpuPagesRuntime,
   lights: readonly VsmFrameLight[],
 ): VsmMaskNeeds {
+  const { shadows } = planMapSettings(rt)
   let suns = 0,
     locals = 0
   for (const entry of lights)
@@ -81,9 +89,9 @@ export function maskNeedsFor(
     }
   return {
     suns,
-    occluders: vsmSunOccluders(rt),
+    occluders: vsmSunOccluders(shadows),
     onePass: shadowsOnePass(rt),
-    localLights: readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel'),
+    localLights: shadows.shadowOnePassProjectionMaxLightsPerPixel,
     perLightLayers: Math.min(locals, PER_LIGHT_MASK_LAYERS),
   }
 }
@@ -91,26 +99,27 @@ export function maskNeedsFor(
 /** The filter passes of the shadow mask denoise (`shadowDenoise`) for a kind of light whose rays are counted by `rays`,
  *  `iterations`' count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
 const denoisePassesOf = (
-  rt: Parameters<typeof readShadowSetting>[0],
+  shadows: ShadowValues,
   on: boolean,
   rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
   iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
-) => (on && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
+) => (on && shadows[rays] ? shadows[iterations] : 0)
 
-/** The denoise's filter passes of the frame's suns and of its local lights (`denoisePassesOf`), written into `into`: what
- *  the image filters (`denoiseIterationsOf`) and what the budget funds before it (`vsmAskedBytes`). */
+/** The denoise's filter passes of the frame's suns and of its local lights (`denoisePassesOf`) under `shadows`, the settings
+ *  the maps are planned and projected with (`planMapSettings`: a set held for a move keeps its own), written into `into`:
+ *  what the image filters (`denoiseIterationsOf`) and what the budget funds before it (`vsmAskedBytes`). */
 export function writeDenoiseIterations(
-  rt: Parameters<typeof readShadowSetting>[0],
+  shadows: ShadowValues,
   into: { suns: number; locals: number },
 ) {
-  const on = readShadowSetting(rt, 'shadowDenoise')
+  const on = shadows.shadowDenoise
   into.suns = denoisePassesOf(
-    rt,
+    shadows,
     on,
     'shadowRayCountDirectional',
     'shadowDenoiseIterationsDirectional',
   )
-  into.locals = denoisePassesOf(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
+  into.locals = denoisePassesOf(shadows, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
 }
 
 /** The frame's casting lights (`vsmShadowed`) as the raster's views count them, rewritten by each
@@ -200,6 +209,12 @@ export const askedOfLayout = (layout: VsmLayout): VsmAsked => ({
   prefilteredDistant: layout.prefilteredDistant,
   classic: layout.classic,
   overdraw: layout.overdraw,
+})
+
+/** What the set `vsm` was asked: its layout's flags (`askedOfLayout`) at the pool it asked (`poolAsked`). */
+export const askedOfSet = (vsm: { res: { layout: VsmLayout }; poolAsked: number }): VsmAsked => ({
+  ...askedOfLayout(vsm.res.layout),
+  poolPages: vsm.poolAsked,
 })
 
 /** The set's options for `fullMapCapacity` maps and `sunMaps` clipmap maps (`sunMapsFor`), for what

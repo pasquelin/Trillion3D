@@ -61,7 +61,8 @@ Target made when a surface's graph wires `shadingModel` (`writesSubsurfaceTarget
 - skin reads preintegrated table, imported image `skinTable.bin`, in light buffer after rectangles'
   lobe (`LIGHT_BUFFER_AT.skin`), written when a scene holds a graph with a shading model
   (`followSkinTable`);
-- hair gives own BSDF alone (no diffuse, no specular), weighed by light's specular share;
+- hair gives own BSDF alone (no diffuse, no specular), weighed by light's specular share
+  (`lighting/direct/hairBsdfWgsl.ts`, the strands' passes reading the same text);
 - eye gives own diffuse over a specular lobe with grazing reflectance one (`modelLobeSurface`;
   `sphereHalfCosines`).
 

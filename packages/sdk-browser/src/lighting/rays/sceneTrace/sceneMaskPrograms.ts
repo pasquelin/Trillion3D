@@ -66,7 +66,7 @@ function cuttingProgramsOf(rasters: GraphRasters): SceneMaskPrograms {
 
 /**
  * `make`, run once a device, a key and a set of programs and kept for every later caller of the three (the kernels a pass makes over the set of graph masks `maskHold.use` returns): the value is held by the set's
- * identity, so that it goes with a superseded set nothing else names. A set left out is the one without graph masks. `forget` drops what is kept for a device and a key.
+ * identity, so that it goes with a superseded set nothing else names. A set left out is the one without graph masks. `forget` drops what is kept for a device and a key, `forgetDevice` all that is kept for a device.
  */
 export function oncePerDeviceOverPrograms<K extends string, T extends object>(
   make: (device: GPUDevice, key: K, programs: SceneMaskPrograms) => T,
@@ -78,7 +78,12 @@ export function oncePerDeviceOverPrograms<K extends string, T extends object>(
       if (!byKey) byDevice.set(device, (byKey = new Map()))
       return madeForPrograms(byKey, key, programs, () => make(device, key, programs))
     },
-    { forget: (device: GPUDevice, key: K) => void byDevice.get(device)?.delete(key) },
+    {
+      /** Drops what was made for a device under `key`: the next call makes it again. */
+      forget: (device: GPUDevice, key: K) => void byDevice.get(device)?.delete(key),
+      /** Drops all that was made for a device, whatever its key: the next calls make it again. */
+      forgetDevice: (device: GPUDevice) => void byDevice.delete(device),
+    },
   )
 }
 

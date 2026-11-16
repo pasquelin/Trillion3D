@@ -6,9 +6,8 @@ import {
   ambientCubemapLevelCone,
 } from '../../../../sdk-core/src/lighting/ambientCubemapMips.ts'
 import { cubemapMipCount } from '../../../../sdk-core/src/scene/core/fogCubemap.ts'
-import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
-import { uploadCubeFloats } from '../../modules/sky/skyLight/cubeFloatUpload.ts'
-import { CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
+import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { uploadCubeFloats, CUBE_FACES } from '../../modules/sky/read/engine.ts'
 import {
   COMPUTE,
   computeTextureEntry,

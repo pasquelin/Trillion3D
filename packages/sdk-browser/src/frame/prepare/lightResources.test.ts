@@ -7,10 +7,10 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { directLightResources, litPrograms, readsAsIs } from './contractLight.ts'
 import { wantsContractLighting } from './lit.ts'
-import { castingLights } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
+import { castingLights } from '../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
 import { setSkyLightSource, skyLightPending } from '../render/skyLightState.ts'
-import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createRootOffsets } from '../render/rootOffsets.ts'
@@ -220,7 +220,8 @@ test('a frame asks for the shadow read of the kinds its shadowed lights are, nev
 })
 
 test('the probes wait for the sky only while a real-time sky light has no cube ready', () => {
-  const rt = { bounce: { skyEpoch: 0 } } as unknown as WebgpuPagesRuntime
+  // No device: before any first image, the sky shown (`skyShown`).
+  const rt = { bounce: { skyEpoch: 0 }, gpu: {} } as unknown as WebgpuPagesRuntime
   assert.equal(skyLightPending(rt), false, 'no sky light: nothing to wait for')
   setSkyLightSource(rt, { part: resolveSkyLight({}, DEFAULT_SKY_QUALITY), position: [0, 0, 0] })
   assert.equal(skyLightPending(rt), true, 'a sky light, its capture not made')

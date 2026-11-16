@@ -133,7 +133,7 @@ export const PASSES: K.PassModel[] = [
     formula: `P/${K.MARK_STRIDE} pixels (a stride of 2 each way) × (depth 4 + normal 8 + flags 4 B, a light-grid cell) + page marks`,
     work: (f) => ({ bytes: (K.MARK_BYTES * f.P) / K.MARK_STRIDE, texels: f.P, passes: 1 }),
     sources: [
-      K.engine('lighting/shadows/vsm/frame/vsmEncode.ts', 'encodeVsmFrame'),
+      K.engine('modules/shadows/vsm/frame/vsmEncode.ts', 'encodeVsmFrame'),
       { path: 'docs/SHADOWS.md', symbol: 'One frame' },
     ],
   },
@@ -151,7 +151,7 @@ export const PASSES: K.PassModel[] = [
     },
     sources: [
       K.core('contracts/shadowMapOptions.ts', 'SHADOW_MAP_RULES'),
-      K.engine('lighting/shadows/vsm/projection/projectionWgsl.ts', 'vsmProjectionGroups'),
+      K.engine('modules/shadows/vsm/projection/projectionWgsl.ts', 'vsmProjectionGroups'),
     ],
   },
   ...LIGHTING_PASSES,

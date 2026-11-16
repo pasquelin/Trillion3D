@@ -157,3 +157,17 @@ over-budget count, force-update switch, format).
 world.lightProfile = { lightProfileAtlasDebug: true } // the atlas and its figures over the image
 world.lightProfile = { lightProfileAtlasForceUpdate: true } // every profile written again at every image
 ```
+
+The profiles are the `lightProfiles` module ([Modules](../modules.md)), on by default: a page that
+says nothing draws them as before. Off, every lamp shines as one with no profile — the image a scene
+that names none draws, its intensity as its record says (`useIesBrightness` still gives the
+profile's brightness) —: no profile file is asked of the cache, no atlas is made and the lit
+programs are those of a scene with no profiled light. Nothing is refused: `iesProfile` and the
+other fields stay as written, and `loader.lightProfile` reads a file whatever a world says. Switched
+off, the world's view lets go of the atlas and the profiles it read; back on, the next image asks
+the files again and the lamps wear their profiles once they are read, as at a session's first
+image. The `lightProfile` settings stay as written and act through the module alone.
+
+```js
+world.modules.set('lightProfiles', false) // every lamp as one with no profile, no atlas held
+```

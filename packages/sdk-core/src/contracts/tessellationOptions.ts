@@ -11,7 +11,9 @@ import {
 
 /**
  * THE RUN-TIME TESSELLATION OF DISPLACED SURFACES
- * (`packages/sdk-browser/src/visibility/tessellation/`): a material that names a displacement map
+ * (`packages/sdk-browser/src/modules/displacement/`, the displacement module's code, and
+ * `packages/sdk-browser/src/visibility/tessellation/`, what every image reads of it): a material
+ * that names a displacement map
  * and switches its tessellation on (`./materialAbi.ts`, `DISPLACEMENT_EXTRA`) has each triangle of
  * its clusters cut into micro-triangles about `tessellationDicingRate` pixels across, each corner
  * pushed along the surface normal by what the map reads there, in the frame being drawn: the
@@ -40,6 +42,9 @@ const DEFAULT_PATCHES = 2_097_152
  * - `tessellationShadowsDirectional` (on) and `tessellationShadowsLocal` (on): whether the
  *   displaced surfaces cast their displaced shape into the shadow maps of the suns and of the local
  *   lights; off, the casters of that kind of light keep the flat shape their triangles describe.
+ *
+ * `tessellation` is read beneath the displacement module's word (`world.modules`, `displacement`, on
+ * by default): while that module is off nothing is tessellated, whatever it says.
  */
 export const TESSELLATION_RULES = /* @__PURE__ */ (() =>
   rulesOf({

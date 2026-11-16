@@ -1,17 +1,13 @@
-import {
-  CLOSURE_OUTPUTS,
-  type ClosureNode,
-  type ClosureOutput,
-  type Operand,
+import type {
+  ClosureNode,
+  Operand,
 } from '../../../../sdk-core/src/world/material/graph/closures.ts'
 import type { Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts'
-import {
-  GRAPH_OUTPUTS,
-  type GraphOutput,
-} from '../../../../sdk-core/src/world/material/graph/outputs.ts'
+import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { SRGB_LUMINANCE } from '../../../../math/src/color/color.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { BLEND_FIELDS } from './blendFields.ts'
 
 /**
  * THE PARAMETER BLENDING OF A BLENDED CLOSURE: a subtree of the closure tree that does not fit the pixel's closures is mixed into
@@ -35,32 +31,11 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  * the albedo, the base colour the sum of the albedo and of what the metal gives the F0, the specular the grey the rest of the F0 leaves.
  * The metalness (of the sum, no longer mixed), the roughness, the occlusion and the normal otherwise: mixed.
  */
-const FIELD_NAMES: Partial<Record<ClosureOutput, string>> = {
-  baseColor: 'base',
-  metallic: 'metal',
-  specular: 'spec',
-  roughness: 'rough',
-  emissive: 'emissive',
-  ambientOcclusion: 'ao',
-  normal: 'normal',
-}
-
-/** The fields a blend mixes: the closure outputs named above, with the type of the outputs' catalogue. */
-const BLEND_FIELDS = CLOSURE_OUTPUTS.filter((output) => output in FIELD_NAMES).map(
-  (output) => [FIELD_NAMES[output]!, output, GRAPH_OUTPUTS[output].type] as const,
-)
-
-const FIELD_OF = new Map<GraphOutput, string>(
-  BLEND_FIELDS.map(([field, output]) => [output, field]),
-)
-
-/** The field of the blended structure an output is mixed in, none for an output taken from the first slab. */
-export const blendFieldOf = (name: GraphOutput) => FIELD_OF.get(name)
 
 /** The name of the structure of a blend. */
 const structOf = (suffix: string) => `MgBlend${suffix}`
 
-/** The structure a blend gives: the fields above, and the closure's coverage. */
+/** The structure a blend gives: the fields it mixes (`BLEND_FIELDS`), and the closure's coverage. */
 export const blendStruct = (suffix: string) =>
   `struct ${structOf(suffix)}{${BLEND_FIELDS.map(([field, , type]) => `${field}:${type === 'f3' ? 'vec3f' : 'f32'},`).join('')}cov:f32,}`
 

@@ -16,15 +16,15 @@ import {
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
 import {
+  castDiffStages,
   encodeCastDiff,
   followRoots,
-  prepareCastDiff,
 } from '../../lighting/shadows/casters/castDiff.ts'
 import {
   bindCasterInputs,
   encodeCasterDecode,
   ensureCasterFeed,
-  prepareCasterDecode,
+  casterDecode,
 } from '../../lighting/shadows/casters/casterFeed.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
@@ -166,7 +166,10 @@ function forgetRecords(gpu: ReturnType<typeof fakeDevice>) {
 test('root tables compacted are reached by neither the shadows’ diff of the boxes nor the casters’ decode, which a still scene does not run', async () => {
   const gpu = fakeDevice()
   const { device } = gpu
-  await Promise.all([prepareCastDiff(device), prepareCasterDecode(device)])
+  await Promise.all([
+    ...castDiffStages(device).map((stage) => stage.prepare()),
+    casterDecode(device).prepare(),
+  ])
   const buffer = () => device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE })
   const selectionRoots = [at(1), at(2), at(3), at(4)].map((root) => ({ ...root, pages: [{}] }))
   const rt = {

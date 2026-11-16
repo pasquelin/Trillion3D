@@ -10,7 +10,7 @@ import type { RecordDraws } from './models.ts'
 import { eachCellRow } from './modelInstanceCell.ts'
 import { fadeGroupOf, forgetFadeGroup } from './copyFades.ts'
 import { COPY_RANDOM_PARTS } from '../../../materials/graph/instanceWgsl.ts'
-import { densityOf, forgetDensity, scalingSettings } from './copyDensity.ts'
+import { densityIn, densityOf, forgetDensity, scalingSettings } from './copyDensity.ts'
 import { clearInstanceData, seatInstanceData } from './copySeat.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
@@ -117,7 +117,7 @@ const keptOf = new WeakMap<ModelInstances, KeptCopies>()
 
 /** Whether each copy of `model` is drawn at its world's foliage density, by the rule its rows are
  *  (`CopyData.kept`): what a query of the copies' surface reads apart from a write
- *  (`../../../foliage/copyIndex.ts`). It reads the density and follows nothing — a query writes no
+ *  (`../../../modules/foliage/copyIndex.ts`). It reads the density and follows nothing — a query writes no
  *  row, so a new density has none of it to write again, and a model destroyed unplaced is held by
  *  none —; one record a model, written over at each query. */
 export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {
@@ -132,7 +132,7 @@ export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {
   }
   const settings = scalingSettings(model)
   held.random = randomsOf(model)
-  held.scale = settings ? settings.get('foliageDensityScale') : 1
+  held.scale = settings ? densityIn(settings) : 1
   return held
 }
 

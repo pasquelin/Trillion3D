@@ -3,8 +3,8 @@ import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevel
 import {
   resultLevels,
   type HardwareBenchmarkResult,
-} from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
-import type { HardwareBenchmarkOptions, QualityBenchmark } from './benchmarkSource.ts'
+} from '../../../../sdk-core/src/modules/benchmark/engine.ts'
+import type { HardwareBenchmarkOptions, QualityBenchmark } from '../../modules/benchmark/engine.ts'
 import { pageShown } from './pageLeave.ts'
 
 /** What the benchmark found on this machine (`world.quality.hardware`): the indices, each test's
@@ -82,8 +82,10 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
   return {
     levels,
     /** Reads the result kept for the world's adapter; where none is kept, runs the benchmark,
-     *  never in a frame, and keeps it for the adapter. One attempt at a time, none once a result is
-     *  known: `'auto'` asked again while one runs waits for it. */
+     *  never in a frame, and keeps it for the adapter — or takes what the measure of the adapter
+     *  it waited for, another world's on another device, just found; a run the benchmark module
+     *  refuses, off, leaves no result known. One attempt at a time, none once a result is known:
+     *  `'auto'` asked again while one runs waits for it. */
     look() {
       if (result || looking) return
       looking = true
@@ -93,7 +95,7 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
           if (result) return
           // A run is seconds of the GPU's work: never on a hidden page, whose throttled frames
           // would skew what is kept for the adapter.
-          if (!kept) kept = await pageShown().then(() => benchmark.run())
+          if (!kept) kept = await pageShown().then(() => benchmark.run(undefined, true))
           result = kept
           found()
         })
@@ -112,7 +114,8 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
         return view()
       },
       /** Runs the hardware benchmark, keeps its result for this adapter and draws it: the preset
-       *  becomes `'auto'`. Answers what it found. */
+       *  becomes `'auto'`. Answers what it found. Refused while the benchmark module is off, before
+       *  its code is fetched, and ended by its stop, nothing kept (`MODULE_OFF`). */
       async benchmark(asked?: HardwareBenchmarkOptions): Promise<QualityHardware> {
         result = await benchmark.run(asked)
         chosen()

@@ -288,8 +288,13 @@ test('the frame draws the occlusion before it writes the sky light’s read unif
   const surfaces = read('../../frame/render/surfaceLighting.ts')
   const frame = [surfaces.indexOf('encodeDirectLights('), surfaces.indexOf('encodePreLight(')]
   assert.ok(frame[0] >= 0 && frame[0] < frame[1], `the lights, then the pre-light passes: ${frame}`)
+  // The sky's code draws it, where no bounce lights the pixels; the lit program's key plans it by the same rule.
+  assert.match(
+    read('../../modules/sky/frame/encodeSkyOcclusion.ts'),
+    /rt\.bounce\.wanted \? undefined : skyOcclusionGate\(rt, false\)/,
+  )
   assert.match(
     read('../../frame/render/encodeSkyOcclusion.ts'),
-    /rt\.bounce\.wanted \? undefined : skyOcclusionGate\(rt, false\)/,
+    /rt\.bounce\.wanted \|\| !skyOcclusionGate\(rt, false\)/,
   )
 })

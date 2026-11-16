@@ -13,7 +13,7 @@ import type {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { RagdollFitOptions, RagdollPartFitOptions } from '../../api/ragdollFamily.ts'
-import { families } from '../../session/host/families.ts'
+import { compilerForFit } from '../../compiler/engine.ts'
 import { bindAsset } from './ragdollBind.ts'
 import { ownAsset, skeletonOf, type RagdollSkeleton } from './ragdollSkeleton.ts'
 
@@ -28,15 +28,18 @@ function rankOf(skeleton: RagdollSkeleton, bone: number | string) {
   return rank
 }
 
-/** The compile's fit of the sources of `skeleton`'s root, the bones of `forced` made parts too;
- *  `RangeError` when its bones are not the skeleton's — sources of another model. */
+/** The compile's fit of the sources of `root`, whose skeleton is `skeleton`, the bones of `forced`
+ *  made parts too; `MODULE_OFF` while the compiler module of the world whose scene holds `root` is
+ *  off (`compilerForFit`), `RangeError` when its bones are not the skeleton's — sources of another
+ *  model. */
 async function fitOf(
+  root: Object3D,
   skeleton: RagdollSkeleton,
   options: RagdollFitOptions,
   forced: readonly number[],
 ) {
   const { source, ...job } = options
-  const { fitRagdollInPage } = await families.browserCompiler.load()
+  const { fitRagdollInPage } = await compilerForFit(root)
   const { ragdoll } = await fitRagdollInPage(source, job, forced)
   const foreign =
     ragdoll && bindAsset(ragdoll, skeleton).problems.find(({ field }) => field.startsWith('bone'))
@@ -77,7 +80,7 @@ function partOfFit(
 
 /** `ragdoll.refit`: the whole asset the compile fits to `root`'s sources with `options.ragdoll`. */
 export const refitRagdoll = (root: Object3D, options: RagdollFitOptions) =>
-  fitOf(skeletonOf(root), options, [])
+  fitOf(root, skeletonOf(root), options, [])
 
 /** `ragdoll.fitPart`: the part the compile fits to `bone` once it is made one, as it joins
  *  `options.asset` (a compiled model's own ragdoll by default). */
@@ -89,5 +92,5 @@ export async function fitRagdollPart(
   const skeleton = skeletonOf(root),
     rank = rankOf(skeleton, bone)
   const { asset = ownAsset(root), ...fit } = options
-  return partOfFit(skeleton, rank, await fitOf(skeleton, fit, [rank]), asset)
+  return partOfFit(skeleton, rank, await fitOf(root, skeleton, fit, [rank]), asset)
 }

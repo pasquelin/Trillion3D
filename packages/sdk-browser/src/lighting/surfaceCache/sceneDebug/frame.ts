@@ -3,7 +3,8 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
-import { DEBUG_COLORS } from '../../../hair/debugLines.ts'
+import { retirePart } from './retirePart.ts'
+import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,
@@ -40,8 +41,8 @@ import {
 
 /**
  * THE SURFACE CACHE'S DEBUG VIEWS over the display image, drawn after the image is composed (`views.ts` says which): the table of an update of the lighting, read back from the
- * update context's header a few images late, the counts of the scene, and the box of every placement that has mesh cards. Text and boxes go through the lines the hair strands' views draw
- * (`../../../hair/debugLines.ts`). Nothing, and every resource given back, while none is asked.
+ * update context's header a few images late, the counts of the scene, and the box of every placement that has mesh cards. Text and boxes go through the debug views' lines
+ * (`../../../diagnostic/see/debugLines.ts`). Nothing, and every resource given back, while none is asked.
  */
 
 /** The text starts a tenth of the display in from its top left corner; the count of the screen probes, four fifths of the way along. */
@@ -93,22 +94,25 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
   return state
 }
 
-/** Gives the passes of a runtime's surface cache debug views back. */
+/** Gives the passes of a runtime's surface cache debug views back, each part retired with the
+ *  image that may still name it; whether it held them. */
 export function disposeSceneDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
-  state?.text.dispose()
-  state?.reader.dispose()
-  state?.probes?.reader.dispose()
-  state?.gpuLines?.dispose()
-  state?.traces?.dispose()
-  state?.reflection?.dispose()
-  state?.spheres?.dispose()
-  state?.radiosityProbes?.dispose()
-  state?.scene?.dispose()
-  state?.material?.dispose()
-  state?.history?.dispose()
-  state?.cursorCard?.dispose()
-  states.delete(rt)
+  if (!state) return false
+  const { device } = rt.gpu
+  state.text.dispose(device)
+  state.reader.dispose()
+  state.probes?.reader.dispose()
+  state.gpuLines?.dispose()
+  retirePart(device, state.traces)
+  retirePart(device, state.reflection)
+  retirePart(device, state.spheres)
+  retirePart(device, state.radiosityProbes)
+  retirePart(device, state.scene)
+  retirePart(device, state.material)
+  retirePart(device, state.history)
+  retirePart(device, state.cursorCard)
+  return states.delete(rt)
 }
 
 /** Requests mapping of the header, once the frame that copied it is submitted. */
@@ -283,6 +287,106 @@ function drawProbeViews(
   return next
 }
 
+/** The scene seen from the camera, or the screen probes' history, over the image as the probe view
+ *  asks — each made at the first image it is shown and given back once it is not —; the scene's
+ *  labels to write over it. The scene replaces the image, so it is drawn first and the other views
+ *  lie over it; the history modes draw over the composed image, not the scene. */
+function drawSceneOrHistory(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  state: DebugState,
+  probeView: ProbeDebug,
+  display: GPUTextureView,
+) {
+  let sceneLabels: readonly SceneLabel[] = []
+  const historyShown =
+    probeView.sceneVisualization && VISUALIZE_HISTORY_MODES.includes(probeView.sceneMode)
+  if (probeView.sceneVisualization && !historyShown) {
+    state.scene ??= createSceneVisualize(device)
+    sceneLabels = state.scene.encode(rt, encoder, display, rt.gpu.displaySize, probeView)
+  } else if (state.scene) {
+    retirePart(device, state.scene)
+    state.scene = undefined
+  }
+  if (historyShown) {
+    state.history ??= createHistoryVisualize(device)
+    state.history.encode(rt, encoder, probeView.sceneMode)
+  } else if (state.history) {
+    retirePart(device, state.history)
+    state.history = undefined
+  }
+  return sceneLabels
+}
+
+/** The draw of the card under the cursor where a view of the cards is shown (`cacheView`, shown),
+ *  its part made at the first image that asks it; none, and the part given back, where none is. */
+function cursorCardDraw(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  state: DebugState,
+  cacheView: SceneDebug | undefined,
+  probeView: ProbeDebug,
+  display: GPUTextureView,
+) {
+  const cards = cacheView && (cacheView.viewCards || cacheView.viewTiles || cacheView.cursorCard)
+  let cursorCard: ((lines: GpuLines) => boolean) | undefined
+  if (cards) {
+    const card = (state.cursorCard ??= createCursorCard(device))
+    cursorCard = (lines) =>
+      card.encode(rt, encoder, lines, display, rt.gpu.displaySize, probeView.cursor, cacheView)
+  } else if (state.cursorCard) {
+    retirePart(device, state.cursorCard)
+    state.cursorCard = undefined
+  }
+  return cursorCard
+}
+
+/** The views at points of the image, each made at the first image it is shown and given back once
+ *  it is not: the material of the pixel under the cursor, its table from line `line` down, the
+ *  spheres at the world's probes, and those at the radiosity probes of the cards (`cacheView`,
+ *  shown). */
+function drawPointViews(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  state: DebugState,
+  views: {
+    probeView: ProbeDebug
+    cacheView: SceneDebug | undefined
+    line: number
+    display: GPUTextureView
+  },
+) {
+  const { gpu } = rt
+  const { probeView, cacheView, display } = views
+  if (probeView.materialProperties) {
+    state.material ??= createMaterialProperties(device)
+    if (state.material.encode(rt, encoder, probeView.cursor, gpu.displaySize))
+      writeTable(state, gpu.displaySize, state.material.text(), views.line)
+  } else if (state.material) {
+    retirePart(device, state.material)
+    state.material = undefined
+  }
+  const relative = cam.viewProjectionRelative
+  if (probeView.radianceProbes) {
+    state.spheres ??= createRadianceProbes(device)
+    state.spheres.encode(rt, encoder, display, gpu.displaySize, relative, probeView)
+  } else if (state.spheres) {
+    retirePart(device, state.spheres)
+    state.spheres = undefined
+  }
+  if (cacheView?.radiosityProbes) {
+    state.radiosityProbes ??= createRadiosityProbes(device)
+    state.radiosityProbes.encode(rt, encoder, display, gpu.displaySize, relative, cacheView)
+  } else if (state.radiosityProbes) {
+    retirePart(device, state.radiosityProbes)
+    state.radiosityProbes = undefined
+  }
+}
+
 /** Draws the surface cache's and the probes' debug views over the display image of `rt`. */
 export function encodeSceneDebug(
   rt: WebgpuPagesRuntime,
@@ -298,85 +402,18 @@ export function encodeSceneDebug(
   if (!(cacheShown || probeDebugShown(probeView)) || !gpu.displayView) return disposeSceneDebug(rt)
   const state = stateOf(rt, device)
   state.text.begin(cam)
-  // The scene replaces the image, so it is drawn first and the other views lie over it.
-  let sceneLabels: readonly SceneLabel[] = []
-  // The history modes draw over the composed image, not the scene.
-  const historyShown =
-    probeView.sceneVisualization && VISUALIZE_HISTORY_MODES.includes(probeView.sceneMode)
-  if (probeView.sceneVisualization && !historyShown) {
-    state.scene ??= createSceneVisualize(device)
-    sceneLabels = state.scene.encode(rt, encoder, gpu.displayView, gpu.displaySize, probeView)
-  } else if (state.scene) {
-    state.scene.dispose()
-    state.scene = undefined
-  }
-  if (historyShown) {
-    state.history ??= createHistoryVisualize(device)
-    state.history.encode(rt, encoder, probeView.sceneMode)
-  } else if (state.history) {
-    state.history.dispose()
-    state.history = undefined
-  }
-  const next = cacheShown ? drawCacheViews(rt, encoder, state, cacheView) : 0
+  const display = gpu.displayView
+  const sceneLabels = drawSceneOrHistory(rt, device, encoder, state, probeView, display)
+  const shownCache = cacheShown ? cacheView : undefined
+  const next = shownCache ? drawCacheViews(rt, encoder, state, shownCache) : 0
   const after = drawProbeViews(rt, device, encoder, state, probeView, next)
-  const cards = cacheShown && (cacheView.viewCards || cacheView.viewTiles || cacheView.cursorCard)
-  let cursorCard: ((lines: GpuLines) => boolean) | undefined
-  if (cards) {
-    const card = (state.cursorCard ??= createCursorCard(device))
-    cursorCard = (lines) =>
-      card.encode(
-        rt,
-        encoder,
-        lines,
-        gpu.displayView!,
-        gpu.displaySize,
-        probeView.cursor,
-        cacheView,
-      )
-  } else if (state.cursorCard) {
-    state.cursorCard.dispose()
-    state.cursorCard = undefined
-  }
+  const cursorCard = cursorCardDraw(rt, device, encoder, state, shownCache, probeView, display)
   const appended = drawProbeLines(rt, device, encoder, state, probeView, cursorCard)
-  const reflected = state.reflection
+  const line = state.reflection
     ? writeTable(state, gpu.displaySize, state.reflection.text(), after)
     : after
-  if (probeView.materialProperties) {
-    state.material ??= createMaterialProperties(device)
-    if (state.material.encode(rt, encoder, probeView.cursor, gpu.displaySize))
-      writeTable(state, gpu.displaySize, state.material.text(), reflected)
-  } else if (state.material) {
-    state.material.dispose()
-    state.material = undefined
-  }
-  if (probeView.radianceProbes) {
-    state.spheres ??= createRadianceProbes(device)
-    state.spheres.encode(
-      rt,
-      encoder,
-      gpu.displayView,
-      gpu.displaySize,
-      cam.viewProjectionRelative,
-      probeView,
-    )
-  } else if (state.spheres) {
-    state.spheres.dispose()
-    state.spheres = undefined
-  }
-  if (cacheShown && cacheView.radiosityProbes) {
-    state.radiosityProbes ??= createRadiosityProbes(device)
-    state.radiosityProbes.encode(
-      rt,
-      encoder,
-      gpu.displayView,
-      gpu.displaySize,
-      cam.viewProjectionRelative,
-      cacheView,
-    )
-  } else if (state.radiosityProbes) {
-    state.radiosityProbes.dispose()
-    state.radiosityProbes = undefined
-  }
+  const views = { probeView, cacheView: shownCache, line, display }
+  drawPointViews(rt, device, encoder, cam, state, views)
   for (const { text, x, y } of sceneLabels) state.text.lines.text(text, x, y, DEBUG_COLORS.yellow)
-  state.text.encode(encoder, gpu.displayView, gpu.displaySize, cam, appended)
+  state.text.encode(encoder, display, gpu.displaySize, cam, appended)
 }

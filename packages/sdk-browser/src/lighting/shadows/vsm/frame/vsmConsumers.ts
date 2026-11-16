@@ -1,7 +1,7 @@
 // What the lighting and the other shadow reads take from this frame's shadow maps, or nothing.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { DeferredPlaceholders } from '../../../deferred/setup.ts'
-import { vsmProjectionShared } from '../projection/projectionStore.ts'
+import type { VsmResources } from '../resources.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** What every non-mask read of the maps binds — the translucent layers, the fog, the volumes, the
@@ -22,6 +22,16 @@ const consumer = frameRecord(
     edges: GPUBuffer
   },
 )
+
+/** The view uniform and the blue noise the projection of `res` reads: what a blended surface's
+ *  trace reads too (`vsmTraceFactor`), the same view and noise. None before the set's
+ *  first reservation. */
+function vsmProjectionShared(res: VsmResources) {
+  const state = res.projection
+  return state?.uniform && state.blueNoiseView
+    ? { view: state.uniform, noise: state.blueNoiseView }
+    : undefined
+}
 
 /** The engine's maps when this frame projects some, else none. */
 function projectedVsm(rt: WebgpuPagesRuntime) {

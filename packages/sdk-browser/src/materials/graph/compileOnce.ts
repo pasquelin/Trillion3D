@@ -5,6 +5,7 @@ import { flattenCalls } from '../../../../sdk-core/src/world/material/graph/flat
 import type { CompileOptions, CompiledGraph } from './compile.ts'
 import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
 import { GraphCheck, type GraphProblem } from './graphCheck.ts'
+import { COMPILES_KEPT } from './kept.ts'
 
 /** A program kept, and the keys of the declarations its options name (`declKey`). */
 type Kept = { readonly program: CompiledGraph; readonly decls: readonly string[] }
@@ -13,9 +14,6 @@ type Kept = { readonly program: CompiledGraph; readonly decls: readonly string[]
  *  longest ago is compiled again at its next ask. A refusal is not kept: what asks a graph keeps
  *  its answer, refusal included, for the graph's shape (`compileKept`). */
 const kept = new Map<string, Kept>()
-/** The programs `kept` holds at most. */
-export const COMPILES_KEPT = 256
-
 /** The compiles made since the page opened: what proves a program shared (`compileOnce`). */
 let compiles = 0
 

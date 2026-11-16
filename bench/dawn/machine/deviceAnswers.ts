@@ -12,9 +12,6 @@ const ASKS: readonly (readonly [string, string])[] = [
   ['GPUQueue', 'onSubmittedWorkDone'],
 ]
 
-/** The most a frame waits for the device's answers: a compile of a large program included. */
-const DEVICE_ANSWERS_MS = 120_000
-
 /** A promise's ask, as a prototype holds it. */
 type Ask = (this: unknown, ...args: unknown[]) => Promise<unknown>
 
@@ -48,16 +45,4 @@ export function countDeviceAnswers(g: Record<string, { prototype: object } | und
   }
   /** `asked`: the asks ever made, which tell a round of waits that asked nothing more. */
   return { owed: () => owed, asked: () => asked }
-}
-
-/** Waits until the device owes no answer, `mostMs` at most, past which the play ends by name. */
-export async function settleDevice(answers: { owed(): number }, mostMs = DEVICE_ANSWERS_MS) {
-  const until = performance.now() + mostMs
-  while (answers.owed() > 0) {
-    if (performance.now() > until)
-      throw new Error(
-        `BENCH_DEVICE_ANSWERS: the device still owes ${answers.owed()} answers after ${mostMs / 1000} s`,
-      )
-    await new Promise((done) => setTimeout(done, 1))
-  }
 }

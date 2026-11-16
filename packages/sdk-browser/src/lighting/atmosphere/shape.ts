@@ -2,7 +2,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import {
   SKY_QUALITY_RULES,
   type SkyQualityValues,
-} from '../../../../sdk-core/src/modules/sky/quality.ts'
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 
 /**
  * THE SHAPE OF THE AIR'S PASSES: what the quality settings of the atmosphere

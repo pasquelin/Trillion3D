@@ -1,6 +1,6 @@
 // Where the character's camera hangs: a point of its body turned by the look's yaw alone
 // (`armPivot`), lowered with a crouch; a node — a bone — read where the frame draws it (`armParent`).
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -9,7 +9,7 @@ import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.f
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import { round, standing } from './controlsStanding.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
-import type { Guides } from '../../../guides/guideSet.ts'
+import type { Guides } from '../../../modules/guides/engine.ts'
 
 test('`armPivot` holds the camera at a point of the body turned by the look’s yaw alone, whatever the pitch', () => {
   const { camera, surface, controls } = standing()

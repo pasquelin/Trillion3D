@@ -1,0 +1,146 @@
+// The shadow settings the session holds and the scene frame as the maps' setup reads them, and what
+// may have moved what a still classic sun's cascades show: numbers and rules the lighting, the
+// contact shadows, the light shapes, the surface cache and the inspection read whatever the maps do.
+import {
+  resolveSettingsStamped,
+  settingsWatch,
+} from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  SHADOW_RULES,
+  type ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
+import { noDofBias } from '../dofBias.ts'
+import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../mapSettings.ts'
+import type { CastDiffAsk } from '../../casters/castDiff.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
+import type { VsmAsked } from './vsmLightMaps.ts'
+
+/** The watch of each session's shadow settings (`followShadowSettings`), how many readings it found
+ *  differing from the one before — their revision, which moves at a change whether or not the
+ *  context's writes are tracked (`settingsRevision` names none for a context not tracked) —, and its
+ *  last reading, the watch's own object: the settings the session's last plan read. */
+const watches = new WeakMap<
+  object,
+  {
+    watch: ReturnType<typeof settingsWatch<typeof SHADOW_RULES>>
+    revision: number
+    read?: ShadowValues
+  }
+>()
+
+/**
+ * The revision of the shadow settings of `rt`, their reading compared to the one before (`watches`):
+ * what a still classic sun's cascades are held against (`noteShadowMoves`). The first reading moves it
+ * once; a reading again with nothing written moves nothing. It breaks no frame: a write of the settings
+ * at a still view draws every view again, as a write of any setting does (`followSettings`,
+ * `frame/gate/gateState.ts`); the maps' cache follows what its pages hold on its own
+ * (`followCacheContent`).
+ */
+function followShadowSettings(rt: WebgpuPagesRuntime) {
+  let held = watches.get(rt)
+  if (!held) watches.set(rt, (held = { watch: settingsWatch(SHADOW_RULES), revision: 0 }))
+  held.read = held.watch.read(rt.context)
+  if (held.watch.moved) held.revision++
+  return held.revision
+}
+
+/** The shadow settings the last plan of `rt` read (`noteShadowMoves`), none before its first: the
+ *  watch's object, which the next plan rewrites — a reader that keeps them copies them. */
+export const plannedShadowSettings = (rt: WebgpuPagesRuntime) => watches.get(rt)?.read
+
+/** The shadow settings the session holds, resolved into the one object each call rewrites. */
+const shadows = {} as ShadowValues
+/** The light store before any plan's note: no light, its counts unknown. */
+const NO_LIGHTS: VsmMovedLights = { slotOf: () => -1, revision: [], membersEpoch: Number.NaN }
+const moves: VsmShadowMoves = frameRecord({
+  lights: NO_LIGHTS,
+  settings: Number.NaN,
+  casters: true,
+  texels: Number.NaN,
+})
+const mapSettings = {
+  ...{ shadows, frame: 0, sceneFrame: 0 },
+  ...{ dof: noDofBias(), firstPerson: { active: false } },
+  moves,
+}
+
+/** The shadow settings the session holds and the scene frame, as the maps' setup reads them
+ *  (`VsmMapSettings`): the one object, rewritten by each call. */
+export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
+  resolveSettingsStamped(SHADOW_RULES, rt.context, shadows)
+  mapSettings.frame = rt.run.frame
+  mapSettings.sceneFrame = rt.views.mainImages
+  return mapSettings
+}
+
+/** Map settings a plan may write its frame's numbers into: a copy a set held for a move keeps (`SetMove.maps`). */
+export type HeldMapSettings = { -readonly [K in keyof VsmMapSettings]: VsmMapSettings[K] }
+
+/** A move of a session's set under way (`setMoveHeld`, `modules/shadows/vsm/frame/vsmSetMove.ts`), its one record: the set
+ *  held (`from`), planned and drawn with a copy of its last plan's settings (`maps`) until the pipelines of the set the
+ *  settings ask (`asked`) landed (`landed`), the session planning with its own settings from then on. */
+export interface SetMove {
+  /** The set held; a set granted in its place during the move, of its flags, takes its place
+   *  (`grantEngineVsm`). */
+  from: object
+  readonly maps: HeldMapSettings
+  readonly asked: VsmAsked
+  landed: boolean
+}
+
+/** The move under way of each session, by its lights' state. */
+const setMoves = new WeakMap<object, SetMove>()
+
+/** The move under way of the session of `lights`; none where its set is held for none. */
+export const setMoveOf = (lights: object) => setMoves.get(lights)
+
+/** The session of `lights` holds its set for `move`, in place of any move before it. */
+export const holdSetMove = (lights: object, move: SetMove) => void setMoves.set(lights, move)
+
+/** The session of `lights` moves its set no more, and plans with its own settings: the set made
+ *  again, kept as it is, freed, or the shadows stopped. A landing after it lands nothing. */
+export const forgetSetMove = (lights: object) => void setMoves.delete(lights)
+
+/** The move of `rt`'s set that still holds it: under way, its pipelines not landed, over the set the session holds. */
+export function setMoveHolding(rt: WebgpuPagesRuntime) {
+  const move = setMoves.get(rt.lights)
+  return move && !move.landed && move.from === rt.lights.vsm ? move : undefined
+}
+
+/** The map settings the frame's maps are planned and drawn with — the plan's, the cache's key, the
+ *  frame's lights, the projection's, the raster's, the marking's —: while the set `rt` holds stays
+ *  for a move (`SetMove`), the settings of its last plan at this frame's numbers; else the
+ *  session's (`vsmMapSettings`). Allocation-free. */
+export function planMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
+  const maps = vsmMapSettings(rt)
+  const move = setMoveHolding(rt)
+  if (!move) return maps
+  move.maps.frame = maps.frame
+  move.maps.sceneFrame = maps.sceneFrame
+  return move.maps
+}
+
+/** What may have moved this frame what a classic sun's cascades show (`VsmMapSettings.moves`), noted
+ *  by the plan once the placements are followed (`ask`, `followRoots`) and before the world's change
+ *  boxes are read: the light store, each sun reading its own light's revision in it; the shadow
+ *  settings' revision, read here (`followShadowSettings`); whether a caster changed (a box
+ *  the world declared, or a run of the placements' diff or of their state per view, each of which may
+ *  append a change; the room the list is asked each frame, `reserveCasts`, is none); and the writes of
+ *  the texture atlases' texels, which a masked caster's cutout reads (`TileCounters.texelsWritten`:
+ *  the tiles served and every host picture copied in, a page's canvas or video included). */
+export function noteShadowMoves(
+  rt: WebgpuPagesRuntime,
+  ask: Pick<CastDiffAsk, 'diff' | 'state'> | null,
+) {
+  moves.lights = rt.lights.store
+  moves.settings = followShadowSettings(rt)
+  moves.casters = rt.lights.changes.count() > 0 || (!!ask && (ask.diff || ask.state))
+  moves.texels = rt.vis.textures?.residency.tally.texelsWritten() ?? 0
+}
+
+/** Whether the suns take a first-person clipmap this frame (`shadowFirstPersonClipmap` of the
+ *  settings the plan reads, `planned`; an object in the scene standing for a first-person one): the
+ *  plan's, once the placements' words are written. */
+export const vsmFirstPersonActive = (rt: WebgpuPagesRuntime, planned: ShadowValues) =>
+  planned.shadowFirstPersonClipmap && rt.lights.mobility.worldSpace > 0

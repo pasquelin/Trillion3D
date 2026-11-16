@@ -10,11 +10,11 @@ import {
   type ObjectShadowAtlasRead,
 } from '../../gpu/core/objectShadowRead.ts'
 import { AIR_TINT_WGSL } from '../../lighting/atmosphere/airTintWgsl.ts'
-import { OBJECT_SHADOW_SERIES_WGSL } from '../../lighting/shadows/perObject/objectShadowProjectWgsl.ts'
+import { OBJECT_SHADOW_SERIES_WGSL } from '../../lighting/shadows/perObject/objectShadowSeriesWgsl.ts'
 import { BLEND_LIGHT_STRENGTH_WGSL } from '../viewLayout.ts'
 import { INSTANCE_ITEM_MASK } from '../runs.ts'
 import { allocateExtras, extraRead, extraWrite } from '../vertexExtras.ts'
-import { programAsks } from '../water/waterBodyLane.ts'
+import { programAsks } from '../../modules/water/engine.ts'
 import type { CloudVertexText, VertexReads } from '../cloudVertexText.ts'
 
 /**

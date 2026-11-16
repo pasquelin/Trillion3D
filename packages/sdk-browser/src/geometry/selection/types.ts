@@ -15,7 +15,7 @@ export type MovedBox = { readonly min: number[]; readonly max: number[] }
  *  float pool, `count` vertices of them from float `from`; `pool` names the geometry and placement
  *  world of a block shared by the pages of a geometry read as floats, none a page's own; `shared`
  *  marks the block of a page that every placement playing one bank track reads
- *  (`../../deformation/bankTracks.ts`). */
+ *  (`../../modules/deformation/bankTracks.ts`). */
 export type DeformationOutput = {
   from: number
   count: number
@@ -226,16 +226,18 @@ export type ClusterRoot<T> = {
   /** The instance-buffer row this root reads its world from, when it was collected from one. */
   placement?: PlacementOf
   /** The results of each of its pages, by the page's rank in `pages`, where its deformation writes
-   *  them (`../../deformation/outputs.ts`): its own, whatever the other placements of the primitive
-   *  pose, or, while it plays a bank's track, the track's, which every placement playing it reads
-   *  (`../../deformation/bankTracks.ts`); absent on a root that deforms nothing. */
+   *  them (`../../modules/deformation/outputs.ts`): its own, whatever the other placements of the
+   *  primitive pose, or, while it plays a bank's track, the track's, which every placement playing
+   *  it reads (`../../modules/deformation/bankTracks.ts`); absent on a root that deforms
+   *  nothing. */
   deformationOutputs?: (DeformationOutput | undefined)[]
   /** How far its primitive's deformation can move a vertex from rest (`Primitive.deformation`),
    *  absent on one that does not deform (#357). */
   deformation?: { joints: number[]; targets: number[]; still?: number[]; softVertices?: number }
-  /** How far its deformation moves a vertex this frame, in its units (`../../deformation/frame.ts`),
-   *  and how far its surfaces' offsets may (`../../frame/render/offsetReach.ts`): absent or zero at
-   *  rest. Their sum is `reach`, which every cut grows its bounds by (`holdReach`). */
+  /** How far its deformation moves a vertex this frame, in its units
+   *  (`../../modules/deformation/frame.ts`), and how far its surfaces' offsets may
+   *  (`../../frame/render/offsetReach.ts`): absent or zero at rest. Their sum is `reach`, which
+   *  every cut grows its bounds by (`holdReach`). */
   deformReach?: number
   offsetReach?: number
   reach?: number

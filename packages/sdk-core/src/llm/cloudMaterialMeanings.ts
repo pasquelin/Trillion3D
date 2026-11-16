@@ -1,4 +1,4 @@
-import type { CLOUD_MATERIAL_RULES } from '../modules/sky/cloudMaterial.ts'
+import type { CLOUD_MATERIAL_RULES } from '../modules/sky/engine.ts'
 
 /** What each setting of the cloud material means (`../modules/sky/cloudMaterial.ts`): where its
  *  coverage and shape come from, how dense, how bright and how it scatters. A vector is written in

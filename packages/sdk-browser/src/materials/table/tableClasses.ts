@@ -7,7 +7,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClassKeys, RowOf } from '../../visibility/passes/shadeCensus.ts'
 import { classesLanded } from '../../lighting/deferred/fullscreen.ts'
-import { readTessellationSetting } from '../../../../sdk-core/src/contracts/tessellationOptions.ts'
+import { displacementOn } from '../../modules/displacement/engine.ts'
 import type { TableClasses } from './materialHold.ts'
 
 /** What each surface brings to its rows as the material table holds it (`SurfaceSeen.row`): what
@@ -32,7 +32,8 @@ function addOnce(into: number[], worn: readonly number[], key: number) {
  * rows draw under once they carry a row read ahead and not carrying the row worn, on each geometry
  * the census counts the surface worn on (`ShadeCensus.keysAs`); whether they landed, each started
  * off the thread in the set the frames draw with — the cards' twins where a cache stands, the
- * displaced pipelines where the setting tessellates, as the frame entry asks them for the rows it
+ * displaced pipelines where the session tessellates (`displacementOn`: its module runs and its
+ * setting is on), as the frame entry asks them for the rows it
  * finds (`../../frame/loop/framePipelines.ts`) —, never asked: no frame waits on them. Asked at a
  * write and at each `follow` while a record is held: nothing allocated.
  */
@@ -50,7 +51,7 @@ export const sessionClasses = (rt: WebgpuPagesRuntime): TableClasses => ({
     if (!classes) return true
     let landed = classesLanded(classes, waits.keys, rt.surfaceCache ? classes.cards() : undefined)
     const { displaced } = waits
-    if (displaced.length && readTessellationSetting(rt, 'tessellation'))
+    if (displaced.length && displacementOn(rt))
       for (let at = 0; at < displaced.length; at++)
         if (classes.displaced(displaced[at]).start().pending) landed = false
     return landed

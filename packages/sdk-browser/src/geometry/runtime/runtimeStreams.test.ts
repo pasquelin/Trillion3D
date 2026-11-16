@@ -6,8 +6,7 @@ import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { packDrawn, unpackDrawn } from './runtimePack.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
-import { createSessionDeformation } from '../../deformation/session.ts'
-import { recordLayout } from '../../deformation/layout.ts'
+import { createSessionDeformation, recordLayout } from '../../modules/deformation/kit.fixture.ts'
 import type { ClusterRoot, PageRec } from '../selection/types.ts'
 
 function geometry() {

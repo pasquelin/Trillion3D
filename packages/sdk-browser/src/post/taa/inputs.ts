@@ -12,7 +12,7 @@ import {
 import { atlasLayoutEntries, type AtlasBindings } from '../../gpu/bind/bindLayout.ts'
 import type { AtlasResources } from '../../gpu/bind/bindEntries.ts'
 import { VELOCITY_INPUT_BINDINGS as AT } from './nearestSurfaceWgsl.ts'
-import type { FusedFlatten } from '../effects/motionBlur/motionBlurLayout.ts'
+import type { FusedFlatten } from '../../modules/effects/motionBlur/engine.ts'
 import { graphFrameEntry } from '../../visibility/shader/graphFrameWgsl.ts'
 
 /** What the pass reads in the frame: the lit and blended image, depth, visibility-buffer
@@ -51,7 +51,7 @@ export interface TaaInputs {
    *  (`refractedTexel`); absent, none (a 1×1 zero is bound and `TaaView.layers.y` is 0). */
   distortion?: GPUTextureView
   /** Where the nearest velocity flattens the motion blur's motion, set by the frame when the blur
-   *  asks for it (`../effects/motionBlur/motionBlurLayout.ts`); absent, the blur flattens its own. */
+   *  asks for it (`../../modules/effects/motionBlur/motionBlurLayout.ts`); absent, the blur flattens its own. */
   flatten?: FusedFlatten
   /** The display layers of a frame whose blends filter (`../../blend/display/displayFilter.ts`). */
   filter?: DisplayLayers

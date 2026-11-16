@@ -1,5 +1,6 @@
 // The post-process materials' WGSL text of `ENGINE_SHADERS`: the module of a material with no graph, one of a graph that reads the scene
 // textures (the image so far, the depths, the custom stencil), the time and a parameter, and the copy of the display chain onto the display image.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { POST_COPY_WGSL } from '../../post/materials/postMaterials.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'

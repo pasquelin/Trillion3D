@@ -1,4 +1,5 @@
 // The uniforms of a post-process material's pass: the stencil mask, the blend, the exposure scales, the words written.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material, type MaterialParameters } from '../../../../sdk-core/src/world/material/index.ts'

@@ -26,6 +26,7 @@ import { stopped } from './lost.ts'
 import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import { roundUpToSignificantBits } from '../../../../math/src/scalar/integers.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { texturesStream } from '../../modules/virtualTextures/session/engine.ts'
 
 /**
  * Changes memory pools mid-session without emptying what they hold: pages and tiles that fit in
@@ -142,13 +143,18 @@ type Pressed = Record<'color' | 'data', readonly PoolLane[]>
  * absorbed — and again at each image it is still short. A growth the device or the budget refuses
  * keeps the pool in place and waits as every refusal does (`TexturePools.refusal`). One growth at
  * a time, queued behind the layers' and the lanes' (`queueTableGrowth`). Returns the growth in
- * flight, which a pose barrier waits for (`../../materials/virtual/converge.ts`).
+ * flight, which a pose barrier waits for (`../../modules/virtualTextures/barrier/converge.ts`). A
+ * session that streams nothing (`texturesStream`) grows none, the pressure left to a world on the
+ * same pages that streams, and answers the growth begun before it stopped.
  */
 export function followTexturePressure(rt: WebgpuPagesRuntime) {
   const { setup, vis, run } = rt,
     pools = setup.texturePools,
     streamer = vis.textures
   if (!pools || !streamer || run.lost) return
+  // A growth begun before the stream stopped is still the barrier's to wait for: it resizes the
+  // pool.
+  if (!texturesStream(rt)) return pools.growing
   const color = streamer.color.takePressure(),
     data = streamer.data.takePressure()
   if (pools.growing || (!color.length && !data.length)) return pools.growing

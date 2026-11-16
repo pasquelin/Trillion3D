@@ -4,7 +4,7 @@ import { FOG_CELLS_WGSL } from './gridWgsl.ts'
 /**
  * THE CONSERVATIVE DEPTH: for each cell of the grid across the image, the furthest depth of the
  * surfaces its pixels show — and half a cell around them —, so that a cell wholly behind them is
- * not lit (`./scatterWgsl.ts`). One thread a cell (`furthestMain`); the depth is the device's,
+ * not lit (`../../modules/fog/scatterWgsl.ts`). One thread a cell (`furthestMain`); the depth is the device's,
  * reverse-Z, so the furthest is the least.
  *
  * It is read from the depth pyramid the frame builds before the volume (`visibility/hiz/gpu/`):

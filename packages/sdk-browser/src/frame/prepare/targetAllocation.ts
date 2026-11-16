@@ -14,7 +14,7 @@ import { RESPONSIVE_BYTES } from '../../blend/responsive.ts'
 import { programsResponsive } from './responsiveTarget.ts'
 import { programsMoved } from '../../blend/layerMotionHeld.ts'
 import { LAYER_MOTION_BYTES } from '../../blend/layerMotionWgsl.ts'
-import { waterBytes } from '../../blend/water/waterBytes.ts'
+import { waterBytes } from '../../modules/water/engine.ts'
 import { backdropBytes } from '../../blend/transparent/transmission.ts'
 import { translucencyBytes } from '../../blend/translucency.ts'
 import {

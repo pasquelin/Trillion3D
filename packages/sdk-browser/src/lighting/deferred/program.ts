@@ -1,14 +1,14 @@
 import type { ContractKey } from './contractCuts.ts'
-import { type FusedBlend } from '../../post/effects/webgpuKinds.ts'
+import type { FusedBlend } from '../../modules/effects/engine.ts'
 import type { FogRead } from '../fog/read.ts'
-import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
+import type { SkyLightReadSet } from '../../modules/sky/read/engine.ts'
 import type { CloudShadowSet } from '../atmosphere/cloudShadowRead.ts'
 import type { ToneLut } from '../toneLut.ts'
-import type { VolumetricLightmapGpu } from '../volumetricLightmap/gpu.ts'
+import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
 import type { ContactBendResources } from '../contactShadow/bendTarget.ts'
 import type { LightProfileResources } from '../lightProfile/profileBindings.ts'
 import type { DeferredPlaceholders } from './setup.ts'
-import type { PerLightLights } from '../shadows/vsm/projection/perLightPass.ts'
+import type { PerLightLights } from '../../modules/shadows/engine.ts'
 
 /** Direct-lighting contract resources the pass rereads; when absent, they are replaced. With them,
  *  the frame's key: what its program leaves out (`contractCuts.ts`). */
@@ -16,9 +16,9 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** The declared lights, grown with the scene: the one buffer a contract program reads them from. */
   lights?: GPUBuffer
   tiles?: GPUBuffer
-  /** The light the sampled lighting left for the local lights' pass to add (`ContractKey.sampled`, `manyLightsSampled/spatialWgsl.ts`); absent, the stand-in. */
+  /** The light the sampled lighting left for the local lights' pass to add (`ContractKey.sampled`, `modules/sampledLights/spatialWgsl.ts`); absent, the stand-in. */
   sampledLight?: GPUTextureView
-  /** The shadows the heterogeneous volumes cast this image, packed in one buffer (`../heterogeneousVolumes/beerShadowMapPack.ts`); absent, the
+  /** The shadows the heterogeneous volumes cast this image, packed in one buffer (`../../modules/volumes/beerShadowMapPack.ts`); absent, the
    *  stand-in that casts none. Bound by a program that reads them (`ContractKey.volumeShadow`). */
   volumeShadowMaps?: GPUBuffer
   /** The toon buffer (`../toon/buffer.ts`): the profiles' rows, patterns and peak table the toon pixels are lit with; absent, the stand-in of no toon material. */
@@ -56,10 +56,10 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** The probes' levels' uniform (`../bounce/uniform.ts`): one lifetime, the probes' identity; its presence says the frame is lit with
    *  the bounce program, the reflections read the scene's reach in it. */
   bounceGrid?: GPUBuffer
-  /** What the light functions are read from this image (`../lightFunction/frame.ts`): the atlas and
+  /** What the light functions are read from this image (`../../modules/lightFunctions/frame.ts`): the atlas and
    *  its table; absent, the stand-in, which answers no light function. */
   lightFunction?: GPUTextureView
-  /** The light profiles' atlas and its sampler this image (`../lightProfile/profileAtlas.ts`); absent, the stand-in that
+  /** The light profiles' atlas and its sampler this image (`../../modules/lightProfiles/profileAtlas.ts`); absent, the stand-in that
    *  answers no profile. Bound only by a program that reads them (`ContractKey.profileless`). */
   lightProfile?: LightProfileResources
   /** The screen-space contact shadows' array of this image and the ranks of its layers (`contactShadowMethod` 1, `../contactShadow/bendTarget.ts`); absent, the stand-in of one
@@ -68,7 +68,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** The ambient cubemap's cube, whole with its mips, and its colour (`ambientCubemapFrame.ts`); absent, the stand-in of a black cube.
    *  Bound only by a program that reads it (`ContractKey.cubeless`). */
   ambientCubemap?: { view: GPUTextureView; colour: GPUBuffer }
-  /** The reflection target the opaque trace wrote (`../reflections/trace/trace.ts`); absent, a zero
+  /** The reflection target the opaque trace wrote (`../../modules/reflections/trace/trace.ts`); absent, a zero
    *  substitute. */
   reflection?: GPUTextureView
   /** What the sky light is read with this image (`SkyLightReadSet`); absent, the stand-in that gives no
@@ -83,24 +83,24 @@ export interface DirectLightResources extends Partial<ContractKey> {
    *  samples (`hazeSampledWgsl`); absent, the stand-in. */
   haze?: GPUTextureView
   /** The light shafts' occlusion mask the fog's inscattering is multiplied by this image
-   *  (`../../modules/sky/lightShafts/frame.ts`); absent, the white stand-in. */
+   *  (`../lightShafts/frame.ts`); absent, the white stand-in. */
   lightShaft?: GPUTextureView
   /** What the screen probes left of the pixels' indirect light this image (`../bounce/screen/indirectWgsl.ts`): the
    *  history they keep, a texture the bounce program reads by load; absent, the stand-in that says none ran. */
   screenIndirect?: GPUTextureView
-  /** The short-range global illumination the screen probes gathered this image (`../bounce/screen/occlusionWgsl.ts`), a read-only storage texture the bounce program reads by load; absent, the black stand-in. */
+  /** The short-range global illumination the screen probes gathered this image (`../../modules/bounce/screen/occlusionWgsl.ts`), a read-only storage texture the bounce program reads by load; absent, the black stand-in. */
   screenShortRangeGi?: GPUTextureView
   /** The same two of every closure a pixel holds, an array with a layer each (`ScreenProbeView.indirectClosures`, `shortRangeGiClosures`), where the probes gathered them; absent, the one-layer stand-ins. */
   screenIndirectClosures?: GPUTextureView
   screenShortRangeGiClosures?: GPUTextureView
-  /** The screen-space ambient occlusion this image drew (`../ao/frame.ts`): a texture of one byte a pixel the opaque
+  /** The screen-space ambient occlusion this image drew (`../../modules/ambientOcclusion/frame.ts`): a texture of one byte a pixel the opaque
    *  resolve reads by load, where its view's word says to apply it; absent, the stand-in. */
   ambientOcclusion?: GPUTextureView
   /** The sky light's distance-field occlusion this image drew (`../distanceField/ao/`): the bent normals and depths packed
    *  in a buffer, and the uniform that describes them. Present, the indirect pass's program holding the code that applies it lights
    *  the image (`contractVariants.ts`); absent, the stand-ins and the program without it. */
   skyShadowing?: { bent: GPUBuffer; params: GPUBuffer }
-  /** The indirect capsule shadows' factors this image drew (`../capsuleShadows/host.ts`): a buffer whose first word is a row's bytes and whose pixels
+  /** The indirect capsule shadows' factors this image drew (`../../modules/shadows/capsuleShadows/host.ts`): a buffer whose first word is a row's bytes and whose pixels
    *  begin at byte 256. Present, the indirect pass's program holding the code that applies them lights the image; absent, the stand-in and the program without it. */
   capsuleIndirect?: GPUBuffer
   /** The lit program's tables, decided once for the frame from what it will draw (`skyOcclusionPlanned`, `capsuleIndirectPlanned`), not from what the encoding drew: the program the frame is held for
@@ -108,14 +108,14 @@ export interface DirectLightResources extends Partial<ContractKey> {
   skyPlanned?: boolean
   capsulePlanned?: boolean
   /** The volumetric lightmap on the GPU, where the scene has one and the image reads it
-   *  (`../volumetricLightmap/frame.ts`): what the pass that gathers its light is bound to; absent, no light
+   *  (`../../modules/bakedLight/frame.ts`): what the pass that gathers its light is bound to; absent, no light
    *  is gathered. */
   volumetricLightmap?: VolumetricLightmapGpu
   /** The light that pass left on the pixels this image (`volumetricLightPass.ts`), which the indirect pass
    *  reads by load; written by the lighting itself (`lightPass`), absent, the stand-in. */
   volumetricLight?: GPUTextureView
   /** The shadowed local lights this image lights one by one, each from a mask of its own
-   *  (`shadowOnePassProjection` false, `../shadows/vsm/projection/perLightPass.ts`); absent, the
+   *  (`shadowOnePassProjection` false, `../../modules/shadows/vsm/projection/perLightPass.ts`); absent, the
    *  batched loop lights them from the packed mask. */
   perLight?: PerLightLights
 }

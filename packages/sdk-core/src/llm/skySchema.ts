@@ -14,7 +14,15 @@ import { lightShaftProperties } from './lightShaftSchema.ts'
 import { CLOUD_SHADOW_LIGHT_MEANINGS, SUN_LIGHT_MEANINGS } from './skySunMeanings.ts'
 import { SKY_LIGHT_MEANINGS } from './skyLightMeanings.ts'
 import { BACKDROP_MEANINGS } from './backdropMeanings.ts'
-import { BACKDROP_RULES } from '../modules/sky/backdrop.ts'
+import {
+  BACKDROP_RULES,
+  SUN_LEVEL_FIELDS,
+  SUN_LIGHT_RULES,
+  CLOUD_SHADOW_LIGHT_RULES,
+  SKY_LIGHT_RULES,
+  CLOUD_RULES,
+  CLOUD_MATERIAL_RULES,
+} from '../modules/sky/engine.ts'
 import { CLOUD_MEANINGS } from './cloudMeanings.ts'
 import { CLOUD_MATERIAL_MEANINGS } from './cloudMaterialMeanings.ts'
 import {
@@ -28,13 +36,8 @@ import {
   OZONE_LAYER_MEANINGS,
   VOLUMETRIC_FOG_MEANINGS,
 } from './atmosphereMeanings.ts'
-import { SUN_LEVEL_FIELDS, SUN_LIGHT_RULES } from '../modules/sky/sunPart.ts'
-import { CLOUD_SHADOW_LIGHT_RULES } from '../modules/sky/cloudShadow.ts'
-import { LIGHT_SHAFT_LIGHT_RULES } from '../modules/sky/lightShafts.ts'
+import { LIGHT_SHAFT_LIGHT_RULES } from '../scene/light/lightShaftRules.ts'
 import type { SettingRule } from '../contracts/settingRules.ts'
-import { SKY_LIGHT_RULES } from '../modules/sky/skyLight.ts'
-import { CLOUD_RULES } from '../modules/sky/clouds.ts'
-import { CLOUD_MATERIAL_RULES } from '../modules/sky/cloudMaterial.ts'
 import { ATMOSPHERE_RULES, OZONE_LAYER_RULES } from '../scene/core/atmosphere.ts'
 import {
   FOG_DIRECTIONAL_RULES,

@@ -1,13 +1,13 @@
 // The radiance cache's hit lighting state: the kernels' compile, refusals and the word they flip.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cacheLitRefusalWaits } from './cache/cacheHitLit.ts'
 import {
   admitHitLit,
   cacheLitKernelsStep,
+  cacheLitRefusalWaits,
   litWordMoved,
   refuseHitLit,
-} from './cache/cacheLitState.ts'
+} from '../../modules/bounce/kit.fixture.ts'
 import { holder, kernelsAt, lists, settle } from './radianceCacheLit.fixture.ts'
 
 test('the probes are always updated: compiling kernels leave the cards word, never a held update, and a landing lights', () => {

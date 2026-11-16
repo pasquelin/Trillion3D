@@ -3,12 +3,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createRadianceCache } from './cache/radianceCache.ts'
+import {
+  type CacheKernels,
+  cacheLitRefusalWaits,
+  type CacheWiring,
+  createRadianceCache,
+} from '../../modules/bounce/kit.fixture.ts'
 import { cacheTraceBytes } from './cache/cacheLayout.ts'
-import type { CacheKernels } from './cache/cacheKernels.ts'
-import type { CacheWiring } from './cache/cacheGroups.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
-import { cacheLitRefusalWaits } from './cache/cacheHitLit.ts'
 import { litAttempt } from './radianceCacheLit.fixture.ts'
 
 test('the lit attempt asks the marked atlas before the lists: a tight budget where the plain atlas fits alone traces plain at once, with no list made', () => {

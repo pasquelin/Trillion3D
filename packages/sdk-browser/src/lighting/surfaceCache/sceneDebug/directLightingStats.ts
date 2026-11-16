@@ -7,7 +7,10 @@ import {
   updateTilesOf,
 } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { standaloneLightFunctions } from '../../lightFunction/frame.ts'
+import {
+  lightFunctionsDrawn,
+  standaloneLightFunctions,
+} from '../../../modules/lightFunctions/engine.ts'
 import { CONTEXT_ARGS, CONTEXT_AT } from '../lighting/layout.ts'
 
 /**
@@ -33,7 +36,7 @@ export function directLightCounts(
   settings: SurfaceCacheSettings,
 ): DirectLightCounts {
   const { store } = rt.lights
-  const functions = rt.views.active.overrides.lightFunctions && store.lightFunctionCount > 0
+  const functions = lightFunctionsDrawn(rt) && store.lightFunctionCount > 0
   const unbatched = new Set<number>(
     functions ? standaloneLightFunctions(rt).map((l) => l.slot) : [],
   )

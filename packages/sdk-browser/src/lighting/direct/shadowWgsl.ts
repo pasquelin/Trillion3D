@@ -18,7 +18,7 @@ import {
 } from './shadowTraceWgsl.ts'
 import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
 import { vsmSampleMapLocalWgsl } from '../shadows/vsm/sampleMapWgsl.ts'
-import { beerShadowReadWgsl } from '../heterogeneousVolumes/beerShadowReadWgsl.ts'
+import { beerShadowReadWgsl } from '../../modules/volumes/engine.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { VSM_TRACE_KINDS_BOTH, VSM_TRACE_KINDS_SUN } from '../shadows/vsm/trace/traceWgsl.ts'
 import {
@@ -136,7 +136,7 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
 
 /**
  * The shadow read of the per-light draw (\`../deferred/perLightPassWgsl.ts\`): the program lights one shadowed local light at a time, and
- * the light's shadow is its layer of the screen mask (\`../shadows/vsm/projection/perLightPass.ts\`), the layer the light's record names
+ * the light's shadow is its layer of the screen mask (\`../../modules/shadows/vsm/projection/perLightPass.ts\`), the layer the light's record names
  * (\`perLight.layer\`): the pixel's blue channel, the square root of the share, squared back. A light that casts none is lit whole, a
  * surface that faces away from the light unlit whatever the mask holds. The mask is at \`mask\` of group 0, read at the pixel
  * \`vsmMaskAt\` names.

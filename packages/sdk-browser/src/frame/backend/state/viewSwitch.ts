@@ -2,20 +2,14 @@ import { tradeCamera, tradeView } from '../../view/viewTrade.ts'
 import { releaseTargets } from '../../prepare/targets.ts'
 import { disposeFogSeparate } from '../../render/encodeFogSeparate.ts'
 import { disposeFogVolume } from '../../render/encodeFogVolume.ts'
-import { disposeTranslucencyVolume } from '../../../lighting/translucency/frame.ts'
+import { disposeTranslucencyVolume } from '../../../lighting/translucency/read.ts'
 import { disposeTranslucencyGi } from '../../../lighting/translucencyGi/frame.ts'
-import { releaseObjectShadows } from '../../../lighting/shadows/perObject/objectShadowFrame.ts'
-import { releaseFieldShadow } from '../../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
 import { disposeLocalFog } from '../../render/localFogGpu.ts'
-import { disposeLightShafts } from '../../../modules/sky/lightShafts/frame.ts'
-import { disposeCloudView } from '../../../modules/sky/clouds/viewTargets.ts'
-import { disposeHairView } from '../../../hair/frame.ts'
-import { releaseSampledLightsView } from '../../../lighting/manyLightsSampled/release.ts'
-import { releaseViewVolumes } from '../../../lighting/heterogeneousVolumes/liveShadingState.ts'
-import { releaseFirstPersonSelfShadow } from '../../../lighting/shadows/firstPerson/selfShadow.ts'
+import { disposeLightShafts } from '../../../lighting/lightShafts/frame.ts'
+import { releaseSlotViews } from '../../slots/run.ts'
 import { releaseScreenSpaceTracing } from '../../../lighting/screenSpaceTracing/stage.ts'
-import { releaseShadowDenoise } from '../../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
-import { releaseRayTracedLocal } from '../../../lighting/shadows/rayTraced/rayTracedLocal.ts'
+import { releaseShadowDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
+import { releaseObjectShadowRead } from '../../../blend/objectShadow/objectShadowSelf.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
 import { viewKey } from './viewKey.ts'
 import { disposeViewStates } from './viewState.ts'
@@ -81,38 +75,40 @@ export function onView<T, A = undefined>(
 /** The passes every view makes its image with, released: the temporal pass, the velocity stage,
  *  the exposure, the finishing, the effects, the screen probes, the ambient occlusion, the
  *  subsurface scattering, the screen-space traces, the shadow denoiser, the traced lights, the
- *  indirect words, the light grid, the reservoir gather, the volumes' holdout, the first-person self shadow and the
- *  traced translucency, and the view's fog, heterogeneous volumes, translucency, light shafts, clouds and hair. */
+ *  indirect words, the light grid, the reservoir gather, the volumes' holdout, the first-person
+ *  self shadow and the traced translucency, what the pass slots' code holds for it (the
+ *  heterogeneous volumes', the hair strands', the sky's clouds), the translucent object shadows'
+ *  table its blends read, and the view's fog, translucency and light shafts. */
 export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   gpu.temporal?.dispose()
   gpu.velocity?.dispose()
   gpu.exposure?.dispose()
   gpu.finish?.dispose()
   gpu.effects?.dispose()
+  gpu.postMaterials?.dispose()
   gpu.screenProbes?.dispose()
-  gpu.ambientOcclusion?.dispose()
-  gpu.subsurface?.dispose()
   gpu.temporal = gpu.velocity = gpu.exposure = undefined
-  gpu.finish = gpu.effects = gpu.screenProbes = gpu.ambientOcclusion = gpu.subsurface = undefined
+  // The view's reading of the subsurface scattering goes with it: CPU values alone.
+  gpu.finish = gpu.effects = gpu.postMaterials = gpu.screenProbes = gpu.subsurface = undefined
   // What the commands of this image already encoded may still name is retired, never destroyed at once, on the device each state holds.
   releaseScreenSpaceTracing(gpu)
-  releaseSampledLightsView(gpu)
-  releaseViewVolumes(gpu)
-  // The states the stages keep by view (`viewState`) go, each by its own disposer.
+  // What the pass slots' code holds for the view: the heterogeneous volumes', the hair strands',
+  // the sampled lighting's, the subsurface scattering's, the shadows' (the ray-traced local
+  // shadows', the first-person shadow's, the field shadows', the per-object shadows'), the sky's
+  // (the view's clouds, its ray-traced sky light).
+  releaseSlotViews(gpu)
+  // The states the stages keep by view (`viewState`) go, each by its own disposer: the ambient occlusion's among them.
   disposeViewStates(gpu)
   releaseShadowDenoise(gpu)
-  releaseRayTracedLocal(gpu)
-  releaseFirstPersonSelfShadow(gpu)
+  // The table of the translucent object shadows its blends read, light profiles and all: a view let go
+  // draws no blend again (a parked one keeps it, its return draws from it).
+  releaseObjectShadowRead(gpu)
   disposeFogVolume(gpu)
   disposeFogSeparate(gpu)
-  releaseFieldShadow(gpu)
-  releaseObjectShadows(gpu)
   disposeTranslucencyVolume(gpu)
   disposeTranslucencyGi(gpu)
   disposeLocalFog(gpu)
   disposeLightShafts(gpu)
-  disposeCloudView(gpu)
-  disposeHairView(gpu)
 }
 
 /** Releases the targets of `view`, which is not the main one, its own pyramid, history, effect
@@ -128,7 +124,7 @@ export function releaseWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   view.hiz = undefined
   disposeViewPasses(view.gpu)
   rt.blendState.expand?.releaseVerdict(viewKey(view.gpu))
-  // The depth its guides of the foreground were ordered in (`../../../guides/guidePass.ts`).
+  // The depth its guides of the foreground were ordered in (`../../../modules/guides/guidePass.ts`).
   rt.gpu.guides?.releaseView(viewKey(view.gpu))
   // A canvas of its own is withdrawn; the main view's, which a view placed on it presents into,
   // stays.

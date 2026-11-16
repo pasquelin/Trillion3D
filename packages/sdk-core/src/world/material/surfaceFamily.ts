@@ -5,7 +5,7 @@ export type SurfaceFamily =
   'basic' | 'standard' | 'physical' | 'lambert' | 'phong' | 'normal' | 'matcap' | 'depth' | 'shadow'
 
 /** The family of each kind that is not physical: what the engine lights it as, and what a glTF
- *  export writes it as (`../../../../sdk-browser/src/session/saved/gltf/materials.ts`). A kind
+ *  export writes it as (`../../../../sdk-browser/src/modules/gltfExport/materials.ts`). A kind
  *  outside it is a standard surface, or a physical one by its parameters. */
 export const KIND_FAMILIES: Readonly<Record<string, SurfaceFamily>> = {
   meshBasic: 'basic',

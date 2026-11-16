@@ -9,7 +9,7 @@ const browser = new URL('../../packages/sdk-browser/src/', import.meta.url)
  * below does not read them.
  */
 const PUBLIC_FAMILIES =
-  /^(?:placement\/|session\/(?:world|saved)\/|api\/capability\/|guides\/transform\/|geometry\/runtime\/|materials\/live\/|api\/\w+Family\.ts$|api\/capture\/index\.ts$|diagnostic\/world\/(?:index|worldNotices)\.ts$)/
+  /^(?:placement\/|session\/(?:world|saved)\/|api\/capability\/|modules\/guides\/transform\/|geometry\/runtime\/|materials\/live\/|api\/\w+Family\.ts$|api\/capture\/index\.ts$|diagnostic\/world\/(?:index|worldNotices)\.ts$)/
 /** The code of `text` a browser global could be reached from: no string, no comment, and no
  *  member or key of the core's own data under such a name — the scene tables' `document`
  *  (`scene/core/tableContracts.ts`) is the layout of the published file, never the DOM's. A member
@@ -70,6 +70,7 @@ const POSE_LOCALE: Record<string, string> = {
   'frame/backend/testScenes.fixture.ts': 'test scene builder: it poses the camera',
   'frame/backend/twoPlaces.fixture.ts': 'test scene builder: it poses the camera',
   'geometry/dag/placement/placementTree.fixture.ts': 'test scene builder: it poses the camera',
+  'modules/terrain/terrainModule.fixture.ts': 'test scene builder: it poses the camera',
 }
 
 /**
@@ -83,8 +84,9 @@ const LISENT_LA_POSE: Record<string, string> = {
   'camera/world.ts': 'the contract',
   'geometry/pages/raster.fixture.ts': 'host-graph raster oracle — resolves (callable alone)',
   'physics/view.ts': 'the eye, facing and range the physics worker is sent, once they change',
-  'terrain/terrainCode.ts':
+  'modules/terrain/terrainCode.ts':
     'the eye a terrain chooses its levels and streams by, before each frame',
+  'modules/gltfExport/cameras.ts': 'the pose a glTF export writes the page’s camera at, resolved',
 }
 
 const RECEVEUR = String.raw`[A-Za-z_$]*[Cc]am[A-Za-z_$]*`

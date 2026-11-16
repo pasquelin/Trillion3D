@@ -1,13 +1,13 @@
 import { wgslBlock, type WgslDecl } from '../../../math/src/wgsl/decl.ts'
 import { BLEND_BINDINGS, BLEND_CLOUD_FOG_BINDINGS } from '../gpu/bind/bindLayout.ts'
-import { hvCameraReadWgsl } from '../lighting/heterogeneousVolumes/cameraReadWgsl.ts'
+import { hvCameraReadWgsl } from '../modules/volumes/engine.ts'
 import {
   CLOUD_FOG_MODEL_BIT,
   MODEL_SHIFT,
   cloudFogModel,
   fogFreeModel,
 } from '../materials/surface/surfaceModelWord.ts'
-import { cloudFogReadWgsl } from '../modules/sky/clouds/translucentRead.ts'
+import { cloudFogReadWgsl } from '../modules/sky/read/engine.ts'
 import { blendLit } from './shaderSurface.ts'
 import { allocateExtras, extraRead, extraWrite, type ExtraAsk } from './vertexExtras.ts'
 import { MATERIAL_FLAG } from '../materials/table/materialLayout.ts'

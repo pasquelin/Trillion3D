@@ -16,6 +16,25 @@ import { BLUE_NOISE_BYTES, BLUE_NOISE_PIXELS } from '../noise/blueNoiseSource.ts
 import { BLUE_NOISE_FORMAT, blueNoiseNow, blueNoiseTextures } from '../noise/blueNoiseTextures.ts'
 import { blueNoiseWgsl } from '../noise/blueNoiseWgsl.ts'
 
+test('a build forgotten while it ran and refused after another was made leaves that other', async () => {
+  const device = {} as GPUDevice
+  let refuse = (_: Error) => {}
+  const builds = [
+    () => new Promise((_, reject) => (refuse = reject)),
+    () => Promise.resolve('made'),
+  ]
+  let calls = 0
+  const make = oncePerDevice(() => builds[calls++]())
+  const first = make(device)
+  first.catch(() => undefined)
+  make.forget(device)
+  const second = make(device)
+  refuse(new Error('lost'))
+  await first.catch(() => undefined)
+  await second
+  assert.equal(make.known(device), second, 'the build made after it stays')
+})
+
 test('a device keeps what was made, never a failed build', async () => {
   const device = {} as GPUDevice
   const builds = [
@@ -168,4 +187,33 @@ test('the blue noise is made once a device and shared by every pass that asks fo
   assert.equal(gpu.textures.length, 1, 'one texture, made once')
   const other = fakeDevice()
   assert.notEqual(blueNoiseNow(other.device), first, 'a device its own')
+})
+
+test('a value forgotten is made again: by its key, or every key of the device, never another device', () => {
+  const [one, two] = [{} as GPUDevice, {} as GPUDevice]
+  let made = 0
+  const byKey = oncePerDeviceKey((_device: GPUDevice, key: string) => ({ key, at: made++ }))
+  const a = byKey(one, 'a'),
+    b = byKey(one, 'b'),
+    other = byKey(two, 'a')
+  byKey.forget(one, 'a')
+  assert.notEqual(byKey(one, 'a'), a, 'its key forgotten')
+  assert.equal(byKey(one, 'b'), b, 'another key kept')
+  byKey.forgetDevice(one)
+  assert.notEqual(byKey(one, 'b'), b, 'every key of the device forgotten')
+  assert.equal(byKey(two, 'a'), other, 'another device kept')
+})
+
+test('a key that is undefined is forgotten alone: the other keys of the device kept', () => {
+  const device = {} as GPUDevice
+  let made = 0
+  const byKey = oncePerDeviceKey((_device: GPUDevice, key: string | undefined) => ({
+    key,
+    at: made++,
+  }))
+  const none = byKey(device, undefined),
+    a = byKey(device, 'a')
+  byKey.forget(device, undefined)
+  assert.notEqual(byKey(device, undefined), none, 'its key forgotten')
+  assert.equal(byKey(device, 'a'), a, 'another key kept')
 })

@@ -1,6 +1,7 @@
 // The anisotropic and clear-coat lobes are a resolve class of their own (`physicalWgsl.ts`): only a
 // lit row whose surface carries a lobe compiles their record, maps and target, and the resolve
 // reads them where the frame and the request need them.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { materialClassKey } from './materialClass.ts'

@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { QUALITY_GROUPS } from '../../../packages/sdk-core/src/runtime/renderSettings.ts'
-import { qualityOptions } from '../../dawn/runs/benchQuality.ts'
+import { qualityOptions } from '../../dawn/page/pageQuality.ts'
 import {
   benchEnvironment,
   levelsAcross,

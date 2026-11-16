@@ -4,13 +4,11 @@ import { sortPool } from '../../../packages/sdk-browser/src/gpu/sort/sort.fixtur
 import {
   SORT_STEP,
   SORTED_HEAD,
-} from '../../../packages/sdk-browser/src/particles/gpu/depthSortWgsl.ts'
-import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/fluids/particles.ts'
-import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
-import {
   ARENA_HEAD_BYTES,
   WINDOW_BYTES,
-} from '../../../packages/sdk-browser/src/particles/gpu/stateWgsl.ts'
+} from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
+import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/modules/particles/kit.fixture.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** Words of an arena's state before its particles (`ARENA_HEAD_BYTES`): its members' windows,
  *  `WINDOW_BYTES` each. */

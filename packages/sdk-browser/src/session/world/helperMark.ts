@@ -20,8 +20,8 @@ export function markedFamily<T extends Record<string, (...args: never[]) => Obje
 }
 
 /** Marks `node` and its subtree as a helper: what the `helper` family's builders do, a terrain's
- *  grass (`../../terrain/grass/grassCode.ts`), which no pick meets, and the tests that build a helper
- *  of their own. */
+ *  grass (`../../modules/terrain/grass/grassCode.ts`), which no pick meets, and the tests that
+ *  build a helper of their own. */
 export function markHelper<T extends Object3D>(node: T) {
   if (!marks.has(node)) {
     const ref = new WeakRef(node)

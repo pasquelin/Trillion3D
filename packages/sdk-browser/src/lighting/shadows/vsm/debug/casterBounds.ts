@@ -1,7 +1,7 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
-import { debugColor } from '../../../../hair/debugLines.ts'
+import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import { rootWorldBox } from '../../../../geometry/selection/rootWorld.ts'
 import { encodeShadowCasterColor } from './casterColor.ts'
 import { shadowRootAt, shadowRootCount } from '../../casters/shadowRoots.ts'
@@ -13,9 +13,7 @@ import {
   MOBILITY_OFTEN_MOVING,
   MOBILITY_SHADOWLESS,
 } from '../../mobilityBits.ts'
-
-/** The view's name in `DiagnosticMode`. */
-const SHADOW_CASTERS_VIEW = 'virtual-shadow-map-shadow-casters'
+import { shadowCastersAsked } from '../../../../modules/instruments/engine.ts'
 
 /** How the shadows keep a placement, and the colour its box is drawn with. */
 export interface CasterClass {
@@ -60,10 +58,10 @@ export const CASTER_LEGEND: readonly (readonly [string, number])[] = [
 
 const overlays = new WeakMap<object, ReturnType<typeof createTextOverlay>>()
 
-/** Gives the lines of a runtime's shadow caster view back. */
-export function disposeShadowCasterBounds(rt: object) {
-  overlays.get(rt)?.dispose()
-  overlays.delete(rt)
+/** Gives the lines of a runtime's shadow caster view back; whether it held them. */
+export function disposeShadowCasterBounds(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
+  overlays.get(rt)?.dispose(rt.gpu.device)
+  return overlays.delete(rt)
 }
 
 /**
@@ -77,8 +75,7 @@ export function encodeShadowCasterBounds(
   cam: EngineCamera,
 ) {
   const { gpu } = rt
-  if (rt.run.diagnostic !== SHADOW_CASTERS_VIEW || !gpu.displayView)
-    return disposeShadowCasterBounds(rt)
+  if (!shadowCastersAsked(rt) || !gpu.displayView) return void disposeShadowCasterBounds(rt)
   // The false colour of the placements' classes first, the boxes over it.
   encodeShadowCasterColor(rt, device, encoder)
   let overlay = overlays.get(rt)

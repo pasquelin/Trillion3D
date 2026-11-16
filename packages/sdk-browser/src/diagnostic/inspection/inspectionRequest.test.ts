@@ -96,6 +96,34 @@ test('one inspection request serves every caller, asks an image, and a closed se
   assert.equal(await inspectFrame(rt), null)
 })
 
+test('an image whose settings traced no reflection reports none, and reads nothing of the trace', async () => {
+  const { rt } = runtime()
+  // The image staged with the level 'off' (or the module off): its trace never read.
+  const reflection = {
+    frame: { settings: { enabled: false, block: 2, blockY: 2 } },
+    get traced(): never {
+      throw new Error("the trace's grids read")
+    },
+  }
+  Object.assign(rt, {
+    context: {},
+    lights: { store: { count: 0 } },
+    views: { ...rt.views, mainImages: 0 },
+  })
+  Object.assign(rt.gpu, { targetSize: [64, 32], reflection })
+  Object.assign(rt.run, {
+    frame: 1,
+    diagnostic: 'beauty',
+    shown: [],
+    desired: [],
+    shownPacked: { ids: new Uint32Array(0) },
+    desiredPacked: { ids: new Uint32Array(0) },
+  })
+  const read = inspectFrame(rt)
+  rt.run.inspect!()
+  assert.equal((await read)?.reflections, null)
+})
+
 test('a frozen cut holds its camera: held in the main view, aside elsewhere, until it follows', () => {
   const { rt, changed } = runtime()
   assert.equal(cullStep(rt), 'follow')

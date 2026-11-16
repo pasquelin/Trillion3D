@@ -1,5 +1,4 @@
-import type { EngineVsm } from '../../../lighting/shadows/vsm/frame/engineVsm.ts'
-import type { VsmRefusal } from '../../../lighting/shadows/vsm/frame/vsmGrant.ts'
+import type { EngineVsm, VsmFrameLight, VsmRefusal } from '../../../modules/shadows/engine.ts'
 import { vsmArrived, vsmUnsettled } from './vsmSettle.ts'
 import {
   createSceneLightStore,
@@ -11,10 +10,10 @@ import {
 } from '../../../../../sdk-core/src/scene/light/shadow/changes.ts'
 import type { GpuLightTiles } from '../../../lighting/tiles/tiles.ts'
 import { createDrawnLights, type DrawnLights } from '../../../lighting/lightDrawRange.ts'
-import type { LightFunctionFrame } from '../../../lighting/lightFunction/frame.ts'
-import type { LightProfileFrame } from '../../../lighting/lightProfile/frame.ts'
+import type { LightFunctionFrame } from '../../../modules/lightFunctions/engine.ts'
+import type { LightProfileFrame } from '../../../modules/lightProfiles/engine.ts'
 import type { LightShapeFrame } from '../../../lighting/lightShape/frame.ts'
-import type { RectLightAtlasFrame } from '../../../lighting/rectLightAtlas/frame.ts'
+import type { RectLightAtlasFrame } from '../../../modules/rectLightPictures/engine.ts'
 import type { AmbientCubemapFrame } from '../../../lighting/deferred/ambientCubemapFrame.ts'
 import {
   createShadowMobility,
@@ -22,7 +21,6 @@ import {
 } from '../../../lighting/shadows/casters/mobility.ts'
 import type { RootWordsSource } from '../../../lighting/shadows/casters/rootWords.ts'
 import type { CasterFeed } from '../../../lighting/shadows/casters/casterFeed.ts'
-import type { VsmFrameLight } from '../../../lighting/shadows/vsm/frameSetup.ts'
 import type { CastChanges } from '../../../lighting/shadows/casters/castChanges.ts'
 import {
   createShadowMemory,
@@ -35,7 +33,7 @@ import {
 export interface WebgpuLightState {
   store: SceneLightStore
   /** What moved in the world since the last frame, as boxes the virtual shadow maps' invalidation
-   *  reads, then consumes (`../../../lighting/shadows/vsm/frame/vsmPlan.ts`). */
+   *  reads, then consumes (`../../../modules/shadows/vsm/frame/vsmPlan.ts`). */
   changes: ReturnType<typeof createShadowChanges>
   buffer: GPUBuffer | undefined
   /** The ranks of the directional lights in `buffer`, after their count: what the sun's pass walks
@@ -43,15 +41,15 @@ export interface WebgpuLightState {
   sunRanks: GPUBuffer | undefined
   tiles: GpuLightTiles | undefined
   /** The light functions' atlas, plan and table, made when a light wears one
-   *  (`../../../lighting/lightFunction/frame.ts`). */
+   *  (`../../../modules/lightFunctions/frame.ts`). */
   lightFunction?: LightFunctionFrame
   /** The light profiles' atlas and the profiles read, made when a light names one
-   *  (`../../../lighting/lightProfile/frame.ts`). */
+   *  (`../../../modules/lightProfiles/frame.ts`). */
   lightProfile?: LightProfileFrame
   /** The light shapes' visualization: when its switch last toggled, and the instances' buffer (`../../../lighting/lightShape/frame.ts`). */
   lightShape?: LightShapeFrame
   /** The rectangle lights' source-texture atlas and the slot each textured light holds, made when a rect names a picture
-   *  (`../../../lighting/rectLightAtlas/frame.ts`). */
+   *  (`../../../modules/rectLightPictures/frame.ts`). */
   rectAtlas?: RectLightAtlasFrame
   /** The ambient cubemap's cube and colour, made when the image sets a cube
    *  (`../../../lighting/deferred/ambientCubemapFrame.ts`). */
@@ -81,13 +79,13 @@ export interface WebgpuLightState {
   /** The shadows' memory pressure events and resolution bias (`../../../lighting/shadows/casters/memoryGrant.ts`). */
   memory: ShadowMemory
   firstFrameLogged: boolean // the first contract-lit image's configuration is logged once
-  /** The virtual shadow maps (`../../../lighting/shadows/vsm/frame/engineVsm.ts`), made at the first lit frame. */
+  /** The virtual shadow maps (`../../../modules/shadows/vsm/frame/engineVsm.ts`), made at the first lit frame. */
   vsm?: EngineVsm
-  /** Why the last set asked was not made, until one is (`../../../lighting/shadows/vsm/frame/vsmGrant.ts`). */
+  /** Why the last set asked was not made, until one is (`../../../modules/shadows/vsm/frame/vsmGrant.ts`). */
   vsmRefusal?: VsmRefusal
   /** The store's lights as the shadow maps read them, rewritten in place: the plan's, and the
    *  reserve's (`vsmReserveBytes`), apart so that neither rewrites the other's while it is read
-   *  (`../../../lighting/shadows/vsm/frame/vsmPlan.ts`). */
+   *  (`../../../modules/shadows/vsm/frame/vsmPlan.ts`). */
   vsmLights?: { plan: VsmFrameLight[]; reserve: VsmFrameLight[] }
   /** What the placements' words are written from (`../../../lighting/shadows/casters/rootWords.ts`),
    *  built once for the session. */

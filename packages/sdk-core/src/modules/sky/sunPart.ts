@@ -14,7 +14,7 @@ import {
 import { DEFAULT_TEMPERATURE_KELVIN } from '../../scene/light/fields.ts'
 import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
 import { CLOUD_SHADOW_LIGHT_RULES, type CloudShadowLight } from './cloudShadow.ts'
-import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from './lightShafts.ts'
+import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from '../../scene/light/lightShaftRules.ts'
 
 /**
  * The sun part of the sky module: one directional light, the air's first light, with the settings
@@ -30,7 +30,7 @@ import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from './lightShafts.ts'
  * - `intensity` (6) and `color` (white, linear): the illuminance and the colour it is multiplied by;
  * - `useTemperature` (true, the level's; the component's is false) and `temperatureKelvin` (6500,
  *   the component's, which the level leaves): the colour of a
- *   black body the colour is multiplied by (`./sunColour.ts`);
+ *   black body the colour is multiplied by (`../../scene/light/temperatureColour.ts`);
  * - `angle` (0.7357): the disk's apparent diameter in degrees, which sizes the soft shadow and the
  *   disk drawn in the sky;
  * - `rotation` (-16.2856, 43.7319, 112.3607, the level's): pitch, yaw and roll in degrees, as

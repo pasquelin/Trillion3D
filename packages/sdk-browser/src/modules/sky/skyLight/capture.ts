@@ -16,6 +16,8 @@ import { readCaptured } from './readCaptured.ts'
 
 /** Whether a pipeline is compiled. */
 const isReady = (pipeline: { readonly ready: boolean }) => pipeline.ready
+/** Whether a pipeline's compile ended: compiled, or refused (its retry may land it later). */
+const isEnded = (pipeline: { readonly ended: boolean }) => pipeline.ended
 
 /** What every frame of the capture draws with: its pipelines, its filter, its faces' drawer, the
  *  specified cubemap's capture, and whether every pipeline is compiled (`ready`, its list made once). */
@@ -35,6 +37,8 @@ function captureParts(
     faces: createFaceDrawer(device, made),
     cubemap,
     ready: () => listed.every(isReady),
+    /** Whether a pipeline was refused, every other compile ended: no cube until its retry lands. */
+    refused: () => !listed.every(isReady) && listed.every(isEnded),
     /** Whether a program of the capture started after the session's first image, where nothing
      *  holds the frames for it, still compiles: the view is drawn on until it lands (`owed`). One
      *  asked before it holds the frames itself. */
@@ -105,21 +109,8 @@ export function createSkyLightCapture(
   shape: AirShape,
   landed: () => void,
 ) {
-  const parts = captureParts(device, failed, shape, landed),
-    { made, stage, cubemap } = parts
-  const followed = createFollower(device, made, () => restart(held))
-  const targets = () => followed.targets
-  const scene = createSceneCapture(device, failed, stage, cubemap.pipelines, targets, landed)
-  const held: CaptureHeld = {
-    parts,
-    followed,
-    scene,
-    look: createSkyLook(),
-    landed,
-    state: newCaptureState(),
-    pictured: undefined,
-    stepped: true,
-  }
+  const held = holdCapture(device, failed, shape, landed),
+    { parts, followed, scene } = held
   return {
     /** What the capture reads moved (a face of the sky meshes): `oweCubes`. */
     owe: () => oweCubes(held.state),
@@ -133,6 +124,11 @@ export function createSkyLightCapture(
     /** Whether every pipeline is compiled: until then a frame encodes nothing. */
     get ready() {
       return parts.ready()
+    },
+    /** Whether a pipeline was refused, the others' compiles ended: no cube is made until its retry
+     *  lands, and the sky shows without the light meanwhile (`followSkyLanding`). */
+    get refused() {
+      return parts.refused()
     },
     /** This frame's work on `encoder`, once a frame (`encodeCapture`). */
     encode: (encoder: GPUCommandEncoder, input: SkyLightInputs) =>
@@ -154,6 +150,33 @@ export function createSkyLightCapture(
     read: () => readOf(held),
     dispose: () => followed.destroy(),
   }
+}
+
+/** What a capture keeps from its first frame: its parts, the follower of the targets its cube is
+ *  made in — which starts the capture again where they are made again (`restart`) —, the scene's
+ *  capture into them, the look and a capture state of its own. */
+function holdCapture(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  shape: AirShape,
+  landed: () => void,
+): CaptureHeld {
+  const parts = captureParts(device, failed, shape, landed),
+    { made, stage, cubemap } = parts
+  const followed = createFollower(device, made, () => restart(held))
+  const targets = () => followed.targets
+  const scene = createSceneCapture(device, failed, stage, cubemap.pipelines, targets, landed)
+  const held: CaptureHeld = {
+    parts,
+    followed,
+    scene,
+    look: createSkyLook(),
+    landed,
+    state: newCaptureState(),
+    pictured: undefined,
+    stepped: true,
+  }
+  return held
 }
 
 /** What the lighting reads of the capture (`readCaptured`). */

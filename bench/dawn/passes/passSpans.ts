@@ -7,50 +7,9 @@
 // the union and says why (`dropped`): a lost timer (`lost`) where it encoded work, never confused
 // with a pass that ran in no time (`empty`).
 
-import type { PassWork } from './passWorkHooks.ts'
+import type { FrameGpu, NotWhole, PassWork, TimedPass } from '../capture/frameGpu.ts'
 import { coveredLength } from '../../../packages/math/src/sequence/span.ts'
 import { appendTo, entryOf } from '../../../packages/math/src/sequence/counts.ts'
-
-/** What a pass's timestamps say. `ok`: a span. `empty`: stamps of no length, or no pair of its
- *  frame and nothing encoded (the driver writes no timestamp for a pass that dispatched nothing): a
- *  real zero. `unknown`: no pair of its frame (no stamp, or one of the two) and only indirect work,
- *  which may have been of no size. `lost`: no pair of its frame and a draw, a dispatch or a stored
- *  attachment encoded: a lost timer, its pass's time unknown. */
-type PassState = 'ok' | 'empty' | 'unknown' | 'lost'
-/** Why a pass is left out of the union: its slot holds no stamp of its frame. `no-work`: it encoded
- *  nothing, a real zero. `no-stamp`: it encoded work, its timer lost (`lost`, `unknown`). */
-export type DropReason = 'no-work' | 'no-stamp'
-/** One timed pass of a frame. `ms`: its own share of the frame's GPU time (the shares add up to
- *  the union). `spanMs`: its begin to its end. `gapMs`: the idle time between what ran before it and
- *  its begin — the GPU waiting for it. `beginMs`: its begin from the frame's first. */
-export type TimedPass = {
-  label: string
-  kind: 'render' | 'compute'
-  ms: number
-  spanMs: number
-  gapMs: number
-  beginMs: number
-  state: PassState
-  /** Why the union does not hold the pass; none when it does. */
-  dropped: DropReason | null
-  /** What the pass encoded (`passWorkHooks.ts`). */
-  work: PassWork
-}
-/** Why a frame's union is not its GPU time (`passTimer.ts`): the engine timed one of its passes
- *  with its own timestamps (`engine`), or a pass that encoded direct work wrote one timestamp of
- *  its two (`half`, its label): it ran, its time unknown, the union no more than a lower bound. */
-export type NotWhole = { cause: 'engine' } | { cause: 'half'; pass: string }
-
-/** A frame's passes, the union of their spans, the idle between them, and the window they lie in;
- *  `notWhole` why its union is not the frame's GPU time, `null` when it is: such a frame is left
- *  out of the segment's times, and counted (`roundNumbers`). */
-export type FrameGpu = {
-  passes: TimedPass[]
-  unionMs: number
-  gapMs: number
-  windowMs: number
-  notWhole: NotWhole | null
-}
 
 /** A span of fewer ms than this is empty: Dawn's timestamps tick at 1 ns, a real pass takes more. */
 const EMPTY_MS = 0.0005

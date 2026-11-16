@@ -8,14 +8,13 @@
 import type { TestContext } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { animation } from '../../../../sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { GltfDocument } from '../../session/saved/gltf/document.ts'
-import { accessorValues } from '../../session/saved/gltf/glb.fixture.ts'
+import { accessorValues, type GltfDocument } from '../../modules/gltfExport/kit.fixture.ts'
 import { compiledModel } from '../../session/world/models/compiledModel.fixture.ts'
 
 /** Where the figure's source lies. */

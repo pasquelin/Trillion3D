@@ -21,7 +21,7 @@ import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { chainReady, preparedPipeline } from '../deferred/fullscreen.ts'
-import { vsmMapSettings } from '../shadows/vsm/frame/vsmFarShadow.ts'
+import { vsmMapSettings } from '../shadows/vsm/frame/vsmMapSettings.ts'
 import { lightDrawViewOf, lightDrawn } from '../lightDrawRange.ts'
 import { edgeIndices, pointMesh, rectMesh, spotMesh, type LightShapeMesh } from './meshes.ts'
 import {

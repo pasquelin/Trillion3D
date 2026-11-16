@@ -1,11 +1,11 @@
-// The local fog volumes' culling by tile (`./fog/localCullWgsl.ts`), run as shipped (`shaderRun`): the
+// The local fog volumes' culling by tile (`../modules/fog/localCullWgsl.ts`), run as shipped (`shaderRun`): the
 // lists of the tiles it writes from a block of the light buffer, and the depth pyramid of an image it reads.
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { f32Bits } from '../../../math/src/float/bits.ts'
 import { hizLevelWords } from '../visibility/hiz/gpu/levelsUniform.ts'
 import { pyramidBytes } from '../visibility/hiz/gpu/oracle.ts'
 import { packHizPyramid } from '../visibility/hiz/gpu/oracle.fixture.ts'
-import { LOCAL_CULL_PROGRAM, LOCAL_CULL_PYRAMID_PROGRAM } from './fog/localPrograms.ts'
+import { LOCAL_CULL_PROGRAM, LOCAL_CULL_PYRAMID_PROGRAM } from '../modules/fog/kit.fixture.ts'
 import type { LocalFogTiling } from './fog/localTiling.ts'
 
 /** The depth pyramid the program reads (`hizDepthWgsl`) of an image `width` × `height` pixels whose pixels left

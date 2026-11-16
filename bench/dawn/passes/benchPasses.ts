@@ -5,8 +5,9 @@
 import { gpuPassStageOf } from '../../../packages/sdk-browser/src/diagnostic/time/stage/mapping.ts'
 import { countBy, entryOf } from '../../../packages/math/src/sequence/counts.ts'
 import type { FrameRecord } from '../capture/frames.ts'
-import { emptyWork, type PassWork } from './passWorkHooks.ts'
-import { overlapsOf, type DropReason } from './passSpans.ts'
+import type { DropReason, PassWork } from '../capture/frameGpu.ts'
+import { emptyWork } from './passWorkHooks.ts'
+import { overlapsOf } from './passSpans.ts'
 import { passKey, spread } from '../report/summary.ts'
 
 /** The stage a bench-timed pass belongs to, by its label: the engine's declaration, else

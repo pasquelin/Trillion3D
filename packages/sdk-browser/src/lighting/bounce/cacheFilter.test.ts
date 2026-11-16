@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { cacheFilterProgram } from './cache/cacheFilterWgsl.ts'
+import { cacheFilterProgram } from '../../modules/bounce/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { POOL_SLOT } from './pool/poolLayout.ts'
 import { ATLAS_CALLS, cellProbes, oneLevel } from './atlas.fixture.ts'

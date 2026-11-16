@@ -4,10 +4,11 @@
 // chunk it imports statically. A chunk it imports dynamically — an optional family, a renderer —
 // is fetched on first use and is not counted; neither are the workers and the WebAssembly modules.
 // Every family module (`../build/bundle-fold.ts`) must be such a chunk: one the core holds fails the gate,
-// by name; so does a source the core must never hold (`NOT_IN_CORE`), and a source moved out of such
-// a feature into what the core holds unless held there as core by nature (`feature-moves.ts`): a move
-// satisfies a folder, never the feature. The core is listed by source folder. gzip is measured
-// with CI's Node, whose zlib the budget was set with.
+// by name; so does a source the core must never hold (`NOT_IN_CORE`), one the renderer — its
+// family's chunk and the chunks it imports statically — must never hold (`NOT_IN_RENDERER`), and a
+// source moved out of such a feature into what the core holds unless held there as core by nature
+// (`feature-moves.ts`): a move satisfies a folder, never the feature. The core is listed by source
+// folder. gzip is measured with CI's Node, whose zlib the budget was set with.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -17,6 +18,7 @@ import { BUNDLE_ENTRY } from '../build/build-bundle.ts'
 import { FAMILY_MODULES, familyChunks, type Family } from '../build/bundle-fold.ts'
 import { coreSources } from '../build/core-sources.ts'
 import { featureMoves, renamesSince } from './feature-moves.ts'
+import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
 
 /** The budget of the gzip core, in bytes: the 337 473 bytes measured once the LLM kit left for its
  *  own entry (`trillion3d/llm`) and the stats panel, the session runtime, the scene and model loads,
@@ -57,17 +59,28 @@ export function familiesInCore(dist: string, files = coreFiles(dist)) {
   )
 }
 
+/** The files any page that draws downloads: the renderer's chunk (the `webgpu` family's) and the
+ *  chunks it imports statically, transitively (`coreFiles`); none where the build made no chunk of it. */
+function rendererFiles(dist: string) {
+  const [renderer] = familyChunks(dist, 'webgpu')
+  return renderer?.chunk ? coreFiles(dist, renderer.chunk) : []
+}
+
 /** The core's gzip size, its source folders, and the lines the CI prints. */
 export function coreSize(dist: string, budget = CORE_BUDGET_BYTES) {
   const files = coreFiles(dist),
     held = familiesInCore(dist, files),
-    sources = coreSources(dist, files)
+    sources = coreSources(dist, files),
+    drawing = rendererFiles(dist),
+    // No renderer chunk, no renderer to read: the gate fails on that by name (`familiesInCore`).
+    renderer = drawing.length ? coreSources(dist, drawing, NOT_IN_RENDERER) : null
   const bytes = files.reduce(
     (sum, name) => sum + gzipSync(readFileSync(join(dist, name)), { level: 9 }).length,
     0,
   )
   const within = bytes <= budget,
-    forbidden = sources?.forbidden ?? []
+    forbidden = sources?.forbidden ?? [],
+    drawn = renderer?.forbidden ?? []
   const families = held.length
     ? `, and holds ${held.join(', ')}, to be loaded on first use`
     : `; ${Object.keys(FAMILY_MODULES).join(', ')} load on first use`
@@ -76,15 +89,23 @@ export function coreSize(dist: string, budget = CORE_BUDGET_BYTES) {
   )
   return {
     bytes,
-    fits: within && !held.length && !forbidden.length,
+    fits: within && !held.length && !forbidden.length && !drawn.length,
     line: `CDN core: ${bytes} bytes gzip in ${files.length} files, ${within ? 'within' : 'OVER'} its budget of ${budget}${families}`,
     folders: sources
       ? [`CDN core by source folder, minified:`, ...folders]
       : ['CDN core by source folder: no sources file, rebuild with `pnpm run build`'],
-    forbidden: forbidden.map((source) => `CDN core holds ${source}, which it must never hold`),
-    stale: (sources?.stale ?? []).map(
-      (source) => `CDN core no longer holds ${source}: its held entry is stale, remove it`,
-    ),
+    forbidden: [
+      ...forbidden.map((source) => `CDN core holds ${source}, which it must never hold`),
+      ...drawn.map((source) => `CDN renderer holds ${source}, which it must never hold`),
+    ],
+    stale: [
+      ...(sources?.stale ?? []).map(
+        (source) => `CDN core no longer holds ${source}: its held entry is stale, remove it`,
+      ),
+      ...(renderer?.stale ?? []).map(
+        (source) => `CDN renderer no longer holds ${source}: its held entry is stale, remove it`,
+      ),
+    ],
     holds: sources?.holds,
   }
 }

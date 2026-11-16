@@ -78,6 +78,35 @@ test('a head that sets the age pauses the effect, steps it to the head, and repl
   assert.deepEqual(calls.splice(0), ['paused false'], 'given back to the world’s time')
 })
 
+test('emptied under a head that sets its age — its module started again, the page’s restart —, it is stepped back to the head’s age', () => {
+  const { calls, effect: e } = effect()
+  // An effect that tells its restarts, as the engine's handle does.
+  const told = {
+    ...e,
+    restarts: 0,
+    restart() {
+      this.restarts++
+      e.restart()
+    },
+  }
+  const sequence = sequenceOf(4, [track(told, { ageUpdate: 'desiredAge' })])
+  sequence.seek(1.5)
+  calls.length = 0
+  told.restarts++ // its pool emptied by its module's start
+  sequence.seek(2)
+  assert.deepEqual(calls.splice(0), ['advance 1'], 'from its beginning to the head’s age')
+  sequence.seek(2.25)
+  assert.deepEqual(calls.splice(0), ['advance 0.25'], 'then on, as before')
+  told.restart() // the page's own
+  calls.length = 0
+  sequence.seek(2.5)
+  assert.deepEqual(calls.splice(0), ['advance 1.5'], 'brought back to the head’s age')
+  sequence.seek(1.25)
+  assert.deepEqual(calls.splice(0), ['restart', 'advance 0.25'], 'its own jump back as before')
+  sequence.seek(1.5)
+  assert.deepEqual(calls.splice(0), ['advance 0.25'], 'its own restart no news to it')
+})
+
 test('a particles track is refused by name without an effect, with a backwards span or an unknown behaviour', () => {
   const { effect: e } = effect()
   for (const bad of [

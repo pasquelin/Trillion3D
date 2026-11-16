@@ -5,8 +5,8 @@ import { surfaceColorAttachments } from '../prepare/attachments.ts'
 import { createGpuRaster } from '../../visibility/raster/raster.ts'
 import {
   tessellationAsked,
+  tessellationDrawable,
   tessellationInput,
-  tessellationWanted,
 } from '../../visibility/tessellation/wanted.ts'
 import { ensureWebgpuVisibilityBindings } from '../../visibility/passes/bindings.ts'
 import { encodeHardwareRaster } from '../../visibility/passes/drawer.ts'
@@ -112,8 +112,9 @@ export function ensureGpuRaster(rt: WebgpuPagesRuntime, device: GPUDevice) {
       !!rt.setup.clipping,
     )
   }
-  // The displaced surfaces' tessellation, held only while the image draws one (`tessellationWanted`).
-  raster.followTessellation(device, tessellationWanted(rt) ? tessellationAsked(rt) : undefined)
+  // The displaced surfaces' tessellation, held only while the image may draw one
+  // (`tessellationDrawable`): made while its programs are swapped in, the image drawing flat.
+  raster.followTessellation(device, tessellationDrawable(rt) ? tessellationAsked(rt) : undefined)
 }
 
 /** Writes the image's uniforms and rebuilds the shade and raster bind groups a resource change voided. */

@@ -11,7 +11,7 @@ const S = SUBPIXEL_SAMPLES
  * subpixel grid (`subpixelOf`) and the fill rule's share of an edge (`fillNudge`). The frame is
  * the raster's (`rasterViewport`): the camera's viewport by default. A raster that sets triangles up
  * its own way — the hair strands', whose samples lie off the pixel's centre
- * (`../../hair/rasterPass.ts`) — takes these two alone.
+ * (`../../modules/hair/rasterPass.ts`) — takes these two alone.
  */
 export const RASTER_SUBPIXEL_WGSL = wgslBlock(
   'RASTER_SUBPIXEL_WGSL',
@@ -37,7 +37,7 @@ fn fillNudge(e:vec2f)->f32{return saturate(e.y+saturate(1.0-e.x));}
 /**
  * The software raster's triangle setup, and the only writing of it: the cluster raster sets each
  * of its triangles up from the corners it holds (`clusterWgsl.ts`), the tessellation each of its
- * micro-triangles (`../tessellation/diceWgsl.ts`).
+ * micro-triangles (`../../modules/displacement/diceWgsl.ts`).
  *
  * The setup is the hardware rasterizers' own rule, step for step:
  * - **The vertices are snapped** to a grid of `SUBPIXEL_SAMPLES` samples a pixel side, rounded to
@@ -55,7 +55,7 @@ fn fillNudge(e:vec2f)->f32{return saturate(e.y+saturate(1.0-e.x));}
  *
  * The frame is the raster's (`rasterViewport`): the camera's viewport by default, the window of a
  * shadow map's page where the shadow raster sets its triangles up
- * (`../../lighting/shadows/vsm/render/renderSoftwareWgsl.ts`), its own declaration in place of the
+ * (`../../modules/shadows/vsm/render/renderSoftwareWgsl.ts`), its own declaration in place of the
  * default. So is the widest box a triangle keeps (`rasterSpan`, `MAX_SPAN` by default): the raster of
  * the surface cache's cards draws a whole page, up to 128 pixels, in software
  * (`../../lighting/surfaceCache/capture/cardRasterWgsl.ts`).

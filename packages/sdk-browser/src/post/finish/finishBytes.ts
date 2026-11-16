@@ -9,7 +9,7 @@ import { BLURRED_LEVEL, GRAIN_BYTES, GRID_DEPTH, GRID_TILE } from './finishSizes
  * half-size image and its levels, the local exposure's grid, log luminance and blur targets, and
  * the grain's texture, which a finishing that draws no grain never makes (`createFinish`). Every
  * level, the blur targets as wide as their image: the reserve a view makes for it
- * (`../effects/effectChainBytes.ts`) is an upper bound.
+ * (`../../modules/effects/effectChainBytes.ts`) is an upper bound.
  */
 export function finishBytesAt(width: number, height: number) {
   const sizes = chainSizes(width, height, BLOOM_LEVEL_COUNT)

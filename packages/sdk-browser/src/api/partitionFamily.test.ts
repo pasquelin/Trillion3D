@@ -11,6 +11,7 @@ const partsOf = () =>
     partition: { revision: 0 },
     invalidate() {},
     runtime: { explorer: null, models: [] },
+    modules: { page: { state: () => ({ enabled: true, by: 'default', parts: {} }) } },
   }) as unknown as WorldParts
 
 test("a world's partition: its family fetched once, the same handle at every ask, its feed filled", async () => {

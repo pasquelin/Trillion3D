@@ -10,7 +10,7 @@ import { WEBGPU_STAGES } from '../stage/passDeclaration.ts'
 import { passRowOf } from '../stage/passTable.ts'
 import * as engineLabels from '../stage/passLabels.ts'
 import * as mipsLabels from '../../../materials/texture/mipsPass.ts'
-import * as deformationLabels from '../../../deformation/pass.ts'
+import { deformationLabels } from '../../../modules/deformation/kit.fixture.ts'
 import { DECLARED_PASSES, ofFamily } from '../stage/passFamilies.fixture.ts'
 
 const { VSM_PASS_PREFIX } = engineLabels

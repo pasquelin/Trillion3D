@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { writeModelNode } from '../../session/world/models/modelNodes.ts'
 import { placedMatrix, placedSkeleton } from '../../session/world/models/placementPose.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'

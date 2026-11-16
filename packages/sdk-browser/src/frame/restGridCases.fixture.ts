@@ -12,6 +12,12 @@ import {
   type GridRow,
 } from './restGridRows.fixture.ts'
 import { judgeAnimated, judgeChange, judgeNoOp, judgeOpening } from './restGridJudges.fixture.ts'
+import { families } from '../session/host/families.ts'
+import { PASS_SLOTS } from './slots/table.ts'
+
+/** The families of the pass slots' rows whose code has not arrived in the process. */
+const absentCodes = () =>
+  PASS_SLOTS.map(({ family }) => family).filter((family) => !families[family].arrived)
 
 /** R1 at the opening of `grid`, nothing drawn yet (`judgeOpening`, K read once it rests,
  *  `distant` lamps among its lights), then still `REST_TICKS` ticks. */
@@ -36,9 +42,10 @@ export async function clockRow(rows: GridRow[], grid: Grid, id: string) {
 
 /** R2 for `apply` (`judgeChange`): the views of `shows` draw it, each resting within K
  *  (`imagesToRest`, read after the change, `distant` lamps among the lights) and the `settle` images
- *  the write's meaning bounds its own settle by (`restGridDeclared.fixture.ts`); resting means still
- *  `window` ticks. At rest first unless `before` is false: a write that sets back what the row
- *  before wrote is applied whatever that row left. */
+ *  the write's meaning bounds its own settle by (`restGridDeclared.fixture.ts`), an image listed
+ *  apart for each row's code that arrived during the ticks; resting means still `window` ticks.
+ *  At rest first unless `before` is false: a write that sets back what the row before wrote is
+ *  applied whatever that row left. */
 export function changeRow(
   rows: GridRow[],
   grid: Grid,
@@ -51,8 +58,10 @@ export function changeRow(
     rows,
     id,
     async () => {
+      const absent = absentCodes()
       const seen = await observe(grid, apply, window)
-      return judgeChange(id, seen, imagesToRest(grid, distant) + settle, shows)
+      const arrived = absent.filter((family) => families[family].arrived)
+      return judgeChange(id, seen, imagesToRest(grid, distant) + settle, shows, arrived)
     },
     grid,
     { before },

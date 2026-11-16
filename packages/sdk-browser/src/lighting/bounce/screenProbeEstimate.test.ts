@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { integrateShader } from './screen/integratePassWgsl.ts'
+import { integrateShader, temporalShader } from '../../modules/bounce/kit.fixture.ts'
 import { INTEGRATE_TILE_MODE } from './screen/screenProbeLayout.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 

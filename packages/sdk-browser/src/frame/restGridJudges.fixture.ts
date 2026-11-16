@@ -6,7 +6,9 @@
 //      with the images it paid (the engine draws every view on a scene write: proving a change cannot
 //      reach a view is an option, not the rule); a first image later than the next tick is LISTED
 //      with its delay (a program made after the change is swapped in; the in-motion rows hold that
-//      no tick goes without one).
+//      no tick goes without one); a module's code the change fetched and that arrived during the row
+//      draws the views again once, the view drawn on without it before (`frame/slots/run.ts`): that
+//      image, one a code, is LISTED with the code's family, never counted in K.
 //   R3 NO-OP — no view draws an image.
 //   RA ANIMATED — while a setting whose meaning says the image animates is on, every view is drawn
 //      at every tick, and once K has passed for the term the engine declares of it alone: anything
@@ -31,8 +33,9 @@ function judgeRest(id: string, seen: Seen, k: number, rule = 'R1') {
 }
 
 /** The notes of the views that show a change: red where one is never drawn (stale) or draws more
- *  than `k`, listed where its first image comes after the next tick. */
-function shownNotes(seen: Seen, showing: readonly string[], k: number) {
+ *  than `k` and an image for each code of `arrived` (the families whose code arrived during the
+ *  row), listed where those images were drawn or its first image comes after the next tick. */
+function shownNotes(seen: Seen, showing: readonly string[], k: number, arrived: readonly string[]) {
   const notes: string[] = []
   let red = false,
     listed = false
@@ -41,8 +44,13 @@ function shownNotes(seen: Seen, showing: readonly string[], k: number) {
     if (!view?.drawn) {
       notes.push(`${key} never drawn: stale`)
       red = true
-    } else if (view.drawn > k) red = true
-    else if (view.first > 1) {
+    } else if (view.drawn > k + arrived.length) red = true
+    else if (view.drawn > k) {
+      notes.push(
+        `${key} drew ${view.drawn - k} images past K for the code of [${arrived}] arriving`,
+      )
+      listed = true
+    } else if (view.first > 1) {
       notes.push(`${key} first drawn ${view.first - 1} ticks after the change`)
       listed = true
     }
@@ -102,12 +110,18 @@ function undeclaredNotes(seen: Seen) {
 
 /**
  * R2: the views of `shows` — 'all', every view drawn but a capture's — draw the change, at most `k`
- * images each, then every view rests; the other views are judged by `otherNotes`. `shows` empty: a
- * change no view shows.
+ * images each and one for each code of `arrived` (`shownNotes`), then every view rests; the other
+ * views are judged by `otherNotes`. `shows` empty: a change no view shows.
  */
-export function judgeChange(id: string, seen: Seen, k: number, shows: readonly string[] | 'all') {
+export function judgeChange(
+  id: string,
+  seen: Seen,
+  k: number,
+  shows: readonly string[] | 'all',
+  arrived: readonly string[] = [],
+) {
   const showing = shows === 'all' ? Object.keys(seen.views).filter((key) => !isCapture(key)) : shows
-  const shown = shownNotes(seen, showing, k),
+  const shown = shownNotes(seen, showing, k, arrived),
     other = otherNotes(seen, showing)
   const who = showing.length ? `${showing.join(', ')} drawn` : 'no view shows it'
   const expected = `${who}, at most ${k} images, then still; no view drawn with no cause of its own`

@@ -1,5 +1,5 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { litImageShown } from '../prepare/contractLight.ts'
+import { litImageShown } from '../prepare/lit.ts'
 import { sceneShownFog } from './fogSettings.ts'
 import { fogHoldout } from '../prepare/alphaHoldout.ts'
 

@@ -3,6 +3,7 @@
 // program, and no class of that program (`rowFeatures`; `rowFlags` makes one) — none of its rows
 // is without geometry, and each makes the class it wears where it is written. Where the table made
 // one: every graph a page wore took a class no row wore, and a key with it, at each edit.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'

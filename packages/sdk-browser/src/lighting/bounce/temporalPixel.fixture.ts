@@ -7,7 +7,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
-import { temporalShader } from './screen/temporalWgsl.ts'
+import { temporalShader } from '../../modules/bounce/kit.fixture.ts'
 
 /** The longest history the pixel's counts are held to. */
 export const LONGEST = 10

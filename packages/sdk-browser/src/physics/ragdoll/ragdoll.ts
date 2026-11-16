@@ -61,7 +61,7 @@ import {
   type Strike,
 } from './ragdollStrikes.ts'
 import { TuningControl } from './ragdollTune.ts'
-import { rootHeldList } from '../../../../sdk-core/src/world/animation/rootHeld.ts'
+import { rootHeldList } from '../../../../sdk-core/src/world/animation/engine.ts'
 import type {
   Ragdoll,
   RagdollActOptions,
@@ -89,6 +89,9 @@ export const liveRagdolls = rootHeldList((ragdoll: RagdollHandle) => ragdoll.mod
 export interface RagdollSessionLink {
   /** Asks the world for a frame: what the ragdoll asks is sent at the next. */
   invalidate(): void
+  /** Whether the world advances its mixers (its animation module runs): a get-up plays its clip
+   *  only then (`ragdollGetUp.ts`). */
+  animates(): boolean
 }
 
 /** The status bits whose rise is told, and the event each tells, in the order a fall goes: a step,

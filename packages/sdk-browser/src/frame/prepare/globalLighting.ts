@@ -3,6 +3,7 @@ import { contactShadowOfLight } from '../../../../sdk-core/src/scene/light/light
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { readSurfaceCacheSetting } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { effectiveSkyLightColor, skyLightStateOf } from '../render/skyLightState.ts'
+import { skyShown } from '../../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -32,7 +33,8 @@ const changedGreatly = (before: number, now: number) => {
 /**
  * The colours of the sun and of the sky light this image against the last — the sky light's as it
  * gives it (`effectiveSkyLightColor`: a backdrop's intensity, a cubemap's rescale, as Unreal's
- * `UpdateGlobalLightingState` reads `GetEffectiveLightColor`): a change of either by more than four
+ * `UpdateGlobalLightingState` reads `GetEffectiveLightColor`), none while the sky is not shown
+ * (`skyShown`: the image is of no sky, its light comes whole at the landing): a change of either by more than four
  * times, up or down, is a big change of the lighting, and the probes it left are of a lighting that
  * was. Where the setting allows (`surfaceCachePropagateGlobalLightingChange`), the cache the probes
  * hold is discarded and the image traces every probe it reads at no budget (`probes.discard`), and
@@ -42,7 +44,7 @@ export function followGlobalLighting(rt: WebgpuPagesRuntime, probes: { discard()
   const { bounce, lights } = rt
   const { source } = skyLightStateOf(rt)
   const sun = sunColourOf(lights.store)
-  const sky = source ? maxOf(effectiveSkyLightColor(source, true)) : 0
+  const sky = source && skyShown(rt) ? maxOf(effectiveSkyLightColor(source, true)) : 0
   const changed = changedGreatly(bounce.sunColour, sun) || changedGreatly(bounce.skyColour, sky)
   bounce.sunColour = sun
   bounce.skyColour = sky
