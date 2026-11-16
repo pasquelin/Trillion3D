@@ -121,13 +121,14 @@ function hairPrograms(device: GPUDevice, layout: GPUBindGroupLayout, module: GPU
   }
 }
 
-/** The stage's two programs of `device` and `wpo` for the surfaces: the flat one, and the one for
- *  images that draw displaced surfaces, which the image's tessellation waits for
- *  (`../../visibility/tessellation/ready.ts`). */
+/** The stage's programs of `device` and `wpo` for the surfaces: the flat one, the one for images
+ *  that draw displaced surfaces, which the image's tessellation waits for
+ *  (`../../visibility/tessellation/ready.ts`), and the single-layer water's patch. */
 export const surfaceVelocityPrograms = (
   device: GPUDevice,
   wpo = NO_WPO,
-): Pick<ReturnType<typeof velocityProgram>, 'flat' | 'displaced'> => velocityProgram(device, wpo)
+): Pick<ReturnType<typeof velocityProgram>, 'flat' | 'displaced' | 'water'> =>
+  velocityProgram(device, wpo)
 
 /** Asks the stage's program of `device` — the one for images that draw displaced surfaces where
  *  `displaced` — compiled off the thread. */
