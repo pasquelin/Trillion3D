@@ -5,26 +5,22 @@ import { halvings, type ShrunkPool } from '../../session/memory/outOfMemory.ts'
 
 /**
  * WHERE THE FRAGMENTS A PIXEL COLLECTS LIE (`oitWgsl.ts`): two storage buffers of words (two bindings of one group), and the parameters apart in
- * a uniform (`OIT_PARAMS`).
- *  - the head buffer: the globals (`OIT_GLOBAL_WORDS` words: the count of nodes asked of the pool, which goes on counting past its end, the
- *    demand the next images size the pool by, then the largest of the passes' counts of an image, written by the combination), the pixels'
- *    headers (`OIT_HEADER_WORDS` words each, below), then the first `low` slots of every pixel;
- *  - the pool buffer: the other `samples - low` slots of every pixel, then the pool, `OIT_NODE_WORDS` words a node, for the fragments past
- *    the slots (the same words as a slot, then the link into the pixel's list), then the figures of one pixel (`OIT_DEBUG_WORDS`), written
- *    by the combination at the pixel the debug asks for: word 0 the fragments it kept, word 1 the fragments that arrived, then three words
- *    (depth, light, transmittance) for each kept.
- * The slots are split so that neither buffer passes the device's binding limit for the samples asked (`oitSplit`); `low` is the most slots
- * the head buffer holds. A pixel's header is the head of its list in the pool (0 for none), the count of fragments that reached the pixel,
- * and the spill. A pixel keeps at most `OIT_LIST_BOUND` fragments in its slots and its list (a bound on the walk): the fragments past it,
- * and those the pool has no node for, are summed into the spill, light as a per-channel fixed point and transmittance as a fixed point of
- * its negative logarithm, by atomic adds: the sums commute, so the spill is the same whatever the order the fragments arrive in, and nothing
- * is dropped. The first fragments to reach a pixel take a slot each, by the count's atomic add.
- * A slot is the fragment's depth (the bits of a float, smaller is nearer), its light and its transmittance (each packed by `packLight`) and its
- * order key (`oitOrder.ts`), a pair of words: the place of its primitive in the paint order (the plan instance's rank, whole) and the triangle's
- * rank in its cluster. That is five words a sample against the reference's three, the two more being what lets the pixels sort fragments that
- * reach the buffer in the rasterizer's and the atomics' order, whatever it is: the combination sorts the pixel's fragments by the pair.
- * The combination resets the header words of the pixels it composes; the slots and the nodes are valid by the count and the links, never
- * cleared; the node count is cleared after each pass's demand is copied.
+ * a uniform (`OIT_PARAMS`). - the head buffer: the globals (`OIT_GLOBAL_WORDS` words: the count of nodes asked of the pool, which goes on
+ * counting past its end, the demand the next images size the pool by, then the largest of the passes' counts of an image, written by the
+ * combination), the pixels' headers (`OIT_HEADER_WORDS` words each, below), then the first `low` slots of every pixel; - the pool buffer: the
+ * other `samples - low` slots of every pixel, then the pool, `OIT_NODE_WORDS` words a node, for the fragments past the slots (the same words as
+ * a slot, then the link into the pixel's list), then the figures of one pixel (`OIT_DEBUG_WORDS`), written by the combination at the pixel the
+ * debug asks for: word 0 the fragments it kept, word 1 the fragments that arrived, then three words (depth, light, transmittance) for each kept.
+ * The slots are split so that neither buffer passes the device's binding limit for the samples asked (`oitSplit`); `low` is the most slots the
+ * head buffer holds. A pixel's header is the head of its list in the pool (0 for none), the count of fragments that reached the pixel, and the
+ * spill. A pixel keeps at most `OIT_LIST_BOUND` fragments in its slots and its list (a bound on the walk): the fragments past it, and those the
+ * pool has no node for, are summed into the spill, light as a per-channel fixed point and transmittance as a fixed point of its negative
+ * logarithm, by atomic adds: the sums commute, so the spill is the same whatever the order the fragments arrive in, and nothing is dropped. The
+ * first fragments to reach a pixel take a slot each, by the count's atomic add. A slot is the fragment's depth (the bits of a float, smaller is
+ * nearer), its light and its transmittance (each packed by `packLight`) and its order key (`oitOrder.ts`), a pair of words: the place of its
+ * primitive in the paint order (the plan instance's rank, whole) and the triangle's rank in its cluster. The combination resets the header words
+ * of the pixels it composes; the slots and the nodes are valid by the count and the links, never cleared; the node count is cleared after each
+ * pass's demand is copied.
  */
 export const OIT_GLOBAL_WORDS = 4
 /** The globals' words, by name: the nodes asked of the pool by the pass, the largest count of the image's passes. */

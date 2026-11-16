@@ -145,12 +145,9 @@ export function markDrawable(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * THE TRANSLUCENT SURFACES' MARK (`TranslucentMarker.mark`): the image's transparent runs drawn once more, in a pass of their own the view's size
- * divided by the settings' `downsample`, through the radiance mark stage (`radianceMarkWgsl.ts`), setting the bits of the cells their fragments
- * read in `marks`, with the levels' uniform `grid`, and the cells of the translucent light volume they read in the marks the image prepared
- * for it (`holdVolumeMarks`), if it did: the reference marks both in the one pass. The transparents are prepared this image (`radianceMarker`),
- * and the pass comes before the pool's kernels; it draws them on a group of its own, which names no light. None without runs, a depth pyramid or a
- * compiled stage (asked, the mark skipped meanwhile). Without an opaque depth drawn this image the pyramid is not tested. Returns the draws encoded.
+ * The transparents are prepared this image (`radianceMarker`), and the pass comes before the pool's kernels; it draws them on a group of its own,
+ * which names no light. None without runs, a depth pyramid or a compiled stage (asked, the mark skipped meanwhile). Without an opaque depth drawn
+ * this image the pyramid is not tested. Returns the draws encoded.
  */
 function drawRadianceMark(
   rt: WebgpuPagesRuntime,
@@ -200,9 +197,8 @@ export function holdVolumeMarks(
 }
 
 /**
- * The mark pass for the volume's marks alone, where the probe cache marked none this image (no view probes cast, no probes, the mark off):
- * the reference runs the same pass whether the probe cache marks or the lighting volume is marked
- * (`MarkProbeCache` off, a placeholder in the place of the cache's marks). The marks the image held and no pass drew are drawn now, the
+ * The mark pass for the volume's marks alone, where the probe cache marked none this image (no view probes cast, no probes, the mark off).
+ * The marks the image held and no pass drew are drawn now, the
  * probe cache's resources replaced by the stand-ins (`bounceGrid` at zero marks nothing), the settings those of the translucent mark.
  * Returns the draws encoded.
  */
