@@ -23,6 +23,7 @@ import { disposeClipmapVirtualSpace } from '../../lighting/shadows/vsm/debug/cli
 import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { releaseAmbientCubemap } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { disposeSurfaceRewrite } from '../../lighting/deferred/surfaceOverride.ts'
+import { releaseMoverList } from '../../lighting/movers/moverList.ts'
 import { releaseLightShapes } from '../../lighting/lightShape/frame.ts'
 import { releaseToonTables } from '../../lighting/toon/buffer.ts'
 import { disposeRootWorlds } from '../../placement/roots/rootWorlds.ts'
@@ -373,6 +374,7 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     ({ bounce }) => releaseTranslucencyCache(bounce),
     ({ bounce }) => releaseIrradianceField(bounce),
     ({ bounce }) => (bounce.screen?.dispose(), (bounce.screen = undefined)),
+    releaseMoverList,
     (rt) => rt.compose?.gpu?.dispose(),
     disposeRootWorlds,
     disposeRootBoxes,
