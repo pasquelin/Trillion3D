@@ -17,19 +17,18 @@ export type ModuleParts = Readonly<Record<string, boolean | ModulePartFields>>
  *  object on with those parts switched or set, `undefined` or `null` no word. */
 export type ModuleOption = boolean | null | undefined | ModuleParts
 
-/** The settings of the world's registry by their names, each with its value: every family's
- *  (`AllFamilyValues`) and the bounce, a switch the registry declares outside the families
+/** The bounce (`world.bounce`): the switch of the world's registry declared outside the families
  *  (`WORLD_SETTING_PLACES`). */
-type SwitchedSettings = AllFamilyValues & {
-  readonly [K in keyof typeof WORLD_SETTING_PLACES & 'bounce']: boolean
-}
+type BounceSetting = { readonly [K in keyof typeof WORLD_SETTING_PLACES & 'bounce']: boolean }
 
+// An interface over the families' values, not a mapped copy of their fields: the API reference
+// shows it by what it extends, each setting documented once, by its family on the world.
 /** Settings of the world's registry a module is a switch over, each with the value at which it
  *  turns off what the module draws (`ModuleDescriptor.switches`): a renamed setting, or a value it
  *  cannot take, fails the type check where the module is declared. */
-export type ModuleSwitches = {
-  readonly [K in keyof SwitchedSettings]?: SwitchedSettings[K]
-}
+export interface ModuleSwitches
+  extends Readonly<Partial<AllFamilyValues>>,
+    Readonly<Partial<BounceSetting>> {}
 
 /** A module, declared once. */
 export interface ModuleDescriptor<Name extends string = string> {
