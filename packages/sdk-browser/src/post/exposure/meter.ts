@@ -143,12 +143,12 @@ function heldMeasure(
     submitted: () => measured?.submitted(),
     release() {
       const held = !!measured
-      measured?.retire()
+      measured?.giveBack(false)
       measured = undefined
       return held
     },
     dispose() {
-      measured?.dispose()
+      measured?.giveBack(true)
       measured = undefined
     },
   }

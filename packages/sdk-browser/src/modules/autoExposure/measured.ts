@@ -32,8 +32,8 @@ const meterReadback = (device: GPUDevice, read: MeterRead) =>
  * update, in one compute pass (`encode`), and the basic method's setup for the scene's chain
  * (`logLuma`); and the readback of what it measured into what the meter reads (`read`, `leave`).
  * Lent to the meter by the module's code as it loads (`./meter/lent.ts`): the meter makes one
- * while the view's exposure is measured, and gives it back at the module's stop (`retire`) or with
- * the view (`dispose`). What the meter copies out of the exposure buffer into the composition and
+ * while the view's exposure is measured, and gives it back at the module's stop or with the view
+ * (`giveBack`). What the meter copies out of the exposure buffer into the composition and
  * the finishing, and a held exposure's writes, are the meter's.
  */
 export function createMeasured(
@@ -71,21 +71,14 @@ export function createMeasured(
     submitted: () => ring.submitted(),
     /** The basic method's setup for the scene's chain (`SceneChain.begin`'s `logLuma`). */
     logLuma: measure.logLuma,
-    /** All it holds destroyed at once — its buffers and the readback's free staging buffers, the
-     *  basic method's image, the mask's texture and a staging buffer still to be submitted
-     *  retired —: the view is let go. */
-    dispose() {
+    /** All it holds given back: its buffers destroyed at once where `now` — the view let go —, else
+     *  retired with the image that may still name them — the module stopped while the view lives
+     *  on —; the readback's free staging buffers destroyed and one still to be submitted retired,
+     *  the basic method's image and the mask's texture retired, either way. */
+    giveBack(now: boolean) {
       ring.destroy()
       measure.dispose()
-      buffers.dispose()
-    },
-    /** All it holds retired with the image that may still name it — the readback's free staging
-     *  buffers destroyed, none of them named by an image —: the module stopped while the view lives
-     *  on. */
-    retire() {
-      ring.destroy()
-      measure.dispose()
-      buffers.retire()
+      buffers.giveBack(now)
     },
   }
 }
