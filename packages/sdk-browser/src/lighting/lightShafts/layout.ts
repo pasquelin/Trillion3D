@@ -6,7 +6,7 @@ import {
   lightShaftDirection,
   type LightShaftLight,
 } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
-import type { ImageSize, Size } from '../../modules/sky/clouds/reconstructLayout.ts'
+import type { ImageSize, Size } from '../../modules/sky/read/engine.ts'
 
 /**
  * WHAT THE LIGHT SHAFTS ARE MADE OF, the one table every pass reads: the shafts are drawn in a

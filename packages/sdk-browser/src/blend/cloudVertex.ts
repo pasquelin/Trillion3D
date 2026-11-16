@@ -7,12 +7,12 @@ import {
 import { cloudShadowStandIn } from '../lighting/atmosphere/cloudShadowStandIn.ts'
 import { cloudShadowOf } from '../frame/render/encodeCloudShadow.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { cloudFogStandIn } from '../modules/sky/clouds/cloudFogStandIn.ts'
 import {
+  cloudFogStandIn,
   CLOUD_FOG_BLOCK,
   writeCloudFogBlock,
   type CloudFogSet,
-} from '../modules/sky/clouds/translucentRead.ts'
+} from '../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 
 /**

@@ -26,7 +26,7 @@ import {
   UPSAMPLE_PARAM_BYTES,
 } from './layout.ts'
 import { lightDirectionShader } from './lightDirectionWgsl.ts'
-import { skyLightDiffuseLayoutEntries } from '../../sky/skyLight/read.ts'
+import { skyLightDiffuseLayoutEntries } from '../../sky/read/engine.ts'
 import { capsuleComposeShader, capsuleUpsampleShader } from './upsampleWgsl.ts'
 
 const LABEL = 'Trillion3D capsule shadows'

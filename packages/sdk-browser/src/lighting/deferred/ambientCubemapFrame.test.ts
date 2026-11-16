@@ -8,7 +8,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { AMBIENT_CUBEMAP_RULES } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import { writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { cubePeakKernel } from '../../modules/sky/skyLight/cubePeak.fixture.ts'
+import { cubePeakKernel } from '../../modules/sky/kit.fixture.ts'
 import { CUBE_FILTER } from './ambientCubemapFilterText.ts'
 import {
   ambientCubemapOn,

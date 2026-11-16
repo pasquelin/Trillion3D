@@ -1,7 +1,7 @@
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
-import { skyLightReadBindEntries } from '../../sky/skyLight/read.ts'
+import { skyLightReadBindEntries } from '../../sky/read/engine.ts'
 import {
   hitLightingProbesRun,
   type HitLightingSettings,

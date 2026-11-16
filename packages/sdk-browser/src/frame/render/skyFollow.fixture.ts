@@ -12,10 +12,10 @@ import {
 } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { skyLightSource } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
+import type { SceneCaptureHost } from '../../modules/sky/kit.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { applySkyToRuntime, followSkyModule } from '../../modules/sky/frame/encodeCloudsSky.ts'
+import { applySkyToRuntime, followSkyModule } from '../../modules/sky/kit.fixture.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 import { createFrameGateCore } from '../gate/gateCore.ts'
 

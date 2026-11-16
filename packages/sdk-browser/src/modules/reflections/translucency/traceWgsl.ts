@@ -11,7 +11,7 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { skyLightReadWgsl } from '../../sky/skyLight/read.ts'
+import { skyLightReadWgsl } from '../../sky/read/engine.ts'
 import { SKY_READ_WGSL } from '../../../lighting/atmosphere/skyReadWgsl.ts'
 import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'

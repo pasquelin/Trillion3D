@@ -16,7 +16,7 @@ import {
   writeBlock,
   type FilterStage,
 } from '../../modules/sky/cubeCaptureCode.ts'
-import { BLOCK_STRIDE, CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
+import { BLOCK_STRIDE, CUBE_FACES } from '../sky/read/engine.ts'
 import { encodeCaptureDiffuse } from './captureDiffuse.ts'
 import { holdReflectionCaptureRead, reflectionCaptureStandInCube } from '../../lighting/reflectionCapture/captureRead.ts'
 import { retryable } from '../../frame/io/captureSlot.ts'

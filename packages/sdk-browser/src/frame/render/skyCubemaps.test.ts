@@ -3,7 +3,17 @@
 // captures asked again by the lower hemisphere's colour and coverage.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SCENE_CUBE_TURN } from '../../modules/sky/skyLight/cubeTurn.ts'
+import {
+  SCENE_CUBE_TURN,
+  CUBE_HALF_ENTRY,
+  cubePeakKernel,
+  cubemapKey,
+  lookAtScene,
+  newSceneCaptureState,
+  followSkyCubemaps,
+  releaseSkyCubemaps,
+  type SkyCubemaps,
+} from '../../modules/sky/kit.fixture.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 import {
   mergeModuleParts,
@@ -22,17 +32,8 @@ import {
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { CUBE_HALF_ENTRY } from '../../modules/sky/skyLight/cubeHalfWgsl.ts'
-import { cubePeak, takeFloatCube } from '../../modules/sky/skyLight/cubePeak.ts'
-import { cubePeakKernel } from '../../modules/sky/skyLight/cubePeak.fixture.ts'
-import { cubemapKey } from '../../modules/sky/skyLight/cubemapKey.ts'
-import type { SkyLightInputs } from '../../modules/sky/skyLight/captureInputs.ts'
-import {
-  lookAtScene,
-  newSceneCaptureState,
-} from '../../modules/sky/skyLight/captureSceneSchedule.ts'
-import type { SkyLightTargets } from '../../modules/sky/skyLight/targets.ts'
-import { followSkyCubemaps, releaseSkyCubemaps, type SkyCubemaps } from '../../modules/sky/frame/skyCubemaps.ts'
+import { cubePeak, takeFloatCube } from '../../modules/sky/read/engine.ts'
+import type { SkyLightInputs, SkyLightTargets } from '../../modules/sky/kit.fixture.ts'
 
 const LIGHT = { realTimeCapture: false, sourceType: 'specifiedCubemap' }
 

@@ -1,5 +1,5 @@
 import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
-import { SKY_CUBE_WGSL } from '../../modules/sky/skyLight/cubeWgsl.ts'
+import { SKY_CUBE_WGSL } from '../../modules/sky/read/engine.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,

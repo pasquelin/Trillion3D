@@ -10,7 +10,7 @@ import type { BouncePool, PoolWork } from '../pool/pool.ts'
 import type { MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
 import type { createBounceUniform } from '../../../lighting/bounce/uniform.ts'
 import type { PlacementBoxes } from '../../../geometry/dag/placement/placementBoxes.ts'
-import type { SkyLightReadSet } from '../../sky/skyLight/read.ts'
+import type { SkyLightReadSet } from '../../sky/read/engine.ts'
 
 /** What the probes read of the scene's placements (`geometry/dag/placement/placementBoxes.ts`, through the selection): their extent, the
  *  levels first centred on it, and the moves that restart the series. The rays march the global distance field, or are cast through the

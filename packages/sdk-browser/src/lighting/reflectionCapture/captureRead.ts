@@ -1,6 +1,6 @@
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
+import { CUBE_FACES } from '../../modules/sky/read/engine.ts'
 import type { ReflectionCaptureReadSet } from './compositeWgsl.ts'
 import { CAPTURE_BLOCK_WORDS } from './layout.ts'
 

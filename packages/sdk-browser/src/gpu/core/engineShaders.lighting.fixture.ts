@@ -73,10 +73,7 @@ import {
   cubeAverageShader,
   cubeFilterShader,
 } from '../../lighting/deferred/ambientCubemapFilterWgsl.ts'
-import {
-  cubeDownsampleMaxShader,
-  cubeMaxLuminanceShader,
-} from '../../modules/sky/skyLight/cubePeakWgsl.ts'
+import { cubeDownsampleMaxShader, cubeMaxLuminanceShader } from '../../modules/sky/kit.fixture.ts'
 import { perLightPassWgsl } from '../../lighting/deferred/perLightPassWgsl.ts'
 import { lightShapeShader } from '../../lighting/lightShape/lightShapeWgsl.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'

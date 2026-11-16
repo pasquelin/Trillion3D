@@ -3,7 +3,7 @@ import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { equalAreaDecode, equalAreaEncode } from '../../../../math/src/wgsl/octahedral.ts'
 import { SKY_READ_WGSL } from '../atmosphere/skyReadWgsl.ts'
-import { skyLightReadWgsl, type SkyLightBindings } from '../../modules/sky/skyLight/read.ts'
+import { skyLightReadWgsl, type SkyLightBindings } from '../../modules/sky/read/engine.ts'
 
 /** The side, in texels, of the sky's sampling table for a sky cube of side `cubeSide`: a square map of equal-area cells over the sphere, twice the cube's side rounded up to a power of
  *  two (it resamples a cube into one map, so it takes about the texels of the cube's six faces), held to what the device's textures allow. */

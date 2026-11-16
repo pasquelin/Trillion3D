@@ -10,7 +10,7 @@ import { LOCAL_FOG_FLAG, LOCAL_FOG_INSTANCE, LOCAL_FOG_SLOT } from './fog/localL
 import { LOCAL_SKY_PROGRAM } from '../modules/fog/kit.fixture.ts'
 import { localFogTiling } from './fog/localTiling.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
-import { HARMONICS_SET_VECTORS, HARMONICS_SETS } from '../modules/sky/skyLight/layout.ts'
+import { HARMONICS_SET_VECTORS, HARMONICS_SETS } from '../modules/sky/read/engine.ts'
 import { DEFAULT_SETTINGS } from './fogVolumeRun.fixture.ts'
 import { EYE, VIEW, localSlots, overOf, placed, planSettings } from './fogLocalRun.fixture.ts'
 import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'

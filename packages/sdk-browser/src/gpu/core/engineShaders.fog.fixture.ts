@@ -14,8 +14,7 @@ import {
 } from '../../lighting/fog/separateWgsl.ts'
 import { NO_SCENE_MASKS } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { fogTemporalWgsl } from '../../lighting/fog/separateTemporalWgsl.ts'
-import { composeProgram } from '../../modules/sky/clouds/composeWgsl.ts'
-import { cloudTraceProgram } from '../../modules/sky/clouds/traceWgsl.ts'
+import { composeProgram, cloudTraceProgram } from '../../modules/sky/kit.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { resolveFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
 import {

@@ -13,10 +13,7 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import { dagReadLayoutEntries } from '../../../../geometry/dag/shader/bindings.ts'
 import { SKY_READ_WGSL } from '../../../../lighting/atmosphere/skyReadWgsl.ts'
-import {
-  skyLightReadLayoutEntries,
-  skyLightReadWgsl,
-} from '../../../sky/skyLight/read.ts'
+import { skyLightReadLayoutEntries, skyLightReadWgsl } from '../../../sky/read/engine.ts'
 import { toneReadEntries } from '../../../../lighting/toneLutRead.ts'
 import { visualizeTonemapReadWgsl } from '../../../../lighting/surfaceCache/sceneDebug/visualizeTonemap.ts'
 import {

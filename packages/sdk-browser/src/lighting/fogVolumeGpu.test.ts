@@ -2,7 +2,7 @@
 // history kept and refused, its memory admitted by the ledger. The cubemap's texture is
 // `./fog/cubemapGpu.test.ts`'s.
 import { ComputeRun } from '../gpu/core/lazyComputePass.ts'
-import { skyLightStandIn } from '../modules/sky/skyLight/standIn.ts'
+import { skyLightStandIn } from '../modules/sky/read/engine.ts'
 import { cloudShadowStandIn } from './atmosphere/cloudShadowStandIn.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -11,7 +11,11 @@ import { texture } from '../../materials/live/index.ts'
 import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { resolveBackdrop } from '../../../../sdk-core/src/modules/sky/backdrop.ts'
-import { followSkyBackdrop, releaseSkyBackdrop, skyBackdropPending } from '../../modules/sky/frame/skyBackdrop.ts'
+import {
+  followSkyBackdrop,
+  releaseSkyBackdrop,
+  skyBackdropPending,
+} from '../../modules/sky/kit.fixture.ts'
 import { backdropRuntime as runtime, loadingImage } from './skyBackdrop.fixture.ts'
 
 const floats = (width = 4, height = 2) =>

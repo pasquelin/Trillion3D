@@ -2,7 +2,7 @@ import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
 import {
   NO_SKY_LIGHT_OCCLUSION,
   type SkyLightOcclusionUse,
-} from '../../../modules/sky/skyLight/read.ts'
+} from '../../../modules/sky/read/engine.ts'
 import { createDfaoState, type DfaoState } from './frame.ts'
 import { DFAO_READ_WORDS } from './readWgsl.ts'
 

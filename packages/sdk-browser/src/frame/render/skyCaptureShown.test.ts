@@ -9,9 +9,9 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { airShapeKey } from '../../lighting/atmosphere/shape.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import type { SkyLightBackdrop } from '../../modules/sky/skyLight/captureInputs.ts'
+import type { SkyLightBackdrop } from '../../modules/sky/kit.fixture.ts'
 import { airShapeOfRuntime } from './airState.ts'
-import { encodeSkyCapture } from '../../modules/sky/skyLight/encodeCapture.ts'
+import { encodeSkyCapture } from '../../modules/sky/kit.fixture.ts'
 import { readyLight } from './skyFollow.fixture.ts'
 
 /** The light of `readyLight`, captured in real time or taken from a specified cubemap, the frame's

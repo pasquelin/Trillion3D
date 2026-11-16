@@ -17,7 +17,7 @@ import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import {
   skyLightReadBindEntries,
   skyLightReadLayoutEntries,
-} from '../../../modules/sky/skyLight/read.ts'
+} from '../../../modules/sky/read/engine.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import { POOL_ADAPTIVE } from '../../bounce/pool/poolLayout.ts'
 import { runLineKernel } from './gpuLines.ts'

@@ -1,31 +1,31 @@
 // The sky module's WGSL texts of `ENGINE_SHADERS`: the clouds' generated textures, march, view programs and
 // composition, the sky light's faces, copies and filters, the backdrop, the atmosphere's tables, haze and
 // sky in each shape the quality settings make of them, and the light shafts.
-import { CLOUD_SHADOW_DEBUG_WGSL } from '../../modules/sky/clouds/shadowDebugWgsl.ts'
-import { emptySpaceProgram } from '../../modules/sky/clouds/emptySpaceWgsl.ts'
-import { LIGHTNING_CODE } from '../../modules/sky/clouds/lightningWgsl.ts'
-import { cloudHazeProgram } from '../../modules/sky/clouds/traceHazeProgram.ts'
-import { cloudTraceProgram } from '../../modules/sky/clouds/traceWgsl.ts'
-import { captureCloudKey } from '../../modules/sky/clouds/traceExtraLayout.ts'
-import { reconstructProgram } from '../../modules/sky/clouds/reconstructWgsl.ts'
-import { composeProgram } from '../../modules/sky/clouds/composeWgsl.ts'
-import { depthRangeProgram } from '../../modules/sky/clouds/depthRangeWgsl.ts'
-import { cloudSetupOf } from '../../modules/sky/clouds/cloudModes.ts'
-import { MIP_CODE } from '../../modules/sky/clouds/mipsWgsl.ts'
-import { MASK_CODE } from '../../modules/sky/clouds/maskWgsl.ts'
-import { PROFILE_CODE } from '../../modules/sky/clouds/profileWgsl.ts'
-import { COPY_CODE } from '../../modules/sky/skyLight/copyWgsl.ts'
-import { BACKDROP_CODE } from '../../modules/sky/backdrop/backdropWgsl.ts'
 import {
+  CLOUD_SHADOW_DEBUG_WGSL,
+  emptySpaceProgram,
+  LIGHTNING_CODE,
+  cloudHazeProgram,
+  cloudTraceProgram,
+  captureCloudKey,
+  reconstructProgram,
+  composeProgram,
+  depthRangeProgram,
+  cloudSetupOf,
+  MIP_CODE,
+  MASK_CODE,
+  PROFILE_CODE,
+  COPY_CODE,
+  BACKDROP_CODE,
   BACKDROP_FACE_CODE,
   COMPOSE_FACE_CODE,
   fogFaceProgram,
   skyFaceProgram,
-} from '../../modules/sky/skyLight/faceWgsl.ts'
-import { cubeHalfShader } from '../../modules/sky/skyLight/cubeHalfWgsl.ts'
-import { FILTER_CODE } from '../../modules/sky/skyLight/filterWgsl.ts'
-import { IRRADIANCE_CODE } from '../../modules/sky/skyLight/irradianceWgsl.ts'
-import { SKY_MESH_CODE } from '../../modules/sky/skyLight/skyMeshWgsl.ts'
+  cubeHalfShader,
+  FILTER_CODE,
+  IRRADIANCE_CODE,
+  SKY_MESH_CODE,
+} from '../../modules/sky/kit.fixture.ts'
 import { AIR_SHADERS, airProgramsOf } from '../../lighting/atmosphere/airPrograms.fixture.ts'
 import { opaqueHazeProgram } from '../../lighting/atmosphere/opaqueHazeWgsl.ts'
 import { airShapeOf, DEFAULT_AIR_SHAPE } from '../../lighting/atmosphere/shape.ts'

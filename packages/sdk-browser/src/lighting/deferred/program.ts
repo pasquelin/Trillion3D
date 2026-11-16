@@ -1,7 +1,7 @@
 import type { ContractKey } from './contractCuts.ts'
 import type { FusedBlend } from '../../modules/effects/engine.ts'
 import type { FogRead } from '../fog/read.ts'
-import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
+import type { SkyLightReadSet } from '../../modules/sky/read/engine.ts'
 import type { CloudShadowSet } from '../atmosphere/cloudShadowRead.ts'
 import type { ToneLut } from '../toneLut.ts'
 import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'

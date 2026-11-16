@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { skyLightReadWgsl, type SkyLightBindings } from '../../modules/sky/skyLight/read.ts'
+import { skyLightReadWgsl, type SkyLightBindings } from '../../modules/sky/read/engine.ts'
 import { SKY_READ_WGSL } from '../atmosphere/skyReadWgsl.ts'
 import { PT_SKY_KERNELS_WGSL } from './skyTableWgsl.ts'
 

@@ -8,10 +8,7 @@ import {
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { lightReadDeps, type LightAtlasFormat } from '../../../../gpu/core/lightAtlasFormat.ts'
-import {
-  skyLightReadLayoutEntries,
-  skyLightReadWgsl,
-} from '../../../../modules/sky/skyLight/read.ts'
+import { skyLightReadLayoutEntries, skyLightReadWgsl } from '../../../../modules/sky/read/engine.ts'
 import { SKY_READ_WGSL } from '../../../atmosphere/skyReadWgsl.ts'
 import { BOUNCE_CM_WGSL, tracedCardLightWgsl } from '../../../bounce/tracedHitWgsl.ts'
 import { VIEW_RAY_WGSL } from '../../../deferred/worldAtWgsl.ts'

@@ -1,5 +1,5 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
+import type { SkyLightReadSet } from '../sky/read/engine.ts'
 import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { askedComputeStage, dispatchOn } from '../../gpu/core/computeStages.ts'

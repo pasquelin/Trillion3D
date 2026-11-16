@@ -6,7 +6,7 @@ import {
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
-import { skyLightReadLayoutEntries } from '../../sky/skyLight/read.ts'
+import { skyLightReadLayoutEntries } from '../../sky/read/engine.ts'
 import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import {

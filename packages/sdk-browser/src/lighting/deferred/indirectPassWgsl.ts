@@ -9,11 +9,11 @@
 import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { lambertDiffuse } from '../../../../math/src/wgsl/lighting.ts'
-import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
 import {
+  skyLightReadWgsl,
   skyLightDiffuseOcclusionWgsl,
   skyLightOcclusionWgsl,
-} from '../../modules/sky/skyLight/occlusionWgsl.ts'
+} from '../../modules/sky/read/engine.ts'
 import { SURFACE_MODEL_LIGHT_WGSL } from '../../materials/surface/surfaceModel.ts'
 import { scattersPixelModel } from '../../materials/surface/pixelModel.ts'
 import { SKY_DIFFUSE_READ_WGSL } from '../atmosphere/skyReadWgsl.ts'

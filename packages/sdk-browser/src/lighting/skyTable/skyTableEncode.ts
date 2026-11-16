@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
+import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky/read/engine.ts'
 import { PT_SKY_BINDINGS } from './skyBuildProgram.ts'
 import { SKY_TABLE_BLOCK, type SkyTable } from './skyTable.ts'
 import { skyTableStagesOf } from './skyTableStages.ts'

@@ -9,7 +9,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { skyLightReadLayoutEntries } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightReadLayoutEntries } from '../../../modules/sky/read/engine.ts'
 import { hizDepthEntries, hizLevelZeroEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import {
   REFLECTION_DEPTH_BINDING,

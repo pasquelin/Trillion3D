@@ -10,17 +10,18 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
-import { materialEntries } from '../../modules/sky/clouds/materialEntries.fixture.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { applySkyToRuntime, skyStateOf } from '../../modules/sky/frame/encodeCloudsSky.ts'
-import { captureCloudsOf } from '../../modules/sky/frame/captureCloudsState.ts'
-import { cloudShadowOf } from './encodeCloudShadow.ts'
 import {
+  materialEntries,
+  applySkyToRuntime,
+  skyStateOf,
+  captureCloudsOf,
   encodeCloudShadow,
   setCloudShadowSource,
-} from '../../modules/sky/clouds/encodeShadowMaps.ts'
+  cloudShadowSourceOf,
+} from '../../modules/sky/kit.fixture.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { cloudShadowOf } from './encodeCloudShadow.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
-import { cloudShadowSourceOf } from '../../modules/sky/frame/skyModuleSources.ts'
 
 test('the clouds drift by the world’s time of the image, which a wall clock running on does not move', () => {
   const rt = runtime({})

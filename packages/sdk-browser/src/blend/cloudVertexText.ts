@@ -7,7 +7,7 @@ import {
   cloudFogModel,
   fogFreeModel,
 } from '../materials/surface/surfaceModelWord.ts'
-import { cloudFogReadWgsl } from '../modules/sky/clouds/translucentRead.ts'
+import { cloudFogReadWgsl } from '../modules/sky/read/engine.ts'
 import { blendLit } from './shaderSurface.ts'
 import { allocateExtras, extraRead, extraWrite, type ExtraAsk } from './vertexExtras.ts'
 import { MATERIAL_FLAG } from '../materials/table/materialLayout.ts'

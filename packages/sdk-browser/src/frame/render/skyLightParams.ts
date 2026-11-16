@@ -1,4 +1,4 @@
-import { SKY_LIGHT_READ_WORDS, writeSkyLightRead } from '../../modules/sky/skyLight/read.ts'
+import { SKY_LIGHT_READ_WORDS, writeSkyLightRead } from '../../modules/sky/read/engine.ts'
 import { skyLightDiffuseTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'

@@ -8,7 +8,7 @@ import { MAIN_KEY, openGrid } from '../restGrid.fixture.ts'
 import { assertGrid, type GridRow } from '../restGridRows.fixture.ts'
 import { changeRow, noOpRow } from '../restGridCases.fixture.ts'
 import { MEMBERS, SUN, gridScene } from '../restGridScenes.fixture.ts'
-import { applySkyToRuntime } from '../../modules/sky/frame/encodeCloudsSky.ts'
+import { applySkyToRuntime } from '../../modules/sky/kit.fixture.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 
