@@ -7,6 +7,7 @@
 // (`pipelinesSettled`), as a page that holds the device, not the handle, waits for what its
 // sessions compile.
 
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { deviceLost } from '../../gpu/core/deviceOwners.ts'
 import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 
@@ -159,6 +160,14 @@ export function compiledOrSwapped(
   if (askedWhileLoading(device, pipeline)) followLanding(device, pipeline, gate, cause)
   return false
 }
+
+/** `compiledOrSwapped` for a program an image is drawn without while it compiles, its landing told
+ *  `gate` as such (`CAUSE.programLanded`): one function, no closure made at each image's ask. */
+export const programSwapped = (
+  device: GPUDevice,
+  pipeline: Parameters<typeof compiledOrSwapped>[1],
+  gate: LandingGate,
+) => compiledOrSwapped(device, pipeline, gate, CAUSE.programLanded)
 
 /** The compiles in flight on each device through its sessions' handles (`sharedGpuDevice`), what
  *  waits for each (`AHEAD`, `SWAPPED`, `HELD`, the most any session's ledger holds) and the name it

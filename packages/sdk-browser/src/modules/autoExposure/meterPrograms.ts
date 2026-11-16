@@ -8,8 +8,7 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { compiledOrSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { filterPrograms, type FilterPairs } from '../../post/filters/filterPrograms.ts'
 import { BASIC_SETUP_WGSL } from './basicWgsl.ts'
 import { ADAPT_WGSL, MEASURE_WGSL } from './meterWgsl.ts'
@@ -123,18 +122,18 @@ const SCENE_FILTERS: FilterPairs = [
 ]
 
 /** Asks the meter's programs of `device` for the method `basic` or not off the frame, and the
- *  filters the scene's chain is drawn with, each swapped in (`compiledOrSwapped`): asked before the
+ *  filters the scene's chain is drawn with, each swapped in (`programSwapped`): asked before the
  *  session's first image, which waits for them, started after it with no frame held — the image
  *  shown at the exposure the CPU knows until they landed (`encodeExposure`) —, a landing telling
  *  `gate`, so a view at rest is drawn again with the measure. */
 export function askExposurePrograms(device: GPUDevice, basic: boolean, gate: LandingGate) {
   const programs = programsOf(device, basic)
   for (let at = 0; at < programs.length; at++)
-    compiledOrSwapped(device, programs[at], gate, CAUSE.programLanded)
+    programSwapped(device, programs[at], gate)
   const filters = filterPrograms(device)
   for (let at = 0; at < SCENE_FILTERS.length; at++) {
     const [entry, format] = SCENE_FILTERS[at]
-    compiledOrSwapped(device, filters.pipeline(entry, format), gate, CAUSE.programLanded)
+    programSwapped(device, filters.pipeline(entry, format), gate)
   }
 }
 
