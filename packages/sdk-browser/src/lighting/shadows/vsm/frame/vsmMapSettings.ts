@@ -14,6 +14,7 @@ import { noDofBias } from '../dofBias.ts'
 import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../mapSettings.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
+import type { VsmAsked } from './vsmLightMaps.ts'
 
 /** The watch of each session's shadow settings (`followShadowSettings`), how many readings it found
  *  differing from the one before — their revision, which moves at a change whether or not the
@@ -73,31 +74,50 @@ export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
   return mapSettings
 }
 
-/** Map settings a plan may write its frame's numbers into: a copy a set held keeps (`holdMapSettings`). */
+/** Map settings a plan may write its frame's numbers into: a copy a set held for a move keeps (`SetMove.maps`). */
 export type HeldMapSettings = { -readonly [K in keyof VsmMapSettings]: VsmMapSettings[K] }
 
-/** The settings a session's set held for a move is planned with, by the session's lights' state:
- *  the set (`from`) and a copy of its last plan's settings (`modules/shadows/vsm/frame/vsmSetMove.ts`). */
-const held = new WeakMap<object, { from: object; maps: HeldMapSettings }>()
+/** A move of a session's set under way (`setMoveHeld`, `modules/shadows/vsm/frame/vsmSetMove.ts`), its one record: the set
+ *  held (`from`), planned and drawn with a copy of its last plan's settings (`maps`) until the pipelines of the set the
+ *  settings ask (`asked`) landed (`landed`), the session planning with its own settings from then on. */
+export interface SetMove {
+  /** The set held. */
+  from: object
+  readonly maps: HeldMapSettings
+  readonly asked: VsmAsked
+  landed: boolean
+}
 
-/** The set `from` of the session of `lights` is planned with `maps` until `dropMapSettings`. */
-export const holdMapSettings = (lights: object, from: object, maps: HeldMapSettings) =>
-  void held.set(lights, { from, maps })
+/** The move under way of each session, by its lights' state. */
+const moves = new WeakMap<object, SetMove>()
 
-/** The session of `lights` plans with its own settings again. */
-export const dropMapSettings = (lights: object) => void held.delete(lights)
+/** The move under way of the session of `lights`; none where its set is held for none. */
+export const setMoveOf = (lights: object) => moves.get(lights)
+
+/** The session of `lights` holds its set for `move`, in place of any move before it. */
+export const holdSetMove = (lights: object, move: SetMove) => void moves.set(lights, move)
+
+/** The session of `lights` moves its set no more, and plans with its own settings: the set made
+ *  again, kept as it is, freed, or the shadows stopped. A landing after it lands nothing. */
+export const forgetSetMove = (lights: object) => void moves.delete(lights)
+
+/** The move of `rt`'s set that still holds it: under way, its pipelines not landed, over the set the session holds. */
+function holdingMove(rt: WebgpuPagesRuntime) {
+  const move = moves.get(rt.lights)
+  return move && !move.landed && move.from === rt.lights.vsm ? move : undefined
+}
 
 /** The map settings the frame's maps are planned and drawn with — the plan's, the cache's key, the
  *  frame's lights, the projection's, the raster's, the marking's —: while the set `rt` holds stays
- *  for a move (`holdMapSettings`), the settings of its last plan at this frame's numbers; else the
+ *  for a move (`SetMove`), the settings of its last plan at this frame's numbers; else the
  *  session's (`vsmMapSettings`). Allocation-free. */
 export function planMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
   const maps = vsmMapSettings(rt)
-  const kept = held.get(rt.lights)
-  if (!kept || kept.from !== rt.lights.vsm) return maps
-  kept.maps.frame = maps.frame
-  kept.maps.sceneFrame = maps.sceneFrame
-  return kept.maps
+  const move = holdingMove(rt)
+  if (!move) return maps
+  move.maps.frame = maps.frame
+  move.maps.sceneFrame = maps.sceneFrame
+  return move.maps
 }
 
 /** What may have moved this frame what a classic sun's cascades show (`VsmMapSettings.moves`), noted
