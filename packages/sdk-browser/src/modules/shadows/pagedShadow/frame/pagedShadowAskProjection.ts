@@ -52,7 +52,7 @@ export function askPerLightLights(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (compiling && !firstImageShown(device)) track(device, compiling, true, 'lit program per light')
 }
 
-/** The one pass a frame binds (`encodeVirtualShadowProjection`): the local lights' pipeline writing the packed mask of `format`, over
+/** The one pass a frame binds (`encodeOpaqueShadowProjection`): the local lights' pipeline writing the packed mask of `format`, over
  *  the capsules' layers where `capsule` (`capsuleLocalLayers`) and the strands' shadow where `hair`, the suns' beside it where `suns`. */
 export interface OnePassVariant {
   format: ReturnType<typeof onePassMaskFormat>

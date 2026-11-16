@@ -5,7 +5,7 @@
 // whole. Its edge (`PagedShadowRenderScene.hardwareEdge`, which every view pass's parameters carry:
 // `renderParams.test.ts`) is `hardwareRasterEdgePixels` held to the widest box the software raster's
 // triangle setup keeps, 64 pixels, as the camera's rule holds it (`softwareEdgePixels`); none while
-// the software raster or the virtual shadows are off. The descent's peak actions are the set's,
+// the software raster or the paged shadows are off. The descent's peak actions are the set's,
 // made once: the redraw invalidates its cache and says the cause, the overflow is said as a list's.
 // Defect this test catches: a scene, an object in it or a peak action made anew each frame, a field
 // left from the frame before, the variant writing into the cut's reading, or the shadow views

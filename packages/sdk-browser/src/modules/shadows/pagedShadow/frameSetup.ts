@@ -8,11 +8,11 @@
  *
  * Per frame:
  *   pagedShadowCastBoxes(cache, changes)                            // scene update, previous frame's ids
- *   const plan = planVirtualShadowFrame(state, lights, camera, viewport)
- *   if (!plan.overflow) commitVirtualShadowFrame(state, plan)
+ *   const plan = planPagedShadowMaps(state, lights, camera, viewport)
+ *   if (!plan.overflow) commitPagedShadowMaps(state, plan)
  *   ... GPU passes (page management, marking, allocation, render, projection) ...
- *   markVirtualShadowRendered(plan, drawn) // just before the raster draws the lights `drawn`
- *   finishVirtualShadowFrame(state, plan) // extracts the frame data, swaps
+ *   markPagedShadowMapsRendered(plan, drawn) // just before the raster draws the lights `drawn`
+ *   finishPagedShadowMaps(state, plan) // extracts the frame data, swaps
  */
 import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
@@ -92,7 +92,7 @@ export interface PagedShadowFramePlan {
   /** More maps than an id can name (`PAGED_SHADOW_RECORD_MAP_COUNT`): no set holds them. */
   exhausted: boolean
   /** Whether a light the raster draws, of maps that keep their pages, starts uncached or
-   *  invalidated, read as the lights are marked rendered (`markVirtualShadowRendered`): a cause for
+   *  invalidated, read as the lights are marked rendered (`markPagedShadowMapsRendered`): a cause for
    *  the maps not to be settled yet. */
   uncachedDrawn: boolean
   /** Whether a distant light of the plan is kept stale, owed its turn (`PagedShadowLightCache.owesTurn`)
@@ -108,13 +108,13 @@ export interface PagedShadowFramePlan {
   throttleReady: boolean
 }
 
-// The frame's light lists of `planVirtualShadowFrame`, written again by index at each call.
+// The frame's light lists of `planPagedShadowMaps`, written again by index at each call.
 const castingScratch: PagedShadowFrameLight[] = frameRecord([])
 // The plan's channel order and its suns' first-person clipmaps, rebuilt in place by each call.
 const projectedScratch: PagedShadowLightAllocation[] = frameRecord([])
 const firstPersonScratch = new Map<string, number>()
 
-/** The frame's uniform counts and the plan `planVirtualShadowFrame` hands out, written again by each call (`frameUniforms`): the plan's
+/** The frame's uniform counts and the plan `planPagedShadowMaps` hands out, written again by each call (`frameUniforms`): the plan's
  *  lists are the frame's held ones above. A plan is read within its frame, the next plan writing it again. */
 const uniformsScratch: PagedShadowFrameUniforms = {
   mapCount: 0,
@@ -262,9 +262,9 @@ function noteFirstPerson(allocations: readonly PagedShadowLightAllocation[]) {
  * tables packed. `lights` is every light of the scene; a light absent from it is removed. Tables past
  * the page table's blocks ask `grow` for room for that many blocks: grown, the same frame goes on in
  * the larger tables (the tables are sized per frame); otherwise the plan overflows. Nothing is
- * given an id and nothing uploaded: that is `commitVirtualShadowFrame`, for a plan that is kept.
+ * given an id and nothing uploaded: that is `commitPagedShadowMaps`, for a plan that is kept.
  */
-export function planVirtualShadowFrame(
+export function planPagedShadowMaps(
   state: PagedShadowFrameState,
   lights: readonly PagedShadowFrameLight[],
   camera: PagedShadowCameraInput,
@@ -325,7 +325,7 @@ export function planVirtualShadowFrame(
  * claimed, the unreferenced ones aged out go, and the projection data, the next-map data and the
  * uniforms are uploaded into `state.resources` (`current` frame buffers).
  */
-export function commitVirtualShadowFrame(state: PagedShadowFrameState, plan: PagedShadowFramePlan) {
+export function commitPagedShadowMaps(state: PagedShadowFrameState, plan: PagedShadowFramePlan) {
   const { cache, resources, device, ids } = state
   cache.commitIds(ids)
   recordOcclusionViews(cache, plan.lights, resources.layout.occlusion)
@@ -349,7 +349,7 @@ export function commitVirtualShadowFrame(state: PagedShadowFrameState, plan: Pag
  * uncached or invalidated, which the marks erase. Maps that keep nothing (`PagedShadowLightCache.keepsNothing`) are drawn so on every frame, whole, for the image that shows
  * them: no cause, or a still view would never be held.
  */
-export function markVirtualShadowRendered(
+export function markPagedShadowMapsRendered(
   plan: PagedShadowFramePlan,
   drawn: readonly PagedShadowLightAllocation[],
   count = drawn.length,
@@ -363,7 +363,7 @@ export function markVirtualShadowRendered(
   }
 }
 
-/** The frame `finishVirtualShadowFrame` hands the cache, written again by each call (the cache copies it). */
+/** The frame `finishPagedShadowMaps` hands the cache, written again by each call (the cache copies it). */
 const keptFrame = { mapCount: 0, sunBase: 0 }
 
 /**
@@ -371,7 +371,7 @@ const keptFrame = { mapCount: 0, sunBase: 0 }
  * light starts uncached next frame and the frame's view keeps no frame of it, then the frame data is
  * extracted: the frame's buffers become `resources.prev`.
  */
-export function finishVirtualShadowFrame(
+export function finishPagedShadowMaps(
   state: PagedShadowFrameState,
   plan: PagedShadowFramePlan,
   rendered = true,

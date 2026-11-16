@@ -22,7 +22,7 @@ import { VIEW_ROLE } from '../../../diagnostic/why/names.ts'
  * A map that keeps no page from one frame to the next (`PagedShadowLightCache.keepsNothing`: the cache off,
  * a sun's first-person clipmap, `shadowPrefilteredDistant`, the forced invalidations) is drawn
  * uncached on every frame, whole, for the image that shows it: neither that draw
- * (`markVirtualShadowRendered`) nor the pages it counts (`PAGED_SHADOW_COUNT_CLEARED_UNCACHED`) is a cause,
+ * (`markPagedShadowMapsRendered`) nor the pages it counts (`PAGED_SHADOW_COUNT_CLEARED_UNCACHED`) is a cause,
  * and the maps settle on the other causes alone — else a still view would never be held, its maps
  * drawn again on every frame for nothing. What moves in such a map draws the view by itself: a
  * caster or a light that moves, the camera, an animated material.

@@ -33,7 +33,7 @@ import type {
   PagedShadowProjectionSource,
   PagedShadowProjectionTarget,
 } from '../projection/projectionPass.ts'
-import { markVirtualShadowRendered, type PagedShadowLightAllocation } from '../frameSetup.ts'
+import { markPagedShadowMapsRendered, type PagedShadowLightAllocation } from '../frameSetup.ts'
 import { encodeCastInvalidation, endCastInvalidation } from '../invalidation/castInvalidation.ts'
 import { createCastChanges } from '../../../../lighting/shadows/casters/castChanges.ts'
 import { encodeCastDiff } from '../../../../lighting/shadows/casters/castDiff.ts'
@@ -282,7 +282,7 @@ function encodeRasterWork(frame: PagedShadowFrame, drawn: readonly PagedShadowLi
   }
   // The frame's tables kept for the occlusion's second cull and the next frame's first.
   keepOcclusionTables(encoder, res, { mapCount: plan.projectionCount, blocks: plan.tableBlocks })
-  markVirtualShadowRendered(plan, drawn, count)
+  markPagedShadowMapsRendered(plan, drawn, count)
   encodePagedShadowRaster(frame, drawn, count)
   // The pyramid's last build of the frame, over what the view passes drew since their own build
   // between the two culls; over every held page where the settings the maps are planned with ask it

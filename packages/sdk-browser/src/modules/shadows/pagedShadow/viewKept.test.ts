@@ -12,10 +12,10 @@ import { SUN, sunSet } from './sunSet.fixture.ts'
 import { pagedShadowCacheKey } from './lightCache.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import {
-  commitVirtualShadowFrame,
-  finishVirtualShadowFrame,
-  markVirtualShadowRendered,
-  planVirtualShadowFrame,
+  commitPagedShadowMaps,
+  finishPagedShadowMaps,
+  markPagedShadowMapsRendered,
+  planPagedShadowMaps,
 } from './frameSetup.ts'
 
 /** How an image's shadows end: drawn and kept; `skipped`, its raster skipped (the shadows'
@@ -29,7 +29,7 @@ function sunViews() {
   const { state, camera } = sunSet()
   /** The plan of an image of `viewId`, set up and not committed. */
   const plan = (viewId: string) =>
-    planVirtualShadowFrame(
+    planPagedShadowMaps(
       state,
       [{ light: SUN }],
       { ...camera, viewId },
@@ -42,12 +42,12 @@ function sunViews() {
   function image(viewId: string, ending: Ending = 'drawn') {
     const planned = plan(viewId)
     assert.equal(planned.overflow, false, 'the tables hold the plan')
-    commitVirtualShadowFrame(state, planned)
+    commitPagedShadowMaps(state, planned)
     const pagedShadow = { state, plan: planned } as unknown as Parameters<typeof shadowsFill>[0]
     const filled = shadowsFill(pagedShadow, viewId)
-    markVirtualShadowRendered(planned, planned.lights)
+    markPagedShadowMapsRendered(planned, planned.lights)
     if (ending === 'emptied') state.cache.invalidate()
-    finishVirtualShadowFrame(state, planned, ending !== 'skipped')
+    finishPagedShadowMaps(state, planned, ending !== 'skipped')
     return filled
   }
   return { state, plan, image }

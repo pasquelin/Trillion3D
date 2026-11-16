@@ -5,7 +5,7 @@
  * holding none. In each range a light comes before the entries no light referenced. A map is given its id by the order of its run (`PAGED_SHADOW_ID_RUN`)
  * whatever the order it was claimed in: a claim is the entry and its map count, and the ids are laid once every claim is made (`seal`). Nothing is moved by
  * a claim: the entries take their ids when the frame's plan is kept (`PagedShadowCacheManager.commitIds`). A light is given its maps whatever the count: the
- * map slots grow to hold them (`planVirtualShadowFrame`). The next-map data each map leaves under its previous id is kept here too. Where each map's table
+ * map slots grow to hold them (`planPagedShadowMaps`). The next-map data each map leaves under its previous id is kept here too. Where each map's table
  * lies is the table packing's (`tableBlocks.ts`).
  */
 import {

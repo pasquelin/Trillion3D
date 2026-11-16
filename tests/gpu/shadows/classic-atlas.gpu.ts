@@ -10,7 +10,7 @@
 // - every wall pixel the CPU's ray test reads holds the share it gives (`classicAtlasRays.ts`), in the suns' mask and in
 //   the local lights'. That test is exact where it reads: squares parallel to the wall cast squares, and a pixel is read
 //   only well inside a shadow or well outside them all, never on an edge.
-//   It is chosen over the same scene drawn with virtual shadows, whose filter, texels and biases differ: that
+//   It is chosen over the same scene drawn with paged shadows, whose filter, texels and biases differ: that
 //   comparison holds only within a tolerance.
 // - the wall the mover's step uncovered reads lit (no trail) and the wall it covered reads shadowed;
 // - both devices draw one image and one mask, word for word;

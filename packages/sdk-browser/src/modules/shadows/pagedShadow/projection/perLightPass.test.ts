@@ -13,7 +13,7 @@ import { fakeHizDepth } from '../../../../lighting/shadows/pagedShadow/hizDepth.
 import { beginPerLightFrame } from './perLightPass.ts'
 import { PER_LIGHT_RECORD_AT } from '../../../../lighting/shadows/pagedShadow/projection/perLightRecord.ts'
 import {
-  encodeVirtualShadowProjection,
+  encodeOpaqueShadowProjection,
   writePagedShadowProjectionFrame,
   type PagedShadowProjectionFrame,
   type PagedShadowProjectionLight,
@@ -225,7 +225,7 @@ test('with the one-pass projection off the local lights’ pass is not encoded, 
   const dispatches = (onePass: boolean) => {
     const before = dispatched()
     const steps = new ComputeRun().begin(kit.encoder)
-    encodeVirtualShadowProjection(steps, kit.res, kit.frame, source, { ...target, onePass })
+    encodeOpaqueShadowProjection(steps, kit.res, kit.frame, source, { ...target, onePass })
     steps.end()
     return dispatched() - before
   }

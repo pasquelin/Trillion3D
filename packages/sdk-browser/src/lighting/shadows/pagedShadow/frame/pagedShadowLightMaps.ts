@@ -36,7 +36,7 @@ export const wholeTableRows = (maps: number) => alignUp(maps, PAGED_SHADOW_TABLE
  *  least, which holds a sun and more maps with that room. A local light's table is sized by its
  *  finest mip (`tableBlocks.ts`): a far one takes one entry of a block, so the blocks a frame plans
  *  follow the lights near its eye, and the plan grows the tables to them in the same frame
- *  (`planVirtualShadowFrame`, `grow`). */
+ *  (`planPagedShadowMaps`, `grow`). */
 export function fullMapsFor(lights: readonly PagedShadowFrameLight[]) {
   return fullMapsOfSuns(sunMapsFor(lights, 0))
 }

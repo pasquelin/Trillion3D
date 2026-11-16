@@ -1,7 +1,7 @@
 // The steps of the frame's shadow-map plan (`pagedShadowPlan.ts`, `planPagedShadowFrame`): the set held for the
 // frame's lights, its projection reserved, and the lights' projection records.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import type { planVirtualShadowFrame, PagedShadowFrameLight } from '../frameSetup.ts'
+import type { planPagedShadowMaps, PagedShadowFrameLight } from '../frameSetup.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { frameLights } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import {
@@ -118,7 +118,7 @@ function reserveProjection(
 export function assignChannels(
   store: Lights['store'],
   pagedShadow: PagedShadow,
-  plan: ReturnType<typeof planVirtualShadowFrame>,
+  plan: ReturnType<typeof planPagedShadowMaps>,
 ) {
   channels.clear()
   const records = Math.min(plan.projected.length, PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS)

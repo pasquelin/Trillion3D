@@ -1,7 +1,7 @@
 // The shadow maps' frame end: what this frame hands the next, and the counters read back late.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { PAGED_SHADOW_COUNTERS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
-import { finishVirtualShadowFrame } from '../frameSetup.ts'
+import { finishPagedShadowMaps } from '../frameSetup.ts'
 import { keepFilterableHistory, keepPagedShadowFrame } from '../pageManagementEncode.ts'
 import { notePagedShadowFrame, stampPagedShadowStats } from '../../../../frame/backend/state/pagedShadowSettle.ts'
 import type { EnginePagedShadow } from './enginePagedShadow.ts'
@@ -170,7 +170,7 @@ export function finishPagedShadowFrame(rt: WebgpuPagesRuntime, encoder: GPUComma
     pagedShadow.state.cache.pressureBias,
     rendered,
   )
-  finishVirtualShadowFrame(pagedShadow.state, plan, rendered)
+  finishPagedShadowMaps(pagedShadow.state, plan, rendered)
   pagedShadow.renderedStamp = 0
   // The prefiltered distant shadow's history is kept from every frame with data whose blend asks it;
   // a frame with none leaves it, as it leaves the rest of the previous frame.
