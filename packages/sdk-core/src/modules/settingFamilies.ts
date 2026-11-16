@@ -121,6 +121,11 @@ import type { EngineModuleName } from './table.ts'
  * its trace, filter and format are made by the bounce's code alone, only where the bounce lights the
  * image, and the see-through surfaces read the volume's stand-in where none is made; while it is
  * off none is made and no row of the family changes an image.
+ * The shadows' (`shadows`) is no module's: the shadows module is a switch over its `shadowQuality`,
+ * and while it is off rows of the family are read all the same — the classic maps' and the project
+ * switch of the volumetric translucent shadow (`shadowVirtualEnable`, `translucentObjectShadows`)
+ * choose the blend programs' variant, the lights' grid (`clusteredDeferredShading`) lights every
+ * local light —, as they are at `shadowQuality: 0`, the image the module off draws.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */

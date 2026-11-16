@@ -108,4 +108,9 @@ export interface WorldModuleGates {
    *  draws and nothing of the bounce is held; on or absent (a measurement's session), the session's
    *  own `bounce` switch and screen probes' settings say. */
   bounceGate?: SlotGate
+  /** The shadows module's word on the world's images (`SlotGate`), read live by the shadows' gate
+   *  (`shadowsWanted`), the frame and by the code it asks: off, no light takes a shadow — the image
+   *  `shadowQuality: 0` draws — and nothing of the shadows is held; on or absent (a measurement's
+   *  session), the session's own `shadowQuality` setting says. */
+  shadowsGate?: SlotGate
 }

@@ -1685,9 +1685,10 @@ texts). Its settings families (above): `indirectLight` is no module's, `transluc
 
 **The shadows.** The shadow maps — their plan, pool, marking, raster, projection, denoise, views and
 frame end —, the classic atlas and the field shadows, and the capsule, contact, first-person,
-per-object and ray-traced shadows stand behind a row of the pass slots, ahead of their module
-(`SHADOWS_SLOT`, `modules/shadows/engine.ts`), wanted where a light takes a shadow
-(`shadowQuality` above 0, `shadowsOn`): there their code does nothing but leave the lights
+per-object and ray-traced shadows are the shadows module, on by default, behind a row of the pass
+slots (`SHADOWS_SLOT`, `modules/shadows/engine.ts`), wanted where the view may draw a shadow
+(`shadowsAsked`: the module runs, `shadowQuality` above 0, a view that draws the lit image — a raw
+view plans no map): elsewhere their code does nothing but leave the lights
 unshadowed, which a frame does without it (`shadowlessLights`). Their code is the `shadows` family
 (`modules/shadows/shadowsCode.ts`), fetched as the preparation of a session starts where it is
 wanted (`shadowsAhead`); the step that makes the maps' pipelines waits for it
@@ -1715,6 +1716,20 @@ there, composes the maps' texts and binds their raster context through a door of
 through the kit (`kit.fixture.ts`, `vsm/kit.fixture.ts` for the fixtures that hold a device). The
 renderer's chunk holds none of it but the door (`scripts/build/not-in-renderer-lighting.ts`), and
 `check:module-borders` holds the border.
+The module is a switch over `shadowQuality`, never in its place: its word is one gate a world holds
+and every session reads live (`createShadowsGate`, `shadowsRun`, `modules/shadows/world/`), folded
+into the frame's one gate (`shadowsOn`, `lighting/shadows/vsm/frame/vsmGates.ts`), which the lit
+programs' key, the plan, the contact and capsule shadows, the lights' inputs and the frame's
+settling read: off, the image of `shadowQuality: 0`. Before a session's first image that gate is
+the word alone (`shadowsWanted`), since the key is chosen at the preparation's first step and the
+preparation waits for the code; after it, the word while the session is ready — the code held and
+the maps' programs it draws with landed (`shadowsLanded`) —: a module turned on, a quality raised
+from 0 or a code refused at the preparation draws the image of `shadowQuality: 0`, no frame held,
+until the code's ask lands them (`askShadowPrograms`, `modules/shadows/life.ts`), told once. The
+stop gives back all a session holds of the shadows whatever `shadowDynamicDeallocationMode` keeps
+— every view's share and per-object depth pass, the maps' pool, tables, mask and readbacks, the
+casters' words, diff and feed, retired, the denoise's scratch, the maps' debug view — and forgets
+the maps' programs (`releaseShadows`, `PassSlotCode.release`).
 
 **The instruments.** The views drawn over the composed image that belong to no module behind a row
 of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,

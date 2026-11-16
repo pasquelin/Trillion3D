@@ -17,7 +17,7 @@
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
-import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { shadowsAsked } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { families, familiesArriving } from '../../session/host/families.ts'
 
 export type { CapsuleSources } from './capsuleShadows/frame.ts'
@@ -57,19 +57,20 @@ export const shadowsCode = () => families.shadows.held()
 /** The shadows' code, once it arrived. */
 export type ShadowsCode = NonNullable<ReturnType<typeof shadowsCode>>
 
-/** The shadows' code fetched as the preparation of the session `rt` starts, where a light takes a
- *  shadow (`shadowsOn`): the code is on its way before the step that makes the maps' pipelines
+/** The shadows' code fetched as the preparation of the session `rt` starts, where its view may draw
+ *  a shadow (`shadowsAsked`: the module runs, `shadowQuality` above 0, a lit view): the code is on its way before the step that makes the maps' pipelines
  *  (`prepareShadowPipelines`), which finds it there as it found the maps before they moved. Nothing
  *  awaited. */
-export function shadowsAhead(rt: Pick<WebgpuPagesRuntime, 'context'>) {
-  if (shadowsOn(rt)) families.shadows.get()
+export function shadowsAhead(rt: Pick<WebgpuPagesRuntime, 'context' | 'run'>) {
+  if (shadowsAsked(rt)) families.shadows.get()
 }
 
-/** The shadows' code awaited by the preparation of `rt` where a light takes a shadow, before the
+/** The shadows' code awaited by the preparation of `rt` where its view may draw a shadow
+ *  (`shadowsAsked`), before the
  *  step that makes the maps' pipelines (`prepareShadowPipelines`): on its way since the preparation
  *  started (`shadowsAhead`); a code refused leaves the frames shadowless. */
-export async function shadowsArriving(rt: Pick<WebgpuPagesRuntime, 'context' | 'signal'>) {
-  if (shadowsOn(rt))
+export async function shadowsArriving(rt: Pick<WebgpuPagesRuntime, 'context' | 'run' | 'signal'>) {
+  if (shadowsAsked(rt))
     await familiesArriving(['shadows'], { signal: rt.signal })?.catch(() => undefined)
 }
 
@@ -86,13 +87,16 @@ export function prepareReserveShadowPipelines(rt: WebgpuPagesRuntime, device: GP
 
 /** The shadows' row of the pass slots: at no point of the frame — their code is called by the
  *  lights' encode, the pre-light step, the occlusion, the contact shadows, the transparents and the
- *  frame's end where the renderer called it (`shadowsCode`) —, wanted where a light takes a shadow
- *  (`shadowsOn`), a SUPERSET of what the code draws: off, the code plans no map, draws none and
- *  leaves the lights unshadowed, which a frame does without it (`shadowlessLights`). A view parked
- *  or disposed gives back its share once the code arrived (`PassSlotCode.releaseView`). No lit
- *  resource, switch nor metric. */
+ *  frame's end where the renderer called it (`shadowsCode`) —, wanted where the view may draw a
+ *  shadow (`shadowsAsked`: the module runs, `shadowQuality` above 0, a lit view), a SUPERSET of what
+ *  the code draws — a raw view plans no map —: off, or while the session waits for the maps' programs (`shadowsOn`), the code plans no
+ *  map, draws none and leaves the lights unshadowed, which a frame does without it
+ *  (`shadowlessLights`). Its code's ask makes the maps' programs of a session that wants them after
+ *  its first image (`PassSlotCode.ask`); a view parked or disposed gives back its share
+ *  (`PassSlotCode.releaseView`); the module's stop gives back all the session holds of it
+ *  (`PassSlotCode.release`). No lit resource, switch nor metric. */
 export const SHADOWS_SLOT: PassSlot = {
   family: 'shadows',
   points: [],
-  wanted: shadowsOn,
+  wanted: shadowsAsked,
 }

@@ -389,9 +389,9 @@ const worldSlotLivesOf = (
 
 /** The lives of the world's leaves of the lighting — its translucency lighting volume's, its
  *  reflection captures', its planar reflections', its sorted translucency's, its traced
- *  reflections' and its light that bounces' (`createSlotLife`) — over their gates
+ *  reflections', its light that bounces' and its shadows' (`createSlotLife`) — over their gates
  *  (`translucencyVolumeGate`, `reflectionCapturesGate`, `planarReflectionsGate`,
- *  `sortedTranslucencyGate`, `reflectionsGate`, `bounceGate`),
+ *  `sortedTranslucencyGate`, `reflectionsGate`, `bounceGate`, `shadowsGate`),
  *  each turn told as a slot module's (`slotTurned`) — off also as a
  *  session opens after the stop (`SlotLife.opened`) —, as those `worldSlotLivesOf` makes, beside
  *  it, whose bound it holds. */
@@ -420,6 +420,7 @@ const worldLeafLivesOf = (
     slotTurned(state, runtime, 'reflections'),
   ),
   bounce: createSlotLife(switches.held.bounceGate, slotTurned(state, runtime, 'bounce')),
+  shadows: createSlotLife(switches.held.shadowsGate, slotTurned(state, runtime, 'shadows')),
 })
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its

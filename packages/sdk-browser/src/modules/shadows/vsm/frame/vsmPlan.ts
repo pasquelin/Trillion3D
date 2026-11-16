@@ -94,6 +94,17 @@ export function prepareReserveVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDe
   )
 }
 
+/** The same pipelines for a session whose lights may take a shadow (`shadowsWanted`) after its
+ *  first image, while its shadows wait for them (`shadowsOn` false): those of its casting lights'
+ *  first set, else the reserve's, as its preparation would have made them (`prepareVsmPipelines`,
+ *  `prepareReserveVsmPipelines`), asked by the code's ask (`askShadowPrograms`). */
+export function wantedVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const layout = castingLights(rt, true)
+    ? vsmFirstSetLayout(rt, frameLights(rt, 'reserve'))
+    : vsmReserveSetLayout(rt, vsmSunLevels(vsmMapSettings(rt).shadows))
+  return compileVsmPipelines(rt, device, layout)
+}
+
 /** The compiles of every shadow pipeline over `layout`, none without the shadow page group. */
 function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
   const pageLayout = rt.lights.pageLayout

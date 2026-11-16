@@ -36,7 +36,9 @@ export function releaseCasterFeed(feed: CasterFeed | undefined) {
 
 /** Frees what the shadows keep of the casters with the session: the placements' words, the shadow
  *  changes with the diff's memory, the casters' list and decoded clusters. */
-export function releaseShadowCasters(lights: WebgpuLightState) {
+export function releaseShadowCasters(
+  lights: Pick<WebgpuLightState, 'rootWords' | 'casts' | 'casters'>,
+) {
   lights.rootWords?.destroy()
   lights.rootWords = undefined
   releaseCastDiff(lights.casts)

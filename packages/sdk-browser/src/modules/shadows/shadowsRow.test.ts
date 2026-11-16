@@ -1,5 +1,5 @@
-// The shadows' row of the pass slots (`SHADOWS_SLOT`, `./engine.ts`): it wants every image where a
-// light takes a shadow and no other; the preparation fetches the code as it starts where it is
+// The shadows' row of the pass slots (`SHADOWS_SLOT`, `./engine.ts`): it wants every image of a lit
+// view where a light takes a shadow and no other — a raw view plans no map; the preparation fetches the code as it starts where it is
 // wanted (`shadowsAhead`) and makes the maps' pipelines with it in the step that made them before the
 // shadows were a module; a session whose lights take no shadow fetches nothing and draws its lights
 // unshadowed, as the code's plan leaves them (`shadowlessLights`).
@@ -10,19 +10,22 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { SHADOWS_SLOT, shadowsAhead } from './engine.ts'
 
-/** A runtime as the row reads it: the session's shadow quality. */
-const runtimeOf = (shadowQuality: number) =>
-  ({ context: { shadowQuality } }) as unknown as WebgpuPagesRuntime
+/** A runtime as the row reads it: the session's shadow quality and the view's diagnostic mode. */
+const runtimeOf = (shadowQuality: number, diagnostic = 'beauty') =>
+  ({ context: { shadowQuality }, run: { diagnostic } }) as unknown as WebgpuPagesRuntime
 
-test('the row wants every image where a light takes a shadow, and no other', () => {
+test('the row wants every image of a lit view where a light takes a shadow, and no other', () => {
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3)), true)
+  assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'virtual-shadow-map-virtual-page')), true)
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(0)), false)
+  assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'clusters')), false, 'a raw view')
 })
 
 test('the preparation fetches the code as it starts where a light takes a shadow, and nowhere else', () => {
   const served = servedFamily('shadows', async () => ({ passSlot: {} }))
   try {
     shadowsAhead(runtimeOf(0))
+    shadowsAhead(runtimeOf(3, 'clusters'))
     assert.equal(served.asked(), 0)
     shadowsAhead(runtimeOf(3))
     assert.equal(served.asked(), 1)
