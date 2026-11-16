@@ -50,7 +50,10 @@ import { encodeHairLighting } from '../../hair/lighting.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeHairDebug } from '../../hair/debugView.ts'
 import { encodeSubsurfaceDebug } from '../../lighting/subsurface/visualize.ts'
-import { encodeReflectionDebug } from '../../lighting/reflections/debugView.ts'
+import {
+  encodeReflectionDebug,
+  reflectionDebugDrawn,
+} from '../../lighting/reflections/debugView.ts'
 import { encodeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
 import { encodeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
 import { encodeShadowCasterBounds } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
@@ -176,14 +179,15 @@ function encodeImageChain(
 }
 
 /** Whether the image is composed onto the canvas, not offscreen: a capture, a diagnostic variant,
- *  what is drawn over the composed image — a guide (`guided`), mesh edges (`meshEdgesOf`) — or a
- *  view placed at a canvas rectangle composes offscreen; an image withheld — till the view has
- *  loaded, or while a load blocks on slow streaming — composes offscreen and is never shown
- *  (`../loop/firstImage.ts`). */
+ *  what is drawn over the composed image — a guide (`guided`), mesh edges (`meshEdgesOf`), a view
+ *  of the reflections' state (`reflectionDebugDrawn`) — or a view placed at a canvas rectangle
+ *  composes offscreen; an image withheld — till the view has loaded, or while a load blocks on
+ *  slow streaming — composes offscreen and is never shown (`../loop/firstImage.ts`). */
 const composesOnCanvas = (rt: WebgpuPagesRuntime, guided: boolean) =>
   !rt.capture.capturing &&
   !guided &&
   !meshEdgesOf(rt) &&
+  !reflectionDebugDrawn(rt) &&
   !rt.views.active.rect &&
   !rt.run.imageWithheld &&
   !composesOffscreen(rt.context.diagnosticGpuVariant)
