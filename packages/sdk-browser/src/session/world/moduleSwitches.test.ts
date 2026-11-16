@@ -35,6 +35,9 @@ import { TRANSLUCENT_LIGHT_VOLUME_SLOT } from '../../modules/translucentLightVol
 import { VOLUMES_SLOT } from '../../modules/volumes/engine.ts'
 import { WATER_SLOT } from '../../modules/water/engine.ts'
 import { partitionStreaming } from '../../modules/worldGrid/world/engine.ts'
+import { createFoliageLife } from '../../modules/foliage/life/engine.ts'
+import { densityIn } from './models/copyDensity.ts'
+import type { WorldSettings } from './settings.ts'
 
 /** The kit's device, binding what the sorting's stage asks (`grantsOit`), as the blend programs'
  *  own proof grants it (`frame/prepare/worldVariant.test.ts`). */
@@ -97,6 +100,17 @@ const row = (slot: PassSlot, on?: Probe['on']): Probe => ({ on, draws: (rt) => s
 const hlodWord = (context: object) =>
   (context as { worldGridGate?: { drawn: boolean } }).worldGridGate?.drawn
 
+/** The world's settings the foliage's copies read their density from, over `context`: its
+ *  density (1 unsaid), its module stopped by its life where its gate says it is off. */
+function foliageSettings(context: Readonly<Record<string, unknown>>) {
+  const settings = {
+    get: () => context.foliageDensityScale ?? 1,
+  } as unknown as WorldSettings
+  const life = createFoliageLife(settings, () => new Set(), () => false, () => 'default')
+  if ((context.foliageGate as { drawn?: boolean } | undefined)?.drawn === false) life.stop()
+  return settings
+}
+
 /** Each module that names switches, by its name. */
 const PROBES: Readonly<Record<string, Probe>> = {
   pathTracing: row(PATH_TRACING_SLOT, { pathTracing: true }),
@@ -130,6 +144,11 @@ const PROBES: Readonly<Record<string, Probe>> = {
   // The HLOD actors, its part `hlod`'s drawing, as the streaming reads them.
   worldGrid: {
     draws: ({ context }) => partitionStreaming(context, { hlod: hlodWord(context) }).hlod,
+  },
+  // The copies that scale with the density, drawn at the world's density while its module runs
+  // (`densityIn`): none at 0, none while it is off.
+  foliage: {
+    draws: ({ context }) => densityIn(foliageSettings(context)) > 0,
   },
 }
 
