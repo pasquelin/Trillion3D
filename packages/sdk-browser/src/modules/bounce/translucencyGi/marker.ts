@@ -30,7 +30,7 @@ import { MARK_GI_BINDING } from './markWgsl.ts'
  * volume (`writeGiFrame`, written after the pool's pass is encoded), view of the lighting (`deferred.update`) and view of the reflections
  * (`writeFrame`). What the pool reads at ENCODE time is the volume's state as the image before left it: `marks` (a volume that starts or
  * stops marking does so one image later), its buffers (`held.resources`, replaced past a resize after the mark was
- * encoded: that image marks with the old frame buffer, retired after the submit — `giveBack` — and the old grid) and `published.grid`,
+ * encoded: that image marks with the old frame buffer, retired after the submit — `retireDisposable` — and the old grid) and `published.grid`,
  * the extent of the dispatch (a grid that grew is marked whole from the next image; a grid that shrank is cut by `gi.grid` in the pass).
  */
 export function translucencyGiMarkers(

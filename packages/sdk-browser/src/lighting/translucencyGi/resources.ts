@@ -1,4 +1,3 @@
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import {
@@ -23,7 +22,9 @@ export interface GiResources {
   readonly volumes: readonly [GPUTextureView, GPUTextureView]
   readonly fogVolume: GPUTextureView
   readonly bytes: number
-  destroy(): void
+  /** Destroys the textures and the buffer at once: given back through `retireDisposable`, which
+   *  retires them whole with the image that may still name them, their bytes declared. */
+  dispose(): void
 }
 
 /** The key of the resources a grid and `tracing` cones a cell side of light in the format `coneFormat` ask for. */
@@ -56,15 +57,10 @@ export function createGiResources(
       dimension: '3d',
     }),
     bytes: a.bytes(),
-    destroy: () => a.destroy(),
+    dispose: () => a.destroy(),
   }
   return resources
 }
-
-/** The resources given back, destroyed once the image that names them is submitted; at once where
- *  there is no `device` (`retireOrDestroy`). */
-export const giveBack = (device: GPUDevice | undefined, resources: GiResources) =>
-  retireOrDestroy(device, { destroy: () => resources.destroy() })
 
 /** The sampler the volume is read through, by the surfaces and by the integration's history: trilinear, the edge held. */
 export const giSampler = oncePerDevice((device: GPUDevice) =>
