@@ -8,9 +8,9 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createLightFunctionAtlas, type LightFunctionAtlas } from './atlas.ts'
-import type { AtlasFormat } from './renderWgsl.ts'
-import { mapsOf } from './maps.ts'
-import { graphSlotOf } from './graphSlot.ts'
+import type { AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
+import { mapsOf } from '../../lighting/lightFunction/maps.ts'
+import { graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import {
   lightsWearing,

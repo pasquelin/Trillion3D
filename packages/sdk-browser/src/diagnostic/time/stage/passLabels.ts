@@ -19,7 +19,7 @@ export const ROOT_BOXES_PASS = 'Trillion3D root boxes'
 export const COMPOSE_ROWS_PASS = 'Trillion3D compose rows'
 export const TREE_LEAVES_PASS = 'Trillion3D placement tree leaves'
 export const TREE_REFIT_PASS = 'Trillion3D placement tree refit'
-/** The light functions' atlas render pass (`../../../lighting/lightFunction/atlas.ts`). */
+/** The light functions' atlas render pass (`../../../modules/lightFunctions/atlas.ts`). */
 export const LIGHT_FUNCTION_ATLAS_PASS = 'Trillion3D light function atlas'
 /** The sun's light function drawn for the volumetric fog (`../../../modules/fog/sunFunction/frame.ts`). */
 export const FOG_SUN_LIGHT_FUNCTION_PASS = 'Trillion3D fog sun light function'

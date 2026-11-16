@@ -25,7 +25,7 @@ import {
   STANDALONE_LIGHT_BYTES,
   writeStandaloneLight,
 } from '../../../lighting/lightFunction/entries.ts'
-import { wearing } from '../../../lighting/lightFunction/frame.ts'
+import { wearing } from '../../lightFunctions/frame.ts'
 import { mapLayoutEntries } from '../../../lighting/lightFunction/maps.ts'
 import { readyMaterial } from '../../../lighting/surfaceCache/lighting/standaloneMask.ts'
 import {

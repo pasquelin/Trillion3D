@@ -56,7 +56,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** The probes' levels' uniform (`../bounce/uniform.ts`): one lifetime, the probes' identity; its presence says the frame is lit with
    *  the bounce program, the reflections read the scene's reach in it. */
   bounceGrid?: GPUBuffer
-  /** What the light functions are read from this image (`../lightFunction/frame.ts`): the atlas and
+  /** What the light functions are read from this image (`../../modules/lightFunctions/frame.ts`): the atlas and
    *  its table; absent, the stand-in, which answers no light function. */
   lightFunction?: GPUTextureView
   /** The light profiles' atlas and its sampler this image (`../../modules/lightProfiles/profileAtlas.ts`); absent, the stand-in that

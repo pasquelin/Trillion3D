@@ -2,10 +2,10 @@ import { LIGHT_FUNCTION_ATLAS_PASS } from '../../diagnostic/time/stage/passLabel
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import type { AtlasFormat } from './renderWgsl.ts'
-import type { LightFunctionMaps } from './maps.ts'
+import type { AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
+import type { LightFunctionMaps } from '../../lighting/lightFunction/maps.ts'
 import type { GraphClocks } from '../../materials/graph/clocks.ts'
-import { lightFunctionTextures, usableGraphSlot, writeGraphSlot } from './graphSlot.ts'
+import { lightFunctionTextures, usableGraphSlot, writeGraphSlot } from '../../lighting/lightFunction/graphSlot.ts'
 import {
   createSlotPrograms,
   GIVEN_BYTES,

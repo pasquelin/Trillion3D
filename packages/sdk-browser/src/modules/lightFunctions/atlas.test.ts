@@ -13,7 +13,7 @@ import { clockedView } from '../../materials/graph/clocks.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createLightFunctionAtlas } from './atlas.ts'
 import { lightFunctionsWaiting } from './frame.ts'
-import type { LightFunctionMaps } from './maps.ts'
+import type { LightFunctionMaps } from '../../lighting/lightFunction/maps.ts'
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
 
 /** One slot of 8 texels, the atlas's whole side. */

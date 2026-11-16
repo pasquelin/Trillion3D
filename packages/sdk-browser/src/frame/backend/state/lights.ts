@@ -11,7 +11,7 @@ import {
 } from '../../../../../sdk-core/src/scene/light/shadow/changes.ts'
 import type { GpuLightTiles } from '../../../lighting/tiles/tiles.ts'
 import { createDrawnLights, type DrawnLights } from '../../../lighting/lightDrawRange.ts'
-import type { LightFunctionFrame } from '../../../lighting/lightFunction/frame.ts'
+import type { LightFunctionFrame } from '../../../modules/lightFunctions/frame.ts'
 import type { LightProfileFrame } from '../../../modules/lightProfiles/engine.ts'
 import type { LightShapeFrame } from '../../../lighting/lightShape/frame.ts'
 import type { RectLightAtlasFrame } from '../../../lighting/rectLightAtlas/frame.ts'
@@ -43,7 +43,7 @@ export interface WebgpuLightState {
   sunRanks: GPUBuffer | undefined
   tiles: GpuLightTiles | undefined
   /** The light functions' atlas, plan and table, made when a light wears one
-   *  (`../../../lighting/lightFunction/frame.ts`). */
+   *  (`../../../modules/lightFunctions/frame.ts`). */
   lightFunction?: LightFunctionFrame
   /** The light profiles' atlas and the profiles read, made when a light names one
    *  (`../../../modules/lightProfiles/frame.ts`). */
