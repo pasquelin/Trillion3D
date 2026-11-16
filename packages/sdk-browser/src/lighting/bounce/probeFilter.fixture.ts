@@ -52,7 +52,27 @@ export type FilterDraw = {
   off?: boolean
 }
 
-type Filter = { probeFilter: (id: number[]) => void }
+type FilterRun = {
+  spFillFilterProbes: (wg: number[], lane: number) => void
+  spFilterTexel: (id: number[], wg: number[]) => void
+}
+
+/** The shipped temporal filter of the probes (`program`, over probes of `GATHER` texels a side unless named) run as the device runs a
+ *  workgroup of it (`probeFilter`) over `scope`: its 64 lanes make the probes its texels lie in (`spFillFilterProbes`), then each texel
+ *  of `ids`, all of the workgroup of the first, is filtered (`spFilterTexel`), the workgroup's memory the run's own. */
+export function runProbeFilter(
+  scope: object,
+  ids: readonly (readonly number[])[],
+  program: string = PROBE_FILTER,
+) {
+  const run = shaderRun<FilterRun>(program, ['spFillFilterProbes', 'spFilterTexel'], {
+    ...scope,
+    spFilterProbes: [],
+  })
+  const wg = ids[0]!.slice(0, 2).map((x) => Math.floor(x / 8))
+  for (let lane = 0; lane < 64; lane++) run.spFillFilterProbes(wg, lane)
+  for (const id of ids) run.spFilterTexel([...id], wg)
+}
 
 /** The shipped temporal filter of the probes run on texel `FILTERED` as `draw` says, the probe’s point standing in the last image
  *  where `historyReads` puts it — amid that image’s probes (1, 1) to (2, 2), a 32nd of a tile short of (2, 2) —, each probe holding at
@@ -65,35 +85,37 @@ export function filterAt(draw: FilterDraw = {}) {
   const composite = {}
   const filtered = {}
   const out = { filtered: [] as number[], history: [] as number[], dithers: [] as number[][] }
-  const { probeFilter } = shaderRun<Filter>(PROBE_FILTER, ['probeFilter'], {
-    ...reads,
-    sp: { ...reads.sp, mode: [0, 0, flags, 0] },
-    reflectionView: draw.behind
-      ? { ...reads.reflectionView, radianceViewProj: BEHIND }
-      : reads.reflectionView,
-    spMotionOf: () => ({ ndc: draw.off ? [2, 0] : [0, 0], speed: 0 }),
-    probePixels: [0],
-    composite,
-    filtered,
-    historyOut: {},
-    spProbeOrDead: () => probe,
-    spTargetDither: (texel: number[], salt: number) => {
-      out.dithers.push([...texel, salt])
-      return DITHER
+  runProbeFilter(
+    {
+      ...reads,
+      sp: { ...reads.sp, mode: [0, 0, flags, 0] },
+      reflectionView: draw.behind
+        ? { ...reads.reflectionView, radianceViewProj: BEHIND }
+        : reads.reflectionView,
+      spMotionOf: () => ({ ndc: draw.off ? [2, 0] : [0, 0], speed: 0 }),
+      probePixels: [0],
+      composite,
+      filtered,
+      historyOut: {},
+      spProbeOrDead: () => probe,
+      spTargetDither: (texel: number[], salt: number) => {
+        out.dithers.push([...texel, salt])
+        return DITHER
+      },
+      textureLoad: (texture: object, at: number[]) => {
+        if (texture === composite) return FRESH
+        if (texture === reads.historyInfo && String(at) === '2,2') return [0, 0, 0.5 + away, 1]
+        const read = reads.textureLoad(texture, at)
+        if (texture === reads.historyRadiance) read[2] = (at[0]! % 8) + 8 * (at[1]! % 8)
+        return read
+      },
+      textureStore: (texture: object, _at: number[], value: number[]) => {
+        if (texture === filtered) out.filtered = value
+        else out.history = value
+      },
     },
-    textureLoad: (texture: object, at: number[]) => {
-      if (texture === composite) return FRESH
-      if (texture === reads.historyInfo && String(at) === '2,2') return [0, 0, 0.5 + away, 1]
-      const read = reads.textureLoad(texture, at)
-      if (texture === reads.historyRadiance) read[2] = (at[0]! % 8) + 8 * (at[1]! % 8)
-      return read
-    },
-    textureStore: (texture: object, _at: number[], value: number[]) => {
-      if (texture === filtered) out.filtered = value
-      else out.history = value
-    },
-  })
-  probeFilter([...FILTERED, 0])
+    [FILTERED],
+  )
   return out
 }
 

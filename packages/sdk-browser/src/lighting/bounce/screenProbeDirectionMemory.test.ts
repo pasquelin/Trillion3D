@@ -6,8 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { GATHER, PROBE_FILTER, draws, wallProbe } from './probeFilter.fixture.ts'
+import { GATHER, draws, runProbeFilter, wallProbe } from './probeFilter.fixture.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 
 /** The images a still direction accumulates (`screenProbeMaxFramesAccumulated`, `sp.counts.x`). */
@@ -44,9 +43,11 @@ function image(fresh: (t: number[]) => Texel, history: Texels, draw: Draw = {}) 
     historyOut = {}
   const probe = wallProbe(1, speed)
   const out = { filtered: new Map() as Texels, history: new Map() as Texels }
-  const { probeFilter } = shaderRun<{ probeFilter: (id: number[]) => void }>(
-    PROBE_FILTER,
-    ['probeFilter'],
+  const texels = Array.from({ length: GATHER * GATHER }, (_, i) => [
+    i % GATHER,
+    Math.floor(i / GATHER),
+  ])
+  runProbeFilter(
     {
       sp: { ...PARAMS, grid, counts: [longest, 1, 0, 0] },
       probePixels: [0],
@@ -66,10 +67,8 @@ function image(fresh: (t: number[]) => Texel, history: Texels, draw: Draw = {}) 
       textureStore: (texture: object, at: number[], value: Texel) =>
         void (texture === filtered ? out.filtered : out.history).set(String(at), value),
     },
+    texels,
   )
-  for (let y = 0; y < GATHER; y++) {
-    for (let x = 0; x < GATHER; x++) probeFilter([x, y, 0])
-  }
   return out
 }
 
