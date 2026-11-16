@@ -46,7 +46,9 @@ test('the row wants every image the arrived code draws in', async () => {
   served.open()
   const gate = createSampledLightsGate()
   const session = litSession({ sampledLightsDirectional: true, sampledLightsVsmMarkPages: true })
-  const context = session.rt.context as Record<string, unknown>
+  // The settings written by name, as the page writes them on the context: each combination's values
+  // are its dimensions' own, which the context's typed fields do not all list.
+  const context = session.rt.context as unknown as Record<string, unknown>
   try {
     // The code fetched once, the gate open: every combination below draws with it where it would.
     context.sampledLightsGate = gate
