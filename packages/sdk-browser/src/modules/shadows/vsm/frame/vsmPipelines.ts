@@ -3,7 +3,10 @@
 // waits for or swaps in over a set's layout.
 import { prepareDenoise } from '../denoise/denoisePass.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import {
+  planMapSettings,
+  vsmMapSettings,
+} from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import {
   shadowsAsked,
   shadowsOn,
@@ -36,7 +39,7 @@ import { chainReady, type PreparedPipeline } from '../../../../lighting/deferred
 import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
 import { vsmProjectionStages } from '../projection/projectionPipelines.ts'
 import { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
-import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   castingLights,
   frameLights,
@@ -91,27 +94,22 @@ export function wantedVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return compileVsmPipelines(rt, device, layout)
 }
 
-/** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`): none where
- *  every one is, nor without the shadow page group. */
+/** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`), under the
+ *  settings the maps are planned with (`planMapSettings`), the projection's mask format among them:
+ *  none where every one is, nor without the shadow page group. */
 function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return []
-  const { shadows } = vsmMapSettings(rt)
-  const maskFormat = onePassMaskFormat(
-    readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel'),
-  )
+  const { shadows } = planMapSettings(rt)
+  const maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   return [
     ...framePipelines(rt, device, layout, pageLayout, false).map(compileOf),
     ...(vsmThrottled(shadows) ? throttledPipelines(rt, device, layout).map(compileOf) : []),
     ...vsmProjectionStages(device, layout, maskFormat).map(compileOf),
-    ...(readShadowSetting(rt, 'shadowDenoise')
+    ...(shadows.shadowDenoise
       ? prepareDenoise(device, [
-          ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')
-            ? (['sun'] as const)
-            : []),
-          ...(readShadowSetting(rt, 'shadowDenoiseIterations')
-            ? (['light', maskFormat] as const)
-            : []),
+          ...(shadows.shadowDenoiseIterationsDirectional ? (['sun'] as const) : []),
+          ...(shadows.shadowDenoiseIterations ? (['light', maskFormat] as const) : []),
         ])
       : []),
     // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
@@ -247,8 +245,12 @@ function framePipelines(
   return stages.filter((stage) => stage !== undefined)
 }
 
+/** The one pass's mask format the projection's pipelines write (`onePassMaskFormat`). */
+type MaskFormat = ReturnType<typeof onePassMaskFormat>
+
 /** What a layout's pipelines were last found compiled for (`framePipelinesCompiled`); `tiers` the
- *  families the frame draws, whose `twoSided` follows the table (the pipelines of both stand). */
+ *  families the frame draws, whose `twoSided` follows the table (the pipelines of both stand);
+ *  `maskFormat` the one pass's mask the projection's pipelines write (`onePassMaskFormat`). */
 interface CompiledFor {
   tiers: CompiledTiers
   rasters: unknown
@@ -256,6 +258,7 @@ interface CompiledFor {
   froxels: boolean
   water: boolean
   counters: boolean
+  maskFormat: MaskFormat
 }
 const compiledFor = new WeakMap<VsmLayout, CompiledFor>()
 
@@ -269,11 +272,14 @@ const compiledFor = new WeakMap<VsmLayout, CompiledFor>()
  *  before it replaces the set held (`vsmSetMove.ts`); otherwise — a first set, one the plan grew —
  *  the images go on without the set's shadows, every view drawn, and the landing draws them again
  *  (`programLanded`), the set's frame whole from its first plan. Compiled pipelines stay so: nothing
- *  is looked up again for the same graphs and settings. */
+ *  is looked up again for the same graphs and settings. `shadows` are the settings the frame plans
+ *  with (`planMapSettings`: a set held for a move keeps its own), whose mask format its projection
+ *  binds: a format changed alone swaps its pipelines in. */
 export function framePipelinesCompiled(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   layout: VsmLayout,
+  shadows: ShadowValues,
 ): CompiledTiers | undefined {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return undefined
@@ -284,7 +290,8 @@ export function framePipelinesCompiled(
     translucent = tracesTranslucent(rt),
     froxels = viewMarkingOf(rt) === 'froxels',
     water = marksWater(rt),
-    counters = vsmCountersOn(device)
+    counters = vsmCountersOn(device),
+    maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   const known = compiledFor.get(layout)
   if (
     known &&
@@ -293,12 +300,13 @@ export function framePipelinesCompiled(
     known.translucent === translucent &&
     known.froxels === froxels &&
     known.water === water &&
-    known.counters === counters
+    known.counters === counters &&
+    known.maskFormat === maskFormat
   ) {
     known.tiers.twoSided = twoSided
     return known.tiers
   }
-  const stages = layoutStages(rt, device, layout, pageLayout, voxels)
+  const stages = layoutStages(rt, device, layout, pageLayout, voxels, maskFormat)
   let ready = true
   for (const stage of stages)
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
@@ -310,41 +318,47 @@ export function framePipelinesCompiled(
     froxels,
     water,
     counters,
+    maskFormat,
   }
   compiledFor.set(layout, made)
   return made.tiers
 }
 
 /** Every pipeline a frame over `layout` waits for or swaps in (`framePipelinesCompiled`): its passes'
- *  (`framePipelines`) and those it binds after its plan (`setStages`). */
+ *  (`framePipelines`) and those it binds after its plan (`setStages`), its projection's of `maskFormat`. */
 function layoutStages(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   layout: VsmLayout,
   pageLayout: GPUBindGroupLayout,
   voxels: boolean,
+  maskFormat: MaskFormat,
 ) {
   return [
     ...framePipelines(rt, device, layout, pageLayout, voxels),
-    ...setStages(rt, device, layout, pageLayout, voxels),
+    ...setStages(rt, device, layout, pageLayout, voxels, maskFormat),
   ]
 }
 
 /** The compiles of every pipeline a frame over `layout` waits for (`layoutStages`), each asked off
  *  the frame (`PreparedPipeline.prepare`: no frame waits for it), where one is not compiled; none
  *  where each is, or without the shadow page group. What a set the settings make again waits for
- *  before it replaces the set held (`vsmSetMove.ts`). */
+ *  before it replaces the set held (`vsmSetMove.ts`): under the settings it will be planned with
+ *  (`planMapSettings`, the session's once no move holds the set), its mask format among them. */
 export function layoutCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return undefined
-  const stages = layoutStages(rt, device, layout, pageLayout, voxelsPresent(rt))
+  const maskFormat = onePassMaskFormat(
+    planMapSettings(rt).shadows.shadowOnePassProjectionMaxLightsPerPixel,
+  )
+  const stages = layoutStages(rt, device, layout, pageLayout, voxelsPresent(rt), maskFormat)
   if (stages.every((stage) => stage.ready)) return undefined
   return stages.map((stage) => stage.prepare())
 }
 
 /** The pipelines a frame over `layout` binds after its plan, swapped in with its passes' at once
  *  (`framePipelinesCompiled`), so that none is asked of the frame that binds it: the projection's
- *  over the image's pixels (`vsmProjectionStages`) and, for classic maps, the atlas's
+ *  over the image's pixels of the mask's `maskFormat` (`vsmProjectionStages`) and, for classic maps, the atlas's
  *  (`atlasStages`) — its one-sided and two-sided tiers, its layers (the static one where the pages
  *  are kept), its sort over one page of layers, the first frame's atlas. */
 function setStages(
@@ -353,9 +367,9 @@ function setStages(
   layout: VsmLayout,
   pageLayout: GPUBindGroupLayout,
   voxels: boolean,
+  maskFormat: MaskFormat,
 ) {
-  const most = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
-  const projection = vsmProjectionStages(device, layout, onePassMaskFormat(most))
+  const projection = vsmProjectionStages(device, layout, maskFormat)
   if (!layout.classic) return projection
   const layers = layout.cacheEnabled ? 2 : 1
   const tiers = atlasTiers(vsmRenderTiersDrawn({ twoSided: true, voxels }))

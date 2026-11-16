@@ -258,7 +258,7 @@ function readyVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) 
   // What a cached page holds moved (a setting of the pages, the tessellation's capacity, the scale of the level of detail): the cache is emptied here, before any page of this frame is marked or kept.
   followCacheContent(rt, vsm.state.maps.shadows)
   // The passes' pipelines compiled, or no plan: the cache advances only for a frame that runs.
-  const tiers = framePipelinesCompiled(rt, device, vsm.res.layout)
+  const tiers = framePipelinesCompiled(rt, device, vsm.res.layout, vsm.state.maps.shadows)
   if (!tiers) {
     unshadowLights(store)
     return undefined
@@ -319,7 +319,7 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   const plan = planMaps(rt, device, cam, list, vsm)
   // The tables grown in place made the passes' pipelines anew: the frame waits for them too.
   if (vsm.res.layout !== planned) {
-    const grown = framePipelinesCompiled(rt, device, vsm.res.layout)
+    const grown = framePipelinesCompiled(rt, device, vsm.res.layout, state.maps.shadows)
     if (!grown) {
       // The frame is dropped, its plan not committed: the entries keep the ids the GPU holds.
       state.cache.dropFrame()
