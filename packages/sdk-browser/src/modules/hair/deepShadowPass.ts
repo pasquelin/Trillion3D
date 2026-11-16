@@ -92,14 +92,30 @@ const maskKernel = autoKernel(
   'hairDeepShadowMask',
 )
 
-/** The pipelines of the deep shadows, none while one compiles. */
+/** The pipelines of the deep shadows, none while one compiles; held once all compiled, so an image asks them making nothing. */
 export function deepShadowPipelines(device: GPUDevice) {
+  const held = compiledPipelines.get(device)
+  if (held) return held
   const front = frontPipeline(device).get()
   const layers = layersPipeline(device).get()
   const allocate = allocateKernel(device).get()
   const mask = maskKernel(device).get()
-  return front && layers && allocate && mask ? { front, layers, allocate, mask } : undefined
+  if (!front || !layers || !allocate || !mask) return undefined
+  const made = { front, layers, allocate, mask }
+  compiledPipelines.set(device, made)
+  return made
 }
+
+/** The deep shadows' pipelines of each device once all compiled (`deepShadowPipelines`). */
+const compiledPipelines = new WeakMap<
+  GPUDevice,
+  {
+    readonly front: GPURenderPipeline
+    readonly layers: GPURenderPipeline
+    readonly allocate: GPUComputePipeline
+    readonly mask: GPUComputePipeline
+  }
+>()
 
 /** The atlas of the fronts and of the layers, and the buffers the slots are described in. `stride` is the
  *  bytes between two blocks a bind group names at an offset. */
@@ -142,6 +158,8 @@ interface DeepExtra {
     depthStencilAttachment: GPURenderPassDepthStencilAttachment
   }
   readonly layersPass: GPURenderPassDescriptor
+  /** What the last image drew of them (`encodeHairDeepShadows`), written in place by each. */
+  drawn?: DrawnDeepShadows
 }
 /** The deep shadows' resources. */
 export type HairDeepShadowSet = DeepResources & DeepExtra & HeldSet
@@ -163,11 +181,10 @@ export function createHairDeepShadowState(): HairDeepShadowState {
   return state
 }
 
-/** A deep shadow of a light on a macro group, and the slot of the atlas it is drawn in. */
-interface Slot {
-  readonly light: number
-  readonly macro: number
-}
+/** The slots of the atlas an image draws (`deepShadowSlots`), a deep shadow of a light on a macro group each: the light's place
+ *  among the image's and the group's rank, the first `count` of each list. */
+const slotLight = new Int32Array(HAIR_DEEP_SHADOW_MAX_SLOTS)
+const slotMacro = new Int32Array(HAIR_DEEP_SHADOW_MAX_SLOTS)
 
 /** What `encodeHairDeepShadows` reads of the image. */
 interface HairDeepShadowFrame {
@@ -183,17 +200,49 @@ interface HairDeepShadowFrame {
   readonly fail: (error: unknown) => void
 }
 
-/** The deep shadows an image drew. */
+/** The deep shadows an image drew, valid for that image: the next one writes them again. */
 export interface HairDeepShadows {
   readonly set: HairDeepShadowSet
-  /** One for each light that drew some, in the order of `frame.lights`. */
+  /** One for each light that drew some, in the order of `frame.lights`: its place among them and its bytes into the set's slot
+   *  maps and light blocks (`deepShadowOffset`); the first `lightCount`. */
   readonly lights: readonly { readonly light: number; readonly offset: number }[]
+  readonly lightCount: number
   /** The slots of the atlas this image drew. */
   readonly slotCount: number
 }
 
+/** The deep shadows a set's images draw, held by the set (`HairDeepShadowSet.drawn`) and written in place: a light draws in a
+ *  slot at least, so the lights that drew some are as many as the slots at most. */
+interface DrawnDeepShadows extends HairDeepShadows {
+  readonly lights: { light: number; offset: number }[]
+  lightCount: number
+  slotCount: number
+}
+
+const drawnOf = (set: HairDeepShadowSet): DrawnDeepShadows =>
+  (set.drawn ??= {
+    set,
+    lights: Array.from({ length: HAIR_DEEP_SHADOW_MAX_SLOTS }, () => ({ light: 0, offset: 0 })),
+    lightCount: 0,
+    slotCount: 0,
+  })
+
+/** The bytes into the slot maps and light blocks of `shadows` of the light at `light` among the image's (`deepShadowLights`),
+ *  none where it drew no deep shadow. */
+export function deepShadowOffset(shadows: HairDeepShadows | undefined, light: number) {
+  if (!shadows) return undefined
+  for (let at = 0; at < shadows.lightCount; at++)
+    if (shadows.lights[at]!.light === light) return shadows.lights[at]!.offset
+  return undefined
+}
+
 const slotWords = new Uint32Array(HAIR_DEEP_SHADOW_LIGHT_WORDS * HAIR_DEEP_SHADOW_MAX_SLOTS)
 const slotFloats = new Float32Array(slotWords.buffer)
+/** The image's parameters, a light's layers, slot map and mask block, written in place before each is sent. */
+const paramWords = wordViews(new ArrayBuffer(HAIR_DEEP_SHADOW_PARAM_WORDS * 4))
+const layerBlock = new Float32Array(4)
+const slotMap = new Uint32Array(16)
+const maskBlock = wordViews(new ArrayBuffer(48))
 
 /** @internal The deep shadows' resources for `resolution`: those held where they are for it and the device's stride — compared in
  *  place, their making not asked (`makeDeepShadow`) —, else made; none where the device's budget refuses them (told to `fail`), the
@@ -268,6 +317,7 @@ function makeDeepShadow(
             },
           ],
         },
+        drawn: undefined,
       }
     },
   )
@@ -279,98 +329,92 @@ function makeDeepShadow(
 type DeepSet = NonNullable<ReturnType<typeof ensureDeepShadow>>
 type DeepLights = HairDeepShadowFrame['lights']
 
-/** The slots, a light and a macro group that meet each, as many as the atlas holds. */
+/** The slots, a light and a macro group that meet each, as many as the atlas holds, written into `slotLight` and `slotMacro`;
+ *  their count. */
 function deepShadowSlots(macroGroups: HairDeepShadowFrame['macroGroups'], lights: DeepLights) {
-  const slots: Slot[] = []
-  macroGroups.forEach((group, macro) => {
-    if (!group.supportsVoxelization) return
-    lights.forEach((light, index) => {
-      if (slots.length < HAIR_DEEP_SHADOW_MAX_SLOTS && deepShadowReaches(light, group.bounds))
-        slots.push({ light: index, macro })
-    })
-  })
-  return slots
+  let count = 0
+  for (let macro = 0; macro < macroGroups.length; macro++) {
+    const group = macroGroups[macro]!
+    if (!group.supportsVoxelization) continue
+    for (let index = 0; index < lights.length; index++)
+      if (count < HAIR_DEEP_SHADOW_MAX_SLOTS && deepShadowReaches(lights[index]!, group.bounds)) {
+        slotLight[count] = index
+        slotMacro[count++] = macro
+      }
+  }
+  return count
 }
 
-/** The slot map and mask block of each light that drew some, written for it; those lights with where they were put. */
+/** Whether the light at `index` among the image's draws in one of the first `slots` slots. */
+function drawsSome(index: number, slots: number) {
+  for (let slot = 0; slot < slots; slot++) if (slotLight[slot] === index) return true
+  return false
+}
+
+/** The slot map and mask block of each light that drew some, in their order, written for it; those lights with where they were
+ *  put, into `drawn`. */
 function writeDeepLightMaps(
   device: GPUDevice,
   set: DeepSet,
   { settings, lights }: HairDeepShadowFrame,
-  slots: readonly Slot[],
-  used: ReadonlySet<number>,
+  slots: number,
+  drawn: DrawnDeepShadows,
 ) {
   const { stride } = set
-  const resolution = settings.resolution
-  const slotMap = new Uint32Array(16)
-  const maskBlock = wordViews(new ArrayBuffer(48))
-  const reported: { light: number; offset: number }[] = []
-  for (const index of [...used].sort((a, b) => a - b)) {
-    const light = lights[index]!
+  const { u, f } = maskBlock
+  drawn.lightCount = 0
+  for (let index = 0; index < lights.length; index++) {
+    if (!drawsSome(index, slots)) continue
     slotMap.fill(0xffffffff)
-    slots.forEach((slot, at) => {
-      if (slot.light === index) slotMap[slot.macro] = at
-    })
-    const offset = reported.length * stride
+    for (let slot = 0; slot < slots; slot++)
+      if (slotLight[slot] === index) slotMap[slotMacro[slot]!] = slot
+    const offset = drawn.lightCount * stride
     device.queue.writeBuffer(set.slotMaps, offset, slotMap)
-    const { u, f } = maskBlock
     f.fill(0)
-    f.set(deepShadowLayerDepths(light.layerDistribution), 0)
-    u[4] = light.lightChannels
+    deepShadowLayerDepths(lights[index]!.layerDistribution, f)
+    u[4] = lights[index]!.lightChannels
     u[5] = settings.kernelType
-    u[6] = resolution
+    u[6] = settings.resolution
     f[8] = settings.densityScale
     f[9] = settings.depthBiasScale
     f[10] = settings.kernelAperture
     device.queue.writeBuffer(set.maskLights, offset, u)
-    reported.push({ light: index, offset })
+    const place = drawn.lights[drawn.lightCount++]!
+    place.light = index
+    place.offset = offset
   }
-  return reported
 }
 
-/** The slots' lights, the parameters, the layers of each slot's light and the slot map and mask block of each light; the lights that drew some. */
-function writeDeepSlots(
-  device: GPUDevice,
-  set: DeepSet,
-  frame: HairDeepShadowFrame,
-  slots: readonly Slot[],
-) {
+/** The slots' lights, the parameters and the layers of each slot's light. */
+function writeDeepSlots(device: GPUDevice, set: DeepSet, frame: HairDeepShadowFrame, slots: number) {
   const { settings, lights, macroGroups } = frame
-  const { stride } = set
   const resolution = settings.resolution
   slotWords.fill(0)
-  const used = new Set<number>()
-  slots.forEach(({ light: index, macro }, slot) => {
-    const light = lights[index]!
+  for (let slot = 0; slot < slots; slot++) {
+    const light = lights[slotLight[slot]!]!
     const at = slot * HAIR_DEEP_SHADOW_LIGHT_WORDS
-    // The way the light shines (a local light's is found from its place and the group's centre).
-    slotFloats.set(light.directional ? light.vector : [0, 0, 0], at)
-    slotWords[at + 3] = macro
-    slotFloats.set(light.directional ? [0, 0, 0] : light.vector, at + 4)
+    // The way the light shines (a local light's is found from its place and the group's centre), the other three words 0.
+    slotFloats.set(light.vector, light.directional ? at : at + 4)
+    slotWords[at + 3] = slotMacro[slot]!
     slotWords[at + 7] = light.directional ? 1 : 0
-    used.add(index)
-  })
+  }
   device.queue.writeBuffer(set.lights, 0, slotWords)
-  const params = wordViews(new ArrayBuffer(HAIR_DEEP_SHADOW_PARAM_WORDS * 4))
-  const minTile = Math.floor(Math.log2(clamp(settings.minResolution, 16, resolution)))
-  params.u[0] = resolution
-  params.u[1] = slots.length
-  params.u[2] = macroGroups.length
-  params.u[3] = minTile
-  params.u[4] = resolution
-  params.f[5] = settings.rasterizationScale
-  params.f[6] = settings.aabbScale
-  params.f[7] = settings.maxHalfFov
-  params.f[8] = 1 / resolution
-  params.f[9] = HAIR_DEEP_SHADOW_MIN_NEAR
-  device.queue.writeBuffer(set.params, 0, params.u)
-
-  const layerBlock = new Float32Array(4)
-  slots.forEach(({ light: index }, slot) => {
-    layerBlock.set(deepShadowLayerDepths(lights[index]!.layerDistribution))
-    device.queue.writeBuffer(set.layerDepths, slot * stride, layerBlock)
-  })
-  return writeDeepLightMaps(device, set, frame, slots, used)
+  const { u, f } = paramWords
+  u[0] = resolution
+  u[1] = slots
+  u[2] = macroGroups.length
+  u[3] = Math.floor(Math.log2(clamp(settings.minResolution, 16, resolution)))
+  u[4] = resolution
+  f[5] = settings.rasterizationScale
+  f[6] = settings.aabbScale
+  f[7] = settings.maxHalfFov
+  f[8] = 1 / resolution
+  f[9] = HAIR_DEEP_SHADOW_MIN_NEAR
+  device.queue.writeBuffer(set.params, 0, u)
+  for (let slot = 0; slot < slots; slot++) {
+    deepShadowLayerDepths(lights[slotLight[slot]!]!.layerDistribution, layerBlock)
+    device.queue.writeBuffer(set.layerDepths, slot * set.stride, layerBlock)
+  }
 }
 
 /** A set's allocation group over the camera's view block and the macro groups' boxes: made again
@@ -396,8 +440,10 @@ const slotView = (set: DeepSet, slot: number): GPUBindGroupEntry => ({
   resource: { buffer: set.viewBlocks, offset: slot * set.stride, size: HAIR_VIEW_WORDS * 4 },
 })
 
-/** The two draws of a slot: the nearest depth, then the layers. */
-const PHASES = ['front', 'layers'] as const
+/** The pass that allocates the slots' views. */
+const ALLOCATE_PASS: GPUComputePassDescriptor = {
+  label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow allocate`,
+}
 
 /** The views of the slots' lights, allocated in one pass. */
 function encodeDeepAllocate(
@@ -408,9 +454,7 @@ function encodeDeepAllocate(
   frame: HairDeepShadowFrame,
 ) {
   const { viewBuffer, bounds } = frame
-  const allocate = encoder.beginComputePass({
-    label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow allocate`,
-  })
+  const allocate = encoder.beginComputePass(ALLOCATE_PASS)
   allocate.setPipeline(allocatePipeline)
   allocate.setBindGroup(
     0,
@@ -420,59 +464,66 @@ function encodeDeepAllocate(
   allocate.end()
 }
 
-/** The strands of each slot's macro group drawn into the atlas, the depth of the nearest and then the layers. */
+/** The strands of each slot's macro group drawn into the atlas, the depth of the nearest and then the layers; the first slot
+ *  clears the atlas, the others add to what is there. */
 function encodeDeepSlotViews(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   set: DeepSet,
   pipelines: NonNullable<ReturnType<typeof deepShadowPipelines>>,
   frame: HairDeepShadowFrame,
-  slots: readonly Slot[],
+  slots: number,
 ) {
-  const { stride } = set
-  const resolution = frame.settings.resolution
-  slots.forEach(({ macro }, slot) => {
-    const instances = frame.groupInstances[macro] ?? []
-    for (const phase of PHASES) {
-      const pipeline = phase === 'front' ? pipelines.front : pipelines.layers
-      const descriptor = phase === 'front' ? set.frontPass : set.layersPass
-      const groups = phase === 'front' ? set.frontGroups : set.layersGroups
-      // The first slot clears the atlas, the others add to what is there.
-      const first = slot === 0
-      if (phase === 'front') {
-        set.frontPass.depthStencilAttachment.depthLoadOp = first ? 'clear' : 'load'
-      } else {
-        ;(descriptor.colorAttachments as GPURenderPassColorAttachment[])[0]!.loadOp = first
-          ? 'clear'
-          : 'load'
-      }
-      const pass = encoder.beginRenderPass(descriptor)
-      pass.setViewport(0, 0, resolution, resolution, 0, 1)
-      pass.setPipeline(pipeline)
-      pass.setBindGroup(
-        1,
-        (groups[slot] ??= device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(1),
-          entries:
-            phase === 'front'
-              ? [slotView(set, slot)]
-              : [
-                  slotView(set, slot),
-                  { binding: 1, resource: set.frontView },
-                  {
-                    binding: 2,
-                    resource: { buffer: set.layerDepths, offset: slot * stride, size: 16 },
-                  },
-                ],
-        })),
-      )
-      for (const instance of instances) {
-        pass.setBindGroup(0, instance.group(pipeline))
-        pass.draw(instance.pointCount * 6)
-      }
-      pass.end()
-    }
+  const { front, layers } = pipelines
+  const layersTarget = (set.layersPass.colorAttachments as GPURenderPassColorAttachment[])[0]!
+  for (let slot = 0; slot < slots; slot++) {
+    const instances = frame.groupInstances[slotMacro[slot]!]
+    const load = slot === 0 ? 'clear' : 'load'
+    set.frontPass.depthStencilAttachment.depthLoadOp = load
+    const frontGroupOf = (set.frontGroups[slot] ??= frontGroup(device, set, front, slot))
+    drawSlot(encoder.beginRenderPass(set.frontPass), front, frontGroupOf, instances, frame)
+    layersTarget.loadOp = load
+    const layersGroupOf = (set.layersGroups[slot] ??= layersGroup(device, set, layers, slot))
+    drawSlot(encoder.beginRenderPass(set.layersPass), layers, layersGroupOf, instances, frame)
+  }
+}
+
+/** The group 1 of slot `slot`'s nearest depth: its view block. */
+const frontGroup = (device: GPUDevice, set: DeepSet, pipeline: GPURenderPipeline, slot: number) =>
+  device.createBindGroup({ layout: pipeline.getBindGroupLayout(1), entries: [slotView(set, slot)] })
+
+/** The group 1 of slot `slot`'s layers: its view block, the nearest depth and its layers' depths. */
+const layersGroup = (device: GPUDevice, set: DeepSet, pipeline: GPURenderPipeline, slot: number) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(1),
+    entries: [
+      slotView(set, slot),
+      { binding: 1, resource: set.frontView },
+      {
+        binding: 2,
+        resource: { buffer: set.layerDepths, offset: slot * set.stride, size: 16 },
+      },
+    ],
   })
+
+/** One draw of a slot on `pass`, over the atlas: the `instances` of its macro group (none where it holds none), its group
+ *  `group`; the pass ended. */
+function drawSlot(
+  pass: GPURenderPassEncoder,
+  pipeline: GPURenderPipeline,
+  group: GPUBindGroup,
+  instances: readonly DrawnInstance[] | undefined,
+  frame: HairDeepShadowFrame,
+) {
+  const resolution = frame.settings.resolution
+  pass.setViewport(0, 0, resolution, resolution, 0, 1)
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(1, group)
+  for (let at = 0; instances && at < instances.length; at++) {
+    pass.setBindGroup(0, instances[at]!.group(pipeline))
+    pass.draw(instances[at]!.pointCount * 6)
+  }
+  pass.end()
 }
 
 /**
@@ -489,15 +540,18 @@ export function encodeHairDeepShadows(
   frame: HairDeepShadowFrame,
 ): HairDeepShadows | undefined {
   const slots = deepShadowSlots(frame.macroGroups, frame.lights)
-  if (!slots.length) return undefined
+  if (!slots) return undefined
   const pipelines = deepShadowPipelines(device)
   if (!pipelines) return undefined
   const set = ensureDeepShadow(device, state, frame.settings.resolution, frame.fail)
   if (!set) return undefined
-  const reported = writeDeepSlots(device, set, frame, slots)
+  const drawn = drawnOf(set)
+  drawn.slotCount = slots
+  writeDeepSlots(device, set, frame, slots)
+  writeDeepLightMaps(device, set, frame, slots, drawn)
   encodeDeepAllocate(device, encoder, set, pipelines.allocate, frame)
   encodeDeepSlotViews(device, encoder, set, pipelines, frame, slots)
-  return { set, lights: reported, slotCount: slots.length }
+  return drawn
 }
 
 /** What a light's deep shadow transmittance reads and writes, kept by the caller across images. */
