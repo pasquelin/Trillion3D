@@ -80,8 +80,8 @@ export interface ArmCollision {
 
 /** How the arm lags behind what it follows. */
 export interface ArmLag {
-  /**
-   *  False by default. @defaultValue false */
+  /** Whether the arm's origin lags behind its pivot, in first person too; turned on, it starts from
+   *  where the arm stood the frame before. False by default. @defaultValue false */
   armLag: boolean
   /** With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once.
    *  @defaultValue 10 */

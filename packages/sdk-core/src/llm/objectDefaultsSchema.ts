@@ -3699,7 +3699,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       timeDilation: {
         type: 'number',
         description:
-          "How fast the world's time runs against the real time, a factor of no unit(`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20.",
+          "How fast the world's time runs against the real time, a factor of no unit: 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20.",
         minimum: 0.0001,
         maximum: 20,
       },
