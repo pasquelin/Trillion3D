@@ -14,7 +14,11 @@ import { waterWanted } from './waterTargets.ts'
 
 export { waterBytes } from './waterBytes.ts'
 export { programAsks, withWaterBody } from './waterBodyLane.ts'
-export { WATER_EXCLUSION_WGSL, waterTableLayout } from './waterExclusionTable.ts'
+export {
+  WATER_EXCLUSION_WGSL,
+  waterTableLayout,
+  type WaterSessionTable,
+} from './waterExclusionTable.ts'
 export {
   waterExclusionRevision,
   waterExclusionVolumes,
