@@ -20,7 +20,13 @@ import {
   type DecalScene,
   type DecalStage,
 } from './decalGpu.ts'
-import { decalMasks, usableDecalProgram, type DecalProgram } from './decalProgram.ts'
+import {
+  decalMasks,
+  decalProgramOf,
+  usableDecalProgram,
+  type DecalProgram,
+} from './decalProgram.ts'
+import { isRefusal } from '../../materials/graph/kept.ts'
 import { compilerAbsent } from '../../materials/graph/graphCompiler.ts'
 import { DECAL_GIVEN, DECAL_VIEW } from './decalWgsl.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
@@ -167,6 +173,10 @@ const stagesOf = (program: DecalProgram, decal: ResolvedDecal): DecalStage[] => 
 /** The revision of its store each decal GPU last asked the programs of (`askDecalPrograms`). */
 const askedAt = new WeakMap<DecalGpu, number>()
 
+/** The revision of its store whose walk found a graph waiting for the material graph's compiler, by
+ *  decal GPU (`askDecalPrograms`): not walked again before it arrived. */
+const waitingAt = new WeakMap<DecalGpu, number>()
+
 /**
  * At prepare and each frame's entry where the view lights its surfaces and the decals module runs
  * (`PassSlotCode.ask`): the programs of every decal of the scene, for the stages each draws
@@ -180,15 +190,18 @@ export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!store?.count || !drawsLit(rt.run.diagnostic)) return
   const gpu = gpuOf(device, store)
   if (askedAt.get(gpu) === store.revision) return
+  // Walked at this revision, a graph waiting for the material graph's compiler: walked again once it
+  // arrived, the others asked already — one ask of the compiler an entry meanwhile, no walk.
+  if (waitingAt.get(gpu) === store.revision && compilerAbsent()) return
   let waits = false
   for (const decal of store.values) {
-    const program = usableDecalProgram(decal)
-    if (program) gpu.ready(program, stagesOf(program, decal))
-    // A graph waiting for the material graph's compiler (`usableDecalProgram`) is asked again at
-    // the entry after it arrived: the revision is not marked asked meanwhile.
-    else waits ||= !!decal.graph && compilerAbsent()
+    const made = decalProgramOf(decal)
+    // None for a graph alone, while the compiler is absent (`compileKept`).
+    if (!made) waits = true
+    else if (!isRefusal(made)) gpu.ready(made, stagesOf(made, decal))
   }
-  if (!waits) askedAt.set(gpu, store.revision)
+  if (waits) waitingAt.set(gpu, store.revision)
+  else askedAt.set(gpu, store.revision)
 }
 
 /** The uniform of `decal`, written: its box, its plain values and its graph's. False while a
