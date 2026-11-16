@@ -5,6 +5,7 @@ import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { followGraphRasters } from '../../frame/prepare/lateGraphs.ts'
+import { displacementOn } from '../../modules/displacement/engine.ts'
 
 /**
  * @internal THE ENTRY OF AN OBJECT INTO THE GPU SCENE WAITS FOR ITS RESOLVE CLASSES, as a render proxy is
@@ -21,8 +22,12 @@ import { followGraphRasters } from '../../frame/prepare/lateGraphs.ts'
  * outputs they do not hold joins them first, its modules made again as a graph the session's
  * surfaces came to wear is (`followGraphRasters`), and its classes are made over them. An object that
  * brings the first surface that emits or occludes waits for the set that writes that layer too
- * (`joiningClasses`). A class a value written in place moves a surface into after the object joined
- * is compiled before its rows carry it, the classes and the record they wore drawn meanwhile
+ * (`joiningClasses`). Where the session tessellates (`displacementOn`), the displaced pipelines of
+ * the classes its displaced surfaces draw under are among them: its rows never set back the image's
+ * word on the tessellation, which a displaced class still compiling turns off for every displaced
+ * surface (`../../visibility/tessellation/ready.ts`). A class a value written in place moves a
+ * surface into after the object joined is compiled before its rows carry it, the classes and the
+ * record they wore drawn meanwhile
  * (`../../materials/table/materialHold.ts`); an object that joins wearing a record so held waits for
  * the hold to end, then reads the classes its rows carry from then on.
  *
@@ -49,22 +54,28 @@ export async function compiledClasses(
 
 /**
  * The classes an object joins with (`objectClassesCompiled`): those of its own `joining` keys in the
- * session's set; where it brings the first surface that emits or occludes, the set writing the layer
- * (`withEmissiveAo`), the session's keys with its own and the displaced classes the image tessellates —
- * every class the frame entry that hears it switches to (`askShadeClasses`), which then finds them
- * compiled and holds no frame.
+ * session's set, and the displaced pipelines of its own `own` displaced classes; where it brings the
+ * first surface that emits or occludes, the set writing the layer (`withEmissiveAo`), the session's
+ * keys with its own and the displaced classes the image tessellates with its own — every class the
+ * frame entry that hears it switches to (`askShadeClasses`), which then finds them compiled and holds
+ * no frame.
  * @internal Read by classGate.test.ts.
  */
 export function joiningClasses(
   vis: Pick<WebgpuPagesRuntime['vis'], 'shadeClasses' | 'shadeCensus' | 'writesEmissiveAo'>,
   joining: Pick<ShadeCensus, 'keys' | 'emits'>,
   displaced: readonly number[],
+  own: readonly number[] = [],
 ) {
   const session = vis.shadeClasses
   if (!session || !joining.emits || vis.writesEmissiveAo)
-    return { classes: session, keys: joining.keys, displaced: [] as readonly number[] }
+    return { classes: session, keys: joining.keys, displaced: own }
   const keys = new Set([...(vis.shadeCensus?.keys ?? []), ...joining.keys])
-  return { classes: session.withEmissiveAo(), keys: [...keys], displaced }
+  return {
+    classes: session.withEmissiveAo(),
+    keys: [...keys],
+    displaced: [...new Set([...displaced, ...own])],
+  }
 }
 
 /** The classes of the opaque `pages` of a source about to join, compiled before it does: those its
@@ -88,7 +99,10 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
     }
     followGraphRasters(rt, device, joining)
     await vis.rasterRebuild
-    const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt))
+    // Its own displaced classes where the session tessellates, as the material table's hold waits
+    // for them (`sessionClasses`).
+    const own = displacementOn(rt) ? [...joining.displaced] : []
+    const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt), own)
     await compiledClasses(classes, keys, !!rt.surfaceCache, displaced)
     if (!vis.materialTable.holdEnds(joining.surfaces)) return
   }
