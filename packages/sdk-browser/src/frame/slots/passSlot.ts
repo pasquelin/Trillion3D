@@ -69,11 +69,16 @@ export type PassPoint =
   | 'depthPyramidBuilt'
   | 'skyLightWritten'
 
-/** What a point hands the passes encoded at it: one record, refilled at each call. */
+/** What a point hands the passes encoded at it, and what they hand back to the point's caller
+ *  (`encodePoint`'s return): one record, refilled at each call. */
 export interface PassFrame {
   device: GPUDevice
   encoder: GPUCommandEncoder
   cam: EngineCamera
+  /** The surface the single-layer water's passes shaded at the point — its reflectance and flag
+   *  (`WaterTargets.views.specular`), which what the image held back for it is composed against
+   *  (`encodeAfterWater`) —; none where they drew none, their code absent, or at any other point. */
+  water: GPUTextureView | undefined
 }
 
 /** The frame metrics slots publish, by their public key, in the contract's key order. */
